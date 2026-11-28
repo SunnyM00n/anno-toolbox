@@ -59,7 +59,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         # the earlier release's packages are downloaded first, so the packer writes the delta (the first release has none);
         # the same option makes SHA256SUMS carry the packages of every earlier release (docs/installer.md)
-        run: python scripts/build_app.py --edition public --smoke --pack --delta-from "https://github.com/$GITHUB_REPOSITORY"
+        run: python scripts/build_app.py --edition public --smoke --pack
       - name: Collect the files of this release
         id: files
         shell: bash
@@ -138,7 +138,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         # the earlier release's Linux packages are downloaded first, so the packer writes the delta (the first Linux release has none)
-        run: python scripts/build_app.py --edition public --smoke --pack --delta-from "https://github.com/$GITHUB_REPOSITORY"
+        run: python scripts/build_app.py --edition public --smoke --pack
       - name: Collect the files of this release
         id: files
         working-directory: out/installer/public
