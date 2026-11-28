@@ -158,7 +158,7 @@ When the game's own rule above keeps the record in its zone, the change is a sam
 nothing else changes. When the value crosses a zone border, the zone changes with it as the game changes it ("A zone
 change" below).
 
-**The emperor** is `ParticipantManager/ActiveEmperor`. What depends on it is the book. Every record, with the effects
+**The emperor** is `ParticipantManager/ActiveEmperor`, and the book depends on it. Every record, with the effects
 its zone started and the assets it unlocked, belongs to the emperor who reigns. A book left with an emperor who no
 longer reigns would keep those effects with nobody to end them.
 
@@ -178,7 +178,7 @@ case:
 
 The move is a byte move. The book's records leave the old `ReputationMap` and become the new one's, and
 `ActiveEmperor` gets the new GUID. FileDB tags carry no size, so the document keeps its size and nothing else moves.
-The written save is read back before it is kept.
+The app reads the written save back before it keeps it.
 
 What the app leaves as it is:
 
@@ -216,13 +216,13 @@ Read from how the game behaves and from the test save where a zone changed betwe
 
 Note: read on 2026-11-16.
 
-**What the game does.** When a reputation leaves its zone by the rule above, the game:
+**What the game does.** When a reputation leaves its zone by the rule above, the game goes through these steps:
 
 1. It relocks every asset in the record's `UnlockedAssets` and empties the list.
 2. It ends the effects in `StartedEffects` and empties the list.
 3. It starts the new zone's effects (`SZoneEffects/ActiveEffects` of the emperor's asset) and unlocks its assets
    (`AssetUnlocks`). It keeps their ids and GUIDs in the two lists, in the asset's order. A special state comes first
-   and, with `DeactivateZoneEffects`, keeps the zone's effects off (special states stay refused here).
+   and, with `DeactivateZoneEffects`, keeps the zone's effects off. The app still refuses special states.
 4. It tells the trade of the participant when one of the two trade-block assets (`ActiveTradeFeature` 140115) changed.
 5. For a human only, and only during play, it does two things:
    - It shows the zone's notification (`NotificationFromLowerZone` or `...FromUpperZone` of the `Emperor` template).

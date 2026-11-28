@@ -123,8 +123,8 @@ one file per block, nothing compressed or encrypted at the archive level, and ev
 The archive's preamble (the 1,008 bytes after the magic that RDA readers skip) is not empty. At offset 520 it holds a
 u32 20 and 20 bytes of a value that is **not** SHA-1, SHA-256 or MD5 of the file, of any part, or of any part
 unpacked. Apart from those 24 bytes, a repack of the five parts with `rda.write_v20` (flags 0) reproduces the file
-byte for byte. The app copies the 24 bytes from the original into what it writes. Whether the game checks them is the
-first thing the game must answer (see below).
+byte for byte. The app copies the 24 bytes from the original into what it writes. The first question for the game is
+whether it checks them (see below).
 
 A packed part is `ZZZZ`, the inflated size as u32, then a zlib stream (header `78 5E`) flushed with a sync flush. It
 ends in `00 00 FF FF` and has no final block, so a reader must inflate without expecting the stream's end. Python's
@@ -183,7 +183,7 @@ name and goods, and 2070's players' profiles.
 
 Without an install folder in the settings, or for a game the asset editor does not open, the numbers stay as they are.
 
-The window opens the names after the summary is shown (a job off its thread) and then fills in the labels. It fills
+The window shows the summary first, then opens the names (a job off its thread) and fills in the labels. It fills
 them in again when the sessions' islands arrive.
 
 Two things are **not** named: a population level or a quest's GUID inside the tree (the tree shows bytes), and 2070's
@@ -231,16 +231,16 @@ bytes and nothing else. Everything else is shown and stays read-only.
   - A changed 2070 part is packed anew. It is about 14 % larger than the game's own zlib output, which is valid for a
     reader. No zlib setting reproduces the game's output.
 - **The name of the new file** is `<name> (edited).<ext>`, then `(edited 2)`. Editing an edited save counts on from its
-  own number instead of nesting (`x (edited 2)`, not `x (edited) (edited)`). The file is reserved with an exclusive
-  create before it is written, and is then written whole or not at all (`buildcache.write_atomic`, after the bytes were
-  read back in memory). Two writes therefore never meet, and a failed one leaves nothing.
+  own number instead of nesting (`x (edited 2)`, not `x (edited) (edited)`). The app reserves the file with an
+  exclusive create, then writes it whole or not at all (`buildcache.write_atomic`, after it read the bytes back in
+  memory). Two writes therefore never meet, and a failed one leaves nothing.
 - **A value the form does not have is refused**, so a mistyped key does not write an unchanged copy. Money and GUIDs in
   the form are read in decimal (leading zeros and `,` are allowed; a GUID may be `0x...`), not by Python's base-0 rule,
   which rejects `0100`.
 - **The thousands separator is the interface language's** (`edits.parse_value`). In English `1,000` is a thousand and
-  a point is refused. In German `1.000` is a thousand: a point must have exactly three digits after it (`1.5` and
-  `1.0000` are refused), and a comma is refused with a sentence that says it is the decimal sign. So the same text is
-  never read as two different numbers without the form saying so.
+  the form refuses a point. In German `1.000` is a thousand. A point must have exactly three digits after it (`1.5` and
+  `1.0000` are refused), and the form refuses a comma with a sentence that says it is the decimal sign. So the form
+  never reads the same text as two different numbers without saying so.
 - **A read can be stopped and replaced.** While a save is read, **Stop** at the right of the status line gives the read
   up. The save shown before stays the open one and stays writable.
   - A save picked meanwhile takes the place of the one being read, and the status line says so ("reading B instead of
@@ -298,28 +298,56 @@ session"):
     - a quest uses it;
     - it is an AI's ship;
     - it holds an item with a running effect.
+
+**Tried and taken out (2026-11-28): sinking a ship by its hit points.** A "Sink this ship" button wrote a new save in
+which a ship the delete refuses was dead: `Health` got `IsDead` 1 and `CurrentHitPoints` 0, the two fields the one dead
+object of a checked save (a factory building) stores, and nothing else changed. In the game the ship stayed at 0
+health and did not sink, and a further hit did not kill it either; only the game's removal at the next step took it
+out. The game does not look at a loaded ship's hit points on its own, so the button was removed. A delete that takes a
+ship out of an AI's squads (`AIUnitManager/SquadsByID`, `UnitsToSquadIDs`) is not built, so such a ship stays refused.
   - A reference in any other place is refused with its path in the document.
-- **How the references are found:** the ship's ObjectID is searched as bytes in its session's document and in
-  `data.a7s`, so a place no sample showed is found too. A whole 8-byte value or an aligned word of a list counts; the
-  storages (`StrgLrg`, `StrgSmll`) are not searched, as their words are amounts. The MetaID is a small number, so it
-  is looked up only in the fields that hold MetaIDs.
-  - The ids of the items it removes and of the ship's module effects are searched the same way. A match outside what
-    is removed is refused with its path.
-  - The id of the group behaviour it removes is looked up in the transfers' `GroupID`. A match there is refused as a
+- **How the references are found:** the app searches the ship's ObjectID as bytes in its session's document and in
+  `data.a7s`, so it finds a place no sample showed too. A whole 8-byte value or an aligned word of a list counts. It
+  does not search the storages (`StrgLrg`, `StrgSmll`), as their words are amounts. The MetaID is a small number, so
+  the app looks it up only in the fields that hold MetaIDs.
+  - It searches the ids of the items it removes and of the ship's module effects the same way. It refuses a match
+    outside what is removed, with its path.
+  - It looks up the id of the group behaviour it removes in the transfers' `GroupID`. It refuses a match there as a
     ship about to sail to another session.
   - Note: checked on 2026-11-26 against a copy of the author's newest save. The item and effect ids were nowhere
     else, and each of the 19 transfers' `GroupID` was the group behaviour of the ship that transfer carries.
 - **The write** removes the byte ranges from the session's document and from `data.a7s`, and moves the two name-table
-  offsets in each tail by the change (`filedb.splice`; tags carry no size). The changed session document is spliced
-  into `data.a7s` as its new `BinaryData`, and `data.a7s` is packed afresh. The written file is read back and the
-  ship is checked to be gone before the file is renamed into place. The node count in each tail stays as it was: it
-  is only a capacity hint (save-format "Container").
+  offsets in each tail by the change (`filedb.splice`; tags carry no size). It splices the changed session document
+  into `data.a7s` as its new `BinaryData` and packs `data.a7s` afresh. It reads the written file back and checks that
+  the ship is gone before it renames the file into place. The node count in each tail stays as it was, because it is
+  only a capacity hint (save-format "Container").
+
+What the whole autosave series says (2026-11-27; evidence in save-format "A ship that is lost or sold"):
+
+- A ship that the human lost, and a human ship that left without a fight, leave the same traces in the documents,
+  except for a fight's own records. Neither gets a `LostShips` entry, and the route stays. So the delete as built
+  (a ship that is gone, no `LostShips` entry, the route kept) matches both. Whether the game treats a sale differently
+  is not shown: the sample holds no sale I could tell apart.
+- The game keeps `AttackLocationHandler` keys, a lost ship's message and the targets of units that were shooting at
+  it. The delete keeps the same, so it stays as close to the game as it is.
+
+Plan for the cases the delete refuses today. Each step is a change of the delete, made only after the in-game check
+of the plain delete passes:
+
+| Refused case | What the game does (series) | Plan for the delete |
+|---|---|---|
+| at a harbor (`CurrentTradePartnerArray`, `WaitingQueueMap`) | sets the slot to 0 and removes the queue entry | set the slot's 8 bytes to 0, remove the queue entry; no refusal left |
+| in a group | the old group behaviour is gone in all 32 cases and the others sit in a new one; no shrink in place seen | remove the ship from `ActiveMemberIDs`, `PendingMemberIDs`, and clear `Command/EscortObjectID` and `TargetObjectID` that name it. Whether the group behaviour copes with a smaller `ActiveMemberIDs` is the open in-game check, so keep the refusal until it passes |
+| in a fight or escorted | clears the unit targets, `Command/TargetObjectID`, `EscortObjectID`, `AttackLocationInstruction`, battle entries and projectiles; keeps the attack keys, `Actor/Elements` targets and messages | set the value to 0 (a scalar) or remove the entry (a list), keep the three kept kinds; battle entries and projectiles are lists of records, so remove the whole record |
+| about to sail to another session | removes the `QueuedTransfers` entry with the ship (256, 690) | remove the entry whose `TargetGameObject` is the MetaID; its group id then names no behaviour |
+| carries land units | not in the sample: no ship that carried units vanished | keep the refusal; the land units' meta objects and their carrier fields have to be read first |
+| used by a quest | removes `ResultObjects`, `TaggedObjectGroups`, `InteractiveUIsPerParticipant`, `InfoLayerData`, condition lists (`VehicleObjects`, `TargetObjects`, `ObjectSettings`, `EscortShips`, `TargetIDs`); keeps 4 of 18 `StorylineLinkedObjects` | keep the refusal while a quest is running on the ship: those lists feed running conditions, and the series shows only the finished result. Allow the delete when only `StorylineLinkedObjects` names it |
+| an AI's ship | removes squad entries, `Pirate/Warships`, `ConstructionAI` trade and transfer lists, `ShipHandler` entries | keep the refusal: a rival's ship is not what the Ships tab is for |
+| an item with a running effect | removes four of five items of ship 172, one stays | keep the refusal |
 
 What stays unknown:
 
 - whether the game accepts the result (not loaded yet; the in-game list below);
-- what the game does when a ship is **sold** (no sample sold one). The delete treats it as a ship that is gone, without
-  a `LostShips` entry on its route;
 - whether the counters (`GameObjectIDCounter`, `NextMetaGameObjectID`) must change. They are left: the game leaves gaps
   in both when ships are destroyed.
 

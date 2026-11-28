@@ -3,8 +3,8 @@
 This page is hand-written. It was read from the author's own saves (seven profiles of four kinds: manual, autosave,
 session backup and campaign backup; game build of 17 Sep 2026). Every sample reads, and an unchanged save repacks
 byte for byte. The **game accepts an edited save** when every part keeps its 12-byte tail ("Container"; the in-game
-results are in `../engine-notes.md`, "Saves"). The reader and editor is
-`src/annotoolbox/formats/savegame117.py` ("The tool").
+results are in `../engine-notes.md`, "Saves").
+`src/annotoolbox/formats/savegame117.py` reads and edits saves ("The tool").
 
 Note: read on 2026-10-24.
 
@@ -170,8 +170,8 @@ Note: decoded on 2026-11-14.
 
 ## Ships
 
-A ship is a game object in its session's own document (`SessionData/BinaryData`, "Container"), and a meta object in
-`data.a7s` that stays the same while the ship sails from one session to another.
+A ship is a game object in its session's own document (`SessionData/BinaryData`, "Container"). It is also a meta
+object in `data.a7s`, which stays the same while the ship sails from one session to another.
 `saveedit/ships117.py` reads them, and `saveedit/shipdelete117.py` removes one ship
 ([`../save-editor.md`](../save-editor.md), "Ships").
 The layout was read from the author's saves (four autosaves of one game, 117 build of November 2026, 242 ships in
@@ -200,6 +200,7 @@ All 242 such objects were `NavalUnit` assets, and the other objects with a `Unit
 | `ItemContainer/SocketContainer/SocketItems/#1` | the item sockets: `ItemReference/ID` (u64, 0 for an empty socket) and `GUID` |
 | `Health/CurrentHitPoints` | u32, present only on a damaged ship (7 of 242); `Mesh/Damage` (u8) is present on the same ships |
 | `Health/ParentObject/ObjectID` | the ship's own ObjectID |
+| `Health/IsDead` | u8, 1 on a dead object; written before `CurrentHitPoints` (0 then). Absent on every living ship. The one dead object of a checked save (2026-11-27) is a factory, not a ship. |
 | `MetaPersistent/MetaID` | u64: the ship's **MetaID**, the `ID` of its meta object |
 | `PropertyTradeRouteVehicle/TradeRouteID` | u32: the trade route the ship serves, absent when it serves none; `TradeDescription/TargetShipID` is its own ObjectID |
 | `QuestObject` | `QuestIDs` and `Creator`, empty unless a quest made or uses the ship |
@@ -270,9 +271,79 @@ ship that disappeared sailed to another session.
     objects that no longer exist.
   - No `Health/LastAttackerID`, unit, behaviour, squad, effect, route or harbor entry points at a missing object.
 
-No save of the sample shows a ship that was sold or one that the human lost.
-
 Note: read on 2026-11-26 from four autosaves of one game (5.2 MB each, 117 build of November 2026).
+
+### A ship that is lost or sold (the whole autosave series)
+
+I read the owner's whole autosave series of that game on 2026-11-27: the 19 `Autosave <n>.a8s` files (0 to 274, in the
+order of their numbers) and `Session Backup.a8s`, copied first and only read.
+Every pair of neighbouring autosaves was compared for the ships that disappear from a session document without
+travelling, meaning their meta object is gone as well.
+The sample has 301 such ships: 286 of rival AIs and 15 of the human.
+A search of the ship's ObjectID in both saves says which references the game removed and which it kept.
+
+- **The human's 15 ships.**
+  - Lost to an attack: 55 and 249 (between autosaves 94 and 118), 172 (215 to 239), and probably 165, 189, 224 and 275.
+    - The statistics counter `ObjectLost` (`PlayerCounter` 8, context the ship's asset, in the profile's
+      `MetaProfileCounter/Stats/GlobalCounter`) rose by one for each of 55, 249 and 172, the only ship lost of its asset
+      in that interval.
+    - For the others it rose by more than the ships that are gone (asset 37222 by 3, 37223 by 4), so ships that
+      appeared and sank between two saves are in it.
+    - All of these ships have an `AttackLocationHandler/UnitData` key left behind, and 55 and 249 a message in
+      `NotificationSystem/ArchiveArray` as well.
+  - Not lost to an attack: 420, 690, 697, 256 and 315, and the campaign's start ships 14 and 25.
+    - `ObjectLost` did not rise, and no attack key, no message and no `LostShips` entry was written.
+    - The counter `ShipsSoldToParticipant` (39) rose by 4 in the one interval of 215 to 239, with the context 27124,
+      which I could not resolve to a participant. It did not rise in the intervals of 239 to 251 and 255 to 259, where
+      256 and 315 left.
+    - So the sample cannot tell a sale from another removal: nobody sold a ship on purpose while it was recorded.
+    - What those ships left behind is the same as for a lost one, minus the attack key and the message.
+- **No `LostShips` entry for a human ship.** Every entry I read in the series belongs to a route of an AI (owner other
+  than 41). A route is not removed when its last ship goes: 26 to 107 routes of each later autosave hold no ship.
+  Two routes of the human (58 and 167) did disappear between 215 and 239, each with its only ship gone, and the
+  game gave their ids to AI routes later. Whether the player deleted them is not shown.
+- **The game's own cleanup of a ship that is gone** (the 301 ships; "still there" counts ships whose ObjectID is left):
+
+  | Reference | Ships that had it | Still there | What the game does |
+  |---|---:|---:|---|
+  | the unit, the object, its place in a group behaviour (`ActiveMemberIDs`, `PendingMemberIDs`) | 301 | 0 | removes them |
+  | `LocalEffects` entry of the ship | 122 | 0 | removes the entry |
+  | `UnitsToSquadIDs`, `SquadsByID/.../SquadUnits`, `EscortIDs`, `Target`, `CallerInNeed`, `NearbyEnemyShips` | 230 | 0 | removes the squad entries |
+  | `Health/ParentObject/ObjectID` of other objects | 113 | 0 | the value is not the ObjectID any more |
+  | `TradeDescription/TargetShipID` of other ships | 92 | 0 | the value is not the ObjectID any more |
+  | `LoadingPier/CurrentTradePartnerArray` of a harbor | 11 | 0 | sets the slot to 0 (11 fixed slots, the others 0) |
+  | `LoadingPierManager/Harbors/.../WaitingQueueMap` entry | 1 | 0 | removes the entry |
+  | `Command/EscortObjectID`, `Command/TargetObjectID` of group behaviours | 20, 2 | 0 | clears them |
+  | `Units/#1/TargetObjectID`, `AttackLocationInstruction`, `SecondaryTargetObjects` of other units | 10, 6, 1 | 0 | clears them |
+  | `BattleTracker` entries (`ObjectToBattleId`, `InvolvedObjects`) | 4 | 0 | removes the ship from the battle |
+  | projectiles that fly at it or came from it | 1 | 0 | removes them |
+  | `Health/LastAttackerID` of other objects | 13 | 0 | clears it |
+  | `ConstructionAI/ActiveTradeHandler`, `GoodTransferHandler`, `SectorProjectHandler` (ship lists of an AI's island) | 20, 10, 1 | 0 | removes the entry |
+  | `Pirate/Warships` | 32 | 0 | removes the entry |
+  | `QuestManager`: `TaggedObjectGroups`, `ResultObjects`, `InteractiveUIsPerParticipant`, `InfoLayerData` | 17, 5, 6, 9 | 0 | removes the entry |
+  | `ConditionManager` conditions: `VehicleObjects`, `TargetObjects`, `ObjectSettings`, `EscortShips`, `TargetIDs` | 4, 4, 9, 1, 3 | 0 | removes the entry |
+  | `QuestManager` `StorylineLinkedObjects` | 18 | 4 | removes most, keeps some |
+  | `AttackLocationHandler/UnitData` key | 39 | 39 | keeps it, and adds a key for every ship that died in a fight (79 new) |
+  | `NotificationSystem/ArchiveArray/Archive/#1/ObjectID` | 2 | 1 | keeps the message of a lost ship |
+  | `Actor/Elements/#1/Target`, `DelayedProjectileLaunches` of other units | 0 | 3 new | a unit that was shooting at the ship keeps the target |
+  | `QueuedTransfers` entry (ships 256 and 690 had one) | 2 | 0 | removes it, with the ship |
+  | its items in `ItemMap` (ship 172: five items) | 5 | 1 | removes four; one item is still in the map (its new holder is not checked) |
+
+- **A group.**
+  - 76 ships were in a group of two to four when they went, and 32 of those groups had members that were still there.
+  - In none of the 32 cases is the old group behaviour still in the save. The members that are left sit in a new
+    behaviour with a new `m_ID`.
+  - The autosaves are 4 to 24 minutes apart, so a rebuild of the group is not excluded: no sample shows a group that
+    shrinks in place.
+- **A quest ship.**
+  - Ship 275 had a non-empty `QuestObject`, and 14, 25 and 49 are referred to by the campaign's start quest
+    (`ComponentInventoryArray`: `ResultObjects`, `TaggedObjectGroups`, `StorylineLinkedObjects`).
+  - After they are gone the quest holds no `ResultObjects` or tag entry of them. Of the 18 `StorylineLinkedObjects`
+    entries of ships that are gone, 4 are still there.
+
+Note: read on 2026-11-27 from the owner's 19 autosaves and the session backup of one game (117 build of November 2026),
+with `ships117.read` and an ObjectID search over both documents. Whether the game accepts a save that was cut the same
+way by hand is not tested.
 
 ## Editing a save without loading it
 

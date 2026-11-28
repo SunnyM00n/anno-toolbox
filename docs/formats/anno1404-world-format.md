@@ -76,7 +76,7 @@ Root `WorldConfig`, in this order:
 | `Direction` | 0..3, quarter turns about the island's centre (below) |
 | `PositionX`, `PositionZ` | world tile of the island's top-left corner; multiples of 16 in every shipped world |
 | `Width`, `Height` | the island's size; written for reference, a reader takes the size from the island file |
-| `Type` | 0 regular, 1 main, 2 start harbour, 3 corsair, 4 decoration, 5 Venetian, 6 volcano; missing means 0 |
+| `Type` | 0 regular, 1 main, 2 start harbor, 3 corsair, 4 decoration, 5 Venetian, 6 volcano; missing means 0 |
 | `Fertility` | list of fertility ids (the game's `Fertility` data set: 3 Dates, 4 Spices, 5 Cider, 6 Hemp, 7 Wheat, 8 Herbs, 9 Grape, 10 Bees, 11 Clay, 12 Rose, 13 Coffee, 14 Indigo, 15 Silk, 16 Almond, 17 Sugarcane, 18 wildcard, one entry per wildcard); 0 and ids above 18 are ignored |
 | `LightProfile` | the island's own light profile, or empty |
 | `ObjectConfigs` | map from an object id on the island to `<IntValues>`, a map of integers: 0 resource type (0 Stone, 1 Quartz, 2 Brine, 3 Coal, 4 Copper, 5 Iron, 6 Gold, 7 Pearls, 8 Fur animals; Venice 9 Custom), 1 amount in kg, 2 refill maximum in kg; campaign worlds also carry 3 and 4 (meaning unknown) |
@@ -153,7 +153,7 @@ Root `RandomMapTemplate`:
 |---|---|
 | `Name` | empty in the shipped templates |
 | `Width`, `Height` | world size; a template serves the world size whose width it has |
-| `IslandTemplates` | map from slot id (from 1) to an optional `<Island>`: `Type` (0 regular, 1 main, 2 start harbour, 3 corsair, 5 Venetian), `Rect` (rectangle in world tiles, on the 16-tile grid; 112, 160 or 208 square for small, medium, large), `Climes` (1 north, 2 south, 3 either) |
+| `IslandTemplates` | map from slot id (from 1) to an optional `<Island>`: `Type` (0 regular, 1 main, 2 start harbor, 3 corsair, 5 Venetian), `Rect` (rectangle in world tiles, on the 16-tile grid; 112, 160 or 208 square for small, medium, large), `Climes` (1 north, 2 south, 3 either) |
 | `ResourceProfiles` | three strings, empty |
 | `PlayerPositions`, `PlayerPositionsEasymode` | lists of points, empty |
 | `WorldLightProfiles` | `North`, `South`, empty |

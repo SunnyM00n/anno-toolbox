@@ -126,10 +126,7 @@ def make_tarball(app: Path, out: Path, edition: bundle.Edition, version: str) ->
     return target
 
 
-def write_sums(out: Path, files: list[Path]) -> Path:
-    """``SHA256SUMS-linux`` for this release's files, read back and checked at once (as ``build_app.write_sums``)."""
-    sums = out / SUMS
-    sums.write_text(bundle.sums_text(out, [file.name for file in files]), encoding="utf-8", newline="\n")
-    if bad := bundle.verify_sums(out, sums.read_text(encoding="utf-8")):
-        raise SystemExit(f"{SUMS} does not verify:\n  " + "\n  ".join(bad))
-    return sums
+def write_sums(out: Path, files: list[Path], earlier: list[str] | None = None) -> Path:
+    """``SHA256SUMS-linux`` for this release's files and the packages of the ``earlier`` releases' lists, read back and
+    checked at once (as ``build_app.write_sums``)."""
+    return bundle.write_sums_file(out, SUMS, [file.name for file in files], earlier)

@@ -5,7 +5,7 @@ graphics cards. The older games (2205, 2070, 1404, 1701) draw at their best, bec
 
 The views set their quality as 117's own graphics options do: the game's quality presets, and Custom with a level per
 area of the game. Without a choice of the user's they follow the player's own Anno 117 settings. The module is
-`render/quality.py` (no Qt, no GPU). The menu entries and the Custom window are `suite/qualitydialog.py`. The setting
+`render/quality.py` (no Qt, no GPU). `suite/qualitydialog.py` holds the menu entries and the Custom window. The setting
 is `Settings.quality`: per game, nothing (the player's settings), a preset's name, or a Custom record. The menu is
 Rendering > Rendering quality in the island editor and View > Rendering > Rendering quality in the viewer. Nothing
 here was checked in the game: the values the games' files give are read, the rest are ours.
@@ -65,7 +65,7 @@ Ultra Performance to Native AA and DLAA), frame generation, the low-latency mode
 effects), the increased camera distance, the window mode, the resolution and the adapter. The texts also hold 2x, 4x
 and 8x MSAA and TAA for anti-aliasing, and an older "Shader Quality" entry that no setting names any more.
 
-The top level of each area is the level the player's file and the game's log show at Ultra High (3, 3, 4, 2, 2, 3, 4,
+Each area's top level is the level the player's file and the game's log show at Ultra High (3, 3, 4, 2, 2, 3, 4,
 4, 3, 4 in the order of the table). That it is the top is **[inf]**. The game accepts 0 to 2 for `Texture` and says
 so when a file holds another value **[game]**. The names of the single levels in each list are **[open]**.
 
@@ -88,7 +88,7 @@ on. Read on 2026-11-26 from 326 logs.
 | `Lighting` | which shipped graphics set the shaders are compiled with. The 20 sets are 10 pairs (deferred, and forward with multisampling): none with SSAO; SSAO with 2 samples; SSAO, local light shadows and SSR with 4 samples; and these with the local ambient and specular occlusion besides. Each but the last also comes with ray-traced light, and some with ray-traced reflections | the sets [game], their order as four levels [inf] |
 | `Shadow` | the sun's cascades the shading reads (`cUsedShadowPartitions`, 1 to 4) and the shadow map | the constant [game]; the counts and sizes per level [open] |
 | `Terrain` | the terrain shaders' `TESSELLATION_QUALITY` 0 to 2 (three lists shipped; a fixed factor of 2 at 0, 3 at 1 and 2) and the size of the terrain's baked ground cache | the defines [game]; that the level picks them [inf]; the cache's sizes [open] |
-| `Texture` | the texture variant a map is loaded as (`<name>_<level>.dds`, the highest first) and the video memory the texture streaming may use | [inf]; nearly every map ships one variant (`_0`, 38,958 of them), so the level works by the streaming |
+| `Texture` | how many top levels of a map are dropped when it loads (0 at level 2, up to 1 at level 1, up to 2 at level 0) and the video memory the texture streaming may use (1,536, 650 and 500 MiB at levels 2, 1 and 0, plus a share of the card's memory above 8 GiB) | [game]; the section "How the Texture level works" below has the rule. It does not pick a `_<level>.dds` file: only `<name>.dds` and `<name>_0.dds` are opened |
 | `Object` and `ViewDistance` | one `QualityLevel` record of `enginesettings/default.xml` (0 to 4): `ViewDistance` (the far plane), `ObjectViewDistance`, the cluster distances, the cache factors, `MinimumObjectSizeInPixels` and `LODBias` | the record's values [game]; which area picks the record [open] |
 | `Water` | the water's detail and its reflections (the game's tip) | [open] |
 | `AA` | the edge smoothing: TAA or multisampling (the shipped sets have 1, 2 and 4 samples) | which level is which [open] |
@@ -97,6 +97,99 @@ on. Read on 2026-11-26 from 326 logs.
 
 The upscalers draw the scene at a share of the screen and scale it up: this is the only way the game lowers its
 resolution. It has no render scale of its own **[game]**: no such key or text exists.
+
+### How the Texture level works
+
+The `Texture` level is 0, 1 or 2 in `engine.ini`. The game turns it around before it uses it: level 2 becomes its
+first step, the best, and level 0 its last **[game]**. So Ultra High, which sets Texture 2, gets the largest texture
+budget and loses no levels of any map. An earlier reading of the game's budget table took level 2 for the smallest
+budget. The table is ordered from the best step down, and the level is turned around before it indexes the table.
+This section is from the game's code, read and not run.
+
+**The budget.** The texture streaming keeps the levels the shaders ask for (the mip feedback) inside one budget of video
+memory **[game]**:
+
+| `Texture` | Step | Budget | Share of the card's memory above 8 GiB |
+|---|---|---|---|
+| 2 | 1 | 1,536 MiB | a tenth |
+| 1 | 2 | 650 MiB | a twentieth |
+| 0 | 3 | 500 MiB | a fortieth |
+
+- A card with more than 8 GiB adds its share on top **[game]**. The game adds it only when two switches of its own
+  allow it, and where they are set is **[open]**.
+- On a card with 16 GiB (the author's), the three budgets would be about 2,320, 1,040 and 700 MiB with the extra
+  **[inf]**, and 1,536, 650 and 500 MiB without it.
+- Two further states of the streaming take 150 MiB off the budget, or the lesser of half of it and 250 MiB. What
+  switches them is **[open]**.
+- The streaming admits a level while the resident bytes, the bytes already asked for and the new level fit the budget.
+  Under half of the budget it raises levels freely. Over 85 % of it, it is under pressure **[inf]**.
+- Each step also sets three small numbers of the streaming (5, 4, 3; 2, 3, 4; and 5, 6, 7). What they limit is
+  **[open]**.
+
+**The size.** A map loses its top levels when it loads **[game]**. The levels dropped are the least of these:
+
+1. what the map can lose: its own entry in `data/base/config/engine/imageinfos.dat`, the halvings that keep both
+   sides a multiple of 4, and one level less than its levels (at most 4 for the usual kinds of map);
+2. the larger of the step's own number and the map's own request (0 to 3, set by whoever loads it): level 2 gives 0,
+   level 1 gives 1 and level 0 gives 2. One less when the map's request says so.
+
+Exceptions:
+
+- UI maps ignore the step.
+- Model maps whose path holds `_lod4_` ignore it as well, and are cut to the step plus one level at most.
+
+| Map side | Texture 2 | Texture 1 | Texture 0 |
+|---|---|---|---|
+| 4096 | 4096 | 2048 | 1024 |
+| 2048 | 2048 | 1024 | 512 |
+| 1024 | 1024 | 512 | 256 |
+| 512 | 512 | 256 | 128 |
+
+A map that has no entry in `imageinfos.dat` has no record to cut from, so the step probably does not reduce it
+**[inf]**. The game logs "Missing image infos for texture file ..." when a change of the Texture level meets such a
+map. Whether that holds already at the first load is **[open]**. 2070's textures written for Anno 117 and a mod's new
+files are such maps.
+
+**Variants.** The game opens `<name>.dds`, and `<name>_0.dds` when that is not there **[game]**. No code builds
+`_1` to `_4`. The only files with those suffixes are 12 test sets (`temp_test_data_textures`), each halving the one
+before. Nearly every map ships as `_0` (38,958 of them). The level therefore works through the dropped levels and the
+budget, not through a variant.
+
+**What it means for 2070's textures in Anno 117.**
+
+- A 2070 texture is written as BC7 at its own size with the whole chain of levels, where 2070's files often stop early (5
+  levels for 256 pixels). A side that is not a multiple of 4 (2070 has some, such as 300 or 780) cannot be cut.
+- 2070's maps are small. In a sample of 1,827 of its 5,494 DDS files, 1,785 (98 %) have no side over 1,024 pixels, and
+  39 (2 %) are 2,048 or 4,096. In a sample of 1,590 of 117's maps under `data/base/graphics`, about a third have a side
+  of 2,048 or more. The sampled 2070 files average 0.35 MiB (mostly DXT) against 3.2 MiB for 117's (BC7). As BC7
+  they are about 0.5 MiB.
+- So 2070's textures use a small part of the budget even at Texture 0, where a 1024 map shows as 256. The 117 maps
+  of a mixed session decide how full the budget is, and the 2070 ones add little to it **[inf]**.
+
+**What it means for the island editor.** `max_texture` (`render.quality.TEXTURE`) caps the side of a map at 512, 1024
+and as stored for Texture 0, 1 and 2 **[ours]**. The direction is the game's: Texture 2 is the best. The game cuts
+by levels where we cut by an absolute side:
+
+| Map side | Texture 1: game / ours | Texture 0: game / ours |
+|---|---|---|
+| 4096 | 2048 / 1024 | 1024 / 512 |
+| 2048 | 1024 / 1024 | 512 / 512 |
+| 1024 | 512 / 1024 | 256 / 512 |
+| 512 | 256 / 512 | 128 / 512 |
+
+Our caps cut the largest maps deeper than the game and the small ones less. A rule by levels (0, 1 and 2 dropped,
+`gamemaps.smaller` with a level count) would show what the game shows at the same step. It could keep the absolute side
+as a second limit for small cards **[I]**. This was not built; the idea is in `../editor-ideas.md`.
+
+**To see in the game** (not seen yet):
+
+- At Texture 2, 1 and 0, the same near building shows its maps at full, half and quarter size.
+- After a change of the Texture level with a mod's own textures on screen, `log/` says "Missing image infos" for
+  them or does not.
+- The card's dedicated memory use on a large island differs between the three levels by about the budget table.
+
+Note: written on 2026-11-27 from the game's code (build of 2026-11-12, update 3.0.1), its data files, and the author's
+logs. Nothing here was run in the game.
 
 ### What the views cannot reproduce
 
@@ -126,7 +219,7 @@ game's values where the view has the feature.
 | `Lighting` | 0 to 3 | SSAO, clouds, haze and eye adaptation from 1; SSR from 2 | SSAO and SSR as the graphics sets [inf]; the rest [ours] |
 | `Shadow` | 0 to 4 | cascades 2, 3, 4, 4, 4; the atlas of four cascades 2048, 2048, 2048, 4096, 4096 | [ours] |
 | `Terrain` | 0 to 2 | tessellated from 1; the bake 128, 256, 256 texels a node | [ours]: the game tessellates at every level |
-| `Texture` | 0 to 2 | the largest map side 512, 1024, as stored | [ours] |
+| `Texture` | 0 to 2 | the largest map side 512, 1024, as stored | [ours]: the game drops 2, 1 and 0 levels instead ("How the Texture level works") |
 | `Object` | 0 to 4 | `LODBias` and `MinimumObjectSizeInPixels` of that `QualityLevel` record; particles 8,000 to 40,000; cloth 8 to 64 | the record's values [game]; the record by `Object` [I]; the budgets [ours] |
 | `ViewDistance` | 0 to 4 | `level`: that record's distances (the clusters' start, 1800's `LODDistances`); the objects' draw distance 900, 1600, 3000, 6000 m and none | the distances [game]; the record by `ViewDistance` [I]; the draw distance [ours]: the game's `ObjectViewDistance` is for its own camera, which never zooms out over a whole island |
 | the render scale | 100 to 50 % | of the view's pixels the scene is drawn at | [ours]: 100 % in every preset, as the game keeps its resolution |
@@ -201,8 +294,8 @@ after it (the pixels of those already up were let go).
 
 ## What 1800's path needs (the viewer's forward pass)
 
-This is what 1800's path needs in `viewer/forwardpass.py`. The end of this section says how much of it is built. The
-viewer's menu is described in `viewer.md` "Rendering quality".
+1800's path needs the following in `viewer/forwardpass.py`. The end of this section says how much of it is built.
+`viewer.md` "Rendering quality" describes the viewer's menu.
 
 1. `q = quality.resolve("anno1800", settings.quality.get("anno1800"), text)` with `text` the install's
    `data/config/engine/enginesettings/default.xml` (read once in the background); `q.preset` for the menu.

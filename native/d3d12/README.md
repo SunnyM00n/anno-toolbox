@@ -1,10 +1,11 @@
 # The render module (`_nativegpu`)
 
-A small C++ extension that gives the island view's game look Direct3D 12 as the game itself uses it: the game's
-shipped compiled shaders (DXIL) bound as they are, with root signatures built from their own bindings. It is
-[NVRHI](https://github.com/NVIDIA-RTX/NVRHI) underneath and a narrow [nanobind](https://github.com/wjakob/nanobind)
-interface on top. Python keeps the scene logic (what to draw, the constants, the phases); the module makes the
-resources and records the commands. The design and the steps: `docs/rendering/native-backend.md`.
+This small C++ extension gives the island view's game look Direct3D 12 as the game itself uses it: the game's
+shipped compiled shaders (DXIL) are bound as they are, with root signatures built from their own bindings. It sits on
+[NVRHI](https://github.com/NVIDIA-RTX/NVRHI) and offers a narrow [nanobind](https://github.com/wjakob/nanobind)
+interface to Python. Python keeps the scene logic (what to draw, the constants, the phases); the module makes the
+resources and records the commands. The design and the steps are in
+`docs/rendering/native-backend.md`.
 
 The Toolbox works without it: without the module, or on a machine without Direct3D 12, the island view draws its own
 look. The installer carries the module; a source checkout builds it with `scripts/build_native.py`.
@@ -22,7 +23,7 @@ look. The installer carries the module; a source checkout builds it with `script
 | `src/module.cpp` | the Python interface |
 | `tests/layer_test.cpp` | checks that need no GPU: the names, and on the software rasteriser the resources, the patched descriptors and a clear read back |
 | `deps.json` | the pinned sources and the module's version |
-| `THIRD-PARTY.md` | the licences of NVRHI, the DirectX headers and nanobind |
+| `THIRD-PARTY.md` | the licenses of NVRHI, the DirectX headers and nanobind |
 
 `src/device.cpp` makes the device here (a device of its own, or Windows' software rasteriser for the tests), or takes it
 over from QRhi.

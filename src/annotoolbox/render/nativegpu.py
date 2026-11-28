@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from ..infra import buildcache
-from ..sources.overlay import cache_base
+from ..infra.buildcache import cache_base
 from . import nativelayout
 
 MODULE = "_nativegpu"

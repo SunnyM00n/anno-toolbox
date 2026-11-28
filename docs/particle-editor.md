@@ -33,8 +33,8 @@ Note: the counts and the byte-for-byte test were run on 2026-11-14 against the i
 ### 117, 1800 and 2205: the baked effect (`.rdp`)
 
 The format is described in `engine-particles.md` "Particles": `<Tag>value</>` lines, nested
-blocks closed by `</>`, and `CDATA[<u32 length><bytes>]` blobs. The engine never simulates. It replays a first and last frame and a material per particle, and a position,
-rotation, scale and colour per tick. The three games write the
+blocks closed by `</>`, and `CDATA[<u32 length><bytes>]` blobs. The engine never simulates. It replays a first and
+last frame and a material per particle, and a position, rotation, scale and colour per tick. The three games write the
 same tags. 2205 leaves out `DoSort` and `Invincible` in some files, and 117 adds the most.
 
 The 2205 file `data/graphics/particles/electricity/electricity_01.rdp` is empty (0 bytes). The app opens it as empty and
@@ -134,10 +134,10 @@ values as `<Name>value</Name>` lines (the reader is `models.particles2070`; the 
 | `Model`, `TexOffset` | a mesh emitter's `.rdm`; its texture's random offset |
 | `RenderTarget`, `LReceiver`, `LEmitter`, `Reflection` / `Reflect`, `Refract`, `Shadow`, `Heat`, `Glow` | the draw's targets and switches (the names; no reader here interprets them) |
 
-Note on `Blending`: 1404's numbers are taken to mean the same as 2070's for 0 and 1 (not checked). For this, the viewer's effect reader
-(`models.particles2070.parse_efc`) reads `Blending` where an emitter has no `Technique`. So 1404's additive emitters are
-drawn additive. Its 2 and 3 (15 emitters) are not known and are drawn as
-alpha blend.
+Note on `Blending`: I take 1404's numbers to mean the same as 2070's for 0 and 1 (not checked). For this, the viewer's effect reader
+(`models.particles2070.parse_efc`) reads `Blending` where an emitter has
+no `Technique`, and 1404's additive emitters draw additive. Its 2 and 3 (15 emitters) are not known, and the viewer
+draws them as alpha blend.
 
 **The curves.** A curve `X` is five tags and its knots:
 
@@ -246,7 +246,7 @@ Note: the table's kinds were added on 2026-11-14.
     at it: a ModOps patch in 117 and 1800, the whole config in the other games
   - a new file at a path of your own
 
-  A file that does not read back byte for byte, and the empty 2205 file, are shown and not saved. The effect at its
+  The app shows a file that does not read back byte for byte, and the empty 2205 file, but does not save them. The effect at its
   own path is not saved while it is the game's own file (a copy that changes nothing would only hide what other mods
   change in it). A saved effect opens again with its edits, and the preview shows them (not the game's file the edits
   started from).
@@ -259,7 +259,7 @@ model config that places it (`viewer.effectlink`). It opens one of three things,
 - else the only effect of the open model
 - else the effect file itself
 
-The entry is shown when the suite provides the Particles app. File > Open from a model does the same inside the app.
+The entry shows when the suite provides the Particles app. File > Open from a model does the same inside the app.
 
 ### New emitters
 
@@ -272,7 +272,7 @@ There are three ways to add an emitter, each one undo step:
   game. The files do not say what a blank emitter holds, so a game's own emitter is the template. The game's `.efc`
   files are read once in the background (about a second), and only kinds of the file's own syntax are offered.
 
-The copy is made to start with the effect, at its origin:
+The copy starts with the effect, at its origin:
 
 - In 2070 and 1404, `Delay` and `OffsetX/Y/Z` are 0.
 - In 1701, `StartDelay` is 0 and `Position` is 0 0 0.

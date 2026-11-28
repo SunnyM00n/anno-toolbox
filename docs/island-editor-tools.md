@@ -338,8 +338,8 @@ the UI editor's changed files each lie in an archive of their own. The index in 
 pointed at every archive of ours that is installed. Installing or taking out one of them recomposes it from the kept
 copy, so the two compose in any order (`tests/othergames/test_delivery2205.py`).
 
-The island editor's mod folders (the 117 and 1800 installs, a port's mod, `island port --out`) are written beside their
-place and swapped in (`modloader/modswap.py`, `place_folder` and `staged`). A copy that fails leaves the installed mod
+The island editor writes its mod folders (the 117 and 1800 installs, a port's mod, `island port --out`) beside their
+place and swaps them in (`modloader/modswap.py`, `place_folder` and `staged`). A copy that fails leaves the installed mod
 as it was. The old copy goes to the recycle bin, and the mod id is one folder name (never `..`). A folder that holds
 anything but this mod (another mod's `modinfo.json`, files without one) is never replaced.
 

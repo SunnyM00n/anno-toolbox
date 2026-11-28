@@ -169,7 +169,7 @@ A page that has it and also asks in its own `closeEvent` should ask only when it
 `annotoolbox.suite.widgets.may_close(page)` does that: it is True when the Toolbox already got the page's yes,
 and calls `page.can_close()` otherwise (when the page closes on its own, or inside the Toolbox's windows of its own).
 
-The Toolbox's own windows of its own (Project, the link palette) take part in the same way.
+The Toolbox's separate windows (Project, the link palette) take part in the same way.
 The Project window asks when an import or a build is running.
 An import that is stopped by closing keeps its work, and the next start offers to resume it.
 

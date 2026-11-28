@@ -157,7 +157,7 @@ def _unlock(handle) -> None:
 
 
 def slot_folder() -> Path:
-    from ..sources.overlay import cache_base
+    from ..infra.buildcache import cache_base
 
     return cache_base() / "gpu-slots"
 

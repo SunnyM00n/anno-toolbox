@@ -1,7 +1,7 @@
 # The asset viewer: a user's guide
 
 The suite's **Viewer** shows the files of any locally installed Anno game (Anno 117, 1800, 2205, 2070, 1404 and 1701)
-in the same manner that the game reads them. It reads the game's archives in the game's own order, with a mod folder
+the way the game reads them. It reads the game's archives in the game's own order, with a mod folder
 over them, and shows each file in the view that its kind needs. A model opens in 3D with the parts of its config
 beside it.
 
@@ -18,7 +18,7 @@ pip install -e ".[gui]"                        # the windows (the light install 
 python -m annotoolbox --app viewer        # the suite's window, on the Viewer (Ctrl+4)
 ```
 
-The game folders are the suite's. They are set once in the island editor, under File > Settings.
+The game folders belong to the suite. You set them once in the island editor, under File > Settings.
 
 - **File > Open game** picks a game. The first opening of Anno 117 indexes its archives (a few seconds). The others
   open at once.
@@ -263,8 +263,8 @@ the device of our looks.
 backend there unless the island view draws on Direct3D too (`island-editor.md`, "The renderer"). The first start on a
 QRhi backend bakes each of our shaders once (a few seconds), then reads it from the build cache.
 
-Where the view spends its time per look, how long a model takes to open and what could make both faster is measured
-in `rendering/viewer-performance.md`.
+`rendering/viewer-performance.md` measures where the view spends its time per
+look, how long a model takes to open and what could make both faster.
 
 Note: the switches were once built with a bare menu callback, which did not report their new state, so they could only
 be turned off. They are checkable entries now.
@@ -293,7 +293,7 @@ and what stands in: `rendering/frame-117-viewer.md`.
 sky, the config's point and spot lights, its model water and cloth and its default post sequence (bloom, filmic curve,
 mood colour). Each is a switch of View > Rendering (`rendering/shader-compile.md` section 10).
 
-Both passes, and 2205's, are one base (`viewer/ownpass.py`, `COwnPass`). The base holds these parts:
+Both passes and 2205's share one base (`viewer/ownpass.py`, `COwnPass`). The base holds these parts:
 
 - the reasons a pass cannot draw,
 - the install's source, read once,
@@ -308,9 +308,10 @@ Both passes, and 2205's, are one base (`viewer/ownpass.py`, `COwnPass`). The bas
 one for the sky's compile). The old engines' passes share the caster that may fail (`fxcpass.optional_pass`) and the
 compiler build of the game's record (`fxcpass.old_compiler`).
 
-2070's deferred shading that does not compile is said once on the message line and hands every group to our look
-(`CFxcPass.m_shading_broken`; `COwnPass.m_broken` is a failed frame's reason). Each game's title, backend and compiler come
-from `render/nativelook.GAMES` (whose `pass_class` names the pass `gamepass.make_pass` builds).
+When 2070's deferred shading does not compile, the message line says so once and every group goes to our look
+(`CFxcPass.m_shading_broken`; `COwnPass.m_broken` is a failed frame's reason).
+`render/nativelook.GAMES` holds each game's title, backend and compiler (its `pass_class` names the pass
+`gamepass.make_pass` builds).
 
 **Anno 2205's own shaders** (Direct3D 11, FXC) draw these:
 
@@ -479,7 +480,8 @@ A texture is a DDS (BC1 to BC5, BC7, BC6H, the uncompressed and float layouts, c
   - Double-click a row (or Play) plays its file. For a `.sp` it plays the MP3 beside it.
   - The Sound app edits the database and replaces clips.
 - **A clip** (`.wem`, `.wav`, `.mp3`, `.ogg`) shows its format, channels, rate and length, and Play.
-- Wwise Vorbis clips need the codebook file of the ww2ogg tool (`packed_codebooks_aoTuV_603.bin`). The installed program ships it in its tools folder; a checkout puts it in `tools/` (`tools/README.md`).
+- Wwise Vorbis clips need the codebook file of the ww2ogg tool (`packed_codebooks_aoTuV_603.bin`). The installed program ships it in its tools folder, and a checkout puts it in
+  `tools/` (`tools/README.md`).
   PCM and ADPCM clips and the older games' audio files play without it.
 
 ## Data files

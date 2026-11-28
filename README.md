@@ -109,7 +109,7 @@ pip install -e ".[dev,gui]" && python -m pytest -q      # with the window tests
 
 The tests build small synthetic islands, so they need no installed game.
 
-## Licence
+## License
 
 The code is under the MIT License, see [`LICENSE`](LICENSE). Ubisoft and its affiliates may also use the code without
 any attribution or other condition ([`LICENSE-UBISOFT.md`](LICENSE-UBISOFT.md)). Contributions are accepted under

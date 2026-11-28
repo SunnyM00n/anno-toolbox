@@ -15,14 +15,60 @@ import re
 import xml.etree.ElementTree as ET
 from collections.abc import Iterable
 
-from ..mod.modxml import close_tags
-
 DOCUMENT = "#document"  # the tag of the node above the root element(s)
 GUID_PATH = "Values/Standard/GUID"
 LAZY = "__lazy__"
 PLAIN_PATH = re.compile(r"[A-Za-z_][\w\-]*(?:/[A-Za-z_][\w\-]*)*\Z")  # a key of element names only
 MAX_KEYED = 2000  # parents with keyed lookups kept at once
 BOM = "﻿".encode()
+TOKEN = re.compile(r"<[^>]*>")  # a tag, a comment or a declaration
+SHORT_CLOSE = "</>"  # Anno's end tag without a name
+
+
+def close_tags(text: str) -> str:
+    """Anno's ``</>`` shorthand -> ``</Name>``, so an XML parser takes the fragment."""
+    out: list[str] = []
+    stack: list[str] = []
+    position = 0
+    for match in TOKEN.finditer(text):
+        out.append(text[position : match.start()])
+        position = match.end()
+        token = match.group(0)
+        if token.startswith(("<!--", "<?", "<![")):
+            out.append(token)
+        elif token.startswith("</"):
+            name = token[2:-1].strip()
+            top = stack.pop() if stack else ""
+            out.append(f"</{name or top}>")
+        elif token.endswith("/>"):
+            out.append(token)
+        else:
+            stack.append(token[1:-1].split()[0])
+            out.append(token)
+    out.append(text[position:])
+    return "".join(out)
+
+
+def has_short_close(data: bytes | str) -> bool:
+    """Whether a file closes an element with the shorthand ``</>``: the loader cannot patch such a file below its
+    root (engine-modloader "What a mod can change", 2026-11-27)."""
+    return (SHORT_CLOSE if isinstance(data, str) else SHORT_CLOSE.encode()) in data
+
+
+def cut_at_short_close(text: str) -> str | None:
+    """The part of ``text`` the loader's parser keeps when it patches the file: every element up to the first ``</>``,
+    with the text read so far, each closed where the file stops. None when the file has no ``</>``."""
+    stack: list[str] = []
+    for match in TOKEN.finditer(text):
+        token = match.group(0)
+        if token.startswith("</"):
+            if not token[2:-1].strip():
+                return text[: match.start()] + "".join(f"</{name}>" for name in reversed(stack))
+            if stack:
+                stack.pop()
+        elif not token.startswith(("<!--", "<?", "<![")) and not token.endswith("/>"):
+            stack.append(token[1:-1].split()[0])
+    return None
 
 
 def parse_roots(data: bytes | str) -> list[ET.Element]:
@@ -68,6 +114,7 @@ class CPatchDoc:
         self._m_std_key: dict[ET.Element, str] = {}
         self._scan_std(self.m_top)
         self.m_materialized = 0
+        self.m_is_cut = False  # read only up to the first ``</>`` (``cut_at_short_close``), as the loader's patch base
         for assets in self.m_top.iter("Assets"):
             for asset in assets:
                 self._index(asset)
@@ -95,6 +142,17 @@ class CPatchDoc:
         document = cls(roots, data, lazy)
         for element, guid in known.items():
             document._index_as(element, guid)
+        return document
+
+    @classmethod
+    def load_base(cls, data: bytes, assets: Iterable[tuple[int, int, int | str]] | None = None) -> CPatchDoc:
+        """A game file as the loader reads it to patch: like ``load``, but a file with ``</>`` only up to the first one
+        (``m_is_cut``; its assets' byte ranges no longer hold)."""
+        cut = cut_at_short_close(data.decode("utf-8", errors="replace").lstrip("﻿")) if has_short_close(data) else None
+        if cut is None:
+            return cls.load(data, assets)
+        document = cls.load(cut.encode())
+        document.m_is_cut = True
         return document
 
     @classmethod

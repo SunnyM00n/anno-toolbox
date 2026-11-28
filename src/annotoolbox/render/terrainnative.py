@@ -138,19 +138,25 @@ class CBridge:
         self.m_held: dict[tuple, list] = {}
         self.m_frame = 0
         self.m_is_used = False  # a wrap was asked for since the last ``end_frame``
+        # a resource's view while a wrap in ``m_held`` holds the resource, so its address stays its own: asking Qt each
+        # time cost 270 calls a turning frame (performance.md 6.10)
+        self.m_views: dict[tuple[int, int], tuple[str, str]] = {}  # (resource, QRhi texture) -> (format, kind)
         self.m_reads: dict[int, int] = {}  # this pass's QRhi resources read -> their state now
         self.m_writes: dict[int, int] = {}  # and written (``target``; its user clears them with ``reads``)
 
     def texture(self, qrhi_resource):
         """(wrapped texture, its resource) of a QRhi texture, read in this pass."""
         qrhi_texture = qrhi_object(qrhi_resource)
-        resource, state = self.m_module.qrhi_texture(int(shiboken6.getCppPointer(qrhi_texture)[0]))
+        pointer = int(shiboken6.getCppPointer(qrhi_texture)[0])
+        resource, state = self.m_module.qrhi_texture(pointer)
         self.m_reads[resource] = state
-        native_format, kind = _texture_view(qrhi_texture)
-        key = ("texture", resource, native_format, kind)
+        view = self.m_views.get((resource, pointer))
+        if view is None:
+            view = self.m_views[(resource, pointer)] = _texture_view(qrhi_texture)
+        key = ("texture", resource, *view)
         held = self.m_held.get(key)
         if held is None:
-            held = self.m_held[key] = [self.m_device.wrap_texture(resource, native_format, kind, ""), 0]
+            held = self.m_held[key] = [self.m_device.wrap_texture(resource, *view, ""), 0]
         held[1], self.m_is_used = self.m_frame, True
         return held[0], resource
 
@@ -216,12 +222,15 @@ class CBridge:
         ]
         for wrapped in gone:
             wrapped.release()
+        if gone:  # a resource no wrap holds any more may be freed and its address handed on
+            held = {key[1] for key in self.m_held if key[0] == "texture"}
+            self.m_views = {key: view for key, view in self.m_views.items() if key[0] in held}
         return gone
 
     def release(self) -> None:
         for wrapped, _last in self.m_held.values():
             wrapped.release()
-        self.m_held = {}
+        self.m_held, self.m_views = {}, {}
 
 
 @dataclass

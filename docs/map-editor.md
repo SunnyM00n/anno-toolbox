@@ -28,7 +28,7 @@ Nothing of their code or pictures is used here.
 | | TAMPER (Taludas Anno 117 Map Template Editor) | Community Map Editor (anno-mods `AnnoMapEditor`) |
 |---|---|---|
 | Game | Anno 117 (Latium and Albion; the DLC's enlarged Latium; the Aegyptus map) | Anno 1800 (117 announced as under way) |
-| Licence | MIT | MIT (Jakob Harder, 2022) |
+| License | MIT | MIT (Jakob Harder, 2022) |
 | Opens | templates extracted from the game's archives (RdaConsole), `.a7tinfo` through FileDBReader, its own XML | templates from the game's archives (found automatically), `.a7tinfo`, FileDBReader's XML |
 | Edits | new maps (region, difficulty, size in 64-tile steps up to 8192, border distance, offset), the playable area (and the enlarged map's initial one), random slots by size and type from a palette, fixed islands picked from `assets.xml` with `MapFilePath`, `IslandLabel`, `Rotation90`, type and `FertilityGuids`, ship spawns; drag, arrow keys, multi-select, group rotation, mirror copies, undo | move, add, remove islands; change a pool island's type; mine slots and fertilities; undo (not for size changes) |
 | Size | grows existing maps only, on the north and east edges | resize on the roadmap |
@@ -183,7 +183,7 @@ Start it with `python -m annotoolbox --app maps`, or press the **Maps** button o
 - **File > Open game** lists the games of the settings.
   The left list holds the game's maps (117 and 1800 templates, the older games' worlds and random-map templates, 2205's sessions), with a filter.
   A map opens off the window's thread, and its islands' grids and pictures are read there too.
-  An island that is added or swapped is read there before it is shown.
+  An island you add or swap is read there before it is shown.
   Growing, keeping and writing run off the window's thread as well.
   A 2205 session is handed to the Islands app when it runs beside this one.
 - **The view, from above**, shows:
@@ -194,7 +194,7 @@ Start it with `python -m annotoolbox --app maps`, or press the **Maps** button o
   - start positions as rings
 
   The wheel zooms, the right button pans, and Home or "Fit the map" fits the map.
-  The view is fitted when a map opens and on a resize until the user zooms or pans; after that a resize keeps the zoom and the pan.
+  The view fits the map when it opens and on every resize, until you zoom or pan; after that a resize keeps the zoom and the pan.
   North is up: x grows to the right (east) and z upwards (north), in the same way TAMPER shows the 117 maps (the origin is in the south-west corner).
   A quarter turn (`Rotation90` 1) turns an island counter-clockwise seen from above, as the game does ([below](#what-the-vanilla-data-settles)).
 - **Select** with a click.
@@ -374,13 +374,14 @@ every other app's work. **File > Write as a mod folder...** writes a stand-alone
   A new map made from an enlarged template takes the enlarged map's horizon islands as its own.
 - **The older games**: the world file or random-map template at its own path.
 
-An unchanged template writes back byte for byte (the installed-game test checks every template of 117 and 1800).
+A template you did not change writes back byte for byte (the installed-game test checks every template of 117 and 1800).
 
 ## Growing a map on any side
 
 **Map > Grow the map...** takes four numbers of tiles (west, south, east and north), each a multiple of 64 (the `.a7te`'s chunk).
 Growing west or south moves every absolute position by that amount.
-The reason for this feature: community maps cut the margins to fit more islands, because growing south or west breaks quests, the origin being the south-west corner.
+Community maps cut the margins to fit more islands, because growing south or west breaks quests (the origin is the south-west corner).
+This feature removes that limit.
 The Maps app moves every reference it knows consistently.
 It lists each one it moved and each one it cannot move, so nothing breaks silently.
 This is for new games only: a savegame keeps its own frame.
@@ -411,8 +412,8 @@ What it changes, by file:
   - the enlarged map's `EnlargementOffset` and `IslandShift` (kept; their meaning past 0 is not known)
   - any part of the session file the scan does not know
 
-The report is shown in the window.
-It is kept in the project as `map-edits/reports/<name>.grow.json` and written beside a mod folder as `<mod id>.grow.json`, never inside the mod.
+The window shows the report.
+The project keeps it as `map-edits/reports/<name>.grow.json` and written beside a mod folder as `<mod id>.grow.json`, never inside the mod.
 It lists every reference: the file, the place, `moved` with the old and new value or `kept` with the reason.
 
 ## Where 117 and 1800 keep absolute session positions
@@ -512,7 +513,7 @@ A slot or a start position mirrors exactly.
 A fixed island cannot be mirrored by the game (it only turns its grid), so its copy is turned two quarter turns, which keeps the side that faced the line facing it.
 Positions snap to 8 tiles.
 An odd margin (20 against 28) shifts a copy by up to 4 tiles.
-The copies are selected after, so a check names any that overlap.
+The copies stay selected afterwards, and a check names any that overlap.
 
 ## Mine slots and fertilities
 
@@ -538,8 +539,8 @@ Each is listed with its value.
 For 117 there is also one row per area (index, set GUID, fertility GUIDs).
 **The area's set...** and **Add a fertility...** pick one of the game's `FertilitySet` or `Fertility` assets by name for the selected area.
 The panel's `FertilityGuids` field has the same picker (`...`).
-The element's maps are rewritten from the dialog, and an element the dialog did not touch keeps its bytes.
-Whether 117's generator keeps values a template sets, instead of dealing its own, is to try in the game.
+The dialog rewrites the element's maps, and an element it did not touch keeps its bytes.
+Only the game can show whether 117's generator keeps the values a template sets instead of dealing its own.
 
 ## Island complexes
 

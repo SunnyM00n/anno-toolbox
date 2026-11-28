@@ -57,6 +57,13 @@ def test_sums_file_is_written_and_read_back(tmp_path):
     assert bundle.verify_sums(tmp_path, sums.read_text(encoding="utf-8")) == []
 
 
+def test_the_linux_sums_carry_the_earlier_releases_packages(tmp_path):
+    (tmp_path / "a.bin").write_bytes(b"1")
+    old = f"{'a' * 64} *AnnoToolbox-0.3.1-linux-delta.nupkg\n"
+    sums = linux.write_sums(tmp_path, [tmp_path / "a.bin"], [old])
+    assert old in sums.read_text(encoding="utf-8")
+
+
 def test_add_files_writes_icon_template_and_script(tmp_path):
     pytest.importorskip("PIL")
     linux.add_files(tmp_path)

@@ -86,6 +86,19 @@ def package_render() -> Path:
     return found[0]
 
 
+def compiler_gone(out: Path) -> bool:
+    """Whether the build folder's CMake cache names a compiler that is no longer there: a Visual Studio update replaces
+    the MSVC version folder, and CMake then refuses to configure until the folder is configured afresh."""
+    try:
+        cache = (out / "CMakeCache.txt").read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return False
+    for line in cache.splitlines():
+        if line.startswith("CMAKE_CXX_COMPILER:"):
+            return not Path(line.partition("=")[2]).is_file()
+    return False
+
+
 def build(is_test: bool = False, is_fresh: bool = False, destination: Path | None = None) -> Path:
     """Fetch the sources, configure and compile the native module, and put it at ``destination`` (its path is returned)."""
     if sys.platform != "win32":
@@ -95,7 +108,7 @@ def build(is_test: bool = False, is_fresh: bool = False, destination: Path | Non
     nvrhi = fetch("nvrhi", spec["sources"]["nvrhi"], sources)
     headers = fetch("directx-headers", spec["sources"]["directx-headers"], sources)
     out = BUILD / f"cp{sys.version_info.major}{sys.version_info.minor}"
-    if is_fresh and out.exists():
+    if (is_fresh or compiler_gone(out)) and out.exists():
         shutil.rmtree(out)
     env = msvc_env()
     configure = ["cmake", "-S", str(NATIVE), "-B", str(out), "-G", "Ninja", "-DCMAKE_BUILD_TYPE=Release",

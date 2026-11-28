@@ -268,12 +268,20 @@ def run_window(argv: list[str]) -> int:
         start_log()
     from . import splash
 
+    updated = ""
     if not args.smoke:
         from . import installevents
 
         # before the heavy imports below: the person sees the program start at once
-        splash.show(installevents.take_updated())
+        updated = installevents.take_updated()
+        splash.show(updated)
     try:
+        if updated:  # only a start after an update (never a smoke start) looks further
+            from . import updaterun
+
+            # an update over several releases may be one step short: go on before any main window opens
+            if updaterun.continue_after_update(updated):
+                return 0
         return start_window(args)
     finally:
         splash.close()  # it closes itself when the first window shows; this is the error and early-exit way

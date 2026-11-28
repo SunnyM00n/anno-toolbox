@@ -9,8 +9,11 @@ from __future__ import annotations
 import dataclasses
 import hashlib
 import importlib.metadata
+import json
 import re
 import shutil
+import urllib.parse
+import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -28,9 +31,9 @@ LICENSE_FILES = ("LICENSE", "LICENSE-UBISOFT.md")
 CODEBOOKS = (
     "packed_codebooks_aoTuV_603.bin"  # ww2ogg's Vorbis codebooks: Wwise Vorbis sounds need them (tools/README.md)
 )
-CODEBOOKS_NOTICE = "ww2ogg-COPYING.txt"  # their licence, written beside them: a binary copy must carry the notice
-CODEBOOKS_LICENCE = """The file packed_codebooks_aoTuV_603.bin comes from the ww2ogg project (https://github.com/hcs64/ww2ogg),
-whose licence is:
+CODEBOOKS_NOTICE = "ww2ogg-COPYING.txt"  # their license, written beside them: a binary copy must carry the notice
+CODEBOOKS_LICENSE = """The file packed_codebooks_aoTuV_603.bin comes from the ww2ogg project (https://github.com/hcs64/ww2ogg),
+whose license is:
 
 Copyright (c) 2002, Xiph.org Foundation
 Copyright (c) 2009-2016, Adam Gashlin
@@ -62,7 +65,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 """
-# What the bundle's libraries are, by distribution name; the version and licence line are read from the build's
+# What the bundle's libraries are, by distribution name; the version and license line are read from the build's
 # environment (``third_party``). Python, Qt, the boot loader and texconv are not distributions.
 THIRD_PARTY = (
     "PySide6",
@@ -80,14 +83,14 @@ WINDOWS_ONLY = ("texconv", "NVRHI", "DirectX-Headers", "nanobind")  # of THIRD_P
 THIRD_PARTY_FIXED = (
     ("Python", "PSF-2.0", "the interpreter and its standard library"),
     ("Qt", "LGPL-3.0", "the Qt libraries are separate files in _internal/PySide6 and can be replaced"),
-    ("PyInstaller", "GPL-2.0-with-exception", "the boot loader; the exception allows bundled programs of any licence"),
+    ("PyInstaller", "GPL-2.0-with-exception", "the boot loader; the exception allows bundled programs of any license"),
     ("texconv", "MIT", "Microsoft DirectXTex, in tools/"),
     (
         "ww2ogg codebooks",
         "BSD-3-Clause",
         "packed_codebooks_aoTuV_603.bin in tools/, with its notice ww2ogg-COPYING.txt",
     ),
-    # the game look's compiled module (native/d3d12/THIRD-PARTY.md: the commits and the licence texts)
+    # the game look's compiled module (native/d3d12/THIRD-PARTY.md: the commits and the license texts)
     ("NVRHI", "MIT", "NVIDIA's rendering layer, built into the render module _nativegpu.pyd"),
     ("DirectX-Headers", "MIT", "Microsoft's Direct3D 12 headers, built into _nativegpu.pyd"),
     ("nanobind", "BSD-3-Clause", "the module's Python binding, built into _nativegpu.pyd"),
@@ -201,19 +204,19 @@ def find_codebooks(tree: Path, environ: dict[str, str]) -> Path | None:
 
 
 def third_party(names=THIRD_PARTY) -> list[tuple[str, str, str]]:
-    """``(name, version, licence)`` of the libraries found in this Python environment."""
+    """``(name, version, license)`` of the libraries found in this Python environment."""
     out = []
     for name in names:
         try:
             metadata = importlib.metadata.metadata(name)
         except importlib.metadata.PackageNotFoundError:
             continue
-        licence = (
+        license_text = (
             metadata.get("License-Expression")
             or (metadata.get("License") or "").splitlines()[:1]
             or ["see its package"]
         )
-        out.append((name, metadata["Version"], licence if isinstance(licence, str) else licence[0]))
+        out.append((name, metadata["Version"], license_text if isinstance(license_text, str) else license_text[0]))
     return out
 
 
@@ -221,13 +224,13 @@ def third_party_text(found: list[tuple[str, str, str]], windows: bool = True) ->
     """THIRD-PARTY.txt: what the program folder carries besides this project's code (the Linux folder has no texconv
     and no Direct3D 12 module)."""
     lines = ["Third-party software in this folder", ""]
-    lines += [f"{name} {version} - {licence}" for name, version, licence in found]
+    lines += [f"{name} {version} - {license_text}" for name, version, license_text in found]
     lines += [
-        f"{fixed_name} - {fixed_licence} ({note})"
-        for fixed_name, fixed_licence, note in THIRD_PARTY_FIXED
+        f"{fixed_name} - {fixed_license} ({note})"
+        for fixed_name, fixed_license, note in THIRD_PARTY_FIXED
         if windows or fixed_name not in WINDOWS_ONLY
     ]
-    lines += ["", "Each project's licence text is in its folder under _internal/ where it ships one."]
+    lines += ["", "Each project's license text is in its folder under _internal/ where it ships one."]
     return "\n".join(lines) + "\n"
 
 
@@ -252,15 +255,104 @@ def sums_text(root: Path, rel_paths: list[str]) -> str:
     return "".join(f"{sha256_file(root / rel)} *{rel}\n" for rel in sorted(rel_paths))
 
 
-def verify_sums(root: Path, text: str) -> list[str]:
-    """What is wrong with ``root`` against a SHA256SUMS text: a line that is malformed, a file missing or changed."""
+def verify_sums(root: Path, text: str, carried: frozenset[str] = frozenset()) -> list[str]:
+    """What is wrong with ``root`` against a SHA256SUMS text: a line that is malformed, a file missing or changed.
+    A file in ``carried`` (an earlier release's package) may be absent from ``root``; when it is there, it is checked."""
     problems = []
     for line in text.splitlines():
         found = re.fullmatch(r"([0-9a-f]{64}) [ *](.+)", line)
         if not found:
             problems.append(f"malformed line: {line!r}")
         elif not (root / found.group(2)).is_file():
-            problems.append(f"{found.group(2)}: missing")
+            if found.group(2) not in carried:
+                problems.append(f"{found.group(2)}: missing")
         elif sha256_file(root / found.group(2)) != found.group(1):
             problems.append(f"{found.group(2)}: hash differs")
     return problems or ([] if text.strip() else ["empty SHA256SUMS"])
+
+
+# The earlier releases' packages (docs/installer.md "What SHA256SUMS lists")
+
+API = "https://api.github.com"
+_NUPKG_LINE = re.compile(r"([0-9a-f]{64}) [ *]([^/\\\s]+\.nupkg)")
+
+
+def http_get(url: str, token: str = "") -> bytes:
+    """One GET, ``SystemExit`` when it fails: a release that cannot list its delta chain must not ship."""
+    headers = {"User-Agent": "anno-toolbox-build", "Accept": "application/vnd.github+json"}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=60) as answer:
+            return answer.read()
+    except OSError as exc:
+        raise SystemExit(f"cannot read the earlier releases' checksums ({url}): {exc}") from exc
+
+
+def repo_name(repo_url: str) -> str:
+    """``https://github.com/owner/name`` -> ``owner/name``."""
+    return "/".join(urllib.parse.urlparse(repo_url).path.strip("/").split("/")[:2])
+
+
+def earlier_sums(repo_url: str, sums_name: str, token: str = "", get=http_get) -> list[str]:
+    """The text of ``sums_name`` of every published earlier release (newest first); a release without that file (the
+    ones from before it existed, or a release of the other system) is skipped. ``get(url, token)`` is the network."""
+    repo, texts, page = repo_name(repo_url), [], 1
+    while True:
+        url = f"{API}/repos/{repo}/releases?per_page=100&page={page}"
+        releases = read_releases(get(url, token), url)
+        for release in releases:
+            if release.get("draft"):
+                continue
+            for asset in release.get("assets", []):
+                if asset.get("name") == sums_name:
+                    texts.append(get(asset["browser_download_url"], "").decode("utf-8", "replace"))
+        if len(releases) < 100:
+            return texts
+        page += 1
+
+
+def read_releases(raw: bytes, url: str) -> list[dict]:
+    """A page of the releases listing; ``SystemExit`` when it is not a list of releases with their assets' links."""
+    try:
+        releases = json.loads(raw)
+    except ValueError as exc:
+        raise SystemExit(f"the releases listing {url} is not JSON: {exc}") from exc
+    if not (isinstance(releases, list) and all(_is_release(release) for release in releases)):
+        raise SystemExit(f"the releases listing {url} is not a list of releases")
+    return releases
+
+
+def _is_release(release) -> bool:
+    """Whether a listing's entry is a release whose assets each carry their download link."""
+    assets = release.get("assets", []) if isinstance(release, dict) else None
+    return isinstance(assets, list) and all(
+        isinstance(asset, dict) and isinstance(asset.get("browser_download_url"), str) for asset in assets
+    )
+
+
+def carry_packages(text: str, earlier: list[str]) -> tuple[str, frozenset[str]]:
+    """``text`` plus every ``.nupkg`` line of the ``earlier`` checksum files whose file name it does not list yet, and
+    the carried names. An update across several releases takes each release's delta, and an installed program checks
+    them all against the newest release's checksum file (``suite/updates.verify_feed``)."""
+    have = {line.split(None, 1)[1].lstrip("*") for line in text.splitlines() if len(line.split(None, 1)) == 2}
+    carried: dict[str, str] = {}
+    for old in earlier:
+        for line in old.splitlines():
+            if (found := _NUPKG_LINE.fullmatch(line.strip())) and found.group(2) not in have | carried.keys():
+                carried[found.group(2)] = f"{found.group(1)} *{found.group(2)}\n"
+    return text + "".join(carried[name] for name in sorted(carried)), frozenset(carried)
+
+
+def write_sums_file(out: Path, name: str, rel_paths: list[str], earlier: list[str] | None = None) -> Path:
+    """``out/name``: the lines of ``rel_paths``, read back and checked at once, then the earlier releases' packages
+    (``carry_packages``) and a second check that tolerates exactly those missing. ``SystemExit`` on a mismatch."""
+    own = sums_text(out, rel_paths)
+    if bad := verify_sums(out, own):
+        raise SystemExit(f"{name} does not verify:\n  " + "\n  ".join(bad))
+    text, carried = carry_packages(own, earlier or [])
+    path = out / name
+    path.write_text(text, encoding="utf-8", newline="\n")
+    if bad := verify_sums(out, path.read_text(encoding="utf-8"), carried):
+        raise SystemExit(f"{name} does not verify:\n  " + "\n  ".join(bad))
+    return path

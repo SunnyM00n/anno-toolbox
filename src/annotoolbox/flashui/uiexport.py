@@ -53,14 +53,6 @@ def png_size(png: bytes) -> tuple[int, int]:
     return struct.unpack(">II", png[16:24])
 
 
-def crop(sheet_width_px: int, rgba: bytes, x: int, y: int, crop_width_px: int, crop_height_px: int) -> bytes:
-    """The ``w`` x ``h`` pixels at ``x``, ``y`` of an RGBA picture ``width`` wide."""
-    return b"".join(
-        rgba[((y + row) * sheet_width_px + x) * 4 : ((y + row) * sheet_width_px + x + crop_width_px) * 4]
-        for row in range(crop_height_px)
-    )
-
-
 def relative(game_path: str) -> str:
     """A UI game path without ``data/ui/`` and the pictures' common ``extractedfirefiles/`` folder."""
     path = game_path[len(ui2205.UI) :] if game_path.startswith(ui2205.UI) else game_path
@@ -200,10 +192,13 @@ class CExporter:
         if item.atlas is not None:
             picture, entry = item.atlas
             width, height, rgba = self.texture(picture)
-            x, y = entry.origin
-            if min(x, y) < 0 or x + entry.width > width or y + entry.height > height:
+            try:
+                x, y, place_width, place_height = entry.footprint
+            except feuread.CFeuError as e:
+                raise CExportError(str(e)) from e
+            if min(x, y) < 0 or x + place_width > width or y + place_height > height:
                 raise CExportError(f"{entry.name}: its place lies outside the {width} x {height} atlas {picture}")
-            return imagewrite.png_bytes(entry.width, entry.height, crop(width, rgba, x, y, entry.width, entry.height))
+            return imagewrite.png_bytes(entry.width, entry.height, feuassets.cut(entry, width, rgba))
         png = self.m_ui.read(item.source)
         if png is not None:
             return png

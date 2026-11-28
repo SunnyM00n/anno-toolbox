@@ -30,12 +30,13 @@ subclasses of the same shape.
 
 The view's parts:
 
-- **Terrain** from the editor's heights (the render heightmap, `CoarseHeightMap`), with the brushes' changes uploaded
-  row by row.
-- **Ground**: the baked image (`islandview.albedo`) until the materials are in. After that, every material's own
-  diffuse and normal map at full size, tiled at the material's repetition and blended by the editor's weight maps (up
-  to 4 texels per tile; one shader over texture arrays), which the paint brush changes. Ground textures lose their
-  alpha (a blend weight), and normal maps come as plain RGB normals (`full_normal`: Anno's keep the gloss in alpha).
+- **Terrain**: drawn from the editor's heights (the render heightmap, `CoarseHeightMap`). The brushes' changes are
+  uploaded row by row.
+- **Ground**: the baked image (`islandview.albedo`) until the materials are in. After that, the view draws every
+  material's own diffuse and normal map at full size, tiled at the material's repetition and blended by the editor's
+  weight maps (up to 4 texels per tile; one shader over texture arrays). The paint brush changes those weight maps.
+  Ground textures lose their alpha (a blend weight), and normal maps come as plain RGB normals (`full_normal`: Anno's
+  keep the gloss in alpha).
 - **Objects**: every placed object as its model config draws it, instanced once per config. A slot or tree asset
   without a config of its own takes the first model of its asset in the mod's `assets.xml`.
   - Normal maps come without tangents.
@@ -56,9 +57,9 @@ The view's parts:
   draws nothing (decals, effects only) is a white pin. An object whose asset or config the editor cannot read is the
   same pin, and the Checks tab says why. A pin keeps one size whatever its object's scale, and grows with the island
   (`desktopgeometry.pin_scale`: the base size up to 208 tiles a side, then in step with the island up to four times, so
-  it stays about 13 px high on the whole view of an island of 208 to 832 tiles). Buildings, slots, ruins and units of an island are drawn with the model their
-  asset names, by the object's variation, through the same model library as props
-  ([Placed objects](island-editor.md#placed-objects)).
+  it stays about 13 px high on the whole view of an island of 208 to 832 tiles). The view draws the buildings, slots,
+  ruins and units of an island with the model their asset names, by the object's variation, through the same model
+  library as props ([Placed objects](island-editor.md#placed-objects)).
 - **Sea, rivers and lakes**: plain lit surfaces (the sea at height 0, rivers as ribbons, lakes at their spline
   heights).
   - Each pixel of a river or lake is drawn once (a depth pass, then colour where the depth is equal), because two
@@ -81,9 +82,9 @@ The view's parts:
   - So do the colours that name a thing: the gizmo's axes, the markers' kinds and the water tool's lines.
   - The road piece editor's canvas (`suite/theme` `CANVAS`) switches with it, an open road window included.
 
-What a reader had to leave out goes into the Log view tab and the status bar, not silently. Examples are editor-only
-assets, a damaged `.water.json`, a ground texture drawn in its mean colour and an 1800 install without its
-`assets.xml`.
+When a reader has to leave something out, it reports that in the Log view tab and the status bar instead of staying
+silent. Examples are editor-only assets, a damaged `.water.json`, a ground texture drawn in its mean colour and an 1800
+install without its `assets.xml`.
 
 ### Particle effects
 
@@ -121,8 +122,8 @@ agree. The effects are a sketch of where they sit and how big and bright they ar
 
 ### Decals on the terrain
 
-The objects' DECALs are drawn (`editor/desktop/desktopdecals`, `render/decalmesh`). Each placed object's decals (its
-config's and its nested configs', `CModelLibrary.decals`) are laid on the drawn ground as a grid over the decal's
+The view draws the objects' DECALs (`editor/desktop/desktopdecals`, `render/decalmesh`). It lays each placed object's
+decals (its config's and its nested configs', `CModelLibrary.decals`) on the drawn ground as a grid over the decal's
 rectangle.
 
 - One cell is about the terrain's sample step (at most 64 a side).
@@ -146,10 +147,10 @@ material's opacity:
 - `cOpacity` for the model decals (`ShaderID` 1, 3,506 of 1800's decals);
 - `cDiffuseOpacity` for the terrain decals (`ShaderID` 2, 67; 117's terrain decals the same).
 
-The configs set the latter to 0 or 0.7 on cracks and ice cracks, to lay only their normal map on the ground. The view
-reads both (their product: `configtree.material_fields`). So a terrain decal that is meant to leave the ground's colour
-does not paint its own (white on the ice cracks). The white seen on the airship hangar's ground is its texture's snow
-(an arctic hangar).
+The configs set the latter to 0 or 0.7 on cracks and ice cracks, so that only their normal map lies on the ground. The
+view reads both (their product: `configtree.material_fields`). So a terrain decal that is meant to leave the ground's
+colour does not paint its own (white on the ice cracks). The white seen on the airship hangar's ground is its texture's
+snow (an arctic hangar).
 
 The decals take the sun's shadow (the model shader's decal kind, 3), so a building's ground does not stand bright in
 its own shadow. The terrain decals clamp their texture coordinates at the edge (the game's `ClampTexCoord`). The view
@@ -196,13 +197,12 @@ What is not 2070's, **[I]**:
 
 Where it draws: the view lays each tile as a decal on the drawn terrain (`render.decalmesh.conform`, one grid a tile
 with the cell's uv) and draws them in their own pass (`decalmesh.STREET_CELLS`): after the decals before the streets,
-before the decals after them. Every look of a 2070 island draws them the same way: the editor look and the 2070 look
-(with the underwater looks, which share the pass) were looked at on the benchmark city and on the first campaign
+before the decals after them. Every look of a 2070 island draws them the same way. Pictures of the editor look and the
+2070 look (with the underwater looks, which share the pass) exist for the benchmark city and for the first campaign
 chapter's sinking island, whose bridges and junctions show the rule.
 
 Also seen in those pictures and left for later (owner, 2026-11-22): the buildings' video screens draw flat grey, and
-white pin shapes stand over the city's buildings.
-The pins are objects whose config draws no model: the ground decals of the streets (cracks, sewers, crosswalks:
+white pin shapes stand over the city's buildings. The pins are objects whose config draws no model: the ground decals of the streets (cracks, sewers, crosswalks:
 `SimpleObject` "street_props", 321 of the 415 pins on 40 islands), light sources (71) and the rainbows (16, a model
 effect the view does not lay).
 A config of a particle effect alone (fires and smoke: 39 of them) is no longer a pin, since 2026-11-24: its sprites
@@ -287,9 +287,9 @@ pass and the per-draw state each part sets from Python.
 The view also picks each cell's **level of detail by 117's rule** (screen size, `render/cull.CCellTable` over all
 batches at once). It draws the models' `_lodN` meshes at the coarser levels and leaves out what is too small on screen
 (not markers). The sun-shadow pass draws only the casters in the sun's box at their level, so picking alone keeps the
-whole buffer (`desktopbatches`: an instance buffer per pass and level). The light is set once per program and frame,
-and a model's pixels are let go once the GPU has them. With this, Egypt's continental quadrant (134,666 entries) went
-from 128 to about 30 ms a frame for the whole island (rendering/island-117-view.md "Speed").
+whole buffer (`desktopbatches`: an instance buffer per pass and level). The view sets the light once per program and
+frame, and lets go of a model's pixels once the GPU has them. With this, Egypt's continental quadrant (134,666
+entries) went from 128 to about 30 ms a frame for the whole island (rendering/island-117-view.md "Speed").
 
 Note: the rest frame rate was measured on 2026-10-15, the culling was added on 2026-10-27 and the level of detail on
 2026-11-13.
@@ -316,19 +316,20 @@ frames and Cloud shadow cache work the other way round: on, they save work by th
 | Idle rate | `idle_rate` | the redraws of moving water and clouds drop from 15 to 5 a second once there was no input for 3 seconds; the first input brings the full rate back | every look and game |
 | Models in background | `background_pipelines` | on: a model's pipelines are made on background threads, and the model is drawn once they are in (a frame never waits for them); off, they are made in the frame that first draws the model | Anno 117's game look on Direct3D 12 |
 | View in its own window | `own_window` (settings only, no view option; off by default) | on: the view draws into a native window of its own with its own swap chain, and the next frame is recorded while the graphics card draws the last; off, the view is a `QRhiWidget` whose every frame waits for the graphics card (performance.md section 6.7). Takes effect when the island editor opens next | every look on Direct3D 12 |
+| VSync off | `vsync_off` (settings only, no view option; off by default) | on: the own window presents without waiting for the display (`NoVSync`), for benchmarking; the picture can tear. Takes effect at once (performance.md section 6.7) | the view in its own window |
+| Frame cap | `frame_cap` (settings only, no view option; off by default) | on: the own window draws at most 60 frames a second, waiting on a precise timer between frames (performance.md section 6.7). Takes effect at once | the view in its own window |
 
-The held clock is `SViewOptions.is_clock_held` (also true for Freeze particles' still picture).
-The view has no time of day: the sun stands at one place (the editor look's fixed sun or the game's own light), so there
-is no sun simulation to switch off.
-The sun's cost is the shadows above and the sky passes.
-What a switch cannot skip is left on: the view's own sky, the lighting and the tone map stay, so the picture stays usable.
+The held clock is `SViewOptions.is_clock_held` (also true for Freeze particles' still picture). The view has no time of
+day: the sun stands at one place (the editor look's fixed sun or the game's own light), so there is no sun simulation to
+switch off. The sun's cost is the shadows above and the sky passes. No switch skips the view's own sky, the lighting
+and the tone map, so the picture stays usable.
 
 Note: added on 2026-11-22; not seen in the game yet.
 
 ### Frame cost
 
-What a frame of the editor's look spends beyond the GPU's work is Python: one draw call per part, level and pass, each
-with its uniforms set first. What was done about it (2026-11-22):
+Beyond the GPU's work, a frame of the editor's look spends its time in Python: one draw call per part, level and pass,
+each with its uniforms set first. What was done about it (2026-11-22):
 
 - **Uniforms and maps that did not change are not written again** (`desktopuniforms.CUniformMemory`). Most parts of a
   frame share the plain values (no flipbook, no foam, the same sampler units) and many a map. The memory is forgotten
@@ -366,14 +367,11 @@ move by a fifth from run to run; before and after were run alternately). "Turnin
 | | close, still | 7.7 ms | 5.8 ms |
 
 The turning frames of 1800 and 2070 did not change within the noise (7 to 8 ms): their draw calls are few and the
-frame is the GPU's.
-The pictures are the same as before, whole island and close up, in the editor's look on all four islands and in 2070's
-and the underwater look on 2070's.
-At most 30 pixels of a picture differ (by up to 23 of 255), as they do between two runs of the same code.
-The asset viewer drew a ship of nine parts in 1.8 ms instead of 2.3 ms, the same picture.
-The game's own shaders look on Anno 117's `roman_island_medium_03` took 0.32 s instead of 0.56 s of Python in the
-native pass's record step over 30 frames.
-Its frame stays the GPU's and the read-back's (44 ms).
+frame is the GPU's. The pictures are the same as before, whole island and close up, in the editor's look on all four
+islands and in 2070's and the underwater look on 2070's. At most 30 pixels of a picture differ (by up to 23 of 255), as
+they do between two runs of the same code. The asset viewer drew a ship of nine parts in 1.8 ms instead of 2.3 ms, the
+same picture. The game's own shaders look on Anno 117's `roman_island_medium_03` took 0.32 s instead of 0.56 s of
+Python in the native pass's record step over 30 frames. Its frame stays the GPU's and the read-back's (44 ms).
 
 What is left: the draw calls themselves. A turning camera on a continental island still makes about 4,900 of them a
 frame (2,470 in the main pass and as many in the shadow pass), one per part and level, and moderngl has no multi-draw.
@@ -470,8 +468,9 @@ older games' islands are drawn at their best, and the menu is greyed.
 
 The areas' levels set the level of detail's bias and the smallest object drawn from the game's own quality level. They
 also set the shadow map and cascades, the draw distance, the largest map side, the tessellation, the bake, the
-effects and the particle budget. It applies in both looks and the game's shaders. A change of the shadow map, the maps' size or the tessellation makes the game's
-shaders' frame anew (Medium to High on `roman_island_medium_03`: 11 s; rendering/island-117-view.md "Speed", part 14).
+effects and the particle budget. The setting applies in both looks and in the game's shaders. A change of the shadow
+map, the maps' size or the tessellation makes the game's shaders draw the frame anew (Medium to High on
+`roman_island_medium_03`: 11 s; rendering/island-117-view.md "Speed", part 14).
 The values, sources and measurements are in [`rendering/quality.md`](rendering/quality.md).
 
 Note: the game's own shaders were added from 2026-11-12 to 2026-11-14, and the rendering quality on 2026-11-13. The
@@ -644,7 +643,7 @@ session minimap, from the editor's current heights. It is repainted 150 ms after
 The three colours are neutral stand-ins (`minimap.LAND_COLORS`). The game's colours are in its minimap scene asset,
 which the editor does not read yet (`paint(..., colors=...)` takes them).
 
-A paint that fails is said in the status line; the dock keeps its last picture.
+When a paint fails, the status line says so and the dock keeps its last picture.
 
 Limits: the picture is drawn from the editor's own formula and was not compared with a game screenshot. x runs right
 and z down, as the heights are stored. Fog, owners and the camera frame of the game's minimap are not drawn.

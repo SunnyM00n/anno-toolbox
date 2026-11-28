@@ -13,7 +13,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from tests.editor.editorfakes import desktop_window, open_fake_island
 
-from annotoolbox.editor.desktop import desktopeditor, desktopribbon, desktopsea
+from annotoolbox.editor.desktop import desktopeditor, desktoprender, desktopribbon, desktopsea, desktopview
 from annotoolbox.editor.desktop.desktopgame1800 import CGameIsland1800
 from annotoolbox.editor.desktop.desktoprender import CRenderer, SViewOptions
 from annotoolbox.render.gameextras import SSkyParts
@@ -24,10 +24,11 @@ OFF = desktopeditor.PERFORMANCE_OFF
 
 
 class FakeRenderer:
-    """What ``CRenderer._water_clock`` reads of the renderer: its start and the held moment."""
+    """What ``CRenderer._water_clock`` reads of the renderer: its clock, the step limit and the held moment."""
 
     def __init__(self) -> None:
-        self._m_start = 0.0
+        self._m_clock_s, self._m_clock_at = 0.0, None
+        self.m_clock_step_s = desktoprender.CLOCK_STEP_S
         self._m_held_s = None
 
 
@@ -71,19 +72,43 @@ def test_every_switch_is_on_by_default_and_a_held_clock_is_either_the_still_pict
 
 
 def test_the_water_clock_is_held_from_the_moment_the_water_motion_goes_off_until_it_is_on_again(monkeypatch):
-    from annotoolbox.editor.desktop import desktoprender
-
-    now = iter([10.0, 12.0, 15.0, 16.0, 20.0])
+    now = iter([10.0, 10.05, 10.1, 10.15, 10.2])
     monkeypatch.setattr(desktoprender.time, "monotonic", lambda: next(now))
     renderer, options = FakeRenderer(), SViewOptions()
     clock = lambda: CRenderer._water_clock(renderer, options)  # noqa: E731
-    assert clock() == 10.0  # live
+    assert clock() == 0.0  # live: the clock starts at the first frame
     options.waves = False
-    assert [clock(), clock(), clock()] == [12.0, 12.0, 12.0]  # held at the first frame without waves
+    assert [clock(), clock()] == [pytest.approx(0.05)] * 2  # held at the first frame without waves
     options.waves = True
-    assert clock() == 15.0 and renderer._m_held_s is None
+    assert clock() == pytest.approx(0.15) and renderer._m_held_s is None
     options.particle_time = 5.0
     assert clock() == 5.0  # a still picture's moment wins
+
+
+def test_the_animation_clock_moves_at_most_a_tenth_of_a_second_a_frame(monkeypatch):
+    """A first visit's spike (87 to 300 ms) made the water jump; the game's own clock limits a step to 100 ms."""
+    now = iter([1.0, 1.016, 1.3, 1.316, 3.0, 3.2])
+    monkeypatch.setattr(desktoprender.time, "monotonic", lambda: next(now))
+    renderer, options = FakeRenderer(), SViewOptions()
+    clocks = [CRenderer._water_clock(renderer, options) for _ in range(4)]
+    assert clocks == pytest.approx([0.0, 0.016, 0.116, 0.132])  # the 284 ms frame moved it by 100 ms
+    assert CRenderer._water_clock(renderer, options) == pytest.approx(0.232)  # a long rest: 100 ms again
+    renderer.m_clock_step_s = 0.25  # the view's slow redraw rate widens it (``desktopview``)
+    assert CRenderer._water_clock(renderer, options) == pytest.approx(0.432)
+
+
+def test_the_slow_redraw_rate_widens_the_clocks_step_so_the_water_does_not_slow_down():
+    view = SimpleNamespace(
+        m_opts=SimpleNamespace(idle_rate=True),
+        _m_input_at=0.0,
+        _m_drawn_at=0.0,
+    )
+    renderer = SimpleNamespace(m_working=False, m_clock_step_s=0.0)
+    desktopview.CIslandControls._due(view, renderer, 100.0)  # no input for long: the idle rate
+    assert renderer.m_clock_step_s == desktopview.IDLE_CLOCK_STEP_S > desktoprender.CLOCK_STEP_S
+    view._m_input_at = 99.9
+    desktopview.CIslandControls._due(view, renderer, 100.0)
+    assert renderer.m_clock_step_s == desktoprender.CLOCK_STEP_S
 
 
 def _mirror():
@@ -187,3 +212,34 @@ def test_the_view_in_its_own_window_is_a_settings_switch_off_by_default_and_no_v
     assert desktopeditor.is_own_window(SimpleNamespace(view_switches={desktopeditor.OWN_WINDOW: True}))
     assert desktopeditor.OWN_WINDOW in desktopeditor.PERFORMANCE_TEXTS  # the settings window lists it
     assert desktopeditor.OWN_WINDOW not in SWITCHES and not hasattr(SViewOptions(), desktopeditor.OWN_WINDOW)
+
+
+def _doc_with(view, switches: dict):
+    settings = SimpleNamespace(view_switches=switches)
+    return SimpleNamespace(m_view=view, m_shell=SimpleNamespace(m_app=SimpleNamespace(m_settings=settings)))
+
+
+def test_vsync_off_and_the_frame_cap_are_settings_switches_off_by_default_that_reach_the_window_view_live():
+    for key in (desktopeditor.VSYNC_OFF, desktopeditor.FRAME_CAP):
+        assert desktopeditor.PERFORMANCE_TEXTS[key][2] is False  # off by default
+        assert key not in SWITCHES and not hasattr(SViewOptions(), key)
+    asked: list = []
+    view = SimpleNamespace(m_opts=SViewOptions(), update=lambda: None, set_pacing=lambda *args: asked.append(args))
+    desktopeditor.CIslandDoc.apply_performance(_doc_with(view, {}))
+    assert asked == [(False, 0.0)]
+    asked.clear()
+    switches = {desktopeditor.VSYNC_OFF: True, desktopeditor.FRAME_CAP: True}
+    desktopeditor.CIslandDoc.apply_performance(_doc_with(view, switches))
+    assert asked == [(True, desktopeditor.rhiwindow.FRAME_CAP_FPS)]
+    plain = SimpleNamespace(m_opts=SViewOptions(), update=lambda: None)  # a widget view has no pacing to set
+    desktopeditor.CIslandDoc.apply_performance(_doc_with(plain, switches))
+
+
+def test_the_frame_rate_label_says_when_the_window_is_gpu_bound():
+    from annotoolbox.editor.desktop.desktoprhiview import CWindowIslandView3D
+
+    pacing = SimpleNamespace(is_gpu_bound=lambda: True, median_wait_ms=lambda: 7.84)
+    assert desktopview.CIslandControls.pacing_note(SimpleNamespace()) == ""  # the widget views say nothing
+    assert "7.8" in CWindowIslandView3D.pacing_note(SimpleNamespace(m_pacing=pacing))
+    pacing = SimpleNamespace(is_gpu_bound=lambda: False, median_wait_ms=lambda: 0.1)
+    assert CWindowIslandView3D.pacing_note(SimpleNamespace(m_pacing=pacing)) == ""

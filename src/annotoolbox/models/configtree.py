@@ -15,7 +15,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 
 from ..formats.fnv import fnv
-from ..mod.modxml import close_tags
+from ..modloader.patchdoc import close_tags
 from ..sources.assetdb import number
 from ..sources.overlay import normalize
 from . import meshxform

@@ -23,7 +23,7 @@ from ..render import nativelook, rhiview
 from ..sources import gametree
 from ..sources.overlay import normalize
 from ..suite import centralmenu, gamesync, links, widgets
-from ..suite.background import CBackground, CLatest
+from ..suite.background import CBackground, CLatest, long_lived, release_long_lived
 from ..suite.gameopen import open_installed
 from . import modelscene, states
 from .browser import KINDS, CFileBrowser, folder_index
@@ -59,6 +59,33 @@ def game_file(tree, name: str) -> str:
     return fileresolve.loaded_file(name, tree.exists, tree.m_game) or normalize(name, studio=True)
 
 
+def warmed_origins(tree) -> None:
+    """Make the tree's archive tables (what the first ``origins`` call builds), kept out of the cycle collector."""
+    with long_lived():
+        tree.origins(tree.m_paths[0])
+
+
+def file_facts(tree, path: str) -> list[tuple[str, str]]:
+    """The rows of the properties panel for a file: where it is read from, its size and what its kind's reader says
+    (a worker's job: it reads the whole file)."""
+    data = tree.read(path)
+    found = tree.origins(path)
+    rows = [(tr("common.path"), path), (tr("viewer.read_from"), found[0] if found else "-")]
+    rows += [(tr("viewer.also_overridden"), ", ".join(found[1:]))] if len(found) > 1 else []
+    rows.append((tr("viewer.size"), tr("viewer.n_bytes", n=number(len(data)))))
+    if path.endswith(KINDS["Textures"]):
+        rows += describe(data)
+    elif path.endswith((".wem", ".wav")):
+        try:
+            rows += [(k, str(value)) for k, value in banks.wave_info(data).items()]
+        except banks.CUnplayable as exc:
+            rows.append((tr("viewer.format"), str(exc)))
+    shared = configtree.shared_config(path) if path.endswith(".cfg") else ""
+    if shared and tree.exists(shared):
+        rows.append((tr("viewer.baked_copy"), tr("viewer.game_reads_one", path=shared)))
+    return rows
+
+
 class CViewerWindow(QMainWindow):
     """``is_gl_host``: the window also holds OpenGL views (the suite's), so the 3D view composes with OpenGL."""
 
@@ -76,6 +103,7 @@ class CViewerWindow(QMainWindow):
         self.m_background = CBackground(self)
         self.m_latest = CLatest(self.m_background)  # the scene of the file shown last: an older one is dropped
         self.m_opening = CLatest(self.m_background)  # the game, folder or mod opened last: an older one is dropped
+        self.m_facts = CLatest(self.m_background)  # the facts of the file picked last: they read the whole file
         self.m_is_waiting = False  # a test: build the scene here, so the window shows it when the call returns
         self.m_cache = Path(settings.workspace) / "viewer-cache" if settings.workspace else None
         self.m_browser = CFileBrowser()
@@ -232,6 +260,7 @@ class CViewerWindow(QMainWindow):
         """Open an installed game (its folder from the settings) in the background; ``then``: a file to show."""
         if not gamesync.may_switch(self, key):  # the suite's other apps follow (suite.md "One game")
             return
+        release_long_lived()  # the game before goes; the new one is frozen when its build ends
         open_installed(
             self,
             self.m_settings,
@@ -263,12 +292,13 @@ class CViewerWindow(QMainWindow):
         """The first ``tree.origins`` reads every archive's entries (up to 13 s on 1800's): ask once off the window's
         thread, so the first file picked in the browser does not wait for it."""
         if tree.m_paths:
-            self.m_background.run(lambda: tree.origins(tree.m_paths[0]), lambda _result: None, self.m_is_waiting)
+            self.m_background.run(lambda: warmed_origins(tree), lambda _result: None, self.m_is_waiting)
 
     def set_tree(self, tree, index: dict | None = None) -> None:
         """Browse and show the files of ``tree`` (a ``sources.gametree.CGameTree``); ``index``: its folder index when
         it was built off the window's thread (``with_index``)."""
         self.m_latest.cancel()  # a scene still being built belongs to the tree before
+        self.m_facts.cancel()
         if self.m_tree is None or tree.m_game != self.m_tree.m_game:
             self.m_history = []  # another game's paths: Back would look them up in this one
         self.m_tree, self.m_files = tree, CModelFiles(tree)
@@ -297,6 +327,7 @@ class CViewerWindow(QMainWindow):
         """Browse a folder of loose files as files of the open game; the folder is listed off the window's thread
         (an unpacked game holds hundreds of thousands of files)."""
         self.statusBar().showMessage(tr("viewer.reading_every_file_folder", folder=folder))
+        release_long_lived()
         game = self.m_tree.m_game if self.m_tree else ""
         self.m_opening.run(
             lambda: with_index(gametree.loose_tree(folder), game),
@@ -423,7 +454,7 @@ class CViewerWindow(QMainWindow):
             show(path, self.m_tree.read(path), self.m_tree)
             self.m_pages.setCurrentWidget(self.m_sounddb)
         elif path.endswith(".bnk"):
-            self.m_sound.show_bank(path, self.m_tree.read(path), self.m_tree, self.m_is_waiting)
+            self.m_sound.show_bank(path, None, self.m_tree, self.m_is_waiting)  # read on the worker that parses it
             self.m_pages.setCurrentWidget(self.m_sound)
         elif path.endswith(data_kinds["Sounds"]):
             self.m_sound.show_clip(path, self.m_tree.read(path))
@@ -482,23 +513,15 @@ class CViewerWindow(QMainWindow):
 
     # the panels
     def _file_facts(self, path: str) -> None:
+        """The facts of ``path`` into the properties panel; the file is read and described off the window's thread."""
         if self.m_tree is None or not self.m_tree.exists(path):
             return
-        data = self.m_tree.read(path)
-        found = self.m_tree.origins(path)
-        rows = [(tr("common.path"), path), (tr("viewer.read_from"), found[0] if found else "-")]
-        rows += [(tr("viewer.also_overridden"), ", ".join(found[1:]))] if len(found) > 1 else []
-        rows.append((tr("viewer.size"), tr("viewer.n_bytes", n=number(len(data)))))
-        if path.endswith(KINDS["Textures"]):
-            rows += describe(data)
-        elif path.endswith((".wem", ".wav")):
-            try:
-                rows += [(k, str(value)) for k, value in banks.wave_info(data).items()]
-            except banks.CUnplayable as exc:
-                rows.append((tr("viewer.format"), str(exc)))
-        shared = configtree.shared_config(path) if path.endswith(".cfg") else ""
-        if shared and self.m_tree.exists(shared):
-            rows.append((tr("viewer.baked_copy"), tr("viewer.game_reads_one", path=shared)))
+        tree = self.m_tree
+        self.m_facts.run(lambda: file_facts(tree, path), lambda rows: self._facts_read(path, rows), self.m_is_waiting)
+
+    def _facts_read(self, path: str, rows) -> None:
+        if isinstance(rows, Exception):  # a file the readers do not take: the panel says so, the view is not held up
+            rows = [(tr("common.path"), path), (tr("viewer.format"), f"{type(rows).__name__}: {rows}")]
         self.m_props.show_rows(rows)
 
     def _node_picked(self, path) -> None:
@@ -506,6 +529,7 @@ class CViewerWindow(QMainWindow):
         if path is None or self.m_scene is None or self.m_scene.m_tree is None:
             return
         node = self.m_scene.m_tree.find(path) if path else self.m_scene.m_tree
+        self.m_facts.cancel()  # the file's facts still being read must not replace the part's fields
         if node is None:  # a nested config's part: its own file has the fields
             self.m_props.show_rows(
                 [(tr("common.part"), path), (tr("viewer.open"), tr("viewer.double_click_file_entrys_filename"))]
@@ -582,6 +606,7 @@ class CViewerWindow(QMainWindow):
         self.m_sound._stop()
         self.m_sounddb._stop()
         self.m_model.release()
+        release_long_lived()  # nothing of this window's builds is kept out of the collections any more
         super().closeEvent(event)
 
 

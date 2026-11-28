@@ -140,14 +140,14 @@ writes:
    so, and a whole file is then the way to save.
 
 The files go into the open project, under `object-edits/<game>/`, and the project's build puts them into the mod at
-their game paths. When a game is linked to the suite, it is told which files changed. The status line says what to do
+their game paths. When a game is linked to the suite, the suite tells it which files changed. The status line says what to do
 to see them (for a model config: restart the game).
 
-A file is written whole or not at all. A half-written `.part` file is never part of the mod. A path that leaves the
+The app writes a file whole or not at all. A half-written `.part` file never becomes part of the mod. A path that leaves the
 game's folders (`..`, a drive letter) is refused.
 
-A second save replaces what the project holds of the object, and the dialog lists it. A file that an earlier save made
-in the other way (`x.cfg` after a patch, `x.cfg.xml` after a replacement) is removed, so the mod never carries both.
+A second save replaces what the project holds of the object, and the dialog lists it. The save removes a file that an earlier save made
+in the other way (`x.cfg` after a patch, `x.cfg.xml` after a replacement), so the mod never carries both.
 
 When you open an object that the project already holds files of, they are laid over the game's. A whole file replaces
 the tree, and a patch is applied to the game's file by the mod loader's rules. The window therefore shows your earlier

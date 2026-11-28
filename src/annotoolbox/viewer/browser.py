@@ -11,8 +11,8 @@ takes away are a kind of their own.
 from __future__ import annotations
 
 from PySide6.QtCore import QTimer, Signal
-from PySide6.QtGui import QStandardItem, QStandardItemModel
 from PySide6.QtWidgets import (
+    QAbstractItemView,
     QCheckBox,
     QComboBox,
     QHBoxLayout,
@@ -27,6 +27,8 @@ from PySide6.QtWidgets import (
 
 from ..exporting.kinds import suffixes
 from ..infra.i18n import N_, number, tr
+from ..suite.background import CBackground, CLatest
+from .foldermodel import PATH_ROLE, CFolderModel
 
 KINDS = {
     "All files": (),
@@ -51,8 +53,6 @@ KIND_TITLES = {
 DELETED = N_("viewer.deleted_game")  # the kind that lists the paths the archive map takes away (117)
 NOT_REFERENCED_TIP = N_("viewer.files_no_other_file_names")
 SEARCH_SHOWN = 3000  # matches listed at most; the status says how many there were
-PATH_ROLE = 0x0100 + 1  # Qt.UserRole + 1: the full game path of a row
-FOLDER_ROLE = 0x0100 + 2  # whether a row is a folder still to fill
 
 
 def folder_index(paths: list[str]) -> dict[str, tuple[set[str], list[str]]]:
@@ -100,8 +100,10 @@ class CFileBrowser(QWidget):
         self.m_unreferenced_toggle = QCheckBox(tr("viewer.not_referenced"), toolTip=tr(NOT_REFERENCED_TIP))
         self.m_unreferenced_toggle.hide()  # shown once the reference graph is there (``set_unreferenced``)
         self.m_unreferenced: list[str] = []
-        self.m_model = QStandardItemModel(self)
-        self.m_view = QTreeView(headerHidden=True, uniformRowHeights=True)
+        self.m_model = CFolderModel(self)
+        self.m_view = QTreeView(
+            headerHidden=True, uniformRowHeights=True, editTriggers=QAbstractItemView.EditTrigger.NoEditTriggers
+        )
         self.m_view.setModel(self.m_model)
         self.m_found = QListWidget(uniformItemSizes=True)
         self.m_pages = QStackedWidget()
@@ -117,12 +119,13 @@ class CFileBrowser(QWidget):
         layout.addWidget(self.m_unreferenced_toggle)
         layout.addWidget(self.m_pages, 1)
         layout.addWidget(self.m_origin)
+        self._m_origins = CLatest(CBackground(self))  # the origin line of the file picked last
         self._m_timer = QTimer(self, singleShot=True, interval=250)
         self._m_timer.timeout.connect(self._run_search)
         self.m_search.textChanged.connect(lambda _t: self._m_timer.start())
         self.m_kind.currentIndexChanged.connect(lambda _i: self._refresh())
         self.m_unreferenced_toggle.toggled.connect(lambda _on: self._refresh())
-        self.m_view.expanded.connect(self._fill)
+        self.m_view.expanded.connect(self.m_model.fill)
         self.m_view.selectionModel().currentChanged.connect(lambda cur, _prev: self._pick(cur.data(PATH_ROLE)))
         self.m_view.activated.connect(lambda index: self._open(index.data(PATH_ROLE)))
         self.m_found.currentTextChanged.connect(self._pick)
@@ -132,6 +135,7 @@ class CFileBrowser(QWidget):
         """Browse ``tree`` (a ``CGameTree``), from its top folder. ``index``: its ``folder_index``, built off the
         window's thread (hundreds of thousands of paths take about a second); made here when missing."""
         self.m_tree = tree
+        self._m_origins.cancel()  # an origin line of the tree before belongs to no row of this one
         self.m_unreferenced = []
         self.m_unreferenced_toggle.blockSignals(True)
         self.m_unreferenced_toggle.setChecked(False)
@@ -174,10 +178,9 @@ class CFileBrowser(QWidget):
         ):
             self._run_search()
             return
+        self._m_origins.cancel()  # the count line below replaces the origin line of a file picked before
         self.m_pages.setCurrentWidget(self.m_view)
-        self.m_model.clear()
-        if self.m_tree is not None:
-            self._add_children(self.m_model.invisibleRootItem(), "")
+        self.m_model.set_source(self.m_index if self.m_tree is not None else {}, self._suffixes())
         self.m_origin.setText(
             tr("viewer.name_count_files", name=self.m_tree.m_name, count=number(len(self.m_tree.m_paths)))
             if self.m_tree
@@ -187,32 +190,6 @@ class CFileBrowser(QWidget):
     def _suffixes(self) -> tuple[str, ...]:
         return KINDS.get(self.m_kind.currentData(), ())
 
-    def _add_children(self, parent: QStandardItem, folder: str) -> None:
-        subfolders, files = self.m_index.get(folder, (set(), []))
-        suffixes = self._suffixes()
-        for name in sorted(subfolders):
-            item = QStandardItem(name + "/")
-            item.setEditable(False)
-            item.setData(folder + name + "/", PATH_ROLE)
-            item.setData(True, FOLDER_ROLE)
-            item.appendRow(QStandardItem(""))  # a placeholder, so the row can be opened
-            parent.appendRow(item)
-        for name in files:
-            if suffixes and not name.endswith(suffixes):
-                continue
-            item = QStandardItem(name)
-            item.setEditable(False)
-            item.setData(folder + name, PATH_ROLE)
-            parent.appendRow(item)
-
-    def _fill(self, index) -> None:
-        item = self.m_model.itemFromIndex(index)
-        if item is None or not item.data(FOLDER_ROLE):
-            return
-        item.setData(False, FOLDER_ROLE)
-        item.removeRows(0, item.rowCount())
-        self._add_children(item, item.data(PATH_ROLE))
-
     def _run_search(self) -> None:
         text = self.m_search.text().strip()
         if self.m_tree is None:
@@ -220,6 +197,7 @@ class CFileBrowser(QWidget):
         if not text and self.m_kind.currentData() != DELETED and not self.m_unreferenced_toggle.isChecked():
             self._refresh()
             return
+        self._m_origins.cancel()  # the search's count line replaces the origin line of a file picked before
         found = matches(self.pool(), text, self._suffixes())
         self.m_found.clear()
         self.m_found.addItems(found[:SEARCH_SHOWN])
@@ -230,9 +208,16 @@ class CFileBrowser(QWidget):
     def _pick(self, path) -> None:
         if not path or self.m_tree is None or path.endswith("/"):
             return
-        self.m_origin.setText(f"{path}\n{origin_text(self.m_tree, path)}")
+        self.m_origin.setText(path)
+        # where the file comes from: the first ask reads every archive's entries (up to 13 s on 1800)
+        tree = self.m_tree
+        self._m_origins.run(lambda: origin_text(tree, path), lambda text: self._origin_read(path, text))
         if self.m_tree.exists(path):
             self.picked.emit(path)
+
+    def _origin_read(self, path: str, text) -> None:
+        if not isinstance(text, Exception):  # no archive list: the path alone stays
+            self.m_origin.setText(f"{path}\n{text}")
 
     def _open(self, path) -> None:
         if path and not path.endswith("/"):
@@ -245,29 +230,14 @@ class CFileBrowser(QWidget):
         self.m_search.clear()
         self._m_timer.stop()  # the cleared search must not rebuild the tree under the row
         self._refresh()
-        parent, folder = self.m_model.invisibleRootItem(), ""
-        for name in path.split("/")[:-1]:
-            folder += name + "/"
-            item = next(
-                (
-                    parent.child(row_index)
-                    for row_index in range(parent.rowCount())
-                    if parent.child(row_index).data(PATH_ROLE) == folder
-                ),
-                None,
-            )
-            if item is None:
-                return
-            self.m_view.expand(item.index())
-            parent = item
-        row = next(
-            (
-                parent.child(row_index)
-                for row_index in range(parent.rowCount())
-                if parent.child(row_index).data(PATH_ROLE) == path
-            ),
-            None,
-        )
-        if row is not None:
-            self.m_view.setCurrentIndex(row.index())
-            self.m_view.scrollTo(row.index())
+        row = self.m_model.row_of(path)
+        if not row.isValid():
+            return
+        ancestors, parent = [], row.parent()
+        while parent.isValid():
+            ancestors.append(parent)
+            parent = parent.parent()
+        for folder in reversed(ancestors):
+            self.m_view.expand(folder)
+        self.m_view.setCurrentIndex(row)
+        self.m_view.scrollTo(row)

@@ -16,7 +16,7 @@ import numpy as np
 from PySide6.QtCore import QSize
 from PySide6.QtGui import QRhiTexture
 
-from ..mod.modxml import close_tags
+from ..modloader.patchdoc import close_tags
 from . import frameforward, gamedraw
 from . import gameshader as gs
 from .fxcdraw import CFxcDraw, CScreenChain

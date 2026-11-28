@@ -6,9 +6,9 @@ is described in [`formats/rdm.md`](formats/rdm.md).
 
 ## Install and run
 
-The toolchain is part of the Toolbox. The installed program ([`installer.md`](installer.md)) has it as
-`AnnoToolbox rdm ...` and `AnnoToolbox export` (a terminal runs its `AnnoToolbox.com`). A developer's checkout has it
-too. It comes in two forms: light (no window library) or full (with the windows):
+The toolchain is part of the Toolbox. The installed program ([`installer.md`](installer.md)) offers it as
+`AnnoToolbox rdm ...` and `AnnoToolbox export` (a terminal runs its `AnnoToolbox.com`), and so does a developer's
+checkout. It comes in two forms, light (no window library) and full (with the windows):
 
 ```bash
 pip install -e .                  # light: the standard library only; `anno-toolbox rdm ...` and `export`
@@ -233,7 +233,7 @@ What is carried:
 - every animation as an animation file of its own, sampled at its time step.
 
 The animation files are named as follows. The file's own is `<name>_anim.rdm`. Each `.gr2` of `--anims` whose tracks
-mostly (75 %) name the model's bones is `<its name>.rdm`. A clip is made for the model's biggest skeleton, and the
+mostly (75 %) name the model's bones is `<its name>.rdm`. A clip is made for the model's biggest skeleton. The
 levels of detail lack some bones, so the missing tracks are left out.
 
 A mesh whose colours pin some vertices and not all is a cloth ([`formats/granny.md`](formats/granny.md), "Cloth
@@ -334,7 +334,7 @@ and reader that need no proprietary SDK, and how well Blender (then 3ds Max, May
 
 | Data | Choice | Why | Not chosen |
 |---|---|---|---|
-| static meshes, submeshes | glTF 2.0 (`.glb` default; `.gltf`) | open Khronos spec, a stdlib reader and writer; Blender's own importer and exporter; primitives are submeshes with materials, any number of UV sets and colour layers, named custom attributes for the rest; buffers hold the exact float and byte values | FBX: proprietary, the SDK's licence keeps it out of open tools and the binary form is undocumented; Collada: dropped from current Blender; OBJ: one UV set, no colours, tangents, skins or animations; USD: open and good, but reading what Blender writes (`.usdc`) needs the USD library |
+| static meshes, submeshes | glTF 2.0 (`.glb` default; `.gltf`) | open Khronos spec, a stdlib reader and writer; Blender's own importer and exporter; primitives are submeshes with materials, any number of UV sets and colour layers, named custom attributes for the rest; buffers hold the exact float and byte values | FBX: proprietary, the SDK's license keeps it out of open tools and the binary form is undocumented; Collada: dropped from current Blender; OBJ: one UV set, no colours, tangents, skins or animations; USD: open and good, but reading what Blender writes (`.usdc`) needs the USD library |
 | skinned meshes, skeletons | glTF 2.0 | a skin's inverse bind matrices are RDM's inverse bind poses; four joints and weights a set as RDM's `I4b`/`W4b`, in bytes | FBX: Blender's exporter adds leaf bones and turns bone axes by default, a model that comes back is not the one that went |
 | animations | glTF 2.0 | a key is a time, a rotation and a translation, as RDM's; LINEAR samplers keep them as they are | FBX resamples curves; USD would do, at the cost above |
 | materials and texture maps | glTF materials; textures PNG beside the DDS | an `.rdm` holds a material's name and a path only; DDS (BCn) is the game's form, PNG the lossless 8-bit form every tool and glTF read; TGA adds nothing, EXR only matters for float data, which Anno's textures are not | - |

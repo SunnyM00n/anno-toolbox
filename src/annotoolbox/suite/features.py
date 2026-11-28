@@ -33,6 +33,7 @@ UI_COMPARE = (
 )
 LINK_KINDS = "link_kinds"  # more kinds a game's welcome may list for the live link (a name each)
 DEBUG_COMMANDS = "debug_commands"  # more commands of the debug palette for a game (``extspecs.SDebugCommands``)
+HELP_ENTRIES = "help_entries"  # more entries of the Help menu (``extspecs.SHelpEntry``)
 
 EXTENSIONS = ""
 

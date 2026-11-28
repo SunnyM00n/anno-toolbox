@@ -34,17 +34,17 @@ python -m annotoolbox --app islands --smoke   # open every app once and close: a
 python -m annotoolbox                         # the island editor on its own
 ```
 
-**Without the need to separately install Python.** The Toolbox ships as a Windows installer
-(`AnnoToolbox-win-Setup.exe`), the one way to install it. The lines above run a developer's checkout. The installer:
+**No separate Python install.** The Toolbox ships as a Windows installer (`AnnoToolbox-win-Setup.exe`), the one way to
+install it. The lines above run a developer's checkout. The installer:
 
 - installs per user and needs no administrator;
 - starts the program with a short setup page (language, game folders, the Start menu entry and desktop shortcut, the
   update check);
 - adds `AnnoToolbox.com` (the console build, beside `AnnoToolbox.exe`) for the command line.
 
-It carries no game files on its own. The games are automatically searched for on your computer.
+It carries no game files on its own, and it searches your computer for the games.
 [`installer.md`](installer.md) says what goes in, how updates and uninstall work (Help > *Setup...* and
-*Uninstall...*), the move from the older installer, why the installer is unsigned and how to verify a download.
+*Uninstall...*), how to move from the older installer, why the installer is unsigned and how to verify a download.
 
 **Names.** The suite is called "Anno Toolbox". The package is `annotoolbox`, and the command and the repository are
 `anno-toolbox`. The commands are `anno-toolbox rdm ...` and `anno-toolbox export ...` in a checkout, and
@@ -79,11 +79,11 @@ model** in the island editor and an asset field's **Export** button ask the view
 
 The window has the apps down its left side (each with a key, "Keys of the suite" below) and the **Project** button
 under them. An app's page is made the first time you open it, so the window opens as fast as its first app. Until it
-shows, a start-up screen with the program's name and the step being loaded is up. When you close the window, every app
-that holds unsaved work or a running job asks first, all of them before any app lets go of its work: a Cancel in one
-keeps every app as it was. A running project import or build asks as well; closing then stops the import, which keeps
-its work and is offered again at the next start. The game folders are set once, in Settings > Settings…, and are the same
-for every app. The settings are kept under `%LOCALAPPDATA%/anno-toolbox`.
+shows, a start-up screen shows the program's name and the step being loaded. When you close the window, every app
+that holds unsaved work or a running job asks first, and all of them ask before any app lets go of its work: a Cancel
+in one keeps every app as it was. A running project import or build asks as well. Closing then stops the import, which
+keeps its work and is offered again at the next start. You set the game folders once, in Settings > Settings…, and
+every app uses the same ones. The settings are kept under `%LOCALAPPDATA%/anno-toolbox`.
 
 ## Keys of the suite
 
@@ -158,7 +158,7 @@ another game. You do not have to repeat the choice app by app.
 **Cancel cancels the whole switch.** Every app with unsaved work is asked first, the app you picked the game in
 before the others, and nothing is closed until all of them agreed. A Cancel in any of them leaves every app on the
 game and the file it had, the app you picked in included. Only what you saved with Save on the way stays saved.
-The other choice was rejected: that the cancelling app stays behind and the rest switches. It leaves the window on two
+I rejected the other choice, where the cancelling app stays behind and the rest switches. It leaves the window on two
 games without showing which app is on which, and it closes files in apps you are not looking at.
 
 **Apps that hold more than one game**
@@ -230,11 +230,11 @@ A project whose islands are numbered cannot move its range away from those numbe
 
 The mod is copied into a new project folder and never changed. Files are hard-linked where the disk allows (one
 volume) and copied otherwise. The Toolbox always writes an edit as a new file, so the mod stays as it was. The mod's
-`modinfo` is kept as its author wrote it (a `.jsonc` too). The build changes only the fields you edit in the Project
+`modinfo` stays as its author wrote it (a `.jsonc` too). The build changes only the fields you edit in the Project
 window.
 
-Files no app edits are carried unchanged. The report lists them by extension, with what each app is to take later. It
-also lists:
+Files no app edits are carried over unchanged. The report lists them by extension, with what each app is to take later.
+It also lists:
 
 - the nested mods (built back at their own paths);
 - the dependencies (kept, never copied in);
@@ -285,10 +285,10 @@ is described in `debug-palette.md`.
 
 ## The shader progress bar
 
-While the game look's shaders are prepared (once per game build, at the start and in the background after it), a
-small progress bar sits beside the game link in the status bar. It shows "Shaders: n of m" for the stage's jobs. The
-bar only moves for the compiles of an island opened meanwhile. Its tooltip names the compile running now, and it is
-gone when nothing compiles.
+While the Toolbox prepares the game look's shaders (once per game build, at the start and in the background after it),
+a small progress bar sits beside the game link in the status bar. It shows "Shaders: n of m" for the stage's jobs. The
+bar only moves for the compiles of an island opened meanwhile. Its tooltip names the compile running now, and it
+disappears when nothing compiles.
 
 The *Pause* button beside it holds back the jobs that have not started (the running one ends). *Resume* goes on where
 it stopped. A view that needs a shader while the preparation is paused still compiles that one itself, so nothing
@@ -312,8 +312,8 @@ version with the reason. Added apps run code with your rights: add only what you
 
 ## What has been checked
 
-The apps, the project and the packing are tested on synthetic data, and the windows were looked at offscreen on the
-author's installs. **Nothing the suite writes has been loaded by a game yet.** Only the game can confirm that an
+I tested the apps, the project and the packing on synthetic data, and I looked at the windows offscreen on my own
+installs. **Nothing the suite writes has been loaded by a game yet.** Only the game can confirm that an
 edit is drawn or that a mod loads. The notes of each app list what was looked at and what is still open.
 
 ## Language

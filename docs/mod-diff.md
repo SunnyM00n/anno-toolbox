@@ -4,16 +4,16 @@ The Toolbox's Mod diff app shows what a mod really changes in the game.
 It also shows how two versions of a mod differ, where mods collide, and what an old game's archive mod replaces.
 This page is the user's guide and the design in one place.
 The app is the package `moddiff/`.
-It is opened from the suite like the other apps (`docs/suite.md`), or from the Mods app (see below).
+You open it from the suite like the other apps (`docs/suite.md`), or from the Mods app (see below).
 
 The question behind every view is the **effective result**.
-The mod's patches are not read as text.
-They are run on the game's files by the mod loader's rules (`modloader/`, `docs/engine-modloader.md`), in the
+The app does not read the mod's patches as text.
+It runs them on the game's files by the mod loader's rules (`modloader/`, `docs/engine-modloader.md`), in the
 loader's order and with the mods' options and conditions.
-The files that come out are then compared with the game's.
+It then compares the files that come out with the game's.
 What the loader would drop (an operation whose path selects nothing, a condition that does not hold) is therefore not
 a change.
-It is listed on its own tab.
+The app lists it on its own tab.
 
 ## The six questions
 
@@ -118,7 +118,7 @@ Three cases are still left to the changes:
 - **Changes**: a tree of files, below them the targets (added, removed, changed, with the mods that touched them), and
   below them the value changes (`path: before -> after`).
   A filter box matches file, key, name, template, mod, path and value.
-  It is worked out off the window's thread, a quarter second after the last key.
+  The app filters off the window's thread, a quarter second after your last key.
   Selecting a target shows its values in full beside the tree.
 - **Conflicts**: one row per conflict with its kind, target, path, the mods and their values in order, the winner and
   what decided it.
@@ -128,8 +128,8 @@ Three cases are still left to the changes:
   A game file that is not valid XML is one such line per patch of it (`badbase`), and the run goes on with the other
   files.
   An archive member that is no XML where the game's file is (or the reverse) is compared by its bytes.
-  The words of ours in a conflict's values (`added`, `3 value(s)`, `12 bytes`) and what decided it are shown in the
-  interface's language.
+  The window shows the app's own words in a conflict's values (`added`, `3 value(s)`, `12 bytes`) and what decided it
+  in the interface's language.
   The export keeps the English ones.
 - The status line counts what the run found.
   The work runs off the window's thread, with progress, and a run in progress can be left by closing the window.
@@ -137,10 +137,10 @@ Three cases are still left to the changes:
 **No row is left out.**
 The tree and the conflict table are models (`difftree.CTargetModel`, `tables.CConflictModel`) that make a row's text
 only when the view asks for it.
-A report of a hundred and sixty thousand targets therefore shows at once, every one can be reached, and there is no
+A report of a hundred and sixty thousand targets therefore shows at once, you can reach every one, and there is no
 row limit.
-Opening the game (its file tree takes about half a minute on 117) starts in the background as soon as the game is
-chosen, so the first comparison does not pay for it.
+The game opens in the background as soon as you choose it (its file tree takes about half a minute on 117), so the
+first comparison does not pay for that.
 
 **Export** (Report menu, Ctrl+E) writes the open comparison off the window's thread, in one of three forms:
 
@@ -159,10 +159,10 @@ Markdown and CSV are both written line by line (`export.markdown_lines`, `export
 
 The Mods app's **Check** menu has **Compare the selected mod in Mod diff** and **Compare the mods that are on in Mod
 diff**.
-They ask the suite (`suite.links.DIFF_MODS`, answered by this app's `open_job`), which fills the tool bar and runs the
-question.
-The entries are shown only where the suite has a Mod diff.
-A mod is passed by its ModID, and a profile by its name (1800: `activations.json`).
+They ask the suite (`suite.links.DIFF_MODS`, which this app's `open_job` answers), and the suite fills the tool bar
+and runs the question.
+The entries show only where the suite has a Mod diff.
+The Mods app passes a mod by its ModID, and a profile by its name (1800: `activations.json`).
 
 ## Where the data comes from
 

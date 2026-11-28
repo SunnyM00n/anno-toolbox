@@ -14,7 +14,6 @@ import pickle
 from collections.abc import Callable, Iterable
 from pathlib import Path
 
-from ..sources.overlay import cache_base
 from . import buildcache
 
 LISTS_DIR = "lists"
@@ -22,7 +21,7 @@ MAGIC = b"anno-list-1\n"  # the file's first line; a format change is a new magi
 
 
 def folder() -> Path:
-    return cache_base() / LISTS_DIR
+    return buildcache.cache_base() / LISTS_DIR
 
 
 def files_signature(files: Iterable[Path | str], *extra: object) -> str:

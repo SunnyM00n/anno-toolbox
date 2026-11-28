@@ -459,6 +459,7 @@ def run(
         window.open_app_window(over)
     window.setup = setuppage.attach(window)
     linuxnotice.attach(window)
+    centralmenu.attach_help_entries(window)
     if window.m_updates:
         window.m_updates.check_at_start()
     setuppage.first_start(window, settings_existed, carried)

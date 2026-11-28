@@ -11,7 +11,6 @@ a frame. docs/rendering/native-backend.md sections 11 and 12.
 from __future__ import annotations
 
 import itertools
-import operator
 import os
 import struct
 from dataclasses import dataclass, field
@@ -356,10 +355,10 @@ class CNativePart:
     def models(self, level: int, drawn: SDrawnSet, shadows: bool, mask=None) -> tuple:
         """This frame's draws of the instances ``drawn`` at ``level`` (the prepass first where there is one) and
         their casters into the cascades ``mask`` marks (None: all): one ``CNativeGroup`` each, of the level's draws
-        made once (``_level_draws``); a transparent part's one run per draw (the transparent pass orders them)."""
+        made once (``level_draws``); a transparent part's one run per draw (the transparent pass orders them)."""
         if not self.fill_maps():
             return [], []
-        main, shadow = self._level_draws(level)
+        main, shadow = self.level_draws(level)
         slots = {joints: self.m_frame.place(drawn.places, drawn.local, joints) for joints in main.m_skins}
         if self.m_is_transparent:
             out = [CNativeRun(self, role, mesh, slots[joints], drawn)
@@ -381,7 +380,7 @@ class CNativePart:
             CNativeGroup(self, shadow, shadow.slots({joints: got[0] for joints, got in casters.items()}), count)
         ]
 
-    def _level_draws(self, level: int) -> tuple[CLevelDraws, CLevelDraws]:
+    def level_draws(self, level: int) -> tuple[CLevelDraws, CLevelDraws]:
         """The draws of a level made once: into the G-buffer (each mesh's prepass first where there is one) and the
         cascades."""
         level = min(level, len(self.m_levels) - 1)
@@ -528,7 +527,7 @@ class _CPassSets:
             if frame is None:
                 frame = self.m_frames[id(tech)] = objects._frame(self.m_name, tech, self.m_camera, self.m_fills,
                                                                  self.m_named)  # fmt: skip
-            sets = self.m_checked[key] = objects._sets(self.m_kept, tech, group, frame, self.m_named)
+            sets = self.m_checked[key] = objects._sets(self.m_name, self.m_kept, tech, group, frame, self.m_named)
         return sets
 
 
@@ -560,6 +559,8 @@ class CNativeObjects(CTold):
         self.m_buffers = nativegpu.CKeptBuffers(device)  # the frame's constant and camera buffers by (pass, layout)
         # per pass: [what the frame hands it by name, its ids, (technique, material group) -> (what its sets bind, sets)]
         self._m_passes: dict[str, list] = {}
+        # per pass how often a kept set was made again: a block's module draws (``nativeblocks``) stand while it stays
+        self._m_set_epochs: dict[str, int] = {}
         self.m_failed: list[tuple[CNativePart, str]] = []  # parts whose draws raised: the current path's from now on
         self.m_cull = None  # shadowcullnative.CShadowCull: the casters culled on the GPU (None: on the CPU)
         self.m_error = ""
@@ -739,11 +740,17 @@ class CNativeObjects(CTold):
         held = self._m_passes.get(name)
         if held is None or held[1] != ids:
             held = self._m_passes[name] = [frame_named, ids, {}]
+            self._m_set_epochs[name] = self._m_set_epochs.get(name, 0) + 1
         return held[2]
 
-    def _sets(self, kept: dict, tech: STechnique, group: int, frame_buffers: dict, frame_named: dict) -> list:
-        """A technique's sets for a material group in a pass, the kept ones while the pass's constant buffers, the
-        group's tables and the maps' table are the same objects, their sets still kept and QRhi's resources wrapped
+    def set_epoch(self, name: str) -> int:
+        """How often pass ``name``'s kept sets were made again (a set made for the first time does not count)."""
+        return self._m_set_epochs.get(name, 0)
+
+    def _sets(self, name: str, kept: dict, tech: STechnique, group: int, frame_buffers: dict,
+              frame_named: dict) -> list:  # fmt: skip
+        """A technique's sets for a material group in pass ``name``, the kept ones while the pass's constant buffers,
+        the group's tables and the maps' table are the same objects, their sets still kept and QRhi's resources wrapped
         alike (wrapped again here: the pass reads them, ``CBridge``); made otherwise (performance.md 4, item 2)."""
         group_buffers = self.m_tables.group(group).buffers
         stamp = (
@@ -755,6 +762,8 @@ class CNativeObjects(CTold):
         if entry is not None and entry[0] == stamp and self._m_sets.touch(entry[4]):
             if all(self._bridged(found, stride, usage) is wrapped for found, stride, usage, wrapped in entry[3]):
                 return entry[2]
+        if entry is not None:  # a kept set made again: the module draws made with it go too
+            self._m_set_epochs[name] = self._m_set_epochs.get(name, 0) + 1
         bridged, keys = [], []
         own = {**frame_named, **frame_buffers, **group_buffers, **tech.named}
         sets = [self._set(tech, k, own, bridged, keys) for k in range(len(tech.layouts))]
@@ -786,33 +795,7 @@ class CNativeObjects(CTold):
         self._told_before()
         frame_named = {**named, **self.m_instances.named(), **(self.m_cull.named() if is_indirect else {})}
         sets_of = _CPassSets(self, name, camera, fills, frame_named)
-        items, counts, offsets, args = [], [], [], []
-        is_plain = not self.m_failed  # every draw into the whole target: one call as gathered
-        for run in runs:  # every draw of the frame: kept short (performance.md section 4, item 1)
-            part = run.m_part
-            if run.m_grouped:
-                size = len(run.m_draws.m_pairs)
-                try:
-                    items.extend(self._group_items(name, run, sets_of))
-                except Exception as exc:
-                    self.m_failed.append((part, f"{type(exc).__name__}: {exc}"))
-                    items.extend([None] * size)
-                    is_plain = False
-                counts.extend([run.m_count] * size)
-                offsets.extend(run.m_slots)
-                args.extend(run.m_args if is_indirect else ())
-                continue
-            role, mesh = run.m_role, run.m_mesh
-            try:
-                sets = sets_of.get(part.m_techniques[role], part.m_group)
-                found = part.m_items.get((role, id(mesh)))  # the draw kept with this pass's sets: no call
-                items.append(found[1] if found is not None and found[2][2] is sets else part.item(role, mesh, sets))
-            except Exception as exc:
-                self.m_failed.append((part, f"{type(exc).__name__}: {exc}"))
-                items.append(None)
-            counts.append(run.m_instances)
-            offsets.append(run.m_slot)
-            is_plain = is_plain and run.m_viewport is None and items[-1] is not None
+        items, counts, offsets, args, is_plain = self._draw_lists(name, runs, sets_of, is_indirect)
         shares = None if is_plain else self._shares(runs, items)
 
         def record(list_ptr) -> None:
@@ -837,25 +820,43 @@ class CNativeObjects(CTold):
         self.m_drawn += len(items) if shares is None else len(shares)
         self._told_after()
 
-    def _group_items(self, name: str, group: CNativeGroup, sets_of: _CPassSets) -> list:
-        """A group's module draws in this pass: the ones kept with its level's draws while the sets of their roles
-        are the same objects, else each made (``CNativePart.item``)."""
-        part, draws = group.m_part, group.m_draws
-        sets = [sets_of.get(part.m_techniques[role], part.m_group) for role in draws.m_roles]
-        kept = draws.m_items.get(name)
-        if kept is not None and all(map(operator.is_, kept[0], sets)):
-            return kept[1]
-        by_role = dict(zip(draws.m_roles, sets, strict=True))
-        made = [part.item(role, mesh, by_role[role]) for role, mesh in draws.m_pairs]
-        draws.m_items[name] = (sets, made)
-        return made
+    def _draw_lists(self, name: str, runs: list, sets_of: _CPassSets, is_indirect: bool) -> tuple:
+        """(the module's draws, their instance counts, slots and arguments, whether all go into the whole target as
+        gathered) of ``runs`` in pass ``name``; a part whose draw raised goes to ``failed``."""
+        items, counts, offsets, args = [], [], [], []
+        is_plain = not self.m_failed  # every draw into the whole target: one call as gathered
+        for run in runs:  # every draw of the frame: kept short (performance.md section 4, item 1)
+            if run.m_grouped:  # a level's draws (``nativedraws``), or consecutive blocks' (``nativeblocks``)
+                try:
+                    got = run.items(name, sets_of, self)
+                except Exception as exc:
+                    self.m_failed.append((run.m_part, f"{type(exc).__name__}: {exc}"))
+                    got = [None] * len(run)
+                items.extend(got)
+                counts.extend(run.counts())
+                offsets.extend(run.m_slots)
+                args.extend(run.m_args if is_indirect else ())
+                is_plain = is_plain and None not in got
+                continue
+            part, role, mesh = run.m_part, run.m_role, run.m_mesh
+            try:
+                sets = sets_of.get(part.m_techniques[role], part.m_group)
+                found = part.m_items.get((role, id(mesh)))  # the draw kept with this pass's sets: no call
+                items.append(found[1] if found is not None and found[2][2] is sets else part.item(role, mesh, sets))
+            except Exception as exc:
+                self.m_failed.append((part, f"{type(exc).__name__}: {exc}"))
+                items.append(None)
+            counts.append(run.m_instances)
+            offsets.append(run.m_slot)
+            is_plain = is_plain and run.m_viewport is None and items[-1] is not None
+        return items, counts, offsets, args, is_plain
 
     def _shares(self, runs: list, items: list) -> list[tuple[int, tuple | None]]:
         """(draw, its share of the target) of the draws to record: a failed part's left out."""
         failed = {id(failed_part) for failed_part, _why in self.m_failed}
         owners: list = []
         for run in runs:
-            owners.extend([(run.m_part, run.m_viewport)] * (len(run) if run.m_grouped else 1))
+            owners.extend((part, run.m_viewport) for part in (run.parts() if run.m_grouped else (run.m_part,)))
         return [(k, share) for k, (part, share) in enumerate(owners) if items[k] is not None and id(part) not in failed]
 
     def submit(self) -> None:
@@ -892,6 +893,7 @@ class CNativeObjects(CTold):
             self.m_cull = None
         self.m_list.close()
         self._m_pipelines, self._m_tables, self._m_layouts, self._m_shaders, self._m_techniques = {}, {}, {}, {}, {}
+        self._m_passes = {}
 
 
 @dataclass
@@ -949,9 +951,9 @@ class SFrameDraws:
         if self.ground is not None:
             fills.append(self.ground.fill())
         objects = self.objects
-        culled = [run for run in runs if isinstance(run, CCulledGroup)]
+        culled = [run for run in runs if getattr(run, "m_is_culled", False)]
         if len(culled) < len(runs):
-            rest = [run for run in runs if not isinstance(run, CCulledGroup)] if culled else runs
+            rest = [run for run in runs if not getattr(run, "m_is_culled", False)] if culled else runs
             named = self._shadow_named(cascades, analysis)
             guarded(objects, objects.record, command_buffer, "shadow", rest, camera, fills, named, (side, side))
         cull = objects.m_cull

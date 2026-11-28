@@ -173,10 +173,23 @@ def checksum_for(sums_text: str, name: str) -> str:
     raise CUpdateError(f"{name} is not in {sums_name()}")
 
 
-def verify_feed(update_info, sums_text: str, version: str) -> None:
+def package_version(file_name: str) -> str:
+    """The release version a package belongs to (``AnnoToolbox-0.3.1-delta.nupkg`` -> ``0.3.1``); '' for another name."""
+    found = re.fullmatch(r"[A-Za-z]+-(\d+\.\d+\.\d+)(?:-linux)?-(?:full|delta)\.nupkg", file_name)
+    return found.group(1) if found else ""
+
+
+def release_sums_url(version: str) -> str:
+    """The checksum file of the release ``v<version>`` of this system."""
+    return f"{source_url()}/releases/download/v{version}/{sums_name()}"
+
+
+def verify_feed(update_info, sums_text: str, version: str, earlier: Callable[[str], str] | None = None) -> None:
     """``CUpdateError`` unless the installer's update (``update_info``, from its ``check_for_updates``) is the release's
     ``version`` and every package it will download (the full one, the deltas) has the SHA256 that ``SHA256SUMS`` lists.
-    The installer then checks each download against its own hashes; the two lists must agree."""
+    An update over several releases downloads a delta of each. One that the newest list lacks is looked up in the list
+    of the release its file name belongs to: ``earlier(version)`` returns that checksum file's text. The installer then
+    checks each download against its own hashes; the two lists must agree."""
     target = update_info.TargetFullRelease
     if parse_version(target.Version)[0] != parse_version(version)[0]:
         raise CUpdateError(f"the update feed offers {target.Version}, the release is {version}")
@@ -184,7 +197,14 @@ def verify_feed(update_info, sums_text: str, version: str) -> None:
         have = (asset.SHA256 or "").lower()
         if not have:
             raise CUpdateError(f"{asset.FileName}: the update feed carries no SHA256")
-        if have != checksum_for(sums_text, asset.FileName):
+        try:
+            want = checksum_for(sums_text, asset.FileName)
+        except CUpdateError:
+            owner = package_version(asset.FileName)
+            if earlier is None or not owner or owner == version:
+                raise
+            want = checksum_for(earlier(owner), asset.FileName)
+        if have != want:
             raise CUpdateError(f"{asset.FileName} does not match its checksum in {sums_name()}")
 
 
@@ -218,7 +238,12 @@ def stage(release: SRelease, update_manager=None, net: SNet = NET, progress: Cal
         update_info = update_manager.check_for_updates()
         if update_info is None:
             raise CUpdateError("the installer's update feed has no newer version")
-        verify_feed(update_info, net.get(release.sums_url).decode("utf-8", "replace"), release.version)
+        verify_feed(
+            update_info,
+            net.get(release.sums_url).decode("utf-8", "replace"),
+            release.version,
+            lambda owner: net.get(release_sums_url(owner)).decode("utf-8", "replace"),
+        )
         update_manager.download_updates(update_info, progress)
     except CUpdateError:
         raise

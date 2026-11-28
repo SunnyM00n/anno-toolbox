@@ -7,7 +7,7 @@ import pytest
 from tests.fakes import FakeFiles
 from tests.flashui.flashuifakes import ICON_PATH as ICON
 from tests.flashui.flashuifakes import PICTURE
-from tests.othergames.othergamesfakes import MOVIE, PNG_PATH, make_game, ui_files
+from tests.othergames.othergamesfakes import MOVIE, PNG_PATH, atlas_table, make_game, ui_files
 
 from annotoolbox.flashui import __main__ as flashui_main
 from annotoolbox.flashui import uiexport
@@ -53,7 +53,7 @@ def test_a_movie_exports_its_picture_and_its_atlas_icon_cut_out(tmp_path: Path):
     }
     assert uiexport.png_size((tmp_path / "test_menu/icons/icon_a.png").read_bytes()) == (2, 2)
     # the icon is the 2 x 2 block at pixel 1, 1 of the atlas
-    assert uiexport.crop(4, PIXELS, 1, 1, 2, 2) == PIXELS[20:28] + PIXELS[36:44]
+    assert feuassets.cut(feuassets.CAtlas(atlas_table()).m_entries[0], 4, PIXELS) == PIXELS[20:28] + PIXELS[36:44]
     rows = list(csv.DictReader((tmp_path / "index.csv").open(encoding="utf-8")))
     assert rows[0]["movies"] == "test_menu.feu" and rows[0]["width"] == "4"
     assert json.loads((tmp_path / "index.json").read_text(encoding="utf-8"))[1]["kind"] == "icon"

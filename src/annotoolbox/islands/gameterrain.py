@@ -17,7 +17,7 @@ import numpy as np
 
 from ..formats import filedb
 from .islandgrid import HEIGHT_UNITS
-from .islandterrain import page_up2
+from .islandterrain import page_positions, page_up2
 
 PAGE_TEXELS = 528  # a rebuilt page, border included
 PAGE_BORDER = 8
@@ -130,12 +130,12 @@ def near_heights(view, step_tiles: float = 0.5) -> tuple[np.ndarray, np.ndarray]
             continue
         page = rebuild_page(view.files.read(path))
         texel = tiles / (PAGE_TEXELS - 2 * PAGE_BORDER)
-        centres = x0 + (np.arange(PAGE_TEXELS) - PAGE_BORDER + 0.5) * texel
-        cz, cx = np.meshgrid(z0 - x0 + centres, centres, indexing="ij")
+        texel_tiles = x0 + page_positions(PAGE_TEXELS, tiles)  # texel k at (k - 8) / 512 of the page
+        cz, cx = np.meshgrid(z0 - x0 + texel_tiles, texel_tiles, indexing="ij")
         residual = np.clip(page - coarse(heightmap, cx, cz), -PAGE_RANGE, PAGE_RANGE)
         px, pz = gx[inside], gz[inside]
-        u = (px - x0) / texel + PAGE_BORDER - 0.5
-        v = (pz - z0) / texel + PAGE_BORDER - 0.5
+        u = (px - x0) / texel + PAGE_BORDER
+        v = (pz - z0) / texel + PAGE_BORDER
         u0, v0 = (
             np.clip(np.floor(u).astype(int), 0, PAGE_TEXELS - 2),
             np.clip(np.floor(v).astype(int), 0, PAGE_TEXELS - 2),

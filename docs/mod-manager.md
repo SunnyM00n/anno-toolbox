@@ -51,7 +51,7 @@ Your ids stay.
 
 The **Load order** tab shows what the loader computes, with the same code the asset editor's mod import runs: the
 display name `[Category] Name` as bytes, `LoadAfter`, the late phase, nested mods with their top mod, and `Deprecate`d
-mods left out. The column "Why here" says how a mod came in. The **Problems** tab is filled at every change, from the
+mods left out. The column "Why here" says how a mod came in. The **Problems** tab refills at every change, from the
 profile alone:
 
 | Rule | Meaning |
@@ -71,13 +71,13 @@ that matches nothing is listed as `op:nomatch` with its file and line. Without t
 The status line names the mod the check is at, and **Stop** at its right ends the check before the next mod.
 A stopped check reports nothing.
 The findings are those of the profile as it was checked.
-They go when another profile is picked, when a mod of the profile is switched or `EnableNewMods` changes, and when the
-mods folder is read again.
-A check that ends after such a change says so and is not shown.
+They go when you pick another profile, when you switch a mod of the profile or `EnableNewMods` changes, and when the
+manager reads the mods folder again.
+A check that ends after such a change says so and does not show its findings.
 
 **Check > Compare the selected mod in Mod diff** and **Compare the mods that are on in Mod diff** open the Mod diff app
 ([`mod-diff.md`](mod-diff.md)) with that question and run it (a mod against the game; the open profile's conflicts, in
-the loader's order). They are shown only where the suite has a Mod diff; the app on its own has none. For 1800 the
+the loader's order). They show only where the suite has a Mod diff; the app on its own has none. For 1800 the
 question is "every mod that is not switched off in `activations.json`".
 
 ## Last start
@@ -96,8 +96,8 @@ device name such as `con`) is refused. Every mod of one install is checked first
 The copy runs in the background.
 The status line says what it is at (the zip being unpacked, the mod being copied).
 **Stop** at its right ends it between two files unpacked, two folders copied or two mods.
-The staging folder is then removed, and a mod that is not in whole is not in at all.
-The status line names the mods that were installed until then, and the running game is told of those.
+The manager then removes the staging folder, so a mod is either installed whole or not at all.
+The status line names the mods installed until then, and the running game hears of those.
 
 An older copy of the same ModID is replaced in three steps. The new one is copied into a staging folder, the old
 folder is renamed aside, and the new one is renamed into its place (the old one comes back when that fails). Only then
@@ -108,12 +108,12 @@ ModID under the same name is never overwritten.
 that holds another mod.
 
 **Import the selected mod as a project...** makes a copy of the selected mod in a new project folder (hard-linked
-where the disk allows) and opens it as the project of the other apps; the installed mod is never changed. The copy runs
+where the disk allows) and opens it as the project of the other apps; it never changes the installed mod. The copy runs
 in the background and **Stop** ends it (`docs/mod-import.md`).
 
 **Remove** moves the mod's folder to the recycle bin, or to a `.removed` folder beside it where the system has no bin.
 A mod folder that is a junction or symlink (a working copy linked in) is removed as the link only; its target is never
-touched. The shell is told to warn when a folder cannot go to the bin (a network drive) instead of deleting it
+touched. The shell warns when a folder cannot go to the bin (a network drive) instead of deleting it
 silently. A nested mod is removed with its whole mod. The profiles keep the mod's line. The copy runs in the
 background. The code is `modloader/modswap.py` (``place_folder``, ``swap_in``, ``recycle``).
 
@@ -128,7 +128,7 @@ link it says to press Shift+F3 with the hot reload mod on. Every switch, install
 the link and puts its sentence on the status line.
 
 Nothing here blocks the window.
-These all run on a background thread (`suite/background`) and say their result on the status line when done:
+These all run on a background thread (`suite/background`) and report their result on the status line when done:
 
 - the look for the game's process (about half a second per look, every 5 seconds while the page is shown)
 - the reload (the game answers within seconds, up to 3 minutes)
@@ -155,7 +155,7 @@ islands go into an archive (2070: `patch9.rda`, 1404: the last `data` archive of
   installed.
   The `engine.ini` files are under `Documents`.
   Only 2205's folder name was seen, and the others are the games' usual names.
-  The first folder that holds a file is used.
+  The page uses the first folder that holds a file.
 
   **Turn PreferLocalFiles on/off** changes only that value in `engine.ini`. The file's own spelling and encoding stay,
   and the file as it was is kept once in the workspace under `loose-mods/<game>/`.
@@ -168,8 +168,8 @@ islands go into an archive (2070: `patch9.rda`, 1404: the last `data` archive of
   - Nothing leaves the install folder (no `..`, drive, stream name or `a.` path, and no link inside the install that
     leads out).
 
-  An install that fails half way puts every file back. Every write (the files, the manifest, `engine.ini`) is made
-  whole beside the old file and then moved over it. Manifests are in the workspace under `loose-mods/<game>/mods/`.
+  An install that fails half way puts every file back. Every write (the files, the manifest, `engine.ini`) goes
+  whole beside the old file and then moves over it. Manifests are in the workspace under `loose-mods/<game>/mods/`.
 
 **Off until confirmed.** Whether each game reads loose files was never seen in a game, and 2070 is expected not to
 read them (archives always first). The loose actions are therefore off for every game. The table `LOOSE_CONFIRMED` in

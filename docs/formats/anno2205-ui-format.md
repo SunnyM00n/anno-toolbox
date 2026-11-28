@@ -23,11 +23,11 @@ Note: read on 2026-11-07.
 | `data/ui/*.tfo` (2) | texture settings (the engine's texture info format: `<TextureInfo><Format>28</>...`, format 28 being 8-bit RGBA) |
 | `data/ui/chromium/` | HTML pages for the world market's graph (shown by the game's embedded browser, not Flash) |
 
-**Fire movies.** The `.feu` movies are movies of Ubisoft's in-house Flash-based UI middleware "Fire". Two things
+**Fire movies.** The `.feu` movies come from Ubisoft's in-house Flash-based UI middleware "Fire". Two things
 show it: the `UEF` signature below, and the `ExtractedFireFiles` folder that the pictures' source paths start with.
 The public source is Ubisoft Montréal's article on moving Rainbow Six Siege from Fire to Phoenix
-(`../toolone-public-sources.md`, section 15). It says only that Fire was Flash-based. The file layout here is read
-from the files.
+(`../toolone-public-sources.md`, section 15). It says only that Fire was Flash-based. The file layout here comes
+from the files themselves.
 
 Note: the Fire link was found on 2026-11-08.
 
@@ -89,6 +89,13 @@ the icons from there by name.
   `a, b, c, d, tx, ty` with `a = 20 * W / width`, `d = 20 * H / height` (W x H the atlas picture), `b = c = 0`,
   `tx = -20 * x`, `ty = -20 * y` (x, y the entry's top-left pixel; the packer leaves one pixel between entries). All
   six tables round trip; every entry lies inside its picture.
+  - **A turned entry.** The packer may turn an image a quarter clockwise. One entry of 1,165 is turned in the
+    shipped game: `icon_industry_energy_3d.png` in `others1`.
+  - **Its matrix.** It has `a = d = 0`, `b = -20 * W / width`, `c = 20 * H / height`.
+  - **How to read it.** In atlas pixels every entry reads `shape = 20 * turn * pixel + (tx, ty)`, with `turn` the
+    signs of `a, b, c, d`. The image's x then runs down the atlas from row `-tx / 20`, and its y runs leftwards from
+    column `ty / 20 - 1`. The 122 x 128 icon takes columns 775 to 902 and rows 131 to 252.
+  - **Code.** `feuassets.SAtlasEntry.quarter_turns`, `.footprint`, `cut` and `turned` read and place it (2026-11-28).
 - **Font**: `data/ui/<file in lower case>`; its glyphs `<name>_1.png` / `_1_0.dds` are a distance-field picture. The
   `.ffd` descriptor is read in part (`formats/ffdread.py`; "Font descriptors" below).
 - **Dependency list** `.dep.xml`: `<Dependencies>` with `<Texture FileId="extractedfirefiles\pngs\...png" />` per
@@ -127,10 +134,11 @@ arrays and the header's hash. Without the advances nothing can set a line of tex
 does **not** draw from the glyph pictures.
 
 **The TrueType files the install does ship.** `data/ui/chromium/roboto-light.ttf` and `roboto-regular.ttf` (for the
-game's embedded browser) carry the same family name as the descriptors (Roboto) and are taken as the faces the pictures were made from
-(inferred: the glyphs were not compared). A Roboto reference is drawn with them: Light at weight 300, Regular at 400. Roboto Medium, Thin and Bold have
-no file: the preview draws them in the nearest shipped weight (Thin as Light, Medium as Regular, Bold as Regular made
-bold by Qt) and says so. Arial and the Chinese font have no file either: the system's font stands in, and says so.
+game's embedded browser) carry the same family name as the descriptors (Roboto), so they are taken as the faces the pictures were made from
+(inferred: the glyphs were not compared). The preview draws a Roboto reference with them: Light at weight 300, Regular
+at 400. Roboto Medium, Thin and Bold have no file, so the preview draws them in the nearest shipped weight (Thin as
+Light, Medium as Regular, Bold as Regular made bold by Qt) and says so. Arial and the Chinese font have no file either,
+so the system's font stands in, and the preview says so.
 
 ## ActionScript and how a movie talks to the game
 
@@ -216,10 +224,10 @@ shapes as filled outlines (solid, gradients, the game's pictures; a clipped bitm
 directly placed images, colour transforms (multiplier and offset, composed through nested sprites), masks (clip
 depths), the blend modes Qt composes (multiply, screen, lighten, darken, difference, add, overlay, hard light), and
 text fields in the game's own Roboto files where the install ships them ("Font descriptors"), else the system font of the
-family the reference names. These are left out: filters,
-`PlaceObject3`'s visibility, scale-9 grids, the `.ffd` glyph pictures, later frames, and everything the code builds at run
-time (most lists and values, and the colours it sets on the `color_*` bases). So a screen looks emptier than in the
-game; [`../ui/2205/flash-ui-editor.md`](../ui/2205/flash-ui-editor.md#what-the-preview-cannot-draw) says what the
+family the reference names. The preview leaves out filters, `PlaceObject3`'s visibility, scale-9 grids, the `.ffd`
+glyph pictures, later frames, and everything the code builds at run time (most lists and values, and the colours it
+sets on the `color_*` bases). So a screen looks emptier than in the game;
+[`../ui/2205/flash-ui-editor.md`](../ui/2205/flash-ui-editor.md#what-the-preview-cannot-draw) says what the
 preview shows in place of what it cannot draw.
 
 ## Only the game can confirm

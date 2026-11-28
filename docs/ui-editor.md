@@ -155,16 +155,16 @@ The scene is already tone-mapped, and the hatch pictures are a stand-in.
 A text style's localized font is followed to its font file (`data/fonts/...`, the language's exception where one is
 set) and loaded.
 Where the chain cannot be read, the first font of the game stands in.
-A label wraps at its text plane's width (a word wider than the plane inside the word).
+A label wraps at its text plane's width (a word wider than the plane breaks inside the word).
 It cuts by character or with an ellipsis as its overflow modes say, and keeps the whole lines that fit vertically (with
 an ellipsis in that mode).
 Its first line is as high as the font, and every further line adds the style's leading times its size.
-A 117 label's line spacing and the letter spacings change nothing, as in the game.
-An older game's label keeps its line spacing as a factor, but nothing was measured there.
+A 117 label's line spacing and letter spacings change nothing, as in the game.
+An older game's label keeps its line spacing as a factor, but nobody measured it there.
 Outlines are drawn under the glyphs and shadows below them.
-Its size follows its sizing mode (the plane, the shown text, the larger or the smaller).
+The label's size follows its sizing mode (the plane, the shown text, the larger or the smaller).
 A box of the text's size starts where the text is aligned to.
-All of it is the game's own behaviour (`ui/117/layout.md`, "Fonts, as the game measures them").
+All of this is the game's own behaviour (`ui/117/layout.md`, "Fonts, as the game measures them").
 
 **Fonts** (the same on every page of the app and in the Texts app).
 Every font is read from the install at run time and registered with Qt for the session (`suite/gamefonts.py`).
@@ -273,10 +273,10 @@ What differs from the game (open, `tool-suite.md` section 20):
   over a stand-in scene or a picture (below; the rule and what differs: `ui/117/world-effects.md`).
   A texture scroll and a blink run over time (View > Play the effects over time, on by default; off freezes them at
   time zero; the clock runs only while the open file has such an effect).
-  How the drop shadow's, the soft mask's and a container's effects reach the shader is inferred (a container's drawn
+  I inferred how the drop shadow's, the soft mask's and a container's effects reach the shader (a container's drawn
   effects apply to each picture below it).
-- **Composition**: a stack's cross-axis alignment, a background layout, loaders (one child), radial lists (zero degrees
-  up, clockwise) and the layers hidden in the editor are inferred rules (above).
+- **Composition**: these rules are inferred (above): a stack's cross-axis alignment, a background layout, loaders (one
+  child), radial lists (zero degrees up, clockwise) and the layers hidden in the editor.
   A container whose children reach into negative coordinates reports the largest right and bottom edge, which can be
   half the width the game gives it (the romanization centre piece).
   A mask that comes after the widgets it should cut covers nothing.
@@ -323,7 +323,7 @@ By default the graph shows the bindings of the selected element; View > Show all
 
 Every value the preview read where the game would give one is listed with its path.
 Write a value, and the preview shows it at once.
-The files' own preview data for lists (`DataSource` values) seed it.
+The files' own preview data for lists (`DataSource` values) seeds the list.
 The values are kept in the project (`ui-edits/<game>-samples.json`; the keys start with the file they belong to).
 
 **Placeholders** (View > Fill unbound data with placeholders, on by default): where a binding reads a game value that
@@ -510,10 +510,10 @@ The **baseline** (`uiedit/baseline.py`, the shipped file `uiedit/data/ui-baselin
 typical values**, on by default, 117 only) replaces such a value by the one the game itself held most often.
 
 **Where it comes from.**
-The source is recordings of the widgets of the running game: 4,606 of them, mostly in German.
-They are per widget file and widget (its name CRC, as live values match).
-They are also per placing context (the container that places the file) where the context changes the value.
-For each, the value held most often across the recordings is kept with its share.
+The source is 4,606 recordings of the widgets of the running game, mostly in German.
+They are kept per widget file and widget (its name CRC, as live values match).
+Where the placing context (the container that places the file) changes the value, they are kept per context too.
+For each, the baseline keeps the value held most often across the recordings, with its share.
 Several widgets of one file in one recording (a list's items) share that recording's one vote.
 So a widget that shows a different text per item is not given one of them.
 Two game builds are among the recordings: update 3.0 (3,821 recordings) and update 3.0.1 (785).
@@ -635,7 +635,7 @@ What a count or a flag is in a typical state is `placeholders`' and the Preview 
 
 ## What the preview fills, and what stays a sample
 
-This was counted offscreen over every scene of the installs (117: 195 scenes; 1800: 303), in English, with the default
+I counted this offscreen over every scene of the installs (117: 195 scenes; 1800: 303), in English, with the default
 preview settings and no recording.
 A **filler** is a text the preview makes up ("Lorem ipsum ...").
 A **picture slot** is a picture the game names at run time, which the preview stands in for with an icon of the game
@@ -764,7 +764,7 @@ What stays a placeholder, and why:
   plan reaches them.
 - *The other object menus' objects*: no asset says which building a menu shows.
 
-The measuring driver is scratch and not kept.
+The measuring driver was scratch code and is not kept.
 
 ## The language of the game's texts
 
@@ -981,7 +981,7 @@ Every change is an edit on the undo stack and is written with the file.
 **Live reload of a scene.**
 With the live link connected ([`live-link.md`](live-link.md) section 10.1), saving a scene or widget file of the project
 announces it to the running game (`reload.scenes`).
-The screens that show the file are left and entered again, so the edit shows without a restart.
+The game leaves and enters the screens that show the file again, so the edit shows without a restart.
 
 ## Live values
 
@@ -1163,8 +1163,8 @@ A scene is placed off the window's thread too: opening one shows "laying out the
 the rest of the window answers.
 
 An edit, an undo or redo, a sample value or a revert made meanwhile waits.
-It is made, in the order it was asked, when the layout is done.
-The order has these consequences:
+The editor makes it when the layout is done, in the order it was asked.
+That order has these consequences:
 
 - A file opened after a waiting edit opens after it, so the edit is made in the file it was made in.
 - An edit asked for while the open waits is made in the file shown then.

@@ -2,7 +2,7 @@
 
 The Anno Toolbox is provided as a Windows program, a folder with `AnnoToolbox.exe` and `AnnoToolbox.com`. It is also
 provided as an installer, `Setup.exe`, that sets the program up for one user and keeps it up to date from the project's
-releases. The installer is **Velopack** (MIT licence; [docs.velopack.io](https://docs.velopack.io)).
+releases. The installer is **Velopack** (MIT license; [docs.velopack.io](https://docs.velopack.io)).
 
 This page says what goes in and what never does. It describes how the program installs, starts, updates and
 uninstalls, how a download is verified, how people on the older installer move over, and how to build it.
@@ -18,7 +18,7 @@ uninstalls, how a download is verified, how people on the older installer move o
 | `_internal/<package>/render/_nativegpu.pyd` | The game look's Direct3D 12 module. See the notes below the table |
 | `docs/formats/` | The three files the program reads next to its exes: the Phoenix schemas of 117 and 1800 and the enum table of 117 |
 | `tools/` | texconv (Microsoft DirectXTex, MIT) and the Vorbis codebook file `packed_codebooks_aoTuV_603.bin` of ww2ogg (BSD-3-Clause) with its notice `ww2ogg-COPYING.txt`; the program finds both there. Linux has the codebook file only |
-| `LICENSE`, `LICENSE-UBISOFT.md`, `THIRD-PARTY.txt` | The licences and the list of the libraries with their versions and licences (written from the build's environment) |
+| `LICENSE`, `LICENSE-UBISOFT.md`, `THIRD-PARTY.txt` | The licenses and the list of the libraries with their versions and licenses (written from the build's environment) |
 
 Notes on `AnnoToolbox.exe`:
 
@@ -47,11 +47,11 @@ Notes on `_nativegpu.pyd`:
 - It binds the game's own compiled shaders (`rendering/native-backend.md`).
 - Without it, or without Direct3D 12, the island view draws its own look.
 - `scripts/build_native.py` builds it ([`../native/d3d12/README.md`](../native/d3d12/README.md)).
-- Its licences are in `THIRD-PARTY.txt`.
+- Its licenses are in `THIRD-PARTY.txt`.
 
 **What never goes in.** No game file of any Anno game goes in: not an archive, a model, a texture, a sound or a schema
-extracted from a game's data. The games are automatically searched for on the computer the program runs on: the install
-settings come first, then Steam's and Ubisoft's registrations. A user without a game can use the parts that need none.
+extracted from a game's data. The program searches for the games on the computer it runs on: the install settings come
+first, then Steam's and Ubisoft's registrations. A user without a game can use the parts that need none.
 Nothing the program writes (a mod, an export, an edit file) is part of the installer either.
 
 ## The install
@@ -196,6 +196,18 @@ repository. With it empty there is no Help menu entry and nothing asks the netwo
      restart marker, `installevents` leaves the mark `updated` (the new version) in the data folder, and the normal
      start-up screen reads and deletes it and says the update is done above its usual start-up lines. A mark older than ten minutes is deleted unread, so a
      restart that showed no window (the console build) never announces an update later.
+  5. *a further step* (`updaterun.continue_after_update`): when the start was an update restart (the mark of step 4),
+     the program looks once at the release page before any main window opens ("Looking for a further update..."). If
+     a release newer than the running version exists, the update goes on from the start-up screen (steps 1 to 4
+     again) and the main window never opens: no window flashes up and nothing visibly quits. It opens only on the
+     newest version, or when the look fails (offline, rate limit) or the program cannot update itself. A normal
+     start does not look, so the chain ends on the newest version.
+  Note, 2026-11-26: after the checksum fix an install on 0.3.0 installed one version, started, and quit again for
+  the next. The code asks the installer for the whole update (`check_for_updates` gives the newest full package and
+  every delta to it) and has no way to choose a step, so I could not tell from the code why one step was taken; the
+  Python binding of the installer offers no option to prefer the full package. Step 5 makes the result the same
+  whatever the installer does: several steps, but no window between them. Open in-game check: update an install
+  that is two releases behind and watch for a window between the steps.
   The installer's own window ("Installing Update", "Updating to version X, please wait...", a green bar and an OK
   button) comes from the updater's `apply` step when it is **not** silent, which is what `apply_updates_and_restart`
   starts. Before this flow that window opened over the launcher window. It no longer opens: the silent flag hides it,
@@ -231,6 +243,19 @@ Three layers apply, all before the old files are replaced:
 3. **The build attestation.** GitHub's CI signs a statement that these exact files were built from the tagged commit of
    this repository by the release workflow (below, "Verifying a download"). The program does not check it itself,
    because it needs GitHub's tools. A person can check it. The attestation also covers `Setup.exe` and `SHA256SUMS`.
+
+An update over several releases is a **delta chain**: an install on 0.3.0 that updates to 0.3.2 downloads
+`AnnoToolbox-0.3.1-delta.nupkg` and then `AnnoToolbox-0.3.2-delta.nupkg`. The feed lists both. A package that the newest
+release's `SHA256SUMS` does not list is therefore looked up in the checksum file of the release its file name names
+(`AnnoToolbox-<version>-delta.nupkg`, the tag `v<version>`, `SHA256SUMS` or `SHA256SUMS-linux` by system), which
+`updates.stage` fetches over the same network call. A package that is in neither list, or whose hash differs, is
+refused. Installs of v0.3.2 and earlier cannot do this lookup, so the release build also writes the earlier packages
+into the newest list (below, "What SHA256SUMS lists").
+
+Note, 2026-11-26: a v0.3.0 install updating to v0.3.2 failed with "AnnoToolbox-0.3.1-delta.nupkg is not in SHA256SUMS",
+because v0.3.2's list held only its own files. I fixed v0.3.2 by hand: its `SHA256SUMS` and `SHA256SUMS-linux` on GitHub
+now also carry the `.nupkg` lines of the earlier releases' checksum files (merged, duplicates skipped, and the hashes
+checked against the v0.3.2 feed). From the next release on, the build does this itself.
 
 Layer 2 is a cross-check of two lists, not a second download. It shows that the feed and the attested checksum file say
 the same. A change of the feed alone (a different package behind the same name) is caught. A change of both lists is
@@ -271,8 +296,8 @@ fetches it, verifies it as in "Verifying a download", and puts it there.
   an uninstall that was cancelled never deletes anything later, and a failed start of the uninstaller withdraws it at
   once. The call moves the data folder aside by a rename, which is instant, and has a separate `rmdir` remove it. A big
   cache therefore does not run into the call's 30 seconds. Without a request the call leaves the folder alone.
-- The shortcuts are removed by the call in both ways (see "Shortcuts").
-- The whole install folder is removed by the uninstaller. A program that was running from a copied folder has no
+- The call removes the shortcuts in both ways (see "Shortcuts").
+- The uninstaller removes the whole install folder. A program that was running from a copied folder has no
   uninstaller to start, and the menu entry is not shown.
 
 ## The move from v0.1.x
@@ -308,7 +333,7 @@ with the same WiX 6.0.2 as before and used for this one job (`scripts/installer_
    the program's settings.
 6. **The shortcut choice carries over.** The new program makes no shortcut by itself. The setup page starts from the
    old install's choice: a person who had the Start menu entry and no desktop shortcut finds exactly that ticked.
-7. The old updater's download folder (`updates` in the data folder) is removed by the `after-install` call.
+7. The `after-install` call removes the old updater's download folder (`updates` in the data folder).
 
 **Who does not get the move automatically.** The old program only looks at the *latest* release. Every 0.2.x release
 carries the package named after its own version, so a 0.1.x install moves through whichever 0.2.x is the latest when it
@@ -348,7 +373,7 @@ The old-install offer on the setup page can stay, because a person can still hav
 |---|---|
 | The full program as an `.msi`, written by WiX (`installer_wix.wxs`, a component per folder, its pages, its upgrade rules) | `Setup.exe` and the update packages from `vpk pack` (`build_app.py --pack`) |
 | `AnnoToolbox-<old>-to-<new>.msp` patches, `updates.choose`, `download_update`, `start_installer`, `patched-version.txt` | The installer's delta packages; `updates.stage` and `updates.apply` |
-| The installer's welcome, licence and feature pages, per-machine scope, `INSTALLFOLDER` on the command line | The setup page (choices after the install), `Setup.exe --installto`; the licences ship in the program folder |
+| The installer's welcome, license and feature pages, per-machine scope, `INSTALLFOLDER` on the command line | The setup page (choices after the install), `Setup.exe --installto`; the licenses ship in the program folder |
 | WiX (the full program, UI extension) | WiX only for the migration package, without its UI extension (`installer_wix.py`, about 130 lines) |
 | `installer_bundle.py`, the PyInstaller folder, texconv, the schemas, `SHA256SUMS`, signing, the attestation | Unchanged in purpose (signing now goes through the packer) |
 | The update check, its once-a-day gate, the notice and its dialog, the link helper's notice | Kept; only the install step behind "Download and install" changed |
@@ -383,7 +408,7 @@ The build has an optional signing step, which is off by default.
 
 Who signs:
 
-- **Public edition.** Once the repository is open source (an OSI licence) and its release is built by the repository's
+- **Public edition.** Once the repository is open source (an OSI license) and its release is built by the repository's
   own CI, the free open-source signing of the **SignPath Foundation** can sign it. The CI builds and uploads the
   unsigned files, and SignPath signs them after checking that they come from that CI build. The publisher that Windows
   shows is then "SignPath Foundation". The release workflow carries that job, switched off and commented, until the
@@ -398,7 +423,22 @@ Each release has `SHA256SUMS` next to `Setup.exe` and the packages, in the forma
 - the full and delta packages of the release,
 - the update feed's index files,
 - the migration package (while it is built), and
-- `AnnoToolbox.exe`, `AnnoToolbox.com` and any library our package ships, as they are in the program folder.
+- `AnnoToolbox.exe`, `AnnoToolbox.com` and any library our package ships, as they are in the program folder, and
+- the `.nupkg` lines of every earlier release's checksum file, for the names it does not list yet (see below).
+
+### What SHA256SUMS lists
+
+Installs of v0.3.2 and earlier check every package of their update against the **newest** release's list only, and an
+update over several releases downloads one delta per release. The build therefore appends the package lines of all
+earlier releases. With `--delta-from` it reads the repository's release list through the GitHub API (the job's token),
+downloads each published release's `SHA256SUMS` (the Linux job: `SHA256SUMS-linux`), and adds each `.nupkg` line whose
+file name is not listed yet; the first listing of a name wins. A release without that file is skipped (the 0.2.x
+releases, or a release of the other system). The first release has no earlier ones and ships its own lines.
+
+A listing or a download that fails stops the build. A list without the older packages would make the update of an older
+install fail, and the release cannot be fixed afterwards except by hand, so a loud failure beats a quiet gap. The
+read-back (`installer_bundle.write_sums_file`) checks the release's own lines first; then it checks the whole file,
+where only the carried packages may be absent from the folder. Any other missing file still fails the build.
 
 The release's files carry **build provenance attestations** made by GitHub's CI. An attestation is a signed statement
 that this exact file was built from this repository's tagged commit by the release workflow.
@@ -539,7 +579,7 @@ The build runs these steps:
 
 1. The PyInstaller spec is written: one analysis, two exes and one folder. The console exe is renamed `AnnoToolbox.com`
    after the build.
-2. The schemas, texconv, the Vorbis codebooks with their notice and the licences are put next to the exes.
+2. The schemas, texconv, the Vorbis codebooks with their notice and the licenses are put next to the exes.
 3. The folder is checked: the package data, the schemas, and that Qt's shader baker is there and starts.
 4. `--smoke` runs the console build (`AnnoToolbox.com`) with `--version`, with `rdm --help`, and with every app of the
    suite started once. It uses a settings folder of its own.

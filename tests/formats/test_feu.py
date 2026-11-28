@@ -134,6 +134,27 @@ def test_the_size_table_atlas_dependencies_and_textures_round_trip():
     assert len(dds) == 128 + 32 and feuassets.dds_rgba(dds) == (4, 2, pixels)
 
 
+def test_an_atlas_entry_the_packer_turned_is_cut_upright_and_placed_back_turned():
+    # a 3 x 2 image turned clockwise into a 4 x 4 atlas, as 2205's others1 holds one: its x runs down the atlas
+    # from row 1, its y leftwards from column 2 (the matrix's terms: 20 * atlas size / image size)
+    turned = feuassets.SAtlasEntry(ICON, 3, 2, (0, -20 * 4 / 3, 20 * 4 / 2, 0, -20, 60))
+    plain = feuassets.SAtlasEntry(ICON, 2, 1, (40, 0, 0, 80, -40, -60))
+    assert (turned.quarter_turns, turned.footprint, turned.origin) == (1, (1, 1, 2, 3), (1, 1))
+    assert (plain.quarter_turns, plain.footprint) == (0, (2, 3, 2, 1))
+    icon = bytes(range(1, 3 * 2 * 4 + 1))  # six RGBA pixels, row by row
+    sheet = bytearray(4 * 4 * 4)
+    placed = feuassets.turned(turned, icon)
+    for row in range(3):  # the footprint, 2 wide and 3 tall, at (1, 1)
+        at = ((1 + row) * 4 + 1) * 4
+        sheet[at : at + 8] = placed[row * 8 : row * 8 + 8]
+    assert feuassets.cut(turned, 4, bytes(sheet)) == icon
+    # the image's first pixel sits at the footprint's top right, its last row runs down the left
+    assert sheet[(1 * 4 + 2) * 4 :][:4] == icon[:4] and sheet[(1 * 4 + 1) * 4 :][:4] == icon[12:16]
+    assert feuassets.cut(plain, 4, bytes(range(64))) == bytes(range(56, 64))
+    with pytest.raises(feuread.CFeuError, match="not a quarter turn"):
+        _ = feuassets.SAtlasEntry(ICON, 2, 2, (-40, 0, 0, 40, 0, 0)).quarter_turns
+
+
 GAME = os.environ.get("ANNO2205_DIR")
 
 

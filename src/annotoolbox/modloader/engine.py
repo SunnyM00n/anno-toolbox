@@ -13,7 +13,7 @@ import copy
 import posixpath
 import xml.etree.ElementTree as ET
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 from xml.parsers import expat
@@ -43,6 +43,14 @@ GAME_117, GAME_1800 = "anno117", "anno1800"  # the loader whose rules a session 
 ONLY_117 = frozenset({"Property", "MaxRepeat", *SHORTHANDS})  # ModOp attributes 1800's loader does not read
 TYPE_NAMES = {name.lower(): name for name in TYPES}  # 1800's loader (the community source) reads ``Type`` in any case
 BINARY = ("export.bin",)  # patch targets the loader converts to XML first: not read here
+CASE_BLIND_ATTRS = ("Type", "Path", *SHORTHANDS)  # ModOp attribute names the loader matches without regard to case
+ROOT = "ModOps"
+
+
+def spelled(name: str, known: Iterable[str]) -> str:
+    """``name`` in the spelling of ``known`` it matches without regard to case (the loader compares element names,
+    ``Type``, ``Path`` and the shorthands so; ``GUID``, ``Template``, ``Property`` and ``File`` stay exact)."""
+    return next((k for k in known if k.lower() == name.lower()), name)
 
 
 @dataclass(frozen=True)
@@ -51,7 +59,7 @@ class SEvent:
 
     mod: str
     file: str  # the mod-relative file, with the line
-    # nomatch, condition, skip, type, notype, child, include, parse, root, nobase, badbase, binary, variable, xpath
+    # nomatch, condition, skip, type, notype, child, include, parse, root, nobase, badbase, binary, variable, xpath, cut
     code: str
     message: str
     level: str = WARNING
@@ -110,7 +118,7 @@ class CSession:
                 self.m_missing.add(key)
                 return None
             try:
-                self.m_docs[key] = CPatchDoc.load(data, self.m_lazy(key) if self.m_lazy else None)
+                self.m_docs[key] = CPatchDoc.load_base(data, self.m_lazy(key) if self.m_lazy else None)
             except ET.ParseError as exc:
                 self.m_unreadable[key] = str(exc)
         return self.m_docs.get(key)
@@ -128,7 +136,7 @@ class CSession:
         root, lines = parse_lines(data)
         if root is None:
             return say("parse", f"Failed to parse: {lines}")
-        if root.tag != "ModOps":
+        if self._tag(root, (ROOT,)) != ROOT:
             return say("root", "Doesn't contain ModOps root node")
         document = self.document(target)
         if document is None and target.lower() in self.m_unreadable:
@@ -149,20 +157,21 @@ class CSession:
             if not isinstance(element.tag, str):
                 continue
             say = self._say(file.mod, file.where(element))
-            if element.tag == "ModOp":
+            tag = self._tag(element, OPS_CHILDREN)
+            if tag == "ModOp":
                 self._modop(element, file)
-            elif element.tag == "Asset" and self.m_game == GAME_1800:
+            elif tag == "Asset" and self.m_game == GAME_1800:
                 say("feature", "<Asset> outside a ModOp is read by 117's loader only: 1800 ignores it")
-            elif element.tag == "Asset":
+            elif tag == "Asset":
                 self._new_assets(file, [element], element)
-            elif element.tag == "Assets":
+            elif tag == "Assets":
                 self._new_assets(file, [asset for asset in element if asset.tag == "Asset"], element)
-            elif element.tag == "Group":
+            elif tag == "Group":
                 if "Skip" in element.attrib:
                     say("skip", "Group skipped (Skip)", INFO)
                 else:
                     self._group(element, file, depth, say)
-            elif element.tag == "Include":
+            elif tag == "Include":
                 self._include(element, file, depth, say)
             else:
                 say("child", f"<{element.tag}> is not ModOp, Asset, Assets, Group or Include: ignored")
@@ -189,7 +198,7 @@ class CSession:
         usable = ref and not rel.startswith("..") and file.mod.is_file(rel) and depth < MAX_INCLUDE_DEPTH
         data = file.mod.read(rel) if usable else b""
         root, lines = parse_lines(data) if data.strip() else (None, "")
-        if root is None or root.tag != "ModOps":
+        if root is None or self._tag(root, (ROOT,)) != ROOT:
             return say("include", f"Include file missing or empty: {ref}")
         self._run(root, _SFile(file.mod, file.game_path, file.document, rel, lines, file.variables), depth + 1)
 
@@ -229,6 +238,7 @@ class CSession:
         say = self._say(file.mod, file.where(operation))
         if "Skip" in operation.attrib:
             return say("skip", "ModOp skipped (Skip)", INFO)
+        operation = self._case_blind(operation)
         if self.m_game == GAME_1800:
             operation = self._as_1800(operation, say)
         kind, path, short = operation.get("Type"), operation.get("Path", ""), False
@@ -238,14 +248,29 @@ class CSession:
                 break
         if kind is None:
             return say("notype", "ModOp has no Type and no Add=, Merge=, ...: it does nothing")
-        if self.m_game == GAME_1800:
-            kind = TYPE_NAMES.get(kind.lower(), kind)
+        kind = TYPE_NAMES.get(kind.lower(), kind)
         if kind not in TYPES:
             return say("type", f"Unknown ModOp {kind}")
         kind = ALIASES.get(kind, kind)
         guids = [part.strip() for part in operation.get("GUID", "").split(",") if part.strip()] or [None]
         for guid in guids:
             self._one(operation, file, say, _SOp(kind, path, short, guid))
+
+    def _tag(self, element: ET.Element, known: Iterable[str]) -> str:
+        """The element's name as the loader matches it: 117 without regard to case, 1800 exactly."""
+        return element.tag if self.m_game == GAME_1800 else spelled(element.tag, known)
+
+    def _case_blind(self, operation: ET.Element) -> ET.Element:
+        """``operation`` with ``Type``, ``Path`` and the shorthands in their usual spelling, as 117's loader matches them
+        (1800's reads only the ``Type`` value in any case)."""
+        if self.m_game == GAME_1800:
+            return operation
+        renamed = {key: spelled(key, CASE_BLIND_ATTRS) for key in operation.attrib}
+        if all(key == name for key, name in renamed.items()):
+            return operation
+        plain = ET.Element(operation.tag, {renamed[key]: value for key, value in operation.attrib.items()})
+        plain.extend(operation)
+        return plain
 
     @staticmethod
     def _as_1800(operation: ET.Element, say) -> ET.Element:
@@ -280,6 +305,8 @@ class CSession:
                     level = INFO if "AllowNoMatch" in operation.attrib else WARNING
                     say("nomatch", f'No matching node for Path "{_described(operation, flags)}"', level)
                 return
+            if turn == 0 and file.document.m_is_cut and not self._is_root_replace(flags, targets, file.document):
+                say("cut", f"{file.game_path} is read only up to its first </>: the operation works on what is left")
             payload = body
             if "Content" in operation.attrib:
                 payload = content.fill(copy.deepcopy(body), self._calc(operation.get("Content"), node, file, say))
@@ -289,6 +316,11 @@ class CSession:
             self.m_applied[file.mod.m_mod_id] += 1
             if self.m_observe:
                 self.m_observe(file.mod.m_mod_id, file.game_path, flags.kind, touched)
+
+    @staticmethod
+    def _is_root_replace(flags: _SOp, targets: list, document: CPatchDoc) -> bool:
+        """Whether an operation replaces the root elements whole, the one patch of a cut file that loses nothing."""
+        return flags.kind == "replace" and all(target in document.roots for target in targets)
 
     def _bases(self, operation: ET.Element, file: _SFile, flags: _SOp) -> list:
         """The nodes a path starts from: the asset (``Type=``) or its ``Values`` (a shorthand) by GUID, a property

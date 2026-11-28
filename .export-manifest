@@ -633,6 +633,7 @@ src/annotoolbox/render/lightsforward.py
 src/annotoolbox/render/loader.py
 src/annotoolbox/render/mipchain.py
 src/annotoolbox/render/modellibrary.py
+src/annotoolbox/render/nativeblocks.py
 src/annotoolbox/render/nativecompute.py
 src/annotoolbox/render/nativedraws.py
 src/annotoolbox/render/nativeforeign.py
@@ -931,6 +932,7 @@ src/annotoolbox/viewer/exporttools.py
 src/annotoolbox/viewer/figures.py
 src/annotoolbox/viewer/filecheck.py
 src/annotoolbox/viewer/filecommands.py
+src/annotoolbox/viewer/foldermodel.py
 src/annotoolbox/viewer/forwardpass.py
 src/annotoolbox/viewer/fxcpass.py
 src/annotoolbox/viewer/fxcpass1404.py
@@ -1079,6 +1081,7 @@ tests/formats/test_isd2070.py
 tests/formats/test_leb128.py
 tests/formats/test_phoenix.py
 tests/formats/test_phoenixhistory.py
+tests/formats/test_rda.py
 tests/formats/test_rda_variants.py
 tests/formats/test_rdalayout.py
 tests/formats/test_rdmread.py
@@ -1111,6 +1114,7 @@ tests/mapedit/test_mapedit_installed.py
 tests/mapedit/test_mapedit_window.py
 tests/mapedit/test_mappanel.py
 tests/memorygate.py
+tests/mod/test_modxml.py
 tests/moddiff/test_moddiff.py
 tests/moddiff/test_moddiff_1800.py
 tests/moddiff/test_moddiff_window.py
@@ -1138,6 +1142,7 @@ tests/models/test_texture_builtin.py
 tests/models/test_textures.py
 tests/modloader/test_modloader.py
 tests/modloader/test_modswap.py
+tests/modloader/test_patchdoc.py
 tests/modloader/test_zipmods.py
 tests/modmgr/modmgrfakes.py
 tests/modmgr/test_modmgr.py
@@ -1204,6 +1209,7 @@ tests/render/test_instancestore.py
 tests/render/test_loader.py
 tests/render/test_mipchain.py
 tests/render/test_modellibrary.py
+tests/render/test_nativeblocks.py
 tests/render/test_nativegpu.py
 tests/render/test_nativelayout.py
 tests/render/test_nativelook.py
@@ -1224,6 +1230,7 @@ tests/render/test_postnative.py
 tests/render/test_quality.py
 tests/render/test_rawbuffers.py
 tests/render/test_rhi.py
+tests/render/test_rhiprobes.py
 tests/render/test_rhirecord.py
 tests/render/test_rhiwindow.py
 tests/render/test_sea2205.py
@@ -1259,7 +1266,6 @@ tests/soundedit/test_soundvorbis.py
 tests/soundedit/test_soundwave.py
 tests/sources/sourcesfakes.py
 tests/sources/test_ambient2070.py
-tests/sources/test_anno117_archivemap.py
 tests/sources/test_assetdb.py
 tests/sources/test_enums117.py
 tests/sources/test_gametree.py
@@ -1274,6 +1280,7 @@ tests/suite/test_appapi.py
 tests/suite/test_appfolders.py
 tests/suite/test_apps_reads.py
 tests/suite/test_archivemod.py
+tests/suite/test_background.py
 tests/suite/test_debugpalette.py
 tests/suite/test_gamefonts.py
 tests/suite/test_gamesync.py
@@ -1339,6 +1346,7 @@ tests/uiedit/test_uiedit_runtimevalues.py
 tests/uiedit/test_uiedit_speed.py
 tests/uiedit/test_uihost.py
 tests/uiedit/uieditfakes.py
+tests/viewer/test_foldermodel.py
 tests/viewer/test_gamepass.py
 tests/viewer/test_gamepass_reads.py
 tests/viewer/test_modelrender.py

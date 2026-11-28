@@ -28,7 +28,7 @@ from PySide6.QtWidgets import (
 
 from ..exporting import banks
 from ..infra.i18n import N_, tr
-from ..suite.background import CBackground, CLatest
+from ..suite.background import CBackground, CLatest, keep_long_lived, long_lived
 from ..suite.clipplayer import CClipPlayer
 from ..suite.widgets import read_only_table
 
@@ -63,6 +63,7 @@ TABLE_TITLES = {
 
 
 CHUNK_ROWS = 400  # table rows filled per turn of the window's event loop
+SIZED_ROWS = 200  # rows a column's width is fitted to: all 67,000 of a big bank took 0.25 s
 
 
 @dataclass
@@ -88,6 +89,13 @@ def clip_of(listing, path: str, media: int, stream: str, bank_info, files) -> tu
         where = tr("viewer.bank_start_only") if stream != "embedded" else tr("viewer.in_the_bank")
         return where, (f"{media}.wem", listing.embedded(media))
     return tr("viewer.not_found"), ("", b"")
+
+
+def kept_tables(path: str, data: bytes, files) -> SBankTables:
+    """``bank_tables`` with its objects kept out of the cycle collector: a full pass over the half million objects of
+    a big bank's tables held the window for 0.3 to 0.5 s."""
+    with long_lived():
+        return bank_tables(path, data, files)
 
 
 def bank_tables(path: str, data: bytes, files) -> SBankTables:
@@ -136,6 +144,7 @@ class CSoundView(QWidget):
         self.m_table = self.m_tables["Sounds"]
         self.m_tabs = QTabWidget()
         for name, table in self.m_tables.items():
+            table.horizontalHeader().setResizeContentsPrecision(SIZED_ROWS)
             self.m_tabs.tabBar().setTabData(self.m_tabs.addTab(table, tr(TABLE_TITLES[name])), name)
             table.cellDoubleClicked.connect(lambda _r, _c: self._play_selected())
         self.m_play = QPushButton(tr("common.play"))
@@ -160,9 +169,10 @@ class CSoundView(QWidget):
         self._m_latest = CLatest(CBackground(self))  # the bank shown last: an older one is dropped
         self._m_clip: tuple[str, bytes] | None = None
 
-    def show_bank(self, path: str, data: bytes, files, is_waiting: bool = False) -> None:
+    def show_bank(self, path: str, data: bytes | None, files, is_waiting: bool = False) -> None:
         """A bank: its header and objects above, its sounds, events and music tracks in the tables. The tables are
-        worked out off the window's thread and fill in chunks; ``is_waiting``: all of it here (a test)."""
+        worked out off the window's thread and fill in chunks; ``is_waiting``: all of it here (a test). ``data`` None:
+        the worker reads the bank from ``files`` (a bank of a game is megabytes)."""
         self.m_files, self._m_clip, self.m_bank, self.m_listing = files, None, path, None
         self.m_clips, self.m_event_rows, self.m_music_rows = [], [], []
         for table in self.m_tables.values():
@@ -170,7 +180,9 @@ class CSoundView(QWidget):
         self.m_summary.setText(path)
         self.m_status.setText("")
         self._m_latest.run(
-            lambda: bank_tables(path, data, files), lambda found: self._bank_read(path, found, is_waiting), is_waiting
+            lambda: kept_tables(path, files.read(path) if data is None else data, files),
+            lambda found: self._bank_read(path, found, is_waiting),
+            is_waiting,
         )
 
     def _bank_read(self, path: str, found, is_waiting: bool) -> None:
@@ -193,6 +205,7 @@ class CSoundView(QWidget):
             )
         )
         self.m_clips, self.m_event_rows, self.m_music_rows = found.sound_clips, found.events, found.music_clips
+        keep_long_lived()  # the rows the tables are filled from stay; the pass the cells' creation would start skips them
         serial = self._m_latest.serial
         for name, rows in (("Sounds", found.sound_rows), ("Events", found.event_rows), ("Music", found.music_rows)):
             self._fill_rows(self.m_tables[name], rows, serial, len(rows) if is_waiting else CHUNK_ROWS)

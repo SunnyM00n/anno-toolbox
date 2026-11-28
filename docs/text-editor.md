@@ -1,7 +1,7 @@
 # The text editor (the Texts app)
 
-The suite's Texts app shows a game's texts in two languages side by side. A translation is made and checked there. It is
-written into a project in the same form that the game reads.
+The suite's Texts app shows a game's texts in two languages side by side. You make and check a translation there, and the app
+writes it into a project in the same form that the game reads.
 
 This page starts with the user's guide. It then says what each game's text files are, and how a mod adds or overrides a
 text. Those are the format notes the app stands on.
@@ -301,7 +301,7 @@ count and the length.
 
 ## 1701's speech files
 
-Of the 12,228 speech ids of 1701, 10,516 are no text id. Two kinds of file of the game say which text they speak
+Of the 12,228 speech ids of 1701, 10,516 are not text ids. Two kinds of the game's files say which text they speak
 (`voicedata.read_speech_owners`):
 
 - `data/config/game/messages.xml` (a `Message` with its `SpeachGuid`s: 298 messages);
@@ -336,7 +336,7 @@ The modules of `textedit/`:
 - `projectpart.py`: the part of the project;
 - `rowsmodel.py`, `detailpanel.py` and `textwindow.py`: the window.
 
-The tests are:
+The tests:
 
 - `tests/textedit/test_textedit.py`, `tests/textedit/test_textedit_fonts.py` and `tests/textedit/test_textedit_voices.py` (synthetic, by module);
 - `tests/textedit/test_textedit_installed.py` (the installs, gated on `ANNO*_DIR`: every file of every game read and written back

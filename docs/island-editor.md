@@ -167,17 +167,17 @@ They sit in the `GameObject` and `EditorObject` lists of the areas.
 Each has a GUID, an ID, a position, `Direction`, `Mesh/Orientation`, `Variation` and the blocks the asset's template adds.
 The pictures and the counts are in the Status table.
 
-- **What is drawn** (`assetmodels.CAssetModels`, `islandeditor.objects`): the object's own model config
-  (`DynamicVariation/ConfigFilename`, decoration) is used first.
-  Otherwise the asset's config is used.
-  The asset is found by GUID in the game's `assets.xml`, which is read without parsing the 46 MB file.
-  Its `Object/Variations` item number `Variation` is taken.
-  When the island names a number past the list, the first item is taken.
-  When the asset has no list, the base asset's list is used (`BaseAssetGUID`).
-  When there is neither, the template's default in `templates.xml` is used.
+- **What is drawn** (`assetmodels.CAssetModels`, `islandeditor.objects`): the editor uses the object's own model
+  config first (`DynamicVariation/ConfigFilename`, decoration).
+  Otherwise it uses the asset's config.
+  It finds the asset by GUID in the game's `assets.xml`, without parsing the whole 46 MB file.
+  It takes the `Object/Variations` item whose number is `Variation`.
+  When the island names a number past the list, it takes the first item.
+  When the asset has no list, it uses the base asset's list (`BaseAssetGUID`).
+  When there is neither, it uses the template's default in `templates.xml`.
   The config comes from the baked `shared/` copy the game reads, when there is one (`islandeditor.model`).
-  Two unit configs failed to parse in `data/`: they are read from `shared/` or, with a control character in a name field,
-  after `configtree.parse` drops it.
+  Two unit configs failed to parse in `data/`: the editor reads them from `shared/` or, with a control character in a
+  name field, after `configtree.parse` drops it.
   Props use the same reader.
 - **What stays a pin**: an editor-only object (position markers, audio spots) is a pin in its kind's colour.
   An object whose asset names no model, only an editor placeholder (the editor's `placeholder.cfg` too where the game
@@ -220,7 +220,8 @@ The pictures and the counts are in the Status table.
   on whole tile corners (on an odd eighth: the diagonal lattice).
   A turn by the gizmo takes the turn setting (Snap turns) and then re-snaps the building.
   Check rules warns for an edited building turned off the eighths, off its build grid or overlapping another footprint.
-  The overlap test is a separating-axis test on the polygons' hulls, and edge to edge is not an overlap.
+  The overlap test is a separating-axis test on the polygons' hulls. Two footprints that touch edge to edge do not
+  overlap.
   Objects the edits did not touch are not held to the grid.
 - **The old engine** (2070, 1404): the footprints are the same `BuildBlocker` polygons in fixed point (4,096 to a tile,
   `models/infofile`, through `footprints.read_footprint`), read from the game's files.
@@ -245,13 +246,13 @@ The pictures and the counts are in the Status table.
   publish none.
   It also warns for blocked path cells under the footprint (2070 and 1404: the height layer, where the mountains are).
   It also warns for a rock or cliff model (by its file name) whose origin is in the footprint.
-  A selected building has its footprint drawn on the ground, in the selection's colour and red where the live check says
-  no.
+  The view draws a selected building's footprint on the ground, in the selection's colour and red where the live check
+  says no.
 - **A work area slot's outline** (`islands/objectpath`): the `WorkAreaSlot` objects of 117 (the mountain, river and
   Egyptian slots: 669 in the 145 vanilla islands, one or two points each) keep an outline in world coordinates beside
   their place.
-  The outline is a `BezierPath` whose points, tangents (`i`, `o`) and bounds (`Minimum`, `Maximum`) the edit used to
-  leave where the slot had been.
+  The outline is a `BezierPath`. An edit used to leave its points, tangents (`i`, `o`) and bounds (`Minimum`, `Maximum`)
+  where the slot had been.
   `islandedits.set_object` now moves every point by the slot's move.
   It turns the points about the slot's place by the change of its `Direction`, tangents with them.
   Bounds that were the points' own stay so.
@@ -398,7 +399,7 @@ anno-toolbox --games anno1800     # the editor for 1800 only
 ```
 
 The island editor is also the first app of the tool suite's window (`tool-suite.md`).
-That window is started with the `studio` command, or with `--app islands` on the program's own command line.
+You start that window with the `studio` command, or with `--app islands` on the program's own command line.
 It shows the editor beside the asset editor behind an app switcher, on the same settings.
 The editor's window, its docks and its edits are the same as when it runs alone.
 
@@ -406,7 +407,7 @@ The editor's window, its docks and its edits are the same as when it runs alone.
 the 2205 folder to patch, the workspace and the theme.
 The editor's settings page also holds what a new island starts with: Snap places, Snap turns, Snap onto the ground and
 Brush falloff (`snap_places`, `snap_turns`, `snap_onto_ground`, `brush_falloff` in the file).
-The games are automatically searched for in the Ubisoft launcher's and Steam's registry entries and in the usual folders.
+The editor finds the games on its own, in the Ubisoft launcher's and Steam's registry entries and in the usual folders.
 Anno 2205 is told from 2070 by `Anno5.exe`.
 1800's mods folder is not guessed: "Build & install" for 1800 copies only where the setting says.
 The settings are kept in `%LOCALAPPDATA%/anno-toolbox/editor-app.json`.
@@ -524,9 +525,9 @@ From top to bottom, then the docks:
   - History: every change; a click goes back or forward to it.
   - Log: the build and build jobs, and what an island's reader had to leave out; a job switches to it.
 - **Left dock Islands** (`desktopislands`): one tab per game, newest first - 117, 1800, 2205, 2070, 1404, 1701 ([Islands and modes](#islands-and-modes)).
-- **The 3D view** in the middle.
-  The frame rate is top left (frames per second while drawing; the view draws on demand).
-  The cursor's tile and the ground height are bottom left.
+- **The 3D view** sits in the middle.
+  It shows the frame rate top left (frames per second while drawing; the view draws on demand).
+  It shows the cursor's tile and the ground height bottom left.
 - **Right docks**:
   - Material Gallery (the ground materials grouped by the game they come from, each group in its draw order), tabbed with
     Object Groups (the model library: 2070, 117 and 117 editor-only, searched).
@@ -576,16 +577,15 @@ game's part objects).
 A model appears a frame later, and what is left over follows in the next frames while the view keeps ticking.
 The decals are laid in 25 ms slices (`CDecalLayer.update`).
 The sea's coast distance is made in a worker (`gamesea.coast_for`).
-A stall report for this was how it was found: the window's thread's stack whenever it stood still over 200 ms
-(known-issues "Island editor held the window while an island opened").
+A stall report found the problem: it recorded the window's thread's stack whenever the thread stood still for over
+200 ms (known-issues "Island editor held the window while an island opened").
 
-**Closing the window.** A window closed while a build, an install, a port or a restore runs, or while an island is read,
-waits for that work first.
+**Closing the window.** When you close the window while a build, an install, a port or a restore runs, or while an
+island is read, the window waits for that work first.
 The status line says what it waits for, the window takes no input meanwhile, and the island that was being read is not
 opened.
 Nothing is cut off mid-write (`desktopjobs.finish_work`).
-The island's own background reads (materials, model list, minimap) are given half a second, then left to end with the
-program.
+The island's own background reads (materials, model list, minimap) get half a second, then end with the program.
 So a window closed while a large island still loads closes at once.
 
 When a job runs, the window asks first: **Stop the build**, **Wait** (the default, Enter) or **Cancel** (Esc, the window
@@ -626,7 +626,7 @@ work):
 - Chroma Wheel (no ground colour painting; a prop's tint is set in Properties)
 - Regions with Stamps (no regions, fertility areas or stamps in the edit file), and the Region ribbon tab
 - Terrain's Chunk Tessellation
-- Grid's build grid, build blockers and slot placing as tools (we only check slots; blockers are placed as editor-only
+- Grid's build grid, build blockers and slot placing as tools (the editor only checks slots; blockers are placed as editor-only
   objects from Object Groups)
 - the Mudbox tab
 - Camera Sequence, Masks, Object Grid, Ambient and Material Library as view tabs, and the Pen menu
@@ -713,11 +713,11 @@ The groups of 117, 1800 and 1404 come in the game's order, and the rest alphabet
 A built island is grouped by the group of its 2070 source.
 Anno 1800's Cape Trelawney has no island region in the game's data, because it is a session of the Sunken Treasures DLC.
 So it is not a group.
-What the data cannot say is not guessed.
+The editor does not guess what the data cannot say.
 
 **2070's list** holds every island the archives have: the base game, patches and the Deep Ocean add-on (`addondata/`).
 There are 384 in all.
-They are found through `overlay.CSourceTree` (`editor/formats/isd/islandlist`).
+The editor finds them through `overlay.CSourceTree` (`editor/formats/isd/islandlist`).
 The pool's islands (`islands/normal` and its `ecomod` variants) are listed by their stem.
 Every other island is listed by its path, because stems repeat (a campaign's `n_s01` is not the pool's).
 The groups come from the folders and the game's data.
@@ -780,8 +780,8 @@ edit changed beside it.
 - The terrain comes from the chunks' heightmaps, and the ground from their texture layers.
 - Every object of the island is read, trees included (6,858 on n_l03), with the model its asset names.
   The models are read from the game's own files (`models/modelread`, drawn by `editor/modelviewer`).
-  Each `.rdm` is one part per material, the terrain cut-outs are left out, water is drawn on the water shader, and the
-  leaves are drawn as banners as the game draws them.
+  Each `.rdm` becomes one part per material. The editor leaves the terrain cut-outs out, draws water on the water
+  shader, and draws leaves as banners as the game does.
   A model that does not read is a marker, listed in the Log.
 - A library model is placed as it is.
 - An object is named by its `m_ID` (`"2070:<id>"`), which the `.isd` keeps.
@@ -890,7 +890,7 @@ island's edits.
 
 ### Slots, herd areas, map pictures and session settings
 
-Each part below is described with its code, its tests and what no game has seen yet.
+Each part below says where its code is, what its tests cover and what no game has seen yet.
 
 **The slot list** (`islands/slotlist`).
 `ObjectMetaInfo/RandomSlotObjects` of the `.a7minfo` lists, per slot asset, the slot objects of the island.
@@ -901,7 +901,7 @@ Vanilla lists every slot object of the island, in asset order.
 On `roman_island_medium_03` there are three slot assets with 3, 2 and 3 entries, and each position is the object's own.
 
 The island build wrote the list once, when it placed the slots.
-So a slot moved, deleted or added by hand left the list as it was.
+So when you moved, deleted or added a slot by hand, the list stayed as it was.
 The build now brings it in line after the edits (`islandedits.refresh_slot_list`, `slotlist.refresh`):
 
 - The assets the list names keep their order, and their slots keep theirs.
@@ -1011,9 +1011,8 @@ A built island draws them from its final heights and strokes in any case.
 
 The edit file keeps `session` (`ambient`, `vegetation`, `playable_area`).
 The build writes the values in the attribute's own form.
-A value the game would not take is `unmatched`.
-So is a setting the island has no attribute for.
-A value the game would not take is an empty name, or an area outside the grid or with its corners out of order.
+A value the game would not take is `unmatched`, and so is a setting the island has no attribute for.
+The game would not take an empty name, or an area outside the grid or with its corners out of order.
 `CEditSession.session_value` and `set_session` are what a form calls.
 `set_session` is one undo step, and a value equal to the island's own takes the edit away.
 The Checks tab names a bad value.
@@ -1065,7 +1064,7 @@ The node of level L covers `16 << L` tiles.
 `roman_island_medium_03` has 320 tiles, with levels 0 to 5 of 20, 10, 5, 3, 2 and 1 nodes a side.
 That makes 233 + 66 + 20 + 7 + 3 + 1 pages, and the `Flags` of `TintMapLevels` name the nodes that have one.
 
-The page layout was measured on that island, from probes that were not kept:
+I measured the page layout on that island, with probes that were not kept:
 
 - The pages tile the island without overlap.
   The step across a page border (0.88 levels) is that between neighbouring texels inside a page (0.2 to 0.4), and no
@@ -1096,7 +1095,7 @@ The Tint box offers six factors: darker, lighter, warmer, cooler, greener and dr
 The Brush group's radius and strength apply.
 The 3D view shows the dabs as points in the stroke's colour, not the tinted ground.
 The look of the game's own shaders reads the pages the build writes, so the tint shows after a build.
-A live preview in that look is left.
+A live preview in that look is still open.
 
 Note: tint pages were documented here from a vanilla island's pages before they were built.
 
@@ -1232,10 +1231,10 @@ Their islands are edited into edit files of their own and built back (below).
 So "Build & install" rewrites the last `data` archive of the folder the island comes from (`maindata/data5.rda` or
 `addon/data5.rda`) with its own files and the islands.
 Before it does, it copies the game's archive into the workspace's `old-engine-originals/`.
-It copies it again whenever the game's file is not ours, which means an update replaced it.
+It copies it again whenever the game's file is not the editor's own, which means an update replaced it.
 1701 gets a new `data<n>.rda` (the next number the game would mount) whose files are stamped past the originals'.
-The editor always reads the game's own files (our archive is left out of its tree), so a second build never applies the
-heights twice.
+The editor always reads the game's own files (the editor's own archive stays out of its tree), so a second build never
+applies the heights twice.
 "Restore the game's own archives" puts 1404's back and removes 1701's.
 "Build" alone writes into the workspace's `anno1404-archives/` and `anno1701-archives/`.
 
@@ -1383,8 +1382,8 @@ heights twice.
   included.
   A path that names a member never goes to a loose file, with or without `PreferLocalFiles` (`docs/formats/anno2205-map-format.md`,
   "How the game finds a map").
-  What the format allows is an archive of our own added to the index's list, with the entries of the changed members
-  pointing into it.
+  What the format allows is an archive of the editor's own, added to the index's list, with the entries of the changed
+  members pointing into it.
 
   "Build" does that into the workspace's `anno2205-islands/maindata/`:
   - `anno-toolbox-sessions.rda`, holding the changed `gamedata.data` / `rd3d.data` of every session with an edit file
@@ -1392,11 +1391,11 @@ heights twice.
   - the patched `file.db`
 
   "Build & install" puts the archive into the folder the setting "Anno 2205 folder to patch" names.
-  That setting is empty until set by hand, and nothing is guessed.
+  That setting stays empty until you set it, and the editor guesses nothing.
   It also points that install's index at the archive, through the delivery the UI editor shares
   (`othergames/delivery2205`, island-editor-tools "Build, install, restore").
   The game's own `file.db` is kept outside the workspace first, so a rebuild always starts from it.
-  "Restore the game's own file.db" (shown on the 2205 tab while ours is installed) removes the archive.
+  "Restore the game's own file.db" (shown on the 2205 tab while the editor's archive is installed) removes the archive.
   It leaves the index pointing at the UI's archive only when that is installed, and at the game's own otherwise.
 
   An edit whose object the session no longer has is listed as unmatched in the Log.
@@ -1414,8 +1413,8 @@ heights twice.
   There are no forest edits, because trees are props.
   The game's own assets place from the Buildings dock ([Placing from the list](#placing-from-the-list)).
 
-  Not done: the game was never started with it.
-  So whether it reads the extra archive and the repointed members is read from its code, not seen.
+  Not done: nobody has started the game with it.
+  So whether it reads the extra archive and the repointed members comes from reading its code, not from seeing it.
 
 **Checked against the installs** (note on the rows above, dated 2026-10-27 unless stated):
 
@@ -1497,7 +1496,7 @@ The audit is recorded in `audit-2026-11.md`.
 - A zone painted with Paint zone changes the ambience there (the ambience may need a new game).
 - A dragged lake outline point loads as the new shore (the ground is not carved).
 - A 2205 session with a hill, a pit, a painted stroke and a lake level loads and shows them, and the ground of the hill is
-  shaded by its slope (the pages go into our archive: the index must point at them).
+  shaded by its slope (the pages go into the editor's archive: the index must point at them).
 - A blank 1404 and a blank 1701 island load and can be built on.
   They have one plain ground, not the donor's painting.
 - A moved 1701 river and a changed clime load, and units cross or are held by the river as its new course says (the

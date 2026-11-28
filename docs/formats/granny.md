@@ -5,7 +5,7 @@ This page is hand-written. It was read from the History Editions' own files and 
 the meshes as glTF. The island editor draws them through `othergames/grannymodels.py` and `editor/grannyviewer.py`
 ([`island-editor.md`](../island-editor.md), "Other games"). Nothing here was checked in either game.
 
-These public descriptions were used as references (no code copied):
+The format work used these public descriptions as references (no code copied):
 
 - **opengr2** (`libopengrn`, MPL-2.0): the header, file info, section table, fixups, member kinds and the magic
   values;
@@ -183,7 +183,7 @@ Note: the `m_StartOffset` entries were counted on 2026-11-13.
 
 ## 1701's info files
 
-These are read by `src/annotoolbox/models/info1701.py`. There is one `.info` beside each `.mcf` (1,381 of each).
+`src/annotoolbox/models/info1701.py` reads these. One `.info` sits beside each `.mcf` (1,381 of each).
 It holds tagged elements without a root.
 
 | Element | What |
@@ -208,7 +208,7 @@ Note: checked on 2026-11-13.
 
 ## Skeletons, animations and curves
 
-These are read by `src/annotoolbox/formats/grannyanim.py` (stdlib only). The reader was checked against the
+`src/annotoolbox/formats/grannyanim.py` (stdlib only) reads these. The reader was checked against the
 games' own Granny runtime (version 2.12.0.4, shipped beside the executables) by evaluating the same curves through
 it. Every format below matches, over every animation of both games, with each curve sampled at 49 times across its
 animation's duration:

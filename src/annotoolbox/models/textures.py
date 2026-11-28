@@ -116,7 +116,7 @@ def vector_data():
 
 
 def _cache_file(key: str) -> Path:
-    from ..sources.overlay import cache_base
+    from ..infra.buildcache import cache_base
 
     return (CACHE or cache_base() / "bc7") / key[:2] / f"{key}.dds"
 

@@ -247,8 +247,8 @@ It rests on four additions to `rda.py`:
 - `rda.SStored(archive, entry)`: a member taken as it lies in another archive. The games' tool does not compress like
   zlib (no level 0 to 9 reproduced a member), so a rebuilt archive keeps its stored bytes only this way. A `Stored`
   member shares a copy only as it did in its archive.
-- `CRdaWriter(reuse=...)`: a directory, or a resident block's blob, that comes out as one the original stored is written
-  as the original stored it (keyed by the BLAKE2 digest of the decoded bytes and the flags). Otherwise it is compressed
+- `CRdaWriter(reuse=...)`: when a directory or a resident block's blob decodes to what the original stored, the writer
+  writes the original's bytes (keyed by the BLAKE2 digest of the decoded bytes and the flags). Otherwise it compresses
   at level 1. `CRdaArchive.block_members`, `directory_of`, `blob_of` and `stored_bytes` give the writer's inputs.
 
 With these, every 2070 archive tried was written again to **the same bytes** from its members alone (read only). The

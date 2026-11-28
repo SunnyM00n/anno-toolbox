@@ -244,3 +244,103 @@ def test_rows_come_a_chunk_at_a_time_and_a_clip_stops_the_fill(qt, tmp_path, mon
     view.show_clip("c.wav", b"")
     pump(lambda: False, 0.3)
     assert table.rowCount() == 0
+
+
+def test_a_bank_shown_without_its_bytes_is_read_by_the_worker(qt, tmp_path, monkeypatch):
+    read_on = []
+    main = threading.get_ident()
+    monkeypatch.setattr(
+        soundview,
+        "bank_tables",
+        lambda path, data, files: (read_on.append((data, threading.get_ident())), fake_tables(3))[1],
+    )
+    files = SimpleNamespace(read=lambda path: b"bytes of " + path.encode())
+    view = soundview.CSoundView(cache=tmp_path)
+    view.show_bank("a.bnk", None, files)
+    assert pump(lambda: view.m_tables["Sounds"].rowCount() == 3)
+    assert read_on == [(b"bytes of a.bnk", read_on[0][1])] and read_on[0][1] != main
+
+
+def props_text(window) -> str:
+    table = window.m_props
+    return " ".join(table.item(row, column).text() for row in range(table.rowCount()) for column in range(2))
+
+
+def test_a_files_facts_are_read_off_the_window_thread_and_the_file_picked_last_wins(qt, game, tmp_path, monkeypatch):  # noqa: F811
+    from annotoolbox.viewer import viewerwindow
+
+    gate, real = threading.Event(), viewerwindow.file_facts
+    read_on = []
+
+    def slow_facts(tree, path):
+        read_on.append(threading.get_ident())
+        if path == WALL:
+            gate.wait(10)
+        return real(tree, path)
+
+    monkeypatch.setattr(viewerwindow, "file_facts", slow_facts)
+    window = viewer_window(tmp_path, game)
+    window._file_facts(WALL)
+    assert props_text(window) == ""  # the call returned before the facts were read
+    window._file_facts(HOUSE)
+    assert pump(lambda: HOUSE in props_text(window))
+    gate.set()
+    window.m_background.join()
+    pump(lambda: False, 0.3)
+    assert HOUSE in props_text(window) and WALL not in props_text(window)  # the older facts were dropped
+    assert threading.get_ident() not in read_on
+    window.close()
+
+
+def test_the_origin_line_names_the_path_at_once_and_the_archives_when_the_worker_has_them(qt, game):  # noqa: F811
+    files = browser.CFileBrowser()
+    files.set_tree(game)
+    gate = threading.Event()
+    real = game.origins
+    game.origins = lambda path: (gate.wait(10), real(path))[1]
+    try:
+        files._pick(HOUSE)
+        assert files.m_origin.text() == HOUSE  # the archive list is not asked for on this thread
+        gate.set()
+        assert pump(lambda: "\n" in files.m_origin.text())
+    finally:
+        game.origins = real
+
+
+def test_a_search_started_while_the_origin_is_read_keeps_its_count_line(qt, game):  # noqa: F811
+    files = browser.CFileBrowser()
+    files.set_tree(game)
+    gate = threading.Event()
+    real = game.origins
+    game.origins = lambda path: (gate.wait(10), real(path))[1]
+    try:
+        files._pick(HOUSE)
+        files.m_search.setText("wall")
+        files._m_timer.stop()  # the search runs now, once: a second run would write the count line again
+        files._run_search()
+        count_line = files.m_origin.text()
+        gate.set()
+        files._m_origins._m_background.join()
+        pump(lambda: False, 0.3)
+        assert files.m_origin.text() == count_line and HOUSE not in count_line
+    finally:
+        game.origins = real
+
+
+def test_a_part_picked_while_the_files_facts_are_read_keeps_its_fields(qt, game, tmp_path, monkeypatch):  # noqa: F811
+    from annotoolbox.viewer import viewerwindow
+
+    window = viewer_window(tmp_path, game)
+    window.m_is_waiting = True  # the scene and the first facts at once
+    window.open_path(HOUSE)
+    window.m_is_waiting = False
+    gate, real = threading.Event(), viewerwindow.file_facts
+    monkeypatch.setattr(viewerwindow, "file_facts", lambda tree, path: (gate.wait(10), real(tree, path))[1])
+    window._file_facts(HOUSE)
+    window._node_picked("")  # the config's top node
+    node_fields = props_text(window)
+    gate.set()
+    window.m_background.join()
+    pump(lambda: False, 0.3)
+    assert props_text(window) == node_fields
+    window.close()

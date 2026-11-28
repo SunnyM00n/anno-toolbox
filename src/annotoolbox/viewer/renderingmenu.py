@@ -43,17 +43,20 @@ class CRenderingMenu:
 
     def prefetch(self, game: str, folder) -> None:
         """Look for the game's compiler and read its build, once per game (about 1.8 s for 117): the thread that
-        opens the game calls it, so the window's first ``options`` finds both."""
+        opens the game calls it, so the window's first ``options`` finds both. The backends' device probes (about 1.4 s
+        in all) run here too, once a process (``rhiview.warm_probes``)."""
+        rhiview.warm_probes()
         if game not in self._m_found:
             self._m_builds[game] = nativelook.exe_version(folder)  # first: ``options`` reads it after ``_m_found``
             self._m_found[game] = nativelook.find_compiler(game, folder)
 
-    def backends(self) -> set[str]:
-        """The backends this window can draw with (probed once)."""
+    def backends(self, with_opengl: bool = True) -> set[str]:
+        """The backends this window can draw with (probed once a process). ``with_opengl`` False leaves QRhi's OpenGL
+        out, whose probe takes 0.1 s on the window's thread: a game's open needs it only for a remembered choice."""
+        if not with_opengl:
+            return {rhiview.composable(name, self.m_window.m_is_gl_host) for name in rhiview.offered(False)}
         if self._m_backends is None:
-            self._m_backends = {
-                rhiview.composable(backend, self.m_window.m_is_gl_host) for backend in rhiview.offered()
-            }
+            self._m_backends = {rhiview.composable(name, self.m_window.m_is_gl_host) for name in rhiview.offered()}
         return self._m_backends
 
     def options(self) -> nativelook.SOptions:
@@ -62,7 +65,8 @@ class CRenderingMenu:
         self.prefetch(game, folder)
         choice = nativelook.SChoice.of(self.m_window.m_settings.rendering, game)
         default = rhiview.chosen(self.m_window.m_settings.renderer)
-        return nativelook.options(game, self._m_found[game], self.backends(), choice, default, self._m_builds[game])
+        backends = self.backends(with_opengl=choice.backend == "opengl")
+        return nativelook.options(game, self._m_found[game], backends, choice, default, self._m_builds[game])
 
     # acting on it
     def apply(self) -> None:

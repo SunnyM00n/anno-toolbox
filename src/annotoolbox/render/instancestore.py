@@ -187,6 +187,7 @@ class CInstanceStore:
         self.m_bones = CRows(np.float32)
         self.m_is_terrain_adapted = False  # the frame hands the session's terrain (``instance_records``)
         self.m_frame = 0
+        self.m_generation = 0  # counts up when slabs move or are to be made again: kept places of them are stale
         # (id of the owner, part, deform, joints) -> [owner, version, record, bone, count, joints, last frame]
         self._m_slabs: dict[tuple, list] = {}
 
@@ -194,6 +195,7 @@ class CInstanceStore:
         """The records follow whether the frame hands the session's terrain: every slab made again when it changes."""
         if is_terrain_adapted != self.m_is_terrain_adapted:
             self.m_is_terrain_adapted = is_terrain_adapted
+            self.m_generation += 1
             for slab in self._m_slabs.values():
                 slab[1] = None  # made again when next drawn
 
@@ -215,6 +217,7 @@ class CInstanceStore:
         else:
             if slab is not None:
                 self._give_back(slab)
+                self.m_generation += 1
             slab = [places.owner, None, self.m_records.take(count), self.m_bones.take(len(bones)), count, joints, 0]
             self.m_records.write(slab[2], records)
             self.m_bones.write(slab[3], bones)
@@ -253,9 +256,11 @@ class CInstanceStore:
             slab[2], slab[3] = record_start, bone_start
         records._m_pending, bones._m_pending = self.m_records._m_pending, self.m_bones._m_pending
         self.m_records, self.m_bones = records, bones
+        self.m_generation += 1
         self.m_records.mark_all()
         self.m_bones.mark_all()
 
     def clear(self) -> None:
         """Every slab let go and every row dropped: each buffer takes the next rows whole."""
         self.m_records, self.m_bones, self._m_slabs = CRows(np.uint32), CRows(np.float32), {}
+        self.m_generation += 1

@@ -14,8 +14,6 @@ from ..formats import filedb
 from . import islandfog, islandsurf
 from .islandgrid import HEIGHT_UNITS
 
-PAGE_BORDER = 1  # the Downsampled level's texels beyond the page on each side
-
 
 def build_terrain(island, gamedata_files: dict[str, bytes], levels: bool = True, pages: bool = True) -> dict:
     """Write ``island``'s terrain from its final heights (``island``: a builder with the terrain writers,
@@ -41,11 +39,10 @@ def encode_page(doc, ground, min_x: float, min_z: float, tiles: float) -> None:
     (``islandterrain.page_delta``)."""
     import numpy as np
 
-    from .islandterrain import page_delta
+    from .islandterrain import page_delta, page_positions
 
     downsampled = doc.path("HeightMap/Downsampled")
-    sample_count = downsampled.find("width").u32()
-    index = (np.arange(sample_count) - PAGE_BORDER + 0.5) * tiles / (sample_count - 2 * PAGE_BORDER)
+    index = page_positions(downsampled.find("width").u32(), tiles)
     down = np.clip(np.rint(ground(min_x + index, min_z + index) * 64) + 32768, 0, 65535).astype("<u2")
     downsampled.find("map").data = down.tobytes()
     rebuilt = (down.astype(np.float64) - 32768) / 256  # world units, as the game reads it

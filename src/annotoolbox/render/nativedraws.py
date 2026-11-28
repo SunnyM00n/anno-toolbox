@@ -7,6 +7,8 @@ docs/rendering/performance.md section 4, item 1.
 
 from __future__ import annotations
 
+import operator
+
 import numpy as np
 
 from .gameinstances import CULL_ARGS_WORDS, CULL_WORDS, KINDS, SLOT_BUFFER, SDrawnSet
@@ -72,37 +74,58 @@ class CLevelDraws:
         return [slot_of[joints] for joints in self.m_joints]
 
 
-class CNativeGroup:
+class _CGroup:
+    """What a frame's group of one ``CLevelDraws`` gives the record (``CNativeObjects.record``): its module draws in a
+    pass, each draw's instance count and part."""
+
+    __slots__ = ()
+    m_native = True
+    m_grouped = True
+    m_viewport = None
+
+    def __len__(self) -> int:
+        return len(self.m_draws.m_pairs)
+
+    def items(self, name: str, sets_of, objects) -> list:
+        """Its module draws in pass ``name``: the ones kept with its level's draws while the sets of their roles
+        are the same objects (``sets_of``: the pass's), else each made (``CNativePart.item``)."""
+        part, draws = self.m_part, self.m_draws
+        sets = [sets_of.get(part.m_techniques[role], part.m_group) for role in draws.m_roles]
+        kept = draws.m_items.get(name)
+        if kept is not None and all(map(operator.is_, kept[0], sets)):
+            return kept[1]
+        by_role = dict(zip(draws.m_roles, sets, strict=True))
+        made = [part.item(role, mesh, by_role[role]) for role, mesh in draws.m_pairs]
+        draws.m_items[name] = (sets, made)
+        return made
+
+    def counts(self) -> list[int]:
+        return [self.m_count] * len(self)
+
+    def parts(self) -> list:
+        return [self.m_part] * len(self)
+
+
+class CNativeGroup(_CGroup):
     """A frame's draws of one ``CLevelDraws``: their slots and the instances each draws (a shadow group: its culled
     words' count); recorded in one go (``CNativeObjects.record``)."""
 
     __slots__ = ("m_part", "m_draws", "m_slots", "m_count")
-    m_native = True
-    m_grouped = True
-    m_viewport = None
 
     def __init__(self, part, draws: CLevelDraws, slots: list[int], count: int) -> None:
         self.m_part, self.m_draws, self.m_slots, self.m_count = part, draws, slots, count
 
-    def __len__(self) -> int:
-        return len(self.m_draws.m_pairs)
 
-
-class CCulledGroup:
+class CCulledGroup(_CGroup):
     """A frame's shadow draws of one ``CLevelDraws`` whose casters the GPU culls (``shadowcullnative``): each draw's
     slot (where the words the GPU writes start) and its arguments' index; recorded by indirect draws."""
 
     __slots__ = ("m_part", "m_draws", "m_slots", "m_args")
-    m_native = True
-    m_grouped = True
-    m_viewport = None
+    m_is_culled = True  # recorded by indirect draws after the culling (``SFrameDraws.shadow``)
     m_count = 0  # the instances are the GPU's
 
     def __init__(self, part, draws: CLevelDraws, slots: list[int], args: list[int]) -> None:
         self.m_part, self.m_draws, self.m_slots, self.m_args = part, draws, slots, args
-
-    def __len__(self) -> int:
-        return len(self.m_draws.m_pairs)
 
     @staticmethod
     def of(part, draws: CLevelDraws, drawn: SDrawnSet, frame) -> CCulledGroup | None:

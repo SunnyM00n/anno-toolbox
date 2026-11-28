@@ -79,8 +79,8 @@ Each file gets one class (`refgraph/rules.py`, `classify`):
 ### Live files: the verdict follows the whole chain
 
 A verdict that looks one step only counts a file that some other file names as referenced. It therefore calls the
-meshes of a config nothing names "referenced", so its lists understate the unused files. The verdict follows the chain
-instead (`rules.reachable`, over the graph):
+meshes of a config nothing names "referenced", so its lists understate the unused files. The verdict follows the whole
+chain instead (`rules.reachable`, over the graph):
 
 - A file is **live** when it is an entry, or a live file names it, or it is implied by a live file (its quality
   levels, its partners, the pages of a live island). The assets inside a live asset file are all live: the game loads
@@ -125,7 +125,7 @@ Note: the chain verdict and the roots were added on 2026-11-14.
 
 ## Names inside binary interface files
 
-This section is documented from the installed games.
+This section describes the installed games.
 
 - **Phoenix (117 and 1800)** stores strings as UTF-8 (a varint length, a `01` byte, the bytes:
   `formats/phoenix-scene-format.md`), not as UTF-16.
@@ -230,7 +230,7 @@ Note: surveyed on 2026-11-14.
 
 ## What the program loads by a name it builds (limits)
 
-These are listed as entry where a folder says so. Otherwise they show as "not referenced" while the game uses them.
+Where a folder says so, these files are entries. Otherwise they show as "not referenced" while the game uses them.
 
 - **Speech and music**: a speech file is `<text id>.mp3` in the language folder, and a music track is chosen by the
   sound database. The folders are entries. A stray clip elsewhere is not.

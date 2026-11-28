@@ -1,11 +1,11 @@
 # Third-party software in the render module
 
 The module `_nativegpu.pyd` is built from this folder and three projects, fetched at the commits
-[`deps.json`](deps.json) pins (nanobind from the build's Python). Their licences allow the binary to ship in the
-Toolbox's installer; each requires its notice to go with it, which this file and the program folder's
-`THIRD-PARTY.txt` do. Nothing of their source is kept in this repository.
+[`deps.json`](deps.json) pins (nanobind from the build's Python). Their licenses allow the binary to ship in the
+Toolbox's installer. Each requires its notice to go with it, and this file and the program folder's
+`THIRD-PARTY.txt` carry it. Nothing of their source is kept in this repository.
 
-| Project | What the module uses | Version | Licence |
+| Project | What the module uses | Version | License |
 |---|---|---|---|
 | [NVRHI](https://github.com/NVIDIA-RTX/NVRHI) | the Direct3D 12 layer: heaps, uploads, barriers, binding layouts and sets, pipelines | commit `bf0bbd9b666a` of 2026-10-28 (the project tags no releases) | MIT |
 | [DirectX-Headers](https://github.com/microsoft/DirectX-Headers) | `d3d12.h` and the interface ids NVRHI builds against | `v1.717.0-preview` (commit `d873b344dc54`, the version NVRHI asks for) | MIT |

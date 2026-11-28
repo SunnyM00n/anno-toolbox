@@ -8,6 +8,7 @@ byte for byte (docs/formats/anno2205-ui-format.md, "The files around a movie").
 
 from __future__ import annotations
 
+import math
 import struct
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
@@ -59,9 +60,67 @@ class SAtlasEntry:
     matrix: tuple[float, float, float, float, float, float]
 
     @property
+    def quarter_turns(self) -> int:
+        """How far the packer turned the image clockwise in the atlas, 0 to 3, from the signs of the scale terms
+        (anno2205-ui-format "Image atlases"); a mirrored or skewed matrix is an error."""
+        signs = tuple((value > 1e-3) - (value < -1e-3) for value in self.matrix[:4])
+        if signs not in _TURNS:
+            raise CFeuError(f"{self.name}: an atlas matrix that is not a quarter turn: {self.matrix[:4]}")
+        return _TURNS[signs]
+
+    @property
+    def footprint(self) -> tuple[int, int, int, int]:
+        """The rectangle the image takes in the atlas picture: x, y, width, height (turned: width and height swap)."""
+        corners = [self.atlas_pixel(i, j) for i in (0, self.width - 1) for j in (0, self.height - 1)]
+        x, y = min(u for u, _ in corners), min(v for _, v in corners)
+        return x, y, max(u for u, _ in corners) - x + 1, max(v for _, v in corners) - y + 1
+
+    @property
     def origin(self) -> tuple[int, int]:
-        """The image's top-left pixel in the atlas picture (the translation is minus twenty times it)."""
-        return round(-self.matrix[4] / 20), round(-self.matrix[5] / 20)
+        """The top-left pixel of the image's footprint in the atlas picture."""
+        return self.footprint[:2]
+
+    def atlas_pixel(self, column: int, row: int) -> tuple[int, int]:
+        """The atlas pixel that holds the image's pixel at ``column``, ``row``. In atlas pixels the matrix reads
+        shape = 20 * turn * atlas + translation, the scale terms being 20 * atlas size / image size of a picture
+        the movie treats as the image's size."""
+        a, b, c, d, tx, ty = self.matrix
+        x, y = column + 0.5 - tx / 20, row + 0.5 - ty / 20
+        sign = [(value > 1e-3) - (value < -1e-3) for value in (a, b, c, d)]
+        return math.floor(sign[0] * x + sign[1] * y), math.floor(sign[2] * x + sign[3] * y)
+
+
+# the signs of (a, b, c, d) -> clockwise quarter turns: the image's x runs along the atlas's +x, +y, -x or -y
+_TURNS = {(1, 0, 0, 1): 0, (0, -1, 1, 0): 1, (-1, 0, 0, -1): 2, (0, 1, -1, 0): 3}
+
+
+def cut(entry: SAtlasEntry, sheet_width_px: int, rgba: bytes) -> bytes:
+    """The image's RGBA pixels, upright, out of an atlas picture ``sheet_width_px`` wide."""
+    if entry.quarter_turns == 0:
+        x, y = entry.origin
+        starts = (((y + row) * sheet_width_px + x) * 4 for row in range(entry.height))
+        return b"".join(rgba[start : start + entry.width * 4] for start in starts)
+    out = bytearray(entry.width * entry.height * 4)
+    for row in range(entry.height):
+        for column in range(entry.width):
+            u, v = entry.atlas_pixel(column, row)
+            at, to = (v * sheet_width_px + u) * 4, (row * entry.width + column) * 4
+            out[to : to + 4] = rgba[at : at + 4]
+    return bytes(out)
+
+
+def turned(entry: SAtlasEntry, icon_rgba: bytes) -> bytes:
+    """An upright image's RGBA pixels laid out as its footprint in the atlas (what ``cut`` reads back)."""
+    if entry.quarter_turns == 0:
+        return icon_rgba
+    x, y, width, height = entry.footprint
+    out = bytearray(width * height * 4)
+    for row in range(entry.height):
+        for column in range(entry.width):
+            u, v = entry.atlas_pixel(column, row)
+            at, to = (row * entry.width + column) * 4, ((v - y) * width + u - x) * 4
+            out[to : to + 4] = icon_rgba[at : at + 4]
+    return bytes(out)
 
 
 class CAtlas:
