@@ -235,10 +235,26 @@ def _mirror(indices, texel_count: int):
     return np.where(indices >= texel_count, 2 * (texel_count - 1) - indices, indices)
 
 
+PAGE_FINAL_BORDER = 8  # border texels of the finest level (528 wide), where the game bakes texel k at (k - 8) / 512
+
+
+def page_positions(width_texels: int, tiles_per_node: float):
+    """Where the texels of one page level lie, in tiles from the page's corner. The game bakes the finest level's texel
+    k at (k - 8) / 512 of the page (the compaction's texel index, no half texel; terrain-geometry.md 1.4, question 4,
+    checked on vanilla pages 2026-11-27) and each coarser level is the 2x upsampling of the next, centre-aligned:
+    coarse texel X is at the fine index 2X + 0.5. A level w texels wide (66, 132, 264, 528) has the border
+    ``w // 66`` and is offset by 0.5 - 0.5 * border / 8 of its own texels from the index convention."""
+    import numpy as np
+
+    border = width_texels // 66  # 1, 2, 4, 8 texels
+    offset = 0.5 * (1 - border / PAGE_FINAL_BORDER)
+    return (np.arange(width_texels) - border + offset) * tiles_per_node / (width_texels - 2 * border)
+
+
 def page_delta(delta, coarse, ground, tiles_per_node: float):
     """Fill one of a height page's refinement levels so the game's rebuild (``page_up2`` of the
     coarser level plus this delta) lands on ``ground(pos)`` (heightmap units at page positions in
-    tiles) at its texel centres; returns the rebuilt level in world units."""
+    tiles) at its texels (``page_positions``); returns the rebuilt level in world units."""
     import numpy as np
 
     data = delta.path("Data")
@@ -246,9 +262,7 @@ def page_delta(delta, coarse, ground, tiles_per_node: float):
     quant_bits_tag = delta.find("QuantBits")
     bits = struct.unpack("<I", quant_bits_tag.data)[0] if quant_bits_tag is not None else 8
     scale = struct.unpack("<f", delta.find("ScaleFactor").data)[0]
-    border = width_texels // 66  # 2, 4, 8 texels: the Downsampled level's one, doubled per step
-    positions = (np.arange(width_texels) - border + 0.5) * tiles_per_node / (width_texels - 2 * border)
-    want = ground(positions) / HEIGHT_UNITS
+    want = ground(page_positions(width_texels, tiles_per_node)) / HEIGHT_UNITS
     upsampled = page_up2(coarse)
     half = 2 ** (bits - 1)
     step = 256 / (scale * half)  # world units per code (1/256 with vanilla's constants)

@@ -47,6 +47,9 @@ class CGameDecals:
         self.m_waiting = 0  # looks still compiling
         self.m_error = ""  # why the game's decals do not draw (said once): the view's own from then on
         self._m_key: tuple | None = None
+        # (library, shown batches' key) once every config they place is resolved: a frame with the same batches, none
+        # of them waiting for its instances, skips the placing (4 ms a frame on Egypt's quadrant; performance.md 6.10)
+        self._m_settled: tuple | None = None
 
     def frame(self, options, textures) -> list:
         """This frame's decal draws (``textures``: the session maps the terrain stands in for), [] while any look
@@ -62,23 +65,18 @@ class CGameDecals:
             for batch in renderer.m_batches.values()
             if batch.m_count and batch.m_parts and renderer._layer_on(batch, options) and batch.m_mats is not None
         ]
-        placed = [(batch.m_mats, batch.m_key[1]) for batch in shown if batch.m_key[0] != "markers"] + _decal_objects(
-            shown
-        )
-        renderer.m_library.request({cfg for _mats, cfg in placed})
-        key = (
-            tuple((batch.m_key, batch.m_version) for batch in shown),
-            tuple(renderer.m_library.parts(cfg) is None for _m, cfg in placed),
-        )
-        if key != self._m_key:  # the objects moved, came or went: the decals grouped again, their draws made again
-            self._m_key = key
-            self._regroup(
-                gamedecals.decal_looks([(materials, renderer.m_library.decals(cfg)) for materials, cfg in placed])
-            )
-        self.m_waiting, out = (
-            sum(renderer.m_library.parts(cfg) is None for _mats, cfg in placed),
-            [],
-        )  # configs resolving
+        shown_key = tuple((batch.m_key, batch.m_version) for batch in shown)
+        settled = self._m_settled
+        if (
+            settled is None
+            or settled[0] is not renderer.m_library
+            or settled[1] != shown_key
+            or any(batch.m_dirty for batch in shown)
+        ):
+            self._place(shown, shown_key)
+        else:
+            self.m_waiting = 0  # a resolved config stays resolved (``CModelLibrary.parts``)
+        out = []
         for look in self.m_looks.values():
             got = renderer.m_loader.get(
                 look.m_job, lambda value=look.m_values: _compile(source, renderer.m_editor.m_files, value)
@@ -92,6 +90,22 @@ class CGameDecals:
                 look.m_draws = self._draws(got, look, textures)
             out += look.m_draws
         return [] if self.m_waiting else out
+
+    def _place(self, shown: list, shown_key: tuple) -> None:
+        """The decals of the ``shown`` batches asked for and grouped again when they or their configs changed;
+        ``m_waiting`` the configs still resolving."""
+        library = self.m_renderer.m_library
+        placed = [(batch.m_mats, batch.m_key[1]) for batch in shown if batch.m_key[0] != "markers"] + _decal_objects(
+            shown
+        )
+        library.request({cfg for _mats, cfg in placed})
+        key = (shown_key, tuple(library.parts(cfg) is None for _m, cfg in placed))
+        if key != self._m_key:  # the objects moved, came or went: the decals grouped again, their draws made again
+            self._m_key = key
+            self._regroup(gamedecals.decal_looks([(materials, library.decals(cfg)) for materials, cfg in placed]))
+        self.m_waiting = sum(library.parts(cfg) is None for _mats, cfg in placed)  # configs resolving
+        # settled only on a grouping with every config in (one may resolve between the two looks at them)
+        self._m_settled = None if self.m_waiting or any(key[1]) else (library, shown_key)
 
     def _regroup(self, found: dict) -> None:
         """The looks of ``found`` (``gamedecals.decal_looks``): a look whose decals stayed keeps its draws, one whose
@@ -135,7 +149,7 @@ class CGameDecals:
     def release(self) -> None:
         for look in self.m_looks.values():
             look.release()
-        self.m_looks, self.m_programs, self._m_key = {}, {}, None
+        self.m_looks, self.m_programs, self._m_key, self._m_settled = {}, {}, None, None
 
 
 def _same_shapes(old: dict, new: dict) -> bool:

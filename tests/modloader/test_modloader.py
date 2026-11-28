@@ -217,7 +217,7 @@ def test_includes_relative_up_from_the_root_nested_and_missing(tmp_path):
 
 def test_what_the_loader_drops_or_logs_is_reported_by_file_and_line(tmp_path):
     mod = fake_mod(tmp_path, "bad", {
-        "data/x/assets.xml": '<ModOps>\n<Modop GUID="1"/>\n<ModOp GUID="1001"/>\n<ModOp Type="Merge" GUID="1001"/>\n'
+        "data/x/assets.xml": '<ModOps>\n<Modopp GUID="1"/>\n<ModOp GUID="1001"/>\n<ModOp Type="insert" GUID="1001"/>\n'
         '<ModOp Type="merge" GUID="1001" Path="/Values/[" />\n</ModOps>',
         "data/x/broken.xml": "<ModOps><ModOp></ModOps>",
         "data/x/rooted.xml": "<Patch />",
@@ -362,10 +362,28 @@ def test_1800_ignores_property_and_a_bare_asset_and_reads_the_type_in_any_case()
     assert doc.assets("5") == [] and [e.code for e in events] == ["feature"]
     assert apply_as(new, engine.GAME_117)[0].assets("5")
     cased = LONG.replace('"merge"', '"Merge"')
-    assert price_of(apply_as(cased, engine.GAME_117)[0]) == "12"  # 117: an unknown type, said
+    assert price_of(apply_as(cased, engine.GAME_117)[0]) == "77"
     assert price_of(apply_as(cased, engine.GAME_1800)[0]) == "77"
+    names = '<modop type="Merge" GUID="1001" path="/Values/Product"><Price>77</Price></modop>'
+    assert [e.code for e in apply_as(names, engine.GAME_1800)[1]] == ["child"]  # 1800 reads the element name exactly
     prop = '<ModOp Type="merge" GUID="1001" Property="Product" Path="/Values/Product"><Price>77</Price></ModOp>'
     assert [e.code for e in apply_as(prop, engine.GAME_1800)[1]] == ["feature"]
+
+
+def test_117_matches_element_names_type_path_and_the_shorthands_without_regard_to_case():
+    fill = "<Price>77</Price>"
+    for ops in (
+        f'<modop type="MERGE" GUID="1001" path="/Values/Product">{fill}</modop>',
+        f'<ModOp merge="Product" GUID="1001">{fill}</ModOp>',
+        f'<GROUP><ModOp Type="Merge" GUID="1001" Path="/Values/Product">{fill}</ModOp></GROUP>',
+    ):
+        doc, events = apply_as(ops, engine.GAME_117)
+        assert price_of(doc) == "77" and events == [], ops
+    exact = '<ModOp Type="merge" guid="1001" Path="/Values/Product"><Price>77</Price></ModOp>'
+    assert price_of(apply_as(exact, engine.GAME_117)[0]) == "12"  # GUID stays exact: no asset is picked
+    session = engine.CSession(lambda _p: None, m_docs={})
+    session.apply_file(CMod(Path("."), {}, "probe"), "patch.xml", b"<modops/>", CVariables([]))
+    assert [e.code for e in session.m_events] == ["nobase"]  # the root passed, the file to patch is missing
 
 
 @pytest.mark.parametrize(

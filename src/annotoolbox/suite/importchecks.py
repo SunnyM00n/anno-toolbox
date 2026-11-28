@@ -43,8 +43,8 @@ class CImportContext:
 
     def _archives(self):
         if self._m_files is None and self.m_install:
+            from ..infra.buildcache import cache_base
             from ..sources.anno117 import CAnno117Files
-            from ..sources.overlay import cache_base
 
             try:
                 self._m_files = CAnno117Files(self.m_install, cache_dir=self.m_cache or cache_base())

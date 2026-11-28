@@ -51,17 +51,36 @@ def chosen(setting: str = "") -> str:
     return "d3d12" if _has_d3d12() else _default()
 
 
-def offered() -> list[str]:
+def offered(with_opengl: bool = True) -> list[str]:
     """The backends this machine can draw with (``gl`` unless Qt's contexts are EGL; the others when a device of
-    them can be made), in ``BACKENDS`` order; the settings and the Viewer's Rendering menu list these."""
+    them can be made), in ``BACKENDS`` order; the settings and the Viewer's Rendering menu list these.
+    ``with_opengl`` False leaves QRhi's OpenGL out: its probe makes a context on the window's thread."""
     found = [] if blocked("gl") else ["gl"]
+    return found + [name for name in BACKENDS[1:] if (with_opengl or name != "opengl") and _probed(name)]
+
+
+@functools.cache
+def _probed(name: str) -> bool:
+    """``available(name)`` once a process (a device probe takes 0.25 to 0.7 s and the machine's answer holds while the
+    process runs; ``reset_probes`` for a test). The cache holds no lock, so the window's thread
+    never waits for a worker that probes the same backend: both probe, and the later answer is the same."""
+    try:
+        return available(name)
+    except Exception:  # pattern: ok (a boundary: a backend that cannot even be probed is not there)
+        return False
+
+
+def warm_probes() -> None:
+    """Probe Direct3D 12 and 11 and Vulkan now, from a thread that is not the window's (viewer-performance.md "Built:
+    the open's probes"). QRhi's OpenGL is not probed here: its context is made on the window's thread."""
     for name in BACKENDS[1:]:
-        try:
-            if available(name):
-                found.append(name)
-        except Exception:  # pattern: ok (a boundary: a backend that cannot even be probed is not there)
-            continue
-    return found
+        if name != "opengl":
+            _probed(name)
+
+
+def reset_probes() -> None:
+    """Forget the probed backends (a test, or a machine whose devices changed under a long-lived process)."""
+    _probed.cache_clear()
 
 
 def _default() -> str:
@@ -77,10 +96,7 @@ def _moderngl_attaches() -> bool:
 
 
 def _opengl_fits() -> bool:
-    try:
-        return available("opengl")
-    except Exception:  # pattern: ok (a boundary: no QRhi device at all means no OpenGL here)
-        return False
+    return _probed("opengl")
 
 
 def _usable(name: str) -> bool:
@@ -104,13 +120,9 @@ def blocked(name: str) -> str:
     return ""
 
 
-@functools.cache
 def _has_d3d12() -> bool:
-    """Whether a Direct3D 12 device can be made (probed once a session)."""
-    try:
-        return available("d3d12")
-    except Exception:  # pattern: ok (a boundary: no QRhi device at all means the default backend)
-        return False
+    """Whether a Direct3D 12 device can be made (probed once a process)."""
+    return _probed("d3d12")
 
 
 def is_rhi(name: str) -> bool:

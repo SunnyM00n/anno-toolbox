@@ -7,6 +7,7 @@ not seen in the game. Start at ``lint_mod``; ``mod lint`` and the end of ``mod b
 
 from __future__ import annotations
 
+import functools
 import json
 import re
 from collections import Counter
@@ -15,7 +16,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from xml.parsers import expat
 
-from ..modloader.engine import MODOP_ATTRS, OPS_CHILDREN, SHORTHANDS, TYPES
+from ..modloader.engine import CASE_BLIND_ATTRS, MODOP_ATTRS, OPS_CHILDREN, ROOT, SHORTHANDS, TYPE_NAMES, spelled
 from ..modloader.mods import DEPENDENCY_KINDS, read_mod, strip_jsonc
 
 TARGET_ATTRS = ("Path", "GUID", "Property", "Template")
@@ -30,6 +31,11 @@ VERSION_FORMAT = re.compile(r"^\d+\.\d+\.\d+$")
 DIFFICULTIES = ("cheat", "easier", "unchanged", "harder")  # modinfo "Difficulty"; the loader logs an error otherwise
 SETUP_FLAGS = ("RequiresNewGame", "SafeToRemove", "Multiplayer", "Campaign")  # booleans of "GameSetup"
 GROUP_PATH = "/AssetList/Groups"
+ROOT_PATH = re.compile(r"/?[A-Za-z_][\w.\-]*/?\Z")  # the path of a root element, as ``/PropSets``
+CUT_MESSAGE = (
+    "the game file has </>, which the loader reads only up to: the operation finds only what stands before it "
+    "(replace the root with the whole file instead)"
+)
 TARGET_KEYS = ("Path", "Add", "Append", "Prepend", "Replace", "Merge", "Remove")
 # The fixed lists of the game (engine-notes "Fixed lists and data switches"): a name outside them keeps the default, silently.
 SLOT_TYPES = frozenset({"None", "Coast", "River", "ClaimingBuilding", "Mountain", "WorkArea", "Marsh"})
@@ -90,11 +96,6 @@ class SLintResult:
             if count > per_code:
                 out.append(f"  {code}: ... and {count - per_code} more")
         return out
-
-
-def _add_hint(attribute: str, known: frozenset[str] | tuple[str, ...]) -> str:
-    near = [k for k in known if k.lower() == attribute.lower()]
-    return f" (names are case-sensitive: {near[0]})" if near else ""
 
 
 def lint_modinfo(mod: Path) -> list[SFinding]:
@@ -170,9 +171,14 @@ class _CPatchLint:
     """Streams one patch file through expat and collects the findings of the operation rules."""
 
     def __init__(
-        self, relative_path: str, mod: Path, parser: expat.XMLParserType, slot_types: frozenset[str] = SLOT_TYPES
+        self,
+        relative_path: str,
+        mod: Path,
+        parser: expat.XMLParserType,
+        slot_types: frozenset[str] = SLOT_TYPES,
+        is_cut: Callable[[], bool] | None = None,
     ) -> None:
-        self.rel, self.mod, self.parser = relative_path, mod, parser
+        self.rel, self.mod, self.parser, self.is_cut = relative_path, mod, parser, is_cut
         self.stack: list[str] = []
         self.findings: list[SFinding] = []
         self.ops = 0
@@ -193,12 +199,16 @@ class _CPatchLint:
 
     def start(self, name: str, attributes: dict[str, str]) -> None:
         if not self.stack:
+            name = spelled(name, (ROOT,))
             if name != "ModOps":
                 self.add("X02", f"the root is <{name}>, not <ModOps>: the whole file is skipped")
                 self.dead = True
         elif self.dead:
             pass
         elif self.ops_level():
+            name = spelled(name, OPS_CHILDREN)
+            if name == "ModOp":
+                attributes = {spelled(key, CASE_BLIND_ATTRS): value for key, value in attributes.items()}
             self.operation(name, attributes)
         elif self.op and len(self.stack) == self.op.depth + 1:
             self.op.content.append(name)
@@ -235,8 +245,7 @@ class _CPatchLint:
         else:
             self.add(
                 "X04",
-                f"<{name}> is not a ModOp, Asset, Assets, Group or Include: ignored"
-                + _add_hint(name, tuple(OPS_CHILDREN)),
+                f"<{name}> is not a ModOp, Asset, Assets, Group or Include: ignored",
             )
 
     def include(self, file: str | None) -> None:
@@ -252,15 +261,15 @@ class _CPatchLint:
         self.op = _SOp(self.parser.CurrentLineNumber, attributes, len(self.stack))
         for name in attributes:
             if name not in MODOP_ATTRS:
-                self.add("O06", f"unknown attribute {name}: ignored" + _add_hint(name, MODOP_ATTRS))
+                self.add("O06", f"unknown attribute {name}: ignored")
         shorthand = [shorthand_name for shorthand_name in SHORTHANDS if shorthand_name in attributes]
         kind = attributes.get("Type")
         if kind is None and not shorthand:
             self.add("O05", "ModOp with no Type and no Add/Append/Prepend/Remove/Replace/Merge: it does nothing")
-        elif kind is not None and kind not in TYPES:
+        elif kind is not None and kind.lower() not in TYPE_NAMES:
             self.add(
                 "O08",
-                f'Type="{kind}" is unknown (lower case except addNextSibling/addPrevSibling): the operation is dead',
+                f'Type="{kind}" is unknown (the names are matched without regard to case): the operation is dead',
             )
         if "Skip" in attributes:
             self.add("O07", f'Skip="{attributes["Skip"]}": any value skips the operation, only the attribute counts')
@@ -285,12 +294,14 @@ class _CPatchLint:
 
     def finish_op(self, operation: _SOp) -> None:
         attributes = operation.attrs
-        kind = attributes.get("Type")
+        kind = attributes.get("Type", "").lower() or None
         target = attributes.get("Path", "") or attributes.get("Add", "")
         if "Group" in operation.content and GROUP_PATH in target and (kind == "add" or "Add" in attributes):
             self.group_ready = True
         elif kind == "assets" or (kind == "add" and not any(k in attributes for k in TARGET_ATTRS)):
             self.default_route("an add with no path", operation.line)
+        if self.is_cut is not None and not (kind == "replace" and ROOT_PATH.match(target)) and self.is_cut():
+            self.findings.append(SFinding("P03", f"{self.rel}:{operation.line}", CUT_MESSAGE))
 
     def default_route(self, what: str, line: int | None = None) -> None:
         """Assets go to the last <Assets> of the vanilla file, which the game drops until a new group exists (G01)."""
@@ -416,14 +427,19 @@ class _CDataLint:
 
 
 def lint_patch(
-    path: Path, relative_path: str, mod: Path, slot_types: frozenset[str] = SLOT_TYPES
+    path: Path,
+    relative_path: str,
+    mod: Path,
+    slot_types: frozenset[str] = SLOT_TYPES,
+    is_cut: Callable[[], bool] | None = None,
 ) -> tuple[list[SFinding], int]:
-    """The operation rules of one ``.xml`` of the mod: the findings and the number of operations."""
+    """The operation rules of one ``.xml`` of the mod: the findings and the number of operations. ``is_cut``
+    says whether the game file it patches has ``</>``, so the loader reads it only up to the first one (P03)."""
     data = path.read_bytes()
     if not data.strip():
         return [SFinding("X01", relative_path, "an empty file: 'Failed to get root element', the file is skipped")], 0
     parser = expat.ParserCreate()
-    lint = _CPatchLint(relative_path, mod, parser, slot_types)
+    lint = _CPatchLint(relative_path, mod, parser, slot_types, is_cut)
     parser.StartElementHandler = lint.start
     parser.EndElementHandler = lint.end
     parser.CharacterDataHandler = lint.text
@@ -470,14 +486,16 @@ def lint_mod(
     slot_types: frozenset[str] = frozenset(),
     folders: list[Path] | None = None,
     profile: Path | None = None,
+    has_short_close: Callable[[str], bool] | None = None,
 ) -> SLintResult:
     """Lint a built mod folder. ``has_base(path)`` says whether the game has a file at that mod-relative path (117's
     files); ``slot_types`` are slot types the game takes beyond its own list for this mod (a caller that widens it).
     The mods nested inside are linted as mods of their own (their paths are relative to their folder). ``folders``
-    (the mods folders) and ``profile`` switch on the dependency checks (``modlintdeps``)."""
+    (the mods folders) and ``profile`` switch on the dependency checks (``modlintdeps``). ``has_short_close(path)``
+    says whether the game's file has ``</>`` (P03: a patch below the root of such a file finds nothing)."""
     from .modlintdeps import lint_dependencies
 
-    result = _lint_tree(mod, has_base, slot_types)
+    result = _lint_tree(mod, has_base, slot_types, has_short_close=has_short_close)
     found, notes = lint_dependencies(mod, folders, profile)
     result.findings += found
     result.notes += notes
@@ -485,7 +503,11 @@ def lint_mod(
 
 
 def _lint_tree(
-    mod: Path, has_base: Callable[[str], bool] | None, slot_types: frozenset[str], where: str = ""
+    mod: Path,
+    has_base: Callable[[str], bool] | None,
+    slot_types: frozenset[str],
+    where: str = "",
+    has_short_close: Callable[[str], bool] | None = None,
 ) -> SLintResult:
     """The findings of ``mod`` and, below it, of each nested mod (``where``: the nested mod's folder in the one linted)."""
     result = SLintResult()
@@ -504,18 +526,31 @@ def _lint_tree(
         result.findings += [
             replace(finding, where=where + finding.where) for finding in lint_patch_name(relative_path, mod, has_base)
         ]
-        found, operation_count = lint_patch(path, relative_path, mod, SLOT_TYPES | slot_types)
+        is_cut = _cut_check(relative_path, has_short_close)
+        found, operation_count = lint_patch(path, relative_path, mod, SLOT_TYPES | slot_types, is_cut)
         result.findings += [replace(finding, where=where + finding.where) for finding in found]
         result.files += 1
         result.op_count += operation_count
     for child in nested:
         nested_result = _lint_tree(
-            child.m_folder, has_base, slot_types, f"{where}{child.m_folder.relative_to(mod).as_posix()}/"
+            child.m_folder,
+            has_base,
+            slot_types,
+            f"{where}{child.m_folder.relative_to(mod).as_posix()}/",
+            has_short_close,
         )
         result.findings += nested_result.findings
         result.files += nested_result.files
         result.op_count += nested_result.op_count
     return result
+
+
+def _cut_check(relative_path: str, has_short_close: Callable[[str], bool] | None) -> Callable[[], bool] | None:
+    """A check, asked at most once, of whether the game file that ``relative_path`` patches has ``</>``."""
+    if has_short_close is None or relative_path.lower().endswith(".include.xml"):
+        return None
+    target = relative_path[:-4] if relative_path.lower().endswith(PATCH_SUFFIXES) else relative_path
+    return functools.cache(lambda: has_short_close(target))
 
 
 def _top_checks(

@@ -38,7 +38,7 @@ The Toolbox: PyInstaller's folder mode over suite/toolbox.py (the `gui` extra: P
 out/installer/<edition>/AnnoToolbox/: AnnoToolbox.exe (the window) and AnnoToolbox.com (the same program built as a
 console program: the command line rdm, export, or any window with --app; a terminal's PATHEXT picks it before the .exe)
 on Windows, one AnnoToolbox program on Linux (--pack there writes an AppImage, its feed and a tarball; docs/installer.md
-"Linux"), texconv (MIT) in tools/ (Windows), the Vorbis codebooks (BSD-3-Clause) in tools/, the schemas read beside the program, the licences, and
+"Linux"), texconv (MIT) in tools/ (Windows), the Vorbis codebooks (BSD-3-Clause) in tools/, the schemas read beside the program, the licenses, and
 the game look's Direct3D 12 module (render/_nativegpu.pyd, built first by scripts/build_native.py when it is missing
 or older than native/d3d12/; --no-native leaves it out). The games are not part of it: the program finds them on the
 machine it runs on (suite.settings.detect).
@@ -113,7 +113,7 @@ def pyinstaller_env(source: Path) -> dict[str, str]:
 
 def add_beside_program(app: Path, tree: Path, texconv: Path | None, codebooks: Path) -> None:
     """What the program reads next to its exes: the schemas (``paths.REPO_ROOT`` is this folder), texconv, the Vorbis
-    codebooks with their notice, the licences."""
+    codebooks with their notice, the licenses."""
     for source, rel in bundle.runtime_files(tree):
         (app / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source, app / rel)
@@ -122,7 +122,7 @@ def add_beside_program(app: Path, tree: Path, texconv: Path | None, codebooks: P
         shutil.copy2(texconv, app / "tools" / texconv.name)
         shutil.copy2(ROOT / "tools" / "README.md", app / "tools" / "README.md")
     shutil.copy2(codebooks, app / "tools" / bundle.CODEBOOKS)
-    (app / "tools" / bundle.CODEBOOKS_NOTICE).write_text(bundle.CODEBOOKS_LICENCE, encoding="utf-8", newline="\n")
+    (app / "tools" / bundle.CODEBOOKS_NOTICE).write_text(bundle.CODEBOOKS_LICENSE, encoding="utf-8", newline="\n")
     for name in bundle.LICENSE_FILES:
         if (tree / name).is_file():
             shutil.copy2(tree / name, app / name)
@@ -310,15 +310,23 @@ def make_migration(tree: Path, edition: bundle.Edition, out: Path, setup: Path, 
     return msi
 
 
-def write_sums(out: Path, files: list[Path], edition: bundle.Edition) -> Path:
-    """SHA256SUMS: the release's files and the program's own exes and libraries, read back and checked at once."""
+def write_sums(out: Path, files: list[Path], edition: bundle.Edition, earlier: list[str] | None = None) -> Path:
+    """SHA256SUMS: the release's files and the program's own exes and libraries, read back and checked at once, then
+    the packages of the ``earlier`` releases' checksum files (a delta chain across releases; ``installer_bundle``)."""
     app = out / bundle.PROGRAM
     packed = [f"{bundle.PROGRAM}/{file_name}" for file_name in wix.signable(bundle.folder_files(app), edition.package)]
-    sums = out / "SHA256SUMS"
-    sums.write_text(bundle.sums_text(out, [*(path.name for path in files), *packed]), encoding="utf-8", newline="\n")
-    if bad := bundle.verify_sums(out, sums.read_text(encoding="utf-8")):
-        raise SystemExit("SHA256SUMS does not verify:\n  " + "\n  ".join(bad))
-    return sums
+    return bundle.write_sums_file(out, "SHA256SUMS", [*(path.name for path in files), *packed], earlier)
+
+
+def earlier_checksums(arguments, sums_name: str) -> list[str]:
+    """The earlier releases' checksum files of this system, when the build works from an earlier release at all
+    (``--delta-from``). A listing or download that fails stops the build: a release whose list lacks the packages of
+    an older install's delta chain would fail that install's update (docs/installer.md). The first release has none."""
+    if not arguments.delta_from:
+        return []
+    texts = bundle.earlier_sums(arguments.delta_from, sums_name, os.environ.get("GITHUB_TOKEN", ""))
+    print(f"earlier releases' {sums_name}: {len(texts)} read")
+    return texts
 
 
 def build_toolbox(arguments) -> int:
@@ -367,7 +375,7 @@ def pack_release(app: Path, tree: Path, edition: bundle.Edition, out: Path, argu
         print(f"release file: {file_path.name} ({file_path.stat().st_size / 2**20:.1f} MB)")
     print(f"packed in {time.time() - started:.0f} s")
     if LINUX:
-        sums = linux.write_sums(out, files)
+        sums = linux.write_sums(out, files, earlier_checksums(arguments, linux.SUMS))
     else:
         if carries_migration(edition, version):
             setup = out / f"{edition.pack_id}-win-Setup.exe"
@@ -375,7 +383,7 @@ def pack_release(app: Path, tree: Path, edition: bundle.Edition, out: Path, argu
             print(f"migration package: {files[-1]} ({files[-1].stat().st_size / 2**20:.0f} MB)")
         else:
             print(f"migration package: none for {edition.key} {version} (carried below {MIGRATION_BELOW})")
-        sums = write_sums(out, files, edition)
+        sums = write_sums(out, files, edition, earlier_checksums(arguments, "SHA256SUMS"))
     names = [*(path.name for path in files), sums.name]
     (out / UPLOAD_LIST).write_text("\n".join(names) + "\n", encoding="utf-8", newline="\n")
     print(f"checksums: {sums} (verified); the files of the release are listed in {UPLOAD_LIST}")

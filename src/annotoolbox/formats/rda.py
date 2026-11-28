@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import BinaryIO
 
 from ..infra import piecejson
+from ..infra.buildcache import write_atomic
 
 FILE_PATH_BYTES = 520
 
@@ -33,14 +34,6 @@ INDEX_CACHE_VERSION = 3
 
 class CRdaError(ValueError):
     pass
-
-
-def _write_whole(dest: Path, data: bytes) -> None:
-    """A cache file written whole or not at all (``buildcache.write_atomic``; imported here, as the cache module
-    reads archives itself)."""
-    from ..infra.buildcache import write_atomic
-
-    write_atomic(dest, data, is_synchronous=False)
 
 
 @dataclass(frozen=True)
@@ -288,7 +281,7 @@ class CRdaArchive:
         doc = {"stamp": self._stamp(), "entries": rows, "deleted": sorted(deleted)}
         try:
             index_path.parent.mkdir(parents=True, exist_ok=True)
-            _write_whole(index_path, piecejson.dumps(doc).encode("utf-8"))
+            write_atomic(index_path, piecejson.dumps(doc).encode("utf-8"), is_synchronous=False)
         except OSError:
             pass  # the cache only saves time: a folder that cannot be written must not fail the read
 
@@ -481,7 +474,7 @@ class CRdaArchive:
 
     def extract(self, path: str, dest: Path) -> Path:
         dest.parent.mkdir(parents=True, exist_ok=True)
-        _write_whole(dest, self.read(path))
+        write_atomic(dest, self.read(path), is_synchronous=False)
         return dest
 
 

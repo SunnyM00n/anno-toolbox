@@ -23,10 +23,10 @@ import time
 from collections import Counter
 from pathlib import Path
 
-from ..paths import PACKAGE_DIR
-from ..sources.overlay import cache_base
+from ..paths import PACKAGE_DIR, cache_dir
 
 ENV_DISABLE = "ANNO2070_NO_CACHE"
+CACHE_ENV_VAR = "ANNO2070_CACHE"
 PACKAGE = __name__.partition(".")[0]
 STEPS_DIR = "steps"
 BLOBS_DIR = "blobs"
@@ -52,6 +52,12 @@ def enabled() -> bool:
 def disable() -> None:
     """Bypass every cache for this process and the processes it starts."""
     os.environ[ENV_DISABLE] = "1"
+
+
+def cache_base() -> Path:
+    """The cache folder (``CACHE_ENV_VAR``, else the tool's cache folder)."""
+    env = os.environ.get(CACHE_ENV_VAR)
+    return Path(env) if env else cache_dir()
 
 
 def root() -> Path:

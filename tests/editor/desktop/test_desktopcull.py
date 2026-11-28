@@ -21,6 +21,40 @@ def test_boxes_behind_or_far_to_the_side_of_the_camera_are_outside_the_frustum()
     assert cull.boxes_in_view(planes, *big).all()
 
 
+def test_the_box_test_plane_by_plane_gives_what_the_whole_product_gave():
+    """The test runs plane by plane over the boxes' columns (performance.md 6.10): every answer is the one of the
+    [n, 6, 3] product it replaced, boxes on a plane included."""
+    rng = np.random.default_rng(5)
+    min_box = rng.uniform(-300, 300, (5000, 3)).astype("f4")
+    max_box = min_box + rng.uniform(0, 30, (5000, 3)).astype("f4")
+    for planes in (_planes((0.0, 0.0, 0.0), 150.0), _planes((40.0, 10.0, -20.0), 30.0)):
+        normal = planes[:, :3]
+        far_corner = np.where(normal[None] >= 0, max_box[:, None, :], min_box[:, None, :])
+        before = ((far_corner * normal[None]).sum(-1) + planes[None, :, 3] >= 0).all(axis=1)
+        assert 0 < before.sum() < len(before) and np.array_equal(cull.boxes_in_view(planes, min_box, max_box), before)
+    flat = np.array([[0.0, 0.0, 0.0]]), np.array([[1.0, 1.0, 1.0]])
+    on_the_plane = np.array([[1.0, 0.0, 0.0, 0.0], [-1.0, 0.0, 0.0, 0.0]])  # only x = 0 is inside both
+    assert cull.boxes_in_view(on_the_plane, *flat).all() and cull.boxes_in_view(on_the_plane, *flat).dtype == bool
+    assert cull.boxes_in_view(on_the_plane, np.zeros((0, 3)), np.zeros((0, 3))).shape == (0,)
+
+
+def test_the_cell_table_keeps_its_codes_while_the_camera_stands():
+    """A standing view asked the codes of every cell again each frame (5 ms a frame on Egypt's quadrant): the table
+    keeps them per camera, read only, and works them out again for another camera."""
+    table = cull.CCellTable([(cull.CInstanceCells(_row(200, 10.0)), 2.0, 5)])
+    proj = camera.perspective(np.radians(45), 1.0, 0.1, 5000.0)
+    planes = cull.frustum_planes(proj)
+    lod = cull.SLodCamera(np.zeros(3), np.identity(4), proj, (1000, 1000))
+    first = table.codes(planes, lod)
+    assert table.codes(planes.copy(), cull.SLodCamera(np.zeros(3), np.identity(4), proj, (1000, 1000))) is first
+    assert not first.flags.writeable and np.array_equal(first, table._codes(planes, lod))
+    turned = cull.frustum_planes(proj @ camera.look_at(np.zeros(3), np.array([1.0, 0.0, 0.0])))
+    assert table.codes(turned, lod) is not first and table.codes(planes, None) is not first
+    for k in range(cull.KEPT_CODES + 2):  # a turning view leaves only its last few
+        table.codes(planes, cull.SLodCamera(np.full(3, float(k)), np.identity(4), proj, (1000, 1000)))
+    assert len(table._m_kept) == cull.KEPT_CODES
+
+
 def test_the_terrain_chunks_cover_every_quad_once_and_follow_the_camera():
     w, step = 65, 1.0
     chunks = cull.CTerrainChunks(w, step)

@@ -177,13 +177,21 @@ class CMaterialTables:
 
     def __init__(self, device) -> None:
         self.m_device = device
-        self.m_groups: dict[tuple, STableGroup] = {}
+        self.m_groups: dict[int, STableGroup] = {}
+        # a layout -> its group's number, the key every frame's set lookups hash: hashing the layout's nested tuples
+        # took up to 4 ms of a turning frame (performance.md 6.10)
+        self._m_numbers: dict[tuple, int] = {}
+        self._m_next = itertools.count()  # never a number twice: sets kept by number outlive a release
 
-    def add(self, structured: list, fields: dict, slots: dict) -> tuple[tuple, int]:
+    def add(self, structured: list, fields: dict, slots: dict) -> tuple[int, int]:
         """A material (``fields``: structure -> field -> value, ``slots``: its maps' parameters -> bindless slots)
-        into the tables its shaders read (``structured``: their space-2 reflections); (its group, its index)."""
+        into the tables its shaders read (``structured``: their space-2 reflections); (its group's number, its
+        index)."""
         tables = {constant_buffer.name: constant_buffer for constant_buffer in structured}
-        key = tuple(sorted(element_layout(constant_buffer) for constant_buffer in tables.values()))
+        layout = tuple(sorted(element_layout(constant_buffer) for constant_buffer in tables.values()))
+        key = self._m_numbers.get(layout)
+        if key is None:
+            key = self._m_numbers[layout] = next(self._m_next)
         group = self.m_groups.get(key)
         if group is None:
             group = self.m_groups[key] = STableGroup(tables)
@@ -210,7 +218,7 @@ class CMaterialTables:
             group.dirty.add((name, index))
         return key, index
 
-    def remove(self, key: tuple, index: int) -> None:
+    def remove(self, key: int, index: int) -> None:
         """A material's record let go: the next ``add`` of its group takes the index (the device's copy is written on
         the module's list, which the queue runs after every frame that read the old one)."""
         group = self.m_groups.get(key)
@@ -238,14 +246,14 @@ class CMaterialTables:
                                      index * size)  # fmt: skip
             group.dirty.clear()
 
-    def group(self, key: tuple) -> STableGroup:
+    def group(self, key: int) -> STableGroup:
         return self.m_groups[key]
 
     def release(self) -> None:
         for group in self.m_groups.values():
             for buffer in group.buffers.values():
                 buffer.release()
-        self.m_groups = {}
+        self.m_groups, self._m_numbers = {}, {}
 
 
 class CStandIns:

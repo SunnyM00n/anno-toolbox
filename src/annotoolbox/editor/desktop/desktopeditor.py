@@ -13,7 +13,7 @@ from PySide6.QtGui import QIcon, QImage, QPixmap
 from PySide6.QtWidgets import QListWidget, QListWidgetItem, QMessageBox
 
 from ...infra.i18n import N_, tr
-from ...render import nativelook, quality
+from ...render import nativelook, quality, rhiwindow
 from ...suite import features
 from ...suite.extspecs import SSettingsRows
 from .. import islandrules, terraintools
@@ -45,6 +45,10 @@ PERFORMANCE = (
 # A switch of the settings alone, no view option: the view in a window of its own, chosen when the island editor's
 # window is made (``desktoprhiview.make_island_view``; performance.md section 6.7); off until seen in the real app
 OWN_WINDOW = "own_window"
+# Two more settings-only switches, for the window of its own and live (``apply_performance``): VSync off, for
+# benchmarking, and a frame cap (``rhiwindow.FRAME_CAP_FPS``); both off by default (performance.md section 6.7)
+VSYNC_OFF = "vsync_off"
+FRAME_CAP = "frame_cap"
 PERFORMANCE_TEXTS = {  # (label id, hint id) of each switch, for the settings window
     "shadows": (N_("islands.perf_shadows"), N_("islands.tip.perf_shadows")),
     "waves": (N_("islands.perf_waves"), N_("islands.tip.perf_waves")),
@@ -60,6 +64,8 @@ PERFORMANCE_TEXTS = {  # (label id, hint id) of each switch, for the settings wi
     "background_pipelines": (N_("islands.perf_background_pipelines"), N_("islands.tip.perf_background_pipelines")),
     "distance_clusters": (N_("islands.perf_distance_clusters"), N_("islands.tip.perf_distance_clusters"), False),
     OWN_WINDOW: (N_("islands.perf_own_window"), N_("islands.tip.perf_own_window"), False),
+    VSYNC_OFF: (N_("islands.perf_vsync_off"), N_("islands.tip.perf_vsync_off"), False),
+    FRAME_CAP: (N_("islands.perf_frame_cap"), N_("islands.tip.perf_frame_cap"), False),
 }
 SEA_MIRROR_GAMES = ("anno2070", "anno1404", "anno1701")  # the seas that draw a mirror of the scene
 GAME_SKY_GAMES = ("anno117",)  # the game look draws a visible sky, haze and clouds
@@ -366,6 +372,10 @@ class CIslandDoc(QObject):
         stored = getattr(self.m_shell.m_app.m_settings, "view_switches", {})
         for key in PERFORMANCE:
             setattr(self.m_view.m_opts, key, bool(stored.get(key, key not in PERFORMANCE_OFF)))
+        if hasattr(self.m_view, "set_pacing"):  # the view in a window of its own
+            self.m_view.set_pacing(
+                bool(stored.get(VSYNC_OFF, False)), rhiwindow.FRAME_CAP_FPS if stored.get(FRAME_CAP) else 0.0
+            )
         self.m_view.update()
 
     def set_performance(self, key: str, is_on: bool) -> None:

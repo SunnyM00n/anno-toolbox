@@ -10,7 +10,7 @@ from __future__ import annotations
 import xml.etree.ElementTree as ET
 from collections.abc import Iterator
 
-from ..mod.modxml import close_tags
+from ..modloader.patchdoc import close_tags
 
 TRUE = ("1", "true", "True", "TRUE")
 

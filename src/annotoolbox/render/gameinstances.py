@@ -101,6 +101,69 @@ def cull_objects(culled: list) -> tuple[np.ndarray, np.ndarray]:
     return rows, arguments
 
 
+class SCulledBlock(NamedTuple):
+    """Cull objects made at once for several draws (``CFrameInstances.place_culled_rows``): their rows as
+    ``cull_objects`` makes them, the frame's draw indices and words' starts in them, and each draw's index count."""
+
+    rows: np.ndarray
+    index_counts: np.ndarray
+
+
+def _joined_words(later: list) -> np.ndarray:
+    """The words of ``later`` in order: each run of draws' entries made at once (``culled_rows``), a premade array of
+    words (``place_words``) as it is."""
+    pieces, run = [], []
+    for entry in later:
+        if isinstance(entry, np.ndarray):
+            if run:
+                pieces.append(culled_rows(run))
+                run = []
+            pieces.append(entry)
+        else:
+            run.append(entry)
+    if run or not pieces:
+        pieces.append(culled_rows(run))
+    return np.concatenate(pieces) if len(pieces) > 1 else pieces[0]
+
+
+def _joined_cull_objects(culled: list) -> tuple[np.ndarray, np.ndarray]:
+    """``cull_objects`` of a frame's culled draws in order: each run of single draws made at once (their draw indices
+    counted on from the draws before), a premade block (``SCulledBlock``) as it is."""
+    rows, arguments, run = [], [], []
+    draw_count = 0
+
+    def flush() -> None:
+        nonlocal draw_count
+        if run:
+            run_rows, run_arguments = cull_objects(run)
+            run_rows[:, 7] += draw_count
+            rows.append(run_rows)
+            arguments.append(run_arguments)
+            draw_count += len(run)
+            run.clear()
+
+    for entry in culled:
+        if isinstance(entry, SCulledBlock):
+            flush()
+            block_arguments = np.zeros((len(entry.index_counts), CULL_ARGS_WORDS), np.uint32)
+            block_arguments[:, 0] = entry.index_counts
+            rows.append(entry.rows)
+            arguments.append(block_arguments)
+            draw_count += len(entry.index_counts)
+        else:
+            run.append(entry)
+    flush()
+    if not rows:
+        return cull_objects([])
+    return np.concatenate(rows), np.concatenate(arguments)
+
+
+def exclusive_sums(sizes: np.ndarray) -> np.ndarray:
+    """Where each of ``sizes`` starts when they lie one after the other from 0."""
+    sizes = np.asarray(sizes, np.int64)
+    return np.cumsum(sizes) - sizes
+
+
 class CCulled:
     """A shadow draw's culled words before the frame writes them (``CFrameInstances.upload``): how many (its
     instances, one a caster and cascade)."""
@@ -200,6 +263,7 @@ class CFrameInstances:
         self._m_cull_keys: dict[tuple, tuple] = {}
         self._m_locals: dict[tuple, tuple] = {}  # (``_local``) the store's slabs asked this frame
         self.m_cull_outputs = 0  # the culled words those draws may write, ``cascades`` an instance
+        self.m_cull_draws = 0  # those draws: the next one's arguments' index
         self._m_sent = False
         self._m_gathered: dict | None = None
         self.m_serial = getattr(self, "m_serial", -1) + 1  # which frame's instances these are (the native copy's key)
@@ -307,7 +371,37 @@ class CFrameInstances:
         start = self.m_cull_outputs
         self.m_cull_outputs += len(drawn) * CULL_CASCADES
         self._m_culled.append((joints, slab[0], slab[1], drawn, corners, index_count, start))
-        return self._slot(start), len(self._m_culled) - 1
+        self.m_cull_draws += 1
+        return self._slot(start), self.m_cull_draws - 1
+
+    def place_words(self, words: np.ndarray, sizes: np.ndarray) -> np.ndarray:
+        """Words made at once for several draws (``nativeblocks``: [n, 4], one draw's after the other's, ``sizes``
+        each): their slots' byte offsets, one a draw."""
+        start = self._m_counts["words"]
+        self._m_counts["words"] += len(words)
+        self._m_later["words"].append(np.asarray(words, np.uint32))
+        return self._slots(start + exclusive_sums(sizes))
+
+    def place_culled_rows(self, rows: np.ndarray, sizes: np.ndarray, index_counts: np.ndarray):
+        """Cull objects made at once for several draws (``cull_objects``' rows, their draw indices and words' starts
+        counted from 0 for these draws; ``sizes`` instances each): (their slots' byte offsets, their arguments'
+        indices), the rows moved to the frame's draws and words."""
+        draw_start, output_start = self.m_cull_draws, self.m_cull_outputs
+        sizes = np.asarray(sizes, np.int64)
+        rows[:, 7] += np.uint32(draw_start)
+        rows[:, 11] += np.uint32(output_start)
+        self.m_cull_draws += len(sizes)
+        self.m_cull_outputs += int(sizes.sum()) * CULL_CASCADES
+        self._m_culled.append(SCulledBlock(rows, np.asarray(index_counts, np.uint32)))
+        return self._slots(output_start + exclusive_sums(sizes * CULL_CASCADES)), np.arange(
+            draw_start, self.m_cull_draws
+        )
+
+    def _slots(self, starts: np.ndarray) -> np.ndarray:
+        """Slots for words that start at ``starts``: their byte offsets."""
+        first = len(self._m_slots)
+        self._m_slots.extend(np.asarray(starts, np.int64).tolist())
+        return np.arange(first, len(self._m_slots), dtype=np.int64) * SLOT
 
     def drawn_set(self, places: SPlaces, local: np.ndarray | None = None) -> SDrawnSet:
         """The instances ``local`` of ``places`` (None: all) as a draw names them."""
@@ -352,11 +446,11 @@ class CFrameInstances:
         """The frame's words and culled words by kind, and ``"slots"`` (each draw's ``cbModel``, one ``SLOT`` each),
         as bytes: made once a frame, for the QRhi buffers (``upload``) and the native backend's."""
         if self._m_gathered is None:
-            out = {kind: culled_rows(later).tobytes() for kind, later in self._m_later.items()}
+            out = {kind: _joined_words(later).tobytes() for kind, later in self._m_later.items()}
             slots = np.zeros((len(self._m_slots), SLOT // 4), np.uint32)
             slots[:, 0] = self._m_slots
             out["slots"] = slots.tobytes()
-            out["cull"], out["cull_args"] = (rows.tobytes() for rows in cull_objects(self._m_culled))
+            out["cull"], out["cull_args"] = (rows.tobytes() for rows in _joined_cull_objects(self._m_culled))
             self._m_gathered = out
         return self._m_gathered
 

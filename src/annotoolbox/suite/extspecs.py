@@ -231,3 +231,12 @@ class SDebugCommands:
     game: str
     categories: tuple[tuple[str, str], ...]
     commands: tuple[Any, ...]
+
+
+@dataclass(frozen=True)
+class SHelpEntry:
+    """An entry of the Help menu (``features.HELP_ENTRIES``): ``title`` is its text's id, ``run(window)`` what it does
+    for the suite window it was clicked in."""
+
+    title: str
+    run: Callable[[Any], None]

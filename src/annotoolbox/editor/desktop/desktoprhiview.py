@@ -13,6 +13,7 @@ import time
 
 from PySide6.QtCore import Signal
 
+from ...infra.i18n import tr
 from ...render import rhiview, rhiwindow
 from .desktopview import CIslandControls, CIslandView3D
 
@@ -82,6 +83,12 @@ class CWindowIslandView3D(CRhiIslandControls, rhiwindow.CRhiWindowView):
     def __init__(self, parent=None, backend: str = "d3d12") -> None:
         rhiwindow.CRhiWindowView.__init__(self, backend, parent)
         self._setup_rhi()
+
+    def pacing_note(self) -> str:
+        """ ", GPU-bound (waits N ms)" while most recent frames waited for the graphics card in ``beginFrame``
+        (performance.md 6.7); with VSync on the wait includes the display's."""
+        pacing = self.m_pacing
+        return tr("islands.fps_gpu_bound", ms=f"{pacing.median_wait_ms():.1f}") if pacing.is_gpu_bound() else ""
 
     def frame_now(self) -> None:
         """A frame, timed as the widget's paint is: the window's frames are no paint events, and a slow one is

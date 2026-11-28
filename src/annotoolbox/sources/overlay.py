@@ -12,14 +12,14 @@ from __future__ import annotations
 
 import fnmatch
 import hashlib
-import os
 import re
+import threading
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
 from ..formats.rda import CRdaArchive
-from ..paths import cache_dir
+from ..infra import buildcache, listcache
 
 _ARCHIVE_RE = re.compile(
     r"""^(?:
@@ -34,7 +34,6 @@ _ARCHIVE_RE = re.compile(
 )
 
 TEXTURE_EXTENSIONS = (".dds", ".png", ".jpg")
-CACHE_ENV_VAR = "ANNO2070_CACHE"
 STUDIO_PATH = re.compile(
     r"^[a-z]:/(?:[^/]+/)*?(?=(data|shared)/)", re.IGNORECASE
 )  # a drive's path up to the game's folders
@@ -152,15 +151,9 @@ def files_directly_in(tree, folder: str, suffix: str) -> dict[str, str]:
     return dict(sorted(out.items()))
 
 
-def cache_base() -> Path:
-    """The cache folder (``CACHE_ENV_VAR``, else the tool's cache folder)."""
-    env = os.environ.get(CACHE_ENV_VAR)
-    return Path(env) if env else cache_dir()
-
-
 def default_cache_dir(root: Path) -> Path:
     """Per-source cache folder for extracted files and archive indexes."""
-    base = cache_base()
+    base = buildcache.cache_base()
     digest = hashlib.sha1(str(root.resolve()).lower().encode("utf-8")).hexdigest()[:10]
     return base / f"{root.name}-{digest}"
 
@@ -192,6 +185,7 @@ class CSourceTree:
         # key -> (rank, archive index, stored path inside the archive / physical path)
         self._m_index: dict[str, tuple[int, int, str]] = {}
         self._m_rda_key_tables: dict[str, dict[str, str]] = {}
+        self._m_keys_lock = threading.Lock()
         self._build_index()
 
     @classmethod
@@ -252,8 +246,6 @@ class CSourceTree:
     LIST_NAME = "overlay-index"
 
     def _build_index(self) -> None:
-        from ..infra import buildcache, listcache  # not at the top: the cache modules import this one
-
         folders = [member.path for member in self.m_archives if member.rda is None]
         files = [member.path for member in self.m_archives if member.rda is not None]
         self._m_signature = buildcache.digest(
@@ -377,10 +369,13 @@ class CSourceTree:
         """An archive's normalised path -> stored path, made on the first ask (``candidates`` is a diagnostic)."""
         table = self._m_rda_key_tables.get(archive.cache_id)
         if table is None:
-            table = {}
-            for entry in archive.rda:
-                table.setdefault(normalize(entry.path), entry.path)
-            self._m_rda_key_tables[archive.cache_id] = table
+            with self._m_keys_lock:  # the first ask takes seconds on 1800: a second thread waits for it, not repeats it
+                table = self._m_rda_key_tables.get(archive.cache_id)
+                if table is None:
+                    table = {}
+                    for entry in archive.rda:
+                        table.setdefault(normalize(entry.path), entry.path)
+                    self._m_rda_key_tables[archive.cache_id] = table
         return table
 
     def read_bytes(self, rel: str | Path) -> bytes:

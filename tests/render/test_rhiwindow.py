@@ -14,8 +14,8 @@ import pytest
 pytest.importorskip("PySide6")
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtCore import QPoint, QSize
-from PySide6.QtGui import QRhi
+from PySide6.QtCore import QPoint, QSize, Qt
+from PySide6.QtGui import QRhi, QRhiSwapChain
 from PySide6.QtWidgets import QApplication, QLabel, QMenu, QWidget
 from tests.render.renderfakes import render_backends, run_child
 
@@ -153,6 +153,109 @@ def test_a_lost_device_lets_everything_of_it_go_and_the_next_frame_makes_a_new_o
         view.deleteLater()
 
 
+def test_a_frame_that_waits_half_a_millisecond_in_begin_frame_is_gpu_bound_as_in_the_game():
+    pacing = rhiwindow.CFramePacing()
+    assert pacing.report() == {"frames": 0, "median_begin_frame_ms": 0.0, "gpu_bound_share": 0.0, "is_gpu_bound": False}
+    assert not pacing.is_gpu_bound_wait(0.49) and pacing.is_gpu_bound_wait(0.5)
+    for wait_ms in (0.1, 0.2, 7.0, 8.0, 9.0):
+        pacing.note_wait(wait_ms)
+    assert pacing.gpu_bound_share() == 0.6 and pacing.is_gpu_bound() and pacing.median_wait_ms() == 7.0
+    assert pacing.report()["frames"] == 5
+
+
+def test_the_frame_cap_waits_the_difference_of_the_weighted_work_times_of_the_last_four_frames():
+    pacing = rhiwindow.CFramePacing()
+    for work_s in (0.004, 0.004, 0.004, 0.012):  # the 12 ms frame is the newest: weight 1/2
+        pacing.note_work(work_s, 10.0, 0.0)
+    assert pacing.m_next_at_s == 0.0 and pacing.delay_ms(10.0) == 0  # no cap: no wait
+    assert pacing.smoothed_work_s() == pytest.approx(0.5 * 0.012 + 0.5 * 0.004)
+    pacing.note_work(0.004, 10.0, 100.0)  # 100 a second: 10 ms; the 4 ms frame is now the newest
+    smoothed = 0.5 * 0.004 + 0.25 * 0.012 + 0.125 * 0.004 + 0.125 * 0.004
+    assert pacing.smoothed_work_s() == pytest.approx(smoothed)
+    assert pacing.m_next_at_s == pytest.approx(10.0 + 0.010 - smoothed)
+    assert pacing.delay_ms(10.0) in (4, 5) and pacing.delay_ms(10.5) == 0  # rounded up to a whole millisecond
+    pacing.note_work(0.05, 11.0, 60.0)  # slower than the cap: no wait
+    assert pacing.m_next_at_s == 11.0
+
+
+def test_every_frame_times_its_begin_frame(monkeypatch):
+    QApplication.instance() or QApplication([])
+    view = rhiwindow.CRhiWindowView()
+
+    class SlowRhi(FakeRhi):
+        def beginFrame(self, _chain):
+            time.sleep(0.002)
+            return QRhi.FrameOpResult.FrameOpSuccess
+
+    _fake_device(view, SlowRhi())
+    monkeypatch.setattr(view, "_record", lambda _buffer, _grab: None)
+    try:
+        view.frame_now()
+        view.frame_now()
+        report = view.m_pacing.report()
+        assert report["frames"] == 2 and report["median_begin_frame_ms"] >= 1.5 and report["is_gpu_bound"]
+    finally:
+        view.deleteLater()
+
+
+def test_vsync_off_is_a_swap_chain_flag_made_with_the_next_chain():
+    QApplication.instance() or QApplication([])
+    view = rhiwindow.CRhiWindowView()
+    flags: list = []
+
+    class Chain(FakeSwapChain):
+        def setWindow(self, _window) -> None:
+            pass
+
+        def newCompatibleRenderPassDescriptor(self):
+            return object()
+
+        def setRenderPassDescriptor(self, _description) -> None:
+            pass
+
+        def setFlags(self, value) -> None:
+            flags.append(value)
+
+        def currentPixelSize(self) -> QSize:
+            return QSize(64, 32)
+
+    class ChainRhi(FakeRhi):
+        def newSwapChain(self):
+            return Chain()
+
+    view.m_surface = FakeSurface()
+    view._m_rhi = ChainRhi()
+    try:
+        assert view._fit_swap_chain() and flags == []  # VSync on: the chain keeps its default
+        old = view._m_swap_chain
+        view.set_pacing(False, 0.0)
+        assert view._m_swap_chain is old  # nothing changed: the chain stays
+        view.set_pacing(True, 0.0)
+        assert old.m_destroyed and view._m_swap_chain is None  # made again at the next frame
+        assert view._fit_swap_chain() and flags == [QRhiSwapChain.Flag.NoVSync]
+    finally:
+        view.deleteLater()
+
+
+def test_a_capped_view_asks_for_its_next_frame_with_one_precise_timer_and_an_uncapped_one_at_once():
+    QApplication.instance() or QApplication([])
+    view = rhiwindow.CRhiWindowView()
+    try:
+        view.update()  # no cap: the zero timer, as before
+        assert not view._m_frame_timer.isActive()
+        view._m_is_due = False
+        view.set_pacing(False, rhiwindow.FRAME_CAP_FPS)
+        view.m_pacing.m_next_at_s = time.perf_counter() + 0.010
+        view.update()
+        timer = view._m_frame_timer
+        assert timer.isActive() and timer.timerType() == Qt.TimerType.PreciseTimer and timer.isSingleShot()
+        assert 1 <= timer.interval() <= 10
+        view.set_pacing(False, 0.0)  # the cap off again: no wait left
+        assert view.m_pacing.m_next_at_s == 0.0
+    finally:
+        view.deleteLater()
+
+
 def test_a_frame_texture_the_device_refuses_is_kept_as_the_reason_not_raised():
     QApplication.instance() or QApplication([])
     view = rhiwindow.CRhiWindowView()
@@ -193,6 +296,7 @@ WINDOW_VIEW = """
 import ctypes, json, time
 import numpy as np
 from PySide6.QtCore import QEvent, QObject, QPoint, Qt
+from PySide6.QtGui import QRhiSwapChain
 from PySide6.QtWidgets import QApplication, QDockWidget, QMainWindow, QTextEdit
 from tests.editor.editorfakes import edit_island as island
 from annotoolbox.editor.desktop.desktoprhiview import CWindowIslandView3D, make_island_view
@@ -257,7 +361,24 @@ for _ in range(60):
     time.sleep(0.01)
 again = view.grabFramebuffer()
 remade = view.m_renderer is renderer and again is not None and again.width() > 0
+waits = view.m_pacing.report()  # the frames so far waited in beginFrame, timed
+view.set_pacing(True, 60.0)  # VSync off and the cap: the chain is made again without VSync, frames stay near 60 a second
+view.grabFramebuffer()
+no_vsync = bool(view._m_swap_chain.flags() & QRhiSwapChain.Flag.NoVSync)
+count = [0]
+frame_now = view.frame_now
+def counted():
+    count[0] += 1
+    frame_now()
+view.frame_now = counted
+started = time.perf_counter()
+while time.perf_counter() - started < 1.0:
+    app.processEvents()
+    view.update()
+    time.sleep(0.001)
+capped_rate = count[0] / (time.perf_counter() - started)
 print(json.dumps({"own": type(view) is CWindowIslandView3D, "remade": remade, "failed": view.m_failed,
+                  "waits": waits, "no_vsync": no_vsync, "capped_rate": capped_rate,
                   "errors": view.m_ctx.m_errors,
                   "std": float(px.std()), "whole": [whole.width(), whole.height()], "size": list(size),
                   "gpu": gpu is not None, "resized": resized, "through": seen, "cursor": cursor,
@@ -278,3 +399,6 @@ def test_the_island_view_draws_in_its_own_window_and_lets_input_through():
     assert got["cursor"]  # the view's cursor shown over its window
     assert got["remade"]  # a window made anew takes a new swap chain; the renderer and its island stay
     assert got["mirrored"] >= 1  # the frame rate's label drawn over the frame
+    assert got["waits"]["frames"] > 0  # every frame's beginFrame was timed
+    assert got["no_vsync"]  # the VSync switch is the swap chain's flag
+    assert 20 < got["capped_rate"] < 75  # the cap of 60 a second holds with VSync off (it would draw far faster)

@@ -163,7 +163,9 @@ def _icons(project: CProject, ui_files: ui2205.CUiFiles) -> dict[str, bytes]:
             )
         if atlas not in pictures:
             pictures[atlas] = Image.open(io.BytesIO(ui_files.file(atlas))).convert("RGBA")
-        pictures[atlas].paste(icon, entry.origin)
+        _x, _y, place_width, place_height = entry.footprint
+        placed = Image.frombytes("RGBA", (place_width, place_height), feuassets.turned(entry, icon.tobytes()))
+        pictures[atlas].paste(placed, entry.origin)
     out = {}
     for atlas, image in pictures.items():
         buffer = io.BytesIO()

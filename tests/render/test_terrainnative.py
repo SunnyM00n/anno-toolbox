@@ -53,17 +53,29 @@ def test_qrhis_resources_go_into_shader_reads_and_back():
     assert bridge.after() == [(10, 0xC0, 0x8), (12, 0xC0, 0x400)]
 
 
+class FakeWrap:
+    """A module wrap of a QRhi resource: whether it was let go."""
+
+    released = False
+
+    def release(self) -> None:
+        self.released = True
+
+
 def test_a_qrhi_texture_is_wrapped_once_whichever_python_object_hands_it(monkeypatch):
     """PySide hands a new Python object for the same QRhi texture: the bridge keys a wrap by the Direct3D resource
     and its view, so the same wrap (and the binding sets made with it) serve every frame; keyed by the object's id, a
     new wrap and new sets came every frame, and the sets kept filled the sampler heap until the driver crashed."""
     from PySide6.QtGui import QRhiTexture
 
+    asked = []
+
     class FakeQRhiTexture:
         def __init__(self, pointer: int, texture_format=QRhiTexture.Format.RGBA8) -> None:
             self.pointer, self.m_format = pointer, texture_format
 
         def format(self):
+            asked.append(self.pointer)
             return self.m_format
 
         def flags(self):
@@ -74,11 +86,13 @@ def test_a_qrhi_texture_is_wrapped_once_whichever_python_object_hands_it(monkeyp
 
     wraps = []
     bridge = object.__new__(terrainnative.CBridge)
-    bridge.m_held, bridge.m_frame, bridge.m_reads, bridge.m_writes = {}, 0, {}, {}
-    bridge.m_module = type("M", (), {"qrhi_texture": lambda self, pointer: (pointer * 16, 0),
+    bridge.m_held, bridge.m_frame, bridge.m_reads, bridge.m_writes, bridge.m_views = {}, 0, {}, {}, {}
+    bridge.m_is_used = False
+    # a texture 1000 on is a second QRhi texture over the same resource
+    bridge.m_module = type("M", (), {"qrhi_texture": lambda self, pointer: (pointer % 1000 * 16, 0),
                                      "qrhi_buffer": lambda self, pointer: pointer * 16})()  # fmt: skip
-    bridge.m_device = type("D", (), {"wrap_texture": lambda self, *args: wraps.append(args) or object(),
-                                     "wrap_buffer": lambda self, *args: wraps.append(args) or object()})()  # fmt: skip
+    bridge.m_device = type("D", (), {"wrap_texture": lambda self, *args: wraps.append(args) or FakeWrap(),
+                                     "wrap_buffer": lambda self, *args: wraps.append(args) or FakeWrap()})()  # fmt: skip
     monkeypatch.setattr(
         terrainnative, "shiboken6", type("S", (), {"getCppPointer": staticmethod(lambda o: (o.pointer,))})
     )
@@ -86,25 +100,26 @@ def test_a_qrhi_texture_is_wrapped_once_whichever_python_object_hands_it(monkeyp
     first = bridge.texture(handed[0])[0]
     assert all(bridge.texture(other)[0] is first for other in handed[1:]) and len(wraps) == 1
     assert bridge.texture(FakeQRhiTexture(8))[0] is not first  # another texture: its own wrap
-    assert bridge.texture(FakeQRhiTexture(7, QRhiTexture.Format.R8))[0] is not first  # another view of it: its own
+    bridge.end_frame()
+    assert bridge.texture(FakeQRhiTexture(7))[0] is first
+    # its view asked of Qt once while it is held, however often the passes bind it (performance.md 6.10)
+    assert asked == [7, 8]
+    assert bridge.texture(FakeQRhiTexture(1007, QRhiTexture.Format.R8))[0] is not first  # another view: its own
     assert bridge.buffer(FakeQRhiTexture(9), 16)[0] is not bridge.buffer(FakeQRhiTexture(9), 32)[0]
     assert len(wraps) == 5
+    for _ in range(terrainnative.KEEP_FRAMES + 1):  # the wraps let go: their views with them
+        bridge.m_is_used = True
+        bridge.end_frame()
+    assert bridge.m_held == {} and bridge.m_views == {}
 
 
 def test_a_wrap_lapses_only_over_frames_that_used_the_bridge():
     """A kept frame skips the passes: frames that asked for no wrap leave the wraps (and the sets made with them)
     alone, so a standing view makes no sets again; four frames that used the bridge without a wrap let it go."""
-
-    class FakeWrap:
-        released = False
-
-        def release(self) -> None:
-            self.released = True
-
     bridge = object.__new__(terrainnative.CBridge)
     kept, other = FakeWrap(), FakeWrap()
     bridge.m_held = {("texture", 1, "RGBA8_UNORM", ""): [kept, 0], ("texture", 2, "RGBA8_UNORM", ""): [other, 0]}
-    bridge.m_frame, bridge.m_is_used = 0, False
+    bridge.m_frame, bridge.m_is_used, bridge.m_views = 0, False, {}
     for _ in range(3 * terrainnative.KEEP_FRAMES):  # a standing view: no pass asked for a wrap
         assert bridge.end_frame() == []
     assert not kept.released and bridge.m_frame == 0

@@ -174,6 +174,36 @@ class CUpdateRun(QObject):
             app.quit()
 
 
+def continue_after_update(
+    updated: str,
+    net: updates.SNet = updates.NET,
+    can: Callable[[], bool] = updates.can_self_update,
+    start: Callable[[SRelease, updates.SNet], object] | None = None,
+    loop: Callable[[], object] | None = None,
+) -> bool:
+    """The start-up after an update's restart (``updated`` is the version, "" for a normal start): when the release
+    page has a still newer version, the update goes on from the start-up screen and the main window never opens. True
+    then (the update ran; the program has ended or the person closed the failure window), False when this is the
+    newest version, the check fails or this program cannot update itself: the normal start goes on. Only an update
+    restart looks, so a chain of releases ends on the newest one."""
+    if not (updated and updates.enabled() and can()):
+        return False
+    splash.status(tr("common.update_looking_further"))
+    try:
+        release = updates.check(updated, net)
+    except (updates.CUpdateError, ValueError) as exc:  # ValueError: a mark that holds no version (``is_newer``)
+        log.info("no look for a further update after the restart: %s", exc)  # i18n: ok
+        return False
+    if release is None:
+        return False
+    (start or begin)(release, net)
+    if loop is None:
+        app = QApplication.instance()
+        loop = app.exec if app is not None else (lambda: None)
+    loop()
+    return True
+
+
 def begin(release: SRelease, net: updates.SNet = updates.NET, mgr=None) -> CUpdateRun:
     """Open the launcher window on the update and start it; the run is kept until it ends."""
     global _g_current

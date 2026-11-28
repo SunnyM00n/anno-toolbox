@@ -40,6 +40,7 @@ LAYERS = ("objects", "markers", "props", "grass", "forest", "water")
 # while its models came, with 2 up to 6 and the scene was in sooner (known-issues "Island editor held the window
 # while an island opened").
 MODEL_WORKERS = 2
+CLOCK_STEP_S = 0.1  # the most the water, sky and cloud clock moves a frame: the game's margin (performance.md 6.7)
 FRAME_BUDGET_S = 0.03  # what one frame's scene uploads may take (the rest follows in the next frames)
 SHADOW_SIZE_PX = 2048  # the view's own sun shadow map at the best quality (``render.quality``: half the game frame's)
 
@@ -159,7 +160,8 @@ class CRenderer(CGroundDraw, CFramePasses, CPicking):
         self._m_shadow = None
         self._m_pick = None
         self.m_ghost: CBatch | None = None  # the library pick under the cursor (Place)
-        self._m_start = time.monotonic()
+        self._m_clock_s, self._m_clock_at = 0.0, None  # the animation clock and the real moment of its last step
+        self.m_clock_step_s = CLOCK_STEP_S  # the most a step may move it; the view widens it while it redraws slowly
         self._m_held_s: float | None = None  # the water's clock while the water motion is off (``_water_clock``)
         self._m_water_now = 0.0  # this frame's water clock
         self._m_waves = True  # this frame's water motion switch
@@ -719,11 +721,14 @@ class CRenderer(CGroundDraw, CFramePasses, CPicking):
         the water motion was switched off (held until it is on again), or the live clock. It also notes the frame's
         switch and clock for the parts that draw them (``_draw_part``)."""
         self._m_waves = options.waves
+        now = time.monotonic()
+        step_s = 0.0 if self._m_clock_at is None else min(now - self._m_clock_at, self.m_clock_step_s)
+        self._m_clock_s, self._m_clock_at = self._m_clock_s + step_s, now
         if options.waves:
             self._m_held_s = None
         elif self._m_held_s is None:
-            self._m_held_s = time.monotonic() - self._m_start
-        live = time.monotonic() - self._m_start if options.waves else self._m_held_s
+            self._m_held_s = self._m_clock_s
+        live = self._m_clock_s if options.waves else self._m_held_s
         self._m_water_now = options.particle_time if options.particle_time is not None else live
         return self._m_water_now
 
@@ -788,7 +793,7 @@ class CRenderer(CGroundDraw, CFramePasses, CPicking):
         self.m_animated = (
             bool(options.underwater and options.caustics and options.waves) or bool(game_moves) or self._m_sync_left > 0
         )
-        frame.now = time.monotonic() - self._m_start
+        frame.now = self._m_clock_s
         streets, models, translucent = self._visible_parts(frame, options)
         self.m_drawn_opaque = streets + models  # the game's sea mirrors them (``desktopsea``)
         self._lay_decals(frame, options)

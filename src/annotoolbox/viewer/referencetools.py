@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
 from ..infra.i18n import N_, number, tr
 from ..refgraph import graph as refgraph
 from ..refgraph import scan
+from ..suite.background import long_lived
 from .browser import PATH_ROLE  # the game path an item opens
 
 
@@ -30,8 +31,9 @@ def _judged(tree, graph):
     takes them; None when there is no graph."""
     if graph is None:
         return None
-    verdicts = graph.verdicts(tree.m_paths)
-    return graph, verdicts, refgraph.unused(verdicts)
+    with long_lived():
+        verdicts = graph.verdicts(tree.m_paths)
+        return graph, verdicts, refgraph.unused(verdicts)
 
 
 class CReferencePanel(QTreeWidget):

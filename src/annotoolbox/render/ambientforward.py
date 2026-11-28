@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from ..mod.modxml import close_tags
+from ..modloader.patchdoc import close_tags
 from .camera import MIRROR
 
 AMBIENT_DIR = "data/config/engine/ambientsettings/"

@@ -19,6 +19,7 @@ CELL = 32.0  # world units: an instance batch is cut into square cells of this s
 SPLIT_MIN = 64  # a batch of fewer instances is one cell
 CHUNKS = 16  # the terrain is cut into at most this many chunks a side
 MARGIN = 1.1  # on the model's reach: banner leaves are spread by the shader past the stored box
+KEPT_CODES = 4  # cameras a cell table keeps its codes for: a frame's passes each ask once [I]
 
 
 def frustum_planes(view_proj: np.ndarray) -> np.ndarray:
@@ -39,9 +40,17 @@ def frustum_planes(view_proj: np.ndarray) -> np.ndarray:
 
 def boxes_in_view(planes: np.ndarray, min_box: np.ndarray, max_box: np.ndarray) -> np.ndarray:
     """Which axis-aligned boxes ``lo``..``hi`` ([n, 3] each) touch the frustum: not wholly outside one plane."""
-    normal = planes[:, :3]
-    far_corner = np.where(normal[None] >= 0, max_box[:, None, :], min_box[:, None, :])  # the corner furthest inwards
-    return ((far_corner * normal[None]).sum(-1) + planes[None, :, 3] >= 0).all(axis=1)
+    # plane by plane over the boxes' columns, the corner furthest inwards picked by the normal's signs: the same sums
+    # as one [n, 6, 3] product, about an eighth of its time (performance.md 6.10)
+    columns = (np.ascontiguousarray(np.asarray(min_box).T), np.ascontiguousarray(np.asarray(max_box).T))
+    seen = np.ones(len(columns[0][0]), bool)
+    for normal_x, normal_y, normal_z, offset in planes:
+        distance = columns[int(normal_x >= 0)][0] * normal_x
+        distance += columns[int(normal_y >= 0)][1] * normal_y
+        distance += columns[int(normal_z >= 0)][2] * normal_z
+        distance += offset
+        seen &= distance >= 0
+    return seen
 
 
 def reach(box) -> float:
@@ -166,12 +175,25 @@ class CCellTable:
         max_boxes = [cells.m_max_box for cells, _reach, _levels in entries]
         self.m_min_box = np.concatenate(min_boxes) - self.m_pad[:, None] if min_boxes else np.zeros((0, 3))
         self.m_max_box = np.concatenate(max_boxes) + self.m_pad[:, None] if max_boxes else np.zeros((0, 3))
+        # the codes of the last cameras: a standing view asks the same every frame (5 ms a frame on Egypt's quadrant)
+        self._m_kept: dict[tuple, np.ndarray] = {}
 
     def codes(self, planes: np.ndarray, camera: SLodCamera | None) -> np.ndarray:
         """Per cell of all batches: -2 out of view (``planes``), else the level of detail its nearest instance gets by
         117's rule (``lod_levels``, the instance a ball of the model's reach at the cell's point nearest the eye: no
         instance draws coarser than its own rule asks; -1: too small to draw), at most its batch's last; every cell
-        in view at the finest when ``camera`` is None."""
+        in view at the finest when ``camera`` is None. Kept for the last few cameras, read only."""
+        key = (np.asarray(planes, float).tobytes(), None if camera is None else camera.signature())
+        out = self._m_kept.get(key)
+        if out is None:
+            if len(self._m_kept) >= KEPT_CODES:
+                self._m_kept.pop(next(iter(self._m_kept)))
+            out = self._m_kept[key] = self._codes(planes, camera)
+            out.flags.writeable = False
+        return out
+
+    def _codes(self, planes: np.ndarray, camera: SLodCamera | None) -> np.ndarray:
+        """``codes`` worked out."""
         seen = boxes_in_view(planes, self.m_min_box, self.m_max_box) | self.m_always
         if camera is None:
             return np.where(seen, 0, -2)
@@ -232,7 +254,9 @@ def lod_levels(centres: np.ndarray, radii: np.ndarray, view: np.ndarray, project
     """Each instance's level (0 .. ``levels`` - 1; -1: too small to draw, or past ``rules.far``) by 117's rule: its
     bounding sphere's screen area (full screen 4) times the bias, the coarsest level its size and distance allow
     (``view``, ``projection``: column vectors, OpenGL's)."""
-    hom = np.c_[centres, np.ones(len(centres))] @ np.asarray(view, float).T
+    points = np.ones((len(centres), 4))  # what ``np.c_`` makes, without its index machinery's cost a frame
+    points[:, :3] = centres
+    hom = points @ np.asarray(view, float).T
     depth = -hom[:, 2]
     outside = depth > radii  # the camera inside a sphere sees it over the whole screen
     scale = abs(projection[0, 0] * projection[1, 1])

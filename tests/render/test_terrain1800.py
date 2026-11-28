@@ -590,7 +590,7 @@ from pathlib import Path
 CSettings(anno1800=ROOT, workspace=TMP + "/ws", mods=TMP + "/mods").save(Path(TMP) / "settings.json")
 ed = editorapp.CApp(Path(TMP) / "settings.json")
 ed.open("anno1800", "data/dlc01/sessions/islands/pool/moderate_c_01/moderate_c_01.a7m")
-s = CEditSession(json.loads(ed.editor.island_json()), ed.editor.edits())
+s = CEditSession(json.loads(ed.m_editor.island_json()), ed.m_editor.edits())
 s.finish_loading()
 cam = COrbitCamera((s.m_size_tiles - 400.0, s.height_at(400.0, 330.0), 330.0), 12.0)
 cam.pitch = math.radians(35)
@@ -599,7 +599,7 @@ opts = SViewOptions(game_terrain=True, native=True, layers=dict.fromkeys(("objec
 
 class View(CRhiView):
     def ready(self, ctx):
-        self.r = CRenderer(ctx, s, ed.editor)
+        self.r = CRenderer(ctx, s, ed.m_editor)
     def draw(self, ctx, screen, size_px):
         self.r.render(screen, size_px, cam, opts)
 

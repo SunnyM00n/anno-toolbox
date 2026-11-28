@@ -10,6 +10,7 @@ view's own geometry); compiles in ``desktopgameparts``, tables in ``desktopgamet
 
 from __future__ import annotations
 
+import os
 import time
 from collections import ChainMap
 from dataclasses import dataclass, field
@@ -23,6 +24,7 @@ from ...render.gamecompute import carry
 from ...render.gameinstances import NO_INSTANCES, CFrameInstances, CInstanceRun, CPartPass, SDrawnSet, SPartInputs
 from ...render.gamemaps import CMapPool, CPooledTable
 from ...render.instancestore import SPlaces
+from ...render.nativeblocks import CLevelBlocks
 from ...render.objectsnative import CNativePart, SNativeStages, SPartLevel, SPartShaders
 from ...render.quality import lod_rules
 from .desktopframe import GRASS_FAR
@@ -41,6 +43,7 @@ from .desktopgameparts import (
 from .desktopgametables import CFrameTable, CReach, part_worlds
 
 JOB = "game-object:{}"
+BLOCKS_ENV = "ANNO_NATIVE_BLOCKS"  # "0": every native part's draws made on their own each frame (``nativeblocks``)
 RULES_JOB = "game-object-lod-rules"
 ENGINE_SETTINGS = "data/base/config/engine/enginesettings/default.xml"  # the LOD rules (rendering/camera.md 3)
 CASCADES = gameshadow.COUNT  # an unculled caster instance is drawn once per cascade
@@ -266,6 +269,7 @@ class CGameObjects:
         self.m_clusters = CGameClusters(island)  # the far objects merged per region, as the game's distance clusters
         self.m_parts_changed = 0  # counts parts let go or replaced: a batch's kept parts (``_batch_parts``) go then
         self._m_batch_parts: dict[int, tuple] = {}  # id of a batch -> (it, its view parts, the count, its parts)
+        self.m_blocks = CLevelBlocks()  # the native parts of a batch at a level, kept between frames (``_draws``)
 
     def _key(self, part: dict) -> tuple:
         got = self.m_keys.get(id(part))
@@ -404,13 +408,16 @@ class CGameObjects:
 
     def _batch_parts(self, batch, source, cold: bool, fallback: set) -> tuple[list, list, dict]:
         """(the parts to draw as (view part, part), the drawn keys, the parts by id) of a batch near; a batch whose parts
-        are all on the device keeps them between frames while no part was let go or replaced (``m_parts_changed``):
-        a frame looked them up one by one, some 660 on Egypt's quadrant (performance.md section 4, "What is left")."""
+        are all settled (on the device, or failed: the view's look draws them) keeps them between frames while no part
+        was let go or replaced (``m_parts_changed``): a frame looked them up one by one, some 660 on Egypt's quadrant
+        (performance.md section 4, "What is left"), and a failed part kept its batch looking every frame (6.9)."""
         kept = self._m_batch_parts.get(id(batch))  # pattern: ok (the entry holds the batch: its id stays its own)
         if kept is not None and kept[0] is batch and kept[1] is batch.m_vaos and kept[2] == self.m_parts_changed:
+            if kept[4]:
+                fallback.add(batch.m_key[1])
             return kept[3]
         built, seen, drawn_keys, parts = [], {}, [], {}
-        is_whole = True  # every part on the device: kept for the next frames
+        is_whole, has_failed_part = True, False  # every part settled: kept for the next frames
         for k, (view_part, _vaos) in enumerate(batch.m_vaos):
             if id(view_part) not in seen:
                 self.m_users.setdefault(self._key(view_part), set()).add(batch.m_key[1])
@@ -421,19 +428,22 @@ class CGameObjects:
                 if id(view_part) not in seen:  # a part of several meshes is one game part: drawn once
                     built.append((view_part, part))
             else:
-                is_whole = False
+                is_whole = is_whole and part is not None
+                has_failed_part = has_failed_part or part is not None
                 if part is not None or cold or batch.m_key[1] in self.m_fallback:
                     fallback.add(batch.m_key[1])  # the view's look draws it; also while it compiles on a first start
             self.m_waiting += part is None and id(view_part) not in seen
             seen[id(view_part)] = part
         got = (built, drawn_keys, parts)
         if is_whole:
-            self._m_batch_parts[id(batch)] = (batch, batch.m_vaos, self.m_parts_changed, got)  # pattern: ok (as above)
+            entry = (batch, batch.m_vaos, self.m_parts_changed, got, has_failed_part)
+            self._m_batch_parts[id(batch)] = entry  # pattern: ok (as above)
         return got
 
     def _parts_changed(self) -> None:
         self.m_parts_changed += 1
         self._m_batch_parts = {}
+        self.m_blocks.clear()  # their module draws hold the parts' pipelines and buffers
 
     def _near(
         self, batches: list, view_frame, projection: np.ndarray, size_px: tuple[int, int], rules: cull.SLodRules
@@ -455,8 +465,9 @@ class CGameObjects:
         if now - self._m_swept < 1.0:
             return
         self._m_swept = now
-        if self.m_instances is not None:  # the records not drawn for a while let go
+        if self.m_instances is not None:  # the records not drawn for a while let go, and the blocks of them
             self.m_instances.m_store.drop_unused()
+            self.m_blocks.drop_unused(self.m_instances.m_store.m_frame)
         self.m_near_at.update(dict.fromkeys(kept, now))
         old = {model for model, last_seen in self.m_near_at.items() if now - last_seen > KEEP_SECONDS}
         for model in old:
@@ -600,29 +611,57 @@ class CGameObjects:
         masks = masks[keep][order] if masks is not None else None
         cut: list = []  # the cut-out volumes' casters
         self.m_qrhi_drawn = False
+        blocks = self._block_frame(has_shadows)
         for k, (batch, built) in enumerate(drawing):
-            got = runs.get(k)
-            if not got:
-                continue
-            for view_part, part in built:
-                places = self._places(batch, view_part)
-                self.m_qrhi_drawn |= isinstance(part, _CPart)
-                for level, run_start, run_stop in got:
-                    masked = masks[run_start:run_stop] if masks is not None else None
+            is_kept = blocks is not None and self._is_kept(batch, built)
+            for level, run_start, run_stop in runs.get(k, ()):  # level by level: a level's parts are one block
+                block = blocks.block(batch, built, level, self._places_of(batch)) if is_kept else None
+                if block is not None:  # its native parts' draws made with every block's at once (``finish``)
+                    blocks.add(out, block, run_start, run_stop - run_start)
+                masked = masks[run_start:run_stop] if masks is not None else None
+                for view_part, part in built if block is None else block.m_rest:
+                    places = self._places(batch, view_part)
                     drawn = SDrawnSet(self.m_instances, places, local[run_start:run_stop], run_stop - run_start)
-                    draws, cast = part.models(level, drawn, has_shadows, masked)
-                    native = getattr(part, "m_native", False)  # objectsnative.CNativePart: recorded by the backend
-                    if native and not part.m_filled:  # its maps go up over frames (``CBindlessMaps.fill``)
-                        self.m_maps_left += 1
-                        continue
-                    into = out.transparent if part.m_is_transparent else out.cutouts if part.m_cutout else out.gbuffer
-                    if native and part.m_cutout:  # after the native terrain in both passes
-                        out.native_cutouts.extend(draws)
-                        out.native_cut_casters.extend(cast)
-                        continue
-                    (out.native if native and not part.m_is_transparent else into).extend(draws)  # ordered with QRhi's
-                    (cut if part.m_cutout else out.native_casters if native else out.casters).extend(cast)
+                    self._part_draws(out, cut, part, level, drawn, has_shadows, masked)
+        if blocks is not None:
+            blocks.finish(local)
         out.casters[:0] = cut  # the terrain's shadow cleared inside the volumes before any model casts into it
+
+    def _part_draws(self, out: SDrawn, cut: list, part, level: int, drawn: SDrawnSet, has_shadows: bool,
+                    masked) -> None:  # fmt: skip
+        """One part's draws of ``drawn`` at ``level`` into ``out``'s lists (``cut``: the cut-out volumes' casters)."""
+        self.m_qrhi_drawn |= isinstance(part, _CPart)
+        draws, cast = part.models(level, drawn, has_shadows, masked)
+        native = getattr(part, "m_native", False)  # objectsnative.CNativePart: recorded by the backend
+        if native and not part.m_filled:  # its maps go up over frames (``CBindlessMaps.fill``)
+            self.m_maps_left += 1
+            return
+        into = out.transparent if part.m_is_transparent else out.cutouts if part.m_cutout else out.gbuffer
+        if native and part.m_cutout:  # after the native terrain in both passes
+            out.native_cutouts.extend(draws)
+            out.native_cut_casters.extend(cast)
+            return
+        (out.native if native and not part.m_is_transparent else into).extend(draws)  # ordered with QRhi's
+        (cut if part.m_cutout else out.native_casters if native else out.casters).extend(cast)
+
+    def _block_frame(self, has_shadows: bool):
+        """This frame's blocks (``nativeblocks``), None where each part draws on its own: no native objects, the
+        casters culled on the CPU, or blocks switched off (``BLOCKS_ENV``, to hold the two ways against each
+        other)."""
+        native = getattr(self.m_island, "m_native_objects", None)
+        if native is None or self.m_instances is None or os.environ.get(BLOCKS_ENV, "") == "0":
+            return None
+        if has_shadows and native.m_cull is None:
+            return None
+        return self.m_blocks.frame(self.m_instances, has_shadows)
+
+    def _is_kept(self, batch, built: list) -> bool:
+        """Whether ``built`` is the batch's parts kept between frames (``_batch_parts``): a block stands for them."""
+        kept = self._m_batch_parts.get(id(batch))  # pattern: ok (the entry holds the batch: its id stays its own)
+        return kept is not None and kept[0] is batch and kept[3][0] is built
+
+    def _places_of(self, batch):
+        return lambda view_part: self._places(batch, view_part)
 
     def _places(self, batch, view_part: dict) -> SPlaces:
         """A batch's part as the instance store keeps it: one record set for every frame while the batch's instances

@@ -190,7 +190,7 @@ def test_every_dialog_of_the_installed_game_is_placed_with_its_backgrounds(game,
     assert (held > 1000 and styled > 500) if game == "anno2070" else not (held or styled)  # components, the sheet
     for text in old._texts.values() if game == "anno2070" else ():
         richtext.to_html(text, old.sheet, lambda attrs, style: None)  # every text's markup converts
-    assert bool(old.fonts) == (game == "anno2070")  # only 2070 ships the font table
+    assert old.fonts  # 2070's font table, 1404's and 1701's from their localisation files
     assert game != "anno2070" or old.font_file(old.fonts["Default"])  # and its font files
 
 

@@ -1,7 +1,10 @@
 from pathlib import Path
 
 import pytest
+from tests.formats.formatfakes import write_rda
 
+from annotoolbox.formats import rda
+from annotoolbox.formats.rda import FLAG_COMPRESSED, FLAG_CONTIGUOUS, FLAG_ENCRYPTED
 from annotoolbox.sources.overlay import CSourceTree, classify_archive, files_directly_in, normalize
 
 
@@ -37,7 +40,7 @@ def test_the_tools_folders_follow_localappdata_or_the_xdg_folders_and_the_cache_
     tmp_path: Path, monkeypatch
 ):
     from annotoolbox import paths
-    from annotoolbox.sources.overlay import cache_base
+    from annotoolbox.infra.buildcache import cache_base
 
     monkeypatch.delenv("ANNO2070_CACHE", raising=False)
     app = "anno-toolbox"
@@ -99,6 +102,32 @@ def test_candidates_find_a_path_written_in_any_case_in_a_folder_or_an_archive(tm
     assert tree.candidates("maps/none.dds") == []
 
 
+def test_two_threads_asking_for_an_archives_keys_make_the_table_once(source_root: Path):
+    import threading
+    import time
+    from types import SimpleNamespace
+
+    entries = [SimpleNamespace(path="Data/A.rdm"), SimpleNamespace(path="Data/B.rdm")]
+    passes = []
+
+    class SlowArchive:
+        def __iter__(self):
+            passes.append(1)
+            time.sleep(0.05)  # long enough for the second thread to ask while the first still reads
+            return iter(entries)
+
+    archive = SimpleNamespace(cache_id="slow", rda=SlowArchive())
+    tree = CSourceTree(source_root)
+    tables = []
+    threads = [threading.Thread(target=lambda: tables.append(tree._rda_keys(archive))) for _ in range(3)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert len(passes) == 1 and all(table is tables[0] for table in tables)
+    assert tables[0] == {"data/a.rdm": "Data/A.rdm", "data/b.rdm": "Data/B.rdm"}
+
+
 def test_language_filter(source_root: Path):
     eng = CSourceTree(source_root, language="eng")
     assert "ger0" not in [a.name for a in eng.m_archives]
@@ -149,3 +178,113 @@ def test_an_archive_path_that_leaves_the_cache_is_not_extracted(tmp_path: Path):
     with pytest.raises(ValueError, match="leaves the cache"):
         tree.resolve("../../escape.txt")
     assert not (tmp_path / "escape.txt").exists()
+
+
+# The tree over .rda files
+
+
+@pytest.fixture
+def rda_root(tmp_path: Path) -> Path:
+    root = tmp_path / "maindata"
+    root.mkdir()
+    write_rda(
+        root / "Data0.rda",
+        [
+            (
+                FLAG_COMPRESSED | FLAG_ENCRYPTED,
+                {"data/graphics/marker.txt": b"data0", "data/graphics/m/maps/t_diff_0.dds": b"DDS "},
+            )
+        ],
+    )
+    write_rda(
+        root / "patch1.rda",
+        [
+            (
+                FLAG_CONTIGUOUS | FLAG_COMPRESSED | FLAG_ENCRYPTED,
+                {"data/graphics/marker.txt": b"patch1", "data/graphics/m/m.cfg": b"<m_Config/>"},
+            )
+        ],
+    )
+    write_rda(root / "eng0.rda", [(0, {"data/loca/eng/txt/guids.txt": b"\xff\xfe" + "1=One\n".encode("utf-16-le")})])
+    write_rda(root / "ger0.rda", [(0, {"data/loca/ger/txt/guids.txt": b"\xff\xfe" + "1=Eins\n".encode("utf-16-le")})])
+    write_rda(root / "checksums.rda", [(0, {"checksums.txt": b"x"})])
+    (root / "extracted_patch2").mkdir()
+    return root
+
+
+def test_source_tree_reads_rda_archives(rda_root: Path, tmp_path: Path):
+    cache = tmp_path / "cache"
+    tree = CSourceTree(rda_root, cache_dir=cache)
+    assert [a.name for a in tree.m_archives] == ["Data0", "eng0", "patch1"]  # 2070 mounts languages before patches
+    assert all(a.kind == "rda" for a in tree.m_archives)
+    assert tree.m_ignored_folders == ["checksums.rda", "extracted_patch2"]
+    assert len(tree) == 4  # marker.txt is counted once
+    assert tree.read_text("data/graphics/marker.txt") == "patch1"
+    assert tree.archive_of("data/graphics/marker.txt") == "patch1"
+    assert tree.locate("data/graphics/marker.txt") == "patch1.rda!data/graphics/marker.txt"
+    assert [n for n, _ in tree.candidates("data/graphics/marker.txt")] == ["Data0", "patch1"]
+    assert tree.texture_key("data\\graphics\\m\\maps\\t_diff.png") == "data/graphics/m/maps/t_diff_0.dds"
+    assert not (cache / "files").exists()  # nothing extracted so far
+
+    p = tree.resolve("data/graphics/m/m.cfg")
+    assert p is not None and p.read_bytes() == b"<m_Config/>"
+    assert p.is_relative_to(cache / "files" / "patch1")
+    assert tree.resolve("data/graphics/m/m.cfg") == p  # cached, not re-extracted
+    t = tree.resolve_texture("data/graphics/m/maps/t_diff.png")
+    assert t is not None and t.name == "t_diff_0.dds"
+    assert tree.resolve("nope.txt") is None
+
+
+def test_source_tree_accepts_install_root(rda_root: Path, tmp_path: Path):
+    tree = CSourceTree(rda_root.parent, cache_dir=tmp_path / "cache")
+    assert tree.m_root == rda_root
+    assert tree.exists("data/graphics/marker.txt")
+
+
+def test_source_tree_mixes_folders_and_archives(rda_root: Path, tmp_path: Path):
+    (rda_root / "patch2" / "data" / "graphics").mkdir(parents=True)
+    (rda_root / "patch2" / "data" / "graphics" / "marker.txt").write_text("patch2")
+    tree = CSourceTree(rda_root, cache_dir=tmp_path / "cache")
+    assert [(a.name, a.kind) for a in tree.m_archives] == [
+        ("Data0", "rda"),
+        ("eng0", "rda"),
+        ("patch1", "rda"),
+        ("patch2", "folder"),
+    ]
+    assert tree.read_text("data/graphics/marker.txt") == "patch2"
+    assert tree.locate("data/graphics/marker.txt") == str(rda_root / "patch2" / "data" / "graphics" / "marker.txt")
+
+
+def test_same_named_archives_in_two_folders_keep_their_own_cache_files(tmp_path: Path):
+    """1404 ships data0..5 in maindata and in addon: equal names, equal sizes, different contents."""
+    base, addon = tmp_path / "maindata", tmp_path / "addon"
+    base.mkdir()
+    addon.mkdir()
+    a = rda.write_v20({"data/x.txt": b"BASE", "data/y.txt": b"only here"})
+    b = rda.write_v20({"data/x.txt": b"ADDN"})  # the same size as the base game's file
+    (base / "data0.rda").write_bytes(a)
+    (addon / "data0.rda").write_bytes(b)
+    cache = tmp_path / "cache"
+    tree = CSourceTree.from_archives([base / "data0.rda", addon / "data0.rda"], cache_dir=cache)
+    assert len({x.cache_id for x in tree.m_archives}) == 2
+    assert tree.resolve("data/x.txt").read_bytes() == b"ADDN"  # the later archive wins
+    assert tree.resolve("data/y.txt").read_bytes() == b"only here"
+    assert len(list((cache / "index").rglob("*.index.json"))) == 2  # one index each, not one overwritten
+    again = CSourceTree.from_archives([base / "data0.rda", addon / "data0.rda"], cache_dir=cache)
+    assert again.resolve("data/x.txt").read_bytes() == b"ADDN"
+    assert again.resolve("data/y.txt").read_bytes() == b"only here"
+
+
+def test_an_extracted_file_older_than_its_archive_is_extracted_again(tmp_path: Path):
+    import os
+
+    root = tmp_path / "game"
+    root.mkdir()
+    path = root / "patch1.rda"
+    path.write_bytes(rda.write_v20({"data/x.txt": b"1111"}))
+    tree = CSourceTree(root, cache_dir=tmp_path / "cache")
+    got = tree.resolve("data/x.txt")
+    assert got.read_bytes() == b"1111"
+    got.write_bytes(b"2222")  # stale content of the same size, as a replaced archive would leave
+    os.utime(got, (1, 1))
+    assert tree.resolve("data/x.txt").read_bytes() == b"1111"

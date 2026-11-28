@@ -9,10 +9,14 @@ each frame's GPU work before its paint event ends (docs/rendering/performance.md
 
 from __future__ import annotations
 
+import math
 import os
+import statistics
 import struct
 import sys
+import time
 import traceback
+from collections import deque
 
 from PySide6.QtCore import QEvent, QPoint, QPointF, QSize, Qt, QTimer
 from PySide6.QtGui import (
@@ -22,6 +26,7 @@ from PySide6.QtGui import (
     QPlatformSurfaceEvent,
     QRegion,
     QRhi,
+    QRhiSwapChain,
     QRhiTexture,
     QSurface,
     QWindow,
@@ -33,6 +38,10 @@ from .nativepass import CComposite
 from .rhidevice import CFramebuffer, CRhiContext, CTexture
 from .rhiview import DEBUG_ENV
 
+GPU_BOUND_MS = 0.5  # the game calls a frame GPU-bound when its wait for the last frame's fence is this long or longer
+FRAME_CAP_FPS = 60  # the optional frame cap (``set_pacing``) [I]
+CAP_WEIGHTS = (0.5, 0.25, 0.125, 0.125)  # the game's weights of the last four frames' work times, newest first
+RECENT_FRAMES = 30  # the frames the GPU-bound share and the median wait are taken over
 MIRRORED = 4  # child widgets drawn over the frame at most: the view has three (frame rate, cursor's tile, hint) [ours]
 PRESENT_FS = """
 #version 330
@@ -150,6 +159,65 @@ class CChildMirror:
         self.m_texture, self.m_uploaded = None, None
 
 
+class CFramePacing:
+    """What paces the window's frames (performance.md section 6.7): the wait in ``beginFrame`` of each frame, which the
+    game's threshold turns into a GPU-bound flag, and the optional cap's wait after a frame (the game's weighted work
+    time of the last four frames)."""
+
+    def __init__(self) -> None:
+        self.m_waits_ms: deque[float] = deque(maxlen=RECENT_FRAMES)
+        self.m_works_s: deque[float] = deque(maxlen=len(CAP_WEIGHTS))  # newest first
+        self.m_next_at_s = 0.0  # the moment the cap lets the next frame start
+
+    @staticmethod
+    def is_gpu_bound_wait(wait_ms: float) -> bool:
+        """Whether a frame that waited ``wait_ms`` in ``beginFrame`` was limited by the graphics card."""
+        return wait_ms >= GPU_BOUND_MS
+
+    def note_wait(self, wait_ms: float) -> None:
+        self.m_waits_ms.append(wait_ms)
+
+    def median_wait_ms(self) -> float:
+        return statistics.median(self.m_waits_ms) if self.m_waits_ms else 0.0
+
+    def gpu_bound_share(self) -> float:
+        """The share of the recent frames that were GPU-bound (0 before the first frame)."""
+        if not self.m_waits_ms:
+            return 0.0
+        return sum(self.is_gpu_bound_wait(wait_ms) for wait_ms in self.m_waits_ms) / len(self.m_waits_ms)
+
+    def is_gpu_bound(self) -> bool:
+        """Whether most of the recent frames were GPU-bound."""
+        return self.gpu_bound_share() > 0.5
+
+    def report(self) -> dict:
+        """The recent frames' pacing for a bench's output."""
+        return {
+            "frames": len(self.m_waits_ms),
+            "median_begin_frame_ms": round(self.median_wait_ms(), 3),
+            "gpu_bound_share": round(self.gpu_bound_share(), 3),
+            "is_gpu_bound": self.is_gpu_bound(),
+        }
+
+    def smoothed_work_s(self) -> float:
+        """The last frames' work times weighted ½, ¼, ⅛, ⅛ (newest first; fewer frames share the weights left)."""
+        weights = CAP_WEIGHTS[: len(self.m_works_s)]
+        return sum(work * weight for work, weight in zip(self.m_works_s, weights, strict=False)) / (sum(weights) or 1.0)
+
+    def note_work(self, work_s: float, end_s: float, cap_fps: float) -> None:
+        """A frame's work took ``work_s`` and ended at ``end_s``: the next frame starts when the smoothed work time
+        falls short of the cap's frame time by what is left (at once, with no cap)."""
+        self.m_works_s.appendleft(work_s)
+        if cap_fps <= 0:
+            self.m_next_at_s = 0.0
+            return
+        self.m_next_at_s = end_s + max(0.0, 1.0 / cap_fps - self.smoothed_work_s())
+
+    def delay_ms(self, now_s: float) -> int:
+        """Whole milliseconds until the cap lets the next frame start (0: now)."""
+        return max(0, math.ceil((self.m_next_at_s - now_s) * 1000.0))
+
+
 class _CSwapChainTarget:
     """The swap chain's back buffer standing as a framebuffer's colour attachment: its size; never sampled."""
 
@@ -210,6 +278,11 @@ class CRhiWindowView(QWidget):
         self._m_present: CComposite | None = None
         self._m_display: CFramebuffer | None = None  # the swap chain's back buffer
         self._m_is_due = False  # a frame is asked for (``update``)
+        self.m_pacing = CFramePacing()
+        self.m_cap_fps = 0.0  # 0: no cap (``set_pacing``)
+        self._m_is_vsync_off = False
+        self._m_frame_timer = QTimer(self, singleShot=True, timerType=Qt.TimerType.PreciseTimer)
+        self._m_frame_timer.timeout.connect(self._run_due)
         self.m_surface = CRhiSurface(self)
         self.m_container = QWidget.createWindowContainer(self.m_surface, self)
         self.m_container.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
@@ -237,9 +310,25 @@ class CRhiWindowView(QWidget):
         """A frame when the events queued now are handled: not at the display's next refresh, as Qt's update request
         would, which left the thread idle for half a refresh a frame (``beginFrame`` paces it by the frames in
         flight)."""
-        if not self._m_is_due:
-            self._m_is_due = True
+        if self._m_is_due:
+            return
+        self._m_is_due = True
+        delay_ms = self.m_pacing.delay_ms(time.perf_counter())  # a capped rate: one precise timer, no spinning
+        if delay_ms > 0:
+            self._m_frame_timer.start(delay_ms)
+        else:
             QTimer.singleShot(0, self, self._run_due)
+
+    def set_pacing(self, is_vsync_off: bool, cap_fps: float) -> None:
+        """VSync off (a bench's setting: the swap chain presents without waiting for the display, with tearing) and a
+        frame cap in frames a second (0: none). VSync is a swap chain flag, so a changed value makes the chain again at
+        the next frame."""
+        self.m_cap_fps = max(0.0, float(cap_fps))
+        if is_vsync_off != self._m_is_vsync_off:
+            self._m_is_vsync_off = is_vsync_off
+            self.drop_swap_chain()
+        if self.m_cap_fps <= 0:
+            self.m_pacing.m_next_at_s = 0.0
 
     def _run_due(self) -> None:
         self._m_is_due = False
@@ -274,6 +363,8 @@ class CRhiWindowView(QWidget):
         if self._m_swap_chain is None:
             chain = self._m_rhi.newSwapChain()
             chain.setWindow(self.m_surface)
+            if self._m_is_vsync_off:
+                chain.setFlags(QRhiSwapChain.Flag.NoVSync)
             if self._m_render_pass is None:
                 self._m_render_pass = chain.newCompatibleRenderPassDescriptor()
             chain.setRenderPassDescriptor(self._m_render_pass)
@@ -326,8 +417,11 @@ class CRhiWindowView(QWidget):
     # frames
     def frame_now(self) -> None:
         """One frame into the swap chain (Qt's update request): the view's frame into its texture, the present pass,
-        and the present; nothing while the window is not exposed."""
+        and the present; nothing while the window is not exposed. The cap's next start is set when it ends."""
+        start = time.perf_counter()
         self._swap_frame(None)
+        end = time.perf_counter()
+        self.m_pacing.note_work(end - start, end, self.m_cap_fps)
 
     def _swap_frame(self, grab_size: tuple[int, int] | None):
         """A swap chain frame; ``grab_size``: the view's frame drawn at that size and read back (the present shows the
@@ -342,7 +436,9 @@ class CRhiWindowView(QWidget):
             self.m_failed = self.m_failed or str(exc)
             return None
         chain = self._m_swap_chain
+        wait_start = time.perf_counter()
         result = self._m_rhi.beginFrame(chain)
+        self.m_pacing.note_wait((time.perf_counter() - wait_start) * 1000.0)
         if result == QRhi.FrameOpResult.FrameOpSwapChainOutOfDate:
             chain.createOrResize()
             self.m_surface.requestUpdate()

@@ -18,7 +18,7 @@ Built:
 
 The scene reload, live widget values, banks, the session reload and the companion mod's key binding followed (sections
 10 and 11).
-It is tested against a stand-in for the game and, for the pipe, against the game side's own code outside the game.
+Tests run it against a stand-in for the game and, for the pipe, against the game side's own code outside the game.
 Nothing was tried in a game.
 Not built: the companion mod's on-screen label (section 9.4).
 
@@ -44,7 +44,7 @@ This section describes the game's code on update 3.0.
 | Sound banks (`.bnk`, `.wem`) | partly | the game reloads its localized banks (voices) when the audio language changes; one bank on request later with the helper library | restart for other banks today |
 | Islands (`.a7m`, `.a7t`, the island's pages) | save and load | save, then load the save (later one request of the link) | the island files are read again at the load; the objects (slots among them) come from the save |
 
-The suite always says which of these a change needs, so a modder is never left wondering whether a reload took
+The suite always says which of these a change needs, so a modder never has to wonder whether a reload took
 effect.
 
 Notes on the table:
@@ -298,7 +298,7 @@ A message the game build cannot serve is answered `unavailable`.
   - the live link module.
 
   It contains none of this project's gameplay modules.
-  It runs in a game without the Anno 2070 mod.
+  It runs in a game without the 2070 mode.
 - **Without the helper library** the suite still works, by hand.
   It builds the mod and says "press Shift+F3" (with `hot-reload-ubi` enabled) for assets and texts, or "restart" for
   the rest.
@@ -336,7 +336,7 @@ The game had reset `profile.txt` to `default`, so a reload with the tested mod o
 
 The suite carries the client side of this document as an interface without a transport.
 Every app therefore uses the link the same way, whatever transport is behind it.
-It is tested on a double.
+Tests run it against a double.
 Nothing was tried in a game.
 
 - **The interface** (`suite/livelink`): `CLiveLink` has these typed methods, one each:
@@ -434,7 +434,7 @@ sentence from `announce`, so no app words the fallback itself.
   The reloads run on the game's own frame, as a key binding would (section 1).
   It also brings the model and effect reload of section 1.3 up for the link (`live_link_models=1`, default), so
   `reload.models` and `reload.effects` need no second switch.
-  It runs in a game without the Anno 2070 mod, so any mod can be edited live.
+  It runs in a game without the 2070 mode, so any mod can be edited live.
 - **Scenes, widget values, the panel, Anno 1800** (section 10): `reload.scenes`, the game link panel
   behind the status bar, reloads asked from a window that never block it, and the start file for Anno 1800's
   open-in-editor command.
@@ -515,9 +515,9 @@ A sound file alone (`.wem`) is refused, because it reloads with its bank.
 - **The companion mod's on-screen label**: the window title and the panel stand in (the key binding is built, section
   9.6).
   The label is not a file of the companion mod.
-  A label is a UI panel, and the library fills panels only from the one binding manifest of the Anno 2070 mod (the
-  first one found; a second is left alone; off in a game without that mod unless forced).
-  So the label belongs to that mod's own UI, as a panel bound to `HelperLink:Connected()`.
+  A label is a UI panel, and the library fills panels only from the one binding manifest of the 2070 mode (the
+  first one found; a second is left alone; off in a game without the 2070 mode unless forced).
+  So the label belongs to the 2070 mode's own UI, as a panel bound to `HelperLink:Connected()`.
   A standalone companion would need the library to merge manifests first.
   Neither is built or tried.
 - **Anno 1800: how a player reaches the command** (research; the hand-over works whenever the game runs it).
@@ -597,10 +597,10 @@ What the game has to confirm (nothing of it was tried):
 - that Ctrl+Alt+E is free;
 - that a key binding command can call a table the library registers (otherwise a Lua error in the game's log, and
   the key does nothing);
-- that the table is registered when the library runs without the 2070 mod;
+- that the table is registered when the library runs without the 2070 mode;
 - that the object selected arrives in the suite.
 
-The reason for the missing label was worked out.
+The missing label's cause was worked out.
 
 ## 10. Scenes, widget values, the panel and Anno 1800 (nothing tried in a game)
 
@@ -684,24 +684,6 @@ Built and host-tested, nothing run in a game:
 - the asset editor's background open for link requests.
 
 The in-game checks are 9.5 items 15 to 18 and section 9.6.
-
-**The test run's exit code 127.** A full run with the game folders set ended with exit code 127 under Git Bash although
-every test had passed.
-It was no test and no link code.
-The Python process aborted during its own shutdown, after the last test and after pytest's last step.
-The event log shows `0xC0000409` in the C runtime, and Git Bash prints 127 for it.
-A full run opens about 1,500 top-level Qt windows and never closes them, and tearing those down inside the
-interpreter's finalization aborts.
-Only whole runs showed it (the Qt files alone, the other files alone and every sixth of the suite ended normally).
-`tests/qtcleanup.py` deletes the open windows at the end of the session (`conftest.py`, `pytest_sessionfinish`;
-`tests/test_qtcleanup.py`).
-With it, a full run ends with pytest's own exit code.
-
-The long runs showed other things that are not link code.
-`test_radvideo` (`test_a_batch_does_not_end_while_an_output_still_grows`) and `test_modmgr_window`
-(`test_the_projects_build_is_installed_off_the_window_thread`, stuck once inside a message box) each ended a long run on
-the hang guard once while the machine was busy.
-Their causes were not looked into.
 
 Next: the companion mod's on-screen label (section 9.4: not a file of the companion mod), and the in-game checks above
 and in section 12 (the asset reload's guards).
@@ -1111,7 +1093,7 @@ values.
 All of them are matched by the instance GUID, else by the name CRC.
 A widget that matches no element is left out.
 
-**What the Toolbox stores.** Every answer taken is recorded on the modder's own computer, one file per game and UI
+**What the Toolbox stores.** It records every answer it takes on the modder's own computer, one file per game and UI
 file.
 The files are in `ui-values/<game>/` below the Toolbox's workspace (or its data folder in `%LOCALAPPDATA%` without
 one).
@@ -1139,7 +1121,7 @@ The cases this leaves open are listed below.
    none is kept.
 5. The guards: busy while loading a session, refused in a game of several players.
 
-The measured numbers of the guards are of the same date.
+The guards' measured numbers are of the same date.
 
 ## 18. Following the game's scenes: the `ui.scene` event (host-tested with the game stubbed, nothing run in a game)
 
@@ -1178,7 +1160,7 @@ never answered with an event.
 
 **Never carried**: a widget, a value, a text, an object, a GUID of the scene's content, an address, and the state's
 handlers or data.
-The values of a scene come only through `ui.values` (section 17), with its own guards.
+A scene's values come only through `ui.values` (section 17), with its own guards.
 
 **Rates and guards.** The game side looks at its UI states on its UI frame, at most every 250 ms (`live_link_scene_ms`,
 at least 100), and only while a client is connected and subscribed.

@@ -10,10 +10,13 @@ from __future__ import annotations
 
 import math
 import re
+import warnings
 from dataclasses import dataclass, field
 
 ASSETS_2070 = "data/config/game/assets.xml"
 ASSETS_ADDON = "addondata/config/balancing/addon_01_assets.xml"  # the add-on's own: its third-party buildings
+TEMPLATES_2070 = "data/config/game/templates.xml"
+WANDER_UNITS = 4096.0  # 2070 stores a herd's WanderRadius x4096 a tile
 HERD_TEMPLATES = {"AnimalHerd", "HerdMember", "SimpleAIUnit"}  # 2070's deer, elk and bear
 TREE_TEMPLATE = "Tree"  # 2070's and 117's template for a tree
 # ``MinePathObject`` is the access a 2070 mine builds from: its mines are two parts, the shaft on the slot in the
@@ -58,6 +61,8 @@ STREET_FX = "/effects/street/"  # the cracks, manholes and crossings 2070 lays o
 NOT_PLACED_NAMES = ("dummy_",)  # the developers' test objects: their models are not in the install
 OWN_COPY_SUFFIX = "_island"
 BUILDINGS_FOLDER = "data/graphics/buildings/"
+# buildings nest models from here too: the campaign's ark carries its cannons (props/campaign/ark_father, 2026-11-28)
+PROPS_FOLDER = "data/graphics/props/"
 LANDSCAPE_FOLDER = "/graphics/landscape/"
 # the slots convert a building's model with flags of their own (and a sea slot's lift): a copy of their own beside the
 # decoration's, or the campaign island's pre-built hydro plant and a dam slot write one dam file two ways
@@ -99,6 +104,20 @@ def read_types(tree) -> dict[int, SObjectType]:
     return out
 
 
+def read_wander_radius_tiles(tree) -> float | None:
+    """The tiles a 2070 land herd roams round its object: the ``AnimalHerd`` template's ``WanderRadius`` (x4096 a
+    tile), None when the templates name none or the file is missing (a warning: no herd areas)."""
+    try:
+        text = tree.read_bytes(TEMPLATES_2070).decode("utf-8", "ignore")
+    except FileNotFoundError:
+        warnings.warn(f"{TEMPLATES_2070} is not in the install: the islands get no herd areas", stacklevel=2)
+        return None
+    match = re.search(
+        r"<Template>\s*<Name>AnimalHerd</Name>(?:(?!</Template>).)*?<WanderRadius>(\d+)</WanderRadius>", text, re.S
+    )
+    return int(match.group(1)) / WANDER_UNITS if match else None
+
+
 def type_named(types: dict[int, SObjectType], name: str) -> SObjectType | None:
     """The one 2070 asset of that name (``lightsource``, ``waterfall_small``), None without it."""
     return next((object_type for object_type in types.values() if object_type.name == name), None)
@@ -106,8 +125,9 @@ def type_named(types: dict[int, SObjectType], name: str) -> SObjectType | None:
 
 def building_models(types: dict[int, SObjectType]) -> frozenset[str]:
     """The 2070 cfgs of the buildings mod's kinds and of the pre-built ones (``BUILDING_MODEL_TEMPLATES``,
-    ``PREBUILT_TEMPLATES``), and every model from the buildings' folders an island places (a lantern among the
-    buildings' props, which a building also nests with its own flags), as lower-case keys."""
+    ``PREBUILT_TEMPLATES``), and every model from the buildings' and the props' folders an island places (a lantern
+    among the buildings' props, the ark's cannon among the props: a building also nests them with its own flags), as
+    lower-case keys."""
     kinds = BUILDING_MODEL_TEMPLATES | PREBUILT_TEMPLATES | UNIT_TEMPLATES
     return frozenset(
         variation
@@ -115,6 +135,7 @@ def building_models(types: dict[int, SObjectType]) -> frozenset[str]:
         for variation in object_type.variations
         if (object_type.template in kinds and LANDSCAPE_FOLDER not in variation)
         or BUILDINGS_FOLDER in variation  # bushes stay the shared file
+        or PROPS_FOLDER in variation
     )
 
 

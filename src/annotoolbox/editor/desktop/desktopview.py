@@ -33,7 +33,7 @@ from .desktopgrids import active_overlay, surf_overlay
 from .desktopgroup import CGroupTools
 from .desktopoverlays import COverlayDraw
 from .desktopplace import CPlaceTool
-from .desktoprender import CRenderer, SViewOptions
+from .desktoprender import CLOCK_STEP_S, CRenderer, SViewOptions
 
 TOOLS = ("select", "height", "paint", "water", "forest", "place", "blocker", "spray", "active", "surf")
 BRUSHES = ("height", "paint", "forest", "blocker", "spray", "active", "surf")
@@ -47,6 +47,7 @@ CLICK = 4  # pixels a press may move and still be a click
 IDLE_MS = 66  # 15 frames a second for flowing water, effects and models arriving
 IDLE_AFTER_S = 3.0  # with no input this long the moving water alone redraws at the slower rate [ours]
 IDLE_REST_MS = 200  # ... 5 frames a second (the window thread is free for the panels); the first input ends it [ours]
+IDLE_CLOCK_STEP_S = IDLE_REST_MS / 1000 + 0.05  # the animation clock's step limit at the idle rate [I]
 SLOW_FRAME_S = 0.1  # a paint this long without input is followed by a rest as long (``_resting``) [I]
 INPUT_HOLD_S = 0.5  # ... unless there was input this lately: the person's own moves draw at once [I]
 INPUT_EVENTS = frozenset({
@@ -218,9 +219,13 @@ class CIslandControls(CGizmoControls, COverlayDraw):
             text = (
                 tr("islands.fps_gb_graphics_memory", n=fps, gb=number(used, 1)) if used else tr("islands.fps_n", n=fps)
             )
-            self.m_fps_label.setText(text)
+            self.m_fps_label.setText(text + self.pacing_note())
             self.m_fps_label.adjustSize()
             self._m_painted = False
+
+    def pacing_note(self) -> str:
+        """What the frame rate label adds about what limits the frames (the view in a window of its own says)."""
+        return ""
 
     def event(self, event) -> bool:  # Qt's name: any input ends the view's rest
         kind = event.type()
@@ -252,6 +257,8 @@ class CIslandControls(CGizmoControls, COverlayDraw):
         """Whether the moving water, clouds and effects redraw on this tick: every tick while there was input lately,
         parts still come in or the switch is off, else every ``IDLE_REST_MS``."""
         rested = now - self._m_input_at > IDLE_AFTER_S and self.m_opts.idle_rate and not renderer.m_working
+        # the idle rate's frames are further apart than the clock's usual step: the water must not slow down
+        renderer.m_clock_step_s = IDLE_CLOCK_STEP_S if rested else CLOCK_STEP_S
         if rested and now - self._m_drawn_at < IDLE_REST_MS / 1000 - IDLE_MS / 2000:
             return False
         self._m_drawn_at = now

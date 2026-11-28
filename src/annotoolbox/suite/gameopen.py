@@ -12,7 +12,7 @@ from PySide6.QtWidgets import QMessageBox
 
 from ..infra.i18n import tr
 from ..sources import gametree
-from .background import CBackground
+from .background import CBackground, long_lived
 
 
 def open_installed(
@@ -40,5 +40,12 @@ def open_installed(
         return False
     window.statusBar().showMessage(tr("common.opening_archives_indexed_once", title=title))
     index = settings.index_dir(key)
-    background.run(lambda: prepare(gametree.open_game(key, Path(folder), index)), then, is_waiting=is_waiting)
+    background.run(lambda: _opened_tree(key, Path(folder), index, prepare), then, is_waiting=is_waiting)
     return True
+
+
+def _opened_tree(key: str, folder: Path, index: Path, prepare: Callable[[object], object]) -> object:
+    """The game opened and prepared, its half million paths kept out of the cycle collector's passes (0.3 to 0.5 s
+    each while the window waits; viewer-performance.md "Built: the remaining stalls")."""
+    with long_lived():
+        return prepare(gametree.open_game(key, folder, index))

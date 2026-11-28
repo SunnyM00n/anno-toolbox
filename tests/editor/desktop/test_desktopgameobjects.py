@@ -33,17 +33,18 @@ def test_a_native_part_waits_for_its_pipelines_and_is_drawn_once_they_are_in():
 
 
 def test_a_batch_keeps_its_parts_between_frames_until_one_is_let_go(monkeypatch):
-    """A batch whose parts are all on the device is looked up once and kept; a part let go or replaced, new view
-    parts, or a part still compiling make the frame look its parts up again."""
+    """A batch whose parts are all settled (on the device or failed) is looked up once and kept; a part let go or
+    replaced, new view parts, or a part still compiling make the frame look its parts up again."""
     pytest.importorskip("PySide6")
     from annotoolbox.editor.desktop import desktopgameobjects
     from annotoolbox.editor.desktop.desktopgameobjects import CGameObjects
+    from annotoolbox.render.nativeblocks import CLevelBlocks
 
     part = object()
     monkeypatch.setattr(desktopgameobjects, "_on_device", lambda candidate: candidate is part)
     objects = object.__new__(CGameObjects)
     objects.m_keys, objects.m_users, objects.m_fallback, objects.m_waiting = {}, {}, set(), 0
-    objects.m_parts_changed, objects._m_batch_parts = 0, {}
+    objects.m_parts_changed, objects._m_batch_parts, objects.m_blocks = 0, {}, CLevelBlocks()
     asked = []
     found = {"a.rdm": part, "b.rdm": part}
     objects._key = lambda view_part: view_part["mesh"]
@@ -65,3 +66,9 @@ def test_a_batch_keeps_its_parts_between_frames_until_one_is_let_go(monkeypatch)
     found["a.rdm"], batch.m_vaos = None, [(view_a, {})]  # made again with a part still compiling: asked every frame
     frame(), frame()
     assert len(asked) == 7 and objects.m_waiting == 2
+    found["a.rdm"] = RuntimeError("no G-buffer pass")  # failed: settled, the view's look draws it every frame
+    fallback = set()
+    assert objects._batch_parts(batch, None, False, fallback) == ([], [], {}) and fallback == {"house"}
+    fallback.clear()
+    assert objects._batch_parts(batch, None, False, fallback) == ([], [], {}) and fallback == {"house"}
+    assert len(asked) == 8  # kept

@@ -13,7 +13,7 @@ from PySide6.QtWidgets import QMainWindow, QMenu
 
 from ..infra.i18n import tr
 from ..sources import gametree
-from . import widgets
+from . import features, widgets
 
 SLOT = "centralSlot"  # the property that carries a mark
 GAME, SAVE, QUIT, SETTINGS = "game", "save", "quit", "settings"  # entries the central menus answer
@@ -45,6 +45,18 @@ def menu_of(window, key: str) -> QMenu:
     title = tr("islands.help")
     found = next((action.menu() for action in window.menuBar().actions() if action.text() == title), None)
     return found or window.menuBar().addMenu(title)
+
+
+def attach_help_entries(window) -> list[QAction]:
+    """The Help menu's entries an edition adds (``features.HELP_ENTRIES``), each run for ``window``; none in the
+    baseline."""
+    menu, actions = menu_of(window, HELP), []
+    for entry in features.extensions(features.HELP_ENTRIES).values():
+        action = QAction(tr(entry.title), window)
+        action.triggered.connect(lambda _c=False, run=entry.run: run(window))
+        menu.addAction(action)
+        actions.append(action)
+    return actions
 
 
 def menu_window(page) -> QMainWindow | None:

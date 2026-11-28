@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 
 from PySide6.QtCore import QSettings, Qt, Signal
-from PySide6.QtGui import QAction, QColor, QImage, QKeySequence, QPixmap
+from PySide6.QtGui import QAction, QColor, QImage, QKeySequence, QPixmap, QTransform
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
@@ -326,8 +326,10 @@ class CEditorWindow(QMainWindow):
             atlas, entry = found
             if atlas not in self._m_atlas_pictures:
                 self._m_atlas_pictures[atlas] = QImage.fromData(self.m_ui.file(atlas))
-            x, y = entry.origin
-            return self._m_atlas_pictures[atlas].copy(x, y, entry.width, entry.height)
+            x, y, place_width, place_height = entry.footprint
+            placed = self._m_atlas_pictures[atlas].copy(x, y, place_width, place_height)
+            turns = entry.quarter_turns  # the packer turned it clockwise: turned back for the view
+            return placed.transformed(QTransform().rotate(-90 * turns)) if turns else placed
         path = ui2205.image_path(image.path)
         if path in self.m_project.m_files:
             return QImage(str(self.m_project.source(self.m_project.m_files[path])))

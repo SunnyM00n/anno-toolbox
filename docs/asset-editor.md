@@ -22,8 +22,8 @@ Treat a new mod as untried until you have started the game with it and read `mod
 | Anno 2070, Anno 1404 | their asset files; texts from the `id=text` files under `data/loca/<language>/txt` | the touched files whole, packed into an archive the game loads over its own |
 | Anno 1701 | `property.ini` (an asset per object), `balancingtabelle.txt` (its columns as a block of the asset), `gamevalues.xml` (one asset); texts as 2070's; [Anno 1701](#anno-1701) | the touched files whole, in a new archive the game loads over its own |
 
-The first opening of a game scans its asset files (117: about 16 s, 1800: about 11 s).
-The scan, the schema and a copy of the asset file are kept under `asset-cache/` in the workspace.
+The first time you open a game, the editor scans its asset files (117: about 16 s, 1800: about 11 s).
+It keeps the scan, the schema and a copy of the asset file under `asset-cache/` in the workspace.
 Later openings therefore take under a second.
 
 ## The window
@@ -276,7 +276,8 @@ Note: not tried in a game.
 ## Open
 
 Two things are still open.
-A loose edited file's checksum (see below) is not built yet, and no game has loaded what the editor writes.
+The editor does not yet build a checksum for a loose edited file (see below), and no game has loaded what the editor
+writes.
 [`suite.md`](suite.md), "What has been checked", says what is built and checked.
 
 **The checksum files.**

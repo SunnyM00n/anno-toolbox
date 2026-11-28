@@ -37,6 +37,12 @@ def long_lived():
                 gc.enable()
 
 
+def keep_long_lived() -> None:
+    """Leave everything alive now out of later collections, for what a window fills in from built data. Whoever calls
+    it releases with ``release_long_lived`` when the data goes (the Viewer: a new game, the window closing)."""
+    gc.freeze()
+
+
 def release_long_lived() -> None:
     """What ``long_lived`` kept out of the collections goes back in (an island closed: its cycles can go)."""
     gc.unfreeze()
