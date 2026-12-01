@@ -34,7 +34,17 @@ from tests.uiedit.uieditfakes import ui_file_bytes as _write
 
 from annotoolbox.formats import phoenix, phoenixedit
 from annotoolbox.sources import gametree
-from annotoolbox.uiedit import animations, layout, listlayout, playinput, playstate, scope, uifiles, viewmodels
+from annotoolbox.uiengine import (
+    animations,
+    focus,
+    layout,
+    listlayout,
+    playinput,
+    playstate,
+    scope,
+    uifiles,
+    viewmodels,
+)
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 KINDS = {"scrollbar": "ad55d6e7-3783-4574-87fd-bcc313e2f606", "draggable": "71b842da-47a7-4343-b130-8e073185d7f1",
@@ -269,13 +279,14 @@ def test_a_draggable_button_moves_within_its_range(tree):
 
 def test_arrow_keys_move_the_focus_to_the_nearest_widget_that_way(tree):
     played = Played(tree)
-    order = playinput.focusable(played.ctx, played.frame)
-    mid = played.hit("Mid")
+    order = focus.candidates(played.ctx, played.frame)
+    mid = played.hit("Mid").trail
     for direction, name in (("up", "Up"), ("right", "Right")):  # Right: off the line, but nearer than Far
-        found = playinput.neighbour(played.ctx, played.frame, mid, direction, order)
-        assert found is not None and found.trail == played.hit(name).trail, direction
-    assert playinput.neighbour(played.ctx, played.frame, played.hit("Far"), "right", order) is None
-    assert playinput.neighbour(played.ctx, played.frame, None, "down", order) is order[0]
+        found = focus.move(order, mid, direction)
+        assert found is not None and found.hit.trail == played.hit(name).trail, direction
+    assert focus.move(order, played.hit("Far").trail, "right") is None
+    assert focus.move(order, None, "down") is order[0]
+    assert focus.move(order, order[-1].hit.trail, "next") is order[0]  # Tab wraps in drawing order
 
 
 def test_a_hover_animation_plays_over_time(tree):
@@ -400,3 +411,21 @@ def test_the_window_drags_a_scroll_bar_picks_from_a_combo_box_and_walks_by_arrow
     play.m_focus = _at(window, "Mid")[1].trail
     assert play.key(QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_Up, Qt.KeyboardModifier.NoModifier))
     assert play.m_focus == _at(window, "Up")[1].trail
+
+
+def test_the_arrows_route_as_the_d_pad_where_the_switch_says_so(window, monkeypatch):
+    """Play mode routes its keys by ``focus.route``: the arrows as the D-pad follow the scene's pad config, the
+    keyboard's arrows always walk (input.md "Keyboard focus")."""
+    from PySide6.QtCore import QEvent, Qt
+    from PySide6.QtGui import QKeyEvent
+
+    play, up = window.play, QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_Up, Qt.KeyboardModifier.NoModifier)
+    play.m_is_pad = True
+    assert play.key_name(up) == "DpadUp"
+    monkeypatch.setattr(focus, "is_dpad_navigating", lambda _ctx, _frame: False)  # a FocusNavigationConfig: off
+    play.m_focus = _at(window, "Mid")[1].trail
+    assert not play.key(up) and play.m_focus == _at(window, "Mid")[1].trail
+    play.m_is_pad = False
+    assert play.key(up) and play.m_focus == _at(window, "Up")[1].trail
+    shift_tab = QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_Tab, Qt.KeyboardModifier.ShiftModifier)
+    assert play.key_name(shift_tab) == "Shift+Tab" and focus.route(play.key_name(shift_tab)) == "previous"

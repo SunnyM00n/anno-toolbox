@@ -28,7 +28,7 @@ from tests.uiedit.uieditfakes import ui_file_bytes as _write
 
 from annotoolbox.formats import phoenix, phoenixedit
 from annotoolbox.sources import gametree
-from annotoolbox.uiedit import effects, labels, layout, listlayout, placeholders, uifiles, viewmodels
+from annotoolbox.uiengine import effects, labels, layout, listlayout, placeholders, textmetrics, uifiles, viewmodels
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -61,11 +61,11 @@ def test_a_group_is_as_large_as_what_it_holds_and_lists_count_their_elements():
     grid = listlayout.offsets("grid", {listlayout.GRID_COLUMNS: 2, listlayout.GRID_ROWS: 1}, 5, (10.0, 20.0))
     short = {listlayout.GRID_COLUMNS: 2, listlayout.CELL: (5.0,)}  # a cell size a binding left short: the item's
     assert listlayout.offsets("grid", short, 2, (10.0, 20.0)) == [(0.0, 0.0), (10.0, 0.0)]
-    assert grid == [(0.0, 0.0), (10.0, 0.0)]  # the visible cells cap the copies
+    assert grid == [(0.0, 0.0), (10.0, 0.0), (0.0, 20.0), (10.0, 20.0), (0.0, 40.0)]  # one copy per element
 
 
 def test_placeholders_follow_the_target_kind():
-    from annotoolbox.uiedit import bindings
+    from annotoolbox.uiengine import bindings
 
     end = bindings.SEnd(0, "path", {}, [(1, None)], [0x10000001, 0x20000002])
     visible = bindings.SEnd(1, "path", {}, [(0, "x")], [0x80000007])
@@ -163,7 +163,7 @@ def test_labels_take_the_fonts_and_the_overflow_modes(composed):
     cut = fonts.lay_out("one two three four five six", labels.STextStyle(size=20.0, wrap=True, vcut="line"), 80.0, fits)
     assert cut.lines == laid.lines[:2] and cut.height_px == pytest.approx(laid.first + 24.0)
     style = labels.STextStyle(size=20.0, cut="ellipsis")
-    assert fonts.lay_out("a very long line of text", style, 60.0).lines[0].endswith(fonts.ELLIPSIS)
+    assert fonts.lay_out("a very long line of text", style, 60.0).lines[0].endswith(textmetrics.ELLIPSIS)
     assert fonts.CGameFonts(composed).family(None).family  # no font asset: a stand-in face
 
 
@@ -248,7 +248,7 @@ def _element_reader(tmp_path) -> uifiles.CUiFiles:
 
 
 def test_list_elements_holding_no_given_value_share_what_they_pass_into_their_files(tmp_path, monkeypatch):
-    from annotoolbox.uiedit import scope
+    from annotoolbox.uiengine import scope
 
     files, shows = _element_reader(tmp_path)
     made: list[str] = []
@@ -269,7 +269,7 @@ def test_list_elements_holding_no_given_value_share_what_they_pass_into_their_fi
 def test_a_list_is_measured_with_the_elements_it_is_drawn_with(composed):
     """The size a container reports for a list file comes from that instance's elements (here five), not from the
     three placeholder elements a list without an instance would get."""
-    from annotoolbox.uiedit import elements
+    from annotoolbox.uiengine import elements
 
     samples = viewmodels.CSamples()
     scene = composed.root("composed")

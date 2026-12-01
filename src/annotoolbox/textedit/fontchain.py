@@ -15,7 +15,7 @@ from pathlib import Path
 
 from ..assetedit.gamefiles import CGameFiles
 from ..formats import phoenix, phoenixedit, phoenixread
-from ..uiedit import fields
+from ..uiengine import fields
 
 FALLBACKS = "5962aa9a"  # the unnamed list of a localized font and of each exception (its entries name a font family)
 NAME = "8c00a6d0"  # the localized font's name, an unnamed field

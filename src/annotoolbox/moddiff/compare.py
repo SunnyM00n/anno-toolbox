@@ -208,11 +208,13 @@ def diff_files(first_files: list[SFileChange], second_files: list[SFileChange]) 
     for path in sorted(left.keys() | right.keys()):
         one, two = left.get(path), right.get(path)
         if two is None:
-            out.append(SFileChange(path, ONLY_A, one.size_bytes, one.mods, one.digest, one.source))
+            out.append(SFileChange(path, ONLY_A, one.size_bytes, one.mods, one.digest, one.source, one.archive))
         elif one is None:
-            out.append(SFileChange(path, ONLY_B, two.size_bytes, two.mods, two.digest, two.source))
+            out.append(SFileChange(path, ONLY_B, two.size_bytes, two.mods, two.digest, two.source, two.archive))
         elif not _same_content(one, two):
-            out.append(SFileChange(path, DIFFERS, two.size_bytes, [*one.mods, *two.mods], two.digest, two.source))
+            out.append(
+                SFileChange(path, DIFFERS, two.size_bytes, [*one.mods, *two.mods], two.digest, two.source, two.archive)
+            )
     return out
 
 

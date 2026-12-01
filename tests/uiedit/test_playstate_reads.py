@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 
 def test_play_mode_gives_the_design_scope_its_own_host_back(monkeypatch):
-    from annotoolbox.uiedit import playstate
+    from annotoolbox.uiengine import playstate
 
     monkeypatch.setattr(playstate, "_start", lambda *args: False)
     monkeypatch.setattr(playstate, "_pass_on", lambda *args: False)

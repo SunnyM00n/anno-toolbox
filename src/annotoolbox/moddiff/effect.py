@@ -92,7 +92,13 @@ def run_mods(
 def _later(before: SFileChange, change: SFileChange) -> SFileChange:
     """The file a later mod carries over an earlier one's: its content, both mods named."""
     return SFileChange(
-        change.path, change.kind, change.size_bytes, [*before.mods, *change.mods], change.digest, change.source
+        change.path,
+        change.kind,
+        change.size_bytes,
+        [*before.mods, *change.mods],
+        change.digest,
+        change.source,
+        change.archive,
     )
 
 

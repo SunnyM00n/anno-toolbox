@@ -29,6 +29,7 @@ class FakeTree:
         self.files: dict[str, str | bytes] = dict(files or {})
         self.archive = archive
         self.broken = tuple(broken)
+        self.m_language = "eng"  # the language its texts are read in (``loca2070.load_texts``), as the real tree's
 
     def _key(self, rel: str) -> str:
         if rel in self.files:
@@ -159,6 +160,43 @@ def installed(game: str):
 def value_definition(name: str, kind: str, extra: str = "", items: str = "") -> str:
     inner = f"<Items>{items}</Items>" if items else ""
     return f"<ValueDefinition><DataType>{kind}</DataType><Name>{name}</Name>{extra}{inner}</ValueDefinition>"
+
+
+class FakeIconTable:
+    """``CIconTable.export`` for a context's ``m_icons``: an icon for the GUIDs it has, every call recorded."""
+
+    def __init__(self, guids: Iterable[int]) -> None:
+        self.guids, self.calls = set(guids), []
+
+    def export(self, guid: int, destination: Path) -> Path | None:
+        self.calls.append(guid)
+        return destination if guid in self.guids else None
+
+
+def icon_install(folder: Path, guids: Iterable[int]) -> CSourceTree:
+    """A 2070 install under ``folder`` whose icon table gives each of ``guids`` a 4 x 4 tile of one atlas (tile i
+    for the i-th GUID, all opaque red); Pillow is needed to write the atlas."""
+    from PIL import Image
+
+    root = folder / "Data1"
+    entries = "".join(
+        f"<i><GUID>{guid}</GUID><Icons><i><IconFileID>30</IconFileID><IconIndex>{i}</IconIndex></i></Icons></i>"
+        for i, guid in enumerate(guids)
+    )
+    atlas_map = (
+        "<IconFileMap><IconFile><IsGameIcon>1</IsGameIcon><IconFilename>data/graphics/ui/icons/atlas.png"
+        "</IconFilename><IconWidth>4</IconWidth><IconHeight>4</IconHeight><IconFileID>30</IconFileID></IconFile>"
+        "</IconFileMap>"
+    )
+    for rel, text in {"data/config/game/icons.xml": f"<Icons>{entries}</Icons>", ICON_MAP: atlas_map}.items():
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        (root / rel).write_text(text, encoding="utf-8", newline="\n")
+    (root / "data/graphics/ui/icons").mkdir(parents=True, exist_ok=True)
+    Image.new("RGBA", (64, 64), (255, 0, 0, 255)).save(root / "data/graphics/ui/icons/atlas.png")
+    return CSourceTree(folder)
+
+
+ICON_MAP = "data/config/gui/iconfilemap.xml"
 
 
 class FakeListedTree(FakeTree):

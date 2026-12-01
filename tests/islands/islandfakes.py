@@ -14,9 +14,10 @@ from tests.fakes import FakeFiles, FakeTree
 
 from annotoolbox.editor import islandprops
 from annotoolbox.editor.formats.a7m.edit117 import CVanillaEditor
-from annotoolbox.formats import filedb
+from annotoolbox.formats import filedb, isd2070
 from annotoolbox.formats.filedb import SAttrib
 from annotoolbox.formats.filedb import STag as STag_filedb
+from annotoolbox.formats.isd2070 import SNode
 from annotoolbox.formats.rda import write_v22
 from annotoolbox.islands.islandterrain import TMC_VERTEX
 
@@ -341,3 +342,29 @@ def vanilla_editor() -> CVanillaEditor:
     editor.m_files, editor.m_a7m_path = files, ISLAND117_SOURCE
     editor.m_view = type("View", (), {"a7minfo": filedb.read(files.read(ISLAND117_SOURCE[:-4] + ".a7minfo"))})()
     return editor
+
+
+GRASS = 52  # a 2070 ground texture's GUID
+
+
+def isd_island(w: int, h: int, heights, textures=None, objects=(), clime: int = 0, blockers=()) -> isd2070.CIsland:
+    """An island in 2070's form: corner ``heights`` (rows z), one texture over everything, ``objects`` in one group."""
+    heights = np.asarray(heights, np.float32)
+    alphas = {tex: np.full(heights.shape, 255.0) for tex in (textures or [GRASS])}
+    group = SNode("Nature", children=[SNode("Objects", children=list(objects))])
+    shapes = SNode("BuildBlockerShapes", children=list(blockers))
+    root = SNode(
+        "",
+        children=[
+            SNode("Width", str(w)),
+            SNode("Height", str(h)),
+            SNode("Clime", str(clime)),
+            SNode("SeaLevel", "0"),
+            shapes,
+            isd2070.terrain_node(w, h, heights, alphas),
+            SNode("m_GOPManager", children=[SNode("Objects", children=[group]), SNode("ObjectGroups")]),
+        ],
+    )
+    return isd2070.CIsland.from_tree(root)
+
+

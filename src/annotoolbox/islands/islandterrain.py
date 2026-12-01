@@ -746,15 +746,24 @@ class CTerrainMixin:
         self.report["height_pages"] = counts
         return out
 
-    def generate_tint_pages(self, gamedata_files: dict[str, bytes]) -> dict[str, bytes]:
-        """Neutral tint pages (``tintmaps/<level>/<x>x<z>.dds``, DXT1, grey 128: vanilla tints
-        average 125-132) for every node touching the active area, and a neutral
-        ``TintMapLevels/BaseTextureData`` (the donor's drew its coast and erosion lines over the
-        new terrain). The donor's pages are removed from ``gamedata_files``."""
+    def generate_tint_pages(self, gamedata_files: dict[str, bytes], is_tinted: bool = False) -> dict[str, bytes]:
+        """No tint pages: the donor's are removed and every tint level's node flags emptied, so the game reads none
+        and draws the ground untinted (the probe of 2026-11-29, island-maps "Variants" option 3). The neutral
+        ``TintMapLevels/BaseTextureData`` stays (the donor's drew its coast and erosion lines over the new terrain).
+        ``is_tinted`` (hand-edited tint strokes want pages to lay on): neutral pages (``tintmaps/<level>/<x>x<z>.dds``,
+        DXT1, grey 128: vanilla tints average 125-132) for every node touching the active area, flagged."""
         import numpy as np
 
-        from .tintpages import neutral
+        from .tintpages import clear_flags, neutral
 
+        if not is_tinted:
+            for k in [k for k in gamedata_files if k.startswith("tintmaps/")]:
+                del gamedata_files[k]
+            self.report["tint_pages"] = {"flags cleared": clear_flags(self.rd3d)}
+            base = self.rd3d.path("Terrain/TintMapLevels/BaseTextureData")
+            if base is not None:
+                base.find("map").data = neutral(base.find("map").data)
+            return {}
         template_key = next(k for k in sorted(gamedata_files) if k.startswith("tintmaps/") and k.endswith(".dds"))
         page = neutral(gamedata_files[template_key])
         for k in [k for k in gamedata_files if k.startswith("tintmaps/")]:

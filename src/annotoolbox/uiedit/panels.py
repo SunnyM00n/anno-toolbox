@@ -32,7 +32,8 @@ from PySide6.QtWidgets import (
 
 from ..formats import phoenixedit
 from ..infra.i18n import N_, tr
-from . import bindings, fields, library, pickers, viewmodels
+from ..uiengine import bindings, fields, library, viewmodels
+from . import pickers
 
 TYPE_CODES = {0: fields.BOOL, 1: fields.I32, 2: fields.U32, 3: fields.FLOAT, 4: fields.STRING, 5: fields.VEC2,
               6: fields.VEC3, 13: fields.STRING, 17: fields.U32, 18: fields.U32}  # fmt: skip

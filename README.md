@@ -9,7 +9,9 @@ shared core: the games' file formats, the installs and the mod loader's rules.
   paint the ground, shape rivers and lakes, plant forests, place models - and build it all as a mod
 - **An asset editor**: buildings, goods, needs, quests... as forms built from the game's own schema, written as ModOps
 - **A viewer**: models with their parts and animations, textures, effects and sounds
-- **UI editors**: 117 and 1800 interface files with live previews, and 2205's Flash UI
+- **UI editors**: 117 and 1800 interface files with live previews drawn as the game's UI shader draws them (linear
+  light, 117's text from its own glyph data, on the GPU or the CPU), in any window shape, with layout checks for texts
+  past their box and pieces over each other; and 2205's Flash UI
 - **A map editor**: place islands, slots and start positions from above, and grow a map on any side
 - **A text editor**: two languages side by side, with checks and CSV / XLIFF / PO import and export
 - **A sound editor**: the Wwise banks of 117, 1800 and 2205

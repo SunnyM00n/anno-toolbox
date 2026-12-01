@@ -24,31 +24,35 @@ from ..infra.i18n import N_, tr, trn
 from ..sources import gametree
 from ..suite import appfolders, gameopen, gamesync, linkannounce, linkscenes, livelink, project, widgets
 from ..suite.background import CBackground
-from . import (
+from ..uiengine import (
     animations,
     baseline,
-    bindingdialogs,
     bindings,
-    canvas,
     elements,
     fields,
-    fonts,
-    gamedataview,
     layout,
     library,
-    livevalues,
     operators,
-    pickers,
-    previewdefaults,
     projectpart,
     tweens,
     uidoc,
     uifiles,
-    uiframe,
     viewmodels,
+    windowshapes,
+)
+from ..uiengine.pictures import CPictures
+from . import (
+    bindingdialogs,
+    fonts,
+    gamedataview,
+    livevalues,
+    pickers,
+    previewattach,
+    previewdraw,
+    previewmenus,
+    uiframe,
     worldmenu,
 )
-from .pictures import CPictures
 from .uiframe import APP, GAMES, ROLE
 
 TITLE = N_("ui.ui_editor")
@@ -158,11 +162,12 @@ class CUiWindow(QMainWindow):
         self.m_samples = viewmodels.CSamples(projectpart.sidecar(current_project, key, "samples"))
         self.m_samples.m_fill = self.fill_action.isChecked()
         self.m_names = viewmodels.CFieldNames(projectpart.sidecar(current_project, key, "names"))
-        self.m_fonts = fonts.CGameFonts(game.m_files)
-        self.m_ctx = layout.CContext(game.m_files, self.m_samples, canvas.measure, m_fonts=self.m_fonts.lookup)
+        self.m_fonts = fonts.CFontMetrics(game.m_files)
+        self.m_ctx = layout.CContext(game.m_files, self.m_samples, self.m_fonts.measure, m_fonts=self.m_fonts.family)
         self.m_ctx.m_editor_hidden = self.hidden_action.isChecked()
+        windowshapes.apply(self.m_ctx, previewmenus.kept_shape(self))  # View > Window shape
         self.m_ctx.m_baseline = self._baseline()
-        previewdefaults.attach(self, key)  # what the preview assumes of the player's game (``preview_store``)
+        previewattach.attach(self, key)  # what the preview assumes of the player's game (``preview_store``)
         gamedataview.game_opened(self, game)  # its languages; the game's data, built in the background
         self.m_namer = library.CNamer(game.m_library, game.m_files.root, self.m_names.short())
         self.palette_panel.show_library(game.m_library)
@@ -386,6 +391,7 @@ class CUiWindow(QMainWindow):
         self.preview.select(id(self.m_selected.node) if self.m_selected else None)
         self.sample_panel.show_samples(self.m_samples, self._describe_key)
         self._show_checks()
+        self.layout_checks.frame_shown()
         if self.compare:
             self.compare.show(self)
 
@@ -488,10 +494,6 @@ class CUiWindow(QMainWindow):
     def _hidden_toggled(self) -> None:
         if self.m_ctx is not None:
             self._set_view(editor_hidden=self.hidden_action.isChecked())
-
-    def _window_shape(self, aspect: float) -> None:
-        if self.m_ctx is not None:
-            self._set_view(window_aspect=aspect)
 
     def _pick_reference(self, node: dict, field: str, kinds: tuple) -> None:
         if self.game is not None:
@@ -779,7 +781,7 @@ class CUiWindow(QMainWindow):
             return
         name, _ = QFileDialog.getSaveFileName(self, tr("ui.save_preview"), "", "PNG (*.png)")  # i18n: ok (a filter)
         if name:
-            canvas.render(self.m_frame, self.m_pictures, 1.0, world=self.preview.m_world).save(name)
+            previewmenus.save_picture(self, name)
 
     def may_leave(self) -> bool:
         """Ask before unkept edits are dropped (another game opened, the window closed): False when the person
@@ -813,6 +815,7 @@ class CUiWindow(QMainWindow):
         self.m_world_menu.close()
         if self.m_mirror is not None:
             self.m_mirror.close()
+        previewdraw.reset()  # the GPU backend's thread and its OpenGL context
         super().closeEvent(event)
 
 

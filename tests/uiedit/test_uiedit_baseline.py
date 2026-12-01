@@ -1,4 +1,4 @@
-"""The preview's baseline of the values the game showed in many sessions (uiedit/baseline): it replaces what the
+"""The preview's baseline of the values the game showed in many sessions (uiengine/baseline): it replaces what the
 preview made up, live values win over it, and a value the install cannot resolve is skipped. On synthetic files."""
 
 from __future__ import annotations
@@ -6,7 +6,7 @@ from __future__ import annotations
 import os
 from types import SimpleNamespace
 
-from annotoolbox.uiedit import baseline, elements, layout, placeholders, viewmodels
+from annotoolbox.uiengine import baseline, elements, layout, placeholders, viewmodels
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 LINE = "A010D06813984305"
@@ -89,7 +89,7 @@ def test_a_stand_in_picture_gives_way_to_the_baseline_picture_the_install_has():
 
 
 def test_a_character_the_game_showed_comes_from_the_preview_settings_cast():
-    from annotoolbox.uiedit import previewdefaults
+    from annotoolbox.uiengine import previewdefaults
 
     entry = {"r": [["rival", 1], 100], "p": [["player", 0, "portrait"], 100]}
     base = baseline.CBaseline({"format": 1, "files": {"f": {"c": entry}}}).for_install(SimpleNamespace(m_tree=None))

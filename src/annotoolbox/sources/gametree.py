@@ -15,6 +15,8 @@ import os
 from collections.abc import Callable, Iterable
 from pathlib import Path
 
+from ..formats.packedmod import CPackedMod, CPackError, packed_folders
+from ..formats.rda import CRdaError
 from ..othergames import installs, linuxfinder
 from ..paths import documents_dir
 from .overlay import normalize
@@ -102,13 +104,34 @@ class CGameTree:
 
 
 def loose_tree(folder: Path, label: str = "") -> CGameTree:
-    """The files below ``folder`` by their path relative to it (a mod folder, an unpacked game, a test tree)."""
+    """The files below ``folder`` by their path relative to it (a mod folder, an unpacked game, a test tree), then the
+    members of the archives a packed mod's descriptor lists (a loose file wins)."""
     root = Path(folder)
     files = {normalize(file.relative_to(root).as_posix()): file for file in sorted(root.rglob("*")) if file.is_file()}
+    archived = _archived_members(root, files)
     name = label or root.name
-    tree = CGameTree(name, lambda key: files[key].read_bytes(), files, lambda key: name, stamp=stamp_of(files.values()))
+
+    def read(key: str) -> bytes:
+        return files[key].read_bytes() if key in files else archived[key].read(key)
+
+    tree = CGameTree(name, read, [*files, *archived], lambda key: name, stamp=stamp_of(files.values()))
     tree.m_local_of = files.get
     return tree
+
+
+def _archived_members(root: Path, loose: dict[str, Path]) -> dict[str, CPackedMod]:
+    """The packed mod's archive members the loose files do not hold: path -> the view that reads it. A damaged
+    descriptor or archive leaves its members out (the pack check names it)."""
+    found: dict[str, CPackedMod] = {}
+    for folder in packed_folders(root):
+        try:
+            view = CPackedMod(root, folder)
+        except (CPackError, CRdaError, OSError):
+            continue
+        for member, _archive, _size in view.members():
+            if (key := normalize(member)) not in loose:
+                found.setdefault(key, view)
+    return found
 
 
 def stamp_of(files: Iterable[Path], extra: str = "") -> str:

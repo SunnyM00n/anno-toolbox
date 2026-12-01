@@ -15,7 +15,7 @@ from annotoolbox.soundedit import projectpart as sound
 from annotoolbox.sources.gametree import CGameTree
 from annotoolbox.suite import appfolders, carriedpart, importmeta, project, projectimport
 from annotoolbox.suite.settings import CSettings
-from annotoolbox.uiedit import projectpart as ui
+from annotoolbox.uiengine import projectpart as ui
 
 SCENE = "data/ui/studio/generated/scene"
 FILES: dict[str, bytes] = {

@@ -15,8 +15,8 @@ from tests.uiedit.uieditfakes import ui_file_bytes as _write
 
 from annotoolbox.formats import phoenix, phoenixedit
 from annotoolbox.sources import gametree
-from annotoolbox.uiedit import bindings, labels, layout, placeholders, scope, uifiles
-from annotoolbox.uiedit.scope import SGameObjectRef
+from annotoolbox.uiengine import bindings, labels, layout, placeholders, scope, uifiles
+from annotoolbox.uiengine.scope import SGameObjectRef
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 LOCA = "A010 D068 1398 4305"

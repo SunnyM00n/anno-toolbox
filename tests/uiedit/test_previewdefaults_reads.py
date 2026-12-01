@@ -5,7 +5,7 @@ from __future__ import annotations
 
 
 def test_preview_defaults_saved_by_the_released_toolbox_keep_the_players_look():
-    from annotoolbox.uiedit import previewdefaults
+    from annotoolbox.uiengine import previewdefaults
 
     stored = {"player_name": "Marcia", "player_portrait": 2, "player_emblem": 3, "player_colour": 4}  # v0.2's keys
     defaults = previewdefaults.with_changes(stored)

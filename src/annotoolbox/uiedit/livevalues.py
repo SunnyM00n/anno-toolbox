@@ -17,7 +17,7 @@ from PySide6.QtWidgets import QDialog, QLabel, QMessageBox, QTreeWidget, QTreeWi
 from ..infra.i18n import N_, tr, trn
 from ..suite import linkscenes, livelink, widgets
 from ..suite.settings import appdata
-from . import elements, gamedata, liverecord, pictures
+from ..uiengine import elements, gamedata, liverecord, pictures
 
 SETTING = "live_values"  # the View switch, in the app's settings
 FROM_GAME, FROM_RECORDING = N_("ui.live_values_from_game"), N_("ui.live_values_from_recorded")

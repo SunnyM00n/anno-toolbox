@@ -11,7 +11,8 @@ from __future__ import annotations
 from ..infra.i18n import tr
 from ..suite import widgets
 from ..suite.settings import appdata
-from . import elements, gamedata, gamelanguages, livevalues
+from ..uiengine import elements, gamedata, gamelanguages
+from . import livevalues
 
 SETTING = "game_data"  # the View switch, in the app's settings
 
@@ -90,7 +91,7 @@ def origin_rows(window, element: elements.SElement | None) -> list[tuple[str, st
     """The Properties rows for the selected element: (what it gets, the value, where the value came from)."""
     if element is None or not element.guid or window.doc is None or window.m_ctx is None:
         return []
-    from . import bindings
+    from ..uiengine import bindings
 
     held = livevalues.held(window)
     live = ""

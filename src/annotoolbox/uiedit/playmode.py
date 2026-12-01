@@ -16,15 +16,21 @@ from PySide6.QtGui import QAction, QActionGroup, QColor, QFontMetrics, QKeySeque
 from PySide6.QtWidgets import QToolBar, QTreeWidget, QTreeWidgetItem
 
 from ..infra.i18n import N_, tr
-from . import animations, bindings, canvas, playinput, playstate, previewdefaults
-from .layout import apply
-from .playinput import SOutcome
-from .scopevalues import ADDED
+from ..suite import widgets
+from ..uiengine import animations, bindings, focus, playinput, playstate, previewdefaults
+from ..uiengine.layout import apply
+from ..uiengine.playinput import SOutcome
+from ..uiengine.scopevalues import ADDED
+from . import canvas
 
 FOCUS = (120, 255, 160)
 REST_MS, STEP_MS = 450, 33  # how long the pointer rests before an info tip shows; the start animation's frame
 LIST_ROW = 28.0  # a row of an open combo box's list, reference pixels [I]
-ARROWS = {Qt.Key.Key_Up: "up", Qt.Key.Key_Down: "down", Qt.Key.Key_Left: "left", Qt.Key.Key_Right: "right"}
+# Qt's keys by the names ``focus.route`` takes, and the arrows as the pad's D-pad
+QT_KEYS = {Qt.Key.Key_Up: "Up", Qt.Key.Key_Down: "Down", Qt.Key.Key_Left: "Left", Qt.Key.Key_Right: "Right",
+           Qt.Key.Key_Tab: "Tab", Qt.Key.Key_Backtab: "Backtab", Qt.Key.Key_Return: "Return",
+           Qt.Key.Key_Enter: "Enter", Qt.Key.Key_Space: "Space"}  # fmt: skip
+PAD_ARROWS = {"Up": "DpadUp", "Down": "DpadDown", "Left": "DpadLeft", "Right": "DpadRight"}
 
 
 class CPlayController(QObject):
@@ -39,6 +45,7 @@ class CPlayController(QObject):
         self.m_pointer: QPointF | None = None  # in the reference space
         self.m_pressed: playstate.Trail | None = None  # the widget a press went to, until the release
         self.m_focus: playstate.Trail | None = None  # the keyboard's widget
+        self.m_is_pad = False  # View > Arrow keys as the D-pad
         self.m_tip_text, self.m_tip_at = "", QPointF()
         self._m_rest = QTimer(self, singleShot=True, interval=REST_MS)
         self._m_rest.timeout.connect(self._show_tip)
@@ -67,6 +74,7 @@ class CPlayController(QObject):
             return
         self.m_active = is_on
         playinput.forget()
+        focus.forget()
         self.m_state.m_passing.clear()
         self.m_pressed, self.m_focus, self.m_tip_text = None, None, ""
         if is_on:
@@ -222,7 +230,9 @@ class CPlayController(QObject):
     def _hits(self) -> list:
         """The widgets under the pointer, none without one."""
         frame = self.m_window.m_frame
-        return playinput.under(frame, self.m_pointer.x(), self.m_pointer.y()) if self.m_pointer is not None else []
+        if self.m_pointer is None:
+            return []
+        return playinput.under(frame, self.m_pointer.x(), self.m_pointer.y(), self.m_window.m_ctx)
 
     def _passing(self) -> dict:
         """The hover (and the press held) on what the pointer is over, the keyboard's widget and a wheel's segment."""
@@ -371,72 +381,71 @@ class CPlayController(QObject):
 
     # the keyboard
 
-    def move_focus(self, step: int) -> None:
-        """Tab and Shift+Tab: the next or the previous widget that takes a press."""
-        order = playinput.focusable(self.m_window.m_ctx, self.m_window.m_frame)
-        if not order:
-            return
-        trails = [hit.trail for hit in order]
-        current = trails.index(self.m_focus) if self.m_focus in trails else (-1 if step > 0 else 0)
-        self.m_focus = trails[(current + step) % len(trails)]
-        self._follow()
-        self.m_window.preview.update()
-
-    def move_focus_to(self, direction: str) -> bool:
-        """An arrow key: the focus moves to the neighbour that way (``playinput.neighbour``); True when it moved."""
+    def move_focus_to(self, step: str) -> bool:
+        """A step of the focus (a direction, ``next`` or ``previous``): to the neighbour the data names, else the next
+        or the nearest widget that way, within its focus group (``focus.move``); True when it moved."""
         ctx, frame = self.m_window.m_ctx, self.m_window.m_frame
-        order = playinput.focusable(ctx, frame)
-        focused = playinput.by_trail(frame, self.m_focus) if self.m_focus is not None else None
-        found = playinput.neighbour(ctx, frame, focused, direction, order)
-        if found is None:
+        if ctx is None or frame is None:
             return False
-        self.m_focus = found.trail
+        found = focus.move(focus.candidates(ctx, frame), self.m_focus, step)
+        if found is None or found.hit.trail == self.m_focus:
+            return False
+        kept = focus.change(ctx, frame, self.m_focus, found.hit.trail)
+        self.m_focus = found.hit.trail
         self._follow()
+        if kept:
+            self._apply(SOutcome(kept=kept))
         self.m_window.preview.update()
         return True
 
+    def key_name(self, event) -> str:
+        """A key as ``focus.route`` names it; the arrows are the pad's D-pad while View > Arrow keys as the D-pad is
+        on (the keyboard has no pad)."""
+        name = QT_KEYS.get(event.key(), "")
+        if name == "Tab" and event.modifiers() & Qt.KeyboardModifier.ShiftModifier:
+            name = "Shift+Tab"
+        return PAD_ARROWS.get(name, name) if self.m_is_pad else name
+
     def key(self, event) -> bool:
-        """Enter or Space presses the widget that has the focus, left and right move a slider or step a toggle, the
-        arrows move the focus to the neighbour that way; True when taken."""
+        """A key routed by the focus rules (``focus.route``); True when taken."""
+        return self.route_key(self.key_name(event))
+
+    def route_key(self, name: str) -> bool:
+        """A key or a pad button (``focus.KEYS``): the press keys press the widget that has the focus, left and right
+        move a slider or step a toggle, a step moves the focus (a ``FocusNavigationConfig`` may switch the D-pad off);
+        True when taken."""
         frame, ctx = self.m_window.m_frame, self.m_window.m_ctx
-        hit = playinput.by_trail(frame, self.m_focus) if self.m_focus is not None and frame is not None else None
         if ctx is None or frame is None:
             return False
-        sideways = event.key() in (Qt.Key.Key_Left, Qt.Key.Key_Right)
-        if hit is not None and sideways and "switch" in playinput.kinds(ctx, hit):
-            width_px, height_px = hit.size
-            point = apply(hit.matrix, width_px * (0.25 if event.key() == Qt.Key.Key_Left else 0.75), height_px / 2)
-            self._apply(playinput.click(ctx, frame, [hit], point, self.file(), self._models()))
-            return True
-        if (hit is None or not sideways or "slider" not in playinput.kinds(ctx, hit)) and event.key() in ARROWS:
-            return self.move_focus_to(ARROWS[event.key()])
-        if hit is None:
-            return False
-        width_px, height_px = hit.size
-        if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space):
-            point = apply(hit.matrix, width_px / 2, height_px / 2)
+        step = focus.route(name, focus.is_dpad_navigating(ctx, frame))
+        hit = playinput.by_trail(frame, self.m_focus) if self.m_focus is not None else None
+        if step == "press":
+            if hit is None:
+                return False
             self._follow_release(hit)
+            point = apply(hit.matrix, hit.size[0] / 2, hit.size[1] / 2)
             self._apply(playinput.click(ctx, frame, [hit], point, self.file(), self._models()))
             return True
-        if sideways and "slider" in playinput.kinds(ctx, hit):
-            value = float(hit.values.get((playinput.S_VALUE,)) or 0.0)
-            min_value, max_value = playinput.slider_range(hit)
-            fraction = (
-                min(
-                    1.0,
-                    max(
-                        0.0,
-                        (value - min_value) / (max_value - min_value)
-                        + (0.1 if event.key() == Qt.Key.Key_Right else -0.1),
-                    ),
-                )
-                if max_value != min_value
-                else 0.0
-            )
-            outcome = playinput.slide(ctx, frame, [hit], apply(hit.matrix, width_px * fraction, height_px / 2))
-            self._apply(outcome)
+        if not step:
+            return False
+        kinds = playinput.kinds(ctx, hit) if hit is not None and step in ("left", "right") else set()
+        if "switch" in kinds:
+            point = apply(hit.matrix, hit.size[0] * (0.25 if step == "left" else 0.75), hit.size[1] / 2)
+            self._apply(playinput.click(ctx, frame, [hit], point, self.file(), self._models()))
             return True
-        return False
+        if "slider" in kinds:
+            self._step_slider(hit, 0.1 if step == "right" else -0.1)
+            return True
+        return self.move_focus_to(step)
+
+    def _step_slider(self, hit, by: float) -> None:
+        """Move a slider by ``by`` of its range."""
+        ctx, frame = self.m_window.m_ctx, self.m_window.m_frame
+        value = float(hit.values.get((playinput.S_VALUE,)) or 0.0)
+        min_value, max_value = playinput.slider_range(hit)
+        fraction = (value - min_value) / (max_value - min_value) + by if max_value != min_value else 0.0
+        point = apply(hit.matrix, hit.size[0] * min(1.0, max(0.0, fraction)), hit.size[1] / 2)
+        self._apply(playinput.slide(ctx, frame, [hit], point))
 
     # drawn over the preview
 
@@ -565,5 +574,9 @@ def install(window, view_menu) -> CPlayController:
         bar.addAction(action)
         setattr(window, name, action)
     window.reset_play_action = view_menu.addAction(tr("ui.preview_reset_played"), play.reset_choices)
+    pad = widgets.kept_switch(window, view_menu, tr("ui.play_arrows_as_dpad"), lambda: None, ("ui", "arrows_as_dpad"),
+                              checked_by_default=False)  # fmt: skip
+    pad.toggled.connect(lambda is_on: setattr(play, "m_is_pad", is_on))
+    play.m_is_pad = pad.isChecked()
     window.addToolBar(bar)
     return play

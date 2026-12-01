@@ -1,22 +1,27 @@
-"""The preview of the UI editor (Qt): the placed frame drawn through the canvas, zoom and pan, the selected
+"""The preview of the UI editor (Qt): the placed frame drawn by the chosen backend, zoom and pan, the selected
 element's outline with a size handle, a click selects, a drag moves, the handle sizes.
 
-``CPreview`` is the widget; it draws ``layout.Frame`` through ``canvas.CPainterCanvas`` and reports what the user
-did as signals in the reference space (the window turns them into edits). docs/ui-editor.md, "The preview".
+``CPreview`` is the widget; it shows ``layout.Frame`` as a picture the GPU or the reference backend makes off the
+window's thread (``previewdraw``), Qt's painter drawing it until then, and reports what the user did as signals in
+the reference space (the window turns them into edits). docs/ui-editor.md, "The preview".
 """
 
 from __future__ import annotations
 
 from time import monotonic
 
+import shiboken6
 from PySide6.QtCore import QPointF, QRectF, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QPainter, QPen
+from PySide6.QtGui import QColor, QImage, QPainter, QPen
 from PySide6.QtWidgets import QWidget
 
 from ..infra.i18n import tr
 from ..suite import theme
-from . import canvas, effects, pickers, worldscene
-from .layout import SBox, SFrame, apply, invert
+from ..suite.background import CBackground
+from ..uiengine import effects
+from ..uiengine.layout import SBox, SFrame, apply, invert
+from . import canvas, linearcanvas, pickers, previewdraw, worldscene
+from .previewdraw import EBackend
 
 SELECTED, HOVER, HANDLE = (255, 170, 40), (120, 200, 255), 7.0
 CHECKER = (38, 38, 44)
@@ -30,6 +35,7 @@ class CPreview(QWidget):
     moved = Signal(object, float, float)
     sized = Signal(object, float, float)
     dropped = Signal(str, str, float, float)  # a palette entry (what, which) dropped at a point of the reference space
+    drawn_by = Signal(str)  # the backend that drew the shown picture changed (``EBackend`` value)
 
     def __init__(self) -> None:
         super().__init__()
@@ -38,6 +44,15 @@ class CPreview(QWidget):
         self.m_pictures = None
         self.m_world: worldscene.CScene | None = None  # View > the 3D scene behind the UI; None draws the checker
         self._m_world_image = None
+        self.m_backend = EBackend.PAINTER  # View > Drawing (the window sets the kept choice)
+        self.m_used: EBackend | None = None  # the backend that drew the shown picture
+        self._m_serials = [0, 0]  # the frame's and the 3D scene's: a picture is made for both
+        self._m_drawn: tuple[tuple, QImage] | None = None  # (what it was made for, the picture)
+        self._m_wanted: tuple | None = None  # the newest picture asked for
+        self._m_failed: tuple | None = None  # a picture the backend could not make: not asked for again
+        self._m_drawing = False  # one picture is made at a time, the newest asked for next
+        self._m_drawer = CBackground(self)
+        self._m_kept = linearcanvas.CKept()  # the reference backend's pictures, kept between pictures of one game
         self.m_zoom, self.m_offset, self.m_fit = 0.5, QPointF(20, 20), True
         self.m_current: int | None = None
         self.m_outlines = True
@@ -62,7 +77,11 @@ class CPreview(QWidget):
     # what is shown
 
     def show_frame(self, frame: SFrame | None, pictures) -> None:
+        if pictures is not self.m_pictures and pictures is not None:  # another game: its pictures may share keys
+            self._m_kept = linearcanvas.CKept()
+            previewdraw.forget_pictures()
         self.m_frame, self.m_pictures = frame, pictures
+        self._m_serials[0] += 1
         self._m_moving = frame is not None and canvas.moves(frame)
         self._set_clock()
         if self.m_fit:
@@ -73,6 +92,12 @@ class CPreview(QWidget):
         """Show ``scene`` behind the UI (the effects that read the 3D scene then draw from it), or none."""
         self.m_world = scene
         self._m_world_image = worldscene.to_qimage(scene) if scene is not None else None
+        self._m_serials[1] += 1
+        self.update()
+
+    def set_backend(self, backend: EBackend) -> None:
+        """Draw with ``backend`` from now on (View > Drawing)."""
+        self.m_backend = backend
         self.update()
 
     def set_play_effects(self, is_playing: bool) -> None:
@@ -133,7 +158,7 @@ class CPreview(QWidget):
             painter.drawImage(QRectF(0, 0, frame_width, frame_height), self._m_world_image)
         else:
             painter.fillRect(QRectF(0, 0, frame_width, frame_height), QColor(*CHECKER))
-        canvas.draw(self.m_frame, canvas.CPainterCanvas(painter), self.m_pictures, self.m_effect_seconds, self.m_world)
+        self._draw_frame(painter)
         for (x0, y0, x1, y1), rgb in self.m_overlay:
             painter.setPen(QPen(QColor(*rgb), 0, Qt.PenStyle.DashLine))
             painter.setBrush(Qt.BrushStyle.NoBrush)
@@ -156,6 +181,62 @@ class CPreview(QWidget):
         if self.m_play is not None:
             self.m_play.paint(painter)  # the keyboard's widget and the info tip
         painter.end()
+
+    def _draw_frame(self, painter: QPainter) -> None:
+        """The frame as the chosen backend's picture; Qt's painter draws it while no picture of this frame is made
+        yet (a picture of another size or time stands in until the new one comes)."""
+        frame_width, frame_height = self.m_frame.size
+        if self.m_backend is not EBackend.PAINTER:
+            key = self._picture_key()
+            drawn = self._m_drawn
+            self._ask(key)
+            if drawn is not None and drawn[0][:2] == key[:2]:
+                painter.drawImage(QRectF(0, 0, frame_width, frame_height), drawn[1])
+                return
+        canvas.draw(self.m_frame, canvas.CPainterCanvas(painter), self.m_pictures, self.m_effect_seconds, self.m_world)
+
+    def _picture_key(self) -> tuple:
+        """What a picture is made for: the frame, the 3D scene, its size in pixels, the effects' step, the backend."""
+        size_px = previewdraw.picture_size(self.m_frame.size, self.m_zoom * self.devicePixelRatioF())
+        step = round(self.m_effect_seconds / effects.STEP_SECONDS) if self._m_moving else 0
+        return (*self._m_serials, size_px, step, self.m_backend)
+
+    def _ask(self, key: tuple) -> None:
+        """Make the picture of ``key`` unless it is shown or asked for; one is made at a time."""
+        if key in (self._m_wanted, self._m_failed) or (self._m_drawn is not None and self._m_drawn[0] == key):
+            return
+        self._m_wanted = key
+        if not self._m_drawing:
+            self._start(key)
+
+    def _start(self, key: tuple) -> None:
+        self._m_drawing = True
+        request = previewdraw.SDrawRequest(
+            self.m_frame, self.m_pictures, key[2], self.m_effect_seconds, self.m_world, CHECKER, self._m_kept
+        )
+        backend = self.m_backend
+        self._m_drawer.run(lambda: previewdraw.draw(request, backend), lambda result: self._drawn(key, result))
+
+    def _drawn(self, key: tuple, result) -> None:
+        """A picture came back: keep it when it is still of the shown frame, then make the newest one asked for."""
+        if not shiboken6.isValid(self):
+            return
+        self._m_drawing = False
+        if isinstance(result, Exception):  # the painter goes on drawing this picture; the status bar says why
+            self._m_failed = key
+            self.drawn_by.emit(f"{EBackend.PAINTER.value}: {type(result).__name__}: {result}")
+        elif key[:2] == tuple(self._m_serials):
+            image, used = result
+            self._m_drawn = (key, image)
+            if used is not self.m_used:
+                self.m_used = used
+                self.drawn_by.emit(used.value)
+        wanted = self._m_wanted
+        if wanted is not None and wanted != key and wanted[:2] == tuple(self._m_serials):
+            self._start(wanted)
+        else:
+            self._m_wanted = None
+        self.update()
 
     def _playing(self) -> bool:
         return self.m_play is not None and self.m_play.m_active
@@ -301,7 +382,7 @@ class CPreview(QWidget):
         super().keyPressEvent(event)
 
     def focusNextPrevChild(self, forward: bool) -> bool:
-        if self._playing():  # Tab walks the scene's widgets
-            self.m_play.move_focus(1 if forward else -1)
+        if self._playing():  # Tab walks the scene's widgets by the focus rules
+            self.m_play.route_key("Tab" if forward else "Shift+Tab")
             return True
         return super().focusNextPrevChild(forward)

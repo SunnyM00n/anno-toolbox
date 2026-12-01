@@ -1,9 +1,10 @@
-"""The game's own fonts for the preview, and a label's text laid out as the label's fields ask: a text style's
-localized font followed to its font file (``data/fonts/...``) and loaded into Qt, then lines broken at the text
-plane's width, cut with an ellipsis or by character, spaced by the style's leading.
+"""The game's own fonts for the preview, and the preview's text metrics: a text style's localized font measured from
+its glyph data where the font has one (``uiengine.textmetrics``), else followed to its font file (``data/fonts/...``)
+and loaded into Qt; lines broken and cut by the core's rules (``textmetrics.lay_out``).
 
-``CGameFonts(files)`` resolves a localized font (``family``); ``lay_out(text, style, width)`` gives the lines and
-their size. docs/ui/fonts.md is the font chain, docs/ui/117/layout.md "Labels" the overflow modes.
+``CFontMetrics(files)`` is the preview's ``IMetrics``; ``CGameFonts(files)`` resolves a localized font to a Qt family
+(``family``); ``lay_out(text, style, width)`` gives the lines and their size. docs/ui/fonts.md is the font chain,
+docs/ui/117/layout.md "Labels" the overflow modes, docs/ui/phoenix-engine.md section 3.3 the glyph data.
 """
 
 from __future__ import annotations
@@ -12,13 +13,12 @@ from dataclasses import dataclass
 
 from PySide6.QtGui import QFont, QFontMetricsF
 
-from ..formats import phoenixedit
 from ..suite.gamefonts import CFontRegistry
-from . import fields, gamelanguages
-from .labels import STextStyle
+from ..uiengine import fields, textmetrics
+from ..uiengine.labels import STextStyle
+from ..uiengine.textmetrics import SLines
 
 FALLBACK = "Georgia"  # a system serif where the game's font cannot be read
-ELLIPSIS = "…"
 
 
 @dataclass(frozen=True)
@@ -71,21 +71,33 @@ class CGameFonts:
         return self._m_faces[("", "*")]
 
     def _resolve(self, guid: str | None, language: str) -> SFontFace:
-        language_font = self.m_files.root(guid) if guid else None
-        if language_font is None:
+        ref = textmetrics.resolve(self.m_files, guid, language)
+        if ref is None:
             return self.stand_in()
-        font, scale = (
-            fields.get(language_font, "DefaultFont"),
-            float(fields.get(language_font, "ScalingFactor", 1.0) or 1.0),
-        )
-        for exc in phoenixedit.objects(language_font, "LanguagesExceptions"):
-            if gamelanguages.same(language, str(fields.get(exc, "Language", ""))):  # "Simplified Chinese"
-                font = fields.get(exc, "FontException") or font
-                scale = float(fields.get(exc, "ScalingFactor", scale) or scale)
-        font_asset = self.m_files.root(font) if font else None
+        font_asset = self.m_files.root(ref.font) if ref.font else None
         path = fields.get(font_asset, "FontId") if font_asset is not None else None
         family = self._load(path) if path else None
-        return SFontFace(family, scale, True) if family else self.stand_in()
+        return SFontFace(family, ref.scale, True) if family else self.stand_in()
+
+
+class CFontMetrics:
+    """The preview's text metrics (``uiengine.interfaces.IMetrics``): the glyph data where a style's font has it
+    (``STextStyle.face``), else the font file through Qt."""
+
+    def __init__(self, files) -> None:
+        self.m_fonts = CGameFonts(files)
+
+    def measure(self, text: str, style: STextStyle, width_px: float) -> tuple[float, float]:
+        """The size a text takes in its font: one line, or wrapped at ``width_px``; a wrapped text is as wide as its
+        widest line (the game's DisplayedSize)."""
+        lines = lay_out(text or " ", style, width_px, style.plane[1])  # the plane's height: the vertical cut
+        return lines.width_px, lines.height_px
+
+    def family(self, font: str | None, language: str) -> tuple[str | None, float]:
+        return self.m_fonts.lookup(font, language)
+
+    def notes(self) -> list[str]:
+        return self.m_fonts.notes()
 
 
 def qfont(style: STextStyle) -> QFont:
@@ -99,68 +111,14 @@ def qfont(style: STextStyle) -> QFont:
     return font
 
 
-@dataclass
-class SLines:
-    lines: list[str]
-    width_px: float  # the widest line
-    height_px: float  # the first line's height, then a step for each further line
-    line_height: float  # the step from one line to the next: the style's leading times its size
-    first: float = 0.0  # the first line's height: the font's own (ascent plus descent)
-
-
-def _wrap(text: str, metrics: QFontMetricsF, width_px: float) -> list[str]:
-    """``text`` in lines no wider than ``width_px``: broken at blanks, and a word wider than the plane inside the word
-    (the game breaks it too: layout.md "The text probe")."""
-    out = []
-    for para in text.split("\n"):
-        line = ""
-        for word in para.split(" "):
-            trial = f"{line} {word}" if line else word
-            if line and metrics.horizontalAdvance(trial) > width_px:
-                out.append(line)
-                trial = word
-            *full, line = _pieces(trial, metrics, width_px)
-            out += full
-        out.append(line)
-    return out
-
-
-def _pieces(word: str, metrics: QFontMetricsF, width_px: float) -> list[str]:
-    """A word as the pieces that fit ``width_px``, one character at least in each."""
-    out = []
-    while len(word) > 1 and metrics.horizontalAdvance(word) > width_px:
-        cut = len(word) - 1
-        while cut > 1 and metrics.horizontalAdvance(word[:cut]) > width_px:
-            cut -= 1
-        out.append(word[:cut])
-        word = word[cut:]
-    return [*out, word]
-
-
-def _cut(line: str, metrics: QFontMetricsF, width_px: float, ellipsis: bool) -> str:
-    if metrics.horizontalAdvance(line) <= width_px:
-        return line
-    tail = ELLIPSIS if ellipsis else ""
-    while line and metrics.horizontalAdvance(line + tail) > width_px:
-        line = line[:-1]
-    return line + tail
+def sized(style: STextStyle) -> textmetrics.SSized:
+    """The face that measures a style at its size: its glyph data, else its font file through Qt."""
+    if style.face is not None:
+        return style.face.sized(style.size, style.numbers_style in textmetrics.TABULAR, style.standard_ligatures)
+    metrics = QFontMetricsF(qfont(style))
+    return textmetrics.SSized(metrics.horizontalAdvance, metrics.height(), metrics.ascent())
 
 
 def lay_out(text: str, style: STextStyle, width_px: float, height_px: float = 0.0) -> SLines:
     """``text`` broken and cut as the label's overflow modes say inside a plane of ``width_px`` (and ``height_px``)."""
-    metrics = QFontMetricsF(qfont(style))
-    first = metrics.height()  # the game: the font's own height, then leading x size a line (layout.md "Fonts")
-    line_height = style.size * (style.leading or 1.2)
-    if style.wrap and width_px > 0:
-        lines = _wrap(text, metrics, width_px)
-    else:
-        lines = text.split("\n")
-    if width_px > 0 and style.cut in ("character", "ellipsis"):
-        lines = [_cut(line, metrics, width_px, style.cut == "ellipsis") for line in lines]
-    if height_px > 0 and style.vcut and first + (len(lines) - 1) * line_height > height_px + 0.5:
-        keep = max(1, int((height_px + 0.5 - first) // line_height) + 1)
-        lines = lines[:keep]
-        if style.vcut == "ellipsis":
-            lines[-1] = _cut(lines[-1] + ELLIPSIS, metrics, width_px or 1e9, True)
-    widest = max((metrics.horizontalAdvance(line) for line in lines), default=0.0)
-    return SLines(lines, widest, first + line_height * max(0, len(lines) - 1), line_height, first)
+    return textmetrics.lay_out(text, style, width_px, height_px, sized(style))

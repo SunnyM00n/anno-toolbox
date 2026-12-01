@@ -125,6 +125,13 @@ INFOBAR = ui_node(
                             ext(7, 2, 94, 26) + "".join(icon(f"FERTILITY_{i}", -1, 0, 0, 22, 22) for i in range(1, 5)),
                             XSPACE=2,
                         ),
+                    )
+                    + ui_node(
+                        "BUTTON",
+                        "SHOW_RESOURCES_BUTTON",
+                        ext(124, 32, 21, 22),
+                        BACKGROUND=BKG_DIR + "infobar/infobar_dropout_button.bkg",
+                        TOGGLEBUTTON=1,
                     ),
                     BACKGROUND=BKG_DIR + "infobar/infobar_bg_center.bkg",
                 )
@@ -225,6 +232,12 @@ SPECIAL = ui_node(  # the dialog behind the generic object menu (objectmenus2070
     + ui_node("BUTTON", "OBJECT_BUTTON", ext(7, 6, 34, 34)),
     ALIGNMENT_LEFTHORIZONTAL=2,  # fixed to the right edge, as the shipped object menus are
 )
+# the same frame playing the merchant's sounds as it shows and hides, as 2070's warehouse menu does
+MERCHANT = SPECIAL.replace(
+    "<PATHID>OBJECTMENU_SPECIAL</PATHID>",
+    "<PATHID>OBJECTMENU_SPECIAL</PATHID><SOUNDGUIDSHOW>98872</SOUNDGUIDSHOW><SOUNDGUIDHIDE>98873</SOUNDGUIDHIDE>",
+    1,
+)
 
 
 def need_panel(name: str, guid: int, x: int) -> str:
@@ -268,16 +281,20 @@ RESIDENCE_DIALOG = ui_node(  # the residence dialog (residencemenu2070): the tab
 )
 
 
-def bkg(width: int) -> str:
+def bkg(width: int, states: tuple[str, ...] = ("EmptyLayout",)) -> str:
+    """A background of three tiles (the middle one stretched), the same in each of ``states``."""
     tiles = "".join(
         f"<i><LocalFileID>0</LocalFileID><tileX>{x}</tileX><tileY>0</tileY><tileWidth>{w}</tileWidth>"
         f"<tileHeight>8</tileHeight><flags>{f}</flags><Width>0</Width><Height>0</Height></i>"
         for x, w, f in ((0, 2, 0), (2, 4, 4), (6, width, 0))
     )
+    infos = "".join(
+        f"<i><LayoutName>{state}</LayoutName><m_XSize>3</m_XSize><m_YSize>1</m_YSize><IconList>{tiles}</IconList></i>"
+        for state in states
+    )
     return (
         "<BackgroundLayout><m_localIconFileMap><i>data/graphics/ui/textures/gui.png</i></m_localIconFileMap>"
-        "<BackgroundInfo><i><LayoutName>EmptyLayout</LayoutName><m_XSize>3</m_XSize><m_YSize>1</m_YSize>"
-        f"<IconList>{tiles}</IconList></i></BackgroundInfo></BackgroundLayout>"
+        f"<BackgroundInfo>{infos}</BackgroundInfo></BackgroundLayout>"
     )
 
 
@@ -340,7 +357,9 @@ def ui_tree2070(tmp_path: Path) -> CSourceTree:
         GUI + "menudefinitions/objectmenu_house.dlg": RESIDENCE_DIALOG,
         GUI + "menudefinitions/objectmenu_marketplace.dlg": SPECIAL,  # the city centre's frame, as a plain one
         GUI + "menudefinitions/objectmenu_public.dlg": SPECIAL,
+        GUI + "menudefinitions/objectmenu_statisticbuilding.dlg": SPECIAL,  # the statistics centre's, as a plain one
         GUI + "menudefinitions/objectmenu_resource.dlg": SPECIAL,  # a free slot's menu, as a plain one
+        GUI + "menudefinitions/objectmenu_merchant.dlg": MERCHANT,  # a menu with show and hide sounds
         **{
             BKG_DIR + p: bkg(2)
             for p in (
@@ -358,6 +377,9 @@ def ui_tree2070(tmp_path: Path) -> CSourceTree:
         BKG_DIR + "infobar/infobar_bg_center.bkg": bkg(2),
         BKG_DIR + "infobar/infobar_resource_background.bkg": bkg(2),
         BKG_DIR + "infobar/infobar_resource_button.bkg": bkg(2),
+        BKG_DIR + "infobar/infobar_dropout_button.bkg": bkg(
+            2, ("Normal", "Normal+MouseOver", "Checked", "Checked+MouseOver")
+        ),
         **{
             BKG_DIR + f"infobar/infobar_{name}.bkg": bkg(2)
             for name in ("costs_display", "bg_left_empty", "bg_right_empty", "resource_indicator_bad")

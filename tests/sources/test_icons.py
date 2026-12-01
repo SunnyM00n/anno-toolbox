@@ -1,8 +1,9 @@
 from pathlib import Path
 
 import pytest
+from tests.fakes import icon_install
 
-from annotoolbox.sources.icons2070 import CIconTable
+from annotoolbox.sources.icons2070 import CIconTable, cut_icons
 from annotoolbox.sources.overlay import CSourceTree
 
 PIL = pytest.importorskip("PIL.Image")
@@ -79,3 +80,21 @@ def test_an_atlas_without_a_tile_size_is_left_out_not_a_division_by_zero():
         "<IconWidth>8</IconWidth><IconHeight>8</IconHeight></IconFile></M>"
     )
     assert list(parse_atlases(root)) == [2]
+
+
+def test_a_part_without_a_context_cuts_the_icons_it_names(tmp_path: Path):
+    tree = icon_install(tmp_path / "2070", [335, 350])
+    warnings: list[str] = []
+    cut = cut_icons(tree, [335, 344, 350, 335], tmp_path / "mod", "anno2070", warnings.append)
+    assert cut == {335: "data/anno2070/ui/icons/335.png", 350: "data/anno2070/ui/icons/350.png"} and not warnings
+    assert (tmp_path / "mod" / cut[335]).is_file()  # 344 has no icon in the table: left out, no warning
+    assert cut_icons(tree, [], tmp_path / "mod", "anno2070", warnings.append) == {}
+
+
+def test_a_broken_icon_table_is_a_warning_and_no_icons(tmp_path: Path):
+    broken = tmp_path / "broken" / "Data1" / "data" / "config" / "gui"
+    broken.mkdir(parents=True)
+    (broken / "iconfilemap.xml").write_text("<IconFileMap>", encoding="utf-8")
+    warnings: list[str] = []
+    assert cut_icons(CSourceTree(tmp_path / "broken"), [335], tmp_path / "mod", "anno2070", warnings.append) == {}
+    assert "icon table unavailable" in warnings[0]

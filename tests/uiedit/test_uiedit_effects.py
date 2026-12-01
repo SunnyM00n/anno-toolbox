@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 from annotoolbox.formats import phoenixedit
-from annotoolbox.uiedit import effects, layout
+from annotoolbox.uiengine import effects, layout
 
 
 def _square() -> np.ndarray:
@@ -62,7 +62,7 @@ def test_the_effects_of_a_container_reach_the_pictures_it_holds(composed, monkey
 
 
 def _bright_picture():
-    from annotoolbox.uiedit.pictures import SPicture
+    from annotoolbox.uiengine.pictures import SPicture
 
     return SPicture("grey", np.full((4, 4, 4), (60, 60, 60, 255), np.uint8))
 
@@ -82,7 +82,7 @@ def test_a_blink_and_a_scroll_are_made_again_per_time_step_and_other_effects_onc
 def test_two_pictures_of_one_name_get_their_own_effects_result():
     pytest.importorskip("PySide6")
     from annotoolbox.uiedit import canvas
-    from annotoolbox.uiedit.pictures import SPicture
+    from annotoolbox.uiengine.pictures import SPicture
 
     left, right = _square(), np.roll(_square(), 4, axis=1)  # one name, two pictures (another game's)
     fx = {"blur": {"Strength": 0.5}}

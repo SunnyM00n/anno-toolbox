@@ -14,7 +14,7 @@ import json
 from ..assetedit.gamefiles import CGameFiles
 from ..formats import phoenix, phoenixedit, phoenixread
 from ..infra.buildcache import write_atomic
-from ..uiedit import fields
+from ..uiengine import fields
 from .fontchain import CFontChain
 
 WIDGET_KINDS = (b"WI", b"CP")

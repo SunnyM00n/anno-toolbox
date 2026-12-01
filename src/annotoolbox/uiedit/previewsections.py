@@ -26,9 +26,9 @@ from PySide6.QtWidgets import (
 )
 
 from ..infra.i18n import N_, tr
-from . import gamelanguages
-from . import previewdefaults as pd
-from .previewcatalogue import SOption
+from ..uiengine import gamelanguages
+from ..uiengine import previewdefaults as pd
+from ..uiengine.previewcatalogue import SOption
 from .previewwidgets import CIconCombo, CIconGrid, CSection, icon_at
 
 NUMBER = re.compile(r"(\D)0*(\d+)$")  # "Shape01" as "Shape 1"

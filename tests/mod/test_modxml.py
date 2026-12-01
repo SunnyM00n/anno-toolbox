@@ -57,3 +57,10 @@ def test_an_operation_that_finds_nothing_is_an_error_not_a_patch_that_does_nothi
 def test_a_file_with_two_roots_cannot_be_replaced_at_one_root():
     with pytest.raises(ValueError, match="2 root"):
         modxml.patch_game_file(b"<Normal><A>1</></><Simple><A>2</></>", ADD)
+
+
+def test_a_mod_folder_holds_its_files_and_the_modinfo_last(tmp_path: Path):
+    info = modxml.modinfo("probe", "UI", "Probe", "A test.")
+    written = modxml.write_mod_folder(tmp_path, {"data/ui/a.bin": b"\x01"}, info)
+    assert written == [tmp_path / "data/ui/a.bin", tmp_path / "modinfo.jsonc"]
+    assert written[0].read_bytes() == b"\x01" and written[1].read_text(encoding="utf-8") == info

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import xml.etree.ElementTree as ET
+from pathlib import Path
 
 from ..modloader.engine import WARNING, run_text
 from ..modloader.patchdoc import CPatchDoc, close_tags, has_short_close, parse_roots
@@ -65,6 +66,19 @@ def modinfo(
         fields["Dependencies"] = deps
     fields.update(extra or {})
     return json.dumps(fields, indent=2) + "\n"
+
+
+def write_mod_folder(out: Path, files: dict[str, bytes], info_text: str) -> list[Path]:
+    """A mod folder ``out``: each of ``files`` (mod path -> bytes) and ``modinfo.jsonc`` (``info_text``, from
+    ``modinfo``); returns the files written, ``modinfo.jsonc`` last."""
+    written = []
+    for path, data in files.items():
+        target = out / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
+        written.append(target)
+    (out / "modinfo.jsonc").write_text(info_text, encoding="utf-8", newline="\n")
+    return [*written, out / "modinfo.jsonc"]
 
 
 def comment_text(text: str) -> str:

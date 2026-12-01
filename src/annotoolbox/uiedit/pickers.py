@@ -13,7 +13,7 @@ from PySide6.QtCore import QMimeData
 
 from ..infra.i18n import tr
 from ..suite.widgets import pick_from_list
-from . import uifiles
+from ..uiengine import uifiles
 
 FIELD_KINDS = {"Image": ("IM",), "TextStyle": ("TS",), "Template": ("WI",), "LocalizedFont": ("LF",),
                "ColorPaletteAsset": ("PA",), "EffectTemplate": ("EF",), "ComponentTemplate": ("CP",),

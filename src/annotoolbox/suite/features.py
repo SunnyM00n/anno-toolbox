@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import importlib
 import importlib.util
+import threading
 
 from ..infra.i18n import N_
 
@@ -31,6 +32,7 @@ CONVERTER_PAGES = "converter_pages"  # a page of the Converter app beside its en
 UI_COMPARE = (
     "ui_compare"  # a panel of the UI editor that holds other values against the preview (``extspecs.SUiCompare``)
 )
+UI_CHECKS = "ui_checks"  # a check of the UI editor's Layout checks dock (``extspecs.SUiCheck``)
 LINK_KINDS = "link_kinds"  # more kinds a game's welcome may list for the live link (a name each)
 DEBUG_COMMANDS = "debug_commands"  # more commands of the debug palette for a game (``extspecs.SDebugCommands``)
 HELP_ENTRIES = "help_entries"  # more entries of the Help menu (``extspecs.SHelpEntry``)
@@ -42,6 +44,7 @@ NOT_IN_EDITION = N_("common.not_available_edition")  # shown through tr()
 _g_cache: dict[str, object | None] = {}
 _g_points: dict[str, dict[str, object]] = {}
 _g_loaded: list[bool] = []
+_LOADING = threading.RLock()  # re-entrant: an extension's ``register`` may ask a point
 
 
 def has(name: str) -> bool:
@@ -85,10 +88,12 @@ def extension(point: str, name: str) -> object | None:
 
 def extensions(point: str) -> dict[str, object]:
     """What is registered at ``point``, by name: empty in an edition without extensions. The first call loads
-    the ``EXTENSIONS`` package, whose ``register()`` fills the points."""
-    if not _g_loaded:
-        _g_loaded.append(True)
-        found = module(EXTENSIONS)
-        if found is not None:
-            found.register()
+    the ``EXTENSIONS`` package, whose ``register()`` fills the points; a call from another thread meanwhile waits
+    for it (the UI editor's checks ask from a worker)."""
+    with _LOADING:
+        if not _g_loaded:
+            _g_loaded.append(True)
+            found = module(EXTENSIONS)
+            if found is not None:
+                found.register()
     return dict(_g_points.get(point, {}))

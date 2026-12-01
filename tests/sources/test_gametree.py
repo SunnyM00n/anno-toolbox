@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pytest
+from tests.formats.formatfakes import write_packed_mod
 
 from annotoolbox.sources import gametree
 
@@ -61,3 +62,18 @@ def test_the_stamp_of_a_game_changes_with_its_files_and_opens_nothing(tmp_path):
     assert gametree.game_stamp("anno117", root) != before
     with pytest.raises(ValueError):
         gametree.game_stamp("anno9999", root)
+
+
+def test_a_packed_mod_reads_like_a_loose_one(tmp_path):
+    loose = {"data/own/loose.cfg": b"loose", "data/own/m/a.rdm": b"loose a"}
+    root = write_packed_mod(tmp_path / "mod", loose, {"data/own/m/a.rdm": b"a", "data/own/m/b.rdm": b"b"})
+    tree = gametree.loose_tree(root, "mod")
+    assert tree.under("data/own/m/") == ["data/own/m/a.rdm", "data/own/m/b.rdm"]
+    assert tree.read("data/own/m/b.rdm") == b"b" and tree.read("data/own/m/a.rdm") == b"loose a"  # loose wins
+    assert tree.local("data/own/m/b.rdm") is None and tree.local("data/own/loose.cfg") is not None
+
+
+def test_a_damaged_descriptor_leaves_the_archived_files_out(tmp_path):
+    root = write_packed_mod(tmp_path / "mod", {}, {"data/own/m/b.rdm": b"b"})
+    (root / "data/own/archives/archives.json").write_text("{not json", encoding="utf-8", newline="\n")
+    assert "data/own/m/b.rdm" not in gametree.loose_tree(root).m_paths

@@ -135,6 +135,16 @@ class SUiCompare:
 
 
 @dataclass(frozen=True)
+class SUiCheck:
+    """A check of the UI editor's Layout checks dock beyond the layout's own (``features.UI_CHECKS``):
+    ``run(settings, key, root, frame)`` gives ``uiengine.framecheck.SFrameFinding`` rows for the open file as the
+    preview placed it; it runs off the window's thread and reads what it needs from the suite's settings."""
+
+    title: str
+    run: Callable[[Any, str, dict, Any], list]
+
+
+@dataclass(frozen=True)
 class SForestTable:
     """The numbered trees beside an island a build wrote (``features.FOREST_TABLES``): ``read(files, stem)`` returns
     a table with ``tiles()`` and ``planting``, or None when the island has none."""

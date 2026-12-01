@@ -1,5 +1,6 @@
-"""The sea bed of an island: every island grid ends at one floor height, so that neighbouring grids and flat floor
-islands between them meet without a step, and the whole grid is drawn (island-maps "The sea bed").
+"""The sea bed of an island: every island grid ends at one floor height, so that neighbouring islands and flat floor
+islands between them meet without a step; an island draws its cells off that floor (``islandcells``; island-maps
+"The sea bed").
 
 ``floor_heights`` is a shaping step on the height field before anything is written from it; ``is_flat`` tells the
 stored meshes which nodes can be drawn coarse. An island merged against another at a seam (``islandvariant``) keeps

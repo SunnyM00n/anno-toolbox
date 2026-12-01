@@ -1,6 +1,6 @@
 """Which characters a game's fonts draw, so a translation can be checked for letters the game would show as its default
 character (docs/text-editor.md, "The glyph check"). No Qt: the character table (``cmap``) of a TrueType or OpenType
-file, or of a collection, is read by hand.
+file, or of a collection, is read by ``formats.ttfread``.
 
 ``covered(data)`` is the set of code points one file draws; ``CFontCheck(files, game)`` knows which files a language of a
 game draws with (``plan``; for 117 the chain of every text style, ``fontchain``), ``unsupported(language, text, style)``
@@ -17,6 +17,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 
 from ..assetedit.gamefiles import CGameFiles
+from ..formats import ttfread
 from ..infra.i18n import tr
 from .checks import HINT, WARNING, SProblem
 from .fontchain import CFontChain, SStyleFaces
@@ -50,81 +51,17 @@ LOOSE = {
 }  # the games whose per-language faces are not read: every font file they ship
 
 
-def _u16(data: bytes, offset: int) -> int:
-    return struct.unpack_from(">H", data, offset)[0]
-
-
-def _tables(data: bytes, table_offset: int) -> dict[bytes, tuple[int, int]]:
-    count = _u16(data, table_offset + 4)
-    return {
-        data[table_offset + 12 + 16 * i : table_offset + 16 + 16 * i]: struct.unpack_from(
-            ">II", data, table_offset + 20 + 16 * i
-        )
-        for i in range(count)
-    }
-
-
-def _format4(data: bytes, table_offset: int, out: set[int]) -> None:
-    segments = _u16(data, table_offset + 6) // 2
-    ends, starts = table_offset + 14, table_offset + 16 + 2 * segments
-    deltas, ranges = starts + 2 * segments, starts + 4 * segments
-    for i in range(segments):
-        end, start = _u16(data, ends + 2 * i), _u16(data, starts + 2 * i)
-        delta, offset = _u16(data, deltas + 2 * i), _u16(data, ranges + 2 * i)
-        for code in range(start, min(end, 0xFFFE) + 1):
-            if offset == 0:
-                glyph = (code + delta) & 0xFFFF
-            else:
-                where = ranges + 2 * i + offset + 2 * (code - start)
-                glyph = _u16(data, where) if where + 2 <= len(data) else 0
-                glyph = (glyph + delta) & 0xFFFF if glyph else 0
-            if glyph:
-                out.add(code)
-
-
-def _format12(data: bytes, table_offset: int, out: set[int]) -> None:
-    for i in range(struct.unpack_from(">I", data, table_offset + 12)[0]):
-        start, end, glyph = struct.unpack_from(">III", data, table_offset + 16 + 12 * i)
-        out.update(
-            code_point for code_point in range(start, min(end, 0x10FFFF) + 1) if glyph + (code_point - start) > 0
-        )
-
-
-def _subtable(data: bytes, table_offset: int, out: set[int]) -> None:
-    kind = _u16(data, table_offset)
-    if kind == 4:
-        _format4(data, table_offset, out)
-    elif kind in (12, 13):
-        _format12(data, table_offset, out)
-    elif kind == 6:
-        first, count = _u16(data, table_offset + 6), _u16(data, table_offset + 8)
-        out.update(first + i for i in range(count) if _u16(data, table_offset + 10 + 2 * i))
-    elif kind == 0:
-        out.update(i for i in range(256) if data[table_offset + 6 + i])
-
-
-def _font_cmap(data: bytes, font_offset: int) -> set[int]:
-    found = _tables(data, font_offset).get(b"cmap")
-    out: set[int] = set()
-    if found is None:
-        return out
-    base = found[0]
-    for i in range(_u16(data, base + 2)):
-        platform, _encoding, offset = struct.unpack_from(">HHI", data, base + 4 + 8 * i)
-        if platform in (0, 3):  # Unicode and Windows; the Mac tables are old code pages
-            _subtable(data, base + offset, out)
-    return out
+def _font_cover(data: bytes, at: int) -> set[int]:
+    maxp = ttfread.table(data, b"maxp", at)
+    glyph_count = struct.unpack_from(">H", maxp, 4)[0] if len(maxp) >= 6 else None
+    return set(ttfread.character_map(ttfread.table(data, b"cmap", at), glyph_count))
 
 
 def covered(data: bytes) -> frozenset[int]:
     """The code points a TrueType or OpenType file (or every font of a collection) has a glyph for."""
     try:
-        if data[:4] == b"ttcf":
-            count = struct.unpack_from(">I", data, 8)[0]
-            offsets = struct.unpack_from(f">{count}I", data, 12)
-            return frozenset().union(*(_font_cmap(data, font_offset) for font_offset in offsets))
-        return frozenset(_font_cmap(data, 0))
-    except (struct.error, IndexError) as exc:
+        return frozenset().union(*(_font_cover(data, at) for at in ttfread.collection(data)))
+    except ttfread.CTrueTypeError as exc:
         raise ValueError(tr("texts.not_font_file", error=exc)) from exc
 
 
