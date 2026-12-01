@@ -248,6 +248,26 @@ def write_atomic(path: Path, data: bytes, is_synchronous: bool = True) -> None:
         raise
 
 
+def write_new(path: Path, data: bytes) -> bool:
+    """``data`` written to ``path`` whole, unless a file lies there already (another process made it meanwhile): that
+    one is kept, never replaced under a process reading it (Windows refuses the open then). Returns whether this call
+    wrote the file."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, part = tempfile.mkstemp(dir=path.parent, suffix=".part")
+    try:
+        with os.fdopen(fd, "wb") as file:
+            file.write(data)
+        try:
+            os.link(part, path)  # made whole in one step, and only where nothing is
+        except FileExistsError:
+            return False
+        except OSError:  # a file system without hard links
+            _replace(part, path)
+        return True
+    finally:
+        Path(part).unlink(missing_ok=True)
+
+
 def copy_atomic(source: Path, dest: Path) -> None:
     """``source`` copied to ``dest`` whole or not at all (a copy of its own name beside it, then moved over it); for
     files too big to hold in memory."""
@@ -260,6 +280,55 @@ def copy_atomic(source: Path, dest: Path) -> None:
     except BaseException:
         Path(part).unlink(missing_ok=True)
         raise
+
+
+_g_linked: dict[tuple[int, int], tuple[str, int, int]] = {}  # (device, file id) of a linked blob -> (hash, size, time)
+_g_link_paths: dict[str, tuple[int, int]] = {}  # where this process linked a blob -> its (device, file id)
+
+
+def link_file(source: Path, dest: Path, sha: str) -> bool:
+    """``source`` (a blob named by ``sha``) made available at ``dest`` without copying its bytes: a hard link, or a
+    copy when the volumes differ, the link limit is reached or the file system has no links. True when linked. A
+    linked file must never be written through (that would change the blob): ``unlink_under`` makes its files
+    a copy of its own again before a caller writes into the folder (docs/island-build.md, "One store")."""
+    try:
+        os.link(source, dest)
+        st = os.stat(dest)
+    except OSError:
+        shutil.copyfile(source, dest)
+        return False
+    with _lock:
+        _g_linked[(st.st_dev, st.st_ino)] = (sha, st.st_size, st.st_mtime_ns)
+        _g_link_paths[str(dest)] = (st.st_dev, st.st_ino)
+    return True
+
+
+def linked_sha(path: Path) -> str | None:
+    """The content hash of a file this process linked from a blob (``link_file``) without reading it, None for
+    any other file, or when its size or time no longer are the blob's, or it has no other link (a file system
+    hands a deleted file's id to a new one)."""
+    try:
+        st = os.stat(path)
+    except OSError:
+        return None
+    with _lock:
+        found = _g_linked.get((st.st_dev, st.st_ino))
+    same = found and found[1] == st.st_size and found[2] == st.st_mtime_ns and st.st_nlink > 1
+    return found[0] if same else None
+
+
+def unlink_under(folder: Path) -> int:
+    """Every file below ``folder`` that ``link_file`` linked becomes a copy of its own (the blob stays as it is);
+    returns how many. For a conversion that may write over a file there."""
+    prefix = str(folder).rstrip("\\/") + os.sep
+    with _lock:
+        mine = [path for path in _g_link_paths if path.startswith(prefix)]
+    for path in mine:
+        with _lock:
+            _g_link_paths.pop(path, None)
+        if linked_sha(Path(path)) is not None:
+            copy_atomic(Path(path), Path(path))
+    return len(mine)
 
 
 def _count(namespace: str, what: str) -> None:
@@ -285,6 +354,36 @@ def put(namespace: str, key: str, data: bytes) -> None:
             write_atomic(_entry(namespace, key), data)
         except OSError:  # a full disk or a folder that cannot be written is no reason to fail a build
             pass
+
+
+def exists(namespace: str, key: str) -> bool:
+    """Whether the entry is there, without a hit or a miss counted (a wait polls it)."""
+    return enabled() and _entry(namespace, key).is_file()
+
+
+def claim(namespace: str, key: str, stale_s: float) -> bool:
+    """Take the right to make an entry that is missing: True for one process at a time, the others wait for the entry
+    (``exists``) and ``release`` nothing. A claim older than ``stale_s`` seconds belongs to a process that died, and is
+    taken over."""
+    mark = _entry(namespace, key).with_suffix(".claim")
+    mark.parent.mkdir(parents=True, exist_ok=True)
+    for _ in range(2):
+        try:
+            os.close(os.open(mark, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+            return True
+        except FileExistsError:
+            try:
+                if time.time() - mark.stat().st_mtime < stale_s:
+                    return False
+                mark.unlink()
+            except OSError:  # released while we looked
+                continue
+    return False
+
+
+def release(namespace: str, key: str) -> None:
+    """Give a ``claim`` back, made or not."""
+    _entry(namespace, key).with_suffix(".claim").unlink(missing_ok=True)
 
 
 def get_files(namespace: str, key: str) -> dict[str, bytes] | None:

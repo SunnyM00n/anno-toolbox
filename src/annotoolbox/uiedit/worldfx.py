@@ -14,9 +14,9 @@ from dataclasses import replace
 import numpy as np
 
 from ..models import mipchain
-from . import effects
-from .layout import Matrix, SDrawItem
-from .pictures import SPicture
+from ..uiengine import effects
+from ..uiengine.layout import Matrix, SDrawItem
+from ..uiengine.pictures import SPicture
 from .worldscene import CScene
 
 MAX_SIDE = 2048  # the most a world picture is made at, per side

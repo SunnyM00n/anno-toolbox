@@ -22,9 +22,9 @@ from PySide6.QtWidgets import (
 
 from ..infra.i18n import N_, tr
 from ..suite import widgets
-from . import previewdefaults as pd
+from ..uiengine import previewdefaults as pd
+from ..uiengine.previewcatalogue import SCatalogue
 from .playmode import CPlayedList
-from .previewcatalogue import SCatalogue
 from .previewprogress import CProgressionSection, CResearchSection
 from .previewsections import CCharactersSection, CParticipantSection, CPlatformSection, CValuesSection
 from .previewsetup import CSetupSection
@@ -266,7 +266,7 @@ def install(window) -> CPreviewPanel:
 
 def open_game(window, store: pd.CStore, loading: bool) -> None:
     """A game was opened: its pictures are read for the panel's grids, and the panel shows its store."""
-    from .pictures import CPictures
+    from ..uiengine.pictures import CPictures
     from .previewwidgets import image_loader
 
     panel = window.preview_panel

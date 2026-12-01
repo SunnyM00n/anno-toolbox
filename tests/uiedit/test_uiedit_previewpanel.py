@@ -19,9 +19,9 @@ from PySide6.QtGui import QImage
 from PySide6.QtWidgets import QApplication
 from tests.uiedit.uieditfakes import open_scene, settle_window
 
-from annotoolbox.uiedit import previewcatalogue as pc
-from annotoolbox.uiedit import previewdefaults as pd
 from annotoolbox.uiedit import previewpanel, previewwidgets
+from annotoolbox.uiengine import previewcatalogue as pc
+from annotoolbox.uiengine import previewdefaults as pd
 
 CHECKED, UNCHECKED = Qt.CheckState.Checked, Qt.CheckState.Unchecked
 

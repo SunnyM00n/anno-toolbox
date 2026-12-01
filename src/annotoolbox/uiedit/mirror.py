@@ -33,11 +33,12 @@ from ..infra.i18n import tr
 from ..modloader.mods import GAME_NUMBER, read_mod
 from ..suite import livelink, project
 from ..suite.background import CBackground
-from . import canvas, elements, follow, layout, liverecord, livevalues, viewmodels
-from .pictures import CPictures
+from ..uiengine import elements, follow, layout, liverecord, viewmodels, windowshapes
+from ..uiengine.pictures import CPictures
+from ..uiengine.windowshapes import SWindowShape
+from . import fonts, linearcanvas, livevalues, previewdraw
 
 TICK_MS = 100  # how often the mirror looks whether a request is due
-CLEAR = (0, 0, 0, 0)  # a scene's picture is transparent where it draws nothing: the scenes under it show
 
 
 class _CEvents(QObject):
@@ -121,7 +122,7 @@ class CMirrorWindow(QMainWindow):
         self._m_forget: list[
             dict
         ] = []  # edited trees whose kept results the next layout drops (off the window's thread)
-        self._m_laying, self._m_game, self._m_pictures = False, None, None
+        self._m_laying, self._m_game, self._m_pictures, self._m_kept = False, None, None, None
         self.m_following, self.m_paused, self.m_is_synchronous = (
             False,
             False,
@@ -309,13 +310,11 @@ class CMirrorWindow(QMainWindow):
         game = self.m_editor.game
         if self._m_game is not game:  # another game was opened in the editor: nothing of the one before holds
             self._m_game, self.m_contexts = game, {}
-            self._m_pictures = CPictures(game.m_files)
+            self._m_pictures, self._m_kept = CPictures(game.m_files), linearcanvas.CKept()
         ctx = self.m_contexts.get(state)
         if ctx is None:
-            fonts = getattr(self.m_editor, "m_fonts", None)
-            ctx = layout.CContext(
-                game.m_files, viewmodels.CSamples(), canvas.measure, m_fonts=fonts.lookup if fonts else None
-            )
+            metrics = getattr(self.m_editor, "m_fonts", None) or fonts.CFontMetrics(game.m_files)
+            ctx = layout.CContext(game.m_files, viewmodels.CSamples(), metrics.measure, m_fonts=metrics.family)
             ctx.m_defaults = getattr(self.m_editor.m_ctx, "m_defaults", None)
             self.m_contexts[state] = ctx
         return ctx
@@ -337,6 +336,7 @@ class CMirrorWindow(QMainWindow):
                 texts.update(held.texts())
                 values.update(held.overrides())
         window, forget, self._m_forget = self.m_scenes.m_window, self._m_forget, []
+        backend, kept = self.m_editor.preview.m_backend, self._m_kept
 
         def work():
             for root in forget:
@@ -345,10 +345,10 @@ class CMirrorWindow(QMainWindow):
             root = files.root(scene.scene)
             if root is None:
                 return None
-            ctx.m_live_text, ctx.m_live_values, ctx.m_window_aspect = texts, values, window[0] / window[1]
+            ctx.m_live_text, ctx.m_live_values = texts, values
+            windowshapes.apply(ctx, SWindowShape("", *window))  # the game's window: its ratio and its height
             frame = layout.place(scene.scene, root, ctx)
-            zoom = window[1] / frame.size[1] if frame.size[1] > 0 else 1.0  # a scene file may state no height
-            image = canvas.render(frame, pictures, zoom, background=CLEAR)
+            image, _used = previewdraw.layer(previewdraw.SDrawRequest(frame, pictures, window, kept=kept), backend)
             return image, follow.parts_of(state, root, _templates)
 
         self._m_laying = True

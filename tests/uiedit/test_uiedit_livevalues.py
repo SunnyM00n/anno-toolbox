@@ -1,4 +1,4 @@
-"""The UI editor's live values (``uiedit/liverecord``, ``uiedit/livevalues``) and the link's ``ui.values``: taken from a
+"""The UI editor's live values (``uiengine/liverecord``, ``uiedit/livevalues``) and the link's ``ui.values``: taken from a
 fake game, shown in the preview, recorded, read back after a restart, filled with no game linked, stale where the
 file changed, cleared; what the game assigned (an asset, an icon, a portrait) looked up in the install."""
 
@@ -22,7 +22,7 @@ from tests.uiedit.uieditfakes import (
 )
 
 from annotoolbox.suite import linkprotocol, livelink
-from annotoolbox.uiedit import elements, liverecord, pictures
+from annotoolbox.uiengine import elements, liverecord, pictures
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -73,7 +73,7 @@ def test_a_recording_survives_a_restart_and_is_cleared(tmp_path):
 
 
 def test_a_recording_keeps_the_language_the_values_were_taken_in(tmp_path):
-    from annotoolbox.uiedit import gamelanguages
+    from annotoolbox.uiengine import gamelanguages
 
     reply = {**link_reply({"guid": "g", "text": "Holz"}), "language": "german"}
     held = liverecord.from_reply(reply, "data/ui/x", "anno117", "b1", "t1")
@@ -234,7 +234,8 @@ def test_held_values_are_found_by_guid_then_by_name_crc(window):
 
 
 def test_a_value_matched_by_its_name_crc_is_named_live_in_the_properties(window):
-    from annotoolbox.uiedit import gamedata, gamedataview
+    from annotoolbox.uiedit import gamedataview
+    from annotoolbox.uiengine import gamedata
 
     open_scene(window, SCENE)
     settle_window(window)

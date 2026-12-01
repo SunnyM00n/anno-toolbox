@@ -12,7 +12,7 @@ from tests.uiedit.uieditfakes import arrange_files as _files
 from tests.uiedit.uieditfakes import picture_node, scene_instance
 
 from annotoolbox.formats import phoenix, phoenixedit
-from annotoolbox.uiedit import arrange, elements, listlayout, loaders
+from annotoolbox.uiengine import arrange, elements, listlayout, loaders
 
 STACK, ALIGN, BG = 11, 12, 13  # component ids of the instance
 
@@ -39,7 +39,7 @@ def test_a_stack_lays_the_last_child_of_the_file_out_first():
     reset, confirm = _slot(158, 0, 316, 48), _slot(158, 0, 316, 48)
     arrange.arrange(rule, [reset, confirm])
     assert (confirm.rect[0], reset.rect[0]) == (0.0, 348.0)
-    rule = _rule(STACK_SPACE=32.0, STACK_INVERT=True)  # the stored InvertOrder was never true in the dumps: unseen
+    rule = _rule(STACK_SPACE=32.0, STACK_INVERT=True)  # InvertOrder: the file's first child first, 522 of 522 stacks
     reset, confirm = _slot(0, 0, 316, 48), _slot(0, 0, 316, 48)
     arrange.arrange(rule, [reset, confirm])
     assert (reset.rect[0], confirm.rect[0]) == (0.0, 348.0)
@@ -109,7 +109,7 @@ def test_a_vertical_stack_has_its_paddings_and_the_margin_moves_nothing():
 
 def test_a_containers_size_is_the_union_of_what_counts_and_a_stacks_margin_grows_it():
     """ "Deco_GoldenS1" (the game's dump): strokes from -187 to 0 and 0 to 187, 6 high, make a box 374 by 6."""
-    from annotoolbox.uiedit import layout
+    from annotoolbox.uiengine import layout
 
     assert layout.union_size([(0.0, 0.0, 187.0, 6.0), (-187.0, 0.0, 0.0, 6.0)]) == (374.0, 6.0)
     assert layout.union_size([(10.0, 5.0, 30.0, 25.0)]) == (20.0, 20.0)  # not the edge from the origin (30, 25)
@@ -164,7 +164,7 @@ def test_a_containers_size_keeps_a_hidden_child_that_counts(tmp_path, considered
     """The info tip areas (``InfoTipAreaWidget``, dumps of 2026-11-23): the container is as large as its hidden
     "LayoutArea"; over the newest dump of each of 151 scenes, where a hidden child decides, 1,798 containers and groups
     keep it against 86 that do not."""
-    from annotoolbox.uiedit import layout
+    from annotoolbox.uiengine import layout
 
     files = _files(tmp_path, **{HOLDER: _holder_file(considered)})
     placer = layout.CPlacer(layout.CContext(files), layout.SFrame((1920.0, 1080.0)))
@@ -176,7 +176,7 @@ def test_a_containers_box_is_the_union_from_its_smallest_corner_not_from_the_ori
     origin have the union's box, none the box from the origin."""
     from tests.uiedit.uieditfakes import root_node
 
-    from annotoolbox.uiedit import layout
+    from annotoolbox.uiengine import layout
 
     root = root_node(HOLDER)
     wf = phoenixedit.CWidgetFile(SCHEMA, root, versions=VERSIONS)
@@ -191,7 +191,7 @@ def test_a_containers_box_is_the_union_from_its_smallest_corner_not_from_the_ori
 def test_a_groups_size_keeps_a_hidden_child_that_counts(tmp_path):
     from tests.uiedit.uieditfakes import root_node
 
-    from annotoolbox.uiedit import layout
+    from annotoolbox.uiengine import layout
 
     root = root_node(HOLDING_GROUP)
     group_guid = __import__("uuid").uuid5(__import__("uuid").NAMESPACE_URL, "hg-template")
@@ -215,7 +215,7 @@ def test_a_lists_measure_starts_at_its_first_element(tmp_path):
     """Every copy of a list's item keeps its box, so the union from the smallest corner starts at the first one."""
     from tests.uiedit.uieditfakes import LIST, image_node, root_node
 
-    from annotoolbox.uiedit import layout
+    from annotoolbox.uiengine import layout
 
     root = root_node(LIST)
     phoenixedit.set_raw(root, "WidgetType", phoenix.ref_bytes("ab6b1e33", "dbcf9d78-ce36-4fd1-aaa9-acba02520297"))
@@ -237,7 +237,7 @@ def test_a_binding_that_writes_one_axis_of_a_pictures_size_keeps_the_other_as_st
     stored 3 (a 64 x 16 picture scaled 0.1875), not 0."""
     from tests.uiedit.uieditfakes import root_node
 
-    from annotoolbox.uiedit import layout
+    from annotoolbox.uiengine import layout
 
     root = root_node(ONE_AXIS)
     picture = picture_node("Bar", Scale=(1.0, 0.5, 1.0))  # 64 x 32 scaled to 64 x 16
@@ -259,7 +259,7 @@ def test_a_video_is_as_large_as_its_assets_resolution(tmp_path):
     Resolution is 160 x 160 (every video asset of 117 stores that), whatever the frames' size."""
     from tests.uiedit.uieditfakes import root_node
 
-    from annotoolbox.uiedit import layout
+    from annotoolbox.uiengine import layout
 
     root = root_node(VIDEO_FILE)
     video = scene_instance("8eeb57e6", "Video")
@@ -347,7 +347,7 @@ def test_a_chain_of_bindings_longer_than_three_links_settles(tmp_path):
         wf.bind(wf.end(src, position), wf.end(dst, position))
     wf.bind(wf.own("Offset"), wf.end(nodes[0], position))
     wf.finish("chain")
-    from annotoolbox.uiedit import layout
+    from annotoolbox.uiengine import layout
 
     files = _files(tmp_path, **{CHAIN: root})
     frame = layout.place(CHAIN, files.root(CHAIN), layout.CContext(files))
@@ -364,7 +364,7 @@ def test_a_picture_given_a_size_is_scaled_to_it_with_its_pivot(tmp_path):
     wf.add_property("Wanted", "vec3", (128.0, 64.0, 0.0))
     wf.bind(wf.own("Wanted"), wf.end(picture, [phoenixedit.BUILTIN["Size"]]))
     wf.finish("sized")
-    from annotoolbox.uiedit import layout
+    from annotoolbox.uiengine import layout
 
     files = _files(tmp_path, **{SIZED: root})
     (item,) = layout.place(SIZED, files.root(SIZED), layout.CContext(files)).items
@@ -380,7 +380,7 @@ def test_layers_the_author_hid_start_hidden_unless_asked(tmp_path):
     wf.add_instance(picture_node("Shown"))
     wf.add_instance(picture_node("Helper", IsHidden=True))
     wf.finish("hidden")
-    from annotoolbox.uiedit import layout
+    from annotoolbox.uiengine import layout
 
     files = _files(tmp_path, **{HIDDEN: root})
     assert len(layout.place(HIDDEN, files.root(HIDDEN), layout.CContext(files)).items) == 1
@@ -391,7 +391,7 @@ def test_layers_the_author_hid_start_hidden_unless_asked(tmp_path):
 def test_a_centred_label_sized_by_its_text_has_its_box_at_the_text(tmp_path):
     from tests.uiedit.uieditfakes import root_node
 
-    from annotoolbox.uiedit import layout
+    from annotoolbox.uiengine import layout
 
     key = str(__import__("uuid").uuid5(__import__("uuid").NAMESPACE_URL, "label-box"))
     root = root_node(key)
@@ -421,7 +421,7 @@ def test_a_binding_reads_a_pictures_size_times_its_scale(tmp_path):
     23, not 16 x 16."""
     from tests.uiedit.uieditfakes import root_node
 
-    from annotoolbox.uiedit import layout
+    from annotoolbox.uiengine import layout
 
     root = root_node(SIZE_READ)
     source = picture_node("Source", Scale=(2.0, 3.0, 1.0))  # 64 x 32 scaled to 128 x 96
@@ -444,7 +444,7 @@ def test_an_info_tip_takes_its_reference_widgets_rectangle_and_counts_for_no_siz
     (133, 40), and their ``ConsiderSize`` is off."""
     from tests.uiedit.uieditfakes import root_node, template_container
 
-    from annotoolbox.uiedit import layout
+    from annotoolbox.uiengine import layout
 
     tip_uid = 0x7A9E9033
     tip_root = root_node(TIP_FILE)
@@ -484,7 +484,7 @@ def test_a_groups_box_holds_its_background_and_a_pivot_fraction_is_of_that_box(t
     and whose pivot is half its size is centred on its place (-32 to 32), as the background is part of its box."""
     from tests.uiedit.uieditfakes import root_node
 
-    from annotoolbox.uiedit import layout
+    from annotoolbox.uiengine import layout
 
     root = root_node(BACKED)
     group_guid = __import__("uuid").uuid5(__import__("uuid").NAMESPACE_URL, "bg-template")
@@ -531,7 +531,7 @@ def test_an_animation_the_opening_starts_has_fired_its_started_event(tmp_path, i
     starts as the scene opens; in the design view that event has fired, and one that nothing starts has not."""
     from tests.uiedit.uieditfakes import root_node
 
-    from annotoolbox.uiedit import bindings, layout
+    from annotoolbox.uiengine import bindings, layout
 
     root = root_node(ANIMATED)
     popup, anim = picture_node("Popup", Visible=False), picture_node("Anim", Position=(100.0, 0.0, 0.0))

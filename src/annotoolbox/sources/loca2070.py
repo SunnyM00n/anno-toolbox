@@ -76,3 +76,11 @@ def load_texts(tree: CSourceTree, language: str | None = None) -> dict[int, str]
     for rel in paths:
         merged.update(parse_guid_text(decode_text_file(tree.read_bytes(rel))))
     return resolve_references(merged)
+
+
+def load_texts_or_empty(tree: CSourceTree) -> dict[int, str]:
+    """``load_texts`` in the tree's language; empty where the install has none (a panel then keeps its fallback)."""
+    try:
+        return load_texts(tree)
+    except (OSError, KeyError, ValueError):
+        return {}

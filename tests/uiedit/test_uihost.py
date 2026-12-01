@@ -13,7 +13,8 @@ from PySide6.QtWidgets import QApplication, QMainWindow
 
 from annotoolbox.suite import buildout
 from annotoolbox.suite.settings import CSettings
-from annotoolbox.uiedit import projectpart, uihost
+from annotoolbox.uiedit import uihost
+from annotoolbox.uiengine import projectpart
 
 
 class FakeWindow(QMainWindow):

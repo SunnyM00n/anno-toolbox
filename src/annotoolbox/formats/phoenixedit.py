@@ -30,6 +30,8 @@ INSTANCE_REF = "bb96607d"  # the type hash a data object's reference to a widget
 COMPONENT_TEMPLATE = "84f12f7b"
 WIDGET_TEMPLATE = "da06bd6e"
 IMAGE_ASSET = "232cec0d"
+# a binding's operator (phoenix-scene-format "Bindings"): the value itself, or an event when a bool turns on / off
+ASSIGN, FALSE_TO_TRUE_CHANGE, TRUE_TO_FALSE_CHANGE = "c346a1bd", "f8fa428f", "5b0e8ff5"
 
 # Reading the tree
 
@@ -458,10 +460,11 @@ class CWidgetFile:
         self.m_instances: list[dict] = list(objects(root, "WidgetInstances"))
         self.m_properties: list[dict] = []
         self.m_data_objects: list[dict] = []  # each a b0dd1389 with its path of 7e4fae85 entries
-        self._m_data_object_index: dict[int | None, int] = {}
+        self._m_data_object_index: dict[int | str | bytes, int] = {}  # by data mode, "self" or the instance's GUID
         self.m_containers: list[dict] = []  # PropertyContainer
         self.m_self_containers: list[dict] = []  # CustomPropertyContainer
-        self.m_bindings: list[tuple[tuple[str, int], tuple[str, int]]] = []
+        self.m_constants: list[dict] = []  # ConstantPropertyContainer
+        self.m_bindings: list[tuple[tuple, tuple[str, int], str]] = []  # source (one end or several), target, operator
         self.m_unique_ids: dict[str, int] = {}
 
     def _new(self, type_hash: str) -> dict:
@@ -494,7 +497,7 @@ class CWidgetFile:
     def data_object(self, instance: dict | int | None) -> int:
         """The index of the data object for ``instance`` (a direct child), of the widget itself (None), or of a
         list's element or item widget (``ELEMENT`` / ``ITEM``, in a list widget file)."""
-        key = None if instance is None else instance if isinstance(instance, int) else id(instance)
+        key = "self" if instance is None else instance if isinstance(instance, int) else instance["guid"]
         if key in self._m_data_object_index:
             return self._m_data_object_index[key]
         item = self._new("7e4fae85")
@@ -542,31 +545,53 @@ class CWidgetFile:
         self.m_self_containers.append(custom_container)
         return ("cpc", len(self.m_self_containers) - 1)
 
-    def bind(self, source_end: tuple[str, int], target_end: tuple[str, int]) -> None:
-        self.m_bindings.append((source_end, target_end))
+    def constant(self, kind: str, value) -> tuple[str, int]:
+        """A binding end: a constant value of ``kind`` (of ``BOXED_CODE``), an operator's second input."""
+        container = self._new("fb2cf8c8")
+        set_raw(container, "DefaultValue", boxed(BOXED_CODE[kind], value))
+        set_field(container, "PropertyType", PROPERTY_TYPES[kind])
+        self.m_constants.append(container)
+        return ("const", len(self.m_constants) - 1)
+
+    def bind(self, source_end: tuple, target_end: tuple[str, int], operator: str = ASSIGN) -> None:
+        """Bind a source to one target through an operator (``ASSIGN``, ``FALSE_TO_TRUE_CHANGE`` ...); ``source_end``
+        is one end, or a list of ends for an operator of several inputs (a field and a ``constant``)."""
+        self.m_bindings.append((source_end, target_end, operator))
+
+    def _operator(self, operator: str, inputs: int) -> dict:
+        """The operator object; one of several inputs states its counts (as the editor's ``bindings.CEditor``)."""
+        node = self._new(operator)
+        if inputs > 1:
+            for field, value in (("570c3823", inputs), ("3f22df21", 1), ("IsDynamic", inputs > 2)):
+                if has_field(node, field):
+                    set_field(node, field, value)
+        return node
 
     def finish(self, salt: str) -> dict:
         """Write everything into the root; ``salt`` makes the bindings' profile ids stable per widget file."""
-        index_offset = {"pc": 0, "cpc": len(self.m_containers)}  # constants (8e4aa971) would sit between: none written
-        holders = {"pc": self.m_containers, "cpc": self.m_self_containers}
+        index_offset = {"pc": 0, "cpc": len(self.m_containers)}
+        index_offset["const"] = index_offset["cpc"] + len(self.m_self_containers)  # the constants come last
+        holders = {"pc": self.m_containers, "cpc": self.m_self_containers, "const": self.m_constants}
         binding_nodes = []
-        for k, (source_end, target_end) in enumerate(self.m_bindings):
+        for k, (source, target_end, operator) in enumerate(self.m_bindings):
+            sources = source if isinstance(source, list) else [source]
             binding = self._new("edcf0433")
-            set_objects(binding, "ConverterInstance", [self._new("c346a1bd")])
-            set_field(binding, "28c38074", [index_offset[source_end[0]] + source_end[1]])
+            set_objects(binding, "ConverterInstance", [self._operator(operator, len(sources))])
+            set_field(binding, "28c38074", [index_offset[end[0]] + end[1] for end in sources])
             set_field(binding, "cec4084b", [index_offset[target_end[0]] + target_end[1]])
             set_field(
                 binding, "ProfileID", str(uuid.uuid5(uuid.NAMESPACE_URL, f"anno-toolbox/ui/{salt}/binding/{k}"))
             )
-            for kind, i in (source_end, target_end):
+            for kind, i in (*sources, target_end):
                 node = holders[kind][i]
-                set_field(node, "UseCount", u32_of(node, "UseCount") + 1)
+                if kind != "const":  # a constant has no use count
+                    set_field(node, "UseCount", u32_of(node, "UseCount") + 1)
             binding_nodes.append(binding)
         set_objects(self.m_root, "WidgetInstances", self.m_instances)
         set_objects(self.m_root, "18b0dff0", self.m_properties)
         set_objects(self.m_root, "a4336119", binding_nodes)
         set_objects(self.m_root, "8fda299c", self.m_data_objects)
         set_objects(self.m_root, "PropertyContainers", self.m_containers)
-        set_objects(self.m_root, "8e4aa971", [])
+        set_objects(self.m_root, "8e4aa971", self.m_constants)
         set_objects(self.m_root, "7ff8905c", self.m_self_containers)
         return self.m_root

@@ -94,7 +94,7 @@ def build(proj: project.CProject, parts=None) -> project.SBuildResult:
     from annotoolbox.objbuild import projectpart as objects
     from annotoolbox.particleedit import projectpart as particles
     from annotoolbox.soundedit import projectpart as sound
-    from annotoolbox.uiedit import projectpart as ui
+    from annotoolbox.uiengine import projectpart as ui
 
     whole_file_apps = [carriedpart.PART, objects.PART, ui.UI_PART, sound.PART, particles.PART, maps.PART, islands.PART]
     return project.build(proj, parts or whole_file_apps, CSettings(), lambda _t: None)

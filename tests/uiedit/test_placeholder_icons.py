@@ -21,8 +21,9 @@ from PySide6.QtWidgets import QApplication
 
 from annotoolbox.assetedit import icons
 from annotoolbox.sources import icons2070
-from annotoolbox.uiedit import canvas, layout
-from annotoolbox.uiedit.pictures import CPictures
+from annotoolbox.uiedit import canvas
+from annotoolbox.uiengine import layout
+from annotoolbox.uiengine.pictures import CPictures
 
 
 def _png(colour) -> bytes:
@@ -80,6 +81,9 @@ def test_the_canvas_draws_the_icon_for_a_placeholder_picture():
     class FakeCanvas:
         def quad(self, it, pic):
             drawn.append(pic)
+
+        def effected(self, pic, fx, seconds=0.0):
+            return pic
 
         def text(self, it):
             drawn.append("tile")

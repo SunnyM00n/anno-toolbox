@@ -325,13 +325,24 @@ def attenuation(donors: SDonors, object_id: int) -> bnk.SHircObject:
 
 
 def mixer(
-    donors: SDonors, object_id: int, attenuation_id: int, children: list[int], limit: SLimit | None = None
+    donors: SDonors,
+    object_id: int,
+    attenuation_id: int,
+    children: list[int],
+    limit: SLimit | None = None,
+    bus: int = 0,
+    volume_db: float = 0.0,
 ) -> bnk.SHircObject:
-    """An Actor-Mixer over ``children``, cloned from the donor's 3D mixer."""
+    """An Actor-Mixer over ``children``, cloned from the donor's 3D mixer; ``bus`` replaces its output bus (0 keeps
+    the donor's), ``volume_db`` is its volume."""
     node_base = CNodeBase(**vars(donors.mixer))
     node_base.m_props = dict(node_base.m_props)
     node_base.m_parent = 0
     node_base.set_uint(PROP_ATTENUATION, attenuation_id)
+    if bus:
+        node_base.m_bus = bus
+    if volume_db:
+        node_base.set_float(PROP_VOLUME, volume_db)
     if limit is not None:
         set_limit(node_base, limit)
     payload = (

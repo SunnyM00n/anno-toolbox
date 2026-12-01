@@ -464,6 +464,54 @@ def _river_end(points, widths, water, head: int, ground, falls, by_sea):
     return points, widths, water
 
 
+def foot_on_course(x: float, z: float, course) -> tuple[float, float, int, float] | None:
+    """The nearest point of a river's ``course`` (points (x, z, ...)) to (x, z) inside its stretch, not at its first or
+    last point (a branch point lies beside a river, not at its ends): (foot x, foot z, the course's segment, distance
+    along it from the segment's start in 0..1); None when the course has no interior foot."""
+    best = None
+    for i, ((start_x, start_z, *_), (end_x, end_z, *_)) in enumerate(zip(course, course[1:], strict=False)):
+        delta_x, delta_z = end_x - start_x, end_z - start_z
+        along = ((x - start_x) * delta_x + (z - start_z) * delta_z) / (delta_x * delta_x + delta_z * delta_z or 1e-9)
+        along = max(0.0, min(1.0, along))
+        distance = math.hypot(x - start_x - along * delta_x, z - start_z - along * delta_z)
+        if best is None or distance < best[0]:
+            best = (distance, start_x + along * delta_x, start_z + along * delta_z, i, along)
+    if best is None or (best[3] == 0 and best[4] == 0.0) or (best[3] == len(course) - 2 and best[4] == 1.0):
+        return None
+    return best[1], best[2], best[3], best[4]
+
+
+def branch_start(points, course, course_water=None):
+    """A river that starts beside another (a fork: the branch leaves the river at a shallow angle) with its first point
+    moved onto that river's course, as vanilla's branches meet the river they leave (their end lies on it). The
+    ribbons then overlap by the branch's own width, not by an offset cross-section that cuts the bank of the one
+    into the water of the other (island-rivers "Branch points"). Returns (points, level): the points with the new
+    first one (the water level kept) and the course's water level at the foot, None when the start is not within
+    ``RIVER_JOIN`` of the course's stretch or ``course_water`` is None."""
+    x, z, water = points[0]
+    foot = foot_on_course(x, z, course)
+    if foot is None or math.hypot(foot[0] - x, foot[1] - z) > RIVER_JOIN:
+        return points, None
+    level = None
+    if course_water is not None:
+        _, _, i, along = foot
+        level = course_water[i] + (course_water[i + 1] - course_water[i]) * along
+    return [(foot[0], foot[1], water), *points[1:]], level
+
+
+def fork_start(points, water, courses, done: dict[int, list[float]], skip: tuple):
+    """A river's ``points`` and ``water`` started on the first of ``courses`` (pairs of points and widths, by number;
+    not those in ``skip``: itself and the river it ends in) that it forks from (``branch_start``), its water held
+    at most at that river's level there (``done``: the water of the courses finished)."""
+    for other, (course, _widths) in enumerate(courses):
+        if other in skip:
+            continue
+        moved, level = branch_start(points, course, done.get(other))
+        if moved is not points:
+            return moved, water if level is None else [min(value, level) for value in water]
+    return points, water
+
+
 CUT_STEP = 0.1  # tiles: how finely a pool's start is moved out of the ribbon above it
 CUT_MAX = 0.5  # of a river's length, at most, is cut from its start (a pool wholly under the river above stays)
 
@@ -584,6 +632,11 @@ class CRiverCourseMixin:
         def lake_end(point):
             return None if stays(point) else lake_at(point)
 
+        def near_fall(point):
+            return any(
+                math.hypot(point[0] - fall_x, point[1] - fall_z) <= RIVER_FALL_REACH for fall_x, fall_z in self.falls
+            )
+
         oriented, in_lake = [], []
         for points, widths in pieces:
             points, widths = _orient(points, widths, ground, lake_end, fall_ends)
@@ -624,6 +677,8 @@ class CRiverCourseMixin:
                     water[-1] - joined_levels[junction] < RIVER_SIDE_DROP
                 ):  # its own water, ending at most at the junction
                     water[-1] = min(water[-1], joined_levels[junction])
+            if not in_lake[k][0] and not stays(points[0]) and not near_fall(points[0]):
+                points, water = fork_start(points, water, oriented, done, (k, j))
             points, widths, water = _river_end(points, widths, water, in_lake[k][0], ground, self.falls, by_sea)
             if len(points) < 2:  # a river whose fall hangs at its very first point is no course (n_l17, n_l34)
                 left_out.append(f"({oriented[k][0][0][0]:.0f}, {oriented[k][0][0][1]:.0f}) ends at its fall")

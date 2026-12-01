@@ -16,7 +16,7 @@ from annotoolbox.formats import phoenix, phoenixedit, phoenixread
 from annotoolbox.sources import gametree
 from annotoolbox.suite import buildout
 from annotoolbox.suite.project import CProject
-from annotoolbox.uiedit import (
+from annotoolbox.uiengine import (
     animations,
     bindings,
     elements,
@@ -326,7 +326,7 @@ def test_another_game_asks_about_unkept_edits_and_shows_nothing_of_the_game_befo
 def test_a_file_that_cannot_be_kept_is_said_and_keeps_the_window_open(window, monkeypatch):
     from PySide6.QtWidgets import QInputDialog, QMessageBox
 
-    from annotoolbox.uiedit import projectpart
+    from annotoolbox.uiengine import projectpart
 
     def refuse(*_a):
         raise OSError("the disk is full")
@@ -347,7 +347,7 @@ def test_a_file_that_cannot_be_kept_is_said_and_keeps_the_window_open(window, mo
 def test_keeping_every_file_on_leaving_leaves_the_shown_file_shown(window, monkeypatch):
     from PySide6.QtWidgets import QMessageBox
 
-    from annotoolbox.uiedit import projectpart
+    from annotoolbox.uiengine import projectpart
 
     window.open_file("testscene")
     window.doc.add_property("Extra", 3, fields.FLOAT, 0.0)
@@ -404,8 +404,8 @@ def test_a_number_its_field_does_not_hold_is_said_and_leaves_the_file(window, mo
 def test_a_sample_or_name_file_that_does_not_read_is_said_and_not_written_over(window, ui_tree, tmp_path, monkeypatch):
     from PySide6.QtWidgets import QMessageBox
 
-    from annotoolbox.uiedit import projectpart
     from annotoolbox.uiedit.uiwindow import _CGame
+    from annotoolbox.uiengine import projectpart
 
     samples, names = (projectpart.sidecar(window.project(), "anno117", n) for n in ("samples", "names"))
     samples.parent.mkdir(parents=True, exist_ok=True)
@@ -438,7 +438,7 @@ def test_a_folder_of_loose_files_is_read_off_the_windows_thread(window, tmp_path
 
 
 def test_the_states_that_show_a_widget_file_come_through_the_files_that_place_it():
-    from annotoolbox.uiedit.uifiles import CUiFiles, SEntry
+    from annotoolbox.uiengine.uifiles import CUiFiles, SEntry
 
     files = object.__new__(CUiFiles)  # no tree: only the index and the users matter
     scene = "data/ui/studio/generated/maintitlescene"
@@ -449,3 +449,23 @@ def test_the_states_that_show_a_widget_file_come_through_the_files_that_place_it
     files.m_users = {"leaf": [("mid", "a")], "mid": [("maintitlescene", "b"), ("mid", "loop")]}
     assert files.scene_states(["data/ui/studio/generated/LEAF"]) == ["MainTitle"]
     assert files.scene_states(["data/ui/studio/generated/unknown"]) == []
+
+
+def test_the_window_places_in_a_window_shape_and_checks_the_open_file(window, monkeypatch):
+    """View > Window shape reaches the layout (its ratio and height) and is kept; the Layout checks dock checks the
+    shown frame and outlines a picked finding in the preview."""
+    from annotoolbox.uiedit import checkdock, previewmenus
+    from annotoolbox.uiengine import windowshapes
+    from annotoolbox.uiengine.framecheck import SFrameFinding
+
+    window.open_file("testscene")
+    previewmenus.set_shape(window, windowshapes.find("2560x1440"))
+    assert (window.m_ctx.m_window_aspect, window.m_ctx.m_window_height_px) == (2560 / 1440, 1440.0)
+    assert previewmenus.kept_shape(window).name == "2560x1440"
+    found = SFrameFinding("overlap", "two tiles", ("overlap",), ((0.0, 0.0, 10.0, 10.0),))
+    monkeypatch.setattr(checkdock, "run_checks", lambda *_args: [found])
+    window.layout_checks.run()  # the window runs its background work at once here (``m_sync_layout``)
+    checks = window.layout_checks
+    assert checks.m_list.topLevelItemCount() == 1 and checks.m_picture is not None
+    checks.m_list.setCurrentItem(checks.m_list.topLevelItem(0))
+    assert window.preview.m_overlay == [((0.0, 0.0, 10.0, 10.0), checkdock.PICKED)]

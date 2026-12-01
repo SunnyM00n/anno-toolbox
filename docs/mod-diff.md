@@ -59,6 +59,8 @@ A **target** is the thing a change belongs to: `(file, key)`.
 - A file that is no patch (a model, a texture, a `.lua`, a sound bank) is a **file change**.
   It is either new or replaces the game's file, and it lists the mods that carry it.
   A replacement with the same bytes is reported as such: it does nothing.
+  A packed mod's archives and descriptor are no file changes: its archived members are, each with the archive it is
+  in as context. Two packed mods differ by their members, not by the archive files.
 
 Three things are left out:
 

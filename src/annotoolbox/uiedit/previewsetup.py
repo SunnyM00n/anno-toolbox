@@ -8,8 +8,8 @@ from __future__ import annotations
 from PySide6.QtWidgets import QFormLayout, QHBoxLayout, QLineEdit, QPushButton, QSpinBox, QVBoxLayout
 
 from ..infra.i18n import tr
-from . import previewdefaults as pd
-from .previewcatalogue import SOption
+from ..uiengine import previewdefaults as pd
+from ..uiengine.previewcatalogue import SOption
 from .previewwidgets import CIconCombo, CSection, humanise
 
 PROVINCES = {pd.LATIUM: "Latium", pd.ALBION: "Albion", pd.AEGYPTUS: "Aegyptus"}  # the names when the data has none

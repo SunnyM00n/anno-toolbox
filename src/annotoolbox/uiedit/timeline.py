@@ -28,9 +28,9 @@ from PySide6.QtWidgets import (
 )
 
 from ..infra.i18n import tr
-from . import animations, fields
+from ..uiengine import animations, fields
+from ..uiengine.tweens import TARGETS
 from .panels import TYPE_CODES, parse, show, whole
-from .tweens import TARGETS
 
 LABEL_W, ROW_H, KEY_R = 170.0, 20.0, 5.0
 VALUE_CODES = {"e613cfd0": fields.FLOAT, "e86c4065": fields.VEC2, "7563a113": fields.VEC3, "10ae0bd3": fields.VEC4,

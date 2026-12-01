@@ -19,7 +19,7 @@ from tests.uiedit.uieditfakes import UIEDIT_VERSIONS as VERSIONS
 
 from annotoolbox.formats import leb128, phoenix, phoenixedit, phoenixread, phoenixwrite
 from annotoolbox.sources import gametree
-from annotoolbox.uiedit import (
+from annotoolbox.uiengine import (
     bindings,
     elements,
     fields,

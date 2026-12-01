@@ -180,9 +180,9 @@ class CIsland:
     # which sides (west, north, east, south) of the island's grid meet another island's grid at a seam: the window
     # lies flush to that side, whose ground is not laid to the floor (islands.islandvariant)
     m_seam: tuple[bool, bool, bool, bool] = (False, False, False, False)
-    # the sides whose neighbour's grid would overlap this one's: the window lies flush to the side, which stays laid to
-    # the floor as any grid edge (islands.islandvariant)
-    m_flush: tuple[bool, bool, bool, bool] = (False, False, False, False)
+    # the island's own 8-tile cells (cell x, cell z) it draws where a fixed map's plan fixed them (islands.islandcells);
+    # None: the converter's rule on its terrain
+    m_cells: tuple[tuple[int, int], ...] | None = None
     # what a crop or a merge made of the island (islands.islandframe, islandvariant): its window in the file's own
     # tiles, the file's size and the islands merged in; None for an island as the file has it
     m_frame: dict | None = None

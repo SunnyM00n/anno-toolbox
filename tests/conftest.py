@@ -15,8 +15,8 @@ from tests.models.modelfakes import BAKERY_CFG, TREE_CFG
 from annotoolbox.models import textures
 from annotoolbox.sources import gametree
 from annotoolbox.sources.overlay import CSourceTree
-from annotoolbox.uiedit import layout as layout_uiedit
-from annotoolbox.uiedit import uifiles
+from annotoolbox.uiengine import layout as layout_uiedit
+from annotoolbox.uiengine import uifiles
 
 from tests.models.feedbackfakes import BUILDING_CFG, DUMMIES, PLAY, UNIT_CFG, WALK, fc2070, item
 from tests.uiedit.uieditfakes import (

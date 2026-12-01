@@ -16,15 +16,8 @@ from tests.uiedit.uieditfakes import image_node, root_node, scene_instance, scen
 from tests.uiedit.uieditfakes import ui_file_bytes as _write
 
 from annotoolbox.formats import phoenixedit
-from annotoolbox.uiedit import (
-    gamedata,
-    gameplans,
-    listlayout,
-    operators,
-    placeholders,
-    scope,
-)
-from annotoolbox.uiedit.viewmodels import SClassDef, SFieldDef
+from annotoolbox.uiengine import gamedata, gameplans, listlayout, operators, placeholders, scope
+from annotoolbox.uiengine.viewmodels import SClassDef, SFieldDef
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 HANDS, READS = (str(uuid.uuid5(uuid.NAMESPACE_URL, n)) for n in ("runtime-hands", "runtime-reads"))
@@ -51,7 +44,7 @@ def test_a_tab_play_mode_selected_takes_the_selection_flag():
     chosen = {"scene:list/30000001": 3}.get
     assert placeholders.selection_for("IsSeleted", under.format(0x90000003), index_of=chosen) is True
     assert placeholders.selection_for("IsSeleted", under.format(0x90000000), index_of=chosen) is False
-    from annotoolbox.uiedit import memo, playstate
+    from annotoolbox.uiengine import memo, playstate
 
     choices = playstate.SChoices({"scene.#0000abcd.SelectedTabID": 3})  # the object holding the list, then its field
     ctx = SimpleNamespace(m_play_choices=choices, m_memo=memo.CMemo(), m_game_data=None)
@@ -69,7 +62,7 @@ def test_the_first_of_side_by_side_child_objects_comes_from_the_data_classes():
 
 
 def test_the_options_page_follows_the_tab_play_mode_selected(monkeypatch):
-    from annotoolbox.uiedit import gameplans
+    from annotoolbox.uiengine import gameplans
 
     monkeypatch.setattr(gameplans, "_options_pages", lambda game, ctx: [(1, ""), (2, ""), (3, "")])
     game = SimpleNamespace(m_scene="optionsscene", m_play=None)

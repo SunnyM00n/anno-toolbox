@@ -3,9 +3,10 @@
 import numpy as np
 import pytest
 from tests.fakes import FakeFiles
+from tests.formats.formatfakes import write_packed_mod
 
 from annotoolbox.islands.islandground import CGroundMixin
-from annotoolbox.islands.islandview import CIslandView
+from annotoolbox.islands.islandview import CFiles, CIslandView
 from annotoolbox.islands.materialorder import ranks
 
 SET = "data/base/graphics/material_sets/test.xml"
@@ -57,3 +58,14 @@ def test_the_editor_reads_the_ground_in_the_order_the_encoder_wrote_it(listed):
         assert np.abs(read[m] - weights[k]).max() < 0.1, m  # 5-bit opacities, stacked
     assert np.allclose(sum(read.values()), 1.0, atol=1e-5)
     assert (np.argmax([read[m] for m in mats], axis=0) == weights.argmax(axis=0)).mean() > 0.97
+
+
+def test_a_packed_mod_is_read_like_a_loose_one(tmp_path):
+    root = write_packed_mod(tmp_path / "mod", {"data/own/a.cfg": b"a"}, {"data/own/m/b.rdm": b"b"})
+    files = CFiles(FakeFiles({"data/own/m/b.rdm": b"game"}), root)
+    assert files.read("data/own/m/b.rdm") == b"b" and files.where("data/own/m/b.rdm") == "mod"
+    assert files.mod_paths(".rdm") == ["data/own/m/b.rdm"] and files.exists("data/own/m/b.rdm")
+    assert CFiles(FakeFiles(), root, exclude=("data/own/m/",)).mod_paths(".rdm") == []
+    (root / "data/own/archives/models-00.rda").write_bytes(b"not an archive")
+    files.refresh()
+    assert files.m_unreadable == ["data/own/archives"] and files.read("data/own/m/b.rdm") == b"game"

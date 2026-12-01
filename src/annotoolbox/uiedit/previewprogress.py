@@ -23,8 +23,8 @@ from PySide6.QtWidgets import (
 )
 
 from ..infra.i18n import N_, tr
-from . import previewdefaults as pd
-from .previewcatalogue import UNUSED, SOption
+from ..uiengine import previewdefaults as pd
+from ..uiengine.previewcatalogue import UNUSED, SOption
 from .previewwidgets import CIconCombo, CSection, icon_at
 
 DATA = Qt.ItemDataRole.UserRole

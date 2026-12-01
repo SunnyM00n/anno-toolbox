@@ -30,6 +30,17 @@ def neutral(raw: bytes) -> bytes:
     return raw[:header] + NEUTRAL_BLOCK * ((len(raw) - header) // 8)
 
 
+def clear_flags(rd3d) -> int:
+    """Empty every tint level's node flags in an island's render data, so the game reads no tint page (island-maps
+    "Variants", option 3); returns how many flags were set."""
+    flags = 0
+    for level in rd3d.path("Terrain/TintMapLevels/Levels").findall("#1"):
+        flag_map = level.find("Flags").find("map")
+        flags += sum(1 for flag in flag_map.data if flag)
+        flag_map.data = bytes(len(flag_map.data))
+    return flags
+
+
 def far_picture(island_rd3d) -> np.ndarray | None:
     """An island's far tint picture (rd3d ``TintMapLevels/BaseTextureData``: ``width`` blocks across, BC1) as stored
     bytes ``(h, w, 3)``, None without one."""

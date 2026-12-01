@@ -16,6 +16,7 @@ from pathlib import Path
 
 from ..assetedit.archiveimport import index_for
 from ..assetedit.assetgame import CGame
+from ..formats.packedmod import CPackedMod, CPackError, packed_folders
 from ..formats.rda import CRdaArchive, CRdaError
 from ..infra.i18n import tr
 from ..modloader.patchdoc import CPatchDoc
@@ -38,15 +39,29 @@ class SMember:
     source: str = ""  # the file on disk (a folder's), empty for an archive's member
 
 
+def _packed_members(folder: Path) -> dict[str, SMember]:
+    """The members of the archives a packed mod's descriptor lists; a damaged one is left out."""
+    out: dict[str, SMember] = {}
+    for packed in packed_folders(folder):
+        try:
+            view = CPackedMod(folder, packed)
+        except (CPackError, CRdaError, OSError):
+            continue
+        for key, _archive, size in view.members():
+            out.setdefault(key, SMember(key, size, lambda member=key, view=view: view.read(member)))
+    return out
+
+
 def members_of(path: Path, game: CGame | None = None) -> dict[str, SMember]:
     """The members of an archive file or of a folder, by path. ``game`` gives a 2205 patch its names (its index)."""
     path = Path(path)
     if path.is_dir():
-        return {
+        found = {
             member_key: SMember(member_key, file_path.stat().st_size, file_path.read_bytes, str(file_path))
             for file_path in sorted(path.rglob("*"))
             if file_path.is_file() and (member_key := normalize(file_path.relative_to(path)))
         }
+        return {**_packed_members(path), **found}  # a loose file wins over an archived one
     try:
         rda = CRdaArchive(path)
         index = index_for(game, path) if game is not None else None

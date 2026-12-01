@@ -128,6 +128,16 @@ def test_widget_file_bindings_round_trip():
     assert phoenixedit.get_entry(b2, "28c38074")["raw"][1] == len(pcs) + 1
 
 
+def test_a_data_object_is_kept_per_instance_guid():
+    # keyed by the GUID the data object names, not by the Python object (conventions 3: never id() as a key)
+    label = phoenixedit.new_object(SCHEMA, "41a404e5", guid=uuid.uuid4().bytes_le)
+    _, wf = _file_with(label)
+    first = wf.data_object(label)
+    assert wf.data_object(phoenixedit.clone_object(label, fresh=False)) == first
+    assert wf.data_object(None) != first and wf.data_object(phoenixedit.ITEM) != wf.data_object(None)
+    assert len(wf.m_data_objects) == 3
+
+
 def test_widget_file_refuses_a_property_twice():
     _, wf = _file_with(phoenixedit.new_object(SCHEMA, "c19f99dd", guid=uuid.uuid4().bytes_le))
     wf.add_property("A", "bool")

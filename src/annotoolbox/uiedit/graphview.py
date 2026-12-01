@@ -23,7 +23,7 @@ from PySide6.QtWidgets import (
 
 from ..infra.i18n import tr
 from ..suite import theme
-from . import bindings, operators
+from ..uiengine import bindings, operators
 
 BINDING = 0  # the data role of an operator's box: its binding
 COL_W, OP_W, GAP_X, ROW_H, GAP_Y = 300.0, 150.0, 70.0, 24.0, 14.0

@@ -11,7 +11,7 @@ from __future__ import annotations
 from PySide6.QtWidgets import QInputDialog, QWidget
 
 from ..infra.i18n import N_, tr
-from . import bindings, elements, fields, operators
+from ..uiengine import bindings, elements, fields, operators
 from .panels import TYPE_CODES
 
 TITLE = N_("ui.ui_editor")

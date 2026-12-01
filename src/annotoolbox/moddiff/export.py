@@ -169,6 +169,7 @@ def _files(files: list[SFileChange], full: bool) -> Iterator[str]:
             yield (
                 f"- `{file_change.path}`: {file_change.kind}, {file_change.size_bytes} bytes"
                 + (f" ({', '.join(file_change.mods)})" if file_change.mods else "")
+                + (f", in `{file_change.archive}`" if file_change.archive else "")
                 + "\n"
             )
     else:
@@ -210,7 +211,8 @@ def csv_iter(report: SReport) -> Iterator[list[str]]:
             "",
             "",
             ", ".join(file_change.mods),
-            f"{file_change.kind}; {file_change.size_bytes} bytes",
+            f"{file_change.kind}; {file_change.size_bytes} bytes"
+            + (f"; in {file_change.archive}" if file_change.archive else ""),
         ]
     for line in report.dropped:
         yield ["dropped", "", "", "", "", "", "", line]

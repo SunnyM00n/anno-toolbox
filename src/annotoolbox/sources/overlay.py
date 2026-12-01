@@ -14,6 +14,8 @@ import fnmatch
 import hashlib
 import re
 import threading
+import time
+import warnings
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -34,6 +36,9 @@ _ARCHIVE_RE = re.compile(
 )
 
 TEXTURE_EXTENSIONS = (".dds", ".png", ".jpg")
+HELD_TRIES = 6  # [I] opens of an extracted file another process holds (wait_readable): 1.5 s of waits in all
+HELD_WAIT_S = 0.1  # [I] the first wait; each further one is longer by as much
+_g_held_said = False  # a held file was said in this process (wait_readable)
 STUDIO_PATH = re.compile(
     r"^[a-z]:/(?:[^/]+/)*?(?=(data|shared)/)", re.IGNORECASE
 )  # a drive's path up to the game's folders
@@ -149,6 +154,31 @@ def files_directly_in(tree, folder: str, suffix: str) -> dict[str, str]:
         if "/" not in rel:
             out[rel[: -len(suffix)]] = path
     return dict(sorted(out.items()))
+
+
+def wait_readable(path: Path) -> Path:
+    """``path`` once it opens for reading. A scanner or a search indexer holds a file it saw written for a moment, and
+    Windows refuses every other process meanwhile (run-state "A held folder"): retried ``HELD_TRIES`` times with a
+    growing wait, and said once per process (``reset_held``)."""
+    global _g_held_said
+    for attempt in range(HELD_TRIES):
+        try:
+            with path.open("rb"):
+                return path
+        except PermissionError:
+            if attempt == HELD_TRIES - 1:
+                raise
+            if not _g_held_said:
+                _g_held_said = True
+                warnings.warn(f"{path} is held by another process; waiting for it", RuntimeWarning, stacklevel=2)
+            time.sleep(HELD_WAIT_S * (attempt + 1))
+    return path
+
+
+def reset_held() -> None:
+    """Say the next held file again (``wait_readable``)."""
+    global _g_held_said
+    _g_held_said = False
 
 
 def default_cache_dir(root: Path) -> Path:
@@ -318,15 +348,19 @@ class CSourceTree:
         dest = self.m_cache_dir / "files" / archive.cache_id / relative
         try:
             # an archive replaced after the extraction (a game update) leaves a stale file of the same size
-            if (
-                dest.is_file()
-                and dest.stat().st_size == entry.size
-                and dest.stat().st_mtime_ns >= archive.path.stat().st_mtime_ns
-            ):
-                return dest
+            is_kept = dest.stat().st_size == entry.size and dest.stat().st_mtime_ns >= archive.path.stat().st_mtime_ns
+            is_stale = not is_kept
         except OSError:
-            pass
-        return archive.rda.extract(stored, dest)
+            is_kept = is_stale = False
+        if is_kept:
+            return wait_readable(dest)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        data = archive.rda.read(stored)
+        if is_stale:
+            buildcache.write_atomic(dest, data, is_synchronous=False)
+        else:  # never over a copy another worker made meanwhile, which a third may be reading
+            buildcache.write_new(dest, data)
+        return wait_readable(dest)
 
     def locate(self, rel: str | Path) -> str | None:
         """Describe where the path comes from without extracting anything."""

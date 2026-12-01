@@ -1,7 +1,7 @@
-"""What the UI preview assumes of the player's game (``uiedit.previewdefaults``): the campaign's characters, the
+"""What the UI preview assumes of the player's game (``uiengine.previewdefaults``): the campaign's characters, the
 values the game gives the components it fills from the player's state, the lock a game object's asset shows, the
 pictures a run-time slot names, the store's write API, reset and persistence, and the choices read from the assets
-(``uiedit.previewcatalogue``) - all on synthetic data."""
+(``uiengine.previewcatalogue``) - all on synthetic data."""
 
 from __future__ import annotations
 
@@ -17,8 +17,8 @@ from tests.uiedit.uieditfakes import ui_file_bytes as _write
 
 from annotoolbox.formats import phoenix, phoenixedit
 from annotoolbox.sources import gametree
-from annotoolbox.uiedit import layout, previewcatalogue, previewdefaults, uifiles, viewmodels
-from annotoolbox.uiedit.pictures import CPictures
+from annotoolbox.uiengine import layout, previewcatalogue, previewdefaults, uifiles, viewmodels
+from annotoolbox.uiengine.pictures import CPictures
 
 PD = previewdefaults
 

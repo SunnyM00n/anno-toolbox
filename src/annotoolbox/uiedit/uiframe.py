@@ -7,7 +7,7 @@ widgets they name on it.
 from __future__ import annotations
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QActionGroup, QKeySequence
+from PySide6.QtGui import QKeySequence
 from PySide6.QtWidgets import (
     QDockWidget,
     QLineEdit,
@@ -22,7 +22,8 @@ from PySide6.QtWidgets import (
 from ..infra.i18n import N_, tr
 from ..sources import gametree
 from ..suite import centralmenu, features, widgets
-from . import gamedataview, livevalues, playmode, previewpanel, tweens, uifiles
+from ..uiengine import tweens, uifiles
+from . import checkdock, gamedataview, livevalues, playmode, previewmenus, previewpanel
 from .graphview import CBindingGraph
 from .panels import CPalettePanel, CPropertyPanel, CSamplePanel, CStatesPanel, CViewModelPanel
 from .preview import CPreview
@@ -81,6 +82,7 @@ def build(window) -> None:
     window.compare_panel = window.compare.make_panel() if window.compare else None
     window.sequence = CSequenceEditor()
     previewpanel.install(window)  # what the preview assumes of the player's game
+    checkdock.install(window)  # the layout checks on the open file
     window.m_tween_list: list[tweens.STween] = []
     window.docks: dict[str, QDockWidget] = {}
     left, right, bottom = (Qt.DockWidgetArea.LeftDockWidgetArea, Qt.DockWidgetArea.RightDockWidgetArea,
@@ -91,6 +93,7 @@ def build(window) -> None:
                                ("Preview settings", previewpanel.TITLE, window.preview_panel, right),
                                ("Bindings", N_("ui.bindings"), window.graph, bottom), ("States and events", N_("ui.states_events"), window.states, bottom),
                                ("Sequence", N_("common.sequence"), window.sequence, None), ("Checks", N_("common.checks"), window.checks, None),
+                               ("Layout checks", checkdock.TITLE, window.layout_checks, None),
                                *((("Comparison", window.compare.title, window.compare_panel, None),) if window.compare else ())):  # fmt: skip
         dock = QDockWidget(tr(name), window, objectName=f"ui{key.replace(' ', '')}")
         dock.setWidget(widget)
@@ -108,6 +111,7 @@ def build(window) -> None:
         window.docks["Bindings"], window.docks["Sequence"]
     )  # one tab each: a third leaves a stray bar
     window.tabifyDockWidget(window.docks["States and events"], window.docks["Checks"])
+    window.tabifyDockWidget(window.docks["Checks"], window.docks["Layout checks"])
     if "Comparison" in window.docks:
         window.tabifyDockWidget(window.docks["Checks"], window.docks["Comparison"])
     window.docks["States and events"].raise_()
@@ -223,13 +227,7 @@ def menus(window) -> None:
     window.live_action = window.compare.add_view_action(window, view, APP) if window.compare else None
     window.hidden_action = view.addAction(tr("ui.show_layers_hidden_editor_designer"), window._hidden_toggled)
     window.hidden_action.setCheckable(True)
-    shape = view.addMenu(tr("ui.window_shape"))  # the cancel and aspect modes show only on a window of another shape
-    shapes = QActionGroup(shape)
-    for label, aspect in ((tr("ui.window_shape_reference"), 0.0), ("21:9", 21 / 9), ("32:9", 32 / 9)):
-        act = shape.addAction(label, lambda a=aspect: window._window_shape(a))
-        act.setCheckable(True)
-        act.setChecked(aspect == 0.0)
-        shapes.addAction(act)
+    previewmenus.install(window, view)  # Drawing and Window shape
     play = tr("ui.play_effects_over_time_scroll")
     window.play_action = widgets.kept_switch(window, view, play, window._play_toggled, (APP, "play_effects"))
     window.preview.set_play_effects(window.play_action.isChecked())

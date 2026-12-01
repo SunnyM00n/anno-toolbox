@@ -18,6 +18,7 @@ from pathlib import Path
 import numpy as np
 
 from ..formats import a7mread, filedb
+from ..formats.packedmod import CPackedMod, CPackError, packed_folders
 from ..formats.rda import CRdaArchive, CRdaError
 from .islandchecks import CIslandChecks
 from .islandgrid import read_bits
@@ -60,6 +61,19 @@ class CFiles:
                         self._index_archive(Path(folder) / name)
                     else:
                         self._m_mod_index[prefix + name.lower()] = Path(folder) / name
+            self._index_packed()
+
+    def _index_packed(self) -> None:
+        """The archives a packed mod's descriptor lists, their members found by game path after the loose files."""
+        for folder in packed_folders(self.m_mod_root):
+            try:
+                view = CPackedMod(self.m_mod_root, folder)
+            except (CPackError, CRdaError, OSError):
+                self.m_unreadable.append(folder)  # a damaged descriptor or archive: listed, not fatal
+                continue
+            for key, archive, _size in view.members():
+                if not key.startswith(self.m_exclude):
+                    self._m_archive_index.setdefault(key, (archive, key))
 
     def _index_archive(self, path: Path) -> None:
         """The members of a mod's archive; a later archive (by name) wins over an earlier one, as in the game's mounts."""

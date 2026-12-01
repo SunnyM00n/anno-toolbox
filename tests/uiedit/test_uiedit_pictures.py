@@ -1,4 +1,4 @@
-"""``uiedit/pictures``: a picture is decoded at the stored level its drawn size asks for, and kept per level. Synthetic
+"""``uiengine/pictures``: a picture is decoded at the stored level its drawn size asks for, and kept per level. Synthetic
 trees and a stand-in DDS reader only."""
 
 from __future__ import annotations
@@ -11,8 +11,8 @@ pytest.importorskip("numpy")
 
 import numpy as np
 
-from annotoolbox.uiedit import pictures
-from annotoolbox.uiedit.pictures import CPictures, size_level
+from annotoolbox.uiengine import pictures
+from annotoolbox.uiengine.pictures import CPictures, size_level
 
 
 class FakeGameTree:

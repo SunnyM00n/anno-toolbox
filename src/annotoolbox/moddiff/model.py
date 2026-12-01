@@ -71,6 +71,7 @@ class SFileChange:
     mods: list[str] = field(default_factory=list)
     digest: str = ""  # of the content, to compare two versions (empty: not read)
     source: str | tuple[str, str] = ""  # where the content can be read again (``filechanges.read_source``)
+    archive: str = ""  # the archive of a packed mod the member is in: context, never a change of its own
 
 
 @dataclass(frozen=True, slots=True)

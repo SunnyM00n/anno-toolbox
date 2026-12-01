@@ -9,6 +9,7 @@ a mod's build, ``set_icons`` changes the icons of some GUIDs in the file's own t
 from __future__ import annotations
 
 import re
+import tempfile
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from pathlib import Path
@@ -164,6 +165,29 @@ def export_icon(ctx, guid: int, what: str = "icon", name: int | None = None) -> 
     except (OSError, ValueError) as error:
         ctx.warn(f"{what} export failed for {guid}: {error}")
         return None
+
+
+def cut_icons(tree, guids, mod_root: Path, asset_folder: str, warn) -> dict[int, str]:
+    """``export_icon`` for a part without a conversion context: each of ``guids`` that has an icon cut into
+    ``mod_root`` as ``data/<asset_folder>/ui/icons/<guid>.png``; 2070 GUID -> its mod path. A failure is a warning."""
+    wanted = sorted(set(guids))
+    if not wanted:
+        return {}
+    out: dict[int, str] = {}
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True, prefix="a2070_icons_") as work:
+        try:
+            table = CIconTable(tree, Path(work))
+        except (OSError, ValueError, ET.ParseError) as error:
+            warn(f"icon table unavailable: {error}")
+            return {}
+        for guid in wanted:
+            rel = f"data/{asset_folder}/ui/icons/{guid}.png"
+            try:
+                if table.export(guid, mod_root / rel) is not None:
+                    out[guid] = rel
+            except (OSError, ValueError) as error:
+                warn(f"icon of {guid} not cut: {error}")
+    return out
 
 
 CRLF = bytes((13, 10))  # the shipped files' line ending

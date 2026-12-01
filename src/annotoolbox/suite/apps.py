@@ -441,7 +441,7 @@ def parts() -> list[project.SPart]:
     from ..particleedit import projectpart as particles
     from ..soundedit import projectpart as sound
     from ..textedit import projectpart as texts
-    from ..uiedit import projectpart as ui
+    from ..uiengine import projectpart as ui
     from ..viewer import projectpart as models
 
     return [

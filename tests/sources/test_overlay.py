@@ -5,6 +5,7 @@ from tests.formats.formatfakes import write_rda
 
 from annotoolbox.formats import rda
 from annotoolbox.formats.rda import FLAG_COMPRESSED, FLAG_CONTIGUOUS, FLAG_ENCRYPTED
+from annotoolbox.sources import overlay
 from annotoolbox.sources.overlay import CSourceTree, classify_archive, files_directly_in, normalize
 
 
@@ -233,6 +234,46 @@ def test_source_tree_reads_rda_archives(rda_root: Path, tmp_path: Path):
     t = tree.resolve_texture("data/graphics/m/maps/t_diff.png")
     assert t is not None and t.name == "t_diff_0.dds"
     assert tree.resolve("nope.txt") is None
+
+
+def test_a_held_extracted_file_is_waited_for_and_said_once(rda_root: Path, tmp_path: Path, monkeypatch):
+    tree = CSourceTree(rda_root, cache_dir=tmp_path / "cache")
+    real_open, refusals = Path.open, {"left": 2}
+
+    def held_open(self, *args, **kwargs):  # a scanner holds the freshly written file for two tries
+        if self.name == "m.cfg" and refusals["left"]:
+            refusals["left"] -= 1
+            raise PermissionError(13, "held by another process", str(self))
+        return real_open(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", held_open)
+    monkeypatch.setattr(overlay, "HELD_WAIT_S", 0.0)
+    overlay.reset_held()
+    with pytest.warns(RuntimeWarning, match="held by another process") as said:
+        path = tree.resolve("data/graphics/m/m.cfg")
+        refusals["left"] = 1
+        assert tree.resolve("data/graphics/m/m.cfg") == path  # the kept file, held once more: waited for, not said
+    assert len(said) == 1 and not refusals["left"] and path.read_bytes() == b"<m_Config/>"
+    refusals["left"] = overlay.HELD_TRIES  # held for good: the error after the last try
+    with pytest.raises(PermissionError):
+        tree.resolve("data/graphics/m/m.cfg")
+
+
+def test_an_extraction_never_replaces_a_copy_another_process_made(rda_root: Path, tmp_path: Path, monkeypatch):
+    tree = CSourceTree(rda_root, cache_dir=tmp_path / "cache")
+    dest = tmp_path / "cache" / "files" / "patch1" / "data" / "graphics" / "m" / "m.cfg"
+    archive = next(archive for archive in tree.m_archives if archive.name == "patch1")
+    real_read, theirs = archive.rda.read, {}
+
+    def racing_read(stored: str) -> bytes:  # another worker writes its copy while this one reads the archive
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(b"<m_Config/>")
+        theirs["file"] = dest.stat().st_ino
+        return real_read(stored)
+
+    monkeypatch.setattr(archive.rda, "read", racing_read)
+    assert tree.resolve("data/graphics/m/m.cfg") == dest
+    assert dest.stat().st_ino == theirs["file"] and [p.name for p in dest.parent.iterdir()] == ["m.cfg"]
 
 
 def test_source_tree_accepts_install_root(rda_root: Path, tmp_path: Path):

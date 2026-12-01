@@ -50,7 +50,7 @@ own guide.
 | Left, **Files** | the scenes by their name (a scene is named after the UI state that shows it), the widget files by the names their instances give them (or their GUID), the other kinds (images, text styles, components ...) when the filter finds them; a `*` marks a file the project holds |
 | Left, **Elements** | the open file's instances and groups (a group's instances under it); a container names the widget file it places; a hidden element is greyed |
 | Left, **Palette** | the Phoenix Widget Library the game ships (`data/ui/pwl/`): new images, labels, containers and videos, then the components, widget types, effects, enums and game objects by folder, each with its description; a double-click adds one |
-| Middle, **preview** | the file drawn at its reference size (1920 x 1080 for every scene); wheel zoom, middle drag (or Alt drag) pans, F fits |
+| Middle, **preview** | the file drawn at its reference size (1920 x 1080 for every scene) by the backend of View > Drawing, in the window of View > Window shape ([The preview](#the-preview)); wheel zoom, middle drag (or Alt drag) pans, F fits |
 | Right, **Properties** | the selected element's fields (every stored field by its name, or by its hash where the format has no name; absent fields greyed), its values of its widget file's properties, its components with their properties, its effects, and the built-in properties a binding can reach; a value is edited in place |
 | Right, **View models** | what the file can bind to (below) |
 | Right, **Sample values** | the values the preview read where the game would give one (below) |
@@ -58,6 +58,7 @@ own guide.
 | Bottom, **States and events** | the timeline of the file's animations (and of its tweens), the design view switch, the events and actions |
 | Bottom, **Sequence** | the sequence editor: the open animation's keys on a timeline, the file's tweens (below) |
 | Bottom, **Checks** | what the preview could not resolve: a widget file or picture the game does not have; how many values are placeholders |
+| Bottom, **Layout checks** | the layout checks on the open file: texts past their box, pictures past the frame, pieces over each other, with the preview's picture ([Layout checks](#layout-checks)) |
 
 ## The preview
 
@@ -155,6 +156,11 @@ The scene is already tone-mapped, and the hatch pictures are a stand-in.
 A text style's localized font is followed to its font file (`data/fonts/...`, the language's exception where one is
 set) and loaded.
 Where the chain cannot be read, the first font of the game stands in.
+A 117 font with glyph data is measured from that data, as the game measures it: each glyph's advance and the
+kerning of each pair (`ui/117/layout.md`, "The glyph data's measure against the probe").
+A label with `Html` on is measured without its tags, and a key cap or a picture inside its text counts at its own
+size: a key cap is the widget file its tag names, placed by the preview.
+Its text expressions show a line of the game's texts where they name one, and a placeholder otherwise.
 A label wraps at its text plane's width (a word wider than the plane breaks inside the word).
 It cuts by character or with an ellipsis as its overflow modes say, and keeps the whole lines that fit vertically (with
 an ellipsis in that mode).
@@ -165,6 +171,33 @@ Outlines are drawn under the glyphs and shadows below them.
 The label's size follows its sizing mode (the plane, the shown text, the larger or the smaller).
 A box of the text's size starts where the text is aligned to.
 All of this is the game's own behaviour (`ui/117/layout.md`, "Fonts, as the game measures them").
+
+**Drawing** (View > Drawing; the choice is kept).
+The preview is drawn by one of the UI engine's backends (`ui/phoenix-engine.md`, section
+3.2):
+
+- **Automatic** (the default): the GPU where the machine has one that holds the reference backend's picture, else
+  the reference.
+- **GPU**: the game's UI shader rule on an OpenGL context, into a floating-point target in linear light.
+- **Reference**: the same rule on the CPU in linear light and floating point, with no display and no GPU needed.
+- **Qt painter**: the quickest, in display colours.
+  It is how the preview drew before 2026-12-01.
+
+The GPU and the reference blend in linear light, lay the UI over the scene behind as the game's composite does and
+draw a text from its glyph curves where its font has glyph data.
+Both draw a picture of the preview's size off the window's thread, and Qt's painter draws in the meantime.
+The status bar names the backend that draws.
+The first use of the GPU draws a small test picture with both backends: where they differ by more than the tolerance
+(a driver that draws otherwise), the reference draws instead.
+A game without glyph data (1800, the History Editions) draws its texts from the font file through Qt in every backend.
+File > Save the preview as a picture saves it at the reference size as the chosen backend draws it.
+
+**Window shape** (View > Window shape; the choice is kept).
+The file is placed in a game window of that size: the reference (1920 x 1080), 16:9 at 1080, 1440 and 2160 pixels,
+21:9 (2560 x 1080, 3440 x 1440), 32:9 (5120 x 1440), 16:10 (1920 x 1200, 2560 x 1600) and 4:3 (1600 x 1200).
+The root stretches to the window's ratio, and the cancel modes that keep a widget's size divide by the window's height.
+So a 16:9 window larger than 1080 pixels changes those widgets too (`ui/117/layout.md`, "The
+space").
 
 **Fonts** (the same on every page of the app and in the Texts app).
 Every font is read from the install at run time and registered with Qt for the session (`suite/gamefonts.py`).
@@ -267,7 +300,16 @@ What differs from the game (open, `tool-suite.md` section 20):
   In the design view a plane of 0 (set at run time) takes the shown text's size.
   The box always starts at the label's origin.
   Justify is drawn left.
-  The font data files' own outlines are not read (the font files are the same faces).
+  The GPU and the reference draw a 117 text from its glyph curves, with the glyphs, kerning and ligatures it was
+  measured with; Qt's painter draws it with the font file's outlines and advances, so a line may stand up to a pixel
+  off its measured width there.
+  Bold and italic are drawn upright and regular from the glyph data.
+  Markup is drawn in the label's one look (no bold run, no colour), and a picture inside a text shows as the font's empty box.
+- **Drawing**: a picture whose `UVScale` reaches past its edge repeats, and a scale of 0 draws one row or column of
+  texels across the box.
+  I chose this; the game's address mode was not read.
+  The multiply blend over nothing shows nothing, by the shader's rule.
+  A picture far smaller on screen than its texture is sampled without mip levels.
 - **Effects**: the screen offset is not drawn.
   The background blur, world darken and island shading are drawn when View > Show the 3D scene behind the UI is on,
   over a stand-in scene or a picture (below; the rule and what differs: `ui/117/world-effects.md`).
@@ -283,6 +325,27 @@ What differs from the game (open, `tool-suite.md` section 20):
 - **Animations**: the numbering of a key's interpolator is inferred (0 holds, 1 linear, then the Widget Library's ease
   types from `Sine_In` on).
   Events on a track are not fired.
+
+## Layout checks
+
+The Layout checks dock (a tab beside Checks) runs the UI engine's layout checks on the open file as the preview placed
+it, in the window shape the View menu sets (`ui/phoenix-engine.md`, section 3.4):
+
+- **text**: a one-line text wider than its box (a wrapping or cutting label is not judged);
+- **outside**: a picture past a screen-sized frame by more than a glow;
+- **overlap**: two pieces of one screen over each other where neither holds the other (two placed widget files, a
+  placed file and a label, two labels, or a label and a picture), a picture judged where its pixels show.
+
+A text the preview made up ("Lorem ipsum") is not judged.
+Run the checks with the dock's button, or tick "After each change" to run them after every layout (kept in the
+settings).
+The checks run off the window's thread.
+The findings stand beside the preview's picture, with what each judged outlined in red.
+Picking a finding outlines its rectangles in yellow, on the dock's picture and in the preview.
+
+An extension of the Toolbox can add checks of its own; their findings follow these, under their own kind.
+
+Note: built on 2026-12-01.
 
 ## Bindings
 
@@ -392,8 +455,8 @@ Note: the typical state and its rules were added on 2026-11-17.
 Where a scene shows the player's game, the preview assumes Anno 117's campaign in its late game.
 The player is Marcia, with everything unlocked and researched, mouse and keyboard, every DLC of the install, and single
 player in Latium.
-The values are `uiedit/previewdefaults.py` (`Defaults`); what each setting can take is read from the game's assets
-(`uiedit/previewcatalogue.py`).
+The values are `uiengine/previewdefaults.py` (`Defaults`); what each setting can take is read from the game's assets
+(`uiengine/previewcatalogue.py`).
 **Live values and recordings win over all of them**, and so does a sample value set by hand.
 
 How a value reaches the preview:
@@ -506,7 +569,7 @@ A list shows as many entries as the data holds, up to what the list shows.
 ## The baseline: what the game showed in many sessions
 
 Without a running game, the preview makes a value up wherever a scene reads one at run time.
-The **baseline** (`uiedit/baseline.py`, the shipped file `uiedit/data/ui-baseline-117.json`, **View > Use the game's
+The **baseline** (`uiengine/baseline.py`, the shipped file `uiengine/data/ui-baseline-117.json`, **View > Use the game's
 typical values**, on by default, 117 only) replaces such a value by the one the game itself held most often.
 
 **Where it comes from.**
@@ -824,6 +887,12 @@ In Play mode the preview behaves as the game would, and nothing selects, moves o
   that way, as a gamepad does.
   Enter or Space presses.
   Left and Right move a focused slider and step a focused toggle.
+  Every key goes through the game's focus rules (`ui/117/input.md`, "Keyboard focus"): the
+  widget's `Focus` component or its type's focus properties, its focus group, and the highest `Priority` first.
+- **The D-pad**: View > Arrow keys as the D-pad in Play mode (off by default, the choice is kept) makes the arrow keys
+  the pad's D-pad.
+  A scene whose `FocusNavigationConfig` switches the D-pad off then ignores them, as the game does.
+  The editor reads no gamepad itself.
 
 **Choices the game keeps.**
 Some controls write their value back into the game's data through a two-way binding.
@@ -1035,8 +1104,10 @@ When the game opens a scene it appears in the mirror, and when the game closes i
 The editor's own window stays as it is: following never changes the file open in the editor.
 
 - **The scenes.**
-  Each scene is laid out by the preview's own code at the game window's shape (the size the game reports) and drawn
-  into a picture of its own, off the window's thread.
+  Each scene is laid out by the preview's own code at the game window's shape and height (the size the game reports)
+  and drawn into a picture of its own, off the window's thread.
+  The picture is drawn as the editor's preview draws (View > Drawing), with no scene behind it.
+  The mirror then lays the pictures over each other in display colour; the game composes its scenes in one target.
   The mirror puts the pictures over each other, the scene the game opened last on top.
   Only a scene whose values or file changed is laid out again.
 - **The list of open scenes** beside the picture names each scene with its layer (1 is the bottom) and its parent state.

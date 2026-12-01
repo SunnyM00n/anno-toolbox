@@ -12,8 +12,9 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtWidgets import QApplication
 
-from annotoolbox.uiedit import canvas, fields, panels, playinput
-from annotoolbox.uiedit.pictures import SPicture
+from annotoolbox.uiedit import canvas, panels
+from annotoolbox.uiengine import fields, playinput
+from annotoolbox.uiengine.pictures import SPicture
 
 
 def _field(name: str, code: int, value) -> fields.SField:
@@ -76,7 +77,7 @@ def test_effect_cache_does_not_mix_up_pictures_of_one_name():
 
 
 def test_a_project_preview_file_with_odd_values_opens_and_stopping_it_keeps_the_values(tmp_path):
-    from annotoolbox.uiedit import previewdefaults
+    from annotoolbox.uiengine import previewdefaults
 
     sidecar = tmp_path / "anno117-preview.json"
     sidecar.write_text('{"format": 1, "values": [1, 2]}', encoding="utf-8")
@@ -107,7 +108,7 @@ def test_the_graph_finds_the_binding_of_an_operator_box():
 
 
 def test_a_track_whose_keys_are_stored_out_of_time_order_still_reads_in_time_order():
-    from annotoolbox.uiedit import animations
+    from annotoolbox.uiengine import animations
 
     track = animations.STrack(0, "e613cfd0", [animations.SKey(1.0, 10.0), animations.SKey(0.0, 0.0)])
     assert track.value_at(0.5) == 5.0
@@ -116,7 +117,7 @@ def test_a_track_whose_keys_are_stored_out_of_time_order_still_reads_in_time_ord
 
 
 def test_a_radial_wheel_of_no_items_places_none():
-    from annotoolbox.uiedit import listlayout
+    from annotoolbox.uiengine import listlayout
 
     assert listlayout.sectors("radial-wheel", {}, 0) == []
     assert listlayout.offsets("radial-wheel", {}, 0, (10.0, 10.0)) == []
@@ -126,7 +127,7 @@ def test_an_empty_dlc_entry_of_the_catalogue_is_skipped():
     import xml.etree.ElementTree as ET
     from types import SimpleNamespace
 
-    from annotoolbox.uiedit import previewcatalogue
+    from annotoolbox.uiengine import previewcatalogue
 
     controller = ET.fromstring("<Asset><DLC/><DLC>5</DLC></Asset>")
     index = SimpleNamespace(m_by_guid={previewcatalogue.DLC_CONTROLLER: object()}, element=lambda guid: controller)
@@ -157,7 +158,7 @@ def test_keeping_all_files_leaves_the_shown_file_shown(monkeypatch):
 def test_a_slider_whose_maximum_is_zero_keeps_it(monkeypatch):
     from types import SimpleNamespace
 
-    from annotoolbox.uiedit import playstate
+    from annotoolbox.uiengine import playstate
 
     scope = SimpleNamespace(m_graph=SimpleNamespace(bindings=[]))
     values = {(playinput.S_MIN,): -1.0, (playinput.S_MAX,): 0}

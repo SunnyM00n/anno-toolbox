@@ -244,3 +244,26 @@ def identity(guid: int, name: str, icon: str | None = None) -> dict[str, Value]:
         "Text/OasisId": str(guid),
         "Locked/DefaultLockedState": "0",
     }
+
+
+STILL_SPEED = "0.01"  # a still unit holds its place (the library moves a funnel); 117 wants a speed above nothing
+
+
+def still_unit_values(guid: int, name: str, model: str, own: dict) -> dict[str, Value]:
+    """A ``NavalUnit`` layer for ``ground_up`` that holds its place, carries nothing and costs nothing: a special
+    action's still object, a wreck half, an Ark's look unit; ``own`` goes over it."""
+    variations = ET.Element("Variations")
+    ET.SubElement(ET.SubElement(variations, "Item"), "Filename").text = model
+    return {
+        **identity(guid, name),
+        "Unit/UnitUniqueType": None,
+        "Object/Variations": variations,
+        "Mesh/MeshPlacement": "OnWater",
+        "Movement/BaseSpeed": STILL_SPEED,
+        "ItemContainer/SlotCount": "0",
+        "Cost/Costs": None,
+        "Maintenance/Maintenances": None,
+        "Health/SelfHealPerHealTick": None,
+        "SoundEmitterCommandBarks": None,
+        **own,
+    }

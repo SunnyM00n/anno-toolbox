@@ -519,6 +519,22 @@ def bones_of(data: bytes) -> int:
     return max((mesh.bones_per_vertex for mesh in meshes), default=0)
 
 
+def mesh_names(data: bytes) -> frozenset[str]:
+    """The names of a file's meshes, which an animation entry may be named for; empty when unreadable."""
+    try:
+        return frozenset(mesh.name for mesh in read_rdm(data).meshes)
+    except CRdmReadError:
+        return frozenset()
+
+
+def triangle_count(data: bytes) -> int:
+    """The triangles of all meshes of a file; 0 when it cannot be read."""
+    try:
+        return sum(len(mesh.indices) // 3 for mesh in read_rdm(data).meshes)
+    except CRdmReadError:
+        return 0
+
+
 def animation_count(data: bytes) -> int:
     """How many entries (models moved) an animation file has; 1 when it cannot be read."""
     try:

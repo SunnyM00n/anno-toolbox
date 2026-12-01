@@ -36,7 +36,7 @@ from tests.uiedit.uieditfakes import ui_file_bytes as _write
 
 from annotoolbox.formats import phoenixedit
 from annotoolbox.sources import gametree
-from annotoolbox.uiedit import gamedata, layout, listlayout, playinput, playstate, scope, uifiles, viewmodels
+from annotoolbox.uiengine import gamedata, layout, listlayout, playinput, playstate, scope, uifiles, viewmodels
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 SCENE, TARGET = "playscene", "targetscene"

@@ -19,9 +19,10 @@ LIVE = "ExtractedFireFiles\\pngs\\rtt_PortraitHome.png"
 def qt():
     pytest.importorskip("PySide6")
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-    from PySide6.QtGui import QGuiApplication
+    from PySide6.QtWidgets import QApplication
 
-    app = QGuiApplication.instance() or QGuiApplication([])
+    # a widgets application: a later test in the same worker builds widgets on whatever instance stands
+    app = QApplication.instance() or QApplication([])
     from annotoolbox.flashui import uirender
 
     return uirender, app

@@ -14,7 +14,7 @@ from tests.uiedit.uieditfakes import ui_file_bytes as _write
 
 from annotoolbox.formats import phoenixedit, phoenixread
 from annotoolbox.sources import gametree
-from annotoolbox.uiedit import animations, elements, fields, layout, library, tweens, uidoc, uifiles
+from annotoolbox.uiengine import animations, elements, fields, layout, library, tweens, uidoc, uifiles
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 ANIMATED = str(uuid.uuid5(uuid.NAMESPACE_URL, "animated"))

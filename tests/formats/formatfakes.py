@@ -1,14 +1,17 @@
-"""Builders of binary and text files of the file formats: Wwise banks, CSL scripts, Granny files, RDA archives and
-baked particles."""
+"""Builders of binary and text files of the file formats: Wwise banks, CSL scripts, Granny files, RDA archives,
+baked particles and Setup Factory installers."""
 
 from __future__ import annotations
 
+import json
+import lzma
 import math
 import struct
 import zlib
+from dataclasses import dataclass
 from pathlib import Path
 
-from annotoolbox.formats import bnk, bnkgraph, bnksfx, grannyoodle, rda
+from annotoolbox.formats import bnk, bnkgraph, bnksfx, grannyoodle, rda, setupfactory
 from annotoolbox.formats import grannyread as gr
 from annotoolbox.formats import grannywrite as gw
 from annotoolbox.formats.rda import FLAG_COMPRESSED, FLAG_CONTIGUOUS, FLAG_ENCRYPTED, V2_0
@@ -540,7 +543,88 @@ def baked_particle(start=0, ticks=4, material=0, x0=-1.0, x1=1.0, color=(1.0, 0.
     )
 
 
+def write_packed_mod(root: Path, loose: dict[str, bytes], packed: dict[str, bytes], folder: str = "data/own/archives"):
+    """A packed mod: ``loose`` files at their paths, ``packed`` ones in one archive listed by a descriptor."""
+    for path, data in loose.items():
+        (root / path).parent.mkdir(parents=True, exist_ok=True)
+        (root / path).write_bytes(data)
+    (root / folder).mkdir(parents=True, exist_ok=True)
+    (root / folder / "models-00.rda").write_bytes(rda.write_v22(packed))
+    doc = {"format": 1, "archives": [{"path": f"{folder}/models-00.rda"}]}
+    (root / folder / "archives.json").write_text(json.dumps(doc), encoding="utf-8", newline="\n")
+    return root
+
+
 def rdp_file(particles=None, materials=1, frames=8, looped=False):
     return quantise(
         particles or [baked_particle()], [SRdpMaterial(order=i) for i in range(materials)], "tex\\a.psd", frames, looped
     )
+
+
+@dataclass(frozen=True)
+class SFakeInstallFile:
+    """One file a fake Setup Factory installer installs: its folder (with ``%AppFolder%``), name, bytes and packages."""
+
+    destination: str
+    name: str
+    data: bytes
+    packages: tuple[str, ...] = ()
+    is_compressed: bool = True
+    source_path: str = ""
+    is_wide: bool = False  # the source path as a UTF-16 string
+
+
+def _cstring(text: str, is_wide: bool = False) -> bytes:
+    """An MFC ``CString`` as Setup Factory serialises it (a byte, 0xFF + a word, 0xFF 0xFFFE for UTF-16)."""
+    raw = text.encode("utf-16-le") if is_wide else text.encode("cp1252")
+    length = len(text) if is_wide else len(raw)
+    head = b"\xff\xfe\xff" if is_wide else b""
+    head += bytes([length]) if length < 0xFF else b"\xff" + struct.pack("<H", length)
+    return head + raw
+
+
+def _setup_entry(file: SFakeInstallFile, packed: bytes, version: tuple[int, int]) -> bytes:
+    """One ``CSetupFileData`` entry in the field order of docs/formats/setup-factory.md "File list"."""
+    out = _cstring(file.source_path or f"C:\\mod\\{file.name}", file.is_wide)
+    out += _cstring(file.name) + _cstring("C:\\mod") + _cstring("dds") + _cstring("Archive") + _cstring("")
+    out += bytes(2) + struct.pack("<q", len(file.data)) + bytes(1 + 4 + 8 + 16 + 8 + 25) + _cstring(file.destination)
+    out += bytes(11 if version >= (9, 3) else 10) + _cstring("") * 5 + bytes(1) + _cstring("") + bytes(8)
+    out += _cstring("") + bytes(3) + bytes([int(file.is_compressed)]) + bytes(12) + struct.pack("<H", 1) + bytes(2)
+    out += struct.pack("<H", 0) if version >= (10, 0) else b""
+    out += _cstring("") + bytes(2) + _cstring("All") + _cstring("None") + struct.pack("<H", len(file.packages))
+    out += b"".join(_cstring(package) for package in file.packages) + _cstring("")
+    return out + struct.pack("<qI", len(packed), zlib.crc32(file.data)) + bytes(8)
+
+
+def _windows_stub(manifest: bytes) -> bytes:
+    """The smallest PE image the reader accepts: the MZ header and one section holding ``manifest``."""
+    head = bytearray(0x200)
+    head[:2] = b"MZ"
+    struct.pack_into("<I", head, 0x3C, 0x40)
+    head[0x40:0x44] = b"PE\0\0"
+    struct.pack_into("<HH12xH", head, 0x44, 0x14C, 1, 0)
+    struct.pack_into("<8sIIII", head, 0x40 + 24, b".data", len(manifest), 0x1000, len(manifest), 0x200)
+    return bytes(head) + manifest
+
+
+def setup_factory_installer(
+    files: list[SFakeInstallFile], version: tuple[int, int] = (9, 1), lua_size_bytes: int = 0
+) -> bytes:
+    """A Setup Factory 8/9 installer as docs/formats/setup-factory.md lays it out: the program, the signature, the
+    setup's own files (``irsetup.dat`` LZMA-packed) and the payload; ``lua_size_bytes`` > 1000 adds the script engine."""
+    manifest = f'<assemblyIdentity version="{version[0]}.{version[1]}.0.0" name="setup.exe"/>'
+    manifest += f"<description>Setup Factory {version[0]} Run-time</description>"
+    out = bytearray(_windows_stub(manifest.encode("ascii")))
+    out += setupfactory.SIGNATURE + bytes(10) + struct.pack("<q", 3) + b"exe"
+    if lua_size_bytes:
+        out += struct.pack("<q", lua_size_bytes) + bytes(lua_size_bytes)
+    payload = [
+        lzma.compress(file.data, format=lzma.FORMAT_ALONE) if file.is_compressed else file.data for file in files
+    ]
+    script = bytes(16) + struct.pack("<H", len(files)) + b"\xff\xff\x01\x00" + struct.pack("<H", 14)
+    script += setupfactory.FILE_CLASS + b"\x01" + bytes(4)
+    script += b"".join(_setup_entry(file, packed, version) for file, packed in zip(files, payload, strict=True))
+    packed_script = lzma.compress(script, format=lzma.FORMAT_ALONE)
+    out += struct.pack("<I", 1) + setupfactory.SCRIPT_NAME.encode("ascii").ljust(setupfactory.NAME_FIELD_BYTES, b"\0")
+    out += struct.pack("<qI", len(packed_script), zlib.crc32(script)) + bytes(4) + packed_script
+    return bytes(out + b"".join(payload))

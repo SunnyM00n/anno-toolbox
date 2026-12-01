@@ -1,4 +1,4 @@
-"""The UI preview's kept results (uiedit.memo, the shared per-file data): a file placed again is not evaluated again,
+"""The UI preview's kept results (uiengine.memo, the shared per-file data): a file placed again is not evaluated again,
 an edit drops only what read the edited file, and the window lays out off its thread with edits waiting for it."""
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ from tests.uiedit.uieditfakes import UIEDIT_VERSIONS as VERSIONS
 
 from annotoolbox.formats import phoenix, phoenixedit
 from annotoolbox.sources import gametree
-from annotoolbox.uiedit import elements, fields, layout, listlayout, memo, scope, uidoc, uifiles, viewmodels
+from annotoolbox.uiengine import elements, fields, layout, listlayout, memo, scope, uidoc, uifiles, viewmodels
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 

@@ -24,8 +24,8 @@ from PySide6.QtWidgets import (
 )
 
 from ..infra.i18n import tr
-from . import previewdefaults
-from .previewcatalogue import SCatalogue, SOption
+from ..uiengine import previewdefaults
+from ..uiengine.previewcatalogue import SCatalogue, SOption
 
 CELL = 56  # a picture's side in the grids
 PICTURE = 64  # the side the pictures are decoded at

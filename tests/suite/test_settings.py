@@ -84,7 +84,7 @@ def test_the_settings_are_saved_whole_or_not_at_all(tmp_path, monkeypatch):
 
 def test_the_projects_and_the_ui_editors_files_are_saved_whole_or_not_at_all(tmp_path, monkeypatch):
     from annotoolbox.suite.project import CProject
-    from annotoolbox.uiedit.viewmodels import CFieldNames, CSamples
+    from annotoolbox.uiengine.viewmodels import CFieldNames, CSamples
 
     project, names, samples = (
         CProject(tmp_path / "p", mod_id="m"),

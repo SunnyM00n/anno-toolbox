@@ -16,7 +16,7 @@ from tests.uiedit.uieditfakes import ui_file_bytes as _write
 
 from annotoolbox.formats import phoenixedit
 from annotoolbox.sources import gametree
-from annotoolbox.uiedit import bindings, labels, layout, loaders, placeholders, uifiles, viewmodels
+from annotoolbox.uiengine import bindings, labels, layout, loaders, placeholders, uifiles, viewmodels
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 CHILD, COMP = (str(uuid.uuid5(uuid.NAMESPACE_URL, n)) for n in ("state-child", "state-component"))

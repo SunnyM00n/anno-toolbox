@@ -11,7 +11,7 @@ from tests.ui.uifakes import SCHEMA
 from annotoolbox.formats import phoenix, phoenixedit, phoenixwrite
 from annotoolbox.sources import gametree
 from annotoolbox.suite import livelink
-from annotoolbox.uiedit import elements, layout, listlayout, playinput, uifiles, viewmodels
+from annotoolbox.uiengine import elements, layout, listlayout, playinput, uifiles, viewmodels
 
 FULL = phoenix.full_schema(SCHEMA)
 
@@ -83,7 +83,7 @@ def scene_file() -> bytes:
 def arrange_files(tmp_path, **named):
 
     from annotoolbox.sources import gametree
-    from annotoolbox.uiedit import uifiles
+    from annotoolbox.uiengine import uifiles
 
     gen = tmp_path / "game" / GEN
     gen.mkdir(parents=True)
