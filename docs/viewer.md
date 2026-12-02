@@ -91,8 +91,8 @@ What the viewer shows, by game and by topic:
   - A joint the animation does not name keeps its bind pose, but a root one stands at the origin. Anno 2070's children
     play shared animations without a root track.
   - A Granny mesh (1404, 1701) is skinned by its bone bindings (a rigid one moves whole with its bone).
-  - A Granny animation file is sampled every time step against the skeleton of a mesh read before that, which names
-    most of its bones (`models/grannyrig.py`).
+  - A Granny animation file is sampled every time step, each of its track groups (one per model it moves) against
+    the skeleton of a mesh read before that which the group pairs with (`models/grannyrig.py`).
   - A mesh whose vertex colours pin it (blue's top bit) is cloth and stays rigid (1701's coarse cloth split into four
     triangles per triangle, twice: [`formats/granny.md`](formats/granny.md), "Cloth").
   - The look by 1404's and 1701's own shaders draws Granny skins at rest so far.

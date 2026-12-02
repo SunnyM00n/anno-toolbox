@@ -22,7 +22,8 @@ _SCALE = {gr.BINORMAL_INT8: 127.0, gr.BINORMAL_INT16: 32767.0, gr.NORMAL_UINT8: 
 class SGrannyMesh:
     """One mesh: its vertices and, per material group, the material's name and the group's indices; its vertex
     colours (r, g, b, a from 0 to 1, None without), skin (per vertex its bone numbers and weights, None for a rigid
-    mesh) and ``bones``, the bone names those numbers count (a rigid mesh: the one it moves with)."""
+    mesh) and ``bones``, the bone names those numbers count (a rigid mesh: the one it moves with); ``at`` its record's
+    place in the file, which ``grannyanim.model_skeletons`` keys its model's skeleton by."""
 
     name: str
     positions: list[tuple[float, float, float]]
@@ -33,6 +34,7 @@ class SGrannyMesh:
     bone_indices: list[tuple[int, ...]] | None = None
     bone_weights: list[tuple[float, ...]] | None = None
     bones: tuple[str, ...] = ()
+    at: tuple[int, int] | None = None
 
 
 def _column(vertices: gr.SGrannyArray, name: str, component_count: int) -> list[tuple] | None:
@@ -82,7 +84,7 @@ def _mesh(mesh) -> SGrannyMesh | None:
     skin = vertices.column("BoneIndices") if "BoneIndices" in vertices.names() else None
     weights = _column(vertices, "BoneWeights", len(skin[0])) if skin else None  # 1404's one bone a vertex: none
     bones = tuple(grannyanim.bone_names(mesh))
-    return SGrannyMesh(mesh["Name"], positions, normals, uvs, groups, colors, skin, weights, bones)
+    return SGrannyMesh(mesh["Name"], positions, normals, uvs, groups, colors, skin, weights, bones, mesh.m_at)
 
 
 def read_meshes(data: bytes) -> list[SGrannyMesh]:

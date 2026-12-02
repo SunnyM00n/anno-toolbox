@@ -116,8 +116,8 @@ def animation_files(candidates: Iterable[tuple[str, bytes]], bones: set[str]) ->
 
 
 def _share(animation: grannyanim.SAnimation, bones: set[str]) -> float:
-    """The most of one track group's tracks that name bones of ``bones`` (1404's clips have a group per level of
-    detail, each naming that level's bones)."""
+    """The most of one track group's tracks that name bones of ``bones`` (a clip has a group per model it moves: a
+    building's parts, a figure and what it carries, of which one file may hold only some)."""
     return max(
         (
             len({track.name for track in group.tracks} & bones) / len(group.tracks)

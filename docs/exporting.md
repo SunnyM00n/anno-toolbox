@@ -39,7 +39,7 @@ Files that exist are left alone unless `Options.force` is set (the entry says so
 - Device names (`CON`, `NUL`) get a leading underscore.
 
 A model config exports the meshes its `MODEL` and `CLOTH` parts name as the game loads them.
-A 117 config names the source `.fbx`, and the game ships the `.rdm`.
+A 117 config names the source `.fbx`, and the game ships the `.rdm`; a 1404 config names `.gr2` files.
 
 ## What each kind exports
 
@@ -53,7 +53,7 @@ Each file takes the keys its kind knows, and a key a kind does not know is ignor
 | Movie (`.bik .bk2 .webm .mp4 ...`) | `mp4`, `webm` | Through ffmpeg. ffmpeg reads Bink 1 (`.bik`) but not Bink 2 (`.bk2`). A `.bk2` is decoded by a game's `bink2w64.dll` (the opened game's install, or `ANNO_BINK_DLLS`; a folder of loose files is never searched for one), and ffmpeg only encodes it. Without that DLL the note names RAD Video Tools, with which a plain video has to be made first. |
 | Sound (`.wem .wav .mp3 .ogg`) | `wav`, `ogg` | A PCM or Wwise ADPCM `.wem` becomes a WAV with no tool. Wwise Vorbis becomes Ogg Vorbis with the codebook file of the ww2ogg tool. Its WAV, any Ogg made from PCM, and `.mp3` / `.ogg` into WAV need ffmpeg as well. |
 | Sound bank (`.bnk`) | `wav`, `ogg`, `json` | Every embedded sound (and the streamed `.wem` files beside the bank) goes under `<bank>/media/`, named from the bank's info file, with the `.wem` as stored. Each event's sounds go under `<bank>/events/<event>/` where the bank's containers are read exactly (the note counts the events that were walked by a guess). `json` is the listing: objects by kind, sounds, events with their media, music tracks. |
-| Model (`.rdm .gr2 .cfg`) | `glb`, `gltf`, `rdm` | An `.rdm` goes through the RDM toolchain ([`rdm-gltf.md`](rdm-gltf.md)): nothing added, nothing lost. A Granny `.gr2` goes the same way once it is RDM records. A config gives every `.rdm` it names as a glTF of its own. The `rdm` form is for a Granny `.gr2` only. Details are in "Model options" below. |
+| Model (`.rdm .gr2 .cfg`) | `glb`, `gltf`, `rdm` | An `.rdm` goes through the RDM toolchain ([`rdm-gltf.md`](rdm-gltf.md)): nothing added, nothing lost. A Granny `.gr2` goes the same way once it is RDM records. A config gives every `.rdm` (and 1404's `.gr2`) it names as a glTF of its own. The `rdm` form is for a Granny `.gr2` only. Details are in "Model options" below. |
 | Data (`.xml .ifo .fc .ctt ...`) | `json`, `csv` | FileDB documents as JSON: structure and small values, a binary attribute as its size and first bytes (a reading aid, not a byte-exact dump). XML as JSON (tag, attributes, text, children). `csv` is the file's biggest table of repeated elements. An `Asset` row starts with its GUID, template and name, and the other columns are the element's leaf paths. Text, Lua, JSON and CSV files have no made form. |
 | Language text (`.txt` under `loca/`) | `csv` | `guid,text` rows. `Options.language` skips the files of other languages in a batch. |
 | UI file (`.ui`, Phoenix) | `json` | The decoded object tree: type names, GUIDs, the fields as the reader decodes them (binary values by size and first bytes). |
@@ -65,8 +65,10 @@ Each file takes the keys its kind knows, and a key a kind does not know is ignor
 
 - `axes`, `strict`, `lods` (the `_lodN` files beside it), `with_textures` (PNG copies of the materials' DDS textures
   that the files hold) and `anims_folder` (the animation files of a folder that move the mesh) apply to an `.rdm`.
-- A Granny `.gr2` has meshes, skin, skeletons, its animations and the `.gr2` animations of `anims_folder`
-  (1701 divided by 32: [`rdm-gltf.md`](rdm-gltf.md), "Granny models").
+- A Granny `.gr2` has every mesh, skin, skeleton and animation (every track group: one per model it moves) and the
+  `.gr2` animations of `anims_folder` (1701 divided by 32: [`rdm-gltf.md`](rdm-gltf.md), "Granny models").
+- A 1404 config names `.gr2` files: each one with a mesh is a glTF of its own, with the config's animation files that
+  move it.
 - A config's parts, joints and sequences are not in the glTF.
 - The `rdm` form (".gr2 to .rdm") writes the mesh file and an animation file for each clip.
   It is written for the game `rdm_target` names (`anno2070`, `anno2205`, `anno1800`, `anno117`).
