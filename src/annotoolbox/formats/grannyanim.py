@@ -2,9 +2,9 @@
 ``grannyread`` walks: the bones with their rest transforms, each mesh's bone bindings and the animations' transform
 tracks, whose curves (B-splines in every packed format the games ship) are evaluated here, without numpy.
 
-``read_skeletons(root)`` and ``read_animations(root)`` are the entries; ``SCurve.at(time_s)`` samples a curve and
-``STransformTrack.at(time_s)`` a bone's position, orientation and scale-shear; ``bone_names(mesh)`` maps a skinned mesh's
-bone numbers. docs/formats/granny.md "Skeletons", "Animations" and "Curves".
+``read_skeletons(root)`` and ``read_animations(root)`` are the entries; ``SCurve.at`` samples a curve,
+``STransformTrack.at`` a bone's place, ``bone_names(mesh)`` maps a skin's bone numbers, ``SAnimation.paired`` pairs
+each track group with the skeleton it moves. docs/formats/granny.md "Skeletons", "Animations" and "Curves".
 """
 
 from __future__ import annotations
@@ -12,6 +12,7 @@ from __future__ import annotations
 import bisect
 import math
 import struct
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 from . import grannyread as gr
@@ -266,10 +267,12 @@ def bone_names(mesh) -> list[str]:
     return [binding["BoneName"] if binding is not None else "" for binding in mesh.get("BoneBindings") or []]
 
 
-def model_skeletons(root) -> dict[str, int]:
-    """Mesh name -> the number of its model's skeleton in ``Skeletons`` (a mesh no model binds is left out)."""
+def model_skeletons(root) -> dict[tuple[int, int], int]:
+    """A mesh record's place in the file (``CGrannyObject.m_at``) -> the number of its model's skeleton in
+    ``Skeletons`` (a mesh no model binds is left out). Keyed by the record, not the name: two models of one file can
+    bind two meshes of one name, each to its own skeleton."""
     skeletons = list(root.get("Skeletons") or [])
-    out: dict[str, int] = {}
+    out: dict[tuple[int, int], int] = {}
     for model in root.get("Models") or []:
         if model is None or model["Skeleton"] is None:
             continue
@@ -284,7 +287,7 @@ def model_skeletons(root) -> dict[str, int]:
         for binding in model["MeshBindings"] or []:
             mesh = binding["Mesh"] if binding is not None else None
             if mesh is not None and skeleton_index is not None:
-                out.setdefault(mesh["Name"], skeleton_index)
+                out.setdefault(mesh.m_at, skeleton_index)
     return out
 
 
@@ -324,21 +327,33 @@ class STrackGroup:
 
 @dataclass(frozen=True)
 class SAnimation:
-    """An animation: its name (the studio's ``.max`` file), length and frame step in seconds, its track groups."""
+    """An animation: its name (the studio's ``.max`` file), length and frame step in seconds, its track groups (one
+    per model it moves: a building's parts, a figure and what it carries)."""
 
     name: str
     duration: float
     time_step: float
     groups: tuple[STrackGroup, ...]
 
-    def group_for(self, skeleton: SSkeleton | None) -> STrackGroup | None:
-        """The track group that names the most bones of ``skeleton`` (the first group without one)."""
-        if not self.groups:
-            return None
-        if skeleton is None:
-            return self.groups[0]
-        names = set(skeleton.index())
-        return max(self.groups, key=lambda group: sum(track.name in names for track in group.tracks))
+    def paired(self, skeletons: Sequence[SSkeleton]) -> list[tuple[STrackGroup, int | None]]:
+        """Every track group with the number of the skeleton it moves, None where no skeleton names one of its
+        tracks. A group takes the skeleton of its own name (a group is named after its model, and the games' models
+        and skeletons share names), else the one naming the most of its tracks (the first of equals); a skeleton goes
+        to one group only, so two models of one rig (two figures) each keep their own."""
+        taken: set[int] = set()
+        out: list[tuple[STrackGroup, int | None]] = []
+        for group in self.groups:
+            names = {track.name for track in group.tracks}
+            scored = [
+                (skeleton.name == group.name, sum(bone.name in names for bone in skeleton.bones), -k, k)
+                for k, skeleton in enumerate(skeletons)
+                if k not in taken
+            ]
+            best = max((score for score in scored if score[1]), default=None)
+            if best is not None:
+                taken.add(best[3])
+            out.append((group, best[3] if best is not None else None))
+        return out
 
 
 def read_animations(root) -> list[SAnimation]:

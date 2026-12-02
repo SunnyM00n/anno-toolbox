@@ -22,7 +22,7 @@ from ..formats.grannyglb import meshes_of
 from ..formats.isd2070 import FIXED
 from ..formats.rdmlayout import encode, parse, weight_bytes
 from ..formats.rdmread import SAnimation, SMaterial, SMesh, SRdmFile, SSkeleton, SSubmesh
-from ..models.grannyrig import best_skeleton, granny_animation, granny_skeleton, granny_skin
+from ..models.grannyrig import granny_animation, granny_skeleton, granny_skin, unique_joint_names
 from ..models.meshxform import qconj
 from ..models.rdmmesh import mesh_data
 from ..models.skinning import matrix_quat, rigid
@@ -126,20 +126,25 @@ def granny_to_rdm(
     options: SRecordOptions = SRecordOptions(),  # noqa: B008
 ) -> SRdmFile:
     """A ``.gr2`` as one RDM file: its meshes (float vertices; a skin's bones through its bindings, a rigid mesh as a
-    one-bone skin), its skeletons as joints, its own animations and ``animations`` (read from other ``.gr2`` files)
-    sampled every time step against the skeleton naming most of their bones; every length divided by ``scale``
+    one-bone skin), its skeletons as joints (a bone name two skeletons share made unique: ``unique_joint_names``), its
+    own animations and ``animations`` (read from other ``.gr2`` files)
+    sampled every time step, each track group against the skeleton of its model; every length divided by ``scale``
     (``rdm_to_granny``'s). Raises ``CGrannyError``."""
     root = grannyread.CGrannyFile(data).root()
     skeletons = grannyanim.read_skeletons(root)
     owners = grannyanim.model_skeletons(root)
+    joint_names = unique_joint_names(skeletons)
     out = SRdmFile(
         False, root.get("FromFileName") or "", "granny", skeletons=[granny_skeleton(skeleton) for skeleton in skeletons]
     )
+    for skeleton, names in zip(out.skeletons, joint_names, strict=True):
+        for joint, name in zip(skeleton.joints, names, strict=True):
+            joint.name = name
     materials: list[str] = []
     for granny_mesh in meshes_of(root):
         granny_mesh = _turned(granny_mesh) if options.turn else granny_mesh
         mesh, names = _rdm_mesh(
-            granny_mesh, granny_skin(granny_mesh, skeletons, owners.get(granny_mesh.name)), scale, options
+            granny_mesh, granny_skin(granny_mesh, skeletons, owners.get(granny_mesh.at)), scale, options
         )
         for submesh in mesh.submeshes:  # the file's material numbers: one list over all its meshes
             name = names[submesh.material]
@@ -149,7 +154,7 @@ def granny_to_rdm(
         out.meshes.append(mesh)
     out.materials = [SMaterial(material_name, "") for material_name in materials]
     for animation in [*grannyanim.read_animations(root), *animations]:
-        out.animations.append(granny_animation(animation, best_skeleton(animation, skeletons)))
+        out.animations.append(granny_animation(animation, skeletons, joint_names))
     for joint in (
         j for skeleton in out.skeletons for j in skeleton.joints
     ):  # a uniform scale moves an inverse bind's move
@@ -227,10 +232,17 @@ def _track(track, scale: float) -> dict:
             "OrientationCurve": grannywrite.curve(times, orientation, dimension=4)}  # fmt: skip
 
 
-def _animation(animation: SAnimation, group: str, scale: float) -> grannywrite.SRec:
-    tracks = [_track(track, scale) for track in animation.tracks if track.keys]
+def _animation(animation: SAnimation, owners: dict[str, str], first: str, scale: float) -> grannywrite.SRec:
+    """An RDM animation as a Granny one: a track group per model it moves (``owners``: joint name -> the model
+    whose skeleton has it), named after the model, as the runtime binds a group to a model; a track of a joint no
+    model has goes to the group of ``first``."""
+    groups: dict[str, list[dict]] = {}
+    for track in (track for track in animation.tracks if track.keys):
+        groups.setdefault(owners.get(track.joint, first), []).append(_track(track, scale))
     step = 1.0 / animation.frame_rate if animation.frame_rate > 0 else 1.0 / 30
-    return grannywrite.animation_record(animation.name, animation.duration_ms / 1000.0, step, [(group, tracks)])
+    return grannywrite.animation_record(
+        animation.name, animation.duration_ms / 1000.0, step, list(groups.items()) or [(first, [])]
+    )
 
 
 def _rigid_model(
@@ -245,10 +257,11 @@ def _rigid_model(
 
 def rdm_to_granny(files: list[tuple[str, SRdmFile]], name: str, options: SGrannyOptions | None = None) -> bytes:
     """One ``.gr2`` of RDM files (mesh files first, then animation files): a model per skeleton (a rigid mesh
-    without one gets a bone of its own), every animation as a track group of the first model."""
+    without one gets a bone of its own), every animation as a track group per model it moves."""
     options = options or SGrannyOptions()
     materials: dict[str, grannywrite.SRec] = {}
     meshes, skeletons, models, animations = [], [], [], []
+    owners: dict[str, str] = {}  # joint name -> the model whose skeleton has it (the first that does)
     stem = name.rsplit(".", 1)[0]
     for _file, rdm in files:
         made = [
@@ -266,13 +279,16 @@ def rdm_to_granny(files: list[tuple[str, SRdmFile]], name: str, options: SGranny
                 skeletons.append(own)
                 meshes.append(record)
                 models.append(model)
+                owners.setdefault(mesh.name, mesh.name)
         for k, skeleton in enumerate(made):
             skeletons.append(skeleton)
             meshes += bound.get(k, [])
             models.append(grannywrite.model_record(stem if not k else f"{stem}_{k}", skeleton, bound.get(k, [])))
+            for joint_name in joints[k]:
+                owners.setdefault(joint_name, models[-1].values["Name"])
         animations += rdm.animations
-    group = models[0].values["Name"] if models else stem
-    records = [_animation(animation, group, options.scale) for animation in animations]
+    first = models[0].values["Name"] if models else stem
+    records = [_animation(animation, owners, first, options.scale) for animation in animations]
     root = grannywrite.root_record(name, options.units_per_meter, Materials=list(materials.values()), Skeletons=skeletons,
                           Meshes=meshes, Models=models, Animations=records)  # fmt: skip
     return grannywrite.write_file(root)

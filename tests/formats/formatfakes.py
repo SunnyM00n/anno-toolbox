@@ -480,6 +480,44 @@ def rig_file(colours: bool = False, animated: bool = True) -> bytes:
     return gw.write_file(gw.root_record("quad.max", **lists))
 
 
+def parts_clip(parts: tuple[str, ...]) -> gw.SRec:
+    """A clip of a building of rigid parts: a track group per part, named after it, that lifts its bone by the part's
+    number + 1 in a second (as 1404's cranes and 1701's guns keep a group per model)."""
+    groups = [
+        (name, [{"Name": name, "PositionCurve": gw.curve([0.0, 1.0], [(0.0, 0.0, 0.0), (0.0, k + 1.0, 0.0)])}])
+        for k, name in enumerate(parts)
+    ]
+    return gw.animation_record("work", 1.0, 0.5, groups)
+
+
+def parts_file(
+    parts: tuple[str, ...] = ("base", "arm"), mesh_names: tuple[str, ...] = (), helper: str = "", animated: bool = True
+) -> bytes:
+    """A building of rigid parts, each a triangle (part k at x = 2k) on a one-bone skeleton and a model of its own,
+    both named after the part; ``mesh_names`` names the meshes instead (two can share a name), ``helper`` gives every
+    skeleton a second bone of that name (two figures' helper bones share one); animated, with ``parts_clip``."""
+    wood = gw.SRec(gw.MATERIAL, {"Name": "Wood"})
+    meshes, skeletons, models = [], [], []
+    for k, name in enumerate(parts):
+        corners = [(2.0 * k, 0.0, 0.0), (2.0 * k + 1.0, 0.0, 0.0), (2.0 * k, 0.0, 1.0)]
+        mesh_name = mesh_names[k] if mesh_names else name
+        spec = gw.SMeshSpec(mesh_name, corners, [(0.0, 1.0, 0.0)] * 3, [(0.0, 0.0)] * 3, [(wood, [0, 1, 2])], [name])
+        bones = [{"Name": name, "ParentIndex": -1, "InverseWorldTransform": I16}]
+        bones += [{"Name": helper, "ParentIndex": 0, "InverseWorldTransform": I16}] if helper else []
+        meshes.append(gw.mesh_record(spec))
+        skeletons.append(gw.skeleton_record(name, bones))
+        models.append(gw.model_record(name, skeletons[-1], [meshes[-1]]))
+    lists = {"Materials": [wood], "Skeletons": skeletons, "Meshes": meshes, "Models": models}
+    if animated:
+        lists["Animations"] = [parts_clip(parts)]
+    return gw.write_file(gw.root_record("parts.max", **lists))
+
+
+def clip_file(parts: tuple[str, ...]) -> bytes:
+    """``parts_clip`` alone in a file, as the games keep their clips."""
+    return gw.write_file(gw.root_record("work.max", Animations=[parts_clip(parts)]))
+
+
 def _encode(data: bytes, flags: int, v: rda.SRdaVersion) -> bytes:
     if flags & FLAG_COMPRESSED:
         data = zlib.compress(data)

@@ -168,14 +168,20 @@ Note: checked on 2026-11-07.
 
 A Granny `.gr2` goes to glTF through the same export once it is RDM records (`rdm/grannygltf.py`):
 
-- its meshes become float vertices with their material names;
-- a skin's bones go through the mesh's bindings (a rigid mesh: one bone);
-- the skeletons become joints (the rigid part of each inverse bind);
-- every animation is sampled at its time step into keys.
+- every mesh becomes float vertices with its material names;
+- a skin's bones go through the mesh's bindings into the skeleton of the mesh's own model (a rigid mesh: one bone);
+- every skeleton becomes joints (the rigid part of each inverse bind); a bone name that two skeletons share is made
+  unique (`Bip02/Dummy01`), since a track finds its joint by name;
+- every animation is sampled at its time step into keys, every track group of it against the skeleton of the model
+  it moves.
+
+A file can hold several models: a building of rigid parts (1404's cranes, 1701's guns) has a model, a skeleton and a
+mesh per part, and its clips have a track group per part. A clip from another file plays each group on the skeleton
+of its own name, else on the one naming the most of its tracks; a group for a model the file lacks is left out.
 
 The export (the suite's, or the viewer's dialog with **Animations from the folder**) adds the animations of the
-folder's `.gr2` files whose tracks name only joints the mesh has. 1701's lengths are divided by 32 (one unit a tile,
-as 1404's). Skin weights become bytes summing to 255, as for any import. The way back is a command:
+folder's `.gr2` files of which a track group mostly (75 %) names the mesh's bones. 1701's lengths are divided by 32
+(one unit a tile, as 1404's). Skin weights become bytes summing to 255, as for any import. The way back is a command:
 
 ```
 anno-toolbox rdm granny model.glb [-o model.gr2] [--game anno1404|anno1701] [--axes gltf|anno]
@@ -187,7 +193,8 @@ file holds:
 
 - a model per skeleton (a rigid mesh gets a bone of its own);
 - the tangent frame from the triangles and UVs;
-- linear curves for the keys;
+- linear curves for the keys, a track group per model they move (named after it, as the runtime binds a group to a
+  model);
 - the usual quaternion (RDM keeps its conjugate).
 
 `--game anno1701` multiplies the lengths by 32 and writes 39.37 units a metre.
@@ -232,9 +239,10 @@ What is carried:
 - the skeletons as joints;
 - every animation as an animation file of its own, sampled at its time step.
 
-The animation files are named as follows. The file's own is `<name>_anim.rdm`. Each `.gr2` of `--anims` whose tracks
-mostly (75 %) name the model's bones is `<its name>.rdm`. A clip is made for the model's biggest skeleton. The
-levels of detail lack some bones, so the missing tracks are left out.
+The animation files are named as follows. The file's own is `<name>_anim.rdm`. Each `.gr2` of `--anims` of which a
+track group mostly (75 %) names the model's bones is `<its name>.rdm`. A clip has a track group per model it moves,
+and each group plays on its own model's skeleton, so every part of a building moves. A clip is made for the model's
+biggest skeleton. The levels of detail lack some bones, so the missing tracks are left out.
 
 A mesh whose colours pin some vertices and not all is a cloth ([`formats/granny.md`](formats/granny.md), "Cloth
 pins"). It is written as `<name>_cloth.rdm`. A file with animations, or with bone numbers on its vertices, is written
@@ -264,8 +272,9 @@ What was checked:
 - For 117, every output held to 117's conventions (`rdm validate`, the layouts read off the install). The only
   deviation is two source files whose meshes share a name. The median tangent frame agreement is 1.00.
 
-What is not converted: a file whose skeletons share a joint name (a rider and its horse) gives an error with a reason
-(2 of 203 in 1701). 117 would merge such skeletons into one skin that names its joints one way.
+A file whose skeletons share a bone name (two gunners' helper bones, a rider and its horse) is converted with the
+later skeleton's bone named `<skeleton>/<bone>`. 117 merges a file's skeletons into one skin, and a track finds its
+joint by name, so each keeps its own keys.
 
 No converted file was placed in a game. Not done:
 
@@ -273,7 +282,9 @@ No converted file was placed in a game. Not done:
   `.rdm` holds names only);
 - cloth's simulation settings.
 
-Note: the layouts were read off the installs, and the checks above were made, on 2026-11-17.
+Note: the layouts were read off the installs, and the checks above were made, on 2026-11-17. Every track group of a
+clip, the meshes bound by their own model and the shared bone names date from 2026-12-02 (a public bug report: only
+one track group of a clip came through, and a file with a shared bone name was refused).
 
 ## Compared with rdm4
 

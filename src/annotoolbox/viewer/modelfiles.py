@@ -20,7 +20,6 @@ from ..formats.rdp117 import FRAME_TIME_MS
 from ..models import fileresolve
 from ..models.fileresolve import TEXTURE_MAX
 from ..models.grannyrig import (
-    best_skeleton,
     colour_record,
     granny_animation,
     granny_skeleton,
@@ -63,7 +62,7 @@ def granny_meshes(data: bytes, cloth_rounds: int = 0) -> tuple[SMeshFile, list[g
         )
         if granny_mesh.colors is not None:
             mesh.stored = colour_record(granny_mesh, [i for _n, indices in granny_mesh.groups for i in indices])
-        skin = None if pinned(granny_mesh.colors) else granny_skin(granny_mesh, skeletons, owners.get(granny_mesh.name))
+        skin = None if pinned(granny_mesh.colors) else granny_skin(granny_mesh, skeletons, owners.get(granny_mesh.at))
         if skin is not None:
             mesh.skeleton, mesh.joints, mesh.weights = skin
             mesh.bones = 1 if granny_mesh.bone_weights is None else mesh.joints.shape[1]
@@ -170,7 +169,7 @@ class CModelFiles:
 
     def animation(self, path: str) -> SAnimation | None:
         """The first animation of an animation file (the one the engine plays), None for a file without one. A
-        ``.gr2`` is sampled against the skeleton that names most of its bones: its own, else one of a mesh read
+        ``.gr2`` has each track group sampled against the skeleton of its model: its own, else one of a mesh read
         before (the view reads a part's mesh before its animation)."""
 
         def make():
@@ -191,4 +190,4 @@ class CModelFiles:
             return None
         with self._m_lock:
             skeletons = [*grannyanim.read_skeletons(root), *self._m_skeletons]
-        return granny_animation(found[0], best_skeleton(found[0], skeletons))
+        return granny_animation(found[0], skeletons)

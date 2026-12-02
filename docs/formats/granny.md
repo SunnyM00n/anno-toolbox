@@ -10,7 +10,9 @@ The format work used these public descriptions as references (no code copied):
 - **opengr2** (`libopengrn`, MPL-2.0): the header, file info, section table, fixups, member kinds and the magic
   values;
 - **xoreos-tools** (`granny-decoder`, Boost Software License 1.0) by way of **nwn2mdk** (`gr2_decompress.cpp`,
-  Apache 2.0): the Oodle1 decoder, which `grannyoodle.py` follows algorithm for algorithm in its own code.
+  Apache 2.0): the Oodle1 decoder, which `grannyoodle.py` follows algorithm for algorithm in its own code;
+- **LSLib** (`LSLib/Granny`, by Norbyte): how models, their mesh bindings and an animation's track groups and
+  transform tracks fit together (compared on 2026-12-02).
 
 Note: written on 2026-10-27 and 2026-11-13.
 
@@ -223,11 +225,18 @@ The formats:
   vectors is move x turn x scale-shear, the stored 3 x 3 transposed. The rest locals composed times the inverse
   world give the identity to 1e-5 (one 1404 trebuchet skeleton has a rest pose that differs from its bind pose).
 - **Skins**: a mesh's `BoneBindings[].BoneName` number its vertices' `BoneIndices`. A rigid mesh moves with its
-  first binding. `Models[].MeshBindings` name the skeleton (`Models[].Skeleton`) a mesh belongs to.
-- **Animations**: `Duration`, `TimeStep` (seconds), `TrackGroups[]` (one per model, named after it) with
-  `TransformTracks[]` (`Name` = bone, `OrientationCurve`, `PositionCurve`, `ScaleShearCurve`). Scale-shear is not
-  always the identity (6,564 constant non-unit curves in 1404), so a rigid-only rig is exact only while a bone's scale
-  stays constant.
+  first binding. `Models[].MeshBindings` name the skeleton (`Models[].Skeleton`) a mesh belongs to. A binding points
+  at the mesh record, and two models of one file can bind two meshes of one name (1404's worker's hammer), so a mesh
+  is matched to its model by record, not by name.
+- **Several models in one file**: a building of rigid parts (1404's cranes, 1701's guns, a figure and what it
+  carries) has a model per part, each with a skeleton and a mesh of its own, usually all three named after the part.
+  Two skeletons of one file can share a bone name (two gunners' `Dummy01`).
+- **Animations**: `Duration`, `TimeStep` (seconds), `TrackGroups[]` (one per model it moves, named after it) with
+  `TransformTracks[]` (`Name` = bone, `OrientationCurve`, `PositionCurve`, `ScaleShearCurve`). Every group is read;
+  each plays on the skeleton of its own name, else on the one naming the most of its tracks, and a skeleton takes one
+  group only (`SAnimation.paired`). A clip can carry a group for a model the file at hand lacks (the repair crane's
+  clip names six parts, its model five). Scale-shear is not always the identity (6,564 constant non-unit curves in
+  1404), so a rigid-only rig is exact only while a bone's scale stays constant.
 - **Curves**: a B-spline with one control per knot. Knot `i` ends the span whose last control is `i`, and knots and
   controls before the first repeat it (de Boor on that index). Formats seen (1404 / 1701): `DaIdentity`,
   `DaConstant32f`, `D3Constant32f`, `D4Constant32f`, `DaK32fC32f` (degree 0-2), `DaK16uC16u`, `DaK8uC8u`,
@@ -249,8 +258,9 @@ four of each, bytes). A rigid mesh (no bone numbers) moves whole with its first 
 in the model. The skeleton becomes RDM joints from the rigid part of each inverse world transform. An animation is
 sampled every `TimeStep` (30 a second without one) into RDM keys: each bone's place in the model posed with scale
 and shear, its rigid part, and the local of that against its parent's. This is exact while a bone's scale stays as
-bound. An animation file without a skeleton of its own plays against the skeleton, of those read so far, that names
-the most of its bones.
+bound. Each track group of an animation file without a skeleton of its own plays against the skeleton it pairs with,
+of those read so far. A group no skeleton pairs with is left out, unless none pairs (a 1404 clip of another level of
+detail, whose bones carry that level's name): then its tracks are kept as their own curves.
 
 **Cloth pins**: 1404's and 1701's cloth meshes carry `DiffuseColor0` (four floats, r g b a). A vertex is pinned when
 its blue byte has the top bit (1404's flags: blue 128 at the pole; 1701's: white). The view hands them on as an RDM
@@ -271,7 +281,9 @@ along one axis, smooths the new vertices, or picks the level by distance with `m
 all 15 files that have it) is not used. 1404's cloth meshes are not split.
 
 Note: the reader was written on 2026-11-12 and 2026-11-13; the curves were checked and the cloth scheme was inferred
-on 2026-11-13.
+on 2026-11-13. On 2026-12-02 every track group came to be played, after a bug report: before, one group per clip was
+kept. A sample of every 5th clip file held 132 of 316 clips (1404) and 76 of 194 (1701) with more than one group, and
+every 4th model file 55 of 922 (1404) and 41 of 626 (1701) with more than one mesh.
 
 ## Writing
 

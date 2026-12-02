@@ -1,15 +1,17 @@
 """Granny skeletons, skins and animations (``formats.grannyanim``) as the RDM records the view's rig and the RDM
 toolchain take: a skeleton's bones as joints (the rigid part of each inverse bind), an animation sampled every time
-step into keys (rigid locals from the posed places, so a parent's scale moves its children right), a mesh's bone
-numbers through its bindings into its model's skeleton (a rigid mesh as a one-bone skin).
+step into keys, each track group against the skeleton of its model (rigid locals from the posed places, so a
+parent's scale moves its children right), a mesh's bone numbers through its bindings into its model's skeleton (a
+rigid mesh as a one-bone skin).
 
-``granny_skeleton``, ``granny_animation`` and ``granny_skin`` are the entries; ``best_skeleton`` picks the skeleton an
-animation file plays on. docs/formats/granny.md "Skeletons, animations and curves".
+``granny_skeleton``, ``granny_animation`` and ``granny_skin`` are the entries. docs/formats/granny.md "Skeletons,
+animations and curves".
 """
 
 from __future__ import annotations
 
 import math
+from collections.abc import Sequence
 from dataclasses import replace
 
 import numpy as np
@@ -76,15 +78,66 @@ def _rigid_locals(skeleton: grannyanim.SSkeleton, world: list[np.ndarray]) -> np
     return np.where((parents < 0)[:, None, None], places, local)
 
 
-def granny_animation(animation: grannyanim.SAnimation, skeleton: grannyanim.SSkeleton | None) -> SAnimation:
-    """An animation sampled every time step into RDM keys. Against ``skeleton`` every bone gets a key per step,
-    its rigid local taken from the posed places (a parent's scale moves its children right); without one each track
-    is its own curves with scale and shear left out."""
+def unique_joint_names(skeletons: Sequence[grannyanim.SSkeleton]) -> list[list[str]]:
+    """Per skeleton the names its bones take as RDM joints: their own, but a name an earlier skeleton has already
+    taken gets the skeleton's in front (``Bip02/Dummy01``), since RDM tracks find a joint by name and the RDM games
+    merge a file's skeletons into one (two figures of one model can share a helper bone's name)."""
+    seen: set[str] = set()
+    out = []
+    for skeleton in skeletons:
+        names = []
+        for bone in skeleton.bones:
+            name, more = bone.name, 1
+            while name in seen:
+                name, more = f"{skeleton.name}/{bone.name}" + (f"_{more}" if more > 1 else ""), more + 1
+            seen.add(name)
+            names.append(name)
+        out.append(names)
+    return out
+
+
+def granny_animation(
+    animation: grannyanim.SAnimation,
+    skeletons: Sequence[grannyanim.SSkeleton],
+    joint_names: Sequence[Sequence[str]] | None = None,
+) -> SAnimation:
+    """An animation sampled every time step into RDM keys, every track group of it (one per model it moves) against
+    the skeleton it pairs with (``SAnimation.paired``): each bone of that skeleton gets a key per step, its rigid local
+    taken from the posed places (a parent's scale moves its children right), named as ``joint_names`` names it (default:
+    the bone's name). A group no skeleton names is left out while another group pairs; when none does (no skeleton,
+    or 1404's clip of another level of detail, whose bones are named for it), each track is its own curves with scale
+    and shear left out. A name keyed by an earlier group keeps that group's keys."""
     step = animation.time_step if animation.time_step > 1e-4 else 1.0 / FRAME_RATE
     count = max(1, math.ceil(animation.duration / step - 1e-6))  # the last key at the end, not a step short of it
     times = [min(k * step, animation.duration) for k in range(count + 1)]
-    group = animation.group_for(skeleton)
-    tracks = group.by_name() if group is not None else {}
+    keys: dict[str, list[SKeyframe]] = {}
+    pairs = animation.paired(skeletons)
+    is_any_paired = any(k is not None for _group, k in pairs)
+    for group, k in pairs:
+        if k is None and is_any_paired:
+            continue
+        skeleton = skeletons[k] if k is not None else None
+        names = list(joint_names[k]) if k is not None and joint_names is not None else None
+        for name, track_keys in _group_keys(group, skeleton, times, names).items():
+            keys.setdefault(name, track_keys)
+    rate = max(1, round(1.0 / step))
+    return SAnimation(
+        animation.name,
+        round(animation.duration * 1000),
+        rate,
+        [STrack(track_name, k) for track_name, k in keys.items()],
+    )
+
+
+def _group_keys(
+    group: grannyanim.STrackGroup,
+    skeleton: grannyanim.SSkeleton | None,
+    times: list[float],
+    names: list[str] | None = None,
+) -> dict[str, list[SKeyframe]]:
+    """One track group's keys at ``times`` by joint name (``names``, one per bone; default the bones' own): every
+    bone of ``skeleton`` posed, else each track alone."""
+    tracks = group.by_name()
     keys: dict[str, list[SKeyframe]] = {}
     for time in times:
         local = {name: track.at(time) for name, track in tracks.items()}
@@ -95,16 +148,11 @@ def granny_animation(animation: grannyanim.SAnimation, skeleton: grannyanim.SSke
             ]
         else:
             rigid = _rigid_locals(skeleton, posed_places(skeleton, local))
-            pairs = [(bone.name, matrix) for bone, matrix in zip(skeleton.bones, rigid, strict=True)]
+            joint_names = names or [bone.name for bone in skeleton.bones]
+            pairs = list(zip(joint_names, rigid, strict=True))
         for name, matrix in pairs:
             keys.setdefault(name, []).append(SKeyframe(qconj(matrix_quat(matrix[:3, :3])), tuple(matrix[:3, 3]), time))
-    rate = max(1, round(1.0 / step))
-    return SAnimation(
-        animation.name,
-        round(animation.duration * 1000),
-        rate,
-        [STrack(track_name, k) for track_name, k in keys.items()],
-    )
+    return keys
 
 
 def granny_skin(mesh, skeletons: list[grannyanim.SSkeleton], owner: int | None) -> tuple | None:
@@ -199,13 +247,3 @@ def colour_record(mesh, indices: list[int]) -> SMesh:
     return SMesh(
         mesh.name, (SVertexElement(5, 5, 0, 1),), 0, 1, len(mesh.colors), 4, raw, indices, [], None, (0.0,) * 6, 0
     )
-
-
-def best_skeleton(animation: grannyanim.SAnimation, skeletons: list[grannyanim.SSkeleton]):
-    """The skeleton naming the most of an animation's tracks (the first of equals), None when none names any."""
-    names = {track.name for group in animation.groups for track in group.tracks}
-    scored = [
-        (sum(bone.name in names for bone in skeleton.bones), -k, skeleton) for k, skeleton in enumerate(skeletons)
-    ]
-    best = max(scored, default=None, key=lambda x: x[:2])
-    return best[2] if best is not None and best[0] else None
