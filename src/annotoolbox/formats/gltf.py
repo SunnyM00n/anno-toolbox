@@ -49,7 +49,7 @@ class CBuilder:
         return len(self.m_doc["bufferViews"]) - 1
 
     def accessor(
-        self, values: list, kind: str, component: int, *, normalized: bool = False, target: int | None = None
+        self, values: list, kind: str, component: int, *, is_normalized: bool = False, target: int | None = None
     ) -> int:
         """An accessor of ``values`` (one tuple per element, or numbers for a SCALAR); its index. A float accessor
         gets its ``min`` / ``max`` (glTF asks for them on positions)."""
@@ -58,7 +58,7 @@ class CBuilder:
         payload = struct.pack(f"<{len(flat)}{_PACK[component]}", *flat)
         acc = {"bufferView": self.view(payload, target), "componentType": component, "count": len(values)}
         acc["type"] = kind
-        if normalized:
+        if is_normalized:
             acc["normalized"] = True
         if component == FLOAT and values and kind in ("SCALAR", "VEC2", "VEC3", "VEC4"):
             rows = [item if component_count > 1 else (item,) for item in values]
@@ -90,8 +90,8 @@ class CBuilder:
         raise CGltfError(f"unknown glTF form {form!r} (one of {', '.join(FORMS)})")
 
 
-def _json(doc: dict, compact: bool = False) -> bytes:
-    text = json.dumps(doc, separators=(",", ":")) if compact else json.dumps(doc, indent=1)
+def _json(doc: dict, is_compact: bool = False) -> bytes:
+    text = json.dumps(doc, separators=(",", ":")) if is_compact else json.dumps(doc, indent=1)
     return (text + "\n").encode("utf-8")
 
 
@@ -122,9 +122,9 @@ class SGltf:
         start = view.get("byteOffset", 0)
         return data[start : start + view["byteLength"]]
 
-    def values(self, index: int, normalize: bool = True) -> list:
+    def values(self, index: int, should_normalize: bool = True) -> list:
         """The elements of accessor ``index``: tuples (numbers for a SCALAR); a normalized integer accessor as
-        floats in [0, 1] or [-1, 1] unless ``normalize`` is False."""
+        floats in [0, 1] or [-1, 1] unless ``should_normalize`` is False."""
         acc = self.doc["accessors"][index]
         component, kind, count = acc["componentType"], acc["type"], acc["count"]
         component_count = COMPONENTS[kind]
@@ -134,7 +134,7 @@ class SGltf:
             rows = [tuple([0] * component_count) for _ in range(count)]
         if "sparse" in acc:
             rows = self._sparse(acc, rows, component_count)
-        if normalize and acc.get("normalized") and component in _NORM:
+        if should_normalize and acc.get("normalized") and component in _NORM:
             scale = _NORM[component]
             rows = [tuple(max(packed_component / scale, -1.0) for packed_component in row) for row in rows]
         return [row[0] for row in rows] if component_count == 1 else rows

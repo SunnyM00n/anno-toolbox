@@ -5,19 +5,35 @@ the GPU instead (``render.shadowcullnative``); docs/rendering/performance.md sec
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING, Any
+
 import numpy as np
 
 from ...infra.i18n import tr
 from ...render import gameshadow
 
+if TYPE_CHECKING:
+    from ...render.gameframe import CGameFrame
+    from ...render.objectsnative import CNativeObjects
+    from ...render.shadingnative import CNativeShading
+    from ...render.shadowfit import CShadowFit
+
 
 class CGameShadow:
     """``CGameIsland``'s shadow: ``_caster_cascades``, ``_seen_cascades``, ``_fit`` and ``_cull_on_gpu``."""
 
-    def _caster_cascades(self, frame, size_px: tuple[int, int], options, shadows: bool):
+    m_renderer: Any  # desktoprender.CRenderer, whose editor the game look needs set
+    m_frame: CGameFrame | None
+    m_fit: CShadowFit | None
+    m_native_objects: CNativeObjects | None
+    m_native_shading: CNativeShading | None
+    _m_device: Any  # the native module's device
+    _m_natives: Any  # the shipped shaders the native parts read
+
+    def _caster_cascades(self, frame, size_px: tuple[int, int], options, has_shadows: bool):
         """The cascades the CPU culls the objects' casters by (``_seen_cascades``); None without shadows or when the
         GPU culls the native casters by this frame's own (nothing read back, no frames drawn to wait for them)."""
-        if shadows and not self._cull_on_gpu(options):
+        if has_shadows and not self._cull_on_gpu(options):
             return self._seen_cascades(frame, size_px)
         self._m_late = False
         return None
@@ -54,10 +70,10 @@ class CGameShadow:
         self._m_late = False
         if fit is None:
             cascades = self.m_frame.m_cascades if self.m_frame is not None else None
-            return cascades if cascades is not None and not cascades.gpu else None
+            return cascades if cascades is not None and not cascades.is_gpu else None
         seen = (np.asarray(frame.view_proj).tobytes(), tuple(size_px))
         if fit.m_readbacks and fit.m_readbacks[1].data.size() >= gameshadow.INFO_BYTES * gameshadow.COUNT:
-            self._m_cascades = gameshadow.read_info(bytes(fit.m_readbacks[1].data), np.zeros(3), 0.0)
+            self._m_cascades = gameshadow.read_info(bytes(fit.m_readbacks[1].data.data()), np.zeros(3), 0.0)
             self._m_cascades_for, fit.m_readbacks = self._m_asked_for, []
         if not fit.m_readbacks:
             fit.m_read_back, self._m_asked_for = True, seen

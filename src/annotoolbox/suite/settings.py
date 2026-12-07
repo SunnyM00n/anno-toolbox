@@ -160,6 +160,8 @@ class CSettings:
     game: str = ""  # the game every app of the suite is on (``suite.gamesync``); empty: none picked yet
     mods1800: str = ""  # 1800's mods folder (Documents/Anno 1800/mods): "Build & install" copies there, set by hand
     patch2205: str = ""  # the 2205 install folder "Build & install" writes into (its maindata/file.db): set by hand
+    # higher-resolution textures the viewers read in place of 2070's (docs/texture-intake.md); empty: off
+    texture_intake: str = ""
     theme: str = "system"  # system | light | dark (``theme``)
     language: str = "en"  # the interface language, a language of ``i18n.languages()``; read at the start of an app
     renderer: str = ""  # the 3D views' device (``render.rhiview.BACKENDS``); empty: the default

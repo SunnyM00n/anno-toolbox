@@ -79,8 +79,8 @@ class SItem:
     choices: tuple[str, ...] = ()
 
 
-def _button(id, label, icon, requirement="", tip="", small=False):
-    return SItem(id, label, icon, "button", requirement, tip, small)
+def _button(id, label, icon, requirement="", tip="", is_small=False):
+    return SItem(id, label, icon, "button", requirement, tip, is_small)
 
 
 def _toggle(id, label, icon, requirement="", tip=""):

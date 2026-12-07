@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import pytest
-from tests.formats.formatfakes import write_packed_mod
+from tests.ddsfiles import rgba8_dds
+from tests.formats.formatfakes import write_packed_mod, write_rda
 
 from annotoolbox.sources import gametree
 
@@ -77,3 +78,35 @@ def test_a_damaged_descriptor_leaves_the_archived_files_out(tmp_path):
     root = write_packed_mod(tmp_path / "mod", {}, {"data/own/m/b.rdm": b"b"})
     (root / "data/own/archives/archives.json").write_text("{not json", encoding="utf-8", newline="\n")
     assert "data/own/m/b.rdm" not in gametree.loose_tree(root).m_paths
+
+
+PICTURE = "data/gui/a_0.dds"
+
+
+def _install_2070(tmp_path):
+    """A 2070 install of one archive holding an 8 px picture, and a set that replaces it at 16 px."""
+    np = pytest.importorskip("numpy")
+    pixels = np.full((8, 8, 4), 200, np.uint8)
+    root = tmp_path / "2070"
+    (root / "maindata").mkdir(parents=True)
+    (root / "Anno5.exe").write_bytes(b"")
+    write_rda(root / "maindata" / "data0.rda", [(0, {PICTURE: rgba8_dds(pixels)})])
+    larger = rgba8_dds(np.full((16, 16, 4), 200, np.uint8))
+    return root, _files(tmp_path / "set", {PICTURE: larger}), larger
+
+
+def test_a_2070_tree_reads_the_replaced_textures_and_knows_the_games_size(tmp_path):
+    root, textures, larger = _install_2070(tmp_path)
+    plain = gametree.open_game("anno2070", root, tmp_path / "cache")
+    replaced = gametree.open_game("anno2070", root, tmp_path / "cache", textures)
+    assert replaced.read(PICTURE) == larger != plain.read(PICTURE)
+    assert replaced.original_size(PICTURE) == (8, 8) and plain.original_size(PICTURE) is None
+    assert replaced.m_stamp != plain.m_stamp  # what a view keeps for the plain tree does not serve this one
+    over = replaced.over(_files(tmp_path / "mod", {PICTURE: b"own"}), "mod")
+    assert over.read(PICTURE) == b"own" and over.original_size(PICTURE) is None
+
+
+def test_other_games_take_no_replacements(tmp_path):
+    game = _files(tmp_path / "117", {"data/x.xml": b"<a/>"})
+    tree = gametree.open_game("anno117", game, None, tmp_path / "no-such-set")
+    assert tree.read("data/x.xml") == b"<a/>" and tree.original_size("data/x.xml") is None

@@ -100,7 +100,7 @@ def test_a_new_island_starts_from_the_users_settings_and_an_opened_one_keeps_its
         first.m_session.m_falloff,
         first.m_group.m_snap.mode,
         first.m_group.m_snap.turn,
-        first.m_group.m_snap.ground,
+        first.m_group.m_snap.is_ground,
     ) == (
         "linear",
         "half",

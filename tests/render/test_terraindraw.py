@@ -465,7 +465,7 @@ def test_two_edits_before_a_get_remake_one_box_over_both():
 
     rng = np.random.default_rng(8)
     h = rng.random((33, 33))
-    part = terraindraw.CRegional(terraindraw.normal_page, cells=True)
+    part = terraindraw.CRegional(terraindraw.normal_page, has_cells=True)
     part.get(h, 0.5)
     h = h.copy()
     h[4:7, 4:7] += 1.0

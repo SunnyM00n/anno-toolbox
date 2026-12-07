@@ -69,3 +69,26 @@ def test_a_packed_mod_is_read_like_a_loose_one(tmp_path):
     (root / "data/own/archives/models-00.rda").write_bytes(b"not an archive")
     files.refresh()
     assert files.m_unreadable == ["data/own/archives"] and files.read("data/own/m/b.rdm") == b"game"
+
+
+class FakeBrokenGame:
+    """A game whose reader has a fault of its own: not a missing file."""
+
+    def read(self, path: str) -> bytes:
+        raise AttributeError("a bug in the reader")
+
+
+def test_a_file_the_game_lacks_falls_back_and_a_fault_of_the_reader_surfaces():
+    files = CFiles(FakeFiles({"data/a.dds": b"x"}))
+    assert files.where("data/a.dds") == "game" and files.where("data/b.dds") is None
+    assert files.list("data/") == ["data/a.dds"]
+    view = FakeMaps(None, None, [3])  # its material file is missing: listed without maps
+    view._tex_cache = {}
+    assert view.materials()[3]["maps"] == {} and view.texture("data/b.psd") is None
+    broken = CFiles(FakeBrokenGame())
+    assert broken.list("data/") == []  # a game that cannot list: the mod's files only
+    with pytest.raises(AttributeError):
+        broken.where("data/b.dds")
+    view.files = broken
+    with pytest.raises(AttributeError):
+        view.texture("data/c.psd")

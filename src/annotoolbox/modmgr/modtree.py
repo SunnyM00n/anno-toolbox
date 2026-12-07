@@ -47,9 +47,14 @@ class CModTree(QTreeWidget):
         self._m_filling = False
 
     def set_data(
-        self, cat: catalog.SCatalog, text: CProfileText | None, plan: SPlan | None, log: SLoadLog | None, editable: bool
+        self,
+        cat: catalog.SCatalog,
+        text: CProfileText | None,
+        plan: SPlan | None,
+        log: SLoadLog | None,
+        is_editable: bool,
     ) -> None:
-        """Show ``cat`` with the state ``text`` gives each mod; ``editable`` False (no profile open) shows the boxes
+        """Show ``cat`` with the state ``text`` gives each mod; ``is_editable`` False (no profile open) shows the boxes
         without letting them change."""
         keep = self.current_card()
         self._m_filling = True
@@ -57,7 +62,7 @@ class CModTree(QTreeWidget):
         try:
             self.clear()
             for card in cat.cards:
-                self._add(None, card, text, plan, log, editable)
+                self._add(None, card, text, plan, log, is_editable)
             self.expandAll()
         finally:
             blocker.unblock()
@@ -83,7 +88,7 @@ class CModTree(QTreeWidget):
             yield item
             stack += [item.child(index) for index in range(item.childCount())]
 
-    def _add(self, parent, card: SModCard, text, plan, log, editable: bool) -> None:
+    def _add(self, parent, card: SModCard, text, plan, log, is_editable: bool) -> None:
         nested = parent is not None
         state = catalog.state_of(card, text)
         item = QTreeWidgetItem(parent if nested else self)
@@ -103,7 +108,7 @@ class CModTree(QTreeWidget):
             item.setText(column, value)
         flags = Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable
         if card.usable and not nested:
-            flags |= Qt.ItemFlag.ItemIsUserCheckable if editable else Qt.ItemFlag(0)
+            flags |= Qt.ItemFlag.ItemIsUserCheckable if is_editable else Qt.ItemFlag(0)
             item.setCheckState(0, Qt.CheckState.Checked if is_on else Qt.CheckState.Unchecked)
         item.setFlags(flags)
         if not card.usable or nested:
@@ -111,14 +116,14 @@ class CModTree(QTreeWidget):
         if item.text(6):
             item.setForeground(6, QBrush(PROBLEM_COLOR))
         for child in card.children:
-            self._add(item, child, text, plan, log, editable)
+            self._add(item, child, text, plan, log, is_editable)
 
-    def _dim(self, item: QTreeWidgetItem, italic_only: bool) -> None:
+    def _dim(self, item: QTreeWidgetItem, is_italic_only: bool) -> None:
         font = QFont(item.font(0))
         font.setItalic(True)
         for column in range(len(COLUMNS)):
             item.setFont(column, font)
-            if not italic_only:
+            if not is_italic_only:
                 item.setForeground(
                     column, QBrush(self.palette().color(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Text))
                 )
@@ -138,14 +143,14 @@ class CModTree(QTreeWidget):
         self.toggled.emit(card.mod_id, item.checkState(0) == Qt.CheckState.Checked)
 
 
-def _reason(card: SModCard, state: tuple[str, str], nested: bool, parent) -> str:
+def _reason(card: SModCard, state: tuple[str, str], is_nested: bool, parent) -> str:
     if card.problem:
         return card.problem
-    if card.parked:
+    if card.is_parked:
         return tr("mods.parked")
     if card.duplicate_of:
         return tr("mods.second_copy_left_out")
-    if nested:
+    if is_nested:
         return tr("mods.with_id", id=parent.data(0, CARD).mod_id)
     is_on, how = state
     word = tr("mods.on") if is_on == catalog.ON else tr("mods.off")

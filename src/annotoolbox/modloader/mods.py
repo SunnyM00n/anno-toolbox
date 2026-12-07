@@ -321,11 +321,11 @@ def find_mods(folders: list[Path], anno: int | None = None, allow_zips: bool = F
 
 @dataclass(frozen=True)
 class SRoot:
-    """One folder the loader searches. ``new_mods``: whether ``EnableNewMods`` switches its unlisted mods on."""
+    """One folder the loader searches. ``has_new_mods``: whether ``EnableNewMods`` switches its unlisted mods on."""
 
     path: Path
     label: str
-    new_mods: bool = True
+    has_new_mods: bool = True
 
 
 def loader_roots(
@@ -371,7 +371,7 @@ def switched_on(mods: list[CMod], profile: SProfile, new_folders: tuple[Path, ..
     return [
         mod for mod in mods
         if mod.m_mod_id in profile.on
-        or profile.enable_new and mod.m_mod_id not in listed and Path(os.path.abspath(mod.m_folder)).parent in roots
+        or profile.should_enable_new and mod.m_mod_id not in listed and Path(os.path.abspath(mod.m_folder)).parent in roots
     ]  # fmt: skip
 
 
@@ -408,9 +408,9 @@ class _CWalk:
     """One phase's depth-first walk."""
 
     def __init__(
-        self, result: SOrdering, by_id: dict[str, CMod], redirect: dict[str, str], late_ids: set[str], late: bool
+        self, result: SOrdering, by_id: dict[str, CMod], redirect: dict[str, str], late_ids: set[str], is_late: bool
     ):
-        self.result, self.by_id, self.redirect, self.late_ids, self.late = result, by_id, redirect, late_ids, late
+        self.result, self.by_id, self.redirect, self.late_ids, self.late = result, by_id, redirect, late_ids, is_late
         self.state: dict[str, int] = {}  # 1 on the way down, 2 placed
         self.stack: list[str] = []
 

@@ -1,5 +1,6 @@
 """2070's ground materials read for the island editor (``islands.terrain2070``)."""
 
+import pytest
 from tests.fakes import FakeFiles
 
 from annotoolbox.islands import terrain2070
@@ -33,6 +34,24 @@ def test_vanilla_materials_lists_each_once_with_its_maps():
         "repetition": 6.0,
         "rank": 0,  # its place in its set: 117's draw order
     }
+
+
+class FakeFaultyFiles(FakeFiles):
+    """The game's files with a reader whose fault is its own, not a missing file."""
+
+    def read(self, path: str) -> bytes:
+        if path == MUD:
+            raise AttributeError("a bug in the reader")
+        return super().read(path)
+
+
+def test_a_missing_material_file_lists_it_without_maps_and_a_fault_of_the_reader_surfaces():
+    files = _vanilla()
+    del files.files[MUD]
+    (mud,) = terrain2070.vanilla_materials(files)
+    assert mud["diffuse"] is None and mud["normal"] is None
+    with pytest.raises(AttributeError):
+        terrain2070.vanilla_materials(FakeFaultyFiles(_vanilla().files))
 
 
 def test_island_material_set_adds_vanilla_materials_at_their_ids(tmp_path):
@@ -91,6 +110,62 @@ def test_every_material_tiles_at_2070s_global_texture_scale(tmp_path):
     (empty / "Data1" / rel).write_text("<GroundTextures/>")
     assert terrain2070.texture_scale(CSourceTree(empty)) == terrain2070.DEFAULT_TEXTURE_SCALE == 4.0
     assert terrain2070.material_style("u_mountain_01") == (2.3, "Rock")  # the name only sets the blend
+
+
+def _height_of(tmp_path, monkeypatch, diffuse, replacement=None):
+    """The height picture ``_render_texture`` writes for a ground ``diffuse`` (``(h, w, 4)``), the tools stood in."""
+    import numpy as np
+    from PIL import Image
+    from tests.ddsfiles import rgba8_dds
+
+    from annotoolbox.models.textures import ddsdecode
+    from annotoolbox.sources import textureintake2070
+    from annotoolbox.sources.overlay import CSourceTree
+
+    key = "data/graphics/ground/a_diff_0.dds"
+    root = tmp_path / ("replaced" if replacement is not None else "plain")
+    for folder, pixels in ((root / "game" / "data0", diffuse), (root / "set", replacement)):
+        if pixels is not None:
+            (folder / key).parent.mkdir(parents=True)
+            (folder / key).write_bytes(rgba8_dds(pixels))
+    intake = textureintake2070.intake(root / "set") if replacement is not None else None
+    tree = CSourceTree(root / "game", intake=intake)
+
+    def decoded(path, work):
+        out = work / f"{path.stem}.png"
+        Image.fromarray(ddsdecode.CDdsFile(path.read_bytes()).level(0), "RGBA").save(out)
+        return out
+
+    heights = []
+    monkeypatch.setattr(terrain2070, "dds_to_png", decoded)
+    monkeypatch.setattr(terrain2070, "png_to_bc7", lambda *_a: None)
+    monkeypatch.setattr(terrain2070, "png_to_bc4", lambda png, _out: heights.append(np.asarray(Image.open(png))))
+    work = root / "work"
+    work.mkdir()
+    terrain2070._render_texture(tree, terrain2070.SGroundTexture(1, "a", key, None, (0, 0, 0)), root / "out", work)
+    return heights[0]
+
+
+def test_a_replaced_ground_diffuse_gives_the_same_relief(tmp_path, monkeypatch):
+    """The high pass blurs by texels of the game's picture: reduced, the 2x height is the 1x one within a BC4 step."""
+    import numpy as np
+    from PIL import Image
+
+    y, x = np.mgrid[0:64, 0:64]
+    grey = (128 + 60 * np.sin(x / 5) * np.cos(y / 7)).astype(np.uint8)  # features of a few blur radii
+    diffuse = np.stack([grey, grey, grey, np.full_like(grey, 255)], axis=-1)
+    doubled = np.repeat(np.repeat(diffuse, 2, axis=0), 2, axis=1)
+    plain = _height_of(tmp_path, monkeypatch, diffuse)
+    replaced = _height_of(tmp_path, monkeypatch, diffuse, doubled)
+    assert replaced.shape == (128, 128) and plain.shape == (64, 64)
+    reduced = np.asarray(Image.fromarray(replaced).resize((64, 64), Image.BOX), np.float32)
+    assert np.abs(reduced - plain).max() <= 2
+    lum = Image.fromarray(grey)
+    from PIL import ImageChops, ImageFilter
+
+    detail = ImageChops.subtract(lum, lum.filter(ImageFilter.GaussianBlur(8)), scale=1.0, offset=128)
+    expected = detail.point(lambda value: max(0, min(40, 8 + (value - 128) // 2)))
+    assert np.array_equal(plain, np.asarray(expected))  # without an intake: as it was
 
 
 def test_a_material_sets_entries_name_their_material_files_by_id():

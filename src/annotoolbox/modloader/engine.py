@@ -346,14 +346,14 @@ class CSession:
             ]
             return (
                 [child for template in found for child in document.children(template) if child.tag == "Properties"]
-                if flags.short
+                if flags.is_short
                 else found
             )
         else:
             return []
         return (
             [value for asset in found for value in document.children(asset) if value.tag == "Values"]
-            if flags.short
+            if flags.is_short
             else found
         )
 
@@ -442,7 +442,7 @@ class CSession:
 class _SOp:
     kind: str
     path: str
-    short: bool  # a shorthand: the path starts at ``Values``
+    is_short: bool  # a shorthand: the path starts at ``Values``
     guid: str | None
 
 

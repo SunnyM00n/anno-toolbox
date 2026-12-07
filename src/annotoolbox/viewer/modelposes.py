@@ -9,7 +9,7 @@ cache ``_frame``, the ``_rigs``, the frame's motion environment ``_motion`` and 
 from __future__ import annotations
 
 import math
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
@@ -19,11 +19,20 @@ from .modelscene import SPart
 from .motion import SEnv, SLinked, at_time
 
 if TYPE_CHECKING:
-    from .modelrender import SViewState
+    from .viewstate import SViewState
 
 
 class CModelPoses:
     """The places and poses of a frame (module docstring)."""
+
+    # the renderer's state these read (``modelrender.CModelRenderer`` sets it)
+    m_ctx: Any  # the view's graphics context
+    m_files: Any  # the game's files the models come from
+    m_by_node: dict[str, tuple[int, SPart]]
+    _m_rigs: dict[str, skinning.CRig | None]
+    _m_skin_rigs: dict[tuple[str, int], skinning.CRig]
+    _m_frame: dict
+    _m_rest_joints: Any  # a texture of the device
 
     def place(self, part, state: SViewState, depth: int = 0) -> np.ndarray | None:
         """Where a part (or a placed effect) stands this frame: its rest place, or its motion at ``state.time``."""

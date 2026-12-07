@@ -38,7 +38,7 @@ class SRowView:
     title: str = ""
     source: str = ""
     target: str = ""
-    one_line: bool = False
+    is_one_line: bool = False
     glossary: SGlossary | None = None
     glyphs: Callable[[str, str], list[checks.SProblem]] | None = (
         None  # (text, picked style): the characters the fonts lack
@@ -166,7 +166,7 @@ class CDetailPanel(QWidget):
         """The problems of ``text`` as lines (a mark, then the sentence), errors first, then the glyphs and the glossary's
         hints."""
         view = self.m_view
-        found = checks.check(view.source, text, view.one_line) + (
+        found = checks.check(view.source, text, view.is_one_line) + (
             view.glyphs(text, self.m_style_box.currentData() or "") if view.glyphs else []
         )
         found.sort(key=lambda problem: (checks.ERROR, checks.WARNING, checks.HINT).index(problem.severity))

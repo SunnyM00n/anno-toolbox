@@ -221,6 +221,22 @@ def test_the_uninstall_removes_the_data_only_on_a_fresh_request(tmp_path, reques
     assert (spawned[0] / "editor-app.json").is_file()
 
 
+def test_the_removal_hands_cmd_no_path_it_would_read_as_commands(tmp_path, monkeypatch):
+    started = []
+    monkeypatch.setattr(installevents.sys, "platform", "win32")
+    monkeypatch.setattr(
+        installevents.subprocess, "Popen", lambda command, **options: started.append((command, options))
+    )
+    parent = tmp_path / "a&echo %PATH%"  # a user name cmd would split and expand
+    installevents._spawn_remove(parent / "anno-toolbox.deleting-1")
+    ((command, options),) = started
+    assert command[-1] == "anno-toolbox.deleting-1" and not any("&" in part for part in command)
+    assert options["cwd"] == str(parent) and "/d" in command
+    with pytest.raises(ValueError):
+        installevents._spawn_remove(tmp_path / "x&calc")
+    assert len(started) == 1
+
+
 def test_the_data_size_counts_the_files_under_the_folder(tmp_path):
     assert installevents.data_size(make_data(tmp_path)) == 2048 + 2
     assert installevents.data_size(tmp_path / "missing") == 0
@@ -443,10 +459,10 @@ def test_the_default_window_of_the_installed_program_is_the_suite_not_the_editor
     from annotoolbox.suite import toolbox
 
     plain = toolbox.window_parser().parse_args([])
-    assert toolbox.default_app(plain, frozen=True) == "islands"
-    assert toolbox.default_app(plain, frozen=False) is None
-    assert toolbox.default_app(toolbox.window_parser().parse_args(["--app", "viewer"]), frozen=True) == "viewer"
-    assert toolbox.default_app(toolbox.window_parser().parse_args(["a.a7m"]), frozen=True) is None
+    assert toolbox.default_app(plain, is_frozen=True) == "islands"
+    assert toolbox.default_app(plain, is_frozen=False) is None
+    assert toolbox.default_app(toolbox.window_parser().parse_args(["--app", "viewer"]), is_frozen=True) == "viewer"
+    assert toolbox.default_app(toolbox.window_parser().parse_args(["a.a7m"]), is_frozen=True) is None
 
 
 # the windows

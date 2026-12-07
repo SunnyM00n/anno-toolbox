@@ -331,7 +331,7 @@ def cmd_export(arguments: argparse.Namespace) -> int:
 
     suffix = ".glb" if arguments.form == "glb" else ".gltf"
     textures, texture_notes = _textures(arguments.texture)
-    options = rdmgltf.SOptions(axes=arguments.axes, strict=arguments.strict)
+    options = rdmgltf.SOptions(axes=arguments.axes, is_strict=arguments.strict)
 
     def work(job: batch.SJob):
         paths = _lod_chain(job.source) if arguments.lods else [job.source]
@@ -422,7 +422,7 @@ def cmd_validate(arguments: argparse.Namespace) -> int:
         data = path.read_bytes()
         try:
             kind = conventions.classify(_read(path))
-            found = conventions.deviations(data, kind, layouts, strict=not arguments.loose_box)
+            found = conventions.deviations(data, kind, layouts, is_strict=not arguments.loose_box)
         except ValueError as error:
             kind, found = "unreadable", [str(error)]
         bad += bool(found)
@@ -499,7 +499,7 @@ def cmd_layouts(_args: argparse.Namespace) -> int:
     return 0
 
 
-def _run(todo, work, force: bool) -> int:
+def _run(todo, work, should_force: bool) -> int:
     from . import batch
 
     def report(result: batch.SResult) -> None:
@@ -514,7 +514,7 @@ def _run(todo, work, force: bool) -> int:
 
     if not todo:
         raise ValueError("no input file found")
-    results = batch.run(todo, work, force, report)
+    results = batch.run(todo, work, should_force, report)
     print(batch.summary(results))
     return 0 if all(result.status in ("written", "skipped") for result in results) else 1
 

@@ -281,13 +281,17 @@ def export_effect(job: SJob) -> SMade:
     doc = {
         "frame_count": effect.frame_count,
         "frame_time": effect.frame_time,
-        "looped": effect.looped,
+        "looped": effect.is_looped,
         "max_scale": effect.max_scale,
         "center": effect.center,
         "extents": effect.extents,
         "texture": effect.texture,
         "materials": [vars(material) for material in effect.materials],
-        "flags": {"self_occlusion": effect.self_occlusion, "lighting": effect.lighting, "do_sort": effect.do_sort},
+        "flags": {
+            "self_occlusion": effect.is_self_occlusion,
+            "lighting": effect.is_lighting,
+            "do_sort": effect.should_sort,
+        },
         "extra": effect.extra,
         "particles": particles,
     }

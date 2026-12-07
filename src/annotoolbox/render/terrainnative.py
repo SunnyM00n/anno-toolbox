@@ -242,7 +242,7 @@ class STechnique:
     layouts: list
     pipeline: object
     cbuffers: dict  # name -> the reflection's ConstantBuffer
-    tessellated: bool = False
+    is_tessellated: bool = False
 
 
 def technique(device, natives, name: str, state: dict) -> STechnique:

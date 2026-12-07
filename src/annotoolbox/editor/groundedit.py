@@ -58,7 +58,7 @@ def gamedata(files, a7m: str) -> SGamedata:
 
 
 def apply(
-    island_file, gamedata_folder: SGamedata, edits: dict, order: dict[int, int], colours: dict[int, tuple] | None = None
+    island_file, gamedata_folder: SGamedata, edits: dict, order: dict[int, int], colors: dict[int, tuple] | None = None
 ) -> tuple[dict[str, bytes], dict]:
     """Put the ground edits on ``island_file``; returns the changed ``_gamedata`` files and what was done. ``colours``: the
     painted materials' colours (material ID -> rgb) the map pictures lay the strokes in."""
@@ -79,7 +79,7 @@ def apply(
             coarse_heights(island_file),
             out,
             painted_strokes(strokes, order),
-            colours or {},
+            colors or {},
         )
     if any(edits.get(edit_name) for edit_name in islandedits.WATER_EDITS):
         report["water"] = apply_water(island_file, edits)
@@ -199,7 +199,7 @@ def apply_heights(island_file, gamedata_folder: SGamedata, deltas, out: dict[str
 
 
 def _pictures(
-    island_file, gamedata_folder: SGamedata, old, new, out: dict[str, bytes], strokes: list[dict], colours: dict
+    island_file, gamedata_folder: SGamedata, old, new, out: dict[str, bytes], strokes: list[dict], colors: dict
 ) -> int:
     """Draw the island's map pictures again for the new heights and the painted strokes (``mappictures.redraw``), with
     their ``_0.dds``; returns how many pictures the island has."""
@@ -207,7 +207,7 @@ def _pictures(
     if not have:
         return 0
     window = islandinfo.read(island_file.a7minfo)["active_rect"] or (0, 0, island_file.size, island_file.size)
-    drawn = mappictures.redraw(have, old, new, window, island_file.size, strokes, colours)
+    drawn = mappictures.redraw(have, old, new, window, island_file.size, strokes, colors)
     out.update(drawn)
     out.update(mappictures.to_dds(drawn))
     return len(drawn)

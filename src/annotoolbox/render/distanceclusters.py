@@ -284,7 +284,9 @@ def merge(pieces: list[SPiece]) -> SClusterMesh | None:
     packed1 = np.uint32(WHITE[0] | WHITE[1] << 6 | WHITE[2] << 13) | material << 18
     words = np.stack([packed0, packed1], axis=1).astype("<u4")
     indices = np.concatenate(triangles).astype("<u4")
-    return SClusterMesh(words.tobytes(), indices.tobytes(), tuple(map(float, centre)), tuple(map(float, scale)),
+    centre_x, centre_y, centre_z = map(float, centre)
+    scale_x, scale_y, scale_z = map(float, scale)
+    return SClusterMesh(words.tobytes(), indices.tobytes(), (centre_x, centre_y, centre_z), (scale_x, scale_y, scale_z),
                         len(indices))  # fmt: skip
 
 

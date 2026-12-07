@@ -30,9 +30,9 @@ from .settings import settings_file
 MAX_ROWS = 500  # conflicts listed in the question; the rest take the choice made for "all"
 
 
-def ask_source(parent: QWidget, zip_file: bool = False) -> Path | None:
+def ask_source(parent: QWidget, is_zip_file: bool = False) -> Path | None:
     """The mod to import: its folder, or a ``.zip`` file."""
-    if zip_file:
+    if is_zip_file:
         name, _ = QFileDialog.getOpenFileName(parent, tr("common.import_pick_zip"), "", tr("mods.zip_files"))
     else:
         name = QFileDialog.getExistingDirectory(parent, tr("common.import_pick_mod"))
@@ -51,18 +51,18 @@ def ask_target(parent: QWidget, source: Path) -> Path | None:
     return folder
 
 
-def ask_archive(parent: QWidget, loose_files: bool = False) -> tuple[Path, str | None] | None:
-    """An older game's archive mod (a ``.rda`` file, or with ``loose_files`` a folder of its files) and the game it is
+def ask_archive(parent: QWidget, is_loose_files: bool = False) -> tuple[Path, str | None] | None:
+    """An older game's archive mod (a ``.rda`` file, or with ``is_loose_files`` a folder of its files) and the game it is
     for: asked only when the archive's version leaves more than one (the file is read for that)."""
-    if loose_files:
+    if is_loose_files:
         name = QFileDialog.getExistingDirectory(parent, tr("common.archive_mod_pick_folder"))
     else:
         name, _ = QFileDialog.getOpenFileName(parent, tr("common.archive_mod_pick"), "", tr("common.archive_mod_files"))
     if not name:
         return None
     source = Path(name)
-    games = list(archivemod.GAME_VERSIONS) if loose_files else archivemod.guess_game(source)
-    if len(games) <= 1 and not loose_files:
+    games = list(archivemod.GAME_VERSIONS) if is_loose_files else archivemod.guess_game(source)
+    if len(games) <= 1 and not is_loose_files:
         return source, (games[0] if games else None)  # a file that is no archive: the import says so
     game, accepted = QInputDialog.getItem(
         parent, tr("common.project"), tr("common.archive_mod_pick_game", name=source.name), games, 0, False

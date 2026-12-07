@@ -40,7 +40,7 @@ def test_fxc_compiles_with_includes_and_defines_and_reflects():
         return b"static const float SCALE = BOOST;\n" if name == "head.fxh" else None
 
     done = f.compile(SOURCE, "vsMain", "vs_5_0", [("BOOST", "2")], include=include)
-    assert done.ok, done.messages
+    assert done.is_ok, done.messages
     assert asked == [("head.fxh", "")]
     r = f.reflect(done.object)
     assert r.model == "5_0"
@@ -51,7 +51,7 @@ def test_fxc_compiles_with_includes_and_defines_and_reflects():
     assert [s for s, _i, _r in r.inputs] == ["POSITION", "TEXCOORD"]
     assert "vs_5_0" in f.disassemble(done.object)
     missing = f.compile(SOURCE, "vsMain", "vs_5_0", [("BOOST", "2")], include=lambda n, p: None)
-    assert not missing.ok and "head.fxh" in missing.messages
+    assert not missing.is_ok and "head.fxh" in missing.messages
     text, _ = f.preprocess(SOURCE, [("BOOST", "3")], include=include)
     assert "SCALE = 3" in text
 
@@ -63,7 +63,7 @@ def test_a_reader_that_raises_fails_the_include_with_its_message_instead_of_cras
         raise OSError("archive entry unreadable")
 
     done = f.compile(SOURCE, "vsMain", "vs_5_0", [("BOOST", "2")], include=broken)
-    assert not done.ok and "archive entry unreadable" in done.messages
+    assert not done.is_ok and "archive entry unreadable" in done.messages
     text, messages = f.preprocess(SOURCE, [("BOOST", "3")], include=broken)
     assert text == "" and "archive entry unreadable" in messages
 
@@ -71,8 +71,8 @@ def test_a_reader_that_raises_fails_the_include_with_its_message_instead_of_cras
 def test_the_games_flag_word_compiles():
     f = _fxc()
     done = f.compile("float4 ps() : SV_Target { return 1; }", "ps", "ps_4_0", flags=fxc.GAME_FLAGS)
-    assert done.ok, done.messages
-    assert not f.compile("float4 ps() : SV_Target { return 1; }", "ps", "ps_5_0", flags=fxc.NO_PRESHADER).ok
+    assert done.is_ok, done.messages
+    assert not f.compile("float4 ps() : SV_Target { return 1; }", "ps", "ps_5_0", flags=fxc.NO_PRESHADER).is_ok
     assert fxc.profile_model("ps_4_1") == 41 and fxc.profile_model("cs_5_0") == 50
 
 

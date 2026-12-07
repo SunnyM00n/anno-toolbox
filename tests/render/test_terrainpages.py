@@ -127,7 +127,7 @@ from PySide6.QtWidgets import QApplication
 from annotoolbox.infra import dxc
 from annotoolbox.islands import gameterrain
 from annotoolbox.islands.islandview import CIslandView
-from annotoolbox.models import shaderview
+from annotoolbox.render import shaderview
 from annotoolbox.render import terraindraw, terrainpages
 from annotoolbox.render.rhiview import CRhiView
 from annotoolbox.sources.anno117 import CAnno117Files
@@ -165,7 +165,7 @@ f = (cpu + 128) / 256
 dx = (f[8:520, 9:521] - f[8:520, 8:520]) * 256 * 512 / t  # csComputeNormalMap's forward differences
 dz = (f[9:521, 8:520] - f[8:520, 8:520]) * 256 * 512 / t
 normal_x = -dx / np.sqrt(1 + dx * dx + dz * dz)
-from annotoolbox.models import ddsdecode
+from annotoolbox.models.textures import ddsdecode
 bc4 = ddsdecode._compressed(b"ATI1", bytes(rb["blocks"].data), 528, 528, 0)[..., 0] / 255 * 2 - 1
 print(json.dumps({"heights": float(np.abs(h - cpu).max()), "compact": float(np.abs(comp - want)[8:521, 8:521].mean()),
                   "border": float(comp[:8].mean()), "bc4": float(np.abs(bc4 - comp).mean()), "normal": float(np.abs(n[..., 0] / 255 * 2 - 1 - normal_x).max()),

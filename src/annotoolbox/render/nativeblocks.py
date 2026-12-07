@@ -259,7 +259,7 @@ class CBlockFrame:
         casters = None
         if self.m_has_shadows and block.m_casts:
             last = out.native_casters[-1] if out.native_casters else None
-            casters = last if getattr(last, "m_is_block", False) else CBlockRun("cast")
+            casters = last if isinstance(last, CBlockRun) else CBlockRun("cast")
             if casters is not last:
                 out.native_casters.append(casters)
             casters.m_blocks.append(block)

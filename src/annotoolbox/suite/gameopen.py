@@ -24,11 +24,13 @@ def open_installed(
     then: Callable[[object], None],
     prepare: Callable[[object], object] = lambda tree: tree,
     is_waiting: bool = False,
+    does_read_textures: bool = False,
 ) -> bool:
     """Open game ``key`` from ``settings``. ``prepare(tree)`` runs on the background thread (lay the project over
     the tree, read the app's own indexes); ``then(result)`` runs on the window's thread with what it returned, or
     with the exception when opening failed. ``is_waiting``: do it all here (tests). False when no folder is set (the
-    window has said so)."""
+    window has said so). ``does_read_textures``: the tree reads the higher-resolution textures of the settings (a view
+    that only shows files)."""
     folder = getattr(settings, key, "")
     title = gametree.GAMES.get(key, key)
     if not folder or not Path(folder).is_dir():
@@ -40,12 +42,16 @@ def open_installed(
         return False
     window.statusBar().showMessage(tr("common.opening_archives_indexed_once", title=title))
     index = settings.index_dir(key)
-    background.run(lambda: _opened_tree(key, Path(folder), index, prepare), then, is_waiting=is_waiting)
+    textures = Path(settings.texture_intake) if does_read_textures and settings.texture_intake else None
+    background.run(lambda: _opened_tree(key, Path(folder), index, prepare, textures), then, is_waiting=is_waiting)
     return True
 
 
-def _opened_tree(key: str, folder: Path, index: Path, prepare: Callable[[object], object]) -> object:
+def _opened_tree(
+    key: str, folder: Path, index: Path, prepare: Callable[[object], object], textures: Path | None
+) -> object:
     """The game opened and prepared, its half million paths kept out of the cycle collector's passes (0.3 to 0.5 s
     each while the window waits; viewer-performance.md "Built: the remaining stalls")."""
     with long_lived():
-        return prepare(gametree.open_game(key, folder, index))
+        more = {"texture_intake": textures} if textures is not None else {}  # off: the tree as every app opens it
+        return prepare(gametree.open_game(key, folder, index, **more))

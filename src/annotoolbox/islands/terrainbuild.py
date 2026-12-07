@@ -15,19 +15,21 @@ from . import islandfog, islandsurf
 from .islandgrid import HEIGHT_UNITS
 
 
-def build_terrain(island, gamedata_files: dict[str, bytes], levels: bool = True, pages: bool = True) -> dict:
+def build_terrain(
+    island, gamedata_files: dict[str, bytes], should_build_levels: bool = True, has_pages: bool = True
+) -> dict:
     """Write ``island``'s terrain from its final heights (``island``: a builder with the terrain writers,
-    ``islandterrain.CTerrainMixin`` and ``islandwater.CWaterMixin``): heightmaps, sea maps, and with ``levels`` the node
-    bounds and the stored LOD meshes, with ``pages`` the height pages. Returns the new ``_gamedata`` files."""
+    ``islandterrain.CTerrainMixin`` and ``islandwater.CWaterMixin``): heightmaps, sea maps, and with ``should_build_levels`` the node
+    bounds and the stored LOD meshes, with ``has_pages`` the height pages. Returns the new ``_gamedata`` files."""
     island.apply_heights()
     island.apply_water_maps()
     islandsurf.apply(island)  # the coast-wave byte from 2070's surf lines (the sea map's byte 1)
     islandfog.apply(island)  # 2070's fog banks, kept as records (117's placed bank is not known yet)
     out: dict[str, bytes] = {}
-    if levels:
+    if should_build_levels:
         island.apply_levels()
         out.update(island.generate_lod_meshes(gamedata_files))
-    if pages:
+    if has_pages:
         out.update(island.generate_height_pages(gamedata_files))
     return out
 

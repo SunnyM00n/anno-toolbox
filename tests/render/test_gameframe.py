@@ -12,8 +12,8 @@ import numpy as np
 import pytest
 
 from annotoolbox.infra.dxc import SConstantBuffer, SVariable
+from annotoolbox.render import gameadapt, gameshadow, lightclusters
 from annotoolbox.render import gameshader as gs
-from annotoolbox.render import gameshadow, lightclusters
 
 LEFT = np.diag([1.0, 1.0, -1.0, 1.0])
 
@@ -103,8 +103,8 @@ class FakeLamp:
     cone: tuple = (0.5, 0.8)
     size: tuple = (1.0, 1.0)
     falloff: float = 2.0
-    double_sided: bool = False
-    no_fog: bool = False
+    is_double_sided: bool = False
+    is_fog_off: bool = False
 
 
 def test_spot_and_area_lights_follow_the_point_lights_in_each_cell():
@@ -116,7 +116,7 @@ def test_spot_and_area_lights_follow_the_point_lights_in_each_cell():
     spot = lightclusters.from_config(
         FakeLamp(2, 3.0, cone=(math.radians(40), math.radians(60)), falloff=1.5), place, (2, 2, 2)
     )
-    quad = lightclusters.from_config(FakeLamp(5, 2.5, size=(2.0, 4.0), double_sided=True), place, (3, 3, 3))
+    quad = lightclusters.from_config(FakeLamp(5, 2.5, size=(2.0, 4.0), is_double_sided=True), place, (3, 3, 3))
     line = lightclusters.from_config(FakeLamp(8, 1.0, size=(6.0, 0.2)), place, (1, 1, 1))
     assert lightclusters.from_config(FakeLamp(9, 1.0), place, (1, 1, 1)) is None  # no reading of that type
     assert isinstance(spot, lightclusters.SSpotLight) and np.allclose(spot.direction, (0, 0, 1))
@@ -151,7 +151,7 @@ StructuredBuffer<float4> cPointLights;
 uint2 Cell(float i) { return cLightClusterBuffer[i + 0.5]; }
 float3 Pos(uint k) { return cPointLights[k * 3 + 0].xyz + cPointLights[k * 3 + 1].xyz; }
 """
-    h = gs.adapt(text, "Cell").hlsl
+    h = gameadapt.adapt(text, "Cell").hlsl
     assert "RWByteAddressBuffer cLightClusterBuffer;" in h and "RWByteAddressBuffer cPointLights;" in h
     assert "cLightClusterBuffer.Load<uint2>((uint)(i + 0.5) * 8)" in h
     assert "cPointLights.Load<float4>((uint)(k * 3 + 1) * 16).xyz" in h

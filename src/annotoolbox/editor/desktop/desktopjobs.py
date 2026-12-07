@@ -72,7 +72,7 @@ class CJobRunner:
 
     def convert_region(self, key: str, path: str) -> None:
         """Ask what the island becomes (``islandconvert.targets``) and whether to install it, then convert it."""
-        from ...islands.regions import GENERATION
+        from ...islands.ports.regions import generation
         from ..islandconvert import targets
 
         offered = targets(key, path)
@@ -93,7 +93,7 @@ class CJobRunner:
         fit = "" if ways.index(way) == 0 else "map"
         yes_button, no_button = QMessageBox.StandardButton.Yes, QMessageBox.StandardButton.No
         reskin = (  # off unless the person says yes (No is the default button)
-            key in GENERATION
+            key in generation()
             and QMessageBox.question(
                 self, self.m_title, tr("islands.reskin_question"), yes_button | no_button, no_button
             )
@@ -106,16 +106,16 @@ class CJobRunner:
     def convert_new(self, size_tiles: int) -> None:
         self._start(lambda: self.m_app.build(f"new{size_tiles}", install_enabled=False), open_after=f"new{size_tiles}")
 
-    def rebuild(self, name: str, install: bool) -> None:
-        self._start(lambda: self.m_app.build(name, install_enabled=install))
+    def rebuild(self, name: str, should_install: bool) -> None:
+        self._start(lambda: self.m_app.build(name, install_enabled=should_install))
 
-    def build_kind(self, kind: str, install: bool) -> None:
+    def build_kind(self, kind: str, should_install: bool) -> None:
         if kind == "anno117":
-            self._start(lambda: self.m_app.build117(install))
+            self._start(lambda: self.m_app.build117(should_install))
         elif kind == "anno1800":
-            self._start(lambda: self.m_app.build1800(install))
+            self._start(lambda: self.m_app.build1800(should_install))
         elif kind in archivedelivery.ISLAND_DELIVERIES:
-            self._start(lambda: self.m_app.build_archives(kind, install))
+            self._start(lambda: self.m_app.build_archives(kind, should_install))
 
     def build_opened(self, island_info: dict) -> None:
         """Build (and install) what the open island is, from its saved edit file."""

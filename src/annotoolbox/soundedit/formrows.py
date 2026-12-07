@@ -19,15 +19,15 @@ def entries(text: str) -> list[str]:
     return [part.strip() for part in text.split(",") if part.strip()]
 
 
-def number_text(value: float, single: bool = False) -> str:
-    """The shortest text that reads back as ``value`` (as a 32-bit float when ``single``): ``%g`` alone keeps six
+def number_text(value: float, is_single: bool = False) -> str:
+    """The shortest text that reads back as ``value`` (as a 32-bit float when ``is_single``): ``%g`` alone keeps six
     digits, so applying a form unchanged would round what the bank holds."""
     if abs(value) < 1e15 and value == int(value):  # (false for nan; inf is past the limit)
         return str(int(value))  # a whole number in plain digits, not ``1e+04``
     for digits in range(1, 18):
         text = f"{value:.{digits}g}"
         try:
-            back = struct.unpack("<f", struct.pack("<f", float(text)))[0] if single else float(text)
+            back = struct.unpack("<f", struct.pack("<f", float(text)))[0] if is_single else float(text)
         except OverflowError:
             continue
         if back == value:

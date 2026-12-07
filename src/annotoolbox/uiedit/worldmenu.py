@@ -79,7 +79,7 @@ class CWorldMenu:
             if is_accepted and path in names:
                 self._chosen(key, path)
 
-        window.m_background.run(lambda: listed(game), got, window.m_sync_layout)
+        window.m_background.run(lambda: listed(game), got, window.m_is_layout_synchronous)
 
     def game_opened(self) -> None:
         """Another game is open: a model or island is one of its files (one of the game before is dropped)."""

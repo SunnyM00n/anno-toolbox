@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import time
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING, Literal
 
 import numpy as np
 
@@ -18,6 +19,11 @@ from ...infra.i18n import tr
 from ...render import gameshadow
 from ...render.distanceclusters import CClusterAtlas, CFarViewError, SPiece, merge, read_far_view, region_of
 from ...render.quality import game_levels
+
+if TYPE_CHECKING:
+    from ...render.clustersnative import CNativeClusters, SClusterMeshOnDevice
+    from ...render.cull import CInstanceCells
+    from ...render.distanceclusters import SFarView
 
 FAR_JOB, BUILD_JOB = "game-cluster-far:{}", "game-cluster-build:{}"
 SHADERS_JOB, DISTANCES_JOB = "game-cluster-shaders", "game-cluster-distances"
@@ -42,7 +48,7 @@ class _SMembers:
 
     matrices: np.ndarray
     regions: np.ndarray  # [n, levels]: each row's region of each level (``region_keys``)
-    cells: object
+    cells: CInstanceCells
     materials: np.ndarray
 
 
@@ -56,7 +62,7 @@ class _SRegion:
     built: int = -1  # the version its mesh is of
     job: str = ""
     job_version: int = 0
-    mesh: object = None
+    mesh: SClusterMeshOnDevice | None = None
     parent: int = -1  # the region of the next level that holds it
 
 
@@ -119,10 +125,11 @@ class CGameClusters:
     def __init__(self, island) -> None:
         self.m_island, self.m_renderer = island, island.m_renderer
         self.m_atlas = CClusterAtlas()
-        self.m_far: dict[str, object] = {}  # model -> its far-view model, None (none to merge) or the material indices
+        # model -> (its far-view model, the material indices), None: none to merge
+        self.m_far: dict[str, tuple[SFarView, np.ndarray] | None] = {}
         self.m_members: dict[tuple, _SMembers] = {}
         self.m_regions: dict[int, _SRegion] = {}
-        self.m_native = None  # render.clustersnative.CNativeClusters, made with the native objects
+        self.m_native: CNativeClusters | None = None  # made with the native objects
         self._m_objects = None  # the native objects it was made for
         self.m_waiting = 0  # far-view models still read, regions still built
         self.m_serial = 0  # counts what changes the frame's draws: a region built or changed, an atlas change
@@ -198,7 +205,7 @@ class CGameClusters:
         self._m_rows = (None, None, None)
         self.m_serial += 1
 
-    def _far_view(self, model: str):
+    def _far_view(self, model: str) -> tuple[SFarView, np.ndarray] | None | Literal[False]:
         """(a model's far-view model, its material indices) once read and placed; None: it has none to merge (or the
         atlas is full); False: still read."""
         if model in self.m_far:
@@ -218,7 +225,7 @@ class CGameClusters:
         self.m_renderer.m_loader.forget(job)
         far = got[0] if isinstance(got, tuple) else None
         materials = self.m_atlas.add(far) if far is not None else None
-        self.m_far[model] = (far, materials) if materials is not None else None
+        self.m_far[model] = (far, materials) if far is not None and materials is not None else None
         return self.m_far[model]
 
     def _sync_batch(self, batch, now: float) -> None:
@@ -317,11 +324,13 @@ class CGameClusters:
 
     def _install(self, code: int, region: _SRegion, got) -> None:
         """A build's result (``(mesh or None,)``, or the exception it raised) on the device in place of the old."""
+        native = self.m_native  # None: the device side was let go while the build ran
         if region.mesh is not None:
-            self.m_native.drop(region.mesh)
+            if native is not None:
+                native.drop(region.mesh)
             region.mesh = None
-        if isinstance(got, tuple) and got[0] is not None:
-            region.mesh = self.m_native.put(got[0])
+        if native is not None and isinstance(got, tuple) and got[0] is not None:
+            region.mesh = native.put(got[0])
         region.built = region.job_version
         if not region.batches and region.mesh is None:
             del self.m_regions[code]
@@ -364,7 +373,7 @@ class CGameClusters:
         if self._m_ready[0] != self.m_serial:
             regions = [(key, region) for key, region in self.m_regions.items()
                        if region.mesh is not None and region.built == region.version]  # fmt: skip
-            meshes = [region.mesh for _key, region in regions]
+            meshes = [region.mesh for _key, region in regions if region.mesh is not None]
             self._m_ready = (self.m_serial, (
                 np.array([key for key, _region in regions], np.int64), meshes,
                 np.array([mesh.m_merged.centre for mesh in meshes], np.float64).reshape(-1, 3),

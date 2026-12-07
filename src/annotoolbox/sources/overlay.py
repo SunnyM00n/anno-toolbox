@@ -10,6 +10,7 @@ bytes suffice and extracted into the cache folder when a caller needs a real pat
 
 from __future__ import annotations
 
+import bisect
 import fnmatch
 import hashlib
 import re
@@ -19,9 +20,14 @@ import warnings
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from ..formats.rda import CRdaArchive
 from ..infra import buildcache, listcache
+from ..models.textures.imagehead import kind_of, read_head
+
+if TYPE_CHECKING:  # the intake imports ``normalize`` from here
+    from .textureintake import CTextureIntake, SReplacement
 
 _ARCHIVE_RE = re.compile(
     r"""^(?:
@@ -104,26 +110,28 @@ def archive_paths(root: str | Path) -> list[Path]:
     return out
 
 
-def normalize(rel: str | Path, *, lower: bool = True, studio: bool = False) -> str:
+def normalize(rel: str | Path, *, should_lower: bool = True, should_cut_studio_path: bool = False) -> str:
     """A game path as a key: forward slashes, no ``./``, leading or doubled slash (1800 writes ``maps//x.psd``),
-    lower case unless ``lower`` is False; ``studio`` cuts a path on the studio's machine (``d:/projects/anno8/game/
+    lower case unless ``should_lower`` is False; ``should_cut_studio_path`` cuts a path on the studio's machine (``d:/projects/anno8/game/
     data/x``, 117) back to its ``data/`` or ``shared/`` folder."""
     text = str(rel)
     if (
-        not studio
+        not should_cut_studio_path
         and "\\" not in text
         and "//" not in text
         and not text.startswith(("/", "./"))
         and text == text.strip()
     ):
-        return text.lower() if lower else text  # the usual key, already clean: the half-million of an install's list
+        return (
+            text.lower() if should_lower else text
+        )  # the usual key, already clean: the half-million of an install's list
     text = re.sub(r"/{2,}", "/", text.replace("\\", "/").strip())
-    if studio and (rooted := STUDIO_PATH.match(text)):
+    if should_cut_studio_path and (rooted := STUDIO_PATH.match(text)):
         text = text[rooted.end() :]
     while text.startswith("./"):
         text = text[2:]
     text = text.lstrip("/")
-    return text.lower() if lower else text
+    return text.lower() if should_lower else text
 
 
 def _find_nocase(base: Path, key: str) -> Path | None:
@@ -199,10 +207,13 @@ class CSourceTree:
         *,
         archives: list[SArchive] | None = None,
         skip: tuple[str, ...] = (),
+        intake: CTextureIntake | None = None,
     ) -> None:
         """Index the 2070 install at ``root``; with ``archives`` given, index just those (``from_archives``);
-        ``skip``: archive names (``patch9``) to leave out, such as the one the island editor wrote."""
+        ``skip``: archive names (``patch9``) to leave out, such as the one the island editor wrote; ``intake``: a set
+        of higher-resolution textures read in place of the game's (docs/texture-intake.md; None, the default: off)."""
         self.m_root = Path(root)
+        self.m_intake = intake
         self.m_language = language.lower()
         self.m_skip = {name.lower() for name in skip}
         self.m_ignored_folders: list[str] = []
@@ -216,6 +227,8 @@ class CSourceTree:
         self._m_index: dict[str, tuple[int, int, str]] = {}
         self._m_rda_key_tables: dict[str, dict[str, str]] = {}
         self._m_keys_lock = threading.Lock()
+        # the index's keys in order, made by the first ``iter_paths``: the index is written only while it is built
+        self._m_sorted_keys: list[str] | None = None
         self._build_index()
 
     @classmethod
@@ -329,8 +342,33 @@ class CSourceTree:
             return None
         return self.m_archives[hit[1]], hit[2]
 
+    def _replacement(self, rel: str | Path) -> SReplacement | None:
+        """The intake's accepted replacement of a path the game has; None without an intake, a file or a pass."""
+        if self.m_intake is None:
+            return None
+        key = normalize(rel)
+        if key not in self._m_index:
+            return None
+        return self.m_intake.accepted(key, lambda: self._read_game(key))
+
+    def texture_scale(self, rel: str | Path) -> int:
+        """How many pixels of the replacement stand for one of the game's file along a side; 1 without one."""
+        replaced = self._replacement(rel)
+        return replaced.scale if replaced is not None else 1
+
+    def original_size(self, rel: str | Path) -> tuple[int, int] | None:
+        """The game's file's size in pixels from its head, replaced or not; None for a path it lacks or no picture
+        (``imagehead.CImageHeadError`` for a picture whose head does not read)."""
+        key = normalize(rel)
+        kind = kind_of(key)
+        if kind is None or key not in self._m_index:
+            return None
+        return read_head(self._read_game(key), kind).size_px
+
     def resolve(self, rel: str | Path) -> Path | None:
         """Return a real file for the path, extracting from an archive if needed."""
+        if self.m_intake is not None and (replaced := self._replacement(rel)) is not None:
+            return self.m_intake.path(replaced.key)
         hit = self._hit(rel)
         if hit is None:
             return None
@@ -364,6 +402,8 @@ class CSourceTree:
 
     def locate(self, rel: str | Path) -> str | None:
         """Describe where the path comes from without extracting anything."""
+        if (replaced := self._replacement(rel)) is not None:
+            return replaced.source
         hit = self._hit(rel)
         if hit is None:
             return None
@@ -413,6 +453,12 @@ class CSourceTree:
         return table
 
     def read_bytes(self, rel: str | Path) -> bytes:
+        if self.m_intake is not None and (replaced := self._replacement(rel)) is not None:
+            return self.m_intake.read_bytes(replaced.key)
+        return self._read_game(rel)
+
+    def _read_game(self, rel: str | Path) -> bytes:
+        """The game's own file at the path, never a replacement."""
         hit = self._hit(rel)
         if hit is None:
             raise FileNotFoundError(rel)
@@ -424,12 +470,27 @@ class CSourceTree:
     def read_text(self, rel: str | Path, encoding: str = "utf-8", errors: str = "replace") -> str:
         return self.read_bytes(rel).decode(encoding, errors)
 
+    def cache_stamps(self) -> list[str]:
+        """What a cache key of work done from this tree takes besides the archives: the intake's fingerprint, nothing
+        without one (so those keys stay as they are)."""
+        return [] if self.m_intake is None else [self.m_intake.fingerprint()]
+
+    def texture_intake_report(self) -> list[SReplacement]:
+        """Every file of the intake's set with its state (``textureintake.SReplacement``); empty when it is off."""
+        if self.m_intake is None:
+            return []
+        return self.m_intake.report(lambda key: self._read_game(key) if key in self._m_index else None)
+
     def iter_paths(self, prefix: str = "", suffix: str | None = None) -> Iterator[str]:
         prefix = normalize(prefix)
         suffix = suffix.lower() if suffix else None
-        for key in sorted(self._m_index):
-            if prefix and not key.startswith(prefix):
-                continue
+        keys = self._m_sorted_keys
+        if keys is None:
+            keys = self._m_sorted_keys = sorted(self._m_index)
+        for position in range(bisect.bisect_left(keys, prefix), len(keys)):  # those with the prefix are neighbours
+            key = keys[position]
+            if not key.startswith(prefix):
+                break
             if suffix and not key.endswith(suffix):
                 continue
             yield key

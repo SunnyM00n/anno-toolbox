@@ -46,10 +46,10 @@ def test_a_far_view_model_that_does_not_read_raises_its_own_error():
         dc.read_far_view(far_view_bfg(tile=FAR_TILE[:100]))
 
 
-def test_a_material_record_packs_its_type_partition_colour_and_gloss_as_the_shader_unpacks_them():
-    packed0, colour, params, padding = struct.unpack("<4I", dc.material_record(1, 300, (2.0, 1.0, 0.0), 1.0))
+def test_a_material_record_packs_its_type_partition_color_and_gloss_as_the_shader_unpacks_them():
+    packed0, color, params, padding = struct.unpack("<4I", dc.material_record(1, 300, (2.0, 1.0, 0.0), 1.0))
     assert packed0 & 0xF == 1 and (packed0 >> 4) & 0xFFFF == 300
-    assert (colour & 2047, (colour >> 11) & 2047, colour >> 22) == (2047, 1024, 0)  # over 0..2
+    assert (color & 2047, (color >> 11) & 2047, color >> 22) == (2047, 1024, 0)  # over 0..2
     assert params == 128 and padding == 0
 
 

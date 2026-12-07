@@ -84,7 +84,7 @@ def test_the_menu_item_opens_nothing_for_an_island_without_settings(qt):
     assert said == ["this island has no settings to change"]
 
 
-def test_the_tint_button_shows_the_colour_and_none_for_a_prop_without_one(qt):
+def test_the_tint_button_shows_the_color_and_none_for_a_prop_without_one(qt):
     from annotoolbox.editor.desktop.desktopcolor import CColorButton
 
     button = CColorButton()

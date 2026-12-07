@@ -98,7 +98,7 @@ def test_the_installed_coast_effects_compile():
     if not root or not Path(root).is_dir():
         pytest.skip("ANNO1701_DIR is not set")
     from annotoolbox.infra import fxc
-    from annotoolbox.models import shader1701
+    from annotoolbox.render import shader1701
     from annotoolbox.sources import gametree
 
     try:

@@ -14,8 +14,8 @@ from dataclasses import dataclass, field
 from functools import reduce
 from operator import or_
 
-from ..models.cfgfields import CONDITION_BITS_117, ENGINE_STATE_BITS
-from ..models.configtree import SSequence
+from ..models.cfg.cfgfields import CONDITION_BITS_117, ENGINE_STATE_BITS
+from ..models.cfg.configtree import SSequence
 
 NOON, MIDNIGHT = 0.5, 0.0  # the times of day (a share of the day) View > Night switches between
 SUNRISE = 0.25  # a symmetric sun's path: the sunset at 1 - SUNRISE

@@ -37,7 +37,7 @@ class SPassState:
     blends: tuple = ()
     cull: str = "none"
     depth_equal: bool = False  # draw only where the depth lies already (after a depth prepass)
-    colour: bool = True  # False: depth only (a depth prepass)
+    color: bool = True  # False: depth only (a depth prepass)
     writes: tuple = ()  # per colour target the channels written (D3D's bits: 1 red .. 8 alpha; None or missing: all)
     depth_always: bool = False  # the depth test passes everywhere (a cut-out's depth clear)
     stencil: SStencil | None = None

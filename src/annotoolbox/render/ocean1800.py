@@ -14,11 +14,11 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from ..models.shaderforward import CNoPass
 from . import frameforward, gamedraw, objects1800, oceanfft1800, sea2205, waves1800
 from . import gameshader as gs
 from .fxcdraw import CSharedBuffers, layout_key
 from .gamedraw import CProgram
+from .shaderforward import CNoPass
 
 FX = waves1800.EFFECT
 TECHNIQUE = "WaterFFT_TriList"

@@ -11,8 +11,9 @@ from __future__ import annotations
 import math
 
 from ..infra.i18n import tr
-from ..models import cfgdoc, infofile
-from ..models.cfgdoc import SEdit, SNode
+from ..models import infofile
+from ..models.cfg import cfgdoc
+from ..models.cfg.cfgdoc import SEdit, SNode
 from ..render import picking
 from . import areaedit, handles
 

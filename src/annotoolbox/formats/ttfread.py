@@ -111,8 +111,8 @@ def _advances(tables: dict[bytes, bytes], glyph_count: int, metric_count: int) -
     return advances + [advances[-1]] * max(glyph_count - metric_count, 0)
 
 
-def _loca(loca: bytes, glyph_count: int, long_loca: bool) -> list[int]:
-    if long_loca:
+def _loca(loca: bytes, glyph_count: int, is_long_loca: bool) -> list[int]:
+    if is_long_loca:
         if len(loca) < 4 * (glyph_count + 1):
             raise CTrueTypeError("table loca is too short")
         return list(struct.unpack_from(f">{glyph_count + 1}I", loca))  # pattern: ok (caller guards)

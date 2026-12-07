@@ -165,7 +165,7 @@ def cmd_rda_pack(args: argparse.Namespace) -> int:
     if args.version == "1.1":
         if flags & ~rda.FLAG_COMPRESSED:
             raise rda.CRdaError("V1.1 archives are stored or compressed (--flags stored|compressed)")
-        rda.write_v11_file(args.archive, members, stamp, compress=bool(flags))
+        rda.write_v11_file(args.archive, members, stamp, should_compress=bool(flags))
     else:
         resident = bool(flags & rda.FLAG_CONTIGUOUS)
         with rda.CRdaWriter(args.archive, rda.version_named(args.version), stamp, allow_resident=resident) as writer:

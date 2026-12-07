@@ -171,9 +171,10 @@ def _own(session: _CDocument, ship: SShip) -> tuple[filedb.CSpan, int | None]:
         raise CShipDeleteError(f"ship {ship.object_id:#x} is not in session {ship.session}")
     session.remove(found, N_("saves.ship_removed_object"))
     units = session.m_root.path(UNITS)
-    unit = next((u for u in (units.find("Units").m_children if units and units.find("Units") else [])
+    unit_list = units.find("Units") if units else None
+    unit = next((u for u in (unit_list.m_children if unit_list else [])
                  if number(u.find("ID"), session.m_data, "<Q") == ship.object_id), None)  # fmt: skip
-    if unit is None:
+    if units is None or unit is None:
         return found, None
     session.remove(unit, N_("saves.ship_removed_unit"))
     behaviour_id = number(unit.find("Behaviors"), session.m_data, "<Q")
@@ -227,7 +228,9 @@ def _meta(data: _CDocument, ship: SShip) -> None:
     word = struct.pack("<Q", ship.meta_id)
     for route in routes.m_children if routes is not None else []:
         ships = route.find("Ships") if route.m_is_tag else None
-        content = ships.value(data.m_data) if ships is not None and not ships.m_is_tag else b""
+        if ships is None or ships.m_is_tag:
+            continue
+        content = ships.value(data.m_data)
         kept = [content[k : k + 8] for k in range(0, len(content) - len(content) % 8, 8) if content[k : k + 8] != word]
         if len(kept) * 8 < len(content):
             data.m_removed.append((ships.m_start, ships.m_start + ships.m_size_bytes))
@@ -304,7 +307,10 @@ def delete(save: SSaveFile, planned: SPlan) -> savegame117.SSave:
     changed documents are scanned again and the ship checked to be gone."""
     if planned.refused:
         raise CShipDeleteError("; ".join(f"{ref.place} ({ref.reason})" for ref in planned.refused))
-    data = save.part("data.a7s").m_doc
+    part = save.part("data.a7s")
+    if part is None:
+        raise CShipDeleteError(f"{save.path.name}: no data.a7s")
+    data = part.m_doc
     start, stop, nid = planned.binary_data
     old_session = data[start + 8 : start + 8 + struct.unpack_from("<i", data, start)[0]]
     new_session = filedb.splice(old_session, list(planned.session_edits))

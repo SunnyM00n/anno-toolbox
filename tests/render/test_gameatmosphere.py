@@ -210,7 +210,7 @@ def test_the_viewers_atmosphere_marches_a_quarter_of_the_pixels_and_fills_only_t
     air, log, worked = _atmosphere(monkeypatch, temporal_stages=True)
     sky = SimpleNamespace(sun=(0.0, 1.0, 0.0), night=False)
     lit = SimpleNamespace(color_attachments=[1, 2])
-    air.run(None, lit, (16, 8), _camera(), sky, {}, ga.SLook(temporal=True))
+    air.run(None, lit, (16, 8), _camera(), sky, {}, ga.SLook(is_temporal=True))
     assert [(key, copies) for key, _fill, copies in log] == [
         ("down", False), ("select", False), ("clouds", False), ("fog", False), ("accumulate", True), ("end", False),
         ("blur.h", False), ("blur.v", False), ("up", False)]  # fmt: skip
@@ -221,7 +221,7 @@ def test_the_viewers_atmosphere_marches_a_quarter_of_the_pixels_and_fills_only_t
     fills["clouds"](marched)
     first_keys = {key: fill.key for key, fill in fills.items()}
     log.clear()
-    air.run(None, lit, (16, 8), _camera(), sky, {}, ga.SLook(temporal=True))  # a still frame
+    air.run(None, lit, (16, 8), _camera(), sky, {}, ga.SLook(is_temporal=True))  # a still frame
     fills = {key: fill for key, fill, _copies in log}
     assert fills["end"].key == first_keys["end"]  # left as it is (gamebind.keyed)
     assert fills["clouds"].key != first_keys["clouds"]  # the counter moved
@@ -243,7 +243,7 @@ def test_a_frame_that_marched_every_pixel_leaves_the_next_accumulated_frame_to_f
     sky = SimpleNamespace(sun=(0.0, 1.0, 0.0), night=False)
     lit = SimpleNamespace(color_attachments=[1])
     marched = gs.CConstants(SConstantBuffer("cb", 16, [SVariable("cFrameCounter", 0, 4, "uint")]))
-    for look in (ga.SLook(temporal=True), ga.SLook(temporal=False), ga.SLook(temporal=True)):
+    for look in (ga.SLook(is_temporal=True), ga.SLook(is_temporal=False), ga.SLook(is_temporal=True)):
         log.clear()
         worked.clear()
         air.run(None, lit, (16, 8), _camera(), sky, {}, look)
@@ -258,7 +258,7 @@ def test_an_atmosphere_without_the_stages_over_frames_marches_every_pixel_as_bef
 
     air, log, _worked = _atmosphere(monkeypatch, temporal_stages=False)
     sky = SimpleNamespace(sun=(0.0, 1.0, 0.0), night=False)
-    air.run(None, SimpleNamespace(color_attachments=[1]), (16, 8), _camera(), sky, {}, ga.SLook(temporal=True))
+    air.run(None, SimpleNamespace(color_attachments=[1]), (16, 8), _camera(), sky, {}, ga.SLook(is_temporal=True))
     assert [key for key, _fill, _copies in log] == ["down", "clouds", "end", "fog", "blur.h", "blur.v", "up"]
     assert len({id(fill) for _key, fill, _copies in log}) == 1 and air.m_history is None
     assert not air.settling()

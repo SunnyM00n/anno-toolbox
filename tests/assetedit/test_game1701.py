@@ -84,7 +84,7 @@ def test_the_game_opens_with_an_asset_per_object_row_and_the_settings(game):
     assert doc.layers(4000).lookup(("P7", "V80001")).text == "1048576"
     assert doc.layers(4000).lookup(("Balancing", "Trefferpunkte")).text == "100"
     assert doc.layers(4000).lookup(("Balancing", "Einflussradius")).text == "7,5"  # the header's umlaut spelled out
-    assert game.texts("english")["1055"] == "Tornado" and game.m_layout.virtual
+    assert game.texts("english")["1055"] == "Tornado" and game.m_layout.is_virtual
     assert game.m_icon_data[1][4000][0].index == 1  # the table of icons.xml
 
 

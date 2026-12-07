@@ -30,6 +30,7 @@ from ..uiengine import (
     bindings,
     elements,
     fields,
+    gameplans,
     layout,
     library,
     operators,
@@ -38,7 +39,6 @@ from ..uiengine import (
     uidoc,
     uifiles,
     viewmodels,
-    windowshapes,
 )
 from ..uiengine.pictures import CPictures
 from . import (
@@ -83,10 +83,11 @@ class CUiWindow(QMainWindow):
         self.m_ctx: layout.CContext | None = None
         self.m_frame: layout.SFrame | None = None
         self.m_background = CBackground(self)
-        self._m_placing, self._m_again = False, False  # a layout is running / was asked for while it ran
+        self._m_is_placing = False  # a layout is running
+        self._m_should_place_again = False  # one was asked for while it ran
         self._m_queued: list = []  # (file or None, action) asked for while a layout runs: it reads the files, so they wait
         self._m_view: dict[str, object] = {}  # the preview's switches changed meanwhile, taken over by the next layout
-        self.m_sync_layout = False  # place on this thread (tests)
+        self.m_is_layout_synchronous = False  # place on this thread (tests)
         self._m_forget_states = lambda: None  # removes the scene resolver of the open game
         self._m_own: dict[int, tuple[str, int]] = {}  # the open file's own properties (``library.CNamer.own``)
         self._m_opening: str | None = None  # the file asked for last (an older one decoded later is not shown)
@@ -160,12 +161,12 @@ class CUiWindow(QMainWindow):
             }
         )
         self.m_samples = viewmodels.CSamples(projectpart.sidecar(current_project, key, "samples"))
-        self.m_samples.m_fill = self.fill_action.isChecked()
+        self.m_samples.m_should_fill = self.fill_action.isChecked()
         self.m_names = viewmodels.CFieldNames(projectpart.sidecar(current_project, key, "names"))
         self.m_fonts = fonts.CFontMetrics(game.m_files)
         self.m_ctx = layout.CContext(game.m_files, self.m_samples, self.m_fonts.measure, m_fonts=self.m_fonts.family)
-        self.m_ctx.m_editor_hidden = self.hidden_action.isChecked()
-        windowshapes.apply(self.m_ctx, previewmenus.kept_shape(self))  # View > Window shape
+        self.m_ctx.m_should_draw_editor_hidden = self.hidden_action.isChecked()
+        previewmenus.apply_kept(self)  # View > Window shape and Sample values for variables
         self.m_ctx.m_baseline = self._baseline()
         previewattach.attach(self, key)  # what the preview assumes of the player's game (``preview_store``)
         gamedataview.game_opened(self, game)  # its languages; the game's data, built in the background
@@ -200,7 +201,7 @@ class CUiWindow(QMainWindow):
         """Open a UI file of the game (the project's copy where it has one) and show it; after the edits that wait for
         a layout, so that they are made in the file they were made in. A file not open yet is decoded off the window's
         thread; the one asked for last is shown."""
-        if self._m_placing and self._m_queued:
+        if self._m_is_placing and self._m_queued:
             self._m_queued.append((None, lambda: self.open_file(key)))
             return
         if self.game is None or key not in self.game.m_files.m_entries:
@@ -219,7 +220,7 @@ class CUiWindow(QMainWindow):
             return doc
 
         self.statusBar().showMessage(tr("ui.opening_name", name=files.title(key)))
-        self.m_background.run(decode, lambda doc: self._decoded(game, key, doc), self.m_sync_layout)
+        self.m_background.run(decode, lambda doc: self._decoded(game, key, doc), self.m_is_layout_synchronous)
 
     def _decoded(self, game: _CGame, key: str, doc) -> None:
         """A file decoded off the window's thread: shown unless another file or game was asked for meanwhile. It goes
@@ -246,7 +247,8 @@ class CUiWindow(QMainWindow):
         """Show an open file in every panel."""
         self.doc = self.m_docs[key]
         self.m_selected = None
-        self.preview.m_fit = True
+        self.preview.m_is_fit = True
+        self.preview_panel.follow_scene(key)  # an object menu: its kind of object in the Preview settings
         self._show_doc()
         exact = "" if self.doc.m_exact else " - " + tr("ui.file_not_re_encode_byte")
         origin = tr("ui.project") if self.doc.m_origin == "project" else tr("ui.game")
@@ -323,8 +325,8 @@ class CUiWindow(QMainWindow):
         """Place the open file again (off the window's thread; one layout runs at a time, the newest request wins)."""
         if self.doc is None or self.m_ctx is None:
             return
-        if self._m_placing:
-            self._m_again = True
+        if self._m_is_placing:
+            self._m_should_place_again = True
             return
         doc, ctx = self.doc, self.m_ctx
         ctx.m_live_text, ctx.m_live_values = self._live_texts(), livevalues.overrides(self)
@@ -332,18 +334,18 @@ class CUiWindow(QMainWindow):
         for name, value in self._m_view.items():
             setattr(ctx, f"m_{name}", value)  # the context fields
         self._m_view.clear()
-        self._m_placing, self._m_again = True, False
+        self._m_is_placing, self._m_should_place_again = True, False
         self.statusBar().showMessage(tr("ui.laying_out_preview"))
         self.m_background.run(
-            lambda: layout.place(doc.m_key, doc.m_root, ctx),
+            uiframe.layout_job(self, doc, ctx),
             lambda result: self._placed(doc, result),
-            self.m_sync_layout,
+            self.m_is_layout_synchronous,
         )
 
     def _placed(self, doc: uidoc.CUiDoc, result) -> None:
         """The layout of ``doc`` is done: show it unless the window moved on; run what was asked meanwhile, in order
         (an action that lays out again makes the ones after it wait for that layout)."""
-        self._m_placing = False
+        self._m_is_placing = False
         queued, self._m_queued = self._m_queued, []
         if doc is self.doc:
             self._show_result(result)
@@ -355,22 +357,22 @@ class CUiWindow(QMainWindow):
                 lost += 1
         if lost:
             self.statusBar().showMessage(trn("ui.edit_not_made_file_closed", lost))  # fmt: skip
-        if (self._m_again or doc is not self.doc) and not self._m_placing:
+        if (self._m_should_place_again or doc is not self.doc) and not self._m_is_placing:
             self._redraw()
 
     def _show_result(self, result) -> None:
         if isinstance(result, Exception):  # a file the placing does not follow still opens: its properties and bindings
-            self.m_frame = None
+            self.m_frame, under = None, None
             self.statusBar().showMessage(tr("ui.preview_failed_kind_error", kind=type(result).__name__, error=result))
         else:
-            self.m_frame = result
+            self.m_frame, under = result  # what ``uiframe.layout_job`` made: the frame and its backdrop items
             self.statusBar().clearMessage()
-        self._show_frame()
+        self._show_frame(under)
 
     def _when_idle(self, action, doc: uidoc.CUiDoc | None = None) -> None:
         """Run ``action`` now, or when the running layout is done (it reads the files); ``doc``: the file it is for,
         whose closing drops it (it is made in that file even when another one is shown by then)."""
-        if self._m_placing:
+        if self._m_is_placing:
             self._m_queued.append((doc, action))
         else:
             action()
@@ -385,8 +387,8 @@ class CUiWindow(QMainWindow):
         self.docks[key].show()
         self.docks[key].raise_()
 
-    def _show_frame(self) -> None:
-        self.preview.show_frame(self.m_frame, self.m_pictures)
+    def _show_frame(self, under: list | None = None) -> None:
+        self.preview.show_frame(self.m_frame, self.m_pictures, self.m_ctx, under)
         self.preview_panel.refresh_note()  # live values win over the preview settings
         self.preview.select(id(self.m_selected.node) if self.m_selected else None)
         self.sample_panel.show_samples(self.m_samples, self._describe_key)
@@ -475,9 +477,19 @@ class CUiWindow(QMainWindow):
             )
         )
 
+    def step_object(self, by: int) -> None:
+        """View > Previous / Next object: an object menu shows the previous or next object of its kind."""
+        objects = self.preview_panel.objects()
+        if objects is None or self.doc is None or not gameplans.menu_kind(self.doc.m_key):
+            self.statusBar().showMessage(tr("ui.preview_objects_no_menu"), 4000)
+            return
+        objects.follow(self.doc.m_key)
+        objects.step(by)
+        self.statusBar().showMessage(objects.m_object.currentText(), 4000)
+
     def _fill_toggled(self) -> None:
         fill = self.fill_action.isChecked()
-        self._when_idle(lambda: (setattr(self.m_samples, "m_fill", fill), self._redraw()))
+        self._when_idle(lambda: (setattr(self.m_samples, "m_should_fill", fill), self._redraw()))
 
     def _baseline(self) -> baseline.CBaseline | None:
         """The game's baseline over the open game's files (117's only; None with the View switch off)."""
@@ -493,7 +505,7 @@ class CUiWindow(QMainWindow):
 
     def _hidden_toggled(self) -> None:
         if self.m_ctx is not None:
-            self._set_view(editor_hidden=self.hidden_action.isChecked())
+            self._set_view(should_draw_editor_hidden=self.hidden_action.isChecked())
 
     def _pick_reference(self, node: dict, field: str, kinds: tuple) -> None:
         if self.game is not None:
@@ -570,7 +582,7 @@ class CUiWindow(QMainWindow):
 
     def _design(self, is_on: bool) -> None:
         if self.m_ctx is not None:
-            self._set_view(design=is_on)
+            self._set_view(is_design_view=is_on)
 
     def _binding_picked(self, binding: bindings.SBinding) -> None:
         self.statusBar().showMessage(f"{binding.op_name}: {', '.join(self._describe_end(end) for end in binding.sources)} -> "
@@ -584,7 +596,7 @@ class CUiWindow(QMainWindow):
         doc = self.doc
         if doc is None:
             return
-        if self._m_placing:
+        if self._m_is_placing:
             self.statusBar().showMessage(tr("ui.laying_out_preview_edit_made"))
         self._when_idle(lambda: self._make(edit, doc), doc)
 

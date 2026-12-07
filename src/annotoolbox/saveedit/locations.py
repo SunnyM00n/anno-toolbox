@@ -15,14 +15,14 @@ class SLocation:
     folders: tuple[str, ...]  # candidates under Documents, the first that exists wins
     patterns: tuple[str, ...]  # globs below it
     skip: tuple[str, ...] = ()  # file names that are no save
-    seen: bool = False  # saves of this kind were read on the author's machine (save-editor.md)
+    is_seen: bool = False  # saves of this kind were read on the author's machine (save-editor.md)
 
 
 LOCATIONS = {
-    "anno117": SLocation(("Anno 117 - Pax Romana",), ("accounts/*/*/*.a8s",), ("accountdata.a8s",), seen=True),
+    "anno117": SLocation(("Anno 117 - Pax Romana",), ("accounts/*/*/*.a8s",), ("accountdata.a8s",), is_seen=True),
     "anno1800": SLocation(("Anno 1800",), ("accounts/*/*/*.a7s",), ("accountdata.a7s",)),
     "anno2205": SLocation(("Anno 2205",), ("accounts/**/*.a6s",)),
-    "anno2070": SLocation(("ANNO 2070",), ("Accounts/*/Savegames/*.sww",), seen=True),
+    "anno2070": SLocation(("ANNO 2070",), ("Accounts/*/Savegames/*.sww",), is_seen=True),
     "anno1404": SLocation(("Anno 1404 History Edition", "Anno 1404 HE", "Anno 1404"), ("**/Savegames*/*.sww",)),
     "anno1701": SLocation(("Anno 1701 History Edition", "Anno 1701 HE", "Anno 1701"), ("**/Savegames*/*.sww",)),
 }

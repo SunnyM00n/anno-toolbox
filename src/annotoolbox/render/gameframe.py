@@ -9,6 +9,7 @@ the G-buffer's depth so that what a view draws itself (a ground, particles) meet
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 
 import numpy as np
@@ -245,11 +246,11 @@ class CGameFrame:
         return gs.SCamera(np.asarray(eye, float), view, proj, near, self.m_planes[2], size_px, far)
 
     def render(self, target, size_px: tuple[int, int], models: list, camera: gs.SCamera, light: SLight | None = None,
-               finish: bool = True, shading: tuple[CDeferredShading, SSky] | None = None,
+               should_finish: bool = True, shading: tuple[CDeferredShading, SSky] | None = None,
                passes: SPasses | None = None, reuse: bool | None = None) -> None:  # fmt: skip
         """The G-buffer pass with ``models`` (``gamedraw.CGameModel``), the sun's shadow map when ``passes`` has
         casters, the game's deferred shading when ``shading`` is given, then the composite into ``target`` (a
-        framebuffer of the device; ``finish``: the whole picture, else the lit models over what it holds).
+        framebuffer of the device; ``should_finish``: the whole picture, else the lit models over what it holds).
         ``reuse`` (``gamestill``): None draws as always, False also keeps the opaque frame, True restores the kept
         one and draws none of its passes (the shading's native path only)."""
         light = light or SLight()
@@ -291,13 +292,13 @@ class CGameFrame:
             "lit": shading is not None, "litSky": sky_drawn, "invViewProj": gl(self.m_ray),
             "sunDir": tuple(sun_direction / np.linalg.norm(sun_direction)), "sunColor": tuple(light.sun_color), "sky": tuple(light.sky),
             "background": tuple(light.background), "viewDir": tuple(-float(component) for component in camera.view[:3, 2]),
-            "finish": finish, "exposure": light.exposure, "planes": self.m_planes,
+            "finish": should_finish, "exposure": light.exposure, "planes": self.m_planes,
         }  # fmt: skip
         # the game's sky at the far plane meets the cleared depth (<=); the whole picture is drawn untested
-        self.m_composite.draw(target, textures, uniforms, depth_test=not finish, depth_func="<=")
+        self.m_composite.draw(target, textures, uniforms, is_depth_test=not should_finish, depth_func="<=")
 
     def _record(self, framebuffer, models: list, size_px, camera: gs.SCamera, targets: int, fill=None, shared=None,
-                clear: bool = True, external=None, after=None, **native) -> None:  # fmt: skip
+                should_clear: bool = True, external=None, after=None, **native) -> None:  # fmt: skip
         """One pass of ``models`` (``gamedraw.CGameModel``) into ``framebuffer``, its depth cleared to the engine's far (0);
         ``native``: ``draw_models``' ``native`` and ``before``."""
 
@@ -311,7 +312,7 @@ class CGameFrame:
             lambda model, command_buffer: model.draw(command_buffer, size_px),
             targets=targets,
             depth=0.0,
-            clear=clear,
+            should_clear=should_clear,
             external=external,
             after=after,
             **native,
@@ -432,7 +433,7 @@ class CGameFrame:
         return inputs, extras
 
     def _transparent(self, size_px, camera: gs.SCamera, shading: tuple, lit: tuple, passes: SPasses, water=None,
-                     first: list = ()) -> None:  # fmt: skip
+                     first: Sequence = ()) -> None:  # fmt: skip
         """The transparent techniques (``passes.transparent``) into the lit colour and alpha over the G-buffer's depth,
         ``first`` (rivers, lakes, the sea) then the rest farthest first, lit by the shading's inputs and extras
         (``lit``), with the scene's copies the water reads (frame-117-viewer.md 3 and 7), the sea's maps the inland
@@ -464,7 +465,9 @@ class CGameFrame:
             frame = passes.native_water
             native = {"native": lambda command_buffer, run: frame.record(command_buffer, run, camera, [fill], shared, size_px),
                       "before": lambda batch: frame.upload(batch, ordered)}  # fmt: skip
-        self._record(self.m_lit_fbo, ordered, size_px, camera, len(self.m_lit), fill, shared, clear=False, **native)
+        self._record(
+            self.m_lit_fbo, ordered, size_px, camera, len(self.m_lit), fill, shared, should_clear=False, **native
+        )
 
     def _drop(self) -> None:
         self.m_still.release()

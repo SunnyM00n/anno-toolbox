@@ -61,12 +61,12 @@ def terrain_heights(heights: np.ndarray, step_tiles: float) -> np.ndarray:
     return np.ascontiguousarray(sample_height(grid_x, grid_z), np.float32)
 
 
-def prop_rows(worlds: np.ndarray, colours: np.ndarray | None = None) -> np.ndarray:
+def prop_rows(worlds: np.ndarray, colors: np.ndarray | None = None) -> np.ndarray:
     """The props' ``cPropInstanceData`` ([n, 4, 4] float32): the place and fade (shown), the turn as a quaternion, the
     scale (the view's mirror a negative x, as 1800's: ``objects1800.prop_rows``), the colour (rgba floats; white)."""
     out = objects1800.prop_rows(worlds)
     out[:, 2, 3] = 0.0
-    out[:, 3] = 1.0 if colours is None else np.asarray(colours, np.float32).reshape(-1, 4)
+    out[:, 3] = 1.0 if colors is None else np.asarray(colors, np.float32).reshape(-1, 4)
     return out
 
 
@@ -155,10 +155,10 @@ class CPropRun2205(CRun2205):
     its colour and caster draws share, no matrices; ``colours`` the island's stored colours (rgba floats; None:
     white)."""
 
-    m_colours: np.ndarray | None = None
+    m_colors: np.ndarray | None = None
 
     def place(self, rows: objects1800.CFrameRows, matrices: CFrameMatrices | None = None) -> None:
-        data = prop_rows(self.m_worlds, self.m_colours).reshape(-1, 4)
+        data = prop_rows(self.m_worlds, self.m_colors).reshape(-1, 4)
         self._hand(rows, "cbProp", "cPropInstanceData", data, objects1800.shown_fade)
 
 

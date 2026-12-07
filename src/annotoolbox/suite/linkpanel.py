@@ -127,11 +127,11 @@ class CLinkDialog(QDialog):
         self._follow_log(True)
         self.refresh()
 
-    def _follow_log(self, on: bool) -> None:
+    def _follow_log(self, is_on: bool) -> None:
         """The game sends its loader's log lines only while the link is subscribed to them."""
         link = livelink.current()
         if link.connected:
-            call = link.subscribe if on else link.unsubscribe
+            call = link.subscribe if is_on else link.unsubscribe
             self.m_background.run(lambda: call([livelink.LOG]), lambda _r: None)
 
     def _closed(self, _result: int) -> None:

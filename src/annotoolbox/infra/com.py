@@ -29,12 +29,12 @@ class SGuid(ctypes.Structure):
         return guid_value
 
 
-def method(com_object: int, index: int, *argtypes, restype=HRESULT, held: bool = False):
-    """The ``index``-th function of a COM object's table, callable with the object first. ``held``: the call keeps
+def method(com_object: int, index: int, *argtypes, restype=HRESULT, is_held: bool = False):
+    """The ``index``-th function of a COM object's table, callable with the object first. ``is_held``: the call keeps
     Python's lock, for the many short getters of a reflection: a call that lets it go waits to take it back while other
     threads run Python, which made each of those microsecond calls take milliseconds on a busy view."""
     table = ctypes.cast(com_object, POINTER(POINTER(c_void_p))).contents
-    kind = _held_type(restype, (c_void_p, *argtypes)) if held else ctypes.WINFUNCTYPE(restype, c_void_p, *argtypes)
+    kind = _held_type(restype, (c_void_p, *argtypes)) if is_held else ctypes.WINFUNCTYPE(restype, c_void_p, *argtypes)
     return kind(table[index])
 
 
@@ -59,15 +59,15 @@ def release(com_object) -> None:
         _release_call(com_object)
 
 
-def blob_bytes(blob, release: bool = True) -> bytes:
-    """An ``ID3DBlob``'s (or ``IDxcBlob``'s) bytes; the blob is released unless ``release`` is False. Empty for a null
+def blob_bytes(blob, should_release: bool = True) -> bytes:
+    """An ``ID3DBlob``'s (or ``IDxcBlob``'s) bytes; the blob is released unless ``should_release`` is False. Empty for a null
     blob."""
     if not blob:
         return b""
     pointer = method(blob, BLOB_POINTER, restype=c_void_p)(blob)
     size_bytes = method(blob, BLOB_SIZE, restype=ctypes.c_size_t)(blob)
     out = ctypes.string_at(pointer, size_bytes) if pointer and size_bytes else b""
-    if release:
+    if should_release:
         _release_call(blob)
     return out
 

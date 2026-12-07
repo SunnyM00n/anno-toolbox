@@ -26,21 +26,25 @@ from .islandground import slot_weights
 from .islandterrain import node_tiles
 from .materialorder import set_ranks
 
+# what a file read raises for a file that is not there (FileNotFoundError, a tree's KeyError) or does not read (the
+# readers' own errors are ValueErrors): a fallback; anything else is a bug and surfaces
+READ_ERRORS = (OSError, KeyError, ValueError)
+
 
 class CFiles:
     """Game paths resolved in a mod folder first, then in the game (``Anno117Files``)."""
 
     def __init__(
-        self, game, mod_root: Path | None = None, exclude: tuple[str, ...] = (), include_archives: bool = False
+        self, game, mod_root: Path | None = None, exclude: tuple[str, ...] = (), should_include_archives: bool = False
     ) -> None:
         """``exclude``: folders of the mod (game paths, ``data/x/``) left out of the index, for a caller that
-        reads models only and would walk tens of thousands of island files for nothing. ``include_archives``: the mod's
+        reads models only and would walk tens of thousands of island files for nothing. ``should_include_archives``: the mod's
         ``.rda`` files are indexed as well, their members found by game path after the mod's loose files (the game's
         mod loader opens none itself: engine-modloader "Archives (.rda) in a mod")."""
         self.m_game = game
         self.m_mod_root = Path(mod_root) if mod_root else None
         self.m_exclude = tuple(excluded.lower() for excluded in exclude)
-        self.m_include_archives = include_archives
+        self.m_include_archives = should_include_archives
         self._m_mod_index: dict[str, Path] = {}
         self._m_archive_index: dict[str, tuple[CRdaArchive, str]] = {}
         self.m_unreadable: list[str] = []  # archives of the mod that could not be read
@@ -61,13 +65,13 @@ class CFiles:
                         self._index_archive(Path(folder) / name)
                     else:
                         self._m_mod_index[prefix + name.lower()] = Path(folder) / name
-            self._index_packed()
+            self._index_packed(self.m_mod_root)
 
-    def _index_packed(self) -> None:
+    def _index_packed(self, mod_root: Path) -> None:
         """The archives a packed mod's descriptor lists, their members found by game path after the loose files."""
-        for folder in packed_folders(self.m_mod_root):
+        for folder in packed_folders(mod_root):
             try:
-                view = CPackedMod(self.m_mod_root, folder)
+                view = CPackedMod(mod_root, folder)
             except (CPackError, CRdaError, OSError):
                 self.m_unreadable.append(folder)  # a damaged descriptor or archive: listed, not fatal
                 continue
@@ -91,7 +95,7 @@ class CFiles:
         try:
             self.m_game.read(key)
             return "game"
-        except Exception:
+        except READ_ERRORS:
             return None
 
     def exists(self, path: str) -> bool:
@@ -133,10 +137,9 @@ class CFiles:
         prefix = prefix.replace("\\", "/").lower()
         found = {candidate for candidate in self._m_mod_index if candidate.startswith(prefix)}
         found |= {candidate for candidate in self._m_archive_index if candidate.startswith(prefix)}
-        try:
-            found |= {game_path.lower() for game_path in self.m_game.iter_paths(prefix)}
-        except Exception:
-            pass
+        lister = getattr(self.m_game, "iter_paths", None)  # a game of a stand-in or a reader may list nothing
+        if lister is not None:
+            found |= {game_path.lower() for game_path in lister(prefix)}
         return sorted(found)
 
 
@@ -190,7 +193,7 @@ class CIslandView(CIslandChecks):
                     for map_name, map_path in re.findall(r"<(\w+)FileName>([^<]*)</(?:\1FileName)?>", material_text)
                 }
                 material["diffuse"] = diffuse_match.group(1).replace("\\", "/") if diffuse_match else None
-            except Exception:
+            except READ_ERRORS:
                 material["maps"], material["diffuse"] = {}, None
         return out
 
@@ -200,12 +203,12 @@ class CIslandView(CIslandChecks):
             return self._tex_cache[psd_path]
         from PIL import Image
 
-        from ..models.textures import dds_to_png
+        from ..models.textures.texturelayer import dds_to_png
 
         dds_path = re.sub(r"\.(psd|png|tga)$", "_0.dds", psd_path)
         try:
             data = self.files.read(dds_path)
-        except Exception:
+        except READ_ERRORS:
             self._tex_cache[psd_path] = None
             return None
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as scratch:

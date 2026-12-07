@@ -16,7 +16,7 @@ def test_a_movie_comes_back_byte_for_byte_and_reads_as_the_game_lays_it_out():
     movie = feuread.read(raw)
     assert feuwrite.write(movie) == raw
     assert raw[:3] == b"UEF" and movie.version == 12 and movie.stage == (0, 38400, 0, 21600) and movie.rate == 30
-    assert movie.tags[1].long  # stored long although short: kept that way
+    assert movie.tags[1].is_long  # stored long although short: kept that way
     assert [t.code for t in movie.tags[8].children] == [26, 70, 1, 0]
     defs = feuread.definitions(movie)
     assert sorted(defs) == [1, 2, 3, 4, 5, 6]

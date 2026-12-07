@@ -67,7 +67,7 @@ def outline(doc: CBankDoc) -> dict[str, list[SRow]]:
 
 def music_lines(doc: CBankDoc, hirc_object: SHircObject) -> list[str]:
     """What a music segment (length, markers), track (its playlist items) or container (its transition rules) holds."""
-    if not bnkgraph.layout(doc.m_version).music_readable:
+    if not bnkgraph.layout(doc.m_version).is_music_readable:
         return []
     try:
         if hirc_object.type == bnkmusic.MUSIC_SEGMENT:
@@ -105,7 +105,7 @@ def music_lines(doc: CBankDoc, hirc_object: SHircObject) -> list[str]:
 def _graph_lines(doc: CBankDoc, node: bnkgraph.SNode) -> list[str]:
     """Parent, children, source and switch group of an object the bank's graph has."""
     parent, count = node.parent or tr("common.none"), len(node.children)
-    if node.exact:
+    if node.is_exact:
         lines = [tr("sound.parent_count_children", parent=parent, count=count)]
     else:
         lines = [tr("sound.parent_children_not_read_exactly", parent=parent, count=count)]
@@ -123,7 +123,7 @@ def _graph_lines(doc: CBankDoc, node: bnkgraph.SNode) -> list[str]:
     if node.switch is not None:
         group = doc.m_bank_info.group_label(node.switch.group)
         start = doc.m_bank_info.group_label(node.switch.group, node.switch.default)
-        if node.switch.state_group:
+        if node.switch.is_state_group:
             lines.append(tr("sound.state_group_starts", group=group, start=start))
         else:
             lines.append(tr("sound.switch_group_starts", group=group, start=start))

@@ -24,7 +24,7 @@ HOW = {LISTED: N_("mods.listed_profile"), NEW: N_("mods.not_listed_through_enabl
 def _state_text(card: SModCard, state: tuple[str, str] | None) -> str:
     if card.problem:
         return tr("mods.not_mod_loader_takes", why=card.problem)
-    if card.parked:
+    if card.is_parked:
         return tr("mods.parked_folder_name_starts_loader")
     if card.duplicate_of:
         return tr("mods.left_out_loader_keeps_copy", folder=card.duplicate_of)
@@ -68,7 +68,7 @@ def rows(
     for issue in issues or ():
         out.append((tr("mods.problem") if issue.level == PROBLEM else tr("mods.note"), f"{issue.code}: {issue.text}"))
     if run is not None:
-        said = tr("mods.loaded") if run.loaded else (tr("mods.enabled_not_loaded") if run.enabled else "")
+        said = tr("mods.loaded") if run.is_loaded else (tr("mods.enabled_not_loaded") if run.is_enabled else "")
         if run.seconds is not None:
             said += " " + tr("mods.in_seconds_s", seconds=f"{run.seconds:.1f}")
         out.append((tr("mods.last_start"), said))

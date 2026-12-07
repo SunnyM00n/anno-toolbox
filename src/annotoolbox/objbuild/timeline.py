@@ -4,7 +4,7 @@ A bar is dragged to move it, by its ends to change its start or end; a double-cl
 values show in the properties; a click elsewhere seeks.
 
 ``CSequenceEditor.show_doc(document, scene)`` fills it from the config's document; ``edits`` gives the changes to make
-(``models.cfgdoc.SEdit``), ``changed(seconds, animations)`` what the 3D view plays. docs/tool-suite.md section 23.
+(``models.cfg.cfgdoc.SEdit``), ``changed(seconds, animations)`` what the 3D view plays. docs/tool-suite.md section 23.
 """
 
 from __future__ import annotations
@@ -17,8 +17,8 @@ from PySide6.QtWidgets import QComboBox, QDoubleSpinBox, QHBoxLayout, QLabel, QP
 
 from ..infra.i18n import number as shown_number
 from ..infra.i18n import tr
-from ..models import cfgdoc, cfgparts
-from ..models.cfgdoc import SDoc, SNode, SPart
+from ..models.cfg import cfgdoc, cfgparts
+from ..models.cfg.cfgdoc import SDoc, SNode, SPart
 from ..sources.assetdb import decimal, number
 from ..suite import theme
 from ..viewer.panels import TRACK_COLORS, sequence_animations

@@ -316,6 +316,7 @@ class CTerrainModel(gamedraw.CGameModel):
         self.m_common = owner.common
         self.m_slots, self.m_slot = owner.slots, slot
         self.m_slot_binding: int | None = None  # ``cbTerrainNode``'s binding when it is at a dynamic offset
+        self.m_node = None  # the ``terrainnodes`` node it draws, set by its owner once it is made
         self.m_kind: tuple = ("grid", None, 0)
         self.m_rect: tuple | None = None  # (x0, z0, width, depth) in tiles its u and v span; the slice is baked over it
         self._m_valued: dict[int, tuple] = {}  # a buffer's id -> the value objects written into it
@@ -422,8 +423,8 @@ class CRegional:
     made again only over the samples an edit reached: a continental island's whole page took half a second, on the
     window's thread at every stroke. ``region`` is what the last ``get`` changed ((rows, cols) of values; None: all)."""
 
-    def __init__(self, make, cells: bool) -> None:
-        self.m_make, self.m_cells = make, cells
+    def __init__(self, make, has_cells: bool) -> None:
+        self.m_make, self.m_cells = make, has_cells
         self.m_value: np.ndarray | None = None
         self.m_is_whole = True  # the next ``get`` makes the whole array
         self.m_pending: tuple[int, int, int, int] | None = None  # the samples (r0, r1, c0, c1) the edits changed
@@ -515,8 +516,8 @@ class CTerrain:
         self.m_heights: np.ndarray | None = None
         # the vertex normals and the normal page, made again only where an edit reached: the whole island's at
         # each frame of a stroke took 24 to 58 ms (performance.md 6, item 4)
-        self._m_vertex_normals = CRegional(vertex_normals, cells=False)
-        self._m_page = CRegional(normal_page, cells=True)
+        self._m_vertex_normals = CRegional(vertex_normals, has_cells=False)
+        self._m_page = CRegional(normal_page, has_cells=True)
         self._m_page_dirty = True
 
     def set_heights(self, heights: np.ndarray, box=None) -> None:
@@ -694,7 +695,7 @@ class CTerrain:
     def _tint(self, node: SNode):
         """The node's tint page (the finest that holds it whole: as its height page [ours]) and its page parameters,
         read and made on first use (uploaded with ``uploads``); None for an island without tint pages."""
-        from ..models import ddsdecode
+        from ..models.textures import ddsdecode
 
         island_source = self.m_source
         key = (

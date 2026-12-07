@@ -55,12 +55,12 @@ def cloth_part2070(cloth) -> SClothPart:
     """A 2070 ``cfg2070.SCloth``: its gravity, local wind and sharing; the wind strength is the default."""
     return SClothPart(
         clothsim.SClothParams(
-            gravity=cloth.gravity, local_wind_direction=cloth.local_wind_direction, unique=cloth.unique_simulation
+            gravity=cloth.gravity, local_wind_direction=cloth.local_wind_direction, is_unique=cloth.unique_simulation
         )
     )
 
 
-def _colours(stored) -> np.ndarray | None:
+def _colors(stored) -> np.ndarray | None:
     """A stored mesh's first colour element as bytes [n, 4], None without one."""
     k = next((i for i, element in enumerate(stored.elements) if element.usage == 5 and element.type == 5), None)
     return None if k is None else np.asarray(stored.element(k), np.uint8).reshape(-1, 4)
@@ -82,7 +82,7 @@ class _CRunning:
     it aims at (by the camera's distance)."""
 
     def __init__(self, data, spec: SClothPart, matrix: np.ndarray) -> None:
-        mesh = clothsim.prepare(data.vertices[:, :3], _indices(data), _colours(data.stored) if data.stored else None)
+        mesh = clothsim.prepare(data.vertices[:, :3], _indices(data), _colors(data.stored) if data.stored else None)
         self.m_sim = clothsim.CClothSim(mesh, spec.params)
         to_cloth = clothsim.inverse(matrix)
         shapes = (

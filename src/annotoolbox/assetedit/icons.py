@@ -14,11 +14,12 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QIcon, QImage, QPixmap
 
 from ..infra.i18n import tr
-from ..models import ddsdecode
+from ..models.textures import ddsdecode
 from ..sources import icons2070
 from .assetdoc import CAssetDocument
 
 SIZE = 28  # pixels: the tree row's icon
+SHEET_LONGEST = 1 << 16  # an atlas is decoded at its top level: its tiles keep every texel
 
 
 def candidates(path: str) -> list[str]:
@@ -71,6 +72,7 @@ class CIconSource:
     def __init__(self, read: Callable[[str], bytes]) -> None:
         self.m_read = read
         self._m_images: dict[str, QImage | None] = {}
+        self._m_sheets: dict[str, QImage | None] = {}  # atlas path -> its top level
         self._m_atlases: dict[int, icons2070.SIconAtlas] = {}
         self._m_refs: dict[int, list[icons2070.SIconRef]] = {}
         self.m_edits: dict[int, list[list[int]]] = {}  # the open change set's icons (``CChangeSet.m_icons``), live
@@ -79,6 +81,7 @@ class CIconSource:
         """The game's atlases and GUID -> icons table (``icons2070.load_icon_data``); the tree's keys follow them."""
         self._m_atlases, self._m_refs = atlases, refs
         self._m_images.clear()  # another game's pictures are not this one's
+        self._m_sheets.clear()
 
     def image(self, key: str) -> QImage | None:
         if key not in self._m_images:
@@ -86,14 +89,25 @@ class CIconSource:
         return self._m_images[key]
 
     def _load(self, path: str) -> QImage | None:
+        """The first of ``candidates(path)`` that reads and decodes, as an icon (``decode``)."""
+        return self._first(path)
+
+    def _first(self, path: str, longest: int = 256) -> QImage | None:
         for candidate in candidates(path):
             try:
-                found = decode(self.m_read(candidate))
+                data = self.m_read(candidate)
             except (FileNotFoundError, KeyError, OSError):
                 continue
-            if found is not None:
-                return found
+            image = decode(data, longest)
+            if image is not None:
+                return image
         return None
+
+    def _sheet(self, path: str) -> QImage | None:
+        """An atlas decoded once, at its top level: the pixels ``iconfilemap.xml`` counts in."""
+        if path not in self._m_sheets:
+            self._m_sheets[path] = self._first(path, SHEET_LONGEST)
+        return self._m_sheets[path]
 
     @property
     def editable(self) -> bool:
@@ -121,8 +135,10 @@ class CIconSource:
     def _tile(self, guid: int, position: int) -> QImage | None:
         ref = self.ref_of(guid, position)
         atlas = self._m_atlases.get(ref.file_id) if ref else None
-        sheet = self.image(atlas.path) if atlas else None
-        box = icons2070.tile_box(atlas, sheet.width(), sheet.height(), ref.index) if sheet is not None else None
+        sheet = self._sheet(atlas.path) if atlas else None
+        if sheet is None:
+            return None
+        box = icons2070.tile_box(atlas, sheet.width(), sheet.height(), ref.index)
         return sheet.copy(*box) if box else None
 
     @staticmethod

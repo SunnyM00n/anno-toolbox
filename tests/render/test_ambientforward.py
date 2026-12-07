@@ -113,7 +113,7 @@ def test_the_visible_sky_takes_the_settings_boxes_their_turn_and_visibility():
     v = skyforward.sky_values(light)
     assert np.allclose(v["cMtxSkyRotDay"], af.cube_turn(light)) and v["cSkyCloudDensity"] == 0.44
     assert np.allclose(af.cube_turn(light), MIRROR @ turn)
-    off = skyforward.sky_values(light, clouds=False)
+    off = skyforward.sky_values(light, has_clouds=False)
     assert off["cSkyBoxVisibility"] == 0.0 and off["cSkyCloudDensity"] == 0.0 and v["cSkyBoxVisibility"] == 1.0
 
 
@@ -145,7 +145,7 @@ def test_a_cube_face_mirrors_left_to_right_in_its_stored_blocks(kind, width):
     pytest.importorskip("PySide6")
     import numpy as np
 
-    from annotoolbox.models import ddsdecode
+    from annotoolbox.models.textures import ddsdecode
     from annotoolbox.render import fxcdraw
 
     size = {"DXT1": 8, "ATI1": 8}.get(kind, 16)
@@ -183,7 +183,7 @@ def test_2205s_cubes_go_up_mirrored_and_its_sky_takes_the_turn_alone():
     assert got[1][0, 3, 0] == 99 and got[1][0, 0, 0] == 0 and got[0][0, 0, 0] == 1 and got[2][0, 0, 0] == 2
     assert forwardpass.CForwardPass.MIRROR_CUBES and not forwardpass.CForwardPass1800.MIRROR_CUBES
     light = af.SLight(environment_rotation=0.0)
-    assert np.allclose(skyforward.sky_values(light, mirrored=True)["cMtxSkyRotDay"], af.environment_turn(light))
+    assert np.allclose(skyforward.sky_values(light, is_mirrored=True)["cMtxSkyRotDay"], af.environment_turn(light))
     assert np.allclose(skyforward.sky_values(light)["cMtxSkyRotDay"], af.cube_turn(light))
 
 
@@ -199,7 +199,7 @@ def test_a_turned_lookup_into_a_mirrored_map_reads_the_games_direction_for_any_t
     m = np.diag([-1.0, 1.0, 1.0, 1.0])
     light = af.SLight(environment_rotation=0.1)
     game = af.environment_turn(light)
-    view = skyforward.sky_values(light, mirrored=True)["cMtxSkyRotDay"]
+    view = skyforward.sky_values(light, is_mirrored=True)["cMtxSkyRotDay"]
     for v in ([1.0, 0.2, 0.3, 0.0], [-0.4, 0.5, 0.9, 0.0]):
         v = np.asarray(v)  # a direction in the view's axes; the mirrored map's texel u holds the game's at M u
         assert np.allclose((v @ view) @ m, (v @ m) @ game)  # row vectors: mul(v, T)

@@ -107,7 +107,7 @@ class CUpdateChecker(QObject):
         self.start(False)
         return True
 
-    def start(self, by_hand: bool) -> None:
+    def start(self, is_by_hand: bool) -> None:
         if self.m_busy:
             return
         self.m_busy = True
@@ -119,9 +119,9 @@ class CUpdateChecker(QObject):
                 latest = updates.latest(self.m_net)
                 newer = latest is not None and updates.is_newer(latest.version, __version__)
             except Exception as exc:  # whatever went wrong, the window hears of it: a silent end would leave it busy
-                self._tell(self.checked, None, by_hand, str(exc) or type(exc).__name__)
+                self._tell(self.checked, None, is_by_hand, str(exc) or type(exc).__name__)
                 return
-            self._tell(self.checked, latest if newer else None, by_hand, "")
+            self._tell(self.checked, latest if newer else None, is_by_hand, "")
             if latest is None:
                 return
             try:
@@ -140,11 +140,11 @@ class CUpdateChecker(QObject):
         except RuntimeError:
             log.info("the update check ended after its window closed")
 
-    def _checked(self, release, by_hand: bool, error: str) -> None:
+    def _checked(self, release, is_by_hand: bool, error: str) -> None:
         self.m_busy = False
         if error:
             log.info("update check failed: %s", error)
-            if by_hand:
+            if is_by_hand:
                 QMessageBox.information(
                     self.m_window, tr("common.check_updates"), tr("common.could_not_check", error=error)
                 )
@@ -152,14 +152,14 @@ class CUpdateChecker(QObject):
         settings = self.m_window.m_settings
         settings.last_update_check = self.m_today().isoformat()
         if release is None:
-            if by_hand:
+            if is_by_hand:
                 QMessageBox.information(self.m_window, tr("common.check_updates"), tr("common.version_up_to_date"))
             return
         self.m_release = release
         self.m_notice.setText(tr("common.version_available", version=release.version))
         self.m_notice.setToolTip(tr("common.tip.click_release_notes"))
         self.m_notice.show()
-        if by_hand:
+        if is_by_hand:
             self.show_release()
 
     def _helper(self, result) -> None:

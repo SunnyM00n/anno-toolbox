@@ -6,6 +6,7 @@ The files are read only; the page is read in the background and replaced wheneve
 
 from __future__ import annotations
 
+from PySide6.QtGui import QAction
 from PySide6.QtWidgets import QComboBox, QHBoxLayout, QLabel, QMainWindow, QStackedWidget, QVBoxLayout, QWidget
 
 from ..guiold.view import COldGuiPage
@@ -13,12 +14,16 @@ from ..infra.i18n import tr
 from ..sources import gametree
 from ..suite import gameopen, gamesync
 from ..suite.background import CBackground
+from . import playswitch
 
 APP = "ui"  # its remembered state shares the UI app's key in the settings
 OLD_GAMES = ("anno2070", "anno1404", "anno1701")  # the games of the old interface
 
 
 class COldWindow(QMainWindow):
+    design_mode_action: QAction  # set by ``playswitch.switch_actions``
+    play_mode_action: QAction
+
     def __init__(self, settings) -> None:
         super().__init__()
         self.settings = settings
@@ -41,6 +46,7 @@ class COldWindow(QMainWindow):
         layout.addLayout(top)
         layout.addWidget(self.m_stack, 1)
         self.setCentralWidget(body)
+        playswitch.switch_actions(self, self.set_play)
         self.setWindowTitle(tr("ui.old_interface"))
         self.statusBar().showMessage(tr("ui.old_interface_pick_game"))
 
@@ -48,6 +54,14 @@ class COldWindow(QMainWindow):
     def game(self):
         """The game open, as the Phoenix page holds it (the suite reads ``.key``); None while none is."""
         return self if self.m_key else None
+
+    def set_play(self, is_on: bool) -> None:
+        """Play mode on or off (also for the page of a game opened later)."""
+        self.play_mode_action.setChecked(is_on)
+        self.design_mode_action.setChecked(not is_on)
+        if self.m_page is not None:
+            self.m_page.set_play(is_on)
+        self.statusBar().showMessage(tr("ui.old_play_on") if is_on else tr("ui.old_play_off"))
 
     def may_leave(self) -> bool:
         return True  # read only: nothing to save
@@ -63,6 +77,7 @@ class COldWindow(QMainWindow):
             self.m_background,
             then=lambda tree: self._opened(key, tree),
             is_waiting=is_waiting,
+            does_read_textures=True,
         )
 
     def _opened(self, key: str, tree) -> None:
@@ -74,6 +89,7 @@ class COldWindow(QMainWindow):
             self.m_stack.removeWidget(self.m_page)
             self.m_page.deleteLater()  # taken off the stack only, it would stay for the window's life
         self.m_key, self.m_page = key, COldGuiPage(tree)
+        self.m_page.set_play(self.play_mode_action.isChecked())
         self.m_stack.addWidget(self.m_page)
         self.m_stack.setCurrentWidget(self.m_page)
         self.m_game_box.setCurrentIndex(self.m_game_box.findData(key))

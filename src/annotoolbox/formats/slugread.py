@@ -70,7 +70,7 @@ class SSlugFile:
         return self.keys.get(key, b"").split(b"\0", 1)[0].decode("utf-8", "replace")
 
 
-def _texture(data: bytes, at: int, kind: bytes, values: bool = True) -> STexture:
+def _texture(data: bytes, at: int, kind: bytes, should_include_values: bool = True) -> STexture:
     fields = struct.unpack_from("<4s2i2Ii", data, at)  # pattern: ok (length checked)
     tag, width, height, compression, _size, offset = fields
     if tag != kind or compression:
@@ -78,22 +78,22 @@ def _texture(data: bytes, at: int, kind: bytes, values: bool = True) -> STexture
     texel = 8 if kind == CURVE_FORMAT else 4
     if width <= 0 or height <= 0 or offset < 0 or offset + width * height * texel > len(data):
         raise CSlugError("a texture lies past the end of the file")
-    if not values:
+    if not should_include_values:
         return STexture(width, height, ())
     code = "e" if kind == CURVE_FORMAT else "H"
     count = width * height * (4 if kind == CURVE_FORMAT else 2)
     return STexture(width, height, struct.unpack_from(f"<{count}{code}", data, offset))
 
 
-def read(data: bytes, textures: bool = True) -> SSlugFile:
-    """A ``.slug`` file (the bytes of a font data asset's field); ``textures=False`` leaves the two textures' values
+def read(data: bytes, has_textures: bool = True) -> SSlugFile:
+    """A ``.slug`` file (the bytes of a font data asset's field); ``has_textures=False`` leaves the two textures' values
     unread (a measure needs the records alone, and an Asian face's textures run to millions of values)."""
     if len(data) < HEADER + FONT_HEADER or data[:4] != _SIGNATURE:
         raise CSlugError("not a glyph data file (no 'slug' signature, or shorter than its headers)")
     version, kind, count = struct.unpack_from("<3I", data, 4)  # pattern: ok (length checked)
     if kind != 0 or count != 1:
         raise CSlugError(f"resource type {kind}, count {count}: only one font is read")
-    curves, bands = _texture(data, 0x20, CURVE_FORMAT, textures), _texture(data, 0x38, BAND_FORMAT, textures)
+    curves, bands = _texture(data, 0x20, CURVE_FORMAT, has_textures), _texture(data, 0x38, BAND_FORMAT, has_textures)
     words = struct.unpack_from("<28i", data, HEADER)
     if not 0 <= words[0] <= MAX_KEYS or not 0 <= words[2] <= 0x1100:  # the keys and the pages of all of Unicode
         raise CSlugError(f"{words[0]} keys or {words[2]} pages: not a font header")

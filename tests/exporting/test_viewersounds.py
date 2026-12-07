@@ -58,6 +58,17 @@ def test_an_event_is_walked_through_its_actions_and_containers_to_its_sounds():
     assert banks.event_sounds(listing, 3) == ([77], True)  # a music track's media
 
 
+def test_a_bank_whose_objects_do_not_read_raises_the_banks_own_error(monkeypatch):
+    def broken(*_args):
+        raise IndexError("list index out of range")
+
+    monkeypatch.setattr(banks.bnkgraph, "read_graph", broken)
+    with pytest.raises(bnk.CBnkError, match="objects do not read"):
+        banks.bank_listing(bank_bytes())
+    with pytest.raises(bnk.CBnkError):
+        banks.bank_listing(b"")
+
+
 def test_a_banks_music_tracks_name_their_sources_and_their_segment():
     (track,) = banks.music_tracks(banks.bank_listing(bank_bytes()))
     assert track.id == 31 and track.sources == ((77, "streamed"),) and (track.segment, track.seconds) == (30, 40.0)

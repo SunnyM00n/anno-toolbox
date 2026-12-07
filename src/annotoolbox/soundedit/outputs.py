@@ -83,6 +83,6 @@ def render(doc: CBankDoc, tree, only: list[str] | None = None) -> SOutputs:
         ]
         _, lang = split(path)
         for media, loose in copy.m_loose.items():
-            where = lang if loose.language else ""
+            where = lang if loose.is_language else ""
             out.files[loose_path(root, where, media, layout(copy.m_version), tree.exists, doc.m_bank_info)] = loose.data
     return out

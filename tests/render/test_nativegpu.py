@@ -172,7 +172,7 @@ def _compute_dxil() -> bytes:
         pytest.skip(f"no shader compiler: {exc}")
     hlsl = "RWStructuredBuffer<float4> o : register(u0); [numthreads(1,1,1)] void main() { o[0] = 1; }"
     done = compiler.compile(hlsl, ["-T", "cs_6_2", "-E", "main"])
-    if not done.ok:
+    if not done.is_ok:
         pytest.skip(f"the compiler: {done.messages[:200]}")
     return done.object
 

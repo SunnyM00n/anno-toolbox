@@ -111,9 +111,9 @@ def to_argb(color: QColor) -> str:
     return str(argb - 2**32 if argb >= 2**31 else argb)
 
 
-def pick_colour(parent, text: str) -> str | None:
+def pick_color(parent, text: str) -> str | None:
     """The value text of the colour chosen in the system's dialog (alpha included), None when cancelled."""
-    chosen = pick_qcolor(parent, from_argb(text), alpha=True)
+    chosen = pick_qcolor(parent, from_argb(text), is_alpha=True)
     return to_argb(chosen) if chosen is not None else None
 
 

@@ -333,7 +333,7 @@ class CGameIsland1800(CGameIsland):
         self._m_bake_stages = got.bake if isinstance(got.bake, dict) else None
         if isinstance(got.bake, str):
             self.m_renderer._message(tr("islands.games_ground_bake", reason=got.bake[:300]))
-        self.m_frame = frameforward.CForwardFrame(ctx, cascaded=self.GAME == "anno1800")
+        self.m_frame = frameforward.CForwardFrame(ctx, is_cascaded=self.GAME == "anno1800")
         self.m_terrain = self._terrain(
             ctx,
             terrain1800.program(got.stages),
@@ -440,7 +440,7 @@ class CGameIsland1800(CGameIsland):
         )
         used, cascades = self._cull_casters(drawn, game_camera, values) if shadows else (0, ())
         self.m_objects.place(objects, used, cascades)
-        passes = frameforward.SPasses(shadows=shadows, ssao=self._ambient(options))
+        passes = frameforward.SPasses(has_shadows=shadows, ssao=self._ambient(options))
         self.m_frame.render(target, size_px, drawn, game_camera, values, maps, passes)
         self.m_renderer.m_stats["terrain_nodes"] = len(models)
         self.m_renderer.m_stats["game_objects"], self.m_renderer.m_stats["game_object_draws"] = (

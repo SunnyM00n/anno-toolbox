@@ -1,4 +1,4 @@
-"""Anno 1701's effect files (``formats.efc1701``) and the viewer's particles of them (``models.particles1701``,
+"""Anno 1701's effect files (``formats.efc1701``) and the viewer's particles of them (``render.particles1701``,
 ``viewer.modelfiles.effects1701``) on texts written here; with ``ANNO1701_DIR`` every shipped file too."""
 
 from __future__ import annotations
@@ -11,8 +11,8 @@ import numpy as np
 import pytest
 
 from annotoolbox.formats import efc1701
-from annotoolbox.models import particles1701
-from annotoolbox.models.particlebake import CBakeError
+from annotoolbox.models.particles.particlebake2070 import CBakeError
+from annotoolbox.render import particles1701
 from annotoolbox.render.particlefx import turns
 from annotoolbox.viewer.modelfiles import effects1701
 
@@ -42,10 +42,10 @@ FOUNTAIN = (
 )  # fmt: skip
 
 
-def test_the_text_reads_into_blocks_fields_graphs_and_colours():
+def test_the_text_reads_into_blocks_fields_graphs_and_colors():
     jet, model = efc1701.read_efc(FOUNTAIN.replace("\n", "\r\n"))
     assert (jet.kind, jet.name, model.kind) == ("ParticleEffect", "jet", "GrannyEffect")
-    assert jet.position == (0.0, 10.0, 0.0) and jet.scale == (2.0, 2.0, 2.0) and jet.loop and jet.additive
+    assert jet.position == (0.0, 10.0, 0.0) and jet.scale == (2.0, 2.0, 2.0) and jet.is_looped and jet.is_additive
     assert jet.texture == "data/graphics/textures/effects/effects_big.tga" and jet.rect == (0.5, 1.0, 0.625, 0.875)
     assert jet.graph("Emit").at(0.3) == 30.0 and jet.graph("Missing", 7.0).at(0.5) == 7.0
     assert jet.graph("SizeX").at(0.5) == pytest.approx(20.0) and jet.graph("Alpha").at(1.0) == 0.0
@@ -69,14 +69,14 @@ def test_a_smooth_graph_follows_its_tangents_between_its_points():
 def test_a_fountain_bakes_into_a_seamless_loop_of_rising_and_falling_particles():
     (jet, model) = efc1701.read_efc(FOUNTAIN)
     baked = particles1701.bake(jet, "seed")
-    assert baked.looped and baked.frame_count == 30 and 25 <= len(baked.particles) <= 35
+    assert baked.is_looped and baked.frame_count == 30 and 25 <= len(baked.particles) <= 35
     p = baked.particles[0]
     assert p.position[0] == pytest.approx((0.0, 10.0, 0.0))  # the emitter's move; its scale doubles what it throws
     top = max(q[1] for q in p.position)
     assert top == pytest.approx(10.0 + 2 * (20.0 - 10.0 / 2))  # a second up at 20, pulled down at 10
     assert p.color[0][:3] == (1.0, 0.0, 0.0) and p.color[-1][3] == pytest.approx(0.0)
     assert p.size[0] == pytest.approx((20.0, 20.0, 8.0)) and p.size[-1][0] == pytest.approx(60.0)
-    assert baked.material.additive and baked.material.crop == (0.5, 0.875, 0.125, 0.125)
+    assert baked.material.is_additive and baked.material.crop == (0.5, 0.875, 0.125, 0.125)
     assert particles1701.bake(jet, "seed").particles[3].position == baked.particles[3].position  # the same each time
     with pytest.raises(CBakeError, match="GrannyEffect is not drawn"):
         particles1701.bake(model, "seed")
@@ -87,7 +87,7 @@ def test_puffs_sprays_and_cards():
         "\t\tLifeTime 2000\n\t\tMinSize 10\n\t\tMaxSize 30\n\t\tVelocity 5\n\t\tColorRed 255\n\t\tColorGreen 0\n"
         "\t\tColorBlue 0\n\t\tTargetRed 0\n\t\tTargetGreen 0\n\t\tTargetBlue 255\n\t\tLoop 0\n\t\tPPS 10\n\t}\n}\n")[0]  # fmt: skip
     baked = particles1701.bake(puffs, "s")
-    assert not baked.looped and len(baked.particles) == 10  # the second Loop wins: one pass
+    assert not baked.is_looped and len(baked.particles) == 10  # the second Loop wins: one pass
     p = baked.particles[0]
     assert p.size[0][0] == pytest.approx(20.0) and p.size[-1][0] == pytest.approx(60.0)  # scaled by 2
     assert p.position[-1][1] - p.position[0][1] == pytest.approx(2 * 5 * 2.0, rel=0.05) and p.color[-1][2] == 1.0

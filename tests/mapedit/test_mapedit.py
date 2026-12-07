@@ -311,7 +311,7 @@ def test_growing_an_enlarged_template_moves_the_enlarged_maps_horizons():
         "</EnlargedHorizonIslands>",
     )
     report = CReport((64, 0, 0, 0))
-    ops, text = grow.grow_horizons(asset, 3377, 64, 0, report, enlarged=True)
+    ops, text = grow.grow_horizons(asset, 3377, 64, 0, report, is_enlarged=True)
     assert ops[0].count("EnlargedHorizonIslands") >= 1 and "<X>74</X>" in ops[0] and "<X>3600</X>" in text
     assert any(r.status == KEPT and r.where.endswith("HorizonIslands") for r in report.m_references)
 

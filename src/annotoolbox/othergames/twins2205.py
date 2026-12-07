@@ -135,7 +135,7 @@ def dds_signature(data: bytes) -> bytes | None:
 
         image = Image.open(io.BytesIO(bytes(head) + data[offset : offset + _level_bytes(info, width, height)]))
         image = image.convert("RGBA")
-        grey = image.convert("L").resize((THUMBNAIL, THUMBNAIL), Image.BILINEAR)
+        grey = image.convert("L").resize((THUMBNAIL, THUMBNAIL), Image.Resampling.BILINEAR)
         return grey.tobytes()
     except Exception:  # an unsupported format or a damaged file: no signature
         return None

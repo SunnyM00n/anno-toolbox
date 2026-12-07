@@ -71,18 +71,18 @@ class CPathEdits:
         self.m_session._water_put(snap)
 
     # blocker cells
-    def _set(self, key: str, blocked: bool) -> None:
+    def _set(self, key: str, is_blocked: bool) -> None:
         cell = cell_key(key, len(self.m_blocked)) if self.m_blocked is not None else None
         if cell is not None:
-            self.m_blocked[cell[1], cell[0]] = blocked
+            self.m_blocked[cell[1], cell[0]] = is_blocked
 
-    def begin(self, block: bool, radius_tiles: float, x: float, z: float) -> None:
+    def begin(self, should_block: bool, radius_tiles: float, x: float, z: float) -> None:
         session = self.m_session
         if session.m_readonly or self.m_base is None:
             return
         session._m_brush = {
             "kind": "blockers",
-            "block": block,
+            "block": should_block,
             "radius": radius_tiles,
             "before": dict(session.m_edits["path_blockers"]),
         }

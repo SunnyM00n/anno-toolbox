@@ -21,11 +21,11 @@ def test_each_family_has_one_record_and_117_alone_has_a_known_container_layout()
     assert all(gap is None for v in (OLD, MID_BANK) for gap in bnkgraph.layout(v).child_gap.values())
     assert (new.prop_ids["pitch"], bnkgraph.layout(MID_BANK).prop_ids["pitch"]) == (1, 2)
     assert bnkgraph.layout(OLD).prop_names[3] == "low-pass filter" and new.prop_names[3] == "high-pass filter"
-    assert not bnkgraph.layout(OLD).stream0_embedded and bnkgraph.layout(MID_BANK).stream0_embedded
-    assert (new.media_high_word, new.prefetch, new.vorbis_known, new.music_readable) == (True,) * 4
-    assert not bnkgraph.layout(MID_BANK).media_high_word
+    assert not bnkgraph.layout(OLD).is_stream0_embedded and bnkgraph.layout(MID_BANK).is_stream0_embedded
+    assert (new.is_media_high_word, new.should_prefetch, new.is_vorbis_known, new.is_music_readable) == (True,) * 4
+    assert not bnkgraph.layout(MID_BANK).is_media_high_word
     assert all(
-        bnkgraph.layout(v).vorbis_known for v in (OLD, MID_BANK, NEW)
+        bnkgraph.layout(v).is_vorbis_known for v in (OLD, MID_BANK, NEW)
     )  # the Wwise Vorbis layout is the same in all
     assert [bnkgraph.layout(v).vorbis_channels for v in (OLD, MID_BANK, NEW)] == [
         {1: 4, 2: 3}, {1: 0x4101, 2: 0x3102}, {1: 0x4101, 2: 0x3102},

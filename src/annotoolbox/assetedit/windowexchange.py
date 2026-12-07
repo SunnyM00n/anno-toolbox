@@ -96,8 +96,8 @@ class CExchangeActions:
         self.say(lines[1])
 
     # tables
-    def _file(self, save: bool, what: str) -> Path | None:
-        dialog = QFileDialog.getSaveFileName if save else QFileDialog.getOpenFileName
+    def _file(self, should_save: bool, what: str) -> Path | None:
+        dialog = QFileDialog.getSaveFileName if should_save else QFileDialog.getOpenFileName
         name, _ = dialog(
             self, tr("assets.title_what", title=tr(TITLE), what=what), "", "CSV (*.csv)"
         )  # i18n: ok (a file filter)
@@ -150,7 +150,7 @@ class CExchangeActions:
             self.say(tr("assets.n_texts_changed", n=count))
 
     # printing
-    def print_asset(self, to_pdf: bool = False, pdf: Path | None = None) -> bool:
+    def print_asset(self, is_pdf: bool = False, pdf: Path | None = None) -> bool:
         """The asset shown as a page (values with their origins, the game's value where changed, texts and their
         words) to a printer, or to a PDF file (``pdf``, else asked for)."""
         if self.m_doc is None or self.m_guid is None or not self.m_doc.exists(self.m_guid):
@@ -158,9 +158,9 @@ class CExchangeActions:
             return False
         language = self.m_texts.m_language.currentText()
         html = report.asset_html(self.m_doc, self.m_guid, self.m_game.texts(language), language)
-        return self._print(html, to_pdf, pdf, f"{self.m_doc.name(self.m_guid) or self.m_guid}.pdf")
+        return self._print(html, is_pdf, pdf, f"{self.m_doc.name(self.m_guid) or self.m_guid}.pdf")
 
-    def print_table(self, to_pdf: bool = False, pdf: Path | None = None) -> bool:
+    def print_table(self, is_pdf: bool = False, pdf: Path | None = None) -> bool:
         """The balancing table as it stands (its group's assets against the columns) to a printer or a PDF file."""
         columns = self.m_balancing.paths()
         if self.m_doc is None or not columns:
@@ -169,10 +169,10 @@ class CExchangeActions:
         guids = (self.m_tree.selected_group() or [])[:500]
         title = f"{self.m_game.m_layout.name}: " + ", ".join(columns)
         html = report.table_html(title, columns, balancing.grid(self.m_doc, guids, columns))
-        return self._print(html, to_pdf, pdf, "balancing.pdf")
+        return self._print(html, is_pdf, pdf, "balancing.pdf")
 
-    def _print(self, html: str, to_pdf: bool, pdf: Path | None, name: str) -> bool:
-        if to_pdf and pdf is None:
+    def _print(self, html: str, is_pdf: bool, pdf: Path | None, name: str) -> bool:
+        if is_pdf and pdf is None:
             chosen, _ = QFileDialog.getSaveFileName(
                 self,
                 tr("assets.title_pdf_file", title=tr(TITLE)),

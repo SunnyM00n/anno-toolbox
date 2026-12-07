@@ -32,6 +32,7 @@ from PySide6.QtWidgets import (
 
 from ..formats import phoenixedit
 from ..infra.i18n import N_, tr
+from ..suite import widgets
 from ..uiengine import bindings, fields, library, viewmodels
 from . import pickers
 
@@ -61,9 +62,27 @@ def show(value) -> str:
         return "true" if value else "false"
     if isinstance(value, float):
         return f"{value:g}"
+    if isinstance(value, fields.SColor):
+        return show(value.rgb)
     if isinstance(value, (tuple, list)):
         return ", ".join(show(item) for item in value)
     return str(value)
+
+
+def _is_color(property_type: int, value) -> bool:
+    """Whether a property's row is a colour: by its declared type, or by the colour it holds."""
+    return property_type == phoenixedit.PROPERTY_TYPES["color"] or (
+        isinstance(value, tuple) and isinstance(value[1], fields.SColor)
+    )
+
+
+def parse_color(text: str) -> tuple[int, int, int]:
+    """A typed colour, ``r, g, b`` with each 0 to 255; a palette entry's note after it is dropped."""
+    parts = [part for part in re.split(r"[,\s]+", text.split("(")[0]) if part]
+    channels = tuple(whole(part) for part in parts)
+    if len(channels) != 3 or not all(0 <= channel <= 255 for channel in channels):
+        raise ValueError(f"not a colour: {text}")
+    return channels
 
 
 def whole(text: str) -> int:
@@ -120,6 +139,9 @@ class CPropertyPanel(QTreeWidget):
     edit_field = Signal(object, str, object)  # node, field, value
     edit_color = Signal(object, str, tuple)  # node, field, rgb
     edit_value = Signal(object, object, int, object)  # instance, id path, type code, value
+    edit_boxed_color = Signal(
+        object, object, tuple
+    )  # node, id path of an instance's property or None (its default), rgb
     remove_object = Signal(object, str, object)  # node, list field, object
     pick_reference = Signal(object, str, tuple)  # node, field, the kinds of file it takes
 
@@ -129,10 +151,10 @@ class CPropertyPanel(QTreeWidget):
         self.setHeaderLabels([tr("ui.property"), tr("common.value"), tr("ui.type")])
         self.header().setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
         self.itemChanged.connect(self._changed)
-        self._m_filling = False
+        self._m_is_filling = False
 
     def show_node(self, node: dict | None, kind: str, namer: library.CNamer | None) -> None:
-        self._m_filling = True
+        self._m_is_filling = True
         self.clear()
         if node is not None:
             self._fields(node)
@@ -142,9 +164,11 @@ class CPropertyPanel(QTreeWidget):
                 self._components(node, namer)
                 if kind == "template":
                     self._own_properties(node)
+            if kind == "template":
+                self._constant_colors(node)
             self._effects(node)
             self._builtins(kind)
-        self._m_filling = False
+        self._m_is_filling = False
 
     def _fields(self, node: dict) -> None:
         top = _item(self, [tr("ui.fields"), "", node.get("schema_type", "")])
@@ -158,7 +182,9 @@ class CPropertyPanel(QTreeWidget):
                 continue
             if field_row.objs or field_row.code in (fields.OBJECTS, fields.OBJECT, fields.EMBEDDED):
                 _item(
-                    top, [name, tr("ui.n_objects", n=len(field_row.objs)), field_row.kind], is_dim=not field_row.present
+                    top,
+                    [name, tr("ui.n_objects", n=len(field_row.objs)), field_row.kind],
+                    is_dim=not field_row.is_present,
                 )
                 continue
             names = fields.enum_names(name)
@@ -167,10 +193,10 @@ class CPropertyPanel(QTreeWidget):
             )
             _item(
                 top,
-                [name, text if field_row.present else "", field_row.kind],
+                [name, text if field_row.is_present else "", field_row.kind],
                 ("field", node, field_row),
                 field_row.editable,
-                is_dim=not field_row.present,
+                is_dim=not field_row.is_present,
             )
 
     def _template_values(self, node: dict, namer: library.CNamer) -> None:
@@ -183,11 +209,17 @@ class CPropertyPanel(QTreeWidget):
         top = _item(self, [tr("ui.widget_files_properties"), "", template or ""])
         top.setExpanded(True)
         for uid, (name, ptype) in sorted(properties.items(), key=lambda entry: entry[1][0].lower()):
-            code = TYPE_CODES.get(ptype)
-            value = given.get((uid,))
-            text = show(value[1]) if isinstance(value, tuple) else tr("ui.its_default")
-            kind = fields.ENUMS["PropertyType"].get(ptype, str(ptype))
-            _item(top, [name, text, kind], ("value", node, [uid], code), code is not None, is_dim=value is None)
+            self._value_row(top, node, name, ptype, [uid], given.get((uid,)))
+
+    def _value_row(self, parent, node: dict, name: str, ptype: int, path: list[int], value) -> None:
+        """One property an instance gives or leaves at its default; a colour is edited as a boxed colour."""
+        code = TYPE_CODES.get(ptype)
+        text = show(value[1]) if isinstance(value, tuple) else tr("ui.its_default")
+        kind = fields.ENUMS["PropertyType"].get(ptype, str(ptype))
+        if _is_color(ptype, value):
+            _item(parent, [name, text, kind], ("boxed", node, path), is_editable=True, is_dim=value is None)
+            return
+        _item(parent, [name, text, kind], ("value", node, path, code), code is not None, is_dim=value is None)
 
     def _components(self, node: dict, namer: library.CNamer) -> None:
         components = phoenixedit.objects(node, "Components")
@@ -206,11 +238,7 @@ class CPropertyPanel(QTreeWidget):
             if item is not None:
                 head.setToolTip(0, item.description)
             for prop_uid, (name, ptype) in namer.template(template).items():
-                code = TYPE_CODES.get(ptype)
-                value = given.get((uid, prop_uid))
-                text = show(value[1]) if isinstance(value, tuple) else tr("ui.its_default")
-                _item(head, [name, text, fields.ENUMS["PropertyType"].get(ptype, str(ptype))],
-                      ("value", node, [uid, prop_uid], code), code is not None, is_dim=value is None)  # fmt: skip
+                self._value_row(head, node, name, ptype, [uid, prop_uid], given.get((uid, prop_uid)))
 
     def _own_properties(self, root: dict) -> None:
         properties = bindings.custom_properties(root)
@@ -221,6 +249,7 @@ class CPropertyPanel(QTreeWidget):
                 property_details["access"], str(property_details["access"])
             )
             default = show(property_details["default"][1]) if isinstance(property_details["default"], tuple) else ""
+            is_color = _is_color(property_details["type"], property_details["default"])
             _item(
                 top,
                 [
@@ -228,6 +257,28 @@ class CPropertyPanel(QTreeWidget):
                     default,
                     f"{fields.ENUMS['PropertyType'].get(property_details['type'], property_details['type'])} {access}",
                 ],
+                ("boxed", custom_property, None) if is_color else None,
+                is_editable=is_color,
+            )
+
+    def _constant_colors(self, root: dict) -> None:
+        """The binding constants that hold a colour (the other constants are the bindings' own business)."""
+        held = [
+            (index, node)
+            for index, node in enumerate(bindings.objects(root, bindings.CONSTANTS))
+            if fields.boxed_color_object(node, "DefaultValue") is not None
+        ]
+        if not held:
+            return
+        top = _item(self, [tr("ui.constant_colours"), "", str(len(held))])
+        top.setExpanded(True)
+        for index, node in held:
+            color = fields.get(node, "DefaultValue")[1]
+            _item(
+                top,
+                [str(index), show(color), tr("common.colour_lower")],
+                ("boxed", node, None),
+                is_editable=True,
             )
 
     def _effects(self, node: dict) -> None:
@@ -242,13 +293,13 @@ class CPropertyPanel(QTreeWidget):
         """Where the values the selected element is given came from (``gamedataview.origin_rows``), on top."""
         if not rows:
             return
-        self._m_filling = True
+        self._m_is_filling = True
         top = QTreeWidgetItem([tr("ui.where_values_come_from"), "", str(len(rows))])
         self.insertTopLevelItem(0, top)
         for what, value, origin in rows:
             QTreeWidgetItem(top, [what, value, origin])
         top.setExpanded(True)
-        self._m_filling = False
+        self._m_is_filling = False
 
     def _builtins(self, kind: str) -> None:
         top = _item(self, [tr("ui.built_properties_binding_ends"), "", ""])
@@ -260,7 +311,7 @@ class CPropertyPanel(QTreeWidget):
             )
 
     def _changed(self, item: QTreeWidgetItem, column: int) -> None:
-        if self._m_filling or column != 1:
+        if self._m_is_filling or column != 1:
             return
         meta = item.data(1, ROLE)
         if not meta:
@@ -277,16 +328,34 @@ class CPropertyPanel(QTreeWidget):
                 )
             elif meta[0] == "color":
                 _, node, name = meta
-                self.edit_color.emit(node, name, tuple(whole(part) for part in re.split(r"[,\s]+", text) if part)[:3])
+                self.edit_color.emit(node, name, parse_color(text))
+            elif meta[0] == "boxed":
+                _, node, path = meta
+                self.edit_boxed_color.emit(node, path, parse_color(text))
             elif meta[0] == "value":
                 _, node, path, code = meta
                 self.edit_value.emit(node, path, code, parse(text, code))
         except (ValueError, IndexError):
             item.setForeground(1, QBrush(QColor(220, 60, 60)))
 
+    def choose_color(self, item: QTreeWidgetItem) -> None:
+        """The colour dialog for a colour row, starting at the colour it shows; the chosen one is its new text."""
+        try:
+            start = QColor(*parse_color(item.text(1)))
+        except ValueError:  # "its default": nothing to start from
+            start = QColor(255, 255, 255)
+        chosen = widgets.pick_qcolor(self, start)
+        if chosen is not None:
+            item.setText(1, show((chosen.red(), chosen.green(), chosen.blue())))
+
     def contextMenuEvent(self, event) -> None:
         item = self.itemAt(event.pos())
         meta = item.data(1, ROLE) if item is not None else None
+        if item is not None and meta and meta[0] in ("color", "boxed"):
+            menu = QMenu(self)
+            menu.addAction(tr("assets.pick_colour"), lambda: self.choose_color(item))
+            menu.exec(event.globalPos())
+            return
         if meta and meta[0] == "field" and meta[2].code in fields.REFS:
             name = meta[2].schema["name"] or meta[2].schema["hash"]
             kinds = pickers.kind_of_field(name)
@@ -469,7 +538,7 @@ class CViewModelPanel(QWidget):
             tree_item.setText(
                 1,
                 tr("ui.type_kind_settable", type=member.type, kind=member.kind)
-                if member.settable
+                if member.is_settable
                 else tr("ui.type_kind", type=member.type, kind=member.kind),
             )
             tree_item.setData(1, ROLE, ("field", f"{class_def.short}.{member.name}"))
@@ -516,10 +585,10 @@ class CSamplePanel(QTableWidget):
         self.setHorizontalHeaderLabels([tr("ui.read_from"), tr("ui.sample_value")])
         self.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
         self.itemChanged.connect(self._changed)
-        self._m_filling = False
+        self._m_is_filling = False
 
     def show_samples(self, samples: viewmodels.CSamples, describe) -> None:
-        self._m_filling = True
+        self._m_is_filling = True
         keys = sorted(set(samples.m_seen) | set(samples.m_values))
         self.setRowCount(len(keys))
         for row, key in enumerate(keys):
@@ -536,7 +605,7 @@ class CSamplePanel(QTableWidget):
                 value.setFont(font)
                 value.setToolTip(tr("ui.tip.placeholder_preview_made_up_write"))
             self.setItem(row, 1, value)
-        self._m_filling = False
+        self._m_is_filling = False
 
     def contextMenuEvent(self, event) -> None:
         item = self.itemAt(event.pos())
@@ -548,7 +617,7 @@ class CSamplePanel(QTableWidget):
         menu.exec(event.globalPos())
 
     def _changed(self, item: QTableWidgetItem) -> None:
-        if self._m_filling or item.column() != 1:
+        if self._m_is_filling or item.column() != 1:
             return
         key = self.item(item.row(), 0).data(ROLE)
         text = item.text().strip()

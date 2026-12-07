@@ -32,8 +32,8 @@ def srgb_hex(packed: int) -> tuple[float, float, float]:
     return tuple((((packed >> k) & 255) / 255.0) ** 2.2 for k in (16, 8, 0))
 
 
-def lin(colour) -> tuple:
-    return tuple(float(component) ** 2.2 for component in colour)
+def lin(color) -> tuple:
+    return tuple(float(component) ** 2.2 for component in color)
 
 
 def light(options, size_tiles: float) -> dict:

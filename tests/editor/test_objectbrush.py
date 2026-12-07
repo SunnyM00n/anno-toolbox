@@ -43,7 +43,7 @@ def test_the_turn_and_size_are_random_and_a_seed_repeats_them():
     sizes = {r["scale"] for r in a.m_edits["added_objects"]}
     assert len(turns) > 2 and len(sizes) > 2 and all(0.84 <= v <= 1.16 for v in sizes)
     fixed = CEditSession(island())
-    spray(fixed, [(8.0, 8.0)], random_turn=False, random_scale=False)
+    spray(fixed, [(8.0, 8.0)], should_random_turn=False, should_random_scale=False)
     assert {tuple(r["rotation"]) for r in fixed.m_edits["added_objects"]} == {(0.0, -0.0, 0.0, 1.0)}
     assert {r["scale"] for r in fixed.m_edits["added_objects"]} == {1}
 

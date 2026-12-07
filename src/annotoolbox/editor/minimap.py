@@ -68,13 +68,13 @@ def sample(heights: np.ndarray, width_px: int) -> np.ndarray:
     return heights[np.ix_(indices, indices)]
 
 
-def paint(heights: np.ndarray, pixels: int, colors: dict | None = None, underwater: bool = True) -> np.ndarray:
+def paint(heights: np.ndarray, pixels: int, colors: dict | None = None, is_underwater: bool = True) -> np.ndarray:
     """The minimap of an island whose height samples are ``heights`` (rows z, columns x, in world units above sea
     level), ``pixels`` wide and high, as a uint8 array (``pixels``, ``pixels``, 4) of RGBA.
 
     Land is every sample above sea level; its coast is the outline colour fading in over a box of the land mask, the
     inside is the normal colour turning to the mountain colour with height up to ``MAX_MOUNTAIN``; sea is clear.
-    With ``underwater``, clear ground between ``UNDERWATER_LEVEL`` and sea level that has deep sea all round (a
+    With ``is_underwater``, clear ground between ``UNDERWATER_LEVEL`` and sea level that has deep sea all round (a
     patch that touches painted land is a shelf or a lake and stays sea) is teal, edged in the light border.
     ``colors``: ``LAND_COLORS`` with any of its keys replaced."""
     land_colors = {**LAND_COLORS, **(colors or {})}
@@ -91,7 +91,7 @@ def paint(heights: np.ndarray, pixels: int, colors: dict | None = None, underwat
     out[..., :3] = np.clip(rgb, 0, 255).astype(np.uint8)
     out[..., 3] = (alpha * 255).astype(np.uint8)
     out[cover <= 0.25, :3] = 0
-    if underwater:
+    if is_underwater:
         _underwater(out, sampled)
     return out
 

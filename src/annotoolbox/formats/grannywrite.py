@@ -249,15 +249,15 @@ def write_file(root: SRec) -> bytes:
 # The standard records
 
 
-def vertex_type(skinned: bool, colours: bool = False, frames: bool = False) -> _T:
+def vertex_type(is_skinned: bool, has_colors: bool = False, has_frames: bool = False) -> _T:
     """The vertex record of a mesh: position, normal, the first UV set; a skin's four weights and bone numbers (as
     1701's files: bytes), the tangent frame and colours as floats (as 1404's files)."""
     members = [_m(gr.REAL32, "Position", None, 3)]
-    if skinned:
+    if is_skinned:
         members += [_m(gr.NORMAL_UINT8, "BoneWeights", None, 4), _m(gr.UINT8, "BoneIndices", None, 4)]
     members += [_m(gr.REAL32, "Normal", None, 3)]
-    members += [_m(gr.REAL32, "Tangent", None, 3), _m(gr.REAL32, "Binormal", None, 3)] if frames else []
-    members += [_m(gr.REAL32, "DiffuseColor0", None, 4)] if colours else []
+    members += [_m(gr.REAL32, "Tangent", None, 3), _m(gr.REAL32, "Binormal", None, 3)] if has_frames else []
+    members += [_m(gr.REAL32, "DiffuseColor0", None, 4)] if has_colors else []
     return (*members, _m(gr.REAL32, "TextureCoordinates0", None, 2))
 
 
@@ -274,7 +274,7 @@ class SMeshSpec:
     bones: list[str] = field(default_factory=list)
     bone_indices: list | None = None
     bone_weights: list | None = None
-    colours: list | None = None
+    colors: list | None = None
     tangents: list | None = None
     binormals: list | None = None
 
@@ -283,14 +283,14 @@ def mesh_record(spec: SMeshSpec) -> SRec:
     """A ``Mesh`` record with its vertex data, topology (32-bit indices beyond 65535 vertices) and bindings."""
     skinned = spec.bone_indices is not None
     frames = spec.tangents is not None and spec.binormals is not None
-    vtype = vertex_type(skinned, spec.colours is not None, frames)
+    vtype = vertex_type(skinned, spec.colors is not None, frames)
     rows = []
     for k, position in enumerate(spec.positions):
         row = [*position]
         if skinned:
             row += [*spec.bone_weights[k], *spec.bone_indices[k]]
         row += [*spec.normals[k], *((*spec.tangents[k], *spec.binormals[k]) if frames else ())]
-        row += [*(spec.colours[k] if spec.colours is not None else ()), *spec.uvs[k]]
+        row += [*(spec.colors[k] if spec.colors is not None else ()), *spec.uvs[k]]
         rows.append(tuple(row))
     materials, groups, indices = [], [], []
     for material, tris in spec.groups:

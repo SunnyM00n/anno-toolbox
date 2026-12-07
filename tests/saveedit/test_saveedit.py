@@ -16,7 +16,17 @@ from tests.sources.sourcesfakes import fake_mod
 from annotoolbox.formats import bintree, filedb, savegame117, savegame2070
 from annotoolbox.formats.isd2070 import SNode
 from annotoolbox.infra.i18n import tr
-from annotoolbox.saveedit import container, edits, locations, needed, nodes, records, summary, summary117
+from annotoolbox.saveedit import (
+    container,
+    edits,
+    locations,
+    needed,
+    nodes,
+    records,
+    summary,
+    summary117,
+    summary2070,
+)
 from annotoolbox.saveedit.records import SModEntry
 from annotoolbox.suite.settings import CSettings
 
@@ -219,7 +229,13 @@ def test_a_2070_summary_survives_numbers_that_are_none(tmp_path: Path):
     savegame2070.write(parsed.with_trees({"stats.xml": stats}), damaged)
     s = summary.summarize(container.open_file(damaged, "anno2070"))
     assert rows(section(s, "Save"))["Play time"] == "0:00 h"
-    assert records.number("12") == 12 and records.number("x", 7) == 7 and records.number(None) == 0
+
+
+def test_a_2070_summary_of_a_save_without_its_world_part_says_so(tmp_path: Path):
+    save = container.open_file(fake_save2070(tmp_path / "a.sww"), "anno2070")
+    save.parts = [part for part in save.parts if part.m_name != "save.sww"]
+    s = summary2070.summarize(save)  # the dispatcher does not send such a save here
+    assert [tr(text) for text, _places in s.m_notes] == [tr("saves.save_sww_no_binary_tag")]
 
 
 def test_a_117_save_whose_world_state_is_damaged_is_summarised_from_its_header(tmp_path: Path):

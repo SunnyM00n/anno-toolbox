@@ -12,19 +12,32 @@ from __future__ import annotations
 import time
 
 from PySide6.QtCore import QObject, QPointF, QRectF, Qt, QTimer
-from PySide6.QtGui import QAction, QActionGroup, QColor, QFontMetrics, QKeySequence, QPen
-from PySide6.QtWidgets import QToolBar, QTreeWidget, QTreeWidgetItem
+from PySide6.QtGui import QColor, QPen
+from PySide6.QtWidgets import QTreeWidget, QTreeWidgetItem
 
-from ..infra.i18n import N_, tr
+from ..infra.i18n import tr
 from ..suite import widgets
-from ..uiengine import animations, bindings, focus, playinput, playstate, previewdefaults
+from ..uiengine import (
+    animationrun,
+    animations,
+    backdrop,
+    bindings,
+    focus,
+    playinput,
+    playstate,
+    previewdefaults,
+    textentry,
+)
+from ..uiengine.components import interactions, tipshow
 from ..uiengine.layout import apply
 from ..uiengine.playinput import SOutcome
-from ..uiengine.scopevalues import ADDED
-from . import canvas
+from ..uiengine.scopevalues import ADDED, ANIMATION
+from . import canvas, phoenixdraw, playswitch, soundplay, tipcard
+from .playtyping import CPlayTyping
 
 FOCUS = (120, 255, 160)
-REST_MS, STEP_MS = 450, 33  # how long the pointer rests before an info tip shows; the start animation's frame
+STEP_MS = 33  # the start animation's frame; an info tip has no rest time (the game's code has none)
+BEAT_MS = int(interactions.HEARTBEAT * 1000)  # the clock of the sprite and list animations
 LIST_ROW = 28.0  # a row of an open combo box's list, reference pixels [I]
 # Qt's keys by the names ``focus.route`` takes, and the arrows as the pad's D-pad
 QT_KEYS = {Qt.Key.Key_Up: "Up", Qt.Key.Key_Down: "Down", Qt.Key.Key_Left: "Left", Qt.Key.Key_Right: "Right",
@@ -33,8 +46,9 @@ QT_KEYS = {Qt.Key.Key_Up: "Up", Qt.Key.Key_Down: "Down", Qt.Key.Key_Left: "Left"
 PAD_ARROWS = {"Up": "DpadUp", "Down": "DpadDown", "Left": "DpadLeft", "Right": "DpadRight"}
 
 
-class CPlayController(QObject):
-    """Play mode of one UI window: on or off, what the input set (``state``), the choices the store holds."""
+class CPlayController(CPlayTyping, QObject):
+    """Play mode of one UI window: on or off, what the input set (``state``), the choices the store holds; typing is
+    ``playtyping.CPlayTyping``."""
 
     def __init__(self, window) -> None:
         super().__init__(window)
@@ -46,8 +60,11 @@ class CPlayController(QObject):
         self.m_pressed: playstate.Trail | None = None  # the widget a press went to, until the release
         self.m_focus: playstate.Trail | None = None  # the keyboard's widget
         self.m_is_pad = False  # View > Arrow keys as the D-pad
-        self.m_tip_text, self.m_tip_at = "", QPointF()
-        self._m_rest = QTimer(self, singleShot=True, interval=REST_MS)
+        self.m_tip = tipcard.CTipView()  # the info tip on show
+        self.m_widget_at = QPointF()  # the pointer in the preview widget's pixels (where a tip with no area hangs)
+        self.m_sounds = soundplay.CSoundPlayer(window)  # plays the sounds heard when View > Play the UI sounds is on
+        self._m_heard = 0  # how many of the session's sounds were handed to the player
+        self._m_rest = QTimer(self, singleShot=True, interval=0)  # the tip of the last move, once the moves are in
         self._m_rest.timeout.connect(self._show_tip)
         self._m_intro, self._m_intro_seconds = None, 0.0  # the start animation being played: (guid, seconds)
         self._m_clock = QTimer(self, interval=STEP_MS)
@@ -55,9 +72,24 @@ class CPlayController(QObject):
         self._m_ages = QTimer(self, interval=STEP_MS)  # the animations a change started, played over time
         self._m_ages.timeout.connect(self._age_step)
         self._m_still = None  # the latest change whose animations were found standing still
-        self._m_waiting, self._m_longest = False, {}  # a layout asked for while one runs; the files' longest animation
+        self._m_is_waiting, self._m_longest = False, {}  # a layout asked for while one runs; each file's play span
+        self._m_has_timer = False
         self._m_keys: tuple = (None, set())  # the files the shown frame placed
         self.m_drag: playinput.SDrag | None = None  # a scroll bar's handle or a draggable button being dragged
+        self.m_session = interactions.SSession()  # the interaction components' state for the session
+        self.m_carry: interactions.SCarry | None = None  # a press on a ``Drag`` widget
+        self.m_press_values: dict = {}  # what the press held gives the widgets (an ``AutoClose``'s ``Close``)
+        self.m_down: tuple[frozenset, frozenset] = (frozenset(), frozenset())  # trails a left, a right press landed on
+        self.m_edit: textentry.SEdit | None = None  # the text field or search box being typed in
+        self.m_edit_trail: playstate.Trail | None = None
+        self.m_rules = textentry.SRules()
+        self.m_clipboard = ""  # the text fields' own clipboard (Ctrl+C, X, V)
+        self.m_is_overwriting = False  # Insert: a typed character replaces the one at the caret
+        self.m_pick: int | None = None  # the entry Up and Down chose in the search box being typed in
+        self.m_pulse: dict = {}  # events a key fired (``AcceptTextInput``), held until the next key or press
+        self._m_beat = QTimer(self, interval=BEAT_MS)  # the sprite and list animations' clock
+        self._m_beat.timeout.connect(self._beat)
+        self._m_zero = time.monotonic()
 
     # the switch
 
@@ -76,12 +108,19 @@ class CPlayController(QObject):
         playinput.forget()
         focus.forget()
         self.m_state.m_passing.clear()
-        self.m_pressed, self.m_focus, self.m_tip_text = None, None, ""
+        self.m_pressed, self.m_focus, self._m_heard = None, None, 0
+        self.m_tip.clear()
+        self.m_session.clear()
+        self.m_carry, self.m_press_values = None, {}
+        self.m_down, self.m_edit, self.m_edit_trail, self.m_pulse = (frozenset(), frozenset()), None, None, {}
         if is_on:
+            self._m_zero = time.monotonic()
+            self._m_beat.start()
             self._start_intro()
             self._apply()
             window.statusBar().showMessage(tr("ui.play_on"))
         else:
+            self._m_beat.stop()
             self._stop_intro()
             self._m_ages.stop()
             self.m_drag = None
@@ -101,11 +140,15 @@ class CPlayController(QObject):
                 self.m_state.keep(self.file(), trail, path, value)
             for trail, first in outcome.scrolls:
                 self.m_state.scroll(self.file(), trail, first)
+            for trail, shown in outcome.removals:
+                self.m_state.remove(self.file(), trail, shown)
             self.m_state.touch(self.file(), before, self.m_state.entries(self.file()), time.monotonic())
         if self.m_active:
             self._lay_out(is_whole=outcome is not None and bool(outcome.choices))
-        for name, value in outcome.choices.items() if outcome is not None and self.m_store is not None else ():
-            self.m_store.set(name, value, play=True)  # what read the field follows once this layout is done
+        store = self.m_store
+        if outcome is not None and store is not None:
+            for name, value in outcome.choices.items():
+                store.set(name, value, is_play_mode=True)  # what read the field follows once this layout is done
         if outcome is not None and outcome.open:
             self.m_window.open_file(outcome.open)
         if outcome is not None and outcome.note:
@@ -134,9 +177,9 @@ class CPlayController(QObject):
         window = self.m_window
         if not self.m_active:
             return
-        if window._m_placing:
-            if not self._m_waiting:
-                self._m_waiting = True
+        if window._m_is_placing:
+            if not self._m_is_waiting:
+                self._m_is_waiting = True
                 window._when_idle(self._waited)
             return
         trees, doc, ctx = self._trees(), window.doc, window.m_ctx
@@ -148,14 +191,24 @@ class CPlayController(QObject):
         if trees == ctx.m_play:
             return
         old, frame = ctx.m_play, window.m_frame
-        ctx.m_play, window._m_placing = trees, True
-        window.m_background.run(lambda: playstate.replay(ctx, doc.m_key, doc.m_root, frame, old, trees),
-                         lambda result: self._replayed(doc, frame, result, is_tick), window.m_sync_layout)  # fmt: skip
+        ctx.m_play, window._m_is_placing = trees, True
+        shown = window.preview.m_backdrop
+        window.m_background.run(
+            lambda: backdrop.with_items(shown, ctx, playstate.replay(ctx, doc.m_key, doc.m_root, frame, old, trees)),
+            lambda result: self._replayed(doc, frame, result, is_tick),
+            window.m_is_layout_synchronous,
+        )
 
     def _replayed(self, doc, before, result, is_tick: bool) -> None:
-        """A replay is done: shown as any layout; a step of the clock that changed nothing stops the clock until the
-        next change (no animation is playing)."""
-        if is_tick and not isinstance(result, Exception) and _drawn(result) == _drawn(before):
+        """A replay is done (``(frame, backdrop items)`` or an error): shown as any layout; a step of the clock that
+        changed nothing stops the clock until the next change (no animation is playing), unless a Timer may be waiting
+        to fire."""
+        if (
+            is_tick
+            and not self._m_has_timer
+            and not isinstance(result, Exception)
+            and _drawn(result[0]) == _drawn(before)
+        ):
             self._m_still = max(self.m_state.m_since.get(self.file(), {}).values(), default=None)
             self._m_ages.stop()
         self.m_window._placed(doc, result)
@@ -166,11 +219,12 @@ class CPlayController(QObject):
 
     def _waited(self) -> None:
         """Lay out again once the layout that was running is done."""
-        self._m_waiting = False
+        self._m_is_waiting = False
         self._lay_out()
 
     def _longest_animation(self) -> float:
-        """The longest animation of the files the preview shows: how long the changes' animations may play."""
+        """How long the changes' animations, chains and Timers may play in the files the preview shows
+        (``animationrun.play_span``); ``_m_has_timer`` says whether one of them has a Timer."""
         frame, files = self.m_window.m_frame, self.m_window.game.m_files if self.m_window.game is not None else None
         if self._m_keys[0] is not frame:  # the files a frame placed, once per frame
             self._m_keys = (
@@ -179,17 +233,17 @@ class CPlayController(QObject):
             )
         keys = {self.file(), *self._m_keys[1]}
         for key in keys - set(self._m_longest):
-            root = files.root(key) if files is not None else None
-            self._m_longest[key] = (
-                max((animation.seconds for animation in animations.read(root)), default=0.0) if root else 0.0
-            )
-        return max((self._m_longest.get(k, 0.0) for k in keys), default=0.0)
+            root, ctx = files.root(key) if files is not None else None, self.m_window.m_ctx
+            self._m_longest[key] = (0.0, False) if root is None or ctx is None else animationrun.play_span(ctx, root)
+        self._m_has_timer = any(self._m_longest.get(k, (0.0, False))[1] for k in keys)
+        return max((self._m_longest.get(k, (0.0, False))[0] for k in keys), default=0.0)
 
     def reset_choices(self) -> None:
         """Back to the design state: the choices kept in the Preview settings and what this session set."""
         self.m_state.clear()
+        self.m_session.clear()
         if self.m_store is not None:
-            self.m_store.reset(played=True)
+            self.m_store.reset(is_played=True)
         self._apply()
 
     # the store's choices
@@ -254,7 +308,31 @@ class CPlayController(QObject):
                 out[self.m_pressed].update(playinput.press_values(ctx, held, False))
         if self.m_drag is not None and self.m_drag.kind == "draggable":  # its DragStarted while the drag lasts
             out.setdefault(self.m_drag.trail, {})[(playinput.DRAG_STARTED,)] = True
+        for trail, values in self._component_values(ctx, frame).items():
+            out.setdefault(trail, {}).update(values)
         return out
+
+    def _component_values(self, ctx, frame) -> dict:
+        """What the interaction components hold now: a ``Zoom`` under the pointer, the press's ``Close``, a drag's and
+        the drop zones' flags, the pad cursor's state (pad mode)."""
+        found: dict = {trail: dict(values) for trail, values in self.m_press_values.items()}
+        for trail, values in self.m_pulse.items():
+            found.setdefault(trail, {}).update(values)
+        pointer = self.m_pointer
+        point = (pointer.x(), pointer.y()) if pointer is not None else None
+        sources = []
+        if point is not None:
+            under = self._hits()
+            sources.append(interactions.hovering(ctx, under, point))
+            if self.m_carry is not None:
+                sources.append(interactions.carry_values(ctx, frame, self.m_session, self.m_carry, under, point))
+        if self.m_is_pad:
+            sources.append(interactions.pad_values(ctx, frame, self.m_session))
+        sources.append(interactions.buttons(ctx, frame, self.m_session, *self.m_down))
+        for source in sources:
+            for trail, values in source.items():
+                found.setdefault(trail, {}).update(values)
+        return found
 
     def _follow(self) -> None:
         """Lay the preview out again when what the pointer and the focus pass has changed."""
@@ -267,25 +345,42 @@ class CPlayController(QObject):
         """The pointer moved, was pressed or released (``kind``) at a point of the reference space."""
         if self.m_window.m_frame is None or self.m_window.m_ctx is None:
             return
-        self.m_pointer, self.m_tip_at = position, widget_at
+        self.m_pointer, self.m_widget_at = position, widget_at
         ctx, frame, point = self.m_window.m_ctx, self.m_window.m_frame, (position.x(), position.y())
         if kind == "press":
             if self._pick_from_list(point):
                 return
             hit = playinput.target(ctx, self._hits())
             self.m_pressed = hit.trail if hit is not None else None
+            self.m_down = (interactions.button_trails(ctx, self._hits()), self.m_down[1])
+            self.m_pulse = {}
+            self._press_text(hit)
             self.m_drag = playinput.begin_drag(ctx, frame, self._hits(), point)
+            self.m_carry = interactions.begin_carry(ctx, self._hits(), point)
+            self.m_press_values = interactions.pressed(ctx, frame, self.m_session, self._hits())
+            menus = interactions.close_menus(ctx, frame, self.m_session)
+            if menus is not None:
+                self._apply(menus)
             self._drag_or_slide(point)
         elif kind == "move":
-            if self.m_tip_text:
-                self.m_tip_text = ""
+            if self.m_tip.clear():
                 self.m_window.preview.update()
             self._m_rest.start()
             if self.m_pressed is not None or self.m_drag is not None:
                 self._drag_or_slide(point)
         elif kind == "release":
             pressed, drag, self.m_pressed, self.m_drag = self.m_pressed, self.m_drag, None, None
+            self.m_down = (frozenset(), self.m_down[1])
             hits = self._hits()
+            carry, self.m_carry, self.m_press_values = self.m_carry, None, {}
+            if carry is not None and carry.has_moved:  # a drag ends over a drop zone or none: no click
+                dropped = interactions.drop(ctx, frame, self.m_session, carry, hits)
+                passing = self._passing()
+                for trail, values in dropped.items():
+                    passing.setdefault(trail, {}).update(values)
+                self._set_passing(passing)
+                self._apply()
+                return
             if drag is not None and drag.kind == "draggable":  # a drag ends: its DragStopped, no click
                 held = playinput.by_trail(frame, drag.trail)
                 self._follow_release(held, {(playinput.DRAG_STOPPED,): True})
@@ -324,22 +419,100 @@ class CPlayController(QObject):
             self._apply(outcome)
 
     def wheel(self, position: QPointF, steps: int) -> None:
-        """The wheel over a list or a grid scrolls it by an element (a grid by a row)."""
+        """The wheel over a list or a grid scrolls it by an element (a grid by a row), over a scroll panel its
+        content."""
         frame, ctx = self.m_window.m_frame, self.m_window.m_ctx
         if frame is None or ctx is None:
             return
         self.m_pointer = position
         hits = self._hits()
+        zoomed = interactions.wheel(ctx, self.m_session, hits, (position.x(), position.y()), steps, self._now())
+        if zoomed is not None:  # a map area under the wheel zooms before anything under it scrolls
+            self._apply(zoomed)
+            self._pace()
+            return
         for hit in reversed(hits):
+            panned = playinput.scroll_panel(ctx, frame, hit, steps)
+            if panned is not None:
+                self._apply(panned)
+                return
             first = self.m_state.first(self.file(), hit.trail)
             found = playinput.scroll(ctx, frame, [hit], steps, first)
             if found is not None:
                 self._apply(SOutcome(scrolls=[found]))
                 return
 
+    def context_menu(self, position: QPointF) -> None:
+        """A right press at a point of the reference space: a note where a widget with a ``ContextMenuMarker`` is."""
+        ctx = self.m_window.m_ctx
+        if self.m_window.m_frame is None or ctx is None:
+            return
+        self.m_pointer = position
+        self.m_down = (self.m_down[0], interactions.button_trails(ctx, self._hits()))
+        self._apply(interactions.context_press(ctx, self.m_window.m_frame, self.m_session, self._hits()))
+        self._follow()
+
+    def context_release(self) -> None:
+        """The right button was released: ``IsRightMouseDown`` goes off."""
+        self.m_down = (self.m_down[0], frozenset())
+        self._follow()
+
+    def _now(self) -> float:
+        """Seconds since Play mode went on (the clock of the timed components)."""
+        return time.monotonic() - self._m_zero
+
+    def _pace(self) -> None:
+        """The clock steps at the animations' frame while a zoom glides, else at the heartbeat."""
+        self._m_beat.setInterval(STEP_MS if self.m_session.glides else BEAT_MS)
+
+    def frame_shown(self) -> None:
+        """A layout was shown (``uiwindow._show_frame``): the events that fired in it act (a focus restored, an address
+        named, a panel scrolled to a widget, a countdown or sprite animation started, a zoom stepped), the scroll
+        panels' ``ScrollInfo`` goes to the bindings that read it and the list items whose removal finished leave."""
+        ctx, frame = self.m_window.m_ctx, self.m_window.m_frame
+        if not self.m_active or ctx is None or frame is None:
+            return
+        outcome = interactions.fired(ctx, frame, self.m_session, self._now(), self.m_focus)
+        self._play_heard(ctx)
+        if outcome.is_focus_cleared or (outcome.focus is not None and playinput.by_trail(frame, outcome.focus)):
+            self._focus_to(outcome.focus)
+        outcome.kept += interactions.scroll_infos(ctx, frame, self.m_session)
+        cleared = interactions.search_cleared(ctx, frame, self.m_session)  # a search box's delete button was released
+        outcome.kept += cleared
+        if self.m_edit is not None and any(trail == self.m_edit_trail for trail, _, _ in cleared):
+            self.m_edit = textentry.SEdit()
+        outcome.removals = interactions.finish_removals(ctx, frame, self.m_session)
+        if outcome.kept or outcome.note or outcome.removals:
+            self._apply(outcome)
+        self._pace()
+
+    def _play_heard(self, ctx) -> None:
+        """Hand the sounds fired since the last frame to the player and show the list (a session cleared starts over)."""
+        session = self.m_session
+        if session.heard_count < self._m_heard:  # the session was cleared: its sounds count from the start again
+            self._m_heard = 0
+        fresh = session.heard_count - self._m_heard
+        for event in session.heard[max(0, len(session.heard) - fresh) :] if fresh > 0 else ():
+            self.m_sounds.play(ctx, event)
+        if fresh > 0:
+            self.m_window.preview.update()
+        self._m_heard = session.heard_count
+
+    def _beat(self) -> None:
+        """One step of the sprite and list animations' clock and of the zooms' glide: the values that changed are kept."""
+        ctx, frame = self.m_window.m_ctx, self.m_window.m_frame
+        if not self.m_active or ctx is None or frame is None or self.m_window._m_is_placing:
+            return
+        kept = interactions.tick(ctx, frame, self.m_session, self._now())
+        if kept:
+            self._apply(SOutcome(kept=kept))
+        self._pace()
+
     def leave(self) -> None:
         """The pointer left the preview: drop what it held."""
-        self.m_pointer, self.m_pressed, self.m_drag, self.m_tip_text = None, None, None, ""
+        self.m_pointer, self.m_pressed, self.m_drag = None, None, None
+        self.m_tip.clear()
+        self.m_carry, self.m_press_values, self.m_down = None, {}, (frozenset(), frozenset())
         self._m_rest.stop()
         self._follow()
         self.m_window.preview.update()
@@ -376,7 +549,9 @@ class CPlayController(QObject):
     def _show_tip(self) -> None:
         """Show the info tip of the widget under the pointer that has rested."""
         if self.m_active and self.m_pointer is not None and self.m_window.m_ctx is not None:
-            self.m_tip_text = playinput.tip(self.m_window.m_ctx, self._hits())
+            ctx, hits = self.m_window.m_ctx, self._hits()
+            shown = tipshow.shown_tip(ctx, self.m_window.m_frame, self.m_session, hits)
+            self.m_tip.set(shown, self.m_widget_at)
             self.m_window.preview.update()
 
     # the keyboard
@@ -390,13 +565,24 @@ class CPlayController(QObject):
         found = focus.move(focus.candidates(ctx, frame), self.m_focus, step)
         if found is None or found.hit.trail == self.m_focus:
             return False
-        kept = focus.change(ctx, frame, self.m_focus, found.hit.trail)
-        self.m_focus = found.hit.trail
+        self._focus_to(found.hit.trail)
+        return True
+
+    def _focus_to(self, trail: playstate.Trail | None) -> None:
+        """Move the keyboard's (or the pad's) focus to the widget ``trail`` (None: to none): its flags and events, the
+        popups that save where it came from, the prompt of the widget in pad mode."""
+        ctx, frame = self.m_window.m_ctx, self.m_window.m_frame
+        kept = focus.change(ctx, frame, self.m_focus, trail)
+        interactions.focus_moved(ctx, frame, self.m_session, self.m_focus, trail)
+        self.m_focus = trail
         self._follow()
         if kept:
             self._apply(SOutcome(kept=kept))
+        self._text_focus(trail)
+        note = interactions.prompt_note(ctx, frame, self.m_session, trail) if self.m_is_pad else ""
+        if note:
+            self.m_window.statusBar().showMessage(note)
         self.m_window.preview.update()
-        return True
 
     def key_name(self, event) -> str:
         """A key as ``focus.route`` names it; the arrows are the pad's D-pad while View > Arrow keys as the D-pad is
@@ -407,8 +593,30 @@ class CPlayController(QObject):
         return PAD_ARROWS.get(name, name) if self.m_is_pad else name
 
     def key(self, event) -> bool:
-        """A key routed by the focus rules (``focus.route``); True when taken."""
+        """A key: typed into the text field or search box that has the focus, else the Delete key of a list item that
+        plays an animation before it leaves, else routed by the focus rules (``focus.route``); True when taken."""
+        self.m_pulse = {}
+        if self.m_edit is not None and self._type(event):
+            return True
+        if event.key() == Qt.Key.Key_Delete and self._remove_item():
+            return True
         return self.route_key(self.key_name(event))
+
+    # removing a list item
+
+    def _remove_item(self) -> bool:
+        """The Delete key: the item with the focus or else under the pointer that a binding waits to animate out starts
+        its removal (``interactions.begin_removal``); True when one did."""
+        ctx, frame = self.m_window.m_ctx, self.m_window.m_frame
+        if ctx is None or frame is None:
+            return False
+        around = [self.m_focus[:size] for size in range(1, len(self.m_focus) + 1)] if self.m_focus is not None else []
+        for trails in (around, [hit.trail for hit in self._hits()]):
+            outcome = interactions.begin_removal(ctx, frame, self.m_session, trails)
+            if outcome is not None:
+                self._apply(outcome)
+                return True
+        return False
 
     def route_key(self, name: str) -> bool:
         """A key or a pad button (``focus.KEYS``): the press keys press the widget that has the focus, left and right
@@ -428,8 +636,10 @@ class CPlayController(QObject):
             return True
         if not step:
             return False
+        if self.m_is_pad and name in focus.PAD_KEYS and interactions.consumes_pad(ctx, frame, self.m_focus):
+            return True  # the widget with the focus swallows the pad's direction (``InputGamepad``)
         kinds = playinput.kinds(ctx, hit) if hit is not None and step in ("left", "right") else set()
-        if "switch" in kinds:
+        if hit is not None and "switch" in kinds:
             point = apply(hit.matrix, hit.size[0] * (0.25 if step == "left" else 0.75), hit.size[1] / 2)
             self._apply(playinput.click(ctx, frame, [hit], point, self.file(), self._models()))
             return True
@@ -457,7 +667,20 @@ class CPlayController(QObject):
         frame = self.m_window.m_frame
         hit = playinput.by_trail(frame, self.m_focus) if self.m_focus is not None and frame is not None else None
         if hit is not None:
-            canvas.CPainterCanvas(painter).outline(hit.matrix, hit.size, FOCUS, 2.0)
+            canvas.CPainterCanvas(painter, phoenixdraw.DRAWING).outline(hit.matrix, hit.size, FOCUS, 2.0)
+            if self.m_edit is not None and hit.trail == self.m_edit_trail:  # the text being typed, caret as |
+                (x0, y0), (x1, y1) = (apply(hit.matrix, *corner) for corner in ((0, 0), hit.size))
+                row = QRectF(x0, max(y0, y1) + 2, max(abs(x1 - x0), 160.0), LIST_ROW)
+                painter.setPen(QPen(QColor(*FOCUS)))
+                painter.setBrush(QColor(28, 24, 20, 235))
+                painter.drawRect(row)
+                painter.setPen(QColor(240, 232, 214))
+                painter.drawText(
+                    row.adjusted(8, 0, -8, 0),
+                    int(Qt.AlignmentFlag.AlignVCenter),
+                    textentry.line(self.m_edit, self.m_rules)
+                    + ("" if self.m_pick is None else "   " + tr("ui.play_entry", n=self.m_pick + 1)),
+                )
         found = self._open_list()
         if found is not None:
             _, names, rows = found
@@ -467,17 +690,10 @@ class CPlayController(QObject):
                 painter.drawRect(row)
                 painter.setPen(QColor(240, 232, 214))
                 painter.drawText(row.adjusted(8, 0, -8, 0), int(Qt.AlignmentFlag.AlignVCenter), name)
-        if not self.m_tip_text:
-            return
         painter.resetTransform()
-        metrics = QFontMetrics(painter.font())
-        box = metrics.boundingRect(QRectF(0, 0, 420, 400).toRect(), int(Qt.TextFlag.TextWordWrap), self.m_tip_text)
-        rect = QRectF(self.m_tip_at.x() + 16, self.m_tip_at.y() + 16, box.width() + 16, box.height() + 12)
-        painter.setPen(QPen(QColor(200, 170, 110)))
-        painter.setBrush(QColor(28, 24, 20, 235))
-        painter.drawRect(rect)
-        painter.setPen(QColor(240, 232, 214))
-        painter.drawText(rect.adjusted(8, 6, -8, -6), int(Qt.TextFlag.TextWordWrap), self.m_tip_text)
+        preview = self.m_window.preview
+        tipcard.paint_heard(painter, self.m_session.heard, (float(preview.width()), float(preview.height())))
+        self.m_tip.paint(painter, preview)
 
     # the scene's start animation
 
@@ -492,9 +708,7 @@ class CPlayController(QObject):
             if not any(source.kind == "path" and source.ids and source.ids[-1] == ADDED for source in binding.sources):
                 continue
             for target in binding.targets:
-                animation = (
-                    by_guid.get(target.steps[-1][1]) if target.mode == playstate.ANIMATION and target.steps else None
-                )
+                animation = by_guid.get(target.steps[-1][1]) if target.mode == ANIMATION and target.steps else None
                 if (
                     animation is not None
                     and animation.seconds > 0
@@ -528,7 +742,7 @@ class CPlayController(QObject):
 def _drawn(frame) -> list:
     """What a frame draws, to tell whether a step of the animations' clock moved anything."""
     return (
-        [(item.kind, item.matrix, item.size, item.alpha, item.color, item.image_id, item.text) for item in frame.items]
+        [(item.kind, item.matrix, item.size, item.alpha, item.color, item.picture, item.text) for item in frame.items]
         if frame
         else []
     )
@@ -559,24 +773,15 @@ def install(window, view_menu) -> CPlayController:
     """The window's Play mode: its switch in a toolbar and the View menu, and the preview's input routed to it."""
     play = window.play = CPlayController(window)
     window.preview.m_play = play
-    group = QActionGroup(window)
-    bar = QToolBar(tr("ui.play_toolbar"), window, objectName="uiPlayBar")
     view_menu.addSeparator()
-    for name, text, tip, keys, is_play in (
-        ("design_mode_action", N_("ui.play_design_mode"), N_("ui.play_design_mode_tip"), "Shift+F5", False),
-        ("play_mode_action", N_("ui.play_play_mode"), N_("ui.play_play_mode_tip"), "F5", True),
-    ):
-        action = QAction(tr(text), window, checkable=True, checked=not is_play, shortcut=QKeySequence(keys))
-        action.setToolTip(tr(tip))
-        action.triggered.connect(lambda _checked=False, is_play=is_play: play.set_active(is_play))
-        group.addAction(action)
-        view_menu.addAction(action)
-        bar.addAction(action)
-        setattr(window, name, action)
+    playswitch.switch_actions(window, play.set_active, view_menu)
     window.reset_play_action = view_menu.addAction(tr("ui.preview_reset_played"), play.reset_choices)
     pad = widgets.kept_switch(window, view_menu, tr("ui.play_arrows_as_dpad"), lambda: None, ("ui", "arrows_as_dpad"),
-                              checked_by_default=False)  # fmt: skip
+                              is_checked_by_default=False)  # fmt: skip
     pad.toggled.connect(lambda is_on: setattr(play, "m_is_pad", is_on))
     play.m_is_pad = pad.isChecked()
-    window.addToolBar(bar)
+    sounds = widgets.kept_switch(window, view_menu, tr("ui.play_sounds_play"), lambda: None, ("ui", "play_sounds"),
+                                 is_checked_by_default=False)  # fmt: skip
+    sounds.toggled.connect(lambda is_on: setattr(play.m_sounds, "m_is_on", is_on))
+    play.m_sounds.m_is_on = sounds.isChecked()
     return play

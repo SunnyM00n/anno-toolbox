@@ -16,7 +16,7 @@ pytest.importorskip("PySide6")
 from tests.render.renderfakes import native_modules
 
 from annotoolbox.infra.dxc import SConstantBuffer, SVariable
-from annotoolbox.models import shadercache, shadernative
+from annotoolbox.models.shaders import shadercache, shadernative
 from annotoolbox.render import gameshader as gs
 from annotoolbox.render import terrainnative
 from annotoolbox.render.nativelayout import SItem, SLayoutSpec
@@ -192,7 +192,7 @@ def test_every_technique_binds_the_games_shipped_shaders_on_the_software_rasteri
     detailed = terrain.m_techniques["TerrainDeferredDetailed"]
     names = {i.slot: i.name for spec in detailed.plan.layouts if spec.space == 1 for i in spec.items}
     assert names[3] == "cBakedHeightTexArray" and names[4] == "cBakedNormalTexArray"  # the technique's own layout
-    assert detailed.tessellated and terrain.m_techniques["TerrainShadow"].plan.push is not None
+    assert detailed.is_tessellated and terrain.m_techniques["TerrainShadow"].plan.push is not None
     terrain.release()
     assert gpu.errors == 0, gpu.messages()
 

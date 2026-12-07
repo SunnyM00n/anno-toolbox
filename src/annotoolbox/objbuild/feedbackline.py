@@ -4,7 +4,7 @@ gives them. A bar's right end is dragged to change its length, its body to move 
 Earlier and Later work on the chosen bar; a double-click shows its values in the properties.
 
 ``CFeedbackLine.show_doc(document)`` fills it from the feedback document; ``edits`` gives the changes to make
-(``models.cfgdoc.SEdit``), ``select(path)`` a part to show. The rules: ``models.feedbackedit``.
+(``models.cfg.cfgdoc.SEdit``), ``select(path)`` a part to show. The rules: ``models.feedbackedit``.
 """
 
 from __future__ import annotations
@@ -15,7 +15,7 @@ from PySide6.QtWidgets import QComboBox, QHBoxLayout, QLabel, QPushButton, QVBox
 
 from ..infra.i18n import N_, tr
 from ..models import feedbackedit
-from ..models.cfgdoc import SDoc
+from ..models.cfg.cfgdoc import SDoc
 from ..models.feedbackedit import SBar
 from ..suite import theme
 
@@ -74,7 +74,7 @@ class CBarView(QWidget):
                 )
             rect = self._rect(bar, end)
             color = QColor(COLORS.get(bar.kind, "#888"))
-            if not bar.played:
+            if not bar.is_played:
                 color.setAlpha(110)
             painter.fillRect(rect, color)
             if self.m_current is not None and bar.node is self.m_current.node:

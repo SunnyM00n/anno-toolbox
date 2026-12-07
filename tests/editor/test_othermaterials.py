@@ -87,7 +87,7 @@ def test_a_listed_material_names_its_textures_where_the_build_puts_them_and_the_
     assert othermaterials.original_path(m["diffuse"]) == DIFFUSE + ".psd"
     png = Image.open(io.BytesIO(othermaterials.texture_png(files, m["diffuse"], is_opaque=True)))
     assert png.mode == "RGB" and png.getpixel((0, 0)) == (200, 120, 40)  # the ground's alpha is a blend weight
-    mask = Image.open(io.BytesIO(othermaterials.texture_png(files, m["diffuse"], use_alpha=True)))
+    mask = Image.open(io.BytesIO(othermaterials.texture_png(files, m["diffuse"], should_use_alpha=True)))
     assert mask.getpixel((0, 0))[0] == 90
     with pytest.raises(FileNotFoundError):
         othermaterials.texture_png(files, "data/imported/117/base/none.psd")

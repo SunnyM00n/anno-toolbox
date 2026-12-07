@@ -36,9 +36,9 @@ class SGame:
     colour without one of its own."""
 
     river: str
-    flow: bool
+    is_flow: bool
     maps: dict
-    colour: tuple
+    color: tuple
 
 
 GAMES = {
@@ -67,7 +67,7 @@ def compile_stages(source, game: str) -> dict:
     out = {"river": (source.effect_pass(EFFECT, (), game_spec.river), source.technique_state(EFFECT, (), game_spec.river)),
            "lake": (source.effect_pass(EFFECT, (), TECHNIQUES["lake"]),
                     source.technique_state(EFFECT, (), TECHNIQUES["lake"]))}  # fmt: skip
-    if game_spec.flow:
+    if game_spec.is_flow:
         tech = FLOW["raster"]
         out["raster"] = (source.effect_pass(FLOW_EFFECT, FLOW_DEFINES, tech),
                          source.technique_state(FLOW_EFFECT, FLOW_DEFINES, tech))  # fmt: skip
@@ -80,11 +80,11 @@ def look_values(game: str, body: gameinland.SBody, size_tiles: float) -> dict:
     """``cbInlandWater`` of a body: its colour (1800's ``WaterColor`` bytes; else the game's), its flags, the
     turbidity, no height offset; 1800's flow map's place over the island's square; 2205's swamp index 0."""
     game_spec = GAMES[game]
-    colour = [channel / 255 for channel in body.look.get("WaterColor", game_spec.colour)]
-    if not game_spec.flow:
-        return {"cInlandWaterColor": colour, "cInlandWaterSwampIndex": 0.0}
+    color = [channel / 255 for channel in body.look.get("WaterColor", game_spec.color)]
+    if not game_spec.is_flow:
+        return {"cInlandWaterColor": color, "cInlandWaterSwampIndex": 0.0}
     side = gameinland.flow_side(size_tiles)
-    return {**gameinland.flow_values(size_tiles, side), "cInlandWaterColor": colour, "cInlandWaterFlags": int(body.flags),
+    return {**gameinland.flow_values(size_tiles, side), "cInlandWaterColor": color, "cInlandWaterFlags": int(body.flags),
             "cInlandWaterTurbidity": TURBIDITY, "cInlandWaterHeightOffset": 0.0}  # fmt: skip
 
 
@@ -169,7 +169,7 @@ class CInland(CComputeChain):
             command_buffer.endComputePass()
 
         ctx.native_pass(upload)
-        if GAMES[self.m_game].flow and "raster" in self.m_programs:
+        if GAMES[self.m_game].is_flow and "raster" in self.m_programs:
             side = gameinland.flow_side(self.m_size_tiles)
             TextureFormat = QRhiTexture.Format
             raster = ctx.native_texture((side, side), TextureFormat.RGBA8)
@@ -206,7 +206,7 @@ class CInland(CComputeChain):
         named = {} if heights is None else {"cFlowTerrainHeightTex": heights}
         fill = lambda constants: gs.set_values(constants.values(), values)  # noqa: E731
         draw_models(ctx, fbo, self._m_raster, lambda draw, render_pass, signature, batch: draw.prepare(render_pass, signature, batch, named, fill),
-                    lambda draw, command_buffer: draw.draw(command_buffer, (side, side)), depth=0.0, defer=False)  # fmt: skip
+                    lambda draw, command_buffer: draw.draw(command_buffer, (side, side)), depth=0.0, should_defer=False)  # fmt: skip
         group_count = groups(side, 16)
         record(ctx, self.m_stages["expand"], {"cExpandFlowSrc": raster.native, "cExpandFlowDst": expanded.native},
                None, (group_count, group_count, 1), lambda: copy_into(self.m_rhi, flow.native, expanded.native, (side, side)))  # fmt: skip

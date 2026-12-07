@@ -28,3 +28,21 @@ def test_the_island_checks_read_the_material_weights_through_the_builders_method
     builder.rd3d = filedb.STag("", [filedb.STag("Terrain", [bits])])
     report = builder.check_materials()
     assert any(line.startswith("OK material maps use [3]") for line in report), report
+
+
+def test_a_file_the_game_lacks_is_not_in_the_game_and_a_fault_of_the_reader_surfaces():
+    import pytest
+
+    from annotoolbox.islands import islandchecks
+
+    def reading(error: BaseException):
+        def read(path: str) -> bytes:
+            raise error
+
+        return SimpleNamespace(m_game=SimpleNamespace(read=read))
+
+    assert islandchecks._in_game(SimpleNamespace(m_game=SimpleNamespace(read=lambda path: b"x")), "data/a.xml")
+    for missing in (FileNotFoundError("a"), KeyError("a"), ValueError("not an archive")):
+        assert not islandchecks._in_game(reading(missing), "data/a.xml")
+    with pytest.raises(AttributeError):
+        islandchecks._in_game(reading(AttributeError("a bug")), "data/a.xml")

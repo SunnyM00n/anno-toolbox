@@ -54,15 +54,15 @@ void csPackBlocks(uint3 id : SV_DispatchThreadID)
 def compile_stages(source) -> dict:
     """The chain's compute shaders by key (``STAGES``) from a ``terrain1800.CTerrainSource`` (in the background), with
     the defines the engine compiles them with (117's set: ``shaderdefines``), and ``pack`` (``PACK_HLSL``)."""
-    from ..models import fxstage
-    from . import gameshader as gs
+    from ..models.shaders import fxstage
+    from . import gameadapt
 
     out = {key: source.call_stage(EFFECT, DEFINES, technique) for key, technique in STAGES.items()}
     done = source.m_compiler.compile(PACK_HLSL, "csPackBlocks", "cs_5_0", name="pack")
     if not done.ok:
         raise RuntimeError(f"csPackBlocks: {done.messages[:2000]}")
     reflection = source.m_compiler.reflect(done.object)
-    out["pack"] = fxstage.SStage(done.object, "csPackBlocks", reflection, [], gs.declared_types(PACK_HLSL), {})
+    out["pack"] = fxstage.SStage(done.object, "csPackBlocks", reflection, [], gameadapt.declared_types(PACK_HLSL), {})
     return out
 
 
@@ -82,11 +82,12 @@ class _CSlot:
         self.m_down = _texture(rhi, TextureFormat.R16, 66)
         self.m_deltas = [_texture(rhi, TextureFormat.R8, texture_size) for texture_size in sizes]
         self.m_floats = [
-            _texture(rhi, TextureFormat.R32F, texture_size, storage=True, source=True) for texture_size in sizes
+            _texture(rhi, TextureFormat.R32F, texture_size, has_storage=True, is_transfer_source=True)
+            for texture_size in sizes
         ]
-        self.m_normal = _texture(rhi, TextureFormat.RGBA8, INNER, storage=True)
-        self.m_words = _texture(rhi, TextureFormat.RGBA32UI, INNER // 4, storage=True)
-        self.m_blocks = _texture(rhi, TextureFormat.RG32UI, INNER // 4, storage=True, source=True)
+        self.m_normal = _texture(rhi, TextureFormat.RGBA8, INNER, has_storage=True)
+        self.m_words = _texture(rhi, TextureFormat.RGBA32UI, INNER // 4, has_storage=True)
+        self.m_blocks = _texture(rhi, TextureFormat.RG32UI, INNER // 4, has_storage=True, is_transfer_source=True)
         self.m_levels = rhi.newTexture(TextureFormat.R8, QSize(PAGE_TEXELS, PAGE_TEXELS), 1, QRhiTexture.Flag.MipMapped)
         self.m_levels.create()  # the deltas as the granularity kernel reads them: one texture, level 0 the finest
         self.m_textures = [
@@ -163,9 +164,9 @@ class CPages1800(terrainpages.CPages):
         from the deltas (island-1800-2205-view.md 10)."""
         rhi = self.m_rhi
         old = self.m_ready.pop(key, None)
-        height = _texture(rhi, TextureFormat.R16, PAGE_TEXELS, storage=True)
+        height = _texture(rhi, TextureFormat.R16, PAGE_TEXELS, has_storage=True)
         normal = _texture(rhi, TextureFormat.BC1, INNER)
-        granularity = _texture(rhi, TextureFormat.R16, GRANULARITY_TEXELS, storage=True)
+        granularity = _texture(rhi, TextureFormat.R16, GRANULARITY_TEXELS, has_storage=True)
         upload_level(batch, slot.m_down, np.ascontiguousarray(parts.downsampled, "<u2").tobytes())
         for texture, (codes, _s, _b) in zip(slot.m_deltas, parts.deltas, strict=True):
             upload_level(batch, texture, np.ascontiguousarray(codes, np.uint8).tobytes())

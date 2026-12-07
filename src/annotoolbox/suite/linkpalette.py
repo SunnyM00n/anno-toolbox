@@ -207,9 +207,9 @@ class CPaletteWindow(QWidget):
         item.setData(Qt.ItemDataRole.UserRole, key)
         self.m_list.addItem(item)
 
-    def _row_text(self, command: SCommand, starred: bool) -> str:
+    def _row_text(self, command: SCommand, is_starred: bool) -> str:
         known = self.m_available.get(command.id)
-        text = ("* " if starred else "") + tr(command.title)
+        text = ("* " if is_starred else "") + tr(command.title)
         if known is None:
             return text
         if not known.get("available", True):

@@ -1,4 +1,4 @@
-"""The viewer's texture view: a DDS (any level and face, BC7 included: ``models.ddsdecode``) or a PNG, TGA or JPEG,
+"""The viewer's texture view: a DDS (any level and face, BC7 included: ``models.textures.ddsdecode``) or a PNG, TGA or JPEG,
 shown whole or by channel (alpha over a checkerboard), at a zoom; an HDR texture at an exposure, a cube's six faces
 as a cross; the header's facts beside it.
 
@@ -29,8 +29,8 @@ from PySide6.QtWidgets import (
 )
 
 from ..infra.i18n import N_, tr
-from ..models.ddsdecode import CDdsFile, CUnsupportedDds
-from ..models.mipchain import exposed_srgb8
+from ..models.textures.ddsdecode import CDdsFile, CUnsupportedDds
+from ..models.textures.mipchain import exposed_srgb8
 from ..suite.background import CBackground
 
 CHANNELS = ("RGBA", "RGB", "R", "G", "B", "A")
@@ -135,7 +135,7 @@ def describe(data: bytes) -> list[tuple[str, str]]:
         except CUnsupportedDds as exc:
             return [(tr("viewer.format"), tr("viewer.dds_not_read", error=exc))]
         rows = [
-            (tr("viewer.format"), f"DDS {dds_info.format}" + (" (sRGB)" if dds_info.srgb else "")),
+            (tr("viewer.format"), f"DDS {dds_info.format}" + (" (sRGB)" if dds_info.is_srgb else "")),
             (tr("viewer.size"), f"{dds_info.width_px} x {dds_info.height_px}"),
         ]
         rows += [(tr("viewer.mip_levels"), str(dds_info.mips)), (tr("viewer.faces"), str(dds_info.faces))]

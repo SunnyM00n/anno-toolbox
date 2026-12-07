@@ -30,7 +30,7 @@ def _entry(element) -> int:
     return int(fields.get(element.node, "EnumEntry", 0) or 0)
 
 
-def chosen(kind: str, children: list, inputs: dict, design: bool, pick: Callable | None = None) -> list:
+def chosen(kind: str, children: list, inputs: dict, is_design: bool, pick: Callable | None = None) -> list:
     """The children a loader instantiates. An enum loader keeps the children with no entry and those whose entry is
     the current value, none of them for a value no child has (the game's rule: a lock loader set to "unlocked"); when
     the value is not known the design view shows the first entry (the file as an author sees it). An object loader
@@ -41,10 +41,10 @@ def chosen(kind: str, children: list, inputs: dict, design: bool, pick: Callable
     if kind == "object":
         classed = [child for child in children if fields.get(child.node, "GameObjectTemplate")]
         found = pick(classed) if pick is not None and classed else None
-        first = [found] if found is not None else classed[:1] if design else []
+        first = [found] if found is not None else classed[:1] if is_design else []
         return [child for child in children if child not in classed or child in first]
     value = inputs.get(CURRENT_ENUM_VALUE)
     entries = [_entry(child) for child in children if _entry(child)]
     if not isinstance(value, int) or isinstance(value, bool):  # unknown: a known value no child has shows none
-        value = entries[0] if design and entries else None
+        value = entries[0] if is_design and entries else None
     return [child for child in children if not _entry(child) or _entry(child) == value]

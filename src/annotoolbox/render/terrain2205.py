@@ -87,7 +87,7 @@ def session_page(dds: bytes) -> tuple[int, bytes]:
     """A session normal page's top level as the view samples it: (its side, its BC1 blocks flipped left to right with
     the normal's x negated: the view's x is the session's turned over); in the background. The pages are 512, 256 or
     128 texels a side."""
-    from ..models import ddsdecode
+    from ..models.textures import ddsdecode
 
     page = ddsdecode.CDdsFile(dds)
     side = page.m_info.width_px

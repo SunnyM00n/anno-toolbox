@@ -94,7 +94,7 @@ class SGame:
     archive_dir: str = ""  # a folder that holds the archives and tells the game from loose files, "" for the exe test
     opener: object = None  # (folder, cache, replace) -> the game's own index, None for an archive list
     island_folder: str = ""  # a folder name an island's path must hold (117 keeps other .a7m files in data/)
-    mod_loader: bool = False  # whether the game loads mods from a folder (117, 1800); the others read archives
+    is_mod_loader: bool = False  # whether the game loads mods from a folder (117, 1800); the others read archives
 
     @property
     def family(self) -> str:
@@ -163,7 +163,7 @@ GAMES = {
             ".a7m",
             "117",
             documents="Anno 117 - Pax Romana",
-            mod_loader=True,
+            is_mod_loader=True,
             archive_dir="maindata",
             opener=_index_117,
             island_folder="/islands/",
@@ -178,7 +178,7 @@ GAMES = {
             ".a7m",
             "a7m",  # FileDB, all three layouts (filedb, editor.formats.a7m.reader)
             documents="Anno 1800",
-            mod_loader=True,
+            is_mod_loader=True,
         ),
         SGame(
             "anno2205",

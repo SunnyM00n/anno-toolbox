@@ -40,7 +40,7 @@ class STarget:
 
     key: str
     name: str
-    colour: str = ""
+    color: str = ""
     cloth: str = ""
     skin: str = "weights"
 
@@ -142,7 +142,7 @@ def _influences(rdm: SRdmFile) -> int:
 
 def _cloth(mesh: SMesh) -> bool:
     """Whether a mesh's colours pin some of its vertices and leave others free: a cloth (all pinned is a stiff mesh)."""
-    pins = [bool(colour[0] & PIN_BIT) for colour in mesh.column(5) or []]
+    pins = [bool(color[0] & PIN_BIT) for color in mesh.column(5) or []]
     return any(pins) and not all(pins)
 
 
@@ -157,7 +157,7 @@ def _records(
     data: bytes, extras: list[grannyanim.SAnimation], scale: float, options: SOptions, target: STarget
 ) -> SRdmFile:
     """The file as float RDM records; where the target needs the 16-bone layout and a vertex weighs two bones, with it."""
-    records = SRecordOptions(colours=True, turn=options.axes == "turn")
+    records = SRecordOptions(has_colors=True, should_turn=options.axes == "turn")
     rdm = granny_to_rdm(data, extras, scale, records)
     if target.skin == "bones16" and _influences(rdm) > 1:
         rdm = granny_to_rdm(data, extras, scale, replace(records, skin=BONES16))
@@ -171,15 +171,15 @@ def _cloth_file(rdm: SRdmFile, ids: list[int], target: STarget) -> bytes:
     meshes = []
     for i in ids:
         mesh = rdm.meshes[i]
-        positions, normals, uvs, colours = mesh.positions(), mesh.column(1), mesh.column(4), mesh.column(5)
+        positions, normals, uvs, colors = mesh.positions(), mesh.column(1), mesh.column(4), mesh.column(5)
         frame = tangents.frames(positions, uvs, mesh.indices, normals)
         rows = []
-        for k, (position, uv, colour) in enumerate(zip(positions, uvs, colours, strict=True)):
+        for k, (position, uv, color) in enumerate(zip(positions, uvs, colors, strict=True)):
             normal, tangent, bitangent = frame[0][k], tangents.stored(frame[1][k]), tangents.stored(frame[2][k])
             rows.append(
-                struct.pack("<3f3f3f3f2f4B", *position, *normal, *tangent, *bitangent, *uv, *colour)
+                struct.pack("<3f3f3f3f2f4B", *position, *normal, *tangent, *bitangent, *uv, *color)
                 if wide
-                else struct.pack("<3f2f4B", *position, *uv, *colour)
+                else struct.pack("<3f2f4B", *position, *uv, *color)
             )
         layout = rdmwrite.FORMAT_CLOTH_117 if wide else parse(CLOTH_2070)
         submeshes = [
@@ -191,16 +191,16 @@ def _cloth_file(rdm: SRdmFile, ids: list[int], target: STarget) -> bytes:
     return rdmwrite.write_rdm(*meshes)
 
 
-def _mesh_file(rdm: SRdmFile, parts: list[int], target: STarget, skinned: bool, out: SMade) -> bytes:
+def _mesh_file(rdm: SRdmFile, parts: list[int], target: STarget, is_skinned: bool, out: SMade) -> bytes:
     """The mesh file of the meshes ``parts``; sets ``out.layout`` and adds what the relayout filled or dropped."""
     only = replace(rdm, meshes=[rdm.meshes[i] for i in parts])
-    if skinned:
+    if is_skinned:
         out.layout, word = _skin(target, _influences(only))
         done = rdmnative.convert_skinned(only, out.layout, word)
     else:
-        coloured = any(colour != WHITE for i in parts for colour in rdm.meshes[i].column(5) or [])
-        out.layout = target.colour if coloured and target.colour else STD
-        if coloured and not target.colour:
+        colored = any(color != WHITE for i in parts for color in rdm.meshes[i].column(5) or [])
+        out.layout = target.color if colored and target.color else STD
+        if colored and not target.color:
             out.notes.append(f"vertex colours left out: {target.name} ships no layout for them")
         done = rdmnative.convert_static(replace(only, skeletons=[], animations=[]), layout=out.layout)
     for what, lines in (

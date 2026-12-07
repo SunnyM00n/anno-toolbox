@@ -12,26 +12,75 @@ from collections.abc import Callable
 from dataclasses import replace
 from types import SimpleNamespace
 
+from ..formats import phoenixedit
 from ..infra.i18n import tr
-from . import arrange, effects, elements, fields, gamedata, labels, listlayout, loaders, playstate
+from ..uicore.drawlist import SBox, SClip, SDrawItem, SFrame, SGhost
+from ..uicore.matrices import (
+    IDENTITY,
+    Matrix,
+    apply,
+    bounds,
+    invert,
+    mul,
+    own_scale,
+    rotate,
+    scale,
+    translate,
+    union_size,
+)
+from . import (
+    arrange,
+    effects,
+    elements,
+    fields,
+    gamedata,
+    instancevalues,
+    labels,
+    listlayout,
+    loaders,
+    picturesizing,
+    playstate,
+    positions,
+)
 from .arrange import vector
 from .layoutcontext import CContext
-from .layoutrules import cancel, draw_order, is_mask_widget, is_size, nine_slice, paint_key, scalar, settled, unslice
-from .layouttypes import SBox, SChild, SClip, SDrawItem, SFrame, SListed, SPaint, STemplateRun
-from .matrices import IDENTITY, Matrix, apply, bounds, invert, mul, own_scale, rotate, scale, translate, union_size
+from .layoutrules import (
+    blend_of,
+    cancel,
+    draw_order,
+    drawn_alpha,
+    drawn_tint,
+    follow_scale,
+    info_tips,
+    is_intersecting,
+    is_mask_widget,
+    is_size,
+    is_undrawn,
+    joined,
+    nine_slice,
+    paint_key,
+    picture_ref,
+    read_effects,
+    scalar,
+    settled,
+    unslice,
+    uv_part,
+    zindex_of,
+)
+from .layouttypes import SChild, SListed, SListFile, SPaint, STemplateRun
+from .listplacing import CListPlacing
 from .memo import MISS
-from .scope import (
+from .scope import CScope
+from .scopeinfo import SRootInfo, component_default, root_info
+from .scopevalues import (
     DISPLAYED,
     SIZE,
-    CScope,
     SGameObjectRef,
     SListSlot,
-    SRootInfo,
     canon,
-    component_default,
     inputs_key,
     inputs_of,
-    root_info,
+    scaled_axes,
 )
 
 __all__ = ["SBox", "SChild", "SClip", "CContext", "SDrawItem", "SFrame", "SListed", "SPaint", "CPlacer", "STemplateRun",
@@ -45,15 +94,14 @@ SIZE_OVERRIDE, OVERRIDE_SIZE = "72b40010", 0x76C0BADC  # SizeOverride: the size 
 FIXED_SIZE = "072d960f"  # a template that keeps its ReferenceSize as its size (inferred: layout.md "ConsiderSize")
 VIDEO_SIZE = (160.0, 160.0)  # the Resolution every video asset of 117 stores (layout.md "Scale is the size")
 MASK_KINDS = ("image", "shape")
-HIDDEN_ALPHA = 0.01
 REPLACE = 3  # placings of one frame at most: a value seeded or made up late drops what read it before
 EFFECTED = ("image", "container", "group")  # the kinds whose effects the preview reads
-VISIBLE, IMAGE_ID = 0x80000007, 0x8000002A
-POSITION, ROTATION = 0x80000001, 0x80000003
+VISIBLE, IMAGE_ID = phoenixedit.BUILTIN["Visible"], phoenixedit.BUILTIN["DynamicImageId"]
+SCALE, CONSIDER_SIZE = phoenixedit.BUILTIN["Scale"], phoenixedit.BUILTIN["ConsiderSize"]
 DISPLAYED_TEXT, DISPLAYED_SIZE = DISPLAYED  # a label's text as laid out (``CPlacer.displayed``)
 
 
-class CPlacer:
+class CPlacer(CListPlacing):
     """Walks the open file and the templates its containers place, writing draw items into a frame."""
 
     def __init__(self, ctx: CContext, frame: SFrame) -> None:
@@ -61,7 +109,9 @@ class CPlacer:
         self.m_stack: list[str] = []
         self.m_parent_scale = (1.0, 1.0)  # the own scale of the widget whose children are being placed
         self.m_filled: dict[str, dict] = {}  # what the game fills in a list's item being placed, by instance GUID
-        self.m_trail: tuple = ()  # the placing instances down to the file being placed (``STemplateRun.trail``)
+        # the placing instances down to the file (``STemplateRun.trail``; None: measured)
+        self.m_trail: tuple | None = ()
+        self.m_found: dict[tuple, dict] = {}  # the outputs this placing converted (``positions``)
         self.m_placing = ""  # the baseline's key of the container placing the file (``baseline.CBaseline.entry``)
 
     # sizes
@@ -96,6 +146,16 @@ class CPlacer:
             return reference_size
         return self.measure(key, root, inputs, owner)[0]
 
+    def picture_items(self, key: str, root: dict, inputs: dict, matrix: Matrix, paint: SPaint, owner) -> list:
+        """The draw items of a widget file placed at ``matrix`` for a picture inside a label's text."""
+        if key in self.m_stack or len(self.m_stack) >= MAX_DEPTH:
+            return []
+        frame = SFrame(self.m_frame.size)
+        # no trail, as in ``measure``: a picture in a text is not the open file's own placing (``positions``)
+        run = STemplateRun(stack=tuple(self.m_stack), owner=owner, paint=paint, scale=own_scale(matrix), trail=None)
+        CPlacer(self.m_ctx, frame)._template(key, root, matrix, inputs, run)
+        return frame.items
+
     def measure(self, key: str, root: dict, inputs: dict,
                 owner: str | None = None) -> tuple[tuple[float, float], dict[int, object]]:  # fmt: skip
         """A widget file placed with ``inputs``: the union of what counts for its size, and its own properties'
@@ -120,10 +180,10 @@ class CPlacer:
 
         def make():
             sub_frame = SFrame(reference_size)
-            run = STemplateRun(True, self.m_stack, data_owner=owner)
+            run = STemplateRun(True, self.m_stack, data_owner=owner, trail=None)
             scope = CPlacer(self.m_ctx, sub_frame)._template(key, root, IDENTITY, inputs, run)
             # a hidden child that counts stays in the measure (layout.md "ConsiderSize and the size of a container")
-            boxes = [bounds(box.matrix, *box.size) for box in sub_frame.boxes.values() if box.counts]
+            boxes = [bounds(box.matrix, *box.size) for box in sub_frame.boxes.values() if box.is_counted]
             if not boxes:
                 return (0.0, 0.0), scope.computed(), (0.0, 0.0)
             # the union from its smallest corner, not from the origin (layout.md "ConsiderSize and the size ...")
@@ -138,16 +198,16 @@ class CPlacer:
             key,
             inputs_key(self.m_ctx.m_samples, inputs),
             tuple(self.m_stack[:1]),
-            self._elements(owner),
+            self._elements(owner, inputs),
         )
         return self._kept(cache_key, root, make, provisional=(reference_size, {}, (0.0, 0.0)))
 
-    def _elements(self, owner: str | None) -> tuple | None:
+    def _elements(self, owner: str | None, inputs: dict) -> tuple | None:
         """A list instance's elements as a part of what is kept: two lists whose elements hold no given value measure
         alike (``canon``)."""
         if owner is None:
             return None
-        count = listlayout.element_count(self.m_ctx.m_samples, owner)
+        count = listlayout.element_count(self.m_ctx.m_samples, owner, inputs)
         return tuple(
             canon(self.m_ctx.m_samples, SGameObjectRef(listlayout.element_key(owner, i))) for i in range(count)
         )
@@ -173,25 +233,9 @@ class CPlacer:
             hit = memo.get((cache_key, here))
         return memo.compute(cache_key, id(root), make, provisional, here) if hit is MISS else hit
 
-    def own(self, element: elements.SElement, scope: CScope) -> dict:
-        """An instance's values: its stored ones, what its scope's bindings write, what the game fills in a list's
-        item (``filled``), then what the game shows (held)."""
-        filled = self.m_filled.get(element.guid or "", {})
-        mine = {**self.m_ctx.values(element.node), **scope.m_writes.get(element.guid, {}), **filled}
-        return {**mine, **self._baseline(element, scope, mine), **self.m_ctx.live_of(element)}
-
-    def _baseline(self, element: elements.SElement, scope: CScope, values: dict) -> dict:
-        """What the game's baseline sets over the values of an instance (``baseline.CBaseline.apply``): not in Play
-        mode, whose values are the input's."""
-        base = self.m_ctx.m_baseline
-        crc = elements.crc_key(element) if base is not None and self.m_ctx.m_play is None else None
-        top = root_info(self.m_ctx, scope.m_root).top if crc else None
-        if top is None or not top.guid:
-            return {}
-        context = self.m_placing if self.m_stack and self.m_stack[-1] == scope.m_key else ""
-        return base.apply(
-            self.m_ctx, top.guid, crc[4:], context, element.kind, values, scope.m_writes.get(element.guid, {})
-        )
+    def own(self, element: elements.SElement, scope: CScope, is_self_written: bool = True) -> dict:
+        """An instance's values (``instancevalues.values``)."""
+        return instancevalues.values(self, element, scope, is_self_written)
 
     def size_of(self, node: dict, scope: CScope) -> tuple[float, float]:
         """The size a binding reads from an instance of ``scope``'s template (``scope.IHost``): its box times its
@@ -214,9 +258,9 @@ class CPlacer:
     def drawn_scale(self, node: dict, overrides: dict):
         """The ``Scale`` an instance is drawn with: in the design view a scale of 0 a binding gives (an animation's
         start) stays as stored, as ``_child`` keeps it."""
-        value = overrides.get((0x80000035,))
+        value = overrides.get((SCALE,))
         if value is None or (
-            self.m_ctx.m_design
+            self.m_ctx.m_is_design_view
             and isinstance(value, (tuple, list))
             and any(isinstance(component, (int, float)) and abs(component) < 1e-6 for component in value[:2])
         ):
@@ -236,7 +280,7 @@ class CPlacer:
         if kind is None or element is None or len(element.path()) < 2:
             return True
         top = root_info(self.m_ctx, scope.m_root).top
-        return element.path()[1] in loaders.chosen(kind, top.children, scope.m_inputs, self.m_ctx.m_design,
+        return element.path()[1] in loaders.chosen(kind, top.children, scope.m_inputs, self.m_ctx.m_is_design_view,
                                                   self._picker(scope.m_root, scope.m_inputs))  # fmt: skip
 
     def _picker(self, root: dict, inputs: dict) -> Callable:
@@ -252,7 +296,7 @@ class CPlacer:
             return {}
         overrides = self.own(element, scope)
         text, style, _ = labels.label(self.m_ctx, node, overrides, self)
-        scale_x, scale_y = vector(overrides.get((0x80000035,), fields.get(node, "Scale")), (1.0, 1.0))
+        scale_x, scale_y = vector(overrides.get((SCALE,), fields.get(node, "Scale")), (1.0, 1.0))
         return {DISPLAYED_TEXT: text, DISPLAYED_SIZE: (style.shown[0] * scale_x, style.shown[1] * scale_y)}
 
     def placed_scope(self, node: dict, scope: CScope) -> CScope | None:
@@ -264,18 +308,22 @@ class CPlacer:
         root = self.m_ctx.root(element.template)
         if root is None:
             return None
-        overrides = self.own(element, scope)
+        overrides = self.own(element, scope, is_self_written=False)
         key, inputs = element.template, inputs_of(overrides, node)
         if self._cut(key):
             return None
         # the file's bindings alone, not its whole placing: what the measure of its size would evaluate first
         sub_placer = CPlacer(self.m_ctx, SFrame(self.m_frame.size))
         sub_placer.m_stack = [*self.m_stack, key]
+        index = scope.m_slot.index if scope.m_slot is not None else None
+        sub_placer.m_trail = None if self.m_trail is None else (*self.m_trail, (element.guid, index))
+        inputs = self.m_ctx.m_positions.given(self.m_ctx.m_memo, sub_placer.m_trail, inputs)
         sub_placer._seed(key, root)
         owner = f"{self.m_stack[0]}:{key}" if self.m_stack else key
+        # as it is placed
         listed = sub_placer._list(
-            key, root, inputs, owner, f"{scope.m_key}:{element.guid}", bool(self.m_stack)
-        )  # as it is placed
+            SListFile(key, root, inputs, owner, bool(self.m_stack)), f"{scope.m_key}:{element.guid}"
+        )
         return listed.scope if listed else sub_placer.scope(key, root, inputs, owner, is_kept=bool(self.m_stack))
 
     def group_size(
@@ -289,14 +337,14 @@ class CPlacer:
         background stretched round the others among them (the size the game reports: layout.md "ConsiderSize and
         the size of a container"), grown by a stack's margin."""
         sub_placer = CPlacer(self.m_ctx, SFrame(parent_size))
-        sub_placer.m_stack = self.m_stack
+        sub_placer.m_stack, sub_placer.m_trail = self.m_stack, self.m_trail
         rule = self.group_rule(element, scope)
         sub_placer._children(element, scope, IDENTITY, parent_size, None, True, SPaint(), rule)
         kids = [sub_placer.m_frame.boxes.get(id(k.node)) for k in element.children]
-        rects = [bounds(box.matrix, *box.size) for box in kids if box is not None and box.counts]
+        rects = [bounds(box.matrix, *box.size) for box in kids if box is not None and box.is_counted]
         width_px, height_px = union_size(rects)
         start = (min(r[0] for r in rects), min(r[1] for r in rects)) if rects else (0.0, 0.0)
-        margin_px = rule.margin if rule is not None and rule.flow and (width_px or height_px) else (0.0,) * 4
+        margin_px = rule.margin if rule is not None and rule.is_flow and (width_px or height_px) else (0.0,) * 4
         size_px = (width_px + margin_px[0] + margin_px[2], height_px + margin_px[1] + margin_px[3])
         return size_px, start  # a stack's margin grows its box
 
@@ -322,24 +370,24 @@ class CPlacer:
         main menu's portrait: its box from -170, its pivot (0, 0) there, *game* ``20261116-235858-129``)."""
         node = element.node
 
-        def value_of(uid, name, default):
-            value = overrides.get((uid,))
+        def value_of(name, default):  # the built-in property and the stored field share the name
+            value = overrides.get((phoenixedit.BUILTIN[name],))
             value = value if value is not None else fields.get(node, name, default)
             return vector(value, default) if isinstance(default, tuple) else value
 
-        position = value_of(0x80000001, "Position", (0.0, 0.0, 0.0))
-        pivot = value_of(0x80000002, "PivotPoint", (0.0, 0.0, 0.0))
+        position = value_of("Position", (0.0, 0.0, 0.0))
+        pivot = value_of("PivotPoint", (0.0, 0.0, 0.0))
         if pivot_fraction is not None:
             fraction_x, fraction_y = vector(pivot_fraction, (0.0, 0.0))
             pivot = (start[0] + fraction_x * size_px[0], start[1] + fraction_y * size_px[1])
-        scale_vector = value_of(0x80000035, "Scale", (1.0, 1.0, 1.0))
+        scale_vector = value_of("Scale", (1.0, 1.0, 1.0))
         if stretch is not None:  # a picture given a size is scaled to it, its pivot (in picture units) with it
             scale_vector = (*stretch, 1.0)
-        elif is_size(overrides.get((SIZE,))) and (0x80000035,) not in overrides:  # a bound size is the size itself
+        elif is_size(overrides.get((SIZE,))) and (SCALE,) not in overrides:  # a bound size is the size itself
             scale_vector = (1.0, 1.0, 1.0)
         modes = fields.anchor_fields(node)  # 117's own, or what the History Editions' anchor constraints say
         position, scale_vector = cancel(modes, position, scale_vector, ancestors, self.m_parent_scale)
-        angle_deg = scalar(value_of(0x80000003, "RotationAngle", 0.0), 0.0)
+        angle_deg = scalar(value_of("RotationAngle", 0.0), 0.0)
         anchor = modes["AnchorPoint"]
         anchor_x, anchor_y = (anchor % 3) / 2, (anchor // 3) / 2
         matrix = translate(
@@ -351,20 +399,24 @@ class CPlacer:
 
     def _template(self, key, root, matrix, inputs, run: STemplateRun | None = None) -> CScope:
         run = run or STemplateRun()
-        measure_only, owner, data_owner = run.measure_only, run.owner, run.data_owner
+        measure_only, owner, data_owner = run.is_measure_only, run.owner, run.data_owner
         paint = run.paint or SPaint()
         self.m_stack, self.m_parent_scale, self.m_trail = [*run.stack, key], run.scale, run.trail
         self.m_placing = run.placing
         file_info = self._seed(key, root)
+        inputs = self.m_ctx.m_positions.given(self.m_ctx.m_memo, self.m_trail, inputs)
         owner_key = key if not run.stack else f"{run.stack[0]}:{key}"
-        listed = self._list(key, root, inputs, owner_key, data_owner, bool(run.stack))
+        listed = self._list(SListFile(key, root, inputs, owner_key, bool(run.stack)), data_owner)
         scope = listed.scope if listed else self.scope(key, root, inputs, owner_key, is_kept=bool(run.stack))
+        self.m_frame.notes.extend(note for note in scope.m_notes if note not in self.m_frame.notes)
         size_px = tuple(fields.get(root, "ReferenceSize", (1920.0, 1080.0)))
         top = file_info.top
         loader = loaders.loader_kind(self.m_ctx, root)
         if loader is not None:  # a loader instantiates one of its children
-            top = SimpleNamespace(children=loaders.chosen(loader, top.children, inputs, self.m_ctx.m_design,
+            top = SimpleNamespace(children=loaders.chosen(loader, top.children, inputs, self.m_ctx.m_is_design_view,
                                                           self._picker(root, inputs)))  # fmt: skip
+        if not measure_only:  # the file's own components, in a list file too
+            positions.collect(self, scope, None, root, positions.SPlace(matrix))
         if listed is None:
             self._children(top, scope, matrix, size_px, owner, measure_only, paint)
             return scope
@@ -379,6 +431,8 @@ class CPlacer:
             )
         else:
             offsets = listlayout.offsets(kind, settings, listed.count, self.size_of(item.node, scope))
+        if not offsets and not measure_only and self.m_ctx.m_is_design_view and self.m_ctx.m_play is None:
+            self._ghost(item, scope, matrix, size_px, owner)
         radial = kind in listlayout.RADIAL
         sectors = listlayout.sectors(kind, settings, listed.count, run.groups) if radial else None
         for i, (offset_x, offset_y) in enumerate(offsets):
@@ -396,81 +450,21 @@ class CPlacer:
         self.m_filled.pop(item.guid or "", None)
         return scope
 
-    def _select(self, item: elements.SElement, index: int) -> None:
-        """What the game gives the ``index``-th item of a tab list (``listlayout.selected``); Play mode keeps its own."""
-        if self.m_ctx.m_play is None and item.kind == "container":
-            if tab := listlayout.selected(self.m_ctx.root(item.template), index):
-                self.m_filled.setdefault(item.guid or "", {}).update(tab)
-
-    def _item_size(self, item: elements.SElement, copy: CScope, index: int) -> tuple[float, float]:
-        """The size of a grid's ``index``-th item as it is placed (its tab state given first)."""
-        self._select(item, index)
-        return self.size_of(item.node, copy)
+    def _ghost(self, item: elements.SElement, scope: CScope, matrix: Matrix, size_px, owner) -> None:
+        """Note where an empty list's template would stand, for the design view's outline (``SGhost``)."""
+        kid = self._child(item, scope, matrix, size_px)
+        world, shown = mul(mul(matrix, kid.slot.local), translate(*kid.origin)), kid.slot.size
+        root = self.m_ctx.root(item.template) if min(shown) <= 0 and item.kind == "container" else None
+        if root is not None:  # a template that measures nothing (all hidden): its stored size, so it can be picked
+            shown = tuple(fields.get(root, "ReferenceSize", shown))
+        self.m_frame.ghosts.append(
+            SGhost(matrix, size_px, world, shown, owner if owner is not None else id(item.node), item.name)
+        )
 
     def _placing_key(self, element: elements.SElement, scope: CScope) -> str:
         """The baseline's key of a container that places a file: its file's GUID and its name CRC."""
         crc, top = elements.crc_key(element), root_info(self.m_ctx, scope.m_root).top
         return f"{top.guid}/{crc[4:]}" if crc and top.guid and self.m_ctx.m_baseline is not None else ""
-
-    def _sector(self, item: elements.SElement, scope: CScope, sector: tuple[float, float, float, float]) -> None:
-        """What the game gives a radial list's item (``filled``): its place, its point on the arc, and the
-        ``SectorInfo`` of the file it places, that point, its angle and span; the file's own bindings that set its
-        place and rotation from them turn it (the quick tools' segments: layout.md "Lists, grids and loaders")."""
-        x, y, angle_deg, span = sector
-        filled = self.m_filled[item.guid or ""] = {(POSITION,): (x, y, 0.0)}
-        root = self.m_ctx.root(item.template) if item.kind == "container" else None
-        comp = arrange.components(root).get(listlayout.SECTOR) if root is not None else None
-        if comp is None:
-            return
-        filled.update({(comp, listlayout.SECTOR_POSITION): (x, y, 0.0), (comp, listlayout.SECTOR_ROTATION): angle_deg,
-                       (comp, listlayout.SECTOR_SIZE): span})  # fmt: skip
-        placed = self.placed_scope(item.node, scope)
-        own = placed.m_writes.get(None, {}) if placed is not None else {}
-        filled.update({path: value for path, value in own.items() if path in ((POSITION,), (ROTATION,))})
-
-    def _list(self, key, root, inputs, owner_key, data_owner, is_kept) -> SListed | None:
-        """A list file's elements and the scope of its first item (None for any other file): the item count joins
-        what it is given, as the game fills it, and what the list reads from its item (``DataMode`` 3) is the first
-        item's, so a placing file reads the list's outputs as laid out (layout.md "Lists, grids and loaders")."""
-        kind = listlayout.list_kind(self.m_ctx, root)
-        top = root_info(self.m_ctx, root).top
-        if kind is None or not top.children or loaders.loader_kind(self.m_ctx, root) is not None:
-            return None
-        item = top.children[0]  # a list file holds its item template as its one child
-        data = data_owner or owner_key
-        item_count = (
-            listlayout.element_count(self.m_ctx.m_samples, data) if data_owner else listlayout.PLACEHOLDER_ITEMS
-        )
-        element = lambda i: listlayout.element_key(data, i)  # noqa: E731
-        item_count, element = gamedata.list_elements(
-            self.m_ctx, data, inputs, item_count, element
-        )  # the game's elements, where known
-        inputs = {**inputs, listlayout.TOTAL_ITEMS: item_count}
-        if kind == "grid" and playstate.PLAY_UID not in inputs:  # Play mode keeps its own scroll
-            item_count, element = listlayout.scrolled(inputs, item_count, element)
-        item_count, element = playstate.scrolled(
-            inputs, item_count, element
-        )  # Play mode scrolled it: from a later element on
-        given = self._compared(key, root, inputs, owner_key, is_kept, item, item_count, element)
-        slot = SListSlot(SGameObjectRef(element(0)), 0, item.guid, given)
-        return SListed(
-            kind, item, item_count, element, inputs, self.scope(key, root, inputs, owner_key, slot, is_kept), given
-        )
-
-    def _compared(self, key, root, inputs, owner_key, is_kept, item, item_count, element) -> tuple:
-        """What the game gives every item of a list from all of them: an item's ``ValueCompare`` gets the smallest and
-        the largest ``MyValue`` the list's bindings give the items (the tab bar's widest tab, a category list's
-        widest entry: layout.md "Lists, grids and loaders in the game"). Empty for an item without one."""
-        comp = arrange.components(item.node).get(listlayout.COMPARE)
-        if comp is None:
-            return ()
-        mine = (comp, listlayout.COMPARE_MINE)
-        values = [self.scope(key, root, inputs, owner_key, SListSlot(SGameObjectRef(element(i)), i, item.guid), is_kept)
-                  .m_writes.get(item.guid, {}).get(mine) for i in range(item_count)]  # fmt: skip
-        found = listlayout.compared(values)
-        if found is None:
-            return ()
-        return (((comp, listlayout.COMPARE_MIN), found[0]), ((comp, listlayout.COMPARE_MAX), found[1]))
 
     def _seed(self, key: str, root: dict) -> SRootInfo:
         """The file's own preview values for its lists into the samples, as the file holds them now."""
@@ -503,14 +497,17 @@ class CPlacer:
     def stretch_to(self, element, overrides: dict, inputs: dict):
         """For a picture or video whose size a binding or the instance gives: (the scale that makes the picture that
         size, the picture's own size), else None. The game's ``Size`` is the picture's size times its scale, so
-        writing it scales the picture and its pivot (docs/ui/117/layout.md "Position, anchor and pivot")."""
+        writing it scales the picture and its pivot; an axis whose ``Scale`` is written too takes that scale
+        (docs/ui/117/layout.md "Position, anchor and pivot")."""
         bound = overrides.get((SIZE,))
-        if element.kind not in ("image", "video") or not is_size(bound) or (0x80000035,) in overrides:
+        if element.kind not in ("image", "video") or not is_size(bound):
             return None
         base = self.natural_size(element, {k: value for k, value in overrides.items() if k != (SIZE,)}, inputs)
         if base[0] <= 0 or base[1] <= 0:
             return None
-        return (float(bound[0]) / base[0], float(bound[1]) / base[1]), tuple(base)
+        sized = (float(bound[0]) / base[0], float(bound[1]) / base[1])
+        written = overrides.get((SCALE,))
+        return (sized if written is None else scaled_axes(element.node, written, sized)), tuple(base)
 
     def _child(self, element: elements.SElement, scope: CScope, matrix: Matrix, parent_size, is_sized: bool = True,
                is_room_needed: bool = False) -> SChild:  # fmt: skip
@@ -519,23 +516,19 @@ class CPlacer:
         counts: a stack gives it its room and a measure keeps it (layout.md "Layout components", "ConsiderSize and
         the size of a container")."""
         overrides = self.own(element, scope)
-        if self.m_ctx.m_design:  # a scale or size the game feeds at run time (its UI scale) stays as stored
-            closed = (
-                all if is_mask_widget(element.node) else any
-            )  # a mask's size of 0 on one axis is its state (a closed mask)
-            for uid, test in ((0x80000035, any), (SIZE, closed)):
-                value = overrides.get((uid,))
-                if isinstance(value, (tuple, list)) and test(
-                    isinstance(component, (int, float)) and abs(component) < 1e-6 for component in value[:2]
-                ):
-                    del overrides[(uid,)]
+        if self.m_ctx.m_is_design_view:  # a scale the game feeds at run time (an animation's start) stays as stored
+            value = overrides.get((SCALE,))  # a written size of 0 is a state (layout.md "Scale is the size")
+            if isinstance(value, (tuple, list)) and any(
+                isinstance(component, (int, float)) and abs(component) < 1e-6 for component in value[:2]
+            ):
+                del overrides[(SCALE,)]
         visible = overrides.get((VISIBLE,))
         if visible is None:  # a layer the author hid in the editor (designer helpers) starts hidden
             visible = bool(fields.get(element.node, "Visible", True))
-            visible = visible and (self.m_ctx.m_editor_hidden or not fields.get(element.node, "IsHidden"))
+            visible = visible and (self.m_ctx.m_should_draw_editor_hidden or not fields.get(element.node, "IsHidden"))
         visible = bool(visible)
         inputs = inputs_of(overrides, element.node)
-        counts = overrides.get((0x80000080,))
+        counts = overrides.get((CONSIDER_SIZE,))
         counts = bool(fields.get(element.node, "ConsiderSize", True) if counts is None else counts)
         if not visible and not is_sized and not (is_room_needed and counts):
             return self._hidden(element, overrides, inputs, parent_size)
@@ -569,7 +562,7 @@ class CPlacer:
         local = self.local(element, overrides, size_px, parent_size, fraction, ancestors, stretch and stretch[0], start)
         pad, align = arrange.read_child(components, overrides)
         rectangle = bounds(mul(local, translate(*origin)), *size_px)
-        slot = arrange.SSlot(element.guid, local, size_px, rectangle, visible and counts, pad, align, holds=counts)
+        slot = arrange.SSlot(element.guid, local, size_px, rectangle, visible and counts, pad, align, does_hold=counts)
         return SChild(element, overrides, visible, counts, inputs, slot, origin)
 
     def _hidden(self, element: elements.SElement, overrides: dict, inputs: dict, parent_size) -> SChild:
@@ -585,19 +578,6 @@ class CPlacer:
             arrange.SSlot(element.guid, local, (0.0, 0.0), bounds(local, 0, 0), False),
         )
 
-    def _info_tips(self, in_file: list[SChild]) -> list[tuple[SChild, SChild]]:
-        """The children that place an info tip, each with the sibling it hangs on; they count for no size (the
-        game's placings have ``ConsiderSize`` off: layout.md "Info tips")."""
-        by_guid = {kid.element.guid: kid for kid in in_file}
-        out = []
-        for kid in in_file:
-            placed = self.m_ctx.root(kid.element.template) if kid.element.kind == "container" else None
-            reference = by_guid.get(arrange.reference_of(placed, kid.overrides))
-            if reference is not None and reference is not kid:
-                kid.counts = kid.slot.flows = kid.slot.holds = False
-                out.append((kid, reference))
-        return out
-
     def _children(self, parent, scope, matrix, parent_size, owner, measure_only, paint: SPaint,
                   rule: arrange.SRule | None = None) -> None:  # fmt: skip
         sized = owner is None and not measure_only  # the open file's boxes, the selection's outline among them
@@ -605,53 +585,58 @@ class CPlacer:
         in_file = [
             self._child(element, scope, matrix, parent_size, sized, is_room_needed) for element in parent.children
         ]
-        tips = self._info_tips(in_file)
-        if (
-            rule is not None
-        ):  # the game's child array is the file's order, not the ZIndex's (layout.md "Layout components")
+        tips = info_tips(self.m_ctx, in_file)
+        # the game's child array is the file's order, not the ZIndex's (layout.md "Layout components")
+        if rule is not None:
             if rule.background is not None and in_file:
-                in_file[0].slot.background = True  # the first layer's the background
+                in_file[0].slot.is_background = True  # the first layer's the background
             arrange.arrange(rule, [k.slot for k in in_file])
         for tip, reference in tips:
             arrange.hang(tip.slot, reference.slot)
             tip.origin = (0.0, 0.0)
-        kids = draw_order(in_file, lambda k: is_mask_widget(k.element.node), lambda k: bool(fields.get(k.element.node, "c90bf7fc")),
-                          lambda k: int(fields.get(k.element.node, "ZIndex", 0) or 0))  # fmt: skip
-        masks: list[SClip] = []
-        previous_mask = False
+        kids = draw_order(in_file, lambda k: is_mask_widget(k.element.node), lambda k: bool(fields.get(k.element.node, phoenixedit.RECEIVES_MASK)),
+                          zindex_of)  # fmt: skip
+        masks: list[SClip | None] = []  # None: the nearest intersecting mask is not drawn
+        has_previous_mask = False
         for kid in kids:
             now_mask = is_mask_widget(kid.element.node)
-            if now_mask and not previous_mask:
+            if now_mask and not has_previous_mask:
                 masks.clear()  # a new run of masks starts its chain at the container's own mask
-            previous_mask = now_mask
+            has_previous_mask = now_mask
             self._visit(kid, scope, matrix, owner, measure_only, paint, masks)
 
-    def _visit(self, kid: SChild, scope, matrix, owner, measure_only, paint: SPaint, masks: list[SClip]) -> None:
+    def _visit(self, kid: SChild, scope, matrix, owner, measure_only, paint: SPaint, masks: list) -> None:
         """Draw one child, and what it holds: a group's children, the widget file a container places."""
-        element, overrides, size_px = kid.element, kid.overrides, kid.slot.size
-        world = mul(matrix, kid.slot.local)
+        element, size_px, world = kid.element, kid.slot.size, mul(matrix, kid.slot.local)
+        if not measure_only:  # ``PositionConverter`` runs while its widget is visible, a ``Positioning`` source always
+            positions.collect(self, scope, element.guid, element.node,
+                              positions.SPlace(world, matrix, kid.overrides, kid.is_visible))  # fmt: skip
+        overrides = follow_scale(getattr(scope, "m_graph", None), element, kid.overrides, own_scale(kid.slot.local))
         item_owner = owner if owner is not None else id(element.node)
         if owner is None:
             box_matrix = mul(world, translate(*kid.origin)) if any(kid.origin) else world
             self.m_frame.boxes[id(element.node)] = SBox(
-                box_matrix, size_px, kid.visible, kid.counts, matrix, is_mask_widget(element.node)
+                box_matrix, size_px, kid.is_visible, kid.is_counted, matrix, is_mask_widget(element.node)
             )
-        if not kid.visible:
-            return
-        tint = self.m_ctx.tint(element.node)
-        tinted_colour = tuple(
-            paint_channel * tint_channel // 255 for paint_channel, tint_channel in zip(paint.color, tint, strict=True)
-        )
-        own_alpha = scalar(overrides.get((0x80000006,), fields.get(element.node, "AlphaTint", 1.0)), 1.0)
-        if self.m_ctx.m_design and own_alpha < HIDDEN_ALPHA:  # faded in by an animation in the game
-            own_alpha = 1.0
         is_mask = is_mask_widget(element.node)
-        receives = bool(fields.get(element.node, "c90bf7fc"))  # "receives the mask" (clipping-and-masks.md)
-        clips = [*paint.clips, *masks] if receives else list(paint.clips)
+        if is_mask and is_intersecting(element.node):  # the nearest one decides whether anything shows
+            masks[:] = [mask for mask in masks if mask is not None]
+            if is_undrawn(self.m_ctx, scope, kid):
+                masks.append(None)
+        # "receives the mask" (clipping-and-masks.md)
+        receives = bool(fields.get(element.node, phoenixedit.RECEIVES_MASK))
+        if not kid.is_visible or (receives and not is_mask and None in masks):
+            if not is_mask and not receives:
+                masks.clear()
+            return
+        tint = drawn_tint(self.m_ctx, element.node, overrides)
+        tinted_color = tuple(own * under // 255 for own, under in zip(paint.color, tint, strict=True))
+        own_alpha = drawn_alpha(self.m_ctx, scope, element, overrides)
+        clips = [*paint.clips, *(mask for mask in masks if mask is not None)] if receives else list(paint.clips)
         if not is_mask and not receives:
             masks.clear()  # a sibling that does not take the masks ends their run
-        effect_values = effects.read(element.node, overrides, self.m_ctx.root) if element.kind in EFFECTED else {}
-        below = replace(paint, color=tinted_colour, alpha=paint.alpha * own_alpha, clips=tuple(clips),
+        effect_values = read_effects(self.m_ctx, element.node, overrides) if element.kind in EFFECTED else {}
+        below = replace(paint, color=tinted_color, alpha=paint.alpha * own_alpha, clips=tuple(clips),
                         effects={**paint.effects, **effects.drawn(effect_values)} if element.kind != "image" else paint.effects)  # fmt: skip
         if not measure_only:
             self._emit(
@@ -668,19 +653,18 @@ class CPlacer:
                 playstate.record(self, kid, scope, world, below.clips)  # where Play mode's input finds it
             if element.kind == "image":  # a nine-slice off under a scaled ancestor
                 unslice(self.m_ctx, self.m_frame.items[-1], element.node, overrides, own_scale(matrix))
+                key = (*(self.m_trail or ()), scope.m_key, element.guid, scope.m_slot.index if scope.m_slot else None)
+                picturesizing.resize(self.m_ctx, key, self.m_frame.items[-1], element.node, overrides,
+                                     own_scale(kid.slot.local), own_scale(world))  # fmt: skip
         if is_mask and element.kind in MASK_KINDS:  # only a picture or a vector shape clips (layout.md "Draw order")
             soft = effect_values.get("soft_mask")
             soft = soft if soft is not None and soft.get("Enabled", True) else None
             dynamic_image = overrides.get((IMAGE_ID,), fields.get(element.node, "DynamicImageId")) or None
-            masks.append(
-                SClip(
-                    world,
-                    size_px,
-                    fields.get(element.node, "Image"),
-                    dynamic_image if isinstance(dynamic_image, str) else None,
-                    soft,
-                )
-            )
+            image = dynamic_image if isinstance(dynamic_image, str) else None
+            mode = int(fields.get(element.node, "MaskMode", 0))
+            ref = picture_ref(self.m_ctx, fields.get(element.node, "Image"), image)
+            clip = SClip(world, size_px, ref, soft, mode)
+            masks[:] = joined([*masks, replace(clip, uv=uv_part(self.m_ctx, element.node, overrides))])
         if element.kind == "container":
             self._place_file(kid, scope, world, owner, measure_only, below, item_owner)
         elif element.kind == "group":
@@ -688,7 +672,7 @@ class CPlacer:
             self._children(element, scope, world, size_px, owner, measure_only, below, self.group_rule(element, scope))
             self.m_parent_scale = outer
             if owner is None:  # a group's own box: its children's bounds
-                self._group_box(element, world, kid.counts, matrix)
+                self._group_box(element, world, kid.is_counted, matrix)
 
     def _place_file(self, kid: SChild, scope, world, owner, measure_only, paint: SPaint, item_owner) -> None:
         """The widget file a container places, placed at the container with the values it passes in."""
@@ -706,29 +690,32 @@ class CPlacer:
         elif not measure_only:
             index = scope.m_slot.index if scope.m_slot is not None else None
             run = STemplateRun(stack=self.m_stack, owner=item_owner, paint=paint, data_owner=f"{scope.m_key}:{element.guid}",
-                              scale=own_scale(kid.slot.local), trail=(*self.m_trail, (element.guid, index)),
+                              scale=own_scale(kid.slot.local), trail=(*(self.m_trail or ()), (element.guid, index)),
                               placing=self._placing_key(element, scope), groups=tuple(listlayout.radial_groups(
                                   element.node, kid.overrides, lambda path: component_default(self.m_ctx, element.node, path))))  # fmt: skip
             cache_key = ("draw", id(root), element.template, inputs_key(self.m_ctx.m_samples, kid.inputs), world, item_owner, run.data_owner,
-                  paint_key(paint), tuple(self.m_stack), run.trail, run.groups)  # fmt: skip
+                  paint_key(paint), tuple(self.m_stack), run.trail, run.groups, len(self.m_ctx.m_first_pictures))  # fmt: skip
 
             def make():
                 sub_frame = SFrame(self.m_frame.size)
-                CPlacer(self.m_ctx, sub_frame)._template(element.template, root, world, kid.inputs, run)
-                return sub_frame.items, sub_frame.notes, sub_frame.hits, sub_frame.spans
+                sub_placer = CPlacer(self.m_ctx, sub_frame)
+                sub_placer._template(element.template, root, world, kid.inputs, run)
+                drawn = sub_frame.items, sub_frame.notes, sub_frame.hits, sub_frame.spans, sub_frame.ghosts
+                return (*drawn, sub_placer.m_found)
 
-            items, notes, hits, spans = self._kept(cache_key, root, make)  # placed the same way before: the same items
+            items, notes, hits, spans, ghosts, found = self._kept(cache_key, root, make)  # the same placing
+            self.m_found.update(found)
+            self.m_frame.ghosts.extend(ghosts)
             playstate.span(self.m_frame, (run.trail, element.template, world, kid.inputs, run), items, hits, spans)
             self.m_frame.items.extend(items)
             self.m_frame.notes.extend(notes)
             self.m_frame.hits.extend(hits)
 
-    def _group_box(self, element: elements.SElement, world: Matrix, counts: bool, parent: Matrix) -> None:
+    def _group_box(self, element: elements.SElement, world: Matrix, is_counted: bool, parent: Matrix) -> None:
         """A group's own box: its counting children's union (``counts``, ``parent``: its own box's, kept)."""
-        kids = [
-            self.m_frame.boxes.get(id(k.node)) for k in element.children
-        ]  # what counts, as for its size (``group_size``)
-        rects = [bounds(box.matrix, *box.size) for box in kids if box is not None and box.counts]
+        # what counts, as for its size (``group_size``)
+        kids = [self.m_frame.boxes.get(id(k.node)) for k in element.children]
+        rects = [bounds(box.matrix, *box.size) for box in kids if box is not None and box.is_counted]
         if rects:  # the union from its smallest corner, as a container's (layout.md "ConsiderSize and the size ...")
             inverse_world = invert(world)
             corners = [
@@ -738,33 +725,31 @@ class CPlacer:
             far_x, far_y = max(corner[0] for corner in corners), max(corner[1] for corner in corners)
             self.m_frame.boxes[id(element.node)] = SBox(
                 mul(world, translate(near_x, near_y)), (max(far_x - near_x, 1.0), max(far_y - near_y, 1.0)), True,
-                counts, parent,
+                is_counted, parent,
             )  # fmt: skip
 
     def _emit(self, element, world, size_px, paint: SPaint, owner, overrides, is_mask, effect_values=None) -> None:
         node = element.node
         color, alpha, clips = paint.color, paint.alpha, list(paint.clips)
-        blend = int(fields.get(node, "BlendingMode", 0) or 0)
+        blend = blend_of(fields.get(node, "BlendingMode"))
         if element.kind == "image":
             image = fields.get(node, "Image")
-            uv_offset = vector(overrides.get((0x80000038,), fields.get(node, "UVOffset")), (0.0, 0.0))
-            uv_scale = vector(overrides.get((0x80000039,), fields.get(node, "UVScale")), (1.0, 1.0))
             dynamic_image = overrides.get((IMAGE_ID,), fields.get(node, "DynamicImageId")) or None
             dynamic_image = dynamic_image if isinstance(dynamic_image, str) else None
-            effect_values = effects.drawn(
-                {**paint.effects, **(effect_values or {})}
-            )  # what a container passes down, then the picture's own
-            self.m_frame.items.append(SDrawItem("image", world, size_px, color, alpha, blend, image, dynamic_image,
-                                             nine_slice(self.m_ctx, image), (*uv_offset, *uv_scale), clips=clips, owner=owner,
-                                             mask=is_mask, effects=effect_values))  # fmt: skip
+            # what a container passes down, then the picture's own
+            effect_values = effects.drawn({**paint.effects, **(effect_values or {})})
+            self.m_frame.items.append(SDrawItem("image", world, size_px, color, alpha, blend, picture_ref(self.m_ctx, image, dynamic_image),
+                                             nine_slice(self.m_ctx, image), uv_part(self.m_ctx, node, overrides), clips=clips,
+                                             owner=owner,
+                                             is_mask=is_mask, effects=effect_values))  # fmt: skip
         elif element.kind == "label":
             text, style, _ = labels.label(self.m_ctx, node, overrides, self)
-            style.color = tuple(
-                style_channel * paint_channel // 255
-                for style_channel, paint_channel in zip(style.color, color, strict=True)
-            )
+            labels.shade(style, color)
             self.m_frame.items.append(SDrawItem("text", world, size_px, color, alpha, blend, text=text, style=style,
                                              clips=clips, owner=owner))  # fmt: skip
+            self.m_frame.items += labels.picture_items(
+                self.m_ctx, node, text, style, size_px, world, self, paint, owner
+            )
         elif element.kind == "video":
             self.m_frame.items.append(SDrawItem("video", world, size_px, color, alpha, blend, clips=clips, owner=owner))
 
@@ -785,14 +770,20 @@ def place(key: str, root: dict, ctx: CContext, inputs: dict | None = None) -> SF
         )
     ctx.m_root_scale = own_scale(matrix)
     run = STemplateRun(scale=ctx.m_root_scale)  # FixedToParent: the window's height is no parent's own scale [I]
-    for _ in range(REPLACE):
+    ctx.m_positions.opened(key)
+    if ctx.m_play is None:
+        ctx.m_first_pictures.clear()  # a picture is first drawn anew: no run-time replacement to size
+    for attempt in range(REPLACE + positions.PASSES):
         ctx.m_memo.m_dropped = 0
         frame = SFrame(size_px)
-        _, read = ctx.m_memo.gather(
-            lambda target_frame=frame: CPlacer(ctx, target_frame)._template(key, root, matrix, inputs or {}, run)
-        )
-        if not ctx.m_memo.m_dropped:  # no value a part of it read was made up or seeded after it was read
+        placer = CPlacer(ctx, frame)
+        _, read = ctx.m_memo.gather(lambda current=placer: current._template(key, root, matrix, inputs or {}, run))
+        dropped = ctx.m_memo.m_dropped  # a value a part of it read was made up or seeded after it was read
+        moved = ctx.m_positions.keep(ctx.m_memo, positions.resolved(placer.m_found))  # for other places than before
+        if not moved and (not dropped or attempt >= REPLACE - 1):
             break
+    else:  # only outputs that still moved leave no break: say so rather than draw the last state silently
+        frame.notes.append(tr("ui.preview_did_not_settle"))
     ctx.m_samples.m_seen = {}
     for token in read:  # what the frame read, kept results included: the sample panel lists it
         if isinstance(token, tuple) and token[0] == "sample" and not token[1].endswith("/"):

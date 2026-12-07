@@ -150,9 +150,9 @@ def pick_from_list(
     return dialog.m_chosen if dialog.exec() and dialog.m_chosen is not None else None
 
 
-def pick_qcolor(parent, start: QColor, alpha: bool = False) -> QColor | None:
-    """The colour chosen in the system's dialog (with an alpha slider when ``alpha``), None when cancelled."""
-    options = QColorDialog.ColorDialogOption.ShowAlphaChannel if alpha else QColorDialog.ColorDialogOption(0)
+def pick_qcolor(parent, start: QColor, is_alpha: bool = False) -> QColor | None:
+    """The colour chosen in the system's dialog (with an alpha slider when ``is_alpha``), None when cancelled."""
+    options = QColorDialog.ColorDialogOption.ShowAlphaChannel if is_alpha else QColorDialog.ColorDialogOption(0)
     chosen = QColorDialog.getColor(start, parent, tr("assets.pick_colour"), options)
     return chosen if chosen.isValid() else None
 
@@ -201,14 +201,14 @@ def ask_choice(parent, title: str, text: str, choices: Iterable[tuple], default:
 
 
 def kept_switch(window, menu: QMenu, text: str, changed: Callable[[], object], key: tuple[str, str],
-                checked_by_default: bool = True) -> QAction:  # fmt: skip
+                is_checked_by_default: bool = True) -> QAction:  # fmt: skip
     """A checkable menu entry kept in the settings: ``key`` is (app, name) in ``window.settings.apps``,
-    ``checked_by_default`` its state before anyone set it. The setting follows every change; ``changed`` runs when the
+    ``is_checked_by_default`` its state before anyone set it. The setting follows every change; ``changed`` runs when the
     person picks the entry."""
     app, name = key
     action = menu.addAction(text, changed)
     action.setCheckable(True)
-    action.setChecked(bool(window.settings.apps.get(app, {}).get(name, checked_by_default)))
+    action.setChecked(bool(window.settings.apps.get(app, {}).get(name, is_checked_by_default)))
     action.toggled.connect(lambda state: window.settings.apps.setdefault(app, {}).__setitem__(name, state))
     return action
 

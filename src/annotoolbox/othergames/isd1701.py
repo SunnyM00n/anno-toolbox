@@ -102,7 +102,7 @@ class CIsland1701:
             [vertex[1] for vertex in self.m_vertices[j * columns : (j + 1) * columns]] for j in range(self.m_height + 1)
         ]
 
-    def colours(self) -> list[list[int]]:
+    def colors(self) -> list[list[int]]:
         """(height+1) rows of (width+1) vertex colours, 0x00RRGGBB (white but where shaded)."""
         columns = self.m_width + 1
         return [

@@ -13,7 +13,7 @@ from tests.fakes import INSTALL_VARS
 
 from annotoolbox.formats import efc1701
 from annotoolbox.formats.rdp117 import parse_rdp
-from annotoolbox.models.particles2070 import parse_efc
+from annotoolbox.models.particles.particles2070 import parse_efc
 from annotoolbox.particleedit import outline
 from annotoolbox.particleedit.curves import SXmlCurve, xml_curves
 from annotoolbox.particleedit.effectdoc import BRACE, EFFECT_ENDINGS, RDP, XML, CEffectDoc

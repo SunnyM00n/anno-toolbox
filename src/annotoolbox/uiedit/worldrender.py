@@ -199,7 +199,7 @@ class CStill(QObject):
     def __init__(self, subject, done: Callable[[object], None], size_px: tuple[int, int] = worldscene.SIZE) -> None:
         super().__init__()
         self.m_subject, self.m_done, self.m_size_px = subject, done, size_px
-        self.m_view, self.m_started, self.m_cancelled = None, 0.0, False
+        self.m_view, self.m_started, self.m_is_cancelled = None, 0.0, False
         self.m_background = CBackground(self)
         self.m_timer = QTimer(self)
         self.m_timer.setInterval(TICK_MS)
@@ -215,11 +215,11 @@ class CStill(QObject):
 
     def cancel(self) -> None:
         """Stop drawing; ``done`` is not called."""
-        self.m_cancelled = True
+        self.m_is_cancelled = True
         self._release()
 
     def _read(self, got, backend: str) -> None:
-        if self.m_cancelled:
+        if self.m_is_cancelled:
             return
         if isinstance(got, Exception):
             self.m_done(got)

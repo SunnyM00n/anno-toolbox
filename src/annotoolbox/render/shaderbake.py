@@ -165,12 +165,12 @@ def _layout(reflection: dict) -> tuple[dict[str, SMember], int]:
     return {}, 0
 
 
-def _bake_stage(qsb: Path, source: str, suffix: str, scratch: Path, reflect: bool = True) -> tuple[bytes, dict]:
-    """One stage baked, and (``reflect``) the baker's reflection of it."""
+def _bake_stage(qsb: Path, source: str, suffix: str, scratch: Path, is_reflect: bool = True) -> tuple[bytes, dict]:
+    """One stage baked, and (``is_reflect``) the baker's reflection of it."""
     source_file, out = scratch / f"shader.{suffix}", scratch / f"shader.{suffix}.qsb"
     source_file.write_text(source, encoding="utf-8", newline="\n")
     _run(qsb, [*TARGETS, "-o", str(out), str(source_file)])
-    return out.read_bytes(), reflection(_run(qsb, ["-d", str(out)])) if reflect else {}
+    return out.read_bytes(), reflection(_run(qsb, ["-d", str(out)])) if is_reflect else {}
 
 
 def bake(ported: SPorted) -> SBaked:
@@ -210,10 +210,10 @@ def _system_compiler():
         return None
 
 
-def dxbc(hlsl: bytes, entry: str, profile: str, wait: bool = False) -> bytes | None:
+def dxbc(hlsl: bytes, entry: str, profile: str, should_wait: bool = False) -> bytes | None:
     """A baked stage's HLSL compiled to DXBC as QRhi's Direct3D backends compile it when a pipeline is made (Windows'
     compiler, ``DXBC_FLAGS``), kept in the build cache: a later start makes the pipeline without compiling. Not kept
-    yet: compiled now with ``wait``, else in the background for the next start and None (QRhi compiles it itself
+    yet: compiled now with ``should_wait``, else in the background for the next start and None (QRhi compiles it itself
     this time, as before: the window's thread never compiles more than it did). None too where no compiler loads or
     it refuses the text."""
     compiler = _system_compiler()
@@ -223,7 +223,7 @@ def dxbc(hlsl: bytes, entry: str, profile: str, wait: bool = False) -> bytes | N
     kept = buildcache.get(NAMESPACE, key)
     if kept is not None or not buildcache.enabled():
         return kept
-    if not wait:
+    if not should_wait:
         _background().submit(_compile_dxbc, compiler, key, hlsl, entry, profile)
         return None
     return _compile_dxbc(compiler, key, hlsl, entry, profile)

@@ -86,13 +86,15 @@ class CFontRegistry:
         return sum(1 for face in self._m_faces.values() if face.loaded)
 
 
-def qfont(family: str | None, pixel_size: float, bold: bool = False, italic: bool = False, weight: int = 0) -> QFont:
-    """A Qt font in ``family`` (a system default where None) at a pixel size; ``weight`` 100 to 900 overrides ``bold``."""
+def qfont(
+    family: str | None, pixel_size: float, is_bold: bool = False, is_italic: bool = False, weight: int = 0
+) -> QFont:
+    """A Qt font in ``family`` (a system default where None) at a pixel size; ``weight`` 100 to 900 overrides ``is_bold``."""
     font = QFont(family) if family else QFont()
     font.setPixelSize(max(1, round(pixel_size)))
     if weight:
         font.setWeight(QFont.Weight(max(100, min(900, weight))))
     else:
-        font.setBold(bold)
-    font.setItalic(italic)
+        font.setBold(is_bold)
+    font.setItalic(is_italic)
     return font

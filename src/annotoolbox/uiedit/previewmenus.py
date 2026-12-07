@@ -10,12 +10,15 @@ from __future__ import annotations
 from PySide6.QtGui import QActionGroup
 
 from ..infra.i18n import N_, tr
+from ..suite import widgets
+from ..uicore import windows
+from ..uicore.windows import SWindowShape
 from ..uiengine import windowshapes
-from ..uiengine.windowshapes import SWindowShape
-from . import previewdraw
+from . import phoenixdraw, previewdraw
 from .previewdraw import EBackend
 
 APP = "ui"
+SAMPLES = "sample_variables"  # View > Sample values for variables, off by default
 BACKENDS = (
     (EBackend.AUTOMATIC, N_("ui.drawing_automatic")),
     (EBackend.GPU, N_("ui.drawing_gpu")),
@@ -39,7 +42,18 @@ def kept_backend(window) -> EBackend:
 
 
 def kept_shape(window) -> SWindowShape:
-    return windowshapes.find(str(kept(window).get("window_shape", windowshapes.REFERENCE)))
+    return windows.find(windowshapes.SHAPES, str(kept(window).get("window_shape", windows.REFERENCE)))
+
+
+def kept_variables(window) -> str:
+    """How the preview shows a game text's variables (``CContext.m_variables``): as written, or as sample values."""
+    return "sample" if kept(window).get(SAMPLES) else "written"
+
+
+def apply_kept(window) -> None:
+    """The kept View choices a new preview context takes: the window shape and how variables are shown."""
+    windowshapes.apply(window.m_ctx, kept_shape(window))
+    window.m_ctx.m_variables = kept_variables(window)
 
 
 def shape_label(shape: SWindowShape) -> str:
@@ -71,6 +85,13 @@ def install(window, view_menu) -> None:
         action.setChecked(shape == current)
         shapes.addAction(action)
 
+    def set_variables() -> None:
+        if window.m_ctx is not None:
+            window._set_view(variables="sample" if samples.isChecked() else "written")
+
+    samples = widgets.kept_switch(window, view_menu, tr("ui.sample_variables"), set_variables, (APP, SAMPLES), False)
+    window.sample_variables_action = samples
+
 
 def _set_backend(window, backend: EBackend) -> None:
     kept(window)["drawing"] = backend.value
@@ -89,14 +110,16 @@ def set_shape(window, shape: SWindowShape) -> None:
     """Place the open file in ``shape`` from now on (kept in the settings)."""
     kept(window)["window_shape"] = shape.name
     if window.m_ctx is not None:
-        window._set_view(**windowshapes.view_values(shape))
+        window._set_view(**windows.view_values(shape))
 
 
 def save_picture(window, path: str) -> None:
     """The preview's frame at its reference size as the chosen backend draws it, written to ``path`` off the window's
     thread; the status bar says when it is written."""
     frame, size_px = window.m_frame, previewdraw.picture_size(window.m_frame.size, 1.0)
-    request = previewdraw.SDrawRequest(frame, window.m_pictures, size_px, world=window.preview.m_world)
+    request = previewdraw.SDrawRequest(
+        frame, window.m_pictures, size_px, phoenixdraw.DRAWING, world=window.preview.m_world
+    )
     backend = window.preview.m_backend
 
     def work() -> bool:
@@ -107,4 +130,4 @@ def save_picture(window, path: str) -> None:
         is_saved = result is True
         window.statusBar().showMessage(tr("common.saved_path", path=path) if is_saved else tr("ui.picture_not_saved"))
 
-    window.m_background.run(work, done, window.m_sync_layout)
+    window.m_background.run(work, done, window.m_is_layout_synchronous)

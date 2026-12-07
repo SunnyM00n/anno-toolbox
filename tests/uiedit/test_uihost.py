@@ -10,8 +10,9 @@ pytest.importorskip("PySide6")
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtWidgets import QApplication, QMainWindow
+from tests.uiedit.uieditfakes import page_kinds
 
-from annotoolbox.suite import buildout
+from annotoolbox.suite import apps, buildout
 from annotoolbox.suite.settings import CSettings
 from annotoolbox.uiedit import uihost
 from annotoolbox.uiengine import projectpart
@@ -35,7 +36,8 @@ def host():
     def maker(kind: str):
         return lambda: made.setdefault(kind, FakeWindow(kind))
 
-    window = uihost.CUiHost(CSettings(), {uihost.PHOENIX: maker(uihost.PHOENIX), uihost.FLASH: maker(uihost.FLASH)})
+    makers = {uihost.PHOENIX: maker(uihost.PHOENIX), uihost.FLASH: maker(uihost.FLASH)}
+    window = uihost.CUiHost(CSettings(), page_kinds(makers))
     window.made = made
     return window
 
@@ -101,8 +103,6 @@ def test_a_page_that_refuses_to_close_leaves_the_page_in_front_shown(host):
 def test_the_suite_reads_the_pages_and_the_open_game_of_the_ui_host(host):
     from types import SimpleNamespace
 
-    from annotoolbox.suite import apps
-
     page = host.show_kind(uihost.PHOENIX)
     page.game = SimpleNamespace(m_key="anno117", may_leave=None)
     page.may_leave = lambda: False
@@ -112,3 +112,33 @@ def test_the_suite_reads_the_pages_and_the_open_game_of_the_ui_host(host):
     assert page.opened == []  # the page is on the game: nothing to open
     apps._ui_open(host, "anno1800")
     assert page.opened == ["anno1800"]
+
+
+def test_a_game_two_kinds_take_goes_to_the_first_and_stays_on_a_front_page_that_takes_it():
+    kinds = apps._ui_kinds()
+    assert [kind.key for kind in kinds] == [uihost.PHOENIX, uihost.FLASH, uihost.OLD]
+    assert uihost.kind_of(kinds, "anno1404") == uihost.PHOENIX and uihost.kind_of(kinds, "anno2070") == uihost.OLD
+    assert uihost.kind_of(kinds, "anno9999") == uihost.PHOENIX  # no kind takes it: the first
+    assert apps._app_games("ui") == ("anno117", "anno1800", "anno1404", "anno1701", "anno2205", "anno2070")
+
+
+def test_the_old_interface_opens_the_game_kept_for_it():
+    QApplication.instance() or QApplication([])
+    made = FakeWindow("old")
+    host = uihost.CUiHost(CSettings(), page_kinds({uihost.OLD: lambda: made}))
+    host.settings.apps["ui"] = {"kind": uihost.OLD}
+    host.show_last()
+    host.settings.apps["ui"] = {"kind": uihost.OLD, "old": "anno1701"}
+    host.show_last()
+    assert made.opened == ["anno2070", "anno1701"]
+
+
+def test_what_the_suite_remembers_of_a_ui_game_names_its_page_and_game():
+    for game, expected in (
+        ("anno117", {"kind": uihost.PHOENIX, "game": "anno117"}),
+        ("anno2205", {"kind": uihost.FLASH}),
+        ("anno2070", {"kind": uihost.OLD, "old": "anno2070"}),
+    ):
+        state: dict = {}
+        apps._ui_remember(state, game)
+        assert state == expected

@@ -30,42 +30,42 @@ def is_list(key: str, old, new) -> bool:
     return key in LIST_KEYS or isinstance(old, list) or isinstance(new, list)
 
 
-def shown(value, full: bool):
-    """A value as it is reported: shortened by ``brief``, or whole (``full``, for a comparison that must tell two long
+def shown(value, is_full: bool):
+    """A value as it is reported: shortened by ``brief``, or whole (``is_full``, for a comparison that must tell two long
     values apart by what is reported)."""
-    return (value if isinstance(value, str) else canon(value)) if full else brief(value)
+    return (value if isinstance(value, str) else canon(value)) if is_full else brief(value)
 
 
-def diff_data(old, new, path: str, out: list[tuple], full: bool = False) -> None:
+def diff_data(old, new, path: str, out: list[tuple], is_full: bool = False) -> None:
     """Append ``(path, old, new)`` for every leaf that differs between two data trees (dicts, lists, text); the values
-    are shortened by ``brief`` unless ``full``."""
+    are shortened by ``brief`` unless ``is_full``."""
     if isinstance(old, dict) and isinstance(new, dict):
         for key in sorted(set(old) | set(new)):
             sub_path = f"{path}/{key}" if path else key
             if key not in old:
-                out.append((sub_path, None, shown(new[key], full)))
+                out.append((sub_path, None, shown(new[key], is_full)))
             elif key not in new:
-                out.append((sub_path, shown(old[key], full), None))
+                out.append((sub_path, shown(old[key], is_full), None))
             elif is_list(key, old[key], new[key]):
-                diff_lists(as_list(old[key]), as_list(new[key]), sub_path, out, full)
+                diff_lists(as_list(old[key]), as_list(new[key]), sub_path, out, is_full)
             else:
-                diff_data(old[key], new[key], sub_path, out, full)
+                diff_data(old[key], new[key], sub_path, out, is_full)
     elif canon(old) != canon(new):
-        out.append((path, shown(old, full), shown(new, full)))
+        out.append((path, shown(old, is_full), shown(new, is_full)))
 
 
-def diff_lists(old: list, new: list, path: str, out: list[tuple], full: bool = False) -> None:
+def diff_lists(old: list, new: list, path: str, out: list[tuple], is_full: bool = False) -> None:
     """Entries present in both lists cancel (a reorder is no change); the rest pair in order, each pair named by the
     new entry's position in the new list (``Item[3]``, as a set value names it)."""
     balance = Counter(canon(x) for x in old)
     balance.subtract(Counter(canon(x) for x in new))
     gone, came = _unmatched(old, balance, 1), _unmatched(new, balance, -1)
     for (_i, before), (j, after) in zip(gone, came, strict=False):
-        diff_data(before, after, f"{path}[{j}]", out, full)
+        diff_data(before, after, f"{path}[{j}]", out, is_full)
     for _i, before in gone[len(came) :]:
-        out.append((f"{path}[-]", shown(before, full), None))
+        out.append((f"{path}[-]", shown(before, is_full), None))
     for _j, after in came[len(gone) :]:
-        out.append((f"{path}[+]", None, shown(after, full)))
+        out.append((f"{path}[+]", None, shown(after, is_full)))
 
 
 def _unmatched(items: list, balance: Counter, sign: int) -> list[tuple[int, object]]:

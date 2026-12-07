@@ -55,21 +55,21 @@ def public_folder() -> Path | None:
 
 @dataclass
 class SModCard:
-    """A folder of a mods folder: a mod (``mod``), or why the loader would not take it (``problem``, ``parked``,
+    """A folder of a mods folder: a mod (``mod``), or why the loader would not take it (``problem``, ``is_parked``,
     ``duplicate_of``); ``children`` are the mods nested inside."""
 
     folder: Path
     root: SRoot
     mod: CMod | None = None
     problem: str = ""  # the loader's reason for skipping the folder
-    parked: bool = False  # the folder's name starts with ``-`` or ``.``
+    is_parked: bool = False  # the folder's name starts with ``-`` or ``.``
     duplicate_of: str = ""  # the folder of the same ModID the loader keeps instead
     children: list[SModCard] = field(default_factory=list)
 
     @property
     def usable(self) -> bool:
         """Whether the loader can take this mod (a profile can name it)."""
-        return self.mod is not None and not self.parked and not self.duplicate_of
+        return self.mod is not None and not self.is_parked and not self.duplicate_of
 
     @property
     def mod_id(self) -> str:
@@ -189,9 +189,11 @@ def _card(folder: Path, root: SRoot, anno: int | None, keep: dict, holder: dict)
             return None  # a staging folder or any folder the loader never looks at
         mod, why = read_mod(folder, anno)
         if mod is None:
-            return SModCard(folder, root, problem=why, parked=is_parked)
+            return SModCard(folder, root, problem=why, is_parked=is_parked)
         kept = holder.get(mod.m_mod_id)
-        card = SModCard(folder, root, mod, parked=is_parked, duplicate_of=str(kept) if kept and not is_parked else "")
+        card = SModCard(
+            folder, root, mod, is_parked=is_parked, duplicate_of=str(kept) if kept and not is_parked else ""
+        )
     card.children = _nest(card)
     return card
 
@@ -204,6 +206,6 @@ def state_of(card: SModCard, text: CProfileText | None) -> tuple[str, str]:
     listed = text.state(card.mod_id)
     if listed is not None:
         return (ON if listed else OFF), LISTED
-    if text.enable_new and card.root.new_mods:
+    if text.enable_new and card.root.has_new_mods:
         return ON, NEW
     return OFF, UNLISTED

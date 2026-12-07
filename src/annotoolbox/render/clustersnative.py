@@ -55,7 +55,7 @@ class SClusterMeshOnDevice:
     def __init__(self, vertices, indices, index_count: int, slot: int, merged: SClusterMesh) -> None:
         self.m_vertices, self.m_index_buffer, self.m_slot, self.m_merged = vertices, indices, slot, merged
         self.m_indices = range(index_count)  # its length is what a draw takes
-        self.m_runs: dict[str, object] = {}  # role -> its draw (``CNativeClusters._run``)
+        self.m_runs: dict[str, CNativeRun] = {}  # role -> its draw (``CNativeClusters._run``)
 
 
 class CNativeClusters:
@@ -82,10 +82,13 @@ class CNativeClusters:
         own = {RECORD_NAME: self.m_records, "cClusterMaterialBuffer": self.m_materials, "cNoiseTex": self.m_noise,
                "cClusterDiffAlphaTex": self.m_atlas["diff_alpha"], "cClusterGlossMetalTex": self.m_atlas["gloss_metal"]}  # fmt: skip
         self.m_group, self.m_index = objects.m_tables.add([], {}, {})  # a material group of no structures
-        self.m_techniques = {"main": self._technique(*found["main"], renderstates.GBUFFER_STATE, "gbuffer", own)}
+        (main_stages, main_reflections), (shadow_stages, shadow_reflections) = found["main"], found["shadow"]
+        self.m_techniques = {
+            "main": self._technique(main_stages, main_reflections, renderstates.GBUFFER_STATE, "gbuffer", own)
+        }
         for cascade in range(gameshadow.COUNT):
-            self.m_techniques[f"shadow{cascade}"] = self._technique(*found["shadow"], renderstates.GBUFFER_STATE,
-                                                                    "shadow", own, cascade)  # fmt: skip
+            self.m_techniques[f"shadow{cascade}"] = self._technique(shadow_stages, shadow_reflections,
+                                                                    renderstates.GBUFFER_STATE, "shadow", own, cascade)  # fmt: skip
         self.m_items: dict = {}
         self._m_meshes: dict[int, SClusterMeshOnDevice] = {}  # record slot -> the region's mesh holding it
         self._m_free = list(range(MAX_REGIONS - 1, -1, -1))
@@ -164,7 +167,9 @@ class CNativeClusters:
                 self._m_written[mesh.m_slot] = record
             gbuffer.append(self._run(mesh, "main"))
         casters = []  # cascade by cascade: the backend records a cascade's draws in one go (its viewport)
-        for cascade in range(gameshadow.COUNT) if reach is not None else ():
+        if reach is None:
+            return gbuffer, casters
+        for cascade in range(gameshadow.COUNT):
             casters += [self._run(mesh, f"shadow{cascade}", gameshadow.DIVISIONS[cascade])
                         for k, (mesh, _alpha) in enumerate(drawn) if reach[k, cascade]]  # fmt: skip
         return gbuffer, casters

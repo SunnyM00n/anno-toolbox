@@ -12,11 +12,12 @@ import math
 import time
 from collections import deque
 from functools import partial
+from typing import cast
 
 import numpy as np
 from PySide6.QtCore import QEvent, QPoint, Qt, QTimer, Signal
 from PySide6.QtOpenGLWidgets import QOpenGLWidget
-from PySide6.QtWidgets import QLabel, QMenu
+from PySide6.QtWidgets import QLabel, QMenu, QWidget
 
 from ...infra import gpuinfo
 from ...infra.i18n import number, tr
@@ -92,10 +93,12 @@ class CIslandControls(CGizmoControls, COverlayDraw):
         self._m_drag = None
         self._m_hot = None
         self.m_fov_deg, self.m_speed = 45.0, 1.0  # the status bar's FOV (degrees) and Speed, kept from island to island
-        self.m_fps_label = QLabel(tr("islands.fps_n", n=0), self, objectName="hud")
-        self.m_coord_label = QLabel("", self, objectName="hud")
-        self.m_hint_label = QLabel(tr("islands.open_island_pick_one_islands"), self, objectName="hud")
+        view = cast(QWidget, self)  # the view widget this mixes into
+        self.m_fps_label = QLabel(tr("islands.fps_n", n=0), view)
+        self.m_coord_label = QLabel("", view)
+        self.m_hint_label = QLabel(tr("islands.open_island_pick_one_islands"), view)
         for label in (self.m_fps_label, self.m_coord_label, self.m_hint_label):
+            label.setObjectName("hud")
             label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         self.m_coord_label.hide()
         self._m_frame_times: deque[float] = deque(maxlen=30)
@@ -107,9 +110,13 @@ class CIslandControls(CGizmoControls, COverlayDraw):
         self._m_hover_done: QPoint | None = None
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setMouseTracking(True)
-        self._m_timer = QTimer(self, interval=IDLE_MS, timeout=self._tick)
+        self._m_timer = QTimer(view)
+        self._m_timer.setInterval(IDLE_MS)
+        self._m_timer.timeout.connect(self._tick)
         self._m_timer.start()
-        self._m_hud_timer = QTimer(self, interval=500, timeout=self._hud)
+        self._m_hud_timer = QTimer(view)
+        self._m_hud_timer.setInterval(500)
+        self._m_hud_timer.timeout.connect(self._hud)
         self._m_hud_timer.start()
 
     # loading

@@ -67,7 +67,7 @@ def test_1800s_level_of_detail_goes_by_its_lod_distances_and_drops_the_too_small
 def test_the_casters_words_are_declared_at_the_most_a_constant_buffer_holds():
     source = object.__new__(objects1800.CObjectSource)
     text = b"shared global_table StructuredBuffer<uint4> cModelGPUCulledInstanceData : register(t6);\nfloat x;"
-    with mock.patch("annotoolbox.models.shaderforward.CForwardSource._read", return_value=text):
+    with mock.patch("annotoolbox.render.shaderforward.CForwardSource._read", return_value=text):
         got = source._read("data/shaders/include/constants_model.fxh").decode()
     assert "cbuffer cb_cModelGPUCulledInstanceData { uint4 cModelGPUCulledInstanceData[4096]; };" in got
     assert "StructuredBuffer" not in got and got.endswith("float x;")
@@ -190,8 +190,8 @@ def test_the_terrains_nodes_bind_the_frames_buffers_shared_and_own_only_their_no
     program = _program()
     assert type(t._draw(program, mock.MagicMock(), None, 0)) is objects1800.CFxcDraw  # no owner's buffers: its own
     t.m_shared = (objects1800.CSharedBuffers(mock.MagicMock()), objects1800.CSharedBuffers(mock.MagicMock()))
-    colour, cast = t._draw(program, mock.MagicMock(), None, 0), t._draw(program, mock.MagicMock(), None, 1)
-    assert colour.m_shared is t.m_shared[0] and colour.m_own == ("cbTerrainNode",)
+    color, cast = t._draw(program, mock.MagicMock(), None, 0), t._draw(program, mock.MagicMock(), None, 1)
+    assert color.m_shared is t.m_shared[0] and color.m_own == ("cbTerrainNode",)
     assert cast.m_shared is t.m_shared[1] and cast.m_own == ("cbTerrainNode", "cbShadowPartition")  # its cascade
 
 
@@ -283,7 +283,7 @@ def test_a_props_instance_data_places_it_as_its_world_also_where_the_views_mirro
         assert rows[0, 3] == 1.0 and rows[3, 2] == 1.0  # shown, its shadow not fading
 
 
-def test_a_props_casters_carry_their_cascade_in_the_colour_words_low_bits():
+def test_a_props_casters_carry_their_cascade_in_the_color_words_low_bits():
     worlds = np.tile(np.identity(4, np.float32), (2, 1, 1))
     rows = objects1800.prop_caster_rows(objects1800.prop_rows(worlds), np.array([[0, 0], [1, 3], [0, 2]]))
     words = rows.view(np.uint32)[:, 3, 0]
@@ -293,7 +293,7 @@ def test_a_props_casters_carry_their_cascade_in_the_colour_words_low_bits():
 def test_the_props_casters_are_declared_at_the_most_a_constant_buffer_holds():
     source = object.__new__(objects1800.CObjectSource)
     text = b"shared global_table StructuredBuffer<ProGPUCulledInstData> cPropGPUCulledInstanceData : register(t27);\n"
-    with mock.patch("annotoolbox.models.shaderforward.CForwardSource._read", return_value=text):
+    with mock.patch("annotoolbox.render.shaderforward.CForwardSource._read", return_value=text):
         got = source._read("data/shaders/include/constants_prop.fxh").decode()
     assert "ProGPUCulledInstData cPropGPUCulledInstanceData[1024]; };" in got and "StructuredBuffer" not in got
 
@@ -378,20 +378,20 @@ def test_the_frames_rows_go_into_one_buffer_a_name_each_draw_at_its_aligned_offs
 
 def test_a_prop_runs_rows_and_fade_go_into_its_slot_and_its_casters_rows_into_theirs():
     rows = _rows()
-    colour = SimpleNamespace(m_program=SimpleNamespace(m_cbuffers={"cbProp": CB_PROP}), m_instances=0)
+    color = SimpleNamespace(m_program=SimpleNamespace(m_cbuffers={"cbProp": CB_PROP}), m_instances=0)
     caster = SimpleNamespace(m_program=SimpleNamespace(m_cbuffers={"cbProp": CB_PROP, objects1800.PROP_CASTERS:
                                                                CB_PROP_CASTERS}), m_instances=0)  # fmt: skip
     worlds = np.tile(np.identity(4, np.float32), (3, 1, 1))
     worlds[:, :3, 3] = [[1, 2, 3], [4, 5, 6], [7, 8, 9]]
     part = SimpleNamespace(m_is_transparent=False)
-    run = objects1800.CPropRun(colour, caster, part, worlds, (worlds[:, :3, 3], np.ones(3)))
+    run = objects1800.CPropRun(color, caster, part, worlds, (worlds[:, :3, 3], np.ones(3)))
     run.m_shadow.m_pairs = np.array([[0, 0], [2, 0], [1, 1]])
-    prez = SimpleNamespace(m_program=colour.m_program, m_instances=0)
+    prez = SimpleNamespace(m_program=color.m_program, m_instances=0)
     run.with_prepass(prez)
     objects1800.place_runs(rows, [run], 1)
     batch = mock.MagicMock()
     rows.upload(batch)
-    assert colour.m_slot == prez.m_slot == ("cbProp", 0) and colour.m_fixed == {} and colour.m_own_rows == {}
+    assert color.m_slot == prez.m_slot == ("cbProp", 0) and color.m_fixed == {} and color.m_own_rows == {}
     data = np.frombuffer(_placed(rows, batch, "cbProp"), np.uint8)
     assert data[: 3 * 64].tobytes() == objects1800.prop_rows(worlds).tobytes()  # words in it: compared as bytes
     assert data[32768:32772].view(np.float32)[0] == 1.0  # shown, not fading
@@ -400,16 +400,16 @@ def test_a_prop_runs_rows_and_fade_go_into_its_slot_and_its_casters_rows_into_th
     assert np.allclose(cast[:2, 0, :3], [[1, 2, 3], [7, 8, 9]]) and not cast[2:].any()  # the pairs of cascade 0
 
 
-def test_each_prop_takes_the_islands_stored_colour_as_its_colour_word():
+def test_each_prop_takes_the_islands_stored_color_as_its_color_word():
     words = objects1800.prop_words(np.array([[1.0, 1.0, 1.0, 1.0], [0.75, 0.5, 0.0, 1.0], [3.0, 1.0, 1.0, 0.5]]))
     assert words.tolist() == [objects1800.PROP_WHITE, 0xFF604000, 0x80FF8080]  # white is the shader's 1, clamped
     rows = _rows()
-    colour = SimpleNamespace(m_program=SimpleNamespace(m_cbuffers={"cbProp": CB_PROP}), m_instances=0)
+    color = SimpleNamespace(m_program=SimpleNamespace(m_cbuffers={"cbProp": CB_PROP}), m_instances=0)
     worlds = np.tile(np.identity(4, np.float32), (2, 1, 1))
     run = objects1800.CPropRun(
-        colour, None, SimpleNamespace(m_is_transparent=False), worlds, (worlds[:, :3, 3], np.ones(2))
+        color, None, SimpleNamespace(m_is_transparent=False), worlds, (worlds[:, :3, 3], np.ones(2))
     )
-    run.m_colours = words[1:]
+    run.m_colors = words[1:]
     objects1800.place_runs(rows, [run], 1)
     batch = mock.MagicMock()
     rows.upload(batch)
@@ -420,16 +420,16 @@ def test_each_prop_takes_the_islands_stored_colour_as_its_colour_word():
 def test_a_model_runs_draws_share_one_matrix_slot_its_words_are_fixed_and_its_casters_words_its_own():
     rows = _rows()
     names = {"cbModel": CB_MODEL, objects1800.frameforward.MATRIX_BUFFER: CB_MATRICES}
-    colour, prez = (SimpleNamespace(m_program=SimpleNamespace(m_cbuffers=dict(names)), m_instances=0) for _ in range(2))
+    color, prez = (SimpleNamespace(m_program=SimpleNamespace(m_cbuffers=dict(names)), m_instances=0) for _ in range(2))
     caster = SimpleNamespace(m_program=SimpleNamespace(m_cbuffers={**names, objects1800.CASTERS: CB_CASTERS}),
                              m_instances=0)  # fmt: skip
     worlds = np.tile(np.identity(4, np.float32), (2, 1, 1))
-    run = objects1800.CRun(colour, caster, SimpleNamespace(m_is_transparent=False), worlds, (np.zeros((2, 3)), np.ones(2)),
+    run = objects1800.CRun(color, caster, SimpleNamespace(m_is_transparent=False), worlds, (np.zeros((2, 3)), np.ones(2)),
                           bones=3)  # fmt: skip
     run.with_prepass(prez)
     objects1800.place_runs(rows, [run], 2)  # no cull: each instance into both cascades
-    assert colour.m_slot == prez.m_slot == caster.m_slot == (objects1800.frameforward.MATRIX_BUFFER, 0)
-    assert colour.m_fixed["cbModel"][0] == ("words", 3) and caster.m_fixed["cbModel"][0] == ("words", 3)
+    assert color.m_slot == prez.m_slot == caster.m_slot == (objects1800.frameforward.MATRIX_BUFFER, 0)
+    assert color.m_fixed["cbModel"][0] == ("words", 3) and caster.m_fixed["cbModel"][0] == ("words", 3)
     got = np.frombuffer(caster.m_own_rows[objects1800.CASTERS], np.uint32).reshape(-1, 4)
     assert (got[:, 0] >> 30).tolist() == [0, 0, 1, 1] and got[:, 3].tolist() == [0, 3, 0, 3]
     run.m_shadow.m_instances = 2  # the frame's cUsedShadowPartitions
@@ -503,7 +503,7 @@ def test_a_tree_prop_compiles_by_1800s_plant_shader_with_its_caster():
     part = a7m_reader.prop_parts(files.read(prp).decode("utf-8", "replace"))["parts"][0]
     got = d.compile_part(objects1800.CObjectSource(files, compiler), files, part)
     assert got.is_prop and got.shadow is not None and "cPropDiffuseTex" in got.maps
-    names = {cb.name for cb in got.colour[0].reflection.cbuffers}
+    names = {cb.name for cb in got.color[0].reflection.cbuffers}
     assert "cbProp" in names
     casters = next(cb for cb in got.shadow[0].reflection.cbuffers if cb.name == objects1800.PROP_CASTERS)
     assert [(v.name, v.elements) for v in casters.variables] == [("cPropGPUCulledInstanceData", 1024)]

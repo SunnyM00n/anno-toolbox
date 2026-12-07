@@ -120,7 +120,8 @@ class CChildMirror:
         if key == self.m_key:
             return False
         self.m_key = key
-        self.m_places = [scale_rect(child.geometry().getRect(), ratio) for child in children]
+        rects = [child.geometry() for child in children]
+        self.m_places = [scale_rect((rect.x(), rect.y(), rect.width(), rect.height()), ratio) for rect in rects]
         (width_px, height_px), tops = stack([(place[2], place[3]) for place in self.m_places])
         self.m_sources = [(0, top, place[2], place[3]) for top, place in zip(tops, self.m_places, strict=True)]
         image = QImage(width_px, height_px, QImage.Format.Format_ARGB32_Premultiplied)
@@ -143,15 +144,16 @@ class CChildMirror:
             image.fill(Qt.GlobalColor.transparent)
         size_px = (image.width(), image.height())
         data = bytes(image.constBits())[: size_px[0] * size_px[1] * 4]
-        if self.m_texture is not None and self.m_texture.size != size_px:
-            self.m_texture.release()
-            self.m_texture = None
-        if self.m_texture is None:
-            self.m_texture = ctx.texture(size_px, 4, data)
+        texture = self.m_texture
+        if texture is not None and texture.size != size_px:
+            texture.release()
+            texture = None
+        if texture is None:
+            texture = ctx.texture(size_px, 4, data)
         elif self.m_uploaded != self.m_key:
-            self.m_texture.write(data)
-        self.m_uploaded = self.m_key
-        return self.m_texture
+            texture.write(data)
+        self.m_texture, self.m_uploaded = texture, self.m_key
+        return texture
 
     def release(self) -> None:
         if self.m_texture is not None:
@@ -269,8 +271,8 @@ class CRhiWindowView(QWidget):
         self.m_backend = backend
         self.m_ctx: CRhiContext | None = None
         self.m_failed = ""
-        self._m_rhi = None
-        self._m_swap_chain = None
+        self._m_rhi: QRhi | None = None
+        self._m_swap_chain: QRhiSwapChain | None = None
         self._m_render_pass = None
         self._m_texture = None  # the frame's colour (a QRhiTexture) at the swap chain's size
         self._m_frame: CTexture | None = None  # the same for the present pass
@@ -358,10 +360,29 @@ class CRhiWindowView(QWidget):
             self.ready(self.m_ctx)
         return self.m_ctx
 
+    def _device_rhi(self) -> QRhi:
+        """The device's QRhi; ``RuntimeError`` before ``_make_device`` made it."""
+        if self._m_rhi is None:
+            raise RuntimeError("the view's device is not made")
+        return self._m_rhi
+
+    def _context(self) -> CRhiContext:
+        """The device's context; ``RuntimeError`` before ``_make_device`` made it."""
+        if self.m_ctx is None:
+            raise RuntimeError("the view's device is not made")
+        return self.m_ctx
+
+    def _swap_chain(self) -> QRhiSwapChain:
+        """The window's swap chain; ``RuntimeError`` before ``_fit_swap_chain`` made it."""
+        if self._m_swap_chain is None:
+            raise RuntimeError("the view's swap chain is not made")
+        return self._m_swap_chain
+
     def _fit_swap_chain(self) -> bool:
         """The swap chain made on the window's first frame and resized to the window's pixels; False: no frame now."""
-        if self._m_swap_chain is None:
-            chain = self._m_rhi.newSwapChain()
+        chain = self._m_swap_chain
+        if chain is None:
+            chain = self._device_rhi().newSwapChain()
             chain.setWindow(self.m_surface)
             if self._m_is_vsync_off:
                 chain.setFlags(QRhiSwapChain.Flag.NoVSync)
@@ -369,10 +390,10 @@ class CRhiWindowView(QWidget):
                 self._m_render_pass = chain.newCompatibleRenderPassDescriptor()
             chain.setRenderPassDescriptor(self._m_render_pass)
             self._m_swap_chain = chain
-        size = self._m_swap_chain.surfacePixelSize()
+        size = chain.surfacePixelSize()
         if size.isEmpty():
             return False
-        if size != self._m_swap_chain.currentPixelSize() and not self._m_swap_chain.createOrResize():
+        if size != chain.currentPixelSize() and not chain.createOrResize():
             raise RuntimeError("the view's swap chain was not made")
         return True
 
@@ -381,7 +402,7 @@ class CRhiWindowView(QWidget):
         the next frame makes one for the new window. The render pass stays: the present pass's pipeline is made for
         it."""
         if self._m_swap_chain is not None:
-            self._m_rhi.finish()
+            self._device_rhi().finish()
             self._m_swap_chain.destroy()
             self._m_swap_chain = self._m_display = None
 
@@ -391,7 +412,7 @@ class CRhiWindowView(QWidget):
         ctx, self.m_ctx = self.m_ctx, None
         if ctx is None:
             return
-        self._m_rhi.finish()  # no frame in flight from here on
+        self._device_rhi().finish()  # no frame in flight from here on
         try:
             self.released(ctx)
         except Exception as exc:  # pattern: ok (a boundary: the quit signal or a frame; kept in ``failed``)
@@ -435,9 +456,9 @@ class CRhiWindowView(QWidget):
         except RuntimeError as exc:
             self.m_failed = self.m_failed or str(exc)
             return None
-        chain = self._m_swap_chain
+        rhi, chain = self._device_rhi(), self._swap_chain()
         wait_start = time.perf_counter()
-        result = self._m_rhi.beginFrame(chain)
+        result = rhi.beginFrame(chain)
         self.m_pacing.note_wait((time.perf_counter() - wait_start) * 1000.0)
         if result == QRhi.FrameOpResult.FrameOpSwapChainOutOfDate:
             chain.createOrResize()
@@ -451,7 +472,7 @@ class CRhiWindowView(QWidget):
         try:
             read = self._record(chain.currentFrameCommandBuffer(), grab_size)
         finally:
-            ended = self._m_rhi.endFrame(chain)
+            ended = rhi.endFrame(chain)
         if ended == QRhi.FrameOpResult.FrameOpDeviceLost:
             self._lose_device()
             return None
@@ -465,11 +486,11 @@ class CRhiWindowView(QWidget):
 
     def _record(self, command_buffer, grab_size: tuple[int, int] | None):
         """The view's frame, a grab's read-back and the present pass recorded and run; errors kept in ``failed``."""
-        ctx, window_size = self.m_ctx, self._m_swap_chain.currentPixelSize().toTuple()
+        ctx, window_size = self._context(), self._swap_chain().currentPixelSize().toTuple()
         try:
-            texture = self._fit_colour(window_size)
+            texture = self._fit_color(window_size)
             if grab_size not in (None, window_size):
-                self._m_grab = texture = self._make_colour(self._m_grab, grab_size)
+                self._m_grab = texture = self._make_color(self._m_grab, grab_size)
         except RuntimeError as exc:  # a texture the device refused: an empty frame, the reason kept
             self.m_failed = self.m_failed or str(exc)
             return None
@@ -489,24 +510,25 @@ class CRhiWindowView(QWidget):
                     traceback.print_exc()
         return read[0] if read else None
 
-    def _fit_colour(self, size_px: tuple[int, int]):
+    def _fit_color(self, size_px: tuple[int, int]):
         """The window's frame texture at ``size_px``, and its wrapper for the present pass."""
-        made = self._make_colour(self._m_texture, size_px)
+        made = self._make_color(self._m_texture, size_px)
         if made is not self._m_texture:
+            ctx = self._context()
             if self._m_frame is not None:
-                self.m_ctx.forget(self._m_frame.m_serial)
+                ctx.forget(self._m_frame.m_serial)
             self._m_texture = made
-            self._m_frame = CTexture(self.m_ctx, size_px, 4, native=made, m_serial=rhipass.CRecorder.next_serial())
+            self._m_frame = CTexture(ctx, size_px, 4, native=made, m_serial=rhipass.CRecorder.next_serial())
         return made
 
-    def _make_colour(self, texture, size_px: tuple[int, int]):
+    def _make_color(self, texture, size_px: tuple[int, int]):
         """``texture`` while it has ``size_px``, else a new colour texture of that size (the old one let go late)."""
         if texture is not None and texture.pixelSize().toTuple() == size_px:
             return texture
         if texture is not None:
-            self.m_ctx.later(texture)
+            self._context().later(texture)
         flags = QRhiTexture.Flag.RenderTarget | QRhiTexture.Flag.UsedAsTransferSource
-        made = self._m_rhi.newTexture(QRhiTexture.Format.RGBA8, QSize(*size_px), 1, flags)
+        made = self._device_rhi().newTexture(QRhiTexture.Format.RGBA8, QSize(*size_px), 1, flags)
         if not made.create():
             raise RuntimeError(f"the view's frame {size_px} was not made")
         return made
@@ -514,7 +536,7 @@ class CRhiWindowView(QWidget):
     def _present(self) -> None:
         """The window's frame texture (the last picture again after a grab of another size) and the child widgets into
         the swap chain's back buffer."""
-        ctx = self.m_ctx
+        ctx = self._context()
         if self._m_present is None:
             self._m_present = CComposite(ctx, PRESENT_FS)
         mirror = self.m_mirror
@@ -522,13 +544,14 @@ class CRhiWindowView(QWidget):
         uniforms = {"places": pack_rects(mirror.m_places, MIRRORED), "sources": pack_rects(mirror.m_sources, MIRRORED),
                     "childCount": len(mirror.m_places)}  # fmt: skip
         textures = {"frame": self._m_frame, "children": mirror.texture(ctx)}
-        self._m_present.draw(self._fit_display(), textures, uniforms, depth_test=False)
+        self._m_present.draw(self._fit_display(), textures, uniforms, is_depth_test=False)
 
     def _fit_display(self) -> CFramebuffer:
         """The swap chain's back buffer as the present pass's framebuffer (its render target this frame)."""
-        chain, size_px = self._m_swap_chain, self._m_swap_chain.currentPixelSize().toTuple()
+        chain = self._swap_chain()
+        size_px = chain.currentPixelSize().toTuple()
         if self._m_display is None or self._m_display.size != size_px:
-            self._m_display = CFramebuffer(self.m_ctx, [_CSwapChainTarget(size_px)], None, m_display=True)
+            self._m_display = CFramebuffer(self._context(), [_CSwapChainTarget(size_px)], None, m_display=True)
         # ``rhipass``'s signature: (colour formats, depth, samples, resolve); the swap chain's format named apart
         signature = ((("swap chain", int(chain.format().value)),), False, 1, False)
         target = (chain.currentFrameRenderTarget(), self._m_render_pass, signature)
@@ -549,7 +572,8 @@ class CRhiWindowView(QWidget):
         result = self._swap_frame(size_px)
         if result is None:
             return None
-        self._m_rhi.finish()  # the frame's GPU work done: its read-backs are filled
+        rhi = self._device_rhi()
+        rhi.finish()  # the frame's GPU work done: its read-backs are filled
         size, data = result.pixelSize, bytes(result.data)  # the image below reads ``data`` until it is copied
         image = QImage(data, size.width(), size.height(), QImage.Format.Format_RGBA8888_Premultiplied)
-        return image.mirrored() if self._m_rhi.isYUpInFramebuffer() else image.copy()
+        return image.mirrored() if rhi.isYUpInFramebuffer() else image.copy()

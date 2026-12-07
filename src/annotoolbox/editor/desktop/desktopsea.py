@@ -112,7 +112,7 @@ class CFiles:
 
     def level0(self, path: str) -> np.ndarray:
         """A DDS file's first level as RGBA bytes [z, x] (in the background)."""
-        from ...models import ddsdecode
+        from ...models.textures import ddsdecode
 
         return np.ascontiguousarray(ddsdecode.CDdsFile(self.read(path)).level(0))
 
@@ -136,7 +136,7 @@ class CIslandSea:
         self.m_heights_map = None  # the heights' map: (the heights' version, its texture, its texels a side)
         self._m_asked = None  # its job in the background
 
-    def _heights_map(self, heights: np.ndarray, build, point: bool = False):
+    def _heights_map(self, heights: np.ndarray, build, is_point: bool = False):
         """The map ``build(heights, step)`` makes from the heights shown (RGBA bytes [z, x]), made again in the
         background when they change; the last one meanwhile (None before the first). A failed build is raised (the
         sea then says it once and the view draws its own)."""
@@ -156,7 +156,7 @@ class CIslandSea:
                 if self.m_heights_map is not None:
                     self.m_heights_map[1].release()
                 texture = self.m_renderer.m_ctx.texture((got.shape[1], got.shape[0]), 4, got.tobytes())
-                if point:
+                if is_point:
                     texture.m_filter = (0x2600, 0x2600)  # GL_NEAREST
                 texture.repeat_x = texture.repeat_y = False
                 self.m_heights_map = (version, texture, got.shape[1])
@@ -234,14 +234,14 @@ class CIslandSea:
         (``_reflection``); (the targets, the reflection map)."""
         own = self._targets(targets)
         reflection = self._reflection(frame, options, targets)
-        self._pass("clear", CLEAR_FS).draw(own["clear_fbo"], {}, {}, depth_test=False)
+        self._pass("clear", CLEAR_FS).draw(own["clear_fbo"], {}, {}, is_depth_test=False)
         return own, reflection
 
-    def _end(self, targets: dict, fragment: str, drew: bool = True) -> None:
+    def _end(self, targets: dict, fragment: str, did_draw: bool = True) -> None:
         """The sea's layer into the view's frame where it drew (``fragment``: the layer's light back into the view's),
         and the depth test on again for the view's passes after it (a composite leaves it off)."""
-        if drew:
-            self._pass("sea", fragment).draw(targets["msaa"], {"gSea": self.m_targets["sea"]}, {}, depth_test=False)
+        if did_draw:
+            self._pass("sea", fragment).draw(targets["msaa"], {"gSea": self.m_targets["sea"]}, {}, is_depth_test=False)
         self.m_renderer.m_ctx.enable(self.m_renderer.m_ctx.DEPTH_TEST)
 
     def _camera(self, camera, size_px: tuple[int, int]) -> gs.SCamera:
@@ -256,7 +256,7 @@ class CIslandSea:
         shift = np.array([island_size, 0.0, 0.0])
         near, far = frame_planes(camera)
         return gs.direct_camera(size_px, (eye - shift) * scale, (target - shift) * scale, camera.m_fov_rad, near * scale, far * scale,
-                                use_game_axes=True)  # fmt: skip
+                                should_use_game_axes=True)  # fmt: skip
 
     def _flipped(self, camera: gs.SCamera) -> gs.SCamera:
         return (
@@ -289,7 +289,7 @@ class CIslandSea:
             if self.m_empty_mirror is not own:
                 own["fbo"].use()
                 own["fbo"].clear(0.0, 0.0, 0.0, 0.0, depth=1.0)
-                self._pass("gamma", GAMMA_FS).draw(own["gamma_fbo"], {"gLit": own["color"]}, {}, depth_test=False)
+                self._pass("gamma", GAMMA_FS).draw(own["gamma_fbo"], {"gLit": own["color"]}, {}, is_depth_test=False)
                 targets["msaa"].use()
                 ctx.viewport = (0, 0, *targets["size"])
                 self.m_empty_mirror = own
@@ -315,7 +315,7 @@ class CIslandSea:
             stats,
             {},
         )  # the frame's own figures, and its light set again by the next part
-        self._pass("gamma", GAMMA_FS).draw(own["gamma_fbo"], {"gLit": own["color"]}, {}, depth_test=False)
+        self._pass("gamma", GAMMA_FS).draw(own["gamma_fbo"], {"gLit": own["color"]}, {}, is_depth_test=False)
         targets["msaa"].use()
         ctx.viewport = (0, 0, *targets["size"])
         return own["gamma"].native

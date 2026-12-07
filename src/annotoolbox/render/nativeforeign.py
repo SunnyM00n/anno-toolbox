@@ -207,7 +207,7 @@ class CRecording:
     def __init__(self, device, command_buffer, bridge) -> None:
         """``command_buffer``: QRhi's, or the ``ID3D12GraphicsCommandList*`` it records into (an int)."""
         self.m_device, self.m_bridge = device, bridge
-        self.m_module = nativegpu.load()
+        self.m_module = nativegpu.require()
         self.m_list = command_buffer if isinstance(command_buffer, int) else nativegpu.command_list(command_buffer)
         self.m_home: dict[int, int] = {}  # resource -> the state it goes back to
         self.m_now: dict[int, int] = {}

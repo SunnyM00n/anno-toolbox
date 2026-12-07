@@ -61,7 +61,7 @@ def active_overlay(view) -> list:
         1, len(getattr(cells, "m_kind_ids", ())) + 1
     ):  # the island's other areas, each in a colour of its own
         out.append(
-            ("lines", outline(view.m_session, cells.m_kind_cells == k, cells.m_cell_tiles, (*_zone_colour(k), 1.0)))
+            ("lines", outline(view.m_session, cells.m_kind_cells == k, cells.m_cell_tiles, (*_zone_color(k), 1.0)))
         )
     changed = cells.m_cells != cells.m_base
     if getattr(cells, "m_kind_base", None) is not None:
@@ -83,9 +83,9 @@ def _cell_points(session, mask: np.ndarray, per: int, rgb, alpha) -> list[tuple]
         keep = np.linspace(0, len(zs) - 1, POINTS).astype(int)
         zs, xs = zs[keep], xs[keep]
     px, pz = (xs + 0.5) * per, (zs + 0.5) * per
-    colour = rgb[zs, xs] if np.ndim(rgb) == 3 else np.tile(rgb, (len(zs), 1))
+    color = rgb[zs, xs] if np.ndim(rgb) == 3 else np.tile(rgb, (len(zs), 1))
     alphas = alpha[zs, xs] if np.ndim(alpha) else np.full(len(zs), alpha)
-    rows = np.column_stack([session.m_size_tiles - px, session.heights_at(px, pz) + 0.25, pz, colour, alphas])
+    rows = np.column_stack([session.m_size_tiles - px, session.heights_at(px, pz) + 0.25, pz, color, alphas])
     return list(map(tuple, rows))
 
 
@@ -115,14 +115,14 @@ def tint_overlay(view) -> list:
     session = view.m_session
     rows = []
     for stroke in session.m_edits.get("tint", []):
-        colour = np.clip(np.asarray(stroke["color"], float) * 0.5, 0, 1)
+        color = np.clip(np.asarray(stroke["color"], float) * 0.5, 0, 1)
         rows += [
-            (session.m_size_tiles - x, session.height_at(x, z) + 0.25, z, *colour, 1.0) for x, z in stroke["points"]
+            (session.m_size_tiles - x, session.height_at(x, z) + 0.25, z, *color, 1.0) for x, z in stroke["points"]
         ]
     return _point_overlay(rows[:POINTS])
 
 
-def _zone_colour(zone: int) -> tuple[float, float, float]:
+def _zone_color(zone: int) -> tuple[float, float, float]:
     """A zone's colour: the golden-ratio walk round the hue circle keeps neighbouring numbers apart."""
     red, green, blue = colorsys.hsv_to_rgb((zone * 0.618034) % 1.0, 0.65, 1.0)
     return red, green, blue
@@ -134,12 +134,12 @@ def environment_overlay(view) -> list:
     environment = view.m_session.m_environment
     if environment.m_cells is None:
         return []
-    colours = np.zeros((*environment.m_cells.shape, 3))
+    colors = np.zeros((*environment.m_cells.shape, 3))
     for zone in np.unique(environment.m_cells):
-        colours[environment.m_cells == zone] = _zone_colour(int(zone))
+        colors[environment.m_cells == zone] = _zone_color(int(zone))
     out = _point_overlay(
         _cell_points(
-            view.m_session, np.ones(environment.m_cells.shape, bool), environment.m_tiles_per_cell, colours, 0.8
+            view.m_session, np.ones(environment.m_cells.shape, bool), environment.m_tiles_per_cell, colors, 0.8
         )
     )
     changed = environment.changed()

@@ -32,8 +32,8 @@ class CObjectBrush:
         radius_tiles: float,
         strength: float = 0.5,
         spacing_tiles: float = SPACING,
-        random_turn: bool = True,
-        random_scale: bool = True,
+        should_random_turn: bool = True,
+        should_random_scale: bool = True,
         seed: int | None = None,
     ) -> None:
         self.m_session, self.m_pick = session, pick
@@ -42,7 +42,7 @@ class CObjectBrush:
             float(strength),
             max(0.25, float(spacing_tiles)),
         )
-        self.m_random_turn, self.m_random_scale = random_turn, random_scale
+        self.m_random_turn, self.m_random_scale = should_random_turn, should_random_scale
         self.m_rnd = random.Random(seed)
         self.m_placed: list = []
         self.m_points: list[tuple[float, float]] = []  # where this stroke put something, for the spacing

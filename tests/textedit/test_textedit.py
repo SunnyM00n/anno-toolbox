@@ -158,7 +158,7 @@ def test_the_rows_are_filtered_by_status_file_group_words_and_problems(game117, 
     assert doc.rows(SFilter(group="Menu")) == ["-10"] and doc.rows(SFilter(query="holz wood")) == ["-13"]
     assert doc.rows(SFilter(query="menu save")) == ["-10"]  # the editor name
     doc.edit("-10", "Speichern")  # the placeholder and the tags are gone
-    assert doc.rows(SFilter(only_problems=True)) == ["-10"]
+    assert doc.rows(SFilter(is_problems_only=True)) == ["-10"]
     assert [p.kind for p in doc.problems("-10") if p.severity == checks.ERROR] == ["placeholder", "markup", "markup"]
     old = text_doc(game2070, "anno2070")
     assert old.files_listed() == ["data/loca/eng/txt/addon/more.txt", "data/loca/eng/txt/interface.txt"]
@@ -170,11 +170,11 @@ def test_applying_a_text_that_is_already_there_is_no_edit_to_undo_or_to_save(tmp
     doc = text_doc(_write(tmp_path, {"data/base/config/gui/texts_english.xml": XML_117,
                                  "data/base/config/gui/texts_german.xml": GERMAN_117}))  # fmt: skip
     doc.edit("-13", "Holz")
-    assert not doc.m_undo_stack and not doc.m_dirty
+    assert not doc.m_undo_stack and not doc.m_is_dirty
     doc.edit("-13", "Holzstamm")
-    doc.m_dirty = False
+    doc.m_is_dirty = False
     doc.edit("-13", "Holzstamm")
-    assert len(doc.m_undo_stack) == 1 and not doc.m_dirty
+    assert len(doc.m_undo_stack) == 1 and not doc.m_is_dirty
 
 
 def test_a_translation_typed_again_after_the_source_was_edited_confirms_it_instead_of_staying_outdated(tmp_path):
@@ -245,7 +245,7 @@ def test_placeholders_markup_and_breaks_must_survive_a_translation():
         checks.check("a\nb", "a b")[0].kind == "breaks"
         and checks.check("a<br/>b", "a<br/>b<br/>c")[0].severity == "warning"
     )
-    assert checks.check("a", "a\nb", one_line=True)[0].kind == "break"
+    assert checks.check("a", "a\nb", is_one_line=True)[0].kind == "break"
     assert checks.check("Short", "A very much longer text than the source")[0].kind == "length"
     assert checks.check("Text", "")[0].kind == "length" and checks.check("", "") == []
     assert checks.check("a </>", "b </>") == [] and checks.unbalanced("<b>x") == ["<b>"]
@@ -291,7 +291,7 @@ def test_an_import_applies_rows_as_one_undo_step_and_an_old_source_makes_them_ou
     assert (result.applied, result.unchanged, result.empty, result.unknown) == (2, 1, 1, ["-555"])
     assert doc.status("-13") == CHANGED and doc.status("-11") == OUTDATED
     assert doc.undo() == "import 2 texts" and doc.m_edits.count() == 0
-    added = exchange.apply(doc, [exchange.SRow("-555", "Ghost", "Geist")], add_new=True)
+    added = exchange.apply(doc, [exchange.SRow("-555", "Ghost", "Geist")], should_add_new=True)
     assert added.added == 1 and doc.status("-555") == NEW and doc.text("english", "-555") == "Ghost"
     assert "unknown IDs" in added.line()
     assert exchange.format_of("x.XLF") == "xliff" and pytest.raises(ValueError, exchange.format_of, "x.txt")
@@ -377,7 +377,7 @@ def test_an_imported_review_request_marks_the_text_outdated_and_a_text_twice_cou
 def test_a_new_text_added_by_an_import_without_a_source_column_has_no_empty_source_edit(tmp_path):
     doc = text_doc(_write(tmp_path, {"data/base/config/gui/texts_english.xml": XML_117,
                                  "data/base/config/gui/texts_german.xml": GERMAN_117}))  # fmt: skip
-    result = exchange.apply(doc, [exchange.SRow("-900", "", "Neu")], add_new=True)
+    result = exchange.apply(doc, [exchange.SRow("-900", "", "Neu")], should_add_new=True)
     assert result.added == 1 and doc.m_edits.get("english", "-900") is None and doc.target_text("-900") == "Neu"
 
 

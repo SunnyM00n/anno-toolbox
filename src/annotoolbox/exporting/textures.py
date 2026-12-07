@@ -1,6 +1,6 @@
 """Textures (DDS) exported as pictures: PNG (8 or 16 bit), OpenEXR or Radiance HDR, per mip level, face and slice.
 
-``export(job)`` is the entry. The decoding is ``models.ddsdecode`` (BC1 to BC7, BC6H, the uncompressed and float
+``export(job)`` is the entry. The decoding is ``models.textures.ddsdecode`` (BC1 to BC7, BC6H, the uncompressed and float
 layouts, cubes and arrays; numpy needed). A float texture's 8-bit PNG is the values at the options' exposure in sRGB;
 its 16-bit PNG the linear values clipped to 0..1; an 8-bit texture's float forms are its bytes over 255. A volume
 texture is exported as stored only. Naming: docs/exporting.md.
@@ -16,18 +16,18 @@ CUBE = 0x200  # the cube-map bit of a DDS header's caps2 word
 HALF_KINDS = ("BC6H", "RGBA16F", "RG16F", "R16F")  # layouts whose values are half floats: the EXR keeps half
 
 
-def _levels(job: SJob, texture_info, cube: bool) -> list[tuple[int, int, str]]:
+def _levels(job: SJob, texture_info, is_cube: bool) -> list[tuple[int, int, str]]:
     """(mip, face, name tag) of every level the options ask for."""
-    mips = range(texture_info.mips) if job.options.all_mips else range(1)
-    every = job.options.all_faces if cube else job.options.all_slices
+    mips = range(texture_info.mips) if job.options.is_all_mips else range(1)
+    every = job.options.is_all_faces if is_cube else job.options.is_all_slices
     faces = range(texture_info.faces) if every else range(1)
-    kind = "face" if cube else "slice"
+    kind = "face" if is_cube else "slice"
     return [
         (
             mip,
             face,
             (f"_{kind}{face}" if texture_info.faces > 1 and every else "")
-            + (f"_mip{mip}" if job.options.all_mips else ""),
+            + (f"_mip{mip}" if job.options.is_all_mips else ""),
         )
         for face in faces
         for mip in mips
@@ -71,7 +71,7 @@ def _level_files(job: SJob, levels: SLevels, mip: int, face: int, tag: str, made
     import numpy as np
 
     from ..formats import imagewrite
-    from ..models.mipchain import exposed_srgb8
+    from ..models.textures.mipchain import exposed_srgb8
 
     dds, want, float_forms = levels.dds, levels.want, levels.float_forms
     hdr, half = dds.m_hdr, dds.m_kind in HALF_KINDS
@@ -104,7 +104,7 @@ def export(job: SJob) -> SMade:
     try:
         import numpy  # noqa: F401  # the decoders need it
 
-        from ..models.ddsdecode import CDdsFile, CUnsupportedDds
+        from ..models.textures.ddsdecode import CDdsFile, CUnsupportedDds
     except ImportError:
         return SMade(notes=["textures need numpy (pip install numpy); the file is exported as stored"], status="failed")
     try:
@@ -132,7 +132,7 @@ def export(job: SJob) -> SMade:
             made.status = "failed"
     if float_forms and not hdr:
         made.notes.append("float forms of an 8-bit texture: its bytes over 255")
-    if texture_info.faces > 1 and not (job.options.all_faces if cube else job.options.all_slices):
+    if texture_info.faces > 1 and not (job.options.is_all_faces if cube else job.options.is_all_slices):
         made.notes.append(f"only the first of {texture_info.faces} {'faces' if cube else 'slices'} (options)")
     made.notes = list(dict.fromkeys(made.notes))
     return made

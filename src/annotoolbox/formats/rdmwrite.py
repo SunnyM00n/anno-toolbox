@@ -124,9 +124,11 @@ def _header1(writer: _CWriter, size_bytes: int, lists: set[str]) -> None:
     writer.struct_block("header1", [*ptrs, bytes(size_bytes - 24)])
 
 
-def _lists(meshes: bool, materials: bool, skeletons: bool, animations: bool, extra: bool) -> set[str]:
-    flags = {"meta": meshes, "blob_to_mat": materials, "skeletons": skeletons, "animations": animations}
-    return {name for name, on in {**flags, "extra_streams": extra}.items() if on}
+def _lists(
+    has_meshes: bool, has_materials: bool, has_skeletons: bool, has_animations: bool, is_extra: bool
+) -> set[str]:
+    flags = {"meta": has_meshes, "blob_to_mat": has_materials, "skeletons": has_skeletons, "animations": has_animations}
+    return {name for name, on in {**flags, "extra_streams": is_extra}.items() if on}
 
 
 def _export_info(writer: _CWriter, source: str, exporter: str, placeholder: str) -> None:
@@ -265,22 +267,22 @@ def write_rdm(
     animations=(),
     extra_streams=(),
     placeholder: str = "x",
-    complete: bool = True,
+    is_complete: bool = True,
 ) -> bytes:
     """One file holding ``mesh`` and the meshes in ``more``, with the ``skeletons`` the meshes name by index and
     any ``animations``; the materials and export strings are the first mesh's, and every submesh's material
     indexes that list. An empty name or export string is written as ``placeholder``; "" leaves it absent, which
-    reads back as the empty string. ``complete`` wants a submesh in every mesh and a material (a game's file may
+    reads back as the empty string. ``is_complete`` wants a submesh in every mesh and a material (a game's file may
     lack them; ``write_file`` writes such a one as it is)."""
     meshes = (mesh, *more)
     for mesh_data in meshes:
         if mesh_data.vertex_count * mesh_data.stride != len(mesh_data.vertices) or not mesh_data.vertices:
             raise ValueError("vertex buffer is not a whole number of vertices")
-        if not mesh_data.indices or (complete and not mesh_data.submeshes):
+        if not mesh_data.indices or (is_complete and not mesh_data.submeshes):
             raise ValueError("mesh needs indices and a submesh")
         if mesh_data.skeleton is not None and mesh_data.skeleton >= len(skeletons):
             raise ValueError(f"mesh {mesh_data.name!r} names skeleton {mesh_data.skeleton} of {len(skeletons)}")
-    if complete and not mesh.materials:
+    if is_complete and not mesh.materials:
         raise ValueError("mesh needs a material")
     writer = _CWriter()
     lists = _lists(True, bool(mesh.materials), bool(skeletons), bool(animations), bool(extra_streams))
@@ -351,7 +353,7 @@ def write_file(rdm: SRdmFile, placeholder: str = "") -> bytes:
         animations=rdm.animations,
         extra_streams=rdm.extra_streams,
         placeholder=placeholder,
-        complete=False,
+        is_complete=False,
     )
 
 

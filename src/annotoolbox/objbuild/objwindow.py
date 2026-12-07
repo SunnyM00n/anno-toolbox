@@ -15,8 +15,9 @@ from PySide6.QtGui import QAction, QActionGroup, QKeySequence
 from PySide6.QtWidgets import QDockWidget, QInputDialog, QMainWindow, QMessageBox
 
 from ..infra.i18n import N_, number, tr
-from ..models import cfgdoc, cfgparts, fileresolve
-from ..models.cfgdoc import SDoc
+from ..models import fileresolve
+from ..models.cfg import cfgdoc, cfgparts
+from ..models.cfg.cfgdoc import SDoc
 from ..render import rhiview
 from ..sources import gametree
 from ..suite import appfolders, centralmenu, gameopen, gamesync, links, project, widgets
@@ -27,6 +28,7 @@ from ..viewer.modelscene import CScene, SOptions
 from ..viewer.modelview import make_view, save_picture
 from ..viewer.renderingmenu import toggle_action
 from . import projectpart, shapes, writeback
+from .exportmenu import CExportMenu
 from .feedbackline import CFeedbackLine
 from .figuremenu import CFigureMenu
 from .handletool import CHandleTool, SHost
@@ -95,6 +97,7 @@ class CObjectWindow(QMainWindow):
         )
         file.addAction(tr("objects.show_viewer"), self._to_viewer)
         file.addAction(tr("common.save_picture_dots"), self._save_picture, QKeySequence("Ctrl+Shift+S"))
+        self.m_export = CExportMenu(self, file.addMenu(tr("objects.menu.export")))
         edit, self.m_undo_action, self.m_redo_action = widgets.edit_menu(self, self.undo, self.redo)
         edit.addSeparator()
         edit.addAction(tr("objects.add_part"), self.add_part, QKeySequence("Ins"))
@@ -253,7 +256,7 @@ class CObjectWindow(QMainWindow):
         self.m_objects.show_object(object_doc)
         self.m_objects.setCurrentItem(self.m_objects.topLevelItem(0))
         self.m_feedback.show_doc(object_doc.document("fc"))
-        self._redraw(frame=True)
+        self._redraw(is_frame=True)
         self._title()
         stuck = [opened.read for opened in object_doc.m_opened.values() if not opened.document.exact]
         if stuck:
@@ -322,7 +325,7 @@ class CObjectWindow(QMainWindow):
     def options(self) -> SOptions:
         return SOptions(lod=self.m_lod, shared=self.m_shared_action.isChecked())
 
-    def _redraw(self, frame: bool = False) -> None:
+    def _redraw(self, is_frame: bool = False) -> None:
         """The 3D view, the sequences and the overlay from the object as it is now."""
         if self.m_object_doc is None:
             return
@@ -334,7 +337,7 @@ class CObjectWindow(QMainWindow):
         said = self.m_figures.graft(self.m_scene, self.m_object_doc)
         if said:
             self.statusBar().showMessage(said, 8000)
-        self.m_view.show_scene(self.m_scene, self.m_files, frame=frame)
+        self.m_view.show_scene(self.m_scene, self.m_files, frame=is_frame)
         self.m_sequences.show_doc(self.m_object_doc.document("cfg"), self.m_scene)
         self._overlay()
 

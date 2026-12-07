@@ -228,9 +228,9 @@ def _pick_of(item: dict) -> dict:
     return {k: item[k] for k in ("cfg", "source", "asset", "variation", "template") if item.get(k) is not None}
 
 
-def paste(session: CEditSession, clipboard: dict, at, yaw_rad: float = 0.0, on_ground: bool = False) -> list[SEntry]:
+def paste(session: CEditSession, clipboard: dict, at, yaw_rad: float = 0.0, is_on_ground: bool = False) -> list[SEntry]:
     """Place the clipboard's items round ``at`` (x, y, z), the whole turned by ``yaw``, as one change; with
-    ``on_ground`` each lands on the ground under it. Props come back as props. Returns the new entries."""
+    ``is_on_ground`` each lands on the ground under it. Props come back as props. Returns the new entries."""
     if session.m_readonly or clipboard.get("version") != CLIPBOARD_VERSION:
         return []
     quaternion = yaw_quat(yaw_rad)
@@ -239,7 +239,7 @@ def paste(session: CEditSession, clipboard: dict, at, yaw_rad: float = 0.0, on_g
     with one_change(session, tr("islands.paste_lower") if count == 1 else tr("islands.paste_n", n=count)):
         for item in clipboard["items"]:
             position = np.asarray(at, float) + meshxform.qrotate(tuple(quaternion), tuple(item["offset"]))
-            if on_ground:
+            if is_on_ground:
                 position[1] = session.height_at(position[0], position[2])
             rot = list(meshxform.qmul(tuple(quaternion), tuple(item["rotation"])))
             if item["kind"] == "prop":

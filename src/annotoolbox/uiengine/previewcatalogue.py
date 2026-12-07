@@ -12,6 +12,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
+from . import gameplans
 from .previewdefaults import SCharacter, SDefaults
 
 ROLE_OF_TEMPLATE = (("Emperor", "emperor"), ("Pirate", "pirate"), ("2ndParty", "rival"), ("Human", "player"),
@@ -24,6 +25,7 @@ DLC_TECH = re.compile(r"Tech (DLC\d+)")
 CUT = re.compile("UNUSED| CUT")  # asset names that mark research cut from the game
 UNUSED = "unused"  # the group of the nodes in no tree
 TECH_ROW = re.compile(r"(-?\d+)\s+(-?\d+)")  # "Tech Economy -1 1 ...": the node's column and row
+NOT_PLAIN = re.compile(r"(?i)quest|test|story|deprecated|campaign|dummy|debug|unused|cheat|tutorial|showcase|marker")
 
 
 @dataclass(frozen=True)
@@ -36,7 +38,7 @@ class SOption:
     group: str = ""
     rgb: tuple[int, int, int] | None = None  # a colour
     tier: int = 0  # a research node's row, a population level's place in its region
-    repeatable: bool = False
+    is_repeatable: bool = False
     dlc: int = 0  # a research node's tree belongs to this DLC product (0: a base tree)
 
 
@@ -45,7 +47,7 @@ class SCatalogue:
     characters: dict[str, list[SCharacter]] = field(default_factory=dict)  # role -> participants
     portraits: list[SOption] = field(default_factory=list)  # the profile customization's
     emblems: list[SOption] = field(default_factory=list)
-    colours: list[SOption] = field(default_factory=list)
+    colors: list[SOption] = field(default_factory=list)
     banner: dict[str, list[SOption]] = field(default_factory=dict)  # BannerShape ... -> the parts
     titles: dict[str, list[SOption]] = field(default_factory=dict)  # prefix, suffix -> the words
     regions: list[SOption] = field(default_factory=list)  # the provinces (sessions) with their region
@@ -55,9 +57,11 @@ class SCatalogue:
     research: list[SOption] = field(default_factory=list)  # group = the research category
     setup: dict[str, list[SOption]] = field(default_factory=dict)  # Setup... option -> its values (guid: data id)
     presets: list[SOption] = field(default_factory=list)  # the difficulty presets
+    # a menu's kind -> the objects it shows, plainest first
+    kinds: dict[str, list[SOption]] = field(default_factory=dict)
 
     def defaults(self, base: SDefaults | None = None) -> SDefaults:
-        """``base`` (the campaign's) knowing the catalogue's characters, pictures and colours."""
+        """``base`` (the campaign's) knowing the catalogue's characters, pictures, colours and object kinds."""
         defaults = base or SDefaults()
         defaults.known = {
             character.participant: character
@@ -65,7 +69,8 @@ class SCatalogue:
             for character in character_list
         }
         defaults.pictures = {option.guid: option.icon for option in (*self.portraits, *self.emblems) if option.icon}
-        defaults.colours = {option.guid: option.rgb for option in self.colours if option.rgb}
+        defaults.colors = {option.guid: option.rgb for option in self.colors if option.rgb}
+        defaults.kinds = {kind: [option.guid for option in options] for kind, options in self.kinds.items()}
         return defaults
 
 
@@ -101,12 +106,11 @@ class _CReader:
 
     def option(self, guid: int, group: str = "", **extra) -> SOption:
         element = self.m_index.element(guid) if guid in self.m_index.m_by_guid else None
-        icon = _text(element, "Values/Standard/IconFilename") or _text(
-            element, "Values/Banner/Filename"
-        )  # a banner part's
+        # the second is a banner part's
+        icon = _text(element, "Values/Standard/IconFilename") or _text(element, "Values/Banner/Filename")
         return SOption(guid, self.name(guid), icon, group, **extra)
 
-    def colour(self, guid: int) -> SOption:
+    def color(self, guid: int) -> SOption:
         element = self.m_index.element(guid) if guid in self.m_index.m_by_guid else None
         raw = _text(element, "Values/ParticipantColor/ParticipantUIColor/None")
         return SOption(guid, self.name(guid), "", "", argb(int(raw)) if raw.lstrip("-").isdigit() else None)
@@ -119,9 +123,9 @@ class _CReader:
     def character(self, guid: int, role: str, region: str) -> SCharacter:
         element = self.m_index.element(guid)
         portrait, emblem = _int(element, "Values/Participant/Portrait"), _int(element, "Values/Participant/CompanyIcon")
-        colour = self.colour(_int(element, "Values/Participant/DefaultColor"))
+        color = self.color(_int(element, "Values/Participant/DefaultColor"))
         return SCharacter(role, guid, self.name(guid), portrait, self.option(portrait).icon if portrait else "",
-                         emblem, self.option(emblem).icon if emblem else "", colour.guid, colour.rgb or (255, 255, 255),
+                         emblem, self.option(emblem).icon if emblem else "", color.guid, color.rgb or (255, 255, 255),
                          region)  # fmt: skip
 
 
@@ -154,7 +158,7 @@ def _customization(reader: _CReader, cat: SCatalogue) -> None:
         return
     cat.portraits = [reader.option(int(x.text)) for x in scene.iter("Portrait") if x.text and x.text.isdigit()]
     cat.emblems = [reader.option(int(x.text)) for x in scene.iter("Logo") if x.text and x.text.isdigit()]
-    cat.colours = [reader.colour(int(x.text)) for x in scene.iter("Colors") if x.text and x.text.isdigit()]
+    cat.colors = [reader.color(int(x.text)) for x in scene.iter("Colors") if x.text and x.text.isdigit()]
     for part, tag in (("BannerShape", "Shape"), ("BannerPattern", "Pattern"),
                       ("BannerBackgroundPattern", "BackgroundPattern"), ("BannerStripes", "Stripes")):  # fmt: skip
         cat.banner[part] = [reader.option(int(x.text)) for x in scene.iter(tag) if x.text and x.text.isdigit()]
@@ -217,7 +221,7 @@ def _research(reader: _CReader, cat: SCatalogue) -> None:
         if guid not in of_node and CUT.search(asset):
             tree = (UNUSED, 0)  # cut from the game: in no tree
         cat.research.append(SOption(guid, name, _text(element, "Values/Standard/IconFilename"), tree[0],
-                                   tier=abs(int(row.group(2))) if row else 0, repeatable=repeat, dlc=tree[1]))  # fmt: skip
+                                   tier=abs(int(row.group(2))) if row else 0, is_repeatable=repeat, dlc=tree[1]))  # fmt: skip
 
 
 def _setup(reader: _CReader, cat: SCatalogue) -> None:
@@ -231,6 +235,45 @@ def _setup(reader: _CReader, cat: SCatalogue) -> None:
     cat.presets = [reader.option(guid) for guid in sorted(reader.of_template(SETUP_TEMPLATE))]
 
 
+def gui_type(game, guid: int) -> str:
+    """The ``Selection/GUIType`` of an asset: its own, a base asset's up the chain, its template's, else the
+    property's default ("" for an asset with no selection)."""
+    index, seen, node = game.m_index, set(), guid
+    while node is not None and node not in seen and node in index.m_by_guid:
+        seen.add(node)
+        found = _text(index.element(node), "Values/Selection/GUIType")
+        if found:
+            return found
+        node = getattr(index.m_by_guid[node], "base", None)
+    spec = game.m_schema.templates.get(getattr(index.m_by_guid.get(guid), "template", "") or "")
+    if spec is None or spec.properties.find("Selection") is None:
+        return ""
+    return _text(spec.properties, "Selection/GUIType") or _text(game.m_schema.defaults.get("Selection"), "GUIType")
+
+
+def _rank(option: SOption, asset: str) -> tuple:
+    """The plainest first: an asset the game names, not a quest, test, story or cut one, by GUID."""
+    marked = bool(NOT_PLAIN.search(f"{asset} {option.group}"))
+    return marked, option.name == str(option.guid), option.guid
+
+
+def _kinds(reader: _CReader, cat: SCatalogue) -> None:
+    """The assets whose objects open each object menu, by the menu's kind (``gameplans.menu_of``: a harbour's
+    warehouse opens the warehouse's); a kind that opens no menu is left out."""
+    schema = reader.m_game.m_schema
+    found: dict[str, list[tuple[tuple, SOption]]] = {}
+    for guid, entry in reader.m_index.m_by_guid.items():
+        spec = schema.templates.get(getattr(entry, "template", "") or "")
+        if spec is None or spec.properties.find("Selection") is None:
+            continue  # a kind of asset that is never selected
+        kind = gameplans.menu_of(gui_type(reader.m_game, guid))
+        if kind:
+            option = reader.option(guid, entry.template)
+            found.setdefault(kind, []).append((_rank(option, entry.name or ""), option))
+    cat.kinds = {kind: [option for _, option in sorted(ranked, key=lambda pair: pair[0])]
+                 for kind, ranked in sorted(found.items())}  # fmt: skip
+
+
 def read(game, language: str = "english") -> SCatalogue:
     """Every choice the preview's defaults can take, from the game's assets (``assetgame.CGame``)."""
     reader = _CReader(game, language)
@@ -239,4 +282,5 @@ def read(game, language: str = "english") -> SCatalogue:
     _progression(reader, cat)
     _research(reader, cat)
     _setup(reader, cat)
+    _kinds(reader, cat)
     return cat

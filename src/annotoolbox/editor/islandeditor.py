@@ -27,7 +27,8 @@ from ..infra.i18n import tr
 from ..islands import editorassets, herdareas, islandedits, sessionsettings, slotlist, surfmap
 from ..islands.islandgrid import HEIGHT_UNITS, read_bits, read_sparse
 from ..islands.islandview import CFiles, CIslandView
-from ..models import configtree, fileresolve
+from ..models import fileresolve
+from ..models.cfg import configtree
 from ..sources.overlay import normalize
 from ..suite import features
 from . import assetmodels, cellbrush, footprints, slotkinds
@@ -217,7 +218,7 @@ class CIslandEditor(CIslandAssets):
 
     def water_network(self) -> dict | None:
         """The rivers and lakes as the island build computed them (``<island>.water.json`` beside the
-        island, written by island_test.py), or None for an island without one (a vanilla one)."""
+        island, written by island build), or None for an island without one (a vanilla one)."""
         path = f"{self.m_view.folder}{self.m_view.name}.water.json"
         try:
             return json.loads(self.m_files.read(path))
@@ -243,7 +244,7 @@ class CIslandEditor(CIslandAssets):
                 continue
             cfg = files[struct.unpack("<I", prop_tag.find("Index").data)[0]]
             position = list(struct.unpack("<3f", prop_tag.find("Position").data))
-            colour = prop_tag.find("Color")
+            color = prop_tag.find("Color")
             out.append(
                 {
                     "key": islandedits.key(cfg, position),
@@ -251,7 +252,7 @@ class CIslandEditor(CIslandAssets):
                     "position": position,
                     "rotation": list(struct.unpack("<4f", prop_tag.find("Rotation").data)),
                     "scale": list(struct.unpack("<3f", prop_tag.find("Scale").data)),
-                    **({"color": list(struct.unpack("<4f", colour.data))} if colour is not None else {}),
+                    **({"color": list(struct.unpack("<4f", color.data))} if color is not None else {}),
                     **({"unresolved": why} if (why := self.model_problem(cfg)) else {}),
                 }
             )
@@ -727,10 +728,12 @@ class CIslandEditor(CIslandAssets):
         """(file, why, the config that names it) for each file the models drawn so far name that does not draw."""
         missing = self.resolver().missing()
         named = {
-            normalize(problem.name, studio=True) for problem in missing
+            normalize(problem.name, should_cut_studio_path=True) for problem in missing
         }  # a missing map is listed once, not again as failing
         failures = getattr(self, "m_texture_failures", {})
         failed = [
-            (path, why, "") for path, why in sorted(failures.items()) if normalize(path, studio=True) not in named
+            (path, why, "")
+            for path, why in sorted(failures.items())
+            if normalize(path, should_cut_studio_path=True) not in named
         ]
         return [(problem.name, problem.reason, problem.owner) for problem in missing] + failed

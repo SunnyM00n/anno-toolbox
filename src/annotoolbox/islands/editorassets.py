@@ -81,7 +81,7 @@ def samples(files, template_of: dict[int, str]) -> dict[str, tuple[str, filedb.S
         data = files.read(path)
         try:
             (gamedata,) = a7mread.members(data, "gamedata.data")
-        except Exception:
+        except ValueError:  # not an island archive the reader takes (CRdaError, CIslandError): the next one
             continue
         for group, object_tag in _objects_of(gamedata):
             template = template_of.get(struct.unpack_from("<I", object_tag.find("guid").data)[0])

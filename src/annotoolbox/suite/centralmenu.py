@@ -95,7 +95,8 @@ class CCentralMenus:
         file = self._make(FILE, tr("common.menu.file"))
         file.addAction(tr("central.project"), shell.open_project)
         self.m_games = file.addMenu(plain(tr("common.menu.open_game")))
-        group = QActionGroup(self.m_games, exclusive=True)
+        group = QActionGroup(self.m_games)
+        group.setExclusive(True)
         self.m_game_actions: dict[str, QAction] = {}
         for key, name in gametree.GAMES.items():
             act = self.m_games.addAction(name, lambda _c=False, k=key: shell.select_game(k))
@@ -120,7 +121,10 @@ class CCentralMenus:
 
     def _window(self) -> None:
         window = self._make(WINDOW, tr("common.menu.window"))
-        self.m_full_screen = window.addAction(tr("central.full_screen"), self.toggle_full_screen, QKeySequence("F11"))
+        self.m_full_screen = QAction(tr("central.full_screen"), window)
+        self.m_full_screen.setShortcut(QKeySequence("F11"))
+        self.m_full_screen.triggered.connect(self.toggle_full_screen)
+        window.addAction(self.m_full_screen)
         self.m_full_screen.setCheckable(True)
         apps = window.addMenu(plain(tr("common.apps")))
         for act in self.m_shell.m_switch_actions.values():  # the switcher's own actions: their keys stay theirs

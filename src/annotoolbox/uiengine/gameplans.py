@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from types import SimpleNamespace
 
 REGIONS = ("Roman", "Celtic", "Egyptian")
 Node = tuple[int, str]  # an asset and a path inside its values ("" for the asset itself), what a path stands on
@@ -28,6 +29,12 @@ class SPlan:
     aliases: dict[str, str] = field(default_factory=dict)
     main: Callable | None = None  # the object the whole scene shows (an object menu's building)
     classes: dict[str, Callable] = field(default_factory=dict)  # a child object field -> its data class's name
+    own: tuple[str, ...] = ()  # the field paths under ``main`` that show its name, icon or GUID (dotted ends)
+    holders: tuple[str, ...] = ()  # ``objects`` whose nested fields do not show the node's name (as under ``main``)
+    blank: tuple[str, ...] = ()  # the field paths under ``main`` that are empty where it holds no value
+    empties: tuple[str, ...] = ()  # the ``lists`` that are empty where the asset holds no element (not made up)
+    # fields (dotted ends) the game holds off or empty here: a flag reads False, an ``...Icon`` reads ""
+    off: tuple[str, ...] = ()
 
 
 def config_template(scene: str) -> str:
@@ -107,6 +114,14 @@ def _page_class(game, ctx) -> str:
     return "rdgs.CControlOptionsPageData" if (kind or "").startswith("Controls") else "rdgs.CGenericOptionsPageData"
 
 
+def _entry_class(game, ctx) -> str | None:
+    """The data class of an options entry, by the template its ``Element`` names."""
+    guid, base = ctx.node or (None, "")
+    element = game.m_assets.element(guid)
+    template = element.findtext(f"{base}/Element/Template") if element is not None and base else None
+    return OPTION_CLASSES.get(template or "")
+
+
 def chosen_value(game, field: str):
     """What Play mode chose for a field of the open scene's data object (named by its last fields), None if nothing;
     what asked is dropped when such a choice is made (``playstate.choice_tokens``)."""
@@ -147,6 +162,26 @@ def _categories(game, ctx) -> list[Node]:
     )
 
 
+def _pins(group: str) -> Callable:
+    """The buildings of a pin group of the player's region (``PinButtons/<region>/<group>``, a construction
+    category)."""
+
+    def query(game, ctx) -> list[Node]:
+        element = game.m_assets.element(ctx.config)
+        found = element.findtext(f"Values/*/PinButtons/{region_of(game)}/{group}") if element is not None else None
+        category = _guids([found])
+        return _category_buildings(game, SimpleNamespace(node=category[0])) if category else []
+
+    return query
+
+
+def _ornament_categories(game, ctx) -> list[Node]:
+    """The ornament menu's categories of the player's region (``OrnamentsMenu/<region>/SortingMode``)."""
+    element = game.m_assets.element(ctx.config)
+    at = f"Values/*/OrnamentsMenu/{region_of(game)}/SortingMode/OrnamentsCategory/Content"
+    return _guids(x.text for x in element.findall(at)) if element is not None else []
+
+
 def _category_buildings(game, ctx) -> list[Node]:
     """A construction category's buttons: its ``BuildingList``, in order."""
     element = game.m_assets.element(ctx.node[0]) if ctx.node else None
@@ -171,6 +206,32 @@ def _pause_buttons(game, ctx) -> list[Node]:
         for i, item in enumerate(items)
         if device in (item.findtext("InputMask") or device).split(";") and item.findtext("ButtonType") != "Surrender"
     ]
+
+
+def _maintenance(game, ctx) -> list[Node] | None:
+    """The upkeep items of the node's asset (``Maintenance/Maintenances``), None without an asset."""
+    if not ctx.node:
+        return None
+    guid = ctx.node[0]
+    element = game.m_assets.element(guid)
+    if element is None:
+        return None
+    at = "Values/Maintenance/Maintenances/Item"
+    return [(guid, f"{at}[{i + 1}]") for i in range(len(element.findall(at)))]
+
+
+def _goods(list_path: str, begin: int = 0, end: int | None = None) -> Callable:
+    """The goods a production asset names in a ``FactoryBase`` list (``begin`` to ``end``), each element the product's
+    asset; None without an asset."""
+
+    def query(game, ctx) -> list[Node] | None:
+        element = game.m_assets.element(ctx.node[0]) if ctx.node else None
+        if element is None:
+            return None
+        found = element.findall(f"Values/FactoryBase/{list_path}/Item/Product")
+        return _guids(x.text for x in found)[begin:end]
+
+    return query
 
 
 def _first(query: Callable) -> Callable:
@@ -202,13 +263,28 @@ PATRON_FIELDS = {
 }  # fmt: skip
 
 _HEADLINES = ("Headline", "ComboboxHeadline", "ToggleHeadline", "SliderHeadline", "ButtonHeadline", "TextInputHeadline")
+_OPTION_HEADLINE = "|".join(f"Element/Values/*/{headline}" for headline in _HEADLINES)
 OPTION_FIELDS = {
-    "Text": "|".join(f"Element/Values/*/{headline}" for headline in _HEADLINES),
+    "Text": _OPTION_HEADLINE,
+    "TextLabelID": _OPTION_HEADLINE,
     "Icon": "Element/Values/*/Icon",
     "ButtonText": "Element/Values/*/ButtonText",
     "CurrentValue": "Element/Values/*/Entries/Item[1]/Text|Element/Values/*/ActivatedText",
     "Header": "InfoPanelHeadline", "SubHeader": "InfoPanelDescription",
+    # the info panel's data (``COptionsInfoPanelData``)
+    "Image": "InfoPanelImage/PC/Image", "SubHeadlineText": "InfoPanelHeadline", "InfoText": "InfoPanelDescription",
 }  # fmt: skip
+# an options entry's data class by its ``Element/Template`` (the type files' ``COptions...`` classes). A combobox is
+# shown by the dropdown button [I]: no child of the entry's loader reads a combobox's ``ComboboxData``
+OPTION_CLASSES = {
+    "OptionHeadline": "rdgs.COptionsCategoryHeadline",
+    "OptionIconHeadline": "rdgs.COptionsCategoryIconHeadline",
+    "OptionSeparator": "rdgs.COptionsCategorySeparator",
+    "OptionCombobox": "rdgs.COptionsElementDropdownButton",
+    "OptionSlider": "rdgs.COptionsElementSlider",
+    "OptionToggle": "rdgs.COptionsElementSwitchChoice",
+    "OptionButton": "rdgs.COptionsElementButton",
+}
 
 PLANS: dict[str, SPlan] = {
     "quicktoolsscene": SPlan(lists={"QuicktoolsArray": _pinned}),
@@ -228,35 +304,115 @@ PLANS: dict[str, SPlan] = {
     ),
     "optionsscene": SPlan(
         lists={"TabsBtnsList": _options_pages, "OptionsData.Entries": _option_entries},
-        objects={"OptionsData": _open_page},
+        # the info panel shows the focused entry: the first, as a group's first is selected [I]. The game's field
+        # table also names it ``InoPanelData``
+        objects={
+            "OptionsData": _open_page,
+            "InfoPanelData": _first(_option_entries),
+            "InoPanelData": _first(_option_entries),
+        },
         aliases=OPTION_FIELDS,
-        classes={"OptionsData": _page_class},
+        classes={"OptionsData": _page_class, "Entries[]": _entry_class},
+        holders=("OptionsData",),  # the page's popups and buttons have texts of their own, not the page's name
     ),
 }
 PLANS["constructionmenuscene"] = SPlan(
     config="ConstructionMenu",
-    lists={"ConstructionData.CategoryBuildingsData": _categories, "BuildingsBtns": _category_buildings},
+    lists={
+        "ConstructionData.CategoryBuildingsData": _categories,
+        "OrnamentsData.CategoryBuildingsData": _ornament_categories,
+        "BuildingsBtns": _category_buildings,
+        "PinSlots_Left": _pins("PinGroupLeft"),
+        "PinSlots_Center": _pins("MaterialPinGroup"),
+        "PinSlots_Right": _pins("PinGroupRight"),
+    },
     aliases={"CategoryImage": "CategoryIcon"},  # an Icon asset's GUID, or the category itself (its portrait)
-)
+    # a pin holds a building: its loader shows the building button, never the unit's (the game's recordings)
+    classes={"PinnedObject": lambda _game, _ctx: "rdgs.CConstructionMenuEntryBtnData"},
+    # recorded buttons never hold the preview style (``IsGood``); the lists are the player's region's own
+    # no favourite, reward, news or DLC mark: nothing is marked in a new game [I]
+    off=tuple(f"AdditionalElements.{name}" for name in
+              ("IsGood", "IsWrongRegion", "IsFavorite", "IsNew", "IsConnectReward", "DLCIcon")),
+)  # fmt: skip
 PLANS["gamepausescene"] = SPlan(
     config="PauseMenuScene",
     lists={"ButtonListData": _pause_buttons},
     aliases={"TextData": "Text", "VerticalSpacer": "AddGap"},
 )
+# the first popup asset [I]; its portrait is the participant's own picture
+PLANS["explainerpopupscene"] = SPlan(
+    config="ExplainerPopup",
+    lists={"Content": _sub("Content/Item")},
+    aliases={"Header": "Topic", "Model2D": "Participant"},
+)
 EMPTY = SPlan()
 
 
+# the game's own table: the object menu scene a selected object of the player's opens, by the object's
+# ``Selection/GUIType`` (read from update 3.0, 2026-11-16; docs/ui/117/game-data.md "Object menus")
+MENU_KINDS = {
+    "omaqueductscene": "Aqueduct", "omblueprintscene": "Blueprint", "omcityinstitutionscene": "CityInstitution",
+    "omdefensivebuildingscene": "Defensive", "omdepotscene": "Depot", "omdrainagescene": "Drainage",
+    "omgenericscene": "Generic", "omgovernorvillascene": "Villa", "omguesthousescene": "Guesthouse",
+    "omkontorwarehousescene": "Warehouse", "omlandunitscene": "LandUnit", "omlighthousescene": "Lighthouse",
+    "ommonumenteventscene": "MonumentEvent", "ommonumentscene": "Monument", "ommusichallscene": "MusicHall",
+    "omnarrativeruinsscene": "Ruin", "omproductionscene": "Production", "ompublicservicescene": "PublicService",
+    "omrecruitmentscene": "Recruitment", "omreligionscene": "Religion", "omresidencescene": "Residence",
+    "omsettlementrightsscene": "SettlementRights", "omshipunitscene": "ShipUnit", "omslotbuildingscene": "Slot",
+    "omtradepierscene": "TradePier",
+}  # fmt: skip
+
+
+ALSO_OPENS = {"Kontor": "Warehouse"}  # a kind that opens the same menu as another (the harbour's warehouse)
+
+
+def menu_kind(scene: str) -> str | None:
+    """The ``Selection/GUIType`` of the objects whose menu the scene is, None for a scene no selection opens."""
+    return MENU_KINDS.get(scene.lower())
+
+
+def menu_of(kind: str) -> str | None:
+    """The kind whose menu an object of ``kind`` opens (``Kontor`` -> ``Warehouse``), None for no menu."""
+    kind = ALSO_OPENS.get(kind, kind)
+    return kind if kind in MENU_KINDS.values() else None
+
+
+def _first_product(game, ctx) -> list[Node]:
+    """A production's output good (``CProductionGoodsData.OutputData``)."""
+    return _goods("FactoryOutputs", 0, 1)(game, ctx) or []
+
+
 def _selected(game, _ctx) -> list[Node]:
-    """An object menu's object: the residence or the production building the preview assumes
-    (``previewdefaults.SDefaults``) in the residence and the production menu; no other menu names its object."""
-    low = game.m_scene.lower()
-    kind = "residence" if "residence" in low else "production" if "production" in low else None
-    guid = getattr(game.m_defaults, kind, None) if kind else None
-    return [(int(guid), "")] if guid else []
+    """An object menu's object: the one the Preview settings chose for the scene's kind of object
+    (``previewdefaults.SDefaults.menu_object``)."""
+    kind = menu_kind(game.m_scene)
+    pick = getattr(game.m_defaults, "menu_object", None)
+    guid = pick(kind) if kind and callable(pick) else 0
+    return [(int(guid), "")] if isinstance(guid, int | str) and guid else []
 
 
-# the header's second line is the building's category under its name (the game's object menus, 2026-11-23)
-OBJECT_MENU = SPlan(main=_selected, aliases={"SubHeadline": "BuildingCategoryName"})
+# the header's second line is the building's category under its name (the game's object menus, 2026-11-23), empty for
+# an object without one. Only these paths show the object itself [I]: its buttons, tabs and goods have their own names
+OBJECT_MENU = SPlan(
+    main=_selected,
+    lists={
+        "FooterData.MaintenanceArray": _maintenance,
+        "ProductionData.ProductionData": _goods("FactoryInputs"),  # the output stands apart, in ``OutputData``
+        "ProductionData.ArrayByProducts": _goods("FactoryOutputs", 1),
+    },
+    empties=("FooterData.MaintenanceArray", "ProductionData.ProductionData", "ProductionData.ArrayByProducts"),
+    objects={"OutputData": _first_product},
+    aliases={"SubHeadline": "BuildingCategoryName", "IconText": "Product"},
+    own=(
+        "HeaderData.Headline.Text",
+        "HeaderData.Header_Icon",
+        "HeaderData.InfoCornerEntryPoint.EntryPointData.Context.Guid",
+        "OverviewData.Icon",
+        "OMGenericData.GenericIcon",
+        "OMDefensiveBuildingData.BuildingIcon",
+    ),
+    blank=("HeaderData.SubHeadline.Text",),
+)
 
 
 def plan_for(scene: str) -> SPlan:

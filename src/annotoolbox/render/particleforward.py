@@ -57,14 +57,14 @@ def not_drawn(effect: SEffect) -> str:
     return ""
 
 
-def defines(effect: SEffect, additive: bool, shadows: bool = False) -> tuple:
+def defines(effect: SEffect, is_additive: bool, has_shadows: bool = False) -> tuple:
     """The defines of the variant the engine draws a run of ``effect`` with (additive ones are never lit or
-    shadowed); ``shadows``: the placing node's ``ReceiveShadows``."""
-    if additive:
+    shadowed); ``has_shadows``: the placing node's ``ReceiveShadows``."""
+    if is_additive:
         return (*LIMITS, ("PARTICLE_ADDITIVE", ""))
-    lit = (("PARTICLE_ENABLE_LIGHTING", ""),) if effect.lighting else ()
-    occluded = (("PARTICLE_ENABLE_SELF_OCCLUSION", ""),) if effect.self_occlusion else ()
-    return (*LIMITS, *occluded, *((SHADOWED,) if shadows else ()), *lit)
+    lit = (("PARTICLE_ENABLE_LIGHTING", ""),) if effect.is_lighting else ()
+    occluded = (("PARTICLE_ENABLE_SELF_OCCLUSION", ""),) if effect.is_self_occlusion else ()
+    return (*LIMITS, *occluded, *((SHADOWED,) if has_shadows else ()), *lit)
 
 
 def quaternions(matrices: np.ndarray) -> np.ndarray:
@@ -158,7 +158,7 @@ def tracks(effect: SEffect) -> STracks:
     scale[..., 3] = (material / 256.0)[:, None]  # the shader reads w x 256
     born = np.zeros((1, row_count, 4), np.float32)
     born[0, :, 0], born[0, :, 1], born[0, :, 2] = start / 255.0, 1.0, count / 255.0  # g: no tick moved back
-    additive = np.array([materials[material_index].additive for material_index in material], bool)
+    additive = np.array([materials[material_index].is_additive for material_index in material], bool)
     cuts = np.flatnonzero(np.diff(additive.astype(int))) + 1
     edges = [0, *cuts.tolist(), row_count]
     runs = [
@@ -186,8 +186,8 @@ class SPlacement:
     seconds: float = 0.0
     speed: float = 1.0
     eye: np.ndarray | None = None
-    soft: bool = False
-    depth_bias: bool = False
+    is_soft: bool = False
+    is_depth_bias: bool = False
 
 
 def sorted_rows(effect: SEffect, track_set: STracks, place: SPlacement, run: tuple) -> list:
@@ -214,7 +214,7 @@ def effect_values(effect: SEffect, track_set: STracks, place: SPlacement, run: t
     frames = effect.frame_count
     age = (place.seconds * 1000.0 * place.speed / effect.frame_ms / frames) % 1.0
     materials = effect.materials
-    flags = EMITTER_BOUND | (SOFT if place.soft else 0) | (DEPTH_BIAS if place.depth_bias else 0)
+    flags = EMITTER_BOUND | (SOFT if place.is_soft else 0) | (DEPTH_BIAS if place.is_depth_bias else 0)
     values = {
         "cParticleEmitterMtxWorld": unscaled.T, "cParticleScale": 1.0, "cParticleColor": [*place.tint, place.alpha],
         "cParticleWindImpactPerFrame": 0.0, "cParticlePerInstanceScaleMax": track_set.max_scale,
@@ -226,7 +226,7 @@ def effect_values(effect: SEffect, track_set: STracks, place: SPlacement, run: t
         "cParticleMaterialViewAligned": _rows_of([1.0 if material.view_aligned else 0.0 for material in materials]),
         "cParticleMaterialColorBoost": _rows_of([lift(material.color_boost) for material in materials]),
     }  # fmt: skip
-    if effect.sort and run[2] <= MAX_SORTED:
+    if effect.should_sort and run[2] <= MAX_SORTED:
         flags |= SORTED
         values["cSortedParticleIndices"] = _rows_of(sorted_rows(effect, track_set, place, run))
     values["cParticleFlags"] = flags

@@ -24,17 +24,17 @@ Prepare = Callable[[object, tuple[int, int], object], None]
 
 
 def draw_pass(ctx, framebuffer, prepare: Prepare, draw: Callable[[object], None], *, targets: int = 1, depth: float = 1.0,
-              clear: bool = True, color: tuple = (0.0, 0.0, 0.0, 0.0),
+              should_clear: bool = True, color: tuple = (0.0, 0.0, 0.0, 0.0),
               external: Callable[[object], None] | None = None,
-              after: Callable[[object], None] | None = None, external_content: bool = False) -> None:  # fmt: skip
+              after: Callable[[object], None] | None = None, is_external_content: bool = False) -> None:  # fmt: skip
     """One render pass into ``framebuffer`` as a native pass of ``ctx``: ``prepare`` makes the draws' resources and writes
     their constants before it begins, ``draw(command_buffer)`` records them; the colour cleared to ``color`` (rgba 0..1,
-    transparent black) and the depth to ``depth`` (``clear`` False: both kept). ``external(command_buffer)``: draws of the native
+    transparent black) and the depth to ``depth`` (``should_clear`` False: both kept). ``external(command_buffer)``: draws of the native
     backend recorded first, on QRhi's list (``beginExternal``; the terrain: ``terrainnative``); ``after(command_buffer)``: those
-    recorded after QRhi's (the objects, ``objectsnative``: over the cut-outs and the decals); ``external_content``:
+    recorded after QRhi's (the objects, ``objectsnative``: over the cut-outs and the decals); ``is_external_content``:
     ``draw`` itself records native draws between QRhi's (the transparent pass, ``draw_models``' ``native``)."""
-    render_target, render_pass, signature = ctx.render_target(framebuffer, is_cleared=clear)
-    native = external is not None or after is not None or external_content
+    render_target, render_pass, signature = ctx.render_target(framebuffer, is_cleared=should_clear)
+    native = external is not None or after is not None or is_external_content
     flags = QRhiCommandBuffer.BeginPassFlag.ExternalContent if native else None
 
     def run(command_buffer, batch) -> None:
@@ -63,16 +63,16 @@ def _external(command_buffer, record: Callable[[object], None] | None) -> None:
         command_buffer.endExternal()
 
 
-def prepared(ctx, models: list, prepare: Callable[[object], None], defer: bool = True) -> list:
+def prepared(ctx, models: list, prepare: Callable[[object], None], should_defer: bool = True) -> list:
     """The models whose ``prepare(model)`` went through; one that raised is left out and goes, with its error, into
-    ``ctx.failed_models`` (an exception inside the frame's end would otherwise end the whole frame). ``defer``: a
+    ``ctx.failed_models`` (an exception inside the frame's end would otherwise end the whole frame). ``should_defer``: a
     new model past the frame's ``MAKE_BUDGET`` waits for a later frame; a one-shot pass passes False, as nothing
     draws it again (a bake left out so stayed black: native-backend.md 16.9)."""
     out = []
     for model in models:
         fresh = getattr(model, "fresh", None)
         new = fresh is not None and fresh()
-        if new and defer and ctx.m_make_spent > MAKE_BUDGET:
+        if new and should_defer and ctx.m_make_spent > MAKE_BUDGET:
             ctx.m_make_left += 1  # a continental island's parts took seconds in one frame: it is drawn from a later one
             continue
         started = time.perf_counter()
@@ -89,12 +89,12 @@ def prepared(ctx, models: list, prepare: Callable[[object], None], defer: bool =
 
 def draw_models(ctx, framebuffer, models: list, prepare: Callable[[object, object, tuple, object], None],
                 draw: Callable[[object, object], None], *, before: Callable[[object], None] | None = None,
-                native: Callable[[object, list], None] | None = None, defer: bool = True,
+                native: Callable[[object, list], None] | None = None, should_defer: bool = True,
                 **pass_args) -> None:  # fmt: skip
     """``draw_pass`` of ``models``: ``before(batch)``, then ``prepare(model, render_pass, signature, batch)`` of each, then
     ``draw(model, command_buffer)`` of those that prepared (``prepared``); ``pass_args`` go to ``draw_pass``. ``native(command_buffer,
     run)``: each run of consecutive models whose ``native`` is true, recorded by the native backend in their place
-    of the order (between ``beginExternal`` and ``endExternal``), never prepared here. ``defer`` False: a one-shot
+    of the order (between ``beginExternal`` and ``endExternal``), never prepared here. ``should_defer`` False: a one-shot
     pass, none of its models left to a later frame (``prepared``)."""
     prepared_models: list = []
     own = [model for model in models if not getattr(model, "m_native", False)] if native is not None else models
@@ -102,7 +102,9 @@ def draw_models(ctx, framebuffer, models: list, prepare: Callable[[object, objec
     def prepare_all(render_pass, signature, batch) -> None:
         if before is not None:
             before(batch)
-        prepared_models[:] = prepared(ctx, own, lambda model: prepare(model, render_pass, signature, batch), defer)
+        prepared_models[:] = prepared(
+            ctx, own, lambda model: prepare(model, render_pass, signature, batch), should_defer
+        )
 
     def record(command_buffer) -> None:
         if native is None:
@@ -120,7 +122,7 @@ def draw_models(ctx, framebuffer, models: list, prepare: Callable[[object, objec
             if model is not None and id(model) in kept:
                 draw(model, command_buffer)
 
-    draw_pass(ctx, framebuffer, prepare_all, record, external_content=native is not None, **pass_args)
+    draw_pass(ctx, framebuffer, prepare_all, record, is_external_content=native is not None, **pass_args)
 
 
 def compute_pass(ctx, record: Callable[[object], None], before: Callable[[object], None] | None = None,
@@ -149,7 +151,7 @@ class CComposite:
         self.m_program = ctx.program(vertex_shader=FINAL_VS, fragment_shader=fragment)
         self.m_full = ctx.vertex_array(self.m_program, [])
 
-    def draw(self, target, textures: dict, uniforms: dict, *, depth_test: bool = True, blend=None,
+    def draw(self, target, textures: dict, uniforms: dict, *, is_depth_test: bool = True, blend=None,
              depth_func: str | None = None) -> None:  # fmt: skip
         """``textures`` (uniform name -> texture, one unit each) and ``uniforms`` (bytes are written as they are) into
         ``target``; ``blend``: (source, destination) factors, None for none. The view's wireframe, depth function and
@@ -168,7 +170,7 @@ class CComposite:
         ctx.wireframe = False
         if depth_func is not None:
             ctx.depth_func = depth_func
-        (ctx.enable if depth_test else ctx.disable)(ctx.DEPTH_TEST)
+        (ctx.enable if is_depth_test else ctx.disable)(ctx.DEPTH_TEST)
         if blend is not None:
             ctx.enable(ctx.BLEND)
             ctx.blend_func = blend

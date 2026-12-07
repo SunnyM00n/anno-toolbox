@@ -19,7 +19,7 @@ R1800, R2205 = bake1800.RECIPES["anno1800"], bake1800.RECIPES["anno2205"]
 
 
 def test_the_games_own_bake_is_encoded_from_gamma_the_views_from_linear():
-    stored, view = terrain1800.encode_fs(linear=False), terrain1800.ENCODE_FS
+    stored, view = terrain1800.encode_fs(is_linear=False), terrain1800.ENCODE_FS
     assert "pow(" not in stored and "1.0 / 2.2" in view  # the splats draw the maps' gamma colour as stored
     for word in ("0.299", "0.169", "0.419", "sqrt", "vec4(root(cb), y, root(cr)"):
         assert word in stored and word in view
@@ -151,7 +151,7 @@ def test_2205s_tint_draws_once_over_the_splats_and_only_with_the_sessions_tint_m
     assert textures[bake1800.TINT_MAP] == "tint" and "cGritBakedNormalTexture" not in textures
     assert R2205.after == bake1800.TINT and R2205.after_targets == ("albedo",)
     # the tint's states: twice source times destination by the blend, no depth or stencil in the bake's targets
-    from annotoolbox.models.fxstage import SState
+    from annotoolbox.models.shaders.fxstage import SState
 
     flat = bake1800.flat_state(SState(depth_test=True, stencil=True, cull="back", blend=True, source="dst_color"))
     assert not flat.depth_test and not flat.stencil and flat.cull == "none" and flat.source == "dst_color"

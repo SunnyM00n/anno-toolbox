@@ -8,8 +8,9 @@ import struct
 
 from ..formats import bintree, savegame2070
 from ..infra.i18n import N_
+from ..sources.assetdb import optional_int
 from .container import SSaveFile
-from .records import CSummary, SSection, STable, duration, guid_ref, number, utf16
+from .records import CSummary, SSection, STable, duration, guid_ref, utf16
 
 SETUP = ("Seed", "RandomMap", "GameType", "WorldSize", "IslandSize", "Fertilities", "Resources", "StartCredit",
          "DifficultyPoints", "EnableTraderQuests", "DiscoveredMap", "StartWithWarehouse", "QuestFrequency")  # fmt: skip
@@ -31,7 +32,7 @@ def _load_list(summary: CSummary, stats, engine) -> None:
     section_node.rows += [
         (N_("common.game"), "Anno 2070"),
         (N_("saves.game_version"), _text(stats, "GameStats/Version")),
-        (N_("saves.play_time"), duration(number(_text(stats, "GameStats/PlayingTimeMilliSec")))),
+        (N_("saves.play_time"), duration(optional_int(_text(stats, "GameStats/PlayingTimeMilliSec"), 0))),
         (N_("saves.money_load_list"), _text(stats, "GameStats/GoldAmount")),
         (N_("saves.population_load_list"), _text(stats, "GameStats/Inhabitants")),
         (N_("saves.save_kind"), _text(stats, "GameStats/SaveGameType")),
@@ -41,7 +42,7 @@ def _load_list(summary: CSummary, stats, engine) -> None:
 
 def _profile(faction) -> object:
     """The player's profile GUID as a cell that can be named, "" for none."""
-    guid = number(faction.value("Profile"), 0)
+    guid = optional_int(faction.value("Profile"), 0)
     return guid_ref(guid) if guid else ""
 
 
@@ -50,16 +51,17 @@ def _participants(summary: CSummary, parameters, tree) -> None:
     for participant in savegame2070.participants(tree):
         node = participant.path("m_Resource/Credits")
         if node is not None and node.text is not None:
-            credits[number(participant.value("m_PlayerID"), -1)] = number(node.text) // savegame2070.CREDIT_UNIT
+            player_id = optional_int(participant.value("m_PlayerID"), -1)
+            credits[player_id] = optional_int(node.text, 0) // savegame2070.CREDIT_UNIT
     table = STable([N_("saves.player"), N_("ui.kind"), N_("common.name"), N_("mods.profile"), N_("common.difficulty"), N_("saves.team"), N_("common.colour"),
                    N_("saves.credits")])  # fmt: skip
     factions = parameters.find("FactionInfos") if parameters is not None else None
     for i in factions.children if factions is not None else []:
-        participant_id = number(i.value("PlayerId"), -1)
-        colour = number(i.value("Color"))
+        participant_id = optional_int(i.value("PlayerId"), -1)
+        color = optional_int(i.value("Color"), 0)
         table.rows.append([
             str(participant_id), _text(i, "Type/PlayerType"), _text(i, "Name"), _profile(i),
-            _text(i, "Difficulty/Difficulty"), i.value("Team", ""), f"#{colour & 0xFFFFFFFF:08X}",
+            _text(i, "Difficulty/Difficulty"), i.value("Team", ""), f"#{color & 0xFFFFFFFF:08X}",
             f"{credits[participant_id]:,}" if participant_id in credits else "",
         ])  # fmt: skip
     summary.m_sections.append(SSection(N_("saves.players"), table=table))
@@ -116,9 +118,10 @@ def _islands(summary: CSummary, world) -> None:
 
 def summarize(save: SSaveFile) -> CSummary:
     summary = CSummary(save.game)
-    stats = save.part("stats.xml").tree() if save.part("stats.xml") else None
-    game = save.part("game2.xml").tree() if save.part("game2.xml") else None
-    tree = save.part("save.sww").tree()
+    stats_part, game_part, save_part = save.part("stats.xml"), save.part("game2.xml"), save.part("save.sww")
+    stats = stats_part.tree() if stats_part else None
+    game = game_part.tree() if game_part else None
+    tree = save_part.tree() if save_part else None
     if not isinstance(tree, bintree.STree):
         summary.note(N_("saves.save_sww_no_binary_tag"))
         return summary

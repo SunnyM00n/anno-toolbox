@@ -26,7 +26,7 @@ class SRecordObject:
     angle: float = 0.0  # degrees
     variation: int = 0
     name: str = ""  # War_* is placed only at war; Deco, Str, Bridge, ...
-    on_water: bool = False
+    is_on_water: bool = False
     tiles: tuple[tuple[int, int], ...] = ()  # STREET: the tiles the street covers
     parts: tuple[tuple[int, float, float, float, int], ...] = ()  # MULTI: (GUID, x, z, angle, variation)
 
@@ -34,7 +34,7 @@ class SRecordObject:
 @dataclass(frozen=True)
 class SRecordNode:
     name: str
-    main: bool
+    is_main: bool
     after: tuple[str, ...]  # DependencyList: the nodes that must be finished first
     rect: tuple[int, int, int, int]  # left, top, right, bottom in tiles (999 / 0: only harbor pieces)
     objects: tuple[SRecordObject, ...] = ()

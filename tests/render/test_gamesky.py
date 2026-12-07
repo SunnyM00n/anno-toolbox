@@ -59,7 +59,7 @@ def test_only_the_cloudy_sky_is_made_again_when_only_the_clouds_moved():
     passes._m_done, passes._m_clouds, passes.m_read_back, passes.m_compiled = (), None, False, {}
     passes.m_transmittance = passes.m_multiscat = passes.m_light = passes.m_sky = passes.m_reflection = None
     calls = []
-    passes._pass = lambda ctx, slot, *a: calls.append(slot.key if not slot.clear else "clear sh")
+    passes._pass = lambda ctx, slot, *a: calls.append(slot.key if not slot.should_clear else "clear sh")
     passes._sky_cube = lambda ctx, tables, sky, clouds=None: calls.append("cloudy cube" if clouds else "clear cube")
     passes._cube_face = lambda ctx, slot, *a: calls.append(slot.key)
     clouds = SimpleNamespace(m_reflected=object(), m_wind=(1.0, 0.0), m_seconds=3.0, maps_ready=lambda: True,

@@ -62,7 +62,7 @@ def test_terrain():
     isl = isd1701.CIsland1701(isd_bytes(), isc_bytes())
     assert (isl.m_width, isl.m_height, isl.m_clime) == (W, H, 1)
     assert isl.heightmap() == [HEIGHTS[0:3], HEIGHTS[3:6], HEIGHTS[6:9]]
-    assert isl.colours()[0][0] == 0x102030 and isl.colours()[1][1] == 0xFFFFFF
+    assert isl.colors()[0][0] == 0x102030 and isl.colors()[1][1] == 0xFFFFFF
     assert isl.tiles() == [[82, 82], [78, 82]]
     assert isl.texture_ids() == [82, 78]  # most tiles first
     layers = isl.texture_layers()

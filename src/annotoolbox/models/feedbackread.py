@@ -52,11 +52,11 @@ class SLoop:
 
     dummy: str = ""
     dummy_id: int = 0
-    visible: bool = True
+    is_visible: bool = True
     elements: tuple[isd2070.SNode, ...] = ()
     start_group: str = ""
-    reset: bool = False  # ``ResetToDefaultEveryLoop``: every pass starts again from the default state
-    fade: bool = False  # ``FadeVisibility``: the default visibility is reached by a fade
+    should_reset: bool = False  # ``ResetToDefaultEveryLoop``: every pass starts again from the default state
+    should_fade: bool = False  # ``FadeVisibility``: the default visibility is reached by a fade
     sequence: int = 0  # ``SequenceID``: what the actor plays from the start until an element picks one
 
 
@@ -69,13 +69,13 @@ class SActor:
     units: tuple[tuple[int, int], ...]
     groups: tuple[str, ...]
     states: dict[int, tuple[SLoop, ...]]
-    main_object: bool = False
+    is_main_object: bool = False
     actor_count: int = 1
     max_count: int = 1
     chance: int = 100
     by_dummies: str = ""  # MultiplyActorByDummyCount: one actor per dummy of this group
-    always_visible: bool = False
-    scale_speed: bool = True  # ApplyScaleToMovementSpeed
+    is_always_visible: bool = False
+    should_scale_speed: bool = True  # ApplyScaleToMovementSpeed
     barriers: Counter = field(default_factory=Counter)
     node: isd2070.SNode | None = None
 

@@ -15,7 +15,8 @@ from collections.abc import Callable
 import numpy as np
 
 from ..formats import phoenixedit
-from . import bindings, fields, lightspace
+from ..uicore import lightspace
+from . import bindings, fields
 
 # an effect template is known by the names of its properties (the shipped templates are unnamed files)
 KINDS = (
@@ -37,14 +38,12 @@ KINDS = (
 )
 DRAWN = {"colorize", "glow", "drop_shadow", "tint", "brightness", "saturation", "alpha_test", "whiten", "blur",
          "distance_field", "blink", "scroll", "background_blur", "world_darken", "island_shading"}  # fmt: skip
-WORLD = (
-    "background_blur",
-    "world_darken",
-    "island_shading",
-)  # drawn by ``worldfx`` over the 3D scene, not by ``apply``
+# drawn by ``worldfx`` over the 3D scene, not by ``apply``
+WORLD = ("background_blur", "world_darken", "island_shading")
 MOVING = ("scroll", "blink")  # the effects whose picture changes with time (``apply``'s ``seconds``)
 STEP_SECONDS = 0.05  # the preview's time step: a moving effect is made again once per step, not per pixel of time
 SAMPLE_RADIUS = 2  # glow and drop shadow read the 5 x 5 texels round each texel
+SOFT_GRADIENT_MIN = 1e-3  # the least gradient of a soft mask's step (docs/rendering/ui-117.md section 3)
 LUMA = np.array([0.299, 0.587, 0.114], dtype=np.float32)
 
 
@@ -212,17 +211,15 @@ def simple(pixels: np.ndarray, kind: str, values: dict) -> np.ndarray:
         return colorize(pixels, {"Brightness": 1.0 + float(values.get("BrightnessLevel") or 0.0)})
     if kind == "saturation":  # a negative level takes colour away (inferred from the name)
         return colorize(pixels, {"GrayScale": max(0.0, -float(values.get("SaturationLevel") or 0.0))})
-    colour = to_rgb(values.get("Color")) or (1, 1, 1)
-    return colorize(pixels, {"RGB1": colour, "RGB2": colour, "Opacity": float(values.get("Intensity") or 0.0)})
+    color = to_rgb(values.get("Color")) or (1, 1, 1)
+    return colorize(pixels, {"RGB1": color, "RGB2": color, "Opacity": float(values.get("Intensity") or 0.0)})
 
 
 def _sample(texels: np.ndarray, dx: int, dy: int) -> np.ndarray:
     """``texels`` read at the texel (x + dx, y + dy), clamped at the edges."""
     height_px, width_px = texels.shape[:2]
-    dx, dy = (
-        max(-width_px, min(width_px, dx)),
-        max(-height_px, min(height_px, dy)),
-    )  # a shift past the picture reads only its edge
+    # a shift past the picture reads only its edge
+    dx, dy = max(-width_px, min(width_px, dx)), max(-height_px, min(height_px, dy))
     pad = max(abs(dx), abs(dy))
     padded = np.pad(texels, [(pad, pad), (pad, pad)] + [(0, 0)] * (texels.ndim - 2), mode="edge")
     return padded[pad + dy : pad + dy + height_px, pad + dx : pad + dx + width_px]
@@ -272,9 +269,9 @@ def distance_field(pixels: np.ndarray, values: dict) -> np.ndarray:
         omin = min(omax - float(values.get("OuterGradient") or 0.0) + eps, 1.0)
         where = at(_pair(values.get("OuterOffset")))
         glow_a = np.where(where <= omax, np.where(where > omin, _smoothstep(omax, omin, where), 1.0), 0.0)
-        colour = np.array(to_rgb(values.get("OuterColor")) or (1, 1, 1), np.float32)
+        color = np.array(to_rgb(values.get("OuterColor")) or (1, 1, 1), np.float32)
         total = alpha + glow_a * (1 - alpha)
-        rgb = np.where(total[..., None] > 0, (rgb * alpha[..., None] + colour * (glow_a * (1 - alpha))[..., None])
+        rgb = np.where(total[..., None] > 0, (rgb * alpha[..., None] + color * (glow_a * (1 - alpha))[..., None])
                        / np.maximum(total[..., None], 1e-6), rgb)  # fmt: skip
         alpha = total
     out = np.empty_like(pixels)
@@ -347,12 +344,19 @@ def _steps(pixels: np.ndarray, effects: dict[str, dict], seconds: float) -> np.n
     return pixels
 
 
+def soft_ends(values: dict) -> tuple[float, float]:
+    """Where a soft mask's smooth step starts and ends on its picture's alpha: the threshold minus and plus the
+    gradient (at least 0.001), each held to 0..1, swapped when inverted (docs/rendering/ui-117.md section 3)."""
+    threshold = float(values.get("AlphaThreshold") or 0.0)
+    gradient = max(float(values.get("AlphaGradient") or 0.0), SOFT_GRADIENT_MIN)
+    low, high = max(threshold - gradient, 0.0), min(threshold + gradient, 1.0)
+    if high <= low:  # a threshold of 0 or 1 whose step is clamped away [I]: keep the least width
+        low, high = (low - SOFT_GRADIENT_MIN, high) if high >= 1.0 else (low, low + SOFT_GRADIENT_MIN)
+    return (high, low) if values.get("InverseThreshold") else (low, high)
+
+
 def soft_step(alpha: np.ndarray, values: dict) -> np.ndarray:
-    """A soft mask's coverage from its picture's alpha: a smooth step from its threshold over its gradient (the
-    shader's two thresholds; the pairing of the effect's values with them is inferred)."""
-    lo = float(values.get("AlphaThreshold") or 0.0)
-    hi = lo + max(float(values.get("AlphaGradient") or 0.0), 1e-4)
-    if values.get("InverseThreshold"):
-        lo, hi = hi, lo
+    """A soft mask's coverage from its picture's alpha: a smooth step between ``soft_ends``."""
+    lo, hi = soft_ends(values)
     t = np.clip((alpha - lo) / (hi - lo), 0.0, 1.0)
     return t * t * (3 - 2 * t)

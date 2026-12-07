@@ -104,7 +104,7 @@ def _ibms(document: SDoc, skin: dict, count: int) -> list[rigmath.Matrix]:
 
 
 def _joint(document: SDoc, node: int, inverse_bind_matrix: rigmath.Matrix, joint_tags: dict) -> SJoint:
-    matrix = rigmath.mirrored(inverse_bind_matrix) if document.mirror else inverse_bind_matrix
+    matrix = rigmath.mirrored(inverse_bind_matrix) if document.should_mirror else inverse_bind_matrix
     bind_rotation, position, scale = rigmath.decompose(matrix)
     if any(abs(factor - 1) > 1e-3 for factor in scale):
         raise CGltfImportError(
@@ -321,7 +321,7 @@ def _track(document: SDoc, joint: str, group: dict, rate: int, who: str) -> STra
             rotation, translation, _s = rigmath.decompose(
                 rigmath.multiply(frame, rigmath.from_rotation_translation(rotation, translation))
             )
-        if document.mirror:
+        if document.should_mirror:
             rotation, translation = rigmath.mirrored_rotation(rotation), rigmath.mirrored_point(translation)
         keys.append(SKeyframe(qconj(rotation), tuple(translation), time))
     return STrack(joint, keys)
@@ -343,14 +343,14 @@ def _times(document: SDoc, sampler: dict, rate: int) -> list[float]:
     return list(times)
 
 
-def _at(document: SDoc, sampler: dict | None, times: list[float], rest: tuple, rotation: bool) -> list[tuple]:
+def _at(document: SDoc, sampler: dict | None, times: list[float], rest: tuple, is_rotation: bool) -> list[tuple]:
     """The sampler's values at ``times`` by its interpolation (``rest`` where the path is not animated)."""
     if sampler is None:
         return [rest] * len(times)
     inputs, out = _keys(document, sampler)
     mode = sampler.get("interpolation", "LINEAR")
     if mode == "CUBICSPLINE":
-        return [_cubic(document, sampler, inputs, time, rotation) for time in times]
+        return [_cubic(document, sampler, inputs, time, is_rotation) for time in times]
     exact = dict(zip(inputs, out, strict=True))
     values = []
     for time in times:
@@ -362,21 +362,21 @@ def _at(document: SDoc, sampler: dict | None, times: list[float], rest: tuple, r
             values.append(out[k])
             continue
         fraction = (time - inputs[k]) / (inputs[k + 1] - inputs[k])
-        values.append(_lerp(out[k], out[k + 1], fraction, rotation))
+        values.append(_lerp(out[k], out[k + 1], fraction, is_rotation))
     return values
 
 
-def _lerp(start: tuple, end: tuple, fraction: float, rotation: bool) -> tuple:
-    if rotation and sum(x * y for x, y in zip(start, end, strict=True)) < 0:
+def _lerp(start: tuple, end: tuple, fraction: float, is_rotation: bool) -> tuple:
+    if is_rotation and sum(x * y for x, y in zip(start, end, strict=True)) < 0:
         end = tuple(-x for x in end)
     blended = tuple(x + (y - x) * fraction for x, y in zip(start, end, strict=True))
-    if rotation:
+    if is_rotation:
         length = math.sqrt(sum(component * component for component in blended)) or 1.0
         blended = tuple(component / length for component in blended)
     return blended
 
 
-def _cubic(document: SDoc, sampler: dict, inputs: list[float], time: float, rotation: bool) -> tuple:
+def _cubic(document: SDoc, sampler: dict, inputs: list[float], time: float, is_rotation: bool) -> tuple:
     """A cubic spline sampler's value at ``t`` (glTF's Hermite form: in-tangent, value, out-tangent per key)."""
     raw = [tuple(value) for value in document.gltf.values(sampler["output"])]
     k = max((i for i, x in enumerate(inputs) if x <= time), default=0)
@@ -405,7 +405,7 @@ def _cubic(document: SDoc, sampler: dict, inputs: list[float], time: float, rota
             start_value, start_tangent, end_value, end_tangent, strict=True
         )
     )
-    if rotation:
+    if is_rotation:
         length = math.sqrt(sum(component * component for component in value)) or 1.0
         value = tuple(component / length for component in value)
     return value

@@ -1,5 +1,5 @@
 """The viewer's look by Anno 117's own shaders: every part's materials compiled from the install by the game's
-compiler (``models.shaderview``), drawn into the engine's G-buffer and lit by the game's deferred shading
+compiler (``render.shaderview``), drawn into the engine's G-buffer and lit by the game's deferred shading
 (``render.gamedraw``, ``gameframe``, ``gamelight``), on Direct3D 12; a material whose effect has no G-buffer pass, or
 that does not compile, is drawn by our plain look (viewer.md "Looks").
 
@@ -11,15 +11,14 @@ look). ``why_not`` says when it cannot draw at all. docs/viewer.md "The renderer
 from __future__ import annotations
 
 import functools
-import time
 
 import numpy as np
 
 from ..infra import dxc
 from ..infra.i18n import N_
-from ..models import shaderview
 from ..render import (
     eyeadapt,
+    gameadapt,
     gameatmosphere,
     gameclouds,
     gamedraw,
@@ -33,6 +32,7 @@ from ..render import (
     lightclusters,
     nativelook,
     renderstates,
+    shaderview,
     shadowfit,
 )
 from ..render.camera import MIRROR
@@ -80,7 +80,7 @@ class CGamePass(COwnPass):
         self.m_clouds: gameclouds.CClouds | None = None
         self.m_ocean: gameocean.COceanSimulation | None = None
         self.m_ground: gamedraw.CGameModel | None | bool = None  # False: it does not compile
-        self._m_last_frame: float | None = None  # when the eye adaptation last ran (its easing's time step)
+        self.m_eye_clock = eyeadapt.CFrameClock()  # when the eye adaptation last ran (its easing's time step)
         self.m_transparent: set[tuple] = set()  # the keys of groups drawn by their effect's Transparent technique
         self._m_bound: tuple = ()  # the view size and copies the transparent draws were bound with
         self.m_settling = False  # the last frame's clouds and fog still fill in over frames: one more frame
@@ -200,7 +200,7 @@ class CGamePass(COwnPass):
         """The game's eye adaptation over ``source`` (frame-117-viewer.md 6): its exposure buffer, or None when it is
         switched off or not ready (the tone map then without it)."""
         if not self.m_switches.get("eye", True):
-            self._m_last_frame = None
+            self.m_eye_clock.restart()
             return None
         if self.m_eye is None:
             self.m_eye = self._part(
@@ -212,11 +212,9 @@ class CGamePass(COwnPass):
             )
         if self.m_eye is None or self.m_eye.m_error:
             return None
-        now = time.monotonic()
-        step = None if self._m_last_frame is None else now - self._m_last_frame
+        step = self.m_eye_clock.elapsed()
         if step is None or step > eyeadapt.SETTLE:
             self.m_eye.restart()
-        self._m_last_frame = now
         self.m_eye.run(self.m_renderer.m_ctx, source, size_px, step)
         return self.m_eye.m_exposure
 
@@ -285,11 +283,11 @@ class CGamePass(COwnPass):
         cam = self.m_frame.camera(size_px, camera.eye(), camera.m_target, camera.m_fov_rad, near, far,
                                 clouds.m_maps.far if clouds is not None else 0.0)  # fmt: skip
         self._rebind_see_through((size_px, water is not None and not water.m_error, waves))
-        look = gameatmosphere.SLook(temporal=True)  # a quarter of the pixels marched a frame, as the game does
+        look = gameatmosphere.SLook(is_temporal=True)  # a quarter of the pixels marched a frame, as the game does
         passes = SPasses(casters, (box[0], box[1]) if box is not None else None, lights, fit, see_through, sky_passes,
                         water, atmosphere, look, clouds,
                         scene=_scene_key(self.m_renderer.m_state.time, scene))  # fmt: skip
-        self.m_frame.render(target, size_px, found, cam, light, finish=False, shading=both, passes=passes)
+        self.m_frame.render(target, size_px, found, cam, light, should_finish=False, shading=both, passes=passes)
         self.m_settling = atmosphere is not None and atmosphere.settling()
         for part in (shading, fit, sky_passes, water, atmosphere, clouds):
             if part is not None and part.m_error:
@@ -419,7 +417,7 @@ class CGamePass(COwnPass):
         for model in self.m_casters.values():
             model.release()
         self.m_casters, self.m_transparent = {}, set()
-        self._m_last_frame = None  # a new model: the eye adaptation starts at its target
+        self.m_eye_clock.restart()  # a new model: the eye adaptation starts at its target
         super().release_scene()
 
     def _release_frame(self) -> None:
@@ -466,7 +464,7 @@ def _palette(item: dict, model) -> np.ndarray | None:
         return None
     if item.get("matrices") is not None:
         return item["matrices"]
-    return _rest_pose(max(1, min(gameshader.LENGTHS["float4x3"], model.m_mesh.bone_count(4))))
+    return _rest_pose(max(1, min(gameadapt.LENGTHS["float4x3"], model.m_mesh.bone_count(4))))
 
 
 def _scene_key(seconds: float, drawn: list[tuple]) -> tuple:

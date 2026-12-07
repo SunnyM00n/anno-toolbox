@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
 from ..infra.i18n import tr
 from ..suite import widgets
 from . import shipdelete117, ships117
+from .container import SSaveFile
 
 GAME = "anno117"
 
@@ -30,7 +31,7 @@ class CShipsPanel(QWidget):
     def __init__(self, window) -> None:
         super().__init__(window)
         self.m_window = window
-        self.m_save = None
+        self.m_save: SSaveFile | None = None
         self.m_read_save = None  # the save whose ships were asked for (the table shows them once they are read)
         self.m_ships: list[ships117.SShip] = []
         self.m_routes: dict[int, str] = {}
@@ -148,7 +149,8 @@ class CShipsPanel(QWidget):
 
     def confirm(self, ship: ships117.SShip, planned: shipdelete117.SPlan) -> bool:
         """Ask before the delete, with every place it changes and leaves."""
-        question = tr("saves.delete_ship_question", name=self._name(ship), path=self.m_save.path.name)
+        path = self.m_save.path.name if self.m_save is not None else ""
+        question = tr("saves.delete_ship_question", name=self._name(ship), path=path)
         buttons = QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel
         box = QMessageBox(QMessageBox.Icon.Question, tr("saves.delete_ship"), question, buttons, self)
         box.setInformativeText(shipdelete117.describe(planned))

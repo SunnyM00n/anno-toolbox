@@ -54,7 +54,7 @@ def test_donor_missing_is_reported():
 def test_sound_carries_source_volume_loop_and_random_pitch():
     d = bnksfx.SDonors.find(donor_bank())
     obj = bnksfx.sound(
-        d.sound, 900, 800, bnksfx.SSoundSpec(77, 100_000, volume_db=-6.0, pitch=(-25.0, 10.0), is_looping=True)
+        d.sound, 900, 800, bnksfx.SSoundSpec(77, 100_000, volume_db=-6.0, pitch=(-25.0, 10.0), is_looped=True)
     )
     plugin, stream, source, mem, bits = struct.unpack_from("<IBQIB", obj.payload, 0)
     assert (plugin, stream, source & 0xFFFFFFFF, source >> 32, mem) == (bnk.PCM_PLUGIN, 2, 77, 900, bnksfx.PREFETCH)
@@ -163,10 +163,10 @@ def test_mixer_limit_sets_instances_kill_newest_and_virtual_voices():
         base.m_bits & bnksfx.PRIORITY_BY_DISTANCE == 0 and nb.m_tail[:at] == base.m_tail[:at]
     )  # only the limit differs
     assert nb.m_tail[at + 5 :] == base.m_tail[at + 5 :]
-    oldest = bnksfx.mixer(d, 1, 2, [3], bnksfx.SLimit(10, 1, kill_newest=False))
+    oldest = bnksfx.mixer(d, 1, 2, [3], bnksfx.SLimit(10, 1, should_kill_newest=False))
     nb, _ = bnksfx.parse_node_base(oldest.payload)
     assert struct.unpack_from("<BBHB", nb.m_tail, at) == (6, 1, 10, 1)
-    assert bnksfx.get_limit(nb) == bnksfx.SLimit(10, 1, kill_newest=False)
+    assert bnksfx.get_limit(nb) == bnksfx.SLimit(10, 1, should_kill_newest=False)
     assert bnksfx.get_limit(bnksfx.parse_node_base(limited.payload)[0]) == bnksfx.SLimit(30, 2)
 
 

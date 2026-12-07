@@ -138,7 +138,7 @@ class _SCheck:
 
     rdm: SRdmFile
     layouts: dict[str, Iterable]
-    strict: bool
+    is_strict: bool
 
 
 def _layout(mesh: SMesh, who: str, check: _SCheck) -> list[str]:
@@ -175,7 +175,7 @@ def _submeshes(mesh: SMesh, who: str, check: _SCheck) -> list[str]:
 
 
 def _box(mesh: SMesh, who: str, check: _SCheck) -> list[str]:
-    return _box_deviation(mesh, who, check.strict)
+    return _box_deviation(mesh, who, check.is_strict)
 
 
 def _skeleton_name(mesh: SMesh, who: str, check: _SCheck) -> list[str]:
@@ -190,11 +190,15 @@ MESH_CHECKS = (_layout, _stride, _index_type, _submeshes, _box, _skeleton_name)
 
 
 def deviations(
-    data: bytes, kind: str, layouts: dict[str, Iterable] | None = None, source: bytes | None = None, strict: bool = True
+    data: bytes,
+    kind: str,
+    layouts: dict[str, Iterable] | None = None,
+    source: bytes | None = None,
+    is_strict: bool = True,
 ) -> list[str]:
     """How a converted file deviates from 117's conventions (none when it follows them); ``layouts`` holds the
     element lists vanilla uses for each layout name, ``source`` the 2070 file for the statistics that must not change;
-    ``strict`` wants the stored box to be the vertices' own (a mesh that was cut or padded may hold a box that
+    ``is_strict`` wants the stored box to be the vertices' own (a mesh that was cut or padded may hold a box that
     only contains what is drawn)."""
     out: list[str] = []
     layouts = layouts or {k: {layout} for k, layout in LAYOUTS.items()}
@@ -206,7 +210,7 @@ def deviations(
         return [*out, f"unreadable: {error}"]
     if kind == "animation":
         return out + _animation_deviations(rdm)
-    check = _SCheck(rdm, layouts, strict)
+    check = _SCheck(rdm, layouts, is_strict)
     for mesh in rdm.meshes:
         for run in MESH_CHECKS:
             out += run(mesh, f"mesh {mesh.name!r}", check)
@@ -229,8 +233,8 @@ def _geometry_changes(before: dict[str, float], after: dict[str, float]) -> list
     ]
 
 
-def _box_deviation(mesh: SMesh, who: str, strict: bool) -> list[str]:
-    if strict:
+def _box_deviation(mesh: SMesh, who: str, is_strict: bool) -> list[str]:
+    if is_strict:
         box = mesh.computed_bounds()
         if box is None or any(
             abs(box_value - bbox_value) > 1e-3 for box_value, bbox_value in zip(box, mesh.bbox, strict=True)

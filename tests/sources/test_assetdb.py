@@ -1,6 +1,12 @@
 """``sources.assetdb``: the number readers every module shares."""
 
-from annotoolbox.sources.assetdb import decimal, goods_tons, number
+from annotoolbox.sources.assetdb import decimal, goods_tons, number, optional_int
+
+
+def test_optional_int_reads_a_whole_number_text_signed_or_gives_the_default():
+    assert optional_int("12") == 12 and optional_int(" -3 ") == -3 and optional_int(7) == 7
+    assert optional_int(None) is None and optional_int("", 0) == 0 and optional_int("x", 7) == 7
+    assert optional_int("1.5", -1) == -1  # a fraction is no whole number (``number`` cuts it)
 
 
 def test_number_is_whole_and_falls_back():

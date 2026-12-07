@@ -157,9 +157,9 @@ class CHolder(QWidget):
 
 class CMainWindow(CJobRunner, QMainWindow):
     def __init__(
-        self, app: editorapp.CApp | None = None, games: tuple[str, ...] | None = None, lists_wait: bool = True
+        self, app: editorapp.CApp | None = None, games: tuple[str, ...] | None = None, should_wait_for_list: bool = True
     ) -> None:
-        """``games``: the keys of the only games the window deals with, None for all. ``lists_wait`` False (the
+        """``games``: the keys of the only games the window deals with, None for all. ``should_wait_for_list`` False (the
         programs): the Islands panel fills when the games' lists are read, off the window's thread, instead of the
         window waiting for them (known-issues "Island editor held the window")."""
         super().__init__()
@@ -211,7 +211,7 @@ class CMainWindow(CJobRunner, QMainWindow):
         self.m_timer = QTimer(self, interval=700, timeout=self.poll)
         self.m_timer.start()
         self._m_game_after = ""  # a game tab asked for before the lists were read (``show_game``)
-        self.reload(lists_wait)
+        self.reload(should_wait_for_list)
         self.sync()
 
     def system_scheme_changed(self, _scheme) -> None:
@@ -897,7 +897,7 @@ def run(
     application = QApplication.instance() or QApplication([sys.argv[0]])
     application.setApplicationName(TITLE)
     application.setStyle("Fusion")  # the native style ignores parts of the dark palette
-    window = CMainWindow(games=games, lists_wait=False)
+    window = CMainWindow(games=games, should_wait_for_list=False)
     window.show()
     if island and games:
         QTimer.singleShot(0, lambda: window.open(games[0], island, is_waiting=False))

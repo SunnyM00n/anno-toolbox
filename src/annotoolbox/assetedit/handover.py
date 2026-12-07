@@ -374,15 +374,15 @@ def take(project: projects.CProject, made: SPlan) -> SRecord:
     return record
 
 
-def undo(project: projects.CProject, discard: bool = False) -> int:
+def undo(project: projects.CProject, should_discard: bool = False) -> int:
     """Put the handed-over files back into ``mod-files`` and remove the change set the hand-over made: the build is
     byte-identical to the mod again. Edits made in the apps since are lost, so ``CHandoverRefused`` names them unless
-    ``discard``. Returns the number of files back."""
+    ``should_discard``. Returns the number of files back."""
     record = state(project)
     if record is None:
         raise CHandoverRefused(tr("assets.handover_none"))
     changed = edited_since(project)
-    if changed and not discard:
+    if changed and not should_discard:
         raise CHandoverRefused(tr("assets.handover_edited", what=", ".join(changed)))
     root, store = carriedpart.carried_root(project), store_root(project)
     for relative_path in record.files:

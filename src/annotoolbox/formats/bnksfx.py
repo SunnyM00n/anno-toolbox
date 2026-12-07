@@ -93,7 +93,7 @@ class SLimit:
 
     max_instances: int
     below_threshold: int = 2
-    kill_newest: bool = True  # at the limit the new sound is not started, as in the shipped root mixers
+    should_kill_newest: bool = True  # at the limit the new sound is not started, as in the shipped root mixers
     queue: int = field(
         default=1, compare=False
     )  # a voice made virtual resumes: 0 from the beginning, 1 from elapsed time
@@ -115,11 +115,15 @@ def _adv_offset(tail: bytes) -> int:
     return reader.m_pos
 
 
-def set_limit(node_base: CNodeBase, limit: SLimit, ignore_parent: bool = True) -> None:
+def set_limit(node_base: CNodeBase, limit: SLimit, should_ignore_parent: bool = True) -> None:
     """Write the instance limit and virtual-voice behaviour into the advanced settings of ``node_base``;
-    ``ignore_parent`` False keeps the parent's limit counting too (a Sound under a limited mixer)."""
+    ``should_ignore_parent`` False keeps the parent's limit counting too (a Sound under a limited mixer)."""
     offset_bytes = _adv_offset(node_base.m_tail)
-    bits = ADV_VIRTUAL | (ADV_IGNORE_PARENT if ignore_parent else 0) | (ADV_KILL_NEWEST if limit.kill_newest else 0)
+    bits = (
+        ADV_VIRTUAL
+        | (ADV_IGNORE_PARENT if should_ignore_parent else 0)
+        | (ADV_KILL_NEWEST if limit.should_kill_newest else 0)
+    )
     advanced = struct.pack("<BBHB", bits, limit.queue, limit.max_instances, limit.below_threshold)
     node_base.m_tail = node_base.m_tail[:offset_bytes] + advanced + node_base.m_tail[offset_bytes + 5 :]
     node_base.m_bits |= PRIORITY_BY_DISTANCE
@@ -383,9 +387,11 @@ class SSoundSpec:
     size_bytes: int
     volume_db: float = 0.0
     pitch: tuple[float, float] = (0.0, 0.0)  # a random pitch in cents between these two per play
-    is_looping: bool = False  # repeat endlessly
+    is_looped: bool = False  # repeat endlessly
     max_count: int = 0  # at most this many instances of the Sound play at once, over all emitters (0: no limit)
-    kill_newest: bool = True  # at that limit the new instance is dropped (else the lowest-priority one is stopped)
+    should_kill_newest: bool = (
+        True  # at that limit the new instance is dropped (else the lowest-priority one is stopped)
+    )
     plugin: int = bnk.PCM_PLUGIN
     is_in_bank: bool = False
     flags: int = 0
@@ -404,10 +410,12 @@ def sound(
         set_curves(node_base, curves)
     if spec.volume_db:
         node_base.set_float(PROP_VOLUME, spec.volume_db)
-    if spec.is_looping:
+    if spec.is_looped:
         node_base.set_uint(PROP_LOOP, 0)
     if spec.max_count:
-        set_limit(node_base, SLimit(spec.max_count, kill_newest=spec.kill_newest), ignore_parent=False)
+        set_limit(
+            node_base, SLimit(spec.max_count, should_kill_newest=spec.should_kill_newest), should_ignore_parent=False
+        )
     if spec.pitch != (0.0, 0.0):
         node_base.set_range(PROP_PITCH, *spec.pitch)
     kind, held = (IN_MEMORY, spec.size_bytes) if spec.is_in_bank else (STREAMED, min(spec.size_bytes, PREFETCH))

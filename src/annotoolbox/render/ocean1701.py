@@ -15,9 +15,9 @@ from dataclasses import dataclass, replace
 import numpy as np
 from PySide6.QtGui import QRhiTexture
 
-from ..models.fxstage import SSampler
+from ..models.shaders.fxstage import SSampler
 from . import gameshader as gs
-from .frame1404 import colour_in, profile_block
+from .frame1404 import color_in, profile_block
 from .frame1701 import SLight1701, light_values
 from .frameforward import TEXTURE
 from .fxcdraw import NO_DEPTH, CFxcDraw
@@ -67,7 +67,7 @@ OCEAN = (0.2, 0.447, 0.8, 0.0)  # a profile's ocean colour where the file has no
 
 def ocean_color(ambient: str, name: str) -> tuple[float, float, float, float]:
     """A profile's ``OceanWaterColor`` of ``ambientmap.xml`` (rgba as stored; the engine keeps it as ARGB bytes)."""
-    found = colour_in(profile_block(ambient, name), "OceanWaterColor")
+    found = color_in(profile_block(ambient, name), "OceanWaterColor")
     return found if found is not None and len(found) == 4 else OCEAN
 
 
@@ -76,13 +76,13 @@ def _unproject(inverse: np.ndarray, x: float, y: float, z: float) -> np.ndarray:
     return point[:3] / point[3]
 
 
-def _cut(start: np.ndarray, end: np.ndarray, height_m: float, bounded: bool = True) -> np.ndarray | None:
-    """Where the segment ``start`` -> ``end`` crosses the height ``height`` (``bounded``: strictly between them)."""
+def _cut(start: np.ndarray, end: np.ndarray, height_m: float, is_bounded: bool = True) -> np.ndarray | None:
+    """Where the segment ``start`` -> ``end`` crosses the height ``height`` (``is_bounded``: strictly between them)."""
     rise = end[1] - start[1]
     if rise == 0.0:
         return None
     fraction = (height_m - start[1]) / rise
-    if bounded and not 0.0 < fraction < 1.0:
+    if is_bounded and not 0.0 < fraction < 1.0:
         return None
     return start + (end - start) * fraction
 
@@ -105,9 +105,20 @@ def trapezoid(view_proj: np.ndarray, bounds: SBounds = TRAPEZOID) -> tuple | Non
         near, far = _unproject(inv, x, limits.far_row, limits.near_depth), _unproject(inv, x, limits.far_row, 1.0)
         top = _cut(near, far, 0.0)
         if top is None:  # the ray passes over the water: along the far plane's side
-            top = _cut(far, _unproject(inv, x, limits.near_row, 1.0), 0.0, bounded=False)
+            top = _cut(far, _unproject(inv, x, limits.near_row, 1.0), 0.0, is_bounded=False)
         out.append(top if top is not None else out[len(out) - 2])
     return tuple((float(point[0]), float(point[2])) for point in out)
+
+
+def point_grid_mesh(columns, rows, corners: tuple) -> CMesh:
+    """A grid of points (u from ``columns``, v from ``rows``) with two triangles a cell; ``corners``: their six
+    vertices as (column, row) steps from the cell's first."""
+    width, height = len(columns), len(rows)
+    coord_u, coord_v = np.meshgrid(columns, rows)
+    data = np.stack([coord_u.ravel(), coord_v.ravel()], 1).astype("<f4")
+    k = (np.arange(height - 1)[:, None] * width + np.arange(width - 1)[None, :]).ravel()
+    index = np.stack([k + row * width + column for column, row in corners], 1).ravel().astype(np.uint32)
+    return CMesh(data.tobytes(), 8, ((0, 7, 2, 0),), index, width * height)
 
 
 def grid_mesh(grid: tuple[int, int] = GRID) -> CMesh:
@@ -115,11 +126,8 @@ def grid_mesh(grid: tuple[int, int] = GRID) -> CMesh:
     edge of the position map; the points here sit half a texel on, at its middle, so that the point fetch takes that
     texel on any hardware (the position is the texel's, the stored value is not read otherwise) **[I]**."""
     width, height = grid
-    coord_u, coord_v = np.meshgrid((np.arange(width) + 0.5) / width, (np.arange(height) + 0.5) / height)
-    data = np.stack([coord_u.ravel(), coord_v.ravel()], 1).astype("<f4")
-    k = (np.arange(height - 1)[:, None] * width + np.arange(width - 1)[None, :]).ravel()
-    index = np.stack([k + 1, k, k + width, k + 1, k + width, k + width + 1], 1).ravel().astype(np.uint32)
-    return CMesh(data.tobytes(), 8, ((0, 7, 2, 0),), index, width * height)
+    corners = ((1, 0), (0, 0), (0, 1), (1, 0), (0, 1), (1, 1))
+    return point_grid_mesh((np.arange(width) + 0.5) / width, (np.arange(height) + 0.5) / height, corners)
 
 
 def screen_triangle(grid: tuple[int, int] | None = None) -> CMesh:
@@ -188,11 +196,11 @@ class CGridSurfaces:
         return self.m_water.m_is_mirrored
 
     @m_is_mirrored.setter
-    def m_is_mirrored(self, on: bool) -> None:
+    def m_is_mirrored(self, is_on: bool) -> None:
         for draw in (self.m_water, self.m_shadowed):
-            if draw is not None and on != draw.m_is_mirrored:
+            if draw is not None and is_on != draw.m_is_mirrored:
                 draw.release()  # the pipeline keeps its culling
-                draw.m_is_mirrored = on
+                draw.m_is_mirrored = is_on
 
 
 class COcean1701(CGridSurfaces):
@@ -261,7 +269,7 @@ class COcean1701(CGridSurfaces):
         draw_pass(self.m_ctx, framebuffer,
                   lambda render_pass, signature, batch: surface.prepare(render_pass, signature, batch, textures,
                                                          lambda constants: gs.set_values(constants.values(), values)),
-                  lambda command_buffer: surface.draw(command_buffer, size_px), clear=False)  # fmt: skip
+                  lambda command_buffer: surface.draw(command_buffer, size_px), should_clear=False)  # fmt: skip
         return True
 
     def release(self) -> None:

@@ -38,7 +38,7 @@ TWW_1701 = (
 
 def test_a_random_map_template_reads_edits_and_writes_back():
     w = worlds.read(TWW_2070, "anno2070")
-    assert w.random and w.render() == TWW_2070
+    assert w.is_random and w.render() == TWW_2070
     assert [(e.kind, e.x, e.z, e.size, e.type, e.clime) for e in w.elements] == [
         (KIND_SLOT, 704, 1008, 5, 2, 1), (KIND_SLOT, 1104, 368, 0, 1, 2)
     ]  # fmt: skip
@@ -195,7 +195,7 @@ def test_a_complex_is_found_moved_and_turned_as_one_and_its_seams_are_not_flagge
 def test_mirrored_in_place_and_the_undo(tmp_path):
     doc = _complex_doc(tmp_path)
     before = [(e.x, e.z, e.Rotation90) for e in doc.elements]
-    assert doc.mirror([2], "z", copies=False) == [2]
+    assert doc.mirror([2], "z", has_copies=False) == [2]
     assert doc.elements[2].z != 100 and doc.elements[2].Rotation90 == 2
     doc.undo()
     assert [(e.x, e.z, e.Rotation90) for e in doc.elements] == before

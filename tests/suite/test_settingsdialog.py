@@ -71,3 +71,10 @@ def test_a_switch_not_set_shows_its_own_default(qt, tmp_path):
 def test_the_games_limit_still_applies(qt, tmp_path):
     dialog = settingsdialog.CSettingsDialog(CSettings(workspace=str(tmp_path)), games=("anno117",))
     assert set(dialog.m_edits) == {"anno117", "workspace", "mods1800"}
+
+
+def test_the_texture_folder_is_asked_for_with_2070_and_comes_back(qt, tmp_path):
+    dialog = settingsdialog.CSettingsDialog(
+        CSettings(workspace=str(tmp_path), texture_intake="D:/textures"), games=("anno2070",)
+    )
+    assert dialog.values()["texture_intake"] == "D:/textures"

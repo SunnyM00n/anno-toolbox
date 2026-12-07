@@ -205,7 +205,7 @@ def test_the_undo_names_what_it_drops_and_the_build_is_identical_again(tmp_path,
     with pytest.raises(layered.CLayerRefused, match="drops them"):
         layered.undo(proj)
     assert layered.state(proj) is not None and layered.has_edits(proj)
-    assert layered.undo(proj, discard=True) and layered.state(proj) is None
+    assert layered.undo(proj, should_discard=True) and layered.state(proj) is None
     assert not assets_part.change_set_path(proj).exists()
     build(proj, settings)
     assert carriedpart.compare_trees(mod, proj.build_dir).identical
@@ -330,7 +330,7 @@ def test_the_window_offers_both_ways_and_the_tree_marks_the_mods_assets(tmp_path
     base = layered.open_layered(proj, game)
     tree = CAssetTree()
     tree.set_doc(base.document(CChangeSet("anno117")))
-    rows = {tree._row(g, icon=False).text(0) for g in (100500, 1001, 1002)}
+    rows = {tree._row(g, is_icon=False).text(0) for g in (100500, 1001, 1002)}
     assert "Mod Wood [mod: new]" in rows and "Wood [mod: changed]" in rows and "Stone" in rows
     dialog.undo_handover("assets+1", confirm=lambda _p, _what: True)
     assert "Layered editing undone" in dialog.m_log.toPlainText() and take.isEnabled() and not undo.isEnabled()

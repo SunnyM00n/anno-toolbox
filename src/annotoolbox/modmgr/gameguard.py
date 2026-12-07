@@ -22,8 +22,8 @@ from ..suite import livelink
 @dataclass(frozen=True)
 class SGameState:
     game: str
-    running: bool  # a process of the game is there
-    linked: bool  # the live link has a game connected
+    is_running: bool  # a process of the game is there
+    is_linked: bool  # the live link has a game connected
 
     @property
     def name(self) -> str:
@@ -31,7 +31,7 @@ class SGameState:
 
     @property
     def busy(self) -> bool:
-        return self.running or self.linked
+        return self.is_running or self.is_linked
 
 
 def system_lister() -> set[str]:

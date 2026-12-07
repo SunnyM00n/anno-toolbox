@@ -318,7 +318,7 @@ def test_a_117_island_opens_in_the_games_look_on_direct3d_12():
     view.deleteLater()
 
 
-def test_the_editor_ground_of_a_117_island_is_each_materials_flat_colour():
+def test_the_editor_ground_of_a_117_island_is_each_materials_flat_color():
     """The decision (2026-11-13): the editor's look is only the fallback of 117's, 1800's and 2205's islands,
     so their ground is each material's mean colour by its weight, no detail maps; 2070's islands keep their maps."""
     import io
@@ -646,7 +646,7 @@ def test_ribbon_items_are_enabled_by_the_islands_state_and_tool():
     }
 
 
-def test_the_theme_has_a_dark_and_a_light_scheme_with_an_orange_accent_and_a_status_colour_per_mode():
+def test_the_theme_has_a_dark_and_a_light_scheme_with_an_orange_accent_and_a_status_color_per_mode():
     from PySide6.QtGui import QPalette
     from PySide6.QtWidgets import QApplication, QWidget
 
@@ -1158,7 +1158,7 @@ def test_a_look_made_again_for_another_quality_takes_the_compiled_shaders_source
 
     from annotoolbox.editor.desktop import desktopgame
     from annotoolbox.infra import dxc
-    from annotoolbox.models import shaderview
+    from annotoolbox.render import shaderview
 
     class FakeSource:
         def __init__(self, *a, **k) -> None:

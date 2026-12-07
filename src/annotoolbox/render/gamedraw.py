@@ -31,8 +31,8 @@ from PySide6.QtGui import (
     QShaderVersion,
 )
 
-from ..models.fxstage import SSampler, sampler_named
-from . import gamepool, gameshader, mipchain
+from ..models.shaders.fxstage import SSampler, sampler_named
+from . import gameadapt, gamepool, gameshader, mipchain
 from .gamepipeline import CPipelineUser
 from .gametextures import BLOCK_FORMATS, CTextureTable, stored_levels
 from .renderstates import GBUFFER_STATE, SPassState
@@ -78,8 +78,8 @@ class SStage:
     blob: bytes
     entry: str
     reflection: object
-    inputs: list = field(default_factory=list)  # the vertex stage's ``gameshader.SInput``s
-    types: dict = field(default_factory=dict)  # a texture's declared type by name (``gameshader.declared_types``)
+    inputs: list = field(default_factory=list)  # the vertex stage's ``gameadapt.SInput``s
+    types: dict = field(default_factory=dict)  # a texture's declared type by name (``gameadapt.declared_types``)
     state: dict = field(default_factory=dict)  # its pass's render states (``fxeffect.SEffect.state_of``)
 
 
@@ -353,7 +353,7 @@ def share_rect(size_px: tuple[int, int], share: tuple) -> tuple:
     return (x * size_px[0], (1 - y - share_height) * size_px[1], share_width * size_px[0], share_height * size_px[1])
 
 
-def vertex_input(mesh: CMesh, inputs: list[gameshader.SInput]) -> tuple[bytes, list]:
+def vertex_input(mesh: CMesh, inputs: list[gameadapt.SInput]) -> tuple[bytes, list]:
     """The QRhi attributes of the vertex inputs by their semantics: binding 0 the mesh as stored, binding 1 a
     constant per vertex for an input the mesh lacks (a colour white, the rest zero), returned as its bytes."""
     fill, attributes = [], []
@@ -439,7 +439,7 @@ class SMaterial:
     """A model config's material as the shaders read it: the structures' values and the maps by parameter."""
 
     fields: dict  # structure -> field -> value
-    maps: dict  # parameter -> ``models.ddsdecode.CDdsFile``
+    maps: dict  # parameter -> ``models.textures.ddsdecode.CDdsFile``
     paths: dict = field(default_factory=dict)  # parameter -> the map's file (maps shared by file: ``gamemaps``)
 
 

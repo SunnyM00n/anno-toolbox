@@ -48,7 +48,7 @@ def test_a_mod_asset_without_models_takes_its_base_assets_first_model():
 
 
 def test_parse_cfg_takes_the_games_own_quirks():
-    from annotoolbox.models import configtree
+    from annotoolbox.models.cfg import configtree
 
     root = configtree.parse("<Config><A;>1</A;><B [x y]>2</><C /><D>3</></Config>")
     assert root.findtext("A") == "1" and root.findtext("D") == "3" and root.find("C") is not None
@@ -186,7 +186,7 @@ def test_chained_and_non_uniform_transforms_place_a_part():
             f"<NonUniformScale.x>{nonuniform_x}</NonUniformScale.x></Config>"
         )
 
-    from annotoolbox.models import configtree
+    from annotoolbox.models.cfg import configtree
 
     transformer = f"<Transformer>{orient(0, 2, turn=True)}{orient(-0.5, 0.75, nonuniform_x=1.5)}</Transformer>"
     node = configtree.read_tree(f"<Config><ConfigType>MODEL</ConfigType>{transformer}</Config>")

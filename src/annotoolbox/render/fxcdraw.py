@@ -3,7 +3,7 @@ shaders' reflection, constant buffers written by member path, textures and sampl
 the mesh's vertices as stored, a pipeline per target.
 
 ``CFxcDraw(ctx, program, mesh, state, dummies)`` is the draw (``program``: ``gamedraw.CProgram`` of two
-``models.fxstage.SStage``s); ``prepare(render_pass, signature, batch, textures, fill)`` before a pass, ``draw(command_buffer, size_px)`` in it.
+``models.shaders.fxstage.SStage``s); ``prepare(render_pass, signature, batch, textures, fill)`` before a pass, ``draw(command_buffer, size_px)`` in it.
 ``CDummies`` makes a material's missing maps; ``CScreenChain`` is the base of the games' post chains (full-screen
 passes into targets of their own, each a ``screen_pass``). docs/rendering/shader-compile.md section 10.
 """
@@ -26,7 +26,7 @@ from PySide6.QtGui import (
     QRhiTextureUploadEntry,
 )
 
-from ..models.fxstage import SSampler, SState
+from ..models.shaders.fxstage import SSampler, SState
 from . import gameshader, mipchain
 from .gamedraw import (
     CMesh,
@@ -173,18 +173,18 @@ class SCubeFaces:
     levels: tuple  # ((face, level, bytes), ...)
 
 
-def cube_faces(dds, mirrored: bool = False) -> SCubeFaces:
-    """The faces of a DDS of six faces (``models.ddsdecode.CDdsFile``), every level (in the background): block-compressed
-    and half-float faces as they are stored (an HDR sky cube keeps its range), the rest as RGBA8. ``mirrored``: as
+def cube_faces(dds, is_mirrored: bool = False) -> SCubeFaces:
+    """The faces of a DDS of six faces (``models.textures.ddsdecode.CDdsFile``), every level (in the background): block-compressed
+    and half-float faces as they are stored (an HDR sky cube keeps its range), the rest as RGBA8. ``is_mirrored``: as
     seen in the view's axes, the game's mirrored in x (the +X and -X faces swapped, every face flipped:
     shader-compile.md 11 "Sky cubes"); a block format without a flip of its own is decoded to RGBA8."""
     header = dds.m_info
     texture_format = BLOCK_FORMATS.get(header.format) or (Format.RGBA16F if header.format == "RGBA16F" else None)
-    if mirrored and texture_format is not None and header.format != "RGBA16F" and header.format not in _MIRRORED:
+    if is_mirrored and texture_format is not None and header.format != "RGBA16F" and header.format not in _MIRRORED:
         texture_format = None
     levels = []
     for face in range(6):
-        source = (1, 0, 2, 3, 4, 5)[face] if mirrored else face
+        source = (1, 0, 2, 3, 4, 5)[face] if is_mirrored else face
         own_levels = []
         for level in range(header.mips):
             raw = (
@@ -192,7 +192,7 @@ def cube_faces(dds, mirrored: bool = False) -> SCubeFaces:
                 if texture_format
                 else np.ascontiguousarray(dds.level(level, source)).tobytes()
             )
-            if mirrored:
+            if is_mirrored:
                 raw = mirrored_x(raw, header.format if texture_format else "RGBA8", *dds.size_of(level))
             own_levels.append(raw)
         levels += [(face, level, raw) for level, raw in enumerate(full_chain(header, texture_format, own_levels))]

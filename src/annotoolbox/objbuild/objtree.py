@@ -13,8 +13,8 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QTreeWidget, QTreeWidgetItem
 
 from ..infra.i18n import N_, tr
-from ..models import cfgmcf, cfgparts
-from ..models.cfgdoc import SPart, is_config
+from ..models.cfg import cfgmcf, cfgparts
+from ..models.cfg.cfgdoc import SPart, is_config
 from .objdoc import CObjectDoc
 
 ROW = Qt.ItemDataRole.UserRole + 1
@@ -34,7 +34,7 @@ class SRow:
 
 
 def label(part: SPart, is_mcf: bool = False) -> str:
-    """A part's row text; in a 1701 mesh config (``is_mcf``) by the node's class type (``models.cfgmcf``)."""
+    """A part's row text; in a 1701 mesh config (``is_mcf``) by the node's class type (``models.cfg.cfgmcf``)."""
     found = cfgmcf.label(part) if is_mcf else None
     if found:
         return found

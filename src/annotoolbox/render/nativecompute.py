@@ -11,6 +11,7 @@ Users: ``pagesnative``, ``bakenative``; docs/rendering/native-backend.md section
 from __future__ import annotations
 
 from collections import OrderedDict
+from typing import Any
 
 import shiboken6
 from PySide6.QtCore import QSize
@@ -83,7 +84,7 @@ class CKernel:
     @classmethod
     def compute(cls, device, shader, reflection) -> CKernel:
         """One compute shader (``shadercache.SCachedShader``-like: ``bytecode``, ``name``) and its reflection."""
-        plan = nativelayout.SBindingPlan.of([reflection], volatile=True)
+        plan = nativelayout.SBindingPlan.of([reflection], is_volatile=True)
         kernel = cls(
             device,
             plan,
@@ -100,7 +101,7 @@ class CKernel:
         pipelines are made per vertex layout (``pipeline_for``). ``bindless``: the arrays bound as descriptor
         tables."""
         reflections = [reflection for _s, reflection in stages.values()]
-        plan = nativelayout.SBindingPlan.of(reflections, bindless=bindless, volatile=True)
+        plan = nativelayout.SBindingPlan.of(reflections, bindless=bindless, is_volatile=True)
         kernel = cls(
             device,
             plan,
@@ -196,7 +197,7 @@ class CTold:
     """With the debug layer: its and NVRHI's messages while a part records and sends its list (``messages``) and
     those before (``foreign``: the other parts' on the same device), for ``scripts/native_compare.py``."""
 
-    m_device: object
+    m_device: Any  # the native module's device (the module has no type stubs)
     m_messages: list
     m_foreign: list
 

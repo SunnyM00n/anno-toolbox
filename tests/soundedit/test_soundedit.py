@@ -126,7 +126,7 @@ def test_a_new_sound_can_be_assigned_to_a_switch_value(version):
     doc.do("set_switch", container=30, default=2, group=901, state_group=True)
     switch = doc.graph[30].switch
     assert switch.branches == {1: [13, 14], 2: [14, 78], 3: [78]} and (switch.group, switch.default) == (901, 2)
-    assert switch.state_group
+    assert switch.is_state_group
     with pytest.raises(CEditError):
         doc.do("set_branch", container=30, value=1, nodes=[11])  # not a child of this container
 
@@ -468,10 +468,10 @@ def test_the_last_child_of_any_container_can_be_removed_and_added_again(version)
     doc = doc_of(version)
     before = bnk.write(doc.m_bank)
     doc.do("remove_child", container=40, child=15)  # the only child of the Actor-Mixer
-    assert doc.graph[40].children == [] and doc.graph[40].exact
+    assert doc.graph[40].children == [] and doc.graph[40].is_exact
     doc.do("remove_child", container=20, child=11)
     doc.do("remove_child", container=20, child=12)  # the Random container emptied, playlist and all
-    assert doc.graph[20].children == [] and doc.graph[20].exact
+    assert doc.graph[20].children == [] and doc.graph[20].is_exact
     again = CBankDoc(doc.to_bytes())  # the emptied containers read back from the written bank
     assert again.graph[20].children == [] and again.graph[40].children == []
     doc.do("add_child", container=20, child=12, weight=7)
@@ -636,7 +636,7 @@ def test_the_edit_checks_say_what_failed_and_pass_an_edit_error_through():
         check_index([], -1, "curves")
     assert check_u32(2**32 - 1, "an id") == 2**32 - 1 and check_u32(0, "an id") == 0
     with pytest.raises(CEditError, match="an id is a 32-bit number"):
-        check_u32(0, "an id", zero=False)
+        check_u32(0, "an id", is_zero=False)
     with pytest.raises(CEditError, match="an id is a 32-bit number"):
         check_u32(2**32, "an id")
     assert check_byte(255, "the scaling") == 255

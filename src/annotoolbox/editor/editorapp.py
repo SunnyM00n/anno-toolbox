@@ -205,7 +205,7 @@ class CApp(CIslandCatalogue):
     def files(self, mod: Path | None = None) -> CFiles:
         """117's files with a mod folder in front (the workspace's built islands unless ``mod`` says otherwise; a mod
         asked for by folder is read with its archives too)."""
-        return CFiles(self.game117(), self.mod_dir if mod is None else mod, include_archives=mod is not None)
+        return CFiles(self.game117(), self.mod_dir if mod is None else mod, should_include_archives=mod is not None)
 
     def mod_islands(self, mod: Path) -> list[str]:
         """The islands (game paths of ``.a7m`` files) a mod folder holds, loose or packed in one of its archives; the
@@ -289,10 +289,10 @@ class CApp(CIslandCatalogue):
         raise ValueError(tr("islands.cannot_open_island_build_first", kind=repr(kind)))
 
     def open_path(self, island: str, mod: Path | None = None, edits: Path | None = None) -> dict:
-        """An island file by its game path, in a mod folder (one ``scripts/island_test.py`` built, say) or the
+        """An island file by its game path, in a mod folder (one ``anno-toolbox island build`` built, say) or the
         game: the island build's ``_base`` copy when the mod has one (the edits draw on top), the edit file
-        ``edits`` (default: the checkout's island-edits/<island>.json, as ``island_test.py`` reads it). Such an
-        island is built by ``island_test.py``, not by the app."""
+        ``edits`` (default: the checkout's island-edits/<island>.json, as ``island build`` reads it). Such an
+        island is built by ``island build``, not by the app."""
         files = self.files(mod)
         island = island.replace("\\", "/")
         stem = Path(island).stem
@@ -509,11 +509,11 @@ class CApp(CIslandCatalogue):
     def material_games(self, key: str) -> dict:
         """The other games of ``key``'s engine generation whose installs are set, as their files (``othermaterials``
         reads their ground materials for a palette)."""
-        from ..islands.regions import GENERATION
+        from ..islands.ports.regions import generation
         from .formats.a7m.reader import CGameFiles
 
         out = {}
-        for other in (game for game in GENERATION if game != key):
+        for other in (game for game in generation() if game != key):
             if not installs.GAMES[other].is_install(Path(getattr(self.m_settings, other, "") or ".")):
                 continue
             out[other] = CFiles(self.game117()) if other == "anno117" else CFiles(CGameFiles(self.game_tree(other)))

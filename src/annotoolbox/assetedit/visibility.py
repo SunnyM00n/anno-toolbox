@@ -73,14 +73,14 @@ def _number(raw: str) -> float | None:
         return None
 
 
-def holds(cond: SCondition, current: str, overridden: bool, first_choice: str = "") -> bool:
+def holds(cond: SCondition, current: str, is_overridden: bool, first_choice: str = "") -> bool:
     """Whether ``cond`` is met by the watched value: its ``current`` text (empty: nothing is set anywhere), whether
     the asset or a base asset sets it, and the first item of its data set (a choice nobody set is that item)."""
     shown = current or first_choice
     if cond.kind == OVERRIDDEN:
-        return overridden
+        return is_overridden
     if cond.kind == DEFAULT:
-        return not overridden
+        return not is_overridden
     if cond.kind == MIN:
         return (_number(current) or 0.0) >= (_number(cond.operand) or 0.0)
     if cond.kind == FLAGSET:

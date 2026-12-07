@@ -99,7 +99,7 @@ def test_the_experimental_note_is_for_linux_only_and_links_the_tracker(monkeypat
     assert linuxnotice.applies()
     monkeypatch.setattr(updates, "RELEASES", "owner/name")
     assert "https://github.com/owner/name/issues" in linuxnotice.text()
-    assert '<a href="https://github.com/owner/name/issues">' in linuxnotice.text(html=True)
+    assert '<a href="https://github.com/owner/name/issues">' in linuxnotice.text(is_html=True)
     monkeypatch.setattr(updates, "RELEASES", "")
     assert "xperimental" in linuxnotice.text() and "http" not in linuxnotice.text()
     monkeypatch.setattr(linuxnotice.sys, "platform", "win32")

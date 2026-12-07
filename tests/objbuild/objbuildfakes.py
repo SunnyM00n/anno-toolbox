@@ -78,6 +78,19 @@ HOUSE_BFG = filedb.write(  # the baked data of the house: one model, one sequenc
 FC = "<DummyRoot><hasValue>1</hasValue>\r\n<Dummies><i><hasValue>1</hasValue>\r\n<Name>door</Name>\r\n<Position><x>1</x>\r\n<y>0</y>\r\n<z>2</z>\r\n</Position>\r\n</i>\r\n</Dummies>\r\n</DummyRoot>\r\n"
 
 
+def window_on(tree, tmp_path, path: str = ""):
+    """The object builder's window on a game's files, ``path`` opened in it."""
+    from annotoolbox.objbuild.objwindow import CObjectWindow
+    from annotoolbox.suite.settings import CSettings
+
+    window = CObjectWindow(CSettings(workspace=str(tmp_path / "ws")), None)
+    if tree is not None:
+        window.set_tree(tree)
+    if path:
+        assert window.open_path(path)
+    return window
+
+
 @pytest.fixture
 def objbuild_game(tmp_path):
     files = {

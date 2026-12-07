@@ -23,7 +23,8 @@ class CRhiIslandControls(CIslandControls):
 
     def _setup_rhi(self) -> None:
         self._setup()
-        self._m_pick: tuple | None = None  # (size, x, y) to draw the id picture of in the next frame
+        # (size, x, y) to draw the id picture of in the next frame
+        self._m_pick: tuple[tuple[int, int], float, float] | None = None
         self._m_picked: tuple | None = None  # (its readback, the batches' table)
 
     def makeCurrent(self) -> None:  # QRhi has no current context: resources are freed at the next frame's end
@@ -51,17 +52,21 @@ class CRhiIslandControls(CIslandControls):
     def gpu_pick(self, size_px: tuple[int, int], x: float, y: float):
         """The id picture drawn in a frame of its own and read back once that frame is done (QRhi's readbacks
         arrive after the frame: the grab waits for it)."""
-        self._m_pick, self._m_picked = (size_px, x, y), None
+        self._ask_pick(size_px, x, y)
         if self.isVisible():
             self.grabFramebuffer()
         else:
             self.picture(*size_px)
-        if self._m_picked is None:
+        if self._m_picked is None or self.m_renderer is None:
             return None
         result, table = self._m_picked
         self._m_picked = None
         data = bytes(result.data)
         return self.m_renderer.picked(data, table) if len(data) >= 4 else None
+
+    def _ask_pick(self, size_px: tuple[int, int], x: float, y: float) -> None:
+        """The next frame draws the id picture at ``x``, ``y``; the last one's readback is dropped."""
+        self._m_pick, self._m_picked = (size_px, x, y), None
 
 
 class CRhiIslandView3D(CRhiIslandControls, rhiview.CRhiView):

@@ -25,7 +25,9 @@ def _islands(shell: CSuiteWindow):
     from ..editor import editorapp
     from ..editor.desktop.workbench import CMainWindow
 
-    window = CMainWindow(app=editorapp.CApp(shell.m_settings_path, settings=shell.m_settings), lists_wait=False)
+    window = CMainWindow(
+        app=editorapp.CApp(shell.m_settings_path, settings=shell.m_settings), should_wait_for_list=False
+    )
     window.show_game(shell.m_settings.game)  # the Islands panel on the suite's game, once its lists are read
     return window
 
@@ -144,29 +146,47 @@ def _viewer_export(page, game: str, paths: list[str]) -> bool:
     return page.export_files(game, paths)
 
 
-def _ui(shell: CSuiteWindow):
-    """The UI editor: one page for Anno 117's, 1800's, 1404's and 1701's files, one for 2205's Flash movies, each made
-    when first shown; the Flash editor's edit file is the open project's."""
-    from ..flashui.uiwindow import CEditorWindow
-    from ..uiedit import uihost
-    from ..uiedit.oldpage import COldWindow
-    from ..uiedit.uiwindow import CUiWindow
+def _ui_kinds(shell: CSuiteWindow | None = None) -> tuple:
+    """The UI app's page kinds (``uihost.SPageKind``): Anno 117's, 1800's, 1404's and 1701's Phoenix files, 2205's
+    Flash movies, whose edit file is the open project's, and the old interface of 2070, 1404 and 1701. ``shell`` is
+    what the makers build their pages from; None where only the games and keys are asked."""
+    from ..uiedit import oldpage, uiframe, uihost
+
+    def phoenix():
+        from ..uiedit.uiwindow import CUiWindow
+
+        assert shell is not None
+        return CUiWindow(shell.m_settings, shell.m_settings_path)
 
     def flash():
+        from ..flashui.uiwindow import CEditorWindow
+
+        assert shell is not None
         edits = project.folder_of(shell.m_settings) / project.UI_EDITS / "anno2205.json"
         game = (
             shell.m_settings.anno2205 if shell.m_settings.anno2205 and Path(shell.m_settings.anno2205).is_dir() else ""
         )
-        return CEditorWindow(game, str(edits), last_game=False)
+        return CEditorWindow(game, str(edits), is_last_game=False)
 
-    host = uihost.CUiHost(
-        shell.m_settings,
-        {
-            uihost.PHOENIX: lambda: CUiWindow(shell.m_settings, shell.m_settings_path),
-            uihost.FLASH: flash,
-            uihost.OLD: lambda: COldWindow(shell.m_settings),
-        },
-    )
+    def old():
+        assert shell is not None
+        return oldpage.COldWindow(shell.m_settings)
+
+    return (
+        uihost.SPageKind(uihost.PHOENIX, N_("ui.anno_117_1800_1404_1701"), N_("ui.interface_files_anno_117_1800"),
+                         tuple(uiframe.GAMES), phoenix, setting="game"),
+        uihost.SPageKind(uihost.FLASH, N_("ui.anno_2205"), N_("ui.anno_2205s_flash_interface_movies"), ("anno2205",),
+                         flash, does_take_game=False),
+        uihost.SPageKind(uihost.OLD, N_("ui.old_interface_tab"), N_("ui.old_interface_tab_tip"), oldpage.OLD_GAMES, old,
+                         setting="old", default_game="anno2070"),
+    )  # fmt: skip
+
+
+def _ui(shell: CSuiteWindow):
+    """The UI editor: the pages of ``_ui_kinds`` in one window, each made when first shown."""
+    from ..uiedit import uihost
+
+    host = uihost.CUiHost(shell.m_settings, _ui_kinds(shell))
     host.show_last()
     return host
 
@@ -292,9 +312,7 @@ def _app_games(app: str):
     if app == "assets":
         from ..assetedit.gamefiles import LAYOUTS as games
     elif app == "ui":
-        from ..uiedit import uiframe, uihost
-
-        games = (*uiframe.GAMES, uihost.FLASH_GAME, uihost.OLD_GAME)
+        games = tuple(dict.fromkeys(game for kind in _ui_kinds() for game in kind.games))
     elif app == "mods":
         from ..modmgr.manager import GAMES as games
     elif app == "sound":
@@ -322,13 +340,12 @@ def _box_open(page, key: str) -> None:
 
 
 def _ui_open(host, key: str) -> None:
-    """The UI app's page for ``key`` to the front; the Phoenix or old-interface page opens the game unless it is on it
-    already (the old-interface tab keeps 1404 and 1701 while it is in front)."""
-    from ..uiedit import oldpage, uihost
-
-    kind = uihost.OLD if key in oldpage.OLD_GAMES and host.m_current == uihost.OLD else uihost.kind_of(key)
-    page = host.show_kind(kind)
-    if kind in (uihost.PHOENIX, uihost.OLD) and (page.game is None or page.game.m_key != key):
+    """The UI app's page for ``key`` to the front; a page that takes a game opens it unless it is on it already (the
+    page in front keeps a game it also takes: the old interface keeps 1404 and 1701)."""
+    front = host.kind(host.m_current)
+    kind = front if front is not None and key in front.games else host.kind(host.kind_of(key))
+    page = host.show_kind(kind.key)
+    if kind.does_take_game and (page.game is None or page.game.m_key != key):
         page.open_game(key)
 
 
@@ -337,7 +354,7 @@ def _ui_may_leave(host, key: str) -> bool:
     from ..uiedit import uihost
 
     page = host.m_pages.get(uihost.PHOENIX)
-    if page is None or page.game is None or uihost.kind_of(key) != uihost.PHOENIX or page.game.m_key == key:
+    if page is None or page.game is None or host.kind_of(key) != uihost.PHOENIX or page.game.m_key == key:
         return True
     return page.may_leave()
 
@@ -346,11 +363,11 @@ def _ui_remember(state: dict, game: str) -> None:
     """Remember the UI game's page kind and game in the app's saved ``state``."""
     from ..uiedit import uihost
 
-    state["kind"] = uihost.kind_of(game)
-    if state["kind"] == uihost.PHOENIX:
-        state["game"] = game
-    elif state["kind"] == uihost.OLD:
-        state["old"] = game
+    kinds = _ui_kinds()
+    state["kind"] = uihost.kind_of(kinds, game)
+    setting = next(kind.setting for kind in kinds if kind.key == state["kind"])
+    if setting:
+        state[setting] = game
 
 
 def _app_game(app: str, current, open_game=lambda page, key: page.open_game(key), **more) -> SAppGame:

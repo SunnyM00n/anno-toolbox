@@ -21,7 +21,7 @@ def test_a_draws_words_are_white_and_point_at_each_instances_first_matrix():
     assert w[:, 0].tolist() == [-1] * 3 and w[:, 3].tolist() == [10, 12, 14] and not w[:, 1:3].any()
 
 
-def test_a_props_rows_place_turn_and_scale_it_with_its_colour_as_floats():
+def test_a_props_rows_place_turn_and_scale_it_with_its_color_as_floats():
     world = np.identity(4)
     world[:3, :3] = np.diag([-2.0, 3.0, 4.0])  # the view's mirror in x
     world[:3, 3] = (5, 6, 7)
@@ -116,7 +116,7 @@ def test_installed_2205s_tree_prop_and_a_model_compile_by_its_shaders():
     vs, ps = source.effect_pass(fx, defines, kind[1])[:2]
     assert "cbProp" in {b.name for b in vs.reflection.bindings} and source.effect_pass(fx, defines, kind[3])
     model = {"ShaderID": "8", "cModelDiffTex": "a.psd"}
-    assert source.has_technique(model, "Obj2Shadow") and source.colour_technique(model) == "Default"
+    assert source.has_technique(model, "Obj2Shadow") and source.color_technique(model) == "Default"
     for kind, casts in (("Grass", False), ("Pebble", True), ("Decal", False)):  # on the height map, the decal blends
         fx, defines, row = source.prop_material({"Type": kind, "MeshFileName": "a/b.rdm"})
         vs = source.effect_pass(fx, defines, row[1])[0]

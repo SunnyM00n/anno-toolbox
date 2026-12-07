@@ -67,12 +67,12 @@ _PATCH_OWNERS = {"assets.xml": ASSETS}
 
 @dataclass(frozen=True)
 class SClass:
-    """What a file is: ``kind`` the loader's, ``owner`` the app that edits it or ``CARRIED``, ``understood`` whether
+    """What a file is: ``kind`` the loader's, ``owner`` the app that edits it or ``CARRIED``, ``is_understood`` whether
     the table knows the kind (else the file is carried and reported as not understood)."""
 
     kind: str
     owner: str
-    understood: bool = True
+    is_understood: bool = True
 
 
 OTHER = SClass("other", CARRIED, False)

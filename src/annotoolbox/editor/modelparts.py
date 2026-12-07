@@ -1,13 +1,14 @@
 """What a model config draws, as the island editor's view takes it, and where the model library files a config.
 
-``model_parts`` reads a config (``models.configtree``) into its models (mesh, materials, place), the configs it
+``model_parts`` reads a config (``models.cfg.configtree``) into its models (mesh, materials, place), the configs it
 nests, its particle effects and its decals; ``library_group`` names the library group of a config from its folder
 (``docs/island-editor.md``).
 """
 
 from __future__ import annotations
 
-from ..models import configtree, fileresolve
+from ..models import fileresolve
+from ..models.cfg import configtree
 from ..render import decalmesh
 from ..render.modellibrary import FOAM_SHADER
 
@@ -52,7 +53,7 @@ def _material(material_fields: configtree.SMaterialFields, texture=None, values:
 def model_parts(cfg_text: str, resolve: fileresolve.CResolver | None = None, owner: str = "") -> dict:
     """What a config draws: its models (mesh, per material number of the mesh its maps, colour, shader, flow and
     flipbook, the first material's also as the part's own; the transform) and the configs it nests
-    (``models.configtree``). ``shader`` 7 is the water shader of waterfalls and splashes, which scrolls by ``flow``.
+    (``models.cfg.configtree``). ``shader`` 7 is the water shader of waterfalls and splashes, which scrolls by ``flow``.
     ``resolve`` finds the files as the game does and keeps what it did not find (``owner``: the config read)."""
     tree = configtree.read_tree(cfg_text)
     parts = []
@@ -78,7 +79,7 @@ def model_parts(cfg_text: str, resolve: fileresolve.CResolver | None = None, own
         {"cfg": file_tag.get("FileName").replace("\\", "/"), "deform": _deforms(file_tag), **_placed(file_tag)}
         for file_tag in tree.section_of("Files")
         if file_tag.get("FileName").lower().endswith(".cfg")
-        and (resolve is None or resolve.config(file_tag.get("FileName"), owner, file_tag.path, prefers_shared=True))
+        and (resolve is None or resolve.config(file_tag.get("FileName"), owner, file_tag.path, does_prefer_shared=True))
     ]
     files += _props(tree)
     return {"parts": parts, "files": files, "effects": _effects(tree), "decals": _decals(tree, resolve, owner)}

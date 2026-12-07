@@ -85,7 +85,7 @@ def plan_profile(
 ) -> SPlan:
     """The load order of ``text`` over ``catalog`` and its dependency problems. ``text`` None: no profile, nothing on.
     ``provided``: ids a ``Require`` may name that are no mod (a game's DLCs)."""
-    new_roots = tuple(root.path for root in catalog.roots if root.new_mods)
+    new_roots = tuple(root.path for root in catalog.roots if root.has_new_mods)
     profile = (CProfileText("") if text is None else text).to_profile(name)
     resolution = resolve_profile(catalog.mods, profile, new_roots, provided)
     how: dict[str, str] = {}
@@ -117,7 +117,7 @@ def _resolution_issues(resolution: SResolution) -> list[SIssue]:
     """The resolution's M01-M09 as issues: a problem for the ones the loader logs or gets wrong, else a note."""
     return [
         SIssue(_level(finding), finding.where, finding.code, finding.message)
-        for finding in resolution_findings(resolution, notes=True)
+        for finding in resolution_findings(resolution, has_notes=True)
     ]
 
 
@@ -125,7 +125,7 @@ def _catalog_issues(catalog: SCatalog, text: CProfileText | None) -> list[SIssue
     """What the folders say: one the loader drops, a second copy of a ModID, a listed mod that is not installed."""
     out: list[SIssue] = []
     for card in catalog.cards:
-        if card.problem and not card.parked:
+        if card.problem and not card.is_parked:
             out.append(SIssue(PROBLEM, "", "C01", f"{card.folder.name}: {card.problem}"))
         elif card.duplicate_of:
             out.append(
@@ -164,16 +164,16 @@ def deep_check(
     read_base: Callable[[str], bytes | None] | None = None,
     has_base: Callable[[str], bool] | None = None,
     progress: Callable[[str], None] | None = None,
-    lint: bool = True,
+    should_lint: bool = True,
 ) -> list[SIssue]:
-    """The slow checks of the mods ``plan`` has on. ``lint``: ``mod.modlint`` over each mod's files (``has_base``
+    """The slow checks of the mods ``plan`` has on. ``should_lint``: ``mod.modlint`` over each mod's files (``has_base``
     tells whether the game has a file: patches of a game file that does not exist). ``read_base``: the game's files;
     with it every operation is applied in the loader's order and each one that matches nothing, or that the loader
     drops, is an issue."""
     say = progress or (lambda _t: None)
     out: list[SIssue] = []
     tops = [top for top in plan.order if top.m_parent is None]
-    if lint:
+    if should_lint:
         for mod in tops:
             if mod.m_anno is None:
                 continue

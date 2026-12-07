@@ -11,7 +11,7 @@ import pytest
 
 pytest.importorskip("PySide6")
 
-from annotoolbox.models import fxstage
+from annotoolbox.models.shaders import fxstage
 from annotoolbox.render import coast2070
 from annotoolbox.render import gameshader as gs
 from annotoolbox.render.camera import MIRROR_Y, look_at, oblique_near, perspective

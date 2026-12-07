@@ -45,11 +45,11 @@ def quad(extents: tuple[float, float]) -> CMesh:
     return CMesh(verts.tobytes(), 48, elements, np.array([0, 1, 2, 0, 2, 3], np.uint32), 4)
 
 
-def instance_rows(world: np.ndarray, color=(1.0, 1.0, 1.0), alpha: float = 1.0, clamp: bool = True) -> list:
+def instance_rows(world: np.ndarray, color=(1.0, 1.0, 1.0), alpha: float = 1.0, should_clamp: bool = True) -> list:
     """``cDecalInstanceData`` of one decal: (packed colour, alpha, clamp the coordinates, 0), then the first three
     rows of its place (column vectors; the shader transposes them into its row-vector matrix)."""
     matrix = np.asarray(world, float)
-    return [[pack_color(color), alpha, 1.0 if clamp else 0.0, 0.0], *(matrix[row].tolist() for row in range(3))]
+    return [[pack_color(color), alpha, 1.0 if should_clamp else 0.0, 0.0], *(matrix[row].tolist() for row in range(3))]
 
 
 class CDecalModel(CForwardModel):

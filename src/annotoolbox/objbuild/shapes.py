@@ -14,8 +14,9 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from ..models import cfgdoc, info1701, infofile
-from ..models.cfgdoc import SDoc, SNode
+from ..models import info1701, infofile
+from ..models.cfg import cfgdoc
+from ..models.cfg.cfgdoc import SDoc, SNode
 from ..models.meshxform import qrotate
 
 BOXES = ("BoundingBox", "MeshBoundingBox", "HitBox", "IntersectBox", "Dummy", "SelectionBox")

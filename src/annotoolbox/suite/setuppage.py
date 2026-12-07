@@ -68,14 +68,18 @@ def carry_out(
 
 
 def repair_shortcuts(
-    start_menu: bool, desktop: bool, launcher: Path | None, where: shortcuts.SPlaces | None, folder: Path | None = None
+    is_start_menu: bool,
+    is_desktop: bool,
+    launcher: Path | None,
+    where: shortcuts.SPlaces | None,
+    folder: Path | None = None,
 ) -> list[str] | None:
     """Make the chosen shortcuts once when the program never made any: 0.2.0 could not find its launcher (the packer
     names it after the product), so its answered setup page made none. A shortcut removed after the program made it
     is never brought back. Returns what went wrong, None when there was nothing to repair."""
     if launcher is None or where is None or installevents.shortcuts_made(folder):
         return None
-    problems = shortcuts.sync(start_menu, desktop, launcher, where) if start_menu or desktop else []
+    problems = shortcuts.sync(is_start_menu, is_desktop, launcher, where) if is_start_menu or is_desktop else []
     installevents.mark_shortcuts_made(folder)
     return problems
 
@@ -209,11 +213,11 @@ class CSetupRunner(QObject):
         self.m_window = window
         self.done.connect(self._done)
 
-    def show(self, carried=None, look: bool = False) -> bool:
-        """The page; True when it was saved. Either answer marks it done (it is not asked again). ``look``: look for
+    def show(self, carried=None, should_look: bool = False) -> bool:
+        """The page; True when it was saved. Either answer marks it done (it is not asked again). ``should_look``: look for
         the games that are not set first (the start looks once a day only)."""
         settings = self.m_window.m_settings
-        if look:
+        if should_look:
             settings.find_games()
         old = migrate.old_products(migrate.CWinRegistry())
         dialog = CSetupDialog(
@@ -247,11 +251,11 @@ class CSetupRunner(QObject):
             QMessageBox.warning(self.m_window, tr("islands.setup"), "\n".join(problems))
 
 
-def first_start(window, settings_existed: bool, carried=None) -> bool:
+def first_start(window, did_settings_exist: bool, carried=None) -> bool:
     """At a program start: the old install's leftover removed quietly (a thread), then the page when it is asked for.
     ``carried``: the shortcut choice read before anything was removed. Returns whether the page opened."""
     threading.Thread(target=migrate.remove_leftover, name="migration-cleanup", daemon=True).start()
-    if not setupchoices.pending(window.m_settings, installevents.first_run_pending(), settings_existed):
+    if not setupchoices.pending(window.m_settings, installevents.first_run_pending(), did_settings_exist):
         if install.installed():
             settings = window.m_settings
             threading.Thread(
@@ -277,10 +281,10 @@ class CUninstallDialog(QDialog):
         folder: Path,
         size_bytes: int | None = None,
         measure: Callable[[Path], int] = installevents.data_size,
-        appimage: bool = False,
+        is_appimage: bool = False,
         more: tuple[Path, ...] = (),
     ) -> None:
-        """``appimage``: the program is one AppImage file; ``more``: further data folders (Linux keeps settings, data
+        """``is_appimage``: the program is one AppImage file; ``more``: further data folders (Linux keeps settings, data
         and caches apart), counted and named with ``folder``."""
         super().__init__(parent)
         self.m_folder = folder
@@ -289,7 +293,7 @@ class CUninstallDialog(QDialog):
         layout = QVBoxLayout(self)
         text = QLabel(
             tr("common.program_closes_appimage_removed")
-            if appimage
+            if is_appimage
             else tr("common.program_closes_removed_computer_your")
         )
         text.setWordWrap(True)
@@ -331,7 +335,7 @@ def uninstall(window) -> bool:
         return False
     folder = local_data_dir()
     more = tuple(dict.fromkeys(path for path in (config_dir(), cache_dir()) if path != folder)) if image else ()
-    dialog = CUninstallDialog(window, folder, appimage=image is not None, more=more)
+    dialog = CUninstallDialog(window, folder, is_appimage=image is not None, more=more)
     if dialog.exec() != QDialog.DialogCode.Accepted:
         return False
     if not window.close():
@@ -379,7 +383,7 @@ def attach(window) -> CSetupRunner:
     runner = CSetupRunner(window)
     menu = centralmenu.menu_of(window, centralmenu.SETTINGS)
     setup = QAction(tr("common.setup"), window)
-    setup.triggered.connect(lambda _c=False: runner.show(look=True))
+    setup.triggered.connect(lambda _c=False: runner.show(should_look=True))
     menu.addAction(setup)
     if install.installed():
         gone = QAction(tr("common.uninstall"), window)

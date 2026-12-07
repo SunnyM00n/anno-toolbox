@@ -98,7 +98,7 @@ def test_a_placement_reads_its_clip_depth_and_blend_mode():
     assert (p.depth, p.char_id, p.clip_depth, p.blend) == (3, 9, 5, 3)
 
 
-def test_a_colour_transform_colours_solid_fills_and_composes_through_sprites(qt):
+def test_a_color_transform_colors_solid_fills_and_composes_through_sprites(qt):
     uirender, _ = qt
     cx = feuread.SColorTransform((0.0, 0.0, 0.0, 1.0), (0, 0, 255, 0))
     movie = _movie(
@@ -117,7 +117,7 @@ def test_a_colour_transform_colours_solid_fills_and_composes_through_sprites(qt)
     assert uirender.tint(half, (200, 100, 0, 255)) == (110, 60, 10, 255)
 
 
-def test_a_colour_transform_colours_pictures_and_keeps_their_alpha(qt):
+def test_a_color_transform_colors_pictures_and_keeps_their_alpha(qt):
     uirender, _ = qt
     from PySide6.QtGui import QColor
 
@@ -162,7 +162,7 @@ def test_a_blend_mode_composes_and_one_qt_lacks_is_named(qt):
     assert r.m_unsupported == {"blend mode 10"}
 
 
-def test_a_white_base_the_code_colours_is_tinted_blue_grey_with_its_reason_not_a_white_box(qt):
+def test_a_white_base_the_code_colors_is_tinted_blue_grey_with_its_reason_not_a_white_box(qt):
     uirender, _ = qt
     movie = _movie(_image_tag(1, SWATCH, 4, 4), _image_tag(2, ICON, 4, 4),
                    STag(feuread.PLACE_OBJECT2, _place(1, 1)),

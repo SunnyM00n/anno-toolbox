@@ -39,8 +39,8 @@ class SClothParams:
     gravity: float = 0.1
     allow_local_wind: bool = True
     local_wind_direction: float = 0.0  # radians, in the object's axes
-    unique: bool = False
-    tearing: bool = False
+    is_unique: bool = False
+    is_tearing: bool = False
     collisions: tuple[int, ...] = ()
 
 
@@ -81,15 +81,15 @@ def params_of(values: Mapping[str, str], collisions: tuple[int, ...] = ()) -> SC
     )  # fmt: skip
 
 
-def vertex_pins(colours: np.ndarray | None, count: int) -> tuple[np.ndarray, np.ndarray]:
+def vertex_pins(colors: np.ndarray | None, count: int) -> tuple[np.ndarray, np.ndarray]:
     """(pinned, holds) per vertex from the colour bytes [n, 4] as stored: pinned when the first byte's top bit is set
     or the other three are 255; ``holds`` the top bit alone (such a pin stays when the cloth tears). A mesh without
     colours is pinned whole, as the game reads it."""
-    if colours is None:
+    if colors is None:
         return np.ones(count, bool), np.ones(count, bool)
-    colour_bytes = np.asarray(colours, np.uint8).reshape(-1, 4)
-    holds = (colour_bytes[:, 0] & PIN_BIT) != 0
-    white = (colour_bytes[:, 1] == 255) & (colour_bytes[:, 2] == 255) & (colour_bytes[:, 3] == 255)
+    color_bytes = np.asarray(colors, np.uint8).reshape(-1, 4)
+    holds = (color_bytes[:, 0] & PIN_BIT) != 0
+    white = (color_bytes[:, 1] == 255) & (color_bytes[:, 2] == 255) & (color_bytes[:, 3] == 255)
     return holds | white, holds
 
 
@@ -178,10 +178,10 @@ def _tethers_plain(
     return anchor, distance_to_pin
 
 
-def prepare(positions, indices, colours=None) -> SClothMesh:
+def prepare(positions, indices, colors=None) -> SClothMesh:
     """The solver's mesh of a cloth file's vertices [n, 3], triangle indices and colour bytes [n, 4] (None: none)."""
     rest, index = weld(positions)
-    stored_pins, stored_holds = vertex_pins(colours, len(index))
+    stored_pins, stored_holds = vertex_pins(colors, len(index))
     pinned, holds = np.zeros(len(rest), bool), np.zeros(len(rest), bool)
     np.logical_or.at(pinned, index, stored_pins)  # a welded vertex is pinned when any of its copies is
     np.logical_or.at(holds, index, stored_holds)
@@ -376,7 +376,7 @@ class CClothSim:
             self.reset()
         level_mesh = self.fine
         axes = np.identity(3) if axes is None else np.asarray(axes, float)[:3, :3]
-        if self.m_cloth_params.tearing:
+        if self.m_cloth_params.is_tearing:
             self._tear(is_torn)
         self._integrate(delta_s, _turned(axes, forces.accel) * delta_s, _turned(axes, forces.wind) * delta_s)
         self._tethers()

@@ -43,7 +43,7 @@ def test_positions_are_signed_sixteen_bit_fractions_of_the_box():
     )
 
 
-def test_colours_are_stored_blue_green_red_alpha():
+def test_colors_are_stored_blue_green_red_alpha():
     r = _file([baked_particle(color=(1.0, 0.5, 0.25, 1.0))])
     middle = r.colors[1]
     assert middle == (64, 128, 255, 255)  # b, g, r, a of (1.0, 0.5, 0.25, 1.0)... r=255, g=128, b=64

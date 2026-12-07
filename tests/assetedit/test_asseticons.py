@@ -11,10 +11,13 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 import pytest
 
 pytest.importorskip("PySide6")
+pytest.importorskip("numpy")
 
+import numpy as np
 from PySide6.QtCore import QBuffer, QIODevice
 from PySide6.QtGui import QColor, QImage
 from PySide6.QtWidgets import QApplication
+from tests.ddsfiles import dx10, header
 from tests.sources.sourcesfakes import asset_game
 
 from annotoolbox.assetedit import icons
@@ -33,9 +36,9 @@ def settle(tree) -> None:
     QApplication.processEvents()
 
 
-def png_bytes(colour: str = "#ff0000", size: int = 4) -> bytes:
+def png_bytes(color: str = "#ff0000", size: int = 4) -> bytes:
     image = QImage(size, size, QImage.Format.Format_RGBA8888)
-    image.fill(QColor(colour))
+    image.fill(QColor(color))
     buffer = QBuffer()
     buffer.open(QIODevice.OpenModeFlag.WriteOnly)
     image.save(buffer, "PNG")
@@ -133,6 +136,35 @@ def test_an_asset_without_an_icon_file_gets_its_tile_of_the_atlas(qt, tmp_path):
     assert (tile.width(), tile.height()) == (2, 2) and tile.pixelColor(0, 0).green() == 255
     assert source.describe("atlas:1001") == "tile 3 of data/ui/atlas.png"
     assert not source.picture("atlas:1001").isNull()
+
+
+def mipped_atlas(side: int, tile: int) -> bytes:
+    """An rgba8 DDS atlas of 2 x 2 tiles with a half-size level, tile 3 green and the others red."""
+    levels = b""
+    for size in (side, side // 2):
+        pixels = np.zeros((size, size, 4), np.uint8)
+        pixels[..., :] = (255, 0, 0, 255)
+        cell = tile * size // side
+        pixels[cell:, cell:] = (0, 255, 0, 255)
+        levels += pixels.tobytes()
+    return header(side, side, 2) + dx10(28) + levels
+
+
+def mipped_source(data: bytes, tile: int) -> icons.CIconSource:
+    from annotoolbox.sources import icons2070
+
+    atlases = {7: icons2070.SIconAtlas(7, "data/ui/atlas.png", tile, tile)}
+    source = icons.CIconSource(lambda path: {"data/ui/atlas_0.dds": data}[path])
+    source.use_atlases(atlases, {1001: [icons2070.SIconRef(7, 3)], 1002: [icons2070.SIconRef(7, 1)]})
+    return source
+
+
+def test_an_atlas_with_smaller_mip_levels_gives_the_right_tile(qt):
+    source = mipped_source(mipped_atlas(512, 256), 256)
+    tile = source.image("atlas:1001")
+    assert (tile.width(), tile.height()) == (256, 256)
+    assert tile.pixelColor(10, 10).green() == 255 and tile.pixelColor(250, 250).green() == 255
+    assert source.image("atlas:1002").pixelColor(10, 10).red() == 255
 
 
 def test_tiles_are_cut_row_major_and_outside_ones_are_none():

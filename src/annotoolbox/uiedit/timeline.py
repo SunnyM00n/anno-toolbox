@@ -204,7 +204,7 @@ class CSequenceEditor(QWidget):
         outer.addWidget(split)
         self.m_animation: animations.SAnimation | None = None
         self.m_tween_list: list = []
-        self._m_filling = False
+        self._m_is_filling = False
         self.m_canvas.picked.connect(self._picked)
         self.m_canvas.moved.connect(self._moved)
         self.m_canvas.added.connect(self._added)
@@ -276,7 +276,7 @@ class CSequenceEditor(QWidget):
         self.set_key.emit(track.node, key.node, time_s, value, self.m_interp.currentIndex())
 
     def _fill_tweens(self, tweens, eases: dict[int, str]) -> None:
-        self._m_filling = True
+        self._m_is_filling = True
         self.m_tween_list = tweens
         self.m_tweens.setRowCount(len(tweens))
         for row, tween in enumerate(tweens):
@@ -292,11 +292,11 @@ class CSequenceEditor(QWidget):
                 if name is None:
                     item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
                 self.m_tweens.setItem(row, column, item)
-        self._m_filling = False
+        self._m_is_filling = False
 
     def _tween_changed(self, item: QTableWidgetItem) -> None:
         name = item.data(Qt.ItemDataRole.UserRole)
-        if self._m_filling or not name or item.row() >= len(self.m_tween_list):
+        if self._m_is_filling or not name or item.row() >= len(self.m_tween_list):
             return
         tween = self.m_tween_list[item.row()]
         code = TYPE_CODES.get(tween.types.get(name, 3), fields.FLOAT)

@@ -35,13 +35,13 @@ def objects(version: int) -> list[bnk.SHircObject]:
 @pytest.mark.parametrize("version", (OLD, MID_BANK, NEW))
 def test_the_graph_of_each_layout_has_parents_children_sources_and_the_switch_table(version):
     graph = bnkgraph.read_graph(objects(version), version)
-    assert all(node.exact for node in graph.values())
+    assert all(node.is_exact for node in graph.values())
     assert graph[11].source.media == 1100 and graph[11].source.stream == 2 and graph[13].parent == 20
     if version < 128:
         assert graph[11].source.file_id == 1100
     assert graph[14].parent == 30 and graph[30].children == [14] and sorted(graph[20].children) == [11, 12, 13]
     switch = graph[20].switch
-    assert (switch.group, switch.default, switch.state_group) == (900, 1, False) and switch.branches == {
+    assert (switch.group, switch.default, switch.is_state_group) == (900, 1, False) and switch.branches == {
         1: [11, 12],
         2: [13],
     }
@@ -80,7 +80,7 @@ def test_an_event_walk_takes_every_branch_or_the_chosen_one(version):
     listing = banks.bank_listing(bank(version))
     assert [s.media for s in banks.walk_event(listing, 1).sounds] == [1100, 1200, 1300]
     walk = banks.walk_event(listing, 1, {900: 2})
-    assert [s.media for s in walk.sounds] == [1300] and walk.exact
+    assert [s.media for s in walk.sounds] == [1300] and walk.is_exact
     assert walk.groups[900].values == [1, 2] and walk.groups[900].default == 1
     assert [s.media for s in banks.walk_event(listing, 2).sounds] == [1400]
     assert banks.walk_event(listing, 3).sets == [bnkgraph.SAction(0x1901, 2, 900, 2)]
@@ -88,7 +88,7 @@ def test_an_event_walk_takes_every_branch_or_the_chosen_one(version):
 
 def test_a_state_group_and_names_from_the_info_files():
     objs = [sound(NEW, 11, 1, 20), switch_container(NEW, 20, 5, 7, {7: [11]}, state=True)]
-    assert bnkgraph.read_graph(objs, NEW)[20].switch.state_group
+    assert bnkgraph.read_graph(objs, NEW)[20].switch.is_state_group
     text = (
         '{"SoundBanksInfo": {"SoundBanks": [{"ShortName": "Init", "SwitchGroups": [{"Id": "900", "Name": "sw_x",'
         ' "Switches": [{"Id": "1", "Name": "a"}]}], "StateGroups": [{"Id": "5", "Name": "st_y", "States": []}]}]}}'
@@ -102,7 +102,7 @@ def test_a_state_group_and_names_from_the_info_files():
 def test_a_child_list_that_cannot_be_found_is_said_to_be_inexact():
     objs = [sound(OLD, 11, 1, 20), bnk.SHircObject(bnkgraph.MIXER, 20, node_base(OLD, 0))]
     graph = bnkgraph.read_graph(objs, OLD)
-    assert not graph[20].exact and graph[20].children == []
+    assert not graph[20].is_exact and graph[20].children == []
 
 
 @pytest.mark.parametrize("game", ("anno2205", "anno1800", "anno117"))
@@ -120,7 +120,7 @@ def test_the_installed_banks_read_to_exact_graphs(game):
         parsed = bnk.parse(data)
         graph = bnkgraph.read_graph(parsed.hirc, parsed.version)
         # a few of 117's containers are positioned in ways the layout does not read: nearly all are exact
-        assert sum(not n.exact for n in graph.values()) <= len(graph) // 100, path
+        assert sum(not n.is_exact for n in graph.values()) <= len(graph) // 100, path
         for o in parsed.hirc:
             if o.type == bnkgraph.EVENT:
                 bnkgraph.read_event(o, parsed.version)

@@ -41,7 +41,7 @@ class CShadowCull(nativecompute.CTold):
     marks, as on Intel [ours]) and the camera records it reads."""
 
     def __init__(self, device, natives) -> None:
-        self.m_device, self.m_module = device, nativegpu.load()
+        self.m_device, self.m_module = device, nativegpu.require()
         self.m_list = device.command_list()
         self.m_list.open()
         self.m_stand_ins = nativeforeign.CStandIns(device, self.m_list)
@@ -137,6 +137,8 @@ class CShadowCull(nativecompute.CTold):
     def _cull(self, list_ptr) -> None:
         """The culling's two dispatches on QRhi's list, ahead of the casters' draws in the shadow pass (a compute
         pass of its own cost QRhi more than the dispatches: performance.md 4, item 4)."""
+        if self._m_frame is None:
+            raise RuntimeError("the casters' culling was not prepared this frame")
         named, buffers, (object_count, draw_count, _outputs) = self._m_frame
         self._told_before()
         with nativeforeign.CRecording(self.m_device, list_ptr, self.m_bridge) as recording:
@@ -148,7 +150,7 @@ class CShadowCull(nativecompute.CTold):
         """The culling (``prepare``) and the casters' draws on QRhi's list (inside the shadow pass's
         ``beginExternal``), each by its arguments the culling wrote (``args``: their indices), with the arguments
         moved into the indirect state and back; a culling that fails draws nothing (its ``error``)."""
-        if self._m_frame is None:
+        if self._m_frame is None or self.m_args is None:  # ``_prepare`` fits the arguments before it sets the frame
             raise RuntimeError("the casters' culling was not prepared this frame")
         try:
             self._cull(list_ptr)

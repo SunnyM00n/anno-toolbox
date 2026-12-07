@@ -30,7 +30,7 @@ _NAME = re.compile(r"^[a-z0-9_]+$")
 class SChoice:
     """How a template is written: over the vanilla one, or as a new map ``name`` with the asset GUID ``guid``."""
 
-    as_new: bool = False
+    is_as_new: bool = False
     name: str = ""
     guid: int = 0
     mod_id: str = "my-map"
@@ -61,7 +61,7 @@ def map_files(doc: CMapDoc, choice: SChoice | None = None) -> dict[str, bytes]:
     grown = doc.m_grown.files if doc.m_grown else {}
     ops = list(doc.m_grown.asset_ops) if doc.m_grown else []
     files: dict[str, bytes] = {}
-    if choice.as_new:
+    if choice.is_as_new:
         _check_new(choice)
         target = NEW_FOLDER.format(mod=choice.mod_id, name=choice.name)
         files.update(_session_files(doc, target))
@@ -85,7 +85,7 @@ def variant_files(
     findings."""
     if not doc.is_template:
         raise ValueError(tr("maps.difficulties_map_templates_117_1800"))
-    if not choice.as_new and doc.m_grown is not None:
+    if not choice.is_as_new and doc.m_grown is not None:
         raise ValueError(tr("maps.grown_maps_difficulties_written_new"))
     files: dict[str, bytes] = {}
     findings: dict[str, list[rules.SFinding]] = {}
@@ -95,7 +95,7 @@ def variant_files(
         map_template = template.read(base)
         map_template.elements = variants.derive(map_template.elements, level.key, doc.m_maps.m_classes)
         findings[level.key] = rules.check(doc.facts(map_template.elements))
-        if choice.as_new:
+        if choice.is_as_new:
             own = replace(choice, name=f"{choice.name}_{level.key}", guid=(guids or {}).get(level.key, 0))
             _check_new(own)
             target = NEW_FOLDER.format(mod=own.mod_id, name=own.name)
@@ -198,6 +198,6 @@ def write_mod(folder: Path, files: dict[str, bytes], mod_id: str, title: str, re
         dest = out / path
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_bytes(data)
-    mod_info = modxml.modinfo(mod_id, "Map", title, tr("maps.map_written_editor"), requires_new_game=True)
+    mod_info = modxml.modinfo(mod_id, "Map", title, tr("maps.map_written_editor"), does_require_new_game=True)
     (out / "modinfo.json").write_text(mod_info, encoding="utf-8", newline="\n")
     return out

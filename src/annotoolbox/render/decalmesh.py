@@ -19,18 +19,18 @@ LIFT = 0.004  # above the ground it is laid on, against z-fighting
 MAX_CELLS = 64  # a side's cells at most (a large decal follows the ground more coarsely)
 
 
-def pass_of(kind: str, on_streets: bool) -> int:
+def pass_of(kind: str, is_on_streets: bool) -> int:
     """The pass of a decal of ``Type`` ``kind``: a vehicle track's own whatever ``OnStreets`` says, else before or
     after the streets (``Terrain-Baked`` and an unknown name read as ``Terrain``, as the game reads them)."""
     if kind.strip().lower() == "vehicle":
         return VEHICLE
     if kind == STREET_KIND:
         return STREET_CELLS
-    return AFTER_STREETS if on_streets else BEFORE_STREETS
+    return AFTER_STREETS if is_on_streets else BEFORE_STREETS
 
 
 def read_decal(node) -> tuple[str, bool]:
-    """A DECAL node's ``Type`` and ``OnStreets`` (``models.configtree.SNode``; the game's defaults: Terrain, 0)."""
+    """A DECAL node's ``Type`` and ``OnStreets`` (``models.cfg.configtree.SNode``; the game's defaults: Terrain, 0)."""
     return (node.get("Type") or "Terrain").strip(), node.number("OnStreets", 0.0) != 0
 
 

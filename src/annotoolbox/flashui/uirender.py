@@ -60,9 +60,9 @@ def _color(rgba) -> QColor:
     return QColor(red, green, blue, alpha)
 
 
-def _flat_white(picture: QImage, floor: int = 240, solid: bool = False) -> bool:
+def _flat_white(picture: QImage, floor: int = 240, is_solid: bool = False) -> bool:
     """Whether every visible pixel is light (all channels at least ``floor``): a base the code tints (a colour
-    swatch, a gradient or a mask). ``solid`` also wants every pixel opaque, so a white icon is no swatch."""
+    swatch, a gradient or a mask). ``is_solid`` also wants every pixel opaque, so a white icon is no swatch."""
     width_px, height_px = picture.width(), picture.height()
     if width_px == 0 or height_px == 0:
         return False
@@ -79,7 +79,7 @@ def _flat_white(picture: QImage, floor: int = 240, solid: bool = False) -> bool:
     premult = picture.convertToFormat(QImage.Format_RGBA8888_Premultiplied)
     pixels = np.frombuffer(premult.constBits(), np.uint8)[: width_px * height_px * 4].reshape(-1, 4).astype(np.int32)
     alpha = pixels[:, 3]
-    if solid and alpha.min() < 250:
+    if is_solid and alpha.min() < 250:
         return False
     return bool(alpha.max() > 8 and (pixels[:, :3].min(axis=1) >= alpha * floor // 255 - 12).all())
 
@@ -343,7 +343,7 @@ class CRenderer:
                 kind = LIVE
             else:  # the colour scheme's light bases (``color_*``, grey 229) are what the code colours
                 scheme = "\\colorscheme\\" in name or name.rsplit("\\", 1)[-1].startswith("color_")
-                kind = SWATCH if _flat_white(out, 200 if scheme else 240, solid=not scheme) else None
+                kind = SWATCH if _flat_white(out, 200 if scheme else 240, is_solid=not scheme) else None
             if kind is not None:
                 self.m_unsupported.add(REASONS[kind])
                 out = _hatched(out, kind)
@@ -369,7 +369,7 @@ class CRenderer:
             pen = QPen(_color(tint(self.m_cx, line.color)), max(line.width, 1))
             pen.setCosmetic(line.width <= TWIPS)
             painter.setPen(pen)
-            painter.drawPath(_path([segments], close=False))
+            painter.drawPath(_path([segments], should_close=False))
 
     def _draw_clipped_bitmap(self, painter: QPainter, path: QPainterPath, fill: feushape.SFill) -> None:
         """A clipped bitmap fill shows the picture once, not tiled as a Qt texture brush would."""
@@ -457,8 +457,8 @@ class CRenderer:
             return font
         choice = self.m_font_choice(font_ref)
         self.m_texts_in_game_font, self.m_texts_in_stand_in = (
-            self.m_texts_in_game_font + choice.real,
-            self.m_texts_in_stand_in + (not choice.real),
+            self.m_texts_in_game_font + choice.is_real,
+            self.m_texts_in_stand_in + (not choice.is_real),
         )
         font = QFont(choice.family)
         font.setPixelSize(pixels)
@@ -482,7 +482,7 @@ def _plain(html: str) -> str:
     return re.sub(r"<[^>]+>", "", html.replace("<br>", "\n").replace("</p>", "\n")).replace("&amp;", "&").strip()
 
 
-def _path(loops, close: bool = True) -> QPainterPath:
+def _path(loops, should_close: bool = True) -> QPainterPath:
     path = QPainterPath()
     for loop in loops:
         if not loop:
@@ -497,7 +497,7 @@ def _path(loops, close: bool = True) -> QPainterPath:
             else:
                 path.quadTo(QPointF(*seg[2]), QPointF(*seg[3]))
             last = seg[-1]
-        if close:
+        if should_close:
             path.closeSubpath()
     return path
 

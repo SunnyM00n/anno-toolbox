@@ -54,10 +54,10 @@ def read_settings(tree) -> dict[str, dict]:
             match = re.search(rf"<{field}>([^<]*)</{field}>", block)
             if match:
                 values[field] = float(match.group(1))
-        colour = re.search(r"<Color>(.*?)</Color>", block, re.S)
-        if colour:
+        color = re.search(r"<Color>(.*?)</Color>", block, re.S)
+        if color:
             values["Color"] = tuple(
-                float(re.search(rf"<{channel}>([^<]*)</{channel}>", colour.group(1)).group(1)) for channel in "rgba"
+                float(re.search(rf"<{channel}>([^<]*)</{channel}>", color.group(1)).group(1)) for channel in "rgba"
             )
         out[name.group(1)] = values
     return out

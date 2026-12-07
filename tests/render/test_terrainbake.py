@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 
 pytest.importorskip("PySide6")
-from annotoolbox.render import gameshader, terrainbake, terraindraw
+from annotoolbox.render import gameadapt, terrainbake, terraindraw
 from annotoolbox.render.terrainnodes import SNode
 
 
@@ -78,7 +78,7 @@ float4 f(uint i, SamplerState s)
     return t.DiffuseTex.Sample(s, float2(0, 0));
 }
 """
-    out = gameshader.adapt(hlsl, "f").hlsl
+    out = gameadapt.adapt(hlsl, "f").hlsl
     assert "cTrnBakeSplatTextures" not in out and "BindlessAt(i * 3)" in out and "BindlessTex DiffuseTex;" in out
 
 
@@ -92,14 +92,14 @@ def test_the_bake_lets_its_splat_maps_go_once_they_are_on_the_device(monkeypatch
     monkeypatch.setattr(terrainbake, "_texture", lambda *a, **k: object())
     monkeypatch.setattr(gamedraw, "upload_level", lambda *a: None)
     monkeypatch.setattr(gametextures, "class_array", lambda rhi, batch, maps: object())
-    info = SimpleNamespace(width_px=4, height_px=4, mips=1, format="DXT1", srgb=False, faces=1)
+    info = SimpleNamespace(width_px=4, height_px=4, mips=1, format="DXT1", is_srgb=False, faces=1)
     dds = SimpleNamespace(m_info=info, stored=lambda level=0, face=0: bytes(8))
     ground = _ground()
     ground.splats = [terrainbake.SSplat(3, 4.0, 1.0, maps=(dds, dds, None))]
     bake = terrainbake.CBake.__new__(terrainbake.CBake)
     bake.m_rhi, bake.m_ground, bake.m_keep = None, ground, []
     bake._ground_textures(None)
-    assert ground.splats == [terrainbake.SSplat(3, 4.0, 1.0)] and len(bake.m_bindless) == gameshader.CLASSES
+    assert ground.splats == [terrainbake.SSplat(3, 4.0, 1.0)] and len(bake.m_bindless) == gameadapt.CLASSES
 
 
 def test_the_terrain_vertex_carries_the_engines_tangent_along_minus_x():

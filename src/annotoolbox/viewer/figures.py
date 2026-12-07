@@ -52,7 +52,7 @@ class CWalk:
 
     def at_time(self, seconds: float) -> np.ndarray:
         pose = self.m_timeline.at(seconds)
-        matrix = turn((0.0, 1.0, 0.0), pose.heading) * (pose.scale if pose.visible else 0.0)
+        matrix = turn((0.0, 1.0, 0.0), pose.heading) * (pose.scale if pose.is_visible else 0.0)
         matrix[3, 3] = 1.0
         matrix[:3, 3] = pose.position
         return matrix
@@ -241,7 +241,7 @@ class CFigures:
         timelines = feedbackplay.play_all(feedback, built, state, lambda built_item: moves[id(built_item)])
         out: list[_CFigure] = []
         for built_item, scene, timeline in zip(built, scenes, timelines, strict=True):
-            if not built_item.main:  # the object itself waits at barriers, it is no figure
+            if not built_item.is_main:  # the object itself waits at barriers, it is no figure
                 out.append(_CFigure(len(out), timeline, scene, built_item.item))
         return cls(feedback, out, state)
 
@@ -260,7 +260,7 @@ class CFigures:
         for figure in self.m_figures:
             pose = figure.m_timeline.at(seconds)
             seq = figure.m_sequences.get(pose.sequence)
-            if figure.m_unit is None or seq is None or not pose.visible:
+            if figure.m_unit is None or seq is None or not pose.is_visible:
                 continue
             local = sequence_animations(figure.m_unit, seq, seconds - pose.since_s)
             for node, (file, start, scale, loops) in local.items():

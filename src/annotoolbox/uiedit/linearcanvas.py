@@ -1,10 +1,10 @@
 """The reference backend: the preview's painter drawing a placed frame as the game's UI shader does, in linear light
 and floating point, on the CPU and without a display.
 
-``render_target(frames, pictures, window_px)`` draws one or more placed scenes into the UI target (premultiplied
+``render_target(frames, pictures, window_px, drawing)`` draws one or more placed scenes into the UI target (premultiplied
 linear rgba, float32) at the window's size; ``lightspace.compose`` and ``lightspace.display`` turn it into the
 picture the game shows. ``CLinearCanvas`` is the backend: pictures, tints and effects in linear light, text from its
-glyph curves where its style's font has glyph data (``STextStyle.face``, ``uiengine.glyphcover``). docs/ui/phoenix-engine.md sections 3.2 and 5
+glyph curves where the engine's ``SDrawing`` gives a face for the style. docs/ui/phoenix-engine.md sections 3.2 and 5
 "E4 as built" say what it follows and what is still the preview's.
 """
 
@@ -13,22 +13,21 @@ from __future__ import annotations
 import math
 from dataclasses import replace
 from pathlib import Path
+from typing import cast
 
 import numpy as np
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QImage, QPainter, QTransform
 
-from ..uiengine import effects, glyphcover, labels, lightspace, textmetrics
-from ..uiengine.glyphcover import CGlyphFace, SRun
-from ..uiengine.labels import STextStyle
-from ..uiengine.layout import SDrawItem, SFrame
-from ..uiengine.pictures import CPictures, SPicture, missing_tint
-from . import fonts
+from ..uicore import lightspace, uvmap
+from ..uicore.drawlist import EBlend, SDrawItem, SFrame
+from ..uicore.interfaces import IPictureSource, SDrawing
+from ..uicore.picturedecode import SPicture, missing_tint
+from ..uicore.textstyle import STextStyle
 from .canvas import CPainterCanvas, draw, pixel_array, qtransform
 from .worldscene import CScene
 
 LINEAR_FORMAT = QImage.Format.Format_RGBA32FPx4_Premultiplied
-MULTIPLY = 3  # BlendingMode multiply (ui-117.md section 3)
 # a box without a picture: white texels, tinted (two by two: Qt fills a one-texel picture in eight bits)
 FLAT = SPicture("|flat", np.ones((2, 2, 4), np.float32))
 
@@ -66,8 +65,8 @@ class CLinearCanvas(CPainterCanvas):
 
     LAYER_FORMAT = LINEAR_FORMAT
 
-    def __init__(self, painter: QPainter, kept: CKept | None = None) -> None:
-        super().__init__(painter)
+    def __init__(self, painter: QPainter, drawing: SDrawing, kept: CKept | None = None) -> None:
+        super().__init__(painter, drawing)
         self.m_kept = kept if kept is not None else CKept()
         self._m_images, self._m_tinted = self.m_kept.m_images, self.m_kept.m_tinted
         self._m_effected, self._m_faded = self.m_kept.m_effected, self.m_kept.m_faded
@@ -96,7 +95,7 @@ class CLinearCanvas(CPainterCanvas):
         return QColor.fromRgbF(red, green, blue, 1.0)
 
     def _child(self, painter: QPainter) -> CLinearCanvas:
-        child = CLinearCanvas(painter, self.m_kept)
+        child = CLinearCanvas(painter, self.m_drawing, self.m_kept)
         child.m_is_layer = True
         return child
 
@@ -105,7 +104,7 @@ class CLinearCanvas(CPainterCanvas):
         picture is a flat picture in the stand-in tint (``missing_tint``)."""
         alpha = max(0.0, min(1.0, float(item.alpha)))
         if picture is None:
-            item = replace(item, color=missing_tint(item.color), nine=None, uv_offset_scale=(0.0, 0.0, 1.0, 1.0))
+            item = replace(item, color=missing_tint(item.color), nine=None, uv=uvmap.WHOLE)
             picture = FLAT
         if alpha >= 1.0:
             return item, picture
@@ -121,35 +120,39 @@ class CLinearCanvas(CPainterCanvas):
     def quad(self, item: SDrawItem, picture: SPicture | None) -> None:
         item, picture = self._faded(item, picture)
         if self.m_is_layer:  # a layer holds the item alone: its blend is the layer's when it is laid down
-            super().quad(replace(item, blend=0), picture)
+            super().quad(replace(item, blend=EBlend.NORMAL), picture)
             return
-        if item.blend != MULTIPLY:
+        if item.blend != EBlend.MULTIPLY:
             super().quad(item, picture)
             return
-        unblended = replace(item, blend=0)  # drawn into a layer of its own, then multiplied into the target
-        self.layered(item, [], lambda target: CPainterCanvas.quad(target, unblended, picture))
+        unblended = replace(item, blend=EBlend.NORMAL)  # drawn into a layer of its own, then multiplied into the target
+        self.layered(item, [], lambda target: CPainterCanvas.quad(cast(CPainterCanvas, target), unblended, picture))
 
-    def _lay_layer(self, layer: QImage, at: tuple[int, int], blend: int) -> None:
+    def _lay_layer(self, layer: QImage, at: tuple[int, int], blend: EBlend) -> None:
         """Multiply by the shader's rule, ``below x colour + below x (1 - alpha)`` with the colour premultiplied, the
         alpha below kept [I]: over nothing it shows nothing (docs/rendering/ui-117.md section 3)."""
-        if blend != MULTIPLY:
+        if blend != EBlend.MULTIPLY:
             super()._lay_layer(layer, at, blend)
             return
         device = self.m_p.device()
+        if not isinstance(device, QImage):  # the rule reads the pixels below: only a picture has them
+            super()._lay_layer(layer, at, blend)
+            return
         x0, y0 = max(at[0], 0), max(at[1], 0)
         x1, y1 = min(at[0] + layer.width(), device.width()), min(at[1] + layer.height(), device.height())
         if x1 <= x0 or y1 <= y0:
             return
         below = pixel_array(device)[y0:y1, x0:x1].astype(np.float32)
-        colour = pixel_array(layer)[y0 - at[1] : y1 - at[1], x0 - at[0] : x1 - at[0]]
-        below[..., :3] *= colour[..., :3] + 1.0 - colour[..., 3:4]
+        color = pixel_array(layer)[y0 - at[1] : y1 - at[1], x0 - at[0] : x1 - at[0]]
+        below[..., :3] *= color[..., :3] + 1.0 - color[..., 3:4]
         self.m_p.setCompositionMode(QPainter.CompositionMode.CompositionMode_Source)
         self.m_p.drawImage(x0, y0, float_image(below))
 
     def effected(self, picture: SPicture | None, fx: dict, seconds: float = 0.0) -> SPicture | None:
-        """The picture with its effects run in linear light (``effects.apply_linear``), kept for this canvas."""
+        """The picture with its effects run in linear light (``IEffects.apply_linear``), kept for this canvas."""
         if picture is None or not fx:
             return picture
+        effects = self.m_drawing.effects
         step = round(seconds / effects.STEP_SECONDS) if effects.moving(fx) else 0
         key = (picture.key, repr(sorted(fx.items())), step)
         if key not in self._m_effected:
@@ -159,8 +162,11 @@ class CLinearCanvas(CPainterCanvas):
 
     def text(self, item: SDrawItem) -> None:
         style = item.style or STextStyle()
-        face = style.face if isinstance(style.face, CGlyphFace) and item.text else None
-        if face is None:  # no glyph data (another game, a distance-field font): the font file through Qt, smoothed
+        glyphs = self.m_drawing.glyphs
+        face = glyphs.face(style) if glyphs is not None and item.text else None
+        if (
+            glyphs is None or face is None
+        ):  # no glyph data (another game, a distance-field font): the font file through Qt, smoothed
             self.m_p.save()
             self.m_p.setRenderHint(QPainter.RenderHint.Antialiasing)
             super().text(item)
@@ -172,12 +178,15 @@ class CLinearCanvas(CPainterCanvas):
         total = qtransform(item.matrix) * self.m_base
         self.m_p.setTransform(total)
         width, height = (plane_side or item_side for plane_side, item_side in zip(style.plane, item.size, strict=True))
-        laid = fonts.lay_out(item.text, style, width if style.wrap or style.cut else 0.0, height if style.vcut else 0.0)
-        if style.clip and width > 0:
+        layout = self.m_drawing.text
+        laid = layout.lay_out(
+            item.text, style, width if style.is_wrapping or style.cut else 0.0, height if style.vcut else 0.0
+        )
+        if style.is_clipping and width > 0:
             self.m_p.setClipRect(QRectF(0, -height, width, laid.height_px + 2 * height), Qt.ClipOperation.IntersectClip)
         scale = (math.hypot(total.m11(), total.m12()) or 1e-9, math.hypot(total.m21(), total.m22()) or 1e-9)
         shift = (total.dx() - math.floor(total.dx()), total.dy() - math.floor(total.dy()))
-        runs = _runs(face, style, laid, (width, height), scale, shift)
+        runs = glyphs.runs(face, style, laid, (width, height), scale, shift)
         # a grid pixel is a device pixel where the label is not rotated: glyphs are evaluated where they are shown
         self.m_p.setTransform(
             QTransform(1 / scale[0], 0, 0, 1 / scale[1], -shift[0] / scale[0], -shift[1] / scale[1]) * total
@@ -190,46 +199,27 @@ class CLinearCanvas(CPainterCanvas):
         if style.outline is not None:
             rgb, alpha = style.outline
             radius_px = style.outline_size * style.size * (scale[0] + scale[1]) / 2
-            self._lay([glyphcover.dilate(found, radius_px) for found in runs], rgb, alpha * item_alpha)
-        self._lay(runs, style.color, item_alpha)
+            self._lay([glyphs.dilate(found, radius_px) for found in runs], rgb, alpha * item_alpha)
+        self._lay(runs, style.color, item_alpha, is_own_color=True)
         self.m_p.restore()
 
-    def _lay(self, runs: list[SRun], rgb, alpha: float, offset: tuple[float, float] = (0.0, 0.0)) -> None:
+    def _lay(self, runs: list, rgb, alpha: float, offset: tuple[float, float] = (0.0, 0.0), *,
+             is_own_color: bool = False) -> None:  # fmt: skip
         """Each run's coverage times ``alpha`` as a premultiplied picture of one colour, laid at its place (moved by
-        ``offset``)."""
-        colour = lightspace.tint(rgb)
+        ``offset``); ``is_own_color``: a run with a colour of its own (``<font color>``) keeps it."""
         for found in runs:
+            color = lightspace.tint(found.color if is_own_color and found.color else rgb)
             cover = found.cover * alpha
             texels = np.empty(found.cover.shape + (4,), np.float32)
-            texels[..., :3], texels[..., 3] = cover[..., None] * colour, cover
+            texels[..., :3], texels[..., 3] = cover[..., None] * color, cover
             self.m_p.drawImage(QPointF(found.left + offset[0], found.top + offset[1]), float_image(texels))
-
-
-def _runs(face: CGlyphFace, style: STextStyle, laid, plane: tuple[float, float], scale, shift) -> list[SRun]:
-    """The laid lines' coverage on the grid of device pixels: aligned in the plane by the advances the measure takes
-    (kerning, ligatures, tabular figures), the first baseline the glyph data's ascent below the text's top (the line
-    breaks are the layout's, ``fonts.lay_out``)."""
-    width, height = plane
-    ascent = face.m_ascent * style.size
-    top = labels.text_top(style.valign, height, laid.height_px, ascent, laid.first)
-    pixels_per_em = (style.size * scale[0], style.size * scale[1])
-    is_tabular, has_ligatures = style.numbers_style in textmetrics.TABULAR, style.standard_ligatures
-    out = []
-    for i, line in enumerate(laid.lines):
-        free = width - face.advance_em(line, is_tabular, has_ligatures) * style.size  # below 0: past the plane
-        x = {1: free / 2, 2: free}.get(style.align, 0.0)
-        baseline = top + i * laid.line_height + ascent
-        origin = (x * scale[0] + shift[0], baseline * scale[1] + shift[1])
-        found = glyphcover.run(face, line, pixels_per_em, origin, is_tabular, has_ligatures)
-        if found is not None:
-            out.append(found)
-    return out
 
 
 def render_target(
     frames: list[SFrame],
-    pictures: CPictures | None,
+    pictures: IPictureSource | None,
     window_px: tuple[int, int],
+    drawing: SDrawing,
     seconds: float = 0.0,
     world: CScene | None = None,
     kept: CKept | None = None,
@@ -245,13 +235,13 @@ def render_target(
     painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)  # no antialiasing: edges at pixel centres
     if kept is not None:
         kept.trim()
-    canvas = CLinearCanvas(painter, kept)
+    canvas = CLinearCanvas(painter, drawing, kept)
     for frame in frames:
         painter.resetTransform()
         if frame.size[0] > 0 and frame.size[1] > 0:
             painter.scale(width / frame.size[0], height / frame.size[1])
         canvas.m_base = painter.transform()
-        draw(frame, canvas, pictures, seconds, world)
+        draw(frame, canvas, pictures, drawing, seconds, world, max(canvas.m_base.m11(), canvas.m_base.m22()))
     painter.end()
     return pixel_array(image).copy()
 
@@ -261,8 +251,8 @@ def save_rgb(rgb: np.ndarray, path: Path) -> Path:
     rgb = np.ascontiguousarray(rgb, np.uint8)
     height, width = rgb.shape[:2]
     image = QImage(rgb.tobytes(), width, height, rgb.strides[0], QImage.Format.Format_RGB888)
-    part = path.with_name(path.name + ".part")
-    if not image.save(str(part), "PNG"):
+    part = path.with_name(path.name + ".part.png")  # the suffix names the format
+    if not image.save(str(part)):
         raise OSError(f"{part}: the picture could not be written")
     part.replace(path)
     return path

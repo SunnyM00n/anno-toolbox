@@ -13,7 +13,7 @@ from annotoolbox.formats import filedb
 from annotoolbox.formats.filedb import SAttrib, STag
 from annotoolbox.islands import mappictures
 from annotoolbox.islands.islandgrid import bits_array, write_bits
-from annotoolbox.models import bc1encode
+from annotoolbox.models.textures import bc1encode
 
 
 def u32(n: int) -> bytes:
@@ -85,7 +85,7 @@ def test_bit_grids_and_cell_maps_are_embedded_at_the_sources_place():
 
     src = cells("WaterFlow", 16, bytes([7]) * (16 * 16 * 4))  # 16 cells over 32 tiles: half a cell a tile
     dst = cells("WaterFlow", 32, bytes([1]) * (32 * 32 * 4))
-    assert largerdonor.embed_cells(dst, src, place, "map", keep=True)
+    assert largerdonor.embed_cells(dst, src, place, "map", should_keep=True)
     out = np.frombuffer(dst.find("map").data, np.uint8).reshape(32, 32, 4)
     assert (out[:16, 16:] == 7).all() and (out[16:] == 1).all() and (out[:16, :16] == 1).all()
     dst2 = cells("WaterFlow", 32, bytes([1]) * (32 * 32 * 4))
@@ -150,14 +150,14 @@ def test_the_ground_of_a_larger_donor_is_the_sources_inside_and_its_sea_bed_roun
     assert used == (1 << 21) | (1 << 22) and own_used == used
 
 
-def test_the_ground_colours_weight_each_material_by_what_the_game_shows():
+def test_the_ground_colors_weight_each_material_by_what_the_game_shows():
     ids = np.full((2, 2), ids_word(7, 9), np.uint32)  # 2 tiles, 2 texels a tile, blocks of 2
     alphas = np.full((4, 4), 31, np.uint32)  # slot 0 only, full
-    colours = {7: (1.0, 0.0, 0.0), 9: (0.0, 1.0, 0.0)}
-    image = portpictures.colour_image(ids, alphas, {7: 0, 9: 1}, colours, 2)
+    colors = {7: (1.0, 0.0, 0.0), 9: (0.0, 1.0, 0.0)}
+    image = portpictures.color_image(ids, alphas, {7: 0, 9: 1}, colors, 2)
     assert image.shape == (4, 4, 3) and np.allclose(image, [1.0, 0.0, 0.0])
     half = np.full((4, 4), 31 | (31 << 5), np.uint32)  # both slots full: the lower layer shows through nowhere
-    mix = portpictures.colour_image(ids, half, {7: 0, 9: 1}, colours, 2)
+    mix = portpictures.color_image(ids, half, {7: 0, 9: 1}, colors, 2)
     assert np.allclose(mix.sum(axis=2), 1.0)
 
 
@@ -165,13 +165,13 @@ def test_the_pictures_are_drawn_from_the_ground_the_heights_and_the_sea():
     size = 32
     heights = np.full((2 * size + 1, 2 * size + 1), -3.0)
     heights[16:49, 16:49] = 1.0  # land in the middle
-    colours = np.zeros((2 * size, 2 * size, 3), np.float32)
-    colours[..., 1] = 0.8  # green ground
+    colors = np.zeros((2 * size, 2 * size, 3), np.float32)
+    colors[..., 1] = 0.8  # green ground
     window = (4, 4, 28, 28)
     shapes = {name: mappictures.picture_shape(name, window) for name in ("mapimage.png", "gamemapimage.png")}
     assert shapes == {"mapimage.png": (512, 512), "gamemapimage.png": (48, 48)}
     assert mappictures.picture_shape("activemapimage.png", window) == (96, 96)
-    out = mappictures.paint(heights, colours, window, size, {**shapes, "provincemapimage.png": (48, 48)})
+    out = mappictures.paint(heights, colors, window, size, {**shapes, "provincemapimage.png": (48, 48)})
     game = np.asarray(Image.open(io.BytesIO(out["gamemapimage.png"]))).astype(int)
     assert game[24, 24, 3] == 255 and game[24, 24, 1] > 100 and game[0, 0, 3] == 0  # green land, clear sea
     whole = np.asarray(Image.open(io.BytesIO(out["mapimage.png"]))).astype(int)

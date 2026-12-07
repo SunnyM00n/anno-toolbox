@@ -34,7 +34,7 @@ def hidden_nested(folder: Path) -> list[SFinding]:
                     "M04",
                     relative_path,
                     "a modinfo inside a folder starting with '-' or '.': the loader skips it, it is no nested mod",
-                    unverified=True,
+                    is_unverified=True,
                 )
             )
             subfolders.clear()
@@ -45,20 +45,20 @@ def resolution_findings(
     resolution: SResolution,
     ours: set[str] | None = None,
     *,
-    profile: bool = True,
-    installed: bool = True,
-    notes: bool = False,
+    is_profile: bool = True,
+    is_installed: bool = True,
+    has_notes: bool = False,
 ) -> list[SFinding]:
     """The loader's resolution as findings: M01 a missing ``Require``, M02 a ``LoadAfter`` circle, M03 an incompatible
-    pair, M05 a ``LoadAfter`` on a late mod; with ``notes`` the harmless ones too (level info): M06 a ``Deprecate``d
+    pair, M05 a ``LoadAfter`` on a late mod; with ``has_notes`` the harmless ones too (level info): M06 a ``Deprecate``d
     mod, M07 two copies, M08 an ``Optional`` that is not on, M09 the resolution's own notes. ``ours``: only what
-    concerns these ModIDs (None: all). ``profile`` / ``installed``: whether a profile was given and whether mods
+    concerns these ModIDs (None: all). ``is_profile`` / ``is_installed``: whether a profile was given and whether mods
     folders were searched, which decide if "installed but not on" and "not found" can be said."""
     mine = (lambda *ids: True) if ours is None else (lambda *ids: bool(set(ids) & ours))
     out = []
     for miss in resolution.missing:
-        if mine(miss.mod) and (profile or not miss.installed) and (installed or profile):
-            state = "installed but not on in the profile" if miss.installed else "not found"
+        if mine(miss.mod) and (is_profile or not miss.is_installed) and (is_installed or is_profile):
+            state = "installed but not on in the profile" if miss.is_installed else "not found"
             out.append(
                 SFinding(
                     "M01",
@@ -82,10 +82,10 @@ def resolution_findings(
                     "M05",
                     first,
                     f"LoadAfter {second}, a late mod: a normal mod cannot load after a late one",
-                    unverified=True,
+                    is_unverified=True,
                 )
             )
-    if notes:
+    if has_notes:
         out += _note_findings(resolution)
     return out
 
@@ -114,20 +114,20 @@ def _note_findings(resolution: SResolution) -> list[SFinding]:
     return out + [SFinding("M09", "", note, level="info") for note in resolution.notes]
 
 
-def _findings(mod: CMod, resolution: SResolution, profile: bool, installed: bool) -> list[SFinding]:
+def _findings(mod: CMod, resolution: SResolution, is_profile: bool, is_installed: bool) -> list[SFinding]:
     ours = {mod.m_mod_id} | {nested_mod.m_mod_id for nested_mod in resolution.nested if nested_mod.top is mod}
     out = [
-        SFinding("M04", mod.m_folder.name, f"nested folder is no mod: {why}", unverified=True)
+        SFinding("M04", mod.m_folder.name, f"nested folder is no mod: {why}", is_unverified=True)
         for why in mod.nested_notes
     ]
     for nested_mod in resolution.order:
         if nested_mod.top is mod:
             out += [
-                SFinding("M04", nested_mod.m_folder.name, f"nested folder is no mod: {note}", unverified=True)
+                SFinding("M04", nested_mod.m_folder.name, f"nested folder is no mod: {note}", is_unverified=True)
                 for note in nested_mod.nested_notes
                 if nested_mod is not mod
             ]
-    return out + resolution_findings(resolution, ours, profile=profile, installed=installed)
+    return out + resolution_findings(resolution, ours, is_profile=is_profile, is_installed=is_installed)
 
 
 def lint_dependencies(

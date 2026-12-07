@@ -1,5 +1,5 @@
 """The object the builder edits: a model config with the info and feedback files of the same name, each a
-``models.cfgdoc.SDoc``, one undo stack over them, and the scene the viewer draws of it with the edits laid over the
+``models.cfg.cfgdoc.SDoc``, one undo stack over them, and the scene the viewer draws of it with the edits laid over the
 game's files. No Qt.
 
 ``CObjectDoc.open(files, path, game)`` is the entry; ``apply`` makes an edit (undoable), ``scene`` builds what the 3D
@@ -13,9 +13,10 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 
 from ..infra.i18n import tr
-from ..models import cfgpatch, info1701
-from ..models.cfgdoc import SDoc, SEdit
-from ..models.configtree import shared_config
+from ..models import info1701
+from ..models.cfg import cfgpatch
+from ..models.cfg.cfgdoc import SDoc, SEdit
+from ..models.cfg.configtree import shared_config
 from ..sources.overlay import normalize
 from ..suite.undo import CUndoStack, SCommand
 from ..viewer import modelscene
@@ -64,7 +65,7 @@ class SOpened:
 def object_paths(path: str, game: str = "") -> dict[str, str]:
     """The paths of an object's files by role, from any of them (``x.ifo`` -> ``x.cfg``, ``x.ifo``, ``x.fc``; 1701:
     ``x.info`` -> ``x.mcf``, ``x.info``)."""
-    path = normalize(path, studio=True)
+    path = normalize(path, should_cut_studio_path=True)
     stem = path.rsplit(".", 1)[0]
     sides = SIDES_1701 if game == "anno1701" else SIDES
     main = path if path.endswith(MAIN) else stem + (".mcf" if game == "anno1701" else ".cfg")
@@ -195,13 +196,27 @@ class CObjectDoc:
         """The roles whose file differs from the game's."""
         return [role for role, opened in self.m_opened.items() if opened.document.changed]
 
-    def scene(self, options: modelscene.SOptions) -> modelscene.CScene:
+    def scene(self, options: modelscene.SOptions, files=None) -> modelscene.CScene:
         """What the 3D view draws of the object as it is now (the config read as it was opened: its shared/ copy or
-        not)."""
+        not); ``files``: a ``snapshot`` to read instead of the live edits, for a job on a thread."""
         cfg = self.m_opened.get("cfg")
         if cfg is None or not modelscene.is_model(cfg.asked):
             return modelscene.CScene(self.main.asked, self.m_game)
-        return modelscene.build(self.m_files, cfg.asked, self.m_game, replace(options, shared=self.m_shared))
+        return modelscene.build(
+            files if files is not None else self.m_files, cfg.asked, self.m_game, replace(options, shared=self.m_shared)
+        )
+
+    def snapshot(self) -> CEditedFiles:
+        """The game's files with the edits of this moment, fixed: a job on a thread reads them while the person goes
+        on editing."""
+        self.sync(set(self.m_opened))
+        fixed = CEditedFiles(self.m_files.m_base)
+        fixed.m_edited = dict(self.m_files.m_edited)
+        return fixed
+
+    def object_files(self) -> list[str]:
+        """The game paths of the object's own files, as read (the config, its info and feedback files)."""
+        return [normalize(opened.read) for opened in self.m_opened.values()]
 
     def base_bytes(self, role: str) -> bytes:
         """The game's own bytes of a file of the object (what a patch is made against)."""

@@ -11,6 +11,8 @@ the RDM records the view's rig plays (``granny_meshes``; ``models.grannyrig``). 
 from __future__ import annotations
 
 import threading
+from collections.abc import Callable
+from typing import Any
 
 import numpy as np
 
@@ -20,7 +22,7 @@ from ..formats.rdp117 import FRAME_TIME_MS
 from ..models import fileresolve
 from ..models.fileresolve import TEXTURE_MAX
 from ..models.grannyrig import (
-    colour_record,
+    color_record,
     granny_animation,
     granny_skeleton,
     granny_skin,
@@ -61,7 +63,7 @@ def granny_meshes(data: bytes, cloth_rounds: int = 0) -> tuple[SMeshFile, list[g
             granny_mesh.name, verts, {k: np.asarray(group_indices, np.uint32) for k, group_indices in groups.items()}
         )
         if granny_mesh.colors is not None:
-            mesh.stored = colour_record(granny_mesh, [i for _n, indices in granny_mesh.groups for i in indices])
+            mesh.stored = color_record(granny_mesh, [i for _n, indices in granny_mesh.groups for i in indices])
         skin = None if pinned(granny_mesh.colors) else granny_skin(granny_mesh, skeletons, owners.get(granny_mesh.at))
         if skin is not None:
             mesh.skeleton, mesh.joints, mesh.weights = skin
@@ -77,8 +79,8 @@ def effects1701(text: str, name: str, texture) -> tuple[list, list[str]]:
     """The drawn emitters of a 1701 effect file as the view's effects, and why the others are left out (``texture``
     turns a texture name into the file the game loads); the counterpart of ``particlefx.load_efc``."""
     from ..formats.efc1701 import read_efc
-    from ..models import particles1701
-    from ..models.particlebake import CBakeError
+    from ..models.particles.particlebake2070 import CBakeError
+    from ..render import particles1701
     from ..render.particlefx import SEffect
 
     out, left = [], []
@@ -91,7 +93,7 @@ def effects1701(text: str, name: str, texture) -> tuple[list, list[str]]:
             continue
         frame_ms = FRAME_TIME_MS / baked.time_scale
         out.append(SEffect.from_particles(label, baked.particles, [baked.material], texture(emitter.texture),
-                                         baked.frame_count, frame_ms, baked.looped))  # fmt: skip
+                                         baked.frame_count, frame_ms, baked.is_looped))  # fmt: skip
     return out, left
 
 
@@ -101,10 +103,10 @@ class CModelFiles:
     def __init__(self, files, max_texture_px: int = TEXTURE_MAX) -> None:
         self.m_files, self.m_max_texture_px = files, max_texture_px
         self._m_lock = threading.Lock()
-        self._m_kept: dict[tuple[str, str], object] = {}
+        self._m_kept: dict[tuple[str, str], Any] = {}  # (kind, path) -> what ``make`` of that kind gave
         self._m_skeletons: list[grannyanim.SSkeleton] = []  # every Granny mesh file's, for its animations
 
-    def _once(self, kind: str, path: str, make):
+    def _once[T](self, kind: str, path: str, make: Callable[[], T]) -> T:
         key = (kind, path)
         with self._m_lock:
             if key in self._m_kept:
@@ -143,14 +145,14 @@ class CModelFiles:
 
     def effect(self, path: str) -> list:
         """The effects of a particle file: a 117 ``.rdp``, a 2070 ``.efc`` (its sprite emitters) or a 1701 one (its
-        drawn emitters, ``models.particles1701``), their textures the files the game loads (``CResolver.shown``: a
+        drawn emitters, ``render.particles1701``), their textures the files the game loads (``CResolver.shown``: a
         missing one keeps its name, so it draws as missing)."""
         from ..formats.efc1701 import is_efc1701
         from ..render.particlefx import load_efc, load_rdp
 
         def make() -> list:
             resolve = fileresolve.CResolver(
-                self.m_files, getattr(self.m_files, "m_game", "") or "anno117", m_keep=False
+                self.m_files, getattr(self.m_files, "m_game", "") or "anno117", m_should_keep=False
             )
             data = self.m_files.read(path)
             if path.endswith(".rdp"):

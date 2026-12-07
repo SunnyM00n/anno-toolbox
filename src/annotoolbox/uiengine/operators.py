@@ -15,8 +15,10 @@ from dataclasses import dataclass
 
 from ..formats.phoenixedit import ASSIGN
 from ..infra.i18n import N_
+from . import fields
 
 BASE = "6fd1ffc4"  # the operator base class every binding's operator derives from
+ONE_TIME = "ca83747e"  # OneTimeAssign: an Assign that writes on its first evaluation only (``scope.CScope`` keeps that)
 
 
 @dataclass(frozen=True)
@@ -28,8 +30,8 @@ class SOperator:
     outputs: int
     description: str
     run: Callable[[list], list | None] | None = None
-    tested: bool = True  # False: described from the stored fields, not run in the game
-    dumped: bool = False  # the game's layout dumps confirm its results (``operatorfit``); never run with test values
+    is_tested: bool = True  # False: described from the stored fields, not run in the game
+    is_dumped: bool = False  # the game's layout dumps confirm its results (``operatorfit``); never run with test values
 
 
 def _num(value):
@@ -37,6 +39,8 @@ def _num(value):
         return int(value)
     if isinstance(value, (int, float)):
         return value
+    if isinstance(value, fields.SColor):  # its stored RGB (``scope`` hands palette colours over resolved)
+        value = value.rgb
     if isinstance(value, (tuple, list)):
         return tuple(_num(item) for item in value)
     try:
@@ -137,10 +141,10 @@ def _cmp(compare):
     return lambda inputs: [bool(compare(_num(inputs[0]), _num(inputs[1])))]
 
 
-def _range(strict: bool):
+def _range(is_strict: bool):
     def run(inputs):
         value, min_value, max_value = (_num(item) for item in inputs[:3])
-        return [min_value < value < max_value if strict else min_value <= value <= max_value]
+        return [min_value < value < max_value if is_strict else min_value <= value <= max_value]
 
     return run
 
@@ -175,12 +179,12 @@ def _xor(left, right):
     return bool(left) != bool(right)
 
 
-def _if(want: bool):
-    return lambda inputs: [inputs[0]] if bool(inputs[1]) == want else None
+def _if(is_wanted: bool):
+    return lambda inputs: [inputs[0]] if bool(inputs[1]) == is_wanted else None
 
 
-def _event_to(value: bool):
-    return lambda inputs: [value] if inputs[0] else None
+def _event_to(is_result: bool):
+    return lambda inputs: [is_result] if inputs[0] else None
 
 
 def _count(inputs):
@@ -209,6 +213,7 @@ _TABLE = (
     # hash, name, family, (min, max) inputs, outputs, what, how
     (ASSIGN, "Assign", "Assign", (1, 1), 1, N_("ui.value"), lambda xs: [xs[0]]),
     ("bba41a31", "TwoWayAssign", "Assign", (1, 1), 1, N_("ui.value_written_back_both_ways"), lambda xs: [xs[0]]),
+    (ONE_TIME, "OneTimeAssign", "Assign", (1, 1), 1, N_("ui.value_written_once"), lambda xs: [xs[0]]),
     ("a3de9f56", "EventAssign", "Assign", (2, 2), 1, N_("ui.in0_when_event_in1_fires"), lambda xs: [xs[0]] if xs[1] else None),
     ("0b2ef3a9", "IfTrueAssign", "Assign", (2, 2), 1, N_("ui.in0_while_in1_true_else"), _if(True)),
     ("e6623aa6", "IfFalseAssign", "Assign", (2, 2), 1, N_("ui.in0_while_in1_false_else"), _if(False)),
@@ -291,8 +296,8 @@ OPERATORS: dict[str, SOperator] = {
 
 
 def untested() -> list[SOperator]:
-    """The operators never run in the game with test values (the probe of ``ui/operatorprobe`` runs them)."""
-    return [operator for operator in OPERATORS.values() if not operator.tested]
+    """The operators never run in the game with test values (the probe of ``ui/checks/operatorprobe`` runs them)."""
+    return [operator for operator in OPERATORS.values() if not operator.is_tested]
 
 
 def by_name(name: str) -> SOperator | None:

@@ -8,7 +8,7 @@ blends)`` is what ``fxcdraw`` and ``gamepost`` build theirs from; the caller set
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from PySide6.QtGui import (
     QRhiGraphicsPipeline,
@@ -17,10 +17,10 @@ from PySide6.QtGui import (
     QRhiVertexInputLayout,
 )
 
-from .renderstates import stencil_state
+from .renderstates import SPassState, stencil_state
 
 if TYPE_CHECKING:
-    from .gamedraw import CProgram
+    from .gamedraw import CMesh, CProgram
 
 
 def vertex_layout(strides: list[int], attributes: list) -> QRhiVertexInputLayout:
@@ -87,6 +87,15 @@ class CPipelineUser:
     ``m_state`` (``renderstates.SPassState``), ``m_srb``, ``m_error``, ``m_attrs``, ``m_mesh`` and ``m_fill_stride``
     (``CGameModel``)."""
 
+    m_rhi: Any
+    m_program: CProgram
+    m_state: SPassState
+    m_srb: Any
+    m_error: str
+    m_attrs: list
+    m_mesh: CMesh
+    m_fill_stride: int
+
     def _make_pipeline(self, render_pass, signature) -> None:
         """The model's pipeline: one per program, pass and vertex layout, shared by every model that draws alike (its
         own binding set is layout-compatible): a pipeline of the game's shaders holds megabytes of the driver's
@@ -115,10 +124,8 @@ class CPipelineUser:
         blends = target_blends(self.m_state.blends, targets)
         for target_index, target_blend in enumerate(blends):
             mask = self.m_state.writes[target_index] if target_index < len(self.m_state.writes) else None
-            if not self.m_state.colour or mask is not None:  # QRhi's mask bits are D3D's
-                target_blend.colorWrite = QRhiGraphicsPipeline.ColorMaskComponent(
-                    0 if not self.m_state.colour else mask
-                )
+            if not self.m_state.color or mask is not None:  # QRhi's mask bits are D3D's
+                target_blend.colorWrite = QRhiGraphicsPipeline.ColorMaskComponent(0 if not self.m_state.color else mask)
         pipeline = new_pipeline(self.m_rhi, self.m_program, layout, self.m_srb, render_pass, samples, blends)
         pipeline.setDepthTest(self.m_state.depth_test)
         pipeline.setDepthWrite(self.m_state.depth_write)
@@ -148,7 +155,9 @@ class CPipelineUser:
 
     def _give_back(self, key) -> None:
         """One user fewer of the program's pipeline ``key``; the last destroys it."""
-        shared = self.m_program.m_pipelines.get(key) if key is not None else None
+        if key is None:
+            return
+        shared = self.m_program.m_pipelines.get(key)
         if shared is not None:
             shared[1] -= 1
             if shared[1] <= 0:

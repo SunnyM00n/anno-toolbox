@@ -3,7 +3,7 @@
 cascades fall on it and the water and the sky read it in the scene's copies and depth, as they read the terrain.
 
 ``compile_ground(source)`` is the entry (in the background: the shaders and the material from a
-``models.shaderview.CShaderSource``); ``mesh()`` the square. A stand-in of ours for the terrain:
+``render.shaderview.CShaderSource``); ``mesh()`` the square. A stand-in of ours for the terrain:
 docs/rendering/frame-117-viewer.md section 7.
 """
 

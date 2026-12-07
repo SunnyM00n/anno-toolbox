@@ -15,10 +15,10 @@ from .checks import PROBLEM, SIssue, SPlan
 BAD = QBrush(QColor("#c0392b"))
 
 
-def _setup(tree: QTreeWidget, columns: list[str], root_decorated: bool = False) -> None:
+def _setup(tree: QTreeWidget, columns: list[str], is_root_decorated: bool = False) -> None:
     tree.setColumnCount(len(columns))
     tree.setHeaderLabels(columns)
-    tree.setRootIsDecorated(root_decorated)
+    tree.setRootIsDecorated(is_root_decorated)
     tree.setUniformRowHeights(True)
     tree.setAlternatingRowColors(True)
     tree.header().setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
@@ -79,7 +79,7 @@ class CLogView(QTreeWidget):
         _setup(
             self,
             [tr("mods.mod"), tr("common.version"), tr("mods.last_start"), tr("mods.patch_time")],
-            root_decorated=True,
+            is_root_decorated=True,
         )
         self.m_summary = ""
 
@@ -91,7 +91,7 @@ class CLogView(QTreeWidget):
             return self.m_summary
         for mod_id in log.order + [unordered for unordered in log.mods if unordered not in log.order]:
             run = log.mods[mod_id]
-            said = tr("mods.loaded") if run.loaded else tr("mods.enabled_not_loaded")
+            said = tr("mods.loaded") if run.is_loaded else tr("mods.enabled_not_loaded")
             time = f"{run.seconds:.1f} s" if run.seconds is not None else ""
             item = QTreeWidgetItem(self, [mod_id, run.version, said, time])
             for line in run.problems:

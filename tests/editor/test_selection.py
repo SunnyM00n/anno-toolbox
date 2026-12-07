@@ -68,7 +68,7 @@ def test_copy_and_paste_keep_the_layout_through_json_and_onto_another_island():
     fall = next(e for e in s.m_entries if e.cfg == "fall.cfg")
     clip = json.loads(json.dumps(selection.copy([*rocks(s), herd, fall])))
     other = CEditSession(edit_island())
-    new = selection.paste(other, clip, at=[8.0, 0.7, 8.0], on_ground=True)
+    new = selection.paste(other, clip, at=[8.0, 0.7, 8.0], is_on_ground=True)
     assert len(new) == 4 and other.m_undo.labels() == ["paste 4"]
     assert {e.kind for e in new} == {"object", "prop"}
     assert next(e for e in new if e.marker == "Herd").added["guid"] == 99

@@ -38,8 +38,8 @@ class SModRun:
     version: str = ""
     name: str = ""  # ``[Category] Name`` as the loader printed it
     folder: str = ""
-    enabled: bool = False
-    loaded: bool = False
+    is_enabled: bool = False
+    is_loaded: bool = False
     seconds: float | None = None  # its patch time (from the time stamps)
     problems: list[str] = field(default_factory=list)
 
@@ -91,10 +91,10 @@ def parse_log(lines: list[str], path: Path = Path(LOG_FILE), modified: float = 0
         when = _time(match["time"]) if match else None
         if (found := ENABLED.match(text)) is not None:
             run = log.mods.setdefault(found["id"], SModRun(found["id"]))
-            run.enabled, run.version, run.folder = True, found["version"], found["path"]
+            run.is_enabled, run.version, run.folder = True, found["version"], found["path"]
         elif (found := LOADED.match(text)) is not None:
             run = log.mods.setdefault(found["id"], SModRun(found["id"]))
-            run.loaded, run.version, run.name, run.folder = True, found["version"], found["name"], found["path"]
+            run.is_loaded, run.version, run.name, run.folder = True, found["version"], found["name"], found["path"]
             _close(last_load, started, when)
             if when is not None:
                 started[run.mod_id] = when

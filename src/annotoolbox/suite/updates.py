@@ -27,11 +27,7 @@ from .. import __version__
 
 RELEASES = "SunnyM00n/anno-toolbox"  # the release page, "owner/name"; set by the edition's build, empty means no update check
 TIMEOUT = 10.0  # seconds, for every request
-SUMS = "SHA256SUMS"
-SUMS_LINUX = (
-    "SHA256SUMS-linux"  # the Linux build's own list: the Windows and Linux jobs each attach one (docs/installer.md)
-)
-HELPER_SUMS = "live-link-SHA256SUMS"  # the link helper's checksum on a release page (docs/live-link.md)
+SUMS = "SHA256SUMS"  # the release's one list: every system's files and the link helper (docs/installer.md)
 HELPER_FILE = "version.dll"
 HELPER_MARK = b"library inert"  # text of our helper's log, in its file: tells it from another library of that name
 MAX_NOTES = 20000  # characters of the release notes shown
@@ -57,7 +53,7 @@ class SRelease:
     notes: str  # the release's text, plain
     sums_url: str
     page_url: str = ""  # the release's own page (https), for the notices that send the person there
-    helper_sums_url: str = ""  # the link helper's checksum file, when the release carries a helper
+    helper_sums_url: str = ""  # the checksum file that lists the link helper, when the release carries one
 
 
 def enabled() -> bool:
@@ -127,11 +123,6 @@ def windows() -> bool:
     return sys.platform == "win32"
 
 
-def sums_name() -> str:
-    """The checksum file of the release for this system."""
-    return SUMS if windows() else SUMS_LINUX
-
-
 def parse_release(raw: bytes) -> SRelease:
     """The release record from the release page's answer; ``CUpdateError`` when it is not one we can use (on Linux also
     a release that has no Linux build: the Linux files come from the first release after 0.2.0)."""
@@ -141,13 +132,15 @@ def parse_release(raw: bytes) -> SRelease:
         text = ".".join(map(str, version))
         assets = {asset["name"]: asset["browser_download_url"] for asset in data["assets"]}
         notes = data.get("body") or ""
-        sums = assets[sums_name()]
+        sums = assets[SUMS]
         page = data.get("html_url") or ""
+        if not windows() and not any(name.endswith(".AppImage") for name in assets):
+            raise KeyError("the release has no Linux build")
     except (ValueError, KeyError, TypeError) as exc:
         raise CUpdateError(f"the release page's answer is not usable: {exc!r}") from exc
     if not (isinstance(notes, str) and isinstance(sums, str) and isinstance(page, str)):
         raise CUpdateError("the release page's answer is not usable")
-    helper = assets.get(HELPER_SUMS, "") if windows() else ""  # the link helper is a Windows library
+    helper = sums if windows() and HELPER_FILE in assets else ""  # the link helper is a Windows library
     return SRelease(text, notes.replace("\r\n", "\n").strip()[:MAX_NOTES], sums, page, helper)
 
 
@@ -170,7 +163,7 @@ def checksum_for(sums_text: str, name: str) -> str:
         parts = line.split(None, 1)
         if len(parts) == 2 and parts[1].strip().lstrip("*") == name:
             return parts[0].lower()
-    raise CUpdateError(f"{name} is not in {sums_name()}")
+    raise CUpdateError(f"{name} is not in {SUMS}")
 
 
 def package_version(file_name: str) -> str:
@@ -180,8 +173,8 @@ def package_version(file_name: str) -> str:
 
 
 def release_sums_url(version: str) -> str:
-    """The checksum file of the release ``v<version>`` of this system."""
-    return f"{source_url()}/releases/download/v{version}/{sums_name()}"
+    """The checksum file of the release ``v<version>``."""
+    return f"{source_url()}/releases/download/v{version}/{SUMS}"
 
 
 def verify_feed(update_info, sums_text: str, version: str, earlier: Callable[[str], str] | None = None) -> None:
@@ -205,7 +198,7 @@ def verify_feed(update_info, sums_text: str, version: str, earlier: Callable[[st
                 raise
             want = checksum_for(earlier(owner), asset.FileName)
         if have != want:
-            raise CUpdateError(f"{asset.FileName} does not match its checksum in {sums_name()}")
+            raise CUpdateError(f"{asset.FileName} does not match its checksum in {SUMS}")
 
 
 def manager():

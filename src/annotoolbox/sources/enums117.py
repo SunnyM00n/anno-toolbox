@@ -135,8 +135,8 @@ def _dataset_md(dataset: SDataset) -> list[str]:
     return lines + [""]
 
 
-def _enum_md(enum: SLuaEnum, hexed: bool) -> list[str]:
-    rows = [f"| `{k}` | {f'0x{value & 0xFFFFFFFF:08X}' if hexed else value} |" for k, value in enum.values]
+def _enum_md(enum: SLuaEnum, is_hexed: bool) -> list[str]:
+    rows = [f"| `{k}` | {f'0x{value & 0xFFFFFFFF:08X}' if is_hexed else value} |" for k, value in enum.values]
     return [f"### {enum.space}.{enum.name}", "", "| Value | Number |", "| --- | ---: |", *rows, ""]
 
 
@@ -175,10 +175,10 @@ def render_markdown(datasets: list[SDataset], lua_only: list[SLuaEnum], engine: 
             lines += _dataset_md(dataset)
     lines += ["## Only in the Lua stubs", ""]
     for enum in lua_only:
-        lines += _enum_md(enum, hexed=False)
+        lines += _enum_md(enum, is_hexed=False)
     lines += ["## Engine enums", ""]
     for enum in engine:
-        lines += _enum_md(enum, hexed=True)
+        lines += _enum_md(enum, is_hexed=True)
     return "\n".join(lines).rstrip() + "\n"
 
 

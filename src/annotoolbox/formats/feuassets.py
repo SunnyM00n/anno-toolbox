@@ -63,7 +63,8 @@ class SAtlasEntry:
     def quarter_turns(self) -> int:
         """How far the packer turned the image clockwise in the atlas, 0 to 3, from the signs of the scale terms
         (anno2205-ui-format "Image atlases"); a mirrored or skewed matrix is an error."""
-        signs = tuple((value > 1e-3) - (value < -1e-3) for value in self.matrix[:4])
+        a, b, c, d = ((value > 1e-3) - (value < -1e-3) for value in self.matrix[:4])
+        signs = (a, b, c, d)
         if signs not in _TURNS:
             raise CFeuError(f"{self.name}: an atlas matrix that is not a quarter turn: {self.matrix[:4]}")
         return _TURNS[signs]
@@ -136,8 +137,8 @@ class CAtlas:
             if end < 0:
                 raise CFeuError("atlas entry name without its terminator")
             name = raw[position:end].decode("latin-1")
-            width, height, *transform = struct.unpack_from("<HH6f", raw, end + 1)
-            self.m_entries.append(SAtlasEntry(name, width, height, tuple(transform)))
+            width, height, m0, m1, m2, m3, m4, m5 = struct.unpack_from("<HH6f", raw, end + 1)
+            self.m_entries.append(SAtlasEntry(name, width, height, (m0, m1, m2, m3, m4, m5)))
             position = end + 1 + 28
         if position != len(raw):
             raise CFeuError(f"atlas table: {len(raw) - position} bytes after the last entry")

@@ -33,10 +33,10 @@ from ..infra.i18n import tr
 from ..modloader.mods import GAME_NUMBER, read_mod
 from ..suite import livelink, project
 from ..suite.background import CBackground
+from ..uicore.windows import SWindowShape
 from ..uiengine import elements, follow, layout, liverecord, viewmodels, windowshapes
 from ..uiengine.pictures import CPictures
-from ..uiengine.windowshapes import SWindowShape
-from . import fonts, linearcanvas, livevalues, previewdraw
+from . import fonts, linearcanvas, livevalues, phoenixdraw, previewdraw
 
 TICK_MS = 100  # how often the mirror looks whether a request is due
 
@@ -57,12 +57,12 @@ class CMirrorView(QWidget):
         super().__init__()
         self.m_layers: list[tuple[str, QImage]] = []
         self.m_window = follow.WINDOW
-        self.m_fit = True
+        self.m_is_fit = True
         self.setMinimumSize(320, 180)
 
     def _scale(self) -> float:
         width_px, height_px = self.m_window
-        return min(self.width() / width_px, self.height() / height_px) if self.m_fit else 1.0
+        return min(self.width() / width_px, self.height() / height_px) if self.m_is_fit else 1.0
 
     def paintEvent(self, _event) -> None:
         painter = QPainter(self)
@@ -101,7 +101,7 @@ class CMirrorView(QWidget):
     def show_layers(self, layers: list[tuple[str, QImage]], window: tuple[int, int]) -> None:
         """Show these pictures, bottom first, in a game window of ``window`` pixels."""
         self.m_layers, self.m_window = layers, window
-        if not self.m_fit:
+        if not self.m_is_fit:
             self.setFixedSize(*window)
         self.update()
 
@@ -122,8 +122,8 @@ class CMirrorWindow(QMainWindow):
         self._m_forget: list[
             dict
         ] = []  # edited trees whose kept results the next layout drops (off the window's thread)
-        self._m_laying, self._m_game, self._m_pictures, self._m_kept = False, None, None, None
-        self.m_following, self.m_paused, self.m_is_synchronous = (
+        self._m_is_laying, self._m_game, self._m_pictures, self._m_kept = False, None, None, None
+        self.m_is_following, self.m_paused, self.m_is_synchronous = (
             False,
             False,
             False,
@@ -192,29 +192,29 @@ class CMirrorWindow(QMainWindow):
             self._say(tr("ui.mirror_paused"))
             return
         if not link.connected:
-            self.m_following = False
+            self.m_is_following = False
             self._say(tr("ui.mirror_no_game"))
             return
         if not link.supports(livelink.FOLLOW):
-            self.m_following = False
+            self.m_is_following = False
             self._say(tr("ui.mirror_no_events"))
             return
-        if self.m_following:
+        if self.m_is_following:
             return
-        self.m_following = True
+        self.m_is_following = True
         self.m_scenes.clear()
         self._say(tr("ui.mirror_waiting"))
         self.m_background.run(lambda: link.subscribe([livelink.SCENE]), self._subscribed, self.m_is_synchronous)
 
     def _subscribed(self, reply) -> None:
         if isinstance(reply, Exception) or not reply.is_ok:
-            self.m_following = False
+            self.m_is_following = False
             self._say(tr("ui.mirror_not_followed", why=getattr(reply, "message", "") or str(reply)))
 
     def stop(self) -> None:
         """Follow no more: the subscription ends, no value is asked; the last picture stays."""
-        link, was = livelink.current(), self.m_following
-        self.m_following = False
+        link, was = livelink.current(), self.m_is_following
+        self.m_is_following = False
         self.m_poller.m_waiting = None
         if was and link.connected:
             self.m_background.run(lambda: link.unsubscribe([livelink.SCENE]), lambda _r: None, self.m_is_synchronous)
@@ -230,7 +230,7 @@ class CMirrorWindow(QMainWindow):
 
     def _on_scene(self, event: dict) -> None:
         """A scene opened or closed in the game: the list, the stack and what is asked follow."""
-        if not self.m_following:
+        if not self.m_is_following:
             return
         state = self.m_scenes.apply(event)
         if not state:
@@ -257,7 +257,7 @@ class CMirrorWindow(QMainWindow):
         """Ask the next values that are due, and push the edits whose quiet time is over."""
         for key in self.m_pushes.due(now_s):
             self._save(key)
-        if not self.m_following or self.m_paused:
+        if not self.m_is_following or self.m_paused:
             return
         part = self.m_poller.next(now_s)
         if part is None:
@@ -321,7 +321,7 @@ class CMirrorWindow(QMainWindow):
 
     def _lay_next(self) -> None:
         """Lay out the next scene off the window's thread, one at a time."""
-        if self._m_laying or not self.m_dirty or self.m_editor.game is None:
+        if self._m_is_laying or not self.m_dirty or self.m_editor.game is None:
             return
         state = self.m_dirty.pop(0)
         scene = self.m_scenes.m_scenes.get(state)
@@ -348,14 +348,16 @@ class CMirrorWindow(QMainWindow):
             ctx.m_live_text, ctx.m_live_values = texts, values
             windowshapes.apply(ctx, SWindowShape("", *window))  # the game's window: its ratio and its height
             frame = layout.place(scene.scene, root, ctx)
-            image, _used = previewdraw.layer(previewdraw.SDrawRequest(frame, pictures, window, kept=kept), backend)
+            image, _used = previewdraw.layer(
+                previewdraw.SDrawRequest(frame, pictures, window, phoenixdraw.DRAWING, kept=kept), backend
+            )
             return image, follow.parts_of(state, root, _templates)
 
-        self._m_laying = True
+        self._m_is_laying = True
         self.m_background.run(work, lambda result: self._laid(state, result), self.m_is_synchronous)
 
     def _laid(self, state: str, result) -> None:
-        self._m_laying = False
+        self._m_is_laying = False
         if state in self.m_scenes.m_scenes:
             if isinstance(result, Exception) or result is None:
                 self.m_notes[state] = str(result) if result is not None else tr("ui.mirror_no_file")
@@ -385,7 +387,7 @@ class CMirrorWindow(QMainWindow):
             item = QTreeWidgetItem([scene.scene, str(len(self.m_scenes.m_scenes) - i), scene.parent])
             item.setData(0, Qt.ItemDataRole.UserRole, scene.state)
             item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
-            item.setCheckState(0, Qt.CheckState.Unchecked if scene.hidden else Qt.CheckState.Checked)
+            item.setCheckState(0, Qt.CheckState.Unchecked if scene.is_hidden else Qt.CheckState.Checked)
             if scene.state in self.m_notes:
                 item.setToolTip(0, self.m_notes[scene.state])
             self.m_list.addTopLevelItem(item)
@@ -397,9 +399,9 @@ class CMirrorWindow(QMainWindow):
         self._show()
 
     def _size_changed(self, index: int) -> None:
-        self.m_view.m_fit = index == 0
-        self.scroll.setWidgetResizable(self.m_view.m_fit)
-        if self.m_view.m_fit:
+        self.m_view.m_is_fit = index == 0
+        self.scroll.setWidgetResizable(self.m_view.m_is_fit)
+        if self.m_view.m_is_fit:
             self.m_view.setMinimumSize(320, 180)
             self.m_view.setMaximumSize(16777215, 16777215)
         self._show()
@@ -435,7 +437,7 @@ class CMirrorWindow(QMainWindow):
         self._m_forget.append(doc.m_root)
         for state in states:
             self._lay_out(state)
-        if self.m_push_box.isChecked() and self.m_following:
+        if self.m_push_box.isChecked() and self.m_is_following:
             self.m_pushes.edit(doc.m_key, time.monotonic())
 
     def _save(self, key: str) -> None:
@@ -449,7 +451,7 @@ class CMirrorWindow(QMainWindow):
     def push_now(self) -> None:
         """Push the open file now: switch Push edits on and save it."""
         doc = self.m_editor.doc
-        self.m_pushes.due(time.monotonic(), at_once=True)
+        self.m_pushes.due(time.monotonic(), should_push_at_once=True)
         if doc is None or not self.showing(doc.m_key):
             self._say(tr("ui.mirror_push_not_open"))
             return
@@ -460,7 +462,7 @@ class CMirrorWindow(QMainWindow):
     def kept(self, doc, path: str, data: bytes) -> None:
         """The editor kept ``doc`` in the project: with Push edits on and a scene of the game showing it, it goes into
         the installed mod and the game reloads the scenes that show it."""
-        if not self.m_push_box.isChecked() or not self.m_following:
+        if not self.m_push_box.isChecked() or not self.m_is_following:
             return
         states = self.showing(doc.m_key)
         if not states:

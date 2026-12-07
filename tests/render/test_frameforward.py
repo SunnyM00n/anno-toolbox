@@ -8,8 +8,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from annotoolbox.models import shaderforward
-from annotoolbox.render import lightsforward
+from annotoolbox.render import lightsforward, shaderforward
 
 
 def test_the_shadow_camera_holds_every_corner_with_depth_0_to_1_along_the_light():
@@ -124,7 +123,7 @@ def test_the_views_ground_and_sky_take_the_settings_light_in_the_games_formula_w
     assert p.view_light(ours, False) is ours  # the chain off: the view's own look
 
 
-def test_without_the_post_chain_1800s_quarter_stored_colour_is_multiplied_back_and_2205s_kept():
+def test_without_the_post_chain_1800s_quarter_stored_color_is_multiplied_back_and_2205s_kept():
     pytest.importorskip("PySide6")
     from annotoolbox.viewer import forwardpass as fp
 
@@ -216,7 +215,7 @@ def test_view_rendering_switches_take_the_haze_and_the_cloud_shadows_out_by_the_
     from annotoolbox.render import ambientforward as af
     from annotoolbox.viewer import forwardpass as fp
 
-    setting = af.SLight(scatter_intensity=0.7, clouds=(1.0, 0.5, 0.3, 0.8), invert_clouds=True)
+    setting = af.SLight(scatter_intensity=0.7, clouds=(1.0, 0.5, 0.3, 0.8), is_invert_clouds=True)
     on = fp.frame_values(setting, (0.0, 1.0, 0.0), False, 2.0, 0.1, 500.0)
     assert on["cScatteringIntensity"] == 0.7 and on["cInvertCloudShadows"] == 0.0
     off = fp.frame_values(setting, (0.0, 1.0, 0.0), False, 2.0, 0.1, 500.0, lambda part: False)
@@ -281,8 +280,8 @@ def test_2205s_water_refracts_copies_of_the_opaque_scene_and_a_frame_without_wat
     frame.m_shared_prepass, frame.m_scale = frame.m_shared, 1.0
     frame._shadow = lambda models, light, camera, on: ({}, {})
     frame.m_composite = N(draw=lambda *a, **k: passes.append("composite"))
-    frame._draw = lambda order, size, camera, values, maps, clear: passes.append(
-        ([m.name for m in order], set(maps), clear)
+    frame._draw = lambda order, size, camera, values, maps, should_clear: passes.append(
+        ([m.name for m in order], set(maps), should_clear)
     )
     monkeypatch.setattr(ff, "CSceneCopies", lambda ctx: N(take=lambda c, d, s: taken.append((c, d)) or ("C", "D")))
     place = np.identity(4)

@@ -2,8 +2,8 @@
 material per submesh group and a place), the effects it places, its sequences and each model's animations.
 
 ``build(files, path, options)`` is the entry, by the game's family: the newer games' configs (117, 1800, 2205) read
-with ``models.configtree`` (the baked ``shared/`` copy the game reads in place of a ``data/`` config, levels of
-detail, materials per level), 2070's with ``models.cfg2070`` and ``modelread``, 1404's and 1701's Granny models with
+with ``models.cfg.configtree`` (the baked ``shared/`` copy the game reads in place of a ``data/`` config, levels of
+detail, materials per level), 2070's with ``models.cfg.cfg2070`` and ``modelread``, 1404's and 1701's Granny models with
 ``modelread`` and ``othergames.grannymodels``; an ``.rdm`` alone draws as it is. A part that spins or hangs on a
 joint carries its ``motion`` (``viewer.motion``). docs/tool-suite.md "The viewer".
 """
@@ -16,9 +16,11 @@ from dataclasses import dataclass, field, replace
 import numpy as np
 
 from ..infra.i18n import tr
-from ..models import cfg2070, configtree, fileresolve, modelread, shader2070
-from ..models.configtree import SClip, SNode, SPlacement
+from ..models import fileresolve, modelread
+from ..models.cfg import cfg2070, configtree
+from ..models.cfg.configtree import SClip, SNode, SPlacement
 from ..models.fileresolve import CResolver
+from ..models.shaders import shader2070
 from ..othergames import installs
 from ..render import clothsim, decalmesh
 from ..render.modellibrary import FOAM_SHADER
@@ -225,7 +227,7 @@ def _steps(parent_steps: tuple, node: SNode, prefix: str, scene: CScene) -> tupl
 
 def in_scene(node: SNode) -> bool:
     """Whether a newer game's part is drawn: shown always, or in a state (a visibility mask: ``viewer.states``)."""
-    return configtree.shown_always(node, on_joints=True) or bool(configtree.shown_when(node))
+    return configtree.shown_always(node, is_on_joints=True) or bool(configtree.shown_when(node))
 
 
 def started_slots(scene: CScene, depth: int) -> set[int]:
@@ -341,7 +343,7 @@ def _nested(tree: SNode, parent_steps: tuple, prefix: str, scene: CScene, depth:
         name = normalize(node.get("FileName"))
         if not name.endswith(".cfg") or not in_scene(node):
             continue
-        found = scene.m_resolve.config(name, owner[0], prefix + node.path, prefers_shared=owner[1])
+        found = scene.m_resolve.config(name, owner[0], prefix + node.path, does_prefer_shared=owner[1])
         states, inner = states_of(node, prefix, scene), f"{prefix}{node.path}/"
         scene.m_when_of[inner], scene.m_times_of[inner] = states["when"], states["times"]  # its parts need them too
         if follow is None:
@@ -622,7 +624,7 @@ def _clip1701(clip, resolve: CResolver, owner: str, node: str) -> SClip:
     """An ``m_Animation`` as a clip: its speed (1000 the clip's own) as the slowing, a clip that does not loop
     played once."""
     scale = 1000.0 / clip.speed if clip.speed > 0 else 0.0
-    return SClip(resolve.mesh(clip.file, owner, node, kind="animation") or clip.file, scale, 0 if clip.loop else 1)
+    return SClip(resolve.mesh(clip.file, owner, node, kind="animation") or clip.file, scale, 0 if clip.is_looped else 1)
 
 
 def _cloth1701(fields: dict) -> SClothPart:

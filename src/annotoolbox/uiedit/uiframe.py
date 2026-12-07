@@ -22,14 +22,14 @@ from PySide6.QtWidgets import (
 from ..infra.i18n import N_, tr
 from ..sources import gametree
 from ..suite import centralmenu, features, widgets
-from ..uiengine import tweens, uifiles
-from . import checkdock, gamedataview, livevalues, playmode, previewmenus, previewpanel
+from ..uiengine import backdrop, layout, tweens, uifiles
+from . import checkdock, gamedataview, livevalues, playmode, previewmenus, previewpanel, tipcard, uihost
 from .graphview import CBindingGraph
 from .panels import CPalettePanel, CPropertyPanel, CSamplePanel, CStatesPanel, CViewModelPanel
 from .preview import CPreview
 from .timeline import CSequenceEditor
+from .uihost import APP
 
-APP = "ui"  # the key of its remembered state in the settings
 GAMES = {key: gametree.GAMES[key] for key in ("anno117", "anno1800", "anno1404", "anno1701")}
 ROLE = Qt.ItemDataRole.UserRole
 
@@ -57,6 +57,13 @@ def fill_files(file_list: QTreeWidget, files: uifiles.CUiFiles, text: str, saved
     groups["SC"].setExpanded(True)
 
 
+def layout_job(window, doc, ctx):
+    """The layout job of ``doc`` for ``CBackground.run``: its frame and the backdrop its scene asks for, made together
+    off the window's thread (``backdrop.with_items``); what ``CUiWindow._show_result`` takes."""
+    shown = window.preview.m_backdrop  # plain data, no widget: the job may use it
+    return lambda: backdrop.with_items(shown, ctx, layout.place(doc.m_key, doc.m_root, ctx))
+
+
 def build(window) -> None:
     """The window's widgets: the preview in the centre, the panels as docks around it; then ``wire``."""
     window.preview = CPreview()
@@ -78,7 +85,8 @@ def build(window) -> None:
     window.vm, window.sample_panel, window.states = CViewModelPanel(), CSamplePanel(), CStatesPanel()
     window.graph = CBindingGraph()
     window.checks = QListWidget()
-    window.compare = features.extension(features.UI_COMPARE, "game")  # None in an edition without it
+    compare = features.extension(features.UI_COMPARE, "game")  # None in an edition without it
+    window.compare = compare if compare is not None and uihost.PHOENIX in compare.kinds else None
     window.compare_panel = window.compare.make_panel() if window.compare else None
     window.sequence = CSequenceEditor()
     previewpanel.install(window)  # what the preview assumes of the player's game
@@ -140,6 +148,15 @@ def wire(window) -> None:
     )
     window.props.edit_value.connect(
         lambda node, p, c, v: window._edit(lambda document: document.set_property_value(node, p, c, v))
+    )
+    window.props.edit_boxed_color.connect(
+        lambda node, p, rgb: window._edit(
+            lambda document: (
+                document.set_boxed_color(node, "DefaultValue", rgb)
+                if p is None
+                else document.set_property_color(node, p, rgb)
+            )
+        )
     )
     window.props.remove_object.connect(
         lambda node, f, o: window._edit(lambda document: document.remove_object(node, f, o))
@@ -209,7 +226,7 @@ def menus(window) -> None:
     view = window.menuBar().addMenu(tr("common.menu.view"))
     view.addAction(
         tr("ui.fit_preview"),
-        lambda: (setattr(window.preview, "m_fit", True), window.preview.fit_view()),
+        lambda: (setattr(window.preview, "m_is_fit", True), window.preview.fit_view()),
         QKeySequence("F"),
     )
     window.all_bindings = view.addAction(tr("ui.show_all_bindings_not_only"), window._show_graph)
@@ -224,29 +241,40 @@ def menus(window) -> None:
     window.settings_action = view.addAction(
         tr("ui.preview_settings_open"), lambda: window.show_dock("Preview settings")
     )
+    window.step_actions = [
+        view.addAction(tr(text), lambda step=by: window.step_object(step), QKeySequence(key))
+        for text, by, key in ((N_("ui.preview_objects_previous"), -1, "Alt+Left"),
+                              (N_("ui.preview_objects_next"), 1, "Alt+Right"))
+    ]  # fmt: skip
     window.live_action = window.compare.add_view_action(window, view, APP) if window.compare else None
     window.hidden_action = view.addAction(tr("ui.show_layers_hidden_editor_designer"), window._hidden_toggled)
     window.hidden_action.setCheckable(True)
+    tipcard.install(window, view, APP)
     previewmenus.install(window, view)  # Drawing and Window shape
     play = tr("ui.play_effects_over_time_scroll")
     window.play_action = widgets.kept_switch(window, view, play, window._play_toggled, (APP, "play_effects"))
     window.preview.set_play_effects(window.play_action.isChecked())
     view.addSeparator()
     world = window.m_world_menu
-    behind = tr("ui.show_3d_scene_behind_ui")
+    scene = view.addMenu(tr("ui.scene_behind_ui_menu"))  # its entries say "the scene" once the title has said where
     window.world_action = widgets.kept_switch(
-        window, view, behind, world.toggled, (APP, "world_scene"), checked_by_default=False
+        window,
+        scene,
+        tr("ui.show_3d_scene_behind_ui"),
+        world.toggled,
+        (APP, "world_scene"),
+        is_checked_by_default=False,
     )
-    view.addAction(tr("ui.pick_picture_scene_behind_ui"), world.pick)
-    view.addAction(tr("ui.draw_scene_behind_ui_model"), world.pick_model)
-    view.addAction(tr("ui.draw_scene_behind_ui_island"), world.pick_island)
-    view.addAction(tr("ui.use_stand_scene_behind_ui"), world.stand_in)
+    scene.addAction(tr("ui.pick_picture_scene_behind_ui"), world.pick)
+    scene.addAction(tr("ui.draw_scene_behind_ui_model"), world.pick_model)
+    scene.addAction(tr("ui.draw_scene_behind_ui_island"), world.pick_island)
+    scene.addAction(tr("ui.use_stand_scene_behind_ui"), world.stand_in)
     world.apply()
     view.addSeparator()
     window.mirror_action = view.addAction(tr("ui.mirror_open"), lambda: _open_mirror(window))
     playmode.install(window, view)  # the Design / Play switch
     keyed = [window.settings_action, window.mirror_action, window.design_mode_action, window.play_mode_action,
-             window.reset_play_action]  # fmt: skip
+             window.reset_play_action, *window.step_actions, scene.menuAction()]  # fmt: skip
     widgets.assign_access_keys(keyed, widgets.menu_groups(view))  # a key no other entry has
     windows = window.menuBar().addMenu(tr("common.menu.window"))
     widgets.add_docks(windows, window.docks.values())

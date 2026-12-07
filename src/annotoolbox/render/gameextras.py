@@ -10,9 +10,9 @@ copy of the steps: ``viewer.gamepass``).
 from __future__ import annotations
 
 import struct
-import time
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import Any
 
 from ..infra.i18n import N_, tr
 from . import eyeadapt, gameatmosphere, gameclouds, gameinland, gameocean, gamepost, gamesea, gamewater
@@ -47,9 +47,8 @@ class CFrameExtras:
 
     def __init__(self, rhi, source: Callable, get: Callable, say: Callable[[str], None]) -> None:
         self.m_rhi, self.m_source, self.m_get, self.m_say = rhi, source, get, say
-        self.m_made: dict[str, object] = {}  # key -> the part, or False once it failed (said)
-        self._m_last_frame: float | None = None  # the eye adaptation's clock
-        self.m_clock: Callable[[], float] = time.monotonic  # its time (``steady``: a bench's fixed steps)
+        self.m_made: dict[str, Any] = {}  # key -> the part (of its key's type), or False once it failed (said)
+        self.m_eye_clock = eyeadapt.CFrameClock()
         self.m_native_ocean = None  # oceannative.CNativeOcean the island look made (its owner releases it)
         self.m_native_copies = None  # copiesnative.CNativeCopies, likewise
         self.m_clouds_drawn = False  # the last frame's cloud pass was made (``passes``)
@@ -110,10 +109,10 @@ class CFrameExtras:
         while it compiles or when it does not."""
         return self._ok(self._part("sea", gamesea.compile_stages, lambda got: gamesea.CSea(self.m_rhi, *got), N_SEA))
 
-    def inland(self, egypt: bool = False):
+    def inland(self, is_egypt: bool = False):
         """The rivers and lakes by the game's inland water shader (``gameinland.CInlandWater``, Egypt's variant with
-        ``egypt``, its bodies not set yet); None while it compiles or when it does not."""
-        return self._ok(self._part("inland", lambda s: gameinland.compile_stages(s, egypt),
+        ``is_egypt``, its bodies not set yet); None while it compiles or when it does not."""
+        return self._ok(self._part("inland", lambda s: gameinland.compile_stages(s, is_egypt),
                                    lambda got: gameinland.CInlandWater(self.m_rhi, *got), N_INLAND))  # fmt: skip
 
     def passes(
@@ -122,22 +121,22 @@ class CFrameExtras:
         sky,
         seconds: float,
         ctx,
-        transparent: bool,
+        is_transparent: bool,
         parts: SSkyParts | None = None,
         *,
-        held: bool = False,
+        is_held: bool = False,
     ) -> None:
         """The water's copies (when a transparent part or the sea draws), the visible sky, haze and clouds (when the
         game's sky passes light the frame: ``sky``) into ``passes``. ``parts`` without the sky or the clouds leaves the
-        haze (and the clouds on it) or the clouds out: their passes are not made nor drawn. ``held``: the water motion
+        haze (and the clouds on it) or the clouds out: their passes are not made nor drawn. ``is_held``: the water motion
         is switched off, so the ocean is not stepped again at the seconds it stands at."""
         parts = parts or SSkyParts()
         self.m_clouds_drawn = False
-        if transparent or passes.sea is not None:
+        if is_transparent or passes.sea is not None:
             got = self.water()
             if got is not None:
                 water, ocean = got
-                if ocean is not None and self._ocean_is_current(ocean, seconds) and held:
+                if ocean is not None and self._ocean_is_current(ocean, seconds) and is_held:
                     pass  # a held clock: the spectrum is in its maps already
                 elif ocean is not None and ocean is self.m_native_ocean:
                     ocean = self._run_native(ocean, ctx, seconds)
@@ -156,7 +155,7 @@ class CFrameExtras:
         ))  # fmt: skip
         if atmosphere is None:
             return
-        passes.atmosphere, passes.look = atmosphere, gameatmosphere.SLook(temporal=parts.is_temporal)
+        passes.atmosphere, passes.look = atmosphere, gameatmosphere.SLook(is_temporal=parts.is_temporal)
         clouds = self._ok(self._part(
             "clouds", lambda s: (s.stage_set(gameclouds.STAGES), gameclouds.read_maps(s.m_files, s.ambient_text())),
             lambda got: gameclouds.CClouds(self.m_rhi, *got), N_CLOUDS,
@@ -209,21 +208,15 @@ class CFrameExtras:
                                   lambda got: eyeadapt.CEyeAdaptation(self.m_rhi, got), N_EYE))  # fmt: skip
         if eye is None:
             return None
-        now = self.m_clock()
-        step = None if self._m_last_frame is None else now - self._m_last_frame
+        step = self.m_eye_clock.elapsed()
         if step is None or step > eyeadapt.SETTLE:
             eye.restart()
-        self._m_last_frame = now
         eye.run(ctx, image, size_px, step)
         return eye.m_exposure
 
     def steady(self, step: float) -> None:
-        """From the next frame on, the eye adaptation starts at its target and eases by ``step`` seconds a frame,
-        whatever the frames cost: two ways of drawing grabbed after the same number of frames have the same exposure
-        history (``scripts/native_compare.py``)."""
-        frames = iter(range(1 << 62))
-        self.m_clock = lambda: next(frames) * step
-        self._m_last_frame = None
+        """The eye adaptation's fixed steps from the next frame on (``eyeadapt.CFrameClock.steady``)."""
+        self.m_eye_clock.steady(step)
 
     def read_exposure(self) -> None:
         """The next frame reads its exposure back (``exposure``)."""
@@ -241,4 +234,5 @@ class CFrameExtras:
         for part in self.m_made.values():
             if part:
                 part.release()
-        self.m_made, self._m_last_frame = {}, None
+        self.m_made = {}
+        self.m_eye_clock.restart()

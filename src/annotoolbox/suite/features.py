@@ -9,6 +9,7 @@ from __future__ import annotations
 import importlib
 import importlib.util
 import threading
+from typing import Any
 
 from ..infra.i18n import N_
 
@@ -42,7 +43,7 @@ EXTENSIONS = ""
 NOT_IN_EDITION = N_("common.not_available_edition")  # shown through tr()
 
 _g_cache: dict[str, object | None] = {}
-_g_points: dict[str, dict[str, object]] = {}
+_g_points: dict[str, dict[str, Any]] = {}
 _g_loaded: list[bool] = []
 _LOADING = threading.RLock()  # re-entrant: an extension's ``register`` may ask a point
 
@@ -81,15 +82,16 @@ def register(point: str, name: str, value: object) -> None:
     _g_points.setdefault(point, {})[name] = value
 
 
-def extension(point: str, name: str) -> object | None:
-    """What is registered at ``point`` under ``name``, or None."""
+def extension(point: str, name: str) -> Any:
+    """What is registered at ``point`` under ``name``, or None (of the point's shape, ``extspecs``)."""
     return extensions(point).get(name)
 
 
-def extensions(point: str) -> dict[str, object]:
+def extensions(point: str) -> dict[str, Any]:
     """What is registered at ``point``, by name: empty in an edition without extensions. The first call loads
     the ``EXTENSIONS`` package, whose ``register()`` fills the points; a call from another thread meanwhile waits
-    for it (the UI editor's checks ask from a worker)."""
+    for it (the UI editor's checks ask from a worker). A value has the shape its point registers (``extspecs``),
+    which the asking code knows and the checker does not."""
     with _LOADING:
         if not _g_loaded:
             _g_loaded.append(True)

@@ -36,9 +36,8 @@ def _render(project: CProject, settings, log: Callable[[str], None]) -> dict[str
     return files
 
 
-UI_PART = SPart(
-    "ui", N_("common.ui"), _has_work, _render
-)  # the UI app's: the Phoenix files and the Flash movies' (``flashui``)
+# the UI app's: the Phoenix files and the Flash movies' (``flashui``)
+UI_PART = SPart("ui", N_("common.ui"), _has_work, _render)
 
 
 def sidecar(project: CProject, game: str, name: str) -> Path:

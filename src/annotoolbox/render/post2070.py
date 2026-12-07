@@ -72,7 +72,7 @@ class CPostChain2070(CScreenChain):
             if picture is None:
                 continue
             texture, fbo, _ = self.m_targets[name]
-            self.m_copy.draw(fbo, {"gSource": picture}, {"flip": bool(flip), "scale": scale}, depth_test=False)
+            self.m_copy.draw(fbo, {"gSource": picture}, {"flip": bool(flip), "scale": scale}, is_depth_test=False)
             made[name] = texture.native
         for name, _fx, _t, _div, inputs, direction in self.m_steps:
             target_size = self.target_size(name)

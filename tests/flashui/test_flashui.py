@@ -203,7 +203,7 @@ def editor(tmp_path: Path, monkeypatch):
     made = []
 
     def make(game: str = ""):
-        made.append(CEditorWindow(game, str(tmp_path / "edits.json") if game else None, last_game=bool(game)))
+        made.append(CEditorWindow(game, str(tmp_path / "edits.json") if game else None, is_last_game=bool(game)))
         return made[-1]
 
     yield make

@@ -13,7 +13,7 @@ from .. import footprints, placedrules
 from ..editsession import SEntry
 from .desktopgeometry import outline, ribbon
 
-SHAPE_COLOURS = {"build": (0.95, 0.3, 0.25), "camera": (0.3, 0.55, 1.0)}  # blocker shapes: red, blue
+SHAPE_COLORS = {"build": (0.95, 0.3, 0.25), "camera": (0.3, 0.55, 1.0)}  # blocker shapes: red, blue
 BOX_EDGES = ((0, 1), (2, 3), (4, 5), (6, 7), (0, 2), (1, 3), (4, 6), (5, 7), (0, 4), (1, 5), (2, 6), (3, 7))
 
 
@@ -53,9 +53,9 @@ class COverlayDraw:
             return []
         kinds = (session.m_island.get("terrain") or {}).get(str(entry.base.get("guid")), ())
         problems = placedrules.check_place(session, polygons, entry.position, entry.rotation, kinds, skip=entry)
-        colour = (1.0, 0.25, 0.2, 1.0) if problems else self._rgba("select")
+        color = (1.0, 0.25, 0.2, 1.0) if problems else self._rgba("select")
         return outline(
-            footprints.world(polygons, entry.position, entry.rotation), self.to_view, session.height_at, colour
+            footprints.world(polygons, entry.position, entry.rotation), self.to_view, session.height_at, color
         )
 
     def _water_overlay(self) -> list:
@@ -110,14 +110,14 @@ class COverlayDraw:
         session = self.m_session
         if not (session.m_water_net or {}).get("blockers"):
             return
-        for kind, colour in SHAPE_COLOURS.items():
+        for kind, color in SHAPE_COLORS.items():
             for k, shape in enumerate(session.m_path.shapes(kind)):
                 view_points = [self._on_ground(point) for point in shape["points"]]
                 for start, end in zip(view_points, [*view_points[1:], *view_points[:1]], strict=True):
-                    rows += [(*start, *colour, 0.8), (*end, *colour, 0.8)]
+                    rows += [(*start, *color, 0.8), (*end, *color, 0.8)]
                 for i, point in enumerate(view_points):
                     is_selected = self.m_water_sel == {"shape": kind, "k": k, "point": i}
-                    points.append((*point, *(self._rgba("select") if is_selected else (*colour, 1))))
+                    points.append((*point, *(self._rgba("select") if is_selected else (*color, 1))))
 
     def _outline_lakes(self) -> range:
         """The lakes whose outline the water tool edits: those of a new-engine island (2070's own lake file keeps
@@ -172,7 +172,7 @@ class COverlayDraw:
         for k in range(len(session.m_water_net.get("coasts", []))):
             for i, point in enumerate(session.m_path.coast(k)["points"]):
                 out.append(({"coast": k, "point": i}, self._on_ground(point)))
-        for kind in SHAPE_COLOURS if session.m_water_net.get("blockers") else ():
+        for kind in SHAPE_COLORS if session.m_water_net.get("blockers") else ():
             for k, shape in enumerate(session.m_path.shapes(kind)):
                 out += [
                     ({"shape": kind, "k": k, "point": i}, self._on_ground(point))
@@ -198,10 +198,10 @@ class COverlayDraw:
             corner_heights = session.corner_heights()
             dots = []
             for slot in slots["slots"]:
-                for (x, z), colour in [(point, (0.3, 0.9, 0.3, 0.9)) for point in slot["bank"]] + [
+                for (x, z), color in [(point, (0.3, 0.9, 0.3, 0.9)) for point in slot["bank"]] + [
                     (point, (1, 0.2, 0.2, 1)) for point in slot["off"]
                 ]:
-                    dots.append((*self.to_view([x, corner_heights[z, x] + 0.1, z]), *colour))
+                    dots.append((*self.to_view([x, corner_heights[z, x] + 0.1, z]), *color))
                 if not slot["ok"]:
                     point = self.to_view(slot["position"])
                     angles = np.linspace(0, 2 * math.pi, 33)

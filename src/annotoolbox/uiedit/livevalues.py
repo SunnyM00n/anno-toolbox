@@ -202,7 +202,7 @@ def _describe(window, found: liverecord.SHeld) -> str:
     """Where the values are from, and how many no longer match the file (stale)."""
     stale = found.unmatched(element_keys(window.m_top))
     text = tr(
-        FROM_RECORDING if found.recorded else FROM_GAME,
+        FROM_RECORDING if found.is_recorded else FROM_GAME,
         build=found.build or "?",
         taken=found.taken.replace("T", " "),
         n=len(found.widgets),

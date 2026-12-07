@@ -544,11 +544,11 @@ def _v11_record(path: str, data: bytes | SStored, offset_bytes: int, flags: int,
     return V1_ENTRY.pack(raw_path, offset_bytes, len(packed), len(data), flags, stamp), packed
 
 
-def write_v11(files: dict[str, bytes], timestamp: Stamps = 0, *, compress: bool = True) -> bytes:
+def write_v11(files: dict[str, bytes], timestamp: Stamps = 0, *, should_compress: bool = True) -> bytes:
     """A V1.1 archive in the layout of 1701's ``data0.rda``: header and directory encrypted, file
     data zlib-compressed (flags 7) or stored (6), then the four trailing bytes the shipped archives end in."""
     head = V1_1.magic.ljust(V1_HEADER - 4, b"\0") + struct.pack("<I", len(files))
-    flags = V1_FLAGS_ZLIB if compress else V1_FLAGS_STORED
+    flags = V1_FLAGS_ZLIB if should_compress else V1_FLAGS_STORED
     offset = V1_HEADER + len(files) * V1_ENTRY.size
     table, body = bytearray(), bytearray()
     for path, data in files.items():
@@ -559,12 +559,12 @@ def write_v11(files: dict[str, bytes], timestamp: Stamps = 0, *, compress: bool 
 
 
 def write_v11_file(
-    dest: str | Path, members: Iterable[tuple[str, Member]], timestamp: Stamps = 0, *, compress: bool = True
+    dest: str | Path, members: Iterable[tuple[str, Member]], timestamp: Stamps = 0, *, should_compress: bool = True
 ) -> Path:
     """``write_v11`` to disk, one member at a time (files are read when their turn comes), under ``<dest>.part``."""
     dest = Path(dest)
     members = list(members)  # the directory comes first, so the count must be known
-    flags = V1_FLAGS_ZLIB if compress else V1_FLAGS_STORED
+    flags = V1_FLAGS_ZLIB if should_compress else V1_FLAGS_STORED
     part = dest.with_name(dest.name + ".part")
     dest.parent.mkdir(parents=True, exist_ok=True)
     try:
@@ -622,7 +622,7 @@ class CRdaWriter:
         version: SRdaVersion = V2_2,
         timestamp: Stamps = 0,
         *,
-        dedup: bool = True,
+        should_dedup: bool = True,
         allow_resident: bool = False,
         reuse: Mapping[tuple[str, bytes, int], bytes] | None = None,
         allow_empty: bool = False,
@@ -635,7 +635,7 @@ class CRdaWriter:
         self.m_dest = Path(dest)
         self.m_version = version
         self.m_timestamp = timestamp
-        self.m_dedup = dedup
+        self.m_dedup = should_dedup
         self.m_allow_resident = allow_resident
         self.m_allow_empty = allow_empty  # the games' own archives hold a few members of size 0
         self.m_members = 0

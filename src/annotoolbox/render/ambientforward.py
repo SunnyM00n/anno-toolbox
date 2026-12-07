@@ -62,7 +62,7 @@ class SLight:
     scatter_falloff: float = 1.0
     sun_enabled: bool = True
     clouds: tuple[float, float, float, float] = (1.0, 0.5, 1.0, 0.0)  # CloudShadowParams x, y, z, w
-    invert_clouds: bool = False
+    is_invert_clouds: bool = False
     skybox: str = ""
     skybox_night: str = ""
     cloud_dense: str = ""  # 1800's dense cloud box (the sky's sparse one is ``skybox``)
@@ -96,10 +96,10 @@ def graph_at(graph: ET.Element | None, day_time: float) -> tuple[float, float, f
     keys.sort(key=lambda k: k[0])
     if day_time <= keys[0][0]:
         return keys[0][1]
-    for (start_time, start_colour), (end_time, end_colour) in zip(keys, keys[1:], strict=False):
+    for (start_time, start_color), (end_time, end_color) in zip(keys, keys[1:], strict=False):
         if day_time <= end_time:
             blend = (day_time - start_time) / max(1e-9, end_time - start_time)
-            return tuple(start + (end - start) * blend for start, end in zip(start_colour, end_colour, strict=True))
+            return tuple(start + (end - start) * blend for start, end in zip(start_color, end_color, strict=True))
     return keys[-1][1]
 
 
@@ -237,7 +237,7 @@ def read_light(files, local: str = DEFAULT_LOCAL, time: float = DAY) -> SLight:
         ),
         sun_enabled=(local_atmosphere.findtext("SunEnabled") or "1") != "0",
         clouds=_floats(local_atmosphere.find("CloudShadowParams"), "xyzw", 0.0),
-        invert_clouds=(local_atmosphere.findtext("InvertCloudShadows") or "0") not in ("0", ""),
+        is_invert_clouds=(local_atmosphere.findtext("InvertCloudShadows") or "0") not in ("0", ""),
         skybox=path(_anywhere(setting, "SkyBoxPath")),
         skybox_night=path(_anywhere(setting, "SkyBoxPathNight")),
         cloud_dense=path(_anywhere(setting, "CloudBoxDensePath")),
@@ -310,7 +310,7 @@ def light_values(light: SLight, toward_sun, is_night: bool = False) -> dict:
     length = math.sqrt(sum(component * component for component in toward)) or 1.0
     down = tuple(-component / length for component in toward)
     light_direction = capped(down)
-    scale = lambda colour: [component * night_factor for component in colour]  # noqa: E731
+    scale = lambda color: [component * night_factor for component in color]  # noqa: E731
     support_red, support_green, support_blue, support_alpha = light.support
     cloud_x, cloud_y, cloud_z, cloud_w = light.clouds
     return {
@@ -325,7 +325,7 @@ def light_values(light: SLight, toward_sun, is_night: bool = False) -> dict:
         "cTimeOfDay": [light.time, 0.0 if is_night else 1.0, 0.0 if is_night else 1.0, 1.0 if is_night else 0.0],
         "cDayNight": [0.0, 1.0, 0.0, 0.0] if is_night else [1.0, 0.0, 1.0, 0.0],
         "cCloudShadows": [cloud_x, cloud_y, cloud_z, cloud_w], "cCloudShadowsDeltas": [0.0, 0.0, 0.0, 0.0],
-        "cInvertCloudShadows": 0.0 if light.invert_clouds else 1.0,
+        "cInvertCloudShadows": 0.0 if light.is_invert_clouds else 1.0,
     }  # fmt: skip
 
 

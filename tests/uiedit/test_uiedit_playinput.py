@@ -42,6 +42,8 @@ from annotoolbox.uiengine import (
     playinput,
     playstate,
     scope,
+    scopeinfo,
+    scopevalues,
     uifiles,
     viewmodels,
 )
@@ -53,7 +55,11 @@ SCROLLBAR, PIN, SWITCH, COMBO, GLOWING = (str(uuid.uuid5(uuid.NAMESPACE_URL, f"p
                                           for n in ("bar", "pin", "switch", "combo", "glow"))  # fmt: skip
 SCENE, ANIMATED = "play2scene", "glowscene"
 ROWS_SCROLL, OPTIONS = 0x21000040, 0x21000050
-ALPHA, START = phoenixedit.BUILTIN["AlphaTint"], playstate.START
+ALPHA, START = phoenixedit.BUILTIN["AlphaTint"], scopevalues.START
+
+
+def _picture_name(item) -> str:
+    return item.picture.name if item.picture else ""
 
 
 def _typed(guid: str, kind: str) -> dict:
@@ -87,7 +93,7 @@ def _values(node: dict, *values: tuple) -> dict:
 def scene_file() -> bytes:
     """A list of four (two shown) and the scroll bar its ScrollInfo is bound to, a draggable pin that may move 100
     to the right, a toggle and a combo box with the scene's three options, and four checkboxes in a cross (focus)."""
-    root = phoenixedit.new_object(SCHEMA, "1795cb2b", guid=uuid.uuid4().bytes_le, root=True, versions=VERSIONS)
+    root = phoenixedit.new_object(SCHEMA, "1795cb2b", guid=uuid.uuid4().bytes_le, is_root=True, versions=VERSIONS)
     phoenixedit.set_field(root, "ReferenceSize", (1920.0, 1080.0))
     rows, bar = (
         template_container("Rows", ROWS, (0.0, 400.0, 0.0)),
@@ -149,7 +155,7 @@ def glowing_file() -> bytes:
 
 
 def animated_scene() -> bytes:
-    root = phoenixedit.new_object(SCHEMA, "1795cb2b", guid=uuid.uuid4().bytes_le, root=True, versions=VERSIONS)
+    root = phoenixedit.new_object(SCHEMA, "1795cb2b", guid=uuid.uuid4().bytes_le, is_root=True, versions=VERSIONS)
     phoenixedit.set_objects(root, "WidgetInstances", [template_container("Holder", BAR, (0.0, 0.0, 0.0)),
                                                       template_container("Glowing", GLOWING, (500.0, 0.0, 0.0))])  # fmt: skip
     return _write("SC", root)
@@ -202,14 +208,14 @@ class Played:
 def _name(played: Played, step) -> str:
     for key in played.files.m_entries:
         root = played.files.root(key)
-        found = next((e.name for e in scope.root_info(played.ctx, root).top.walk() if e.guid == step[0]), None)
+        found = next((e.name for e in scopeinfo.root_info(played.ctx, root).top.walk() if e.guid == step[0]), None)
         if found:
             return found
     return "?"
 
 
 def _look(frame) -> list:
-    return [(i.kind, tuple(round(v, 3) for v in i.matrix), i.image_id, round(i.alpha, 3)) for i in frame.items]
+    return [(i.kind, tuple(round(v, 3) for v in i.matrix), i.picture, round(i.alpha, 3)) for i in frame.items]
 
 
 def test_a_nested_hover_is_placed_again_alone_and_matches_a_whole_layout(tree, monkeypatch):
@@ -238,15 +244,15 @@ def test_a_list_copy_takes_only_its_own_play_values():
     child = playstate.SPlayNode(((("x",), 1),))
     node = playstate.SPlayNode((), ((("item", 1), child),))
     given = {5: "a", playstate.PLAY_UID: playstate.SPlayInput(node, ((5, "a"),)), listlayout.TOTAL_ITEMS: 4}
-    slot = scope.SListSlot(scope.SGameObjectRef("k/0"), 0, "item")
+    slot = scopevalues.SListSlot(scopevalues.SGameObjectRef("k/0"), 0, "item")
     assert playstate.PLAY_UID not in playstate.narrow(given, slot)  # copy 0 is as designed: kept from Design mode
-    mine = playstate.narrow(given, scope.SListSlot(scope.SGameObjectRef("k/1"), 1, "item"))
+    mine = playstate.narrow(given, scopevalues.SListSlot(scopevalues.SGameObjectRef("k/1"), 1, "item"))
     assert mine[playstate.PLAY_UID].node.children == node.children
 
 
 def test_a_scroll_bar_drag_scrolls_its_list_and_moves_the_handle(tree):
     played = Played(tree)
-    assert [i.image_id for i in played.frame.items if (i.image_id or "").startswith("pic")] == ["pic0", "pic1"]
+    assert [n for n in map(_picture_name, played.frame.items) if n.startswith("pic")] == ["pic0", "pic1"]
     bar = played.hit("Bar")
     assert playinput.kinds(played.ctx, bar) >= {"scrollbar"}
     assert playinput.scrolled_by(played.frame, bar).trail == played.hit("Rows").trail  # through its ScrollInfo
@@ -259,7 +265,7 @@ def test_a_scroll_bar_drag_scrolls_its_list_and_moves_the_handle(tree):
     assert handle[0] == played.hit("Bar", "Handle").trail and handle[2][1] == pytest.approx(320.0 - 32.0)
     played.keep(out)
     played.place()
-    assert [i.image_id for i in played.frame.items if (i.image_id or "").startswith("pic")] == ["pic2", "pic3"]
+    assert [n for n in map(_picture_name, played.frame.items) if n.startswith("pic")] == ["pic2", "pic3"]
 
 
 def test_a_draggable_button_moves_within_its_range(tree):
@@ -343,7 +349,7 @@ def window(tree, tmp_path):
 
     qt = QApplication.instance() or QApplication([])
     w = CUiWindow(CSettings(workspace=str(tmp_path / "ws"), project=str(tmp_path / "proj")))
-    w.m_sync_layout = True
+    w.m_is_layout_synchronous = True
     w._opened("anno117", "", _CGame("anno117", tree, None))
     for i in range(3):
         w.m_samples.set(f"{SCENE}/{OPTIONS:08x}/{listlayout.ELEMENT + i:08x}/21000001", f"option {i}")
@@ -369,7 +375,7 @@ def _at(window, *names: str):
 def _window_name(window, step) -> str:
     for key in window.game.m_files.m_entries:
         root = window.game.m_files.root(key)
-        found = next((e.name for e in scope.root_info(window.m_ctx, root).top.walk() if e.guid == step[0]), None)
+        found = next((e.name for e in scopeinfo.root_info(window.m_ctx, root).top.walk() if e.guid == step[0]), None)
         if found:
             return found
     return "?"
@@ -400,7 +406,7 @@ def test_the_window_drags_a_scroll_bar_picks_from_a_combo_box_and_walks_by_arrow
     for kind, point in (("press", top), ("move", bottom), ("release", bottom)):
         play.mouse(kind, point, QPointF())
     assert play.m_state.first(SCENE, _at(window, "Rows")[1].trail) == 2
-    assert [i.image_id for i in window.m_frame.items if (i.image_id or "").startswith("pic")] == ["pic2", "pic3"]
+    assert [n for n in map(_picture_name, window.m_frame.items) if n.startswith("pic")] == ["pic2", "pic3"]
     at, combo = _at(window, "Combo")
     for kind in ("move", "press", "release"):
         play.mouse(kind, at, QPointF())

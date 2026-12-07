@@ -29,7 +29,7 @@ class SSnapshot:
     active: tuple[str, ...] = ()
     done: int = 0
     total: int = 0
-    paused: bool = False
+    is_paused: bool = False
 
     @property
     def busy(self) -> bool:
@@ -95,9 +95,9 @@ def paused() -> bool:
     return _g_pause.is_set()
 
 
-def pause(flag: bool = True) -> None:
+def pause(is_flag: bool = True) -> None:
     """Hold back (or let go of) the jobs not yet started; a running one ends, a view's own compile is not held."""
-    if flag:
+    if is_flag:
         _g_pause.set()
     else:
         _g_pause.clear()

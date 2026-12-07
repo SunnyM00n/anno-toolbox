@@ -40,6 +40,7 @@ FOLDERS = (  # (settings key, label text; the {game} place takes the name of ``i
     ("mods", N_("islands.anno_117_mods_folder")),
     ("mods1800", N_("islands.anno_1800_mods_folder_build")),
     ("patch2205", N_("islands.anno_2205_folder_patch_build")),
+    ("texture_intake", N_("settings.texture_intake")),
     ("workspace", N_("islands.workspace")),
 )
 THEME_LABELS = {
@@ -56,7 +57,7 @@ def folders_for(games: tuple[str, ...] | None) -> tuple:
     return tuple(
         (key, REQUIRED_INSTALL if label == OPTIONAL_INSTALL else label)
         for key, label in FOLDERS
-        if key in games or key in ("workspace", "mods1800")
+        if key in games or key in ("workspace", "mods1800") or (key == "texture_intake" and "anno2070" in games)
     )
 
 
@@ -129,7 +130,8 @@ class CSettingsDialog(QDialog):
         _add_hinted(
             form, tr("common.language"), self.m_language, tr("islands.tip.language_apps_windows_change_applies")
         )
-        self.m_check_updates = QCheckBox(tr("common.check_updates_start"), checked=self.m_settings.check_updates)
+        self.m_check_updates = QCheckBox(tr("common.check_updates_start"))
+        self.m_check_updates.setChecked(self.m_settings.check_updates)
         _add_hinted(form, "", self.m_check_updates, tr("settings.check_updates_hint"))
         page.setLayout(form)
         return page
@@ -163,9 +165,11 @@ class CSettingsDialog(QDialog):
             self.m_renderer.addItem(tr("settings.renderer_missing", name=rhiview.LABELS.get(stored, stored)), stored)
         self.m_renderer.setCurrentIndex(max(0, self.m_renderer.findData(stored)))
         _add_hinted(form, tr("settings.renderer"), self.m_renderer, tr("settings.renderer_hint"))
-        self.m_hardware = QCheckBox(tr("settings.hardware"), checked=self.m_settings.hardware)
+        self.m_hardware = QCheckBox(tr("settings.hardware"))
+        self.m_hardware.setChecked(self.m_settings.hardware)
         _add_hinted(form, "", self.m_hardware, tr("settings.hardware_hint"))
-        self.m_native_shaders = QCheckBox(tr("common.games_own_shaders"), checked=self.m_settings.native_shaders)
+        self.m_native_shaders = QCheckBox(tr("common.games_own_shaders"))
+        self.m_native_shaders.setChecked(self.m_settings.native_shaders)
         if not nativelook.direct3d_here():
             self.m_native_shaders.setEnabled(False)
             self.m_native_shaders.setToolTip(tr("common.game_look_windows_only"))
@@ -191,9 +195,8 @@ class CSettingsDialog(QDialog):
             stored = getattr(self.m_settings, key)
             boxes = self.m_switches[key] = {}
             for name, (label, tip, *default) in switches.items():  # a third entry: the switch's state when not set
-                box = QCheckBox(
-                    tr(label).replace("\n", " "), checked=bool(stored.get(name, default[0] if default else True))
-                )
+                box = QCheckBox(tr(label).replace("\n", " "))
+                box.setChecked(bool(stored.get(name, default[0] if default else True)))
                 box.setToolTip(tr(tip))
                 form.addRow("", box)
                 boxes[name] = box

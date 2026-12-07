@@ -156,11 +156,13 @@ def diff_targets(first_targets: list[CTarget], second_targets: list[CTarget]) ->
     )
     out = []
     for ident in sorted(left.keys() | right.keys(), key=lambda i: (i[0], guid_key(i[1]))):
-        one, two = left.get(ident), right.get(ident)
-        if two is None:
+        one, two = left.get(ident), right.get(ident)  # one of them at least: the key is in either
+        if one is not None and two is None:
             out.append(_copy(one, ONLY_A))
-        elif one is None:
+        elif one is None and two is not None:
             out.append(_copy(two, ONLY_B))
+        elif one is None or two is None:
+            continue
         elif changes := _differing(one, two):
             out.append(CTarget(*ident, DIFFERS, two.m_name or one.m_name, two.m_template or one.m_template, changes))
     return out
@@ -191,8 +193,9 @@ def _differing(one: CTarget, two: CTarget) -> list[SChange]:
     out = []
     for path in sorted(first.keys() | second.keys()):
         x, y = first.get(path), second.get(path)
-        value_a = x.after if x else y.before  # a side that did not change it holds the game's value
-        value_b = y.after if y else x.before
+        # a side that did not change it holds the game's value (the path is in one of them at least)
+        value_a = x.after if x else y.before if y else None
+        value_b = y.after if y else x.before if x else None
         if value_a != value_b:
             out.append(SChange(path, value_a, value_b))
     return out
@@ -206,11 +209,13 @@ def diff_files(first_files: list[SFileChange], second_files: list[SFileChange]) 
     )
     out = []
     for path in sorted(left.keys() | right.keys()):
-        one, two = left.get(path), right.get(path)
-        if two is None:
+        one, two = left.get(path), right.get(path)  # one of them at least: the path is in either
+        if one is not None and two is None:
             out.append(SFileChange(path, ONLY_A, one.size_bytes, one.mods, one.digest, one.source, one.archive))
-        elif one is None:
+        elif one is None and two is not None:
             out.append(SFileChange(path, ONLY_B, two.size_bytes, two.mods, two.digest, two.source, two.archive))
+        elif one is None or two is None:
+            continue
         elif not _same_content(one, two):
             out.append(
                 SFileChange(path, DIFFERS, two.size_bytes, [*one.mods, *two.mods], two.digest, two.source, two.archive)

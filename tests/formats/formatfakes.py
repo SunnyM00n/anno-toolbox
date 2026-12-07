@@ -445,15 +445,15 @@ def granny_file(pointer: int = 4, compress: bool = False) -> bytes:
 I16 = (1.0, 0, 0, 0, 0, 1.0, 0, 0, 0, 0, 1.0, 0, 0, 0, 0, 1.0)
 
 
-def rig_file(colours: bool = False, animated: bool = True) -> bytes:
+def rig_file(colors: bool = False, animated: bool = True) -> bytes:
     """A quad on a two-bone skeleton (root, tip one along x): its far edge on the tip; the tip rises two in a second."""
     wood = gw.SRec(gw.MATERIAL, {"Name": "Wood"})
     corners = [(0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (1.0, 0.0, 1.0), (0.0, 0.0, 1.0)]
     spec = gw.SMeshSpec(
         "quad", corners, [(0.0, 1.0, 0.0)] * 4, [(c[0], c[2]) for c in corners], [(wood, [0, 1, 2, 0, 2, 3])]
     )
-    if colours:  # 1404's flags: the pole's vertices blue 128
-        spec.colours = [
+    if colors:  # 1404's flags: the pole's vertices blue 128
+        spec.colors = [
             (0.0, 0.0, 128 / 255, 1.0),
             (0.0, 0.0, 0.0, 1.0),
             (0.0, 0.0, 0.0, 1.0),

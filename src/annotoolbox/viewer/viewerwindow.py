@@ -18,7 +18,8 @@ from PySide6.QtWidgets import QDockWidget, QFileDialog, QLabel, QMainWindow, QMe
 
 from ..exporting import banks
 from ..infra.i18n import N_, number, tr
-from ..models import configtree, fileresolve
+from ..models import fileresolve
+from ..models.cfg import configtree
 from ..render import nativelook, rhiview
 from ..sources import gametree
 from ..sources.overlay import normalize
@@ -56,7 +57,7 @@ def with_index(tree, game: str | None = None) -> tuple:
 def game_file(tree, name: str) -> str:
     """The file the game loads for a name an asset or a config writes: as it is, else by the rules of
     ``fileresolve`` (a texture's ``_0.dds``, a mesh's ``.rdm``; the name as a game path when nothing is there)."""
-    return fileresolve.loaded_file(name, tree.exists, tree.m_game) or normalize(name, studio=True)
+    return fileresolve.loaded_file(name, tree.exists, tree.m_game) or normalize(name, should_cut_studio_path=True)
 
 
 def warmed_origins(tree) -> None:
@@ -221,11 +222,11 @@ class CViewerWindow(QMainWindow):
     def _backend(self, name: str) -> str:
         return rhiview.composable(name, self.m_is_gl_host)
 
-    def set_renderer(self, name: str, remember: bool = True) -> None:
+    def set_renderer(self, name: str, should_remember: bool = True) -> None:
         """Draw the 3D view with another device (``render.rhiview.BACKENDS``), remembered in the settings as the
-        device of our plain look (``remember``); one of another API than the window shows takes effect when the
+        device of our plain look (``should_remember``); one of another API than the window shows takes effect when the
         viewer opens next."""
-        if remember:
+        if should_remember:
             self.m_settings.renderer = name
         backend = self._backend(name)
         if backend == self.m_model.m_backend:
@@ -269,6 +270,7 @@ class CViewerWindow(QMainWindow):
             then=lambda opened: self._opened(opened, key, then),
             prepare=self._prepared,
             is_waiting=is_waiting,
+            does_read_textures=True,
         )
 
     def _prepared(self, tree) -> tuple:

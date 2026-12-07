@@ -10,7 +10,9 @@ from __future__ import annotations
 
 import struct
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass
+from typing import Any
 
 from ..formats import leb128, phoenix, phoenixedit
 from ..infra.i18n import tr
@@ -29,10 +31,12 @@ CODE_NAMES = {
     0x4300: "reference", 0x4400: "reference", 0x4401: "references", 0x4100: "references", 0x401: "bytes",
 }  # fmt: skip
 _VEC = {VEC2: 2, VEC3: 3, VEC4: 4}
+COLOR_TYPE = "33d396c1"  # the ColorType object: a palette asset, the entry's id, the plain RGB
 
 
-def decode(code: int, raw: bytes):
-    """A plain, boxed or reference value from its stored bytes (``None`` for an unset reference)."""
+def decode(code: int, raw: bytes) -> Any:
+    """A plain, boxed or reference value from its stored bytes (``None`` for an unset reference); its type follows
+    the type code, so callers know it and the checker does not."""
     if code == BOOL:
         return bool(raw[0])
     if code in (U8,):
@@ -68,8 +72,45 @@ def decode(code: int, raw: bytes):
     return raw
 
 
+@dataclass(frozen=True)
+class SColor:
+    """A decoded colour: the stored RGB, and the palette entry that stands for it when a palette is named
+    (``layout.CContext.rgb``). Not a tuple: the rules read tuples as vectors."""
+
+    rgb: tuple[int, int, int] = (255, 255, 255)
+    palette: str | None = None
+    entry: int = 0
+
+
+def color_value(node: dict) -> SColor:
+    """The colour a ColorType object holds; an absent channel is 255 (an absent field is its default)."""
+    color = phoenixedit.objects(node, "Color")
+    rgb = (255, 255, 255)
+    if color:
+        rgb = tuple(int(get(color[0], channel, 255)) for channel in ("5767df55", "3aba3bbe", "4ad0cf31"))
+    return SColor(rgb, get(node, "ColorPaletteAsset"), int(get(node, "ReferencedColor", 0) or 0))
+
+
+def _object_value(entry: dict) -> Any:
+    """The value of an entry that holds an inline object: a colour (``SColor``, boxed as ``(EMBEDDED, SColor)``),
+    None for any other object."""
+    code, objs = int(entry["field"]["code"], 16), entry.get("objs") or []
+    if code == BOXED:
+        head = entry.get("head", b"")
+        if len(head) < 6 or not objs:
+            raise ValueError(f"a boxed object without its type or object: {head.hex()}")
+        inner, type_hash = struct.unpack_from("<HI", head)
+        if f"{type_hash:08x}" != objs[0].get("schema_type"):
+            raise ValueError(f"a boxed object of type {type_hash:08x} holds a {objs[0].get('schema_type')}")
+        return (inner, color_value(objs[0]) if objs[0].get("schema_type") == COLOR_TYPE else None)
+    if code == EMBEDDED and objs and objs[0].get("schema_type") == COLOR_TYPE:
+        return color_value(objs[0])
+    return None
+
+
 def decode_boxed(raw: bytes) -> tuple[int, object]:
-    """A boxed value as (type code, value); code 0 is an empty box (an event, an action, a game object)."""
+    """A boxed value as (type code, value); code 0 is an empty box (an event, an action, a game object). A boxed
+    object (a colour) is decoded from its entry (``get``)."""
     code = struct.unpack("<H", raw[:2])[0]
     if code == 0 or code not in PLAIN:
         return code, None
@@ -93,7 +134,7 @@ class SField:
 
     record: str
     schema: dict  # the schema field (name, hash, code, elem, flags)
-    present: bool
+    is_present: bool
     value: object = None
     objs: tuple = ()
 
@@ -129,7 +170,7 @@ def fields_of(node: dict) -> list[SField]:
     return out
 
 
-def value_of(node: dict, entry: dict):
+def value_of(node: dict, entry: dict) -> Any:
     """The value of a present plain entry (a label's TextStyle through its own form)."""
     field = entry["field"]
     if field["name"] == "TextStyle":
@@ -140,11 +181,15 @@ def value_of(node: dict, entry: dict):
     return decode(code, entry["raw"]) if "raw" in entry else None
 
 
-def get(node: dict, field: str, default=None):
-    """The value of the field ``field`` (name or hash), ``default`` when the file does not store it."""
+def get(node: dict, field: str, default: Any = None) -> Any:
+    """The value of the field ``field`` (name or hash), ``default`` when the file does not store it (``decode``).
+    A colour, embedded or boxed, reads as ``_object_value`` gives it; other objects are not values."""
     entry = phoenixedit.get_entry(node, field)
-    if entry is None or "raw" not in entry:
+    if entry is None:
         return default
+    if "raw" not in entry:
+        found = _object_value(entry) if entry.get("objs") else None
+        return default if found is None else found
     return value_of(node, entry)
 
 
@@ -182,12 +227,26 @@ def color_of(node: dict, field: str = "ColorTint") -> tuple[str | None, int, tup
     objs = phoenixedit.objects(node, field)
     if not objs:
         return None
-    color_object = objs[0]
-    rgb = (255, 255, 255)
-    color = phoenixedit.objects(color_object, "Color")
-    if color:
-        rgb = tuple(int(get(color[0], channel, 255)) for channel in ("5767df55", "3aba3bbe", "4ad0cf31"))
-    return get(color_object, "ColorPaletteAsset"), int(get(color_object, "ReferencedColor", 0) or 0), rgb
+    found = color_value(objs[0])
+    return found.palette, found.entry, found.rgb
+
+
+def boxed_color_object(node: dict, field: str) -> dict | None:
+    """The ColorType object the boxed field ``field`` holds, None when it holds none."""
+    held = phoenixedit.objects(node, field)
+    return held[0] if held and held[0].get("schema_type") == COLOR_TYPE else None
+
+
+def set_boxed_color(node: dict, field: str, rgb: tuple[int, int, int], make: Callable[[], dict]) -> None:
+    """A boxed field (a property value, a default, a constant) to a plain colour, in the files' own form: the box's
+    ColorType object changed where it holds one, else ``make()``'s new one put in the box."""
+    if len(rgb) != 3 or not all(0 <= channel <= 255 for channel in rgb):
+        raise ValueError(f"not a colour of three channels 0 to 255: {rgb}")
+    held = boxed_color_object(node, field)
+    color_type = held if held is not None else make()
+    phoenixedit.set_color_object(color_type, rgb)
+    if held is None:
+        phoenixedit.set_boxed_object(node, field, color_type)
 
 
 def set_color(node: dict, field: str, rgb: tuple[int, int, int], palette: str | None = None, entry: int = 0) -> None:
@@ -300,6 +359,7 @@ _TYPES = {
     "LetterSpacing": "float", "TextPlane": "vec2", "DisplayedText": "string", "DisplayedSize": "vec2",
     "DisplayedOffset": "vec3", "BaseColor": "color", "OutlineColor": "color", "ShadowColor": "color",
     "DynamicImageId": "string", "UVOffset": "vec2", "UVScale": "vec2", "UVRotation": "float",
+    "TextureAddressingMode": "int",
     "DynamicVideoId": "string", "AutoStart": "bool", "Volume": "float", "Mute": "bool", "Repeat": "int",
     "IsOutlineEnabled": "bool", "IsShadowEnabled": "bool", "Italic": "bool", "Bold": "bool", "Underline": "bool",
     "Strikethrough": "bool", "ShadowAlpha": "float", "OutlineAlpha": "float",
@@ -316,7 +376,7 @@ _TABLE = (
      " IsOutlineEnabled 69 OutlineColor 70 IsShadowEnabled 71 ShadowColor 72 ShadowAlpha 73 ShadowDistance 74"
      " ShadowAngle 75 Italic 77 Underline 78 OutlineAlpha 79 Strikethrough 81 Bold 82 TextSizingFactor 83"
      " NumbersStyle 88 Fractions 89 StandardLigatures 8a DiscretionaryLigatures 8b StylisticAlternate 8c", "", ""),
-    ("ImageWidget", "DynamicImageId 2a UVOffset 38 UVScale 39 UVRotation 3a UVApplyRotationAfterScale 50",
+    ("ImageWidget", "DynamicImageId 2a UVOffset 38 UVScale 39 UVRotation 3a UVApplyRotationAfterScale 50 TextureAddressingMode 4e",
      "LoadingStarted 40 LoadingCompleted 41", ""),
     ("VectorShapeWidget", "", "LoadingStarted 4b LoadingCompleted 4c", ""),
     ("VideoWidget", "DynamicVideoId 3b AutoStart 45 Volume 47 Mute 48 Repeat 49",
@@ -374,4 +434,8 @@ def dynamic_properties(node: dict) -> list[tuple[int, object]]:
     the properties of the file it places (an inline object, a colour, as None, as a boxed object reads in 117's)."""
     entry = phoenixedit.get_entry(node, "DynamicProperties")
     values = phoenix.typed_values(entry) if entry is not None else []
-    return [(atom, None if isinstance(raw, dict) else decode(code, raw)) for atom, code, raw in values]
+    return [(atom, _inline(raw) if isinstance(raw, dict) else decode(code, raw)) for atom, code, raw in values]
+
+
+def _inline(node: dict) -> SColor | None:
+    return color_value(node) if node.get("schema_type") == COLOR_TYPE else None

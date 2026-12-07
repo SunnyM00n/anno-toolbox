@@ -41,7 +41,9 @@ def folder_problem(key: str, folder: str) -> str:
     folder = folder.strip()
     if not folder or installs.GAMES[key].is_install(Path(folder)):
         return ""
-    return CSettings(**{key: folder}).missing(key)
+    settings = CSettings()
+    setattr(settings, key, folder)  # the game's folder field is named by its key
+    return settings.missing(key)
 
 
 def defaults(settings: CSettings, carried: tuple[bool, bool] | None = None) -> SChoices:

@@ -32,7 +32,7 @@ TOLERANCE = 1.0  # ms: a segment is its track's visible part when they differ by
 
 
 def _readable(doc: CBankDoc) -> None:
-    if not bnkgraph.layout(doc.m_version).music_readable:
+    if not bnkgraph.layout(doc.m_version).is_music_readable:
         raise CEditError(tr("common.music_edited_banks_anno_117"))
 
 
@@ -262,7 +262,7 @@ def cue_name(marker: bnkmusic.SMarker) -> str:
 def track_marks(doc: CBankDoc, track: int) -> list[tuple[float, str]]:
     """The markers of the segment a music track plays in, as (seconds into the track's clip, name): the clip starts
     ``play_at`` ms into the segment, so a marker at segment time t sits at t - play_at in the clip."""
-    if not bnkgraph.layout(doc.m_version).music_readable or doc.hirc_object(track).type != bnkmusic.MUSIC_TRACK:
+    if not bnkgraph.layout(doc.m_version).is_music_readable or doc.hirc_object(track).type != bnkmusic.MUSIC_TRACK:
         return []
     try:
         item = bnkmusic.parse_track(doc.hirc_object(track)).m_playlist[0]

@@ -57,7 +57,7 @@ GAME = installed("anno117")
 @pytest.mark.skipif(GAME is None or os.name != "nt", reason="needs an Anno 117 install (ANNO117_DIR) and Windows")
 def test_every_shipped_structure_has_our_layout():
     from annotoolbox.infra import dxc
-    from annotoolbox.models import shadercache
+    from annotoolbox.models.shaders import shadercache
 
     game, comp = shadercache.CGameShaders(GAME), dxc.CDxc.find(anno117=os.environ["ANNO117_DIR"])
     ours = {}

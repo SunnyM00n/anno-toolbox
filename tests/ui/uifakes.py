@@ -11,9 +11,20 @@ import pytest
 
 from annotoolbox.formats import phoenix, phoenixedit, phoenixread, phoenixwrite
 from annotoolbox.sources.overlay import CSourceTree
+from annotoolbox.uicore import fontcell
 
 
 SCHEMA = phoenix.load_schema()
+SCALE_TWEEN = "f1a46465-1b02-4499-a487-85e098005b9e"
+
+# 2070's two faces as their sizes are read (``textstyles2070.read_cells``): DejaVu has no VDMX table; Magistral's
+# synthetic one holds only the rows around the sizes the tests ask for, (em: (top, bottom))
+CELLS_2070 = {
+    "dejavu": fontcell.SCellFace(2048, 1901, 483),
+    "magistral": fontcell.SCellFace(
+        1000, 1009, 200, {17: (19, -6), 18: (20, -7), 19: (21, -7), 30: (33, -11), 31: (34, -11), 32: (35, -12)}
+    ),
+}
 
 
 UI_VERSIONS = {h: str(uuid.uuid5(uuid.NAMESPACE_URL, h)) for h in phoenix.full_schema(SCHEMA)}
@@ -47,7 +58,7 @@ def instance(kind: str, name: str, template: str | None = None) -> dict:
 
 def widget(guid: str) -> tuple[dict, phoenixedit.CWidgetFile]:
     root = phoenixedit.new_object(
-        SCHEMA, phoenixedit.WIDGET_TEMPLATE, guid=uuid.UUID(guid).bytes_le, root=True, versions=UI_VERSIONS
+        SCHEMA, phoenixedit.WIDGET_TEMPLATE, guid=uuid.UUID(guid).bytes_le, is_root=True, versions=UI_VERSIONS
     )
     return root, phoenixedit.CWidgetFile(SCHEMA, root, versions=UI_VERSIONS)
 

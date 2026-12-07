@@ -23,7 +23,7 @@ import time
 from collections import Counter
 from pathlib import Path
 
-from ..paths import PACKAGE_DIR, cache_dir
+from ..paths import FORMAT_DATA_DIR, PACKAGE_DIR, REPO_ROOT, cache_dir
 
 ENV_DISABLE = "ANNO2070_NO_CACHE"
 CACHE_ENV_VAR = "ANNO2070_CACHE"
@@ -40,6 +40,11 @@ GROUPS = {
     "sources": ("files", "index", "index117"),
 }
 SOURCE_FOLDER = re.compile(r".+-[0-9a-f]{10}")
+
+
+class CCacheError(ValueError):
+    """A cache entry that cannot be read back whole (truncated, damaged)."""
+
 
 _g_stats: Counter[str] = Counter()
 _lock = threading.Lock()
@@ -118,32 +123,85 @@ def _package_dir() -> Path:
     return PACKAGE_DIR
 
 
+def _repo_dir() -> Path:
+    return REPO_ROOT
+
+
+def _data_names(source: str) -> list[tuple[str, str]]:
+    """The data files a module's source names for ``code_version``: ``("format", name)`` for each
+    ``format_data("<name>")`` it reads, ``("repo", pattern)`` for each checkout path or pattern of its ``CODE_DATA``."""
+    found = []
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Call) and node.args and isinstance(node.args[0], ast.Constant):
+            called = node.func.attr if isinstance(node.func, ast.Attribute) else getattr(node.func, "id", "")
+            if called == "format_data" and isinstance(node.args[0].value, str):
+                found.append(("format", node.args[0].value))
+        elif isinstance(node, ast.Assign) and any(getattr(t, "id", "") == "CODE_DATA" for t in node.targets):
+            found += [("repo", str(pattern)) for pattern in ast.literal_eval(node.value)]
+    return found
+
+
+def _data_files(kind: str, name: str) -> list[tuple[str, Path]]:
+    """(label, path) of every file a ``code_version`` data name stands for, in label order; ``kind`` "package" is
+    a package's own data folder (every file under it)."""
+    if kind == "format":
+        shipped = _package_dir() / FORMAT_DATA_DIR / name
+        path = shipped if shipped.is_file() else _repo_dir() / "docs" / "formats" / name
+        return [(f"format:{name}", path)] if path.is_file() else []
+    base = _repo_dir() if kind == "repo" else _package_dir()
+    if kind == "repo":
+        found = [path for path in base.glob(name) if path.is_file()]
+    else:
+        found = [path for path in (base / name).rglob("*") if path.is_file()] if (base / name).is_dir() else []
+    return sorted((f"{kind}:{path.relative_to(base).as_posix()}", path) for path in found)
+
+
+def _source_path(folder: Path, name: str) -> Path | None:
+    path = folder / (name.replace(".", "/") + ".py")
+    if path.is_file():
+        return path
+    path = folder / name.replace(".", "/") / "__init__.py"  # a subpackage, or a name imported from a module
+    return path if path.is_file() else None
+
+
 @functools.cache
 def code_version(*modules: str) -> str:
-    """A hash of the source of ``modules`` and of every module of this package they import, however deep:
-    an edit to any of them makes the cached outputs of the step stale. Names are dotted module names without
-    the package (``islands.islandbatch``). A frozen program has no source to hash: ``frozen_version`` stands for it."""
+    """A hash of the source of ``modules`` and of every module of this package they import, however deep, and of
+    the data files those modules read (build-cache "Rules"): an edit to any of them makes the cached outputs of
+    the step stale. Names are dotted module names without the package (``islands.islandbatch``). A frozen
+    program has no source to hash: ``frozen_version`` stands for it."""
     if getattr(sys, "frozen", False):
         return frozen_version(*modules)
     folder = _package_dir()
-    todo, seen = list(modules), set()
+    todo, sources, data = list(modules), {}, set[tuple[str, str]]()
     while todo:
         name = todo.pop()
-        if name in seen:
+        if name in sources:
             continue
-        seen.add(name)
-        path = folder / (name.replace(".", "/") + ".py")
-        if not path.is_file():  # a subpackage, or a name imported from a module
-            path = folder / name.replace(".", "/") / "__init__.py"
-            if not path.is_file():
-                continue
-        todo += _imports(path.read_text(encoding="utf-8"), name)
+        path = _source_path(folder, name)
+        sources[name] = path
+        if path is None:
+            continue
+        source = path.read_text(encoding="utf-8")
+        todo += _imports(source, name)
+        data.update(_data_names(source))
+        package = name.rpartition(".")[0] if path.name != "__init__.py" else name
+        data.add(("package", (package.replace(".", "/") + "/" if package else "") + "data"))
     hasher = hashlib.sha256()
-    for name in sorted(seen):
-        path = folder / (name.replace(".", "/") + ".py")
-        if path.is_file():
+    for name, path in sorted(sources.items()):
+        if path is not None:
             hasher.update(name.encode() + b"\0" + path.read_bytes().replace(b"\r\n", b"\n"))
+    for kind, data_name in sorted(data):
+        for label, path in _data_files(kind, data_name):
+            st = path.stat()
+            hasher.update(b"\1" + label.encode() + b"\0" + _text_digest(str(path), st.st_size, st.st_mtime_ns).encode())
     return hasher.hexdigest()[:20]
+
+
+@functools.lru_cache(maxsize=256)
+def _text_digest(path: str, size_bytes: int, mtime_ns: int) -> str:
+    """A data file's hash with its line ends made LF (a checkout may have CRLF), kept while its size and time stay."""
+    return hashlib.sha256(Path(path).read_bytes().replace(b"\r\n", b"\n")).hexdigest()
 
 
 def frozen_version(*modules: str) -> str:
@@ -187,14 +245,22 @@ def pack(files: dict[str, bytes]) -> bytes:
 
 
 def unpack(blob: bytes) -> dict[str, bytes]:
-    (count,) = struct.unpack_from("<I", blob)
-    at, out = 4, {}
-    for _ in range(count):
-        name_length, size_bytes = struct.unpack_from("<II", blob, at)
-        at += 8
-        name = blob[at : at + name_length].decode("utf-8")
-        out[name] = blob[at + name_length : at + name_length + size_bytes]
-        at += name_length + size_bytes
+    """The files of a ``pack`` blob; ``CCacheError`` for a short or damaged one (a slice past the end gives no error)."""
+    try:
+        (count,) = struct.unpack_from("<I", blob)
+        at, out = 4, {}
+        for _ in range(count):
+            name_length, size_bytes = struct.unpack_from("<II", blob, at)
+            at += 8
+            if at + name_length + size_bytes > len(blob):
+                raise CCacheError(f"entry ends at byte {len(blob)}, its file {len(out) + 1} needs more")
+            name = blob[at : at + name_length].decode("utf-8")
+            out[name] = blob[at + name_length : at + name_length + size_bytes]
+            at += name_length + size_bytes
+    except (struct.error, UnicodeDecodeError) as error:
+        raise CCacheError(f"damaged entry: {error}") from error
+    if at != len(blob):
+        raise CCacheError(f"entry has {len(blob) - at} bytes after its files")
     return out
 
 
@@ -313,8 +379,9 @@ def linked_sha(path: Path) -> str | None:
         return None
     with _lock:
         found = _g_linked.get((st.st_dev, st.st_ino))
-    same = found and found[1] == st.st_size and found[2] == st.st_mtime_ns and st.st_nlink > 1
-    return found[0] if same else None
+    if found is None or found[1] != st.st_size or found[2] != st.st_mtime_ns or st.st_nlink <= 1:
+        return None
+    return found[0]
 
 
 def unlink_under(folder: Path) -> int:
@@ -392,7 +459,7 @@ def get_files(namespace: str, key: str) -> dict[str, bytes] | None:
         return None
     try:
         return unpack(blob)
-    except (struct.error, UnicodeDecodeError):  # a damaged entry is a miss, like a lost one
+    except CCacheError:  # a damaged entry is a miss, like a lost one
         _count(namespace, "stale")
         return None
 

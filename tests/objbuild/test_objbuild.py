@@ -14,8 +14,9 @@ from tests.objbuild.objbuildfakes import HOUSE_CFG as HOUSE
 from tests.objbuild.objbuildfakes import OBJECT_CFG as CFG
 from tests.objbuild.objbuildfakes import SHARED_HOUSE_CFG as SHARED
 from tests.objbuild.objbuildfakes import objbuild_game as game  # noqa: F401
+from tests.objbuild.objbuildfakes import window_on
 
-from annotoolbox.models import cfgdoc, cfgparts
+from annotoolbox.models.cfg import cfgdoc, cfgparts
 from annotoolbox.objbuild import objdoc, projectpart, shapes, writeback
 from annotoolbox.objbuild.objdoc import CObjectDoc
 from annotoolbox.sources import gametree
@@ -147,7 +148,7 @@ def test_what_the_project_holds_and_cannot_be_read_is_said_not_applied(game):  #
 
 
 def test_a_changed_list_of_parts_saves_the_baked_data_file_that_follows_it(game, tmp_path):  # noqa: F811
-    from annotoolbox.models import cfgbfg
+    from annotoolbox.models.cfg import cfgbfg
 
     bfg = SHARED[: -len(".cfg")] + ".bfg"
     obj = CObjectDoc.open(game, HOUSE, "anno117")
@@ -223,19 +224,6 @@ def test_the_info_and_feedback_files_become_lines_over_the_view(game):  # noqa: 
         b"<Info><Dummy><Position><x>4096</x><y>0</y><z>8192</z></Position></Dummy></Info>", "a.ifo"
     )
     assert shapes.info_shapes(fixed)[0].points[0][0] == pytest.approx(1 - shapes.CROSS)
-
-
-def window_on(tree, tmp_path, path: str = ""):
-    """The object builder's window on a game's files, ``path`` opened in it."""
-    from annotoolbox.objbuild.objwindow import CObjectWindow
-    from annotoolbox.suite.settings import CSettings
-
-    window = CObjectWindow(CSettings(workspace=str(tmp_path / "ws")), None)
-    if tree is not None:
-        window.set_tree(tree)
-    if path:
-        assert window.open_path(path)
-    return window
 
 
 def test_the_window_edits_an_object(qt, game, tmp_path):  # noqa: F811
@@ -377,18 +365,18 @@ def test_a_shader_is_a_drop_down_that_keeps_a_value_it_does_not_know(qt):
     assert other.itemWidget(_row(other, "ShaderID"), 1) is None  # no list for 2070: a number
 
 
-def test_a_colour_group_takes_the_system_colour_dialog_as_one_edit(qt, monkeypatch):
+def test_a_color_group_takes_the_system_color_dialog_as_one_edit(qt, monkeypatch):
     from annotoolbox.objbuild import pickers
 
     editor, changes = _props(qt)
     row = _row(editor, "Diffuse.r")
     assert not row.icon(1).isNull() and _row(editor, "Diffuse.g").icon(1).isNull()
     monkeypatch.setattr(
-        pickers, "pick_colour", lambda _p, channels: [255, 0, 153] if channels == [255, 204, 153] else None
+        pickers, "pick_color", lambda _p, channels: [255, 0, 153] if channels == [255, 204, 153] else None
     )
     editor.itemDoubleClicked.emit(row, 1)
     assert changes == [[("Diffuse.g", "0")]]
-    monkeypatch.setattr(pickers, "pick_colour", lambda _p, channels: None)  # cancelled
+    monkeypatch.setattr(pickers, "pick_color", lambda _p, channels: None)  # cancelled
     editor.itemDoubleClicked.emit(row, 1)
     assert len(changes) == 1
 
@@ -436,7 +424,7 @@ def test_a_read_only_file_opens_no_picker_and_a_number_still_types(qt, monkeypat
     cfg = cfgdoc.SDoc.read(MATERIAL, "a.cfg")
     editor.show_fields(cfgdoc.fields(cfg.parts().node), True, "MATERIAL")
     monkeypatch.setattr(pickers, "pick_file", lambda *_a: pytest.fail("a read-only file is not edited"))
-    monkeypatch.setattr(pickers, "pick_colour", lambda *_a: pytest.fail("a read-only file is not edited"))
+    monkeypatch.setattr(pickers, "pick_color", lambda *_a: pytest.fail("a read-only file is not edited"))
     editor.itemDoubleClicked.emit(_row(editor, "cModelDiffTex"), 1)
     editor.itemDoubleClicked.emit(_row(editor, "Diffuse.r"), 1)
     assert not changes and not editor.itemWidget(_row(editor, "ShaderID"), 1).isEnabled()
@@ -445,7 +433,7 @@ def test_a_read_only_file_opens_no_picker_and_a_number_still_types(qt, monkeypat
     assert free.state() == free.State.EditingState  # a plain number is typed in its row
 
 
-def test_the_window_makes_a_colour_one_undo_step(qt, game, tmp_path):  # noqa: F811
+def test_the_window_makes_a_color_one_undo_step(qt, game, tmp_path):  # noqa: F811
     window = window_on(game, tmp_path)
     assert (
         window.m_props.m_game == "anno117"
@@ -523,7 +511,7 @@ def test_a_save_the_project_cannot_take_is_said_and_stays_unsaved(qt, game, tmp_
 def test_a_part_from_a_file_that_is_no_config_is_said_not_raised(qt, game, tmp_path, monkeypatch):  # noqa: F811
     from PySide6.QtWidgets import QInputDialog
 
-    from annotoolbox.models.cfgdoc import SDoc
+    from annotoolbox.models.cfg.cfgdoc import SDoc
 
     def unreadable(_data, path):
         raise ValueError(f"{path} is no config")

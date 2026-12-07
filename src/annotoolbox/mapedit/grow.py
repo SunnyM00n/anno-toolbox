@@ -42,8 +42,8 @@ class SGrowParts:
     asset: str = ""  # the MapTemplate asset as the asset list has it
     asset_guid: int = 0
     scripts: dict[str, str] = field(default_factory=dict)  # game path -> text of the scripts to scan
-    widen: bool = True  # the playable area grows with the map (else it is only moved)
-    enlarged: bool = False  # the template is the asset's enlarged one (its horizon list is the enlarged one)
+    should_widen: bool = True  # the playable area grows with the map (else it is only moved)
+    is_enlarged: bool = False  # the template is the asset's enlarged one (its horizon list is the enlarged one)
     positions: SAssetPositions | None = None  # the asset lists' position blocks (None: not scanned)
     templates: frozenset[int] = frozenset()  # the GUIDs of every MapTemplate asset of the game
     moved_assets: dict[int, str] = field(default_factory=dict)  # asset GUID -> its text after earlier growths
@@ -59,13 +59,13 @@ class SGrown:
 
 
 def grow_template(
-    map_template: SMapTemplate, sides: tuple[int, int, int, int], report: CReport, file: str, widen: bool
+    map_template: SMapTemplate, sides: tuple[int, int, int, int], report: CReport, file: str, should_widen: bool
 ) -> None:
     west, south, east, north = sides
     old = map_template.size
     map_template.size = (old[0] + west + east, old[1] + south + north)
     report.add(file, "MapTemplate/Size", MOVED, f"{old} -> {map_template.size}")
-    pa = sessionfile.grown_area(map_template.playable, sides, widen)
+    pa = sessionfile.grown_area(map_template.playable, sides, should_widen)
     report.add(file, "MapTemplate/PlayableArea", MOVED, f"{map_template.playable} -> {pa}")
     map_template.playable = pa
     if map_template.initial is not None and any(map_template.initial):
@@ -112,11 +112,11 @@ def _moved_position(match: re.Match, west: int, south: int) -> str:
 
 
 def grow_horizons(
-    asset: str, guid: int, west: int, south: int, report: CReport, enlarged: bool = False
+    asset: str, guid: int, west: int, south: int, report: CReport, is_enlarged: bool = False
 ) -> tuple[list[str], str]:
     """The ModOps that move each horizon island of the template's list (the enlarged map's list for an enlarged
     template: the asset serves both maps, the other list is kept) by (west, south), and the asset with them moved."""
-    name, other = (ENLARGED_HORIZONS, HORIZONS) if enlarged else (HORIZONS, ENLARGED_HORIZONS)
+    name, other = (ENLARGED_HORIZONS, HORIZONS) if is_enlarged else (HORIZONS, ENLARGED_HORIZONS)
     block = horizon_list(asset, name)
     if not block or not (west or south):
         return [], asset
@@ -317,17 +317,17 @@ def grow_map(parts: SGrowParts, sides: tuple[int, int, int, int]) -> SGrown:
     old = map_template.size
     report = CReport(sides)
     files: dict[str, bytes] = {}
-    grow_template(map_template, sides, report, parts.path, parts.widen)
+    grow_template(map_template, sides, report, parts.path, parts.should_widen)
     if parts.session is not None:
         session = sessionfile.read(parts.session)
-        sessionfile.grow(session, sides, report, f"{stem}.a7t", parts.widen)
+        sessionfile.grow(session, sides, report, f"{stem}.a7t", parts.should_widen)
         files[".a7t"] = session.render()
     else:
         report.add(f"{stem}.a7t", "", KEPT, tr("maps.template_no_session_file"))
     level = parts.level if parts.level is not None else levelfile.editor_level(*old)
     files[".a7te"] = levelfile.regrown(level, *map_template.size)
     report.add(f"{stem}.a7te", "Dimensions, Chunks", MOVED, f"{old} -> {map_template.size}")
-    ops, asset = grow_horizons(parts.asset, parts.asset_guid, west, south, report, parts.enlarged)
+    ops, asset = grow_horizons(parts.asset, parts.asset_guid, west, south, report, parts.is_enlarged)
     moved_assets = dict(parts.moved_assets)
     if parts.positions is not None and (west or south):
         more, moved_assets = grow_assets(

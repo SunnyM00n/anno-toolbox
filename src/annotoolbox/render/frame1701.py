@@ -16,7 +16,7 @@ import numpy as np
 from ..othergames.isd1701 import TILE
 from . import frame2070
 from . import gameshader as gs
-from .frame1404 import CFrame1404, CModel1404, colour_in, number_in, profile_block
+from .frame1404 import CFrame1404, CModel1404, color_in, number_in, profile_block
 
 TECHNIQUE = "Object"
 SHADOWED = "ShadowMapToObject"
@@ -58,13 +58,13 @@ def read_light(ambient: str, light: str = "", name: str = PROFILE) -> SLight1701
     body = profile_block(ambient, name)
     base = SLight1701((0.0, 1.0, 0.0))
 
-    def colour(within: str, tag: str, fallback: tuple) -> tuple:
-        found = colour_in(within, tag)
+    def color(within: str, tag: str, fallback: tuple) -> tuple:
+        found = color_in(within, tag)
         return found[:3] if found is not None else fallback
 
-    return SLight1701(base.direction, colour(body, "AmbientColor", base.ambient),
-                     colour(body, "DiffuseColor", base.diffuse), colour(light, "m_Specular", base.specular),
-                     colour(body, "FogColor", base.fog), number_in(body, "FogStart", base.fog_start),
+    return SLight1701(base.direction, color(body, "AmbientColor", base.ambient),
+                     color(body, "DiffuseColor", base.diffuse), color(light, "m_Specular", base.specular),
+                     color(body, "FogColor", base.fog), number_in(body, "FogStart", base.fog_start),
                      number_in(body, "FogEnd", base.fog_end), number_in(light, "m_TimeOfDay", base.time_of_day))  # fmt: skip
 
 

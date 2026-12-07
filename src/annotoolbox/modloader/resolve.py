@@ -20,7 +20,7 @@ from .profilefile import SProfile
 class SMissing:
     mod: str
     dep: str
-    installed: bool  # found in the mods folders but not switched on
+    is_installed: bool  # found in the mods folders but not switched on
 
 
 @dataclass
@@ -41,7 +41,7 @@ class SResolution:
     def problems(self) -> list[str]:
         """What the loader logs or silently gets wrong, one sentence each (not the informational ones)."""
         out = [
-            f"{mod.mod}: is missing a dependency {mod.dep}" + (" (installed, but not on)" if mod.installed else "")
+            f"{mod.mod}: is missing a dependency {mod.dep}" + (" (installed, but not on)" if mod.is_installed else "")
             for mod in self.missing
         ]
         out += [

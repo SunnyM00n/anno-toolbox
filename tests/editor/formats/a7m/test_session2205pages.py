@@ -13,7 +13,7 @@ from tests.formats.isdfakes import session2205_files as _files
 from annotoolbox.editor.formats.a7m import edit2205 as a7m_edit2205
 from annotoolbox.editor.formats.a7m import session as a7m_session
 from annotoolbox.editor.formats.a7m import sessionpages as a7m_sessionpages
-from annotoolbox.models import bc1encode, ddsdecode
+from annotoolbox.models.textures import bc1encode, ddsdecode
 
 PAGE = "data/sessions/session_test/_a6mdata/session_test/normalmaps/0/0_0.dds"
 SIDE = 64  # a small page: 4 texels a tile on the page's 16 tiles
@@ -43,7 +43,7 @@ def test_bc1_blocks_of_a_smooth_image_decode_close_and_read_back_through_the_dds
     assert np.array_equal(ddsdecode.read_dds(dds(img))[..., :3], back)  # the file reader agrees with ours
 
 
-def test_a_block_of_one_colour_keeps_that_colour_and_a_bad_size_is_refused():
+def test_a_block_of_one_color_keeps_that_color_and_a_bad_size_is_refused():
     block = bc1encode.encode_blocks(np.full((1, 16, 3), (128, 255, 128), np.uint8))
     assert (bc1encode.decode_blocks(block)[0] == bc1encode.decode_blocks(block)[0][0]).all()
     with pytest.raises(ValueError, match="multiples of 4"):

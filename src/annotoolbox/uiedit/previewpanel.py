@@ -26,7 +26,13 @@ from ..uiengine import previewdefaults as pd
 from ..uiengine.previewcatalogue import SCatalogue
 from .playmode import CPlayedList
 from .previewprogress import CProgressionSection, CResearchSection
-from .previewsections import CCharactersSection, CParticipantSection, CPlatformSection, CValuesSection
+from .previewsections import (
+    CCharactersSection,
+    CObjectsSection,
+    CParticipantSection,
+    CPlatformSection,
+    CValuesSection,
+)
 from .previewsetup import CSetupSection
 from .previewwidgets import CIcons, CResetButton, CSection
 
@@ -37,6 +43,7 @@ TABS = (
     (N_("ui.preview_tab_progression"), CProgressionSection),
     (N_("ui.preview_tab_research"), CResearchSection),
     (N_("ui.preview_tab_platform"), CPlatformSection),
+    (N_("ui.preview_tab_objects"), CObjectsSection),
     (N_("ui.preview_tab_values"), CValuesSection),
 )
 TITLE = N_("ui.preview_settings")
@@ -44,10 +51,11 @@ TITLE = N_("ui.preview_settings")
 
 class CPreviewPanel(QWidget):
     def __init__(self, store: pd.CStore | None = None, catalogue: SCatalogue | None = None, icons: CIcons | None = None,
-                 note=None, loading: bool = False) -> None:  # fmt: skip
+                 note=None, is_loading: bool = False) -> None:  # fmt: skip
         super().__init__()
         self.m_store, self.m_icons, self.m_note_source = None, icons, note
-        self.m_has_catalogue, self.m_loading = False, False
+        self.m_has_catalogue, self.m_is_loading = False, False
+        self.m_scene = ""  # the file open in the editor (``follow_scene``): a rebuilt tab follows it again
         self._m_catalogue = SCatalogue()
         self.m_busy = 0  # above 0: the controls are being filled from the store, their signals are not changes
         self.m_sections: list[CSection] = []
@@ -66,7 +74,7 @@ class CPreviewPanel(QWidget):
         self.m_reset_played.setToolTip(tr("ui.preview_reset_played_tip"))
         self.m_keep.toggled.connect(self._keep_toggled)
         self.m_reset_all.clicked.connect(lambda _c=False: self.m_store and self.m_store.reset())
-        self.m_reset_played.clicked.connect(lambda _c=False: self.m_store and self.m_store.reset(played=True))
+        self.m_reset_played.clicked.connect(lambda _c=False: self.m_store and self.m_store.reset(is_played=True))
         self.m_played = CPlayedList()  # the choices Play mode made, as the store holds them
         lay = QVBoxLayout(self)
         for widget in (
@@ -83,7 +91,7 @@ class CPreviewPanel(QWidget):
         if icons is not None:
             icons.ready.connect(self._icons_ready)
         if store is not None:
-            self.set_store(store, loading)
+            self.set_store(store, is_loading)
         if catalogue is not None:
             self.set_catalogue(catalogue)
         elif store is None:
@@ -95,13 +103,13 @@ class CPreviewPanel(QWidget):
     def catalogue(self) -> SCatalogue:
         return self._m_catalogue
 
-    def set_store(self, store: pd.CStore | None, loading: bool = False) -> None:
+    def set_store(self, store: pd.CStore | None, is_loading: bool = False) -> None:
         """Show ``store`` (a game just opened; None: no game), its choices still to be read when ``loading``."""
         if self.m_store is not None:
             self.m_store.m_listeners[:] = [
                 listener for listener in self.m_store.m_listeners if listener != self._on_change
             ]
-        self.m_store, self.m_loading = store, loading
+        self.m_store, self.m_is_loading = store, is_loading
         self._m_catalogue, self.m_has_catalogue = SCatalogue(), False
         if store is not None:
             store.m_listeners.append(self._on_change)
@@ -110,11 +118,22 @@ class CPreviewPanel(QWidget):
     def set_catalogue(self, catalogue: SCatalogue | None) -> None:
         """The game's choices arrived (None: there are none, the campaign's own are offered)."""
         self._m_catalogue, self.m_has_catalogue = catalogue or SCatalogue(), catalogue is not None
-        self.m_loading = False
+        self.m_is_loading = False
         self._rebuild()
 
     def _on_change(self, _defaults) -> None:
         self.refresh()
+
+    def follow_scene(self, scene: str) -> None:
+        """The editor opened ``scene``: the object menus' tab shows its kind of object (an object menu's)."""
+        self.m_scene = scene
+        for section in self.m_sections:
+            if isinstance(section, CObjectsSection):
+                section.follow(scene)
+
+    def objects(self) -> CObjectsSection | None:
+        """The object menus' tab (the window's previous and next object step through it)."""
+        return next((section for section in self.m_sections if isinstance(section, CObjectsSection)), None)
 
     def _rebuild(self) -> None:
         current = self.m_tabs.currentIndex()
@@ -127,7 +146,7 @@ class CPreviewPanel(QWidget):
             self.m_state.setText(tr("ui.preview_open_game"))
             self._enable_footer()
             return
-        self.m_state.setText(tr("ui.preview_loading") if self.m_loading else "" if self.m_has_catalogue
+        self.m_state.setText(tr("ui.preview_loading") if self.m_is_loading else "" if self.m_has_catalogue
                            else tr("ui.preview_no_data"))  # fmt: skip
         self.m_state.setVisible(bool(self.m_state.text()))
         self.m_busy += 1
@@ -142,6 +161,8 @@ class CPreviewPanel(QWidget):
                 self.m_tabs.addTab(scroll, tr(title))
                 self.m_sections.append(section)
             self.refresh()
+            if self.m_scene:
+                self.follow_scene(self.m_scene)
         finally:
             self.m_busy -= 1
         self.m_tabs.setCurrentIndex(min(max(current, 0), self.m_tabs.count() - 1))
@@ -214,9 +235,9 @@ class CPreviewPanel(QWidget):
     def is_set_any(self, names: tuple[str, ...]) -> bool:
         return any(self.is_set(name) for name in names)
 
-    def _keep_toggled(self, on: bool) -> None:
-        if self.m_store is not None and not self.m_busy and on != self.m_store.m_per_project:
-            self.m_store.keep_in_project(on)
+    def _keep_toggled(self, is_on: bool) -> None:
+        if self.m_store is not None and not self.m_busy and is_on != self.m_store.m_per_project:
+            self.m_store.keep_in_project(is_on)
             self.refresh()
 
     # pictures and keys
@@ -264,12 +285,12 @@ def install(window) -> CPreviewPanel:
     return window.preview_panel
 
 
-def open_game(window, store: pd.CStore, loading: bool) -> None:
+def open_game(window, store: pd.CStore, is_loading: bool) -> None:
     """A game was opened: its pictures are read for the panel's grids, and the panel shows its store."""
     from ..uiengine.pictures import CPictures
     from .previewwidgets import image_loader
 
     panel = window.preview_panel
     if panel.m_icons is not None and window.game is not None:
-        panel.m_icons.reset(image_loader(CPictures(window.game.m_files)))
-    panel.set_store(store, loading)
+        panel.m_icons.reset(image_loader(CPictures(window.game.m_files), panel.devicePixelRatioF()))
+    panel.set_store(store, is_loading)

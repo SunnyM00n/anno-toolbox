@@ -98,7 +98,7 @@ def test_the_help_menu_offers_the_cleanup(monkeypatch):
     app = QApplication.instance() or QApplication([])
     window = QMainWindow()
     window.m_settings = SimpleNamespace(apps={})
-    cleanup = shadercleanup.attach(window, "", ask=True)  # no install: nothing searched at start
+    cleanup = shadercleanup.attach(window, "", should_ask=True)  # no install: nothing searched at start
     menu = next(a.menu() for a in window.menuBar().actions() if a.text() == tr("islands.help"))
     assert tr("common.shader_cleanup_menu") in [a.text() for a in menu.actions()]
     assert not cleanup.m_busy and "looked" not in window.m_settings.apps[shadercleanup.SETTING]
@@ -119,7 +119,7 @@ def test_the_question_has_its_three_choices_and_closing_it_is_not_now(monkeypatc
     app = QApplication.instance() or QApplication([])
     window = QMainWindow()
     window.m_settings = SimpleNamespace(apps={})
-    cleanup = shadercleanup.attach(window, "", ask=False)
+    cleanup = shadercleanup.attach(window, "", should_ask=False)
     got = shaderclean.SOffer(NEW, keys=[_key(1)], size=10)
     seen, press = [], [None]
 
@@ -131,11 +131,11 @@ def test_the_question_has_its_three_choices_and_closing_it_is_not_now(monkeypatc
                 b.click()
 
     monkeypatch.setattr(QMessageBox, "exec", exec_)
-    assert cleanup._ask(got, menu=False) == "later"  # closed without a button
+    assert cleanup._ask(got, is_menu=False) == "later"  # closed without a button
     press[0] = tr("common.shader_cleanup_never")
-    assert cleanup._ask(got, menu=False) == "never"
+    assert cleanup._ask(got, is_menu=False) == "never"
     press[0] = tr("common.shader_cleanup_remove")
-    assert cleanup._ask(got, menu=True) == "remove"
+    assert cleanup._ask(got, is_menu=True) == "remove"
     assert len(seen[0]) == 3 and len(seen[2]) == 2  # the Help menu's question has no "don't ask again"
     window.deleteLater()
     app.processEvents()

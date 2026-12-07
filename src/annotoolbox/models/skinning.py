@@ -14,7 +14,7 @@ from typing import NamedTuple
 import numpy as np
 
 from ..formats.rdmread import SAnimation, SSkeleton
-from .configtree import fnv1a32
+from .cfg.configtree import fnv1a32
 from .rdmmesh import SMeshData
 
 CLIPS_KEPT = 16  # the clips whose tracks a rig keeps as arrays
@@ -135,19 +135,19 @@ class CRig:
             for level in range(1, int(found.max(initial=0)) + 1)
         ]
 
-    def pose(self, animation: SAnimation | None, seconds: float, is_looping: bool = True) -> np.ndarray:
+    def pose(self, animation: SAnimation | None, seconds: float, should_loop: bool = True) -> np.ndarray:
         """The skin matrices [joints, 4, 4] (identity in the bind pose) of ``animation`` at ``seconds`` (looped, or
         held at the last key)."""
-        return self.world(animation, seconds, is_looping) @ self.m_inverse_bind
+        return self.world(animation, seconds, should_loop) @ self.m_inverse_bind
 
-    def world(self, animation: SAnimation | None, seconds: float, is_looping: bool = True) -> np.ndarray:
+    def world(self, animation: SAnimation | None, seconds: float, should_loop: bool = True) -> np.ndarray:
         """Each joint's place in the model [joints, 4, 4] at ``seconds`` of ``animation`` (the bind pose without). A
         joint the animation does not name keeps its bind pose, but a root stands at the origin: 2070's children play
         shared clips without a root track, the height in the pelvis key (docs/viewer.md "Animations")."""
         if animation is None or animation.duration_ms <= 0:
             local = self.m_local_bind.copy()
         else:
-            local = self._local(animation, seconds, is_looping)
+            local = self._local(animation, seconds, should_loop)
         world = local.copy()
         for joints, parents in self.m_levels:  # parents first: a level's parents are done
             world[joints] = world[parents] @ local[joints]
@@ -190,13 +190,13 @@ class CRig:
             base,
         )
 
-    def _local(self, animation: SAnimation, seconds: float, is_looping: bool) -> np.ndarray:
+    def _local(self, animation: SAnimation, seconds: float, should_loop: bool) -> np.ndarray:
         """Every joint's local transform at ``seconds``: the tracks' keys blended, the other joints as in the bind pose."""
         clip = self.clip_tracks(animation)
         local = clip.base.copy()
         if not len(clip.joints):
             return local
-        time_s = seconds % (animation.duration_ms / 1000.0) if is_looping else seconds
+        time_s = seconds % (animation.duration_ms / 1000.0) if should_loop else seconds
         found = np.searchsorted(clip.shifted, time_s - clip.origin + clip.shift, side="right") - 1
         before = np.clip(found, clip.first, clip.last)  # held before the first key and after the last
         after = np.minimum(before + 1, clip.last)

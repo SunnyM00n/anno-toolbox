@@ -48,7 +48,7 @@ class SClip:
 def availability(version: int) -> dict[str, str]:
     """Per codec: "" when ``encode`` can write it for a bank of ``version``, else what is missing."""
     out = {"pcm": "", "adpcm": ""}
-    if not bnkgraph.layout(version).vorbis_known:
+    if not bnkgraph.layout(version).is_vorbis_known:
         out["vorbis"] = tr("sound.wwise_vorbis_layout_bank_version")
     elif find_tool("ffmpeg") is None:
         out["vorbis"] = tr("sound.ffmpeg_not_installed_put_path")

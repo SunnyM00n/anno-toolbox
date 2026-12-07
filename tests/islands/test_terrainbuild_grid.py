@@ -6,6 +6,7 @@ import struct
 import zlib
 
 import numpy as np
+import pytest
 
 from annotoolbox.formats import filedb
 from annotoolbox.formats.filedb import SAttrib, STag
@@ -91,6 +92,18 @@ def test_the_page_check_lays_pages_on_16_times_2_to_the_level_tiles_on_an_odd_gr
     rep = _View(hm, rd, pages).check_height_pages()
     assert len(rep) == 3
     assert all(line.startswith("OK") for line in rep), rep
+
+
+def test_a_missing_or_damaged_page_is_counted_and_a_fault_of_the_check_surfaces():
+    hm, rd, pages = _island()
+    del pages[f"{GAMEDATA}normalmaps/0/0x0.ctt"]
+    pages[f"{GAMEDATA}normalmaps/0/1x0.ctt"] = b"_CTT" + bytes(4) + b"not zlib"
+    rep = _View(hm, rd, pages).check_height_pages()
+    assert rep[0].startswith("FAIL") and "2 missing" in rep[0], rep
+    view = _View(hm, rd, pages)
+    view.files = type("F", (), {"read": staticmethod(lambda key: None)})  # a reader that returns nothing: a bug
+    with pytest.raises(TypeError):
+        view.check_height_pages()
 
 
 def test_the_node_bounds_check_reads_the_nodes_the_build_wrote_on_an_odd_grid():

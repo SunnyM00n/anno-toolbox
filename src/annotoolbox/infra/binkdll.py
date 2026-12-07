@@ -120,14 +120,14 @@ class CMovie:
         path: Path,
         roots: Iterable[Path] = (),
         dll: Path | None = None,
-        audio: bool = False,
+        has_audio: bool = False,
         _delete: Path | None = None,
     ) -> None:
         self.m_path, self._m_delete, self._m_h, self._m_tracks = Path(path), _delete, None, []
         self.m_roots = [Path(root) for root in roots]
         self.m_info = header_of(self.m_path)
         if dll is None:
-            if audio and self.m_info.tracks:
+            if has_audio and self.m_info.tracks:
                 dll = find_dll(2, roots)
             else:
                 dll = find_dll(self.m_info.version, roots)
@@ -137,11 +137,11 @@ class CMovie:
             name = str(self.m_path).encode(PATH_ENCODING)
         except UnicodeEncodeError:
             raise CBinkError(f"{self.m_path}: the Bink library takes a path in the system's code page only") from None
-        self._m_h = self._m_dll.BinkOpen(name, ALPHA_FLAG if self.m_info.alpha else 0)
+        self._m_h = self._m_dll.BinkOpen(name, ALPHA_FLAG if self.m_info.is_alpha else 0)
         if not self._m_h:
             raise CBinkError(f"{self.m_dll_path.name} cannot open {self.m_path.name}: {self._last_error()}")
         self._m_tracks = (
-            [self._m_dll.BinkOpenTrack(self._m_h, i) for i in range(len(self.m_info.tracks))] if audio else []
+            [self._m_dll.BinkOpenTrack(self._m_h, i) for i in range(len(self.m_info.tracks))] if has_audio else []
         )
 
     @classmethod
@@ -179,9 +179,9 @@ class CMovie:
     def __exit__(self, *error) -> None:
         self.close()
 
-    def frames(self, every: int = 1, pixels: bool = True, only: Collection[int] | None = None) -> Iterator[SFrame]:
+    def frames(self, every: int = 1, has_pixels: bool = True, only: Collection[int] | None = None) -> Iterator[SFrame]:
         """Every frame in order (each one is decoded, as the codec needs them all); with ``every`` > 1 only each
-        ``every``-th frame gets ``pixels`` (the others carry None), ``pixels=False`` copies none: the sound alone;
+        ``every``-th frame gets ``has_pixels`` (the others carry None), ``has_pixels=False`` copies none: the sound alone;
         ``only`` names the frames that get pixels, and the run ends after the last of them."""
         if not self._m_h:
             raise CBinkError("the movie is closed")
@@ -194,13 +194,13 @@ class CMovie:
             self._m_dll.BinkDoFrame(self._m_h)
             sound = bytes(audio[: self._m_dll.BinkGetTrackData(track, audio)]) if track else b""
             data = None
-            if pixels and (frame_number in only if only is not None else frame_number % max(every, 1) == 0):
-                surface = SURFACE_BGRA if movie_info.alpha else SURFACE_BGRX
+            if has_pixels and (frame_number in only if only is not None else frame_number % max(every, 1) == 0):
+                surface = SURFACE_BGRA if movie_info.is_alpha else SURFACE_BGRX
                 self._m_dll.BinkCopyToBuffer(
                     self._m_h, buffer, movie_info.width * 4, movie_info.height, 0, 0, surface | COPY_ALL
                 )
                 data = bytes(buffer)
-                if not movie_info.alpha:
+                if not movie_info.is_alpha:
                     data = _opaque(data)
             yield SFrame(frame_number, data, sound)
             if frame_number + 1 < movie_info.frames:
@@ -210,7 +210,7 @@ class CMovie:
         """The whole sound of the first track, 16-bit PCM; empty for a movie with none."""
         if not self._m_tracks:
             return b""
-        return b"".join(frame.audio for frame in self.frames(pixels=False))
+        return b"".join(frame.audio for frame in self.frames(has_pixels=False))
 
 
 def _opaque(bgra: bytes) -> bytes:
@@ -220,11 +220,11 @@ def _opaque(bgra: bytes) -> bytes:
     return bytes(out)
 
 
-def open_movie(source: Path | bytes, roots: Iterable[Path] = (), audio: bool = False) -> CMovie:
+def open_movie(source: Path | bytes, roots: Iterable[Path] = (), has_audio: bool = False) -> CMovie:
     """A ``CMovie`` of a file or of its bytes."""
     if isinstance(source, bytes):
-        return CMovie.from_bytes(source, roots=roots, audio=audio)
-    return CMovie(source, roots=roots, audio=audio)
+        return CMovie.from_bytes(source, roots=roots, audio=has_audio)
+    return CMovie(source, roots=roots, has_audio=has_audio)
 
 
 def available(path: Path | bytes, roots: Iterable[Path] = ()) -> bool:
@@ -257,7 +257,7 @@ def write_png_frames(
         if size_px and size_px != (movie_info.width, movie_info.height):
             image = image.resize(size_px, Image.LANCZOS)
         target = folder / f"{stem}{frame.number:05d}.png"
-        image.convert("RGB" if not movie_info.alpha else "RGBA").save(target, compress_level=1)
+        image.convert("RGB" if not movie_info.is_alpha else "RGBA").save(target, compress_level=1)
         out.append(target)
     return out
 
@@ -300,7 +300,7 @@ def feed_ffmpeg(movie: CMovie, ffmpeg: Path, ffmpeg_args: Sequence[str], target:
         command += ["-s", f"{movie_info.width}x{movie_info.height}", "-r", f"{movie_info.fps:.6f}", "-i", "-"]
         sound_dll = _audio_dll(movie) if movie_info.tracks else None
         if sound_dll:
-            with CMovie(movie.m_path, audio=True, dll=sound_dll) as sound:
+            with CMovie(movie.m_path, has_audio=True, dll=sound_dll) as sound:
                 pcm = sound.pcm()
             if pcm:
                 wav = Path(temp_folder) / "sound.wav"

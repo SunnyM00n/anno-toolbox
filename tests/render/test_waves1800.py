@@ -13,8 +13,7 @@ import pytest
 
 pytest.importorskip("PySide6")
 
-from annotoolbox.models import shaderforward
-from annotoolbox.render import frameforward, nativelook, waves1800
+from annotoolbox.render import frameforward, nativelook, shaderforward, waves1800
 
 
 def test_the_wave_time_starts_at_5_and_runs_a_tenth_as_fast_as_the_clock():

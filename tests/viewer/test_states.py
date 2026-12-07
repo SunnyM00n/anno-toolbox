@@ -10,8 +10,8 @@ import math
 import numpy as np
 import pytest
 
-from annotoolbox.models import configtree
-from annotoolbox.models.configtree import SSequence, STrackElement
+from annotoolbox.models.cfg import configtree
+from annotoolbox.models.cfg.configtree import SSequence, STrackElement
 from annotoolbox.viewer import motion, states
 from annotoolbox.viewer.states import SStates
 
@@ -278,7 +278,7 @@ def test_a_config_names_the_visibility_mask_and_the_motion():
 <Config><ConfigType>ANIMATION_TRANSFORM</ConfigType><PositionOffset.y>0.5</PositionOffset.y><PositionSpeed>2</PositionSpeed>
 <Alignment>2</Alignment><Conditions>64</Conditions></Config></Transformer></Config></Models></Config>"""
     node = configtree.read_tree(cfg).section_of("Models")[0]
-    assert configtree.shown_when(node) == COMMON01 and not configtree.shown_always(node, on_joints=True)
+    assert configtree.shown_when(node) == COMMON01 and not configtree.shown_always(node, is_on_joints=True)
     (spec,) = configtree.animation_transforms(node)
     assert spec.offset == (0.0, 0.5, 0.0) and spec.position_speed == 2 and spec.alignment == 2
     assert spec.conditions == COMMON02 and spec.speed == 1.0

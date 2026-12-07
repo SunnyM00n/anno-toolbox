@@ -8,10 +8,14 @@ docs/rendering/performance.md section 4, item 1.
 from __future__ import annotations
 
 import operator
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
 from .gameinstances import CULL_ARGS_WORDS, CULL_WORDS, KINDS, SLOT_BUFFER, SDrawnSet
+
+if TYPE_CHECKING:
+    from .gamedraw import CMesh
 
 # the frame's instance buffers by the names the shaders read them (``gameinstances.KINDS``)
 INSTANCE_NAMES = {name: kind for kind, (_stride, names) in KINDS.items() for name in names}
@@ -50,7 +54,7 @@ class CLevelDraws:
 
     __slots__ = ("m_pairs", "m_joints", "m_skins", "m_roles", "m_is_uniform", "m_items", "m_culled")
 
-    def __init__(self, pairs: list[tuple[str, object]], joints: list[int]) -> None:
+    def __init__(self, pairs: list[tuple[str, CMesh]], joints: list[int]) -> None:
         self.m_pairs, self.m_joints = tuple(pairs), tuple(joints)
         self.m_skins = tuple(dict.fromkeys(joints))  # the joints of its draws, each once: a slot each
         self.m_roles = tuple(dict.fromkeys(role for role, _mesh in pairs))
@@ -82,6 +86,9 @@ class _CGroup:
     m_native = True
     m_grouped = True
     m_viewport = None
+    m_part: Any  # objectsnative.CNativePart
+    m_draws: CLevelDraws
+    m_count: int
 
     def __len__(self) -> int:
         return len(self.m_draws.m_pairs)
@@ -145,12 +152,12 @@ class CInstanceBuffers:
 
     def __init__(self, device) -> None:
         self.m_device = device
-        self.m_buffers: dict[str, object] = {}
+        self.m_buffers: dict[str, Any] = {}  # the module's buffers
         self.m_serial = None
         self.m_cull_counts = (0, 0, 0)  # the frame's cull objects, culled draws and the words they may write
         self.m_let_go: list = []  # the frame grew out of these since take_let_go; their sets go too
 
-    def _fit(self, kind: str, size_bytes: int, usage: str, stride: int) -> tuple[object, bool]:
+    def _fit(self, kind: str, size_bytes: int, usage: str, stride: int) -> tuple[Any, bool]:
         """(the buffer of ``kind`` for ``size_bytes``, whether it was made anew)."""
         buffer = self.m_buffers.get(kind)
         need = max(1 << 16, 1 << max(0, size_bytes - 1).bit_length())

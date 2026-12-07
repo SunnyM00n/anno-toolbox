@@ -52,7 +52,7 @@ class SStanding:
     reputation: int | None  # None: left out (0)
     zone: int
     special: int | None  # None: no special state
-    request: bool  # one of the emperor's requests is under way
+    should_request: bool  # one of the emperor's requests is under way
 
 
 @dataclass(frozen=True)
@@ -60,7 +60,7 @@ class SEmperor:
     guid: int
     book: tuple[SStanding, ...]
     busy: tuple[str, ...]  # the parts of his own state that hold something (a decision, a rebellion, ...)
-    deactivated: bool
+    is_deactivated: bool
 
 
 @dataclass(frozen=True)
@@ -330,7 +330,7 @@ def _refusal(state: SState, new: int, rules: SRules) -> str:
     target = state.emperors.get(new)
     if old not in state.emperors:
         return f"emperor {old} has no record in the save"
-    if target is None or target.deactivated:
+    if target is None or target.is_deactivated:
         return f"emperor {new} is not in the save, or deactivated"
     if target.book:
         return f"emperor {new} already keeps a reputation book"
@@ -338,7 +338,7 @@ def _refusal(state: SState, new: int, rules: SRules) -> str:
         if emperor.busy:
             return f"emperor {emperor.guid} has {', '.join(emperor.busy)} under way"
     for standing in state.emperors[old].book:
-        if standing.special is not None or standing.request:
+        if standing.special is not None or standing.should_request:
             return f"participant {standing.participant} is in a special state or has a request under way"
     return ""
 

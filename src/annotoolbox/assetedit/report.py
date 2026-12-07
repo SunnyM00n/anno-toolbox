@@ -70,11 +70,11 @@ def _indexed(element: ET.Element, prefix: tuple[str, ...]):
             yield here, (child.text or "").strip()
 
 
-def effective_rows(doc: CAssetDocument, guid: int, original: bool = False) -> list[SRow]:
-    """Every value the asset has, in its template's property order, with its origin; ``original``: the game's own
+def effective_rows(doc: CAssetDocument, guid: int, is_original: bool = False) -> list[SRow]:
+    """Every value the asset has, in its template's property order, with its origin; ``is_original``: the game's own
     value too, where this change set changed it."""
     layers = doc.layers(guid)
-    before = doc.layers(guid, original=True) if original else None
+    before = doc.layers(guid, is_original=True) if is_original else None
     rows = []
     for property_name in layers.property_names():
         for path, value in _indexed(_effective(layers, property_name), (property_name,)):
@@ -90,9 +90,9 @@ def effective_rows(doc: CAssetDocument, guid: int, original: bool = False) -> li
     return rows
 
 
-def _leaf(layers: CLayers, plain: tuple[str, ...], in_list: bool, path: tuple[str, ...]) -> str:
+def _leaf(layers: CLayers, plain: tuple[str, ...], is_in_list: bool, path: tuple[str, ...]) -> str:
     """The value at ``path`` in ``layers``: a plain lookup, or the same ``Item[k]`` of the list it is in."""
-    if not in_list:
+    if not is_in_list:
         return layers.lookup(plain).text
     head = plain[: plain.index("Item")]
     found = layers.lookup(head)
@@ -145,11 +145,11 @@ def _table(headers: list[str], rows: list[list[str]], classes: list[str] | None 
 
 def asset_html(
     doc: CAssetDocument, guid: int, game_texts: dict[str, str] | None = None, language: str = "english",
-    original: bool = True,
+    is_original: bool = True,
 ) -> str:  # fmt: skip
     """The asset as a page: its name and ids, every value with its origin (and the game's value where changed), and
     its texts with their words."""
-    rows = effective_rows(doc, guid, original)
+    rows = effective_rows(doc, guid, is_original)
     base = doc.base_of(guid)
     parts = [
         f"<html><head><style>{STYLE}</style></head><body>",

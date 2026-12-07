@@ -177,6 +177,6 @@ def discard(folder: Path | str, registry: Path | None = None) -> bool:
     journal = read_journal(folder)
     if journal is None:
         return False
-    pi.clear(Path(folder), remove=not journal.folder_existed)
+    pi.clear(Path(folder), should_remove=not journal.folder_existed)
     unregister(registry, folder)
     return True

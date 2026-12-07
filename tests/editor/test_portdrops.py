@@ -8,7 +8,7 @@ import numpy as np
 
 from annotoolbox.editor import gametransfer, portdrops, regionconvert
 from annotoolbox.formats.filedb import SAttrib, STag
-from annotoolbox.islands.regiontables import STables
+from annotoolbox.islands.ports.regiontables import STables
 
 
 def u32(n: int) -> bytes:
@@ -83,10 +83,10 @@ def test_a_prop_file_the_target_game_lacks_is_removed_and_named_with_its_count()
 def test_an_object_no_table_names_stays_only_where_the_target_knows_the_same_asset():
     src = {7: ("Slot", "Slot Roman Mountain"), 8: ("Coastline", "Coastline")}.get
     dst = {7: ("Cart", "another asset with the number 7"), 8: ("Coastline", "Coastline")}.get
-    assert portdrops.object_kept(src, dst, 8, same_game=False)
-    assert not portdrops.object_kept(src, dst, 7, same_game=False)  # a GUID is one asset only within a game
-    assert not portdrops.object_kept(src, dst, 99, same_game=False)  # unknown on the source's side too
-    assert portdrops.object_kept(src, dst, 7, same_game=True)
+    assert portdrops.object_kept(src, dst, 8, is_same_game=False)
+    assert not portdrops.object_kept(src, dst, 7, is_same_game=False)  # a GUID is one asset only within a game
+    assert not portdrops.object_kept(src, dst, 99, is_same_game=False)  # unknown on the source's side too
+    assert portdrops.object_kept(src, dst, 7, is_same_game=True)
 
 
 def test_source_data_the_target_keeps_from_its_donor_or_lacks_is_listed_by_node_and_size():

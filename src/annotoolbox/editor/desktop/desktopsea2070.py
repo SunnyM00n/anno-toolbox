@@ -55,7 +55,7 @@ def area_of(source: str) -> str:
 def _compile(tree, source: str) -> tuple:
     """In the background: the sea's and the coast waves' stages, the island's ambient set, the sky's cloud noise and
     the engine's water maps (level 0, RGBA bytes)."""
-    from ...models import shader2070
+    from ...models.shaders import shader2070
     from ...sources import ambient2070
 
     files = CFiles(tree)
@@ -105,13 +105,17 @@ class CGameSea2070(CIslandSea):
         over the view's depth, the layer into the frame; False without the info map yet."""
         ctx, session = self.m_renderer.m_ctx, self.m_renderer.m_session
         info_map = self._heights_map(
-            frame.game_heights if frame.game_heights is not None else session.m_heights, ocean2070.info_map, point=True
+            frame.game_heights if frame.game_heights is not None else session.m_heights,
+            ocean2070.info_map,
+            is_point=True,
         )
         if info_map is None:
             return False
         own, reflection = self._begin(frame, options, targets)
-        self._pass("half", HALF_COPY_FS).draw(own["refraction_fbo"], {"gLit": targets["color"]}, {}, depth_test=False)
-        self._pass("depth", DEPTH_COPY_FS).draw(own["read_fbo"], {"gDepth": targets["depth"]}, {}, depth_test=False)
+        self._pass("half", HALF_COPY_FS).draw(
+            own["refraction_fbo"], {"gLit": targets["color"]}, {}, is_depth_test=False
+        )
+        self._pass("depth", DEPTH_COPY_FS).draw(own["read_fbo"], {"gDepth": targets["depth"]}, {}, is_depth_test=False)
         sun = frame2070.sun_of(self.m_setting, sun_direction(frame), float(frame.lt.get("uwTime", 0.0)))
         half, maps = (
             float(session.m_size_tiles) / 2,
@@ -125,15 +129,15 @@ class CGameSea2070(CIslandSea):
         view_camera = self._camera(camera, targets["size"])
         waves = frame2070.ocean_waves(self.m_ocean, sea, sun.seconds)
         coast = {"cTexture1": own["read"].native, "cTexture3": info_map[1].native, "cTexture4": waves["cTexture0"]}
-        self._coast_waves(view_camera, sun.seconds, coast, texel, still=options.particle_time is not None)
+        self._coast_waves(view_camera, sun.seconds, coast, texel, is_still=options.particle_time is not None)
         inputs = frame2070.SSeaInputs(copies, shadow, waves)
         frame2070.ocean_pass(ctx, own["sea_fbo"], targets["size"], view_camera, sun, self.m_ocean, sea, inputs)
         self._end(targets, SEA_FS)
         return True
 
-    def _coast_waves(self, camera: gs.SCamera, seconds: float, maps: dict, texel: tuple, still: bool) -> None:
+    def _coast_waves(self, camera: gs.SCamera, seconds: float, maps: dict, texel: tuple, is_still: bool) -> None:
         """The coast waves stepped to ``seconds`` round what ``camera`` sees (``coast2070``): the first time, and for a
-        still picture's clock (``still``) set back, from ``WARM`` seconds before it, so that a picture shows them
+        still picture's clock (``is_still``) set back, from ``WARM`` seconds before it, so that a picture shows them
         settled and two pictures of one moment agree."""
         coast = self.m_coast
         view = (camera.eye, -np.asarray(camera.view, float)[:3, 2], camera.view @ camera.projection)
@@ -146,7 +150,7 @@ class CGameSea2070(CIslandSea):
 
             return put
 
-        if coast.m_last is None or (still and seconds < coast.m_last):
+        if coast.m_last is None or (is_still and seconds < coast.m_last):
             coast.restart()
             time_s = seconds - WARM
             while time_s < seconds:

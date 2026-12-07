@@ -52,7 +52,9 @@ def close_tags(text: str) -> str:
 def has_short_close(data: bytes | str) -> bool:
     """Whether a file closes an element with the shorthand ``</>``: the loader cannot patch such a file below its
     root (engine-modloader "What a mod can change", 2026-11-27)."""
-    return (SHORT_CLOSE if isinstance(data, str) else SHORT_CLOSE.encode()) in data
+    if isinstance(data, str):
+        return SHORT_CLOSE in data
+    return SHORT_CLOSE.encode() in data
 
 
 def cut_at_short_close(text: str) -> str | None:
@@ -234,7 +236,7 @@ class CPatchDoc:
         if "@" in key:
             path, _, attribute = key.rpartition("@")
             nodes = [child] if not path.strip("/") else list(child.iterfind(path.strip("/")))
-            return [node.get(attribute) for node in nodes if node.get(attribute) is not None]
+            return [value for node in nodes if (value := node.get(attribute)) is not None]
         return [leaf_text(node) for node in child.iterfind(key)]
 
     # lazy assets

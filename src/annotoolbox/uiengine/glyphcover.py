@@ -15,6 +15,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from ..formats import slugread
+from ..uicore.pixelcompare import grow
 from . import textmetrics
 
 CHUNK = 1 << 21  # pixel x curve pairs evaluated at once: bounds the memory of a large glyph
@@ -28,6 +29,7 @@ class SRun:
     cover: np.ndarray
     left: int
     top: int
+    color: tuple[int, int, int] | None = None  # a text run's own colour (None: the label's)
 
 
 class CGlyphFace(textmetrics.CGlyphFace):
@@ -120,35 +122,22 @@ def cover(
     return out
 
 
-def grow(values: np.ndarray, radius_px: float) -> np.ndarray:
-    """The largest value within a disc of ``radius_px`` round each pixel of ``values`` ``(h, w)``, the same size (a
-    pixel past the edge counts as 0 or False)."""
-    out = values.copy()
-    height, width = values.shape
-    reach = math.ceil(max(radius_px, 0.0))
-    for dy in range(-reach, reach + 1):
-        for dx in range(-reach, reach + 1):
-            if 0 < dx * dx + dy * dy <= radius_px * radius_px:
-                target = out[max(dy, 0) : height + min(dy, 0), max(dx, 0) : width + min(dx, 0)]
-                source = values[max(-dy, 0) : height + min(-dy, 0), max(-dx, 0) : width + min(-dx, 0)]
-                np.maximum(target, source, out=target)
-    return out
-
-
 def dilate(found: SRun, radius_px: float) -> SRun:
     """A run grown by ``radius_px`` all round (``grow``): a text style's outline [I], since how the game widens a glyph
     for its outline was not read."""
     reach = math.ceil(max(radius_px, 0.0))
     if reach == 0:
         return found
-    return SRun(grow(np.pad(found.cover, reach), radius_px), found.left - reach, found.top - reach)
+    return SRun(grow(np.pad(found.cover, reach), radius_px), found.left - reach, found.top - reach, found.color)
 
 
 def run(face: CGlyphFace, text: str, pixels_per_em: tuple[float, float], origin: tuple[float, float],
-        is_tabular: bool = False, has_ligatures: bool = True) -> SRun | None:  # fmt: skip
+        is_tabular: bool = False, has_ligatures: bool = True, slant: float = 0.0,
+        widen_em: float = 0.0) -> SRun | None:  # fmt: skip
     """One line's coverage on a pixel grid: its baseline starts at ``origin`` (grid pixels, y down) and the glyphs the
     measure takes (``CGlyphFace.glyphs``) stand by their advances and kerning; overlapping glyphs blend as two draws
-    over each other do."""
+    over each other do. A synthetic italic leans ``slant`` x per em above the baseline, a synthetic bold's outline lies
+    ``widen_em`` further out (the pen is unmoved)."""
     placed, pen, before = [], 0.0, -1
     for number in face.glyphs(text, is_tabular, has_ligatures):
         pen += face.kerning(before, number) if before >= 0 else 0.0
@@ -160,23 +149,33 @@ def run(face: CGlyphFace, text: str, pixels_per_em: tuple[float, float], origin:
         before = number
     if not placed:
         return None
-    left = math.floor(origin[0] + min(pen_x + box[0] for _n, pen_x, box in placed) * pixels_per_em[0])
-    right = math.ceil(origin[0] + max(pen_x + box[2] for _n, pen_x, box in placed) * pixels_per_em[0])
-    top = math.floor(origin[1] - max(box[3] for _n, _x, box in placed) * pixels_per_em[1])
-    bottom = math.ceil(origin[1] - min(box[1] for _n, _x, box in placed) * pixels_per_em[1])
+    # what a lean and a wider outline add to a glyph's box on the left and the right
+    lean = {n: (min(slant * box[1], slant * box[3]) - widen_em, max(slant * box[1], slant * box[3]) + widen_em)
+            for n, _x, box in placed}  # fmt: skip
+    left = math.floor(origin[0] + min(pen_x + box[0] + lean[n][0] for n, pen_x, box in placed) * pixels_per_em[0])
+    right = math.ceil(origin[0] + max(pen_x + box[2] + lean[n][1] for n, pen_x, box in placed) * pixels_per_em[0])
+    top = math.floor(origin[1] - (max(box[3] for _n, _x, box in placed) + widen_em) * pixels_per_em[1])
+    bottom = math.ceil(origin[1] - (min(box[1] for _n, _x, box in placed) - widen_em) * pixels_per_em[1])
     canvas = np.zeros((max(1, bottom - top), max(1, right - left)), np.float32)
     for number, pen_x, (x0, y0, x1, y1) in placed:
         columns = np.arange(
-            math.floor(origin[0] + (pen_x + x0) * pixels_per_em[0]),
-            math.ceil(origin[0] + (pen_x + x1) * pixels_per_em[0]),
+            math.floor(origin[0] + (pen_x + x0 + lean[number][0]) * pixels_per_em[0]),
+            math.ceil(origin[0] + (pen_x + x1 + lean[number][1]) * pixels_per_em[0]),
         )
-        rows = np.arange(math.floor(origin[1] - y1 * pixels_per_em[1]), math.ceil(origin[1] - y0 * pixels_per_em[1]))
+        rows = np.arange(
+            math.floor(origin[1] - (y1 + widen_em) * pixels_per_em[1]),
+            math.ceil(origin[1] - (y0 - widen_em) * pixels_per_em[1]),
+        )
         if not columns.size or not rows.size:
             continue
         grid_x, grid_y = np.meshgrid(
             (columns + 0.5 - origin[0]) / pixels_per_em[0] - pen_x, (origin[1] - rows - 0.5) / pixels_per_em[1]
         )
-        glyph = cover(face, number, grid_x.ravel(), grid_y.ravel(), pixels_per_em).reshape(grid_x.shape)
+        xs, ys = (grid_x - slant * grid_y).ravel(), grid_y.ravel()
+        glyph = cover(face, number, xs, ys, pixels_per_em)
+        for dx, dy in ((widen_em, 0.0), (-widen_em, 0.0), (0.0, widen_em), (0.0, -widen_em)) if widen_em else ():
+            np.maximum(glyph, cover(face, number, xs + dx, ys + dy, pixels_per_em), out=glyph)
+        glyph = glyph.reshape(grid_x.shape)
         window = canvas[rows[0] - top : rows[-1] - top + 1, columns[0] - left : columns[-1] - left + 1]
         window[...] = 1.0 - (1.0 - window) * (1.0 - glyph)
     return SRun(canvas, left, top)

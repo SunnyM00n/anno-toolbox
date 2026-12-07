@@ -23,9 +23,9 @@ from PySide6.QtWidgets import (
 )
 
 from ..infra.i18n import N_, tr
-from ..models import cfgbfg, cfgpatch
-from ..models.cfgdoc import SDoc
-from ..models.cfgpatch import NEW, PATCH, REPLACE
+from ..models.cfg import cfgbfg, cfgpatch
+from ..models.cfg.cfgdoc import SDoc
+from ..models.cfg.cfgpatch import NEW, PATCH, REPLACE
 from ..sources.overlay import normalize
 from .objdoc import CObjectDoc
 
@@ -78,7 +78,7 @@ def plan(object_doc: CObjectDoc, way: str, new_path: str = "", saved: Iterable[s
 
 
 def _plan_new(object_doc: CObjectDoc, new_path: str, out: SPlan) -> None:
-    stem = normalize(new_path, studio=True).rsplit(".", 1)[0]
+    stem = normalize(new_path, should_cut_studio_path=True).rsplit(".", 1)[0]
     if not stem or stem == object_doc.main.asked.rsplit(".", 1)[0]:
         out.problems.append(tr("objects.name_path_your_own_new"))
     elif any(x in ("", ".", "..") or ":" in x for x in stem.split("/")):
@@ -127,7 +127,7 @@ def _note_project_files(object_doc: CObjectDoc, way: str, saved: Iterable[str], 
 
 def _follow_bfg(object_doc: CObjectDoc, out: SPlan) -> None:
     """Anno 117's ``shared/`` config has a baked data file whose entries follow its parts by position: when parts
-    were added, taken out or moved the file is written to follow (``models.cfgbfg``), else the game's stays."""
+    were added, taken out or moved the file is written to follow (``models.cfg.cfgbfg``), else the game's stays."""
     found = object_doc.m_opened.get("cfg")
     if (
         found is None

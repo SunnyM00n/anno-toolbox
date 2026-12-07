@@ -64,7 +64,7 @@ def test_an_older_banks_sound_takes_a_vorbis_clip_where_it_keeps_its_audio(versi
     doc.do("replace_audio", sound=11, wem=wem, media=audioedits.plan_media(doc, 11))
     node = doc.graph[11]
     assert node.source.plugin == bnk.VORBIS_PLUGIN
-    if bnkgraph.layout(version).stream0_embedded:  # 1800: in the bank's own media
+    if bnkgraph.layout(version).is_stream0_embedded:  # 1800: in the bank's own media
         assert doc.media(node.source.media) == wem and node.source.size == len(wem)
     else:  # 2205: the bank keeps no clip, the whole file is loose and streamed
         assert doc.m_loose[node.source.media].data == wem and node.source.stream == 2

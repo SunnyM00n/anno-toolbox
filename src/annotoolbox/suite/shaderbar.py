@@ -51,7 +51,7 @@ class CShaderBar(QObject):
         if not state.busy:
             self.m_widget.hide()
             return
-        paused = state.paused
+        paused = state.is_paused
         self.m_pause.setVisible(bool(state.total))  # an island's own compiles are not the stage's to hold
         self.m_pause.setText(tr("common.shader_resume") if paused else tr("common.shader_pause"))
         self.m_pause.setToolTip(tr("common.shader_resume_tip") if paused else tr("common.shader_pause_tip"))

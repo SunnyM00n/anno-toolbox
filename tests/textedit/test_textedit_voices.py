@@ -59,7 +59,7 @@ def test_1800_names_a_spoken_text_by_an_audio_text_asset_whose_name_gives_the_sp
     doc.prepare("english", "english")
     assert (doc.voice("256999").speaker, doc.voice("256999").event) == ("OldNate", 111)
     assert (doc.voice("257000").speaker, doc.voice("257000").event) == ("res", 0) and doc.voice("1") is None
-    assert doc.rows(SFilter(voiced=True)) == ["256999", "257000"]
+    assert doc.rows(SFilter(is_voiced=True)) == ["256999", "257000"]
     assert doc.playable("256999") == () and not doc.m_voices.can_play(
         "256999", "english"
     )  # the install has no voice bank
@@ -118,7 +118,7 @@ def test_the_speech_files_of_1404_and_1701_are_found_by_text_id_with_the_folder_
     doc = CTextDoc(_write(tmp_path, files), LAYOUTS[game], CEditFile(game), "english", "english")
     assert {doc.voice("5").speaker, doc.voice("6").speaker} == speakers and doc.voice("7") is None
     assert doc.playable("5") == ("source", "target") and doc.clip("6", "target")[1] == ".mp3"
-    assert doc.rows(SFilter(voiced=True)) == ["5", "6"]
+    assert doc.rows(SFilter(is_voiced=True)) == ["5", "6"]
 
 
 def test_a_played_clip_is_one_file_of_the_cache_folder_however_often_it_plays(tmp_path):
@@ -150,7 +150,7 @@ def test_the_speaker_of_a_117_line_is_the_portrait_of_the_character_its_audio_as
     assert (voice.speaker, voice.mood, voice.event) == ("Ben Baalion", "Neutral", 77)
     assert doc.voice("-23").speaker.startswith("character") and doc.voice("-21") is None
     assert doc.kind_label("-21") == "Marcus Africanus" and doc.playable("-20") == ("source", "target")
-    assert doc.rows(SFilter(voiced=True)) == ["-20", "-23"] and doc.rows(SFilter(query="baalion")) == ["-20"]
+    assert doc.rows(SFilter(is_voiced=True)) == ["-20", "-23"] and doc.rows(SFilter(query="baalion")) == ["-20"]
 
 
 def test_a_text_without_a_voice_line_says_so_when_asked_for_its_clip(voice_game):
@@ -171,7 +171,7 @@ def test_2070_speech_is_found_by_the_text_id_and_its_speaker_is_the_folder(tmp_p
     doc = CTextDoc(files, LAYOUTS["anno2070"], CEditFile("anno2070"), "english", "english")
     voice = doc.voice("5")
     assert voice.speaker in ("eve", "thor strindberg") and doc.voice("6") is None
-    assert doc.clip("5", "source")[1] == ".mp3" and doc.rows(SFilter(voiced=True)) == ["5"]
+    assert doc.clip("5", "source")[1] == ".mp3" and doc.rows(SFilter(is_voiced=True)) == ["5"]
 
 
 # lip files

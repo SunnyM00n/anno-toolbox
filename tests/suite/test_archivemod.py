@@ -36,7 +36,7 @@ def make_archive(dest: Path, monkeypatch, foreign: bool = True) -> Path:
     with monkeypatch.context() as m:
         if foreign:
             m.setattr(rda.zlib, "compress", _foreign)
-        with rda.CRdaWriter(dest, rda.V2_0, STAMPS, dedup=False) as w:
+        with rda.CRdaWriter(dest, rda.V2_0, STAMPS, should_dedup=False) as w:
             w.add_block([(p, FILES[p]) for p in paths[:2]], 3)
             w.add_block([(p, FILES[p]) for p in paths[2:4]], 3)
             w.add_block([(paths[4], FILES[paths[4]])], 2)
@@ -141,7 +141,7 @@ def test_what_a_rebuild_cannot_keep_is_named(tmp_path):
 @pytest.mark.parametrize("compress", [True, False])
 def test_a_1701_archive_round_trips(tmp_path, compress):
     source = tmp_path / "data6.rda"
-    rda.write_v11_file(source, list(FILES.items()), STAMPS, compress=compress)
+    rda.write_v11_file(source, list(FILES.items()), STAMPS, should_compress=compress)
     report = do_import(tmp_path, source, game="anno1701")
     assert report.identical is True and report.game == "anno1701"
     proj = project.CProject.open(tmp_path / "proj")
@@ -151,7 +151,7 @@ def test_a_1701_archive_round_trips(tmp_path, compress):
 
 def test_a_resident_block_and_shared_copies_come_back_too(tmp_path):
     source = tmp_path / "res.rda"
-    with rda.CRdaWriter(source, rda.V2_0, 7, dedup=True, allow_resident=True) as w:
+    with rda.CRdaWriter(source, rda.V2_0, 7, should_dedup=True, allow_resident=True) as w:
         w.add_block([("data/a/one.cfg", b"x" * 90), ("data/a/two.cfg", b"y" * 70)], 7)
         w.add_block([("data/b/same1.cfg", b"z" * 50), ("data/b/same2.cfg", b"z" * 50)], 3)
     report = do_import(tmp_path, source, game="anno1404")

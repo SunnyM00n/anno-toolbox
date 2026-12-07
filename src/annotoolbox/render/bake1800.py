@@ -78,7 +78,7 @@ RECIPES = {
     # copies a point a level: the stored targets go through its diffuse and height slots [ours]
     "anno1800": SRecipe((*terrain1800.DEFINES["anno1800"], ("BAKE_NORMAL_MAP", "")), None, (0.5, 0.5, 1.0, 1.0),
                        ("albedo", "height", "gloss", "normal"), GRIT, ("albedo", "height", "gloss"),
-                       {"encoded": ("albedo", terrain1800.encode_fs(linear=False)),
+                       {"encoded": ("albedo", terrain1800.encode_fs(is_linear=False)),
                         "flipped": ("normal", normal_fs("vec4(n.r, 1.0 - n.g, n.b, 1.0)"))},
                        {"cBakedDiffTexArray": "encoded", "cBakedNormalTexArray": "flipped"},
                        ("cMipGenDiffuseTexture", "cMipGenHeightTexture"), 1.0, DECAL),
@@ -87,7 +87,7 @@ RECIPES = {
     # the coordinate times the atlas ratio: a half ratio reads the level above whole [ours]
     "anno2205": SRecipe((*terrain1800.DEFINES["anno2205"], ("BAKE_NORMAL_MAP", "")), CLEAR_PASS, (0.0, 0.0, 0.0, 0.0),
                        ("albedo", "spec", "normal"), TINT, ("albedo",),
-                       {"encoded": ("albedo", terrain1800.encode_fs(linear=False)),
+                       {"encoded": ("albedo", terrain1800.encode_fs(is_linear=False)),
                         "normal_x": ("normal", normal_fs("vec4(vec3(1.0 - n.r), 1.0)")),
                         "normal_y": ("normal", normal_fs("vec4(vec3(n.g), 1.0)"))},
                        {"cBakedDiffTex": "encoded", "cBakedNormalXTex": "normal_x", "cBakedNormalYTex": "normal_y"},
@@ -557,12 +557,14 @@ class CBake:
                 before=before,
                 targets=len(recipe.targets),
                 color=recipe.clear,
-                defer=False,
+                should_defer=False,
             )
             self._after(ctx, job, lane)
             self._decal_pass(ctx, job, lane)
             for name, (source, _fs) in recipe.encodes.items():
-                self.m_passes[name].draw(lane.m_encodes[name], {source: lane.m_textures[source]}, {}, depth_test=False)
+                self.m_passes[name].draw(
+                    lane.m_encodes[name], {source: lane.m_textures[source]}, {}, is_depth_test=False
+                )
             self._mips(ctx, lane)
             self._store(ctx, lane, layer)
 
@@ -588,8 +590,8 @@ class CBake:
             prepare,
             lambda node_bake, command_buffer: node_bake.draw_after(command_buffer, size_px),
             targets=count,
-            clear=False,
-            defer=False,
+            should_clear=False,
+            should_defer=False,
         )
 
     def _decal_pass(self, ctx, job: CNodeBake, lane: CLane) -> None:
@@ -604,7 +606,7 @@ class CBake:
             node_bake.prepare_decals(render_pass, signature, batch)
 
         draw_models(ctx, lane.m_splats, [job], prepare, lambda node_bake, command_buffer: node_bake.draw_decals(command_buffer, size_px),
-                    targets=len(self.m_recipe.targets), clear=False, defer=False)  # fmt: skip
+                    targets=len(self.m_recipe.targets), should_clear=False, should_defer=False)  # fmt: skip
 
     def _mips(self, ctx, lane: CLane) -> None:
         """Each level of the stored targets from the one above by the game's mip pass (a point a texel)."""
@@ -636,7 +638,7 @@ class CBake:
                 ),
                 lambda object_draw, command_buffer, side_px=side: object_draw.draw(command_buffer, (side_px, side_px)),
                 targets=len(stored),
-                defer=False,
+                should_defer=False,
             )
 
     def _store(self, ctx, lane: CLane, layer: int) -> None:

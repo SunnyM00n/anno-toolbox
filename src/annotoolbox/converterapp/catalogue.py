@@ -125,16 +125,16 @@ def _flash_movies(settings) -> list[tuple[str, str]]:
 
 
 def _region_ids() -> tuple[str, ...]:
-    from ..islands import regions
+    from ..islands.ports import regions
 
-    return tuple(region.id for region in regions.REGIONS)
+    return tuple(region.id for region in regions.every_region())
 
 
 def port_values(settings, values: dict, game: str) -> dict:
     """The island port's game and installs from the settings: the source game's and the target region's."""
-    from ..islands import regions
+    from ..islands.ports import regions
 
-    target = next((region for region in regions.REGIONS if region.id == values.get("to")), None)
+    target = next((region for region in regions.every_region() if region.id == values.get("to")), None)
     out = {"game": game, "src": getattr(settings, game, "")}
     if target is not None and target.game != game:
         out["dst"] = getattr(settings, target.game, "")

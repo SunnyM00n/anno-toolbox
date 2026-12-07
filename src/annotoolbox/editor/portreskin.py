@@ -14,7 +14,7 @@ from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
-from ..islands import regiontables
+from ..islands.ports import regiontables
 from ..models import fileresolve
 from ..suite import features
 from .othermaterials import imported_path
@@ -253,7 +253,7 @@ def _one(source_side: SSide, target_side: SSide, key: str, look: SLook, out: SRe
 
 
 def wanted_props(
-    rd, table: dict, own_only: set[str], exists: Callable[[str], bool] | None, other_game: bool
+    rd, table: dict, own_only: set[str], exists: Callable[[str], bool] | None, is_other_game: bool
 ) -> Counter:
     """The prop files of an island (``rd``: its render data) a port would remove or leave in the source's own look, with
     their instance counts: removed by the table (None) or by the missing-file test between games, and, within a game,
@@ -270,9 +270,9 @@ def wanted_props(
         if key in table:
             if table[key] is None:
                 found[key] = instance_count
-        elif other_game and exists is not None and not exists(key):
+        elif is_other_game and exists is not None and not exists(key):
             found[key] = instance_count
-        elif not other_game and key in own_only:
+        elif not is_other_game and key in own_only:
             found[key] = instance_count
     return found
 

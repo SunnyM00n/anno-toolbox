@@ -28,7 +28,7 @@ def _in_game(files, path: str) -> bool:
     try:
         files.m_game.read(path.replace("\\", "/").lower())
         return True
-    except Exception:
+    except (OSError, KeyError, ValueError):  # missing (FileNotFoundError, a tree's KeyError) or not readable
         return False
 
 
@@ -202,7 +202,7 @@ class CIslandChecks:
                 key = f"{self.gamedata_dir}normalmaps/{level}/{node_x}x{node_z}.ctt"
                 try:
                     raw = zlib.decompress(self.files.read(key)[8:])
-                except Exception:
+                except (OSError, KeyError, ValueError, zlib.error):  # missing, or not a page the game reads either
                     missing += 1
                     continue
                 downsampled = filedb.read(raw).path("HeightMap/Downsampled")

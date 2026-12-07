@@ -79,7 +79,7 @@ def test_tokens_and_revision_stamp():
 def test_parse_shapes():
     mod = csl.parse(SCRIPT)
     assert mod.name == "Demo" and mod.params == ["unitHID"] and mod.directives == ["Transient"]
-    assert set(mod.functions) == {"work", "main"} and mod.functions["main"].interruptable
+    assert set(mod.functions) == {"work", "main"} and mod.functions["main"].is_interruptable
     assert [v.name for v in mod.variables] == ["hid", "rest", "pos", "cut"]
     calls = [s.expr for s in mod.body if isinstance(s, csl.SExprStmt)]
     assert [(c.name, c.kind) for c in calls] == [("Other", "start"), ("Third", "start_ref"), ("main", "call")]
@@ -120,7 +120,7 @@ def test_events_follow_calls_and_keep_conditions():
     assert [ms for _, ms in sleeps] == [None, 250, 1, 10000, 30000]
     assert sleeps[3][0].when == ("_getWaterPos(hid, pos, 30)",)
     assert sleeps[4][0].when == ("not _getWaterPos(hid, pos, 30)",)
-    assert all(e.in_loop for e in script.events("main"))
+    assert all(e.is_in_loop for e in script.events("main"))
     assert [e.function for e in script.calls("swapscript")] == ["main"] and script.folded(
         script.calls("swapscript")[0]
     ) == [4]
@@ -164,7 +164,7 @@ patchSwap(8, 9)
 
 def test_the_1404_and_1701_dialect():
     mod = csl.parse(OLD_DIALECT)
-    assert mod.interruptable and mod.kind == "module"
+    assert mod.is_interruptable and mod.kind == "module"
     assert [(v.name, v.size) for v in mod.variables] == [("x", None), ("y", None), ("z", None), ("chance", csl.SNum(3))]
     cond = mod.functions["work"].body[0].condition
     assert cond.operand.args[1:] == (csl.SUnary("&", csl.SName("x")), csl.SUnary("&", csl.SName("z")))

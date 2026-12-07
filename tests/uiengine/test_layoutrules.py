@@ -3,17 +3,21 @@ ancestor turns off (docs/ui/117/layout.md)."""
 
 from __future__ import annotations
 
+import uuid
 from types import SimpleNamespace
 
 import pytest
 from tests.ui.uifakes import SCHEMA
 from tests.uiedit.uieditfakes import UIEDIT_VERSIONS as VERSIONS
-from tests.uiedit.uieditfakes import picture_node
+from tests.uiedit.uieditfakes import image_node, picture_node, root_node, scene_pictures
+from tests.uiedit.uieditfakes import ui_file_bytes as _write
 
 from annotoolbox.formats import phoenixedit
+from annotoolbox.uicore.drawlist import SClip, SDrawItem
 from annotoolbox.uiengine import layoutrules
-from annotoolbox.uiengine.layouttypes import SDrawItem
 
+LAYERS = str(uuid.uuid5(uuid.NAMESPACE_URL, "layoutrules-layers"))
+VISIBLE = phoenixedit.BUILTIN["Visible"]
 STRETCH = "630a2417-7ec8-47a3-bfc1-7265f2c859b5"
 MODES = {"AnchorPoint": 0, "XRepositioning": 0, "YRepositioning": 0, "WidthResizing": 0, "HeightResizing": 0,
          "AspectRatio": 0}  # fmt: skip
@@ -34,10 +38,10 @@ def _ctx():
     return SimpleNamespace(root=lambda key: None, m_root_scale=(1.0, 1.0))
 
 
-def _stretching(value: bool | None) -> tuple[dict, dict]:
+def _stretching(is_stretched: bool | None) -> tuple[dict, dict]:
     node = picture_node("Frame")
     phoenixedit.set_objects(node, "Components", [phoenixedit.component(SCHEMA, STRETCH, "Stretch", 21, VERSIONS)])
-    return node, ({} if value is None else {(21, layoutrules.STRETCHED): value})
+    return node, ({} if is_stretched is None else {(21, layoutrules.STRETCHED): is_stretched})
 
 
 def test_a_nine_slice_stretches_whole_under_a_scaled_ancestor():
@@ -56,3 +60,52 @@ def test_the_windows_stretch_is_not_an_ancestors_scale():
     assert item.nine == (0.25, 0.25, 0.25, 0.25)
     layoutrules.unslice(ctx, item, node, overrides, (2.666666, 1.0))
     assert item.nine is None
+
+
+def _layers(tmp_path, bound: dict, mask: dict | None = None) -> list:
+    """Two pictures at x 1 and 2 in a file, ``bound`` (picture name -> built-in, kind, value) written by its
+    bindings; ``mask``: fields of the first picture. The x of what is drawn, in draw order."""
+    root = root_node(LAYERS)
+    wf = phoenixedit.CWidgetFile(SCHEMA, root, versions=VERSIONS)
+    nodes = {"First": image_node("First", (1.0, 0.0, 0.0)), "Second": image_node("Second", (2.0, 0.0, 0.0))}
+    for name, value in (mask or {}).items():
+        phoenixedit.set_field(nodes["First"], name, value)
+    phoenixedit.set_field(nodes["Second"], "c90bf7fc", True)
+    for node in nodes.values():
+        wf.add_instance(node)
+    for name, (builtin, kind, value) in bound.items():
+        wf.add_property(name + "Value", kind, value)
+        wf.bind(wf.own(name + "Value"), wf.end(nodes[name], [builtin]))
+    wf.finish("layoutrules-layers")
+    return [x for x, _y in scene_pictures(tmp_path, LAYERS, {LAYERS: _write("WI", root)})]
+
+
+def test_a_zindex_a_binding_writes_sorts_the_draw_order(tmp_path):
+    zindex = phoenixedit.BUILTIN["ZIndex"]
+    assert _layers(tmp_path, {"First": (zindex, "int", 3)}) == [2.0, 1.0]
+
+
+def test_an_undrawn_intersecting_mask_hides_what_it_covers(tmp_path):
+    """The game hides the covered widgets (clipping-and-masks.md "Visibility rules"); it used to show them unclipped."""
+    assert _layers(tmp_path, {"First": (VISIBLE, "bool", False)}, {"MaskMode": 1}) == []
+
+
+def test_an_undrawn_additive_mask_has_no_effect(tmp_path):
+    assert _layers(tmp_path, {"First": (VISIBLE, "bool", False)}, {"MaskMode": 3}) == [2.0]
+
+
+def _piece(x: float, width: float, mode: int) -> SClip:
+    return SClip((1.0, 0.0, 0.0, 1.0, x, 10.0), (width, 20.0), mode=mode)
+
+
+def test_the_pieces_between_a_mode_5_and_a_mode_3_mask_add_up():
+    """The construction menu's panel mask: bottom (5), middle (7), top (3), side by side; intersected they cover
+    nothing."""
+    outer = _piece(0.0, 500.0, 7)
+    chain = [outer, _piece(100.0, 24.0, 5), _piece(124.0, 100.0, 7), _piece(224.0, 24.0, 3)]
+    joined = layoutrules.joined(chain)
+    assert joined[0] is outer and len(joined) == 2
+    assert (joined[1].matrix[4], joined[1].matrix[5], joined[1].size) == (100.0, 10.0, (148.0, 20.0))
+    assert joined[1].pieces == tuple(chain[1:])  # the shapes themselves, not their bounds, are what cuts
+    assert layoutrules.joined(chain[:3]) == chain[:3]  # not closed yet
+    assert layoutrules.joined([outer, _piece(0.0, 1.0, 3)])[1].mode == 3  # nothing opened it: left as it is

@@ -24,8 +24,7 @@ from PySide6.QtGui import (
 )
 
 from ..formats import fxeffect
-from ..models import shaderforward
-from . import cull, frameforward, gamedraw, gamemaps, gameshader, gametextures, mipchain
+from . import cull, frameforward, gamedraw, gamemaps, gameshader, gametextures, mipchain, shaderforward
 from .fxcdraw import CFxcDraw, CSharedBuffers, layout_key, same_objects
 
 CHUNK = 280  # instance words a draw (constants_model.fxh NUM_MODEL_CONSTANTS)
@@ -205,17 +204,17 @@ def _quaternions(rotations: np.ndarray) -> np.ndarray:
     return quaternions / np.linalg.norm(quaternions, axis=1, keepdims=True)
 
 
-def prop_words(colours: np.ndarray) -> np.ndarray:
+def prop_words(colors: np.ndarray) -> np.ndarray:
     """The colour words of the island's stored prop colours ([n, 4] floats, white 1): ``UnpackPropColor``'s bytes,
     alpha over 255, red, green and blue over 127.5 (rendering/island-1800-2205-view.md 15) [I: the engine's
     packing not read; the island's white is the shader's 1]."""
-    stored = np.asarray(colours, np.float64).reshape(-1, 4)
+    stored = np.asarray(colors, np.float64).reshape(-1, 4)
     rgb = np.clip(np.rint(stored[:, :3] * 127.5), 0, 255).astype(np.uint32)
     alpha = np.clip(np.rint(stored[:, 3] * 255.0), 0, 255).astype(np.uint32)
     return (alpha << 24) | (rgb[:, 0] << 16) | (rgb[:, 1] << 8) | rgb[:, 2]
 
 
-def prop_rows(worlds: np.ndarray, flags: int = NO_VISIBILITY_CHECK, colour_word=PROP_WHITE) -> np.ndarray:
+def prop_rows(worlds: np.ndarray, flags: int = NO_VISIBILITY_CHECK, color_word=PROP_WHITE) -> np.ndarray:
     """The props' instance data ([n, 4, 4] float32: ``GetPropInstanceData``'s four float4 each) of ``worlds`` ([n, 4,
     4], column vectors): the place and fade (shown), the turn as a quaternion, the scale and the flags word, the colour
     word, the height in its own space, the shadow's fade. The view's mirror is carried by a negative x scale: the
@@ -229,7 +228,7 @@ def prop_rows(worlds: np.ndarray, flags: int = NO_VISIBILITY_CHECK, colour_word=
     out[:, 0, :3], out[:, 0, 3] = world_matrices[:, :3, 3], 1.0
     out[:, 1], out[:, 2, :3] = turn, scale
     word_view = out.view(np.uint32)
-    word_view[:, 2, 3], word_view[:, 3, 0] = flags, colour_word
+    word_view[:, 2, 3], word_view[:, 3, 0] = flags, color_word
     out[:, 3, 2] = 1.0
     return out
 
@@ -675,17 +674,17 @@ class CPropRun(CRun):
     frame's props at once: ``place_runs``) in place of the models' words and matrices, its casters' rows per
     (instance, cascade); ``colours`` its props' colour words (``prop_words``; None: white)."""
 
-    m_colours: np.ndarray | None = None
+    m_colors: np.ndarray | None = None
 
     def words(self) -> np.ndarray:
         """Its props' colour words, white where it was handed none."""
-        return np.full(len(self.m_worlds), PROP_WHITE, np.uint32) if self.m_colours is None else self.m_colours
+        return np.full(len(self.m_worlds), PROP_WHITE, np.uint32) if self.m_colors is None else self.m_colors
 
     def place(self, rows: CFrameRows, used: int, data: np.ndarray | None = None) -> None:
         """Its draws' instance data into the frame's ``rows``: its props' rows (``data``, else made here) with the fade
         in its colour draw's slot, the casters' rows of their pairs below ``used`` cascades in the caster's, the
         caster's fade fixed."""
-        data = prop_rows(self.m_worlds, colour_word=self.words()) if data is None else data
+        data = prop_rows(self.m_worlds, color_word=self.words()) if data is None else data
         program = self.m_draw_call.m_program
         slot = place_slot(rows, program, "cbProp", "cPropInstanceData", data.reshape(-1, 4), shown_fade)
         hand_slots([self.m_draw_call, self.m_prepass], slot, {})
@@ -765,7 +764,7 @@ def place_runs(rows: CFrameRows, runs: list, used: int) -> None:
     props = [run for run in runs if isinstance(run, CPropRun)]
     if props:
         every = prop_rows(
-            np.concatenate([run.m_worlds for run in props]), colour_word=np.concatenate([run.words() for run in props])
+            np.concatenate([run.m_worlds for run in props]), color_word=np.concatenate([run.words() for run in props])
         )
         ends = np.cumsum([len(run.m_worlds) for run in props])
         for run, data in zip(props, np.split(every, ends[:-1]), strict=True):
@@ -822,7 +821,7 @@ def plain_texture(rhi, batch, dds):
 def named_maps(files, names: dict, folder: str = "") -> dict:
     """In the background: the maps a pass reads by the shaders' names (``names``: name -> the file under
     ``folder``) as ``CDdsFile``s for ``plain_texture``; one that does not read is left to its stand-in."""
-    from ..models import ddsdecode
+    from ..models.textures import ddsdecode
 
     out = {}
     for name, path in names.items():

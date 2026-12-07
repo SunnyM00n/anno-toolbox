@@ -16,14 +16,14 @@ from annotoolbox.render import eyeadapt, postnative
 
 def _post() -> postnative.CNativePost:
     post = object.__new__(postnative.CNativePost)
-    post._m_started, post._m_last_frame = False, None
+    post._m_started, post.m_eye_clock = False, eyeadapt.CFrameClock()
     return post
 
 
 def test_the_exposure_settles_on_a_first_frame_and_after_a_pause_and_a_bench_steps_it_alike():
     clock = iter([10.0, 10.05, 12.0])
     post = _post()
-    post.m_clock = lambda: next(clock)
+    post.m_eye_clock.m_clock = lambda: next(clock)
     assert post._step() is None  # the first frame: at the target at once
     post._m_started = True
     assert post._step() == pytest.approx(0.05)  # eased by the time since the last frame
@@ -50,8 +50,8 @@ class FakeAtt:
 
 
 class FakeFbo:
-    def __init__(self, colour, depth=None) -> None:
-        self.color_attachments = [FakeAtt(colour)]
+    def __init__(self, color, depth=None) -> None:
+        self.color_attachments = [FakeAtt(color)]
         self.depth_attachment = FakeAtt(depth) if depth is not None else None
 
 

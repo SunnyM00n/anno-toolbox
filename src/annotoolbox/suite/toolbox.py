@@ -287,13 +287,13 @@ def run_window(argv: list[str]) -> int:
         splash.close()  # it closes itself when the first window shows; this is the error and early-exit way
 
 
-def default_app(args: argparse.Namespace, frozen: bool) -> str | None:
+def default_app(args: argparse.Namespace, is_frozen: bool) -> str | None:
     """The suite's app to open: ``--app``'s, else (the installed program, started from a shortcut with no arguments)
     the island editor's page in the suite's window; None for the island editor alone."""
     if args.app:
         return args.app
     plain = not (args.island or args.mod or args.edits or args.games)
-    return "islands" if frozen and plain else None
+    return "islands" if is_frozen and plain else None
 
 
 def start_window(args: argparse.Namespace) -> int:
@@ -305,7 +305,7 @@ def start_window(args: argparse.Namespace) -> int:
         from . import apps, shell
 
         return shell.run(
-            apps.available(), start=app, parts=apps.parts(), deliveries=apps.deliveries(), smoke=args.smoke
+            apps.available(), start=app, parts=apps.parts(), deliveries=apps.deliveries(), has_smoke=args.smoke
         )
     from ..editor.desktop.workbench import run
 

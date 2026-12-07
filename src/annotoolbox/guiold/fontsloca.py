@@ -11,18 +11,12 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Iterable
 
+from ..sources.assetdb import decimal
+
 LANGUAGES = ("eng", "english", "ger", "german")
 _FILE = re.compile(r"data/loca/([^/]+)/(?:txt/)?localisation(?:_addon)?\.xml")
 _FONT = re.compile(r"<Font>(.*?)</Font>", re.S)
 _FIELD = re.compile(r"<(\w+)>([^<]*)</\1>")
-
-
-def number(text, default: float) -> float:
-    """``text`` as a number, ``default`` where it is none (the one reader of the old interface's numbers)."""
-    try:
-        return float(text) if text not in (None, "") else default
-    except (TypeError, ValueError):
-        return default
 
 
 def files_of(paths: Iterable[str]) -> list[str]:
@@ -43,8 +37,8 @@ def read(paths: Iterable[str], read_file: Callable[[str], bytes]) -> list[tuple[
             fields = {match.group(1): match.group(2).strip() for match in _FIELD.finditer(block)}
             name = fields.get("Name", "")
             family = fields.get("FontName") or fields.get("Name_1024") or ""
-            size = number(fields.get("RelativeFontSize") or fields.get("Height_1024") or fields.get("FontSize"), 12.0)
-            weight = int(number(fields.get("Weight_1024") or fields.get("Weight"), 0)) or 400
+            size = decimal(fields.get("RelativeFontSize") or fields.get("Height_1024") or fields.get("FontSize"), 12.0)
+            weight = int(decimal(fields.get("Weight_1024") or fields.get("Weight"), 0)) or 400
             if name:
                 out[name] = (name, family, size, weight)
     return list(out.values())

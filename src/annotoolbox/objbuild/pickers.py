@@ -1,7 +1,7 @@
 """The dialogs of the property editor's typed fields: a file among the game's (a search over a list, the value
 editable), the bits of a flag field, and a colour.
 
-``pick_file``, ``pick_flags`` and ``pick_colour`` return what was chosen, None when cancelled.
+``pick_file``, ``pick_flags`` and ``pick_color`` return what was chosen, None when cancelled.
 docs/tool-suite.md section 23, "The typed editors".
 """
 
@@ -60,9 +60,9 @@ def pick_flags(parent, name: str, names: tuple[str, ...], value: int) -> int | N
     return dialog.value() if dialog.exec() else None
 
 
-def pick_colour(parent, channels: list[int]) -> list[int] | None:
+def pick_color(parent, channels: list[int]) -> list[int] | None:
     """A colour's channels (r, g, b and a when there are four, 0 to 255) from the system's dialog."""
-    chosen = pick_qcolor(parent, QColor(*channels), alpha=len(channels) == 4)
+    chosen = pick_qcolor(parent, QColor(*channels), is_alpha=len(channels) == 4)
     if chosen is None:
         return None
     out = [chosen.red(), chosen.green(), chosen.blue()]

@@ -103,8 +103,8 @@ def _delete_read_only(path: str) -> bool:
 class CPlacer:
     """Puts one file at its place: link, else copy; remembers when linking does not work here."""
 
-    def __init__(self, use_links: bool = True) -> None:
-        self.m_use_links = use_links
+    def __init__(self, should_use_links: bool = True) -> None:
+        self.m_use_links = should_use_links
         self.m_failed = 0
 
     def put(self, source: str, destination: str) -> bool:
@@ -161,7 +161,7 @@ def sync(
     out: Path,
     files: dict[str, bytes | CFileRef | Path],
     say: Callable[[str], None] = lambda _t: None,
-    use_links: bool = True,
+    should_use_links: bool = True,
 ) -> Counter[str]:
     """Make ``out`` hold exactly ``files`` (mod path -> content). Returns the counts: ``linked``, ``copied``,
     ``written``, ``kept``, ``removed``. ``say`` is called between chunks and may raise to stop (what is placed stays)."""
@@ -170,7 +170,7 @@ def sync(
     counts: Counter[str] = Counter()
     counts["removed"] = _remove_stale(out, set(files))
     made: set[str] = set()
-    placer = CPlacer(use_links)
+    placer = CPlacer(should_use_links)
     names = sorted(files)
 
     def one(rel: str) -> str:

@@ -32,10 +32,10 @@ def test_the_table_is_filled_only_where_the_schema_has_no_description():
     assert descriptions.unresolved(sch, table) == ["Building/Nowhere", "Nothing"]
     assert descriptions.apply(sch, table) == 2
     building = sch.properties["Building"]
-    assert building.description == "A building." and building.written
-    assert building.child("Upkeep").description == "the game's own" and not building.child("Upkeep").written
+    assert building.description == "A building." and building.is_written
+    assert building.child("Upkeep").description == "the game's own" and not building.child("Upkeep").is_written
     amount = building.child("BuildCost").child("Amount")
-    assert amount.description == "How many." and amount.written
+    assert amount.description == "How many." and amount.is_written
     assert descriptions.apply(sch, table) == 0  # a second time changes nothing
 
 
@@ -60,9 +60,9 @@ def test_a_game_gets_its_own_descriptions_after_the_donors(tmp_path):
     donor = asset_game(tmp_path / "1800", donor=True)  # describes Building/Upkeep itself
     game = open_game("anno117", asset_game(tmp_path / "117"), tmp_path / "cache", donor=donor)
     building = game.m_schema.properties["Building"]
-    assert building.child("Upkeep").description == "Running cost a minute" and building.child("Upkeep").borrowed
-    assert building.child("Upkeep").written is False  # the donor's description comes first
-    assert building.description == descriptions.load("anno117")["Building"] and building.written
+    assert building.child("Upkeep").description == "Running cost a minute" and building.child("Upkeep").is_borrowed
+    assert building.child("Upkeep").is_written is False  # the donor's description comes first
+    assert building.description == descriptions.load("anno117")["Building"] and building.is_written
     assert any("written for this editor" in n for n in game.m_notes)
 
 
@@ -71,4 +71,4 @@ def test_every_key_names_a_property_or_value_of_the_real_schema(tmp_path):
     game = open_game("anno117", Path(os.environ["ANNO117_DIR"]), tmp_path)
     assert descriptions.unresolved(game.m_schema, descriptions.load("anno117")) == []
     assert any("written for this editor" in n for n in game.m_notes)
-    assert game.m_schema.properties["Cost"].child("Costs").written
+    assert game.m_schema.properties["Cost"].child("Costs").is_written

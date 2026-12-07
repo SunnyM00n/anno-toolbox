@@ -97,7 +97,7 @@ def test_an_edit_while_the_games_files_are_written_is_not_in_them(window, monkey
 
 def test_another_document_forgets_the_clipboard_and_fills_the_tab_in_front(window):
     window.go_to(2001)
-    window.clip(cut=False)
+    window.clip(is_cut=False)
     window.m_tabs.setCurrentWidget(window.m_balancing)
     old = window.m_doc
     assert window.m_balancing.m_doc is old and window.m_clipboard == ([2001], False)
@@ -170,8 +170,8 @@ def test_a_used_up_guid_range_is_said_not_raised(window, monkeypatch):
     monkeypatch.setattr(QInputDialog, "getText", lambda *_a, **_k: ("Another", True))
     window.m_doc.m_changes.m_guid_range = (2001, 2001)  # the one number is the game's
     window.go_to(2001)
-    window.new_from(base=False)
-    window.clip(cut=False)
+    window.new_from(is_base=False)
+    window.clip(is_cut=False)
     window.paste()
     assert len(said) == 2 and "2001" in said[0] and not window.m_doc.m_changes.m_new
 

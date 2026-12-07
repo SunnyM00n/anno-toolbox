@@ -1,7 +1,7 @@
 """The move from the old Windows-installer versions (0.1.x) to the installed program of today (``docs/installer.md``,
 "The move from v0.1.x").
 
-A small migration package that every release carries replaces the old install and starts the new setup. It leaves a
+The 0.2 releases carried a small migration package that replaced the old install and started the new setup. It left a
 record in the registry: its own product code (the program removes that entry quietly, ``remove_leftover``) and which
 shortcuts the old install had (``carried_shortcuts``). Older installs that the migration did not reach are found in the
 Apps list's registry (``old_products``) and offered for removal on the setup page. Registry and process are passed in,
@@ -20,7 +20,7 @@ from typing import Protocol
 
 from ..infra.tools import NO_WINDOW
 
-MIGRATION_KEY = r"Software\AnnoToolboxMigration"  # written by the migration package (scripts/installer_wix.py)
+MIGRATION_KEY = r"Software\AnnoToolboxMigration"  # written by the 0.2 releases' migration package
 LEGACY_KEY = r"Software\AnnoToolbox\Components"  # the old install's components: a value per optional shortcut
 UNINSTALL_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall"
 PRODUCT_NAME = "Anno Toolbox"

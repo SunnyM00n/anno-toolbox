@@ -27,7 +27,7 @@ from PySide6.QtGui import (
     QShaderVersion,
 )
 
-from ..models import mipchain
+from ..models.textures import mipchain
 from . import glslport, rhipass, shaderbake
 
 # moderngl's constants, so a renderer written for one device runs on the other
@@ -314,7 +314,7 @@ class CTexture:
                 except RuntimeError:  # the backend refused the pass: the CPU from now on
                     self.ctx._m_srgb_mips[0] = None
             rgba = np.frombuffer(bytes(base_data), np.uint8).reshape(self.size[1], self.size[0], -1)
-            for level, level_image in enumerate(mipchain.mip_chain(_rgba(rgba), gamma=True)):
+            for level, level_image in enumerate(mipchain.mip_chain(_rgba(rgba), is_gamma=True)):
                 self.write(level_image.tobytes(), level)
             return
         if base_data is not None:
@@ -493,10 +493,14 @@ class CRhiContext(rhipass.CRecorder):
     def texture3d(self, size, components, data=None, alignment=1, dtype="f1"):
         return self._texture(size, components, data, dtype, "3d")
 
-    def native_texture(self, size_px, qformat, samples: int = 0, srgb: bool = False, storage: bool = False) -> CTexture:
+    def native_texture(
+        self, size_px, qformat, samples: int = 0, is_srgb: bool = False, has_storage: bool = False
+    ) -> CTexture:
         """A render target in a QRhi format of its own (``QRhiTexture.Format``), for passes that are not ours;
-        ``storage``: a compute pass writes it (``native_pass``)."""
-        texture = CTexture(self, tuple(size_px), 4, samples=samples, m_srgb=srgb, m_qformat=qformat, m_storage=storage)
+        ``has_storage``: a compute pass writes it (``native_pass``)."""
+        texture = CTexture(
+            self, tuple(size_px), 4, samples=samples, m_srgb=is_srgb, m_qformat=qformat, m_storage=has_storage
+        )
         texture.create()
         return texture
 

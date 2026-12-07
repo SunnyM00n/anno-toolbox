@@ -30,6 +30,7 @@ INSTANCE_REF = "bb96607d"  # the type hash a data object's reference to a widget
 COMPONENT_TEMPLATE = "84f12f7b"
 WIDGET_TEMPLATE = "da06bd6e"
 IMAGE_ASSET = "232cec0d"
+RECEIVES_MASK = "c90bf7fc"  # the widget bool that lets the masks before it cover the widget
 # a binding's operator (phoenix-scene-format "Bindings"): the value itself, or an event when a bool turns on / off
 ASSIGN, FALSE_TO_TRUE_CHANGE, TRUE_TO_FALSE_CHANGE = "c346a1bd", "f8fa428f", "5b0e8ff5"
 
@@ -57,8 +58,16 @@ def objects(node: dict, field: str) -> list[dict]:
     return entry["objs"] if entry else []
 
 
+def raw_of(node: dict, field: str) -> bytes:
+    """The stored bytes of the present field ``field``; ``KeyError`` when the object lacks it."""
+    entry = get_entry(node, field)
+    if entry is None or "raw" not in entry:
+        raise KeyError(f"the object has no field {field}")
+    return entry["raw"]
+
+
 def u32_of(node: dict, field: str) -> int:
-    return struct.unpack("<I", get_entry(node, field)["raw"][:4])[0]
+    return struct.unpack("<I", raw_of(node, field)[:4])[0]
 
 
 def object_name(node: dict) -> str | None:
@@ -186,6 +195,11 @@ def set_name(node: dict, name: str) -> None:
 def set_color(node: dict, field: str, rgb: tuple[int, int, int]) -> None:
     """A ColorType field (ColorTint, BackgroundColor) to a plain colour: no palette entry, the given RGB."""
     (color_type,) = objects(node, field)
+    set_color_object(color_type, rgb)
+
+
+def set_color_object(color_type: dict, rgb: tuple[int, int, int]) -> None:
+    """A ColorType object itself (embedded or in a box) to a plain colour: no palette entry, the given RGB."""
     set_raw(color_type, "ColorPaletteAsset", b"\x00")
     set_field(color_type, "974ece0d", 0)
     (color,) = objects(color_type, "Color")
@@ -196,14 +210,14 @@ def set_color(node: dict, field: str, rgb: tuple[int, int, int]) -> None:
 # Moving objects between trees
 
 
-def clone_object(node: dict, fresh: bool = True, salt: str = "") -> dict:
-    """A deep copy of an object node. With ``fresh``, objects that carry their own GUID (widget and
+def clone_object(node: dict, is_fresh: bool = True, salt: str = "") -> dict:
+    """A deep copy of an object node. With ``is_fresh``, objects that carry their own GUID (widget and
     animation instances) get new ones, and references to them inside the copy (animation targets
     are ``ref ManagedObject <instance guid>``) follow. Field records stay shared with the schema.
     The new GUIDs derive from the old ones and ``salt`` (give each copy of one node its own), so a
     rebuild writes the same bytes."""
     remap: dict[bytes, bytes] = {}
-    if fresh:
+    if is_fresh:
         for descendant in walk(node):
             if descendant.get("guid") is not None and descendant.get("flags") is not None:
                 remap[descendant["guid"]] = uuid.uuid5(uuid.NAMESPACE_OID, salt + descendant["guid"].hex()).bytes_le
@@ -222,6 +236,17 @@ def clone_object(node: dict, fresh: bool = True, salt: str = "") -> dict:
         return result
 
     return copy(node)
+
+
+def set_boxed_object(node: dict, field: str, child: dict) -> None:
+    """A boxed field (0x1F00) to hold the object ``child``: the code of an embedded object, its type hash, then the
+    object's inline frame (phoenix-scene-format "Colours")."""
+    entry = _entry(node, field)
+    if int(entry["field"]["code"], 16) != 0x1F00:
+        raise ValueError(f"{field} is not a boxed value")
+    entry.pop("raw", None)
+    entry["head"] = struct.pack("<HI", 0x4000, int(child["schema_type"], 16))
+    entry["objs"] = [child]
 
 
 def insert_object(entry: dict, child: dict, index: int | None = None) -> None:
@@ -301,7 +326,7 @@ def new_object(
     type_hash: str,
     *,
     guid: bytes | None = None,
-    root: bool = False,
+    is_root: bool = False,
     versions: dict[str, str] | None = None,
 ) -> dict:
     """An object of ``type_hash`` with every stored field present, as the shipped files store them: the
@@ -316,8 +341,8 @@ def new_object(
     for i in range(1, field_count):  # bit 0 is the Object base, never stored
         mask[i // 8] |= 0x80 >> (i % 8)
     node = {
-        "flags": None if root else (2 if guid else 0),
-        "guid": guid if (root or guid) else None,
+        "flags": None if is_root else (2 if guid else 0),
+        "guid": guid if (is_root or guid) else None,
         "type": int(type_hash, 16),
         "schema_type": type_hash,
         "n": field_count,
@@ -357,7 +382,7 @@ def image_asset(
     schema: dict, guid: str, image_id: str, size_px: tuple[float, float], versions: dict[str, str] | None = None
 ) -> dict:
     """An ImageAsset root: one picture (``ImageId``, the 1080p size), no nine-slice, no atlas."""
-    asset = new_object(schema, IMAGE_ASSET, guid=uuid.UUID(guid).bytes_le, root=True, versions=versions)
+    asset = new_object(schema, IMAGE_ASSET, guid=uuid.UUID(guid).bytes_le, is_root=True, versions=versions)
     set_field(asset, "ImageId", image_id)
     set_field(asset, "Size", size_px)
     return asset
@@ -385,6 +410,7 @@ BUILTIN = _ids(
     " Underline 78 OutlineAlpha 79 Strikethrough 81 Bold 82 TextSizingFactor 83 NumbersStyle 88 Fractions 89"
     " StandardLigatures 8a DiscretionaryLigatures 8b StylisticAlternate 8c"
     " DynamicImageId 2a ImageId 2a UVOffset 38 UVScale 39 UVRotation 3a UVApplyRotationAfterScale 50"
+    " TextureAddressingMode 4e"
 )  # ImageId: the name the UI code uses; an image's LoadingStarted / LoadingCompleted events are 40 / 41
 BUILTIN_VIDEO = _ids(
     "DynamicVideoId 3b AutoStart 45 Volume 47 Mute 48 Repeat 49 Start 13 Stop 14 Pause 15 Resume 16 Restart 17"
@@ -427,8 +453,9 @@ ZERO = {
     "vec2": (0.0, 0.0),
     "vec3": (0.0,) * 3,
 }
-# Data modes of a binding's data object (phoenix-scene-format "Bindings"): a list's element and its item widget
-ELEMENT, ITEM = 4, 3
+# Data modes of a binding's data object (phoenix-scene-format "Bindings"): a list's element and its item widget, an
+# animation of the file (its reference is an instance reference to the animation's GUID)
+ELEMENT, ITEM, ANIMATION = 4, 3, 2
 ELEMENT_OBJECT = 0x30000002  # the element's game object (DataMode 4)
 
 
@@ -464,7 +491,7 @@ class CWidgetFile:
         self.m_containers: list[dict] = []  # PropertyContainer
         self.m_self_containers: list[dict] = []  # CustomPropertyContainer
         self.m_constants: list[dict] = []  # ConstantPropertyContainer
-        self.m_bindings: list[tuple[tuple, tuple[str, int], str]] = []  # source (one end or several), target, operator
+        self.m_bindings: list[tuple[tuple | list, tuple[str, int], str]] = []  # source (one end or several), target, op
         self.m_unique_ids: dict[str, int] = {}
 
     def _new(self, type_hash: str) -> dict:
@@ -494,9 +521,10 @@ class CWidgetFile:
         self.m_instances.append(node)
         return node
 
-    def data_object(self, instance: dict | int | None) -> int:
-        """The index of the data object for ``instance`` (a direct child), of the widget itself (None), or of a
-        list's element or item widget (``ELEMENT`` / ``ITEM``, in a list widget file)."""
+    def data_object(self, instance: dict | int | None, mode: int = 0) -> int:
+        """The index of the data object for ``instance`` (a direct child; with ``mode`` ``ANIMATION`` one of the
+        file's animations), of the widget itself (None), or of a list's element or item widget (``ELEMENT`` /
+        ``ITEM``, in a list widget file)."""
         key = "self" if instance is None else instance if isinstance(instance, int) else instance["guid"]
         if key in self._m_data_object_index:
             return self._m_data_object_index[key]
@@ -506,7 +534,7 @@ class CWidgetFile:
         elif isinstance(instance, int):
             set_field(item, "DataMode", instance)
         else:
-            set_field(item, "DataMode", 0)
+            set_field(item, "DataMode", mode)
             set_raw(item, "b25f63de", ref_bytes(INSTANCE_REF, instance["guid"]))
         data_node = self._new("b0dd1389")
         set_objects(data_node, "15a30137", [item])
@@ -514,10 +542,11 @@ class CWidgetFile:
         self._m_data_object_index[key] = len(self.m_data_objects) - 1
         return self._m_data_object_index[key]
 
-    def end(self, instance: dict | int | None, path: list[int], field: int = 1) -> tuple[str, int]:
+    def end(self, instance: dict | int | None, path: list[int], field: int = 1, mode: int = 0) -> tuple[str, int]:
         """A binding end: a property path (UniqueIds) on a child instance, the widget itself or a list's element or
         item (``data_object``), the whole value of its last property or, with ``field`` 2 / 3 / 4, its x / y / z (a
-        scale or a position). An event at the source fires whatever the target is (an event, an action)."""
+        scale or a position). An event at the source fires whatever the target is (an event, an action). With
+        ``mode`` ``ANIMATION`` the instance is an animation of the file (``BUILTIN_ANIMATION``'s actions and events)."""
         property_container = self._new("1bb72d66")
         path_ids = []
         for i, identifier in enumerate(path):
@@ -527,7 +556,7 @@ class CWidgetFile:
                 set_field(path_id, "PropertyField", field)
             path_ids.append(path_id)
         set_objects(property_container, "PropertyPath", path_ids)
-        set_field(property_container, "a86f2815", self.data_object(instance))
+        set_field(property_container, "a86f2815", self.data_object(instance, mode))
         set_field(property_container, "UseCount", 0)
         self.m_containers.append(property_container)
         return ("pc", len(self.m_containers) - 1)
@@ -553,7 +582,7 @@ class CWidgetFile:
         self.m_constants.append(container)
         return ("const", len(self.m_constants) - 1)
 
-    def bind(self, source_end: tuple, target_end: tuple[str, int], operator: str = ASSIGN) -> None:
+    def bind(self, source_end: tuple | list, target_end: tuple[str, int], operator: str = ASSIGN) -> None:
         """Bind a source to one target through an operator (``ASSIGN``, ``FALSE_TO_TRUE_CHANGE`` ...); ``source_end``
         is one end, or a list of ends for an operator of several inputs (a field and a ``constant``)."""
         self.m_bindings.append((source_end, target_end, operator))

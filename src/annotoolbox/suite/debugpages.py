@@ -11,8 +11,8 @@ from ..infra.i18n import N_
 from .debugcommands import ARG_GUID, ARG_ON, QUESTS, RESEARCH, SELECTION, TAG_PAGE, TOOLS, VIEWS, SCommand
 
 
-def _page(id_, category, title, effect, call, arguments=(), confirm=False, net=False) -> SCommand:
-    return SCommand(id_, category, title, effect, call, arguments, "", confirm, TAG_PAGE, net)
+def _page(id_, category, title, effect, call, arguments=(), should_confirm=False, is_net=False) -> SCommand:
+    return SCommand(id_, category, title, effect, call, arguments, "", should_confirm, TAG_PAGE, is_net)
 
 
 _G = (ARG_GUID,)
@@ -24,7 +24,7 @@ COMMANDS: tuple[SCommand, ...] = (
     _page("tech_research_all", RESEARCH, N_("common.research_everything"), N_("common.every_research_node_finished"),
         "TechHandler:CheatResearchAll()"),
     _page("tech_reset_all", RESEARCH, N_("common.reset_all_research"), N_("common.every_research_node_reset"),
-        "TechHandler:CheatResetAll()", confirm=True),
+        "TechHandler:CheatResetAll()", should_confirm=True),
     _page("tech_start", RESEARCH, N_("common.start_research_node"), N_("common.starts_research_node_guid"),
         "TechHandler:StartTech({guid})", _G),
     _page("tech_complete", RESEARCH, N_("common.complete_research_node"), N_("common.finishes_research_node_guid"),
@@ -34,25 +34,25 @@ COMMANDS: tuple[SCommand, ...] = (
     _page("unlock_toggle_all", RESEARCH, N_("common.unlock_everything_unlock_manager"),
         N_("common.unlock_manager_treats_everything_unlocked"), "Unlock:ToggleCheatUnlockAll()"),
     _page("unlock_asset", RESEARCH, N_("common.unlock_asset"), N_("common.unlocks_asset_guid"), "Unlock:UnlockNet({guid})",
-        _G, net=True),
+        _G, is_net=True),
     _page("relock_asset", RESEARCH, N_("common.lock_asset_again"), N_("common.locks_asset_guid_again"),
-        "Unlock:RelockNet({guid})", _G, net=True),
+        "Unlock:RelockNet({guid})", _G, is_net=True),
     _page("quest_storyline", QUESTS, N_("common.start_storyline"), N_("common.starts_storyline_guid_you"),
-        "Quests:CheatStartStoryLineForCurrentPlayerNet({guid})", _G, net=True),
+        "Quests:CheatStartStoryLineForCurrentPlayerNet({guid})", _G, is_net=True),
     _page("governor_decision", QUESTS, N_("common.start_governor_decision"), N_("common.starts_governor_decision_guid"),
-        "GovernorDecision:CheatStartGovernorDecisionForCurrentPlayerNet({guid})", _G, net=True),
+        "GovernorDecision:CheatStartGovernorDecisionForCurrentPlayerNet({guid})", _G, is_net=True),
     _page("quest_pool_cooldown", QUESTS, N_("common.end_quest_pool_cooldown"), N_("common.quest_pool_guid_ready_now"),
-        "Quests:CheatEndPoolCooldownNet({guid})", _G, net=True),
+        "Quests:CheatEndPoolCooldownNet({guid})", _G, is_net=True),
     _page("quest_pool_reset", QUESTS, N_("common.reset_quest_pool"), N_("common.quest_pool_guid_entries_reset"),
-        "Quests:CheatResetPoolEntriesNet({guid})", _G, net=True),
+        "Quests:CheatResetPoolEntriesNet({guid})", _G, is_net=True),
     _page("tutorial_reset", QUESTS, N_("common.reset_tutorial_quests"), N_("common.tutorial_quests_start_again"),
-        "Quests:ResetTutorialQuestsNet()", confirm=True, net=True),
+        "Quests:ResetTutorialQuestsNet()", should_confirm=True, is_net=True),
     _page("season_end", QUESTS, N_("common.end_season"), N_("common.current_season_ends_20_seconds"),
         "Season:CheatEndCurrentSeasonIn20s()"),
     _page("scenario_finished", QUESTS, N_("common.finish_scenario"), N_("common.scenario_counts_won"),
-        "WinLose:CheatScenarioFinished()", confirm=True),
+        "WinLose:CheatScenarioFinished()", should_confirm=True),
     _page("scenario_reset", QUESTS, N_("common.reset_scenario"), N_("common.scenarios_progress_reset"),
-        "Scenarios:ResetScenario()", confirm=True),
+        "Scenarios:ResetScenario()", should_confirm=True),
     _page("camera_sequence", QUESTS, N_("common.play_camera_sequence"), N_("common.plays_camera_sequence_guid"),
         "CameraSequenceManager:CheatStartCameraSequence({guid})", _G),
     _page("monument_upgrade", SELECTION, N_("common.monument_next_step"), N_("common.selected_monument_builds_next_step"),

@@ -47,7 +47,7 @@ def fill(constants: gs.CConstants, camera: gs.SCamera, sun, size_px: tuple[int, 
     """The analysis's constants by name: the camera, the cascades' reach, the light's view, the depth's viewport and
     the cascades' parts of the map (the native fit's too: ``atmospherenative.CNativeFit``)."""
     gs.fill_frame(constants, camera)
-    gameshadow.fill(constants, gameshadow.SCascades((), np.zeros(3), camera.shadow_distance, gpu=True))
+    gameshadow.fill(constants, gameshadow.SCascades((), np.zeros(3), camera.shadow_distance, is_gpu=True))
     view = light_view(sun)
     constants.set("cMtxLightView", view)
     constants.set("cMtxLightViewInv", np.linalg.inv(view))

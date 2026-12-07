@@ -78,14 +78,14 @@ def test_layout_versions_prefer_the_newest_used():
 
 
 def _file_with(instance: dict) -> tuple[dict, phoenixedit.CWidgetFile]:
-    root = phoenixedit.new_object(SCHEMA, phoenixedit.WIDGET_TEMPLATE, guid=bytes(range(16)), root=True)
+    root = phoenixedit.new_object(SCHEMA, phoenixedit.WIDGET_TEMPLATE, guid=bytes(range(16)), is_root=True)
     wf = phoenixedit.CWidgetFile(SCHEMA, root, versions=VERSIONS)
     wf.add_instance(instance)
     return root, wf
 
 
 def test_an_unknown_own_property_is_a_key_error_not_a_stopped_iteration():
-    root = phoenixedit.new_object(SCHEMA, phoenixedit.WIDGET_TEMPLATE, guid=bytes(range(16)), root=True)
+    root = phoenixedit.new_object(SCHEMA, phoenixedit.WIDGET_TEMPLATE, guid=bytes(range(16)), is_root=True)
     with pytest.raises(KeyError, match="Missing"):
         phoenixedit.CWidgetFile(SCHEMA, root, versions=VERSIONS).own("Missing")
 
@@ -133,7 +133,7 @@ def test_a_data_object_is_kept_per_instance_guid():
     label = phoenixedit.new_object(SCHEMA, "41a404e5", guid=uuid.uuid4().bytes_le)
     _, wf = _file_with(label)
     first = wf.data_object(label)
-    assert wf.data_object(phoenixedit.clone_object(label, fresh=False)) == first
+    assert wf.data_object(phoenixedit.clone_object(label, is_fresh=False)) == first
     assert wf.data_object(None) != first and wf.data_object(phoenixedit.ITEM) != wf.data_object(None)
     assert len(wf.m_data_objects) == 3
 

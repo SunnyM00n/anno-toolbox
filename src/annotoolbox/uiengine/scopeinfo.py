@@ -8,7 +8,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from ..formats import phoenixedit
-from . import bindings, elements, fields, placeholders
+from . import animations, bindings, elements, fields, placeholders
+from .scopevalues import pointer_ends
 
 
 @dataclass
@@ -25,6 +26,7 @@ class SRootInfo:
     atoms: dict[int, int] | None = None  # AtomPropertyId -> UniqueId of those properties (the History Editions)
     types: tuple[tuple[str, int], ...] = ()  # the widget type files read for them: (key, id of the tree)
     subtrees: dict[str, tuple[str, ...]] = field(default_factory=dict)  # instance -> it and the instances below it
+    pointer: frozenset[int] | None = None  # ``pointer_hidden``, once asked
 
 
 def root_info(ctx, root: dict) -> SRootInfo:
@@ -55,6 +57,17 @@ def root_info(ctx, root: dict) -> SRootInfo:
                     atoms=atoms, types=types)  # fmt: skip
     ctx.m_roots[id(root)] = root_record  # pattern: ok (the info holds its root)
     return root_record
+
+
+def pointer_hidden(ctx, root: dict) -> frozenset[int]:
+    """The ends of the file the design view does not fade in (``scopevalues.pointer_ends``)."""
+    info = root_info(ctx, root)
+    if info.pointer is None:
+        names = {prop["uid"]: prop["name"] for prop in info.props}
+        game = getattr(ctx, "m_game_data", None)  # its table names the fields of a game object (``gamedata``)
+        field_name = game.field_name if game is not None else lambda _uid: ""
+        info.pointer = pointer_ends(info.graph, animations.read(root), names, field_name)
+    return info.pointer
 
 
 def feeds_picture(ctx, root: dict, uid: int, depth: int = 3) -> bool:
@@ -91,6 +104,19 @@ def widget_types(ctx, root: dict) -> tuple[tuple[tuple[str, int], ...], list[dic
         props += bindings.custom_properties(tree)
         key = fields.get(tree, "ParentWidgetType")
     return tuple(types), props
+
+
+TEXT_PROPERTIES = "5967c1cd-8fbf-40f2-9781-97a231d04f58"  # the template of the text atoms' ``-Properties``
+LEADING_FIELD = 0x25EF14E9  # its ``Leading``
+# What an unset field of a property container holds. The template is no shipped file, so these are the game's dumps':
+# 381 of 384 labels that bind their Leading to the container and are given none hold 1.2 (layout.md "Leading").
+CONTAINER_DEFAULTS: dict[tuple[str | None, tuple[int, ...]], float] = {(TEXT_PROPERTIES, (LEADING_FIELD,)): 1.2}
+
+
+def container_default(own_info: dict | None, rest: list[int]):
+    """The default of a field (``rest``: the path under the property) of the container an own property holds
+    (``own_info``: its ``bindings.property_info``); None where none is known."""
+    return CONTAINER_DEFAULTS.get(((own_info or {}).get("template"), tuple(rest)))
 
 
 def component_default(ctx, node: dict, path: tuple[int, ...]):

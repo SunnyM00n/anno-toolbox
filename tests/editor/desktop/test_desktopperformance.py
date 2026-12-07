@@ -41,7 +41,7 @@ class FakeMirrorTarget:
     def use(self) -> None:
         self.log.append(f"use {self.name}")
 
-    def clear(self, *colour, depth: float = 1.0) -> None:
+    def clear(self, *color, depth: float = 1.0) -> None:
         self.log.append(f"clear {self.name}")
 
 

@@ -1,5 +1,5 @@
 """The Linux download: the packer's command, the release's files, the tarball, the desktop entry, the AppImage's place,
-the Linux release's checksum file (scripts/installer_linux.py, suite/install.py, suite/shortcuts.py, suite/updates.py)."""
+what Linux reads of a release (scripts/installer_linux.py, suite/install.py, suite/shortcuts.py, suite/updates.py)."""
 
 import json
 import sys
@@ -48,20 +48,6 @@ def test_tarball_keeps_one_top_folder_and_the_modes(tmp_path):
         assert names[0] == "AnnoToolbox" and all(n.startswith("AnnoToolbox") for n in names)
         assert "AnnoToolbox/_internal/x.txt" in names
         assert tar.getmember("AnnoToolbox/AnnoToolbox").mode & 0o111 == 0o111 or sys.platform == "win32"
-
-
-def test_sums_file_is_written_and_read_back(tmp_path):
-    (tmp_path / "a.bin").write_bytes(b"1")
-    sums = linux.write_sums(tmp_path, [tmp_path / "a.bin"])
-    assert sums.name == "SHA256SUMS-linux"
-    assert bundle.verify_sums(tmp_path, sums.read_text(encoding="utf-8")) == []
-
-
-def test_the_linux_sums_carry_the_earlier_releases_packages(tmp_path):
-    (tmp_path / "a.bin").write_bytes(b"1")
-    old = f"{'a' * 64} *AnnoToolbox-0.3.1-linux-delta.nupkg\n"
-    sums = linux.write_sums(tmp_path, [tmp_path / "a.bin"], [old])
-    assert old in sums.read_text(encoding="utf-8")
 
 
 def test_add_files_writes_icon_template_and_script(tmp_path):
@@ -123,14 +109,15 @@ def test_before_uninstall_on_linux_uses_the_appimage_as_root(tmp_path, monkeypat
     assert len(done["shortcuts"]) == 1 and not (menu / "anno-toolbox.desktop").exists()
 
 
-def test_linux_release_needs_its_own_checksum_file(monkeypatch):
+def test_linux_reads_the_one_checksum_file_and_needs_the_appimage(monkeypatch):
     monkeypatch.setattr(updates, "windows", lambda: False)
 
     def raw(names):
         assets = [{"name": n, "browser_download_url": f"https://example.test/{n}"} for n in names]
         return json.dumps({"tag_name": "v0.2.1", "assets": assets, "html_url": "https://example.test/r"}).encode()
 
-    release = updates.parse_release(raw(["SHA256SUMS", "SHA256SUMS-linux", updates.HELPER_SUMS]))
-    assert release.sums_url.endswith("/SHA256SUMS-linux") and release.helper_sums_url == ""
+    appimage = linux.release_appimage_name(EDITION)
+    release = updates.parse_release(raw(["SHA256SUMS", "SHA256SUMS-linux", appimage, updates.HELPER_FILE]))
+    assert release.sums_url.endswith("/SHA256SUMS") and release.helper_sums_url == ""
     with pytest.raises(updates.CUpdateError):  # a release with Windows files only has no Linux build
-        updates.parse_release(raw(["SHA256SUMS"]))
+        updates.parse_release(raw(["SHA256SUMS", "AnnoToolbox-win-Setup.exe"]))

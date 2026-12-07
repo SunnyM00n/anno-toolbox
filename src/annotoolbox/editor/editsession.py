@@ -492,7 +492,7 @@ class CEditSession(CTerrainEdits):
             return None
         record = {"cfg": pick["cfg"], "position": position_values, "rotation": rotation, "scale": 1}
         if pick.get("source"):
-            record["source"] = pick["source"]  # island_test.py converts it again on a clean build
+            record["source"] = pick["source"]  # island build converts it again on a clean build
         if pick.get("asset") is not None:
             record["asset"], record["variation"] = pick["asset"], pick.get("variation", 0)
         item = {**record, "key": f"added:{id(record)}", "template": pick.get("template")}

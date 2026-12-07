@@ -16,10 +16,9 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from ..formats import phoenixedit
+from ..uicore.linebreak import INLINE, INLINE_MAX
 from . import fields
 
-INLINE = 0xE000  # inline picture i is the character U+E000 + i in ``SMarkup.plain``
-INLINE_MAX = 0x1000
 _TAG = re.compile(r"<\s*(/?)\s*([A-Za-z][\w-]*)((?:[^>'\"]|'[^']*'|\"[^\"]*\")*?)(/?)\s*>")
 _ATTRIBUTE = re.compile(r"([\w-]+)\s*=\s*(?:'([^']*)'|\"([^\"]*)\"|([^\s'\">]+))")
 _FORMAT = re.compile(r"^(.*?)\s*~\s*(\w+)\s*$", re.S)
@@ -41,8 +40,8 @@ class SRun:
     """A piece of the text in one look; ``inline`` is the picture's index for an inline picture, else -1."""
 
     text: str
-    bold: bool = False
-    italic: bool = False
+    is_bold: bool = False
+    is_italic: bool = False
     color: str | None = None  # a palette colour's name or ``#RRGGBB``, as the ``<font color>`` tag gives it
     inline: int = -1
 
@@ -52,7 +51,7 @@ class SMarkup:
     plain: str  # the text without its tags, line breaks as "\n", inline pictures as stand-in characters from U+E000
     runs: tuple[SRun, ...]
     inline: tuple[SInline, ...]
-    unknown: tuple[str, ...] = ()  # tags outside the known set, dropped as HTML drops them [I]
+    unknown: tuple[str, ...] = ()  # tags outside the known set: kept as written (layout.md "Rich text")
 
 
 def _attributes(text: str) -> dict[str, str]:
@@ -87,33 +86,34 @@ class _CReader:
             self.m_runs.append(SRun(chr(INLINE + len(self.m_inline)), inline=len(self.m_inline)))
             self.m_inline.append(inline)
 
-    def tag(self, closing: bool, name: str, rest: str, empty: bool) -> None:
+    def tag(self, is_closing: bool, name: str, rest: str, is_empty: bool, written: str) -> None:
         name = name.lower()
         if name in ("b", "i"):
-            step = -1 if closing else 0 if empty else 1
+            step = -1 if is_closing else 0 if is_empty else 1
             self.m_bold, self.m_italic = (max(0, self.m_bold + step), self.m_italic) if name == "b" else (
                 self.m_bold, max(0, self.m_italic + step))  # fmt: skip
         elif name == "font":
-            if closing and self.m_colors:
+            if is_closing and self.m_colors:
                 self.m_colors.pop()
-            elif not closing and not empty:
+            elif not is_closing and not is_empty:
                 self.m_colors.append(_attributes(rest).get("color", self.m_colors[-1] if self.m_colors else ""))
         elif name == "br":
             self.m_runs.append(SRun("\n"))
-        elif name == "img" and not closing:
+        elif name == "img" and not is_closing:
             attributes = _attributes(rest)
             self.picture(SInline("img", attributes.get("src", ""), size=_size(attributes)))
         elif name == "custom-entity":
-            self.entity(closing, rest, empty)
+            self.entity(is_closing, rest, is_empty)
         elif name == "custom-properties" and self.m_entity is not None:
             self.m_entity[1].extend(_attributes(rest).items())
-        elif name != "custom-properties":
+        elif name != "custom-properties":  # the game shows it as text ("<Pfeift 2205-Thema>"; any other [I])
             self.m_unknown.append(name)
+            self.text(written)
 
-    def entity(self, closing: bool, rest: str, empty: bool) -> None:
-        if not closing:
+    def entity(self, is_closing: bool, rest: str, is_empty: bool) -> None:
+        if not is_closing:
             self.m_entity = (_attributes(rest).get("tag", ""), [])
-        if (closing or empty) and self.m_entity is not None:
+        if (is_closing or is_empty) and self.m_entity is not None:
             tag, properties = self.m_entity
             self.m_entity = None
             self.picture(SInline("entity", tag, tuple(properties)))
@@ -126,16 +126,17 @@ def parse(text: str) -> SMarkup:
     for match in _TAG.finditer(text):
         reader.text(text[at : match.start()])
         closing, name, rest, empty = match.groups()
-        reader.tag(bool(closing), name, rest, bool(empty) or rest.rstrip().endswith("/"))
+        reader.tag(bool(closing), name, rest, bool(empty) or rest.rstrip().endswith("/"), match.group(0))
         at = match.end()
     reader.text(text[at:])
     runs = tuple(reader.m_runs)
     return SMarkup("".join(run.text for run in runs), runs, tuple(reader.m_inline), tuple(reader.m_unknown))
 
 
-def evaluate(text: str, resolve: Callable[[str, str], str]) -> str:
+def evaluate(text: str, resolve: Callable[[str, str], str | None]) -> str:
     """``text`` with each expression ``{expr ~Format}`` replaced by ``resolve(expr, format)`` (the format "" where the
-    expression names none; a bare ``{}`` is a hole the game fills, ``resolve("", "")``)."""
+    expression names none; a bare ``{}`` is a hole the game fills, ``resolve("", "")``). Where ``resolve`` gives
+    None the expression stays as written."""
     if "{" not in text:
         return text
     out, depth, start, quote = [], 0, -1, ""
@@ -152,7 +153,8 @@ def evaluate(text: str, resolve: Callable[[str, str], str]) -> str:
             if not depth:
                 match = _FORMAT.match(text[start + 1 : at])
                 expression, number_format = (match.group(1), match.group(2)) if match else (text[start + 1 : at], "")
-                out.append(resolve(expression.strip(), number_format))
+                found = resolve(expression.strip(), number_format)
+                out.append(text[start : at + 1] if found is None else found)
         elif not depth:
             out.append(char)
     if depth:  # an unclosed brace: the rest stays as written

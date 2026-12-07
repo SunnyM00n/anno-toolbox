@@ -57,7 +57,7 @@ def test_a_damaged_remembered_layout_leaves_the_default(tmp_path):
     window.close()
 
 
-def test_the_views_own_colours_follow_the_scheme_but_the_games_do_not():
+def test_the_views_own_colors_follow_the_scheme_but_the_games_do_not():
     from annotoolbox.editor.desktop import desktoprender
     from annotoolbox.render import light as looks
     from annotoolbox.render import viewcolors

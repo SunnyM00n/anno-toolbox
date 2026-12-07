@@ -18,8 +18,7 @@ from PySide6.QtGui import (
     QRhiViewport,
 )
 
-from ..models import shaderforward
-from . import frameforward, gamedraw, gameshader, gameshadow, pages1800, terraindraw, terrainpages
+from . import frameforward, gamedraw, gameshader, gameshadow, pages1800, shaderforward, terraindraw, terrainpages
 from .fxcdraw import CDummies, CFxcDraw
 from .objects1800 import CObjectDraw, SBinding, cascade_pairs, group
 from .terrainnodes import SNode
@@ -54,12 +53,12 @@ FALLBACKS = {**frameforward.FALLBACKS, "cTerrainTintTex": (128, 128, 128, 255),
 _SPACE_RE = re.compile(rb":\s*register\s*\(\s*\w+\s*,\s*space\d+\s*\)")
 
 
-def encode_fs(linear: bool) -> str:
+def encode_fs(is_linear: bool) -> str:
     """An albedo as both older games' bake stores it (functions_terrain.fxh BAKE_YCC_COMPRESSED, BAKE_POW2; the
-    compress pass's ``convertToYCCpow2``): gamma 2.2 (``linear``: the view's linear albedo turned into it first; the
+    compress pass's ``convertToYCCpow2``): gamma 2.2 (``is_linear``: the view's linear albedo turned into it first; the
     games' own bake draws gamma already), JPEG's YCbCr, the chroma's square root about 0.5, kept as (Cb, Y, Cr)."""
     read = "texelFetch(albedo, ivec2(gl_FragCoord.xy), 0).rgb"
-    gamma = f"pow(max({read}, vec3(0.0)), vec3(1.0 / 2.2))" if linear else f"clamp({read}, 0.0, 1.0)"
+    gamma = f"pow(max({read}, vec3(0.0)), vec3(1.0 / 2.2))" if is_linear else f"clamp({read}, 0.0, 1.0)"
     return f"""
 #version 330
 uniform sampler2D albedo;
@@ -88,8 +87,8 @@ class CTerrainSource(shaderforward.CForwardSource):
         return _SPACE_RE.sub(b"", raw) if raw is not None else None
 
 
-def compile_terrain(files, compiler, game: str, technique: str = TECHNIQUE, patches: bool = False) -> tuple:
-    """The stages of ``technique`` (``TerrainDefault``; ``SHADOW``; ``PREPASS``; with ``patches`` the tessellated
+def compile_terrain(files, compiler, game: str, technique: str = TECHNIQUE, has_patches: bool = False) -> tuple:
+    """The stages of ``technique`` (``TerrainDefault``; ``SHADOW``; ``PREPASS``; with ``has_patches`` the tessellated
     ``DETAILED`` / ``SHADOW_DETAILED`` / ``PREPASS_DETAILED``: hull and domain too) by key (``vs``, ``ps``, ``hs``,
     ``ds``) and its states, the colour pass as the view draws it without the depth pre-pass (``EQUAL`` against it
     becomes ``LESS_EQUAL``, the depth written)."""
@@ -97,7 +96,7 @@ def compile_terrain(files, compiler, game: str, technique: str = TECHNIQUE, patc
     defines = (*DEFINES[game], PREZ_NORMALS) if technique in (PREPASS, PREPASS_DETAILED) else DEFINES[game]
     vs, ps = source.effect_pass(EFFECT, defines, technique)[:2]
     stages = {"vs": vs, "ps": ps}
-    if patches:
+    if has_patches:
         stages.update(
             {stage_key: source.call_stage(EFFECT, defines, technique, stage_key) for stage_key in ("hs", "ds")}
         )
@@ -175,8 +174,8 @@ class CCaster:
     2205's single map once. ``make()`` makes a draw, ``partition()`` is the side of one cascade's part of the map
     as a share of the map's (the shader's bias)."""
 
-    def __init__(self, make, cascaded: bool, partition) -> None:
-        self.m_make, self.m_cascaded, self.m_partition = make, cascaded, partition
+    def __init__(self, make, is_cascaded: bool, partition) -> None:
+        self.m_make, self.m_cascaded, self.m_partition = make, is_cascaded, partition
         self.m_draws: list[CFxcDraw] = []
         self.m_instances = 1
         self.m_reach: set[int] | None = None  # the cascades its box reaches into (``cull``); None: every one read
@@ -301,7 +300,7 @@ class CTerrain1800(terraindraw.CTerrain):
         self.m_shared: tuple | None = None  # the frame's buffers of the colour pass and the casters' (the owner's)
         self.m_island = {**terraindraw.island_values(size_tiles), "cTrnRenderParams": RENDER_PARAMS,
                        "cTerrainSize": [size_tiles, size_tiles, 1 / size_tiles, 1 / size_tiles]}  # fmt: skip
-        self._m_page = terraindraw.CRegional(normal_page_xzy, cells=True)
+        self._m_page = terraindraw.CRegional(normal_page_xzy, has_cells=True)
 
     def _values(self, node: SNode, layer: int, kind: tuple, tint) -> dict:
         page = kind[1]

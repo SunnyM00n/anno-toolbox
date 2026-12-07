@@ -11,9 +11,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from ..formats import phoenixedit
+from ..uicore.matrices import Bounds, Matrix
 from . import fields
 
-Matrix = tuple[float, float, float, float, float, float]
 STACK, ALIGN, PADDING, BACKGROUND = "d5481210", "b973e271", "60a1f9fe", "33ee79a6"  # components, first GUID part
 STACK_ORIENTATION, STACK_SPACE, VERTICAL = 2086100441, 2115500691, 1410225626
 STACK_INVERT, STACK_MARGIN, STACK_ALIGN = 0x71ADECBB, 0x75274045, 0x7E2576CB
@@ -26,10 +26,10 @@ INFO_TIP, REFERENCE_WIDGET = "d2efb1b6", 0x71FFEDC5  # the InfoTip component of 
 class SRule:
     """What a group's components ask for: a stack (``flow``), a background, or both."""
 
-    flow: bool = False
-    vertical: bool = False
+    is_flow: bool = False
+    is_vertical: bool = False
     space: float = 0.0
-    inverted: bool = False
+    is_inverted: bool = False
     margin: tuple[float, float, float, float] = (0.0, 0.0, 0.0, 0.0)  # left, top, right, bottom
     align: int = BEGIN
     background: tuple[float, float, float, float] | None = None  # the first child, stretched, with this margin
@@ -42,12 +42,12 @@ class SSlot:
     guid: str | None
     local: Matrix
     size: tuple[float, float]
-    rect: tuple[float, float, float, float]  # its place in the group: x0, y0, x1, y1 under ``local``
-    flows: bool  # visible and counted by its container: the rule places it
+    rect: Bounds  # its place in the group, under ``local``
+    does_flow: bool  # visible and counted by its container: the rule places it
     pad: tuple[float, float, float, float] = (0.0, 0.0, 0.0, 0.0)  # PaddingUtility: left, top, right, bottom
     align: int = INHERITED  # AlignmentUtility
-    background: bool = False
-    holds: bool | None = None  # counted by its container, hidden or not: a stack gives it room (None: ``flows``)
+    is_background: bool = False
+    does_hold: bool | None = None  # counted by its container, hidden or not: a stack gives it room (None: ``flows``)
 
 
 def components(node: dict) -> dict[str, int]:
@@ -75,10 +75,10 @@ def read_rule(comps: dict[str, int], overrides: dict) -> SRule | None:
     rule = SRule()
     if STACK in comps:
         stack = comps[STACK]
-        rule.flow = True
-        rule.vertical = overrides.get((stack, STACK_ORIENTATION)) == VERTICAL
+        rule.is_flow = True
+        rule.is_vertical = overrides.get((stack, STACK_ORIENTATION)) == VERTICAL
         rule.space = float(overrides.get((stack, STACK_SPACE), 0) or 0)
-        rule.inverted = bool(overrides.get((stack, STACK_INVERT)))
+        rule.is_inverted = bool(overrides.get((stack, STACK_INVERT)))
         rule.margin = vector(overrides.get((stack, STACK_MARGIN)), (0.0,) * 4)
         rule.align = int(overrides.get((stack, STACK_ALIGN), BEGIN) or BEGIN)
     if BACKGROUND in comps:
@@ -118,7 +118,7 @@ def _shift(slot: SSlot, delta_x: float, delta_y: float) -> None:
 def _across(rule: SRule, slot: SSlot, extent: float) -> float:
     """Where the child's cross-axis edge goes, from the group's cross-axis start: its alignment inside ``extent``.
     The margin does not move the children (it grows the group's box); a middle centres the child with its paddings."""
-    is_vertical = rule.vertical
+    is_vertical = rule.is_vertical
     begin = 0.0
     pad_begin, pad_end = (slot.pad[0], slot.pad[2]) if is_vertical else (slot.pad[1], slot.pad[3])
     length = (slot.rect[2] - slot.rect[0]) if is_vertical else (slot.rect[3] - slot.rect[1])
@@ -134,21 +134,25 @@ def arrange(rule: SRule, slots: list[SSlot]) -> None:
     """Put the stack's children one after another along its axis and each aligned across it; then stretch the
     background round them. Both take the children that count, hidden ones too (``holds``). The first child is the
     background of a background layout."""
-    content = [slot for slot in slots if (slot.flows if slot.holds is None else slot.holds) and not slot.background]
-    if rule.flow:
+    content = [
+        slot
+        for slot in slots
+        if (slot.does_flow if slot.does_hold is None else slot.does_hold) and not slot.is_background
+    ]
+    if rule.is_flow:
         _stack(rule, content)
     if rule.background is not None:
         _stretch(rule.background, slots, content)
 
 
 def _stack(rule: SRule, flow: list[SSlot]) -> None:
-    is_vertical = rule.vertical
+    is_vertical = rule.is_vertical
     extent = max(
         ((slot.rect[2] - slot.rect[0] + slot.pad[0] + slot.pad[2]) if is_vertical else (slot.rect[3] - slot.rect[1] + slot.pad[1] + slot.pad[3]))
         for slot in flow
     ) if flow else 0.0  # fmt: skip
     cursor = 0.0
-    for slot in flow if rule.inverted else reversed(flow):  # the game lays the last child of the file out first
+    for slot in flow if rule.is_inverted else reversed(flow):  # the game lays the last child of the file out first
         x0, y0, x1, y1 = slot.rect
         cursor += slot.pad[1] if is_vertical else slot.pad[0]
         across = _across(rule, slot, extent)
@@ -162,7 +166,7 @@ def _stack(rule: SRule, flow: list[SSlot]) -> None:
 
 def _stretch(margin_px: tuple[float, float, float, float], slots: list[SSlot], content: list[SSlot]) -> None:
     """The background child covers the others' union grown by the margin (left, top, right, bottom)."""
-    back = next((slot for slot in slots if slot.background), None)
+    back = next((slot for slot in slots if slot.is_background), None)
     if back is None or not content:
         return
     x0, y0 = min(slot.rect[0] for slot in content), min(slot.rect[1] for slot in content)

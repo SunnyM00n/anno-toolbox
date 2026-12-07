@@ -174,12 +174,12 @@ class CMirrorDialog(QDialog):
 class CVariantsDialog(QDialog):
     """The three difficulties: as new maps (a name and a GUID each) or over the vanilla siblings."""
 
-    def __init__(self, name: str, guids: dict[str, int], siblings: bool, parent=None) -> None:
+    def __init__(self, name: str, guids: dict[str, int], has_siblings: bool, parent=None) -> None:
         super().__init__(parent)
         self.setWindowTitle(tr("maps.title.write_easy_medium_hard"))
         self.m_as_new = QCheckBox(tr("maps.three_new_maps_else_over"))
         self.m_as_new.setChecked(True)
-        self.m_as_new.setEnabled(siblings)
+        self.m_as_new.setEnabled(has_siblings)
         self.m_name = QLineEdit(name)
         self.m_guids = {}
         form = QFormLayout(self)

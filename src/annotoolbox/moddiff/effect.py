@@ -105,8 +105,8 @@ def _later(before: SFileChange, change: SFileChange) -> SFileChange:
 class CRun:
     """The loader's session, and the last known data of every asset a mod has touched (its step's "before")."""
 
-    def __init__(self, base: CGameBase, say: Callable[[str], None], remember: bool = True) -> None:
-        self.m_base, self.m_say, self.m_remember = base, say, remember
+    def __init__(self, base: CGameBase, say: Callable[[str], None], should_remember: bool = True) -> None:
+        self.m_base, self.m_say, self.m_remember = base, say, should_remember
         self.m_language = base.language_of()
         self.m_session = CSession(
             base.read_base, base.lazy, self.observe, self.record, m_keep=self.keep, m_game=base.m_layout.key
@@ -185,13 +185,13 @@ class CRun:
             change.mods = [mod.m_mod_id]
         return step
 
-    def _finish(self, step: SModEffect, path: str, before, done: bool) -> None:
-        """The targets the running mod made of ``path``; ``done``: no later mod patches it, so its net result against
+    def _finish(self, step: SModEffect, path: str, before, is_done: bool) -> None:
+        """The targets the running mod made of ``path``; ``is_done``: no later mod patches it, so its net result against
         the game is made now and the document let go."""
         for target in self._targets(path, self.m_session.m_docs[path], before):
             target.m_mods = [step.mod_id]
             step.targets[target.ident] = target
-        if not done:
+        if not is_done:
             return
         for ident in {i for step in self.m_steps for i in step.targets if i[0] == path}:
             net = self._net(ident, [step.targets[ident] for step in self.m_steps if ident in step.targets])

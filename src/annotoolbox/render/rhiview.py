@@ -51,12 +51,12 @@ def chosen(setting: str = "") -> str:
     return "d3d12" if _has_d3d12() else _default()
 
 
-def offered(with_opengl: bool = True) -> list[str]:
+def offered(has_opengl: bool = True) -> list[str]:
     """The backends this machine can draw with (``gl`` unless Qt's contexts are EGL; the others when a device of
     them can be made), in ``BACKENDS`` order; the settings and the Viewer's Rendering menu list these.
-    ``with_opengl`` False leaves QRhi's OpenGL out: its probe makes a context on the window's thread."""
+    ``has_opengl`` False leaves QRhi's OpenGL out: its probe makes a context on the window's thread."""
     found = [] if blocked("gl") else ["gl"]
-    return found + [name for name in BACKENDS[1:] if (with_opengl or name != "opengl") and _probed(name)]
+    return found + [name for name in BACKENDS[1:] if (has_opengl or name != "opengl") and _probed(name)]
 
 
 @functools.cache

@@ -28,7 +28,9 @@ from tests.uiedit.uieditfakes import ui_file_bytes as _write
 
 from annotoolbox.formats import phoenix, phoenixedit
 from annotoolbox.sources import gametree
-from annotoolbox.uiengine import effects, labels, layout, listlayout, placeholders, textmetrics, uifiles, viewmodels
+from annotoolbox.uicore import linebreak
+from annotoolbox.uicore.textstyle import STextStyle
+from annotoolbox.uiengine import effects, layout, listlayout, placeholders, uifiles, viewmodels
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -48,7 +50,7 @@ def test_the_scene_composes_nested_files_inputs_outputs_and_a_list(composed):
     (text,) = [i for i in frame.items if i.kind == "text"]
     assert text.text == placeholders.text_for("")  # a placeholder for the game's text, kept as generated
     assert any(k in samples.m_generated for k in samples.m_seen)
-    samples.m_fill = False
+    samples.m_should_fill = False
     frame = layout.place("composed", composed.root("composed"), layout.CContext(composed, samples))
     assert not [i for i in frame.items if i.kind == "text" and i.text]
 
@@ -72,15 +74,15 @@ def test_placeholders_follow_the_target_kind():
     picture = bindings.SEnd(2, "path", {}, [(0, "x")], [0x8000002A])
     binding = bindings.SBinding({}, "0000", [end], [visible])
     describe = lambda e: placeholders.target_kind(e.ids[-1]) if e.ids else ("value", "")  # noqa: E731
-    assert placeholders.guess(binding, 0, describe) is True
+    assert placeholders.guess(binding, 0, describe) is None  # no name, nothing stored: no flag is made up
     binding.targets = [picture]
     assert placeholders.guess(binding, 0, describe).startswith(placeholders.PICTURE)
     assert placeholders.number_for("UpkeepPercent") == 75.0 and placeholders.text_for("Header") == "Lorem ipsum"
 
 
-def _two_readers(label_first: bool) -> bytes:
+def _two_readers(is_label_first: bool) -> bytes:
     """A scene whose label text and picture visibility both read one game value, in the order given."""
-    root = phoenixedit.new_object(SCHEMA, "1795cb2b", guid=uuid.uuid4().bytes_le, root=True, versions=VERSIONS)
+    root = phoenixedit.new_object(SCHEMA, "1795cb2b", guid=uuid.uuid4().bytes_le, is_root=True, versions=VERSIONS)
     label = scene_instance("41a404e5", "Title", (0.0, 600.0, 0.0))
     phoenixedit.set_field(label, "TextPlane", (300.0, 1.0))
     picture = image_node("Badge")
@@ -90,7 +92,7 @@ def _two_readers(label_first: bool) -> bytes:
     wf.add_property("Data", "gameobject")
     text = (wf.end(None, [wf.m_unique_ids["Data"], 0x2B2357A9]), wf.end(label, [phoenixedit.BUILTIN["Text"]]))
     shown = (wf.end(None, [wf.m_unique_ids["Data"], 0x2B2357A9]), wf.end(picture, [phoenixedit.BUILTIN["Visible"]]))
-    for source, target in (text, shown) if label_first else (shown, text):
+    for source, target in (text, shown) if is_label_first else (shown, text):
         wf.bind(source, target)
     wf.finish("scene")
     return _write("SC", root)
@@ -125,6 +127,11 @@ def test_effects_follow_the_shader_rules():
     assert glow[1, 3, 3] > 0 and glow[1, 3, 0] > glow[1, 3, 2]
     step = effects.soft_step(np.array([0.0, 0.1, 0.5]), {"AlphaThreshold": 0.0, "AlphaGradient": 0.2})
     assert step[0] == 0.0 and 0.0 < step[1] < 1.0 and step[2] == 1.0
+    # the step is centred on the threshold: from threshold - gradient to threshold + gradient, held to 0..1
+    assert effects.soft_ends({"AlphaThreshold": 0.5, "AlphaGradient": 0.25}) == (0.25, 0.75)
+    assert effects.soft_ends({"AlphaThreshold": 0.9, "AlphaGradient": 0.5, "InverseThreshold": True}) == (1.0, 0.4)
+    centred = effects.soft_step(np.array([0.5]), {"AlphaThreshold": 0.5, "AlphaGradient": 0.2})
+    assert centred[0] == pytest.approx(0.5)
     assert effects.kind_of({"AlphaThreshold", "AlphaGradient", "Enabled"}) == "soft_mask"
 
 
@@ -132,14 +139,14 @@ def test_soft_masks_and_effects_reach_the_drawn_picture(composed):
     pytest.importorskip("PySide6")
     from PySide6.QtWidgets import QApplication
 
-    from annotoolbox.uiedit import canvas
+    from annotoolbox.uiedit import canvas, phoenixdraw
 
     QApplication.instance() or QApplication([])
     item = layout.SDrawItem("image", layout.IDENTITY, (40.0, 40.0), (255, 255, 255))  # no picture: a flat tile
     mask = layout.SClip(layout.translate(20.0, 0.0), (40.0, 40.0), soft={"AlphaThreshold": 0.0, "AlphaGradient": 0.1})
     item.clips = [mask]
     frame = layout.SFrame((60.0, 40.0), [item])
-    img = canvas.render(frame, None, 1.0, background=(0, 0, 0))
+    img = canvas.render(frame, None, phoenixdraw.DRAWING, 1.0, background=(0, 0, 0))
     assert img.pixelColor(10, 20).red() == 0 and img.pixelColor(30, 20).red() > 0  # only inside the mask
 
 
@@ -150,7 +157,7 @@ def test_labels_take_the_fonts_and_the_overflow_modes(composed):
     from annotoolbox.uiedit import fonts
 
     QApplication.instance() or QApplication([])
-    style = labels.STextStyle(size=20.0, wrap=True)
+    style = STextStyle(size=20.0, is_wrapping=True)
     laid = fonts.lay_out("one two three four five six", style, 80.0)
     # the game: the first line is the font's own height, each further one a step of leading x size
     assert len(laid.lines) > 1 and laid.first > 0 and laid.line_height == pytest.approx(24.0)
@@ -160,10 +167,10 @@ def test_labels_take_the_fonts_and_the_overflow_modes(composed):
         len(word.lines) > 1 and "".join(word.lines) == "unbelievablylongwordwithoutanyspaces" and word.width_px <= 80.0
     )
     fits = laid.first + 24.0 + 1.0  # a plane two lines high: the vertical overflow modes keep the lines that fit
-    cut = fonts.lay_out("one two three four five six", labels.STextStyle(size=20.0, wrap=True, vcut="line"), 80.0, fits)
+    cut = fonts.lay_out("one two three four five six", STextStyle(size=20.0, is_wrapping=True, vcut="line"), 80.0, fits)
     assert cut.lines == laid.lines[:2] and cut.height_px == pytest.approx(laid.first + 24.0)
-    style = labels.STextStyle(size=20.0, cut="ellipsis")
-    assert fonts.lay_out("a very long line of text", style, 60.0).lines[0].endswith(textmetrics.ELLIPSIS)
+    style = STextStyle(size=20.0, cut="ellipsis")
+    assert fonts.lay_out("a very long line of text", style, 60.0).lines[0].endswith(linebreak.ELLIPSIS)
     assert fonts.CGameFonts(composed).family(None).family  # no font asset: a stand-in face
 
 
@@ -203,7 +210,7 @@ def _nested(tmp_path, depth: int) -> uifiles.CUiFiles:
         )
         wf.finish(f"nested-{i}")
         out[key] = _write("WI", root)
-    scene = phoenixedit.new_object(SCHEMA, "1795cb2b", guid=uuid.uuid4().bytes_le, root=True, versions=VERSIONS)
+    scene = phoenixedit.new_object(SCHEMA, "1795cb2b", guid=uuid.uuid4().bytes_le, is_root=True, versions=VERSIONS)
     phoenixedit.set_objects(scene, "WidgetInstances", [template_container("top", keys[0])])
     out["nested"] = _write("SC", scene)
     gen = tmp_path / "game" / GEN
@@ -238,7 +245,7 @@ def _element_reader(tmp_path) -> uifiles.CUiFiles:
     data = phoenixedit.unique_id(0x10000000, "Data")
     lw.bind(lw.end(4, [0x30000002]), lw.end(item, [data]))  # the element the copy stands for, into its file
     lw.finish("element-rows")
-    scene = phoenixedit.new_object(SCHEMA, "1795cb2b", guid=uuid.uuid4().bytes_le, root=True, versions=VERSIONS)
+    scene = phoenixedit.new_object(SCHEMA, "1795cb2b", guid=uuid.uuid4().bytes_le, is_root=True, versions=VERSIONS)
     phoenixedit.set_objects(scene, "WidgetInstances", [template_container("List", rows)])
     gen = tmp_path / "game" / GEN
     gen.mkdir(parents=True)
@@ -251,6 +258,7 @@ def test_list_elements_holding_no_given_value_share_what_they_pass_into_their_fi
     from annotoolbox.uiengine import scope
 
     files, shows = _element_reader(tmp_path)
+    monkeypatch.setattr(listlayout, "PLACEHOLDER_ITEMS", 3)  # several elements, none holding a value
     made: list[str] = []
     original = scope.CScope.__init__
     monkeypatch.setattr(

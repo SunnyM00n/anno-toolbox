@@ -247,7 +247,7 @@ def test_resuming_with_the_source_gone_says_so_and_changes_nothing(tmp_path, mon
 
 def imported(tmp_path, link: bool = True):
     src = make_mod(tmp_path / "src")
-    projectimport.import_mod(src, tmp_path / "proj", CSettings(), use_links=link)
+    projectimport.import_mod(src, tmp_path / "proj", CSettings(), should_use_links=link)
     return src, tmp_path / "proj"
 
 

@@ -134,7 +134,7 @@ def test_the_runner_logs_each_line_and_counts_the_failures():
     steps: list[tuple[int, int]] = []
     lines = [["talk", "a", "last"], ["talk", "b", "--fail"], ["talk", "--nothing"]]
     outcome = runner.run(change, parser, lines, runner.STalk(log.append, lambda d, t: steps.append((d, t))), "tool")
-    assert outcome.statuses == [0, 1, 2] and outcome.failed == 2 and not outcome.stopped
+    assert outcome.statuses == [0, 1, 2] and outcome.failed == 2 and not outcome.is_stopped
     assert log[:3] == ["> tool talk a last", "said a", "said last"]
     assert "error: it broke" in log and log[-1].startswith("error: ")  # argparse's own message for the third
     assert steps[0] == (0, 3) and steps[-1] == (3, 3)
@@ -146,7 +146,7 @@ def test_stop_ends_the_job_at_the_next_line_the_command_writes():
     parser = commandform.parser_of(change)
     talk = runner.STalk(lambda line: talk.stop.set() if line == "said a" else None)
     outcome = runner.run(change, parser, [["talk", "a", "b", "c"], ["talk", "d"]], talk)
-    assert outcome.stopped and outcome.statuses == []
+    assert outcome.is_stopped and outcome.statuses == []
 
 
 def test_another_threads_output_is_not_taken_while_a_job_runs(capsys):
@@ -263,7 +263,7 @@ def test_a_granny_model_becomes_a_gltf(tmp_path):
 def test_a_picture_becomes_a_bc7_texture_with_its_mips(tmp_path):
     pytest.importorskip("numpy")
     pytest.importorskip("PIL")
-    from annotoolbox.models import bc7encode
+    from annotoolbox.models.textures import bc7encode
 
     if not bc7encode.available():
         pytest.skip("no BC7 encoder in this install")

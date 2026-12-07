@@ -29,7 +29,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..infra.i18n import N_, number, tr
-from ..models.cfgdoc import SDoc
+from ..models.cfg.cfgdoc import SDoc
 from ..render import rhiview
 from ..sources import gametree
 from ..sources.overlay import normalize
@@ -177,8 +177,8 @@ class CParticleWindow(QMainWindow):
             setattr(self.m_view.m_state, key, value)
         self.m_view.update()
 
-    def set_renderer(self, name: str, remember: bool = True) -> None:
-        if remember:
+    def set_renderer(self, name: str, should_remember: bool = True) -> None:
+        if should_remember:
             self.m_settings.renderer = name
         self.statusBar().showMessage(tr("particles.graphics_api_changes_next_start"), 8000)
 
@@ -279,7 +279,7 @@ class CParticleWindow(QMainWindow):
         self.m_settings.apps.setdefault(APP, {})["file"] = effect.m_path
         self._fill_tree()
         self.m_play.set_length(effect.seconds())
-        self._redraw(frame=True)
+        self._redraw(is_frame=True)
         self._title()
         said = list(effect.m_notes)
         if not effect.m_exact:
@@ -484,7 +484,7 @@ class CParticleWindow(QMainWindow):
         if self.m_effect is None or self.m_effect.m_syntax != RDP or self.m_effect.m_doc is None:
             return
         if rgba is None:
-            picked = widgets.pick_qcolor(self, QColor("white"), alpha=True)
+            picked = widgets.pick_qcolor(self, QColor("white"), is_alpha=True)
             if picked is None:
                 return
             rgba = (picked.redF(), picked.greenF(), picked.blueF(), picked.alphaF())
@@ -539,11 +539,11 @@ class CParticleWindow(QMainWindow):
             return replace(self.m_model_scene, m_effects=effects)
         return CScene(shown, effect.m_game, shown, m_effects=[SPlacedEffect("", shown, np.identity(4))])
 
-    def _redraw(self, frame: bool = False) -> None:
+    def _redraw(self, is_frame: bool = False) -> None:
         if self.m_effect is None or self.m_files is None:
             return
         self.m_scene = self.preview_scene()
-        self.m_view.show_scene(self.m_scene, self.m_files, frame=frame)
+        self.m_view.show_scene(self.m_scene, self.m_files, frame=is_frame)
 
     # saving
     def save(self) -> None:

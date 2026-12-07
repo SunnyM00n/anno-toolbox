@@ -34,9 +34,9 @@ class SLayout:
     texts: str = ""  # the text file of a language (``{language}``); ``text_format`` "lines": patterns joined by "|"
     text_format: str = "xml"  # "xml": ``<Text>`` entries with a GUID or LineId; "lines": UTF-16 ``id=text`` lines
     languages: tuple[tuple[str, str], ...] = ()  # (name shown, name in ``texts``) where the files are named otherwise
-    follow_links: bool = False  # a group's ``FileName`` is the root of another asset file: one tree (2205)
-    atlas_icons: bool = False  # icons are tiles of atlas textures named by ``icons.xml`` (2070, 1404, 1701)
-    virtual: bool = False  # the asset files are generated from the game's data (1701: ``game1701``)
+    should_follow_links: bool = False  # a group's ``FileName`` is the root of another asset file: one tree (2205)
+    has_atlas_icons: bool = False  # icons are tiles of atlas textures named by ``icons.xml`` (2070, 1404, 1701)
+    is_virtual: bool = False  # the asset files are generated from the game's data (1701: ``game1701``)
 
     @property
     def language_names(self) -> tuple[str, ...]:
@@ -92,26 +92,26 @@ LAYOUTS = {
             "anno2205", "Anno 2205",
             ("data/config/game/asset/properties.xml",), "data/config/game/asset/templates.xml",
             "data/config/game/datasets.xml", ("data/config/game/asset/*.xml",),
-            texts="data/config/gui/texts_{language}.xml", follow_links=True,
+            texts="data/config/gui/texts_{language}.xml", should_follow_links=True,
             languages=tuple((n, n) for n in ("english", "french", "german", "polish", "russian", "spanish")),
         ),
         SLayout(
             "anno2070", "Anno 2070",
             ("data/config/game/properties.xml",), "data/config/game/templates.xml", "data/config/game/datasets.xml",
             ("data/config/game/assets.xml", "data/config/dlc_*/assets.xml", "addondata/config/balancing/*_assets.xml"),
-            texts=LINE_TEXTS, text_format="lines", languages=LINE_LANGUAGES, atlas_icons=True,
+            texts=LINE_TEXTS, text_format="lines", languages=LINE_LANGUAGES, has_atlas_icons=True,
         ),
         SLayout(
             "anno1404", "Anno 1404",
             ("data/config/game/properties.xml",), "data/config/game/templates.xml", "data/config/game/datasets.xml",
             ("data/config/game/assets.xml", "addondata/config/game/assets.xml"),
-            texts=LINE_TEXTS, text_format="lines", languages=LINE_LANGUAGES, atlas_icons=True,
+            texts=LINE_TEXTS, text_format="lines", languages=LINE_LANGUAGES, has_atlas_icons=True,
         ),
         SLayout(
             "anno1701", "Anno 1701",
             (GENERATED_1701 + "properties.xml",), GENERATED_1701 + "templates.xml", GENERATED_1701 + "datasets.xml",
             (GENERATED_1701 + "assets.xml",), texts="data/loca/{language}/txt/*.txt", text_format="lines",
-            languages=LINE_LANGUAGES_1701, atlas_icons=True, virtual=True,
+            languages=LINE_LANGUAGES_1701, has_atlas_icons=True, is_virtual=True,
         ),
     )
 }  # fmt: skip

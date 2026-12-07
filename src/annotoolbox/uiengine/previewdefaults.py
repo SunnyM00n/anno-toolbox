@@ -30,7 +30,7 @@ class SCharacter:
     portrait_icon: str  # its IconFilename
     emblem: int  # a PlayerLogo asset (the participant's CompanyIcon, the player's logo)
     emblem_icon: str
-    colour: int  # a ParticipantColor asset
+    color: int  # a ParticipantColor asset
     rgb: tuple[int, int, int]  # its ParticipantUIColor without a colour-blind mode
     region: str = "Roman"  # the population group's region (Roman, Celtic, Egyptian)
     relation: str = ""  # the diplomacy state shown with the player
@@ -86,6 +86,7 @@ TIERS = {"Roman": ((1499, 1500), (1496, 1200), (1497, 800), (1498, 400)),
          "Celtic": ((1500, 1000), (1501, 600), (1502, 300), (1503, 400), (1504, 200)),
          "Egyptian": ((149681, 800), (150510, 500), (150511, 250), (150534, 300), (150542, 150))}  # fmt: skip
 RESIDENCE, PRODUCTION = 3145, 3192  # Patrician Residence, Jeweller: an object menu's object [I]
+MENU_OBJECTS = {"Residence": RESIDENCE, "Production": PRODUCTION}  # per Selection/GUIType; another kind: its first
 # the campaign's session setup (Difficulty Preset Campaign; the option values as a campaign save holds them, each an
 # index into the option's data set) and the player's banner (the save's slot 0)
 SETUP = (("SetupConstructionCostRefund", 0), ("SetupRelocateBuildings", 0), ("SetupInactiveCosts", 0),
@@ -127,8 +128,7 @@ class SDefaults:
     region: int = LATIUM
     season: str = ""  # the game's default
     island: str = "large"  # a large island of the player's [I]
-    residence: int = RESIDENCE
-    production: int = PRODUCTION
+    menu_objects: dict[str, int] = field(default_factory=dict)  # Selection/GUIType -> the object its menu shows
     money: int = 250_000  # [I]
     goods: int = 500  # the stock of each good [I]
     participant_name: str = ""  # the player's own look; empty: the player character's
@@ -142,7 +142,8 @@ class SDefaults:
     # what the game's data adds (``previewcatalogue``): characters by participant, pictures and colours by asset
     known: dict[int, SCharacter] = field(default_factory=dict, repr=False, compare=False)
     pictures: dict[int, str] = field(default_factory=dict, repr=False, compare=False)  # Portrait, PlayerLogo -> icon
-    colours: dict[int, tuple[int, int, int]] = field(default_factory=dict, repr=False, compare=False)
+    colors: dict[int, tuple[int, int, int]] = field(default_factory=dict, repr=False, compare=False)
+    kinds: dict[str, list[int]] = field(default_factory=dict, repr=False, compare=False)  # GUIType -> its objects
 
     def key(self) -> str:
         """What the kept results depend on (``layout.Context.conditions``); not Play mode's choices, whose readers are
@@ -180,9 +181,8 @@ class SDefaults:
             return found
         if role != "pirate":
             return CAMPAIGN[role]
-        mine = [
-            character for character in CAMPAIGN[role] if character.region == self.region_name()
-        ]  # the region's pirate first
+        # the region's pirate first
+        mine = [character for character in CAMPAIGN[role] if character.region == self.region_name()]
         return (*mine, *(character for character in CAMPAIGN[role] if character not in mine))
 
     def participant(self) -> SCharacter:
@@ -203,9 +203,17 @@ class SDefaults:
             look.update(portrait=self.participant_portrait, portrait_icon=self.pictures[self.participant_portrait])
         if self.participant_emblem and self.participant_emblem in self.pictures:
             look.update(emblem=self.participant_emblem, emblem_icon=self.pictures[self.participant_emblem])
-        if self.participant_color and self.participant_color in self.colours:
-            look.update(colour=self.participant_color, rgb=self.colours[self.participant_color])
+        if self.participant_color and self.participant_color in self.colors:
+            look.update(color=self.participant_color, rgb=self.colors[self.participant_color])
         return replace(base, role="player", name=self.participant_name or base.name, **look)
+
+    def menu_object(self, kind: str) -> int:
+        """The object an object menu of ``kind`` (a ``Selection/GUIType``) shows: the one chosen, else the campaign's
+        (``MENU_OBJECTS``), else the kind's first in the install (``kinds``, the plainest first); 0 for none."""
+        chosen = self.menu_objects.get(kind) or MENU_OBJECTS.get(kind)
+        if chosen:
+            return int(chosen)
+        return next(iter(self.kinds.get(kind, ())), 0)
 
     def region_name(self) -> str:
         return REGION_OF_SESSION.get(self.region, "Roman")
@@ -276,8 +284,26 @@ def _words(name: str) -> str:
     return "".join(character for character in name.lower() if character.isalnum())
 
 
+def portrait_role(names: list[str]) -> str | None:
+    """Whose portrait a path of field names asks for, by the nearest field that says it: the emperor's, the other
+    participant's (diplomacy's encounter and selected one) or the player's; None where none does (a building's
+    portrait, a trader's, a war's attacker)."""
+    for name in reversed(names):
+        low = _words(name)
+        if "emperor" in low:
+            return "emperor"
+        if any(word in low for word in ("encounter", "selectedparticipant", "secondparty")):
+            return "rival"
+        if "player" in low or low in ("savegameoverview", "crosssave", "currentsettings"):
+            return "player"
+    return None
+
+
 def picture_for(slot: str, defaults: SDefaults) -> str | None:
     """The picture a run-time picture slot shows when its name names a character: a portrait or an emblem."""
+    if "." in slot:  # a portrait slot named by its path (``ProfileData.PortraitData.Model2D``)
+        role = portrait_role(slot.split("."))
+        return defaults.cast(role)[0].portrait_icon if role else None
     low = _words(slot)
     for words, role, what in WORDS_PICTURE:
         if any(word in low for word in words) and "2d" not in low[:2] and "3d" not in low[:2]:  # 2dPortrait: an icon
@@ -359,9 +385,8 @@ def resolve_portrait(values: dict, components: dict[str, int], defaults: SDefaul
 # what is kept: only what differs from the campaign's defaults
 
 
-SAVED = tuple(
-    field_name for field_name in SDefaults.__dataclass_fields__ if field_name not in ("known", "pictures", "colours")
-)
+LEARNED = ("known", "pictures", "colors", "kinds")  # what the game's data adds: never kept
+SAVED = tuple(field_name for field_name in SDefaults.__dataclass_fields__ if field_name not in LEARNED)
 # the keys the released Toolbox (v0.2) wrote for the fields renamed since: settings and project files keep them
 STORED_KEYS = {
     "player_name": "participant_name",
@@ -369,12 +394,18 @@ STORED_KEYS = {
     "player_emblem": "participant_emblem",
     "player_colour": "participant_color",
 }
+STORED_OBJECTS = {"residence": "Residence", "production": "Production"}  # released up to v0.4.1: one object each
 
 
 def changes(defaults: SDefaults) -> dict:
     """The values of ``d`` that differ from the campaign's, as JSON."""
-    base, mine = asdict(CAMPAIGN_DEFAULTS), asdict(replace(defaults, known={}, pictures={}, colours={}))
+    base, mine = asdict(CAMPAIGN_DEFAULTS), asdict(replace(defaults, **{name: {} for name in LEARNED}))
     return {field_name: mine[field_name] for field_name in SAVED if mine[field_name] != base[field_name]}
+
+
+def _learn(defaults: SDefaults, base: SDefaults) -> None:
+    for name in LEARNED:
+        setattr(defaults, name, getattr(base, name))
 
 
 def play_choices(defaults: SDefaults) -> dict[str, object]:
@@ -387,9 +418,13 @@ def with_changes(data: dict, base: SDefaults | None = None) -> SDefaults:
     what does not read is left at the default."""
     defaults = SDefaults()
     if base is not None:
-        defaults.known, defaults.pictures, defaults.colours = base.known, base.pictures, base.colours
+        _learn(defaults, base)
+    released: dict[str, int] = {}
     for stored, value in (data or {}).items():
         name = STORED_KEYS.get(stored, stored)
+        if stored in STORED_OBJECTS and isinstance(value, int) and not isinstance(value, bool):
+            released[STORED_OBJECTS[stored]] = value
+            continue
         if name not in SAVED:
             continue
         try:
@@ -397,6 +432,8 @@ def with_changes(data: dict, base: SDefaults | None = None) -> SDefaults:
                 value = {int(level): int(residents) for level, residents in value.items()}
             elif name == "characters" and isinstance(value, dict):
                 value = {str(role): [int(guid) for guid in guids] for role, guids in value.items() if role in ROLES}
+            elif name == "menu_objects" and isinstance(value, dict):
+                value = {str(kind): int(guid) for kind, guid in value.items() if guid}
             elif name in ("locked", "dlcs") and value is not None:
                 value = [int(guid) for guid in value]
         except (TypeError, ValueError):  # a file edited by hand, a project's from someone else
@@ -404,6 +441,7 @@ def with_changes(data: dict, base: SDefaults | None = None) -> SDefaults:
         default = getattr(CAMPAIGN_DEFAULTS, name)
         if default is None or isinstance(value, type(default)):
             setattr(defaults, name, value)
+    defaults.menu_objects = {**released, **defaults.menu_objects}
     return defaults
 
 
@@ -435,18 +473,15 @@ class CStore:
         data = dict(self.m_apps.get("ui", {}).get("preview", {}).get(self.m_game, {}))
         if self.m_per_project:
             try:
-                data = json.loads(self.m_project_file.read_text(encoding="utf-8")).get("values", {})
-            except (OSError, ValueError, AttributeError):
+                text = self.m_project_file.read_text(encoding="utf-8") if self.m_project_file is not None else "{}"
+                data = json.loads(text).get("values", {})
+            except (OSError, ValueError, AttributeError):  # AttributeError: a JSON that is no object
                 data = {}
         return with_changes(data if isinstance(data, dict) else {}, base)
 
     def learn(self, base: SDefaults) -> None:
-        """What the game's data adds (characters, pictures, colours) to the values kept."""
-        self.m_defaults.known, self.m_defaults.pictures, self.m_defaults.colours = (
-            base.known,
-            base.pictures,
-            base.colours,
-        )
+        """What the game's data adds (characters, pictures, colours, each object menu's objects) to the values kept."""
+        _learn(self.m_defaults, base)
         self.m_last = frozenset()
         self._changed()
 
@@ -463,11 +498,11 @@ class CStore:
         else:
             raise KeyError(name)
 
-    def set(self, name: str, value, play: bool = False) -> None:
+    def set(self, name: str, value, is_play_mode: bool = False) -> None:
         """One value: a field of ``SDefaults`` or ``options.<name>`` (a setup, banner, title or research option);
         None puts it back to the campaign's; ``play``: a choice made inside a scene in play mode."""
         self._apply(name, value)
-        (self.m_played.add if play and value is not None else self.m_played.discard)(name)
+        (self.m_played.add if is_play_mode and value is not None else self.m_played.discard)(name)
         self.m_last = frozenset({name})
         self.save()
 
@@ -479,9 +514,9 @@ class CStore:
         self.m_last = frozenset(values)
         self.save()
 
-    def reset(self, name: str | None = None, played: bool = False) -> None:
+    def reset(self, name: str | None = None, is_played: bool = False) -> None:
         """Back to the campaign's defaults: one value, the play mode's changes (``played``), or every value."""
-        if name is None and not played:
+        if name is None and not is_played:
             self.m_defaults = with_changes({}, self.m_defaults)
             self.m_played.clear()
             self.m_last = frozenset()

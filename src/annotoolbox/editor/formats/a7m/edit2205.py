@@ -113,8 +113,8 @@ def _next_serial(lists: dict[str, filedb.STag], high: bytes) -> int:
     return max(serials, default=0) + 1
 
 
-def _sample(lists: dict[str, filedb.STag], guid: int, plain: bool) -> tuple[filedb.STag, int, filedb.STag] | None:
-    """(objects list, index, object) of the first object of this asset; with ``plain`` (an entry placed from the asset
+def _sample(lists: dict[str, filedb.STag], guid: int, is_plain: bool) -> tuple[filedb.STag, int, filedb.STag] | None:
+    """(objects list, index, object) of the first object of this asset; with ``is_plain`` (an entry placed from the asset
     list), of the first game object when the session holds none of it."""
     found = [
         (objs, k, game_object)
@@ -125,7 +125,7 @@ def _sample(lists: dict[str, filedb.STag], guid: int, plain: bool) -> tuple[file
         and game_object.find("ID") is not None
     ]
     same = next((candidate for candidate in found if candidate[2].find("guid").u32() == guid), None)
-    if same is None and plain:
+    if same is None and is_plain:
         game = lists.get("GameObject")
         same = next((candidate for candidate in found if candidate[0] is game), None)
     return same

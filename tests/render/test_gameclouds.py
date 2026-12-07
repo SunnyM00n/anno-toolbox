@@ -11,7 +11,7 @@ import pytest
 
 pytest.importorskip("PySide6")
 
-from annotoolbox.models import ddsdecode
+from annotoolbox.models.textures import ddsdecode
 from annotoolbox.render import gameatmosphere as ga
 from annotoolbox.render import gameclouds as gc
 from annotoolbox.render import gameshader as gs
@@ -80,7 +80,7 @@ def test_a_volume_slice_by_slice():
     assert np.array_equal(dds.level_float(0, 0, 1)[..., 0], slices[1])
     with pytest.raises(IndexError):
         dds.level_float(0, 0, 2)
-    levels = gc._volume(dds, floats=True)
+    levels = gc._volume(dds, has_floats=True)
     assert levels[0].shape == (2, 4, 4, 4) and levels[0].dtype == np.float16
     assert float(levels[0][1, 3, 3, 0]) == 31.0
 
@@ -204,7 +204,7 @@ def test_the_clouds_shadow_is_made_again_only_when_what_it_reads_changed(monkeyp
 
     clouds, log = _clouds(monkeypatch)
     sky = SimpleNamespace(sun=(0.0, 1.0, 0.0), night=False)
-    cascades = gameshadow.SCascades((), np.zeros(3), 100.0, gpu=True, used=3)
+    cascades = gameshadow.SCascades((), np.zeros(3), 100.0, is_gpu=True, used=3)
 
     def made(camera=None, scene=("model", 1), cascades=cascades) -> int:
         log.clear()
@@ -219,7 +219,7 @@ def test_the_clouds_shadow_is_made_again_only_when_what_it_reads_changed(monkeyp
     assert made(_view(1.0), ("model", 2)) == 3  # a model moved or posed
     clouds.m_seconds = 0.5
     assert made(_view(1.0), ("model", 2)) == 3  # the clouds drifted
-    fewer = gameshadow.SCascades((), np.zeros(3), 100.0, gpu=True, used=2)
+    fewer = gameshadow.SCascades((), np.zeros(3), 100.0, is_gpu=True, used=2)
     assert made(_view(1.0), ("model", 2), fewer) == 2
     assert made(_view(1.0), None, fewer) == 2 and made(_view(1.0), None, fewer) == 2  # no scene key: every frame
 

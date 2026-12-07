@@ -277,9 +277,9 @@ class CStandIns:
     def structured(self, stride: int):
         return self._made(("structured", stride), lambda: self._zeros(stride * 64, "structured", stride))
 
-    def raw(self, writable: bool):
-        usage = "raw,uav" if writable else "raw"
-        return self._made(("raw", writable), lambda: self._zeros(4096, usage, 0))
+    def raw(self, is_writable: bool):
+        usage = "raw,uav" if is_writable else "raw"
+        return self._made(("raw", is_writable), lambda: self._zeros(4096, usage, 0))
 
     def _made(self, key, make):
         found = self.m_made.get(key)

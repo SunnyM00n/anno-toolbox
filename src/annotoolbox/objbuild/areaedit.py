@@ -1,5 +1,5 @@
 """Editing the info file's polygons (the build blocker and the other blockers), no Qt: the points of an area, a
-point moved, put in, taken out, a whole footprint drawn, each an undoable ``models.cfgdoc.SEdit`` of the ``.ifo``.
+point moved, put in, taken out, a whole footprint drawn, each an undoable ``models.cfg.cfgdoc.SEdit`` of the ``.ifo``.
 
 ``area_at(document, path)`` is the entry (the area a part is, None for any other part); ``SArea`` holds its points and the
 number style of the file (floats ``xf zf``, or the older games' fixed point ``x z``: 4,096 to the unit).
@@ -13,8 +13,9 @@ import math
 from dataclasses import dataclass
 
 from ..formats import isd2070
-from ..models import cfgdoc, infofile
-from ..models.cfgdoc import SDoc, SEdit, SNode
+from ..models import infofile
+from ..models.cfg import cfgdoc
+from ..models.cfg.cfgdoc import SDoc, SEdit, SNode
 from ..render import picking
 from .shapes import BOXES
 
@@ -32,14 +33,14 @@ class SArea:
 
     path: str
     node: SNode
-    fixed: bool
+    is_fixed: bool
 
     @property
     def positions(self) -> list[SNode]:
         return [child for child in self.node.children if child.name == "Position"]
 
     def points(self) -> list[tuple[float, float]]:
-        return infofile.points(self.node, self.fixed)
+        return infofile.points(self.node, self.is_fixed)
 
 
 def area_at(document: SDoc, path: str, is_older_game: bool = False) -> SArea | None:
@@ -56,8 +57,8 @@ def move_point(area: SArea, index: int, x: float, z: float) -> list[SEdit]:
     edits = []
     for axis, value in (("x", x), ("z", z)):
         leaf = infofile.coordinate(position, axis)
-        if leaf is not None and (leaf.text or "") != infofile.text(value, area.fixed):
-            edits.append(cfgdoc.set_value(leaf, infofile.text(value, area.fixed), f"move point {index + 1}"))
+        if leaf is not None and (leaf.text or "") != infofile.text(value, area.is_fixed):
+            edits.append(cfgdoc.set_value(leaf, infofile.text(value, area.is_fixed), f"move point {index + 1}"))
     return edits
 
 
@@ -66,7 +67,7 @@ def _new_position(area: SArea, like: SNode, x: float, z: float) -> SNode:
     for axis, value in (("x", x), ("z", z)):
         leaf = infofile.coordinate(node, axis)
         if leaf is not None:
-            leaf.text = infofile.text(value, area.fixed)
+            leaf.text = infofile.text(value, area.is_fixed)
     return node
 
 

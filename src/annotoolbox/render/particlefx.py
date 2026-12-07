@@ -1,7 +1,7 @@
 """Particle effects for the 3D view: an effect file as sprites that can be asked for at any time.
 
 ``load_rdp`` reads a baked 117 effect; ``load_efc`` runs each emitter of a 2070 effect through the simulation that
-bakes it for 117 (``models.particlebake``), so both games' effects play from the same kind of record: every
+bakes it for 117 (``models.particles.particlebake2070``), so both games' effects play from the same kind of record: every
 particle is alive for a range of ticks of a looping strip. ``SEffect.at`` gives the particles alive at a time as
 arrays in the effect's own space; the view turns them into quads (``render.particledraw``).
 docs/island-editor-view.md "Particle effects".
@@ -24,8 +24,8 @@ from ..formats.rdp117 import (
     parse_rdp,
     texture_file,
 )
-from ..models import particlebake
-from ..models.particles2070 import parse_efc
+from ..models.particles import particlebake2070
+from ..models.particles.particles2070 import parse_efc
 
 FIXED, CAMERA, UPRIGHT = 0, 1, 2  # an .rdp material's ViewAligned: through the matrix, facing the camera, upright
 
@@ -58,7 +58,7 @@ class SEffect:
     materials: list[SRdpMaterial]
     frame_count: int
     frame_ms: float
-    looped: bool
+    is_looped: bool
     start: np.ndarray
     count: np.ndarray
     first: np.ndarray
@@ -68,9 +68,9 @@ class SEffect:
     rotation: np.ndarray
     color: np.ndarray
     material_textures: list[str] = field(default_factory=list)
-    lighting: bool = False  # an .rdp's header: lit by the sun, shaded from the effect's centre, drawn in order
-    self_occlusion: bool = False
-    sort: bool = False
+    is_lighting: bool = False  # an .rdp's header: lit by the sun, shaded from the effect's centre, drawn in order
+    is_self_occlusion: bool = False
+    should_sort: bool = False
 
     def texture_of(self, material: int) -> str:
         """The texture file the ``material``-th material shows."""
@@ -91,7 +91,7 @@ class SEffect:
         texture: str,
         frame_count: int,
         frame_ms: float,
-        looped: bool,
+        is_looped: bool,
     ) -> SEffect:
         """An effect from particles in real units (what the 2070 simulation gives, or a dequantised file)."""
         particles = [particle for particle in particles if particle.position]
@@ -102,7 +102,7 @@ class SEffect:
         lives = (np.array([particle.start for particle in particles], np.int64), counts,
                  np.array([particle.material for particle in particles], np.int64))  # fmt: skip
         tracks = (flat("position", 3), flat("size", 3), flat("rotation", 3), flat("color", 4))
-        return cls._with_tracks(name, materials, (texture, frame_count, frame_ms, looped), lives, tracks)
+        return cls._with_tracks(name, materials, (texture, frame_count, frame_ms, is_looped), lives, tracks)
 
     @classmethod
     def _with_tracks(cls, name, materials, strip: tuple, lives: tuple, tracks: tuple) -> SEffect:
@@ -185,11 +185,15 @@ def load_rdp(data: bytes, name: str = "") -> SEffect:
     if len(positions) != int(count.sum()):
         raise ValueError(f"{name or 'effect'}: the tick tracks do not match the particles' frame ranges")
     materials = parsed.materials or [SRdpMaterial()]
-    strip = (_file(parsed.texture), parsed.frame_count, parsed.frame_time, parsed.looped)
+    strip = (_file(parsed.texture), parsed.frame_count, parsed.frame_time, parsed.is_looped)
     lives = (np.array(parsed.starts, np.int64), count, np.array(parsed.particle_materials, np.int64))
     effect = SEffect._with_tracks(name, materials, strip, lives, (positions, size, rot, color))
     effect.material_textures = [_file(material.movie_texture) for material in materials]
-    effect.lighting, effect.self_occlusion, effect.sort = parsed.lighting, parsed.self_occlusion, parsed.do_sort
+    effect.is_lighting, effect.is_self_occlusion, effect.should_sort = (
+        parsed.is_lighting,
+        parsed.is_self_occlusion,
+        parsed.should_sort,
+    )
     return effect
 
 
@@ -206,8 +210,8 @@ def load_efc(text: str, name: str, texture: Callable[[str], str]) -> tuple[list[
     for emitter in parse_efc(text):
         label = f"{name} #{emitter.index}"
         try:
-            baked = particlebake.bake(emitter, label)
-        except particlebake.CBakeError as exc:
+            baked = particlebake2070.bake(emitter, label)
+        except particlebake2070.CBakeError as exc:
             left.append(f"{label}: {exc}")
             continue
         out.append(
@@ -218,7 +222,7 @@ def load_efc(text: str, name: str, texture: Callable[[str], str]) -> tuple[list[
                 texture(emitter.texture),
                 baked.frame_count,
                 FRAME_TIME_MS * baked.time_scale,
-                baked.looped,
+                baked.is_looped,
             )  # fmt: skip
         )
     return out, left

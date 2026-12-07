@@ -125,7 +125,7 @@ def test_the_installed_sea_effects_compile():
     if not root or not Path(root).is_dir():
         pytest.skip("ANNO1404_DIR is not set")
     from annotoolbox.infra import fxc
-    from annotoolbox.models import shader2070
+    from annotoolbox.models.shaders import shader2070
     from annotoolbox.sources import gametree
 
     try:

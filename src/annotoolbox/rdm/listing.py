@@ -30,12 +30,12 @@ def _crc(data) -> str:
     return f"{zlib.crc32(raw):08x}"
 
 
-def describe(rdm: SRdmFile, values: bool = False) -> list[str]:
-    """The listing of a file (see the module docstring); ``values`` adds the checksums."""
-    out = [f"byte order: {'big' if rdm.big_endian else 'little'}-endian"]
+def describe(rdm: SRdmFile, should_include_values: bool = False) -> list[str]:
+    """The listing of a file (see the module docstring); ``should_include_values`` adds the checksums."""
+    out = [f"byte order: {'big' if rdm.is_big_endian else 'little'}-endian"]
     out.append(f"export info: source {rdm.source!r}, exporter {rdm.exporter!r}")
     for k, mesh in enumerate(rdm.meshes):
-        out += _mesh(k, mesh, values)
+        out += _mesh(k, mesh, should_include_values)
     for k, material in enumerate(rdm.materials):
         out.append(f"material {k}: name {material.name!r}, texture {material.texture!r}")
     for k, skeleton in enumerate(rdm.skeletons):
@@ -55,7 +55,7 @@ def describe(rdm: SRdmFile, values: bool = False) -> list[str]:
         for i, track in enumerate(animation.tracks):
             span = f", {_num(track.keys[0].time)} .. {_num(track.keys[-1].time)} s" if track.keys else ""
             line = f"  track {i} {track.joint!r}: {len(track.keys)} keys{span}"
-            if values and track.keys:
+            if should_include_values and track.keys:
                 line += f", keys {_crc([(k.rotation, k.position, k.time) for k in track.keys])}"
             out.append(line)
     for k, stream in enumerate(rdm.extra_streams):
@@ -65,7 +65,7 @@ def describe(rdm: SRdmFile, values: bool = False) -> list[str]:
     return out
 
 
-def _mesh(k: int, mesh: SMesh, values: bool) -> list[str]:
+def _mesh(k: int, mesh: SMesh, should_include_values: bool) -> list[str]:
     skeleton = "-" if mesh.skeleton is None else mesh.skeleton
     out = [
         f"mesh {k} {mesh.name!r}: layout {mesh.format}, {mesh.vertex_count} vertices of {mesh.stride} bytes, "
@@ -74,10 +74,10 @@ def _mesh(k: int, mesh: SMesh, values: bool) -> list[str]:
     ]
     for i, element in enumerate(mesh.elements):
         line = f"  element {i} {element.code}: usage {element.usage}, type {element.type}, subtype {element.subtype}, count {element.count}"
-        if values:
+        if should_include_values:
             line += f", values {_crc(mesh.element(i))}"
         out.append(line)
-    if values:
+    if should_include_values:
         out.append(f"  indices {_crc(mesh.indices)}")
     for i, submesh in enumerate(mesh.submeshes):
         out.append(f"  submesh {i}: indices {submesh.first_index} +{submesh.index_count}, material {submesh.material}")

@@ -18,11 +18,12 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from ..infra import buildcache
-from ..models import fileresolve, texbackend
-from ..models.textures import dds_to_png, encoder_id, png_to_bc4, png_to_bc7, vector_data
+from ..models import fileresolve
+from ..models.textures import texbackend
+from ..models.textures.texturelayer import dds_to_png, encoder_id, png_to_bc4, png_to_bc7, vector_data
 from ..sources.balancingtext import tag_text
 from ..sources.overlay import CSourceTree
-from . import riverbed
+from .rivers import riverbed2070
 
 CACHE = "ground"  # buildcache namespace: a ground material's maps, by its source maps, the tools and this module
 
@@ -33,6 +34,7 @@ OUT_DIR = "data/anno2070/terrain"
 # do reach it, and the engine reads the set and the material files by the path it is given
 SET_PATH = f"{OUT_DIR}/a2070_materialset.cfg"
 OBJECT_LAYERS = {94, 95, 96, 98, 99, 104}  # grass/bush placement layers, not textures
+HIGH_PASS_RADIUS_PX = 8  # [I] the height's detail: the blur taken from the luminance, in texels of the game's diffuse
 
 
 @dataclass
@@ -165,7 +167,11 @@ def _render_texture(tree: CSourceTree, texture: SGroundTexture, out: Path, work:
     png_to_bc7(spec_png, destination / f"{name}_spec_0.dds")
 
     lum = diff.convert("L")
-    blur = lum.filter(ImageFilter.GaussianBlur(8))
+    original_px = tree.original_size(texture.diffuse)
+    # the radius in the game's texels, so a replaced diffuse keeps the same band on the ground
+    blur = lum.filter(
+        ImageFilter.GaussianBlur(HIGH_PASS_RADIUS_PX * (diff.width / original_px[0] if original_px else 1))
+    )
     detail = ImageChops.subtract(lum, blur, scale=1.0, offset=128)  # high-pass around 128
     height_image = detail.point(lambda value: max(0, min(40, 8 + (value - 128) // 2)))
     height_png = work / f"{name}_height.png"
@@ -180,7 +186,7 @@ def _render_texture(tree: CSourceTree, texture: SGroundTexture, out: Path, work:
     )
     (destination / f"{name}.cfg").write_text(xml, encoding="utf-8", newline="\n")
     alpha = np.asarray(diff.getchannel("A"), np.float32) / 255
-    curve = riverbed.bed_curve(alpha) if texture.guid == riverbed.RIVER_BED else paint_curve(alpha)
+    curve = riverbed2070.bed_curve(alpha) if texture.guid == riverbed2070.RIVER_BED else paint_curve(alpha)
     return f"{folder}/{name}.cfg", float(alpha.mean()), curve
 
 
@@ -236,9 +242,9 @@ def build_material_set(tree: CSourceTree, anno117_files, out: Path) -> tuple[dic
     ``islandground.CGroundMixin.apply_materials``), and per 2070 texture GUID its paint curve
     (``paint_curve``, for ``CIslandBuilder.paint_curves``)."""
     textures = read_ground_textures(tree)
-    if tree.exists(riverbed.BED_DIFFUSE):  # 2070 draws it under every river (riverbed): a material of the set
-        name, normal = riverbed.BED_NAME, riverbed.BED_NORMAL
-        textures.append(SGroundTexture(riverbed.RIVER_BED, name, riverbed.BED_DIFFUSE, normal, (128, 128, 128)))
+    if tree.exists(riverbed2070.BED_DIFFUSE):  # 2070 draws it under every river (riverbed): a material of the set
+        name, normal = riverbed2070.BED_NAME, riverbed2070.BED_NORMAL
+        textures.append(SGroundTexture(riverbed2070.RIVER_BED, name, riverbed2070.BED_DIFFUSE, normal, (128, 128, 128)))
     if len(textures) > 32:
         raise ValueError(f"{len(textures)} ground textures; material IDs have 5 bits")
     roman = anno117_files.read(ROMAN_SET).decode("utf-8", "ignore")
@@ -298,7 +304,7 @@ def vanilla_materials(files, set_dir: str = VANILLA_SET_DIR) -> list[dict]:
                 diffuse = diffuse_match.group(1).replace("\\", "/") if diffuse_match else None
                 normal_match = re.search(r"<NormalFileName>([^<]*)</(?:NormalFileName)?>", material_text)
                 normal = normal_match.group(1).replace("\\", "/") if normal_match else None
-            except Exception:
+            except (OSError, KeyError, ValueError):  # a material file missing or damaged: listed without its maps
                 diffuse = normal = None
             out[fname.lower()] = {
                 "file": fname,
@@ -312,7 +318,7 @@ def vanilla_materials(files, set_dir: str = VANILLA_SET_DIR) -> list[dict]:
     return sorted(out.values(), key=lambda m: m["name"].lower())
 
 
-def material_colour(files, material: str) -> tuple[int, int, int] | None:
+def material_color(files, material: str) -> tuple[int, int, int] | None:
     """The mean colour of a 117 ground material's diffuse map (for the island's map pictures)."""
     import numpy as np
     from PIL import Image

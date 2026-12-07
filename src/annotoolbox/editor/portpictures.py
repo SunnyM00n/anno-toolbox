@@ -2,7 +2,7 @@
 target region's materials, in the pictures' shapes (a port changes the ground, so the source's colours are wrong).
 
 ``redraw(isl, gd, set_text, colour)`` is the entry (``isl`` the ported island, ``gd`` its final ``_gamedata``,
-``colour(material file)`` a material's mean colour); it returns the pictures as PNG and BC7 files; one the island
+``color(material file)`` a material's mean colour); it returns the pictures as PNG and BC7 files; one the island
 has not is not made. docs/island-regions.md "The pictures after a port".
 """
 
@@ -14,9 +14,10 @@ from collections.abc import Callable
 
 import numpy as np
 
-from ..islands import islandinfo, mappictures, regiontables
+from ..islands import islandinfo, mappictures
 from ..islands.materialorder import set_ranks
-from ..models import bc1encode
+from ..islands.ports import regiontables
+from ..models.textures import bc1encode
 from . import groundedit
 from .regionconvert import material_maps
 
@@ -24,16 +25,16 @@ GREY = (0.5, 0.5, 0.5)  # a material whose colour is not known
 WINDOW = 32  # tiles: the colours are worked out in squares of this side (memory)
 
 
-def material_colours(set_text: str, colour: Callable[[str], tuple | None]) -> dict[int, tuple[float, float, float]]:
-    """Material ID -> colour (0..1) of a material set's entries through ``colour(material file)``."""
+def material_colors(set_text: str, color: Callable[[str], tuple | None]) -> dict[int, tuple[float, float, float]]:
+    """Material ID -> colour (0..1) of a material set's entries through ``color(material file)``."""
     out = {}
     for material in regiontables.set_materials(set_text):
-        rgb = colour(material.file)
+        rgb = color(material.file)
         out[material.id] = tuple(channel / 255.0 for channel in rgb) if rgb else GREY
     return out
 
 
-def colour_image(ids, alphas, order: dict[int, int], colours: dict[int, tuple], size_tiles: int) -> np.ndarray:
+def color_image(ids, alphas, order: dict[int, int], colors: dict[int, tuple], size_tiles: int) -> np.ndarray:
     """The ground's colour per alpha texel ([N, N, 3] floats), each material's colour weighted by how much of it the
     game shows there (``groundedit.layered_weights``), worked out in squares of ``WINDOW`` tiles."""
     per = alphas.shape[0] // size_tiles
@@ -50,40 +51,46 @@ def colour_image(ids, alphas, order: dict[int, int], colours: dict[int, tuple], 
                 start_x * per // block : (start_x + window_size) * per // block,
             ]
             materials, weights = groundedit.layered_weights(i, alpha_block, order)
-            rgb = np.asarray([colours.get(material_id, GREY) for material_id in materials], np.float32)
+            rgb = np.asarray([colors.get(material_id, GREY) for material_id in materials], np.float32)
             out[start_z * per : (start_z + window_size) * per, start_x * per : (start_x + window_size) * per] = (
                 np.tensordot(weights, rgb, axes=(0, 0))
             )
     return out
 
 
-def shapes(names: list[str], read: Callable[[str], bytes], window: tuple, keep: bool) -> dict[str, tuple]:
-    """The pixel size of each picture: the one the island's own picture has (``keep``: the window did not change),
+def shapes(names: list[str], read: Callable[[str], bytes], window: tuple, should_keep: bool) -> dict[str, tuple]:
+    """The pixel size of each picture: the one the island's own picture has (``should_keep``: the window did not change),
     else the island build's (``mappictures.picture_shape``)."""
     from PIL import Image
 
     out = {}
     for name in names:
         try:
-            out[name] = Image.open(io.BytesIO(read(name))).size if keep else mappictures.picture_shape(name, window)
+            out[name] = (
+                Image.open(io.BytesIO(read(name))).size if should_keep else mappictures.picture_shape(name, window)
+            )
         except (KeyError, OSError, ValueError):
             out[name] = mappictures.picture_shape(name, window)
     return out
 
 
 def redraw(
-    island, gamedata: groundedit.SGamedata, set_text: str, colour: Callable[[str], tuple | None], keep: bool = False
+    island,
+    gamedata: groundedit.SGamedata,
+    set_text: str,
+    color: Callable[[str], tuple | None],
+    should_keep: bool = False,
 ) -> dict[str, bytes]:
     """The ported island's pictures (``mappictures.PICTURES`` that ``gd`` has) as PNG files and the BC7 ``_0.dds``
-    beside each; ``keep``: the island's own pictures were drawn for this window, so they keep their sizes."""
+    beside each; ``should_keep``: the island's own pictures were drawn for this window, so they keep their sizes."""
     names = [name for name in mappictures.PICTURES if name in gamedata.names]
     if not names:
         return {}
     window = islandinfo.read(island.a7minfo)["active_rect"] or (0, 0, island.size, island.size)
     ids, alphas = material_maps(island, gamedata)
-    colours = colour_image(ids, alphas, set_ranks(set_text), material_colours(set_text, colour), island.size)
+    colors = color_image(ids, alphas, set_ranks(set_text), material_colors(set_text, color), island.size)
     heights = groundedit.coarse_heights(island)
-    pngs = mappictures.paint(heights, colours, window, island.size, shapes(names, gamedata.read, window, keep))
+    pngs = mappictures.paint(heights, colors, window, island.size, shapes(names, gamedata.read, window, should_keep))
     return {**pngs, **mappictures.to_dds(pngs)}
 
 

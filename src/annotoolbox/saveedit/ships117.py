@@ -8,6 +8,7 @@ from __future__ import annotations
 import struct
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import Any, overload
 
 from ..formats import filedb
 from ..formats.savegame117 import HUMAN_PARTICIPANT  # an object without ``OwnerProfile`` is the human's
@@ -54,7 +55,15 @@ class SShip:
     is_quest_object: bool
 
 
-def number(node: filedb.CSpan | None, document: bytes, struct_format: str, default=None):
+@overload
+def number(node: filedb.CSpan | None, document: bytes, struct_format: str) -> Any | None: ...
+
+
+@overload
+def number[T](node: filedb.CSpan | None, document: bytes, struct_format: str, default: T) -> Any | T: ...
+
+
+def number(node: filedb.CSpan | None, document: bytes, struct_format: str, default: Any = None) -> Any:
     """An attribute's value by its ``struct`` format, ``default`` when it is missing or of another size."""
     if node is None or node.m_is_tag or node.m_size_bytes != struct.calcsize(struct_format):
         return default
@@ -90,8 +99,10 @@ def _cargo(ship: filedb.CSpan, document: bytes) -> tuple[list, int, list, list]:
             stack = value.find("Stack")
             items += [(number(entry.find("GUID"), document, "<I", 0), number(entry.find("ID"), document, "<Q", 0))
                       for entry in (stack.m_children if stack is not None else [])]  # fmt: skip
-        elif kind == UNIT and number(value.find("UnitMetaObjectRef"), document, "<Q", 0):
-            units.append(number(value.find("UnitMetaObjectRef"), document, "<Q"))
+        elif kind == UNIT:
+            unit_ref = number(value.find("UnitMetaObjectRef"), document, "<Q", 0)
+            if unit_ref:
+                units.append(unit_ref)
         used += len(goods) + len(items) + len(units) > before
     sockets = ship.path("ItemContainer/SocketContainer/SocketItems")
     for socket in sockets.m_children if sockets is not None else []:
@@ -141,7 +152,8 @@ def read_ship(ship: filedb.CSpan, document: bytes, session: int) -> SShip:
 
 def session_documents(save: SSaveFile) -> list[tuple[int, bytes]]:
     """(session GUID, its own document) of every session of the save, in file order."""
-    data_root = save.part("data.a7s").tree() if save.part("data.a7s") else None
+    part = save.part("data.a7s")
+    data_root = part.tree() if part else None
     if not isinstance(data_root, filedb.STag):
         raise CShipsError(f"{save.path.name}: data.a7s does not read")
     out = []
@@ -172,7 +184,8 @@ def read(save: SSaveFile, say: Callable[..., None] = lambda _text, **_values: No
 
 def route_names(save: SSaveFile) -> dict[int, str]:
     """Each trade route's ``ID`` and ``Name`` (``SessionTradeRouteManager/RouteMap``)."""
-    data_root = save.part("data.a7s").tree() if save.part("data.a7s") else None
+    part = save.part("data.a7s")
+    data_root = part.tree() if part else None
     found = (
         data_root.path("MetaGameManager/SessionTradeRouteManager/RouteMap")
         if isinstance(data_root, filedb.STag)

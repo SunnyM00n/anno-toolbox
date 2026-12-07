@@ -13,7 +13,7 @@ import math
 import numpy as np
 
 from ..infra.i18n import tr
-from ..models.cfgdoc import SDoc, SEdit
+from ..models.cfg.cfgdoc import SDoc, SEdit
 from .curves import finite
 
 

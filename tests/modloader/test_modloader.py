@@ -258,7 +258,7 @@ def test_patch_targets_profiles_and_the_load_order(tmp_path):
     by_id = {m.m_mod_id: m for m in found}
     assert "-parked2" not in by_id and by_id["zeta"].m_version == "2.0.0" and any("version" in n for n in notes)
     profile = mods.read_profile("## head\nDisplayName X\nEnableNewMods\n# beta\nalpha\nubi-mod\n# old\n")
-    assert profile.on == ["alpha", "ubi-mod"] and profile.off == ["beta", "old"] and profile.enable_new
+    assert profile.on == ["alpha", "ubi-mod"] and profile.off == ["beta", "old"] and profile.should_enable_new
     on = mods.enabled(found, profile, (game / "mods", docs))
     assert {m.m_mod_id for m in on} == {"alpha", "ubi-mod", "zeta", "late", "nocat"}
     order = [m.m_mod_id for m in mods.load_order([by_id[k] for k in ("zeta", "alpha", "beta", "late", "nocat")])]
@@ -304,7 +304,7 @@ def test_a_mod_folder_that_is_a_junction_is_still_in_its_root(tmp_path):
     root.mkdir()
     _winapi.CreateJunction(str(source), str(root / "dev"))
     found, _ = mods.find_mods([root], 8)
-    on = mods.switched_on(found, mods.SProfile("p", enable_new=True), (root,))
+    on = mods.switched_on(found, mods.SProfile("p", should_enable_new=True), (root,))
     assert [m.m_mod_id for m in on] == ["dev"]
 
 

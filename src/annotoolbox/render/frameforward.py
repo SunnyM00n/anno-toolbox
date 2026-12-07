@@ -254,8 +254,8 @@ class CSceneCopies:
             self.m_depth_fbo = self.m_ctx.framebuffer([self.m_depth])
             self.m_size_px = size_px
         self.m_passes = self.m_passes or (CComposite(self.m_ctx, DEPTH_COPY_FS), CComposite(self.m_ctx, LIT_COPY_FS))
-        self.m_passes[0].draw(self.m_depth_fbo, {"gDepth": depth}, {}, depth_test=False)
-        self.m_passes[1].draw(self.m_color_fbo, {"gLit": color}, {}, depth_test=False)
+        self.m_passes[0].draw(self.m_depth_fbo, {"gDepth": depth}, {}, is_depth_test=False)
+        self.m_passes[1].draw(self.m_color_fbo, {"gLit": color}, {}, is_depth_test=False)
         return self.m_color.native, self.m_depth.native
 
     def _drop(self) -> None:
@@ -278,7 +278,7 @@ class SPasses(NamedTuple):
     none."""
 
     effects: tuple | list = ()
-    shadows: bool = True
+    has_shadows: bool = True
     ssao: object = None
     ssr: object = None
 
@@ -291,10 +291,10 @@ class CForwardFrame:
     view's target (it writes the depth, so what the view draws itself meets the models). The view resolves its own
     target after the last pass that draws into it, so a pass of ours cannot draw there directly."""
 
-    def __init__(self, ctx, cascaded: bool = False) -> None:
+    def __init__(self, ctx, is_cascaded: bool = False) -> None:
         self.m_ctx, self.m_size_px, self.m_targets = ctx, None, []
         self.m_fbo = None
-        self.m_cascaded = cascaded  # 1800: the sun's shadow in cascades
+        self.m_cascaded = is_cascaded  # 1800: the sun's shadow in cascades
         self.m_shadow_size: int | None = None  # the cascades' map side by the rendering quality (None: gameshadow's)
         self.m_shadow_cascades = gameshadow.COUNT  # the cascades drawn and read (the rendering quality's)
         # the composite's factor on the models' colour: 4 for 1800's without its post chain (``postforward.STORED``)
@@ -324,7 +324,7 @@ class CForwardFrame:
     def _copy_depth(self) -> dict:
         """The opaque models' depth into the particles' read-only copy; the copy by the name the shaders read."""
         self.m_depth_copy = self.m_depth_copy or CComposite(self.m_ctx, DEPTH_COPY_FS)
-        self.m_depth_copy.draw(self.m_read_fbo, {"gDepth": self.m_depth}, {}, depth_test=False)
+        self.m_depth_copy.draw(self.m_read_fbo, {"gDepth": self.m_depth}, {}, is_depth_test=False)
         return {READ_DEPTH: self.m_read_depth.native}
 
     def _shadow(self, models: list, light: dict, camera: gs.SCamera, is_enabled: bool = True) -> tuple[dict, dict]:
@@ -341,7 +341,7 @@ class CForwardFrame:
             if self.m_shadow is not None and self.m_shadow.m_size_px != size_texels:  # the rendering quality changed
                 self.m_shadow.release()
                 self.m_shadow = None
-            self.m_shadow = self.m_shadow or shadowforward.CShadowMap(self.m_ctx, size_texels, shared=True)
+            self.m_shadow = self.m_shadow or shadowforward.CShadowMap(self.m_ctx, size_texels, is_shared=True)
             for model in casters:  # a copy per cascade read: the ones past them are not drawn
                 model.m_shadow.m_instances = values["cUsedShadowPartitions"]
             self.m_shadow.render(casters, {**light, **values}, lambda model, constants: model.fill_caster(constants))
@@ -349,7 +349,7 @@ class CForwardFrame:
         # water that casts nothing (2205's sea, a sheet) reads lit past the casters: the depth reaches over it too
         sheets = [model.corners() for model in models if model.m_shadow is None and getattr(model, "m_water", False)]
         found = shadowforward.fit(light["cLgtDirection"], boxes, np.concatenate(sheets) if sheets else None)
-        self.m_shadow = self.m_shadow or shadowforward.CShadowMap(self.m_ctx, shared=True)
+        self.m_shadow = self.m_shadow or shadowforward.CShadowMap(self.m_ctx, is_shared=True)
         self.m_shadow.render(casters, {**light, **found.values}, lambda model, constants: model.fill_model(constants))
         return found.values, {"cShadowMap": self.m_shadow.m_native}
 
@@ -382,16 +382,16 @@ class CForwardFrame:
             key=lambda model: -float(np.linalg.norm(model.m_world[:3, 3] - eye)),
         )
         if any(model.m_water for model in blended):  # the water refracts the opaque scene (shader-compile.md 11)
-            self._draw(order, size_px, camera, values, frame_maps, clear=True)
+            self._draw(order, size_px, camera, values, frame_maps, should_clear=True)
             self.m_copies = self.m_copies or CSceneCopies(ctx)
             copies = dict(zip(WATER_COPIES, self.m_copies.take(self.m_color, self.m_depth, size_px), strict=True))
-            self._draw(blended, size_px, camera, values, {**frame_maps, **copies}, clear=False)
+            self._draw(blended, size_px, camera, values, {**frame_maps, **copies}, should_clear=False)
         else:
-            self._draw(order + blended, size_px, camera, values, frame_maps, clear=True)
+            self._draw(order + blended, size_px, camera, values, frame_maps, should_clear=True)
         if effects:
             read = self._copy_depth()
             far_first = sorted(effects, key=lambda model: -float(np.linalg.norm(model.m_world[:3, 3] - eye)))
-            self._draw(far_first, size_px, camera, values, {**frame_maps, **read}, clear=False)
+            self._draw(far_first, size_px, camera, values, {**frame_maps, **read}, should_clear=False)
         if tracing:  # the frame's last pass: what the next frame's trace reads
             ssr.copy(self.m_color.native, self.m_depth.native, camera)
         self.m_composite.draw(target, {"gColor": self.m_color, "gDepth": self.m_depth},
@@ -419,7 +419,7 @@ class CForwardFrame:
         for model in drawn:
             model.m_prepass.m_shared = self.m_shared_prepass
         draw_models(self.m_ctx, fbo, drawn, lambda model, render_pass, signature, batch: model.prepare(render_pass, signature, batch, camera, values, maps,
-                    model.m_prepass), lambda model, command_buffer: model.m_prepass.draw(command_buffer, size_px), clear=True)  # fmt: skip
+                    model.m_prepass), lambda model, command_buffer: model.m_prepass.draw(command_buffer, size_px), should_clear=True)  # fmt: skip
         return ssao.run(self.m_ctx, depth.native, normals.native, camera)
 
     def drop_prepass(self) -> None:
@@ -428,8 +428,8 @@ class CForwardFrame:
             texture.release()
         self.m_prez, self.m_prez_size = None, None
 
-    def _draw(self, order: list, size_px, camera: gs.SCamera, values: dict, maps: dict, *, clear: bool) -> None:
-        """One pass of ``order`` into the offscreen target (``clear`` False: over what the last pass left)."""
+    def _draw(self, order: list, size_px, camera: gs.SCamera, values: dict, maps: dict, *, should_clear: bool) -> None:
+        """One pass of ``order`` into the offscreen target (``should_clear`` False: over what the last pass left)."""
         for model in order:  # the models' draws share the frame's buffers, the particles keep theirs
             if isinstance(model, CForwardModel):
                 model.m_draw_call.m_shared = self.m_shared
@@ -441,7 +441,7 @@ class CForwardFrame:
                 render_pass, signature, batch, camera, values, maps
             ),
             lambda model, command_buffer: model.draw(command_buffer, size_px),
-            clear=clear,
+            should_clear=should_clear,
         )
 
     def release_targets(self) -> None:

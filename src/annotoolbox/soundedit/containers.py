@@ -37,7 +37,7 @@ class SLayout:
 
 def child_span(hirc_object: SHircObject, node: bnkgraph.SNode, version: int) -> tuple[int, int]:
     """Where a container's child list starts and where it ends in the payload (``CLayoutError``: not found exactly)."""
-    if not node.exact:
+    if not node.is_exact:
         raise CLayoutError(tr("sound.child_list_not_found_exactly", type_name=hirc_object.type_name, id=hirc_object.id))
     at = bnkgraph.child_block(hirc_object, bnkgraph.family(version), set(node.children))
     if at is None:

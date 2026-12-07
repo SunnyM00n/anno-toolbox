@@ -43,11 +43,11 @@ class CFeuError(ValueError):
 
 @dataclass
 class STag:
-    """One tag as stored: ``long`` keeps the length form (a short tag may be written long)."""
+    """One tag as stored: ``is_long`` keeps the length form (a short tag may be written long)."""
 
     code: int
     body: bytes
-    long: bool = False
+    is_long: bool = False
     children: list[STag] | None = None  # a sprite's own tags; its body then starts with id and frame count
 
     @property

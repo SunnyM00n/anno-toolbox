@@ -35,7 +35,7 @@ def element_data(element: ET.Element):
 def data_changes(before, after) -> list[SChange]:
     """The leaves that differ between two data trees; text as it is, a block as its JSON (whole), in path order."""
     found: list[tuple] = []
-    diff_data(before, after, "", found, full=True)  # whole: two long values must differ in what is compared
+    diff_data(before, after, "", found, is_full=True)  # whole: two long values must differ in what is compared
     return [SChange(path, _text(old_text), _text(new_text)) for path, old_text, new_text in found]
 
 

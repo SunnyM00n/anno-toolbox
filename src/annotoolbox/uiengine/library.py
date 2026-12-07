@@ -41,7 +41,7 @@ class SPropertyDoc:
     ptype: int
     description: str = ""
     default: object = None
-    public: bool = True
+    is_public: bool = True
 
 
 @dataclass
@@ -97,9 +97,8 @@ class CLibrary:
             if not path.endswith(".json"):
                 continue
             root = PWL if path.startswith(PWL) else STUDIO
-            kind = (
-                path[len(root) :].removeprefix("data/").split("/", 1)[0]
-            )  # the History Editions' library: ``pwl/data/``
+            # the History Editions' library: ``pwl/data/``
+            kind = path[len(root) :].removeprefix("data/").split("/", 1)[0]
             if root == STUDIO and kind not in KINDS:
                 continue  # the studio folder holds the files themselves too: widgets, scenes, images
             try:

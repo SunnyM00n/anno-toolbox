@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 from tests.editor.editorfakes import FakeOpened
+from tests.fakes import FakeFiles
 
 from annotoolbox.editor import editorapp, islandeditor
 from annotoolbox.othergames import installs

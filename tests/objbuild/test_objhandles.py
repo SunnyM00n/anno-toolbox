@@ -15,7 +15,7 @@ from tests.objbuild.objbuildfakes import HOUSE_CFG as HOUSE
 from tests.objbuild.objbuildfakes import SHARED_HOUSE_CFG as SHARED
 from tests.objbuild.objbuildfakes import objbuild_game as game  # noqa: F401
 
-from annotoolbox.models import cfgdoc
+from annotoolbox.models.cfg import cfgdoc
 
 
 def _mouse(view, kind, pos, button=None, mods=None):

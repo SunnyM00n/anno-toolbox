@@ -137,7 +137,7 @@ class CFxoFile:
         effect: ``local`` its material switches; ``shaders`` (an entry of another file to copy, source hash,
         bytecode) in order; ``blocks`` name -> a state block entry; ``techniques`` name -> (a technique entry, its
         shaders' source hashes in the order ``refs`` gives them). The parts come from files the caller has held
-        against the new variant (``models.shaderprebuild``)."""
+        against the new variant (``models.shaders.shaderprebuild``)."""
         self.effect.find("LocalDefines").children = [_define(name, value) for name, value in local]
         made = []
         for entry, source, bytecode in shaders:

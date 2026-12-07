@@ -136,15 +136,15 @@ class SMapTemplate:
         held.update(size=self.size, playable=self.playable, initial=self.initial, count=len(self.elements))
         return filedb.write(self.doc, *self.ids, version=self.version)
 
-    def model_of(self, kind: int, sized: bool = False) -> filedb.STag | None:
+    def model_of(self, kind: int, is_sized: bool = False) -> filedb.STag | None:
         """The first element of ``kind`` of this template (else of those read), as the model of a new one: its game's
-        own fields; ``sized``: a slot that holds a ``Size`` first, so a written size keeps the vanilla field order."""
+        own fields; ``is_sized``: a slot that holds a ``Size`` first, so a written size keeps the vanilla field order."""
         tags = [
             element.tag
             for element in (*self.elements, *self.originals)
             if element.kind == kind and element.tag is not None
         ]
-        if sized:
+        if is_sized:
             tags.sort(key=lambda tag: tag.path("Element/Size") is None)
         return tags[0] if tags else None
 
@@ -238,9 +238,9 @@ def read(data: bytes) -> SMapTemplate:
     return map_template
 
 
-def put(tag: filedb.STag, path: str, data: bytes, changed: bool = True) -> None:
-    """The attribute at ``path`` set to ``data`` when ``changed``, made with the tags above it where missing."""
-    if not changed:
+def put(tag: filedb.STag, path: str, data: bytes, is_changed: bool = True) -> None:
+    """The attribute at ``path`` set to ``data`` when ``is_changed``, made with the tags above it where missing."""
+    if not is_changed:
         return
     *tags, name = path.split("/")
     for part in tags:
@@ -304,7 +304,7 @@ def _sync_slot(el: filedb.STag, element: SElement, differs) -> None:
             put(el, "Config/Type/id", struct.pack("<H", element.type))
 
 
-def _sync_fixed(el: filedb.STag, element: SElement, differs, made: bool) -> None:
+def _sync_fixed(el: filedb.STag, element: SElement, differs, is_made: bool) -> None:
     put(el, "MapFilePath", element.MapFilePath.encode("utf-16-le"), differs("MapFilePath"))
     put(el, "Rotation90", bytes([element.Rotation90 % 4]), differs("Rotation90"))
     put(el, "IslandLabel", element.IslandLabel.encode("latin-1", "replace"), differs("IslandLabel"))
@@ -317,7 +317,7 @@ def _sync_fixed(el: filedb.STag, element: SElement, differs, made: bool) -> None
         differs("RandomizeFertilities"),
     )
     put(el, "RandomIslandConfig/value/Type/id", struct.pack("<H", element.type), differs("type"))
-    if made:
+    if is_made:
         put(el, "RandomIslandConfig/value/Difficulty/id", struct.pack("<H", 0))
     name = next((mine_name for mine_name in MINE_VALUE if el.find(mine_name) is not None), "")
     if name and differs("MineSlotActivation"):

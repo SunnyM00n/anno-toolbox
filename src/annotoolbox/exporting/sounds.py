@@ -251,7 +251,7 @@ def _events(bank: _CBank, made: SMade) -> list[str]:
         sounds = _walked(walk)
         if not sounds:
             continue
-        inexact += not walk.exact
+        inexact += not walk.is_exact
         stem = _safe(bank.info.events.get(event, str(event)))
         if folders.setdefault(stem.lower(), event) != event:  # two events of one name
             stem = f"{stem}_{event}"
@@ -272,7 +272,7 @@ def _listing_json(bank: _CBank) -> bytes:
     for event in listing.events[:EVENT_LIMIT]:
         walk = banks.walk_event(listing, event)
         ids = [sound.media for sound in _walked(walk)]
-        events.append({"id": event, "name": bank_data.events.get(event, ""), "media": ids, "exact": walk.exact})
+        events.append({"id": event, "name": bank_data.events.get(event, ""), "media": ids, "exact": walk.is_exact})
     doc = {
         "version": listing.version,
         "bank_id": listing.bank_id,

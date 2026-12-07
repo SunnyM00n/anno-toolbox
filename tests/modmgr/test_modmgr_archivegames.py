@@ -58,7 +58,7 @@ def test_loose_actions_stay_off_until_the_owner_confirms_the_game(tmp_path):
 
 
 def test_the_switch_changes_only_the_value_and_keeps_the_games_file_once(tmp_path):
-    g = loose(tmp_path, force=True)
+    g = loose(tmp_path, should_force=True)
     g.set_switch(True)
     assert g.switch_state() is True
     assert (tmp_path / "engine.ini").read_text(encoding="utf-8") == INI.replace("false", "true")
@@ -72,7 +72,7 @@ def test_the_switch_changes_only_the_value_and_keeps_the_games_file_once(tmp_pat
 
 
 def test_a_loose_mod_goes_in_keeps_what_it_replaced_and_comes_out(tmp_path):
-    g = loose(tmp_path, force=True)
+    g = loose(tmp_path, should_force=True)
     mod = make_mod(tmp_path)
     got = g.install_mod(mod)
     tuning = g.m_install / "data" / "config" / "tuning.xml"
@@ -86,7 +86,7 @@ def test_a_loose_mod_goes_in_keeps_what_it_replaced_and_comes_out(tmp_path):
 
 
 def test_a_file_changed_since_the_install_stays_and_is_named(tmp_path):
-    g = loose(tmp_path, force=True)
+    g = loose(tmp_path, should_force=True)
     g.install_mod(make_mod(tmp_path))
     (g.m_install / "data/new/deep/x.txt").write_text("hand edited", encoding="utf-8")
     assert g.remove_mod("pack") == ["data/new/deep/x.txt"]
@@ -94,7 +94,7 @@ def test_a_file_changed_since_the_install_stays_and_is_named(tmp_path):
 
 
 def test_two_mods_never_share_a_path_and_paths_stay_inside_the_game(tmp_path):
-    g = loose(tmp_path, force=True)
+    g = loose(tmp_path, should_force=True)
     g.install_mod(make_mod(tmp_path))
     with pytest.raises(ag.CLooseError, match="belongs to the loose mod pack"):
         g.install_mod(make_mod(tmp_path, "other"))
@@ -126,7 +126,7 @@ def test_names_windows_reads_differently_are_refused():
 
 
 def test_a_link_inside_the_install_cannot_lead_a_file_out_of_it(tmp_path):
-    g = loose(tmp_path, force=True)
+    g = loose(tmp_path, should_force=True)
     outside = tmp_path / "outside"
     outside.mkdir()
     link_dir(g.m_install / "data" / "out", outside)
@@ -139,7 +139,7 @@ def test_a_link_inside_the_install_cannot_lead_a_file_out_of_it(tmp_path):
 
 
 def test_an_install_that_fails_half_way_puts_everything_back(tmp_path):
-    g = loose(tmp_path, force=True)
+    g = loose(tmp_path, should_force=True)
     (g.m_install / "data" / "new" / "deep" / "x.txt").mkdir(parents=True)  # a folder where the mod has a file
     with pytest.raises(ag.CLooseError, match="folder in the game"):
         g.install_mod(make_mod(tmp_path))
@@ -150,7 +150,7 @@ def test_an_install_that_fails_half_way_puts_everything_back(tmp_path):
 
 
 def test_the_games_file_comes_back_even_when_the_mods_file_was_deleted(tmp_path):
-    g = loose(tmp_path, force=True)
+    g = loose(tmp_path, should_force=True)
     g.install_mod(make_mod(tmp_path))
     tuning = g.m_install / "data" / "config" / "tuning.xml"
     tuning.unlink()
@@ -158,7 +158,7 @@ def test_the_games_file_comes_back_even_when_the_mods_file_was_deleted(tmp_path)
 
 
 def test_a_changed_file_keeps_its_original_and_a_lost_original_keeps_the_file(tmp_path):
-    g = loose(tmp_path, force=True)
+    g = loose(tmp_path, should_force=True)
     g.install_mod(make_mod(tmp_path))
     tuning = g.m_install / "data" / "config" / "tuning.xml"
     tuning.write_text("hand edited", encoding="utf-8")
@@ -175,7 +175,7 @@ def test_the_switch_keeps_the_encoding_and_puts_the_file_back_when_it_does_not_t
     ini = tmp_path / "engine.ini"
     raw = b"; caf\xe9\r\nPreferLocalFiles = 0\r\n"  # not UTF-8
     ini.write_bytes(raw)
-    g = loose(tmp_path, force=True)
+    g = loose(tmp_path, should_force=True)
     g.set_switch(True)
     assert ini.read_bytes() == raw.replace(b"= 0", b"= 1") and not list(tmp_path.glob("*.part"))
     ini.write_bytes(ini.read_bytes() + b"; added by hand\r\n")
@@ -260,14 +260,14 @@ def test_the_installs_page_lists_the_games_and_gates_the_loose_actions(tmp_path,
 
 @pytest.mark.parametrize("text", ["[1]", '"x"', '{"name": "m", "installed": "", "files": 5, "replaced": {}}', "{"])
 def test_a_manifest_that_is_not_one_is_left_out_of_the_list(tmp_path, text):
-    g = loose(tmp_path, force=True)
+    g = loose(tmp_path, should_force=True)
     g.install_mod(make_mod(tmp_path))
     (g.m_root / "mods" / "broken.json").write_text(text, encoding="utf-8")
     assert [m.name for m in g.mods()] == ["pack"]
 
 
 def test_a_path_in_other_letter_case_is_the_same_file_of_the_game(tmp_path):
-    g = loose(tmp_path, force=True)
+    g = loose(tmp_path, should_force=True)
     g.install_mod(make_mod(tmp_path))
     other = tmp_path / "other"
     (other / "Data" / "New" / "deep").mkdir(parents=True)

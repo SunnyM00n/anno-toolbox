@@ -17,7 +17,7 @@ def test_a_decal_shape_is_a_flat_grid_of_half_unit_cells_over_its_coordinate_rec
     assert len(mesh.m_indices) == 8 * 4 * 6
 
 
-def test_a_decals_rows_hold_its_colour_half_sizes_and_place_as_the_vertex_shader_unpacks_them():
+def test_a_decals_rows_hold_its_color_half_sizes_and_place_as_the_vertex_shader_unpacks_them():
     world = np.identity(4)
     world[:3, 3] = (10.0, 2.0, 30.0)
     rows = np.frombuffer(gamedecals.decal_rows(world[None], (2.0, 1.5)), np.uint32).reshape(-1, gamedecals.ROWS, 4)

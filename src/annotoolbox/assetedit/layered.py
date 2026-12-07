@@ -155,16 +155,16 @@ def build_layer(
     game: CGame,
     say: Callable[[str], None] = lambda _t: None,
     search: list[Path] | None = None,
-    fresh: bool = False,
+    is_fresh: bool = False,
 ) -> SBuilt:
     """The mod laid over ``game``: read from the cache of the asset index when the carried files and the game are
-    the ones it was made from, else applied now (``fresh``: always, for the report) and cached. ``search``: the mods
+    the ones it was made from, else applied now (``is_fresh``: always, for the report) and cached. ``search``: the mods
     folders that hold the mods the mod requires."""
     search = search or []
     key = _digest(project, game, search)
     folder = game.m_files.m_cache / LAYERS / key
     target = game.m_layout.patch_target
-    if not fresh and (found := _cached(folder, target)) is not None:
+    if not is_fresh and (found := _cached(folder, target)) is not None:
         return found
     say(tr("assets.layered_applying"))
     imported, mod = handover.read_carried(project, game, say, search)
@@ -243,7 +243,7 @@ def plan(
     data = (root / patch).read_bytes()
     if not (CLOSING.search(data) or EMPTY_ROOT.search(data)):
         raise CLayerRefused(tr("assets.layered_no_closing_tag", file=patch))
-    built = build_layer(project, game, say, search, fresh=True)
+    built = build_layer(project, game, say, search, is_fresh=True)
     if built.conditions:
         raise CLayerRefused(tr("assets.layered_conditions", list=handover.names(built.conditions)))
     _taken, kept = handover.patch_files(project, game.m_layout, files)
@@ -279,13 +279,13 @@ def take(project: projects.CProject, made: SPlan) -> dict:
     return record
 
 
-def undo(project: projects.CProject, discard: bool = False) -> bool:
+def undo(project: projects.CProject, should_discard: bool = False) -> bool:
     """Stop layering: the record goes, the build carries the mod's patch file as it is. Edits the layer holds are against
-    the mod's result, so they are dropped with ``discard`` and named (``CLayerRefused``) without it."""
+    the mod's result, so they are dropped with ``should_discard`` and named (``CLayerRefused``) without it."""
     if state(project) is None:
         raise CLayerRefused(tr("assets.layered_none"))
     if has_edits(project):
-        if not discard:
+        if not should_discard:
             raise CLayerRefused(tr("assets.layered_edited"))
         change_set_path(project).unlink(missing_ok=True)
     (project.folder / appfolders.LAYERED_RECORD).unlink(missing_ok=True)

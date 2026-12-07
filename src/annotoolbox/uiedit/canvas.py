@@ -2,7 +2,8 @@
 text; an outline) and its backend on Qt's painter. A GPU backend (QRhi) can take the painter's place behind the
 same calls.
 
-``draw(frame, canvas, pictures, seconds)`` draws a placed frame (``layout.Frame``) at a time, which the moving effects
+``draw(frame, canvas, pictures, drawing, seconds)`` draws a placed frame (``uicore.drawlist.SFrame``), with the
+engine's ``SDrawing``, at a time, which the moving effects
 (a scroll, a blink) read and the 3D scene the world effects draw from; ``CPainterCanvas`` is the backend.
 docs/rendering/ui-117.md is how the game draws (blend modes, masks); docs/ui-editor.md "The preview" says what differs.
 """
@@ -11,22 +12,38 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable
+from typing import cast
 
 import numpy as np
 from PySide6.QtCore import QPointF, QRectF, Qt
-from PySide6.QtGui import QBrush, QColor, QFontMetricsF, QImage, QPainter, QPainterPath, QPen, QPolygonF, QTransform
+from PySide6.QtGui import (
+    QBrush,
+    QColor,
+    QFont,
+    QFontMetricsF,
+    QImage,
+    QPainter,
+    QPainterPath,
+    QPen,
+    QPolygonF,
+    QTransform,
+)
 
-from ..uiengine import effects, labels, placeholders
-from ..uiengine.interfaces import ICanvas
-from ..uiengine.labels import STextStyle
-from ..uiengine.layout import Matrix, SClip, SDrawItem, SFrame, apply, bounds
-from ..uiengine.pictures import CPictures, SPicture, missing_tint
-from . import fonts, worldfx, worldscene
+from ..uicore import textruns, uvmap
+from ..uicore.drawlist import EBlend, SClip, SDrawItem, SFrame
+from ..uicore.interfaces import ICanvas, IEffects, IPictureSource, SDrawing
+from ..uicore.linebreak import SSized
+from ..uicore.maskcut import drawn_size, masked
+from ..uicore.matrices import Matrix, apply, bounds
+from ..uicore.picturedecode import SPicture, missing_tint
+from ..uicore.textstyle import STextStyle
+from . import worldscene
 from .worldscene import CScene
 
-BLENDS = {2: QPainter.CompositionMode.CompositionMode_Plus, 3: QPainter.CompositionMode.CompositionMode_Multiply}
-NO_BLEND = 4  # BlendingMode "none": nothing written (ui-117.md section 3), as the GPU's batches leave it out
+BLENDS = {EBlend.ADD: QPainter.CompositionMode.CompositionMode_Plus,
+          EBlend.MULTIPLY: QPainter.CompositionMode.CompositionMode_Multiply}  # fmt: skip
 STAND_IN = (170, 160, 140)  # a placeholder picture: a light neutral tile
+REGION_SIDE = 2048  # the most pixels per side of a picture read through a turned or clamped part
 
 
 def qtransform(matrix: Matrix) -> QTransform:
@@ -39,7 +56,8 @@ class CPainterCanvas:
 
     LAYER_FORMAT = QImage.Format.Format_ARGB32_Premultiplied  # what a layer under soft masks is drawn into
 
-    def __init__(self, painter: QPainter) -> None:
+    def __init__(self, painter: QPainter, drawing: SDrawing) -> None:
+        self.m_drawing = drawing
         self.m_p = painter
         self.m_base = painter.transform()
         self._m_images: dict[str, QImage] = {}
@@ -77,11 +95,11 @@ class CPainterCanvas:
 
     def _child(self, painter: QPainter) -> CPainterCanvas:
         """A canvas of the same kind over another painter (a layer under soft masks)."""
-        return CPainterCanvas(painter)
+        return CPainterCanvas(painter, self.m_drawing)
 
     def effected(self, picture: SPicture | None, fx: dict, seconds: float = 0.0) -> SPicture | None:
         """A picture with an item's effects as this backend draws it (``with_effects``)."""
-        return with_effects(picture, fx, seconds)
+        return with_effects(picture, fx, self.m_drawing.effects, seconds)
 
     def _begin(self, item: SDrawItem) -> None:
         self.m_p.save()
@@ -101,31 +119,49 @@ class CPainterCanvas:
 
     def quad(self, item: SDrawItem, picture: SPicture | None) -> None:
         width, height = item.size
-        if width <= 0 or height <= 0 or item.blend == NO_BLEND:
+        if width <= 0 or height <= 0 or item.blend == EBlend.NONE:
             return
         self._begin(item)
-        a, b, c, d, tx, ty = item.matrix
-        scale_x, scale_y = math.hypot(a, b) or 1e-9, math.hypot(c, d) or 1e-9
-        if item.nine is not None and picture is not None:  # the border keeps its size, the middle stretches
-            self.m_p.setTransform(
-                qtransform((a / scale_x, b / scale_x, c / scale_y, d / scale_y, tx, ty)) * self.m_base
-            )
-            self._nine(self._tint(picture, item.color), item.nine, (width * scale_x, height * scale_y), (width, height))
+        self.m_p.setTransform(qtransform(item.matrix) * self.m_base)
+        if picture is None:
+            self.m_p.fillRect(QRectF(0, 0, width, height), self._color(missing_tint(item.color)))
         else:
-            self.m_p.setTransform(qtransform(item.matrix) * self.m_base)
-            if picture is None:
-                self.m_p.fillRect(QRectF(0, 0, width, height), self._color(missing_tint(item.color)))
-            else:
-                self._tiled(self._tint(picture, item.color), item.uv_offset_scale, (width, height))
+            if item.nine is not None:  # parts share their edges: smoothed ones would let light through the seams
+                self.m_p.setRenderHint(QPainter.RenderHint.Antialiasing, False)
+            for rect, uv in uvmap.parts(item.size, item.matrix, item.nine, item.uv):
+                self._part(picture, item.color, rect, uv, item.uv.address)
         self.m_p.restore()
 
+    def _part(self, picture: SPicture, rgb: tuple[int, int, int], rect: tuple, uv: Matrix, address: int) -> None:
+        """One quad of a picture over ``rect`` (x0, y0, x1, y1 in the widget's units), the part ``uv`` takes. Qt draws
+        upright parts inside the picture or repeating; a turned part, and one past the edge of a picture that clamps or
+        clears, is read pixel by pixel first (``uvmap.region``)."""
+        self.m_p.save()
+        self.m_p.translate(rect[0], rect[1])
+        size = (rect[2] - rect[0], rect[3] - rect[1])
+        if uvmap.is_turned(uv) or (address != uvmap.REPEAT and uvmap.is_outside(uv)):
+            made = self._region(picture, size, uv, address)
+            self.m_p.drawImage(QRectF(0, 0, *size), self._tint(made, rgb))
+        else:
+            self._tiled(self._tint(picture, rgb), (uv[4], uv[5], uv[0], uv[3]), size)
+        self.m_p.restore()
+
+    def _region(self, picture: SPicture, size: tuple[float, float], uv: Matrix, address: int) -> SPicture:
+        """The picture a box of ``size`` shows through ``uv``, at the device pixels the box covers."""
+        shown = self.m_p.transform()
+        scales = (math.hypot(shown.m11(), shown.m12()), math.hypot(shown.m21(), shown.m22()))
+        along, down = (max(1, min(REGION_SIDE, math.ceil(side * k))) for side, k in zip(size, scales, strict=True))
+        pixels = (along, down)
+        key = f"{picture.key}|part {pixels} {uv} {address}"
+        return SPicture(key, uvmap.region(picture.rgba, uv, pixels, address))
+
     def _tiled(self, image: QImage, uv: tuple[float, float, float, float], size: tuple[float, float]) -> None:
-        """A picture's part ``uv`` (offset, scale) over a box of ``size``; past the picture's edge it repeats, as a
-        pattern with a ``UVScale`` above 1 tiles [I: the game's address mode was not read]."""
+        """An upright part ``uv`` (offset, scale) of a picture over a box of ``size``: inside the picture, or past its
+        edge where it repeats."""
         uv_x, uv_y, uv_width, uv_height = uv
-        if not uv_width:  # a zero scale samples one column (or row) of texels across the box, as a shader does
+        if abs(uv_width) < 1e-6:  # a zero scale samples one column (or row) of texels across the box, as a shader does
             uv_x, uv_width = math.floor(uv_x * image.width()) / image.width() % 1.0, 1.0 / image.width()
-        if not uv_height:
+        if abs(uv_height) < 1e-6:
             uv_y, uv_height = math.floor(uv_y * image.height()) / image.height() % 1.0, 1.0 / image.height()
         if uv_width < 0:  # a negative scale mirrors the picture
             self.m_p.setTransform(QTransform(-1, 0, 0, 1, size[0], 0) * self.m_p.transform())
@@ -133,7 +169,11 @@ class CPainterCanvas:
         if uv_height < 0:
             self.m_p.setTransform(QTransform(1, 0, 0, -1, 0, size[1]) * self.m_p.transform())
             uv_y, uv_height = uv_y + uv_height, -uv_height
-        if uv_x >= 0 and uv_y >= 0 and uv_x + uv_width <= 1 and uv_y + uv_height <= 1:
+        if (
+            uv_x >= -uvmap.EPSILON
+            and uv_y >= -uvmap.EPSILON
+            and max(uv_x + uv_width, uv_y + uv_height) <= 1 + uvmap.EPSILON
+        ):
             source_rect = QRectF(uv_x * image.width(), uv_y * image.height(),
                                  uv_width * image.width(), uv_height * image.height())  # fmt: skip
             self.m_p.drawImage(QRectF(0, 0, *size), image, source_rect)
@@ -144,57 +184,24 @@ class CPainterCanvas:
                                       -uv_x * to_box_x, -uv_y * to_box_y))  # fmt: skip
         self.m_p.fillRect(QRectF(0, 0, *size), brush)
 
-    def _nine(self, image: QImage, nine, shown: tuple[float, float], natural: tuple[float, float]) -> None:
-        image_width, image_height = image.width(), image.height()
-        (width, height), (natural_width, natural_height) = shown, natural
-        left, top, right, bottom = (
-            nine[0] * image_width,
-            nine[1] * image_height,
-            nine[2] * image_width,
-            nine[3] * image_height,
-        )
-        border_left, border_right = (
-            left * natural_width / image_width,
-            right * natural_width / image_width,
-        )  # the border in reference units, as the asset's size has it
-        border_top, border_bottom = top * natural_height / image_height, bottom * natural_height / image_height
-        border_left, border_right = min(border_left, width / 2), min(border_right, width / 2)
-        border_top, border_bottom = min(border_top, height / 2), min(border_bottom, height / 2)
-        xs_src, ys_src = (0, left, image_width - right, image_width), (0, top, image_height - bottom, image_height)
-        xs_dst, ys_dst = (0, border_left, width - border_right, width), (0, border_top, height - border_bottom, height)
-        for i in range(3):
-            for j in range(3):
-                source_rect = QRectF(xs_src[i], ys_src[j], xs_src[i + 1] - xs_src[i], ys_src[j + 1] - ys_src[j])
-                target_rect = QRectF(xs_dst[i], ys_dst[j], xs_dst[i + 1] - xs_dst[i], ys_dst[j + 1] - ys_dst[j])
-                if (
-                    source_rect.width() > 0
-                    and source_rect.height() > 0
-                    and target_rect.width() > 0
-                    and target_rect.height() > 0
-                ):
-                    self.m_p.drawImage(target_rect, image, source_rect)
-
     def text(self, item: SDrawItem) -> None:
         style = item.style or STextStyle()
         if not item.text:
             return
         self._begin(item)
         self.m_p.setTransform(qtransform(item.matrix) * self.m_base)
-        font = fonts.qfont(style)
+        layout = self.m_drawing.text
+        font = layout.font(style)
         width, height = (
             plane_side or item_side for plane_side, item_side in zip(style.plane, item.size, strict=True)
         )  # the text aligns in the plane
-        laid = fonts.lay_out(item.text, style, width if style.wrap or style.cut else 0.0, height if style.vcut else 0.0)
+        laid = layout.lay_out(
+            item.text, style, width if style.is_wrapping or style.cut else 0.0, height if style.vcut else 0.0
+        )
         metrics = QFontMetricsF(font)
-        top = labels.text_top(style.valign, height, laid.height_px, metrics.ascent(), laid.first)
-        paths = []
-        for i, line in enumerate(laid.lines):
-            free = width - metrics.horizontalAdvance(line)  # below 0 a wider text reaches past the plane (game)
-            x = {1: free / 2, 2: free}.get(style.align, 0.0)
-            path = QPainterPath()
-            path.addText(QPointF(x, top + i * laid.line_height + metrics.ascent()), font, line)
-            paths.append(path)
-        if style.clip and width > 0:
+        top = layout.top(style, height, laid, metrics.ascent())
+        paths, colors = _text_paths(style, laid, width, top, font, metrics)
+        if style.is_clipping and width > 0:
             self.m_p.setClipRect(QRectF(0, -height, width, laid.height_px + 2 * height), Qt.ClipOperation.IntersectClip)
         if style.shadow is not None:
             rgb, alpha, distance, angle_deg = style.shadow
@@ -214,8 +221,8 @@ class CPainterCanvas:
             for path in paths:
                 self.m_p.strokePath(path, pen)
             self.m_p.restore()
-        for path in paths:
-            self.m_p.fillPath(path, self._color(style.color))
+        for path, color in zip(paths, colors, strict=True):
+            self.m_p.fillPath(path, self._color(color or style.color))
         self.m_p.restore()
 
     def layered(
@@ -235,7 +242,10 @@ class CPainterCanvas:
             int(math.ceil(rect.width())) + 1,
             int(math.ceil(rect.height())) + 1,
         )
-        layer = QImage(width, height, self.LAYER_FORMAT)
+        ratio = device.devicePixelRatio()  # the layer holds device pixels: a high-DPI screen has more than one a point
+        size_px = (math.ceil(width * ratio), math.ceil(height * ratio))
+        layer = QImage(*size_px, self.LAYER_FORMAT)
+        layer.setDevicePixelRatio(ratio)
         layer.fill(0)
         layer_painter = QPainter(layer)
         layer_painter.setRenderHints(self.m_p.renderHints())
@@ -243,29 +253,34 @@ class CPainterCanvas:
         layer_painter.setTransform(shift)
         draw(self._child(layer_painter))
         layer_painter.end()
-        cover = np.ones((height, width), np.float32)
+        cover = np.ones((size_px[1], size_px[0]), np.float32)
         for clip, picture in masks:
-            cover *= _layer_mask(clip, picture, shift, (width, height))
+            cover *= _layer_mask(
+                clip, picture, shift * QTransform.fromScale(ratio, ratio), size_px, self.m_drawing.effects.soft_step
+            )
         pixels = pixel_array(layer)
         out = np.ascontiguousarray((pixels.astype(np.float32) * cover[..., None]).astype(pixels.dtype))
-        result = QImage(out.tobytes(), width, height, out.strides[0], self.LAYER_FORMAT).copy()
+        result = QImage(out.tobytes(), *size_px, out.strides[0], self.LAYER_FORMAT).copy()
+        result.setDevicePixelRatio(ratio)
         self.m_p.save()
         self.m_p.setTransform(QTransform())
         self._lay_layer(result, (box_x, box_y), item.blend)
         self.m_p.restore()
 
-    def _lay_layer(self, layer: QImage, at: tuple[int, int], blend: int) -> None:
+    def _lay_layer(self, layer: QImage, at: tuple[int, int], blend: EBlend) -> None:
         """A drawn layer laid down at a pixel of the target by the item's blend, as it would be drawn unmasked."""
         self.m_p.setCompositionMode(BLENDS.get(blend, QPainter.CompositionMode.CompositionMode_SourceOver))
         self.m_p.drawImage(*at, layer)
 
-    def outline(self, matrix: Matrix, size: tuple[float, float], color: tuple[int, int, int], width: float) -> None:
-        size_width, size_height = size
+    def outline(
+        self, matrix: Matrix, size_px: tuple[float, float], color: tuple[int, int, int], width_px: float
+    ) -> None:
+        size_width, size_height = size_px
         self.m_p.save()
         self.m_p.setTransform(self.m_base)
         pen = QPen(self._color(color))
         pen.setCosmetic(True)
-        pen.setWidthF(width)
+        pen.setWidthF(width_px)
         self.m_p.setPen(pen)
         poly = QPolygonF(
             [
@@ -277,6 +292,28 @@ class CPainterCanvas:
         self.m_p.restore()
 
 
+def _text_paths(style: STextStyle, laid, width: float, top: float, font: QFont,
+                metrics: QFontMetricsF) -> tuple[list[QPainterPath], list]:  # fmt: skip
+    """The laid lines as glyph outlines of the Qt font with each path's own colour (None: the label's): one a line,
+    or one a run where the text has several looks (a bold or slanted font of Qt's own)."""
+    sized = SSized(metrics.horizontalAdvance, metrics.height(), metrics.ascent())
+    plain = "".join(part.text for part in style.runs)
+    paths, colors = [], []
+    for line in textruns.placed_lines(laid, plain, style.align, width, sized, style.inline):
+        whole = textruns.SPiece(line.line, 0.0, 0.0, textruns.STextRun(line.line))
+        for piece in textruns.pieces(line, style.runs, sized, style.inline) if style.runs else [whole]:
+            if piece.picture >= 0:
+                continue
+            look = QFont(font)
+            look.setBold(font.bold() or piece.run.is_bold)
+            look.setItalic(font.italic() or piece.run.is_italic)
+            path = QPainterPath()
+            path.addText(QPointF(line.x + piece.x, top + line.text_y + metrics.ascent()), look, piece.text)
+            paths.append(path)
+            colors.append(piece.run.color)
+    return paths, colors
+
+
 def pixel_array(image: QImage) -> np.ndarray:
     """A 32-bit or a float premultiplied picture's pixels as ``(h, w, 4)`` (a view of its rows, without the padding)."""
     if image.format() == QImage.Format.Format_RGBA32FPx4_Premultiplied:
@@ -286,49 +323,61 @@ def pixel_array(image: QImage) -> np.ndarray:
     return texels[:, : image.width()]
 
 
-def _alpha(image: QImage) -> np.ndarray:
-    """The alpha of a premultiplied ARGB32 picture as floats (rows of its own stride)."""
-    pixels = np.frombuffer(image.constBits(), np.uint8).reshape(image.height(), image.bytesPerLine() // 4, 4)
-    return pixels[:, : image.width(), 3].astype(np.float32) / 255.0
-
-
-def _layer_mask(clip: SClip, picture: SPicture | None, transform: QTransform, size_px: tuple[int, int]) -> np.ndarray:
-    """A soft mask's coverage over a layer: its picture's alpha, smooth-stepped, inside its rectangle; outside it
-    nothing passes, or everything where the mask is exclusive (ui-117.md section 3)."""
-    inside = _mask_alpha(clip, None, transform, size_px)  # the rectangle at pixel centres, as the shader tests it
-    alpha = _mask_alpha(clip, picture, transform, size_px) if picture is not None else inside
+def _layer_mask(
+    clip: SClip, picture: SPicture | None, transform: QTransform, size_px: tuple[int, int], soft_step: Callable
+) -> np.ndarray:
+    """A soft mask's coverage over a layer of ``size_px`` pixels: its picture's alpha, smooth-stepped, inside its
+    rectangle; outside it nothing passes, or everything where the mask is exclusive (ui-117.md section 3). Sampled at
+    each pixel centre, bilinearly in floating point as the game's shader does: Qt's bilinear steps visibly where a
+    small picture is stretched a hundredfold (the object menus' glow mask). A run of pieces (``picture``: one per
+    piece) covers what any of them covers."""
+    if clip.pieces:
+        return np.maximum.reduce(
+            [
+                _layer_mask(piece, own, transform, size_px, soft_step)
+                for piece, own in zip(clip.pieces, cast("tuple", picture), strict=True)
+            ]
+        )
     outside = 1.0 if (clip.soft or {}).get("ExclusiveMask") else 0.0
-    return np.where(inside > 0, effects.soft_step(alpha, clip.soft or {}), outside)
-
-
-def _mask_alpha(clip: SClip, picture: SPicture | None, transform: QTransform, size_px: tuple[int, int]) -> np.ndarray:
-    """A soft mask's picture (None: its rectangle filled) drawn over a layer, as alpha."""
-    image = QImage(*size_px, QImage.Format.Format_ARGB32_Premultiplied)
-    image.fill(0)
-    painter = QPainter(image)
-    painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
-    painter.setTransform(qtransform(clip.matrix) * transform)
-    clip_width, clip_height = clip.size
+    to_mask, is_invertible = (qtransform(clip.matrix) * transform).inverted()
+    width_px, height_px = size_px
+    if not is_invertible or min(clip.size) <= 0:
+        return np.full((height_px, width_px), outside, np.float32)
+    x = np.arange(width_px, dtype=np.float32)[None, :] + 0.5
+    y = np.arange(height_px, dtype=np.float32)[:, None] + 0.5
+    u = (to_mask.m11() * x + to_mask.m21() * y + to_mask.dx()) / clip.size[0]
+    v = (to_mask.m12() * x + to_mask.m22() * y + to_mask.dy()) / clip.size[1]
+    inside = (u >= 0) & (u < 1) & (v >= 0) & (v < 1)
+    alpha = 1.0
     if picture is not None:
-        painter.drawImage(QRectF(0, 0, clip_width, clip_height), _qimage(picture))
-    else:
-        painter.fillRect(QRectF(0, 0, clip_width, clip_height), QColor(255, 255, 255))
-    painter.end()
-    return _alpha(image)
+        a, b, c, d, tx, ty = clip.uv.matrix  # the mask picture's part, read by its address mode
+        at_u, at_v = a * u + c * v + tx, b * u + d * v + ty
+        if clip.uv.address == uvmap.REPEAT:
+            at_u, at_v = (np.where((t < 0) | (t > 1), t % 1.0, t) for t in (at_u, at_v))
+        alpha = _sampled(picture.rgba[..., 3], at_u, at_v)
+        if clip.uv.address == uvmap.BORDER:
+            alpha = np.where((at_u < 0) | (at_u > 1) | (at_v < 0) | (at_v > 1), 0.0, alpha)
+    return np.where(inside, soft_step(alpha, clip.soft or {}), outside).astype(np.float32)
 
 
-def _qimage(picture: SPicture) -> QImage:
-    height_px, width_px = picture.rgba.shape[:2]
-    return QImage(
-        np.ascontiguousarray(picture.rgba).tobytes(), width_px, height_px, 4 * width_px, QImage.Format.Format_RGBA8888
-    ).copy()
+def _sampled(alpha: np.ndarray, u: np.ndarray, v: np.ndarray) -> np.ndarray:
+    """A picture's alpha channel at the places ``u``, ``v`` (0..1 across it), bilinear, its edge texels repeated."""
+    texels = alpha.astype(np.float32) / (1.0 if alpha.dtype == np.float32 else 255.0)
+    height, width = texels.shape
+    x, y = np.clip(u * width - 0.5, 0, width - 1), np.clip(v * height - 0.5, 0, height - 1)
+    left, top = x.astype(np.intp), y.astype(np.intp)
+    right, bottom = np.minimum(left + 1, width - 1), np.minimum(top + 1, height - 1)
+    along, down = x - left, y - top
+    upper = texels[top, left] * (1 - along) + texels[top, right] * along
+    lower = texels[bottom, left] * (1 - along) + texels[bottom, right] * along
+    return upper * (1 - down) + lower * down
 
 
 _g_effected: dict[tuple, tuple[SPicture, SPicture]] = {}  # key -> (the picture it was made from, the result)
 EFFECTED_LIMIT = 400  # pictures kept at most
 
 
-def with_effects(picture: SPicture | None, fx: dict, seconds: float = 0.0) -> SPicture | None:
+def with_effects(picture: SPicture | None, fx: dict, effects: IEffects, seconds: float = 0.0) -> SPicture | None:
     """A picture with an item's effects applied (cached by picture and values; a moving effect, a scroll or a blink,
     also by the step of ``seconds`` it is made for: a blink and a scroll read the time, nothing else does)."""
     if picture is None or not fx:
@@ -344,65 +393,74 @@ def with_effects(picture: SPicture | None, fx: dict, seconds: float = 0.0) -> SP
     return kept[1]
 
 
-def moves(frame: SFrame) -> bool:
+def moves(frame: SFrame, effects: IEffects) -> bool:
     """Whether a picture of ``frame`` has an effect that changes with time (the preview then runs its clock)."""
     return any(item.kind == "image" and effects.moving(item.effects) for item in frame.items)
 
 
 def _stand_in(canvas: ICanvas, item: SDrawItem, name: str) -> None:
     """A picture the game names at run time, as a neutral tile with the slot's name, where the game has no icon file
-    to show (``CPictures.sample``; the Checks list says so)."""
-    canvas.quad(SDrawItem("box", item.matrix, item.size, STAND_IN, item.alpha, 0, clips=item.clips), None)
-    style = STextStyle(size=max(6.0, min(14.0, item.size[1] / 3)), color=(30, 30, 30), align=1, wrap=True)
+    to show (the picture source's ``sample``; the Checks list says so)."""
+    canvas.quad(SDrawItem("box", item.matrix, item.size, STAND_IN, item.alpha, clips=item.clips), None)
+    style = STextStyle(size=max(6.0, min(14.0, item.size[1] / 3)), color=(30, 30, 30), align=1, is_wrapping=True)
     canvas.text(SDrawItem("text", item.matrix, item.size, alpha=item.alpha, text=name, style=style, clips=item.clips))
 
 
 def draw(
-    frame: SFrame, canvas: ICanvas, pictures: CPictures | None, seconds: float = 0.0, world: CScene | None = None
-) -> None:
+    frame: SFrame, canvas: ICanvas, pictures: IPictureSource | None, drawing: SDrawing, seconds: float = 0.0,
+    world: CScene | None = None, zoom: float = 1.0,
+) -> None:  # fmt: skip
     """Every draw item of ``frame`` in order; masks clip and are not drawn themselves, soft ones through a layer.
-    ``world`` is the 3D scene behind the frame: the effects that read it (``effects.WORLD``) draw from it."""
+    ``world`` is the 3D scene behind the frame: the effects that read it (``IWorldShade``) draw from it. ``zoom``:
+    the device pixels per frame unit, which pictures are decoded for."""
     for item in frame.items:
-        if item.mask:
+        if item.is_mask:
             continue
-        soft = [clip for clip in item.clips if clip.soft is not None]
-        if soft:
-            masks = [
-                (clip, pictures.get(clip.image, clip.image_id, clip.size) if pictures is not None else None)
-                for clip in soft
-            ]
+        item, masks = masked(item, pictures, zoom) if item.clips else (item, [])
+        if masks:
             canvas.layered(
                 item,
                 masks,
-                lambda target_canvas, it=item: _draw_item(target_canvas, it, pictures, seconds, world, frame.size),
+                lambda target_canvas, it=item: _draw_item(
+                    target_canvas, it, pictures, drawing, seconds, world, frame.size, zoom
+                ),
             )
         else:
-            _draw_item(canvas, item, pictures, seconds, world, frame.size)
+            _draw_item(canvas, item, pictures, drawing, seconds, world, frame.size, zoom)
 
 
-def _draw_item(canvas: ICanvas, item: SDrawItem, pictures: CPictures | None, seconds: float = 0.0,
-               world: CScene | None = None, size_px: tuple[float, float] = (0.0, 0.0)) -> None:  # fmt: skip
-    if item.kind == "image" and (item.image_id or "").startswith(placeholders.PICTURE):
-        slot = item.image_id[len(placeholders.PICTURE) :]
-        picture = pictures.sample(slot, item.size) if pictures is not None else None
+def _draw_item(canvas: ICanvas, item: SDrawItem, pictures: IPictureSource | None, drawing: SDrawing,
+               seconds: float = 0.0, world: CScene | None = None, size_px: tuple[float, float] = (0.0, 0.0),
+               zoom: float = 1.0) -> None:  # fmt: skip
+    shown = drawn_size(item.matrix, item.size, zoom, item.uv) if item.kind == "image" else item.size
+    if item.nine is not None:  # the border keeps its natural size, so a box smaller than that needs as many texels
+        shown = tuple(max(drawn, natural * zoom) for drawn, natural in zip(shown, item.size, strict=True))
+    slot = item.picture.slot if item.kind == "image" and item.picture is not None else None
+    if slot is not None:
+        picture = pictures.sample(slot, shown) if pictures is not None else None
         if picture is not None:  # a real icon of the game stands in for the picture the game names at run time
             canvas.quad(item, canvas.effected(picture, item.effects, seconds))
         else:
             _stand_in(canvas, item, slot)
+    elif (
+        item.kind == "image" and world is None and drawing.world and drawing.world.is_hidden_without_scene(item.effects)
+    ):
+        return  # its own colour never reaches the pixel: without a scene behind there is nothing to show
     elif item.kind == "image":
-        picture = pictures.get(item.image, item.image_id, item.size) if pictures is not None else None
-        if world is not None and any(k in item.effects for k in effects.WORLD):
-            item, picture = worldfx.shade(item, picture, world, size_px)
+        picture = pictures.get(item.picture, shown) if pictures is not None else None
+        if world is not None and drawing.world and drawing.world.reads_scene(item.effects):
+            item, picture = drawing.world.shade(item, picture, world, size_px)
         canvas.quad(item, canvas.effected(picture, item.effects, seconds))
     elif item.kind == "text":
         canvas.text(item)
     elif item.kind == "video":
-        canvas.quad(SDrawItem("box", item.matrix, item.size, (40, 40, 60), item.alpha, 0, clips=item.clips), None)
+        canvas.quad(SDrawItem("box", item.matrix, item.size, (40, 40, 60), item.alpha, clips=item.clips), None)
 
 
 def render(
     frame: SFrame,
-    pictures: CPictures | None,
+    pictures: IPictureSource | None,
+    drawing: SDrawing,
     zoom: float = 1.0,
     background=(30, 30, 34),
     seconds: float = 0.0,
@@ -419,6 +477,6 @@ def render(
     painter.scale(zoom, zoom)
     if world is not None:
         painter.drawImage(QRectF(0, 0, frame.size[0], frame.size[1]), worldscene.to_qimage(world))
-    draw(frame, CPainterCanvas(painter), pictures, seconds, world)
+    draw(frame, CPainterCanvas(painter, drawing), pictures, drawing, seconds, world, zoom)
     painter.end()
     return image

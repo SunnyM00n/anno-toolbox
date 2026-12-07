@@ -3,7 +3,7 @@ generation fails (Direct3D 12 loses the device on an sRGB texture, docs/tool-sui
 
 ``CSrgbMips(rhi)`` is the entry, one per device; ``build(ctx, texture)`` records one compute pass per level: the level
 above read decoded to linear light (an sRGB texture's loads decode), a 2 x 2 box (the edge texel repeated at an odd
-size), colour and alpha each on its own as ``models.mipchain`` filters them, encoded to sRGB into an 8-bit
+size), colour and alpha each on its own as ``models.textures.mipchain`` filters them, encoded to sRGB into an 8-bit
 storage image (no storage view of an sRGB format exists), then copied into the level.
 """
 

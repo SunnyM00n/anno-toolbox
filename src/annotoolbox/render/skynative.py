@@ -121,9 +121,11 @@ class CNativeSky:
     def _upload_maps(self, command_list) -> None:
         """The engine's volumes and profiles, the ambient's weather map and the self-shadow cache, once; QRhi's
         wrappers of them for its passes (the transparent pass's cloud shadow)."""
+        if self.m_description is None:
+            return
         maps, gpu_device = self.m_description.m_maps, self.m_device
         for name, stored in maps.volumes.items():
-            levels = mipchain.full_array_levels(stored, volume=True) if len(stored) > 1 else stored
+            levels = mipchain.full_array_levels(stored, is_volume=True) if len(stored) > 1 else stored
             depth, height, width = levels[0].shape[:3]
             texture_format = "RGBA16_FLOAT" if levels[0].ndim == 4 else "R8_UNORM"
             texel = 8 if texture_format == "RGBA16_FLOAT" else 1
@@ -162,8 +164,9 @@ class CNativeSky:
 
     def fill_clouds(self, constants: gs.CConstants, camera) -> None:
         """The clouds' constants and ``GCF_CLOUDS`` by name, the view's (``camera`` None: the sky cube's, from the
-        ground at the world's origin)."""
-        self.m_description.fill(constants, camera)
+        ground at the world's origin); none without clouds."""
+        if self.m_description is not None:
+            self.m_description.fill(constants, camera)
 
     def _fill(self, constants: gs.CConstants, sky, slot: gamesky.SSlot) -> None:
         # what every dispatch of a run shares, worked out once per layout and copied: set by name per dispatch it
@@ -173,7 +176,7 @@ class CNativeSky:
         direction, right, up = gamesky.FACES[slot.face]
         for key, value in (("cSkyFaceDir", direction), ("cSkyFaceX", right), ("cSkyFaceY", up),
                            ("cSkyFaceID", slot.face), ("cSkyRoughness", slot.level / (gamesky.LEVELS - 1)),
-                           ("cSkyConvolveClearSky", int(slot.clear))):  # fmt: skip
+                           ("cSkyConvolveClearSky", int(slot.should_clear))):  # fmt: skip
             constants.set(key, value)
 
     def _fill_run(self, constants: gs.CConstants, sky, is_clouds: bool) -> None:
@@ -236,10 +239,11 @@ class CNativeSky:
         self.m_handover.take_back(self.m_list, [self.m_qrhi_clouds["cSelfShadowCacheRO"]])  # QRhi's passes read it
         named = {**shared, **{k: value for k, value in self.m_clouds.items() if k != "cSelfShadowCacheRO"},
                  "cSelfShadowCacheRW": cache}  # fmt: skip
-        grid = tuple(
+        width, height, depth = (
             groups(count, group_size)
             for count, group_size in zip(gameclouds.CACHE, gameclouds.CACHE_GROUP, strict=True)
         )
+        grid = (width, height, depth)
         factor = self._shift(camera, sky, named)
         self.m_cache_frames += 1
 
@@ -256,6 +260,8 @@ class CNativeSky:
         """The kept cache scrolled from the last frame's centre to this one's; the update factor this frame blends by
         (1: no cache to keep, a new sun or a jump of the clouds' clock)."""
         description = self.m_description
+        if description is None:  # no clouds, no cache to keep
+            return 1.0
         centre = np.array([camera.eye[0], camera.eye[2]], float)
         moment = (tuple(np.round(np.asarray(sky.sun, float), 4)), sky.night, description.m_wind)
         last, self._m_cache_at = self._m_cache_at, (centre, moment, description.m_seconds)
@@ -272,7 +278,8 @@ class CNativeSky:
             constants.set("cFrustumPosU", centre)
             constants.set("cFrustumVelU", centre - last[0])
 
-        grid = tuple(groups(count, size) for count, size in zip(gameclouds.CACHE, SHIFT_GROUP, strict=True))
+        width, height, depth = (groups(count, size) for count, size in zip(gameclouds.CACHE, SHIFT_GROUP, strict=True))
+        grid = (width, height, depth)
         self.m_kernels["shift"].dispatch(self.m_list, self._named("shift", named), fill, grid)
         self.m_list.uav_barrier()  # the update reads what the shift marked
         return CACHE_BLEND
@@ -282,9 +289,13 @@ class CNativeSky:
         or the clouds moved: run whole in one frame it held the window for up to a second (performance.md 6, item 2);
         True when a step ran."""
         if self._m_steps is None:
-            clouds = self.m_description is not None and bool(self.m_clouds)
             description = self.m_description
-            moment = (int(description.m_seconds // gamesky.CLOUD_STEP), description.m_wind) if clouds else None
+            clouds = description is not None and bool(self.m_clouds)
+            moment = (
+                (int(description.m_seconds // gamesky.CLOUD_STEP), description.m_wind)
+                if description is not None and clouds
+                else None
+            )
             key = (tuple(np.round(np.asarray(sky.sun, float), 4)), sky.night, moment)
             if key == self._m_done:
                 return False
@@ -304,7 +315,7 @@ class CNativeSky:
                 break
         return True
 
-    def _steps(self, sky, clouds: bool, clouds_only: bool):
+    def _steps(self, sky, has_clouds: bool, is_clouds_only: bool):
         """``gamesky.CSkyPasses.run``'s chain on the module's list (its order, sizes and slots), a step at each of the
         list's ends: the cube's levels and the harmonics of a sky each whole within a step."""
         tables = {"cAtmosphereTransmittanceTarget": self.m_transmittance, "cAtmosphereMultiscatTarget": self.m_multiscat,
@@ -312,7 +323,7 @@ class CNativeSky:
                   "cLightDataUAV": self.m_light}  # fmt: skip
         transmittance_size, multiscat_size = gamesky.TRANSMITTANCE, gamesky.MULTISCAT
         SSlot = gamesky.SSlot
-        if not clouds_only:
+        if not is_clouds_only:
             self._pass(
                 "transmittance",
                 SSlot("transmittance"),
@@ -324,9 +335,9 @@ class CNativeSky:
             self._pass("light", SSlot("light"), tables, sky, (1, 1, 1))
             self.m_list.execute()
             yield
-        for clear in (False,) if clouds_only else (True, False):  # the clear sky's coefficients, then the cloudy
-            if clear or clouds:
-                yield from self._sky_cube(tables, sky, clouds and not clear)
+        for clear in (False,) if is_clouds_only else (True, False):  # the clear sky's coefficients, then the cloudy
+            if clear or has_clouds:
+                yield from self._sky_cube(tables, sky, has_clouds and not clear)
             for face in range(6):
                 self._pass("sh", SSlot("sh", face, 0, clear), {**tables, "cSkyTexture": self.m_sky}, sky, (1, 1, 1))
             self.m_list.execute()
@@ -337,21 +348,21 @@ class CNativeSky:
             self.m_list.execute()
             yield
 
-    def _sky_cube(self, tables: dict, sky, clouds: bool):
-        """The sky cube, every level integrated at its own size, a step each; with ``clouds`` each face's clouds added
+    def _sky_cube(self, tables: dict, sky, has_clouds: bool):
+        """The sky cube, every level integrated at its own size, a step each; with ``has_clouds`` each face's clouds added
         before it goes into the cube."""
         for level in range(gamesky.LEVELS):
             for face in range(6):
-                self._face(gamesky.SSlot("sky", face, level), tables, sky, self.m_sky, clouds)
+                self._face(gamesky.SSlot("sky", face, level), tables, sky, self.m_sky, has_clouds)
             self.m_list.execute()  # a volatile buffer's versions per list are bounded (NVRHI)
             yield
 
-    def _face(self, slot: gamesky.SSlot, named: dict, sky, cube, clouds: bool = False) -> None:
+    def _face(self, slot: gamesky.SSlot, named: dict, sky, cube, has_clouds: bool = False) -> None:
         size = gamesky.CUBE >> slot.level
         target = self.m_targets[slot.level]
         grid = (groups(size), groups(size), 1)
         self._pass(slot.key, slot, {**named, "cSkyTarget": target}, sky, grid)
-        if clouds:
+        if has_clouds:
             # as the current path's: no light buffer and no camera (zeros), the clouds' maps and the tables
             self._pass(
                 "clouds", slot._replace(key="clouds"), {**named, **self.m_clouds, "cSkyTarget": target}, sky, grid

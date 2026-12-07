@@ -188,7 +188,7 @@ def granny_skin(mesh, skeletons: list[grannyanim.SSkeleton], owner: int | None) 
 
 def pinned(colors) -> bool:
     """Whether vertex colours pin a mesh as cloth (a vertex's blue byte with the top bit)."""
-    return colors is not None and any(_pinned(colour) for colour in colors)
+    return colors is not None and any(_pinned(color) for color in colors)
 
 
 def subdivided(mesh, rounds: int):
@@ -215,12 +215,12 @@ def _split(mesh):
             columns[1][-1] = tuple(
                 component / (math.sqrt(sum(part * part for part in normal)) or 1.0) for component in normal
             )
-            last_colour, pin = colors[-1], _pinned(colors[index_a]) and _pinned(colors[index_b])
+            last_color, pin = colors[-1], _pinned(colors[index_a]) and _pinned(colors[index_b])
             colors[-1] = (
-                last_colour[0],
-                last_colour[1],
-                max(last_colour[2], 128 / 255) if pin else min(last_colour[2], 127 / 255),
-                last_colour[3],
+                last_color[0],
+                last_color[1],
+                max(last_color[2], 128 / 255) if pin else min(last_color[2], 127 / 255),
+                last_color[3],
             )
         return middle[key]
 
@@ -236,14 +236,14 @@ def _split(mesh):
                    bone_indices=None, bone_weights=None)  # fmt: skip
 
 
-def _pinned(colour) -> bool:
-    return bool(round(colour[2] * 255) & PIN_BIT)
+def _pinned(color) -> bool:
+    return bool(round(color[2] * 255) & PIN_BIT)
 
 
-def colour_record(mesh, indices: list[int]) -> SMesh:
+def color_record(mesh, indices: list[int]) -> SMesh:
     """A Granny mesh's colours as an RDM mesh of one colour element, bytes B, G, R, A as 2070 stores them, for the
     cloth's pins (``clothsim.vertex_pins``)."""
-    raw = bytes(round(min(max(colour[k], 0.0), 1.0) * 255) for colour in mesh.colors for k in (2, 1, 0, 3))
+    raw = bytes(round(min(max(color[k], 0.0), 1.0) * 255) for color in mesh.colors for k in (2, 1, 0, 3))
     return SMesh(
         mesh.name, (SVertexElement(5, 5, 0, 1),), 0, 1, len(mesh.colors), 4, raw, indices, [], None, (0.0,) * 6, 0
     )

@@ -13,7 +13,7 @@ import numpy as np
 from PySide6.QtCore import QSize
 from PySide6.QtGui import QRhiTexture
 
-from ..models import ddsdecode
+from ..models.textures import ddsdecode
 from . import gameshader as gs
 from .fxcdraw import volume_of
 from .gamecompute import CComputeChain, CComputeStage, groups, record

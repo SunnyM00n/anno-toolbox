@@ -147,10 +147,10 @@ def test_the_original_value_stands_beside_an_edited_one(qt, doc):
     assert "game: 9" in labels(form)
     form.show_asset(doc, 2001)
     assert "game: Low" in labels(form) and "game: 9" not in labels(form)
-    assert doc.layers(2001, original=True).lookup(("Building", "Level")).text == "Low"
+    assert doc.layers(2001, is_original=True).lookup(("Building", "Level")).text == "Low"
     assert doc.layers(2001).lookup(("Building", "Level")).text == "High"
     new = doc.new_asset("", "Copy", copy_of=2001)
-    assert doc.layers(new, original=True).lookup(("Building", "Level")).text == "High"  # no original: its own
+    assert doc.layers(new, is_original=True).lookup(("Building", "Level")).text == "High"  # no original: its own
 
 
 @pytest.mark.skipif(installed("anno1800") is None, reason="needs an Anno 1800 install (ANNO1800_DIR)")

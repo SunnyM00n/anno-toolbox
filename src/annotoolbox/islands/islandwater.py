@@ -1,6 +1,6 @@
 """The water of a built 117 island: the lakes (2070's outlines carved into basins), the river, lake and coast line
 editor objects cloned from vanilla and filled with splines, and the sea shading maps. The rivers' course is
-``rivercourse``.
+``rivercourse2070``.
 """
 
 from __future__ import annotations
@@ -22,7 +22,7 @@ from .islandgrid import (
     warn_unmatched,
 )
 from .islandground import beach_map
-from .riverlook import RENDER_BLEND_BOTH, CRiverFields, flow_speeds, look_fields, river_view_depth, set_look
+from .rivers.riverlook2070 import RENDER_BLEND_BOTH, CRiverFields, flow_speeds, look_fields, river_view_depth, set_look
 
 LAKE_DEPTH = 0.4  # the bed inside a lake outline is carved at least this far below the water
 LAKE_RIM = 0.1  # the terrain along the outline is raised at least this far above it
@@ -45,7 +45,7 @@ class SSpline:
     widths: list[float] | None = None
     normals: list[tuple[float, float]] | None = None
     speeds: list[tuple[float, float, float]] | None = None  # a river's flow (left, centre, right) per point
-    view_depth: float | None = None  # a river's ViewDepth from 2070's depth scale (riverlook.river_view_depth)
+    view_depth: float | None = None  # a river's ViewDepth from 2070's depth scale (riverlook2070.river_view_depth)
 
 
 def depth_code(depth):
@@ -63,11 +63,11 @@ def read_water_settings(tree, kind: str) -> dict[str, dict]:
     text = tree.read_bytes(WATER_SETTINGS[kind]).decode("utf-8", "ignore")
     out: dict[str, dict] = {}
     for block in re.findall(rf"<{kind}Setting>(.*?)</{kind}Setting>", text, re.S):
-        name, colour = re.search(r"<Name>([^<]*)</Name>", block), re.search(r"<Color>(.*?)</Color>", block, re.S)
-        if not name or not colour:
+        name, color = re.search(r"<Name>([^<]*)</Name>", block), re.search(r"<Color>(.*?)</Color>", block, re.S)
+        if not name or not color:
             continue
         values: dict = {
-            "Color": tuple(float(re.search(rf"<{channel}>([^<]*)</", colour.group(1))[1]) for channel in "rgba")
+            "Color": tuple(float(re.search(rf"<{channel}>([^<]*)</", color.group(1))[1]) for channel in "rgba")
         }
         if depth := re.search(r"<MaxDepth>([^<]*)</MaxDepth>", block):
             values["MaxDepth"] = float(depth[1])
@@ -283,7 +283,7 @@ class CWaterMixin:
 
     # Editor objects
     def splines(self) -> list[SSpline]:
-        """The rivers (with their flow and view depth from 2070's point fields, ``riverlook``), the lakes at their
+        """The rivers (with their flow and view depth from 2070's point fields, ``riverlook2070``), the lakes at their
         level and the coast lines."""
         found = CRiverFields(list(self._river_piece_fields()) if hasattr(self, "_river_piece_fields") else [])
         out = []

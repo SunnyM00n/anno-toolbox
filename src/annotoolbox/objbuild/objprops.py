@@ -18,8 +18,8 @@ from PySide6.QtGui import QColor, QPixmap
 from PySide6.QtWidgets import QComboBox, QHeaderView, QTreeWidget, QTreeWidgetItem
 
 from ..infra.i18n import tr
-from ..models import cfgfields, cfgparts
-from ..models.cfgdoc import BARE_AMPERSAND, SField, strip
+from ..models.cfg import cfgfields, cfgparts
+from ..models.cfg.cfgdoc import BARE_AMPERSAND, SField, strip
 from . import pickers
 
 FIELD = Qt.ItemDataRole.UserRole + 1
@@ -92,8 +92,8 @@ class CPropertyEditor(QTreeWidget):
     def _swatches(self, fields: list[SField]) -> dict[int, SEntry]:
         """The first channel of each colour group a picker can edit, by its node."""
         out = {}
-        for group in cfgfields.colour_groups(fields).values():
-            scale = cfgfields.colour_scale(group)
+        for group in cfgfields.color_groups(fields).values():
+            scale = cfgfields.color_scale(group)
             if scale is not None:
                 first = group["r"]
                 out[id(first.node)] = SEntry(first, "swatch", tuple(group.items()), scale)
@@ -141,7 +141,7 @@ class CPropertyEditor(QTreeWidget):
 
     def _swatch(self, entry: SEntry) -> QPixmap:
         group = dict(entry.group)
-        shown = cfgfields.colour_channels(group, entry.scale)
+        shown = cfgfields.color_channels(group, entry.scale)
         pixmap = QPixmap(SWATCH, SWATCH)
         pixmap.fill(QColor(*shown[:3]))
         return pixmap
@@ -197,7 +197,7 @@ class CPropertyEditor(QTreeWidget):
         elif entry.kind == "flags":
             self._pick_flags(entry.field)
         elif entry.kind == "swatch":
-            self._pick_colour(entry)
+            self._pick_color(entry)
         elif item.flags() & Qt.ItemFlag.ItemIsEditable:
             self.editItem(item, 1)
 
@@ -223,11 +223,11 @@ class CPropertyEditor(QTreeWidget):
         if found is not None and str(found) != field.value.strip():
             self.edited.emit(field.node, str(found))
 
-    def _pick_colour(self, entry: SEntry) -> None:
+    def _pick_color(self, entry: SEntry) -> None:
         group = dict(entry.group)
-        picked = pickers.pick_colour(self, cfgfields.colour_channels(group, entry.scale))
+        picked = pickers.pick_color(self, cfgfields.color_channels(group, entry.scale))
         if picked is not None:
-            edits = [(field.node, text) for field, text in cfgfields.colour_edits(group, picked, entry.scale)]
+            edits = [(field.node, text) for field, text in cfgfields.color_edits(group, picked, entry.scale)]
             if edits:
                 self.edited_many.emit(edits)
 

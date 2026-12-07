@@ -27,14 +27,16 @@ from tests.particleedit.particleeditfakes import particle_game as game  # noqa: 
 from annotoolbox.formats import efc1701
 from annotoolbox.formats.efc1701edit import CBraceDoc
 from annotoolbox.formats.rdp117 import parse_rdp
-from annotoolbox.models import cfgpatch, particlebake, particles1701
-from annotoolbox.models.cfgdoc import SDoc
-from annotoolbox.models.particlebake import CBakeError
-from annotoolbox.models.particles2070 import parse_efc
+from annotoolbox.models.cfg import cfgpatch
+from annotoolbox.models.cfg.cfgdoc import SDoc
+from annotoolbox.models.particles import particlebake2070
+from annotoolbox.models.particles.particlebake2070 import CBakeError
+from annotoolbox.models.particles.particles2070 import parse_efc
 from annotoolbox.particleedit import emitters, fieldinfo, outline, rdptools, saving
 from annotoolbox.particleedit.curves import SBraceColors, SBraceGraph, SXmlCurve, usable
 from annotoolbox.particleedit.effectdoc import CEffectDoc, naming_leaves
 from annotoolbox.paths import REPO_ROOT
+from annotoolbox.render import particles1701
 from annotoolbox.render.particlefx import turns
 from annotoolbox.viewer.effectlink import effect_to_edit
 from annotoolbox.viewer.modelscene import CScene, SPlacedEffect
@@ -120,7 +122,7 @@ class FakeMouseEvent:
         return Qt.MouseButton.RightButton if self.right else Qt.MouseButton.LeftButton
 
 
-def test_a_1701_colour_stop_is_dragged_and_a_point_removed_in_a_drag_ends_it(qt, tree1701, tree2070):
+def test_a_1701_color_stop_is_dragged_and_a_point_removed_in_a_drag_ends_it(qt, tree1701, tree2070):
     from annotoolbox.particleedit.curveview import MARGIN, CCurveView
 
     view, seen = CCurveView(), []
@@ -402,8 +404,8 @@ def test_1404s_blending_one_is_additive_like_2070s_technique_one():
     assert parse_efc(blended(Blending="0"))[0].technique == 0
     assert parse_efc(blended(Blending="3"))[0].technique == 0 and parse_efc(blended(Blending="2"))[0].technique == 0
     assert parse_efc(blended(Technique="2", Blending="1"))[0].technique == 2  # 2070 writes the other
-    assert particlebake.material_of(parse_efc(blended(Blending="1"))[0]).additive
-    assert not particlebake.material_of(parse_efc(blended(Blending="0"))[0]).additive
+    assert particlebake2070.material_of(parse_efc(blended(Blending="1"))[0]).is_additive
+    assert not particlebake2070.material_of(parse_efc(blended(Blending="0"))[0]).is_additive
 
 
 # The 1701 kinds the preview draws
@@ -427,7 +429,7 @@ RING = "LifeTime 1000\nDelayTime 0\nFadeTime 500\nMove 1000\nSpread 40\nAlpha 1\
 def test_a_firework_is_a_ball_of_sparks_that_opens_and_fades():
     emitter = efc1701.read_efc(emitter_text("FireWorxEffect", FIREWORK + "RandomColorFlag 0\n"))[0]
     baked = particles1701.bake(emitter, "f")
-    assert len(baked.particles) == 24 and not baked.looped
+    assert len(baked.particles) == 24 and not baked.is_looped
     reach = [max(abs(x) for x in p.position[-1][::2]) for p in baked.particles]
     assert max(reach) <= 250.0 + 1e-3 and max(abs(p.position[-1][1]) for p in baked.particles) <= 100.0 + 1e-3
     assert any(abs(p.position[-1][1]) > 50.0 for p in baked.particles)  # up and down: the ring of a ball

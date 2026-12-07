@@ -117,7 +117,7 @@ def test_tweens_play_in_the_preview(ui_tree, tmp_path):
     assert tw.value_at(3.0, {}) == pytest.approx(0.5) and tw.value_at(9.0, {}) == 0.0
     tw.values["Yoyo"] = False
     assert tweens.SRun([tw]).seconds == 2.0
-    ctx = layout.CContext(files, m_design=False)
+    ctx = layout.CContext(files, m_is_design_view=False)
     ctx.m_tweens = tweens.writes([tw], 0.5, {})
     frame = layout.place(WIDGET, doc.m_root, ctx)
     image = next(i for i in frame.items if i.kind == "image")
@@ -167,7 +167,7 @@ def test_the_window_shows_the_sequence_and_edits_a_key(ui_tree, tmp_path):
     (tmp_path / "game" / GEN / ANIMATED).write_bytes(animated_file())
     qt = QApplication.instance() or QApplication([])
     window = CUiWindow(CSettings(workspace=str(tmp_path / "ws"), project=str(tmp_path / "proj")))
-    window.m_sync_layout = True  # an edit is made at once, not queued behind a layout running off the thread
+    window.m_is_layout_synchronous = True  # an edit is made at once, not queued behind a layout running off the thread
     window._opened("anno117", "", _CGame("anno117", gametree.loose_tree(tmp_path / "game"), None))
     window.open_file(ANIMATED)
     window.states.m_combo.setCurrentIndex(1)

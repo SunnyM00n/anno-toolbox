@@ -96,12 +96,12 @@ class SSnap:
 
     mode: str = "off"
     turn: str = "off"
-    ground: bool = False
+    is_ground: bool = False
 
     def place(self, position, height_at: Callable[[float, float], float] | None = None) -> list[float]:
         x, z = snap_xz(float(position[0]), float(position[2]), self.mode)
         y = float(position[1])
-        if self.ground and height_at is not None:
+        if self.is_ground and height_at is not None:
             y = float(height_at(x, z))
         return [x, y, z]
 

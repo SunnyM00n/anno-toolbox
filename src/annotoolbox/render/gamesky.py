@@ -119,7 +119,7 @@ class SSlot(NamedTuple):
     key: str
     face: int = 0
     level: int = 0
-    clear: bool = False
+    should_clear: bool = False
 
 
 class CSkyPasses(CComputeChain):
@@ -158,7 +158,7 @@ class CSkyPasses(CComputeChain):
         direction, right, up = FACES[slot.face]
         for key, value in (("cSkyFaceDir", direction), ("cSkyFaceX", right), ("cSkyFaceY", up),
                            ("cSkyFaceID", slot.face), ("cSkyRoughness", slot.level / (LEVELS - 1)),
-                           ("cSkyConvolveClearSky", int(slot.clear))):  # fmt: skip
+                           ("cSkyConvolveClearSky", int(slot.should_clear))):  # fmt: skip
             constants.set(key, value)
 
     def run(self, ctx, sky, clouds=None) -> bool:
@@ -222,7 +222,7 @@ class CSkyPasses(CComputeChain):
     def _pass(self, ctx, slot: SSlot, inputs: dict, sky, grid, after=None) -> None:
         """One dispatch as a compute pass of its own (QRhi orders them); ``after`` makes its closing batch."""
         if slot not in self.m_stages:
-            first = self.m_stages.get(SSlot(slot.key)) or self.m_stages.get(SSlot(slot.key, clear=True))
+            first = self.m_stages.get(SSlot(slot.key)) or self.m_stages.get(SSlot(slot.key, should_clear=True))
             self.m_stages[slot] = CComputeStage(self.m_rhi, self.m_compiled[slot.key], first)
         record(ctx, self.m_stages[slot], inputs, lambda constants: self._fill(constants, sky, slot), grid, after)
 

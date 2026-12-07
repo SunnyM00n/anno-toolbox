@@ -70,10 +70,10 @@ def finest_page(keys, level: int, x: float, z: float) -> Key | None:
     return None
 
 
-def upload_heights(heights: np.ndarray, step_tiles: float, mirror: bool = True) -> tuple[bytes, int]:
+def upload_heights(heights: np.ndarray, step_tiles: float, should_mirror: bool = True) -> tuple[bytes, int]:
     """The coarse heights (world units, [row][column] every ``step`` tiles) as ``csUploadHeight`` reads them: int16
     steps of 1/256 world unit, 2 a tile, rows of ``2 * size`` (the last sample left out), turned over in x into the
-    view's mirrored axes when ``mirror`` (texel i is then the island's x ``size - i / 2``); with its width."""
+    view's mirrored axes when ``should_mirror`` (texel i is then the island's x ``size - i / 2``); with its width."""
     samples = np.asarray(heights, np.float64)
     if step_tiles != 0.5:  # a large island's grid: onto the half-tile grid of the texture, linearly
         sample_count = int(round((samples.shape[0] - 1) * step_tiles * 2)) + 1
@@ -81,7 +81,7 @@ def upload_heights(heights: np.ndarray, step_tiles: float, mirror: bool = True) 
         samples = _resampled(_resampled(samples, at, 1), at, 0)
     width = (samples.shape[0] - 1 + 3) // 4 * 4
     samples = np.pad(samples, ((0, width + 1 - samples.shape[0]), (0, width + 1 - samples.shape[1])), mode="edge")
-    samples = samples[:width, width:0:-1] if mirror else samples[:width, :width]
+    samples = samples[:width, width:0:-1] if should_mirror else samples[:width, :width]
     return np.clip(np.rint(samples * 256), -32768, 32767).astype("<i2").tobytes(), width
 
 
@@ -182,9 +182,9 @@ class CPageQueue:
         page_values(constants, key, parts, delta_index, self.m_island, self.m_size_tiles)
 
 
-def _texture(rhi, texture_format, size_px: int, storage: bool = False, source: bool = False):
-    flags = QRhiTexture.Flag.UsedWithLoadStore if storage else QRhiTexture.Flag(0)
-    if source:
+def _texture(rhi, texture_format, size_px: int, has_storage: bool = False, is_transfer_source: bool = False):
+    flags = QRhiTexture.Flag.UsedWithLoadStore if has_storage else QRhiTexture.Flag(0)
+    if is_transfer_source:
         flags |= QRhiTexture.Flag.UsedAsTransferSource
     texture = rhi.newTexture(texture_format, QSize(size_px, size_px), 1, flags)
     texture.create()
@@ -199,9 +199,13 @@ class _CSlot:
         sizes = [PAGE_TEXELS // 4, PAGE_TEXELS // 2, PAGE_TEXELS]
         self.m_down = _texture(rhi, TEXTURE_FORMAT.R16, 66)
         self.m_deltas = [_texture(rhi, TEXTURE_FORMAT.R8, side) for side in sizes]
-        self.m_floats = [_texture(rhi, TEXTURE_FORMAT.R32F, side, storage=True, source=True) for side in sizes]
-        self.m_compact = _texture(rhi, TEXTURE_FORMAT.R16, PAGE_TEXELS, storage=True, source=True)
-        self.m_blocks = _texture(rhi, TEXTURE_FORMAT.RG32UI, PAGE_TEXELS // 4, storage=True, source=True)
+        self.m_floats = [
+            _texture(rhi, TEXTURE_FORMAT.R32F, side, has_storage=True, is_transfer_source=True) for side in sizes
+        ]
+        self.m_compact = _texture(rhi, TEXTURE_FORMAT.R16, PAGE_TEXELS, has_storage=True, is_transfer_source=True)
+        self.m_blocks = _texture(
+            rhi, TEXTURE_FORMAT.RG32UI, PAGE_TEXELS // 4, has_storage=True, is_transfer_source=True
+        )
         self.m_textures = [self.m_down, *self.m_deltas, *self.m_floats, self.m_compact, self.m_blocks]
 
         names = ("synth", "synth", "synth", "compact", "bc4", "normal")  # one pipeline per shader, the first slot's
@@ -267,7 +271,9 @@ class CPages(CPageQueue, CComputeChain):
                 if old is not None:
                     old.destroy()
             self.m_coarse = _texture(rhi, TEXTURE_FORMAT.BC5, width_px)
-            self._m_coarse_blocks = _texture(rhi, TEXTURE_FORMAT.RGBA32UI, width_px // 4, storage=True, source=True)
+            self._m_coarse_blocks = _texture(
+                rhi, TEXTURE_FORMAT.RGBA32UI, width_px // 4, has_storage=True, is_transfer_source=True
+            )
             self._m_coarse_buffer = storage_buffer(rhi, len(data))
         batch.uploadStaticBuffer(self._m_coarse_buffer, data)
 
@@ -294,7 +300,7 @@ class CPages(CPageQueue, CComputeChain):
         rhi = self.m_rhi
         old = self.m_ready.pop(key, None)
         height = _texture(rhi, TEXTURE_FORMAT.BC4, PAGE_TEXELS)
-        normal = _texture(rhi, TEXTURE_FORMAT.RGBA8, INNER, storage=True)
+        normal = _texture(rhi, TEXTURE_FORMAT.RGBA8, INNER, has_storage=True)
         upload_level(batch, slot.m_down, np.ascontiguousarray(parts.downsampled, "<u2").tobytes())
         for texture, (codes, _s, _b) in zip(slot.m_deltas, parts.deltas, strict=True):
             upload_level(batch, texture, np.ascontiguousarray(codes, np.uint8).tobytes())

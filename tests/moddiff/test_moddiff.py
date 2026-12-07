@@ -223,7 +223,7 @@ def test_the_exports_name_conflicts_changes_and_files(game, tmp_path):
         root, "b-exp", {ASSETS: ops(price(1001, 30)), "data/q.dds": b"bb"}, Dependencies={"LoadAfter": ["a-exp"]}
     )
     report = compare.profile_conflicts(game, [a, b], root, "prof")
-    text = export.markdown(report, full=True)
+    text = export.markdown(report, is_full=True)
     assert text.startswith("# profile prof") and "## Conflicts" in text and "Values/Product/Price" in text
     assert text.index("## Conflicts") < text.index("## Changes") and "a-exp" in text and "`data/q.dds`" in text
     assert "This is the summary" in export.markdown(report) and "This is the summary" not in text
@@ -500,7 +500,7 @@ def test_the_value_diff_ignores_a_reorder_pairs_the_rest_and_can_keep_long_value
     long_a, long_b = {"v": "x" * 200 + "a"}, {"v": "x" * 200 + "b"}
     short, whole = [], []
     diff_data({}, {"Block": long_a}, "", short)
-    diff_data({}, {"Block": long_b}, "", whole, full=True)
+    diff_data({}, {"Block": long_b}, "", whole, is_full=True)
     assert short[0][2].endswith("...") and not whole[0][2].endswith("...") and whole[0][2].endswith('b"}')
 
 

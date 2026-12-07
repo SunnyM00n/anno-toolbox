@@ -22,7 +22,7 @@ def test_serialize_gives_the_parsed_bytes_back():
     data = isd_bytes()
     root = isd2070.parse(data)
     assert isd2070.serialize(root) == data
-    assert root.find("Terrain").short and not root.find("m_GOPManager").short  # </> and </Name> both kept
+    assert root.find("Terrain").is_short and not root.find("m_GOPManager").is_short  # </> and </Name> both kept
     assert data.count(b"</>\r\n") == 1 and b"CDATA[" in data
 
 

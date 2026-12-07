@@ -39,6 +39,12 @@ def dx10(code: int, array: int = 1, cube: bool = False) -> bytes:
     return struct.pack("<5I", code, 3, 0x4 if cube else 0, array, 0)
 
 
+def rgba8_dds(pixels, is_srgb: bool = False) -> bytes:
+    """An uncompressed DX10 R8G8B8A8 file of one level from ``(h, w, 4)`` uint8 pixels (``UNORM``, or ``UNORM_SRGB``)."""
+    height, width = pixels.shape[:2]
+    return header(width, height, 1) + dx10(29 if is_srgb else 28) + bytes(pixels.tobytes())
+
+
 def dxt5_flat_file() -> bytes:
     """A 4x4 DXT5 file of one flat colour whose flags (0x000a1007) hold the byte a text-mode copy turns into two."""
     head = b"DDS " + struct.pack("<7I", 124, 0x000A1007, 4, 4, 16, 0, 0) + bytes(44)

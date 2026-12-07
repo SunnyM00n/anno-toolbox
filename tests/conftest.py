@@ -12,7 +12,7 @@ from tests import childguard, hangguard, memorygate, qtcleanup
 from tests.ddsfiles import make_bc7_dds
 from tests.models.modelfakes import BAKERY_CFG, TREE_CFG
 
-from annotoolbox.models import textures
+from annotoolbox.models.textures import texturelayer
 from annotoolbox.sources import gametree
 from annotoolbox.sources.overlay import CSourceTree
 from annotoolbox.uiengine import layout as layout_uiedit
@@ -50,14 +50,24 @@ def _children_die_with_the_run():
 
 
 def pytest_configure(config):
-    """A parallel run keeps the tests of one ``xdist_group`` on one worker: the views that open a whole island and
-    the shader runs on the software rasteriser (``island_view``) slowed each other past their limit (docs/maintainers.md
-    "Test children")."""
+    """Qt runs offscreen for every test (``QT_QPA_PLATFORM``). A parallel run keeps the tests of one ``xdist_group`` on
+    one worker: the views that open a whole island and the shader runs on the software rasteriser (``island_view``)
+    slowed each other past their limit (docs/maintainers.md "Test children")."""
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")  # no test opens a window on the desktop
     config.addinivalue_line(
         "markers", "time_limit(seconds): the hang guard's limit for a slow test (tests/hangguard.py)"
     )
     if getattr(config.option, "dist", "no") == "load":
         config.option.dist = "loadgroup"
+    # a worker reads the mode from the command line, which says "load": without this it names no group
+    if getattr(config, "workerinput", {}).get("loadgroup"):
+        config.option.loadgroup = True
+
+
+@pytest.hookimpl(optionalhook=True)
+def pytest_configure_node(node):
+    """The controller tells each worker that the run schedules by group (called by pytest-xdist)."""
+    node.workerinput["loadgroup"] = node.config.getvalue("dist") == "loadgroup"
 
 
 @pytest.hookimpl(trylast=True)
@@ -205,9 +215,9 @@ def bc7_dds():
 
 @pytest.fixture
 def fake_bc7(monkeypatch):
-    """``textures.png_to_bc7`` without texconv: a BC7 header for the PNG's size with the format and mip count asked
+    """``texturelayer.png_to_bc7`` without texconv: a BC7 header for the PNG's size with the format and mip count asked
     for, the calls recorded as ``(is_srgb, mip_count)``."""
-    from annotoolbox.models import textures
+    from annotoolbox.models.textures import texturelayer
 
     calls: list[tuple[bool, int]] = []
 
@@ -215,7 +225,7 @@ def fake_bc7(monkeypatch):
         src: Path,
         dst: Path,
         is_srgb: bool = False,
-        use_cache: bool = True,
+        should_use_cache: bool = True,
         mip_count: int = 0,
         is_srgb_input: bool = False,
     ) -> Path:
@@ -235,10 +245,10 @@ def fake_bc7(monkeypatch):
         assert is_srgb_input == is_srgb  # the pixels hold the stored values: no second gamma step
         return make_bc7_dds(width, height, mip_count or max(width, height).bit_length(), is_srgb)
 
-    monkeypatch.setattr(textures, "png_to_bc7", encode)
-    monkeypatch.setattr(textures, "rgba_to_bc7", encode_pixels)
+    monkeypatch.setattr(texturelayer, "png_to_bc7", encode)
+    monkeypatch.setattr(texturelayer, "rgba_to_bc7", encode_pixels)
     monkeypatch.setattr(
-        textures,
+        texturelayer,
         "_encode",
         lambda px, is_srgb, is_srgb_input, mip_count: (encode_pixels(px, is_srgb, is_srgb_input, mip_count), True),
     )
@@ -427,7 +437,18 @@ def plenty_of_memory(monkeypatch):
     monkeypatch.setattr(tools, "free_memory_gb", lambda: 16384.0)
 
 
-OPTIONAL_PACKAGES = ("PySide6", "moderngl", "numpy", "scipy", "PIL", "miniaudio", "etcpak", "lupa", "texture2ddecoder")
+OPTIONAL_PACKAGES = (
+    "PySide6",
+    "shiboken6",  # PySide6's binding layer: a module that imports it first fails on it, not on PySide6
+    "moderngl",
+    "numpy",
+    "scipy",
+    "PIL",
+    "miniaudio",
+    "etcpak",
+    "lupa",
+    "texture2ddecoder",
+)
 
 
 @pytest.hookimpl(wrapper=True)
@@ -467,11 +488,11 @@ def qt():
 @pytest.fixture
 def fake_textures(monkeypatch):
     def write(src, dst, is_srgb=False):
-        assert not is_srgb  # BC7_UNORM, as 117's own particle maps (tests/models/test_texture_formats.py)
+        assert not is_srgb  # BC7_UNORM, as 117's own particle maps (tests/models/textures/test_texture_formats.py)
         dst.parent.mkdir(parents=True, exist_ok=True)  # a model map's folder is not made by its caller
         dst.write_bytes(b"DDS ")
 
-    monkeypatch.setattr(textures, "convert_dds", write)
+    monkeypatch.setattr(texturelayer, "convert_dds", write)
 
 
 @pytest.fixture

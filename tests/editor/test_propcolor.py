@@ -17,7 +17,7 @@ from annotoolbox.islands import islandedits
 RED = [1.0, 0.0, 0.0, 1.0]
 
 
-def coloured_island():
+def colored_island():
     """The synthetic island with its waterfall prop carrying a white tint, as the game's props do."""
     island = edit_island()
     island["props"][0] = {**island["props"][0], "color": [1.0, 1.0, 1.0, 1.0]}
@@ -30,21 +30,21 @@ def fall(s: CEditSession):
 
 def test_the_island_reader_gives_a_props_tint():
     names = STag("FileNames", [SAttrib("#32768", "data\\b\\leaf.cfg".encode("utf-16-le"))])
-    with_colour = STag("#1", _prop(0, (1, 2, 3)).children + [SAttrib("Color", struct.pack("<4f", 0.5, 0.25, 1.0, 1.0))])
+    with_color = STag("#1", _prop(0, (1, 2, 3)).children + [SAttrib("Color", struct.pack("<4f", 0.5, 0.25, 1.0, 1.0))])
     editor = CIslandEditor.__new__(CIslandEditor)
     editor.tree_table = lambda: None
     editor.model_problem = lambda cfg: ""
     editor.m_view = type(
         "View",
         (),
-        {"rd3d": STag("rd", [STag("PropGrid", [names, STag("Instances", [with_colour, _prop(0, (4, 5, 6))])])])},
+        {"rd3d": STag("rd", [STag("PropGrid", [names, STag("Instances", [with_color, _prop(0, (4, 5, 6))])])])},
     )()
     first, second = editor.read_props()
     assert first["color"] == [0.5, 0.25, 1.0, 1.0] and "color" not in second  # a prop with no Color has none
 
 
 def test_a_tint_is_one_undoable_change_and_survives_moves_and_the_edit_file(tmp_path):
-    s = CEditSession(coloured_island())
+    s = CEditSession(colored_island())
     e = fall(s)
     assert e.color == [1.0, 1.0, 1.0, 1.0]
     s.set_color(e, RED)
@@ -56,22 +56,22 @@ def test_a_tint_is_one_undoable_change_and_survives_moves_and_the_edit_file(tmp_
     assert s.m_undo.undo() == "colour" and e.color == [1.0, 1.0, 1.0, 1.0] and e.key not in s.m_edits["props"]
     s.m_undo.redo()
     islandedits.save(tmp_path / "e.json", s.m_edits)
-    again = CEditSession(coloured_island(), islandedits.load(tmp_path / "e.json"))
+    again = CEditSession(colored_island(), islandedits.load(tmp_path / "e.json"))
     assert fall(again).color == RED
 
 
 def test_only_a_prop_takes_a_tint_and_a_read_only_island_none():
-    s = CEditSession(coloured_island())
+    s = CEditSession(colored_island())
     rock = next(e for e in s.m_entries if e.cfg == "rock.cfg")
     s.set_color(rock, RED)
     assert rock.color is None and not s.m_undo.m_commands
-    locked = CEditSession(coloured_island(), is_readonly=True)
+    locked = CEditSession(colored_island(), is_readonly=True)
     locked.set_color(fall(locked), RED)
     assert fall(locked).color == [1.0, 1.0, 1.0, 1.0] and not locked.m_edits["props"]
 
 
 def test_a_copy_and_a_paste_carry_the_tint():
-    s = CEditSession(coloured_island())
+    s = CEditSession(colored_island())
     s.set_color(fall(s), RED)
     dup = s.duplicate(fall(s))
     assert dup.color == RED and dup.added["color"] == RED

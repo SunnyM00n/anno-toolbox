@@ -125,13 +125,14 @@ def money_by_participant(data_root) -> dict[int, int]:
     return out
 
 
-def _per_participant(node) -> dict[int, object]:
+def _per_participant(node) -> dict[int, filedb.STag]:
     """A ``Data`` map of the meta managers: a participant GUID, then its ``#1`` record."""
-    out, key = {}, None
+    out: dict[int, filedb.STag] = {}
+    key = None
     for child in node.children if node is not None else []:
         if isinstance(child, filedb.SAttrib):
             key = u32(child.data)
-        elif key is not None:
+        elif key is not None and isinstance(child, filedb.STag):
             out[key] = child
             key = None
     return out
@@ -238,7 +239,7 @@ def _quests(summary: CSummary, data_root) -> None:
     summary.m_sections.append(section_node)
 
 
-def session_entries(data_root) -> list[tuple[int, object]]:
+def session_entries(data_root) -> list[tuple[int, filedb.STag]]:
     """``GameSessions``: (session GUID, its ``#1`` record) in file order."""
     return list(_per_participant(data_root.path("MetaGameManager/GameSessions")).items())
 

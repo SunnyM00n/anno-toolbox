@@ -112,12 +112,12 @@ class CShadowMap:
     """The depth target the casters are drawn into by their ``Obj2Shadow`` pass (``casters``: models with a
     ``shadow`` draw), read by the colour pass through ``cShadowMap``."""
 
-    def __init__(self, ctx, size_px: int = SIZE, shared: bool = False) -> None:
+    def __init__(self, ctx, size_px: int = SIZE, is_shared: bool = False) -> None:
         self.m_ctx, self.m_size_px = ctx, size_px
         self.m_depth = ctx.depth_renderbuffer((size_px, size_px))
         self.m_fbo = ctx.framebuffer([], self.m_depth)
         # 2205's and 1800's casters: the frame's shadow values written once into buffers all of them bind
-        self.m_shared = CSharedBuffers(ctx) if shared else None
+        self.m_shared = CSharedBuffers(ctx) if is_shared else None
 
     def render(self, casters: list, values: dict, fill_model) -> None:
         """The casters' shadow pass; ``fill_model(model, c)`` writes a model's own buffers (its instance, its matrices,

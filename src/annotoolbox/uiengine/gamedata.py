@@ -19,6 +19,7 @@ from importlib import resources
 from importlib.resources.abc import Traversable
 from pathlib import Path
 
+from ..formats import phoenixedit
 from . import bindings, fields, gameplans, placeholders, previewdefaults
 from .scopeinfo import root_info
 from .scopevalues import SGameObjectRef
@@ -27,12 +28,15 @@ FIELD_TABLE = "field-names.json"  # the game's field names, in the game's index 
 SHIPPED_DIR = "data"  # the package's copy per game, ``field-names-<117|1800>.json`` (docs/ui/117/game-data.md)
 ELEMENT = 0x90000000  # element i of an array is the id ELEMENT + i in a path (listlayout.ELEMENT)
 DATA_SOURCE = 0x30000001
+LOCALIZATION_ID = phoenixedit.BUILTIN["LocalizationId"]  # a label's built-in text id
+LOCALIZATION_TYPE = 13  # a custom property's type that holds a text id
 CURRENT_OBJECT = 0x30000003  # an object loader's game object (``CurrentGameObject``)
 OBJECT_TYPES = {12: "list", 16: "object", 19: "object"}  # a custom property's type that holds an array or an object
 TEXT_LEAVES = ("text", "name", "title", "headline", "header", "caption", "label", "displayname")
 LONG_LEAVES = ("description", "desc", "tooltip", "hint", "info", "body", "flavour", "flavor")
 PICTURE_LEAVES = ("icon", "image", "picture", "portrait", "artwork", "background", "emblem")
 GUID_LEAVES = ("guid", "assetguid", "asset", "refguid", "id")
+OTHERS_PICTURES = ("dlcicon", "jumptobuttonicon", "unlockfeatureicon")  # named like a node's icon, not it
 GENERIC_LEAVES = ("text", "value", "icon", "name", "data")  # read from the field named like the object holding them
 HOLD_SCAN = 200  # assets of a template looked at for whether it has a field at all (a bound on the time)
 _LOCA = re.compile(r"^-?\d{12,20}$")  # a text id of 117's tables (negative 64-bit)
@@ -256,6 +260,8 @@ class SContext:
     config: int | None
     node: tuple[int, str] | None = None
     trail: list[str] = field(default_factory=list)  # the field names walked ("[i]" for an element)
+    # the node is a holder (``SPlan.main``, ``SPlan.holders``): only ``SPlan.own`` paths show its name or icon
+    is_holder: bool = False
 
     @property
     def names(self) -> list[str]:
@@ -275,6 +281,7 @@ class CGameData:
         self.m_lists: dict[str, list | None] = {}  # an array's key -> its elements (cleared with ``attach``)
         self.m_groups: dict[str, bool] = {}  # ``stub_groups``: which side-by-side child object comes first
         self.m_classes: dict[str, frozenset[str]] = {}  # ``class_fields``: each data class's field names
+        self.m_data_classes: dict = {}  # the data classes themselves, for a field's declared type (``textnumbers``)
         self.m_play = None  # Play mode's kept choices (``playstate.SChoices``), set by ``lookup``
         self.m_note = None  # the preview's ``Memo.note``, set by ``lookup``: what a plan's read of a choice depends on
         # (template, field) -> whether the template's assets hold the field (``resolve_left_out``)
@@ -305,24 +312,28 @@ class CGameData:
         node that object or element stands for."""
         plan = gameplans.plan_for(self.m_scene)
         owner, ids = self.names_of(key)
-        config = self._config(plan) if owner.split(":")[0] == self.m_scene else None  # a path within the scene
+        is_scene = owner == self.m_scene  # a widget file's own property (``scene:<file>``) is not the scene's data
+        config = self._config(plan) if is_scene else None
         ctx = SContext(plan, config, (config, "") if config else None)
-        if plan.main is not None and owner.split(":")[0] == self.m_scene:  # the object the whole scene shows
+        if plan.main is not None and is_scene:  # the object the whole scene shows
             main = plan.main(self, ctx)
-            ctx.node = main[0] if main else ctx.node
+            if main:
+                ctx.node, ctx.is_holder = main[0], True
         prefix = owner
         for uid in ids:
             if uid >= ELEMENT and ctx.trail:
                 items = self.elements(prefix)
                 i = uid - ELEMENT
                 ctx.node = items[i] if items is not None and i < len(items) else None
+                ctx.is_holder = False
                 ctx.trail.append(f"[{i}]")
             else:
                 ctx.trail.append(self.field_name(uid) or ("DataSource" if uid == DATA_SOURCE else f"{uid:08x}"))
                 query = plan.objects.get(ctx.trail[-1])
                 if query is not None:
                     found = query(self, ctx)
-                    ctx.node = found[0] if found else ctx.node
+                    if found:
+                        ctx.node, ctx.is_holder = found[0], ctx.trail[-1] in plan.holders
             prefix = f"{prefix}/{uid:08x}"
         return ctx
 
@@ -343,8 +354,13 @@ class CGameData:
         return self.m_lists[key]
 
     def count(self, key: str) -> int | None:
+        """The number of elements at ``key``; None where the data gives none (the lists a plan names in ``empties``
+        are empty then, not unknown)."""
         items = self.elements(key)
-        return len(items) if items else None
+        if items is None or items:
+            return len(items) if items else None
+        ctx = self.walk(key)
+        return 0 if _ends(ctx.names, ctx.plan.empties) else None
 
     def is_object(self, key: str) -> bool:
         """Whether the last field of ``key`` holds a game object or an array (the data classes say so)."""
@@ -356,7 +372,12 @@ class CGameData:
         """The data class of the game object at ``key`` where a plan says it (a field typed with several classes:
         the options page's ``OptionsData``), else None."""
         ctx = self.walk(key)
-        query = ctx.plan.classes.get(ctx.trail[-1]) if ctx.trail else None
+        if not ctx.trail:
+            return None
+        last = ctx.trail[-1]
+        if last.startswith("[") and len(ctx.trail) > 1:  # an element of a list the plan classes by its array
+            last = f"{ctx.trail[-2]}[]"
+        query = ctx.plan.classes.get(last)
         return query(self, ctx) if query is not None else None
 
     def distinct(self, key: str) -> bool:
@@ -380,6 +401,8 @@ class CGameData:
         names = ctx.names
         if not names or ctx.node is None:
             return None
+        if _ends(names, ctx.plan.off):  # whatever kind the binding's target wants: the plan knows the source
+            return SFound("" if names[-1].endswith("Icon") else False, f"{names[-1]}: off here")
         guid, base = ctx.node
         config = guid == ctx.config and not base
         found = self.by_name(ctx.node, ctx.trail, want, ctx.plan, is_own=config)
@@ -391,6 +414,8 @@ class CGameData:
             found = found or self.by_name((other, ""), ctx.trail, want, ctx.plan, is_own=other == ctx.config)
         if found is not None or config or base:  # a config, or a part of an asset, answers by name only
             return found or (self.resolve_item_left_out(ctx, want) if base else None)
+        if ctx.is_holder and not _ends(names, ctx.plan.own):  # a child object's field is not the whole object's
+            return self.resolve_left_out(guid, ctx.trail[-1], want) or _blank(guid, ctx, want)
         return self.from_node(guid, names, want) or self.resolve_left_out(guid, ctx.trail[-1], want)
 
     def resolve_left_out(self, guid: int, leaf: str, want: str) -> SFound | None:
@@ -448,19 +473,23 @@ class CGameData:
             text = self.m_assets.name(guid, self.m_language)
             return SFound(text, f"{guid}: name") if text else None
         if what == "long":
-            text = self.m_assets.description(guid, self.m_language) or self.m_assets.name(guid, self.m_language)
+            text = self.m_assets.description(guid, self.m_language)
             return SFound(text, f"{guid}: description") if text else None
         if what == "picture":
             icon = self.m_assets.icon(guid)
             return SFound(icon, f"{guid}: icon") if icon else None
         if what == "guid":
             return SFound(guid, f"{guid}: GUID")
+        if what == "exists":  # a GUID read as a flag: whether there is an object
+            return SFound(True, f"{guid}: GUID set")
         return None
 
     def _typed(self, raw: str, want: str):
         """An asset's stored text as the kind a binding wants: a text id as its line, a GUID as its asset's name or
         icon, a number as a number."""
         line = self.m_assets.text(raw, self.m_language)
+        if want == "loca":  # as a ``LocalizationId`` is written: 16 hex digits (``uifiles.CUiFiles.text_of``)
+            return f"{int(raw) & 0xFFFFFFFFFFFFFFFF:016X}" if line is not None else None
         if want == "value":  # a field written through a path whose type no file declares: only a text id is certain
             return line
         if want in ("text", "long"):
@@ -483,34 +512,55 @@ class CGameData:
         return None
 
 
+def _ends(names: list[str], tails: tuple[str, ...]) -> bool:
+    """Whether the path of field names ends with one of the dotted ``tails``."""
+    return any(names[-(tail.count(".") + 1) :] == tail.split(".") for tail in tails)
+
+
+def _blank(guid: int, ctx: SContext, want: str) -> SFound | None:
+    """A text the game leaves empty where the object has none (``SPlan.blank``)."""
+    if want in ("text", "long", "value") and _ends(ctx.names, ctx.plan.blank):
+        return SFound("", f"{guid} {ctx.trail[-2]}: none")
+    return None
+
+
 def _leaf_kind(low: str, want: str) -> str | None:
-    """What of an asset a field of this (flattened) name shows, by its name and the kind its binding wants; a
-    reference to another asset (``InfotipGUID``) shows nothing of the node."""
+    """What of an asset a field of this (flattened) name shows, by the word its name ends in (``InfoTipID`` holds no
+    description) and the kind its binding wants; a reference to another asset (``InfotipGUID``) shows nothing of the
+    node."""
     if low.endswith("guid") and low not in GUID_LEAVES:
         return None
-    if any(word in low for word in PICTURE_LEAVES):
+    if low.startswith(OTHERS_PICTURES):  # an icon of something else: a DLC, the unlock's jump button
+        return None
+    if low.endswith(PICTURE_LEAVES):
         return "picture" if want in ("picture", "text", "value") else None
     if want == "guid" or (low in GUID_LEAVES and want in ("number", "value", "guid")):
         return "guid"
+    if want == "bool" and low in GUID_LEAVES:
+        return "exists"
     if want in ("text", "long", "value"):
-        if any(word in low for word in LONG_LEAVES) or want == "long":
+        if low.endswith(LONG_LEAVES) or (want == "long" and low.endswith(TEXT_LEAVES)):
             return "long"
-        if any(low.endswith(word) or low == word for word in TEXT_LEAVES):
+        if low.endswith(TEXT_LEAVES):
             return "name"
     return None
 
 
 def want_of(scope) -> str:
-    """The kind of value the binding ``scope`` is reading now wants (``scope.CScope._m_asking``): a list, an object, a
+    """The kind of value the binding ``scope`` is reading now wants (``scope.CScope.m_asking``): a list, an object, a
     text, a long text, a picture, a number, a flag."""
-    asking = getattr(scope, "_m_asking", None)
+    asking = getattr(scope, "m_asking", None)
     if asking is None:
         return "value"
     binding, index = asking
+    if any(end.kind == "path" and end.ids and end.ids[-1] == LOCALIZATION_ID for end in binding.targets):
+        return "loca"  # a label's text id, not its line
     for target in binding.targets:
         ptype = _target_type(scope, target)
         if ptype in OBJECT_TYPES:
             return OBJECT_TYPES[ptype]
+        if ptype == LOCALIZATION_TYPE:  # a text id handed to a placed file's property (an options entry's label)
+            return "loca"
         if target.kind == "path" and target.ids and target.ids[-1] == DATA_SOURCE:
             return "list"
         if target.kind == "path" and target.ids and target.ids[-1] in placeholders.PICTURE_IDS:
@@ -530,12 +580,12 @@ def want_of(scope) -> str:
 def _target_type(scope, end) -> int | None:
     """The declared type of the custom property a target end names: one of the scope's own, or of the widget file
     the targeted child places."""
-    uid = scope._own_end(end)
+    uid = scope.own_end(end)
     if uid is not None:
         return scope.m_own_info.get(uid, {}).get("type")
     if end.kind != "path" or len(end.ids) != 1 or end.ids[0] >= 0x80000000:
         return None
-    node = scope.m_children.get(scope._target(end) or "")
+    node = scope.m_children.get(scope.target_of(end) or "")
     placed = scope.m_ctx.root(fields.get(node, "Template")) if node is not None else None
     if placed is None:
         return None
@@ -612,13 +662,15 @@ def first_of_group(ctx, uid: int) -> bool | None:
 
 def list_elements(ctx, owner: str, inputs: dict, given_count: int, element: Callable[[int], str]):
     """A list's count and element keys: the elements of the array its data source names where the game's data
-    holds that array and no value is given under the list's own key, else ``n`` and ``element`` unchanged."""
+    holds that array and no value is set by hand under the list's own key (the file's preview rows, an author's
+    stored texts, give way to the game's data), else ``n`` and ``element`` unchanged."""
 
     game, source = getattr(ctx, "m_game_data", None), inputs.get(DATA_SOURCE)
     source = getattr(source, "base", source)  # a ``scope.GivenObject``: the object passed for the property
     if game is None or not isinstance(source, SGameObjectRef):
         return given_count, element
-    if ctx.m_samples.given_under(f"{owner}/{DATA_SOURCE:08x}/"):
+    samples = ctx.m_samples
+    if any(key not in samples.m_seeded for key in samples.given_under(f"{owner}/{DATA_SOURCE:08x}/")):
         return given_count, element
     count = game.count(source.key)
     if count is None:
@@ -676,10 +728,14 @@ def object_child(ctx, loader: dict, given, children: list):
     game = _ready(ctx)
     if game is None or not isinstance(base, SGameObjectRef):
         return None
-    names = game.m_classes.get(game.class_of(base.key) or "", frozenset())
+    names = game.m_classes.get(game.class_of(base.key) or "")
+    if names is None:
+        return None
     scores = []
     for i, child in enumerate(children):
         read = fields_read(ctx, loader, CURRENT_OBJECT, child.guid)
+        if not names and not read:  # a class without fields (a separator): the child that reads none
+            return child
         scores.append((len(read & names) - len(read - names), len(read & names), -i, child))
     best = max(scores, key=lambda score: score[:3], default=None)
     return best[3] if best is not None and best[1] > 0 else None
@@ -701,6 +757,16 @@ def fields_read(ctx, root: dict | None, uid: int, child: str | None = None, dept
                 and end.ids[0] == uid
             ):
                 out.add(field_name(ctx, end.ids[1]))
+        if child is not None and any(end.mode == bindings.CHILD and end.instance == child for end in binding.targets):
+            # one field of the object handed to this child (a building button's ``AdditionalElements``)
+            out |= {
+                field_name(ctx, source.ids[1])
+                for source in binding.sources
+                if source.kind == "path"
+                and source.mode == bindings.SELF
+                and len(source.ids) > 1
+                and source.ids[0] == uid
+            }
         if not any(
             source.ids == [uid] and (source.kind == "own" or source.mode == bindings.SELF) for source in binding.sources
         ):

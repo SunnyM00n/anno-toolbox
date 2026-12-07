@@ -194,7 +194,7 @@ def read_attenuation(hirc_object: SHircObject, version: int) -> SAttenuation:
     """An attenuation by its version's layout; ``ValueError`` when it does not read to the last byte."""
     layout = bnkgraph.layout(version)
     reader = CReader(hirc_object.payload)
-    height = reader.u8() if layout.attenuation_height else None
+    height = reader.u8() if layout.is_attenuation_height else None
     flag = reader.take(1)
     cone = flag + (reader.take(20) if flag[0] else b"")
     use = list(reader.take(layout.attenuation_slots))
@@ -208,7 +208,9 @@ def read_attenuation(hirc_object: SHircObject, version: int) -> SAttenuation:
 def render_attenuation(attenuation: SAttenuation, version: int) -> bytes:
     layout = bnkgraph.layout(version)
     out = (
-        struct.pack("<B", attenuation.height) if layout.attenuation_height and attenuation.height is not None else b""
+        struct.pack("<B", attenuation.height)
+        if layout.is_attenuation_height and attenuation.height is not None
+        else b""
     ) + attenuation.cone
     out += bytes(attenuation.use) + struct.pack("<B", len(attenuation.curves))
     for curve in attenuation.curves:

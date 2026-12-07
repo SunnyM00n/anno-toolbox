@@ -13,15 +13,15 @@ import hashlib
 import json
 import re
 import shutil
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from ..formats import filedb
 from ..infra import buildcache
 from ..infra.i18n import tr
-from ..islands import regions, regiontables
-from ..islands.regions import SRegion
+from ..islands.ports import regions, regiontables
+from ..islands.ports.regions import SRegion
 from ..mod.modxml import modinfo
 from ..modloader import modswap
 from ..sources import gametree
@@ -90,10 +90,10 @@ def targets(game: str, path: str = "") -> list[tuple[str, str]]:
     offers (none in the public edition; an island of 2070 is offered the 117 island build there)."""
     own = regions.region_of(game, path)
     found = []
-    if game in regions.GENERATION:
+    if game in regions.generation():
         found = [
             (region.id, label(region))
-            for generation_game in regions.GENERATION
+            for generation_game in regions.generation()
             for region in regions.regions(generation_game)
             if region != own
         ]
@@ -192,22 +192,22 @@ class CGameSide:
         return cls(self.read(path), self.read(path[:-4] + ".a7minfo"))
 
 
-def colour_reader(source_side: CGameSide, target_side: CGameSide) -> Callable[[str, str], tuple | None]:
+def color_reader(source_side: CGameSide, target_side: CGameSide) -> Callable[[str, str], tuple | None]:
     """A material file's mean diffuse colour on either side (``regiontables.material_table``), None where it cannot be
     read (no Pillow, a map the decoders do not read)."""
-    from ..islands.terrain2070 import material_colour
+    from ..islands.terrain2070 import material_color
 
     seen: dict[tuple[str, str], tuple | None] = {}
 
-    def colour(side: str, file: str) -> tuple | None:
+    def color(side: str, file: str) -> tuple | None:
         if (side, file) not in seen:
             try:
-                seen[side, file] = material_colour((source_side if side == "src" else target_side).m_files, file)
+                seen[side, file] = material_color((source_side if side == "src" else target_side).m_files, file)
             except Exception:  # pattern: ok (a reader's failure: the colour is not known, the other rules decide)
                 seen[side, file] = None
         return seen[side, file]
 
-    return colour
+    return color
 
 
 def _quiet(_line: str) -> None:
@@ -229,15 +229,15 @@ def convert(
     source_side: CGameSide,
     target_side: CGameSide,
     request: SRequest,
-    colours: bool = True,
+    has_colors: bool = True,
     log: Callable[[str], None] = _quiet,
 ) -> SPorted:
     """Port one island; ``target_side`` is ``source_side`` for a region of the same game; ``log`` is told each stage (it takes a minute).
     An island of another engine generation (2070, 1404, 1701) is ported only by an extension at
     ``features.ISLAND_CONVERSIONS``, older to newer."""
-    if source_side.m_key not in regions.GENERATION:
+    if source_side.m_key not in regions.generation():
         return _extension_for(source_side.m_key, request).run(request, source_side, target_side, log)
-    if not any(region.id == request.target for region in regions.REGIONS):
+    if not any(region.id == request.target for region in regions.every_region()):
         raise ValueError(tr("islands.unknown_region_island_regions_lists", region=request.target))
     target = regions.region(request.target)
     own = regions.region_of(source_side.m_key, request.source)
@@ -245,7 +245,12 @@ def convert(
         raise ValueError(tr("islands.not_island_region", path=request.source, game=source_side.m_key))
     if target.game != source_side.m_key:
         return _transferred(
-            source_side, target_side, request, target, colour_reader(source_side, target_side) if colours else None, log
+            source_side,
+            target_side,
+            request,
+            target,
+            color_reader(source_side, target_side) if has_colors else None,
+            log,
         )
     log(tr("islands.reading_island", island=request.source))
     island_file = source_side.open(request.source)
@@ -262,7 +267,7 @@ def convert(
     )
     log(tr("islands.making_tables_s_islands", region=tr(target.label)))
     tables = regiontables.build(
-        *sides, colour_reader(source_side, source_side) if colours and not regions.same_look(own, target) else None
+        *sides, color_reader(source_side, source_side) if has_colors and not regions.same_look(own, target) else None
     )
     path = target_path(target, new_name(request, target))
     reskinned = portreskin.SReskinned()
@@ -292,7 +297,7 @@ def convert(
         report["reskinned props"] = reskinned.count
         report["dropped"] = ledger.entries
         a7m, a7minfo = island_file.write(), island_file.write_info()
-        if colours:
+        if has_colors:
             log(tr("islands.drawing_map_pictures"))
             changed |= _redrawn(source_side, island_file, gamedata, changed, sides[1].set_text)
     done = SPorted(
@@ -316,7 +321,7 @@ def convert(
 def source_games() -> list[str]:
     """The games whose islands can be ported: the engine generation's, then those an extension takes (none in the
     public edition)."""
-    found = list(regions.GENERATION)
+    found = list(regions.generation())
     for extension in features.extensions(features.ISLAND_CONVERSIONS).values():
         found += [game for game in extension.sources if game not in found]
     return found
@@ -334,13 +339,13 @@ def convert_all(
     source_side: CGameSide,
     target_side: CGameSide,
     requests: list[SRequest],
-    colours: bool = True,
+    has_colors: bool = True,
     log: Callable[[str], None] = _quiet,
 ) -> list[SPorted]:
     """Port several islands of one game into one target game, in the order asked: an island of another engine
     generation goes with the others of its extension into one build (``run_many``), the rest one by one."""
-    if source_side.m_key in regions.GENERATION:
-        return [convert(source_side, target_side, request, colours, log) for request in requests]
+    if source_side.m_key in regions.generation():
+        return [convert(source_side, target_side, request, has_colors, log) for request in requests]
     groups: list[tuple[object, list[SRequest]]] = []
     for request in requests:
         extension = _extension_for(source_side.m_key, request)
@@ -351,13 +356,17 @@ def convert_all(
         else:
             groups.append((extension, [request]))
     done: dict[SRequest, SPorted] = {}
-    for extension, batch in groups:
-        found = (
-            extension.run_many(batch, source_side, target_side, log)
-            if extension.run_many
-            else [extension.run(request, source_side, target_side, log) for request in batch]
-        )
-        done.update(zip(batch, found, strict=True))
+    try:
+        for extension, batch in groups:
+            found = (
+                extension.run_many(batch, source_side, target_side, log)
+                if extension.run_many
+                else [extension.run(request, source_side, target_side, log) for request in batch]
+            )
+            done.update(zip(batch, found, strict=True))
+    except BaseException:
+        _drop_folders(done.values())  # the builds of the groups before the one that failed: nothing writes them now
+        raise
     return [done[request] for request in requests]
 
 
@@ -366,15 +375,15 @@ def _redrawn(
 ) -> dict[str, bytes]:
     """The ported island's map pictures drawn from its new ground (``portpictures``)."""
     final = groundedit.SGamedata(gamedata.names, lambda name: changed[name] if name in changed else gamedata.read(name))
-    colour = colour_reader(side, side)
-    return portpictures.redraw(island_file, final, set_text, lambda file: colour("dst", file), keep=True)
+    color = color_reader(side, side)
+    return portpictures.redraw(island_file, final, set_text, lambda file: color("dst", file), should_keep=True)
 
 
 def _transferred(
-    source_side: CGameSide, target_side: CGameSide, request: SRequest, target: SRegion, colour, log
+    source_side: CGameSide, target_side: CGameSide, request: SRequest, target: SRegion, color, log
 ) -> SPorted:
     """An island carried into the other game of the generation (``gametransfer``), as a ``SPorted``."""
-    carried = gametransfer.transfer(source_side, target_side, request, target, colour, log)
+    carried = gametransfer.transfer(source_side, target_side, request, target, color, log)
     path = target_path(target, new_name(request, target))
     done = SPorted(request, path, carried.a7m, carried.a7minfo, carried.gamedata, report=carried.report)
     done.side.update(carried.files)
@@ -464,16 +473,25 @@ def write_mod(out: Path, mod_id: str, mod_name: str, game: str, done: list[SPort
     and ``_gamedata``, the pool's ModOps and ``modinfo.json``. The mod is written beside ``out`` and swapped in
     (``edit117.staged_mod``: ``out`` must hold this mod or nothing; the old copy to ``trash``, the recycle bin by
     default). Returns the islands written."""
-    with a7m_edit117.staged_mod(out, mod_id, trash or modswap.recycle) as stage:
-        _write_ported(stage, mod_id, mod_name, game, done)
+    try:
+        with a7m_edit117.staged_mod(out, mod_id, trash or modswap.recycle) as stage:
+            _write_ported(stage, mod_id, mod_name, game, done)
+    finally:
+        _drop_folders(done)
     return [item.target for item in done]
+
+
+def _drop_folders(done: Iterable[SPorted]) -> None:
+    """Remove the build folders ported islands carry: written into the mod, or not wanted after a failure."""
+    for item in done:
+        if item.folder is not None:
+            shutil.rmtree(item.folder, ignore_errors=True)
 
 
 def _write_ported(out: Path, mod_id: str, mod_name: str, game: str, done: list[SPorted]) -> None:
     for item in done:
         if item.folder is not None:
             shutil.copytree(item.folder, out, dirs_exist_ok=True)
-            shutil.rmtree(item.folder, ignore_errors=True)
         for path, data in {item.target: item.a7m, item.target[:-4] + ".a7minfo": item.info, **item.side}.items():
             (out / path).parent.mkdir(parents=True, exist_ok=True)
             (out / path).write_bytes(data)
@@ -502,8 +520,8 @@ def _modinfo(out: Path, mod_id: str, mod_name: str, game: str = "anno117") -> st
         mod_name,
         description,
         version="0.1.0",
-        safe_to_remove=setup.get("SafeToRemove", True),
-        requires_new_game=setup.get("RequiresNewGame", False),
+        is_safe_to_remove=setup.get("SafeToRemove", True),
+        does_require_new_game=setup.get("RequiresNewGame", False),
         scripts=built.get("Scripts"),
     )
     if game != "anno1800":

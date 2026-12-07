@@ -35,7 +35,7 @@ def test_the_triangle_covers_the_screen_with_direct3ds_coordinates():
 @pytest.mark.skipif(not os.environ.get("ANNO2205_DIR"), reason="needs an installed Anno 2205 (ANNO2205_DIR)")
 def test_the_installed_games_post_chain_compiles_with_its_own_compiler():
     from annotoolbox.infra import fxc
-    from annotoolbox.models import shaderforward
+    from annotoolbox.render import shaderforward
     from annotoolbox.sources import gametree
 
     folder = Path(os.environ["ANNO2205_DIR"])
@@ -101,7 +101,7 @@ def test_every_pass_reads_its_targets_size_as_the_viewport_by_both_games_names()
     assert [n for n, _ in frames] == list(pf.CHAINS["anno1800"].techniques)
 
 
-def test_a_graded_pictures_top_left_strip_is_the_colour_tables_volume():
+def test_a_graded_pictures_top_left_strip_is_the_color_tables_volume():
     n = pf.LUT_SIZE
     g, b, r = np.meshgrid(np.arange(n), np.arange(n), np.arange(n), indexing="ij")
     strip = np.zeros((n + 3, n * n + 5, 4), np.uint8)  # a picture larger than the strip
@@ -138,10 +138,10 @@ def test_1800s_setting_gives_the_lite_tone_map_as_stored_and_2205s_none():
 
 
 @pytest.mark.skipif(not os.environ.get("ANNO1800_DIR"), reason="needs an installed Anno 1800 (ANNO1800_DIR)")
-def test_the_installed_1800s_post_chain_and_colour_grade_compile_and_its_table_reads():
+def test_the_installed_1800s_post_chain_and_color_grade_compile_and_its_table_reads():
     from annotoolbox.infra import fxc
-    from annotoolbox.models import shaderforward
     from annotoolbox.render import ambientforward as af
+    from annotoolbox.render import shaderforward
     from annotoolbox.sources import gametree
 
     folder = Path(os.environ["ANNO1800_DIR"])

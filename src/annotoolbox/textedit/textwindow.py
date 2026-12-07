@@ -405,7 +405,7 @@ class CTextWindow(QMainWindow):
         dialog = CGlossaryDialog(self, self.doc.m_edits.m_glossary.get(self.doc.m_target, {}), self.doc.glossary().game)
         if dialog.exec():
             self.doc.m_edits.m_glossary[self.doc.m_target] = dialog.terms()
-            self.doc.m_dirty = True
+            self.doc.m_is_dirty = True
             self._show(self.current_key())
 
     # the project and files
@@ -419,14 +419,14 @@ class CTextWindow(QMainWindow):
         except (OSError, ValueError) as exc:
             QMessageBox.warning(self, tr(TITLE), tr("islands.could_not_save", error=exc))
             return False
-        self.doc.m_dirty = False
+        self.doc.m_is_dirty = False
         note = "" if self.m_key == project.game else " " + tr("texts.project_builds_kept_not_built", game=project.game)
         self.statusBar().showMessage(tr("texts.texts_kept_project", count=self.doc.m_edits.count()) + note)
         return True
 
     def may_leave(self) -> bool:
         """Ask before unkept edits are dropped (another game opened); True when there are none."""
-        return self.doc is None or not self.doc.m_dirty or self._ask_save()
+        return self.doc is None or not self.doc.m_is_dirty or self._ask_save()
 
     def _ask_save(self) -> bool:
         """False when the person cancelled or the save failed (nothing is closed or opened)."""
@@ -434,7 +434,7 @@ class CTextWindow(QMainWindow):
 
     def can_close(self) -> bool:
         """The Toolbox's first step of closing: the question about unkept edits, nothing released."""
-        return self.doc is None or not self.doc.m_dirty or self._ask_save()
+        return self.doc is None or not self.doc.m_is_dirty or self._ask_save()
 
     def closeEvent(self, event) -> None:
         if not widgets.may_close(self):
@@ -479,7 +479,7 @@ class CTextWindow(QMainWindow):
         question = tr("texts.ids_not_game_add_new", n=unknown)
         return QMessageBox.question(self, tr(TITLE), question) == QMessageBox.StandardButton.Yes
 
-    def _apply_rows(self, doc: CTextDoc, rows: list[exchange.SRow], add: bool, is_waiting: bool) -> None:
+    def _apply_rows(self, doc: CTextDoc, rows: list[exchange.SRow], should_add: bool, is_waiting: bool) -> None:
         self.setEnabled(False)
 
         def done(result) -> None:
@@ -489,7 +489,7 @@ class CTextWindow(QMainWindow):
                 return
             self._refilter(result.line())
 
-        self.m_background.run(lambda: exchange.apply(doc, rows, add_new=add), done, is_waiting)
+        self.m_background.run(lambda: exchange.apply(doc, rows, should_add_new=should_add), done, is_waiting)
 
     def export_file(self) -> None:
         if self.doc is None:

@@ -13,7 +13,7 @@ import struct
 import zlib
 
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
-PNG_COLOUR = {1: 0, 2: 4, 3: 2, 4: 6}  # channels -> PNG colour type (grey, grey+alpha, RGB, RGBA)
+PNG_COLOR = {1: 0, 2: 4, 3: 2, 4: 6}  # channels -> PNG colour type (grey, grey+alpha, RGB, RGBA)
 
 
 class CImageError(ValueError):
@@ -26,7 +26,7 @@ def _chunk(kind: bytes, body: bytes) -> bytes:
 
 def png_bytes(width_px: int, height_px: int, pixels: bytes, channels: int = 4, depth: int = 8, level: int = 6) -> bytes:
     """A PNG file of ``pixels``: ``channels`` 1 to 4, ``depth`` 8 or 16 (16-bit samples little-endian in, big-endian out)."""
-    if channels not in PNG_COLOUR or depth not in (8, 16):
+    if channels not in PNG_COLOR or depth not in (8, 16):
         raise CImageError(f"a PNG of {channels} channels at {depth} bits")
     row_bytes = width_px * channels * depth // 8
     if len(pixels) != row_bytes * height_px:
@@ -36,7 +36,7 @@ def png_bytes(width_px: int, height_px: int, pixels: bytes, channels: int = 4, d
         swapped[0::2], swapped[1::2] = pixels[1::2], pixels[0::2]
         pixels = bytes(swapped)
     scanlines = b"".join(b"\0" + pixels[y * row_bytes : (y + 1) * row_bytes] for y in range(height_px))
-    head = struct.pack(">IIBBBBB", width_px, height_px, depth, PNG_COLOUR[channels], 0, 0, 0)
+    head = struct.pack(">IIBBBBB", width_px, height_px, depth, PNG_COLOR[channels], 0, 0, 0)
     return PNG_MAGIC + _chunk(b"IHDR", head) + _chunk(b"IDAT", zlib.compress(scanlines, level)) + _chunk(b"IEND", b"")
 
 
@@ -155,13 +155,13 @@ def read_tga(data: bytes) -> tuple[int, int, bytes]:
             index = int.from_bytes(pixel_bytes, "little") - map_first
             out += bytes(palette[index] if 0 <= index < len(palette) else (0, 0, 0, 255))
         else:
-            out += bytes(_tga_pixel(pixel_bytes, bits, grey=kind in (3, 11)))
+            out += bytes(_tga_pixel(pixel_bytes, bits, is_grey=kind in (3, 11)))
     scanlines = [bytes(out[y * width * 4 : (y + 1) * width * 4]) for y in range(height)]
     return width, height, b"".join(scanlines if descriptor & 0x20 else reversed(scanlines))
 
 
-def _tga_pixel(pixel_bytes: bytes, bits: int, grey: bool = False) -> tuple[int, int, int, int]:
-    if grey:
+def _tga_pixel(pixel_bytes: bytes, bits: int, is_grey: bool = False) -> tuple[int, int, int, int]:
+    if is_grey:
         return (pixel_bytes[0], pixel_bytes[0], pixel_bytes[0], pixel_bytes[1] if bits == 16 else 255)
     if bits in (15, 16):
         packed = pixel_bytes[0] | pixel_bytes[1] << 8

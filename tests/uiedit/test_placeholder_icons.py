@@ -21,14 +21,15 @@ from PySide6.QtWidgets import QApplication
 
 from annotoolbox.assetedit import icons
 from annotoolbox.sources import icons2070
-from annotoolbox.uiedit import canvas
+from annotoolbox.uicore.drawlist import SPictureRef
+from annotoolbox.uiedit import canvas, phoenixdraw
 from annotoolbox.uiengine import layout
 from annotoolbox.uiengine.pictures import CPictures
 
 
-def _png(colour) -> bytes:
+def _png(color) -> bytes:
     out = io.BytesIO()
-    Image.new("RGBA", (4, 4), colour).save(out, "PNG")
+    Image.new("RGBA", (4, 4), color).save(out, "PNG")
     return out.getvalue()
 
 
@@ -75,7 +76,7 @@ def test_a_game_without_icon_files_keeps_the_tile_and_lists_the_slot():
 
 def test_the_canvas_draws_the_icon_for_a_placeholder_picture():
     pics = _pictures({"data/ui/icons/goods_wine.png": _png((0, 0, 200, 255))})
-    item = layout.SDrawItem("image", layout.IDENTITY, (4.0, 4.0), image_id="placeholder:WineIcon")
+    item = layout.SDrawItem("image", layout.IDENTITY, (4.0, 4.0), picture=SPictureRef("placeholder:WineIcon"))
     drawn = []
 
     class FakeCanvas:
@@ -88,10 +89,10 @@ def test_the_canvas_draws_the_icon_for_a_placeholder_picture():
         def text(self, it):
             drawn.append("tile")
 
-    canvas._draw_item(FakeCanvas(), item, pics)
+    canvas._draw_item(FakeCanvas(), item, pics, phoenixdraw.DRAWING)
     assert drawn and drawn[0] is not None and drawn[0] != "tile"
     drawn.clear()
-    canvas._draw_item(FakeCanvas(), item, _pictures({}))
+    canvas._draw_item(FakeCanvas(), item, _pictures({}), phoenixdraw.DRAWING)
     assert drawn[-1] == "tile"  # no icon in the game: the tile and its name
 
 

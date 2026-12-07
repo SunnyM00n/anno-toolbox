@@ -44,7 +44,7 @@ class SProfile:
     name: str
     on: list[str] = field(default_factory=list)
     off: list[str] = field(default_factory=list)
-    enable_new: bool = False
+    should_enable_new: bool = False
 
 
 @dataclass
@@ -247,13 +247,13 @@ class CActiveFile(_CText):
 
 
 def new_profile(
-    name: str, on_ids: list[str] = (), off_ids: list[str] = (), enable_new: bool = False, eol: str = "\n"
+    name: str, on_ids: list[str] = (), off_ids: list[str] = (), should_enable_new: bool = False, eol: str = "\n"
 ) -> CProfileText:
     """A new profile in the game's own layout: its comments, ``EnableNewMods``, ``DisplayName``, then a line a mod
     (``on_ids`` first, then ``off_ids``)."""
     lines = [
         *HEADER,
-        "EnableNewMods" if enable_new else "# EnableNewMods",
+        "EnableNewMods" if should_enable_new else "# EnableNewMods",
         f"DisplayName {name}",
         "",
         *on_ids,

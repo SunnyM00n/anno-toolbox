@@ -122,21 +122,48 @@ class CUiDoc:
         self.change(f"set {field}", [node, *objs, *(color for color_object in objs for color in phoenixedit.objects(color_object, "Color"))],
                     lambda: fields.set_color(node, field, rgb, palette, entry))  # fmt: skip
 
+    def set_boxed_color(self, node: dict, field: str, rgb) -> None:
+        """A boxed colour field (a custom property's or a constant's default) to a plain colour."""
+        held = fields.boxed_color_object(node, field)
+        touched = [node, *([held, *phoenixedit.objects(held, "Color")] if held else [])]
+        self.change(f"set {field}", touched,
+                    lambda: fields.set_boxed_color(node, field, rgb, lambda: self.new(fields.COLOR_TYPE)))  # fmt: skip
+
     def set_property_value(self, instance: dict, path: list[int], code: int, value) -> None:
         """An instance's own value of a template's or component's property (``path`` of UniqueIds)."""
-        for property_value in phoenixedit.objects(instance, "PropertyValues"):
-            if list(fields.get(property_value, "PropertyIdPath", []) or []) == list(path):
-                self.change(
-                    "set a property value",
-                    [property_value],
-                    lambda property_value=property_value: fields.set_value(property_value, "Value", (code, value)),
-                )
-                return
+        found = self._property_value(instance, path)
+        if found is not None:
+            self.change("set a property value", [found], lambda: fields.set_value(found, "Value", (code, value)))
+            return
+        self._add_property_value(instance, path, lambda added: fields.set_value(added, "Value", (code, value)))
 
+    def set_property_color(self, instance: dict, path: list[int], rgb) -> None:
+        """An instance's own colour value of a property, in the files' boxed colour form."""
+        found = self._property_value(instance, path)
+        if found is not None:
+            self.set_boxed_color(found, "Value", rgb)
+            return
+        self._add_property_value(
+            instance,
+            path,
+            lambda added: fields.set_boxed_color(added, "Value", rgb, lambda: self.new(fields.COLOR_TYPE)),
+        )
+
+    def _property_value(self, instance: dict, path: list[int]) -> dict | None:
+        return next(
+            (
+                property_value
+                for property_value in phoenixedit.objects(instance, "PropertyValues")
+                if list(fields.get(property_value, "PropertyIdPath", []) or []) == list(path)
+            ),
+            None,
+        )
+
+    def _add_property_value(self, instance: dict, path: list[int], fill: Callable[[dict], None]) -> None:
         def add() -> None:
             property_value = self.new("2df5f3e4")
             phoenixedit.set_field(property_value, "PropertyIdPath", list(path))
-            fields.set_value(property_value, "Value", (code, value))
+            fill(property_value)
             phoenixedit.set_objects(
                 instance, "PropertyValues", [*phoenixedit.objects(instance, "PropertyValues"), property_value]
             )
@@ -184,7 +211,7 @@ class CUiDoc:
             if prototype is None:
                 continue
             self.m_counter += 1
-            copy = phoenixedit.clone_object(prototype, fresh=True, salt=f"{self.m_key}/new/{self.m_counter}")
+            copy = phoenixedit.clone_object(prototype, is_fresh=True, salt=f"{self.m_key}/new/{self.m_counter}")
             try:
                 phoenixedit.adopt(self.m_decoder, decoder, copy)
             except ValueError:  # stored in another layout version than this file's: build it instead
@@ -209,7 +236,7 @@ class CUiDoc:
     def duplicate(self, element: elements.SElement) -> dict:
         holder = self._holder_node(element)
         self.m_counter += 1
-        copy = phoenixedit.clone_object(element.node, fresh=True, salt=f"{self.m_key}/copy/{self.m_counter}")
+        copy = phoenixedit.clone_object(element.node, is_fresh=True, salt=f"{self.m_key}/copy/{self.m_counter}")
         self.register(copy)
 
         def add() -> None:
@@ -357,7 +384,7 @@ class CUiDoc:
 def empty_widget_file(files, guid: str) -> bytes:
     """The bytes of an empty widget file named ``guid``, its objects in the layout versions the game's files use."""
     schema = phoenix.full_schema(files.m_schema)
-    root = phoenixedit.new_object(schema, phoenixedit.WIDGET_TEMPLATE, guid=uuid.UUID(guid).bytes_le, root=True,
+    root = phoenixedit.new_object(schema, phoenixedit.WIDGET_TEMPLATE, guid=uuid.UUID(guid).bytes_le, is_root=True,
                                   versions=files.m_versions)  # fmt: skip
     guid_of: dict[str, str] = {}
     for node in phoenixedit.walk(root):

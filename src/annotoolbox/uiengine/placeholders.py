@@ -1,7 +1,7 @@
 """Placeholder data for the preview: where a binding reads a game value the sample values do not hold, a value of
-the kind the binding needs is made up - text of a fitting length, a plausible number, the typical state for a flag
-(true for what decides visibility, false for a lock, an error or a warning), a neutral picture named after its slot -
-so a scene the game fills at run time previews whole and coherent.
+the kind the binding needs is made up - text of a fitting length, a plausible number, a neutral picture named after
+its slot - so a scene the game fills at run time previews whole and coherent. A flag is not made up: it takes the
+typical state a name or the file says, else nothing is written (``flag_for``).
 
 ``guess(binding, index, describe, locked)`` gives the value for one source of a binding; ``Samples.placeholder`` keeps
 it, marked as generated. docs/ui-editor.md "Sample values and placeholders".
@@ -9,11 +9,14 @@ it, marked as generated. docs/ui-editor.md "Sample values and placeholders".
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 
-from . import fields, operators, previewdefaults
+from ..formats import phoenixedit
+from ..uicore.drawlist import SLOT
+from . import fields, operators, previewdefaults, scrollpanel, textnumbers
 
-PICTURE = "placeholder:"  # a DynamicImageId the canvas draws as a named stand-in
+PICTURE = SLOT  # a DynamicImageId the canvas draws as a named stand-in
 TEXTS = {
     "short": "Lorem ipsum",
     "medium": "Lorem ipsum dolor sit amet",
@@ -25,31 +28,30 @@ NUMBERS = (("percent", 75.0), ("progress", 0.6), ("ratio", 0.6), ("factor", 1.0)
 FILLERS = frozenset(TEXTS.values())  # the texts the preview makes up
 COUNT_WORDS = ("amount", "count", "money", "cost", "price", "percent", "level", "tier", "quantity", "population")
 ID_NAMES = ("id", "guid", "assetguid", "refguid")
-PICTURE_WORDS = (
-    "icon",
-    "image",
-    "picture",
-    "portrait",
-    "artwork",
-    "emblem",
-    "logo",
-    "model2d",
-)  # a text slot's picture
+# a text slot's picture
+PICTURE_WORDS = ("icon", "image", "picture", "portrait", "artwork", "emblem", "logo", "model2d")
 PICTURE_TEXT_WORDS = ("text", "label", "name", "title", "caption", "tooltip", "desc", "header", "info")
 BOOL_FAMILIES = {"Logical"}
 NUMBER_FAMILIES = {"Numerical", "Maths", "Comparison"}
-TEXT_IDS = {0x80000008}  # a label's Text
-PICTURE_IDS = {0x8000002A}  # an image's DynamicImageId
+TEXT_IDS = {phoenixedit.BUILTIN["Text"]}  # a label's Text
+PICTURE_IDS = {phoenixedit.BUILTIN["DynamicImageId"]}  # an image's DynamicImageId
 # a label's TextPlane: a layout object nobody fills holds 0 in the game, and a plane of 0 takes the text's size
 # (the options tabs' texts: layout.md "Values the game gives at run time")
-PLANE_IDS = {0x8000000F}
+PLANE_IDS = {phoenixedit.BUILTIN["TextPlane"]}
 FIXED = {"AlphaTint": 1.0, "LocalizationId": None, "ZIndex": None, "Repeat": None}  # not filled by kind
 # flags whose typical state is off: the overlay or message they show is the exception (a lock is ``is_locked``)
 EXCEPTIONS = ("disable", "error", "warning", "invalid", "blocked", "forbid", "fail", "denied", "unavailable",
               "insufficient", "notenough", "missing", "empty", "editactive", "editmode")  # fmt: skip
 USUAL = ("enable", "available", "valid")  # their opposites, checked after them ("invalid" holds "valid")
+# a designer's switch the game never turns on: its magenta stand-ins (the object menus' "Holder"s) stay hidden
+TEST_WORDS = frozenset({"test", "debug", "dummy", "testing"})
 SELECTED = ("selected", "seleted")  # a selection flag; the game's tab data spells it "IsSeleted"
 ELEMENT = 0x90000000  # a list's element i in a sample key (``listlayout.ELEMENT``)
+
+
+def is_filler(value) -> bool:
+    """Whether a label's text is one the preview made up: a filler text or a typed sample number."""
+    return isinstance(value, textnumbers.CTypedSample) or value in FILLERS
 
 
 def is_locked(ctx, key: str | None = None) -> bool:
@@ -83,19 +85,34 @@ def named(binding, index: int, describe: Callable[[object], tuple[str, str]], de
     return None
 
 
-def state_for(name: str, locked: bool = False) -> bool | None:
-    """The typical state of a flag of this name: off for a lock (unless ``locked``), an error, a warning or an
-    empty list, on for their opposites; None where the name says nothing."""
+def state_for(name: str, is_locked: bool = False) -> bool | None:
+    """The typical state of a flag of this name: off for a lock (unless ``locked``), an error, a warning, an empty
+    list or a designer's test switch (a whole word: ``ActivateTest``, not ``Latest``), on for their opposites; None
+    where the name says nothing."""
+    if TEST_WORDS & {word.lower() for word in re.findall(r"[A-Z]?[a-z]+|[A-Z]+(?![a-z])", name)}:
+        return False
     low = name.lower().replace("_", "").replace("-", "")
     if "unlock" in low:
-        return not locked
+        return not is_locked
     if "lock" in low:
-        return locked
+        return is_locked
     if any(word in low for word in EXCEPTIONS):
         return False
     if any(word in low for word in USUAL):
         return True
     return None
+
+
+def closed_for(names: list[str]) -> bool | int | None:
+    """The typical state of what stands closed by default. An info corner popup (``CInfocornerPopupData``) is not open:
+    its ``IsVisible`` is off and its ``Data.InfotipGUID`` names no info tip. A picture's pagination is not active (the
+    game's recordings hold only the single picture). None for any other path of field names."""
+    low = [name.lower().lstrip("-") for name in names]
+    if low[-2:] == ["imagepagination", "isactive"]:
+        return False
+    if not any("infocorner" in name and ("data" in name or "popup" in name) for name in low[:-1]):
+        return None
+    return {"isvisible": False, "infotipguid": 0}.get(low[-1]) if low else None
 
 
 def selection_for(name: str, key: str, first_of: Callable[[int], bool | None] = lambda _: None,
@@ -119,41 +136,42 @@ def selection_for(name: str, key: str, first_of: Callable[[int], bool | None] = 
     return False
 
 
-def _through(binding, want: bool) -> bool | None:
+def _through(binding, is_wanted: bool) -> bool | None:
     """The flag that gives a binding's target ``want`` through its operator (an inverted flag is the opposite)."""
     for candidate in (True, False):
         out = operators.evaluate(binding.operator, [candidate] * len(binding.sources))
-        if out and out[0] is not None and bool(out[0]) == want:
+        if out and out[0] is not None and bool(out[0]) == is_wanted:
             return candidate
     return None
 
 
-def _named_state(binding, index: int, describe, locked: bool) -> bool | None:
+def _named_state(binding, index: int, describe, is_locked: bool) -> bool | None:
     """The flag the names say for source ``index``: its own name, else a target's through the operator."""
-    own = state_for(describe(binding.sources[index])[1], locked)
+    own = state_for(describe(binding.sources[index])[1], is_locked)
     if own is not None:
         return own
     for target in binding.targets:
-        want = state_for(describe(target)[1], locked)
+        want = state_for(describe(target)[1], is_locked)
         if want is not None and (found := _through(binding, want)) is not None:
             return found
     return None
 
 
-def flag_for(binding, index: int, describe: Callable[[object], tuple[str, str]], locked: bool,
-             stored: Callable[[object], object] | None = None, readers: tuple = ()) -> bool:  # fmt: skip
+def flag_for(binding, index: int, describe: Callable[[object], tuple[str, str]], is_locked: bool,
+             stored: Callable[[object], object] | None = None, readers: tuple = ()) -> bool | None:  # fmt: skip
     """A flag for source ``index``: the typical state its own name or a target's name says (``state_for``), else
     what the names say at the other bindings reading the same game value (``readers``: (binding, index) pairs; one
     value, one state: an edit mode's flag hides its info panel too), else the flag a target stores (a layer the file
-    keeps hidden, shown by the game at times: a drag hint), through the binding's operator, else true."""
+    keeps hidden, shown by the game at times: a drag hint), through the binding's operator. None without any of these:
+    nothing is made up, and what the flag feeds keeps its stored or declared default."""
     for reader, i in ((binding, index), *readers):
-        found = _named_state(reader, i, describe, locked)
+        found = _named_state(reader, i, describe, is_locked)
         if found is not None:
             return found
     for target in binding.targets if stored is not None else ():
         if isinstance(kept := stored(target), bool) and (found := _through(binding, kept)) is not None:
             return found
-    return True
+    return None
 
 
 def text_for(name: str) -> str:
@@ -163,9 +181,8 @@ def text_for(name: str) -> str:
         return TEXTS["short"]
     if any(word in low for word in ("desc", "info", "tooltip", "hint", "body", "paragraph")):  # a bare "Text": medium
         return TEXTS["long"]
-    if low in ID_NAMES or any(
-        word in low for word in COUNT_WORDS
-    ):  # a number shown as text: the value the game counts at run time
+    # a number shown as text: the value the game counts at run time
+    if low in ID_NAMES or any(word in low for word in COUNT_WORDS):
         return str(number_for(name))
     return TEXTS["medium"]
 
@@ -191,9 +208,7 @@ def _by_type(vtype: str, name: str):
         return number_for(name)
     if vtype == "string":
         return PICTURE + name if is_picture_name(name) else text_for(name)
-    if vtype == "color":
-        return (255, 255, 255)
-    return None
+    return None  # a colour among them: a made-up one would replace the stored tint
 
 
 def target_kind(uid: int) -> tuple[str, str]:
@@ -202,24 +217,26 @@ def target_kind(uid: int) -> tuple[str, str]:
     return (builtin.vtype, builtin.name) if builtin is not None else ("value", "")
 
 
-def guess(binding, index: int, describe: Callable[[object], tuple[str, str]], locked: bool = False, defaults=None,
+def guess(binding, index: int, describe: Callable[[object], tuple[str, str]], is_locked: bool = False, defaults=None,
           stored: Callable[[object], object] | None = None, readers: tuple = ()):  # fmt: skip
     """A placeholder for source ``index`` of ``binding``: what the preview's ``defaults`` give its name (``named``),
     else by the operator's family where it decides the kind, else by the target; ``describe(end)`` gives (value
     type, name) of a target end (``target_kind`` for built-ins), ``locked`` whether what is locked shows as locked
     (``is_locked``), ``stored(end)`` what a target end stores and ``readers`` the other bindings reading the same
     value (a flag's typical state, ``flag_for``)."""
+    if scrollpanel.is_position_read(binding.sources[index]):
+        return 0.0  # a scroll panel or bar at rest (``scrollpanel``)
     if defaults is not None and (value := named(binding, index, describe, defaults)) is not None:
         return value
     op = operators.OPERATORS.get(binding.operator)
     family = op.family if op is not None else ""
     source_name = describe(binding.sources[index])[1]
     if op is not None and op.name == "IfTrueFalseAssign" and index == 2:  # the condition: names only
-        state = state_for(source_name, locked)
-        others = (_named_state(reader, i, describe, locked) for reader, i in readers)
-        return next((candidate for candidate in (state, *others) if candidate is not None), True)
+        state = state_for(source_name, is_locked)
+        others = (_named_state(reader, i, describe, is_locked) for reader, i in readers)
+        return next((candidate for candidate in (state, *others) if candidate is not None), None)
     if family in BOOL_FAMILIES:
-        return flag_for(binding, index, describe, locked, stored, readers)
+        return flag_for(binding, index, describe, is_locked, stored, readers)
     if op is not None and op.name in ("NumberToString", "NumberToBool"):
         return number_for(source_name)
     if op is not None and op.name.startswith("EnumTo"):
@@ -239,7 +256,7 @@ def guess(binding, index: int, describe: Callable[[object], tuple[str, str]], lo
                 return FIXED[name]
             continue
         if vtype == "bool" and family not in NUMBER_FAMILIES and (source_name or name) not in FIXED:
-            return flag_for(binding, index, describe, locked, stored, readers)
+            return flag_for(binding, index, describe, is_locked, stored, readers)
         value = _by_type(vtype, source_name or name)
         if value is not None:
             return value

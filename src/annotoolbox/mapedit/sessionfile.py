@@ -65,7 +65,7 @@ class _CGrow:
     m_new: tuple[int, int]
     m_report: CReport
     m_file: str
-    m_widen: bool = True  # the playable area widened with the map (else only moved)
+    m_should_widen: bool = True  # the playable area widened with the map (else only moved)
     m_touched: set = field(default_factory=set)  # the managers a step moved something in
 
     def note(self, manager: str, where: str, status: str, detail: str = "", count: int = 1) -> None:
@@ -74,13 +74,13 @@ class _CGrow:
 
 
 def grow(
-    session: SSession, sides: tuple[int, int, int, int], report: CReport, file: str = "", widen: bool = True
+    session: SSession, sides: tuple[int, int, int, int], report: CReport, file: str = "", should_widen: bool = True
 ) -> None:
     """Grow the session by ``sides`` (west, south, east, north; tiles, multiples of 16): every grid, object, camera
-    and flight moved; the playable area moved and, with ``widen``, widened."""
+    and flight moved; the playable area moved and, with ``should_widen``, widened."""
     west, south, east, north = sides
     old = session.size
-    grow = _CGrow(west, south, old, (old[0] + west + east, old[1] + south + north), report, file, widen)
+    grow = _CGrow(west, south, old, (old[0] + west + east, old[1] + south + north), report, file, should_widen)
     gsm = session.manager
     for mgr in gsm.children:
         if isinstance(mgr, filedb.STag):
@@ -248,7 +248,7 @@ def _sizes(gsm: filedb.STag, grow: _CGrow) -> None:
     if pa is not None:
         x0, z0, x1, z1 = struct.unpack("<4i", pa.data[:16])
         east, north = grow.m_new[0] - grow.m_old[0] - grow.m_dx, grow.m_new[1] - grow.m_old[1] - grow.m_dz
-        new = grown_area((x0, z0, x1, z1), (grow.m_dx, grow.m_dz, east, north), grow.m_widen)
+        new = grown_area((x0, z0, x1, z1), (grow.m_dx, grow.m_dz, east, north), grow.m_should_widen)
         pa.data = struct.pack("<4i", *new)
         grow.note("SessionSettings", "SessionSettings/PlayableArea", MOVED, f"{(x0, z0, x1, z1)} -> {new}")
     spawn = gsm.find("SpawnAreaPoints")
@@ -265,12 +265,12 @@ def _sizes(gsm: filedb.STag, grow: _CGrow) -> None:
         )
 
 
-def grown_area(area: tuple[int, int, int, int], sides: tuple[int, int, int, int], widen: bool = True):
+def grown_area(area: tuple[int, int, int, int], sides: tuple[int, int, int, int], should_widen: bool = True):
     """A playable area after growing by ``sides`` (west, south, east, north): widened by every amount when
-    ``widen`` (it keeps its margins to the new edges), else moved by (west, south)."""
+    ``should_widen`` (it keeps its margins to the new edges), else moved by (west, south)."""
     west, south, east, north = sides
     x0, z0, x1, z1 = area
-    if widen:
+    if should_widen:
         return (x0, z0, x1 + west + east, z1 + south + north)
     return (x0 + west, z0 + south, x1 + west, z1 + south)
 
