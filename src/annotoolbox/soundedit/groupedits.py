@@ -34,7 +34,7 @@ def _id(name_or_id) -> int:
         if not name_or_id.strip():
             raise CEditError(tr("common.group_value_needs_name"))
         return group_id(name_or_id.strip())
-    return check_u32(name_or_id, tr("sound.an_id"), zero=False)
+    return check_u32(name_or_id, tr("sound.an_id"), is_zero=False)
 
 
 def manager(doc: CBankDoc) -> bnkstmg.SStateManager:

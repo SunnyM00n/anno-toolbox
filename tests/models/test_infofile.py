@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from annotoolbox.models import cfgdoc, infofile
+from annotoolbox.models import infofile
+from annotoolbox.models.cfg import cfgdoc
 
 FLOATS = """<Info><BuildBlocker><Position><xf>-2</xf><zf>-1.5</zf></Position><Position><xf>-2</xf><zf>1</zf></Position>
 <Position><xf>2</xf><zf>1</zf></Position></BuildBlocker><Other><Position><xf>0</xf><zf>0</zf></Position></Other></Info>"""
@@ -26,10 +27,10 @@ def test_a_point_mixing_styles_reads_each_leaf_by_its_name_and_any_order():
 
 
 def test_the_style_comes_from_the_points_else_the_game():
-    assert infofile.fixed_style(cfgdoc.SDoc.read(FLOATS.encode()), older_game=True) is False
-    assert infofile.fixed_style(cfgdoc.SDoc.read(FIXED.encode()), older_game=False) is True
-    assert infofile.fixed_style(cfgdoc.SDoc.read(b"<Info><A>1</A></Info>"), older_game=True) is True
-    assert infofile.fixed_style(cfgdoc.SDoc.read(b"<Info><A>1</A></Info>"), older_game=False) is False
+    assert infofile.fixed_style(cfgdoc.SDoc.read(FLOATS.encode()), is_older_game=True) is False
+    assert infofile.fixed_style(cfgdoc.SDoc.read(FIXED.encode()), is_older_game=False) is True
+    assert infofile.fixed_style(cfgdoc.SDoc.read(b"<Info><A>1</A></Info>"), is_older_game=True) is True
+    assert infofile.fixed_style(cfgdoc.SDoc.read(b"<Info><A>1</A></Info>"), is_older_game=False) is False
 
 
 def test_values_and_texts_round_trip_in_each_style():

@@ -39,7 +39,7 @@ class SHeader:
     width: int
     height: int
     fps: float
-    alpha: bool
+    is_alpha: bool
     tracks: tuple[SAudioTrack, ...]
 
 
@@ -71,14 +71,14 @@ def header_of(path: Path) -> SHeader:
         return read_header(file.read(HEAD_BYTES))
 
 
-def is_whole(path: Path, versions: tuple[int, ...] = (1, 2), by_size: bool = True) -> bool:
+def is_whole(path: Path, versions: tuple[int, ...] = (1, 2), is_by_size: bool = True) -> bool:
     """Whether ``path`` is a Bink file of one of ``versions`` that was written to the end: its header's size field (the
-    file size less 8) matches the file. ``by_size=False`` asks for the magic alone."""
+    file size less 8) matches the file. ``is_by_size=False`` asks for the magic alone."""
     try:
         with open(path, "rb") as file:
             head = file.read(8)
         if head[:3] not in (MAGIC[version] for version in versions) or len(head) != 8:
             return False
-        return not by_size or struct.unpack_from("<I", head, 4)[0] + 8 == Path(path).stat().st_size
+        return not is_by_size or struct.unpack_from("<I", head, 4)[0] + 8 == Path(path).stat().st_size
     except OSError:
         return False

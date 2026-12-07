@@ -174,6 +174,34 @@ be made here. A new file has no `shared/` copy and is read as written.
 
 Note: the `shared/` saving was never tried in the game.
 
+## Export
+
+**File > Export** writes the open object out of the app, as it is edited now. Unsaved edits are included, and the
+game's files stay as they are. A save into the project is not needed first.
+
+- **As a 3D model (glTF)** asks for a `.glb` (or `.gltf`) file and writes every mesh the config places in one
+  document, each at its place, with its materials and textures, so Blender opens it as the object.
+  - The meshes are the ones the 3D view shows: the nested configs' too, at the chosen level of detail.
+  - The walking figures are in it when View > Walking figures is on.
+  - A mesh that is placed twice is written twice.
+  - A part that moves (spins, bobs or hangs on a joint) stands at its place at rest.
+  - A part that shows only in some states is exported whatever the state.
+  - A cloth is exported as a plain mesh.
+
+  What a glTF cannot carry is listed in a report that opens when the export ends, and the status line counts it.
+  The report names the particle effects, lights, decals, sequences and animation clips, the leaf and marker cards,
+  the info file's boxes and areas and the feedback file's dummies and loops. It also names every mesh or texture that
+  the files do not hold or that does not read.
+- **With its files** asks for a folder and writes the object's own files (the config, the info and the feedback
+  file, as edited) and every file they name: the meshes with all their levels of detail, the textures, the animations,
+  the nested configs and the particle effects with their textures. Each file goes in as stored under its game path,
+  and in the converted forms its kind has (a mesh as glTF, a texture as PNG, a data file as JSON). An index
+  (`index.json`, `index.csv`) says what became of each file. A file of the folder that has the same path is replaced.
+  The export format is described in [`exporting.md`](exporting.md).
+
+Both run off the window, with their progress on the status line (the glTF, with a Stop button) or in a progress
+dialog with Cancel (the files). The window stays usable, but only one export runs at a time.
+
 ## What a person should try
 
 1. Anno 117: open `residence_tier01_estate06.cfg` (its `shared/` copy opens). Select a FILE (a tree) and change its
@@ -193,6 +221,8 @@ Note: the `shared/` saving was never tried in the game.
    kept.
 8. Select a light and double-click its `Diffuse.r` for the colour dialog. Select a material, and change its `ShaderID`
    in the drop-down and `cModelDiffTex` by the file list.
+9. Edit a position without saving, and choose File > Export > As a 3D model: the glTF opened in Blender shows the
+   edit. Choose File > Export > With its files and look at the index.
 
 ## Language
 

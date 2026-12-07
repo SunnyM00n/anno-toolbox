@@ -32,7 +32,7 @@ def test_the_writer_writes_back_what_it_read():
         assert write_file(read_rdm(data)) == data
     one = rdmfiles.one_mesh_file()  # the byte-order helper swaps a file of one mesh
     big = rdmfiles.to_big_endian(one)
-    assert read_rdm(big).big_endian and write_file(read_rdm(big)) == one
+    assert read_rdm(big).is_big_endian and write_file(read_rdm(big)) == one
 
 
 @pytest.mark.parametrize("axes", ["gltf", "anno"])
@@ -107,11 +107,11 @@ def test_the_mirror_into_glTF_space_is_exact_and_turns_the_winding():
 
 
 def test_strict_glTF_rounds_back_within_one_step():
-    builder, _ = export("crane_lod0.rdm", rdmfiles.skinned_file(), strict=True)
+    builder, _ = export("crane_lod0.rdm", rdmfiles.skinned_file(), is_strict=True)
     g = SGltf(builder.m_doc, [bytes(builder.m_blob)])
     prim = builder.m_doc["meshes"][0]["primitives"][0]["attributes"]
     assert all(abs(math.dist(n, (0, 0, 0)) - 1) < 1e-6 for n in g.values(prim["NORMAL"]))
-    assert all(sum(w) == 255 for w in g.values(prim["WEIGHTS_0"], normalize=False))
+    assert all(sum(w) == 255 for w in g.values(prim["WEIGHTS_0"], should_normalize=False))
     out, _ = back(builder)
     src, got = read_rdm(rdmfiles.skinned_file()).meshes[0], read_rdm(out["crane_lod0.rdm"]).meshes[0]
     for k in (1, 2, 3):  # normals, tangents, bitangents

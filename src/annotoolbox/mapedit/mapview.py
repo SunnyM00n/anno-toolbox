@@ -19,7 +19,7 @@ from .placing import complex_of
 from .template import KIND_FIXED, KIND_SLOT, KIND_START, SNAP
 
 SEA, EDGE, MARGIN, LAND = QColor(36, 70, 102), QColor(220, 220, 220), QColor(0, 0, 0, 90), QColor(190, 170, 120)
-TYPE_COLOURS = {
+TYPE_COLORS = {
     0: QColor(110, 170, 90),  # Normal
     1: QColor(230, 200, 60),  # Starter
     2: QColor(150, 150, 150),  # Decoration
@@ -152,10 +152,10 @@ class CMapView(QWidget):
                 painter.fillRect(self._rect(land[0] + dx, land[1] + dz, land[2] + dx, land[3] + dz), LAND)
             pen = QPen(EDGE, 1, Qt.PenStyle.DotLine)
         else:
-            colour = QColor(TYPE_COLOURS.get(element.type, TYPE_COLOURS[0]))
-            colour.setAlpha(110)
-            painter.fillRect(rect, QBrush(colour))
-            pen = QPen(TYPE_COLOURS.get(element.type, TYPE_COLOURS[0]), 1)
+            color = QColor(TYPE_COLORS.get(element.type, TYPE_COLORS[0]))
+            color.setAlpha(110)
+            painter.fillRect(rect, QBrush(color))
+            pen = QPen(TYPE_COLORS.get(element.type, TYPE_COLORS[0]), 1)
             painter.setPen(EDGE)
             text = LETTERS.get(element.size, "?") if self.m_doc.is_template else str(edge)  # i18n: ok
             painter.drawText(rect, Qt.AlignmentFlag.AlignCenter, text)
@@ -170,8 +170,8 @@ class CMapView(QWidget):
     def _start(self, painter: QPainter, i: int, element) -> None:
         dx, dz = self._shift(i)
         centre = self.to_screen(element.x + dx, element.z + dz)
-        colour = SELECTED if i in self.m_selected else FLAGGED if i in self.m_flagged else START
-        painter.setPen(QPen(colour, 2))
+        color = SELECTED if i in self.m_selected else FLAGGED if i in self.m_flagged else START
+        painter.setPen(QPen(color, 2))
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.drawEllipse(centre, START_RADIUS, START_RADIUS)
         painter.drawLine(centre + QPointF(-3, 0), centre + QPointF(3, 0))

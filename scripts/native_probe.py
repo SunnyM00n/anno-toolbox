@@ -47,7 +47,7 @@ def shipped_tonemap(install: str):
     """The tone map's vertex and pixel shader from the shipped cache (the first variant of the file), with their
     reflections by the game's compiler."""
     from annotoolbox.infra import dxc
-    from annotoolbox.models import shadercache
+    from annotoolbox.models.shaders import shadercache
     from annotoolbox.sources.anno117 import CAnno117Files
 
     files = CAnno117Files(install)
@@ -223,7 +223,7 @@ def _view_class():
             self.frame_tex.write(data)
             screen.use()
             screen.clear(0.0, 0.0, 0.0, 1.0)  # the view's own target: its first pass must clear it (debug layer)
-            self.copy.draw(screen, {"frame": self.frame_tex}, {}, depth_test=False)
+            self.copy.draw(screen, {"frame": self.frame_tex}, {}, is_depth_test=False)
 
     return ProbeView
 

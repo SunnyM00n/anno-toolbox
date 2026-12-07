@@ -4,12 +4,37 @@ stats of which ways drew, the water copies' and the rivers' fallback to the curr
 from __future__ import annotations
 
 import time
+from typing import TYPE_CHECKING, Any
 
 from ...infra.i18n import tr
+
+if TYPE_CHECKING:
+    from ...render import terrainbake, terrainpages
+    from ...render.copiesnative import CNativeCopies
+    from ...render.gameextras import CFrameExtras
+    from ...render.inlandnative import CNativeInland
+    from ...render.objectsnative import CNativeObjects
+    from ...render.oceannative import CNativeOcean
+    from ...render.postnative import CNativePost
+    from ...render.shadingnative import CNativeShading
+    from ...render.waternative import CNativeWater
 
 
 class CGameEnd:
     """``CGameIsland``'s frame end."""
+
+    m_renderer: Any  # desktoprender.CRenderer, whose editor the game look needs set
+    m_pages: terrainpages.CPages | None
+    m_bake: terrainbake.CBake | None
+    m_extras: CFrameExtras | None
+    m_native_objects: CNativeObjects | None
+    m_native_water: CNativeWater | None
+    m_native_shading: CNativeShading | None
+    m_native_post: CNativePost | None
+    m_native_ocean: CNativeOcean | None
+    m_native_copies: CNativeCopies | None
+    m_native_inland: CNativeInland | None
+    _m_device: Any  # the native module's device
 
     def _end_native(self, native) -> None:
         """The frame's end for the native parts (``native``: the terrain's, None when the current path drew it):
@@ -51,7 +76,9 @@ class CGameEnd:
         if copies is not None and copies.m_error:
             self.m_renderer._message(tr("islands.games_native_water", reason=f"copy: {copies.m_error}"[:300]))
             copies.release()
-            self.m_native_copies = self.m_extras.m_native_copies = None
+            self.m_native_copies = None
+            if self.m_extras is not None:
+                self.m_extras.m_native_copies = None
         elif copies is not None:
             copies.end_frame()
         inland = self.m_native_inland

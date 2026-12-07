@@ -35,8 +35,8 @@ class CFieldForm(QTreeWidget):
         self.itemChanged.connect(self._changed)
         self.itemDoubleClicked.connect(self._double)
 
-    def show_rows(self, rows: list, read_only: bool = False) -> None:
-        self.m_read_only = read_only
+    def show_rows(self, rows: list, is_read_only: bool = False) -> None:
+        self.m_read_only = is_read_only
         self.blockSignals(True)
         self.clear()
         for row in rows:

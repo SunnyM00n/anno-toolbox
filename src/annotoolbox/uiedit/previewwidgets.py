@@ -24,6 +24,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..infra.i18n import tr
+from ..uicore.drawlist import SPictureRef
 from ..uiengine import previewdefaults
 from ..uiengine.previewcatalogue import SCatalogue, SOption
 
@@ -92,35 +93,37 @@ def is_white(rgba) -> bool:
     return bool(seen.any()) and int(rgba[..., :3][seen].mean(axis=0).min()) > 215
 
 
-def on_tile(image: QImage) -> QImage:
+def on_tile(image: QImage, side: int = PICTURE) -> QImage:
     """A white icon on a dark tile, as the game shows it on its frame, so that a light list shows it."""
-    tile = QImage(PICTURE, PICTURE, QImage.Format.Format_ARGB32)
+    tile = QImage(side, side, QImage.Format.Format_ARGB32)
     tile.fill(0)
     painter = QPainter(tile)
     painter.setRenderHint(QPainter.RenderHint.Antialiasing)
     painter.setPen(Qt.PenStyle.NoPen)
     painter.setBrush(QColor(TILE))
-    painter.drawRoundedRect(0, 0, PICTURE, PICTURE, 8, 8)
-    inner = image.scaled(PICTURE - 12, PICTURE - 12, Qt.AspectRatioMode.KeepAspectRatio,
+    edge = side // 8
+    painter.drawRoundedRect(0, 0, side, side, edge, edge)
+    inner = image.scaled(side - side * 3 // 16, side - side * 3 // 16, Qt.AspectRatioMode.KeepAspectRatio,
                          Qt.TransformationMode.SmoothTransformation)  # fmt: skip
-    painter.drawImage((PICTURE - inner.width()) // 2, (PICTURE - inner.height()) // 2, inner)
+    painter.drawImage((side - inner.width()) // 2, (side - inner.height()) // 2, inner)
     painter.end()
     return tile
 
 
-def image_loader(pictures) -> Callable[[str], QImage | None]:
-    """A loader of ``CIcons`` over a ``pictures.CPictures``: the game's picture at the grid's size, a white one on a
-    dark tile."""
+def image_loader(pictures, pixel_ratio: float = 1.0) -> Callable[[str], QImage | None]:
+    """A loader of ``CIcons`` over a ``pictures.CPictures``: the game's picture at the grid's size on a screen of
+    ``pixel_ratio`` device pixels per point, a white one on a dark tile."""
+    side = round(PICTURE * max(pixel_ratio, 1.0))
 
     def load(path: str) -> QImage | None:
-        found = pictures.get(image_id=path, size_px=(PICTURE, PICTURE))
+        found = pictures.get(SPictureRef(path), (side, side))
         if found is None:
             return None
         rgba = found.rgba
         image = QImage(rgba.data, found.width, found.height, 4 * found.width, QImage.Format.Format_RGBA8888).copy()
         if is_white(rgba):
-            return on_tile(image)
-        return image.scaled(PICTURE, PICTURE, Qt.AspectRatioMode.KeepAspectRatio,
+            return on_tile(image, side)
+        return image.scaled(side, side, Qt.AspectRatioMode.KeepAspectRatio,
                             Qt.TransformationMode.SmoothTransformation)  # fmt: skip
 
     return load
@@ -156,34 +159,34 @@ class CIconGrid(QListWidget):
         back = f"QListWidget {{ background: {backdrop}; }}" if backdrop else ""  # white emblems need a dark one
         self.setStyleSheet(back + "QListWidget::item:selected { background: palette(highlight); }")
         self.currentItemChanged.connect(self._changed)
-        self._m_quiet = False
+        self._m_is_quiet = False
 
     def fill(self, options: list[SOption], icons: CIcons | None) -> None:
         self.m_options, self.m_icons = list(options), icons
-        self._m_quiet = True
+        self._m_is_quiet = True
         self.clear()
         for option in self.m_options:
             item = QListWidgetItem(icon_of(option, icons), "")
             item.setToolTip(option.name)
             item.setData(Qt.ItemDataRole.UserRole, option.guid)
             self.addItem(item)
-        self._m_quiet = False
+        self._m_is_quiet = False
 
     def update_icons(self) -> None:
         for row, option in enumerate(self.m_options):
             self.item(row).setIcon(icon_of(option, self.m_icons))
 
     def select(self, guid) -> None:
-        self._m_quiet = True
+        self._m_is_quiet = True
         self.setCurrentRow(next((i for i, option in enumerate(self.m_options) if option.guid == guid), -1))
-        self._m_quiet = False
+        self._m_is_quiet = False
 
     def current_guid(self):
         item = self.currentItem()
         return item.data(Qt.ItemDataRole.UserRole) if item is not None else None
 
     def _changed(self, item, _old) -> None:
-        if item is not None and not self._m_quiet:
+        if item is not None and not self._m_is_quiet:
             self.picked.emit(item.data(Qt.ItemDataRole.UserRole))
 
 
@@ -196,16 +199,16 @@ class CIconCombo(QComboBox):
         super().__init__()
         self.m_options: list[SOption] = []
         self.m_icons: CIcons | None = None
-        self._m_quiet = False
+        self._m_is_quiet = False
         self.activated.connect(lambda i: self.picked.emit(self.itemData(i)))
 
     def fill(self, options: list[SOption], icons: CIcons | None = None) -> None:
         self.m_options, self.m_icons = list(options), icons
-        self._m_quiet = True
+        self._m_is_quiet = True
         self.clear()
         for option in self.m_options:
             self.addItem(icon_of(option, icons), option.name, option.guid)
-        self._m_quiet = False
+        self._m_is_quiet = False
 
     def update_icons(self) -> None:
         for row, option in enumerate(self.m_options):
@@ -213,9 +216,9 @@ class CIconCombo(QComboBox):
 
     def select(self, guid) -> None:
         index = self.findData(guid)
-        self._m_quiet = True
+        self._m_is_quiet = True
         self.setCurrentIndex(index)
-        self._m_quiet = False
+        self._m_is_quiet = False
 
     def current_guid(self):
         return self.currentData()

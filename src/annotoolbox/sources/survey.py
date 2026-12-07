@@ -9,7 +9,7 @@ from collections import Counter
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-from ..models.cfg2070 import SCfg, parse_cfg_bytes
+from ..models.cfg.cfg2070 import SCfg, parse_cfg_bytes
 from .assetdb import CAssetDatabase, SAsset
 from .loca2070 import load_texts
 from .overlay import CSourceTree, normalize
@@ -135,9 +135,9 @@ class _CCfgCache:
         return cfg
 
 
-def _ref(tree: CSourceTree, kind: str, requested: str, texture: bool = False, via: str | None = None) -> SFileRef:
+def _ref(tree: CSourceTree, kind: str, requested: str, is_texture: bool = False, via: str | None = None) -> SFileRef:
     key = normalize(requested)
-    found = tree.texture_key(key) if texture else key
+    found = tree.texture_key(key) if is_texture else key
     resolved = tree.locate(found) if found else None
     return SFileRef(
         kind=kind,
@@ -186,7 +186,7 @@ def survey_asset(tree: CSourceTree, asset: SAsset, cache: _CCfgCache, texts: dic
                 else:
                     survey.errors.append(f"{key}: nested cfg depth limit reached at {normalize(path)}")
                 continue
-            survey.refs.append(_ref(tree, kind, path, texture=kind.startswith(("texture", "decal")), via=key))
+            survey.refs.append(_ref(tree, kind, path, is_texture=kind.startswith(("texture", "decal")), via=key))
         survey.vertex_formats.extend(sorted(cfg.vertex_formats()))
         survey.shader_indices.extend(sorted(cfg.shader_indices()))
 

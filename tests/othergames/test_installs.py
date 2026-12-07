@@ -97,7 +97,7 @@ def test_2070_opens_through_its_record_like_every_game(tmp_path: Path):
 
 
 def test_the_capability_flags_pick_the_games_in_table_order():
-    assert installs.keys(lambda g: g.mod_loader) == ("anno117", "anno1800")
-    assert installs.keys(lambda g: not g.mod_loader) == ("anno2205", "anno2070", "anno1404", "anno1701")
+    assert installs.keys(lambda g: g.is_mod_loader) == ("anno117", "anno1800")
+    assert installs.keys(lambda g: not g.is_mod_loader) == ("anno2205", "anno2070", "anno1404", "anno1701")
     assert installs.keys(lambda g: g.granny) == ("anno1404", "anno1701")
     assert installs.keys(lambda g: g.family == installs.NEW) == ("anno117", "anno1800", "anno2205")

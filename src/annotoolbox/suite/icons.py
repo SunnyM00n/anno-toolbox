@@ -281,10 +281,10 @@ def _ford_off(painter: QPainter) -> None:
 
 def _zone(painter: QPainter) -> None:
     _cells(painter)
-    for (x, y), colour in zip(
+    for (x, y), color in zip(
         ((12, 12), (36, 12), (12, 36), (36, 36)), (WATER, ACCENT, g_foreground, DANGER), strict=True
     ):
-        _fill(painter, colour)
+        _fill(painter, color)
         _poly(painter, (x, y), (x + 16, y), (x + 16, y + 16), (x, y + 16))
 
 
@@ -358,10 +358,10 @@ def _paint(painter: QPainter) -> None:
 
 
 def _materials(painter: QPainter) -> None:
-    for (x, y), colour in zip(
+    for (x, y), color in zip(
         ((8, 8), (34, 8), (8, 34), (34, 34)), ("#8a8a80", ACCENT, "#6a8a4a", "#5a6a7a"), strict=True
     ):
-        _fill(painter, colour)
+        _fill(painter, color)
         painter.drawRoundedRect(QRectF(x, y, 22, 22), 3, 3)
 
 

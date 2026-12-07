@@ -36,7 +36,7 @@ class SFormat:
     key: str
     label: str
     suffix: str
-    default: bool = False
+    is_default: bool = False
 
 
 RAW = SFormat("raw", N_("common.as_stored"), "", True)

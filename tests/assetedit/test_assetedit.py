@@ -44,7 +44,7 @@ def test_a_game_borrows_descriptions_from_the_donors_schema(tmp_path):
     donor = asset_game(tmp_path / "1800", donor=True)
     game = open_game("anno117", asset_game(tmp_path / "117"), tmp_path / "cache", donor=donor)
     upkeep = game.m_schema.spec_at(("Building", "Upkeep"))
-    assert upkeep.description == "Running cost a minute" and upkeep.borrowed
+    assert upkeep.description == "Running cost a minute" and upkeep.is_borrowed
     assert any("1 descriptions borrowed" in n for n in game.m_notes)
 
 

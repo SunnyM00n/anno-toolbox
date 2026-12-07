@@ -109,8 +109,8 @@ def png_bytes(image) -> bytes:
 
 
 def to_dds(pngs: dict[str, bytes]) -> dict[str, bytes]:
-    """The BC7 ``_0.dds`` beside each picture (the game reads those; ``textures.png_to_bc7`` does the work)."""
-    from ..models.textures import png_to_bc7
+    """The BC7 ``_0.dds`` beside each picture (the game reads those; ``texturelayer.png_to_bc7`` does the work)."""
+    from ..models.textures.texturelayer import png_to_bc7
 
     out: dict[str, bytes] = {}
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True, prefix="a2070_maps_") as tmp:
@@ -201,7 +201,7 @@ def _unshaded(rgb, shade, drawn):
     return np.where(drawn[..., None], base, base[near[0], near[1]])
 
 
-def _laid(base, strokes, colours, box, pixels_per_tile: float):
+def _laid(base, strokes, colors, box, pixels_per_tile: float):
     """``base`` ([h, w, 3] floats, the picture without hill shade) with the painted ``strokes`` laid over it in their
     materials' colours (``colours``: material ID -> rgb), as the island build lays them (``stroke_cover``); ``box``: the
     tiles the picture covers, row 0 its far edge."""
@@ -209,12 +209,12 @@ def _laid(base, strokes, colours, box, pixels_per_tile: float):
 
     height_px, width_px = base.shape[:2]
     for stroke in strokes:
-        colour = colours.get(stroke_material(stroke))
-        if colour is None:
+        color = colors.get(stroke_material(stroke))
+        if color is None:
             continue
         moved = {**stroke, "points": [[point[0] - box[0], point[1] - box[1]] for point in stroke["points"]]}
         cover = stroke_cover(moved, max(height_px, width_px), pixels_per_tile)[:height_px, :width_px][::-1, :, None]
-        base = base * (1 - cover) + cover * (np.asarray(colour, np.float32) / 255.0)
+        base = base * (1 - cover) + cover * (np.asarray(color, np.float32) / 255.0)
     return base
 
 
@@ -225,7 +225,7 @@ def redraw(
     window: tuple[int, int, int, int],
     size_tiles: int,
     strokes: list[dict] = (),
-    colours: dict[int, tuple] | None = None,
+    colors: dict[int, tuple] | None = None,
 ) -> dict[str, bytes]:
     """The island's pictures (PNG bytes by file name, ``PICTURES``) drawn again for its edited ground: ``old`` and
     ``new`` the heights before and after (two samples a tile, world units), ``window`` the active rectangle, ``size_tiles``
@@ -264,7 +264,7 @@ def redraw(
             base = _laid(
                 _unshaded(rgb, hill_shade(h_old, pixels_per_tile), drawn),
                 strokes,
-                colours or {},
+                colors or {},
                 box,
                 pixels_per_tile[0],
             )
@@ -274,11 +274,11 @@ def redraw(
     return out
 
 
-def _finished(name: str, shaded, land, underwater: bool):
+def _finished(name: str, shaded, land, is_underwater: bool):
     """A picture's pixels from its shaded colours and land alpha: the underwater look, the sea in the browser picture."""
     import numpy as np
 
-    if underwater:
+    if is_underwater:
         shaded = underwater_look(shaded, land)
     if name == "mapimage.png":  # the sea is part of this picture
         sea = np.asarray(SEA_COLOR, np.float32) / 255.0
@@ -306,7 +306,7 @@ def picture_shape(name: str, window: tuple[int, int, int, int]) -> tuple[int, in
     return window_width * pixels_per_tile, window_height * pixels_per_tile
 
 
-def paint(heights, colours, window: tuple[int, int, int, int], size_tiles: int, shapes: dict[str, tuple[int, int]]):
+def paint(heights, colors, window: tuple[int, int, int, int], size_tiles: int, shapes: dict[str, tuple[int, int]]):
     """The pictures of ``shapes`` (name -> (width, height)) drawn from the island itself: ``heights`` two samples a tile
     (world units), ``colours`` the ground's colour per texel ([N, N, 3] floats over the grid, row z), ``window`` the
     active rectangle, ``size_tiles`` the grid. Returns PNG bytes by name."""
@@ -324,7 +324,7 @@ def paint(heights, colours, window: tuple[int, int, int, int], size_tiles: int, 
         if name.startswith("province"):
             pixels = province_picture(picture_heights - low, land)
         else:
-            texel_count = colours.shape[0]
+            texel_count = colors.shape[0]
             xs = np.clip(
                 ((box[0] + (np.arange(width_px) + 0.5) / pixels_per_tile[0]) * texel_count / size_tiles).astype(int),
                 0,
@@ -335,7 +335,7 @@ def paint(heights, colours, window: tuple[int, int, int, int], size_tiles: int, 
                 0,
                 texel_count - 1,
             )
-            shaded = np.clip(colours[np.ix_(zs, xs)] * hill_shade(picture_heights, pixels_per_tile)[..., None], 0, 1)
+            shaded = np.clip(colors[np.ix_(zs, xs)] * hill_shade(picture_heights, pixels_per_tile)[..., None], 0, 1)
             pixels = _finished(name, shaded, land, floor is not None)
         out[name] = png_bytes(Image.fromarray(pixels, "RGB" if name == "mapimage.png" else "RGBA"))
     return out

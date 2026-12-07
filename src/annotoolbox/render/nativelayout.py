@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 
 from ..formats.fxbind import ROOT_SPACE
 from ..infra.dxc import container_parts
-from ..models.fxstage import sampler_named
+from ..models.shaders.fxstage import sampler_named
 
 MAX_LAYOUTS = 8  # NVRHI's binding layouts a pipeline takes
 PUSH_BYTES = 128  # NVRHI's push constants (the root constants of one buffer)
@@ -61,10 +61,10 @@ class SBindingPlan:
     samplers: dict[tuple[int, int], str] = field(default_factory=dict)  # (space, register) -> name
 
     @classmethod
-    def of(cls, reflections: list, bindless: tuple = (), volatile: bool = False, rooted: tuple = (),
+    def of(cls, reflections: list, bindless: tuple = (), is_volatile: bool = False, rooted: tuple = (),
            root_views: tuple = ()) -> SBindingPlan:  # fmt: skip
         """The union of every stage's bindings (a register two stages share is bound once). ``bindless``: arrays
-        the engine declares bindless, bound as unbounded ranges (a descriptor table); ``volatile``: the constant
+        the engine declares bindless, bound as unbounded ranges (a descriptor table); ``is_volatile``: the constant
         buffers written per dispatch on the module's own lists (NVRHI's volatile ones); ``rooted``: root constant
         buffers that stay root views, never push constants (``cbModel``, a draw's slot of one buffer);
         ``root_views``: constant buffers of other spaces bound as root views in their space's layout
@@ -81,7 +81,7 @@ class SBindingPlan:
                 kind = KINDS.get(binding.kind, "texture")
                 if kind == "sampler":
                     samplers.setdefault((binding.space, binding.register), binding.name)
-                if kind == "cbuffer" and binding.space != ROOT_SPACE and (volatile or binding.name in root_views):
+                if kind == "cbuffer" and binding.space != ROOT_SPACE and (is_volatile or binding.name in root_views):
                     kind = "volatile"
                 seen.setdefault(
                     (binding.space, kind, binding.register),

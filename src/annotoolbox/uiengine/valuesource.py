@@ -3,20 +3,18 @@
 given, the installed game's data, the baseline of many sessions, a placeholder. A check names the source of what
 it judged, so a finding on a placeholder is not mistaken for one on real data.
 
-``merge(layers)`` joins the layers into the values an engine run takes (``CContext.m_live_values``) and the source of
-each; ``held_layer`` makes a layer of a game's held values; ``sample_origin`` names the source of a sample value.
+``uicore.valuemerge.merge(layers, ESource.PLACEHOLDER)`` joins the layers into the values an engine run takes
+(``CContext.m_live_values``) and the source of each; ``held_layer`` makes a layer of a game's held values;
+``sample_origin`` names the source of a sample value.
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterable
-from dataclasses import dataclass, field
 from enum import IntEnum
 
 from ..infra.i18n import N_
+from ..uicore.valuemerge import SLayer
 from .liverecord import SHeld
-
-TValues = dict[str, dict[tuple[int, ...], object]]  # instance GUID (or ``crc:<name CRC>``) -> property path -> value
 
 
 class ESource(IntEnum):
@@ -40,40 +38,9 @@ LABELS = {
 }
 
 
-@dataclass(frozen=True)
-class SLayer:
-    """The values one source gives, by instance and property path."""
-
-    source: ESource
-    values: TValues
-
-
-@dataclass
-class SMerged:
-    """The joined values and the source of each; a value no layer has is a placeholder's."""
-
-    values: TValues = field(default_factory=dict)
-    origins: dict[tuple[str, tuple[int, ...]], ESource] = field(default_factory=dict)
-
-    def origin(self, instance: str, path: tuple[int, ...]) -> ESource:
-        return self.origins.get((instance, path), ESource.PLACEHOLDER)
-
-
-def merge(layers: Iterable[SLayer]) -> SMerged:
-    """The layers joined: for each instance and path the value of the first source (the lowest ``ESource``) that has
-    one. Layers of one source join in the order given, the later one wins."""
-    out = SMerged()
-    for layer in sorted(layers, key=lambda candidate: candidate.source, reverse=True):
-        for instance, held in layer.values.items():
-            for path, value in held.items():
-                out.values.setdefault(instance, {})[path] = value
-                out.origins[(instance, path)] = layer.source
-    return out
-
-
 def held_layer(held: SHeld) -> SLayer:
     """The values of a game's held widgets (``liverecord``) as a layer: a recording or a running game's."""
-    return SLayer(ESource.RECORDING if held.recorded else ESource.LIVE, held.overrides())
+    return SLayer(ESource.RECORDING if held.is_recorded else ESource.LIVE, held.overrides())
 
 
 def sample_origin(samples, key: str) -> ESource | None:
@@ -82,8 +49,3 @@ def sample_origin(samples, key: str) -> ESource | None:
     if key in samples.m_generated:
         return ESource.PLACEHOLDER
     return ESource.GAME_DATA if key in samples.m_from_game else None
-
-
-def is_judgeable(source: ESource) -> bool:
-    """Whether a finding on a value of this source says something about the screen: not for a placeholder."""
-    return source != ESource.PLACEHOLDER

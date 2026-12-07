@@ -103,11 +103,15 @@ class CSuiteWindow(QMainWindow):
 
     def _make_switcher(self, apps: list[SAppSpec]) -> None:
         """The tool bar down the left side: an action per app (a key each, ``app_shortcut``), then Project."""
-        self.m_switcher = QToolBar(tr("common.apps"), self, movable=False, floatable=False, objectName="appSwitcher")
+        self.m_switcher = QToolBar(tr("common.apps"), self)
+        self.m_switcher.setMovable(False)
+        self.m_switcher.setFloatable(False)
+        self.m_switcher.setObjectName("appSwitcher")
         self.m_switcher.setIconSize(QSize(32, 32))
         self.m_switcher.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
         self.addToolBar(Qt.ToolBarArea.LeftToolBarArea, self.m_switcher)
-        group = QActionGroup(self, exclusive=True)
+        group = QActionGroup(self)
+        group.setExclusive(True)
         for number, app in enumerate(apps, 1):
             key = app_shortcut(number)
             tooltip = f"{tr(app.summary)} ({key})" if key else tr(app.summary)
@@ -201,7 +205,7 @@ class CSuiteWindow(QMainWindow):
         self.m_link_panel = self._own_window("link", lambda: CLinkDialog(self))
         return self.m_link_panel
 
-    def _own_window(self, key: str, make, show: bool = True):
+    def _own_window(self, key: str, make, should_show: bool = True):
         """The window ``key``: the open one brought to the front, else a new one from ``make`` (shown, or left to the
         caller). The closed one before it is deleted (it would stay, hidden, a child of this window) unless its work
         still runs."""
@@ -215,7 +219,7 @@ class CSuiteWindow(QMainWindow):
         if old is not None and not (busy and busy()):
             old.deleteLater()
         window = self.m_own_windows[key] = make()
-        if show:
+        if should_show:
             window.show()
         return window
 
@@ -235,7 +239,7 @@ class CSuiteWindow(QMainWindow):
         """The Manage apps window (``appmanage``): the apps other people added; returns it."""
         from .appmanage import CManageDialog
 
-        dialog = self._own_window("apps", lambda: CManageDialog(self), show=False)
+        dialog = self._own_window("apps", lambda: CManageDialog(self), should_show=False)
         theme.apply(dialog, self.m_settings.theme)
         dialog.show()
         return dialog
@@ -245,7 +249,7 @@ class CSuiteWindow(QMainWindow):
         returns it, None (the reason said) when the app could not make it."""
         app = self.m_window_apps[key]
         try:
-            window = self._own_window(f"app:{key}", lambda: app.make(self), show=False)
+            window = self._own_window(f"app:{key}", lambda: app.make(self), should_show=False)
         except Exception as exc:  # the app's own code: the Toolbox and the other apps stay usable
             QMessageBox.warning(
                 self, TITLE, tr("common.could_not_start", title=tr(app.title), error=f"{type(exc).__name__}: {exc}")
@@ -280,7 +284,7 @@ class CSuiteWindow(QMainWindow):
         from .projectpanel import CProjectDialog
 
         try:
-            dialog = self._own_window("project", lambda: CProjectDialog(self, self.m_parts), show=False)
+            dialog = self._own_window("project", lambda: CProjectDialog(self, self.m_parts), should_show=False)
         except ValueError as exc:  # a project file that does not read
             QMessageBox.warning(self, TITLE, str(exc))
             return None
@@ -414,10 +418,10 @@ def run(
     settings_path: Path | None = None,
     parts=None,
     deliveries=None,
-    smoke: bool = False,
+    has_smoke: bool = False,
 ) -> int:
     """The program: the window on the app ``start`` (else the one last used, else the first; an app with a window of
-    its own opens that over the last used one). ``smoke``: open every app once, say which started, close without
+    its own opens that over the last used one). ``has_smoke``: open every app once, say which started, close without
     saving the settings; 1 when one failed, 2 for an unknown ``start``."""
     if start and start not in (keys := [app.key for app in apps]):
         print(f"error: no app {start!r} (the apps: {', '.join(keys)})", file=sys.stderr)
@@ -441,14 +445,14 @@ def run(
 
     nativegpu.want(settings.native_shaders)  # before the start-up stage: it follows the native phases
     later = None
-    if not smoke:  # the game look's shaders, once per game build: what an island needs first (render.shaderstart)
+    if not has_smoke:  # the game look's shaders, once per game build: what an island needs first (render.shaderstart)
         from ..render import shaderstart
 
         later = shaderstart.on_start(settings.anno117, settings.renderer, settings.hardware, splash.status,
                                      splash.detail)  # fmt: skip
     splash.status(tr("common.opening_window"))
     window = CSuiteWindow(apps, settings, path, parts, deliveries)
-    if smoke:
+    if has_smoke:
         return smoke_test(application, window)
     saved = window.m_settings.apps.get("shell", {}).get("app")
     first, over = first_apps(start, window.m_apps, window.m_window_apps, saved)

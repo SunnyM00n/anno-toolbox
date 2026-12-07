@@ -95,8 +95,8 @@ def _differences(source: list[str], target: list[str]) -> tuple[list[str], list[
     return sorted(missing.elements()), sorted(extra.elements())
 
 
-def check(source: str, target: str, one_line: bool = False) -> list[SProblem]:
-    """Everything wrong or doubtful about ``target`` as a translation of ``source``; errors first. ``one_line``: the
+def check(source: str, target: str, is_one_line: bool = False) -> list[SProblem]:
+    """Everything wrong or doubtful about ``target`` as a translation of ``source``; errors first. ``is_one_line``: the
     game keeps one text per line, so a real line break would end the text."""
     if not target.strip():
         return [SProblem(WARNING, "length", tr("texts.text_empty"))] if source.strip() else []
@@ -115,7 +115,7 @@ def check(source: str, target: str, one_line: bool = False) -> list[SProblem]:
             SProblem(ERROR, "markup", tr("texts.left_open_closed_twice", token=token))
             for token in (Counter(unbalanced(target)) - Counter(unbalanced(source))).elements()
         ]
-    if one_line and "\n" in target:
+    if is_one_line and "\n" in target:
         out.append(SProblem(ERROR, "break", tr("texts.game_keeps_one_text_per")))
     elif breaks(source) != breaks(target):
         out.append(

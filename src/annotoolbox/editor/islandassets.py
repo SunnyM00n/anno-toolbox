@@ -9,9 +9,11 @@ from __future__ import annotations
 
 import io
 import tempfile
+import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
@@ -32,6 +34,18 @@ def whole_file(out: Path) -> Iterator[Path]:
 
 class CIslandAssets:
     """The island editor's models as files (see the module)."""
+
+    m_files: Any  # the game's files the island's models come from (``CIslandEditor`` sets them)
+
+    # what ``CIslandEditor`` gives: a cached file's path by key, its lock, a texture's file
+    def _cached(self, key: str, suffix: str) -> Path:
+        raise NotImplementedError
+
+    def _lock(self, path: Path) -> threading.Lock:
+        raise NotImplementedError
+
+    def texture_file(self, name: str) -> str:
+        raise NotImplementedError
 
     def banner(self, rdm: str) -> dict:
         """A banner-leaf mesh's cards (``rdmbanner.read_banner``): the view turns them to the camera."""
@@ -120,7 +134,7 @@ class CIslandAssets:
         only for a file those decoders do not read."""
         from PIL import Image
 
-        from ..models.textures import dds_to_png
+        from ..models.textures.texturelayer import dds_to_png
 
         data = self.m_files.read(dds)
         try:
@@ -134,22 +148,22 @@ class CIslandAssets:
             dds_to_png(source, Path(temp_dir)).replace(out)
 
 
-def finish_png(png: Path, is_normal: bool, is_opaque: bool, use_alpha: bool = False) -> None:
+def finish_png(png: Path, is_normal: bool, is_opaque: bool, should_use_alpha: bool = False) -> None:
     from PIL import Image
 
-    if is_normal or is_opaque or use_alpha:
+    if is_normal or is_opaque or should_use_alpha:
         with Image.open(png) as image:
-            done = finish_image(image, is_normal, is_opaque, use_alpha)
+            done = finish_image(image, is_normal, is_opaque, should_use_alpha)
         done.save(png, "PNG")
 
 
-def finish_image(image, is_normal: bool, is_opaque: bool, use_alpha: bool = False):
+def finish_image(image, is_normal: bool, is_opaque: bool, should_use_alpha: bool = False):
     """``finish_png`` on a PIL image in memory: a plain normal map (``full_normal``), opaque RGB or the alpha as RGB."""
     if is_normal:
         return full_normal(image)
     if is_opaque:
         return image.convert("RGB")
-    if use_alpha:
+    if should_use_alpha:
         return image.convert("RGBA").getchannel("A").convert("RGB")
     return image
 

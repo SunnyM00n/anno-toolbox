@@ -19,7 +19,7 @@ STAMPS = {"data/a.txt": 1_300_000_000, "data/b.txt": 1_300_000_050, "data/sub/c.
 
 
 def _write(dest: Path, version: rda.SRdaVersion, blocks, dead=(), dedup=False, level=1, resident=False) -> Path:
-    with rda.CRdaWriter(dest, version, STAMPS, dedup=dedup, allow_resident=resident) as w:
+    with rda.CRdaWriter(dest, version, STAMPS, should_dedup=dedup, allow_resident=resident) as w:
         for flags, paths in blocks:
             w.add_block([(p, FILES[p]) for p in paths], flags, level)
         if dead:
@@ -74,21 +74,21 @@ def test_resident_blocks_and_shared_copies_are_kept(tmp_path):
     data, layout = _again(tmp_path, resident)
     assert data == resident.read_bytes() and layout.blocks[0][0] == 7
     twin = tmp_path / "t.rda"
-    with rda.CRdaWriter(twin, rda.V2_0, 0, dedup=True) as w:
+    with rda.CRdaWriter(twin, rda.V2_0, 0, should_dedup=True) as w:
         w.add_block([("data/one", b"same" * 30), ("data/two", b"same" * 30)], 3)
     data, layout = _again(tmp_path, twin)
-    assert layout.dedup and data == twin.read_bytes()
+    assert layout.should_dedup and data == twin.read_bytes()
     flat = tmp_path / "f.rda"
-    with rda.CRdaWriter(flat, rda.V2_0, 0, dedup=False) as w:
+    with rda.CRdaWriter(flat, rda.V2_0, 0, should_dedup=False) as w:
         w.add_block([("data/one", b"same" * 30), ("data/two", b"same" * 30)], 3)
     data, layout = _again(tmp_path, flat)
-    assert not layout.dedup and data == flat.read_bytes()
+    assert not layout.should_dedup and data == flat.read_bytes()
 
 
 @pytest.mark.parametrize("compress", [True, False])
 def test_a_1701_archive_is_written_again(tmp_path, compress):
     original = tmp_path / "v1.rda"
-    rda.write_v11_file(original, list(FILES.items()), STAMPS, compress=compress)
+    rda.write_v11_file(original, list(FILES.items()), STAMPS, should_compress=compress)
     data, layout = _again(tmp_path, original)
     assert data == original.read_bytes()
     assert layout.default_flags == (rda.V1_FLAGS_ZLIB if compress else rda.V1_FLAGS_STORED)
@@ -132,7 +132,7 @@ def test_what_cannot_be_kept_is_named(tmp_path):
     other.order[0], other.order[1] = other.order[1], other.order[0]
     other.stamps["data/a.txt"] += 1
     other.blocks = [(3, 3)]
-    other.dedup = True
+    other.should_dedup = True
     found = rdalayout.differences(layout, other)
     assert {rdalayout.ORDER, rdalayout.BLOCKS, rdalayout.STAMPS, rdalayout.SHARING} <= set(found)
     assert rdalayout.differences(layout, layout) == []

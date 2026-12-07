@@ -98,7 +98,7 @@ class CAssetTree(QWidget):
         self.m_template.blockSignals(False)
         self.fill()
 
-    def _row(self, guid: int, icon: bool = True) -> QTreeWidgetItem:
+    def _row(self, guid: int, is_icon: bool = True) -> QTreeWidgetItem:
         changes = self.m_doc.m_changes
         mark = " *" if guid in changes.m_new or (guid in changes.m_assets and not changes.m_assets[guid].empty) else ""
         origin = self.m_doc.origin(guid)
@@ -107,7 +107,7 @@ class CAssetTree(QWidget):
         item.setData(0, GUID_ROLE, guid)
         note = f"{chr(10)}{tr(ORIGIN_NOTES[origin])}" if origin in ORIGIN_NOTES else ""
         item.setToolTip(0, self.m_doc.template(guid) + note)
-        if icon and self.m_icons is not None and self._m_icon_budget > 0:
+        if is_icon and self.m_icons is not None and self._m_icon_budget > 0:
             key = self.m_icons.key_of(self.m_doc, guid)
             if key:
                 self._m_wanted.append((item, key))
@@ -180,7 +180,7 @@ class CAssetTree(QWidget):
             else tr("assets.n_assets_count_groups", n=len(guids), count=len(self._m_groups))
         )
 
-    def _bucket(self, guids: list[int], by_template: bool) -> dict[tuple, dict]:
+    def _bucket(self, guids: list[int], is_by_template: bool) -> dict[tuple, dict]:
         """The groups of these assets: by template one flat level, else the file groups' tree (a group's path is the
         names from the root, the files its groups name hanging below them)."""
         out: dict[tuple, dict] = {}
@@ -196,7 +196,7 @@ class CAssetTree(QWidget):
             entry = self.m_doc.m_index.m_by_guid[guid]
             path = (
                 (entry.template or tr("assets.no_template"),)
-                if by_template
+                if is_by_template
                 else self.m_doc.m_index.m_groups[entry.group] or (tr("assets.no_group"),)
             )
             node(path)["own"].append(guid)
@@ -239,7 +239,7 @@ class CAssetTree(QWidget):
             item = stack.pop()
             stack += [item.child(i) for i in range(item.childCount())]
             if item.data(0, GUID_ROLE) in guids:
-                item.setText(0, self._row(item.data(0, GUID_ROLE), icon=False).text(0))
+                item.setText(0, self._row(item.data(0, GUID_ROLE), is_icon=False).text(0))
                 if self.m_icons is not None:
                     self.m_icons.forget(item.data(0, GUID_ROLE))
                 key = self.m_icons.key_of(self.m_doc, item.data(0, GUID_ROLE)) if self.m_icons is not None else ""

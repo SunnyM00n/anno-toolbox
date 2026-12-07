@@ -76,8 +76,8 @@ class CEditorWindow(QMainWindow):
     is_synchronous = False  # a test's: the game folder is indexed, and a build runs, on the caller's thread
     progress_text = Signal(str)  # said by a build or install from its thread
 
-    def __init__(self, game: str = "", edits: str | None = None, last_game: bool = True) -> None:
-        """``last_game`` False: only ``game`` opens, not the one this window remembers (the suite owns the folders)."""
+    def __init__(self, game: str = "", edits: str | None = None, is_last_game: bool = True) -> None:
+        """``is_last_game`` False: only ``game`` opens, not the one this window remembers (the suite owns the folders)."""
         super().__init__()
         self.m_background = CBackground(self)
         self._m_asked = 0  # the folder asked for last: an older index is dropped
@@ -98,7 +98,7 @@ class CEditorWindow(QMainWindow):
         self._m_atlas_pictures: dict[str, QImage] = {}
         self._build_ui()
         self._build_menu()
-        folder = game or (str(self.settings.value("game", "")) if last_game else "")
+        folder = game or (str(self.settings.value("game", "")) if is_last_game else "")
         if folder:
             self.open_game(folder)
 
@@ -596,8 +596,8 @@ class CEditorWindow(QMainWindow):
 
         self._start_job(N_("common.build"), work, self._built)
 
-    def _built(self, built_any: bool) -> None:
-        if not built_any:
+    def _built(self, is_built_any: bool) -> None:
+        if not is_built_any:
             self.statusBar().showMessage(tr("ui.edit_file_changes_nothing"))
 
     def _has_game(self) -> bool:

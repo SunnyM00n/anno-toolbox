@@ -14,8 +14,8 @@ def _island(n: int = 64) -> np.ndarray:
     return h
 
 
-def test_land_has_a_coast_and_a_mountain_colour():
-    img = minimap.paint(_island(), 64, underwater=False)
+def test_land_has_a_coast_and_a_mountain_color():
+    img = minimap.paint(_island(), 64, is_underwater=False)
     assert img.shape == (64, 64, 4) and img.dtype == np.uint8
     assert img[2, 2, 3] == 0  # sea is clear
     normal, mountain = img[20, 20], img[32, 32]
@@ -27,7 +27,7 @@ def test_land_has_a_coast_and_a_mountain_colour():
 
 
 def test_colors_are_replaceable():
-    img = minimap.paint(_island(), 64, colors={"normal": (1, 2, 3), "mountain": (1, 2, 3)}, underwater=False)
+    img = minimap.paint(_island(), 64, colors={"normal": (1, 2, 3), "mountain": (1, 2, 3)}, is_underwater=False)
     assert tuple(img[20, 20, :3]) == (1, 2, 3)
 
 
@@ -37,7 +37,7 @@ def test_colors_are_replaceable():
     ids=["exactly at sea level is sea", "below the underwater level is no island"],
 )
 def test_ground_that_is_neither_land_nor_a_plateau_stays_clear(height, underwater):
-    img = minimap.paint(np.full((32, 32), height, np.float32), 32, underwater=underwater)
+    img = minimap.paint(np.full((32, 32), height, np.float32), 32, is_underwater=underwater)
     assert not img[..., 3].any()
 
 
@@ -50,7 +50,7 @@ def test_an_underwater_plateau_is_teal_with_a_border_and_a_shelf_is_not():
     assert abs(int(img[8, 8, 0]) - minimap.UNDERWATER_COLOR[0]) < 20 and img[8, 8, 2] > img[8, 8, 0]
     assert tuple(img[4, 8, :3]) == minimap.UNDERWATER_BORDER and tuple(img[8, 4, :3]) == minimap.UNDERWATER_BORDER
     assert img[13, 32, 3] == 0  # the shelf
-    off = minimap.paint(h, 64, underwater=False)
+    off = minimap.paint(h, 64, is_underwater=False)
     assert off[8, 8, 3] == 0
 
 

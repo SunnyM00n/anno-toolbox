@@ -60,8 +60,8 @@ class SFilter:
     file: str = ""  # a file's name (games with several text files)
     group: str = ""
     query: str = ""  # words: each in the id, the source, the target or the editor name
-    only_problems: bool = False  # rows whose target has an error
-    voiced: bool = False  # rows the game speaks
+    is_problems_only: bool = False  # rows whose target has an error
+    is_voiced: bool = False  # rows the game speaks
 
 
 @dataclass
@@ -79,7 +79,7 @@ class CTextDoc:
     m_edits: CEditFile
     m_source: str = "english"
     m_target: str = ""
-    m_dirty: bool = False
+    m_is_dirty: bool = False
     m_loaded: dict[str, texttable.SLoaded] = field(default_factory=dict)
     m_undo_stack: list[_SStep] = field(default_factory=list)
     m_redo_stack: list[_SStep] = field(default_factory=list)
@@ -361,7 +361,7 @@ class CTextDoc:
     def _record(self, label: str, changes: list[tuple[str, str, SEdit | None, SEdit | None]]) -> None:
         self.m_undo_stack.append(_SStep(label, changes))
         self.m_redo_stack.clear()
-        self.m_dirty = True
+        self.m_is_dirty = True
 
     @_locked
     def undo(self) -> str:
@@ -371,7 +371,7 @@ class CTextDoc:
         for language, key, before, _after in reversed(step.changes):
             self.m_edits.put(language, key, before)
         self.m_redo_stack.append(step)
-        self.m_dirty = True
+        self.m_is_dirty = True
         return step.label
 
     @_locked
@@ -382,7 +382,7 @@ class CTextDoc:
         for language, key, _before, after in step.changes:
             self.m_edits.put(language, key, after)
         self.m_undo_stack.append(step)
-        self.m_dirty = True
+        self.m_is_dirty = True
         return step.label
 
     @_locked
@@ -417,14 +417,16 @@ class CTextDoc:
                 continue
             if row_filter.statuses and self.status(key) not in row_filter.statuses:
                 continue
-            voice = self.voice(key) if row_filter.voiced or words else None
-            if row_filter.voiced and voice is None:
+            voice = self.voice(key) if row_filter.is_voiced or words else None
+            if row_filter.is_voiced and voice is None:
                 continue
             if words and not _matches(
                 words, key, self.source_text(key), self.target_text(key), entry.name if entry else "", voice
             ):
                 continue
-            if row_filter.only_problems and not any(problem.severity == checks.ERROR for problem in self.problems(key)):
+            if row_filter.is_problems_only and not any(
+                problem.severity == checks.ERROR for problem in self.problems(key)
+            ):
                 continue
             out.append(key)
         return out

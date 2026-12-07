@@ -14,8 +14,8 @@ from dataclasses import dataclass, field
 from ..formats import efc1701edit
 from ..formats.efc1701edit import CBraceDoc, SEntry, SGroup, SLine
 from ..infra.i18n import tr
-from ..models import cfgdoc, cfgparts
-from ..models.particles2070 import KIND_NAMES
+from ..models.cfg import cfgdoc, cfgparts
+from ..models.particles.particles2070 import KIND_NAMES
 from . import curves, fieldinfo
 from .effectdoc import BRACE, RDP, XML, CEffectDoc
 from .fieldinfo import CHOICE, FILE, FIXED, NUMBER, SWITCH, TEXT, WHOLE, SInfo

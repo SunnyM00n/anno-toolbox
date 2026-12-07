@@ -48,8 +48,8 @@ def mesh(document: SDoc, node: int, materials: list[int], skins: list[SSkin]) ->
         else None
     )
     gathered = _gather(document, gltf_mesh.get("primitives", []), materials, who)
-    space = rigmath.MIRROR_X if document.mirror else rigmath.IDENTITY
-    if skin is None and document.options.transform:
+    space = rigmath.MIRROR_X if document.should_mirror else rigmath.IDENTITY
+    if skin is None and document.options.should_transform:
         space = rigmath.multiply(space, document.world(node))
     elements, from_tags = _layout(document, mesh_tags, gathered, skin is not None, name, who)
     linear = tuple(tuple(space[i][j] for j in range(3)) for i in range(3))
@@ -106,7 +106,7 @@ def _gather(document: SDoc, primitives: list[dict], materials: list[int], who: s
         base = 0 if shared else len(values["POSITION"])
         if not shared or k == 0:
             for attribute, accessor in attributes.items():
-                values[attribute] += document.gltf.values(accessor, normalize=False)
+                values[attribute] += document.gltf.values(accessor, should_normalize=False)
                 kinds[attribute] = (
                     document.gltf.items("accessors")[accessor]["componentType"],
                     bool(document.gltf.items("accessors")[accessor].get("normalized")),
@@ -127,7 +127,7 @@ def _gather(document: SDoc, primitives: list[dict], materials: list[int], who: s
 
 
 def _layout(
-    document: SDoc, mesh_tags: dict, gathered: _SVertices, skinned: bool, name: str, who: str
+    document: SDoc, mesh_tags: dict, gathered: _SVertices, is_skinned: bool, name: str, who: str
 ) -> tuple[tuple[SVertexElement, ...], bool]:
     """The layout and whether it is the one the extras recorded (only then do the ``_RDM_<n>`` attributes apply)."""
     if document.options.layout:
@@ -150,10 +150,10 @@ def _layout(
     if "TEXCOORD_0" not in attributes:
         raise CGltfImportError(f"{who}: no texture coordinates; name a layout without T (--layout)")
     base = "P4h_N4b_G4b_B4b_T2h"
-    if skinned:
+    if is_skinned:
         return rdmlayout.parse(base + "_I4b_W4b"), False
-    colours = sum(1 for k in range(2) if f"COLOR_{k}" in attributes)
-    return rdmlayout.parse(base + "_C4b" * colours), False
+    colors = sum(1 for k in range(2) if f"COLOR_{k}" in attributes)
+    return rdmlayout.parse(base + "_C4b" * colors), False
 
 
 def _dropped(document: SDoc, gathered: _SVertices, elements, mesh_tags: dict, who: str) -> None:
@@ -246,7 +246,7 @@ class _CColumns:
                 for i in range(self.gathered.count)
             ]
         if element.usage == 5 and f"COLOR_{nth}" in self.gathered.values and element.type == 5:
-            return [bytes(colour) for colour in self._colours(f"COLOR_{nth}")]
+            return [bytes(color) for color in self._colors(f"COLOR_{nth}")]
         if element.usage == 7 and nth == 0 and "JOINTS_0" in self.gathered.values and element.type == 5:
             return self._joints()
         if element.usage == 6 and nth == 0 and "WEIGHTS_0" in self.gathered.values and element.type == 5:
@@ -290,7 +290,7 @@ class _CColumns:
                 else None
             )
             normals = (
-                [self._vector("NORMAL", i, normal=True) for i in range(self.gathered.count)]
+                [self._vector("NORMAL", i, is_normal=True) for i in range(self.gathered.count)]
                 if "NORMAL" in self.gathered.values
                 else None
             )
@@ -299,11 +299,11 @@ class _CColumns:
             self.document.notes.append(f"{self.who}: filled the tangent frame the document lacks from {how}")
         return self._frames
 
-    def _vector(self, name: str, i: int, normal: bool = False) -> tuple[float, float, float]:
+    def _vector(self, name: str, i: int, is_normal: bool = False) -> tuple[float, float, float]:
         vector = self._floats(name, i)[:3]
         if self.exact:
             return (self.linear[0][0] * vector[0], self.linear[1][1] * vector[1], self.linear[2][2] * vector[2])
-        matrix = meshxform.normal_matrix(self.linear) if normal else self.linear
+        matrix = meshxform.normal_matrix(self.linear) if is_normal else self.linear
         out = meshxform.apply(matrix, vector)
         length = sum(component * component for component in out) ** 0.5
         return tuple(component / length for component in out) if length > 1e-12 else out
@@ -335,7 +335,7 @@ class _CColumns:
             elif usage == 3 and name not in self.gathered.values:
                 direction = tangents.stored(self._bitangent(i))
             else:
-                direction = self._vector(name, i, normal=usage == 1)
+                direction = self._vector(name, i, is_normal=usage == 1)
                 direction = direction if usage == 1 else tangents.stored(direction)
             out.append(self._direction_bytes(element, direction, raw[i] if raw is not None else None, fourth))
         return out
@@ -350,17 +350,17 @@ class _CColumns:
             return bytes(raw)  # the stored bytes, 4th one included, where the vector moved less than a step
         return pack_direction(*direction)[:3] + bytes((fourth,))
 
-    def _colours(self, name: str) -> list[tuple]:
+    def _colors(self, name: str) -> list[tuple]:
         component, normalized = self.gathered.kinds[name]
         out = []
         for value in self.gathered.values[name]:
             if component == gltf.UBYTE and normalized:
-                colour = tuple(value)
+                color = tuple(value)
             else:
-                colour = tuple(max(0, min(255, round(x * 255))) for x in self._floats_of(name, value))
-            if len(colour) == 3:
-                colour = (*colour, 255)
-            out.append(colour)
+                color = tuple(max(0, min(255, round(x * 255))) for x in self._floats_of(name, value))
+            if len(color) == 3:
+                color = (*color, 255)
+            out.append(color)
         if len(self.gathered.values[name][0]) == 3:
             self.document.notes.append(f"{self.who}: {name} has no alpha; written as 255")
         return out

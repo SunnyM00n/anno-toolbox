@@ -34,10 +34,10 @@ def bone_rows(worlds: np.ndarray, joints: int = 0) -> np.ndarray:
 
 
 def instance_records(
-    worlds: np.ndarray, colour: int = 0xFFF, deform: bool = False, is_terrain_adapted: bool = True
+    worlds: np.ndarray, color: int = 0xFFF, should_deform: bool = False, is_terrain_adapted: bool = True
 ) -> np.ndarray:
     """Each instance's ``ModelInstanceData`` ([n, 12] words, 48 bytes): its place, no spline, its object colour (12
-    bits; 0 is black), ``deform`` (bent to the terrain), its height as the terrain adaptation reads it (7.8 fixed point
+    bits; 0 is black), ``should_deform`` (bent to the terrain), its height as the terrain adaptation reads it (7.8 fixed point
     from -4, clamped as the engine packs it; ``is_terrain_adapted`` False: no adaptation, no terrain to read), no last
     frame's orientation, and its rotation and scale (``orientation_words``: the engine's caster culling reads them)."""
     records = np.zeros((len(worlds), 12), np.uint32)
@@ -45,7 +45,7 @@ def instance_records(
     records[:, 0:3] = np.ascontiguousarray(places).view(np.uint32)
     height = np.clip(np.rint((places[:, 1].astype(np.float64) + 4.0) * 256), 0, 0x7FFF).astype(np.uint32)
     records[:, 3] = NO_SPLINE
-    records[:, 4], records[:, 7] = (colour << 4) | (DEFORM if deform else 0), LAST_NONE
+    records[:, 4], records[:, 7] = (color << 4) | (DEFORM if should_deform else 0), LAST_NONE
     records[:, 5] = (height << 17) | (0 if is_terrain_adapted else NO_TERRAIN_ADAPT)
     records[:, 8:12] = orientation_words(worlds)
     return records
@@ -91,19 +91,19 @@ def _quaternions(rotation: np.ndarray) -> np.ndarray:
 
 class SPlaces(NamedTuple):
     """One batch's part as the store keeps it: ``owner`` (the batch, held: it keys the store), ``version`` (its
-    instances: another object, and the records are made again), ``part`` (the part's key), ``deform`` (bent to the
+    instances: another object, and the records are made again), ``part`` (the part's key), ``should_deform`` (bent to the
     terrain) and ``worlds()``, every instance's place ([n, 4, 4], column vectors), asked only when its rows are made."""
 
     owner: object
     version: object
     part: object
-    deform: bool
+    should_deform: bool
     worlds: Callable[[], np.ndarray]
 
     @staticmethod
-    def of(worlds: np.ndarray, deform: bool = False) -> SPlaces:
+    def of(worlds: np.ndarray, should_deform: bool = False) -> SPlaces:
         """Places of their own, no batch's: ``worlds`` owns them."""
-        return SPlaces(worlds, worlds, None, deform, lambda: worlds)
+        return SPlaces(worlds, worlds, None, should_deform, lambda: worlds)
 
 
 class CRows:
@@ -154,7 +154,7 @@ class CRows:
 
     def _mark(self, start: int, stop: int) -> None:
         for consumer, ranges in self._m_pending.items():
-            if ranges is not EVERYTHING:
+            if ranges is not None:  # not ``EVERYTHING``
                 ranges.append((start, stop))
                 if len(ranges) > MAX_RANGES:
                     self._m_pending[consumer] = EVERYTHING
@@ -166,7 +166,7 @@ class CRows:
         """The ranges ``consumer`` has to take since its last call (every row in use the first time, merged)."""
         ranges = self._m_pending.get(consumer, EVERYTHING)
         self._m_pending[consumer] = []
-        if ranges is EVERYTHING:
+        if ranges is None:  # ``EVERYTHING``
             return [(0, self.m_top)] if self.m_top else []
         merged: list[list[int]] = []
         for start, stop in sorted(ranges):
@@ -202,13 +202,20 @@ class CInstanceStore:
     def slab(self, places: SPlaces, joints: int = 0) -> tuple[int, int, int]:
         """(where the records start, where the bones start, how many instances) of ``places`` with ``joints`` bones
         each (0: rigid), made when new or when its batch's instances changed."""
-        key = (id(places.owner), places.part, places.deform, joints)  # the entry holds the owner: its id stays its own
+        key = (
+            id(places.owner),
+            places.part,
+            places.should_deform,
+            joints,
+        )  # the entry holds the owner: its id stays its own
         slab = self._m_slabs.get(key)
         if slab is not None and slab[0] is places.owner and slab[1] is places.version:
             slab[6] = self.m_frame
             return slab[2], slab[3], slab[4]
         worlds = places.worlds()
-        records = instance_records(worlds, deform=places.deform, is_terrain_adapted=self.m_is_terrain_adapted)
+        records = instance_records(
+            worlds, should_deform=places.should_deform, is_terrain_adapted=self.m_is_terrain_adapted
+        )
         bones = bone_rows(worlds, joints)
         count = len(worlds)
         if slab is not None and slab[0] is places.owner and slab[4] == count:  # edited in place: the rows that differ

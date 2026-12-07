@@ -199,8 +199,8 @@ def test_an_archive_in_memory_and_a_member_that_is_an_archive(tmp_path: Path):
 def test_v11_archives_stored_and_compressed_in_memory_and_on_disk(tmp_path: Path):
     files = {"data/islands/test.isd": b"heights" * 300, "data/loca/eng/txt/menu.txt": b"x"}
     for compress, raw_flags in ((True, 7), (False, 6)):
-        mem = rda.write_v11(files, 3, compress=compress)
-        disk = rda.write_v11_file(tmp_path / f"d{raw_flags}.rda", files.items(), 3, compress=compress)
+        mem = rda.write_v11(files, 3, should_compress=compress)
+        disk = rda.write_v11_file(tmp_path / f"d{raw_flags}.rda", files.items(), 3, should_compress=compress)
         assert disk.read_bytes() == mem and not list(tmp_path.glob("*.part"))
         arc = CRdaArchive(disk)
         assert arc.version is V1_1 and {e.path: arc.read_entry(e) for e in arc} == files

@@ -23,7 +23,7 @@ from PySide6.QtGui import (
     QRhiTextureRenderTargetDescription,
 )
 
-from ..models import ddsdecode
+from ..models.textures import ddsdecode
 from . import gameshader as gs
 from .fxcdraw import CFxcDraw, volume_of
 from .gamedraw import CMesh, CProgram

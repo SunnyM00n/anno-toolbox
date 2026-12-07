@@ -45,13 +45,13 @@ class SBankLayout:
     child_gap: dict[int, int | None]
     event_head: int  # the bytes before an event's action count
     action_count: str  # its struct format
-    stream0_embedded: bool  # audio stored in the bank (stream 0) is in it; the oldest banks keep it in a package
-    media_high_word: bool  # a source's media id is 64 bits and the bank's own media are found by the high word
-    prefetch: bool  # a streamed source keeps the start of its clip in the bank
-    vorbis_known: bool  # the Wwise Vorbis layout is known (a clip can be written)
-    music_readable: bool  # the music objects are read and edited
+    is_stream0_embedded: bool  # audio stored in the bank (stream 0) is in it; the oldest banks keep it in a package
+    is_media_high_word: bool  # a source's media id is 64 bits and the bank's own media are found by the high word
+    should_prefetch: bool  # a streamed source keeps the start of its clip in the bank
+    is_vorbis_known: bool  # the Wwise Vorbis layout is known (a clip can be written)
+    is_music_readable: bool  # the music objects are read and edited
     loose_folder: str  # where a loose clip goes under the bank's root
-    attenuation_height: bool = False  # an Attenuation starts with the height-spread byte
+    is_attenuation_height: bool = False  # an Attenuation starts with the height-spread byte
     attenuation_slots: int = 7  # the curve-to-use bytes of an Attenuation (volume dry ... focus; 172 has more)
     vorbis_channels: dict[int, int] = field(default_factory=lambda: dict(CHANNEL_CONFIG))  # the u32 of a Vorbis .wem's
     # format chunk by channel count (the speaker mask alone in the oldest banks)
@@ -84,7 +84,7 @@ LAYOUTS = {
         {"volume": 0, "pitch": 1, "low_pass": 2},
         {0: "volume (dB)", 1: "pitch (cents)", 2: "low-pass filter", 3: "high-pass filter"},
         CHILD_GAP,
-        EVENT_HEADER, "<B", True, True, True, True, True, "media/", attenuation_height=True, attenuation_slots=24,
+        EVENT_HEADER, "<B", True, True, True, True, True, "media/", is_attenuation_height=True, attenuation_slots=24,
         stmg_head=14, stmg_tail=4,
     ),
 }
@@ -119,7 +119,7 @@ class SSwitch:
     """A switch container: the group it follows (a switch group, or a state group), the value it starts with and the
     nodes each value plays."""
 
-    state_group: bool
+    is_state_group: bool
     group: int
     default: int
     branches: dict[int, list[int]] = field(default_factory=dict)
@@ -133,7 +133,7 @@ class SNode:
     children: list[int] = field(default_factory=list)
     source: SSource | None = None
     switch: SSwitch | None = None
-    exact: bool = True  # whether the child list (and a switch's table) was found where the layout says
+    is_exact: bool = True  # whether the child list (and a switch's table) was found where the layout says
 
 
 @dataclass(frozen=True)
@@ -341,7 +341,7 @@ def _read_head(hirc_object: SHircObject, node: SNode, bank_family: str) -> None:
                 reader = CReader(hirc_object.payload[reader.m_pos :])
         node.parent = skip_head(reader, bank_family)
     except (ValueError, struct.error):
-        node.exact = False
+        node.is_exact = False
 
 
 def child_block(hirc_object: SHircObject, bank_family: str, wanted: set[int]) -> int | None:
@@ -376,10 +376,10 @@ def _read_children(hirc_object: SHircObject, node: SNode, bank_family: str, want
     at = child_block(hirc_object, bank_family, wanted)
     if at is None:
         if wanted:
-            node.exact = False
+            node.is_exact = False
         return
     count = struct.unpack_from("<I", hirc_object.payload, at)[0]
     node.children = list(struct.unpack_from(f"<{count}I", hirc_object.payload, at + 4))
     if hirc_object.type == SWITCH:
         node.switch = _switch_table(hirc_object.payload, at, node.children)
-        node.exact = node.switch is not None
+        node.is_exact = node.switch is not None

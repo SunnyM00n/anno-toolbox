@@ -61,7 +61,7 @@ def start_snap(settings) -> snapping.SSnap:
     return snapping.SSnap(
         mode=mode if mode in snapping.MODES else "off",
         turn=turn if turn in snapping.TURNS else "off",
-        ground=bool(getattr(settings, "snap_onto_ground", False)),
+        is_ground=bool(getattr(settings, "snap_onto_ground", False)),
     )
 
 
@@ -97,14 +97,14 @@ class CGroupTools:
         self.m_selection = self.m_layers = None
 
     # the selection
-    def click(self, entry: SEntry | None, shift: bool) -> None:
+    def click(self, entry: SEntry | None, should_shift: bool) -> None:
         """A click in Select: the entry alone, or (Shift) added to or taken from the selection."""
         if self.m_selection is None:
             return
         if entry is not None and self.m_layers.locked(entry):
             self.m_view.status.emit(tr("islands.locked_layer_name", name=self.m_layers.layer_of(entry)))
             return
-        if shift and entry is not None:
+        if should_shift and entry is not None:
             self.m_selection.toggle(entry)
             self.m_view.select(self.m_selection.primary)
         else:
@@ -143,7 +143,7 @@ class CGroupTools:
         polygons = self._footprint(entry)
         if self.m_snap.mode == "building" and polygons:
             return footprints.snap_place(
-                position, entry.rotation, polygons, self.m_snap.ground, self.m_view.m_session.height_at
+                position, entry.rotation, polygons, self.m_snap.is_ground, self.m_view.m_session.height_at
             )
         return self.m_snap.place(position, self.m_view.m_session.height_at)
 
@@ -191,7 +191,7 @@ class CGroupTools:
             if view.m_cursor_hit is not None
             else view.from_view(view.m_camera.m_target)
         )
-        new = paste(view.m_session, self.m_clipboard, self.place(position), on_ground=True)
+        new = paste(view.m_session, self.m_clipboard, self.place(position), is_on_ground=True)
         if new:
             view.apply_hidden()
             view.select(new[0])

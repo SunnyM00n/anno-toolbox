@@ -302,14 +302,14 @@ def quad_grid(n: int) -> tuple[list[tuple[float, float, float]], list[int]]:
     return pos, tri
 
 
-def _row(p, k: int, *, colours: int = 0, uv2: bool = False, bones=None, weights=None) -> bytes:
+def _row(p, k: int, *, colors: int = 0, uv2: bool = False, bones=None, weights=None) -> bytes:
     out = struct.pack("<4e", *p, 1.0 if k % 2 else 0.0)  # a 4th position value that varies
     out += pack_direction(0.1, 0.9734, 0.2059)[:3] + bytes((k % 3,))  # a unit normal; a 4th byte that varies
     out += pack_direction(0.99, -0.05, 0.1) + pack_direction(0.0, 0.2, 0.98)
     out += struct.pack("<2e", p[0] / 4, p[2] / 4)
     if uv2:
         out += struct.pack("<2e", 0.5 + p[0], 0.25 - p[2])
-    for c in range(colours):
+    for c in range(colors):
         out += bytes(((k * 7 + c) % 256, 128, 255 - k % 256, 200 + c))
     if bones is not None:
         out += bytes(bones) + bytes(weights)
@@ -319,7 +319,7 @@ def _row(p, k: int, *, colours: int = 0, uv2: bool = False, bones=None, weights=
 def static_meshes() -> list[SRdmMeshData]:
     pos, tri = quad_grid(4)
     lay_a = layout(P4H, N4B, G4B, B4B, T2H, C4B, C4B_2)
-    rows_a = [_row(p, k, colours=2) for k, p in enumerate(pos)]
+    rows_a = [_row(p, k, colors=2) for k, p in enumerate(pos)]
     a = SRdmMeshData("house_lod0", b"".join(rows_a), 32, lay_a, tri, ["roof", "wall"], [], (0.0,) * 6, "scene.max")
     a.submeshes = [SRdmSubmesh(0, 30, 1), SRdmSubmesh(30, len(tri) - 30, 0)]
     a.bbox = (-0.5, -0.25, -0.5, 2.0, 0.5, 2.0)  # looser than the vertices', as some shipped boxes are
@@ -414,12 +414,12 @@ def attrs(*rows):
     return tuple(SVertexElement(*r) for r in rows)
 
 
-def vertex(i: int, *, normal=(10, 20, 30, 0), tangent=None, uv=(0.25, 0.5), colour=None, bones=None, weights=None):
+def vertex(i: int, *, normal=(10, 20, 30, 0), tangent=None, uv=(0.25, 0.5), color=None, bones=None, weights=None):
     out = struct.pack("<4e", float(i), 2.0 * i, -1.0, 0.0) + bytes(normal)
     if tangent is not None:
         out += bytes(tangent) * 1 + bytes((7, 8, 9, 0))
     out += struct.pack("<2e", *uv)
-    for extra in (colour, bones, weights):
+    for extra in (color, bones, weights):
         if extra is not None:
             out += bytes(extra)
     return out

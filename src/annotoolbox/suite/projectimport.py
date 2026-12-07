@@ -341,7 +341,7 @@ def _sort(game: str, files: list, report: SImportReport) -> None:
         extension = modclassify.extension(rel)
         if appfolders.owner_of(game, rel, nested) != modclassify.CARRIED:
             report.taken[kind.owner] += 1
-        elif not kind.understood:
+        elif not kind.is_understood:
             report.not_understood[extension] += 1
         elif kind.owner == modclassify.CARRIED:
             report.carried[extension] += 1
@@ -461,14 +461,14 @@ def import_mod(
     folder: Path,
     settings=None,
     say: Say = lambda _t: None,
-    use_links: bool = True,
+    should_use_links: bool = True,
     is_hashed: bool = True,
     context: importchecks.CImportContext | None = None,
     is_resumable: bool = False,
 ) -> SImportReport:
     """Import the mod at ``source`` (a mod folder, or a ``.zip``) as a new project in ``folder``. ``settings`` gives
     the own GUID reserve for a mod that adds no asset (and notes the project); ``say`` is told the steps and may raise
-    to stop; ``use_links`` False copies every file; ``is_hashed`` False leaves the SHA-256 out (a mod of tens of GB is
+    to stop; ``should_use_links`` False copies every file; ``is_hashed`` False leaves the SHA-256 out (a mod of tens of GB is
     read once less; the manifest keeps the sizes); ``context`` is what the report's checks look at; ``is_resumable``:
     a stop keeps the half-made project for ``importresume.resume``, else it is removed. Raises ``CImportRefused`` with
     a sentence; nothing stays after a failure."""
@@ -476,7 +476,7 @@ def import_mod(
     if not source.exists():
         raise CImportRefused(tr("common.import_source_missing", path=source))
     _check_target(source, folder)
-    options = SOptions(use_links, is_hashed, is_resumable, context, folder_existed=folder.is_dir())
+    options = SOptions(should_use_links, is_hashed, is_resumable, context, folder_existed=folder.is_dir())
     return run(source, folder, settings, say, options)
 
 
@@ -510,7 +510,7 @@ def run(source: Path, folder: Path, settings, say: Say, options: SOptions) -> SI
                 ),
             )
         else:
-            clear(folder, remove=not options.folder_existed)
+            clear(folder, should_remove=not options.folder_existed)
             importresume.unregister(registry, folder)
         raise
     importresume.finish(folder, registry)
@@ -518,7 +518,7 @@ def run(source: Path, folder: Path, settings, say: Say, options: SOptions) -> SI
     return report
 
 
-def clear(folder: Path, remove: bool) -> None:
+def clear(folder: Path, should_remove: bool) -> None:
     """Take out what a failed import made (the folder was empty or new): links go, the source files stay. What cannot
     be removed stays without a word here: the caller's error is the one to show."""
 
@@ -536,7 +536,7 @@ def clear(folder: Path, remove: bool) -> None:
                 buildout.remove(child)
         except OSError:
             pass
-    if remove:
+    if should_remove:
         try:
             folder.rmdir()
         except OSError:

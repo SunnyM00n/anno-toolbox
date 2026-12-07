@@ -102,7 +102,7 @@ def profile_block(text: str, name: str) -> str:
     return found.group(1) if found else ""
 
 
-def colour_in(body: str, tag: str) -> tuple[float, ...] | None:
+def color_in(body: str, tag: str) -> tuple[float, ...] | None:
     """The ``<r>``, ``<g>``, ``<b>`` (and ``<a>``, where it has one) of the element ``tag`` in ``body`` as stored;
     None without it. The old engines' ambient and light files keep their colours so."""
     rgb = rf"<{tag}>\s*<r>{NUMBER}</r>\s*<g>{NUMBER}</g>\s*<b>{NUMBER}</b>(?:\s*<a>{NUMBER}</a>)?"
@@ -122,8 +122,8 @@ def read_sun(text: str, name: str = SETTING) -> SSun1404:
     body = profile_block(text, name)
     base = SSun1404((0.0, 1.0, 0.0))
 
-    def colour(tag: str, fallback: tuple, within: str = body, power: str | None = None, alpha: bool = False) -> tuple:
-        found = colour_in(within, tag)
+    def color(tag: str, fallback: tuple, within: str = body, power: str | None = None, alpha: bool = False) -> tuple:
+        found = color_in(within, tag)
         if found is None:
             return fallback
         k = number_in(body, power or tag + "Power", 1.0)
@@ -131,15 +131,15 @@ def read_sun(text: str, name: str = SETTING) -> SSun1404:
         return (*rgb, found[3] if len(found) > 3 else 0.0) if alpha else rgb
 
     air = profile_block(body, "Atmosphere")
-    return replace(base, diffuse=colour("DiffuseColor", base.diffuse), ambient=colour("AmbientColor", base.ambient),
+    return replace(base, diffuse=color("DiffuseColor", base.diffuse), ambient=color("AmbientColor", base.ambient),
                    density=number_in(air, "Density", base.density),
                    turbidity=number_in(air, "Turbidity", base.turbidity), g=number_in(air, "g", base.g),
                    scatter_start=number_in(air, "ScatterStart", base.scatter_start),
-                   sun_color=colour("SunColor", base.sun_color, air, "SunColorPower"),
-                   fog_horizon=colour("FogHorizonColor", base.fog_horizon),
-                   fog_zenith=colour("FogZenithColor", base.fog_zenith),
-                   mood=colour("MoodColor", base.mood, alpha=True),
-                   ocean=colour("OceanWaterColor", base.ocean))  # fmt: skip
+                   sun_color=color("SunColor", base.sun_color, air, "SunColorPower"),
+                   fog_horizon=color("FogHorizonColor", base.fog_horizon),
+                   fog_zenith=color("FogZenithColor", base.fog_zenith),
+                   mood=color("MoodColor", base.mood, alpha=True),
+                   ocean=color("OceanWaterColor", base.ocean))  # fmt: skip
 
 
 def scattering_values(sun: SSun1404, camera: gs.SCamera) -> dict:
@@ -155,14 +155,14 @@ def scattering_values(sun: SSun1404, camera: gs.SCamera) -> dict:
             "cFogColorHorizon": list(sun.fog_horizon), "cFogColorZenith": list(sun.fog_zenith), **OPTICAL_DEPTHS}  # fmt: skip
 
 
-def granny_mesh(vertices: np.ndarray, indices, tangents: bool = False, uvs: int = 1) -> CMesh:
+def granny_mesh(vertices: np.ndarray, indices, has_tangents: bool = False, uvs: int = 1) -> CMesh:
     """A Granny mesh's vertices (position, normal, uv per row, as ``viewer.modelfiles`` reads them) with the indices of
-    one group, as the ``p3n3t2`` layout the shader takes, or (``tangents``) ``p3n3g3b3t2`` with the tangent frames
+    one group, as the ``p3n3t2`` layout the shader takes, or (``has_tangents``) ``p3n3g3b3t2`` with the tangent frames
     made from the positions and uvs (``models.tangents``; stored negated, as the shader reads them); ``uvs`` 2
     gives the one uv as the second set too (1701's ``t2t2`` effects: the viewer reads one set)."""
     values = np.asarray(vertices, "<f4")[:, :8]
     index = np.asarray(indices, np.uint32)
-    if not tangents:
+    if not has_tangents:
         elements = ((0, 7, 3, 0), (1, 7, 3, 12)) + ((4, 7, 2, 24),) * uvs
         return CMesh(np.ascontiguousarray(values).tobytes(), 32, elements, index, len(values))
     _n, tan, bit = frames([tuple(position) for position in values[:, :3].tolist()], [tuple(uv) for uv in values[:, 6:8].tolist()],
@@ -255,9 +255,9 @@ class CModel1404(CMeshModel):
             "cTimer": [seconds, 0.0, seconds, seconds],
         }
 
-    def pick(self, shadowed: bool) -> CFxcDraw:
+    def pick(self, is_shadowed: bool) -> CFxcDraw:
         """The colour pass's draw: the shadowed one while there is a shadow map."""
-        return self.m_shadowed if shadowed and self.m_shadowed is not None else self.m_draw_call
+        return self.m_shadowed if is_shadowed and self.m_shadowed is not None else self.m_draw_call
 
     def prepare(
         self, render_pass, signature, batch, camera: gs.SCamera, sun: SSun1404, shadow: tuple | None = None
@@ -271,8 +271,8 @@ class CModel1404(CMeshModel):
         maps = {**self.textures(), **(shadow[1] if shadow else {})}
         self.pick(shadow is not None).prepare(render_pass, signature, batch, maps, fill)
 
-    def draw(self, command_buffer, size_px, shadowed: bool = False) -> None:
-        self.pick(shadowed).draw(command_buffer, size_px)
+    def draw(self, command_buffer, size_px, is_shadowed: bool = False) -> None:
+        self.pick(is_shadowed).draw(command_buffer, size_px)
 
     def release(self) -> None:
         for call in (self.m_draw_call, self.m_shadowed, self.m_shadow):
@@ -355,13 +355,13 @@ class CFrame1404:
         return values, maps
 
     def render(self, target, size_px: tuple[int, int], models: list, camera: gs.SCamera, sun: SSun1404,
-               shadows: bool = True) -> None:  # fmt: skip
+               has_shadows: bool = True) -> None:  # fmt: skip
         """The shadow map, the models (``CModel1404``), the sky and the water sheets (``CWater1404``) into the offscreen
         target, then the composite."""
         self._targets(size_px)
         solid = [model for model in models if not model.m_refracts]
         water = [model for model in models if model.m_refracts]
-        shadow = self.m_shadow = self._shadow(solid, sun, shadows)  # a sheet is see-through: it casts none
+        shadow = self.m_shadow = self._shadow(solid, sun, has_shadows)  # a sheet is see-through: it casts none
         behind = self._behind(size_px, camera, sun)
         draw_models(
             self.m_ctx,
@@ -371,7 +371,7 @@ class CFrame1404:
                 render_pass, signature, batch, camera, sun, shadow
             ),
             lambda model, command_buffer: model.draw(command_buffer, size_px, shadow is not None),
-            clear=not behind,
+            should_clear=not behind,
         )
         if self.m_sky is not None:
             self._sky(size_px, camera, sun)
@@ -398,7 +398,7 @@ class CFrame1404:
                 render_pass, signature, batch, camera, sun, shadow
             ),
             lambda model, command_buffer: model.draw(command_buffer, size_px, shadow is not None),
-            clear=False,
+            should_clear=False,
         )
 
     def _behind(self, size_px, camera: gs.SCamera, sun) -> bool:
@@ -423,7 +423,7 @@ class CFrame1404:
             gs.set_values(constants.values(), values)
 
         draw_pass(self.m_ctx, self.m_fbo, lambda render_pass, signature, batch: sky.m_draw_call.prepare(render_pass, signature, batch,
-                  sky.maps(), fill), lambda command_buffer: sky.m_draw_call.draw(command_buffer, size_px), clear=False)  # fmt: skip
+                  sky.maps(), fill), lambda command_buffer: sky.m_draw_call.draw(command_buffer, size_px), should_clear=False)  # fmt: skip
 
     def _drop(self) -> None:
         for texture in (self.m_color, self.m_depth, self.m_fbo):

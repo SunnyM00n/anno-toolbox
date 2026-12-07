@@ -311,7 +311,7 @@ def test_the_ui_editor_saves_into_the_project_and_says_what_comes_next(link, ui_
 
     qt = QApplication.instance() or QApplication([])
     window = CUiWindow(CSettings(workspace=str(tmp_path / "ws"), project=str(tmp_path / "proj")))
-    window.m_sync_layout = True  # the file is decoded and laid out on this thread: it is open at once
+    window.m_is_layout_synchronous = True  # the file is decoded and laid out on this thread: it is open at once
     window._opened("anno117", "", _CGame("anno117", ui_tree, None))
     window.open_file(WIDGET)
     window.save()

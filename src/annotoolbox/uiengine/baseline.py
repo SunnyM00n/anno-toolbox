@@ -14,10 +14,13 @@ import json
 from functools import lru_cache
 from pathlib import Path
 
-from . import pictures, placeholders, previewdefaults
+from ..formats import phoenixedit
+from . import listlayout, pictures, placeholders, previewdefaults, textnumbers
 
 DATA = Path(__file__).parent / "data" / "ui-baseline-117.json"
-VISIBLE, IMAGE_ID, TEXT = (0x80000007,), (0x8000002A,), (0x80000008,)  # the built-in properties it fills (``layout``)
+# the built-in properties it fills (``layout``), as value paths
+VISIBLE, IMAGE_ID = (phoenixedit.BUILTIN["Visible"],), (phoenixedit.BUILTIN["DynamicImageId"],)
+TEXT = (phoenixedit.BUILTIN["Text"],)
 BASELINE_TEXT = (0xBA5E1E01,)  # a label's baseline text, handed to ``labels.label_text`` among its values
 
 
@@ -51,13 +54,18 @@ class CBaseline:
 
     def text(self, ctx, entry: dict) -> str | None:
         """The text the baseline gives, in the language of ``ctx``: a text id's line, a character's name from the
-        preview settings' cast, or a plain text (a number, "" for a label the game left empty) as it is; None where
-        the install has no line for the id."""
+        preview settings' cast, a sample number of a recorded number's shape (never the recorded value), or a text
+        without digits ("" for a label the game left empty) as it is; None where the install has no line."""
         if "t" in entry:
             return self.m_files.text_of(entry["t"][0], ctx.m_language) if self.m_files is not None else None
         if "r" in entry:
             return _person(ctx, entry["r"][0]).name
-        return entry["n"][0] if "n" in entry else None
+        plain = entry["n"][0] if "n" in entry else None
+        if plain is None or not any(c.isdigit() for c in plain):
+            return plain
+        if self.m_files is None:
+            return None
+        return textnumbers.CTypedSample(textnumbers.shaped(self.m_files, ctx.m_language, plain), "recorded")
 
     def picture(self, ctx, entry: dict) -> str | None:
         """The picture the baseline gives: its path, "" where the game showed none, a character's portrait or logo
@@ -81,14 +89,16 @@ class CBaseline:
     def apply(self, ctx, file: str, crc: str, context: str, kind: str, values: dict, written: dict) -> dict:
         """What the baseline sets over an instance's ``values`` (``written``: what the scope's bindings wrote into
         it): the label's baseline text where its own is a filler or none, the image's picture where it is a
-        stand-in, the visibility a binding wrote. Empty where nothing applies."""
+        stand-in, the items a placed list held, the visibility a binding wrote. Empty where nothing applies."""
         entry = self.entry(file, crc, context)
         if not entry:
             return {}
         out: dict = {}
+        if kind == "container" and "c" in entry:
+            out[(listlayout.RECORDED,)] = entry["c"][0]
         if kind == "label":
             current = values.get(TEXT)
-            if current is None or current in placeholders.FILLERS:
+            if current is None or placeholders.is_filler(current):
                 text = self.text(ctx, entry)
                 if text is not None:
                     out[BASELINE_TEXT] = text
@@ -102,6 +112,23 @@ class CBaseline:
         if held and VISIBLE in written and isinstance(held[0], bool) and values.get(VISIBLE) != held[0]:
             out[VISIBLE] = held[0]
         return out
+
+
+def per_hover(scope, guid: str | None) -> bool:
+    """Whether a label of the file ``scope`` evaluates shows what is hovered: a binding writes its text from a
+    property of the file named for a tooltip. The game fills it for each hover, so no text the game showed once
+    belongs to an always placed copy."""
+    return any(
+        target.kind == "path"
+        and target.instance == guid
+        and tuple(target.ids) == TEXT
+        and any(
+            source.ids and "tooltip" in scope.m_own_info.get(source.ids[0], {}).get("name", "").lower()
+            for source in binding.sources
+        )  # fmt: skip
+        for binding in scope.m_graph.bindings
+        for target in binding.targets
+    )
 
 
 def _person(ctx, who: list) -> previewdefaults.SCharacter:

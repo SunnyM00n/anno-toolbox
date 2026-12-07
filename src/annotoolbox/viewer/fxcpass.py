@@ -1,4 +1,4 @@
-"""The viewer's look by Anno 2070's own shaders (``models.shader2070``, the game's compiler) on Direct3D 11: the
+"""The viewer's look by Anno 2070's own shaders (``models.shaders.shader2070``, the game's compiler) on Direct3D 11: the
 G-buffer, the shadow, the deferred shading, the sky, the point and spot lights and the post sequence
 (``render.frame2070``, ``lights2070``, ``sky2070``, ``post2070``), model water, cloth and the blended pass (foam,
 icons, faded objects); a material without such a pass (cut-outs, waterfalls) or that does not compile keeps our look.
@@ -17,9 +17,20 @@ import numpy as np
 
 from ..infra import fxc
 from ..infra.i18n import N_
-from ..models import shader2070, shaderview
-from ..models.shader2070 import CNoPass
-from ..render import cloth2070, clothforward, frame2070, fxcdraw, lights2070, nativelook, ocean2070, post2070, sky2070
+from ..models.shaders import shader2070
+from ..models.shaders.shader2070 import CNoPass
+from ..render import (
+    cloth2070,
+    clothforward,
+    frame2070,
+    fxcdraw,
+    lights2070,
+    nativelook,
+    ocean2070,
+    post2070,
+    shaderview,
+    sky2070,
+)
 from ..render.frame2070 import SLOT_NAMES, CFrame2070, CModel2070, SSun2070
 from ..render.gamedraw import CMesh, CProgram
 from ..render.lightsforward import SLamp

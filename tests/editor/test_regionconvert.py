@@ -18,7 +18,8 @@ from annotoolbox.editor.formats.a7m import edit117 as a7m_edit117
 from annotoolbox.formats import a7mread, filedb
 from annotoolbox.formats.filedb import SAttrib, STag
 from annotoolbox.formats.rda import write_v22
-from annotoolbox.islands import regions, regiontables, sessionsettings, slotlist
+from annotoolbox.islands import sessionsettings, slotlist
+from annotoolbox.islands.ports import regions, regiontables
 
 SOURCE = "data/base/provinces/roman/islands/pool/isle/isle.a7m"
 OTHER = "data/base/provinces/celtic/islands/pool/moor/moor.a7m"
@@ -170,7 +171,7 @@ def test_the_regions_are_told_by_the_islands_path():
     assert regions.region("anno1800:colony02").island_region == "Africa"
 
 
-def test_the_material_table_goes_by_family_then_ground_type_then_colour():
+def test_the_material_table_goes_by_family_then_ground_type_then_color():
     table = regiontables.material_table(ROMAN, CELTIC)
     assert table == {7: 21, 1: 3, 14: 9}
     shades = {
@@ -198,9 +199,9 @@ def test_props_go_kind_by_kind_in_order_of_use_and_neutral_ones_stay():
         "r/rocks/rock_1": "c/rocks/rock_7",
     }
     lone = regiontables.SInventory(props=Counter({"r/water/lily": 1}))
-    assert regiontables.prop_table(lone, dst) == {} and regiontables.prop_table(lone, dst, drop_unmapped=True) == {
-        "r/water/lily": None
-    }
+    assert regiontables.prop_table(lone, dst) == {} and regiontables.prop_table(
+        lone, dst, should_drop_unmapped=True
+    ) == {"r/water/lily": None}
 
 
 def test_objects_go_by_name_without_region_words_and_have_no_counterpart_removed(game):
@@ -211,7 +212,9 @@ def test_objects_go_by_name_without_region_words_and_have_no_counterpart_removed
 
 
 def test_an_island_converted_to_another_region_reads_back_with_the_targets_things(game):
-    done = islandconvert.convert(game, game, islandconvert.SRequest("anno117", SOURCE, "anno117:celtic"), colours=False)
+    done = islandconvert.convert(
+        game, game, islandconvert.SRequest("anno117", SOURCE, "anno117:celtic"), has_colors=False
+    )
     assert done.target == "data/base/provinces/celtic/islands/pool/isle_celtic/isle_celtic.a7m"
     isl = a7m_edit117.CIslandFile(done.a7m, done.info)
     t = isl.rd3d.path("Terrain")
@@ -255,7 +258,9 @@ def test_a_region_to_itself_gives_the_island_back_byte_for_byte(game):
 
 
 def test_the_mod_holds_the_island_its_side_files_and_the_pool_asset(game, tmp_path):
-    done = islandconvert.convert(game, game, islandconvert.SRequest("anno117", SOURCE, "anno117:celtic"), colours=False)
+    done = islandconvert.convert(
+        game, game, islandconvert.SRequest("anno117", SOURCE, "anno117:celtic"), has_colors=False
+    )
     out = tmp_path / "conv"
     written = islandconvert.write_mod(out, "conv", "Ported", "anno117", [done])
     assert written == [done.target]
@@ -330,7 +335,7 @@ def _side(key):
 def test_installed_117_island_to_albion_and_back_to_latium_unchanged():
     side = _side("anno117")
     done = islandconvert.convert(
-        side, side, islandconvert.SRequest("anno117", ROMAN_MEDIUM, "anno117:celtic"), colours=False
+        side, side, islandconvert.SRequest("anno117", ROMAN_MEDIUM, "anno117:celtic"), has_colors=False
     )
     isl = a7m_edit117.CIslandFile(done.a7m, done.info)
     assert sessionsettings.read(isl.game_session_manager)["ambient"] == "amb_celtic_01"
@@ -348,7 +353,7 @@ def test_installed_1800_island_to_the_arctic_reads_back():
     side = _side("anno1800")
     path = "data/sessions/islands/pool/moderate/moderate_l_02/moderate_l_02.a7m"
     done = islandconvert.convert(
-        side, side, islandconvert.SRequest("anno1800", path, "anno1800:colony03"), colours=False
+        side, side, islandconvert.SRequest("anno1800", path, "anno1800:colony03"), has_colors=False
     )
     isl = CIslandFile1800(done.a7m, done.info)
     assert isl.rd3d.path("Terrain").find("MaterialSetFileName").data.decode("utf-16-le").endswith("arctic_01.xml")
@@ -362,7 +367,9 @@ def test_installed_117_island_carried_into_1800_reads_back():
 
     src, dst = _side("anno117"), _side("anno1800")
     path = "data/base/provinces/celtic/islands/pool/celtic_island_medium_01/celtic_island_medium_01.a7m"
-    done = islandconvert.convert(src, dst, islandconvert.SRequest("anno117", path, "anno1800:moderate"), colours=False)
+    done = islandconvert.convert(
+        src, dst, islandconvert.SRequest("anno117", path, "anno1800:moderate"), has_colors=False
+    )
     isl = CIslandFile1800(done.a7m, done.info)
     back = a7m_edit117.CIslandFile(src.read(path), src.read(path[:-4] + ".a7minfo"))
     # the Old World's 256-tile islands are not in its pool (no RandomIsland asset): a larger donor carries it
@@ -484,7 +491,7 @@ def test_the_inventory_cache_is_made_again_when_the_games_files_change(tmp_path,
 def test_a_port_tells_its_stages(game):
     heard = []
     islandconvert.convert(
-        game, game, islandconvert.SRequest("anno117", SOURCE, "anno117:celtic"), colours=False, log=heard.append
+        game, game, islandconvert.SRequest("anno117", SOURCE, "anno117:celtic"), has_colors=False, log=heard.append
     )
     assert len(heard) >= 3 and "isle" in heard[0]
 
@@ -495,7 +502,7 @@ def test_installed_64_tile_1800_island_is_carried_onto_a_larger_117_donor():
 
     src, dst = _side("anno1800"), _side("anno117")
     path = "data/sessions/islands/pool/moderate/moderate_d_01/moderate_d_01.a7m"
-    done = islandconvert.convert(src, dst, islandconvert.SRequest("anno1800", path, "anno117:roman"), colours=False)
+    done = islandconvert.convert(src, dst, islandconvert.SRequest("anno1800", path, "anno117:roman"), has_colors=False)
     isl, own = a7m_edit117.CIslandFile(done.a7m, done.info), src.open(path)
     assert isl.size == 192 and done.report["embedded"]["place"] == [64, 64, 64, 192]
     inside = groundedit.coarse_heights(isl)[128:257, 128:257]  # corners 64..128 at two samples a tile

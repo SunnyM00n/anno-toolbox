@@ -53,14 +53,16 @@ def shaders(natives) -> dict:
 @dataclass
 class SCloudsSeen:
     """The clouds as the passes still on QRhi read them (``gameclouds.CClouds``' interface): QRhi's wrappers of the
-    module's maps, cache and (``shadowed``) the cascades' transmittance; the constants of the view's clouds."""
+    module's maps, cache and (``is_shadowed``) the cascades' transmittance; the constants of the view's clouds."""
 
     clouds: object  # gameclouds.CClouds: the maps, the time and the wind
     textures: dict = field(default_factory=dict)
-    shadowed: bool = False
+    is_shadowed: bool = False
 
     def inputs(self) -> dict:
-        return {key: texture for key, texture in self.textures.items() if self.shadowed or key != "cTransmittanceMap"}
+        return {
+            key: texture for key, texture in self.textures.items() if self.is_shadowed or key != "cTransmittanceMap"
+        }
 
     def fill(self, buffer: gs.CConstants, camera) -> None:
         self.clouds.fill(buffer, camera)
@@ -236,11 +238,11 @@ class CNativeShading(nativecompute.CTold):
             self.m_info = self.m_device.buffer(len(data), "structured", stride=gameshadow.INFO_BYTES, name="info")
         self.m_common.m_list.write_buffer(self.m_info, data)
 
-    def shade(self, ctx, frame, size_px, camera, lighting, sky, clusters, clouds, held: bool = False):
+    def shade(self, ctx, frame, size_px, camera, lighting, sky, clusters, clouds, is_held: bool = False):
         """The sky's chain, the clouds' shadow in the cascades' parts and the deferred shading into ``frame``'s lit
         colour (``gameframe.CGameFrame._shading``'s work); returns (the inputs, the extras) as the passes still on
         QRhi read them (the transparent pass, the post chain's noise): QRhi's resources, the module's handed over,
-        and ``lighting``'s (the current path's shading) tables and lights, bound without a dispatch. ``held``: the lit
+        and ``lighting``'s (the current path's shading) tables and lights, bound without a dispatch. ``is_held``: the lit
         colour is the kept frame's (``gamestill``), nothing is dispatched."""
         cascades = frame.m_cascades
         seen = SCloudsSeen(clouds, dict(self.m_sky.m_qrhi_clouds)) if clouds is not None else None
@@ -252,7 +254,7 @@ class CNativeShading(nativecompute.CTold):
             inputs["cShadowMap"], inputs["cShadowInformation"] = frame.m_shadow.m_texture.native, frame.m_info
         shadowed = self.m_shadowed = clouds is not None and cascades is not None
         if seen is not None:
-            seen.shadowed = shadowed
+            seen.is_shadowed = shadowed
 
         def before(batch) -> None:
             self.pin_info(batch, frame, cascades)
@@ -275,7 +277,7 @@ class CNativeShading(nativecompute.CTold):
                 shadowed,
             )
 
-        if not held:
+        if not is_held:
             compute_pass(ctx, record, before)
         return inputs, extras
 

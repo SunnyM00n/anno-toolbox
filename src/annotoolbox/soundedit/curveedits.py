@@ -58,7 +58,7 @@ def _node_rtpcs(doc: CBankDoc, obj_id: int) -> tuple[SHircObject, int, int, list
     node = doc.graph.get(obj_id)
     with reading(tr("sound.type_name_id_node_base", type_name=hirc_object.type_name, id=obj_id)):
         start, end = bnkcurves.rtpc_span(
-            hirc_object, doc.m_version, node.children if node is not None and node.exact else None
+            hirc_object, doc.m_version, node.children if node is not None and node.is_exact else None
         )
         return hirc_object, start, end, bnkcurves.read_rtpcs(bnkmusic.CReader(hirc_object.payload[start:end]))
 

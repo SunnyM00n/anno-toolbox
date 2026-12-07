@@ -27,11 +27,11 @@ class SNode:
     text: str | None = None
     data: bytes | None = None
     children: list[SNode] = field(default_factory=list)
-    short: bool = False  # closed by the generic </> (as the Terrain section is)
+    is_short: bool = False  # closed by the generic </> (as the Terrain section is)
     tail: bytes = CRLF  # what follows the close: 2070 always writes CRLF, 1701 often nothing
     head: bytes = b""  # what follows the open tag (the indentation of hand-made 1701 files)
-    closed: bool = True  # False: the file ends inside it (old 1701 worlds never close their root)
-    empty: bool = False  # written ``<Name/>``, as 1404's hand-made benchmark world does
+    is_closed: bool = True  # False: the file ends inside it (old 1701 worlds never close their root)
+    is_empty: bool = False  # written ``<Name/>``, as 1404's hand-made benchmark world does
     trail: bytes = b""  # white space ending the text, kept ("... pioneer = </>" in a 1701 save)
 
     def find(self, name: str) -> SNode | None:
@@ -82,15 +82,15 @@ def parse(data: bytes) -> SNode:
                 if tag.group(1):
                     if len(stack) > 1:
                         node = stack.pop()
-                        node.short = not tag.group(2)
+                        node.is_short = not tag.group(2)
                         k = _SPACE.match(data, i).end()
                         if data[i:k] != CRLF:
                             node.tail = data[i:k]
                         i = k
                 else:
-                    node = SNode(tag.group(2).decode("ascii"), empty=bool(tag.group(3)))
+                    node = SNode(tag.group(2).decode("ascii"), is_empty=bool(tag.group(3)))
                     stack[-1].children.append(node)
-                    if node.empty:
+                    if node.is_empty:
                         k = _SPACE.match(data, i).end()
                         node.tail = data[i:k]
                         i = k
@@ -118,7 +118,7 @@ def parse(data: bytes) -> SNode:
             stack[-1].trail = raw[len(raw.rstrip()) :]
         i = j
     for node in stack[1:]:
-        node.closed = False
+        node.is_closed = False
     return root
 
 
@@ -127,7 +127,7 @@ def serialize(root: SNode) -> bytes:
     out = bytearray()
 
     def write(node: SNode) -> None:
-        if node.empty:
+        if node.is_empty:
             out.extend(b"<%s/>" % node.name.encode("ascii") + node.tail)
             return
         out.extend(b"<%s>" % node.name.encode("ascii") + node.head)
@@ -137,8 +137,8 @@ def serialize(root: SNode) -> bytes:
             out.extend(node.text.encode("latin1") + node.trail)
         for child in node.children:
             write(child)
-        if node.closed:
-            out.extend(b"</>" if node.short else b"</%s>" % node.name.encode("ascii"))
+        if node.is_closed:
+            out.extend(b"</>" if node.is_short else b"</%s>" % node.name.encode("ascii"))
             out.extend(node.tail)
 
     if root.text is not None:  # a byte order mark before the first tag (2205's .fc files)
@@ -178,12 +178,12 @@ class CIsland:
     # without it, the file's order (texture GUID order, rendering-2070 §2.1)
     m_order: dict[int, int] | None = None
     # which sides (west, north, east, south) of the island's grid meet another island's grid at a seam: the window
-    # lies flush to that side, whose ground is not laid to the floor (islands.islandvariant)
+    # lies flush to that side, whose ground is not laid to the floor (islands.fixedmaps.islandvariant2070)
     m_seam: tuple[bool, bool, bool, bool] = (False, False, False, False)
-    # the island's own 8-tile cells (cell x, cell z) it draws where a fixed map's plan fixed them (islands.islandcells);
-    # None: the converter's rule on its terrain
+    # the island's own 8-tile cells (cell x, cell z) it draws where a fixed map's plan fixed them (islands.fixedmaps.islandcells2070);
+    # None: the rule of the island's terrain
     m_cells: tuple[tuple[int, int], ...] | None = None
-    # what a crop or a merge made of the island (islands.islandframe, islandvariant): its window in the file's own
+    # what a crop or a merge made of the island (islands.fixedmaps.islandframe2070, islandvariant): its window in the file's own
     # tiles, the file's size and the islands merged in; None for an island as the file has it
     m_frame: dict | None = None
 
@@ -452,7 +452,7 @@ BLANK_COAST_LINES, BLANK_COAST_POINTS = 6, 72  # harbor coast all the way round,
 
 
 def blank_island(size_tiles: int, seed: int = 1) -> CIsland:
-    """A new island in 2070's own form, for ``island_test.py --new``: a rounded, gently lobed
+    """A new island in 2070's own form, for ``island build --new``: a rounded, gently lobed
     landmass of grass at building height with a beach, sloping into the sea, no objects. It goes
     through the reader like any 2070 island, so the island editor starts from it."""
     import math

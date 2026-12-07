@@ -67,8 +67,8 @@ def static_format(source_format: str) -> str:
     parts = source_format.split("_")
     if parts == ["P4h"]:
         return "P4h"
-    colours = min(sum(1 for part in parts if part.startswith("C")), 2)
-    return STATIC_FORMAT + "_C4b" * colours
+    colors = min(sum(1 for part in parts if part.startswith("C")), 2)
+    return STATIC_FORMAT + "_C4b" * colors
 
 
 # Vertex rows
@@ -173,11 +173,11 @@ def _column(
     raise CNativeError(f"{who}: unknown element usage {usage}")
 
 
-def _dropped(mesh: SMesh, attributes: tuple[SVertexElement, ...], notes: CNotes, who: str, bones: bool) -> None:
+def _dropped(mesh: SMesh, attributes: tuple[SVertexElement, ...], notes: CNotes, who: str, has_bones: bool) -> None:
     want = Counter(attribute.usage for attribute in attributes)
     have = Counter(element.usage for element in mesh.elements)
     for usage, count in have.items():
-        if count > want[usage] and not (bones and usage in (6, 7)):
+        if count > want[usage] and not (has_bones and usage in (6, 7)):
             notes.m_dropped.append(
                 f"{who}: {count - want[usage]} x element {'PNGBTCWI'[usage]} has no place in the target layout"
             )
@@ -368,9 +368,11 @@ def _read(data: bytes | SRdmFile) -> SRdmFile:
 # Skeletons and skinned meshes
 
 
-def merge_skeletons(rdm: SRdmFile, notes: CNotes, static_part: bool = False) -> tuple[SSkeleton, list[int], int | None]:
+def merge_skeletons(
+    rdm: SRdmFile, notes: CNotes, is_static_part: bool = False
+) -> tuple[SSkeleton, list[int], int | None]:
     """One skeleton from all of a file's: the joints appended in order with their parents shifted, each
-    skeleton's first joint, and the index of the joint added for the meshes that name no skeleton (``static_part``:
+    skeleton's first joint, and the index of the joint added for the meshes that name no skeleton (``is_static_part``:
     an identity joint of its own that no clip moves). 117 registers the skeleton of the file's first skin only, and
     79 of 2070's meshes (6 files) name another (rigid parts, one skeleton each)."""
     joints: list[SJoint] = []
@@ -385,7 +387,7 @@ def merge_skeletons(rdm: SRdmFile, notes: CNotes, static_part: bool = False) -> 
             parent = None if joint.parent is None else joint.parent + firsts[-1]
             joints.append(SJoint(joint.name, joint.position, joint.rotation, parent, joint.box_min, joint.box_max))
     static_index = None
-    if static_part:
+    if is_static_part:
         static_index = len(joints)
         joints.append(SJoint(STATIC_JOINT, (0.0, 0.0, 0.0), (0.0, 0.0, 0.0, 1.0), None, (0.0,) * 3, (0.0,) * 3))
     if len(joints) > MAX_JOINTS:

@@ -78,7 +78,7 @@ class CObjects2205(CObjects1800):
         return self.m_rules
 
     @staticmethod
-    def colour_rows(stored: np.ndarray) -> np.ndarray:
+    def color_rows(stored: np.ndarray) -> np.ndarray:
         """2205's prop rows take the stored colour as floats (``objects2205.prop_rows``)."""
         return stored
 

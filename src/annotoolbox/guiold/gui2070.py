@@ -8,6 +8,7 @@ sources are what a port reads.
 
 from __future__ import annotations
 
+import functools
 import re
 import struct
 import xml.etree.ElementTree as ET
@@ -56,7 +57,28 @@ def decode_text(data: bytes) -> str:
         return data.decode("latin-1")
 
 
-def _xml(data: bytes | str) -> ET.Element:
+class CGuiFileError(ValueError):
+    """A file of the old interface that is empty, truncated or not what its kind needs (every reader here raises it)."""
+
+
+def _guarded(read):
+    """``read`` with what a damaged file raises (``ParseError``, a bad number, a short table) as ``CGuiFileError``."""
+
+    @functools.wraps(read)
+    def guarded(*args, **kwargs):
+        try:
+            return read(*args, **kwargs)
+        except CGuiFileError:
+            raise
+        except (ET.ParseError, ValueError, IndexError, struct.error) as error:
+            raise CGuiFileError(f"{read.__name__}: {error}") from error
+
+    return guarded
+
+
+@_guarded
+def parse_xml(data: bytes | str) -> ET.Element:
+    """The root of an XML file of the old interface; ``CGuiFileError`` for text that is not well-formed XML."""
     return ET.fromstring(decode_text(data) if isinstance(data, bytes) else data)
 
 
@@ -152,14 +174,20 @@ def _widget(element: ET.Element) -> SWidget:
     return widget
 
 
+@_guarded
 def parse_widget_file(data: bytes | str) -> SWidget:
     """A ``.dlg`` (root FRAME) or ``.tpl`` (root TEMPLATE, a property bag without children)."""
-    return _widget(_xml(data))
+    return _widget(parse_xml(data))
 
 
 def _merge(base: dict, over: dict) -> dict:
+    """``over``'s properties over ``base``'s, a nested one per field; an empty element over a nested property adds
+    no field [I: ``VALUE_LABEL_TEMPLATE``'s empty ``TEXTSETTING`` would else drop the labels' alignment, which a
+    screenshot of the game of 2026-12-04 shows]."""
     out = dict(base)
     for k, value in over.items():
+        if value == "" and isinstance(out.get(k), dict):
+            continue
         out[k] = _merge(out[k], value) if isinstance(value, dict) and isinstance(out.get(k), dict) else value
     return out
 
@@ -207,6 +235,18 @@ def extent(props: dict) -> tuple[int, int, int, int]:
     return tuple(int(extent_props.get(k) or 0) for k in ("LEFT", "TOP", "WIDTH", "HEIGHT"))  # type: ignore[return-value]
 
 
+def is_on(props: dict, key: str, is_default: bool = False) -> bool:
+    """A widget's 0 / 1 property: on for ``1`` alone, ``is_default`` where it is missing or empty."""
+    value = props.get(key)  # the games' files hold only 0 and 1
+    return is_default if value in (None, "") else str(value).strip() == "1"
+
+
+def text_setting(props: dict) -> dict:
+    """A widget's ``TEXTSETTING`` block, empty without one."""
+    setting = props.get("TEXTSETTING")
+    return setting if isinstance(setting, dict) else {}
+
+
 def tooltip_text_id(prop: str, guid: int) -> int:
     """Key of a tooltip in loca ``tt_normal`` / ``tt_disabled`` / ``tt_pressed``: state digit + 7-digit GUID."""
     return TOOLTIP_TEXT_OFFSET[prop] + guid
@@ -229,10 +269,11 @@ def argb_rgb(value: int) -> tuple[int, int, int]:
     return (argb >> 16) & 0xFF, (argb >> 8) & 0xFF, argb & 0xFF
 
 
+@_guarded
 def parse_text_colors(data: bytes | str) -> dict[str, tuple[int, int, int]]:
     """The named text colours of ``texteditor/properties.xml`` (``KnownColors``: ARGB integers) as RGB."""
     out: dict[str, tuple[int, int, int]] = {}
-    for item in _xml(data).iter("Item"):
+    for item in parse_xml(data).iter("Item"):
         name, value = item.findtext("ColorName"), item.findtext("Color")
         if name and value and re.fullmatch(r"-?\d+", value.strip()):
             out[name] = argb_rgb(int(value))
@@ -275,9 +316,10 @@ def read_hsva(element: ET.Element, prefix: str) -> tuple[float, ...] | None:
     return None if None in vals else tuple(float(value) for value in vals)  # type: ignore[arg-type]
 
 
+@_guarded
 def parse_background(data: bytes | str) -> SBackground:
     """A ``.bkg``: per state a grid of atlas tiles drawn as a nine-slice (``XSize`` x ``YSize``, row-major)."""
-    root = _xml(data)
+    root = parse_xml(data)
     files = [_text(i) for i in root.findall("m_localIconFileMap/i")]
     states = {}
     for background_info in root.findall("BackgroundInfo/i"):
@@ -307,17 +349,42 @@ def parse_background(data: bytes | str) -> SBackground:
     return SBackground(files, states)
 
 
+@dataclass(frozen=True)
+class SMarker:
+    """A sequence's marker: the event (``MouseEnter``, ``Show``, ``BeforeHide``, ``Stop`` ...) tied to ``time``
+    (0..1); ``loop`` replays from there."""
+
+    name: str
+    time: float
+    is_looping: bool = False
+
+
 @dataclass
 class SSequence:
     duration_ms: int
-    blocking: bool
+    is_blocking: bool
     tracks: list[list[tuple[float, dict]]]  # per track: (time 0..1, animated properties)
+    markers: list[SMarker] = field(default_factory=list)
+    # per track, per key: property -> its Bezier handles (inX, inY, outX, outY); empty where the curve is linear
+    handles: list[list[dict[str, tuple[float, float, float, float]]]] = field(default_factory=list)
 
 
+def _handles(keyframe: ET.Element) -> dict[str, tuple[float, float, float, float]]:
+    out = {}
+    interpolation = keyframe.find("interpolation")
+    for prop in interpolation if interpolation is not None else []:
+        for value in prop:
+            numbers = [float(value.findtext(tag) or 0) for tag in ("inX", "inY", "outX", "outY")]
+            out[prop.tag] = (numbers[0], numbers[1], numbers[2], numbers[3])
+    return out
+
+
+@_guarded
 def parse_sequence(data: bytes | str) -> SSequence:
-    """``sequences/*.xml``: keyframed property animation (Alpha, RGBColor, ScaleX, Extent ...)."""
-    root = _xml(data)
-    tracks = []
+    """``sequences/*.xml``: keyframed property animation (Alpha, RGBColor, ScaleX, Extent ...), its markers and
+    the keys' Bezier handles."""
+    root = parse_xml(data)
+    tracks, handles = [], []
     for track in root.findall("track"):
         keys = []
         for k in track.findall("keyframe"):
@@ -331,9 +398,15 @@ def parse_sequence(data: bytes | str) -> SSequence:
                 (float(properties_element.findtext("time") or 0) if properties_element is not None else 0.0, props)
             )
         tracks.append(keys)
-    return SSequence(int(root.findtext("duration") or 0), root.findtext("blocking") == "1", tracks)
+        handles.append([_handles(k) for k in track.findall("keyframe")])
+    markers = [
+        SMarker(_text(m.find("name")), float(m.findtext("time") or 0), m.findtext("loop") == "1")
+        for m in root.findall("marker")
+    ]
+    return SSequence(int(root.findtext("duration") or 0), root.findtext("blocking") == "1", tracks, markers, handles)
 
 
+@_guarded
 def parse_editor_schema(data: bytes | str) -> dict[str, dict]:
     """``properties.xml``: the GUI editor's class tree, property groups and value types."""
     out: dict[str, dict] = {}
@@ -364,11 +437,12 @@ def parse_editor_schema(data: bytes | str) -> dict[str, dict]:
         for sub_class in class_element.findall("GUIClassDefinition"):
             walk(sub_class, name)
 
-    for class_element in _xml(data).findall("GUIClassDefinition"):
+    for class_element in parse_xml(data).findall("GUIClassDefinition"):
         walk(class_element, None)
     return out
 
 
+@_guarded
 def parse_css(text: str) -> list[tuple[list[str], dict[str, str]]]:
     """``textstyles.css`` / ``html4.css``: plain CSS rules for the rich-text engine."""
     text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
@@ -385,6 +459,7 @@ def parse_css(text: str) -> list[tuple[list[str], dict[str, str]]]:
     return rules
 
 
+@_guarded
 def parse_tcd(text: str) -> ET.Element:
     """``.tcd`` rich-text samples: HTML-like markup (p, br, img, icon, link, table, colour tags, {guid})."""
     return ET.fromstring(f"<tcd>{text}</tcd>")
@@ -406,6 +481,7 @@ def _string_end(data: bytes, start: int) -> int:
     return i
 
 
+@_guarded
 def parse_cgt(data: bytes) -> SGoldTables:
     """GOLD Parser compiled grammar tables v1 (``css.cgt``, ``tcd.cgt``)."""
     i = _string_end(data, 0)
@@ -444,6 +520,7 @@ def parse_events_map(text: str) -> dict[str, str]:
     return dict(line.split("#", 1) for line in text.splitlines() if "#" in line)
 
 
+@_guarded
 def parse_path_map(data: bytes) -> dict[int, str]:
     """``path.map``: count, then (u32 id, length, latin-1 path) entries; 32- or 64-bit counts and lengths."""
     for size, struct_format in ((4, "<I"), (8, "<Q")):
@@ -475,8 +552,9 @@ def parse_layout_names(text: str) -> dict[str, list[tuple[str, bool]]]:
     return out
 
 
+@_guarded
 def read_gui_file(path: str, data: bytes):
-    """Parse any file of ``data/config/gui`` by its kind; raises on anything it cannot read."""
+    """Parse any file of ``data/config/gui`` by its kind; ``CGuiFileError`` for anything it cannot read."""
     name = path.rsplit("/", 1)[-1].lower()
     suffix = name.rsplit(".", 1)[-1]
     if suffix in ("dlg", "tpl"):
@@ -504,7 +582,7 @@ def read_gui_file(path: str, data: bytes):
     if "/sequences/" in path.lower():
         return parse_sequence(data)
     if suffix == "xml":
-        return _xml(data)
+        return parse_xml(data)
     if name == "layoutnames.txt":
         return parse_layout_names(decode_text(data))
     if suffix in ("txt", "sh"):

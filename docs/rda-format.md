@@ -191,7 +191,7 @@ The writers:
   (`formats/save-format.md`).
 - `rda.write_v20` writes 2070's `patch9.rda` layout (one block per file, flags 3: compressed, then encrypted with
   the V2.0 key stream).
-- `rda.write_v11` writes the 1701 layout (flags 7, or 6 with `compress=False`).
+- `rda.write_v11` writes the 1701 layout (flags 7, or 6 with `should_compress=False`).
 
 `write_v20` and `write_v22` take `flags=` for any mix of compressed and encrypted (stored plus encrypted is 1404's
 and 2205's block kind). All read back through `CRdaArchive` (`tests/formats/test_rda.py`, `tests/formats/test_rda_variants.py`).

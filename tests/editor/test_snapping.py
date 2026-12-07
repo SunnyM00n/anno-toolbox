@@ -39,7 +39,7 @@ def test_turns_step_by_eighths_and_a_small_negative_turn_reads_as_none():
 
 
 def test_a_snap_setting_puts_a_place_on_the_ground():
-    snap = snapping.SSnap(mode="tile", ground=True)
+    snap = snapping.SSnap(mode="tile", is_ground=True)
     assert snap.place([3.2, 9.0, 7.9], lambda x, z: x + z) == [3.5, 11.0, 7.5]
     with pytest.raises(ValueError):
         snapping.snap_xz(0, 0, "hex")

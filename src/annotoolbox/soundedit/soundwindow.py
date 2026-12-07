@@ -289,7 +289,7 @@ class CSoundWindow(QMainWindow):
             return
         lines = outline.describe(self.m_doc, obj_id)
         node = self.m_doc.graph.get(obj_id)
-        if node is not None and node.exact and node.type in (bnkgraph.RANSEQ, bnkgraph.MIXER, bnkgraph.SWITCH):
+        if node is not None and node.is_exact and node.type in (bnkgraph.RANSEQ, bnkgraph.MIXER, bnkgraph.SWITCH):
             try:
                 lay = containers.read_layout(self.m_doc.hirc_object(obj_id), node, self.m_doc.m_version)
                 self.m_playlist.setText(", ".join(f"{child}:{weight}" for child, weight in lay.playlist))

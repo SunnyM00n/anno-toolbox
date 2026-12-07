@@ -34,7 +34,7 @@ def roots(mods: Path, game: Path | None = None, public: Path | None = None) -> l
 
 def test_the_roots_are_the_loaders_folders_in_its_order(tmp_path):
     found = loader_roots("anno117", tmp_path / "g", tmp_path / "docs", tmp_path / "pub")
-    assert [(r.label, r.new_mods) for r in found] == [
+    assert [(r.label, r.has_new_mods) for r in found] == [
         ("Ubisoft's examples", False),
         ("game", True),
         ("Documents", True),
@@ -77,7 +77,7 @@ def test_a_folder_the_loader_would_drop_is_a_card_with_the_reason(mods):
         "missing modinfo.json" in by_name["broken"].problem
         and "not the correct game version" in by_name["wrong-game"].problem
     )
-    assert by_name["-parked"].parked and not by_name["-parked"].usable
+    assert by_name["-parked"].is_parked and not by_name["-parked"].usable
     assert ".modmgr-staging" not in by_name
     assert by_name["alpha"].duplicate_of == str(mods / "alpha-two") and not by_name["alpha"].usable
     assert by_name["alpha-two"].usable and cat.by_id("alpha") is by_name["alpha-two"]
@@ -160,11 +160,11 @@ def test_the_deep_check_lists_every_operation_that_matches_nothing(mods):
     cat = catalog.scan(roots(mods), 8)
     plan = checks.plan_profile(cat, CProfileText("alpha\nbeta\n"), "p")
     base = {ASSETS_PATH: ASSETS.encode()}
-    found = checks.deep_check(plan, mods, base.get, lambda p: p in base, lint=False)
+    found = checks.deep_check(plan, mods, base.get, lambda p: p in base, should_lint=False)
     assert [(i.mod, i.code) for i in found] == [("alpha", "op:nomatch")]
     assert "999" in found[0].text
-    assert checks.deep_check(plan, mods, None, None, lint=False) == []
-    linted = checks.deep_check(plan, mods, None, lambda p: False, lint=True)
+    assert checks.deep_check(plan, mods, None, None, should_lint=False) == []
+    linted = checks.deep_check(plan, mods, None, lambda p: False, should_lint=True)
     assert any(i.code == "P01" and i.mod == "alpha" for i in linted)  # a patch of a game file that is not there
 
 
@@ -190,7 +190,7 @@ def test_the_log_is_read_per_mod_with_times_and_problem_lines():
     log = loadlog.parse_log(LOG.format(base="C:/m").splitlines())
     assert log.order == ["alpha", "beta", "gamma"] and log.enabled == 3 and log.nested == 1 and log.seconds == 6
     assert [log.mods[m].seconds for m in log.order] == [2.5, 2.5, 0.9]
-    assert all(log.mods[m].enabled and log.mods[m].loaded for m in log.order)
+    assert all(log.mods[m].is_enabled and log.mods[m].is_loaded for m in log.order)
     assert [ln.split("] ")[-1][:6] for ln in log.mods["beta"].problems] == [
         "beta: ",
         "a line",
@@ -202,7 +202,7 @@ def test_the_log_is_read_per_mod_with_times_and_problem_lines():
 def test_a_mod_enabled_but_not_loaded_and_a_missing_log(tmp_path):
     lines = [ln for ln in LOG.format(base="C:/m").splitlines() if "Load " not in ln or "Alpha" in ln]
     log = loadlog.parse_log(lines)
-    assert log.mods["gamma"].enabled and not log.mods["gamma"].loaded and log.mods["gamma"].seconds is None
+    assert log.mods["gamma"].is_enabled and not log.mods["gamma"].is_loaded and log.mods["gamma"].seconds is None
     assert loadlog.read_log(tmp_path) is None
     (tmp_path / "mod-loader.log").write_text(LOG.format(base="C:/m"), encoding="utf-8")
     assert loadlog.read_log(tmp_path).seconds == 6
@@ -218,12 +218,14 @@ def test_a_mod_folder_is_copied_in_and_an_older_copy_goes_to_the_bin(tmp_path):
     (src / "data").mkdir()
     (src / "data" / "f.txt").write_text("one", encoding="utf-8")
     [done] = install.install_path(src, mods, 8, bin_)
-    assert done.mod_id == "newmod" and not done.replaced and (mods / "newmod" / "data" / "f.txt").read_text() == "one"
+    assert (
+        done.mod_id == "newmod" and not done.is_replaced and (mods / "newmod" / "data" / "f.txt").read_text() == "one"
+    )
     assert src.is_dir() and bin_.got == []
     (src / "data" / "f.txt").write_text("two", encoding="utf-8")
     [again] = install.install_path(src, mods, 8, bin_)
     assert (
-        again.replaced
+        again.is_replaced
         and [g.name for g in bin_.got] == ["old"]
         and (mods / "newmod" / "data" / "f.txt").read_text() == "two"
     )
@@ -322,12 +324,12 @@ def test_the_guard_finds_the_game_by_its_process_and_says_what_a_change_means():
     livelink.reset()
     off = gameguard.state("anno117", lambda: {"explorer.exe"})
     on = gameguard.state("anno117", lambda: {"explorer.exe", "anno117.exe"})
-    assert not off.busy and on.running and on.name == "Anno 117"
+    assert not off.busy and on.is_running and on.name == "Anno 117"
     assert gameguard.change_warning(off, "a", "a") == ""
     text = gameguard.change_warning(on, "other", "default")
     assert "next start" in text and "Shift+F3" in text and "default" in text and "not the active one" in text
     assert "not the active" not in gameguard.change_warning(on, "default", "default")
-    assert not gameguard.state("anno1800", lambda: {"anno117.exe"}).running
+    assert not gameguard.state("anno1800", lambda: {"anno117.exe"}).is_running
 
 
 def test_a_reload_without_a_link_says_what_to_do_by_hand_and_names_the_active_profile():

@@ -92,7 +92,7 @@ def test_an_assets_effective_values_carry_their_origin_and_the_games_value(doc):
     from annotoolbox.assetedit import report
 
     doc.set_value(2002, "Building/Upkeep", "12")
-    rows = {r.path: r for r in report.effective_rows(doc, 2002, original=True)}
+    rows = {r.path: r for r in report.effective_rows(doc, 2002, is_original=True)}
     assert (rows["Building/Upkeep"].value, rows["Building/Upkeep"].origin, rows["Building/Upkeep"].was) == (
         "12",
         "own",
@@ -116,7 +116,7 @@ def test_a_list_the_asset_sets_replaces_the_base_assets_list_in_the_report(doc):
         "Building/BuildCost",
         parse("<BuildCost><Item><Product>1002</Product><Amount>2</Amount></Item></BuildCost>"),
     )
-    rows = {r.path: r for r in report.effective_rows(doc, 2002, original=True)}
+    rows = {r.path: r for r in report.effective_rows(doc, 2002, is_original=True)}
     assert (
         rows["Building/BuildCost/Item[1]/Product"].value == "1002"
         and rows["Building/BuildCost/Item[1]/Product"].was == "1001"
@@ -159,16 +159,16 @@ def test_the_window_prints_an_asset_and_a_table_into_pdf_files(tmp_path):
     QApplication.instance() or QApplication([])
     settings = CSettings(anno117=str(asset_game(tmp_path / "117")), workspace=str(tmp_path / "ws"))
     window = CAssetWindow(settings, tmp_path / "settings.json")
-    assert not window.print_asset(to_pdf=True, pdf=tmp_path / "none.pdf")  # no game open yet
+    assert not window.print_asset(is_pdf=True, pdf=tmp_path / "none.pdf")  # no game open yet
     window.open("anno117", is_waiting=True)
-    assert not window.print_asset(to_pdf=True, pdf=tmp_path / "none.pdf")  # no asset picked
+    assert not window.print_asset(is_pdf=True, pdf=tmp_path / "none.pdf")  # no asset picked
     window.go_to(2001)
-    assert window.print_asset(to_pdf=True, pdf=tmp_path / "hut.pdf")
+    assert window.print_asset(is_pdf=True, pdf=tmp_path / "hut.pdf")
     assert (tmp_path / "hut.pdf").read_bytes().startswith(b"%PDF")
-    assert not window.print_table(to_pdf=True, pdf=tmp_path / "t.pdf")  # no columns chosen
+    assert not window.print_table(is_pdf=True, pdf=tmp_path / "t.pdf")  # no columns chosen
     window.m_balancing.m_columns.setText("Building/Upkeep")
     window.m_tabs.setCurrentWidget(window.m_balancing)
-    assert window.print_table(to_pdf=True, pdf=tmp_path / "t.pdf") and (tmp_path / "t.pdf").stat().st_size > 500
+    assert window.print_table(is_pdf=True, pdf=tmp_path / "t.pdf") and (tmp_path / "t.pdf").stat().st_size > 500
     assert window.m_balancing.m_store is not None and window.m_balancing.m_save_button.isEnabled()
     window.m_texts.set_languages(("english",))
     window.m_tabs.setCurrentWidget(window.m_texts)

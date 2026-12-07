@@ -18,9 +18,6 @@ import installer_bundle as bundle
 RUNTIME = "linux-x64"
 ARCH = "x86_64"
 FEED_FILES = ("releases.linux.json", "RELEASES-linux", "assets.linux.json")  # the update feed's index files
-SUMS = (
-    "SHA256SUMS-linux"  # the Windows job's release has SHA256SUMS; two jobs cannot write one file (docs/installer.md)
-)
 ICON = "anno-toolbox.png"  # beside the program: the .desktop entries' icon, copied out of the AppImage by the program
 CATEGORIES = "Utility;Development"  # freedesktop.org's menu categories
 DESKTOP_TEMPLATE = """[Desktop Entry]
@@ -124,9 +121,3 @@ def make_tarball(app: Path, out: Path, edition: bundle.Edition, version: str) ->
             for path in sorted(app.rglob("*")):
                 tar.add(path, arcname=f"{bundle.PROGRAM}/{path.relative_to(app).as_posix()}", recursive=False)
     return target
-
-
-def write_sums(out: Path, files: list[Path], earlier: list[str] | None = None) -> Path:
-    """``SHA256SUMS-linux`` for this release's files and the packages of the ``earlier`` releases' lists, read back and
-    checked at once (as ``build_app.write_sums``)."""
-    return bundle.write_sums_file(out, SUMS, [file.name for file in files], earlier)

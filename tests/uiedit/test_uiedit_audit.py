@@ -12,9 +12,9 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtWidgets import QApplication
 
+from annotoolbox.uicore.picturedecode import SPicture
 from annotoolbox.uiedit import canvas, panels
-from annotoolbox.uiengine import fields, playinput
-from annotoolbox.uiengine.pictures import SPicture
+from annotoolbox.uiengine import effects, fields, playinput
 
 
 def _field(name: str, code: int, value) -> fields.SField:
@@ -23,9 +23,9 @@ def _field(name: str, code: int, value) -> fields.SField:
 
 def _edit(panel: panels.CPropertyPanel, f: fields.SField, text: str) -> list:
     got: list = []
-    panel._m_filling = True  # as ``show_node`` builds its rows
+    panel._m_is_filling = True  # as ``show_node`` builds its rows
     item = panels._item(panel, [f.name, "", ""], ("field", {}, f), is_editable=True)
-    panel._m_filling = False
+    panel._m_is_filling = False
     panel.edit_field.connect(lambda node, name, value: got.append(value))
     item.setText(1, text)
     return got
@@ -70,8 +70,8 @@ def test_effect_cache_does_not_mix_up_pictures_of_one_name():
     dark = SPicture("icon", np.full((2, 2, 4), (60, 60, 60, 255), np.uint8))
     bright = SPicture("icon", np.full((2, 2, 4), (200, 200, 200, 255), np.uint8))
     fx = {"brightness": {"BrightnessLevel": -0.5}}
-    first = canvas.with_effects(dark, fx)
-    second = canvas.with_effects(bright, fx)
+    first = canvas.with_effects(dark, fx, effects)
+    second = canvas.with_effects(bright, fx, effects)
     assert second is not first
     assert not np.array_equal(first.rgba, second.rgba)
 

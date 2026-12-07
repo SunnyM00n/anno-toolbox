@@ -23,13 +23,13 @@ class CGltfImportError(ValueError):
 class SOptions:
     """``axes`` None: the document's own (its scene's extras, else "gltf"). ``layout``: the vertex layout of every
     mesh (else the one the extras or ``like`` name, else the one the attributes ask for). ``mesh``: only the glTF
-    mesh of this index or name. ``transform``: bake a static mesh's node transforms into it. ``joint_names``: "name"
+    mesh of this index or name. ``should_transform``: bake a static mesh's node transforms into it. ``joint_names``: "name"
     (the nodes' names) or "index". ``like``: an RDM file whose order, names, layouts and stored values to follow."""
 
     axes: str | None = None
     layout: str | None = None
     mesh: str | None = None
-    transform: bool = True
+    should_transform: bool = True
     joint_names: str = "name"
     material_order: tuple[str, ...] = ()
     frame_rate: int | None = None
@@ -50,7 +50,7 @@ class SDoc:
 
     gltf: SGltf
     options: SOptions
-    mirror: bool
+    should_mirror: bool
     scene: dict
     parents: dict[int, int] = field(default_factory=dict)
     notes: list[str] = field(default_factory=list)

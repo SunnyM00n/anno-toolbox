@@ -30,7 +30,7 @@ class SOpenScene:
     parent: str = ""
     depth: int = 0
     order: int = 0
-    hidden: bool = False  # hidden in the mirror for a look under it; the game is not told
+    is_hidden: bool = False  # hidden in the mirror for a look under it; the game is not told
 
 
 class CGameScenes:
@@ -56,7 +56,7 @@ class CGameScenes:
         if change == CLOSED:
             return state if self.m_scenes.pop(state, None) is not None else ""
         order, depth = event.get("order"), event.get("depth")
-        hidden = self.m_scenes[state].hidden if state in self.m_scenes else False
+        hidden = self.m_scenes[state].is_hidden if state in self.m_scenes else False
         parent = event.get("parent") if _name(event.get("parent")) else ""
         self.m_scenes[state] = SOpenScene(state, scene.lower(), parent, _int(depth), _int(order), hidden)
         self.m_last = state
@@ -67,15 +67,15 @@ class CGameScenes:
         return sorted(self.m_scenes.values(), key=lambda s: (s.order, s.depth, s.state))
 
     def shown(self) -> list[SOpenScene]:
-        return [item for item in self.stack() if not item.hidden]
+        return [item for item in self.stack() if not item.is_hidden]
 
     def layer(self, state: str) -> int:
         """The scene's layer, 1 the bottom; 0 for a scene that is not open."""
         return next((i + 1 for i, item in enumerate(self.stack()) if item.state == state), 0)
 
-    def hide(self, state: str, hidden: bool) -> None:
+    def hide(self, state: str, is_hidden: bool) -> None:
         if state in self.m_scenes:
-            self.m_scenes[state].hidden = hidden
+            self.m_scenes[state].is_hidden = is_hidden
 
     def clear(self) -> None:
         self.m_scenes.clear()
@@ -130,13 +130,13 @@ class CPoller:
         self.m_waiting, self.m_last = part, now
         return part
 
-    def answered(self, part: SPart, now: float, changed: bool) -> None:
+    def answered(self, part: SPart, now: float, has_changed: bool) -> None:
         """The answer came: a part whose values changed is asked again soon, one that stays the same slower."""
         if self.m_waiting == part:
             self.m_waiting = None
         due = self.m_due.get(part)
         if due is not None:
-            due.every = self.FAST if changed or not due.every else min(self.SLOW, due.every * 1.5)
+            due.every = self.FAST if has_changed or not due.every else min(self.SLOW, due.every * 1.5)
             due.at = now + due.every
 
     def refresh(self, state: str) -> None:
@@ -156,9 +156,9 @@ class CPushes:
     def edit(self, key: str, now: float) -> None:
         self.m_edited[key] = now
 
-    def due(self, now: float, at_once: bool = False) -> list[str]:
-        """The files to push now (all with ``at_once``: Push now); they leave the queue."""
-        ready = [k for k, edited_at in self.m_edited.items() if at_once or now - edited_at >= self.DELAY]
+    def due(self, now: float, should_push_at_once: bool = False) -> list[str]:
+        """The files to push now (all with ``should_push_at_once``: Push now); they leave the queue."""
+        ready = [k for k, edited_at in self.m_edited.items() if should_push_at_once or now - edited_at >= self.DELAY]
         for k in ready:
             del self.m_edited[k]
         return ready

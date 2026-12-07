@@ -71,7 +71,7 @@ class CBatch:
         self.m_lods_waiting: list = []  # the parts whose coarser levels are still loading
         self.m_vaos: list = []  # per mesh of ``parts``: (part, {pass: per level the VAOs it draws, "pick": VAO})
         self.m_dirty = True
-        self.m_box = None  # the model's own box (Anno axes)
+        self.m_box: tuple[np.ndarray, np.ndarray] | None = None  # the model's own box (Anno axes)
         self.m_mats: np.ndarray | None = None  # every instance's matrix (the view's space): where its decals lie
         self.m_version = 0  # counts the instance writes (the decals are laid again)
         self.m_radius_m = 4.0

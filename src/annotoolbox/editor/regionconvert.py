@@ -1,5 +1,5 @@
 """An opened 117 or 1800 island turned into an island of another region of its game, by the tables of
-``islands.regiontables``: material IDs in every ground map and used-material mask, the material set, the ambient and
+``islands.ports.regiontables``: material IDs in every ground map and used-material mask, the material set, the ambient and
 vegetation set, the prop files, the objects' assets and the slot list.
 
 ``apply(island, gamedata, tables)`` is the entry (``island``: a ``formats.a7m.edit117.CIslandFile`` or
@@ -18,7 +18,7 @@ import numpy as np
 from ..formats import a7mread, filedb
 from ..islands import sessionsettings, slotlist
 from ..islands.islandterrain import replace_dds_pixels, set_bytes
-from ..islands.regiontables import STables, norm
+from ..islands.ports.regiontables import STables, norm
 from . import portdrops
 from .assetmodels import ASSETS_117, ASSETS_1800
 from .formats.a7m.reader import DEFAULT_MATERIAL_SET

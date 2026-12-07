@@ -13,11 +13,10 @@ import threading
 from dataclasses import dataclass, field, replace
 
 from ..formats import phoenixedit
-from . import animations, arrange, fields, gamedata, listlayout, operators
-from .scopevalues import PASSES, inputs_of
+from . import animationrun, arrange, fields, gamedata, listlayout, operators
+from .scopevalues import ANIMATION, PASSES, inputs_of
 
 PLAY_UID = 0x0FFFFFF1  # what a placing instance passes for Play mode: below every id the files use
-ANIMATION, START = 2, 0x8000001F  # an end on an animation (DataMode 2) and its Start action
 RISING, FALLING, CHANGED = "f8fa428f", "5b0e8ff5", "4c9ce34d"  # FalseToTrueChange, TrueToFalseChange, ValueChange
 ENUM_EVENT, TOGGLE = "5e3ef09a", "599c5545"  # EnumToEvent, EventToBoolChange
 TOKEN = "play"  # what a read of a choice notes in the kept results (``chosen``)
@@ -39,12 +38,14 @@ def choice_tokens(name: str) -> list[tuple[str, str]]:
 class SPlayNode:
     """What Play mode set on one instance (``values``: path -> value, sorted), on the instances of the file it places
     (``children`` by GUID and list index), for a list the first element shown (``first``), and how many seconds ago
-    its values changed (``age``; None: not timed, the animations a change starts are shown at their end)."""
+    its values changed (``age``; None: not timed, the animations a change starts are shown at their end); for a list
+    also the elements that left it (``removed``, element numbers: ``CPlayState.remove``)."""
 
     values: tuple = ()
     children: tuple = ()
     first: int = 0
     age: float | None = None
+    removed: tuple = ()
 
 
 EMPTY = SPlayNode()
@@ -104,10 +105,31 @@ def _sorted(items) -> tuple:
     return tuple(sorted(items, key=lambda item: repr(item[0])))
 
 
+def _renumber(store: dict, list_trail: Trail, shown: int) -> None:
+    """The entries of ``store`` (by trail) once the item ``shown`` of the list at ``list_trail`` has left it."""
+    moved = [(_after_removal(trail, list_trail, shown), value) for trail, value in store.items()]
+    store.clear()
+    store.update({trail: value for trail, value in moved if trail is not None})
+
+
+def _after_removal(trail: Trail, list_trail: Trail, shown: int) -> Trail | None:
+    """Where the placing ``trail`` stands once the item ``shown`` of the list at ``list_trail`` has left it: the same
+    for what lies outside the list or before the item, one place up after it, None for the item itself."""
+    depth = len(list_trail)
+    if len(trail) <= depth or trail[:depth] != list_trail:
+        return trail
+    guid, index = trail[depth]
+    if index is None:
+        return trail
+    if index == shown:
+        return None
+    return trail if index < shown else (*trail[:depth], (guid, index - 1), *trail[depth + 1 :])
+
+
 def freeze(entries: dict[Trail, dict], firsts: dict[Trail, int] | None = None,
-           ages: dict[Trail, float] | None = None) -> SPlayNode:  # fmt: skip
-    """The tree of the values by trail (``entries``), the lists' first shown elements (``firsts``) and the ages of
-    the values (``ages``, of the instances that hold values)."""
+           ages: dict[Trail, float] | None = None, removed: dict[Trail, tuple] | None = None) -> SPlayNode:  # fmt: skip
+    """The tree of the values by trail (``entries``), the lists' first shown elements (``firsts``), the ages of
+    the values (``ages``, of the instances that hold values) and the elements each list lost (``removed``)."""
     root: dict = {}
 
     def node_for(trail: Trail) -> dict:
@@ -120,6 +142,8 @@ def freeze(entries: dict[Trail, dict], firsts: dict[Trail, int] | None = None,
         node_for(trail).setdefault("values", {}).update(values)
     for trail, first in (firsts or {}).items():
         node_for(trail)["first"] = int(first)
+    for trail, gone in (removed or {}).items():
+        node_for(trail)["removed"] = tuple(gone)
     for trail, age in (ages or {}).items():
         if trail in entries or any(
             len(other_trail) > len(trail) and other_trail[: len(trail)] == trail for other_trail in entries
@@ -129,8 +153,9 @@ def freeze(entries: dict[Trail, dict], firsts: dict[Trail, int] | None = None,
     def make(node_data: dict) -> SPlayNode:
         kids = _sorted((step, make(sub)) for step, sub in node_data.get("children", {}).items())
         return SPlayNode(
-            _sorted(node_data.get("values", {}).items()), kids, node_data.get("first", 0), node_data.get("age")
-        )
+            _sorted(node_data.get("values", {}).items()), kids, node_data.get("first", 0), node_data.get("age"),
+            node_data.get("removed", ()),
+        )  # fmt: skip
 
     return make(root)
 
@@ -148,6 +173,7 @@ class CPlayState:
     def __init__(self) -> None:
         self.m_kept: dict[str, dict[Trail, dict]] = {}
         self.m_scrolls: dict[str, dict[Trail, int]] = {}
+        self.m_removed: dict[str, dict[Trail, tuple]] = {}  # the elements each list lost (``remove``)
         self.m_passing: dict[Trail, dict] = {}
         self.m_since: dict[str, dict[Trail, float]] = {}  # when the values on an instance changed (``touch``)
 
@@ -182,9 +208,25 @@ class CPlayState:
     def first(self, file: str, trail: Trail) -> int:
         return self.m_scrolls.get(file, {}).get(trail, 0)
 
+    def remove(self, file: str, list_trail: Trail, shown: int) -> None:
+        """The element shown at index ``shown`` of the list at ``list_trail`` leaves it (a ``DynamicWidgetRemoval`` that
+        finished): the elements after it move up one place, so the values kept on its items follow, and the ones on
+        the item that left are dropped."""
+        gone = self.m_removed.setdefault(file, {}).get(list_trail, ())
+        number, seen = self.first(file, list_trail), -1
+        while True:
+            if number not in gone:
+                seen += 1
+                if seen == shown:
+                    break
+            number += 1
+        self.m_removed[file][list_trail] = tuple(sorted({*gone, number}))
+        _renumber(self.m_kept.get(file, {}), list_trail, shown)
+        _renumber(self.m_since.get(file, {}), list_trail, shown)
+
     def clear(self, file: str | None = None) -> None:
         """Forget what the input set on ``file`` (every file: None)."""
-        for kept in (self.m_kept, self.m_scrolls, self.m_since):
+        for kept in (self.m_kept, self.m_scrolls, self.m_since, self.m_removed):
             if file is None:
                 kept.clear()
             else:
@@ -197,7 +239,7 @@ class CPlayState:
         entries = {kept_trail: dict(kept_values) for kept_trail, kept_values in self.m_kept.get(file, {}).items()}
         for trail, values in self.m_passing.items() if is_passing else ():
             entries.setdefault(trail, {}).update(values)
-        return freeze(entries, self.m_scrolls.get(file, {}), ages)
+        return freeze(entries, self.m_scrolls.get(file, {}), ages, self.m_removed.get(file, {}))
 
     def entries(self, file: str) -> dict[Trail, dict]:
         """The values a layout of the open ``file`` takes by trail (what ``touch`` compares)."""
@@ -209,7 +251,7 @@ class CPlayState:
     def trees(self, current: str, ages: dict[Trail, float] | None = None) -> dict[str, SPlayNode]:
         """Every file's tree, by file key (``layout.Context.play``): the open file ``current`` with the passing values
         and the ``ages`` of its values."""
-        files = {*self.m_kept, *self.m_scrolls, current}
+        files = {*self.m_kept, *self.m_scrolls, *self.m_removed, current}
         return {
             file_key: self.tree(file_key, file_key == current, ages if file_key == current else None)
             for file_key in files
@@ -260,12 +302,15 @@ def narrow(inputs: dict, slot) -> dict:
 
 
 def scrolled(inputs: dict, count: int, element):
-    """A list's elements from the first Play mode scrolled it to: (count shown, element key by shown index)."""
+    """A list's elements from the first Play mode scrolled it to, less those that left it: (count shown, element key
+    by shown index)."""
     given = inputs.get(PLAY_UID)
     first = min(given.node.first, count - 1) if isinstance(given, SPlayInput) else 0
-    if first <= 0:
+    gone = set(given.node.removed) if isinstance(given, SPlayInput) else set()
+    if first <= 0 and not gone:
         return count, element
-    return count - first, lambda i: element(first + i)
+    shown = [number for number in range(max(first, 0), count) if number not in gone]
+    return len(shown), lambda i: element(shown[i])
 
 
 def name_of(ctx, key: str) -> str:
@@ -327,6 +372,9 @@ def seed(scope, inputs: dict, owner_key: str) -> None:
     (``settle`` compares with it); a placing without Play mode values costs nothing."""
     scope.play_base = None
     scope.play_total = inputs.get(listlayout.TOTAL_ITEMS) if scope.m_slot is not None else None  # a list's count
+    lost = inputs.get(PLAY_UID)
+    if isinstance(scope.play_total, int) and isinstance(lost, SPlayInput):
+        scope.play_total -= len(lost.node.removed)  # the elements that left it do not count
     trees = getattr(scope.m_ctx, "m_play", None)
     if trees is None or getattr(_g_baseline, "on", False):
         return
@@ -351,27 +399,28 @@ def seed(scope, inputs: dict, owner_key: str) -> None:
         written = scope.m_writes.setdefault(guid, {})
         written.update(child.values)
         written[(PLAY_UID,)] = SPlayInput(child, _given(scope, design, guid))
-        scope._bump(guid)
+        scope.bump(guid)
         given_to.add(guid)
     scope.play_base = (design, given_to, youngest(node))
 
 
 def settle(scope) -> None:
-    """After a scope's bindings ran with Play mode's values: the animations an event or a flag started are put at
-    their end, a toggle flips, and the instances given other values than in the design state pass that on (their
-    files then see the change too); the bindings run again where anything moved."""
+    """After a scope's bindings ran with Play mode's values: a toggle flips, the instances given other values than in
+    the design state pass that on (their files then see the change too), the bindings run again where anything moved,
+    and what an event or a flag started (animations, Timers) plays up to the time since the change."""
     found = getattr(scope, "play_base", None)
     if found is None:
         return
     design, given_to, age = found
     host, design.m_host = design.m_host, scope.m_host  # its reads of the placed files' outputs ask this placing
     try:
-        moved = _start(scope, design, age)
+        moved = _toggle(scope, design)
         moved = _pass_on(scope, design, given_to, age) or moved
+        if moved:
+            scope.run(PASSES)
+        _start(scope, design, age)
     finally:
         design.m_host = host
-    if moved:
-        scope.run(PASSES)
 
 
 def _design(scope, base: dict, owner_key: str):
@@ -398,16 +447,11 @@ def _given(scope, design, guid: str) -> tuple:
     return _sorted(inputs_of(over, node).items())
 
 
-def _read(scope, end):
-    scope._m_asking = None
-    return scope.read(end)
-
-
 def _fires(scope, design, binding, target: int) -> bool:
     """Whether the binding ``b`` fires its target ``target`` now and did not in the design state: the event the game
     sends when the value changed."""
-    now = [_read(scope, end) for end in binding.sources]
-    then = [_read(design, end) for end in binding.sources]
+    now = [scope.read_unasked(end) for end in binding.sources]
+    then = [design.read_unasked(end) for end in binding.sources]
     if now == then:
         return False
     if binding.operator == RISING:
@@ -431,45 +475,38 @@ def _enum_target(binding, target: int):
     return None
 
 
-def _start(scope, design, age: float | None = None) -> bool:
-    """The animations of the file a change started, at the time since the change (``age``; untimed: at their end),
-    and the toggles a change fired, flipped."""
-    graph, animation_by_guid, moved = scope.m_graph, None, False
-    for binding in graph.bindings:
+def _toggle(scope, design) -> bool:
+    """Flip what a toggle a change fired writes."""
+    has_moved = False
+    for binding in scope.m_graph.bindings:
         for i, target_end in enumerate(binding.targets):
             if binding.operator == TOGGLE and _fires(scope, design, binding, i):
-                scope.write(target_end, not bool(_read(design, target_end)))
-                moved = True
+                scope.write(target_end, not bool(design.read_unasked(target_end)))
+                has_moved = True
+    return has_moved
+
+
+def _start(scope, design, age: float | None = None) -> bool:
+    """What a change started (an animation's or a Timer's ``Start``, ``Stop`` and so on), played with the events it
+    gives up to the time since the change (``age``; untimed: to its end)."""
+    run = None
+    for binding in scope.m_graph.bindings:
+        for i, target_end in enumerate(binding.targets):
+            if target_end.mode != ANIMATION and len(target_end.ids) != 2:
                 continue
-            if (
-                target_end.kind != "path"
-                or target_end.mode != ANIMATION
-                or not target_end.ids
-                or target_end.ids[-1] != START
-                or not target_end.steps
-            ):
-                continue
-            if not _fires(scope, design, binding, i):
-                continue
-            animation_by_guid = (
-                animation_by_guid
-                if animation_by_guid is not None
-                else {animation.guid: animation for animation in animations.read(scope.m_root)}
-            )
-            anim = animation_by_guid.get(target_end.steps[-1][1])
-            if anim is None:
-                continue
-            for index, value in anim.values_at(anim.seconds if age is None else min(age, anim.seconds)):
-                if index < len(graph.ends):
-                    scope.write(graph.ends[index], value)
-                    moved = True
-    return moved
+            run = run or animationrun.CRun(scope, is_looping=age is not None)
+            action = run.action_of(target_end)
+            if action is not None and _fires(scope, design, binding, i):
+                run.act(action)
+    if run is None or not (run.m_clock.m_playing or run.m_clock.m_timers):
+        return False
+    return run.play(age)
 
 
 def _pass_on(scope, design, given_to: set, age: float | None = None) -> bool:
     """Give the containers whose values differ from the design state their Play mode input (no values of their own,
     the ``age`` of the change), so the files they place compare with their design state too."""
-    moved, node_of = False, SPlayNode(age=age)
+    has_moved, node_of = False, SPlayNode(age=age)
     for guid, node in scope.m_children.items():
         if guid in given_to:
             continue
@@ -480,9 +517,9 @@ def _pass_on(scope, design, given_to: set, age: float | None = None) -> bool:
         if element is None or element.kind != "container":
             continue
         scope.m_writes.setdefault(guid, {})[(PLAY_UID,)] = SPlayInput(node_of, _given(scope, design, guid))
-        scope._bump(guid)
-        moved = True
-    return moved
+        scope.bump(guid)
+        has_moved = True
+    return has_moved
 
 
 # placing again only what a change reaches (docs/ui/117/game-data.md "Play mode: what is built", "Speed")
@@ -496,7 +533,7 @@ def changed(old: SPlayNode, new: SPlayNode, trail: Trail = ()) -> list[Trail]:
     found = []
     if old.values != new.values or old.age != new.age:
         found.append(trail[:-1])
-    if old.first != new.first:
+    if old.first != new.first or old.removed != new.removed:
         found.append(trail)
     old_children, new_children = dict(old.children), dict(new.children)
     for step in sorted({*old_children, *new_children}, key=repr):
@@ -609,9 +646,9 @@ _NOTHING = object()
 
 def _spliced(spans, new: SSpan, item_shift: int, hit_shift: int) -> list:
     """``spans`` with ``new`` in place of the placing of its trail, the ones after it moved by its change in length."""
-    out, done = [], False
+    out, is_done = [], False
     for placing in spans:
-        if done:
+        if is_done:
             out.append(
                 replace(
                     placing,
@@ -621,11 +658,11 @@ def _spliced(spans, new: SSpan, item_shift: int, hit_shift: int) -> list:
             )
         elif placing.trail == new.trail:
             out.append(new)
-            done = True
+            is_done = True
         elif placing.trail == new.trail[: len(placing.trail)]:
             out.append(replace(placing, items=(placing.items[0], placing.items[1] + item_shift), hits=(placing.hits[0], placing.hits[1] + hit_shift),
                                inner=tuple(_spliced(placing.inner, new, item_shift, hit_shift))))  # fmt: skip
-            done = True
+            is_done = True
         else:
             out.append(placing)
     return out

@@ -17,7 +17,8 @@ from . import gameshader as gs
 from . import nativegpu, nativelayout
 from .nativecompute import CTold, guarded
 from .nativematerials import CStandIns
-from .objectsnative import WATER_ENV, CNativeError, pass_state
+from .nativepartshaders import WATER_ENV, CNativeError
+from .objectsnative import pass_state
 from .terrainnative import CONSTANT_SLOT, LIT_FORMATS, UNORDERED, CBridge, camera_buffer
 
 ENV = WATER_ENV  # "0": the water and the transparent parts by the current path, to hold the two against each other

@@ -85,7 +85,7 @@ def test_1800s_page_makes_117s_page_once():
 
 
 def test_2205s_session_page_turns_the_normals_x_over():
-    from annotoolbox.models import bc1encode, ddsdecode
+    from annotoolbox.models.textures import bc1encode, ddsdecode
 
     rng = np.random.default_rng(4)
     texels = rng.integers(0, 256, (64, 4, 4, 3)).astype(np.uint8)  # random blocks: both of BC1's modes
@@ -339,7 +339,7 @@ def test_the_island_views_terrain_is_drawn_by_the_games_own_shaders_alike_on_dir
 
 def test_2205s_vertex_is_read_by_its_own_semantics():
     from annotoolbox.render import gamedraw
-    from annotoolbox.render.gameshader import SInput
+    from annotoolbox.render.gameadapt import SInput
 
     inputs = [SInput("PositionOS", "uint4", "POSITION0", 0), SInput("NormalWS", "float4", "COLOR0", 1),
               SInput("TangentWS", "float4", "COLOR1", 2)]  # fmt: skip
@@ -399,7 +399,7 @@ def test_1800s_terrain_casts_once_per_cascade_into_that_cascades_part_of_the_map
             seen.append(tuple(vp.viewport()))
 
     filled = []
-    caster = terrain1800.CCaster(FakeDraw, cascaded=True, partition=lambda: 0.5)
+    caster = terrain1800.CCaster(FakeDraw, is_cascaded=True, partition=lambda: 0.5)
     from unittest import mock
 
     with mock.patch.object(terrain1800.gameshader, "set_values", lambda _c, v: filled.append(v["cCurrentCascade"])):
@@ -483,7 +483,7 @@ def test_1800s_patches_run_u_along_z_so_the_tessellators_triangles_face_up():
     t = object.__new__(terrain1800.CTerrain1800)
     t.m_size_tiles, t.m_step_tiles, t.m_width_samples = 16.0, 1.0, 17
     t.m_heights = np.zeros((17, 17))
-    t._m_vertex_normals = terraindraw.CRegional(terraindraw.vertex_normals, cells=False)
+    t._m_vertex_normals = terraindraw.CRegional(terraindraw.vertex_normals, has_cells=False)
     mesh = t._mesh(SNode(2, 4.0, 8.0), ("detailed", (0, 0, 0), 0))
     xyz = np.frombuffer(mesh.m_data, np.uint8).reshape(-1, terraindraw.STRIDE)[:, 0:8].copy().view("<u2")
     xz = xyz[:, [0, 2]].astype(float) * terraindraw.UNIT
@@ -650,7 +650,7 @@ def test_1800s_terrain_casts_only_into_the_cascades_its_nodes_box_reaches():
             pass
 
     filled = []
-    caster = terrain1800.CCaster(FakeDraw, cascaded=True, partition=lambda: 0.5)
+    caster = terrain1800.CCaster(FakeDraw, is_cascaded=True, partition=lambda: 0.5)
     caster.m_box = np.array([[x, y, z] for x in (0.0, 2.0) for y in (0.0, 2.0) for z in (0.0, 2.0)])
     near = np.diag([0.1, 0.1, 0.1, 1.0])
     away = near.copy()

@@ -90,7 +90,7 @@ def test_a_page_that_refuses_to_close_keeps_the_window_and_the_page_in_front(qt,
     assert window.close() and window._m_follow_system_scheme is None
 
 
-def test_every_app_has_a_shortcut_shown_in_its_tip_and_the_palette_does_not_take_the_windows_colours(qt, settings):
+def test_every_app_has_a_shortcut_shown_in_its_tip_and_the_palette_does_not_take_the_windows_colors(qt, settings):
     from PySide6.QtGui import QPalette
 
     specs = [SAppSpec(f"app{n}", f"App {n}", "app_islands", "About", lambda _s: QLabel()) for n in range(1, 24)]
@@ -150,14 +150,14 @@ def test_the_asset_window_opens_a_game_edits_undoes_checks_and_builds(qt, settin
         page.m_tabs.setCurrentIndex(k)
     page.m_tabs.setCurrentIndex(0)
     page.m_tree.select(2001)
-    page.clip(cut=False)
+    page.clip(is_cut=False)
     page.m_tree.select(1002)
     page.paste()
     (copy,) = page.m_doc.m_changes.m_new
     assert (
         page.m_doc.m_changes.m_new[copy].anchor == 1002 and page.m_guid == copy and page.m_clipboard == ([2001], False)
     )
-    page.clip(cut=True)  # the new copy: a cut moves it, the GUID stays
+    page.clip(is_cut=True)  # the new copy: a cut moves it, the GUID stays
     assert page.m_clipboard == ([copy], True)
     page.m_tree.select(2001)
     assert page.m_tree.selected_assets() == [2001]

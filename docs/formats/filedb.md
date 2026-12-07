@@ -97,7 +97,7 @@ size, so nothing else moves. This is how `savegame117.py` edits a 70 MB save wit
 `infotips117.from_filedb` reads the texts and the nesting (973 tips and 39 templates).
 
 A mod changes it like an asset file. The mod loader turns the binary into XML (root `InfoTips`), applies the mod's
-`data/infotips/export.bin.xml` ModOps and writes the binary back (read from the executable, not seen in a run yet).
+`data/infotips/export.bin.xml` ModOps and writes the binary back (how the game does it, not seen in a run yet [E]).
 The write-back takes this XML form:
 
 - a value tag's text is parsed by the tag's type: `Text`, `IconText`, `Condition`, `ValueText`, `HeadlineText`,

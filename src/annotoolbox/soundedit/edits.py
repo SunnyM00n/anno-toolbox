@@ -325,7 +325,7 @@ def set_music_node(doc: CBankDoc, container: int, index: int, fields: dict) -> N
     """Fields of one entry of a music playlist container (117's banks): weight, loop, min_loop, max_loop,
     avoid_repeat, use_weight, shuffle."""
     hirc_object = doc.hirc_object(container)
-    if not bnkgraph.layout(doc.m_version).music_readable or hirc_object.type != bnkmusic.MUSIC_RANSEQ_CNTR:
+    if not bnkgraph.layout(doc.m_version).is_music_readable or hirc_object.type != bnkmusic.MUSIC_RANSEQ_CNTR:
         raise CEditError(tr("sound.music_playlists_edited_playlist"))
     playlist = bnkmusic.parse_playlist(hirc_object)
     check_index(playlist.nodes, index, tr("sound.playlist_entries"))

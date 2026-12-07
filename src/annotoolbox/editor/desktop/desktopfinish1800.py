@@ -15,7 +15,7 @@ import time
 from types import SimpleNamespace
 
 from ...infra.i18n import tr
-from ...models import ddsdecode
+from ...models.textures import ddsdecode
 from ...render import ambientforward, eyeadapt, eyeforward, fxcdraw, postforward, skyforward
 from ...render.nativepass import CComposite
 from ...render.objects1800 import named_maps, plain_texture
@@ -108,10 +108,10 @@ def read_parts(files, light: ambientforward.SLight, game: str) -> dict:
     return out
 
 
-def settling(changed: bool, pending: bool, before: float, after: float) -> bool:
+def settling(is_changed: bool, is_pending: bool, before: float, after: float) -> bool:
     """Whether the view draws once more for the exposure: a read-back on its way, or a change of more than
     ``SETTLED`` of it (the moving clouds and plants change it a little every frame: an exact compare never settled)."""
-    return pending or (changed and abs(after - before) > SETTLED * max(abs(before), abs(after), 1e-6))
+    return is_pending or (is_changed and abs(after - before) > SETTLED * max(abs(before), abs(after), 1e-6))
 
 
 def read_wind(text: str) -> float:
@@ -253,12 +253,12 @@ class CIslandFinish:
             extra["cLUTTexture0"] = self.m_lut.native
         if self.m_saturate is not None:
             scene, framebuffer = self._target("scene", size_px)
-            self.m_saturate.draw(framebuffer, {"picture": image}, {}, depth_test=False)
+            self.m_saturate.draw(framebuffer, {"picture": image}, {}, is_depth_test=False)
             image = scene
         values.update(self._exposure(image, size_px, eye_enabled))
         graded = self.m_post.render(image, size_px, values, extra)
         picture, framebuffer = self._target("picture", size_px)
-        self.m_decode.draw(framebuffer, {"picture": graded}, {}, depth_test=False)
+        self.m_decode.draw(framebuffer, {"picture": graded}, {}, is_depth_test=False)
         return picture
 
     def _exposure(self, image, size_px: tuple[int, int], is_enabled: bool) -> dict:

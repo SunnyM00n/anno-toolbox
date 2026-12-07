@@ -58,7 +58,7 @@ def check(props: dict, ranges: dict | None = None) -> list[str]:
 
 
 def _like(name: str, text: str, ref: SNode) -> SNode:
-    return SNode(name, text, short=ref.short, tail=ref.tail, head=ref.head)
+    return SNode(name, text, is_short=ref.is_short, tail=ref.tail, head=ref.head)
 
 
 def apply(root: SNode, props: dict, only: tuple[str, ...] | None = None, ranges: dict | None = None) -> int:

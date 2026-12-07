@@ -1,5 +1,5 @@
 """The viewer's look by Anno 2205's and 1800's own shaders: a material's effect compiled from the install by the
-compiler the game ships (``models.shaderforward``) and drawn forward-lit with its shadow and its blended pass
+compiler the game ships (``render.shaderforward``) and drawn forward-lit with its shadow and its blended pass
 (``render.frameforward``), on Direct3D 11; a material whose shader this reader does not draw, or that does not
 compile, keeps our look.
 
@@ -18,8 +18,7 @@ import numpy as np
 
 from ..infra import fxc
 from ..infra.i18n import N_, tr
-from ..models import fileresolve, shaderforward, shaderview
-from ..models.shaderforward import CNoPass
+from ..models import fileresolve
 from ..render import (
     ambientforward,
     clothforward,
@@ -34,6 +33,8 @@ from ..render import (
     particleforward,
     postforward,
     sea2205,
+    shaderforward,
+    shaderview,
     skyforward,
     ssaoforward,
     ssrforward,
@@ -45,6 +46,7 @@ from ..render.frameforward import CForwardModel
 from ..render.gamedraw import CMesh, CProgram
 from ..render.lightsforward import CClusterTextures, SLamp
 from ..render.particleforward import CForwardEffect, SPlacement
+from ..render.shaderforward import CNoPass
 from ..render.shadowforward import CASTER_BIAS, CASTER_SLOPE
 from ..sources.assetdb import number
 from .modellights import NIGHT as VIEW_NIGHT
@@ -167,7 +169,7 @@ class CForwardPass(COwnPass):
             state = source.m_shaders.technique_state(effect, defines, tech)
             stages = source.m_shaders.effect_pass(effect, defines, tech)
             return stages, state, None, CMesh.of_rdm(stored, item["idx"]), values, [], {}
-        technique = source.m_shaders.colour_technique(values)
+        technique = source.m_shaders.color_technique(values)
         stages = source.m_shaders.model_pass(values, technique)  # vertex, pixel and a geometry shader where it has one
         state = source.m_shaders.model_state(values, technique)
         shadow = None

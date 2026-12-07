@@ -13,7 +13,7 @@ import struct
 from .rdmread import LETTERS, TYPE_SIZES, SVertexElement
 
 # Packed four-byte vectors (type 5): the subtype by usage, as the shipped files have them (rdm.md "Vertices").
-DIRECTION, COLOUR, SECOND_COLOUR, CLOTH_COLOUR, INDICES, WEIGHTS = 6, 2, 6, 4, 0, 2
+DIRECTION, COLOR, SECOND_COLOR, CLOTH_COLOR, INDICES, WEIGHTS = 6, 2, 6, 4, 0, 2
 _KINDS = {"h": 6, "f": 7, "s": 2}
 _STRUCT = {0: "B", 1: "b", 2: "H", 3: "h", 4: "I", 5: "i", 6: "e", 7: "f", 8: "Q", 9: "I"}
 
@@ -61,7 +61,7 @@ def parse(name: str) -> tuple[SVertexElement, ...]:
     """The elements of a layout name, with the subtypes the games use (a second ``C4b`` is subtype 6, as 117's
     plants; ``C4c`` subtype 4). Raises ``CLayoutError`` for a name that is not one."""
     out: list[SVertexElement] = []
-    colours = 0
+    colors = 0
     for token in name.split("_"):
         match = _TOKEN.fullmatch(token)
         if not match:
@@ -71,8 +71,8 @@ def parse(name: str) -> tuple[SVertexElement, ...]:
         if kind in "bc":
             if count != 4:
                 raise CLayoutError(f"{token!r}: a packed byte vector always counts 4")
-            out.append(SVertexElement(usage, 5, _packed_subtype(usage, kind, colours), 1))
-            colours += usage == 5
+            out.append(SVertexElement(usage, 5, _packed_subtype(usage, kind, colors), 1))
+            colors += usage == 5
             continue
         if letter in "CWI":
             raise CLayoutError(f"{token!r}: colours, weights and bone indices are packed bytes (C4b, W4b, I4b)")
@@ -82,11 +82,11 @@ def parse(name: str) -> tuple[SVertexElement, ...]:
     return tuple(out)
 
 
-def _packed_subtype(usage: int, kind: str, colours_before: int) -> int:
+def _packed_subtype(usage: int, kind: str, colors_before: int) -> int:
     if usage == 5:
         if kind == "c":
-            return CLOTH_COLOUR
-        return COLOUR if colours_before == 0 else SECOND_COLOUR
+            return CLOTH_COLOR
+        return COLOR if colors_before == 0 else SECOND_COLOR
     if kind == "c":
         raise CLayoutError(f"{LETTERS[usage]}4c: only colours are written 4c")
     return {1: DIRECTION, 2: DIRECTION, 3: DIRECTION, 4: DIRECTION, 6: WEIGHTS, 7: INDICES}.get(usage, 0)

@@ -40,7 +40,7 @@ def test_replacing_a_junctioned_mod_unlinks_it_and_keeps_the_source(tmp_path):
     _junction(mods / "dev", src)
     new = make_mod(tmp_path / "new", "dev", version="2.0.0")
     [done] = install.install_path(new, mods, 8, modswap.recycle)
-    assert done.replaced and (mods / "dev" / "modinfo.json").is_file() and not modswap.is_link(mods / "dev")
+    assert done.is_replaced and (mods / "dev" / "modinfo.json").is_file() and not modswap.is_link(mods / "dev")
     assert (src / "modinfo.json").is_file()
 
 

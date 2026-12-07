@@ -311,10 +311,13 @@ def _save(path: Path, index: CAssetIndex) -> None:
 
 
 def build_index(
-    files: CGameFiles, paths: list[str], progress: Callable[[str], None] | None = None, follow_links: bool = False
+    files: CGameFiles,
+    paths: list[str],
+    progress: Callable[[str], None] | None = None,
+    should_follow_links: bool = False,
 ) -> CAssetIndex:
     """The index of the asset files ``paths`` of ``files``: the cached scan when the game is unchanged, else a new
-    scan (and the cache written). ``follow_links``: the groups' ``FileName`` links join the files into one tree."""
+    scan (and the cache written). ``should_follow_links``: the groups' ``FileName`` links join the files into one tree."""
     say = progress or (lambda _text: None)
     cache = _cache_path(files.m_cache, files, paths)
     local = [files.local(file_path) for file_path in paths]
@@ -327,7 +330,7 @@ def build_index(
     entries: list[SEntry] = []
     pairs: list[tuple[int, int]] = []
     ranges: dict[tuple[str, ...], tuple[int, int]] = {}
-    mounted = mounts(paths, local) if follow_links else {}
+    mounted = mounts(paths, local) if should_follow_links else {}
     for k, path in enumerate(local):
         say(f"indexing {paths[k]} ({path.stat().st_size // 1_000_000} MB)")
         if not path.stat().st_size:

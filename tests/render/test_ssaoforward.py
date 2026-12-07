@@ -14,8 +14,7 @@ import pytest
 
 pytest.importorskip("PySide6")
 
-from annotoolbox.models import shaderforward
-from annotoolbox.render import gamecompute, nativelook, ssaoforward
+from annotoolbox.render import gamecompute, nativelook, shaderforward, ssaoforward
 
 SPLIT = """cOutQuarterSizeViewDepthTex0 [ uint3 ( dtID . xy , 0 ) ] = Z0 . w ;
 cOutQuarterSizeViewDepthTex7 [ uint3 ( dtID . xy , 0 ) ] = Z1 . y ;

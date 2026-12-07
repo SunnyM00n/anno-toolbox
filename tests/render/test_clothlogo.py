@@ -11,7 +11,7 @@ import numpy as np
 import pytest
 from tests.fakes import INSTALL_VARS, FakeFiles
 
-from annotoolbox.models import ddsdecode, textures
+from annotoolbox.models.textures import ddsdecode, texturelayer
 from annotoolbox.render import clothlogo, clothmesh, clothsim
 from annotoolbox.sources.gametree import open_game
 
@@ -28,7 +28,7 @@ ASSETS = """<Assets>
 
 
 def _dds(tmp_path: Path, alpha: int = 255) -> bytes:
-    return textures.write_solid_dds(tmp_path / "logo.dds", (255, 255, 255, alpha), 4).read_bytes()
+    return texturelayer.write_solid_dds(tmp_path / "logo.dds", (255, 255, 255, alpha), 4).read_bytes()
 
 
 def test_the_logo_assets_are_read_from_the_asset_text():
@@ -54,8 +54,8 @@ def test_the_default_logo_is_the_first_whose_file_is_there(tmp_path):
 
 def test_an_atlas_entry_is_the_bindless_index_with_the_srgb_bit(tmp_path):
     dds = ddsdecode.CDdsFile(_dds(tmp_path))
-    assert not dds.m_info.srgb and clothlogo.atlas_word(5, dds) == 5
-    srgb = SimpleNamespace(m_info=SimpleNamespace(srgb=True))
+    assert not dds.m_info.is_srgb and clothlogo.atlas_word(5, dds) == 5
+    srgb = SimpleNamespace(m_info=SimpleNamespace(is_srgb=True))
     assert clothlogo.atlas_word(5, srgb) == 5 | (1 << 31)
 
 
@@ -161,10 +161,10 @@ def _player_item(node: str):
 
     pos = np.array([(c * 0.1, -r * 0.1, 0.0) for r in range(5) for c in range(3)])
     tris = np.array([r * 3 + c + d for r in range(4) for c in range(2) for t in ((0, 1, 3), (1, 4, 3)) for d in t])
-    colours = np.array([(0x80, 0, 0, 0) if k < 3 else (0, 0, 0, 0) for k in range(15)], np.uint8)
+    colors = np.array([(0x80, 0, 0, 0) if k < 3 else (0, 0, 0, 0) for k in range(15)], np.uint8)
     verts = np.concatenate([pos, np.zeros((15, 3)), np.zeros((15, 2))], axis=1).astype(np.float32)
     stored = SimpleNamespace(indices=tris.tolist(), elements=[SimpleNamespace(usage=5, type=5)],
-                             element=lambda k: [tuple(c) for c in colours])  # fmt: skip
+                             element=lambda k: [tuple(c) for c in colors])  # fmt: skip
     part = SimpleNamespace(node=node, matrix=np.identity(4),
                            cloth=SClothPart(clothsim.SClothParams(gravity=0.5, wind_strength=0.0)))  # fmt: skip
     vbo = SimpleNamespace(writes=0, write=lambda data: setattr(vbo, "writes", vbo.writes + 1))

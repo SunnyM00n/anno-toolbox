@@ -117,8 +117,8 @@ def _literals_in(node: ast.AST) -> list[ast.AST]:
 
 
 class CVisitor(ast.NodeVisitor):
-    def __init__(self, module: str, lines: list[str], scan: SScan, qt: bool) -> None:
-        self.m_module, self.m_lines, self.m_scan, self.m_qt = module, lines, scan, qt
+    def __init__(self, module: str, lines: list[str], scan: SScan, is_qt: bool) -> None:
+        self.m_module, self.m_lines, self.m_scan, self.m_qt = module, lines, scan, is_qt
         self.m_depth = 0  # function nesting: a mark at depth 0 runs at import
 
     def _function(self, node: ast.AST) -> None:

@@ -3,7 +3,7 @@ found by its effect, vertex format and material switches, bound as the engine bi
 frame's instances in the module's structured buffers, ``cbModel`` a root view at the draw's slot, the material index
 the push constants), recorded on QRhi's list after QRhi's own draws of the G-buffer's and the shadow map's passes
 (a transparent part's in its place of the transparent pass: ``waternative.SFrameWater``).
-``part_shaders`` finds a part's shaders (in the background); ``CNativeObjects(device, natives)`` is the device side,
+``nativepartshaders`` finds a part's shaders (in the background); ``CNativeObjects(device, natives)`` is the device side,
 one per view: ``part`` makes a ``CNativePart``, ``upload(frame)`` sends the frame's instances, ``SFrameDraws`` records
 a frame. docs/rendering/native-backend.md sections 11 and 12.
 """
@@ -14,6 +14,7 @@ import itertools
 import os
 import struct
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
 
 import numpy as np
 
@@ -22,24 +23,18 @@ from .gameinstances import SLOT_BUFFER, SDrawnSet
 from .nativecompute import CTold, guarded
 from .nativedraws import CCulledGroup, CInstanceBuffers, CLevelDraws, CNativeGroup, CNativeRun
 from .nativematerials import CBindlessMaps, CMaterialTables, CStandIns, element_layout
+from .nativepartshaders import MATERIAL_SPACE, CNativeError, SPartShaders
 from .terrainnative import COPY_SOURCE, GBUFFER_FORMATS, LIT_FORMATS, UNORDERED, CBridge, camera_buffer
 
+if TYPE_CHECKING:
+    from .shadowcullnative import CShadowCull
+
 ENV = "ANNO_NATIVE_OBJECTS"  # "0": the objects by the current path (the rewrite), to hold the two against each other
-FALLBACK_ENV = "ANNO_NATIVE_OBJECTS_COMPILE"  # "0": a variant the game does not ship stays on the current path
-CUTOUT_ENV = "ANNO_NATIVE_CUTOUTS"  # "0": the cut-out volumes by the current path (their stencil passes)
-# a part's roles (``desktopgameobjects._CPart``'s passes) -> the technique kind the engine names (shaderview.TECHNIQUES)
-ROLES = {"main": "gbuffer", "prepass": "prepass", "shadow": "shadow"}
 MATERIAL_INDEX = "cbMaterialIndex"  # the root constants that carry the draw's cGlobalMaterialIndex
 BINDLESS = "cBindlessTextures"  # the engine's table of maps (``nativematerials.CBindlessMaps``)
 PARTITION = "cbShadowPartition"  # a cut-out's shadow passes: the cascade they draw into (``CNativeCutOut``)
-# the techniques a part draws with (``shaderview.TECHNIQUES``' G-buffer, shadow and prepass, the cut-out's own): a
-# variant the game does not ship is compiled with these alone (``NativeShaders.fallback``)
-ONLY = r"Deferred$|(?:Obj2|Cloth|CutOut)Shadow$|DepthPrepass$|^CutOut$"
-TRANSPARENT = ONLY + r"|Transparent$"  # a transparent part's variant: its main pass among them
 OPEN_DESCRIPTOR_COUNT = 64  # the stand-in table of another unbounded array: its descriptors [ours]
-MATERIAL_SPACE = 2
 KEPT_SET_COUNT = 512  # binding sets kept for the resources they were made with [ours]
-WATER_ENV = "ANNO_NATIVE_WATER"  # "0": the transparent parts by the current path too (``waternative.ENV``)
 TARGETS = {"gbuffer": GBUFFER_FORMATS, "lit": LIT_FORMATS, "shadow": []}  # a technique's colour targets by pass
 # QRhi's blend factors (``renderstates.blend_factor``) by the module's names
 FACTORS = {"Zero": "zero", "One": "one", "SrcColor": "src_color", "OneMinusSrcColor": "inv_src_color",
@@ -49,194 +44,8 @@ FACTORS = {"Zero": "zero", "One": "one", "SrcColor": "src_color", "OneMinusSrcCo
            "OneMinusSrc1Alpha": "inv_src1_alpha"}  # fmt: skip
 
 
-class CNativeError(RuntimeError):
-    """A part the native objects do not draw (said in its reason; it draws by the current path)."""
-
-
 def is_enabled() -> bool:
     return os.environ.get(ENV, "") != "0" and nativegpu.on()
-
-
-@dataclass
-class SPartShaders:
-    """A part's native shaders: its variant, per role the vertex and pixel shader (``shadercache.SCachedShader``)
-    and their reflections; ``flags`` what the part's owner takes instead of the current path's stages."""
-
-    variant: object
-    stages: dict
-    reflections: dict
-    is_transparent: bool = False  # its main pass draws in the transparent pass (step 6: ``waternative``)
-    flags: object = None  # SNativeStages: found with no compile of the current path
-
-    def structured(self) -> list:
-        """The material structures every role reads (space 2), once each by name."""
-        out = {}
-        for reflection in (pair_reflection for pair in self.reflections.values() for pair_reflection in pair):
-            names = {
-                binding.name
-                for binding in reflection.bindings
-                if binding.space == MATERIAL_SPACE and binding.kind == "structured"
-            }
-            out.update({cbuffer.name: cbuffer for cbuffer in reflection.cbuffers if cbuffer.name in names})
-        return list(out.values())
-
-
-@dataclass
-class SNativeStages:
-    """What a part drawn natively takes from its techniques instead of the current path's compile
-    (``shaderview.SDrawStages``' flags): the material references, whether it has a prepass; ``water``: a cut-out
-    volume's ``CUT_OUT_WATER`` (None: not a cut-out); ``transparent``: its main pass draws in the transparent pass,
-    by ``state``, its technique's render states for its own variant."""
-
-    refs: tuple
-    prepass: bool
-    shadow: bool
-    water: bool | None = None
-    is_transparent: bool = False
-    state: dict | None = None
-
-
-def part_variant(natives, stem: str, values: dict):
-    """A part's variant by its effect, vertex format and material switches (``CNativeError`` without one, or for a
-    variant not shipped while ``FALLBACK_ENV`` is 0)."""
-    from ..models import shadercache
-
-    effect_info = natives.m_game.read_info(stem)
-    if effect_info is None:
-        raise CNativeError(f"no effect {stem}")
-    vertex_format = values.get("VertexFormat", "")
-    if not vertex_format:
-        raise CNativeError("the material names no vertex format")
-    variant = natives.variant(
-        stem, vertex_format, shadercache.material_switches(effect_info.references, natives.m_game.m_materials, values)
-    )
-    if os.environ.get(FALLBACK_ENV, "") == "0" and not natives.shipped(variant):
-        raise CNativeError(f"{stem}: the variant is not shipped")
-    return variant, effect_info.references
-
-
-def role_calls(natives, variant, is_transparent: bool = False) -> tuple[dict[str, tuple], dict]:
-    """(per role the vertex and pixel shader's (function, literal arguments) of the first technique the role's
-    pattern names (``shaderview.TECHNIQUES``) whose first pass's shaders the variant holds, as the current path
-    picks it from the variant's own text; the main technique's render states). The prepass only for a main pass that
-    tests its depth for equality. ``is_transparent``: the main pass is the transparent technique, read from the
-    variant's own techniques (its switches change its states). ``CNativeError`` without a main technique."""
-    from ..models import shaderview
-
-    held = {
-        (shader.name, "".join(shader.arguments).replace(" ", ""))
-        for shader in natives.shaders(variant, TRANSPARENT if is_transparent else ONLY).values()
-    }
-    techniques = list(natives.techniques(variant.stem, variant if is_transparent else None).values())
-
-    def first(kind: str):
-        for technique in techniques:
-            pair = [next((call for call in technique.calls if call[0] == stage), None) for stage in ("vs", "ps")]
-            if shaderview.TECHNIQUES[kind].search(technique.name) and all(
-                call and (call[1], call[2]) in held for call in pair
-            ):
-                return technique, tuple((call[1], call[2]) for call in pair)
-        return None, None
-
-    main, calls = first("transparent" if is_transparent else ROLES["main"])
-    if main is None:
-        raise CNativeError(
-            "no transparent technique" if is_transparent else "no G-buffer technique: a transparent part"
-        )
-    equal = main.state.get("zfunc", "").upper() == "EQUAL"
-    found = {
-        "main": calls,
-        "shadow": first(ROLES["shadow"])[1],
-        "prepass": first(ROLES["prepass"])[1] if equal else None,
-    }
-    return {role: calls for role, calls in found.items() if calls is not None}, main.state
-
-
-def cutout_shaders(natives, stem: str, values: dict, own_ps, water: bool) -> SPartShaders:
-    """In the background: a cut-out volume's shipped shaders by role, its technique ``CutOut``'s two passes (``main``
-    counts into the stencil, ``clear`` sets the far depth; the second only where the variant has it) and
-    ``CutOutShadow``'s vertex shaders with ``own_ps`` (ours, a ``shadercache.SCachedShader``: the engine's flip a
-    texel's bit in an array of its own) as ``shadow_mark`` and ``shadow_clear``, both only with ``clear``;
-    ``water``: whether it cuts the water (its stencil bits)."""
-    variant, refs = part_variant(natives, stem, values)
-    held = {
-        (shader.name, "".join(shader.arguments).replace(" ", "")) for shader in natives.shaders(variant, ONLY).values()
-    }
-    techniques = natives.techniques(stem)
-
-    def passes(name: str) -> list:
-        calls = [call for call in techniques[name].calls if (call[1], call[2]) in held] if name in techniques else []
-        return [
-            calls[k : k + 2]
-            for k in range(0, len(calls) - 1, 2)
-            if [call[0] for call in calls[k : k + 2]] == ["vs", "ps"]
-        ]
-
-    def shaders(pair) -> dict:
-        return {stage: natives.call(variant, function, args, ONLY) for stage, function, args in pair}
-
-    cut, cast = passes("CutOut"), passes("CutOutShadow")
-    if not cut:
-        raise CNativeError(f"{stem}: no CutOut pass")
-    found = {"main": shaders(cut[0])}
-    if len(cut) > 1:
-        found["clear"] = shaders(cut[1])
-        if len(cast) > 1:
-            found.update({role: {"vs": shaders(pair)["vs"], "ps": own_ps}
-                          for role, pair in zip(("shadow_mark", "shadow_clear"), cast, strict=False)})  # fmt: skip
-    reflected = {
-        role: (natives.reflection(shader["vs"]), natives.reflection(shader["ps"])) for role, shader in found.items()
-    }
-    return SPartShaders(
-        variant, found, reflected, flags=SNativeStages(tuple(refs), False, "shadow_mark" in found, water)
-    )
-
-
-def part_shaders(natives, stem: str, values: dict) -> SPartShaders:
-    """In the background: the shipped shaders of a part's passes (``role_calls``), found by the variant's name, with
-    no compile of the current path; a variant the game does not ship is compiled from the unmodified source
-    (``NativeShaders.fallback``) unless ``FALLBACK_ENV`` is 0. ``SPartShaders.stages`` holds them by role."""
-    variant, refs = part_variant(natives, stem, values)
-    try:
-        roles, state = role_calls(natives, variant)
-        is_transparent = False
-    except CNativeError:  # no G-buffer technique: its main pass in the transparent pass (step 6), by its own states
-        if os.environ.get(WATER_ENV, "") == "0":
-            raise CNativeError(
-                f"a transparent part: the transparent pass is drawn the earlier way ({WATER_ENV}=0)"
-            ) from None
-        roles, state = role_calls(natives, variant, is_transparent=True)
-        is_transparent = True
-    only = TRANSPARENT if is_transparent else ONLY
-    found, reflected = {}, {}
-    for role, calls in roles.items():
-        shaders = tuple(natives.call(variant, function, args, only) for function, args in calls)
-        found[role] = dict(zip(("vs", "ps"), shaders, strict=True))
-        reflected[role] = tuple(natives.reflection(shader) for shader in shaders)
-    flags = SNativeStages(tuple(refs), "prepass" in found, "shadow" in found, is_transparent=is_transparent,
-                         state=state if is_transparent else None)  # fmt: skip
-    return SPartShaders(variant, found, reflected, is_transparent=is_transparent, flags=flags)
-
-
-def transparent_shaders(natives, stem: str, values: dict, stages) -> SPartShaders:
-    """In the background: a transparent part's shipped shaders (its main pass in the transparent pass, step 6),
-    following the current path's compile (``stages``: ``shaderview.SDrawStages``; its technique's render states are
-    the variant's own, which the effect's techniques alone do not give), found by their entries."""
-    from ..models import shaderview
-
-    if os.environ.get(WATER_ENV, "") == "0":
-        raise CNativeError(f"a transparent part: the transparent pass is drawn the earlier way ({WATER_ENV}=0)")
-    variant, _refs = part_variant(natives, stem, values)
-    roles = {"main": (stages.vertex_stage, stages.pixel_stage), "prepass": stages.prepass, "shadow": stages.shadow}
-    found, reflected = {}, {}
-    for role, pair in roles.items():
-        if pair is None:
-            continue
-        kind = "transparent" if role == "main" else ROLES[role]
-        shaders = tuple(natives.entry(variant, stage.entry, shaderview.TECHNIQUES[kind]) for stage in pair)
-        found[role] = dict(zip(("vs", "ps"), shaders, strict=True))
-        reflected[role] = tuple(natives.reflection(stage) for stage in shaders)
-    return SPartShaders(variant, found, reflected, is_transparent=True)
 
 
 def blend_of(found, mask: int) -> tuple:
@@ -258,17 +67,17 @@ def blend_of(found, mask: int) -> tuple:
     return (True, source, destination, "add", source_alpha, destination_alpha, "add", mask)
 
 
-def pass_state(state, colours: list[str], depth: str) -> dict:
+def pass_state(state, colors: list[str], depth: str) -> dict:
     """The module's pipeline state of a ``renderstates.SPassState`` (the current path's: the same depth, culling,
     blends, writes and stencil test) into targets of ``colours`` and ``depth``."""
     depth_function = "always" if state.depth_always else "equal" if state.depth_equal else "greater_equal"
     blends = []
-    for k in range(len(colours)):
+    for k in range(len(colors)):
         mask = state.writes[k] if k < len(state.writes) and state.writes[k] is not None else 15
         found = state.blends[k] if k < len(state.blends) else None
-        blends.append(blend_of(found, mask if state.colour else 0))
+        blends.append(blend_of(found, mask if state.color else 0))
     out = {"cull": state.cull, "front_ccw": True, "depth_test": state.depth_test, "depth_write": state.depth_write,
-           "depth_func": depth_function, "colors": colours, "depth": depth, "blends": blends}  # fmt: skip
+           "depth_func": depth_function, "colors": colors, "depth": depth, "blends": blends}  # fmt: skip
     stencil = state.stencil
     if stencil is not None:  # QRhi's reference is set per draw (``Mesh.draw``), the module's with the pipeline
         if "S" not in depth:
@@ -397,7 +206,7 @@ class CNativePart:
             found = self._m_levels_drawn[level] = (main, shadow)
         return found
 
-    def ahead(self, shadows: bool) -> tuple[list, list, list]:
+    def ahead(self, has_shadows: bool) -> tuple[list, list, list]:
         return [], [], []  # its pipelines are asked for by ``prepare``, its maps go up with its first draw
 
     def prepare(self, is_background: bool) -> None:
@@ -562,7 +371,7 @@ class CNativeObjects(CTold):
         # per pass how often a kept set was made again: a block's module draws (``nativeblocks``) stand while it stays
         self._m_set_epochs: dict[str, int] = {}
         self.m_failed: list[tuple[CNativePart, str]] = []  # parts whose draws raised: the current path's from now on
-        self.m_cull = None  # shadowcullnative.CShadowCull: the casters culled on the GPU (None: on the CPU)
+        self.m_cull: CShadowCull | None = None  # the casters culled on the GPU (None: on the CPU)
         self.m_error = ""
         self.m_drawn = 0  # the native draws of the last frame
         self.m_messages, self.m_foreign = [], []
@@ -793,15 +602,18 @@ class CNativeObjects(CTold):
         it has bound: the module's list (the uploads, the frame's constants) goes to the queue first; a part whose
         draw raised goes to ``failed``. ``is_indirect``: ``CCulledGroup``s alone, drawn as the GPU culled them."""
         self._told_before()
-        frame_named = {**named, **self.m_instances.named(), **(self.m_cull.named() if is_indirect else {})}
+        cull = self.m_cull if is_indirect else None
+        if is_indirect and cull is None:
+            raise ValueError("culled groups are drawn only while the GPU culls (``CCulledGroup.of``)")
+        frame_named = {**named, **self.m_instances.named(), **(cull.named() if cull is not None else {})}
         sets_of = _CPassSets(self, name, camera, fills, frame_named)
         items, counts, offsets, args, is_plain = self._draw_lists(name, runs, sets_of, is_indirect)
         shares = None if is_plain else self._shares(runs, items)
 
         def record(list_ptr) -> None:
-            if is_indirect:
+            if cull is not None:
                 kept = range(len(items)) if shares is None else [k for k, _share in shares]
-                self.m_cull.record(list_ptr, [items[k] for k in kept], [args[k] for k in kept],
+                cull.record(list_ptr, [items[k] for k in kept], [args[k] for k in kept],
                                    [offsets[k] for k in kept], (0.0, 0.0, *map(float, size_px)))  # fmt: skip
                 return
             if shares is None:

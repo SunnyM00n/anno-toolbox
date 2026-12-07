@@ -1,4 +1,7 @@
-"""2070's balancing files and one way to read them: a missing or broken file is said, never skipped silently."""
+"""2070's balancing files and one way to read them: a missing or broken file is said, never skipped silently.
+
+``read_text_or_empty`` reads any other single 2070 file a reader can do without, the same way.
+"""
 
 from __future__ import annotations
 
@@ -33,6 +36,17 @@ def read_texts(
                 say(warn, f"balancing file {path} is not in the install: its values are not read")
         except (OSError, ValueError) as error:
             say(warn, f"balancing file {path} could not be read ({error}): its values are not read")
+
+
+def read_text_or_empty(tree, path: str, warn: Callable[[str], None] | None = None, left_out: str = "") -> str:
+    """The text of one 2070 file, "" where the install lacks it or it does not read; with ``left_out`` (what the
+    reader leaves out then) that is said through ``warn``."""
+    try:
+        return tree.read_text(path)
+    except (OSError, KeyError, ValueError):
+        if left_out:
+            say(warn, f"{path} is not in the install: {left_out}")
+        return ""
 
 
 def load[T](

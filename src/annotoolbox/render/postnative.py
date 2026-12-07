@@ -12,8 +12,6 @@ from __future__ import annotations
 
 import os
 import struct
-import time
-from collections.abc import Callable
 from dataclasses import dataclass
 
 import numpy as np
@@ -127,25 +125,24 @@ class CNativePost(nativecompute.CTold):
         self.m_size_px = None
         self.m_ui, self.m_ui_size = None, None  # the composite's UI: transparent at the view's size (it sizes the uv)
         self._m_started = False
-        self._m_last_frame: float | None = None
-        self.m_clock: Callable[[], float] = time.monotonic  # the eye adaptation's time (``steady``: fixed steps)
+        self.m_eye_clock = eyeadapt.CFrameClock()
         self.m_error = ""
         self.m_messages, self.m_foreign = [], []
 
-    def _draw(self, key: str, colour: str, depth: str) -> nativeforeign.CForeignKernel:
+    def _draw(self, key: str, color: str, depth: str) -> nativeforeign.CForeignKernel:
         """``DRAWS[key]``'s kernel into a target of ``colour`` (and ``depth``), made once per target kind."""
-        found = self.m_draws.get((key, colour, depth))
+        found = self.m_draws.get((key, color, depth))
         if found is None:
             stem, _vs, _ps, technique = DRAWS[key]
             state = self.m_natives.techniques(stem)[technique].state
-            fixed = {"cull": "none", "depth_test": False, "depth_write": False, "colors": [colour], "depth": depth,
+            fixed = {"cull": "none", "depth_test": False, "depth_write": False, "colors": [color], "depth": depth,
                      "blends": blends(state, 1)}  # fmt: skip
             reflect = self.m_natives.reflection
             stages = {
                 stage: (self.m_found[f"{key}.{stage}"], reflect(self.m_found[f"{key}.{stage}"]))
                 for stage in ("vs", "ps")
             }
-            found = self.m_draws[(key, colour, depth)] = nativeforeign.CForeignKernel.draw(
+            found = self.m_draws[(key, color, depth)] = nativeforeign.CForeignKernel.draw(
                 self.m_device, stages, fixed, self.m_stand_ins, self.m_inputs
             )
         return found
@@ -180,19 +177,14 @@ class CNativePost(nativecompute.CTold):
     def _step(self) -> float | None:
         """The eye adaptation's time since the last frame (None: the exposure settles at once: the first frame, a
         view drawn after a pause), as ``CFrameExtras._exposure`` takes it."""
-        now = self.m_clock()
-        step = None if self._m_last_frame is None else now - self._m_last_frame
-        self._m_last_frame = now
+        step = self.m_eye_clock.elapsed()
         if step is None or step > eyeadapt.SETTLE or not self._m_started:
             return None
         return step
 
     def steady(self, step: float) -> None:
-        """``CFrameExtras.steady``: from the next frame on the exposure starts at its target and eases by ``step``
-        seconds a frame, whatever the frames cost."""
-        frames = iter(range(1 << 62))
-        self.m_clock = lambda: next(frames) * step
-        self._m_last_frame = None
+        """The eye adaptation's fixed steps from the next frame on (``eyeadapt.CFrameClock.steady``)."""
+        self.m_eye_clock.steady(step)
 
     def read_exposure(self) -> None:
         """The next frame reads its exposure back (``exposure``)."""
@@ -207,7 +199,7 @@ class CNativePost(nativecompute.CTold):
         """The eye adaptation over ``image`` (the view's resolved HDR colour, ``size_px``), its grade and tone map, and
         the composite into ``framebuffer`` (the view's target, ``view`` pixels), each a pass of QRhi's frame."""
         self._targets(ctx, size_px)
-        colour, depth = target_format(framebuffer)
+        color, depth = target_format(framebuffer)
         step = self._step()
         lut, first = maps.lut is not None, not self._m_started  # the passes run when the frame is recorded: now
         read, self.m_read_back = self.m_read_back, False
@@ -234,22 +226,22 @@ class CNativePost(nativecompute.CTold):
         turned = self.m_turned if ctx.m_flip_offscreen else self.m_triangle
         chain = (("grade", image, self.m_fbos[0], size_px, HDR, "", turned),
                  ("tonemap", self.m_targets[0], self.m_fbos[1], size_px, HDR, "", self.m_triangle),
-                 ("composite", self.m_targets[1], framebuffer, view, colour, depth, self.m_triangle))  # fmt: skip
-        for key, source, destination, target_size, colour_format, depth_format, triangle in chain:
+                 ("composite", self.m_targets[1], framebuffer, view, color, depth, self.m_triangle))  # fmt: skip
+        for key, source, destination, target_size, color_format, depth_format, triangle in chain:
 
             def record(
-                command_buffer, arguments=(key, source, target_size, colour_format, depth_format, maps, lut, triangle)
+                command_buffer, arguments=(key, source, target_size, color_format, depth_format, maps, lut, triangle)
             ) -> None:
                 nativecompute.guarded(self, self._post, command_buffer, *arguments)
 
-            draw_pass(ctx, destination, nothing, nothing, clear=key != "composite", external=record)
+            draw_pass(ctx, destination, nothing, nothing, should_clear=key != "composite", external=record)
         self._m_started = True
 
-    def _eye(self, command_buffer, image, size_px, step, first: bool, read: bool) -> None:
+    def _eye(self, command_buffer, image, size_px, step, is_first: bool, is_read: bool) -> None:
         """The per-tile histograms, their merge and the exposure (``eyeadapt.CEyeAdaptation.run``'s passes)."""
         grid = (groups(size_px[0], eyeadapt.TILE), groups(size_px[1], eyeadapt.TILE))
         tiles = self._tile_buffer(grid[0] * grid[1])
-        if first:  # the engine's first exposure: 1, then zeros
+        if is_first:  # the engine's first exposure: 1, then zeros
             self.m_list.write_buffer(
                 self.m_exposure_buffer, struct.pack("<f", 1.0) + bytes(4 * (eyeadapt.EXPOSURE_FLOATS - 1))
             )
@@ -270,19 +262,19 @@ class CNativePost(nativecompute.CTold):
             where = {"tiles": (*grid, 1), "merge": (groups(grid[0] * grid[1], eyeadapt.MERGE_GROUP), 1, 1)}
             for key, kernel in self.m_kernels.items():
                 kernel.record(recording, 0, named, buffers[key], where.get(key, (1, 1, 1)))
-            if read:
+            if is_read:
                 copy = recording.qrhi_buffer(self.m_copy, 4, nativeforeign.COPY_DEST)
                 recording.copy_buffer(copy, self.m_exposure_buffer, READ_BYTES)
         self._told_after()
 
-    def _post(self, command_buffer, key, source, size_px, colour, depth, maps: SMaps, lut: bool, triangle) -> None:
+    def _post(self, command_buffer, key, source, size_px, color, depth, maps: SMaps, is_lut: bool, triangle) -> None:
         """One of ``DRAWS`` reading ``src`` (QRhi's), into the target QRhi has bound, by ``triangle``."""
-        kernel = self._draw(key, colour, depth)
+        kernel = self._draw(key, color, depth)
 
         def fill(buffer: gs.CConstants) -> None:
             for name, value in gamepost.CONSTANTS.items():
                 buffer.set(name, value)
-            if not lut:  # no cube read yet: ungraded, as the view's own finish
+            if not is_lut:  # no cube read yet: ungraded, as the view's own finish
                 buffer.set("cUsedLUTTextures", 0)
                 buffer.set("cLUTWeights", (0.0, 0.0, 0.0))
             buffer.set("cGlobalFlags", eyeadapt.GCF_EYE_ADAPT)
@@ -298,7 +290,7 @@ class CNativePost(nativecompute.CTold):
         self._told_before()
         with nativeforeign.CRecording(self.m_device, command_buffer, self.m_bridge) as recording:
             named["cSceneTexture" if key == "composite" else "cTexture0"] = recording.qrhi(source)
-            if lut and key == "grade":
+            if is_lut and key == "grade":
                 named["cLUTTexture0"] = recording.qrhi(maps.lut)
             noise = maps.noise
             if noise is not None:

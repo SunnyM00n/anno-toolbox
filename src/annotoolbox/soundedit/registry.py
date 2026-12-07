@@ -55,9 +55,9 @@ def check_index(items: Sequence, index: int, what: str) -> int:
     return index
 
 
-def check_u32(value: int, what: str, zero: bool = True) -> int:
-    """``value`` as a 32-bit unsigned number (``zero`` False: an id, which is never 0)."""
-    if not (0 if zero else 1) <= int(value) < 2**32:
+def check_u32(value: int, what: str, is_zero: bool = True) -> int:
+    """``value`` as a 32-bit unsigned number (``is_zero`` False: an id, which is never 0)."""
+    if not (0 if is_zero else 1) <= int(value) < 2**32:
         raise CEditError(tr("sound.32_bit_number", what=what))
     return int(value)
 

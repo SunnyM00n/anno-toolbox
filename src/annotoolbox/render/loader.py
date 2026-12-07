@@ -7,6 +7,7 @@ from __future__ import annotations
 import os
 import threading
 import weakref
+from collections.abc import Hashable
 from concurrent.futures import ThreadPoolExecutor
 
 # the island view's workers: its game shaders compile and read side by side, a compiler each (shaderview), the
@@ -24,7 +25,7 @@ class CLoader:
         self.m_changed = threading.Event()
         _g_live.add(self)
 
-    def get(self, key: str, work):
+    def get(self, key: Hashable, work):
         future = self.m_futures.get(key)
         if future is None:
             try:

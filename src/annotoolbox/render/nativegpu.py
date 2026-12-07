@@ -16,7 +16,7 @@ import sys
 import threading
 from collections import OrderedDict
 from pathlib import Path
-from typing import NamedTuple
+from typing import Any, NamedTuple
 
 from ..infra import buildcache
 from ..infra.buildcache import cache_base
@@ -49,6 +49,15 @@ def load():
         except ImportError as exc:  # not built (a source checkout) or a broken install
             why = f"the module is not there ({exc}): scripts/build_native.py builds it"
     _g_state["module"], _g_state["reason"] = module, why
+    return module
+
+
+def require() -> Any:
+    """The module for a native part, which is made only where it loaded; ``RuntimeError`` (with ``reason``) where it
+    did not."""
+    module = load()
+    if module is None:
+        raise RuntimeError(f"the native module is not loaded: {reason()}")
     return module
 
 
@@ -274,7 +283,7 @@ class SPlaced(NamedTuple):
     """A piece of a ``CBufferPool``: its buffer, where it starts there, its block (negative: a buffer of its own) and
     its size."""
 
-    buffer: object
+    buffer: Any  # the module's
     offset: int
     block: int
     size_bytes: int
@@ -290,7 +299,7 @@ class CBufferPool:
         self.m_device, self.m_usage, self.m_name, self.m_block_bytes = device, usage, name, block_bytes
         self.m_blocks: list = []  # [buffer, sorted free ranges [(offset, size)]]
         self.m_freed: list[tuple[int, int, int, int]] = []  # (device frame, block, offset, size) not reusable yet
-        self.m_own: dict[int, object] = {}  # a large piece's buffer by its number
+        self.m_own: dict[int, Any] = {}  # a large piece's buffer (the module's) by its number
         self._m_next_own = 0
 
     def place(self, command_list, data: bytes) -> SPlaced:
@@ -304,10 +313,10 @@ class CBufferPool:
             return SPlaced(buffer, 0, -self._m_next_own, size)
         self._recycle()
         found = self._take(size)
-        if found is None:
+        if found is None:  # a new block, the piece at its start (it holds a quarter of one at most)
             self.m_blocks.append([self.m_device.buffer(self.m_block_bytes, self.m_usage, name=self.m_name),
-                                  [(0, self.m_block_bytes)]])  # fmt: skip
-            found = self._take(size)
+                                  [(size, self.m_block_bytes - size)]])  # fmt: skip
+            found = (len(self.m_blocks) - 1, 0)
         block, offset = found
         command_list.write_buffer(self.m_blocks[block][0], data, offset)
         return SPlaced(self.m_blocks[block][0], offset, block, size)

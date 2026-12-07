@@ -27,7 +27,7 @@ SYSTEM = "Arial"  # the font of a text with no font reference
 class SChoice:
     family: str
     weight: int
-    real: bool  # the game's own face at this weight (a TrueType file of the install)
+    is_real: bool  # the game's own face at this weight (a TrueType file of the install)
 
 
 def split_name(name: str) -> tuple[str, int]:

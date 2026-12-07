@@ -183,7 +183,7 @@ is not listed.
 2. In a scratch folder, lay out one small file that the game reads at start and shows, in the game's own folders (a
    text or tuning file under `data/...`, taken from the game's archive with the Viewer's export). Change one visible
    value in it (a number, a name).
-3. Temporarily add the game to `LOOSE_CONFIRMED` (or construct `CLooseGame(key, install, workspace, force=True)` in a
+3. Temporarily add the game to `LOOSE_CONFIRMED` (or construct `CLooseGame(key, install, workspace, should_force=True)` in a
    Python shell). Turn **PreferLocalFiles on**, run **Install a folder of loose files** with that folder, and start the
    game.
 4. If the change shows, loose files win in that game. If it does not, remove the loose mod, turn the setting off, and

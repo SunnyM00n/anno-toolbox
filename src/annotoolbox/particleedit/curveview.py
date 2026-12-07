@@ -41,8 +41,8 @@ class CCurveView(QWidget):
         self.setMinimumHeight(160)
         self.setMouseTracking(False)
 
-    def set_curve(self, model, read_only: bool = False) -> None:
-        self.m_model, self.m_read_only, self._m_drag = model, read_only, None
+    def set_curve(self, model, is_read_only: bool = False) -> None:
+        self.m_model, self.m_read_only, self._m_drag = model, is_read_only, None
         self.m_points = list(model.points()) if model is not None and model.kind != COLORS else []
         self.m_stops = list(model.stops()) if model is not None and model.kind == COLORS else []
         self.update()
@@ -76,7 +76,7 @@ class CCurveView(QWidget):
             rect = self._plot()
             found = [
                 k
-                for k, (position, _colour) in enumerate(self.m_stops)
+                for k, (position, _color) in enumerate(self.m_stops)
                 if abs(rect.left() + position * rect.width() - point.x()) <= HIT
             ]
         else:
@@ -128,15 +128,15 @@ class CCurveView(QWidget):
     def _paint_band(self, painter: QPainter, rect: QRectF) -> None:
         band = QRectF(rect.left(), rect.top() + rect.height() * 0.25, rect.width(), rect.height() * 0.5)
         gradient = QLinearGradient(band.topLeft(), band.topRight())
-        for position, colour in self.m_stops:
+        for position, color in self.m_stops:
             gradient.setColorAt(
-                min(max(position, 0.0), 1.0), QColor.fromRgbF(*(min(max(channel, 0.0), 1.0) for channel in colour[:3]))
+                min(max(position, 0.0), 1.0), QColor.fromRgbF(*(min(max(channel, 0.0), 1.0) for channel in color[:3]))
             )
         painter.fillRect(band, gradient if self.m_stops else QColor("white"))
         painter.setPen(QPen(self.palette().text().color(), 1))
-        for position, colour in self.m_stops:
+        for position, color in self.m_stops:
             x = rect.left() + position * rect.width()
-            painter.setBrush(QColor.fromRgbF(*(min(max(channel, 0.0), 1.0) for channel in colour[:3])))
+            painter.setBrush(QColor.fromRgbF(*(min(max(channel, 0.0), 1.0) for channel in color[:3])))
             painter.drawPolygon(QPolygonF([QPointF(x, band.bottom()), QPointF(x - 6, band.bottom() + 10),
                                      QPointF(x + 6, band.bottom() + 10)]))  # fmt: skip
 
@@ -181,7 +181,7 @@ class CCurveView(QWidget):
         if k is not None:
             self._pick(k)
         else:
-            self.m_stops.append((x, self._colour_at(x)))
+            self.m_stops.append((x, self._color_at(x)))
             self._emit()
 
     def _remove(self, k: int) -> None:
@@ -191,7 +191,7 @@ class CCurveView(QWidget):
             self._m_drag = None  # a drag under way holds a place in the list that is another point's now
             self._emit()
 
-    def _colour_at(self, position: float) -> tuple:
+    def _color_at(self, position: float) -> tuple:
         stops = sorted(self.m_stops, key=lambda stop: stop[0])
         if not stops:
             return (1.0, 1.0, 1.0, 1.0)
@@ -201,12 +201,12 @@ class CCurveView(QWidget):
         return stops[0][1] if position < stops[0][0] else stops[-1][1]
 
     def _pick(self, k: int) -> None:
-        position, colour = self.m_stops[k]
-        picked = widgets.pick_qcolor(self, QColor.fromRgbF(*(min(max(channel, 0.0), 1.0) for channel in colour[:3])))
+        position, color = self.m_stops[k]
+        picked = widgets.pick_qcolor(self, QColor.fromRgbF(*(min(max(channel, 0.0), 1.0) for channel in color[:3])))
         if picked is not None:
             self.m_stops[k] = (
                 position,
-                (picked.redF(), picked.greenF(), picked.blueF(), colour[3] if len(colour) > 3 else 1.0),
+                (picked.redF(), picked.greenF(), picked.blueF(), color[3] if len(color) > 3 else 1.0),
             )
             self._emit()
 

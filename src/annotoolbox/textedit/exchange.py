@@ -243,14 +243,14 @@ def read_po(data: bytes) -> list[SRow]:
 
 
 # into the project
-def apply(doc: CTextDoc, rows: list[SRow], add_new: bool = False) -> SApplied:
+def apply(doc: CTextDoc, rows: list[SRow], should_add_new: bool = False) -> SApplied:
     """The rows' targets as the project's edits, one undo step. A row that carries a source different from the one now is
     taken as written against that source (the row becomes outdated); an unknown id is skipped, or added as a new text."""
     result, items = SApplied(), []
     known = set(doc.ids())
     for row in {entry.id: entry for entry in rows}.values():  # an id twice in a file: the last one counts
         target = row.target.replace("\r\n", "\n").replace("\r", "\n")
-        if row.id not in known and not add_new:
+        if row.id not in known and not should_add_new:
             result.unknown.append(row.id)
         elif not target.strip():
             result.empty += 1

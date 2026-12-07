@@ -78,7 +78,7 @@ class CRenderingMenu:
         if opts.backend != self.m_window.m_model.m_backend:
             # another API than the window's is kept for the next start (a window keeps the API it opened with)
             other = rhiview.api_of(opts.backend) != rhiview.api_of(self.m_window.m_model.m_backend)
-            self.m_window.set_renderer(opts.backend, remember=other)
+            self.m_window.set_renderer(opts.backend, should_remember=other)
 
     def quality(self) -> quality.SQuality | None:
         """The open game's rendering quality as the settings keep it (117 and 1800; None for the others: the best);

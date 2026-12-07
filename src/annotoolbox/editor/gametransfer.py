@@ -21,12 +21,13 @@ import numpy as np
 
 from ..formats import a7mread, filedb
 from ..infra.i18n import tr
-from ..islands import regions, regiontables, slotlist, tintpages
+from ..islands import slotlist, tintpages
 from ..islands.donor117 import area_keys, fit_area_ids
 from ..islands.gameterrain import coarse
 from ..islands.islandgrid import read_sparse, write_bits, write_sparse
 from ..islands.islandterrain import fill_empty_meshes, replace_dds_pixels, set_bytes
 from ..islands.materialorder import set_ranks
+from ..islands.ports import regions, regiontables
 from . import (
     groundedit,
     islandplaces,
@@ -712,7 +713,7 @@ def fit_tints(gamedata: dict[str, bytes], rd3d, ranges: tuple) -> int:
     return len(pages)
 
 
-def transfer(source_side, target_side, request, target, colour=None, log=lambda _line: None) -> SCarried:
+def transfer(source_side, target_side, request, target, color=None, log=lambda _line: None) -> SCarried:
     """Carry the island ``request.source`` of ``src``'s game into ``dst``'s, region ``target``; ``log`` hears the stages."""
     own = regions.region_of(source_side.m_key, request.source)
     source = source_side.open(request.source)
@@ -730,7 +731,7 @@ def transfer(source_side, target_side, request, target, colour=None, log=lambda 
     tables = regiontables.build(
         regiontables.SSources(own, source_material_set, source_side.inventory(own), source_side.asset_names),
         regiontables.SSources(target, target_material_set, target_side.inventory(target), target_side.asset_names),
-        colour,
+        color,
     )
     materials = regiontables.with_unlisted(tables.materials, target_material_set)
     report: dict = {"donor": donor_path}
@@ -774,9 +775,9 @@ def transfer(source_side, target_side, request, target, colour=None, log=lambda 
     report["far"] = portpictures.far_tint(source.rd3d, donor.rd3d, place)
     report["tint pages fitted"] = fit_tints(gamedata, donor.rd3d, ranges)
     ledger.add("ground", "tint pages", portdrops.CLAMPED, report["tint pages fitted"], "the target's tint range")
-    if colour is not None:
+    if color is not None:
         log(tr("islands.drawing_map_pictures"))
         final = groundedit.SGamedata(sorted(gamedata), gamedata.__getitem__)
-        gamedata |= portpictures.redraw(donor, final, target_material_set, lambda file: colour("dst", file))
+        gamedata |= portpictures.redraw(donor, final, target_material_set, lambda file: color("dst", file))
     report["dropped"] = ledger.entries
     return SCarried(donor.write(), donor.write_info(), gamedata, donor_path, tables, report, reskinned.files)

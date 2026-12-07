@@ -35,7 +35,7 @@ def _mesh(name: str = "part", material: int = 0) -> SRdmMeshData:
 
 def test_reads_a_written_mesh():
     f = rdmread.read_rdm(write_rdm(_mesh()))
-    assert not f.big_endian and (f.source, f.exporter) == ("scene.max", "Tangent.rmp")
+    assert not f.is_big_endian and (f.source, f.exporter) == ("scene.max", "Tangent.rmp")
     assert [(m.name, m.format, m.vertex_count, m.stride) for m in f.meshes] == [("part", "P4h_N4b_G4b_B4b_T2h", 4, 24)]
     m = f.meshes[0]
     assert m.indices == [0, 1, 2, 2, 1, 3] and m.index_type == 3 and m.skeleton is None
@@ -57,7 +57,7 @@ def test_several_meshes_in_one_file():
 def test_big_endian_reads_as_the_little_endian_file():
     data = write_rdm(_mesh())
     le, be = rdmread.read_rdm(data), rdmread.read_rdm(rdmfiles.to_big_endian(data))
-    assert be.big_endian and not le.big_endian
+    assert be.is_big_endian and not le.is_big_endian
     assert be.meshes == le.meshes and be.materials == le.materials
 
 

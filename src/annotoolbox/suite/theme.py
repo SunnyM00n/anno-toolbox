@@ -160,33 +160,33 @@ def resolve(setting: str) -> str:
 def stylesheet() -> str:
     """The style sheet, with a status bar rule per mode (``statusBar().setProperty("mode", ...)``)."""
     modes = "".join(
-        f'QStatusBar[mode="{k}"] {{ background: {colour}; }}\n' for k, colour in MODE_COLORS[_g_scheme].items()
+        f'QStatusBar[mode="{k}"] {{ background: {color}; }}\n' for k, color in MODE_COLORS[_g_scheme].items()
     )
     return STYLE.substitute(SCHEMES[_g_scheme], mode_text=MODE_TEXT[_g_scheme]) + modes
 
 
 def palette() -> QPalette:
     """The palette every widget takes its colours from; the style sheet only adds the accents."""
-    colours = {k: QColor(hex_colour) for k, hex_colour in colors().items()}
+    by_role = {k: QColor(value) for k, value in colors().items()}
     qt_palette = QPalette()
-    for role, colour in (
-        (QPalette.ColorRole.Window, colours["bg"]),
-        (QPalette.ColorRole.WindowText, colours["text"]),
-        (QPalette.ColorRole.Base, colours["field"]),
-        (QPalette.ColorRole.AlternateBase, colours["panel"]),
-        (QPalette.ColorRole.Text, colours["text"]),
-        (QPalette.ColorRole.Button, colours["raised"]),
-        (QPalette.ColorRole.ButtonText, colours["text"]),
-        (QPalette.ColorRole.Highlight, colours["accent_dim"]),
-        (QPalette.ColorRole.HighlightedText, colours["text"]),
-        (QPalette.ColorRole.ToolTipBase, colours["panel"]),
-        (QPalette.ColorRole.ToolTipText, colours["text"]),
-        (QPalette.ColorRole.PlaceholderText, colours["dim"]),
-        (QPalette.ColorRole.Link, colours["accent"]),
+    for role, color in (
+        (QPalette.ColorRole.Window, by_role["bg"]),
+        (QPalette.ColorRole.WindowText, by_role["text"]),
+        (QPalette.ColorRole.Base, by_role["field"]),
+        (QPalette.ColorRole.AlternateBase, by_role["panel"]),
+        (QPalette.ColorRole.Text, by_role["text"]),
+        (QPalette.ColorRole.Button, by_role["raised"]),
+        (QPalette.ColorRole.ButtonText, by_role["text"]),
+        (QPalette.ColorRole.Highlight, by_role["accent_dim"]),
+        (QPalette.ColorRole.HighlightedText, by_role["text"]),
+        (QPalette.ColorRole.ToolTipBase, by_role["panel"]),
+        (QPalette.ColorRole.ToolTipText, by_role["text"]),
+        (QPalette.ColorRole.PlaceholderText, by_role["dim"]),
+        (QPalette.ColorRole.Link, by_role["accent"]),
     ):
-        qt_palette.setColor(role, colour)
+        qt_palette.setColor(role, color)
     for role in (QPalette.ColorRole.Text, QPalette.ColorRole.WindowText, QPalette.ColorRole.ButtonText):
-        qt_palette.setColor(QPalette.ColorGroup.Disabled, role, colours["dim"])
+        qt_palette.setColor(QPalette.ColorGroup.Disabled, role, by_role["dim"])
     return qt_palette
 
 

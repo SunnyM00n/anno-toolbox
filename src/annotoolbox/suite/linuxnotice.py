@@ -23,12 +23,12 @@ def issues_url() -> str:
     return f"{updates.source_url()}/issues" if updates.enabled() else ""
 
 
-def text(html: bool = False) -> str:
-    """ "Linux support is experimental" with the way to report a problem; ``html``: the link as a link."""
+def text(is_html: bool = False) -> str:
+    """ "Linux support is experimental" with the way to report a problem; ``is_html``: the link as a link."""
     url = issues_url()
     if not url:
         return tr("common.linux_experimental_report_here")
-    link = f'<a href="{url}">{url}</a>' if html else url
+    link = f'<a href="{url}">{url}</a>' if is_html else url
     return tr("common.linux_experimental_report", link=link)
 
 
@@ -36,7 +36,7 @@ def label() -> QLabel | None:
     """The note as a label for a page (None off Linux)."""
     if not applies():
         return None
-    note = QLabel(text(html=True))
+    note = QLabel(text(is_html=True))
     note.setWordWrap(True)
     note.setOpenExternalLinks(True)
     return note
@@ -45,7 +45,7 @@ def label() -> QLabel | None:
 def about(window) -> None:
     body = f"<p>{tr('common.about_toolbox_text', version=__version__)}</p>"
     if applies():
-        body += f"<p>{text(html=True)}</p>"
+        body += f"<p>{text(is_html=True)}</p>"
     QMessageBox.about(window, tr("common.about_toolbox"), body)
 
 

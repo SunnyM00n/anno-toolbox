@@ -68,8 +68,8 @@ def test_paste_copies_beside_the_target_with_the_targets_range(doc):
 def test_cut_moves_a_new_asset_keeping_its_guid_and_replaces_a_game_asset_by_a_copy(doc):
     mine = doc.new_asset("", "Mine", copy_of=2001)
     assert doc.m_changes.m_new[mine].anchor == 2001
-    assert doc.paste([mine], anchor=1002, cut=True) == [mine] and doc.m_changes.m_new[mine].anchor == 1002
+    assert doc.paste([mine], anchor=1002, is_cut=True) == [mine] and doc.m_changes.m_new[mine].anchor == 1002
     doc.m_undo.undo()
     assert doc.m_changes.m_new[mine].anchor == 2001
-    (copy,) = doc.paste([2001], anchor=1002, cut=True)
+    (copy,) = doc.paste([2001], anchor=1002, is_cut=True)
     assert copy != 2001 and 2001 in doc.m_changes.m_removed and doc.m_changes.m_new[copy].anchor == 1002

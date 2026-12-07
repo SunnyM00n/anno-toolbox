@@ -36,7 +36,17 @@ from tests.uiedit.uieditfakes import ui_file_bytes as _write
 
 from annotoolbox.formats import phoenixedit
 from annotoolbox.sources import gametree
-from annotoolbox.uiengine import gamedata, layout, listlayout, playinput, playstate, scope, uifiles, viewmodels
+from annotoolbox.uiengine import (
+    gamedata,
+    layout,
+    listlayout,
+    playinput,
+    playstate,
+    scope,
+    scopeinfo,
+    uifiles,
+    viewmodels,
+)
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 SCENE, TARGET = "playscene", "targetscene"
@@ -47,7 +57,7 @@ NAMES = {CHECKED: "Checked", OPEN: "OpenTarget", ICON: "Icon", CONTEXT: "GameCon
 def scene_file() -> bytes:
     """The checkbox written back to ``GameContext.Checked``, the tab bar, a list of four of which two show, a button
     whose release goes to ``GameContext.OpenTarget``."""
-    root = phoenixedit.new_object(SCHEMA, "1795cb2b", guid=uuid.uuid4().bytes_le, root=True, versions=VERSIONS)
+    root = phoenixedit.new_object(SCHEMA, "1795cb2b", guid=uuid.uuid4().bytes_le, is_root=True, versions=VERSIONS)
     phoenixedit.set_field(root, "ReferenceSize", (1920.0, 1080.0))
     check, bar = template_container("Check", CHECK, (0.0, 0.0, 0.0)), template_container("Bar", BAR, (300.0, 0.0, 0.0))
     phoenixedit.set_objects(bar, "Components", [phoenixedit.component(SCHEMA, TAB_BAR, "Tabs", BAR_UID, VERSIONS)])
@@ -72,7 +82,7 @@ def scene_file() -> bytes:
 
 
 def target_file() -> bytes:
-    root = phoenixedit.new_object(SCHEMA, "1795cb2b", guid=uuid.uuid4().bytes_le, root=True, versions=VERSIONS)
+    root = phoenixedit.new_object(SCHEMA, "1795cb2b", guid=uuid.uuid4().bytes_le, is_root=True, versions=VERSIONS)
     phoenixedit.set_objects(root, "WidgetInstances", [image_node("Somewhere")])
     return _write("SC", root)
 
@@ -121,7 +131,7 @@ class Played:
 def _name(played: Played, step) -> str:
     guid = step[0]
     for key in (SCENE, CHECK, BUTTON, BAR, ROWS):
-        found = next((e.name for e in scope.root_info(played.ctx, played.files.root(key)).top.walk() if e.guid == guid),
+        found = next((e.name for e in scopeinfo.root_info(played.ctx, played.files.root(key)).top.walk() if e.guid == guid),
                      None)  # fmt: skip
         if found:
             return found
@@ -129,12 +139,15 @@ def _name(played: Played, step) -> str:
 
 
 def _images(played: Played, prefix: str = "") -> list[str]:
-    return [i.image_id for i in played.frame.items if i.kind == "image" and (i.image_id or "").startswith(prefix)]
+    names = [i.picture.name for i in played.frame.items if i.kind == "image" and i.picture]
+    return [name for name in names if name.startswith(prefix)]
 
 
 def _glows(played: Played) -> int:
     """The button pictures drawn: a face each, and a glow while hovered (both the test picture)."""
-    return sum(1 for i in played.frame.items if i.kind == "image" and not i.image_id)
+    return sum(
+        1 for i in played.frame.items if i.kind == "image" and (i.picture is None or i.picture.origin is not None)
+    )
 
 
 def test_a_hover_sets_the_buttons_flags_and_only_its_files_are_placed_again(tree, monkeypatch):
@@ -218,7 +231,7 @@ def window(tree, tmp_path):
 
     qt = QApplication.instance() or QApplication([])
     w = CUiWindow(CSettings(workspace=str(tmp_path / "ws"), project=str(tmp_path / "proj")))
-    w.m_sync_layout = True
+    w.m_is_layout_synchronous = True
     w._opened("anno117", "", _CGame("anno117", tree, None))
     w.m_samples.set(CHECKED_KEY, False)
     w.game_data = gamedata.CGameData(gamedata.CAssets.from_xml({}), gamedata.CFieldTable(NAMES))  # the fields' names
@@ -242,7 +255,7 @@ def _point(window, *names: str):
 def _guid(window, name: str) -> str:
     for key in (SCENE, CHECK, BUTTON, BAR, ROWS):
         root = window.game.m_files.root(key)
-        found = next((e.guid for e in scope.root_info(window.m_ctx, root).top.walk() if e.name == name), None)
+        found = next((e.guid for e in scopeinfo.root_info(window.m_ctx, root).top.walk() if e.name == name), None)
         if found:
             return found
     raise KeyError(name)

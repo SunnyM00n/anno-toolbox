@@ -29,7 +29,7 @@ AMBIENT = """<AmbientMap><Settings><South><DiffuseColor><r>1</r><g>1</g><b>1</b>
 </North></Settings></AmbientMap>"""
 
 
-def test_the_ambient_sets_light_is_colour_times_power():
+def test_the_ambient_sets_light_is_color_times_power():
     sun = frame1404.read_sun(AMBIENT)
     assert sun.diffuse == pytest.approx((1.0, 0.5, 2.0)) and sun.ambient == pytest.approx((0.1, 0.2, 0.3))
     assert (sun.density, sun.turbidity, sun.g, sun.scatter_start) == (2e25, 2.0, -0.2, 0.3)
@@ -66,7 +66,7 @@ def test_granny_vertices_take_the_layout_of_their_material():
     verts = np.array([[0, 0, 0, 0, 1, 0, 0, 0], [1, 0, 0, 0, 1, 0, 1, 0], [0, 0, 1, 0, 1, 0, 0, 1]], "f4")
     plain = frame1404.granny_mesh(verts, [0, 1, 2])
     assert plain.m_stride == 32 and [e[0] for e in plain.m_elements] == [0, 1, 4]
-    tangent = frame1404.granny_mesh(verts, [0, 1, 2], tangents=True)
+    tangent = frame1404.granny_mesh(verts, [0, 1, 2], has_tangents=True)
     assert tangent.m_stride == 56 and [e[0] for e in tangent.m_elements] == [0, 1, 2, 3, 4]
     rows = np.frombuffer(tangent.m_data, "f4").reshape(3, 14)
     assert rows[0, 6:9] == pytest.approx([-1, 0, 0])  # the tangent (growing u along +x), stored negated
@@ -75,7 +75,7 @@ def test_granny_vertices_take_the_layout_of_their_material():
     assert ("NORMAL_ENABLED", "1") in frame1404.material_defines("d.dds", "n.dds")
 
 
-def test_an_intact_object_keeps_its_colour():
+def test_an_intact_object_keeps_its_color():
     values = frame1404.light_values(frame1404.SSun1404((0.0, 1.0, 0.0)))
     assert values["cObjectDamage"][1] == 1.0  # AddDirt multiplies the colour by y
     assert values["cLgtDirection"][:3] == pytest.approx([0, -1, 0])  # the direction the light travels
@@ -193,7 +193,7 @@ def test_the_installed_printing_house_draws_by_the_games_own_shaders():
     if not root or sys.platform != "win32":
         pytest.skip("needs an installed Anno 1404 (ANNO1404_DIR) on Windows")
     from annotoolbox.infra import fxc
-    from annotoolbox.models import shader2070
+    from annotoolbox.models.shaders import shader2070
     from annotoolbox.sources import gametree
 
     tree = gametree.open_game("anno1404", Path(root))
@@ -239,7 +239,7 @@ def test_a_granny_skin_moves_the_meshs_positions_and_turns_its_normals_and_tange
     turn[:3, :3] = [[0, -1, 0], [1, 0, 0], [0, 0, 1]]  # 90 degrees about z
     turn[:3, 3] = (5, 0, 0)
     for tangents, uvs in ((False, 1), (True, 1), (True, 2), (False, 2)):  # 2: 1701's two uv sets, read by elements
-        mesh = frame1404.granny_mesh(verts, [0, 1, 2], tangents=tangents, uvs=uvs)
+        mesh = frame1404.granny_mesh(verts, [0, 1, 2], has_tangents=tangents, uvs=uvs)
         rows = np.frombuffer(frame1404.posed_vertices(mesh, skin, turn[None]), "<f4").reshape(3, -1)
         assert rows[1, :3] == pytest.approx((5, 1, 0)) and rows[2, :3] == pytest.approx((4, 0, 0))
         assert rows[0, 3:6] == pytest.approx((0, 0, 1))  # a normal along the turn's axis stays

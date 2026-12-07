@@ -21,21 +21,21 @@ FREE = (0, 0, 0, 0)
 
 def strip(columns: int = 4, rows: int = 6, size: float = 0.1):
     """A vertical banner: ``columns`` x ``rows`` vertices in the x-y plane, the top row pinned, two triangles a cell."""
-    pos, colours, tris = [], [], []
+    pos, colors, tris = [], [], []
     for r in range(rows):
         for c in range(columns):
             pos.append((c * size, -r * size, 0.0))
-            colours.append(PIN if r == 0 else FREE)
+            colors.append(PIN if r == 0 else FREE)
     for r in range(rows - 1):
         for c in range(columns - 1):
             a = r * columns + c
             tris += [a, a + 1, a + columns, a + 1, a + columns + 1, a + columns]
-    return np.array(pos), np.array(tris), np.array(colours, np.uint8)
+    return np.array(pos), np.array(tris), np.array(colors, np.uint8)
 
 
-def test_pins_from_the_colour_bytes():
-    colours = np.array([PIN, FREE, (0, 255, 255, 255), (0x7F, 255, 255, 0)], np.uint8)
-    pinned, holds = clothsim.vertex_pins(colours, 4)
+def test_pins_from_the_color_bytes():
+    colors = np.array([PIN, FREE, (0, 255, 255, 255), (0x7F, 255, 255, 0)], np.uint8)
+    pinned, holds = clothsim.vertex_pins(colors, 4)
     assert pinned.tolist() == [True, False, True, False]
     assert holds.tolist() == [True, False, False, False]
     pinned, holds = clothsim.vertex_pins(None, 3)  # no colour stream: the game pins the whole cloth
@@ -43,9 +43,9 @@ def test_pins_from_the_colour_bytes():
 
 
 def test_welding_edges_and_tethers():
-    pos, tris, colours = strip(3, 3)
+    pos, tris, colors = strip(3, 3)
     doubled = np.concatenate([pos, pos[:1]])  # a copy of the first vertex, as a seam has
-    mesh = clothsim.prepare(doubled, np.concatenate([tris, [9, 1, 3]]), np.concatenate([colours, [FREE]]))
+    mesh = clothsim.prepare(doubled, np.concatenate([tris, [9, 1, 3]]), np.concatenate([colors, [FREE]]))
     assert len(mesh.rest) == 9 and mesh.index[9] == mesh.index[0]
     assert mesh.pinned.sum() == 3
     assert len(mesh.edges) == 16  # 12 sides and 4 diagonals of the four cells
@@ -108,9 +108,9 @@ def test_the_world_wind():
 
 
 def test_tearing_lets_the_white_pins_go():
-    pos, tris, colours = strip(2, 3)
-    colours[0] = (0, 255, 255, 255)  # pinned white: lets go when torn
-    sim = clothsim.CClothSim(clothsim.prepare(pos, tris, colours), clothsim.SClothParams(tearing=True))
+    pos, tris, colors = strip(2, 3)
+    colors[0] = (0, 255, 255, 255)  # pinned white: lets go when torn
+    sim = clothsim.CClothSim(clothsim.prepare(pos, tris, colors), clothsim.SClothParams(is_tearing=True))
     sim.step(1 / 30, clothsim.SForces(), is_torn=True)
     white = sim.m_mesh.index[0]
     assert sim.m_weights[white] == 0.0 and sim.m_weights[sim.m_mesh.index[1]] == 1.0
@@ -204,11 +204,11 @@ def test_the_games_cloth_meshes_hang(game):
         except Exception:
             continue
         for m in rdm.meshes:
-            colour = next((i for i, e in enumerate(m.elements) if e.usage == 5 and e.type == 5), None)
+            color = next((i for i, e in enumerate(m.elements) if e.usage == 5 and e.type == 5), None)
             pos = next((i for i, e in enumerate(m.elements) if e.usage == 0 and e.type == 7), None)
-            if colour is None or pos is None or not m.indices:
+            if color is None or pos is None or not m.indices:
                 continue
-            mesh = clothsim.prepare(np.array(m.element(pos))[:, :3], m.indices, np.array(m.element(colour), np.uint8))
+            mesh = clothsim.prepare(np.array(m.element(pos))[:, :3], m.indices, np.array(m.element(color), np.uint8))
             assert mesh.pinned.any(), path  # every cloth of the games pins some vertices by the rule
             sim = clothsim.CClothSim(mesh, clothsim.SClothParams(gravity=0.05))
             for _ in range(30):
@@ -232,10 +232,10 @@ def test_the_view_steps_a_cloth_once_a_frame():
 
     from annotoolbox.viewer.clothplay import CClothPlayer, SClothPart
 
-    pos, tris, colours = strip()
+    pos, tris, colors = strip()
     verts = np.concatenate([pos, np.zeros((len(pos), 3)), np.zeros((len(pos), 2))], axis=1).astype(np.float32)
-    colour = SimpleNamespace(usage=5, type=5)
-    stored = SimpleNamespace(indices=tris.tolist(), elements=[colour], element=lambda k: [tuple(c) for c in colours])
+    color = SimpleNamespace(usage=5, type=5)
+    stored = SimpleNamespace(indices=tris.tolist(), elements=[color], element=lambda k: [tuple(c) for c in colors])
     data = SimpleNamespace(vertices=verts, stored=stored, groups={0: tris})
     part = SimpleNamespace(node="Clothes/0", matrix=np.identity(4),
                            cloth=SClothPart(clothsim.SClothParams(gravity=0.5, wind_strength=0.0)))  # fmt: skip
@@ -259,10 +259,10 @@ def _player_item(columns: int = 4, rows: int = 6):
 
     from annotoolbox.viewer.clothplay import SClothPart
 
-    pos, tris, colours = strip(columns, rows)
+    pos, tris, colors = strip(columns, rows)
     verts = np.concatenate([pos, np.zeros((len(pos), 3)), np.zeros((len(pos), 2))], axis=1).astype(np.float32)
-    colour = SimpleNamespace(usage=5, type=5)
-    stored = SimpleNamespace(indices=tris.tolist(), elements=[colour], element=lambda k: [tuple(c) for c in colours])
+    color = SimpleNamespace(usage=5, type=5)
+    stored = SimpleNamespace(indices=tris.tolist(), elements=[color], element=lambda k: [tuple(c) for c in colors])
     data = SimpleNamespace(vertices=verts, stored=stored, groups={0: tris})
     part = SimpleNamespace(node="Clothes/0", matrix=np.identity(4),
                            cloth=SClothPart(clothsim.SClothParams(gravity=0.5, wind_strength=0.0)))  # fmt: skip
@@ -349,7 +349,7 @@ def test_2070s_cloth_mesh_moves_with_its_tangent_frame():
     pytest.importorskip("PySide6")
     from annotoolbox.render import cloth2070, clothmesh
 
-    pos, tris, _colours = strip(3, 3)
+    pos, tris, _colors = strip(3, 3)
     verts = np.concatenate([pos, np.tile([0.0, 0.0, 1.0], (9, 1)), pos[:, :2]], axis=1).astype(np.float32)
     mesh = cloth2070.cloth_mesh(verts, tris)
     normal = cloth2070.unpacked(np.frombuffer(mesh.m_data, np.uint8).reshape(9, cloth2070.STRIDE)[:, 12:16])
@@ -402,15 +402,15 @@ def test_prepare_builds_the_edges_once_and_the_unit_bytes_round_trip(monkeypatch
 def test_the_cloth_constant_packs_what_the_shader_unpacks():
     from annotoolbox.render import clothmesh
 
-    def colour(bits: int) -> tuple[float, ...]:  # cloth.fx: 4 bits a channel, then FastGammaToLinear (squared)
+    def color(bits: int) -> tuple[float, ...]:  # cloth.fx: 4 bits a channel, then FastGammaToLinear (squared)
         return tuple((((bits >> s) & 0xF) / 15.0) ** 2 for s in (8, 4, 0))
 
     x, y, z, w = clothmesh.cloth_constant(dye=(0.13, 0.32, 0.72))
     assert (y, w) == (0, 0)  # no atlas index, no damage, vertex data at 0
-    assert colour((x >> 1) & 0xFFF) == (1.0, 1.0, 1.0) and (x >> 13) & 0x7 == 7  # opaque white object colour
-    assert colour((z >> 2) & 0xFFF) == (1.0, 1.0, 1.0)  # a zero second colour would paint the cloth black
+    assert color((x >> 1) & 0xFFF) == (1.0, 1.0, 1.0) and (x >> 13) & 0x7 == 7  # opaque white object colour
+    assert color((z >> 2) & 0xFFF) == (1.0, 1.0, 1.0)  # a zero second colour would paint the cloth black
     assert z & 3 == 0 and (z >> 14) & 0xFF == 0  # not inverted, not metallic, no logo
-    assert colour((x >> 16) & 0xFFF) == pytest.approx((0.13, 0.32, 0.72), abs=0.04)
+    assert color((x >> 16) & 0xFFF) == pytest.approx((0.13, 0.32, 0.72), abs=0.04)
 
 
 def test_the_views_budget_is_below_the_games_and_holds_a_busy_frame_down():

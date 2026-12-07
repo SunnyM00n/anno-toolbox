@@ -18,7 +18,7 @@ from annotoolbox.render import gameinland
 from annotoolbox.render import inland1800 as il
 
 
-def test_1800s_river_takes_its_files_colour_the_engines_turbidity_its_flags_and_the_flow_maps_place():
+def test_1800s_river_takes_its_files_color_the_engines_turbidity_its_flags_and_the_flow_maps_place():
     body = gameinland.SBody("River", [[0, 1, 0], [0, 1, 8]], look={"WaterColor": (3, 28, 50)}, flags=2)
     v = il.look_values("anno1800", body, 512.0)
     assert v["cInlandWaterColor"] == [3 / 255, 28 / 255, 50 / 255] and v["cInlandWaterFlags"] == 2
@@ -28,16 +28,16 @@ def test_1800s_river_takes_its_files_colour_the_engines_turbidity_its_flags_and_
         v["cClusterFlowTextureSize"] == [side, side, 1 / side, 1 / side] and v["cClusterFlowRecSizeWS"] == [1 / 512] * 2
     )
     plain = il.look_values("anno1800", gameinland.SBody("River", []), 512.0)
-    assert plain["cInlandWaterColor"] == [c / 255 for c in il.GAMES["anno1800"].colour]  # 0xff0a5596, the default
+    assert plain["cInlandWaterColor"] == [c / 255 for c in il.GAMES["anno1800"].color]  # 0xff0a5596, the default
 
 
-def test_2205s_river_modulates_the_seas_colour_and_has_no_flow_map():
+def test_2205s_river_modulates_the_seas_color_and_has_no_flow_map():
     v = il.look_values("anno2205", gameinland.SBody("Lake", []), 512.0)
     assert v == {"cInlandWaterColor": [1.0, 1.0, 1.0], "cInlandWaterSwampIndex": 0.0}
-    assert not il.GAMES["anno2205"].flow and il.GAMES["anno1800"].river == "RiverDefault#1"
+    assert not il.GAMES["anno2205"].is_flow and il.GAMES["anno1800"].river == "RiverDefault#1"
 
 
-def test_the_files_packed_colour_is_read_as_its_red_green_and_blue_bytes():
+def test_the_files_packed_color_is_read_as_its_red_green_and_blue_bytes():
     """1800 stores a river's ``WaterColor`` as a D3D colour word (bytes b, g, r, a): not a float."""
     curve = STag("BezierCurve", [STag("", [SAttrib("p", bytes(12)), SAttrib("u0", struct.pack("<3f", 1, 2, 3))])])
     river = STag(
@@ -62,7 +62,7 @@ def test_the_installed_games_inland_water_passes_compile(game):
     stages = il.compile_stages(CTerrainSource(files, CFxc.find(Path(folder)), game), game)
     vs, ps = stages["river"][0][:2]
     assert {b.name for b in ps.reflection.bindings} >= {"cbInlandWater", "cWaterInfoMap"}
-    assert stages["lake"][1] is not None and ("raster" in stages) == il.GAMES[game].flow
+    assert stages["lake"][1] is not None and ("raster" in stages) == il.GAMES[game].is_flow
     if game == "anno1800":
         assert {"expand", "dilate"} <= set(stages) and "cWaterDuckweedMap" in stages["maps"]
 

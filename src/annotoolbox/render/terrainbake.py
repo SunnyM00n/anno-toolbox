@@ -23,7 +23,7 @@ from PySide6.QtGui import (
     QRhiTextureUploadEntry,
 )
 
-from . import gamedraw, gamemaps, gametextures, terraindraw
+from . import gameadapt, gamedraw, gamemaps, gametextures, terraindraw
 from . import gameshader as gs
 from .gamecompute import CComputeChain, CComputeStage, carry, groups
 from .gameinstances import CCommon
@@ -70,7 +70,7 @@ class SSplat:
     sharpness: float = 1.0
     floor: float = 0.0
     ceil: float = 0.0
-    add: bool = False
+    should_add: bool = False
     maps: tuple = (None, None, None)
 
 
@@ -146,7 +146,7 @@ def splat_values(splats: list[SSplat]) -> dict:
     out = {"cTrnBakeNumSplats": len(splats)}
     for k, splat in enumerate(splats):
         row = {"MatID": splat.mat_id, "Repetition": splat.repetition, "AlphaSharpness": splat.sharpness,
-               "DisplacementFloor": splat.floor, "DisplacementCeil": splat.ceil, "Flags": DISPLACEMENT_ADD if splat.add else 0}  # fmt: skip
+               "DisplacementFloor": splat.floor, "DisplacementCeil": splat.ceil, "Flags": DISPLACEMENT_ADD if splat.should_add else 0}  # fmt: skip
         out.update({f"cSplatsBuffer[{k}].{name}": value for name, value in row.items()})
     return out
 
@@ -180,11 +180,11 @@ def bake_mesh(heights: np.ndarray, step_tiles: float, node: SNode, width_samples
     return gamedraw.CMesh(data, terraindraw.STRIDE, terraindraw.ELEMENTS, indices, cols * rows)
 
 
-def _texture(rhi, texture_format, size_px: tuple[int, int], layers: int = 0, use_storage: bool = False):
-    """A texture (an array of ``layers`` when given); ``use_storage``: written by a compute pass and copied from."""
+def _texture(rhi, texture_format, size_px: tuple[int, int], layers: int = 0, should_use_storage: bool = False):
+    """A texture (an array of ``layers`` when given); ``should_use_storage``: written by a compute pass and copied from."""
     flags = (
         QRhiTexture.Flag.UsedWithLoadStore | QRhiTexture.Flag.UsedAsTransferSource
-        if use_storage
+        if should_use_storage
         else QRhiTexture.Flag(0)
     )
     texture = (
@@ -226,7 +226,7 @@ def splat_table(splats: list[SSplat]) -> tuple[gametextures.CTextureTable, np.nd
     maps = {f"{splat.mat_id * 3 + k}": splat.maps[k] if splat.maps[k] is not None else CMissingMap(k)
             for splat in splats for k in range(3)}  # fmt: skip
     table = gametextures.CTextureTable(maps)
-    words = np.zeros(gs.SLOTS, np.uint32)
+    words = np.zeros(gameadapt.SLOTS, np.uint32)
     for name, slot in table.m_slots.items():
         words[int(name)] = table.m_words[slot]
     return table, words
@@ -243,10 +243,12 @@ class _CSlot:
             for texture_format in (TextureFormat.RGBA16F, TextureFormat.RGBA16F, TextureFormat.RGBA8)
         ]
         self.m_fbo = ctx.framebuffer(self.m_targets)
-        self.m_normal = _texture(rhi, TextureFormat.RGBA8, (size_texels, size_texels), use_storage=True)
-        self.m_flipped = _texture(rhi, TextureFormat.RGBA8, (size_texels, size_texels), use_storage=True)
-        self.m_granularity = _texture(rhi, TextureFormat.R8, (GRANULARITY, GRANULARITY), use_storage=True)
-        self.m_blocks = _texture(rhi, TextureFormat.RG32UI, (size_texels // 4, size_texels // 4), use_storage=True)
+        self.m_normal = _texture(rhi, TextureFormat.RGBA8, (size_texels, size_texels), should_use_storage=True)
+        self.m_flipped = _texture(rhi, TextureFormat.RGBA8, (size_texels, size_texels), should_use_storage=True)
+        self.m_granularity = _texture(rhi, TextureFormat.R8, (GRANULARITY, GRANULARITY), should_use_storage=True)
+        self.m_blocks = _texture(
+            rhi, TextureFormat.RG32UI, (size_texels // 4, size_texels // 4), should_use_storage=True
+        )
         names = ("normal", "granularity", "height", "flip")
         share = first.m_stages if first is not None else dict.fromkeys(names)
         self.m_stages = {name: CComputeStage(rhi, stages[name], share[name]) for name in names if name in stages}
@@ -304,7 +306,7 @@ class CBake(CGroundPaint, CComputeChain):
                        "cBakedGranularityTexArray": _texture(rhi, TextureFormat.R8, (GRANULARITY, GRANULARITY), slices)}  # fmt: skip
         self.m_textures: dict = {}  # the material maps, made with the first run
         self.m_bindless: list = []  # the splat maps in the bindless stand-in's arrays, and its slot table
-        self.m_words = np.zeros(gs.SLOTS, np.uint32)
+        self.m_words = np.zeros(gameadapt.SLOTS, np.uint32)
         self.m_keep: list = []
         self._m_painted: list = []  # material-map words to write: (x0, z0, ids or None, alphas or None)
         self._m_done: list = []  # the last frame's bake models: released once that frame is through
@@ -368,7 +370,7 @@ class CBake(CGroundPaint, CComputeChain):
 
             draw_models(ctx, slot.m_fbo, [model], lambda baked, render_pass, signature, batch: baked.prepare(render_pass, signature, batch, self.m_camera),
                         lambda baked, command_buffer: baked.draw(command_buffer, (self.m_size_texels, self.m_size_texels)), before=before, targets=3, depth=0.0,
-                        defer=False)  # fmt: skip
+                        should_defer=False)  # fmt: skip
             ctx.native_pass(
                 lambda command_buffer, batch, s=slot, baked=model, k=layer: self._derive(
                     command_buffer, batch, s, baked, k

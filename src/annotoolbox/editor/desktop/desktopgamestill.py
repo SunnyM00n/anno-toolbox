@@ -16,12 +16,12 @@ from ...render.gamestill import light_key
 
 
 def reuse_of(island, view_frame, size_px: tuple[int, int], options, models: list, decals: list, objects,
-             can_keep: bool, shadows: bool) -> bool | None:  # fmt: skip
+             can_keep: bool, has_shadows: bool) -> bool | None:  # fmt: skip
     """None: draw as always (the switch is off, the frame cannot be kept, the scene still settles); False: draw in
     full and keep the opaque frame; True: the kept frame stands in for the opaque passes."""
     still = island.m_frame.m_still
     pages = island.m_pages
-    settling = island._m_unbaked or (pages is not None and pages.busy()) or (shadows and island._m_late)
+    settling = island._m_unbaked or (pages is not None and pages.busy()) or (has_shadows and island._m_late)
     # a kept frame dispatches no shading, and the sky's chain steps with the shading (``skynative.CNativeSky._sky``)
     shading = getattr(island, "m_native_shading", None)
     settling = settling or (shading is not None and shading.m_sky.is_running)
@@ -38,7 +38,7 @@ def reuse_of(island, view_frame, size_px: tuple[int, int], options, models: list
         tuple(id(decal) for decal in decals),
         id(objects),
         island.m_edits,
-        shadows,
+        has_shadows,
     )
     return still.decide(key, time.monotonic())
 

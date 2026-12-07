@@ -1,10 +1,10 @@
-"""The layout checks on a placed frame (uiengine/framecheck): a text wider than its box, a picture past a screen-sized
-frame, two placed files over each other, each finding with the rectangles it judged; synthetic frames only."""
+"""The Phoenix files' layout checks (uiengine/framecheck): the context's measure on a frame and two placed files over
+each other, each finding with the rectangles it judged; synthetic frames only (the rules are uicore/framerules')."""
 
+from annotoolbox.uicore.drawlist import SDrawItem, SFrame, SPictureRef
+from annotoolbox.uicore.matrices import translate
+from annotoolbox.uicore.textstyle import STextStyle
 from annotoolbox.uiengine import framecheck
-from annotoolbox.uiengine.labels import STextStyle
-from annotoolbox.uiengine.layouttypes import SDrawItem, SFrame
-from annotoolbox.uiengine.matrices import translate
 from annotoolbox.uiengine.playstate import SSpan
 
 
@@ -22,37 +22,14 @@ class FakeNoFiles:
         return None
 
 
-def test_text_wider_than_its_box_is_found_and_a_wrapping_or_cutting_label_is_not():
-    assert framecheck.text_overflow(110, 100, is_wrapping=False, cut="")
-    assert not framecheck.text_overflow(100.5, 100, is_wrapping=False, cut="")
-    assert not framecheck.text_overflow(300, 100, is_wrapping=True, cut="")
-    assert not framecheck.text_overflow(300, 100, is_wrapping=False, cut="ellipsis")
-    assert not framecheck.text_overflow(300, 0, is_wrapping=False, cut="")
-
-
-def test_a_picture_past_a_screen_sized_frame_is_found_and_a_widgets_glow_is_not():
-    screen = (1920.0, 1080.0)
-    assert framecheck.outside((0, 0, 1990, 100), screen)
-    assert framecheck.outside((-30, 0, 100, 100), screen)
-    assert not framecheck.outside((-4, -4, 100, 100), screen)
-    assert not framecheck.outside((-30, -30, 100, 100), (60.0, 76.0))
-
-
-def test_a_frame_gives_its_findings_with_what_they_judged():
-    style = STextStyle(plane=(50.0, 20.0))
-    wide = SDrawItem("text", translate(10, 10), (50.0, 20.0), text="Harbour", style=style)
-    made_up = SDrawItem("text", translate(10, 40), (50.0, 20.0), text=framecheck.PLACEHOLDER, style=style)
-    past = SDrawItem("image", translate(1900, 0), (100.0, 50.0), image="pic")
-    frame = SFrame((1920.0, 1080.0), [wide, made_up, past], notes=["a note"])
-    found = framecheck.frame_findings(FakeMeasure(), frame)
-    assert [finding.check for finding in found] == ["note", "text", "outside"]
-    assert found[1].where == ((10.0, 10.0, 60.0, 30.0),) and found[1].signature == ("text", "Harbour", 50)
-    assert [finding.check for finding in framecheck.frame_findings(FakeMeasure(), frame, is_placed=True)] == [
-        "note", "text"]  # fmt: skip
+def test_the_contexts_measure_of_a_text_judges_the_frames_labels():
+    wide = SDrawItem("text", translate(10, 10), (50.0, 20.0), text="Harbour", style=STextStyle(plane=(50.0, 20.0)))
+    (found,) = framecheck.frame_findings(FakeMeasure(), SFrame((1920.0, 1080.0), [wide]))
+    assert found.check == "text" and found.signature == ("text", "Harbour", 50)
 
 
 def test_two_placed_files_over_each_other_are_one_overlap():
-    tiles = [SDrawItem("image", translate(x, 0), (300.0, 100.0), image="tile") for x in (0, 200)]
+    tiles = [SDrawItem("image", translate(x, 0), (300.0, 100.0), picture=SPictureRef("tile", "tile")) for x in (0, 200)]
     spans = [SSpan(((name, None),), name, translate(0, 0), {}, None, (i, i + 1), (0, 0), ())
              for i, name in enumerate(("left", "right"))]  # fmt: skip
     frame = SFrame((1920.0, 1080.0), tiles, spans=spans)

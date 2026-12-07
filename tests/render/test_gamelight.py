@@ -24,7 +24,7 @@ def test_the_shadings_fill_key_stands_for_a_still_frame_and_follows_each_input_i
     shading = gamelight.CDeferredShading.__new__(gamelight.CDeferredShading)
     shading.m_cube_log2 = 5.0
     sky = gamelight.SSky((0.0, 1.0, 0.0), (1.0, 1.0, 1.0), ((0.0, 0.0, 0.0),) * 9)
-    cascades = gameshadow.SCascades((), np.zeros(3), 100.0, gpu=True, used=3)
+    cascades = gameshadow.SCascades((), np.zeros(3), 100.0, is_gpu=True, used=3)
     clouds = SimpleNamespace(moment=lambda: ("ambient", 0.0, gameclouds.CALM))
     lights = SimpleNamespace(spots=np.zeros(8, np.float32), areas=np.zeros(8, np.float32))
 
@@ -35,7 +35,7 @@ def test_the_shadings_fill_key_stands_for_a_still_frame_and_follows_each_input_i
     assert key() == still  # every input made anew, equal by content
     assert key(_camera(1.0)) != still
     assert key(sky=gamelight.SSky((1.0, 1.0, 0.0), sky.sun_diffuse, sky.sh)) != still
-    assert key(cascades=gameshadow.SCascades((), np.zeros(3), 100.0, gpu=True, used=2)) != still
+    assert key(cascades=gameshadow.SCascades((), np.zeros(3), 100.0, is_gpu=True, used=2)) != still
     assert key(cascades=None) != still
     spot = SimpleNamespace(spots=np.ones(8, np.float32), areas=lights.areas)
     assert key(clusters=spot) != still and key(clusters=None) != still

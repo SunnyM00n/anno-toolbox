@@ -197,7 +197,7 @@ class SExtraStream:
 
 @dataclass
 class SRdmFile:
-    big_endian: bool
+    is_big_endian: bool
     source: str  # export info: the two strings
     exporter: str
     meshes: list[SMesh] = field(default_factory=list)

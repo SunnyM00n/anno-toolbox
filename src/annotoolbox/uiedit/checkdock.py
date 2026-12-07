@@ -28,9 +28,9 @@ from PySide6.QtWidgets import (
 from ..infra.i18n import N_, tr, trn
 from ..suite import features
 from ..suite.background import CBackground
+from ..uicore.framerules import SFrameFinding
 from ..uiengine import framecheck
-from ..uiengine.framecheck import SFrameFinding
-from . import previewdraw
+from . import phoenixdraw, previewdraw, uihost
 
 TITLE = N_("ui.layout_checks")
 PICTURE_WIDTH_PX = 960  # the dock's picture of the frame, made this wide at most
@@ -43,6 +43,8 @@ def run_checks(ctx, files, key: str, root: dict, frame, settings) -> list[SFrame
     one of those that fails is a "failed" row, and the others stand."""
     found = framecheck.frame_findings(ctx, frame) + framecheck.overlap_findings(files, key, frame)
     for spec in features.extensions(features.UI_CHECKS).values():
+        if uihost.PHOENIX not in spec.kinds:
+            continue
         try:
             found += spec.run(settings, key, root, frame)
         except Exception as error:  # pattern: ok (a registered check's failure, shown as its row)
@@ -60,7 +62,7 @@ class CLayoutChecks(QWidget):
         self.m_findings: list[SFrameFinding] = []
         self.m_picture: QPixmap | None = None
         self.m_frame_size = (1.0, 1.0)
-        self._m_running, self._m_again = False, False
+        self._m_is_running, self._m_should_run_again = False, False
         self._m_background = CBackground(self)
         run = QPushButton(tr("ui.layout_checks_run"))
         run.clicked.connect(self.run)
@@ -103,34 +105,36 @@ class CLayoutChecks(QWidget):
         if window.doc is None or window.m_frame is None or window.m_ctx is None:
             self.m_state.setText(tr("ui.layout_checks_nothing_open"))
             return
-        if self._m_running:
-            self._m_again = True
+        if self._m_is_running:
+            self._m_should_run_again = True
             return
-        self._m_running, self._m_again = True, False
+        self._m_is_running, self._m_should_run_again = True, False
         self.m_state.setText(tr("ui.layout_checks_running"))
         ctx, files, frame = window.m_ctx, window.game.m_files, window.m_frame
         key, root, settings = window.doc.m_key, window.doc.m_root, window.settings
         size_px = previewdraw.picture_size(frame.size, min(1.0, PICTURE_WIDTH_PX / max(frame.size[0], 1.0)))
-        request = previewdraw.SDrawRequest(frame, window.m_pictures, size_px, world=window.preview.m_world)
+        request = previewdraw.SDrawRequest(
+            frame, window.m_pictures, size_px, phoenixdraw.DRAWING, world=window.preview.m_world
+        )
         backend = window.preview.m_backend
 
         def work():
             found = run_checks(ctx, files, key, root, frame, settings)
             return found, previewdraw.draw(request, backend)[0], frame.size
 
-        window._when_idle(lambda: self._m_background.run(work, self._done, window.m_sync_layout))
+        window._when_idle(lambda: self._m_background.run(work, self._done, window.m_is_layout_synchronous))
 
     def _done(self, result) -> None:
         if not shiboken6.isValid(self):
             return
-        self._m_running = False
+        self._m_is_running = False
         if isinstance(result, Exception):
             self.m_state.setText(tr("ui.layout_checks_failed", error=result))
         else:
             self.m_findings, image, self.m_frame_size = result
             self.m_picture = QPixmap.fromImage(image)
             self._fill()
-        if self._m_again:
+        if self._m_should_run_again:
             self.run()
 
     def _fill(self) -> None:
@@ -162,8 +166,8 @@ class CLayoutChecks(QWidget):
         scale_x = pixmap.width() / max(self.m_frame_size[0], 1.0)
         scale_y = pixmap.height() / max(self.m_frame_size[1], 1.0)
         for found in self.m_findings:
-            colour = PICKED if found is picked else FOUND
-            painter.setPen(QPen(QColor(*colour), 3 if found is picked else 1))
+            color = PICKED if found is picked else FOUND
+            painter.setPen(QPen(QColor(*color), 3 if found is picked else 1))
             for x0, y0, x1, y1 in found.where:
                 painter.drawRect(QRectF(x0 * scale_x, y0 * scale_y, (x1 - x0) * scale_x, (y1 - y0) * scale_y))
         painter.end()

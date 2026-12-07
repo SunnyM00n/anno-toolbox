@@ -36,11 +36,11 @@ def terrain_vertices(heights: np.ndarray, step_tiles: float, rows: slice | None 
     )
 
 
-def outline(polygons, to_view, height_at, colour, lift_m: float = 0.15) -> list:
+def outline(polygons, to_view, height_at, color, lift_m: float = 0.15) -> list:
     """Footprint polygons (world x, z rows) as an overlay of lines on the ground: ``(mode, rows)`` of (view x, y, z,
     r, g, b, a), ``lift`` over the ground; [] for none."""
     rows = [
-        (*to_view([x, height_at(x, z) + lift_m, z]), *colour)
+        (*to_view([x, height_at(x, z) + lift_m, z]), *color)
         for polygon in polygons
         for start, end in zip(polygon, np.roll(polygon, -1, axis=0), strict=True)
         for x, z in (start, end)

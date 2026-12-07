@@ -22,7 +22,7 @@ from PySide6.QtWidgets import (
 )
 
 from ...infra.i18n import tr
-from ...islands import regions
+from ...islands.ports import regions
 from ...othergames import installs
 from ...suite import features, theme
 from ...suite.widgets import access_keys, access_letters
@@ -49,7 +49,7 @@ def offers_ports(key: str, rows: list) -> bool:
     list (``rows``: paths or (text, path, tooltip)) that an extension takes (``islandconvert.targets``)."""
     from ..islandconvert import targets
 
-    return key in regions.GENERATION or any(
+    return key in regions.generation() or any(
         targets(key, entry if isinstance(entry, str) else entry[1]) for entry in rows
     )
 
@@ -137,9 +137,9 @@ class CIslandList(QWidget):
             item.setFlags(Qt.ItemFlag.NoItemFlags)
         self.m_list.addItem(item)
 
-    def _add_header(self, group: str, count: int, closed: bool) -> None:
+    def _add_header(self, group: str, count: int, is_closed: bool) -> None:
         shown = tr(OTHER_TITLE) if group == OTHER else group  # the one group name that is ours, not a game's
-        item = QListWidgetItem(f"{'▸' if closed else '▾'}  {shown}  ({count})")
+        item = QListWidgetItem(f"{'▸' if is_closed else '▾'}  {shown}  ({count})")
         item.setData(GROUP_ROLE, group)
         colors = theme.colors()  # not the palette: the style sheet paints the list's own
         item.setBackground(QColor(colors["raised"]))

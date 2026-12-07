@@ -9,7 +9,7 @@ state, so this is a part of the class, not a stand-alone module (island-editor-v
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
@@ -22,6 +22,11 @@ from ..editsession import game_of
 from . import desktopstreets
 
 if TYPE_CHECKING:
+    from ...render.loader import CLoader
+    from ...render.modellibrary import CModelLibrary
+    from ..editsession import CEditSession
+    from .desktopbatches import CBatch
+    from .desktopdecals import CDecalLayer
     from .desktoprender import SViewOptions
 
 GRASS_FAR = 220.0  # world units from the pivot: grass is specks beyond
@@ -57,6 +62,25 @@ def heights_with_edits(game: np.ndarray, session) -> np.ndarray:
 class CFramePasses:
     """The layer passes of ``Renderer.render``."""
 
+    # the renderer's state the passes use (``desktoprender.CRenderer`` sets it)
+    m_session: CEditSession
+    m_ctx: Any  # the view's graphics context (QRhi's or moderngl's)
+    m_editor: Any  # the island editor the models and textures come from (None: none)
+    m_loader: CLoader
+    m_library: CModelLibrary | None
+    m_decals: CDecalLayer
+    m_ghost: CBatch | None
+    m_game: Any  # desktopgame.CGameIsland, made when the look first asks for it
+    m_prog: dict
+    m_fullscreen: dict
+    m_textures: dict
+    m_meshes: dict
+    m_game_decals: bool
+    m_game_sea: bool
+    m_game_inland: bool
+    _m_game_heights: tuple[bytes, np.ndarray] | None
+    _m_dummy_3d: Any
+
     def _game_heights_of(self, got: bytes) -> np.ndarray:
         """The game's heights (``got``: its file's bytes) with the session's edits: worked out again only when the
         file or an edit of the heights is new (``_sync_scene`` forgets them; a continental island's are millions of
@@ -82,7 +106,7 @@ class CFramePasses:
                 game_heights = self._game_heights_of(got)
             elif isinstance(got, Exception):
                 self._message(tr("islands.no_game_terrain", reason=got))
-        if change.heights is not None or (game_heights is not None) != self._m_shown_game_terrain:
+        if change.heights is not None or (game_heights is not None) != self._m_is_shown_game_terrain:
             self._m_ground_version += 1  # the decals follow the ground
         self._update_terrain(change.heights, game_heights)
         self._sync_batches(change)
@@ -227,16 +251,18 @@ class CFramePasses:
         self.m_fullscreen["sky"].render(vertices=3)
         self.m_ctx.enable(self.m_ctx.DEPTH_TEST)
 
-    def _finish(self, targets: dict, fbo, size_px: tuple[int, int], lt: dict, game: bool = False) -> None:
-        """The resolved frame through the look's finish (ACES, the game's grade, 2070's mood; ``game``: the game's
+    def _finish(self, targets: dict, fbo, size_px: tuple[int, int], lt: dict, is_game_look: bool = False) -> None:
+        """The resolved frame through the look's finish (ACES, the game's grade, 2070's mood; ``is_game_look``: the game's
         post chain where it is in, island-117-view.md phase 8) into ``fbo``; the final pass takes the chain's picture
         by the look's ``FINISH_MODE`` (3: linear light, encoded here; 4: encoded already)."""
         ctx = self.m_ctx
         ctx.copy_framebuffer(targets["resolve"], targets["msaa"])
         source, finish = targets["resolved"], lt["finish"]
-        if game and self.m_game.post(source, targets["size"], self._lut() if finish == 1 else None, fbo, size_px):
+        if is_game_look and self.m_game.post(
+            source, targets["size"], self._lut() if finish == 1 else None, fbo, size_px
+        ):
             return  # the chain and the composite by the game's shipped shaders, into ``fbo`` (native-backend.md 14)
-        if game:
+        if is_game_look:
             graded = self.m_game.finish(source, targets["size"], self._lut() if lt["finish"] == 1 else None)
             source, finish = (graded, self.m_game.FINISH_MODE) if graded is not None else (source, finish)
         fbo.use()

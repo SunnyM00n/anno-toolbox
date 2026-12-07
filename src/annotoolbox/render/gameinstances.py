@@ -4,7 +4,7 @@ shadow words in one buffer each for all draws, the instance records and bone mat
 (docs/rendering/island-117-view.md "Phase 5", "Speed" part 5; performance.md section 4, item 1).
 
 ``CFrameInstances(rhi)`` gathers a frame's instances (``place``, ``place_casters``) and uploads them once; a
-``CPartPass`` is one part through one program (shaders of ``gameshader.adapt(is_frame=True)``), an ``CInstanceRun`` one
+``CPartPass`` is one part through one program (shaders of ``gameadapt.adapt(is_frame=True)``), an ``CInstanceRun`` one
 of its draws. ``CCommon`` holds the terrain nodes' buffers without node values.
 """
 
@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import functools
 from collections.abc import Callable
-from typing import NamedTuple
+from typing import Any, NamedTuple
 
 import numpy as np
 from PySide6.QtGui import QRhiBuffer
@@ -200,12 +200,12 @@ class CCommon:
     def __init__(self, rhi, alike=()) -> None:
         self.m_rhi = rhi
         self.m_alike = frozenset(alike)  # value names every user writes alike (the island's place)
-        self.m_buffers: dict[str, object] = {}
+        self.m_buffers: dict[str, QRhiBuffer] = {}
         self.m_sizes: dict[str, int] = {}
         self.m_sent: dict[str, bytes] = {}
         self.m_stamps: dict[str, tuple] = {}  # what a buffer was last filled for (``stamp_of``): the next node skips it
         self._m_retired: list = []  # buffers a name held at another size: still bound until the release
-        self._m_made: dict[str, object] = {}  # what every node binds alike (``once``: a white map, an empty buffer)
+        self._m_made: dict[str, Any] = {}  # what every node binds alike (``once``: a white map, an empty buffer)
 
     def once(self, name: str, make):
         """The resource ``name`` every node binds alike, made by ``make()`` the first time (each one a driver
@@ -355,7 +355,7 @@ class CFrameInstances:
         key = (id(places), id(local), id(culled))
         got = self._m_cull_keys.get(key)
         if got is None:
-            slabs: dict[int, tuple] = {}
+            slabs: dict[int, tuple[tuple, np.ndarray]] = {}
             placed = []
             for _mesh, joints, corners, index_count in culled:
                 if joints not in slabs:
@@ -594,6 +594,8 @@ class CPartPass(gamedraw.CGameModel):
         """A mesh's vertex buffers (the owner's, and the inputs it lacks), index buffer and pipeline, made once."""
         got = self.m_inputs.get(id(mesh))  # pattern: ok (the entry holds the mesh: its id stays its own)
         if got is None:
+            if self.m_meshes is None:
+                raise RuntimeError("the part hands no meshes to draw")
             vertices, indices = self.m_meshes(mesh, batch)
             fill, attributes = gamedraw.vertex_input(mesh, self.m_program.m_vertex_stage.inputs)
             fill_buffer = self._buffer(batch, QRhiBuffer.UsageFlag.VertexBuffer, fill)
@@ -633,7 +635,7 @@ class SDrawnSet(NamedTuple):
 
     def box(self) -> tuple[np.ndarray, np.ndarray]:
         """The box of their places: the transparent pass sorts by it."""
-        if self.frame is None or not self.count:
+        if self.frame is None or self.places is None or not self.count:
             return np.zeros(3), np.zeros(3)
         places = self.frame.positions(self.places, self.local).astype(float)
         return places.min(axis=0), places.max(axis=0)
@@ -672,6 +674,8 @@ class CInstanceRun:
             raise RuntimeError(self.m_setup.m_error or "no pipeline")
 
     def draw(self, command_buffer, size_px: tuple[int, int], instances: int | None = None) -> None:
+        if self._m_inputs is None:
+            raise RuntimeError("a run drawn before its prepare")
         vertex_buffers, index_buffer, pipeline, _key, mesh = self._m_inputs
         count = self.m_instances if instances is None else instances
         dynamic_offset = (self.m_setup.m_slot_binding, self.m_slot) if self.m_setup.m_slot_binding is not None else None

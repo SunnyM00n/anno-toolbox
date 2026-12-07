@@ -158,7 +158,7 @@ class SFunction:
     name: str
     params: list[str]
     body: list
-    interruptable: bool = False
+    is_interruptable: bool = False
 
 
 @dataclass
@@ -170,7 +170,7 @@ class SModule:
     functions: dict[str, SFunction]
     body: list  # the module's own statements: what runs when the script starts
     kind: str = "module"  # or "framemodule" (1404, 1701)
-    interruptable: bool = False  # ``interruptable module`` (1404)
+    is_interruptable: bool = False  # ``interruptable module`` (1404)
     patches: list = field(default_factory=list)  # ``patchSwap(8, 9) { ... }`` after the module: (call, statements)
 
 
@@ -618,7 +618,7 @@ class SEvent:
     call: SCall
     function: str
     when: tuple[str, ...] = ()
-    in_loop: bool = False  # inside a ``while`` / ``for`` / ``foreach``
+    is_in_loop: bool = False  # inside a ``while`` / ``for`` / ``foreach``
 
     @property
     def name(self) -> str:

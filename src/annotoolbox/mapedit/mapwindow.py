@@ -340,7 +340,7 @@ class CMapWindow(QMainWindow):
         self._edited()
 
     def _add_slot(self) -> None:
-        if self.m_doc is None or not (self.m_doc.is_template or self.m_doc.m_record.random):
+        if self.m_doc is None or not (self.m_doc.is_template or self.m_doc.m_record.is_random):
             self.statusBar().showMessage(tr("maps.random_slots_belong_map_templates"))
             return
         dialog = CSlotDialog(self.m_doc.size_names(), self)
@@ -523,7 +523,7 @@ class CMapWindow(QMainWindow):
         if dialog.exec():
             self._run_grow(*dialog.values())
 
-    def _run_grow(self, sides: tuple[int, int, int, int], widen: bool, is_waiting: bool = False) -> None:
+    def _run_grow(self, sides: tuple[int, int, int, int], should_widen: bool, is_waiting: bool = False) -> None:
         try:
             grow.check_sides(sides)
         except ValueError as exc:
@@ -538,7 +538,7 @@ class CMapWindow(QMainWindow):
                 asset = doc.m_maps.asset_of(doc.m_path)
                 names = [doc.m_path.rsplit("/", 1)[-1].rsplit(".", 1)[0], str(asset.guid) if asset else ""]
                 scripts = grow.scripts_naming(tree, names)
-            return doc.grow(sides, widen, scripts)
+            return doc.grow(sides, should_widen, scripts)
 
         def done(result) -> None:
             if self.m_doc is not doc:
@@ -606,7 +606,7 @@ class CMapWindow(QMainWindow):
             return
         doc, choice = self.m_doc, self.m_choice
         self._keep(
-            lambda: mapmod.map_files(doc, choice) if (doc.changed() or choice.as_new) else {}, doc.m_path, is_waiting
+            lambda: mapmod.map_files(doc, choice) if (doc.changed() or choice.is_as_new) else {}, doc.m_path, is_waiting
         )
 
     def _new_guids(self, names: list[str]) -> dict[str, int]:
@@ -694,7 +694,7 @@ class CMapWindow(QMainWindow):
         doc, choice = self.m_doc, self.m_choice
         mod_id = (
             choice.mod_id
-            if choice.as_new
+            if choice.is_as_new
             else "map-" + doc.m_path.rsplit("/", 1)[-1].rsplit(".", 1)[0].replace("_", "-")
         )
 

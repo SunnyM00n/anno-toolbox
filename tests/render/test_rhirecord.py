@@ -290,7 +290,7 @@ def test_a_placement_with_a_non_unit_quaternion_is_a_pure_rotation():
 def test_a_sampler_state_makes_one_qrhi_sampler_and_a_mesh_knows_its_box_and_bones():
     import numpy as np
 
-    from annotoolbox.models import fxstage
+    from annotoolbox.models.shaders import fxstage
     from annotoolbox.render import gamedraw
 
     made = []
@@ -679,7 +679,7 @@ def test_a_steady_eye_adaptation_starts_at_its_target_and_eases_by_fixed_steps()
     eye.run = lambda ctx, image, size, step: runs.append(step)
     extras = gameextras.CFrameExtras(None, lambda: "source", lambda job, work: work(), print)
     extras.m_made["eye"] = eye
-    extras._m_last_frame = 123.0
+    extras.m_eye_clock.elapsed()  # a frame before: ``steady`` starts over at the target
     extras.steady(0.25)
     for _frame in range(3):
         assert extras._exposure(None, None, (8, 8)) == "buffer"

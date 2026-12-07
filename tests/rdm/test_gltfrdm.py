@@ -70,14 +70,14 @@ def test_a_bone_the_modelling_tool_added_is_dropped_unless_vertices_weigh_it():
         run(b)
 
 
-def test_an_extra_uv_map_or_colour_layer_is_not_written_into_the_layout():
+def test_an_extra_uv_map_or_color_layer_is_not_written_into_the_layout():
     b = exported("house_lod0.rdm", rdmfiles.static_file())
     prims = b.m_doc["meshes"][0]["primitives"]
     n = SGltf(b.m_doc, [bytes(b.m_blob)]).items("accessors")[prims[0]["attributes"]["POSITION"]]["count"]
     uv = b.accessor([(0.0, 0.0)] * n, "VEC2", gltf.FLOAT)
-    colour = b.accessor([(1.0, 1.0, 1.0, 1.0)] * n, "VEC4", gltf.FLOAT)
+    color = b.accessor([(1.0, 1.0, 1.0, 1.0)] * n, "VEC4", gltf.FLOAT)
     for p in prims:
-        p["attributes"] = {**p["attributes"], "TEXCOORD_1": uv, "COLOR_2": colour}
+        p["attributes"] = {**p["attributes"], "TEXCOORD_1": uv, "COLOR_2": color}
     out, notes = run(b, "house_lod0.rdm")
     assert out["house_lod0.rdm"] == rdmfiles.static_file()
     assert sorted(n.split("dropped attribute ")[1].split(":")[0] for n in notes) == ["COLOR_2", "TEXCOORD_1"]

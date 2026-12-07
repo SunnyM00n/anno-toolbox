@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import math
 import time
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, replace
 
 import numpy as np
 
@@ -35,7 +35,7 @@ from .modelfiles import CModelFiles
 from .modellights import NIGHT, SHADERS, CModelLights, under
 from .modelposes import CModelPoses
 from .modelscene import BANNER_SHADER, FOAM_SHADER, WATER_SHADER, CScene, SMaterial, SPart
-from .states import SStates
+from .viewstate import SViewState
 
 SHADOW_SIZE = 2048
 MULTISAMPLES = 4  # the samples of the view's target while our plain look draws
@@ -45,71 +45,6 @@ STREET_SHADER = 19  # a street model: between the decals before and after the st
 # shaders get a matrix for every joint (with one, a skin's other pieces read no matrix: tool-suite.md 21, round 16)
 UNPOSED = ("unposed",)
 MIRROR_F4 = MIRROR.astype("f4")  # as the instance buffer and the effects take it
-
-
-@dataclass
-class SViewState:
-    """What a frame shows: the look, shadows, the ground, wireframe, effects, the time (seconds into the sequence or
-    animation), the parts hidden and selected (config node paths: a node hides or selects every part below it)."""
-
-    look: str = nativelook.PLAIN
-    scheme: str = "light"
-    shadows: bool = True
-    ground: bool = True
-    wireframe: bool = False
-    particles: bool = True
-    # an effect a sequence starts shows only in its windows; False in views with no sequence player
-    gate_effects: bool = True
-    time: float = 0.0
-    animation: dict = field(default_factory=dict)  # part node -> (file, the time it started at, scale, loops)
-    hidden: frozenset = frozenset()
-    selected: str | None = None
-    night: bool = False  # the game's look at night: its lights shine
-    switches: dict = field(default_factory=dict)  # the own-shader frame's parts switched off (nativelook.FEATURES)
-    states: SStates = field(default_factory=SStates)  # the condition bits the sequence holds (viewer.states)
-    cloth: bool = False  # cloths simulated (viewer.clothplay), else drawn at rest
-    torn: bool = False  # the object damaged: a cloth that may tear lets its white pins go
-    quality: object = None  # the rendering quality of 117 and 1800 (render.quality.SQuality; None: the best)
-    # the view's clock (monotonic seconds) this frame and when ``night`` last switched: the time slices' fade
-    now: float = 0.0
-    night_changed: float = -math.inf
-    clock: tuple[int, int, int] | None = None  # the local hour, minute, second (the clock alignments); None: 12:00:00
-
-    def shows(self, thing) -> bool:
-        """Whether a part, effect, light or decal shows this frame: not hidden, its masks met, its time slices'
-        fade above 0, an effect a sequence starts inside one of its windows."""
-        started = self._started_slot(thing)
-        return (
-            not under(thing.node, self.hidden)
-            and self.states.shown(thing.when)
-            and self.fade(thing) > 0
-            and (started < 0 or self.states.effect_age(started) is not None)
-        )
-
-    def _started_slot(self, thing) -> int:
-        """The slot a sequence starts ``thing`` by, -1 for a thing no sequence starts or where none is played."""
-        return getattr(thing, "started", -1) if self.gate_effects else -1
-
-    def effect_seconds(self, effect) -> float:
-        """The seconds into an effect's play: the view's time, or for one a sequence starts the time since its
-        element began (``SStates.effect_age``)."""
-        started = self._started_slot(effect)
-        age = self.states.effect_age(started) if started >= 0 else None
-        return self.time if age is None else age
-
-    def fade(self, thing) -> float:
-        """How far a thing's time slices let it show (0..1): its fade after the last switch of ``night``
-        (``viewer.states``; the light's colour and an effect's alpha are scaled by it)."""
-        return self.states.day_night(thing.times, self.night, self.now - self.night_changed)
-
-    def fading(self, longest: float) -> bool:
-        """Whether a switch of ``night`` may still be fading (``longest``: the scene's longest ``FadeTime``)."""
-        return self.now - self.night_changed < longest
-
-    def light_color(self, lamp) -> tuple[float, float, float]:
-        """A config light's colour this frame: its graph's at ``time``, faded by its time slices."""
-        k = self.fade(lamp)
-        return tuple(float(channel) * k for channel in lamp.color_at(self.time))
 
 
 def part_bounds(part, mesh, place) -> tuple[np.ndarray, np.ndarray] | None:
@@ -196,8 +131,10 @@ class CModelRenderer(CModelLights, CModelPoses):
         self.m_clock_parts = False
         self.m_longest_fade = 0.0  # the scene's longest time slice fade (seconds): the view draws again while it runs
         self.m_by_node: dict[str, tuple[int, SPart]] = {}
-        self._m_rigs: dict = {}
-        self._m_skin_rigs: dict = {}  # (part node, skeleton) -> the rig its groups are posed by
+        self._m_rigs: dict[str, skinning.CRig | None] = {}
+        self._m_skin_rigs: dict[
+            tuple[str, int], skinning.CRig
+        ] = {}  # (part node, skeleton) -> the rig its groups are posed by
         self._m_frame: dict = {}  # this frame's places, joints and skin matrices, by part node
         self._m_shadow_taken: tuple | None = None  # what the shadow map as it stands is of (``_shadow_key``)
         self._m_lit: dict = {}  # program -> whether this frame's light is in it without the shadow (``_put_light``)
@@ -242,8 +179,8 @@ class CModelRenderer(CModelLights, CModelPoses):
         self.m_clock_parts = any(motion.on_the_clock(part.motion) for part in scene.m_parts)  # the view ticks with them
         self.m_longest_fade = max((t[2] for thing in (*scene.m_parts, *scene.m_effects, *scene.m_lights, *scene.m_decals)
                                  for t in thing.times), default=0.0)  # fmt: skip
-        self._m_rigs: dict[str, skinning.CRig | None] = {}
-        self._m_skin_rigs: dict[tuple[str, int], skinning.CRig] = {}
+        self._m_rigs = {}
+        self._m_skin_rigs = {}
         self._m_frame: dict = {}
         self.m_cloths.clear()
         for k, part in enumerate(scene.m_parts):

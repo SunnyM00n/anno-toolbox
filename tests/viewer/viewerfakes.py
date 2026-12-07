@@ -12,7 +12,7 @@ from tests.ddsfiles import dx10, header
 from tests.rdmfiles import animation_file, skinned_file, static_file
 
 from annotoolbox.formats import bnk
-from annotoolbox.models.configtree import fnv1a32
+from annotoolbox.models.cfg.configtree import fnv1a32
 from annotoolbox.sources import gametree
 
 VIEWER_HOUSE_CFG = "data/base/graphics/house/house.cfg"

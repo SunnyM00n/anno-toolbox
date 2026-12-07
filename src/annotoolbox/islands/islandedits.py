@@ -1,6 +1,6 @@
 """Hand edits to an island, kept in a file of their own and applied on top of every build.
 
-The island editor writes them (``islandeditor.py``); ``scripts/island_test.py --edits`` applies
+The island editor writes them (``islandeditor.py``); ``anno-toolbox island build --edits`` applies
 them while it builds the island, so a better build and a hand fix do not overwrite each other.
 An object or prop is named by its model and the position the build gave it (``key``), not by
 its place in a list: a build change that moves nothing keeps every edit attached, and an edit

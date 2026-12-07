@@ -9,7 +9,7 @@ shading (``plainshading.light_uniforms``).
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
@@ -18,7 +18,8 @@ from ..render.light import light
 from . import plainshading
 
 if TYPE_CHECKING:
-    from .modelrender import SViewState
+    from .modelscene import CScene
+    from .viewstate import SViewState
 
 SHADERS = "shaders"  # the look of the game's own shaders (nativelook.NATIVE)
 NIGHT = 0.06  # the sun and the sky light at night, against the lights
@@ -42,6 +43,14 @@ class _SLook:
 
 class CModelLights:
     """What the renderer needs for the light of a frame (module docstring)."""
+
+    # the renderer's state these read (``modelrender.CModelRenderer`` sets it)
+    m_scene: CScene | None
+    m_box: tuple[np.ndarray, np.ndarray] | None
+    m_game_pass: Any  # the look's pass of the game's shaders (None: our plain look)
+    _m_lit: dict
+    _m_names: dict
+    _m_dummy_shadow: Any  # a depth texture of the device
 
     def _uniform_names(self, prog):
         """A program's uniform names, for ``in`` (moderngl's own test walks every member; a QRhi device's program

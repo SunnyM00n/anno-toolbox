@@ -233,7 +233,7 @@ def test_the_environment_brush_paints_a_zone_and_keeps_only_the_difference():
     assert np.array_equal(environment_session({"environment": {"2,0": 9}}).m_environment.changed().nonzero()[0], [0])
 
 
-def test_the_cell_tool_paints_the_zone_of_the_zone_box_and_the_overlay_colours_each_zone():
+def test_the_cell_tool_paints_the_zone_of_the_zone_box_and_the_overlay_colors_each_zone():
     s = environment_session()
     view = type(
         "V",
@@ -298,12 +298,12 @@ def test_a_hand_edited_edit_file_with_bad_cells_opens_and_the_good_cells_count()
     )  # the edit file's good cell is on, its bad key is left out
 
 
-def test_the_cell_points_are_capped_once_and_keep_each_cells_own_colour():
+def test_the_cell_points_are_capped_once_and_keep_each_cells_own_color():
     n = 200  # 40,000 cells: the cap holds for all zones together, not for each zone
     ground = type("G", (), {"m_size_tiles": n * 4, "heights_at": lambda self, xs, zs: np.zeros(len(xs))})()
     zone = np.arange(n * n).reshape(n, n) % 3
-    colours = np.stack([zone == 0, zone == 1, zone == 2], axis=-1).astype(float)
-    rows = desktopgrids._cell_points(ground, np.ones((n, n), bool), 4, colours, 0.8)
+    colors = np.stack([zone == 0, zone == 1, zone == 2], axis=-1).astype(float)
+    rows = desktopgrids._cell_points(ground, np.ones((n, n), bool), 4, colors, 0.8)
     assert len(rows) == desktopgrids.POINTS and {tuple(r[3:6]) for r in rows} == {(1, 0, 0), (0, 1, 0), (0, 0, 1)}
 
 

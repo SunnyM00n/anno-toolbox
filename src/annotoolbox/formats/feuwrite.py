@@ -155,7 +155,7 @@ def _tag(tag: STag) -> bytes:
     body = tag.body
     if tag.children is not None:
         body = tag.body[:4] + b"".join(_tag(child) for child in tag.children)
-    if tag.long or len(body) >= 0x3F:
+    if tag.is_long or len(body) >= 0x3F:
         return struct.pack("<HI", (tag.code << 6) | 0x3F, len(body)) + body
     return struct.pack("<H", (tag.code << 6) | len(body)) + body
 

@@ -30,7 +30,7 @@ Progress = Callable[[str], None]  # a step's sentence, "" for a mere look whethe
 class SInstalled:
     mod_id: str
     folder: Path
-    replaced: bool = False
+    is_replaced: bool = False
     notes: list[str] = field(default_factory=list)
     notice: str = ""  # what the running game needs for it (the live link)
 
@@ -149,17 +149,17 @@ class _SPlan:
     folder: Path
     mod: CMod
     dest: Path
-    replaced: bool = False
+    is_replaced: bool = False
     notes: list[str] = field(default_factory=list)
 
 
-def _plan_one(folder: Path, name: str, mods_dir: Path, anno: int | None, own_name: bool) -> _SPlan:
+def _plan_one(folder: Path, name: str, mods_dir: Path, anno: int | None, is_own_name: bool) -> _SPlan:
     """Check one mod folder for ``mods_dir``: it reads, its folder name there is a single safe name (its ModID when the
     folder's own name is not usable or the folder is the whole zip), and it does not overwrite another mod."""
     mod, why = read_mod(folder, anno)
     if mod is None:
         raise CInstallError(tr("mods.name_not_mod_loader_takes", name=folder.name, why=why))
-    name = name if own_name and name and not parked(name) else mod.m_mod_id
+    name = name if is_own_name and name and not parked(name) else mod.m_mod_id
     check_folder_name(name)
     destination = mods_dir / name
     if os.path.abspath(destination.parent) != os.path.abspath(mods_dir):
@@ -175,7 +175,7 @@ def _plan_one(folder: Path, name: str, mods_dir: Path, anno: int | None, own_nam
                     mod=old.m_mod_id if old else tr("common.no_mod"),
                 )
             )
-        plan.replaced = True
+        plan.is_replaced = True
     if mods_dir.is_dir():
         for other in sorted(
             sibling
@@ -248,7 +248,7 @@ def _place(plan: _SPlan, mods_dir: Path, job: _SJob, is_move: bool) -> SInstalle
         job.progress("")  # once per folder copied: where a stop ends the copy, the staging folder removed
         return ()
 
-    result = SInstalled(plan.mod.m_mod_id, plan.dest, plan.replaced, list(plan.notes))
+    result = SInstalled(plan.mod.m_mod_id, plan.dest, plan.is_replaced, list(plan.notes))
     result.notes += place_folder(plan.folder, plan.dest, job.trash, is_move=is_move, ignore=look)
     return result
 

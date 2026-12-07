@@ -217,6 +217,6 @@ def _pipeline(gpu, layout):
         pytest.skip(f"no shader compiler: {exc}")
     done = compiler.compile("RWByteAddressBuffer o : register(u0); [numthreads(1,1,1)] void main() { o.Store(0, 1); }",
                             ["-T", "cs_6_2", "-E", "main"])  # fmt: skip
-    if not done.ok:
+    if not done.is_ok:
         pytest.skip(f"the compiler: {done.messages[:200]}")
     return gpu.compute_pipeline(gpu.shader("cs", done.object, "main"), [layout])

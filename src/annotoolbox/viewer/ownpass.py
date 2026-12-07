@@ -16,7 +16,7 @@ import numpy as np
 
 from ..infra import dxc, fxc
 from ..infra.i18n import tr
-from ..models import ddsdecode
+from ..models.textures import ddsdecode
 from ..render import clothlogo, clothmesh, fxcdraw, nativelook
 from ..render import gameshader as gs
 from ..render.camera import MIRROR

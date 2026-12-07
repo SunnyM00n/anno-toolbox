@@ -37,7 +37,7 @@ def test_a_cut_binary_value_and_a_group_with_a_stray_byte():
 def test_an_empty_element_stays_in_its_place():
     root = _round_trip(b"<WorldConfig>\n  <Width>512</Width>\n  <Areas/>\n  <Name/>\n</WorldConfig>\n")
     areas = root.find("WorldConfig").find("Areas")
-    assert areas is not None and areas.empty and areas.children == [] and root.find("WorldConfig").text is None
+    assert areas is not None and areas.is_empty and areas.children == [] and root.find("WorldConfig").text is None
 
 
 def test_white_space_ending_a_value_and_a_leading_byte_order_mark_are_kept():

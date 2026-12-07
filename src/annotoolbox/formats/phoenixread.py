@@ -34,7 +34,7 @@ class CDecoder:
         self.m_unknown: set[str] = set()
         self.m_layouts: dict[tuple, int] = {}  # (type, fields left out) -> objects read in that older layout
         self.m_entry: dict | None = None  # the field being read (inline objects attach to it)
-        self.m_root: dict | None = None
+        self.m_root: dict = {}  # the tree, once ``decode`` read it
         self.m_guid_of: dict[str, str] = {}  # type hash -> schema guid (layout version) from the type table
         self.m_kind_order: list[int] = []  # the kinds of the shape totals in the file's order
 
@@ -113,7 +113,7 @@ class CDecoder:
 
     def layout(self, fields: list[tuple[dict, dict]], hash_hex: str) -> list[tuple[dict, dict]]:
         """The field list for the layout versions named in this file's type table (OLD_LAYOUTS, ALT_LAYOUTS, the
-        other executables' schemas, the History Editions')."""
+        other games' schemas, the History Editions')."""
         for record in {id(owner): owner for owner, _ in fields}.values():
             key = (record["hash"], self.m_guid_of.get(record["hash"]))
             if key in ALT_LAYOUTS:

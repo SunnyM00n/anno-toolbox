@@ -69,12 +69,12 @@ HISTORY_COPY = "copy"  # ``quad_march``'s step that copies the frame's result in
 @dataclass(frozen=True)
 class SLook:
     """Which optional parts of the passes run: the blur, the haze's fade, the clouds and fog accumulated over frames
-    (``temporal``: where the view compiled ``TEMPORAL_STAGES``, and in the native passes, ``atmospherenative``;
+    (``is_temporal``: where the view compiled ``TEMPORAL_STAGES``, and in the native passes, ``atmospherenative``;
     performance.md 4, item 5)."""
 
-    blur: bool = True
-    fade: bool = True
-    temporal: bool = False
+    is_blur: bool = True
+    should_fade: bool = True
+    is_temporal: bool = False
 
 
 class CAccumulation:
@@ -143,7 +143,7 @@ class CAtmosphere(CComputeChain):
         self.m_rhi, self.m_atmosphere = rhi, atmosphere
         keys = ("clouds", "end", "fog", "blur.h", "blur.v", *(key for key in TEMPORAL_STAGES if key in stages))
         self.m_stages = {key: CComputeStage(rhi, stages[key], stand_in=self._white) for key in keys}
-        self.m_down = CPostPass(rhi, CProgram(stages["quad"], stages["down"]), depth_always=True)
+        self.m_down = CPostPass(rhi, CProgram(stages["quad"], stages["down"]), is_depth_always=True)
         self.m_up = CPostPass(rhi, CProgram(stages["quad"], stages["up"]), pass_state(stages["up"].state))
         self.m_half = self.m_target = self.m_half_fbo = self.m_blurred = None
         self.m_size_px: tuple[int, int] | None = None
@@ -211,7 +211,7 @@ class CAtmosphere(CComputeChain):
         """The passes' constants by name (the native atmosphere's too: ``atmospherenative``)."""
         gs.fill_frame(constants, camera)
         # packed once per layout while the sun and the look stand (``m_atmosphere`` is never changed in place)
-        token = (gs.value_key(sky.sun), bool(sky.night), self.m_atmosphere, bool(look.fade), bool(look.temporal),
+        token = (gs.value_key(sky.sun), bool(sky.night), self.m_atmosphere, bool(look.should_fade), bool(look.is_temporal),
                  self.m_fog is not None, self.m_fog_size, self.m_heights is not None)  # fmt: skip
         gs.replay(constants, "atmosphere", token, lambda buffer: self._fill_still(buffer, sky, look))
         if clouds is not None:
@@ -219,12 +219,12 @@ class CAtmosphere(CComputeChain):
 
     def _fill_still(self, constants: gs.CConstants, sky, look: SLook) -> None:
         gs.fill_sun(constants, sky.sun, sky.night)
-        for key, value in {**self.m_atmosphere, **ENVIRONMENT, **(FADE if look.fade else NO_FADE)}.items():
+        for key, value in {**self.m_atmosphere, **ENVIRONMENT, **(FADE if look.should_fade else NO_FADE)}.items():
             constants.set(key, value)
         for key, value in CLOUD_LAYER.items():
             constants.set(key, value)
         constants.set("cGlobalFlags", 0)  # GCF_CLOUDS clear: the clouds' pass writes "no clouds"
-        constants.set("cEnvironmentFlags", TEMPORAL_FLAGS if look.temporal else 0)
+        constants.set("cEnvironmentFlags", TEMPORAL_FLAGS if look.is_temporal else 0)
         if self.m_fog is not None:  # the island's fog over the session's heights (none handed: the terrain at 0)
             fog_size, valid = self.m_fog_size, int(self.m_heights is not None)
             for key, value in {
@@ -242,11 +242,14 @@ class CAtmosphere(CComputeChain):
         stages: a quarter of the pixels marched a frame); ``clouds`` (``gameclouds.CClouds``): the clouds, None for
         none."""
         look = look or SLook()
-        look = replace(look, temporal=look.temporal and self.can_accumulate())
+        look = replace(look, is_temporal=look.is_temporal and self.can_accumulate())
         self.targets(ctx, size_px)
-        half = tuple(self.m_target.size[:2])
+        target, half_depth, blurred = self.m_target, self.m_half, self.m_blurred
+        if target is None or half_depth is None or blurred is None:
+            raise RuntimeError("the atmosphere's targets were not made")
+        half = (target.size[0], target.size[1])
         previous = None
-        if look.temporal:
+        if look.is_temporal:
             self._history(ctx, half)
             previous = self.m_accumulation.advance(camera, half)
         else:
@@ -254,7 +257,7 @@ class CAtmosphere(CComputeChain):
             self._m_filled.clear()  # this frame's fill writes the counted passes' buffers too: none holds a kept key
         fill = counted = keyed(lambda constants: self.fill(constants, camera, sky, look, clouds),
                                self.fill_key(camera, sky, look, clouds))  # fmt: skip
-        if look.temporal:  # the passes that read cFrameCounter: the half-size depth and the march (environment.fx)
+        if look.is_temporal:  # the passes that read cFrameCounter: the half-size depth and the march (environment.fx)
             counter = self.m_accumulation.m_frame_counter
 
             def write(constants: gs.CConstants) -> None:
@@ -264,8 +267,8 @@ class CAtmosphere(CComputeChain):
                 constants.set("cFrameCounter", counter)
 
             counted = keyed(write, (*fill.key, counter))
-        named = {**inputs, "cDownsampledDepthBuffer": self.m_half.native, "cScatteringTarget": self.m_target.native,
-                 "cScatteringTexture": self.m_target.native}  # fmt: skip
+        named = {**inputs, "cDownsampledDepthBuffer": half_depth.native, "cScatteringTarget": target.native,
+                 "cScatteringTexture": target.native}  # fmt: skip
         if self.fog_map(ctx) is not None:
             named["cFogMapTexture"] = self.m_fog
             if self.m_heights is not None:
@@ -273,8 +276,8 @@ class CAtmosphere(CComputeChain):
         if clouds is not None:
             clouds.update(ctx, camera, sky, named)  # the self-shadow cache the clouds' march reads
             named.update(clouds.inputs())
-        full_screen(ctx, self.m_down, self.m_half_fbo, half, named, counted, targets=0, clear=False)
-        if look.temporal:
+        full_screen(ctx, self.m_down, self.m_half_fbo, half, named, counted, targets=0, should_clear=False)
+        if look.is_temporal and previous is not None:
             self._march_quads(ctx, named, {"end": fill}, counted, half, previous)
         else:
             grid = (groups(half[0], GROUP), groups(half[1], GROUP), 1)
@@ -283,16 +286,13 @@ class CAtmosphere(CComputeChain):
             small = (groups(half[0], BLUR_GROUP), groups(half[1], BLUR_GROUP), 1)
             record(ctx, self.m_stages["end"], named, fill, small)
             record(ctx, self.m_stages["fog"], named, fill, grid)
-        if look.blur:  # across into the second target and back (SCATTER_BLUR_ENABLE)
+        if look.is_blur:  # across into the second target and back (SCATTER_BLUR_ENABLE)
             blur = (groups(half[0], BLUR_GROUP), groups(half[1], BLUR_GROUP), 1)
-            for key, source, destination in (
-                ("blur.h", self.m_target, self.m_blurred),
-                ("blur.v", self.m_blurred, self.m_target),
-            ):
+            for key, source, destination in (("blur.h", target, blurred), ("blur.v", blurred, target)):
                 record(ctx, self.m_stages[key], {**named, "cScatteringBlurSrc": source.native,
                                                "cScatteringBlurDst": destination.native}, fill, blur)  # fmt: skip
         targets = len(lit_fbo.color_attachments)
-        full_screen(ctx, self.m_up, lit_fbo, size_px, named, fill, targets=targets, clear=False)
+        full_screen(ctx, self.m_up, lit_fbo, size_px, named, fill, targets=targets, should_clear=False)
 
     def _march_quads(self, ctx, named: dict, fills: dict, counted, half: tuple[int, int], previous: tuple) -> None:
         """``quad_march``'s dispatches, each filled by ``counted`` (with the frame counter) or by its own of ``fills``:
@@ -310,6 +310,8 @@ class CAtmosphere(CComputeChain):
             **fills,
             "accumulate": keyed(reprojected, (*counted.key, gs.value_key(view), gs.value_key(projection))),
         }
+        if self.m_history is None or self.m_target is None or self.m_blurred is None or self.m_rays is None:
+            raise RuntimeError("the accumulation's history was not made")  # ``_history`` makes it first
         history, target = self.m_history.native, self.m_target.native
         steps = quad_march(half, named, self.m_blurred.native, self.m_rays.native, history)
         for k, (key, bound, grid) in enumerate(steps):
@@ -335,7 +337,7 @@ class CAtmosphere(CComputeChain):
 
     def _blank(self, batch) -> None:
         """The history just made, zeroed (RGBA16F) by an upload with the frame's first pass."""
-        if not self._m_history_blank:
+        if not self._m_history_blank or self.m_history is None:
             return
         width, height = self.m_history.size[:2]
         upload_level(batch, self.m_history.native, bytes(width * height * 8))
@@ -356,6 +358,8 @@ class CAtmosphere(CComputeChain):
     def _upload_fog(self, ctx) -> None:
         """The fog map as a two-layer RGBA8 array (the shader's ``Texture2DArray``), uploaded by a pass of its own."""
         layers, self._m_fog_layers = self._m_fog_layers, None
+        if layers is None:
+            return
         layer_count = layers.shape[1]
         self.m_fog = self.m_rhi.newTextureArray(QRhiTexture.Format.RGBA8, 2, QSize(layer_count, layer_count))
         self.m_fog.create()

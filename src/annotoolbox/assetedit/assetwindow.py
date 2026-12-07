@@ -144,7 +144,7 @@ class CAssetWindow(CExchangeActions, QMainWindow):
         self._view_menu(bar.addMenu(tr("common.menu.view")))
         check = bar.addMenu(tr("common.menu.check"))
         self._add(check, "check", tr("assets.sanity_check"), self.run_check, "F7")
-        self._add(check, "final", tr("assets.final_check_other_mods"), lambda: self.run_check(final=True))
+        self._add(check, "final", tr("assets.final_check_other_mods"), lambda: self.run_check(is_final=True))
 
     def _add(self, menu, key: str, label: str, slot, shortcut=None, needs_doc: bool = True) -> None:
         action = menu.addAction(label, slot)
@@ -176,7 +176,7 @@ class CAssetWindow(CExchangeActions, QMainWindow):
         add(file, "texts_in", tr("assets.import_texts_csv"), self.import_texts)
         file.addSeparator()
         add(file, "print", tr("assets.print_asset"), lambda: self.print_asset(), "Ctrl+P")
-        add(file, "print_pdf", tr("assets.print_asset_pdf_file"), lambda: self.print_asset(to_pdf=True))
+        add(file, "print_pdf", tr("assets.print_asset_pdf_file"), lambda: self.print_asset(is_pdf=True))
         add(file, "print_table", tr("assets.print_balancing_table"), lambda: self.print_table())
 
     def _edit_menu(self) -> None:
@@ -189,11 +189,11 @@ class CAssetWindow(CExchangeActions, QMainWindow):
             self.m_acts[key] = action
         edit.addSeparator()
         add(edit, "new", tr("assets.new_asset_template"), self.new_from_template, "Ctrl+N")
-        add(edit, "child", tr("assets.new_asset_one_base"), lambda: self.new_from(base=True))
-        add(edit, "copy", tr("assets.copy_asset"), lambda: self.new_from(base=False), "Ctrl+D")
+        add(edit, "child", tr("assets.new_asset_one_base"), lambda: self.new_from(is_base=True))
+        add(edit, "copy", tr("assets.copy_asset"), lambda: self.new_from(is_base=False), "Ctrl+D")
         add(edit, "rename", tr("assets.rename"), self.rename)
-        add(edit, "cut", tr("assets.cut_selected_assets"), lambda: self.clip(cut=True), "Ctrl+Shift+X")
-        add(edit, "copy_sel", tr("assets.copy_selected_assets"), lambda: self.clip(cut=False), "Ctrl+Shift+C")
+        add(edit, "cut", tr("assets.cut_selected_assets"), lambda: self.clip(is_cut=True), "Ctrl+Shift+X")
+        add(edit, "copy_sel", tr("assets.copy_selected_assets"), lambda: self.clip(is_cut=False), "Ctrl+Shift+C")
         add(edit, "paste", tr("assets.paste_assets_after_selected_one"), self.paste, "Ctrl+Shift+V")
         add(edit, "delete", tr("assets.delete_asset"), self.delete, QKeySequence.StandardKey.Delete)
         edit.addSeparator()
@@ -221,14 +221,14 @@ class CAssetWindow(CExchangeActions, QMainWindow):
         for dock in self.m_docks.values():
             view.addAction(dock.toggleViewAction())
 
-    def clip(self, cut: bool) -> None:
+    def clip(self, is_cut: bool) -> None:
         """Remember the selected assets (several: select a group's rows) for Paste; a cut asset of the change set moves
         with its GUID, a cut game asset is copied and removed (its GUID changes)."""
         guids = self.m_tree.selected_assets() or ([self.m_guid] if self.m_guid is not None else [])
-        self.m_clipboard = (guids, cut)
+        self.m_clipboard = (guids, is_cut)
         self.say(
             tr("assets.assets_cut_pick_asset_paste", n=len(guids))
-            if cut
+            if is_cut
             else tr("assets.assets_copied_pick_asset_paste", n=len(guids))
         )
 
@@ -482,18 +482,18 @@ class CAssetWindow(CExchangeActions, QMainWindow):
         if new is not None:
             self.go_to(new)
 
-    def new_from(self, base: bool) -> None:
+    def new_from(self, is_base: bool) -> None:
         guid = self.m_guid
         label = (
             tr("assets.name_new_asset_made", name=self.m_doc.name(guid))
-            if base
+            if is_base
             else tr("assets.name_new_asset_copy", name=self.m_doc.name(guid))
         )
         name, is_accepted = QInputDialog.getText(self, tr(TITLE), label)
         if is_accepted and name.strip():
             new = self._made(
                 lambda: self.m_doc.new_asset(
-                    "", name.strip(), base=guid if base else None, copy_of=None if base else guid
+                    "", name.strip(), base=guid if is_base else None, copy_of=None if is_base else guid
                 )
             )
             if new is not None:
@@ -703,8 +703,8 @@ class CAssetWindow(CExchangeActions, QMainWindow):
 
         self._run(tr("assets.writing_files"), work, done, is_waiting)
 
-    def run_check(self, final: bool = False, is_waiting: bool = False) -> list | None:
-        """The sanity check (``final``: with the other mods too) off the window's thread; the findings come back with
+    def run_check(self, is_final: bool = False, is_waiting: bool = False) -> list | None:
+        """The sanity check (``is_final``: with the other mods too) off the window's thread; the findings come back with
         ``is_waiting`` only."""
         found: list = []
 
@@ -716,9 +716,9 @@ class CAssetWindow(CExchangeActions, QMainWindow):
             self.m_docks["Checks"].raise_()
             self.say(tr("assets.n_findings", n=len(result)))
 
-        mods = self.mods_folder() if final and "modops" in self.m_game.m_layout.outputs else None
+        mods = self.mods_folder() if is_final and "modops" in self.m_game.m_layout.outputs else None
         doc = self.m_doc.snapshot()  # the window goes on editing the document while the check reads
-        work = (lambda: checks.final_check(doc, mods)) if final else (lambda: checks.check(doc))
+        work = (lambda: checks.final_check(doc, mods)) if is_final else (lambda: checks.check(doc))
         self._run(tr("assets.checking"), work, done, is_waiting)
         return found if is_waiting else None
 

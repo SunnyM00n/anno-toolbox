@@ -51,6 +51,7 @@ def build(settings, game) -> gamedata.CGameData | None:
     found = gamedata.CGameData(assets, table, gamedata.stub_kinds(game.m_models))
     found.m_groups = gamedata.stub_groups(game.m_models)
     found.m_classes = gamedata.class_fields(game.m_models)
+    found.m_data_classes = game.m_models.m_classes
     return found
 
 
@@ -100,7 +101,7 @@ def origin_rows(window, element: elements.SElement | None) -> list[tuple[str, st
         elements.held_for(ctx.m_live_text, element) is not None
         or elements.held_for(ctx.m_live_values, element) is not None
     ):
-        live = tr("ui.origin_recorded") if held is not None and held.recorded else tr("ui.origin_live")
+        live = tr("ui.origin_recorded") if held is not None and held.is_recorded else tr("ui.origin_live")
     words = {"placeholder": tr("ui.origin_placeholder"), "sample": tr("ui.origin_sample")}
     rows = []
     for end, value, origin in gamedata.origins(window.doc.m_key, bindings.read(window.doc.m_root), element.guid,

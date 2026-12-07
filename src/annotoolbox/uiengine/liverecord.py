@@ -16,13 +16,15 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
+from ..formats import phoenixedit
 from ..infra.buildcache import write_atomic
 from . import elements
 
 FORMAT = 1
 FOLDER = "ui-values"  # below the workspace (or the Toolbox's data folder)
 KEPT = ("guid", "crc", "name", "visible", "text", "image", "values")  # what a widget may hold: never more
-VISIBLE, IMAGE_ID = 0x80000007, 0x8000002A  # the built-in properties the preview takes (``layout``)
+# the built-in properties the preview takes (``layout``)
+VISIBLE, IMAGE_ID = phoenixedit.BUILTIN["Visible"], phoenixedit.BUILTIN["DynamicImageId"]
 _SAFE = re.compile(r"[^A-Za-z0-9_.-]+")
 
 
@@ -37,7 +39,7 @@ class SHeld:
     states: list[str] = field(default_factory=list)
     widgets: list[dict] = field(default_factory=list)
     cut: bool = False  # the game's answer ended at its size: some widgets are missing
-    recorded: bool = False  # read from a recording, not taken from a running game in this run
+    is_recorded: bool = False  # read from a recording, not taken from a running game in this run
     language: str = ""  # the game's text language when taken, where the answer or the recording says it
 
     def by_key(self) -> dict[str, dict]:
@@ -181,7 +183,7 @@ class CRecordings:
 
     def save(self, held: SHeld) -> Path:
         record = {"format": FORMAT, **asdict(held)}
-        record.pop("recorded")
+        record.pop("is_recorded")
         path = self.path(held.game, held.file_key)
         path.parent.mkdir(parents=True, exist_ok=True)
         write_atomic(path, json.dumps(record, ensure_ascii=False, indent=1).encode("utf-8"))
@@ -202,7 +204,7 @@ class CRecordings:
         ]
         states = [str(state) for state in record.get("states") or []]
         return SHeld(file_key, game, str(record.get("build", "")), str(record.get("taken", "")), states, widgets,
-                    bool(record.get("cut")), recorded=True, language=str(record.get("language") or ""))  # fmt: skip
+                    bool(record.get("cut")), is_recorded=True, language=str(record.get("language") or ""))  # fmt: skip
 
     def clear(self, game: str, file_key: str) -> bool:
         try:

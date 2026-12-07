@@ -1,191 +1,92 @@
 name: release
-# A tag "v<version>" builds the Windows program and packs it with the installer's packer: Setup.exe, the full update
-# package and the delta from the previous release, plus the small migration .msi that moves 0.1.x installs, and the link
-# helper. It writes the SHA256SUMS, attests the files and attaches them to the release. Nothing is signed until the
-# signing job below is switched on (docs/installer.md).
+# A tag "v<version>" builds the Windows and the Linux files (build.yml) and publishes them as one release: the checksum
+# files over all of them, their attestation, the upload into a draft, then the release goes public. So the program's
+# update check never sees a release with files missing. Nothing is signed until the signing job below is switched on
+# (docs/installer.md).
 on:
   push:
     tags: ["v*"]
 permissions:
   contents: read
 jobs:
-  build:
-    runs-on: windows-latest
-    permissions:
-      contents: write # attaches the files to the release
-      id-token: write # the attestation's signing identity
-      attestations: write
-    env:
-      QT_QPA_PLATFORM: offscreen
-      TEXCONV_TAG: may2026
-      TEXCONV_SHA256: dcfdec10244e02cf5037fba089c55fb7e1326b1c8181742d77d15fa5cb5eef06
-      WW2OGG_COMMIT: 14ed9b0dd62e815a38702b5f03c57006cbe2501b
-      CODEBOOKS_SHA256: 00a93eab267d281401b1efd54e888a2e183299b9e6c446c48d09f701a89d9d27
-      VPK_VERSION: "1.2.161"
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.14"
-      - run: python -m pip install -e ".[gui]" pyinstaller==6.22.3 velopack==1.2.161 nanobind==2.9.2
-      - name: Build the game look's Direct3D 12 module (native/d3d12/README.md) with the runner's MSVC
-        run: python scripts/build_native.py --test
-      - name: Check that the tag is the package's version
-        shell: bash
-        run: |
-          version=$(python -c "import annotoolbox; print(annotoolbox.__version__)")
-          test "$GITHUB_REF_NAME" = "v$version" || { echo "tag $GITHUB_REF_NAME, package $version"; exit 1; }
-      - name: Download texconv (Microsoft DirectXTex, MIT) and check its published hash
-        shell: bash
-        run: |
-          curl -sSL -o tools/texconv.exe "https://github.com/microsoft/DirectXTex/releases/download/$TEXCONV_TAG/texconv.exe"
-          echo "$TEXCONV_SHA256 *tools/texconv.exe" | sha256sum -c -
-      - name: Download the Vorbis codebooks (ww2ogg, BSD-3-Clause) at a fixed commit and check their SHA256
-        shell: bash
-        run: |
-          mkdir -p tools
-          curl -sSL -o tools/packed_codebooks_aoTuV_603.bin "https://raw.githubusercontent.com/hcs64/ww2ogg/$WW2OGG_COMMIT/packed_codebooks_aoTuV_603.bin"
-          echo "$CODEBOOKS_SHA256 *tools/packed_codebooks_aoTuV_603.bin" | sha256sum -c -
-      - name: Install the installer's packer at the version of the Python module
-        run: dotnet tool install vpk --version $env:VPK_VERSION --tool-path tools/vpk
-      - name: Install WiX for the migration package
-        run: dotnet tool install wix --version 6.0.2 --tool-path tools/wix
-      # The migration .msi (for 0.1.x's updater, which reads only the latest release) is built while the version is
-      # below 0.3.0 (MIGRATION_BELOW in scripts/build_app.py); from 0.3.0 the build script skips it and says so.
-      - name: Build the program, run its smoke start, and build the packages and the migration package
-        shell: bash
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        # the earlier release's packages are downloaded first, so the packer writes the delta (the first release has none);
-        # the same option makes SHA256SUMS carry the packages of every earlier release (docs/installer.md)
-        run: python scripts/build_app.py --edition public --smoke --pack --delta-from "https://github.com/$GITHUB_REPOSITORY"
-      - name: Collect the files of this release
-        id: files
-        shell: bash
-        working-directory: out/installer/public
-        run: |
-          {
-            echo "paths<<EOF"
-            sed 's#^#out/installer/public/#' upload-list.txt
-            echo "out/live-link/version.dll"
-            echo "out/live-link/SHA256SUMS"
-            echo "EOF"
-          } >> "$GITHUB_OUTPUT"
-      - name: Build the link helper (native/livelink/README.md) with the runner's MSVC
-        shell: cmd
-        run: native\livelink\build.cmd "%GITHUB_WORKSPACE%\out\live-link"
-      - name: Write the link helper's SHA256SUMS
-        shell: bash
-        working-directory: out/live-link
-        run: sha256sum version.dll > SHA256SUMS
-      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
-        with:
-          subject-path: ${{ steps.files.outputs.paths }}
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: installer
-          path: ${{ steps.files.outputs.paths }}
-      - name: Attach to the release
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        # a release names its files by their base name: the link helper's checksums go up as live-link-SHA256SUMS
-        run: |
-          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes
-          cp out/live-link/SHA256SUMS out/live-link-SHA256SUMS
-          mapfile -t files < <(sed 's#^#out/installer/public/#' out/installer/public/upload-list.txt)
-          gh release upload "$GITHUB_REF_NAME" "${files[@]}" out/live-link/version.dll out/live-link-SHA256SUMS --clobber
-
-  # The Linux download (docs/installer.md, "Linux"): an AppImage with its update feed and a tarball, built on the oldest
-  # glibc the release supports (Ubuntu 22.04: 2.35). It runs beside the Windows job and attaches to the same release;
-  # the Windows files are not touched. Linux ships from the first release after 0.2.0 (owner, 2026-11-18): a v0.2.0
-  # tag (and its release candidates) builds the Windows files only. Linux support is EXPERIMENTAL: the program
-  # (first-start page, Help > About), the README and installer.md "Linux" say so; the release has no per-file text.
+  windows:
+    uses: ./.github/workflows/build.yml
+    with:
+      os: windows
+      delta: true
   linux:
-    if: ${{ !startsWith(github.ref_name, 'v0.2.0') }}
-    runs-on: ubuntu-22.04
+    uses: ./.github/workflows/build.yml
+    with:
+      os: linux
+      delta: true
+
+  publish:
+    needs: [windows, linux]
+    runs-on: ubuntu-latest
     permissions:
-      contents: write # attaches the files to the release
+      contents: write # creates the release and attaches the files
       id-token: write # the attestation's signing identity
       attestations: write
-    env:
-      QT_QPA_PLATFORM: offscreen
-      WW2OGG_COMMIT: 14ed9b0dd62e815a38702b5f03c57006cbe2501b
-      CODEBOOKS_SHA256: 00a93eab267d281401b1efd54e888a2e183299b9e6c446c48d09f701a89d9d27
-      VPK_VERSION: "1.2.161"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.14"
-      - name: Install the system libraries Qt needs on Linux
-        run: sudo apt-get update && sudo apt-get install -y libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3 libxcb-cursor0
-      - run: python -m pip install -e ".[gui,music,convert]" pyinstaller==6.22.3 velopack==1.2.161
       - name: Check that the tag is the package's version
         run: |
-          version=$(python -c "import annotoolbox; print(annotoolbox.__version__)")
+          version=$(PYTHONPATH=src python3 -c "import annotoolbox; print(annotoolbox.__version__)")
           test "$GITHUB_REF_NAME" = "v$version" || { echo "tag $GITHUB_REF_NAME, package $version"; exit 1; }
-      - name: Download the Vorbis codebooks (ww2ogg, BSD-3-Clause) at a fixed commit and check their SHA256
-        shell: bash
-        run: |
-          mkdir -p tools
-          curl -sSL -o tools/packed_codebooks_aoTuV_603.bin "https://raw.githubusercontent.com/hcs64/ww2ogg/$WW2OGG_COMMIT/packed_codebooks_aoTuV_603.bin"
-          echo "$CODEBOOKS_SHA256 *tools/packed_codebooks_aoTuV_603.bin" | sha256sum -c -
-      - name: Install the installer's packer at the version of the Python module
-        run: dotnet tool install vpk --version "$VPK_VERSION" --tool-path tools/vpk
-      - name: Build the program, run its smoke start, and build the AppImage (started too), the tarball and the checksums
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: installer*
+          merge-multiple: true
+          path: dist
+      - name: Write SHA256SUMS over every file of the release
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        # the earlier release's Linux packages are downloaded first, so the packer writes the delta (the first Linux release has none)
-        run: python scripts/build_app.py --edition public --smoke --pack --delta-from "https://github.com/$GITHUB_REPOSITORY"
-      - name: Collect the files of this release
-        id: files
-        working-directory: out/installer/public
-        run: |
-          {
-            echo "paths<<EOF"
-            sed 's#^#out/installer/public/#' upload-list.txt
-            echo "EOF"
-          } >> "$GITHUB_OUTPUT"
+        run: python3 scripts/release_sums.py dist --earlier-from "https://github.com/$GITHUB_REPOSITORY"
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: ${{ steps.files.outputs.paths }}
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: installer-linux
-          path: ${{ steps.files.outputs.paths }}
-      - name: Attach to the release
+          subject-path: dist/*
+      - name: Upload into a draft release, then publish it
         env:
           GH_TOKEN: ${{ github.token }}
-        # the Windows job may have made the release already, or be making it now: whoever is second only views it
+        # a release of the tag that exists already (a run again, a draft with notes of its own) is used as it is
         run: |
-          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes || gh release view "$GITHUB_REF_NAME" >/dev/null
-          mapfile -t files < <(sed 's#^#out/installer/public/#' out/installer/public/upload-list.txt)
-          gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --draft --verify-tag --generate-notes
+          gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+          gh release edit "$GITHUB_REF_NAME" --draft=false
 
   # Signing by SignPath Foundation's free open-source programme: off until the project is onboarded there (the
-  # organisation id, the project and policy slugs and the secret come from that onboarding). To switch it on, remove
-  # the comment marks, make the attestation and the release steps above run on the signed files (this job's output)
-  # instead of the unsigned ones, and rewrite SHA256SUMS after signing. The packer can sign during the pack instead:
-  # build_app.py --sign 'COMMAND {file}'.
+  # organisation id, the project and policy slugs and the secret come from that onboarding). It sits between build and
+  # publish. To switch it on: remove the comment marks, give publish "needs: [sign, linux]", and let it download the
+  # artifacts "installer-signed" and "installer-linux" by name (not by the pattern), so the checksums and the
+  # attestation are of the signed files. The update feed (releases.win.json) records the packages' hashes, so a package
+  # must not change after the pack: what is inside it is signed during the pack (build_app.py --sign 'COMMAND {file}').
   #
   # sign:
-  #   needs: build
+  #   needs: windows
   #   runs-on: windows-latest
   #   permissions:
   #     contents: read
+  #     actions: read
   #     id-token: write
   #   steps:
-  #     - uses: actions/download-artifact@<pinned sha> # the unsigned artifact "installer"
-  #       with:
-  #         name: installer
-  #         path: unsigned
+  #     - name: Find the id of the unsigned artifact "installer"
+  #       id: unsigned
+  #       shell: bash
+  #       env:
+  #         GH_TOKEN: ${{ github.token }}
+  #       run: |
+  #         id=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" --jq '.artifacts[] | select(.name == "installer") | .id')
+  #         echo "id=$id" >> "$GITHUB_OUTPUT"
   #     - uses: signpath/github-action-submit-signing-request@f6d04783b4569d051e0c80105fe66e82819d0092 # v3.0
   #       with:
   #         api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
   #         organization-id: <from SignPath>
   #         project-slug: anno-toolbox
   #         signing-policy-slug: release-signing
-  #         github-artifact-id: <the id of the uploaded "installer" artifact>
+  #         github-artifact-id: ${{ steps.unsigned.outputs.id }}
   #         wait-for-completion: true
   #         output-artifact-directory: signed
+  #     - uses: actions/upload-artifact@<the pin of build.yml>
+  #       with:
+  #         name: installer-signed
+  #         path: signed/

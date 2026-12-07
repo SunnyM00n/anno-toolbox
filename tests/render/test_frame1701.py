@@ -17,10 +17,10 @@ import numpy as np
 import pytest
 
 from annotoolbox.formats import fx9effect, fxlink
-from annotoolbox.models import shader1701
-from annotoolbox.models.shader2070 import CNoPass
+from annotoolbox.models.shaders.shader2070 import CNoPass
 from annotoolbox.othergames import grannymodels
 from annotoolbox.paths import REPO_ROOT
+from annotoolbox.render import shader1701
 
 EFFECT = """
 float4 vcLgtAmbient;
@@ -280,7 +280,7 @@ def test_the_old_engines_sky_reads_no_clouds_while_its_map_loads_or_with_the_clo
     cube was in; Clouds off (1404 offers it now) leaves the cube out, the stand-in reads no density."""
     from types import SimpleNamespace
 
-    from annotoolbox.models.fxstage import SState
+    from annotoolbox.models.shaders.fxstage import SState
     from annotoolbox.render import nativelook, sky2070
     from annotoolbox.viewer import fxcpass1404
 
@@ -321,7 +321,7 @@ def test_a_camera_in_the_games_axes_puts_every_point_where_the_views_camera_does
 
     eye, target = (3.0, 7.0, 11.0), (1.0, 0.5, -2.0)
     view = gs.direct_camera((64, 32), eye, target, 0.8, 1.0, 101.0)
-    game = gs.direct_camera((64, 32), eye, target, 0.8, 1.0, 101.0, use_game_axes=True)
+    game = gs.direct_camera((64, 32), eye, target, 0.8, 1.0, 101.0, should_use_game_axes=True)
     assert game.mirror and not view.mirror and game.eye == pytest.approx((-3.0, 7.0, 11.0))
     for p in ((2.0, 1.0, -3.0, 1.0), (-40.0, 0.25, 9.5, 1.0)):  # a point of the view's and the same of the game's
         point = np.array(p)
@@ -349,7 +349,7 @@ def test_the_old_engines_draw_in_the_games_own_axes_and_read_their_maps_as_store
     monkeypatch.setattr(sky2070.ddsdecode, "CDdsFile", lambda raw: fake)
     got = sky2070.read_volume(N(read=lambda path: b""))
     assert len(got) == 2 and np.array_equal(got[0], slice_) and got[0].flags["C_CONTIGUOUS"]
-    cam = gs.direct_camera((64, 32), (0.0, 5.0, 10.0), (0.0, 0.0, 0.0), 0.8, 1.0, 101.0, use_game_axes=True)
+    cam = gs.direct_camera((64, 32), (0.0, 5.0, 10.0), (0.0, 0.0, 0.0), 0.8, 1.0, 101.0, should_use_game_axes=True)
     world = sky1701.cloud_values(SLight1701((0.0, 1.0, 0.0)), cam, 0.0, 0)["vcMtxWorld"]
     assert (np.array([1.0, 0.0, 0.0, 1.0]) @ world)[0] > 100  # the quad's +x corner on the game's +x side
     assert sky1701._projection(cam)[0, 0] < 0 < sky1701._projection(replace(cam, mirror=False))[0, 0]
@@ -472,9 +472,9 @@ def test_the_installed_house_draws_by_the_games_own_shaders():
     assert np.abs(got["sky"][top] - got["nosky"][top]).mean() > 5
 
 
-def test_the_installed_1404_dye_effect_binds_its_mask_and_the_object_colour():
+def test_the_installed_1404_dye_effect_binds_its_mask_and_the_object_color():
     root, compiler = _installed("ANNO1404_DIR", "Anno 1404")
-    from annotoolbox.models import shader2070
+    from annotoolbox.models.shaders import shader2070
     from annotoolbox.sources import gametree
 
     pytest.importorskip("PySide6")
@@ -491,7 +491,7 @@ def test_the_installed_1404_water_effect_refracts_the_scene_and_reads_the_sky_cu
     """shader-compile.md 12 "Model water": ``model_water.fx`` with the engine's refraction define reads the copies of
     the scene and its depth, the sky cube and the clock; the basin's sheet is a water material."""
     root, compiler = _installed("ANNO1404_DIR", "Anno 1404")
-    from annotoolbox.models import shader2070
+    from annotoolbox.models.shaders import shader2070
     from annotoolbox.sources import gametree
 
     pytest.importorskip("PySide6")

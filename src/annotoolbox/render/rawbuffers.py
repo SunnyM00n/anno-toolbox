@@ -3,7 +3,7 @@ layout worked out from its declaration (structured-buffer packing), each element
 assignment a load, change and store of its element, an ``Interlocked*`` on a member that call on the buffer at the
 member's byte offset.
 
-``rewrite(hlsl, names)`` is the entry (text in, text out; ``gameshader.adapt`` calls it); ``layout(hlsl, struct)``
+``rewrite(hlsl, names)`` is the entry (text in, text out; ``gameadapt.adapt`` calls it); ``layout(hlsl, struct)``
 gives a structure's size and member offsets. docs/rendering/frame-117-viewer.md section 2.
 """
 

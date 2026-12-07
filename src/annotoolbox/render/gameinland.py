@@ -17,7 +17,7 @@ import numpy as np
 from PySide6.QtCore import QSize
 from PySide6.QtGui import QRhiTexture
 
-from ..models import ddsdecode
+from ..models.textures import ddsdecode
 from ..sources.anno117 import ASSETS_XML_PATH
 from . import gamedraw, gameshader, renderstates
 from .clothsim import unit_bytes
@@ -97,7 +97,7 @@ SEASON_FIELDS = {"WaveSize": "cIWWaveSize", "WaveSpeed": "cIWWaveSpeed", "WaveIn
                  "AbsorptionSmoothness": "cIWAbsorptionSmoothness", "PhysicalWaveIntensity": "cIWPhysicalWaveIntensity",
                  "LargeWaveWeight": "cIWLargeWaveWeight", "MediumWaveWeight": "cIWMediumWaveWeight",
                  "SmallWaveWeight": "cIWSmallWaveWeight"}  # fmt: skip
-COLOURS = ("ColorShallow", "ColorDeep", "ScatterColor")
+COLORS = ("ColorShallow", "ColorDeep", "ScatterColor")
 DRY = 0.0  # the season look's factor: 0 the dry season, 1 the flood (``SSeasonCycle`` moves it)
 TextureFormat = QRhiTexture.Format
 
@@ -260,7 +260,7 @@ def read_seasons(text: str) -> dict | None:
         if not found:
             return None
         seasons[name] = {
-            field_name: block_vector(found, field_name) if field_name in COLOURS else block_number(found, field_name)
+            field_name: block_vector(found, field_name) if field_name in COLORS else block_number(found, field_name)
             for field_name in SEASON_FIELDS
         }
     seasons["transition"] = block_number(text, "DLC03_InlandWater_TransitionPhysWaveIntensity", 1.0)
@@ -426,7 +426,7 @@ class CInlandWater(CComputeChain):
             pixel_stage = stages[
                 "prevent.ps"
             ]  # sbInlandWaterPreventOcean: the depth test always passes, nothing but the bit
-            state = replace(renderstates.pass_state(pixel_stage.state), depth_always=True, depth_write=False, colour=False,
+            state = replace(renderstates.pass_state(pixel_stage.state), depth_always=True, depth_write=False, color=False,
                             blends=(), stencil=renderstates.stencil_of(pixel_stage.state))  # fmt: skip
             self.m_prevent = (gamedraw.CProgram(stages["river.vs"], pixel_stage), state)
         self.m_bodies: list[SBody] = []
@@ -554,7 +554,7 @@ class CInlandWater(CComputeChain):
             lambda draw, command_buffer: draw.draw(command_buffer, (side, side)),
             targets=1,
             depth=0.0,
-            defer=False,
+            should_defer=False,
         )
         group_count = groups(side, 16)
         record(ctx, self.m_stages["expand"], {"cExpandFlowSrc": raster.native, "cExpandFlowDst": expanded.native},
@@ -604,9 +604,7 @@ class CInlandWater(CComputeChain):
             model.look, model.body = {**look_values(body, self.m_seasons, self._m_season), **flow}, body
             ordered.append(model)
             if is_river and not is_lava:  # its depth after its colour (p1: ``psRiverDepthOnly`` writes only the depth)
-                depth = self._model(
-                    self.m_river, mesh, replace(state, depth_write=True, colour=False, blends=()), model
-                )
+                depth = self._model(self.m_river, mesh, replace(state, depth_write=True, color=False, blends=()), model)
                 depth.look, depth.body = model.look, body
                 ordered.append(depth)
             if is_river and self.m_prevent is not None:  # the sea's bit marked before anything of the water draws

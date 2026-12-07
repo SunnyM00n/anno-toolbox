@@ -1,7 +1,7 @@
 """The tabs of the preview settings panel that hold a person's own look and the platform: the player (name, portrait,
-emblem, colour, banner, title), the characters per role, the platform (input, session, DLCs) and the values picked as
-defaults with the game's language. The session setup and the progression are ``previewsetup`` and
-``previewprogress``; the panel that holds them all is ``previewpanel``.
+emblem, colour, banner, title), the characters per role, the platform (input, session, DLCs), the object each kind of
+object menu shows (``CObjectsSection``) and the values picked as defaults with the game's language. The session setup
+and the progression are ``previewsetup`` and ``previewprogress``; the panel that holds them all is ``previewpanel``.
 """
 
 from __future__ import annotations
@@ -22,14 +22,15 @@ from PySide6.QtWidgets import (
     QListWidgetItem,
     QRadioButton,
     QSpinBox,
+    QToolButton,
     QVBoxLayout,
 )
 
 from ..infra.i18n import N_, tr
-from ..uiengine import gamelanguages
+from ..uiengine import gamelanguages, gameplans
 from ..uiengine import previewdefaults as pd
 from ..uiengine.previewcatalogue import SOption
-from .previewwidgets import CIconCombo, CIconGrid, CSection, icon_at
+from .previewwidgets import CIconCombo, CIconGrid, CSection, humanise, icon_at
 
 NUMBER = re.compile(r"(\D)0*(\d+)$")  # "Shape01" as "Shape 1"
 BANNER = (
@@ -42,7 +43,7 @@ BANNER = (
 LOOK = (  # the player's look: Defaults field, label, campaign's value, what the catalogue has
     ("participant_portrait", N_("ui.preview_participant_portrait"), pd.PARTICIPANT.portrait, "portraits"),
     ("participant_emblem", N_("ui.preview_participant_emblem"), pd.PARTICIPANT.emblem, "emblems"),
-    ("participant_color", N_("ui.preview_participant_colour"), pd.PARTICIPANT.colour, "colours"),
+    ("participant_color", N_("ui.preview_participant_colour"), pd.PARTICIPANT.color, "colors"),
 )
 
 
@@ -77,7 +78,7 @@ class CParticipantSection(CSection):
         self.m_parts: dict[str, CIconCombo] = {}
         for part, label in BANNER:  # the game has no picture of a banner part in the install: its number names it
             combo = CIconCombo()
-            options = self.cat.colours if part == "LogoColor" else self.cat.banner.get(part, [])
+            options = self.cat.colors if part == "LogoColor" else self.cat.banner.get(part, [])
             named = [replace(option, name=NUMBER.sub(r"\1 \2", option.name)) if part != "LogoColor" else option
                      for option in _held(options, pd.CAMPAIGN_OPTIONS[f"banner.{part}"])]  # fmt: skip
             combo.fill(named, self.m_panel.m_icons)
@@ -153,13 +154,13 @@ class CCharactersSection(CSection):
             layout.addWidget(box)
         layout.addStretch(1)
 
-    def _toggled(self, role: str, exclusive: bool, item: QListWidgetItem) -> None:
+    def _toggled(self, role: str, is_exclusive: bool, item: QListWidgetItem) -> None:
         if self.m_panel.m_busy:
             return
         list_widget = self.m_lists[role]
         self.m_panel.m_busy += 1
         try:
-            if exclusive and item.checkState() == Qt.CheckState.Checked:
+            if is_exclusive and item.checkState() == Qt.CheckState.Checked:
                 for i in range(list_widget.count()):
                     if list_widget.item(i) is not item:
                         list_widget.item(i).setCheckState(Qt.CheckState.Unchecked)
@@ -255,6 +256,107 @@ class CPlatformSection(CSection):
             self.m_dlcs.item(i).setCheckState(Qt.CheckState.Checked if is_owned else Qt.CheckState.Unchecked)
 
 
+class CObjectsSection(CSection):
+    """The object each kind of object menu shows (a ``Selection/GUIType``: residence, production, warehouse ...):
+    picked from the install's objects of that kind, stepped through with the previous and next buttons. The kind
+    follows the object menu open in the editor (``follow``)."""
+
+    def build(self) -> None:
+        layout = QVBoxLayout(self)
+        hint = QLabel(tr("ui.preview_objects_tip"))
+        hint.setWordWrap(True)
+        layout.addWidget(hint)
+        form = QFormLayout()
+        self.m_kind = QComboBox()
+        for kind in self._kinds():
+            self.m_kind.addItem(
+                tr("ui.preview_objects_kind", kind=humanise(kind), n=len(self.cat.kinds.get(kind, ()))), kind
+            )
+        self.m_kind.activated.connect(lambda _i: self._show_kind())
+        self.row(
+            form, tr("ui.preview_objects_kind_label"), self.m_kind, ("menu_objects",), tr("ui.preview_objects_kind_tip")
+        )
+        self.m_filter = QLineEdit(placeholderText=tr("ui.preview_objects_filter"))
+        self.m_filter.textChanged.connect(lambda _text: self._show_kind())
+        form.addRow("", self.m_filter)
+        self.m_object = CIconCombo()
+        self.m_object.picked.connect(self._picked)
+        row = QHBoxLayout()
+        self.m_previous, self.m_next = QToolButton(), QToolButton()
+        self.m_previous.setText("<")
+        self.m_next.setText(">")
+        self.m_previous.setToolTip(tr("ui.preview_objects_previous"))
+        self.m_next.setToolTip(tr("ui.preview_objects_next"))
+        self.m_previous.clicked.connect(lambda _c=False: self.step(-1))
+        self.m_next.clicked.connect(lambda _c=False: self.step(1))
+        row.addWidget(self.m_previous)
+        row.addWidget(self.m_object, 1)
+        row.addWidget(self.m_next)
+        label = QLabel(tr("ui.preview_objects_object"))
+        label.setBuddy(self.m_object)
+        label.setToolTip(tr("ui.preview_objects_tip"))
+        self.m_object.setToolTip(tr("ui.preview_objects_tip"))
+        form.addRow(label, row)
+        self.m_keyed.append(label)
+        layout.addLayout(form)
+        layout.addStretch(1)
+        self._show_kind()
+
+    def _kinds(self) -> list[str]:
+        """The kinds an object menu shows, those the install has objects of first."""
+        kinds = list(dict.fromkeys(gameplans.MENU_KINDS.values()))
+        return sorted(kinds, key=lambda kind: (not self.cat.kinds.get(kind), humanise(kind)))
+
+    def kind(self) -> str:
+        return self.m_kind.currentData() or ""
+
+    def follow(self, scene: str) -> None:
+        """Show the kind of the object menu ``scene`` (nothing changes for a scene no selection opens)."""
+        kind = gameplans.menu_kind(scene)
+        index = self.m_kind.findData(kind) if kind else -1
+        if index >= 0 and index != self.m_kind.currentIndex():
+            self.m_kind.setCurrentIndex(index)
+            self._show_kind()
+
+    def _options(self) -> list[SOption]:
+        words = self.m_filter.text().strip().lower().split()
+        options = self.cat.kinds.get(self.kind(), [])
+        return [option for option in options if all(word in f"{option.name} {option.guid}".lower() for word in words)]
+
+    def _show_kind(self) -> None:
+        options = self._options()
+        self.m_object.fill(options, self.m_panel.m_icons)
+        if self.m_panel.m_icons is not None:
+            self.m_panel.m_icons.request(option.icon for option in options)
+        self.refresh()
+
+    def _picked(self, guid) -> None:
+        kind = self.kind()
+        if not kind or guid is None:
+            return
+        chosen = dict(self.d.menu_objects)
+        chosen.pop(kind, None)
+        if int(guid) != pd.SDefaults(kinds=self.d.kinds).menu_object(kind):  # the kind's own default is no change
+            chosen[kind] = int(guid)
+        self.put("menu_objects", chosen or None)
+
+    def step(self, by: int) -> None:
+        """The previous (-1) or next (1) object of the kind, round the list."""
+        count = self.m_object.count()
+        if count:
+            index = (max(self.m_object.currentIndex(), 0) + by) % count
+            self._picked(self.m_object.itemData(index))
+
+    def refresh(self) -> None:
+        self.m_object.select(self.d.menu_object(self.kind()))
+        has = self.m_object.count() > 1
+        self.m_previous.setEnabled(has)
+        self.m_next.setEnabled(has)
+
+    def update_icons(self) -> None:
+        self.m_object.update_icons()
+
+
 class CValuesSection(CSection):
     def build(self) -> None:
         layout = QVBoxLayout(self)
@@ -265,15 +367,13 @@ class CValuesSection(CSection):
         self.row(form, tr("ui.preview_season"), self.m_season, ("season",), tr("ui.preview_season_tip"))
         self.m_island = QComboBox(editable=True)
         self.m_island.addItems(["large", "medium", "small"])  # i18n: ok (the preview's island words, data)
-        self.m_island.lineEdit().editingFinished.connect(
-            lambda: self.put("island", self.m_island.currentText().strip() or None)
-        )
+        island_edit = self.m_island.lineEdit()  # an editable combo box has one
+        if island_edit is not None:
+            island_edit.editingFinished.connect(lambda: self.put("island", self.m_island.currentText().strip() or None))
         self.m_island.activated.connect(lambda _i: self.put("island", self.m_island.currentText().strip() or None))
         self.row(form, tr("ui.preview_island"), self.m_island, ("island",), tr("ui.preview_island_tip"))
         self.m_numbers: dict[str, QSpinBox] = {}
-        for field, label, tip, top in (("residence", N_("ui.preview_residence"), N_("ui.preview_object_tip"), 2**31 - 1),
-                                       ("production", N_("ui.preview_production"), N_("ui.preview_object_tip"), 2**31 - 1),
-                                       ("money", N_("ui.preview_money"), N_("ui.preview_money_tip"), 2**31 - 1),
+        for field, label, tip, top in (("money", N_("ui.preview_money"), N_("ui.preview_money_tip"), 2**31 - 1),
                                        ("goods", N_("ui.preview_goods"), N_("ui.preview_goods_tip"), 1_000_000)):  # fmt: skip
             spin = QSpinBox()
             spin.setRange(0, top)

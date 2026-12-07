@@ -1,5 +1,5 @@
 """The mip levels of an sRGB texture built by our compute pass (``render.srgbmips``) on Direct3D 12, read back
-against the CPU's chain (``models.mipchain``): the same levels within rounding."""
+against the CPU's chain (``models.textures.mipchain``): the same levels within rounding."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ import sys
 import numpy as np
 import pytest
 
-from annotoolbox.models import mipchain
+from annotoolbox.models.textures import mipchain
 
 MIPS_FRAME = """
 import json
@@ -57,7 +57,7 @@ def test_the_compute_pass_builds_the_levels_the_cpu_would():
     assert not got["failed"] and not got["errors"] and got["gpu"], got
     rng = np.random.default_rng(7)
     base = rng.integers(0, 256, (32, 64, 4), dtype=np.uint8)
-    cpu = list(mipchain.mip_chain(base, gamma=True))
+    cpu = list(mipchain.mip_chain(base, is_gamma=True))
     for level, values in got["levels"].items():
         gpu = np.asarray(values, int).reshape(cpu[int(level)].shape)
         assert np.abs(gpu - cpu[int(level)].astype(int)).max() <= 2, level

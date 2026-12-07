@@ -32,7 +32,7 @@ class SFieldDef:
     name: str
     type: str
     kind: str  # value, child, array
-    settable: bool = False
+    is_settable: bool = False
 
     @property
     def child_class(self) -> str | None:
@@ -190,7 +190,7 @@ class CSamples:
         self.m_path, self.m_values, self.m_seen, self.m_error = path, {}, {}, ""
         self.m_generated: set[str] = set()
         self.m_seeded: set[str] = set()
-        self.m_fill = True  # make up a placeholder where a value is missing
+        self.m_should_fill = True  # make up a placeholder where a value is missing
         self.m_on_read: Callable[[str], None] | None = None  # a key (or a ``prefix/`` for ``keys_under``) was read
         self.m_on_change: Callable[[str, bool], None] | None = None  # a key's value changed (True: made up)
         self._m_given: tuple[int, list[str]] | None = None  # (how many are given, those keys sorted): ``blank``
@@ -213,7 +213,7 @@ class CSamples:
         if self.m_on_read is not None:
             self.m_on_read(key)
         value = self.m_values.get(key, default)
-        if key in self.m_generated and not self.m_fill:
+        if key in self.m_generated and not self.m_should_fill:
             value = default
         self.m_seen[key] = value
         return value
@@ -240,11 +240,11 @@ class CSamples:
         i = bisect.bisect_left(given, key + "/")
         return not (i < len(given) and given[i].startswith(key + "/"))
 
-    def _changed(self, key: str, made: bool = False) -> None:
-        if not made:
+    def _changed(self, key: str, was_made: bool = False) -> None:
+        if not was_made:
             self._m_given = None
         if self.m_on_change is not None:
-            self.m_on_change(key, made)
+            self.m_on_change(key, was_made)
 
     def set(self, key: str, value) -> None:
         self.m_generated.discard(key)
@@ -259,7 +259,7 @@ class CSamples:
         """A made-up value for a key that has none (kept, marked as generated); the key's value when it has one."""
         if key in self.m_values:
             return self.get(key)
-        if value is None or not self.m_fill:
+        if value is None or not self.m_should_fill:
             return None
         self.m_values[key] = value
         self.m_generated.add(key)

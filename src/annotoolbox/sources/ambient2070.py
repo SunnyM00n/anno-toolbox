@@ -257,16 +257,16 @@ def read_light(tree: CSourceTree) -> SLight:
     if root is None:
         raise KeyError("m_LightInfo (in light.xml)")
 
-    def colour(name: str) -> Vec:
+    def color(name: str) -> Vec:
         data = root.find(name).data  # four float32: the file stores its colours as binary values
         return struct.unpack("<4f", data)
 
     direction_element = root.find("m_Direction")
     direction = tuple(float(direction_element.value(axis)) for axis in "xyz")
     return SLight(
-        colour("m_Diffuse"),
-        colour("m_Ambient"),
-        colour("m_Specular"),
+        color("m_Diffuse"),
+        color("m_Ambient"),
+        color("m_Specular"),
         direction,  # type: ignore[arg-type]
         float(root.value("m_CameraYRotOffset")),
     )

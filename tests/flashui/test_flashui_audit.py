@@ -37,8 +37,8 @@ def test_the_white_base_check_reads_a_large_picture_quickly():
     image = QImage(2048, 2048, QImage.Format.Format_RGBA8888)
     image.fill(QColor(255, 255, 255, 255))
     started = time.monotonic()
-    assert uirender._flat_white(image, 240, solid=True)
+    assert uirender._flat_white(image, 240, is_solid=True)
     assert time.monotonic() - started < 2.0
     image.setPixelColor(100, 100, QColor(10, 10, 10, 255))
-    assert not uirender._flat_white(image, 240, solid=True)
+    assert not uirender._flat_white(image, 240, is_solid=True)
     assert np is not None

@@ -16,7 +16,7 @@ from tests import childguard, hangguard
 
 from annotoolbox.formats import filedb
 from annotoolbox.formats.filedb import SAttrib, STag
-from annotoolbox.models import shadernative
+from annotoolbox.models.shaders import shadernative
 from annotoolbox.paths import REPO_ROOT
 from annotoolbox.render import distanceclusters, nativegpu, shaderbake
 

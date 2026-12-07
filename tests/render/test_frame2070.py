@@ -17,7 +17,8 @@ import pytest
 
 pytest.importorskip("PySide6")
 
-from annotoolbox.models import cfg2070, fxstage, shader2070
+from annotoolbox.models.cfg import cfg2070
+from annotoolbox.models.shaders import fxstage, shader2070
 from annotoolbox.paths import REPO_ROOT
 from annotoolbox.render import cloth2070, frame2070, lights2070, post2070, sky2070
 from annotoolbox.render import gameshader as gs
@@ -131,7 +132,7 @@ def test_the_scenes_lights_are_fed_as_the_engine_feeds_them():
     assert (lamp.cos_inner, lamp.cos_outer) == pytest.approx((math.cos(0.3), math.cos(0.5)))  # half-angles
 
 
-def test_the_object_colour_follows_the_colour_transform_as_the_engine_applies_it():
+def test_the_object_color_follows_the_color_transform_as_the_engine_applies_it():
     blue = (0.1, 0.2, 0.8)
     assert cfg2070.object_color(None, blue) == (1.0, 1.0, 1.0, 1.0)  # a building without one: white
     assert cfg2070.object_color(None, blue, is_shown=True) == (*blue, 1.0)  # ShowPlayerColor: the owner's
@@ -143,7 +144,7 @@ def test_the_object_colour_follows_the_colour_transform_as_the_engine_applies_it
     assert cfg2070.object_color(skipped, blue, is_shown=True) == (*blue, 1.0)
 
 
-def test_a_materials_values_carry_its_diffuse_colour_object_colour_and_cloth():
+def test_a_materials_values_carry_its_diffuse_color_object_color_and_cloth():
     mat = cfg2070.SMaterial("w", 1, "P4h_N4b_G4b_B4b_T2h", {}, {}, {"diffuse": (1.0, 1.0, 1.0, 0.6)})
     ct = cfg2070.SColorTransform((0.2, 0.3, 0.4), multiply=True, alpha=0.5)
     values = dict(shader2070.material_values(mat, lambda name: name, ct))
@@ -258,7 +259,7 @@ def _install() -> str:
 
 def test_the_installed_games_frame_parts_compile():
     from annotoolbox.infra import fxc
-    from annotoolbox.models import shader2070
+    from annotoolbox.models.shaders import shader2070
     from annotoolbox.sources import gametree
 
     tree = gametree.open_game("anno2070", Path(_install()))

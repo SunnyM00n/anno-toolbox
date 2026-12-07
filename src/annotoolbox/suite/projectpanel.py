@@ -327,9 +327,9 @@ class CProjectDialog(QDialog):
                 return
         self.use(folder)
 
-    def ask_import(self, zip_file: bool = False) -> None:
+    def ask_import(self, is_zip_file: bool = False) -> None:
         """Ask for a mod and an empty folder, then import the mod there as a project (the mod is not changed)."""
-        source = importdialog.ask_source(self, zip_file)
+        source = importdialog.ask_source(self, is_zip_file)
         folder = importdialog.ask_target(self, source) if source else None
         if folder:
             self.import_mod(source, folder)
@@ -345,10 +345,10 @@ class CProjectDialog(QDialog):
             ),
         )
 
-    def ask_import_archive(self, loose_files: bool = False) -> None:
+    def ask_import_archive(self, is_loose_files: bool = False) -> None:
         """Ask for an older game's archive mod (or a folder of its files), its game and an empty folder, then import
         it there as a project (docs/mod-import.md, section 16)."""
-        chosen = importdialog.ask_archive(self, loose_files)
+        chosen = importdialog.ask_archive(self, is_loose_files)
         folder = importdialog.ask_target(self, chosen[0]) if chosen else None
         if chosen and folder:
             self.import_archive(chosen[0], chosen[1], folder)
@@ -505,7 +505,7 @@ class CProjectDialog(QDialog):
     def say(self, text: str) -> None:
         self.m_log.appendPlainText(text)
 
-    def build(self, then_install: bool = False, is_waiting: bool = False) -> None:
+    def build(self, should_then_install: bool = False, is_waiting: bool = False) -> None:
         """Save, then build the mod in the background (``is_waiting``: in this thread, for a test)."""
         if not self.save():
             return
@@ -514,7 +514,7 @@ class CProjectDialog(QDialog):
 
         def work():
             result = projects.build(project, self.m_parts, settings, lines.append, self.m_shell.m_deliveries)
-            if then_install:
+            if should_then_install:
                 lines.append(projects.install_built(project, settings, self.m_shell.m_deliveries, lines.append))
             return result
 
@@ -525,11 +525,11 @@ class CProjectDialog(QDialog):
         self.m_background.run(work, lambda result: self._built(result, lines))
 
     def install(self) -> None:
-        self.build(then_install=True)
+        self.build(should_then_install=True)
 
-    def _busy(self, busy: bool) -> None:
+    def _busy(self, is_busy: bool) -> None:
         for button in self.m_buttons.values():
-            button.setEnabled(not busy)
+            button.setEnabled(not is_busy)
 
     def _built(self, result, lines: list[str]) -> None:
         self._m_is_building = False

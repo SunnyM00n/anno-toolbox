@@ -20,7 +20,7 @@ import numpy as np
 
 from ..othergames import installs
 from ..sources.overlay import normalize
-from . import configtree
+from .cfg import configtree
 
 NEW_ENGINE = installs.keys(lambda g: g.family == installs.NEW)  # the source name -> _0.dds family (configtree's games)
 SOURCE_TEXTURE = re.compile(r"\.(psd|png|tga|dds|bmp|jpg)$")
@@ -59,7 +59,7 @@ ON_UNLESS_OFF = ("DIFFUSE_ENABLED", "NORMAL_ENABLED")
 
 def key(name: str) -> str:
     """Until the island editor switches to ``normalize(name, studio=True)``."""
-    return normalize(name, studio=True)
+    return normalize(name, should_cut_studio_path=True)
 
 
 def _stem(path: str) -> str:
@@ -70,7 +70,7 @@ def texture_candidates(name: str, game: str) -> list[tuple[str, str]]:
     """The game paths a texture name may load, in the order tried, each with its rule: the newer games turn a
     source name (``.psd``, ``.png``, ``.tga``) into its ``_0.dds``; the older ones try the name as written first
     (1701 ships some ``.tga``); then the plain ``.dds`` and the lower quality levels ``_1.dds`` to ``_4.dds``."""
-    path = normalize(name, studio=True)
+    path = normalize(name, should_cut_studio_path=True)
     if not path:
         return []
     stem = _stem(path)
@@ -91,7 +91,7 @@ def mesh_candidates(name: str) -> list[tuple[str, str]]:
     """The game paths a mesh name may load: the newer games' configs name the source ``.fbx`` and ship its
     ``.rdm``; a plain ``x.rdm`` the game ships only as its levels ``x_lod0.rdm`` (1800); a ``data/`` mesh 117 ships
     only as its baked ``shared/`` copy (a ``data/`` config read in place of its ``shared/`` one names those)."""
-    path = normalize(name, studio=True)
+    path = normalize(name, should_cut_studio_path=True)
     if not path:
         return []
     rdm = re.sub(r"\.fbx$", ".rdm", path)
@@ -130,7 +130,7 @@ def mesh_file(name: str, exists: Callable[[str], bool]) -> str:
 def loaded_file(name: str, exists: Callable[[str], bool], game: str) -> str:
     """The file the game loads for a name a config or an asset writes: the name as written, then the game's texture
     rules, then the mesh rules; "" when none of them exists."""
-    path = normalize(name, studio=True)
+    path = normalize(name, should_cut_studio_path=True)
     candidates = [(path, "as written"), *texture_candidates(path, game), *mesh_candidates(path)]
     return first_existing(candidates if path else [], exists)[0]
 
@@ -199,7 +199,7 @@ class CResolver:
     m_files: object
     m_game: str = "anno117"
     m_refs: list[SRef] = field(default_factory=list)
-    m_keep: bool = True  # keep every lookup in ``refs`` (the files check, the Checks panels)
+    m_should_keep: bool = True  # keep every lookup in ``refs`` (the files check, the Checks panels)
 
     def __post_init__(self) -> None:
         self._m_index: CIndex | None | bool = False  # False: not read yet
@@ -224,45 +224,47 @@ class CResolver:
     ) -> SRef:
         """The lookup of a texture name as a ``SRef`` (kept in ``refs``); ``kind``: an effect's texture is counted
         apart from a model's."""
-        if not normalize(name, studio=True):
+        if not normalize(name, should_cut_studio_path=True):
             return SRef(kind, name, slot=slot, owner=owner, node=node, is_off=is_off)
         if is_off:
             return self._keep(SRef(kind, name, slot=slot, owner=owner, node=node, is_off=True))
         found, rule = first_existing(texture_candidates(name, self.m_game), self.exists)
-        if found and PLACEHOLDERS.search(normalize(name, studio=True)):
+        if found and PLACEHOLDERS.search(normalize(name, should_cut_studio_path=True)):
             rule = f"{rule} (a placeholder the game ships)"
         reason = (
             ""
             if found
-            else self.why(texture_candidates(name, self.m_game), PLACEHOLDERS.search(normalize(name, studio=True)))
+            else self.why(
+                texture_candidates(name, self.m_game), PLACEHOLDERS.search(normalize(name, should_cut_studio_path=True))
+            )
         )
         return self._keep(SRef(kind, name, found, rule, reason, slot, owner, node))
 
     def mesh(self, name: str, owner: str = "", node: str = "", kind: str = "mesh") -> str:
         """The mesh (or animation) file a name loads, "" for none."""
-        if not normalize(name, studio=True):
+        if not normalize(name, should_cut_studio_path=True):
             return ""
         found, rule = first_existing(mesh_candidates(name), self.exists)
         reason = "" if found else self.why(mesh_candidates(name))
         return self._keep(SRef(kind, name, found, rule, reason, "FileName", owner, node)).path
 
-    def config(self, name: str, owner: str = "", node: str = "", prefers_shared: bool = False) -> str:
-        """The config a nested FILE names: with ``prefers_shared``, its baked ``shared/`` copy when the game has one (without,
+    def config(self, name: str, owner: str = "", node: str = "", does_prefer_shared: bool = False) -> str:
+        """The config a nested FILE names: with ``does_prefer_shared``, its baked ``shared/`` copy when the game has one (without,
         the copy only when there is no ``data/`` file)."""
-        path = normalize(name, studio=True)
+        path = normalize(name, should_cut_studio_path=True)
         if not path:
             return ""
         copy = configtree.shared_config(path)
         candidates = [(path, "as written")]
         if copy:  # the game reads the baked copy first; the view without it still draws a config only baked
-            candidates.insert(0 if prefers_shared else 1, (copy, "the shared/ copy"))
+            candidates.insert(0 if does_prefer_shared else 1, (copy, "the shared/ copy"))
         found, rule = first_existing(candidates, self.exists)
         reason = "" if found else self.why([(path, "")])
         return self._keep(SRef("config", name, found, rule, reason, "FileName", owner, node)).path
 
     def effect(self, name: str, owner: str = "", node: str = "") -> str:
         """A particle effect file (117's ``.rdp``, 2070's ``.efc``), as written."""
-        path = normalize(name, studio=True)
+        path = normalize(name, should_cut_studio_path=True)
         if not path:
             return ""
         found = path if self.exists(path) else ""
@@ -271,7 +273,7 @@ class CResolver:
         return self._keep(reference).path
 
     def _keep(self, reference: SRef) -> SRef:
-        if self.m_keep:
+        if self.m_should_keep:
             self.m_refs.append(reference)
         return reference
 
@@ -325,7 +327,7 @@ class CResolver:
 
 def drawn(reference: SRef) -> str:
     """What a view loads for a lookup: the file found, the name when it failed (to draw it as missing), else ""."""
-    return reference.path or (normalize(reference.name, studio=True) if reference.failed else "")
+    return reference.path or (normalize(reference.name, should_cut_studio_path=True) if reference.failed else "")
 
 
 def material_textures(node, resolve: CResolver, owner: str = "", path: str = "") -> dict[str, SRef]:
@@ -345,9 +347,9 @@ def view_textures(found: dict[str, SRef]) -> Callable[[str], str]:
     """A name -> what a view loads for it, over a material's looked-up slots (``material_textures``)."""
     by_name: dict[str, str] = {}
     for reference in found.values():  # two slots may name one file: a slot that is on wins over one that is off
-        name = normalize(reference.name, studio=True)
+        name = normalize(reference.name, should_cut_studio_path=True)
         by_name[name] = by_name.get(name) or drawn(reference)
-    return lambda name: by_name.get(normalize(name, studio=True), "")
+    return lambda name: by_name.get(normalize(name, should_cut_studio_path=True), "")
 
 
 # Decoding
@@ -362,7 +364,7 @@ class CDecodeError(ValueError):
 def decode(data: bytes, limit: int = TEXTURE_MAX) -> np.ndarray:
     """A texture file (DDS of any format ``ddsdecode`` reads, PNG, TGA, JPEG) as ``(h, w, 4)`` uint8 RGBA, the
     first DDS mip at or below ``limit`` texels (a cube's first face). Raises ``CDecodeError`` saying why not."""
-    from .ddsdecode import CDdsFile, CUnsupportedDds
+    from .textures.ddsdecode import CDdsFile, CUnsupportedDds
 
     if not data:
         raise CDecodeError("an empty file (0 bytes): the game ships it so")
@@ -387,7 +389,7 @@ def decode(data: bytes, limit: int = TEXTURE_MAX) -> np.ndarray:
 def check_decode(data: bytes) -> str:
     """Why a texture would not draw ("" when it decodes): every level and face fits the file, and the smallest
     level decodes. A full decode is the view's job; this proves the format and the layout, fast."""
-    from .ddsdecode import CDdsFile, CUnsupportedDds
+    from .textures.ddsdecode import CDdsFile, CUnsupportedDds
 
     if data[:4] != b"DDS ":
         try:

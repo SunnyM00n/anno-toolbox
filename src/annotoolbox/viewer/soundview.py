@@ -235,7 +235,7 @@ class CSoundView(QWidget):
     def event_clips(self, event: int) -> tuple[list[tuple[str, bytes]], bool]:
         """The clips an event can play (its sounds and music tracks, walked) and whether the walk read every step."""
         walk = banks.walk_event(self.m_listing, event, self.m_choices)
-        found, exact = walk.sounds, walk.exact
+        found, exact = walk.sounds, walk.is_exact
         clips = []
         for item in found:
             media, stream = (item.media, item.stream) if isinstance(item, banks.SBankSound) else (item, "streamed")
@@ -270,7 +270,7 @@ class CSoundView(QWidget):
             group_name = self.m_bank_info.group_label(group)
             label = (
                 tr("viewer.state_name", name=group_name)
-                if found.state_group
+                if found.is_state_group
                 else tr("viewer.switch_name", name=group_name)
             )
             self.m_choice_form.addRow(label, box)

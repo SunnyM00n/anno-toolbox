@@ -76,13 +76,13 @@ def _each(args: argparse.Namespace, suffixes: tuple[str, ...], suffix: str, make
 
 
 def cmd_bc7(args: argparse.Namespace) -> int:
-    from ..models import textures
+    from ..models.textures import texturelayer
 
     def make(source: Path, target: Path) -> None:
         if source.suffix.lower() == ".dds":
-            textures.convert_dds(source, target, is_srgb=args.srgb)
+            texturelayer.convert_dds(source, target, is_srgb=args.srgb)
         else:
-            textures.png_to_bc7(
+            texturelayer.png_to_bc7(
                 source, target, is_srgb=args.srgb, is_srgb_input=args.srgb
             )  # the picture's values are sRGB
 

@@ -147,7 +147,7 @@ class CSsr1800:
                 render_pass, signature, batch, small, frame, {**maps, **copies}, model.m_ssr
             ),
             lambda model, command_buffer: model.m_ssr.draw(command_buffer, small.size_px),
-            clear=True,
+            should_clear=True,
             targets=2,
         )
         result = self._blur(small, frame)

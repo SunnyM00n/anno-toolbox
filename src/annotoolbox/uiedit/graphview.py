@@ -82,7 +82,10 @@ class CBindingGraph(QGraphicsView):
             tip = f"{binding.op_name}: {tr(operator_entry.description)}" if operator_entry else binding.op_name
             op_rect = QRectF(x_op, y + (height - ROW_H) / 2, OP_W, ROW_H)
             node = _CNode(
-                binding.op_name + ("" if operator_entry is None or operator_entry.tested else " *"), op_rect, rgb, tip
+                binding.op_name + ("" if operator_entry is None or operator_entry.is_tested else " *"),
+                op_rect,
+                rgb,
+                tip,
             )
             scene.addItem(node)
             node.setData(

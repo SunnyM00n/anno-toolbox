@@ -80,7 +80,7 @@ class CStored:
             self.m_levels = [np.ascontiguousarray(dds.level(0), np.uint8).tobytes()]
         else:
             self.m_format, self.m_block = found
-            if dds_info.srgb and self.m_format.startswith(("BC1", "BC2", "BC3", "BC7")):
+            if dds_info.is_srgb and self.m_format.startswith(("BC1", "BC2", "BC3", "BC7")):
                 self.m_format += "_SRGB"
             self.m_levels = gametextures.stored_levels(dds)
 

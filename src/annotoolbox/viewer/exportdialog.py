@@ -104,7 +104,7 @@ class CExportDialog(QDialog):
             for export_format in offered:
                 if export_format.key not in self.m_boxes:
                     check = QCheckBox(
-                        tr(export_format.label), checked=export_format.default or export_format.key in remembered
+                        tr(export_format.label), checked=export_format.is_default or export_format.key in remembered
                     )
                     check.toggled.connect(lambda _on: self._tools())
                     self.m_boxes[export_format.key] = check
@@ -184,16 +184,16 @@ class CExportDialog(QDialog):
     def options(self) -> run.SOptions:
         return run.SOptions(
             png_depth=16 if self.m_depth16.isChecked() else 8,
-            all_mips=self.m_all_mips.isChecked(),
+            is_all_mips=self.m_all_mips.isChecked(),
             hdr_form=self.m_hdr.currentText(),
             exposure=self.m_exposure.value(),
             axes=self.m_axes.currentText(),
-            strict=self.m_strict.isChecked(),
-            lods=self.m_lods.isChecked(),
-            with_textures=self.m_textures.isChecked(),
+            is_strict=self.m_strict.isChecked(),
+            has_lods=self.m_lods.isChecked(),
+            has_textures=self.m_textures.isChecked(),
             anims_folder=self.m_anims.text().strip(),
             rdm_target=self.m_rdm_target.currentData(),
-            force=self.m_force.isChecked(),
+            should_force=self.m_force.isChecked(),
         )
 
     def choice(self) -> tuple[set[str], run.SOptions, Path]:

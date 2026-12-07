@@ -1,5 +1,5 @@
 """2070's foam sheets (the falls) in the island editor's and the viewer's views: the map is data, not a colour
-(docs/known-issues.md "Pink falls")."""
+(docs/known-issues.md "Pink waterfalls in the island editor and the viewer")."""
 
 import pytest
 

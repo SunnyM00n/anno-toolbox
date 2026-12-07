@@ -15,8 +15,8 @@ from dataclasses import dataclass
 from ..formats import isd2070
 from ..formats.efc1701 import SGraph
 from ..formats.efc1701edit import CBraceDoc, SGroup, SLine, field_text, indent_of, number
-from ..models.cfgdoc import SEdit
-from ..models.particles2070 import CURVE_PART, KNOT
+from ..models.cfg.cfgdoc import SEdit
+from ..models.particles.particles2070 import CURVE_PART, KNOT
 
 GRAPH, COLORS = "graph", "colors"
 CHANNELS = "XYZW"

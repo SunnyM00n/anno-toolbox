@@ -41,6 +41,28 @@ Files that exist are left alone unless `Options.force` is set (the entry says so
 A model config exports the meshes its `MODEL` and `CLOTH` parts name as the game loads them.
 A 117 config names the source `.fbx`, and the game ships the `.rdm`; a 1404 config names `.gr2` files.
 
+## A config's parts in one glTF
+
+`assembly.assemble(source, placed, target, options)` writes several meshes as one glTF, each at its place.
+The object builder's **File > Export > As a 3D model** uses it ([`object-builder.md`](object-builder.md), "Export").
+
+- A `SPlaced` is a part's name, the game path of its `.rdm` or `.gr2`, its 4x4 placement and the textures that replace
+  the ones the mesh file names (material number and game path).
+- Every mesh goes through the RDM toolchain ([`rdm-gltf.md`](rdm-gltf.md)), so a mesh is exact as for a single file.
+- The file node of a mesh file carries the placement as its node matrix.
+  The placement is turned with the axes option: with `gltf`, which mirrors the games' left-handed space on x, a
+  placement `M` becomes `S M S` (`S` the mirror), so a vertex lands where the game puts it.
+- With one mesh file there is no file node, and each of its mesh and joint roots carries the matrix.
+- A mesh placed twice is two copies in the file.
+- A texture is bound to the materials of its own mesh file.
+  Two files that name a material alike keep their own pictures.
+- A mesh that cannot be read, is not in the files or is refused by the toolchain is left out with a note naming it.
+  The rest is written.
+  With no mesh left the result has the status `failed` and no files.
+
+Joints a part hangs on, animations and everything that is not a mesh (particles, lights, decals, areas) are not carried.
+The caller lists them in its report.
+
 ## What each kind exports
 
 The keys are the same for every kind, so one choice applies to a whole selection.
@@ -69,7 +91,8 @@ Each file takes the keys its kind knows, and a key a kind does not know is ignor
   `.gr2` animations of `anims_folder` (1701 divided by 32: [`rdm-gltf.md`](rdm-gltf.md), "Granny models").
 - A 1404 config names `.gr2` files: each one with a mesh is a glTF of its own, with the config's animation files that
   move it.
-- A config's parts, joints and sequences are not in the glTF.
+- A config's parts, joints and sequences are not in the glTF of a single mesh.
+  The object builder's export places a config's parts in one glTF (below).
 - The `rdm` form (".gr2 to .rdm") writes the mesh file and an animation file for each clip.
   It is written for the game `rdm_target` names (`anno2070`, `anno2205`, `anno1800`, `anno117`).
   The `anims_folder` clips are included, with no glTF between ([`rdm-gltf.md`](rdm-gltf.md), "Granny to RDM").
@@ -141,8 +164,12 @@ The index is then written as `export-index.json` and `export-index.csv`.
 | Item | Estimate |
 |---|---|
 | OBJ as a second model form (only if asked; glTF stays the default) | 2 hours |
-| A config's parts placed in one glTF (the meshes at their transforms, the joints a part hangs on) instead of one glTF per mesh | 1 day |
+| The viewer's and the batch export's config form as one assembled glTF (the object builder has it: `assembly`), and the joints a part hangs on in it | 1 day |
 | Bink 2 when no tool reads it: the note names RAD Video Tools; a driven run of it is not part of the export | open |
+
+The assembled glTF is tested on synthetic meshes (`tests/exporting/test_assembly.py`): the nodes and their matrices,
+the textures kept apart, the meshes left out with a note.
+It is not yet opened in Blender.
 
 Checked (`tests/exporting/test_export_tools.py`, `tests/exporting/test_export_data.py`):
 

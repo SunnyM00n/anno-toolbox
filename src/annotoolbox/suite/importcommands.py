@@ -77,7 +77,7 @@ def cmd_import(args: argparse.Namespace) -> int:
         args.folder,
         settings,
         _say,
-        use_links=not args.copy,
+        should_use_links=not args.copy,
         is_hashed=not args.no_hash,
         context=importchecks.context_from_settings(settings, path.parent / importresume.PENDING),
     )
@@ -106,7 +106,7 @@ def _import_archive(args: argparse.Namespace, settings: CSettings, path: Path) -
     ``--verify`` build the archive again and compare its members (and its bytes) with the source."""
     try:
         report = archivemod.import_archive_mod(
-            args.source, args.folder, args.game, settings, _say, use_links=not args.copy
+            args.source, args.folder, args.game, settings, _say, should_use_links=not args.copy
         )
     except projectimport.CImportRefused as exc:
         print(f"error: {exc}", file=sys.stderr)

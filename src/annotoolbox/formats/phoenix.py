@@ -17,7 +17,7 @@ from ..paths import format_data
 from . import leb128, phoenixhistory
 
 SCHEMA_PATH = format_data("phoenix-schema.json")  # the package's copy, or the checkout's docs/formats/
-# other executables' schemas: their type records are older layout versions of the same types (Anno 1800's)
+# other games' schemas: their type records are older layout versions of the same types (Anno 1800's)
 VERSION_SCHEMA_PATHS = (format_data("phoenix-schema-1800.json"),)
 GENERATED = "data/ui/studio/generated/"
 SERIALIZER = 0x109
@@ -179,7 +179,7 @@ def _history() -> tuple[dict[tuple[str, str], list[dict]], dict[str, dict]]:
 
 
 def version_layouts() -> dict[tuple[str, str], list[dict]]:
-    """(record hash, schema guid) -> its stored fields, from the other executables' schemas (VERSION_SCHEMA_PATHS)
+    """(record hash, schema guid) -> its stored fields, from the other games' schemas (VERSION_SCHEMA_PATHS)
     and the History Editions' layouts (``phoenixhistory``): the exact field list of a layout version the current
     schema has replaced."""
     global _g_version_layouts
@@ -199,7 +199,7 @@ def with_versions(
     fields: list[tuple[dict, dict]], guid_of: dict[str, str], chain: list[dict]
 ) -> list[tuple[dict, dict]]:
     """``fields`` (of a type whose records are ``chain``, Object first) with each record whose layout version in
-    ``guid_of`` is another executable's replaced by that version's fields (version_layouts), also a record that
+    ``guid_of`` is another game's replaced by that version's fields (version_layouts), also a record that
     has no fields today; records in the current or an unknown version stay."""
     known = version_layouts()
     out = []

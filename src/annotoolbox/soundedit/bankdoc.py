@@ -25,7 +25,7 @@ class SLoose:
     """A streamed ``.wem`` an edit made: the file, and whether each language folder keeps its own copy of it."""
 
     data: bytes
-    language: bool = False
+    is_language: bool = False
 
 
 @dataclass
@@ -180,8 +180,8 @@ class CBankDoc:
             for chunk_entry in self.m_bank.chunks
         ]
 
-    def put_loose(self, media_id: int, data: bytes, language: bool) -> None:
-        self.m_loose[media_id] = SLoose(data, language)
+    def put_loose(self, media_id: int, data: bytes, is_language: bool) -> None:
+        self.m_loose[media_id] = SLoose(data, is_language)
 
     # the stack
     def _state(self) -> _SState:

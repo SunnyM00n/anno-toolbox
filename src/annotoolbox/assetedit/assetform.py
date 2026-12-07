@@ -132,7 +132,7 @@ class CAssetForm(QScrollArea):
             self._show(QLabel(tr("assets.pick_asset_tree"), alignment=Qt.AlignmentFlag.AlignCenter))
             return
         self.m_layers = doc.layers(guid)
-        self.m_original_layers = doc.layers(guid, original=True) if self.m_original else None
+        self.m_original_layers = doc.layers(guid, is_original=True) if self.m_original else None
         template = doc.m_schema.templates.get(doc.template(guid))
         self.m_hidden = set(template.hidden) if template is not None else set()
         box = QWidget()
@@ -179,7 +179,7 @@ class CAssetForm(QScrollArea):
         specs = node.values if isinstance(node, SPropertySpec) else node.items
         left_out = {"secondary": 0, "condition": 0}
         for spec in specs:
-            if spec.expert and not self.m_expert:
+            if spec.is_expert and not self.m_expert:
                 continue
             here = path + (spec.name,)
             reason = self._left_out(here)
@@ -236,9 +236,9 @@ class CAssetForm(QScrollArea):
             tip.append(tr("assets.secondary_value_assets_template"))
         if len(path) == 2 and not visibility.is_shown(self.m_doc.m_schema, self.m_layers, *path):
             tip.append(tr("assets.visibility_conditions_not_hold_asset"))
-        if spec.borrowed:
+        if spec.is_borrowed:
             tip.append(tr("assets.description_anno_1800s"))
-        if spec.written:
+        if spec.is_written:
             tip.append(tr("assets.description_written_editor_not_taken"))
         label.setToolTip("\n".join(part for part in tip if part))
         label.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
@@ -271,7 +271,7 @@ class CAssetForm(QScrollArea):
             editor.activated.connect(lambda _i, editor=editor, path=path: self._set(path, editor.currentText()))
         else:
             editor = QLineEdit(found.text)
-            editor.setReadOnly(spec.read_only)
+            editor.setReadOnly(spec.is_read_only)
             editor.editingFinished.connect(lambda editor=editor, path=path: self._set(path, editor.text()))
             if kind == "flags":
                 line.addWidget(editor, 1)
@@ -281,11 +281,11 @@ class CAssetForm(QScrollArea):
                 editor = self._asset_buttons(editor, spec, path)
             elif spec.type == "Color":
                 line.addWidget(editor, 1)
-                editor = self._colour_button(editor, path)
+                editor = self._color_button(editor, path)
             elif spec.type == "FileName" and self.m_doc.m_files is not None:
                 line.addWidget(editor, 1)
                 editor = self._file_button(editor, spec, path)
-        editor.setEnabled(not spec.read_only)
+        editor.setEnabled(not spec.is_read_only)
         line.addWidget(editor, 0 if isinstance(editor, (QToolButton, _CButtons)) else 1)
         badge = QLabel(origin_text(found.origin, found.source), objectName="origin")
         badge.setMinimumWidth(70)
@@ -361,13 +361,13 @@ class CAssetForm(QScrollArea):
         box.layout().addWidget(self._jump_button(edit))
         return box
 
-    def _colour_button(self, edit: QLineEdit, path: tuple[str, ...]) -> QWidget:
+    def _color_button(self, edit: QLineEdit, path: tuple[str, ...]) -> QWidget:
         button = QToolButton(text="…", toolTip=tr("assets.tip.pick_colour_alpha_included"))
         swatch = picker.from_argb(edit.text())
         button.setStyleSheet(f"QToolButton {{ border-left: 12px solid {swatch.name()}; }}")
 
         def choose() -> None:
-            text = picker.pick_colour(self, edit.text())
+            text = picker.pick_color(self, edit.text())
             if text is not None:
                 edit.setText(text)
                 self._set(path, text)
@@ -511,13 +511,13 @@ def _rebuilt_block(
             cell = table.item(row_index, column_index)
             if cell is not None and not cell.flags() & Qt.ItemFlag.ItemIsEditable:
                 continue  # kept from the copy
-            _write_cell(node, column_name, cell.text() if cell is not None else "", drop_empty=is_list)
+            _write_cell(node, column_name, cell.text() if cell is not None else "", should_drop_empty=is_list)
     return out
 
 
-def _write_cell(node: ET.Element, column_name: str, text: str, drop_empty: bool) -> None:
+def _write_cell(node: ET.Element, column_name: str, text: str, should_drop_empty: bool) -> None:
     """One cell's text into its row's element: the child ``col`` (made when there is text), or the element's own
-    text for ``PLAIN``; ``drop_empty``: an emptied child is taken out (a list item lists only what it sets)."""
+    text for ``PLAIN``; ``should_drop_empty``: an emptied child is taken out (a list item lists only what it sets)."""
     if column_name == PLAIN:
         node.text = text
         return
@@ -526,7 +526,7 @@ def _write_cell(node: ET.Element, column_name: str, text: str, drop_empty: bool)
         child = ET.SubElement(node, column_name)
     if child is None:
         return
-    if drop_empty and not text:
+    if should_drop_empty and not text:
         node.remove(child)
     else:
         child.text = text

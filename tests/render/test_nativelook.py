@@ -305,7 +305,7 @@ def test_the_rendering_menu_lists_the_games_looks_and_keeps_the_choice(monkeypat
     window = SimpleNamespace(
         m_tree=SimpleNamespace(m_game="anno117", m_folder=None), m_settings=CSettings(), m_is_gl_host=False,
         m_model=SimpleNamespace(m_backend="d3d12"), set_state_quietly=lambda **c: changes.append(c),
-        set_renderer=lambda name, remember=True: devices.append(name), statusBar=lambda: None,
+        set_renderer=lambda name, should_remember=True: devices.append(name), statusBar=lambda: None,
     )  # fmt: skip
     menu = renderingmenu.CRenderingMenu(window, QMenu())
     menu._m_backends = set(ALL)
@@ -342,7 +342,7 @@ def test_the_rendering_quality_menu_keeps_the_preset_per_game_and_hands_it_to_th
     window = SimpleNamespace(
         m_tree=SimpleNamespace(m_game="anno1800", m_folder=None), m_settings=CSettings(), m_is_gl_host=False,
         m_model=SimpleNamespace(m_backend="d3d11"), set_state_quietly=lambda **c: changes.append(c),
-        set_renderer=lambda name, remember=True: None, statusBar=lambda: None,
+        set_renderer=lambda name, should_remember=True: None, statusBar=lambda: None,
     )  # fmt: skip
     menu = renderingmenu.CRenderingMenu(window, QMenu())
     menu._m_backends = {"gl", "d3d11"}

@@ -39,7 +39,7 @@ SHOWN = 600  # rows listed at once (the search narrows the rest)
 ICONS = 200  # rows given their icon per fill (each is a game file read and decoded once)
 ICON_SIZE = 28
 FREE_TURN = math.pi / 12  # what [ and ] turn a model without a footprint by
-OK_COLOUR, BAD_COLOUR = (0.35, 0.9, 0.35, 1.0), (1.0, 0.25, 0.2, 1.0)
+OK_COLOR, BAD_COLOR = (0.35, 0.9, 0.35, 1.0), (1.0, 0.25, 0.2, 1.0)
 
 
 class CPlaceTool:
@@ -147,7 +147,7 @@ class CPlaceTool:
         at, yaw = self.m_spot
         view = self.m_view
         polys = footprints.world(self.m_polygons, at, yaw_quat(yaw))
-        return outline(polys, view.to_view, view.m_session.height_at, BAD_COLOUR if self.m_problems else OK_COLOUR)
+        return outline(polys, view.to_view, view.m_session.height_at, BAD_COLOR if self.m_problems else OK_COLOR)
 
 
 class _CDropFilter(QObject):

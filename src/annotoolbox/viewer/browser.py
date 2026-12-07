@@ -97,15 +97,18 @@ class CFileBrowser(QWidget):
         self.m_kind = QComboBox()
         for name in KINDS:
             self.m_kind.addItem(tr(KIND_TITLES[name]), name)
-        self.m_unreferenced_toggle = QCheckBox(tr("viewer.not_referenced"), toolTip=tr(NOT_REFERENCED_TIP))
+        self.m_unreferenced_toggle = QCheckBox(tr("viewer.not_referenced"))
+        self.m_unreferenced_toggle.setToolTip(tr(NOT_REFERENCED_TIP))
         self.m_unreferenced_toggle.hide()  # shown once the reference graph is there (``set_unreferenced``)
         self.m_unreferenced: list[str] = []
         self.m_model = CFolderModel(self)
-        self.m_view = QTreeView(
-            headerHidden=True, uniformRowHeights=True, editTriggers=QAbstractItemView.EditTrigger.NoEditTriggers
-        )
+        self.m_view = QTreeView()
+        self.m_view.setHeaderHidden(True)
+        self.m_view.setUniformRowHeights(True)
+        self.m_view.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.m_view.setModel(self.m_model)
-        self.m_found = QListWidget(uniformItemSizes=True)
+        self.m_found = QListWidget()
+        self.m_found.setUniformItemSizes(True)
         self.m_pages = QStackedWidget()
         self.m_pages.addWidget(self.m_view)
         self.m_pages.addWidget(self.m_found)

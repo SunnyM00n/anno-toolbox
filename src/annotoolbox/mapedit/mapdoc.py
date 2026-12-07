@@ -95,14 +95,14 @@ class CMapDoc:
 
     def size_names(self) -> list[str]:
         """What a slot's size index means here, as shown: the size classes, or a random-map template's edges."""
-        if not self.is_template and self.m_record.random:
+        if not self.is_template and self.m_record.is_random:
             return [tr("maps.edge_tiles", edge=edge) for edge in self.m_record.edges]
         return [tr(size_name) for size_name in template.SIZES]
 
     def size_index(self, element: SElement) -> int:
         """The size class shown for an element: a slot's stored one; a fixed island stores none, so its own (a
         continental by its file, else its pool entry's, else the smallest class its grid fits)."""
-        if element.kind != KIND_FIXED or (not self.is_template and self.m_record.random):
+        if element.kind != KIND_FIXED or (not self.is_template and self.m_record.is_random):
             return element.size
         if rules.is_continental(element):
             return template.SIZE_CONTINENTAL
@@ -246,14 +246,14 @@ class CMapDoc:
             copy.x += COPY_OFFSET
         return self.add_all(copies)
 
-    def mirror(self, indexes: list[int], mode: str, copies: bool = True) -> list[int]:
+    def mirror(self, indexes: list[int], mode: str, has_copies: bool = True) -> list[int]:
         """Mirrored copies of the elements across the playable area's centre (``placing.MIRRORS``), or the elements
         themselves mirrored in place (not for "xz"); the indexes of what was made or moved."""
         x0, z0, x1, z1 = self.playable
         centre = ((x0 + x1) / 2, (z0 + z1) / 2)
         chosen = [self.elements[i] for i in indexes]
         made = placing.mirror_copies(chosen, mode, centre, self.extent)
-        if copies or mode == "xz":
+        if has_copies or mode == "xz":
             return self.add_all(made)
 
         def change(_r):
@@ -294,12 +294,14 @@ class CMapDoc:
 
         self.edit(change)
 
-    def grow(self, sides: tuple[int, int, int, int], widen: bool = True, scripts: dict | None = None) -> grow.SGrown:
+    def grow(
+        self, sides: tuple[int, int, int, int], should_widen: bool = True, scripts: dict | None = None
+    ) -> grow.SGrown:
         """Grow the map (templates; a world only by its size and positions) as one undoable step."""
         grow.check_sides(sides)
         if not self.is_template:
             return self._grow_world(sides)
-        parts = self._grow_parts(widen, scripts or {})
+        parts = self._grow_parts(should_widen, scripts or {})
         before, previous = self._state(), self.m_grown
         try:
             result = grow.grow_map(parts, sides)
@@ -319,7 +321,7 @@ class CMapDoc:
         asset = self.m_maps.asset_of(self.m_path)
         return bool(asset and asset.enlarged and pool.stem_of(asset.enlarged) == pool.stem_of(self.m_path))
 
-    def _grow_parts(self, widen: bool, scripts: dict) -> grow.SGrowParts:
+    def _grow_parts(self, should_widen: bool, scripts: dict) -> grow.SGrowParts:
         stem = self.m_path.rsplit(".", 1)[0]
         session = self.m_grown.files.get(".a7t") if self.m_grown else None
         level = self.m_grown.files.get(".a7te") if self.m_grown else None
@@ -331,7 +333,7 @@ class CMapDoc:
         text = (self.m_grown.asset_text if self.m_grown and self.m_grown.asset_text else asset.text) if asset else ""
         earlier = self.m_grown.moved_assets if self.m_grown else {}
         return grow.SGrowParts(
-            self.m_record, self.m_path, session, level, text, asset.guid if asset else 0, scripts, widen,
+            self.m_record, self.m_path, session, level, text, asset.guid if asset else 0, scripts, should_widen,
             self.is_enlarged(), self._asset_positions(), frozenset(map_template.guid for map_template in self.m_maps.m_templates), earlier,
         )  # fmt: skip
 

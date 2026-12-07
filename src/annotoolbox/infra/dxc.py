@@ -111,7 +111,7 @@ class _SVariableDesc(ctypes.Structure):
 class SCompiled:
     """One compile: the bytecode (empty when it failed) and DXC's messages."""
 
-    ok: bool
+    is_ok: bool
     object: bytes
     messages: str
 
@@ -226,7 +226,7 @@ class CDxc:
         the one in ``tools/``; it needs ``dxil.dll`` beside it, and a copy that does not load leaves the next to try."""
         found = candidates(
             ["dxcompiler.dll"], env=DXC_ENV, roots=[anno117] if anno117 else [], subdirs=[GAME_DXC_DIR],
-            search_repo_tools=True, accept=lambda candidate: candidate.is_file() and (candidate.parent / "dxil.dll").is_file(),
+            should_search_repo_tools=True, accept=lambda candidate: candidate.is_file() and (candidate.parent / "dxil.dll").is_file(),
         )  # fmt: skip
         failed = []
         for path in found:
@@ -275,7 +275,7 @@ class CDxc:
         if get(result, kind, IID_BLOB, ctypes.byref(blob), None) or not blob:
             return b""
         try:
-            return blob_bytes(blob.value, release=False)
+            return blob_bytes(blob.value, should_release=False)
         finally:
             release(blob.value)
 
@@ -323,7 +323,7 @@ class CDxc:
 def read_reflection(reflection_pointer: int) -> SReflection:
     """The record of an ``ID3D12ShaderReflection`` (or the D3D11 one, which has the same table) object."""
     desc = _SShaderDesc()
-    method(reflection_pointer, 3, POINTER(_SShaderDesc), held=True)(reflection_pointer, ctypes.byref(desc))
+    method(reflection_pointer, 3, POINTER(_SShaderDesc), is_held=True)(reflection_pointer, ctypes.byref(desc))
     return SReflection(
         desc.version,
         _bindings(reflection_pointer, desc.resources),
@@ -337,7 +337,7 @@ def _bindings(refl: int, count: int) -> list[SBinding]:
     out = []
     for i in range(count):
         bind_desc = _SBindDesc()
-        method(refl, 6, ctypes.c_uint, POINTER(_SBindDesc), held=True)(refl, i, ctypes.byref(bind_desc))
+        method(refl, 6, ctypes.c_uint, POINTER(_SBindDesc), is_held=True)(refl, i, ctypes.byref(bind_desc))
         kind = INPUT_TYPES[bind_desc.type] if bind_desc.type < len(INPUT_TYPES) else str(bind_desc.type)
         out.append(SBinding(bind_desc.name.decode(), kind, bind_desc.bind_point, bind_desc.bind_count, bind_desc.space, bind_desc.flags, bind_desc.dimension,
                            bind_desc.return_type))  # fmt: skip
@@ -345,16 +345,16 @@ def _bindings(refl: int, count: int) -> list[SBinding]:
 
 
 def _constant_buffer(refl: int, index: int) -> SConstantBuffer:
-    buffer_reflection = method(refl, 4, ctypes.c_uint, restype=c_void_p, held=True)(refl, index)
+    buffer_reflection = method(refl, 4, ctypes.c_uint, restype=c_void_p, is_held=True)(refl, index)
     bd = _SBufferDesc()
-    method(buffer_reflection, 0, POINTER(_SBufferDesc), held=True)(buffer_reflection, ctypes.byref(bd))
+    method(buffer_reflection, 0, POINTER(_SBufferDesc), is_held=True)(buffer_reflection, ctypes.byref(bd))
     buffer = SConstantBuffer(bd.name.decode(), bd.size)
     for j in range(bd.variables):
-        var = method(buffer_reflection, 1, ctypes.c_uint, restype=c_void_p, held=True)(buffer_reflection, j)
+        var = method(buffer_reflection, 1, ctypes.c_uint, restype=c_void_p, is_held=True)(buffer_reflection, j)
         vd = _SVariableDesc()
-        method(var, 0, POINTER(_SVariableDesc), held=True)(var, ctypes.byref(vd))
+        method(var, 0, POINTER(_SVariableDesc), is_held=True)(var, ctypes.byref(vd))
         variable = SVariable(vd.name.decode(), vd.offset, vd.size)
-        _fill_type(variable, method(var, 1, restype=c_void_p, held=True)(var))
+        _fill_type(variable, method(var, 1, restype=c_void_p, is_held=True)(var))
         buffer.variables.append(variable)
     return buffer
 
@@ -368,16 +368,16 @@ class _STypeDesc(ctypes.Structure):
 def _fill_type(variable: SVariable, rtype: int, depth: int = 0) -> None:
     """A variable's type and, for a structure, its members (ID3D12ShaderReflectionType)."""
     td = _STypeDesc()
-    if not rtype or method(rtype, 0, POINTER(_STypeDesc), held=True)(rtype, ctypes.byref(td)) or depth > 8:
+    if not rtype or method(rtype, 0, POINTER(_STypeDesc), is_held=True)(rtype, ctypes.byref(td)) or depth > 8:
         return
     variable.type = (td.name or b"").decode()
     variable.rows, variable.columns, variable.elements = td.rows, td.columns, td.elements
     variable.row_major = td.cls == 2
     for i in range(td.members):
-        sub = method(rtype, 1, ctypes.c_uint, restype=c_void_p, held=True)(rtype, i)
-        name = method(rtype, 3, ctypes.c_uint, restype=ctypes.c_char_p, held=True)(rtype, i)
+        sub = method(rtype, 1, ctypes.c_uint, restype=c_void_p, is_held=True)(rtype, i)
+        name = method(rtype, 3, ctypes.c_uint, restype=ctypes.c_char_p, is_held=True)(rtype, i)
         sd = _STypeDesc()
-        method(sub, 0, POINTER(_STypeDesc), held=True)(sub, ctypes.byref(sd))
+        method(sub, 0, POINTER(_STypeDesc), is_held=True)(sub, ctypes.byref(sd))
         member = SVariable((name or b"").decode(), sd.offset, 0)
         _fill_type(member, sub, depth + 1)
         variable.members.append(member)
@@ -387,7 +387,9 @@ def _signature(refl: int, index: int, count: int) -> list[tuple[str, int, int]]:
     out = []
     for i in range(count):
         signature_desc = _SSignatureDesc()
-        method(refl, index, ctypes.c_uint, POINTER(_SSignatureDesc), held=True)(refl, i, ctypes.byref(signature_desc))
+        method(refl, index, ctypes.c_uint, POINTER(_SSignatureDesc), is_held=True)(
+            refl, i, ctypes.byref(signature_desc)
+        )
         out.append((signature_desc.semantic.decode(), signature_desc.index, signature_desc.register))
     return out
 

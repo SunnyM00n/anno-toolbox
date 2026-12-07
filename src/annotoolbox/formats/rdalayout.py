@@ -37,7 +37,7 @@ class SLayout:
     order: list[str] = field(default_factory=list)
     stamps: dict[str, int] = field(default_factory=dict)
     level: int = 1
-    dedup: bool = False
+    should_dedup: bool = False
     default_flags: int = rda.FLAG_COMPRESSED
     stored_sizes: dict[str, int] = field(default_factory=dict)  # as read; for ``differences``, not kept
 
@@ -59,7 +59,7 @@ class SLayout:
     def mapped(self, rename: Callable[[str], str | None]) -> SLayout:
         """The layout with every path ``rename`` gives (None: the member is dropped, and its block shrinks); the
         first of two members that get one name stays."""
-        out = SLayout(self.version, [], [], {}, self.level, self.dedup, self.default_flags)
+        out = SLayout(self.version, [], [], {}, self.level, self.should_dedup, self.default_flags)
         seen: set[str] = set()
         at = 0
         for flags, count in self.blocks:
@@ -87,7 +87,7 @@ class SLayout:
             "order": self.order,
             "stamps": [self.stamps.get(path, 0) for path in self.order],
             "level": self.level,
-            "dedup": self.dedup,
+            "dedup": self.should_dedup,
             "default_flags": self.default_flags,
         }
 
@@ -170,7 +170,7 @@ def read_layout(archive: rda.CRdaArchive, name_of: Namer | None = None) -> SLayo
             if entry is not None:
                 layout.stored_sizes[path] = entry.compressed_size
                 if not entry.contiguous:
-                    layout.dedup = layout.dedup or (entry.offset, entry.compressed_size) in seen
+                    layout.should_dedup = layout.should_dedup or (entry.offset, entry.compressed_size) in seen
                     seen.add((entry.offset, entry.compressed_size))
     live = [block_flags for block_flags, count in layout.blocks if count and not block_flags & rda.FLAG_DELETED]
     layout.default_flags = live[-1] if live else rda.FLAG_COMPRESSED
@@ -233,13 +233,21 @@ def pack(
     if version is rda.V1_1:
         flags = int(layout.default_flags != rda.V1_FLAGS_STORED)
         keep = [member for member in layout.live if member in members] + fresh
-        return rda.write_v11_file(destination, [take(member, flags) for member in keep], times, compress=bool(flags))
+        return rda.write_v11_file(
+            destination, [take(member, flags) for member in keep], times, should_compress=bool(flags)
+        )
     resident = any(block_flags & rda.FLAG_CONTIGUOUS for block_flags, _n in layout.blocks) or bool(
         layout.default_flags & rda.FLAG_CONTIGUOUS
     )
     reuse = original.reuse if original else None
     with rda.CRdaWriter(
-        destination, version, times, dedup=layout.dedup, allow_resident=resident, reuse=reuse, allow_empty=True
+        destination,
+        version,
+        times,
+        should_dedup=layout.should_dedup,
+        allow_resident=resident,
+        reuse=reuse,
+        allow_empty=True,
     ) as writer:
         at = 0
         for flags, count in layout.blocks:
@@ -273,6 +281,6 @@ def differences(original: SLayout, rebuilt: SLayout) -> list[str]:
         out.append(STAMPS)
     if any(original.stored_sizes.get(path) != rebuilt.stored_sizes.get(path) for path in common):
         out.append(COMPRESSION)
-    if original.dedup != rebuilt.dedup:
+    if original.should_dedup != rebuilt.should_dedup:
         out.append(SHARING)
     return out

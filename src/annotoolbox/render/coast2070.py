@@ -162,7 +162,7 @@ class CCoastWaves:
                 ),
                 lambda command_buffer, draw_call=draw: draw_call.draw(command_buffer, (MAP_SIZE, MAP_SIZE)),
                 targets=2,
-                clear=False,
+                should_clear=False,
             )
 
     def ocean_maps(self) -> dict:

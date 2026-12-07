@@ -62,7 +62,7 @@ def test_the_effects_of_a_container_reach_the_pictures_it_holds(composed, monkey
 
 
 def _bright_picture():
-    from annotoolbox.uiengine.pictures import SPicture
+    from annotoolbox.uicore.picturedecode import SPicture
 
     return SPicture("grey", np.full((4, 4, 4), (60, 60, 60, 255), np.uint8))
 
@@ -72,25 +72,29 @@ def test_a_blink_and_a_scroll_are_made_again_per_time_step_and_other_effects_onc
     from annotoolbox.uiedit import canvas
 
     pic, blink = _bright_picture(), {"blink": {"FadeIntensity": 1.0}}
-    at_zero, at_peak = canvas.with_effects(pic, blink, 0.0), canvas.with_effects(pic, blink, 0.5)
+    at_zero, at_peak = canvas.with_effects(pic, blink, effects, 0.0), canvas.with_effects(pic, blink, effects, 0.5)
     assert at_peak.rgba[0, 0, 0] > at_zero.rgba[0, 0, 0]  # the wave's peak (a quarter of its 2 s) against its middle
-    assert canvas.with_effects(pic, blink, 0.5 + effects.STEP_SECONDS / 4) is at_peak  # inside one step: the same
+    assert (
+        canvas.with_effects(pic, blink, effects, 0.5 + effects.STEP_SECONDS / 4) is at_peak
+    )  # inside one step: the same
     still = {"whiten": {"Enable": True}}
-    assert canvas.with_effects(pic, still, 0.0) is canvas.with_effects(pic, still, 7.3)  # time does not enter its key
+    assert canvas.with_effects(pic, still, effects, 0.0) is canvas.with_effects(
+        pic, still, effects, 7.3
+    )  # time does not enter its key
 
 
 def test_two_pictures_of_one_name_get_their_own_effects_result():
     pytest.importorskip("PySide6")
+    from annotoolbox.uicore.picturedecode import SPicture
     from annotoolbox.uiedit import canvas
-    from annotoolbox.uiengine.pictures import SPicture
 
     left, right = _square(), np.roll(_square(), 4, axis=1)  # one name, two pictures (another game's)
     fx = {"blur": {"Strength": 0.5}}
-    first = canvas.with_effects(SPicture("same", left), fx)
+    first = canvas.with_effects(SPicture("same", left), fx, effects)
     light = SPicture("same", right)
-    second = canvas.with_effects(light, fx)
+    second = canvas.with_effects(light, fx, effects)
     assert second is not first and not np.array_equal(second.rgba, first.rgba)
-    assert canvas.with_effects(light, fx) is second  # the same picture again: kept
+    assert canvas.with_effects(light, fx, effects) is second  # the same picture again: kept
 
 
 def test_a_frame_says_whether_a_picture_in_it_moves():
@@ -100,8 +104,10 @@ def test_a_frame_says_whether_a_picture_in_it_moves():
     def frame(**fx):
         return layout.SFrame((10.0, 10.0), [layout.SDrawItem("image", layout.IDENTITY, (10.0, 10.0), effects=fx)])
 
-    assert canvas.moves(frame(blink={"FadeIntensity": 1.0})) and canvas.moves(frame(scroll={"Speed": 0.5}))
-    assert not canvas.moves(frame(whiten={"Enable": True})) and not canvas.moves(frame())
+    assert canvas.moves(frame(blink={"FadeIntensity": 1.0}), effects) and canvas.moves(
+        frame(scroll={"Speed": 0.5}), effects
+    )
+    assert not canvas.moves(frame(whiten={"Enable": True}), effects) and not canvas.moves(frame(), effects)
 
 
 def test_the_preview_runs_its_clock_only_for_a_frame_with_a_moving_effect_while_playing():

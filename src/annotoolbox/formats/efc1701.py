@@ -77,18 +77,18 @@ def parse(text: str) -> list[SBlock]:
 
 @dataclass(frozen=True)
 class SGraph:
-    """A number along 0..1: ``value`` throughout when ``single``, else its points (x, y, in-tangent, out-tangent;
-    y 0..1 between ``minimum`` and ``maximum``), straight between them when ``linear``, else smooth."""
+    """A number along 0..1: ``value`` throughout when ``is_single``, else its points (x, y, in-tangent, out-tangent;
+    y 0..1 between ``minimum`` and ``maximum``), straight between them when ``is_linear``, else smooth."""
 
     minimum: float = 0.0
     maximum: float = 1.0
-    single: bool = True
+    is_single: bool = True
     value: float = 0.0
-    linear: bool = True
+    is_linear: bool = True
     points: tuple[tuple[float, float, float, float, float, float], ...] = ()  # x, y, ix, iy, ox, oy
 
     def at(self, x: float) -> float:
-        if self.single or not self.points:
+        if self.is_single or not self.points:
             return self.value
         return self.minimum + self._normalised(min(max(x, 0.0), 1.0)) * (self.maximum - self.minimum)
 
@@ -102,7 +102,7 @@ class SGraph:
         left, right = points[k], points[k + 1]
         if right[0] - left[0] < 1e-9:
             return right[1]
-        if self.linear:
+        if self.is_linear:
             return left[1] + (right[1] - left[1]) * (x - left[0]) / (right[0] - left[0])
         return _bezier_y(left, right, x)
 
@@ -176,13 +176,13 @@ class SEmitter:
     name: str
     start_ms: float
     duration_ms: float
-    loop: bool
+    is_looped: bool
     position: tuple[float, float, float]
     rotation: tuple[float, float, float, float]
     scale: tuple[float, float, float]
     texture: str
     rect: tuple[float, float, float, float]  # u0, v1, u1, v0 as written
-    additive: bool
+    is_additive: bool
     block: SBlock
     graphs: dict[str, SGraph]
     colors: dict[str, SColors]

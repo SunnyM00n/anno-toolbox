@@ -14,8 +14,8 @@ import re
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
 
-from .cfg2070 import child_float
-from .configtree import BARE_AMP
+from .cfg.cfg2070 import child_float
+from .cfg.configtree import BARE_AMP
 
 UNITS = 32.0  # world units to a tile (the bounding box, the .ocf offsets)
 DUMMY_UNITS = 4096.0  # a dummy's centre and extents: 128ths of a world unit

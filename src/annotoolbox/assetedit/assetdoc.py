@@ -116,12 +116,12 @@ class CAssetDocument:
         entry = self.m_index.m_by_guid.get(guid)
         return entry.base if entry else None
 
-    def layers(self, guid: int, original: bool = False) -> CLayers:
+    def layers(self, guid: int, is_original: bool = False) -> CLayers:
         """The asset's values: its own (edited), each base asset's up the chain, the template's, the defaults.
-        ``original``: as the game's files have them, no edit of the change set (a new asset has none: its own)."""
+        ``is_original``: as the game's files have them, no edit of the change set (a new asset has none: its own)."""
 
         def element(asset: int) -> ET.Element:
-            return self.vanilla(asset) if original and self.vanilla(asset) is not None else self.asset(asset)
+            return self.vanilla(asset) if is_original and self.vanilla(asset) is not None else self.asset(asset)
 
         out = [SLayer(OWN, values_of(element(guid)))]
         seen, node = {guid}, self.base_of(guid)
@@ -271,18 +271,18 @@ class CAssetDocument:
 
         self._edit(guid, tr("assets.move_name", name=record.name), lambda: put(anchor, place), lambda: put(*old))
 
-    def paste(self, guids: list[int], anchor: int, cut: bool = False) -> list[int]:
-        """Copies of ``guids`` beside ``anchor``, in its group, each with a GUID of the group's range. ``cut``: a
+    def paste(self, guids: list[int], anchor: int, is_cut: bool = False) -> list[int]:
+        """Copies of ``guids`` beside ``anchor``, in its group, each with a GUID of the group's range. ``is_cut``: a
         new asset of this change set is moved (its GUID kept), a game asset is copied and removed, which changes its
         GUID: whatever names it needs the new one. Returns the GUIDs now holding the assets."""
         out = []
         for guid in guids:
-            if cut and guid in self.m_changes.m_new:
+            if is_cut and guid in self.m_changes.m_new:
                 self.move_new(guid, anchor)
                 out.append(guid)
                 continue
             made = self.new_asset("", self.name(guid), copy_of=guid, anchor=anchor)
-            if cut:
+            if is_cut:
                 self.remove_asset(guid)
             out.append(made)
         return out

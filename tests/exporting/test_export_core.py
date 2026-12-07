@@ -51,7 +51,7 @@ def test_the_stored_file_is_written_beside_its_game_path_and_unknown_forms_are_i
     assert (out / "data/a/note.lua").read_bytes() == b"print(1)\n"
     (again,) = run.export_path(source, "data/a/note.lua", None, out)
     assert again.status == "skipped" and "exist" in again.notes[-1]
-    (forced,) = run.export_path(source, "data/a/note.lua", None, out, run.SOptions(force=True))
+    (forced,) = run.export_path(source, "data/a/note.lua", None, out, run.SOptions(should_force=True))
     assert forced.status == "written"
 
 

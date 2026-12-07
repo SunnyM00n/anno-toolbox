@@ -76,11 +76,11 @@ class CProfileStore:
         _write(self.path(name), text.to_bytes())
 
     def create(
-        self, name: str, enabled_ids: list[str] = (), disabled_ids: list[str] = (), enable_new: bool = False
+        self, name: str, enabled_ids: list[str] = (), disabled_ids: list[str] = (), should_enable_new: bool = False
     ) -> Path:
         """A new profile in the game's layout, ``enabled_ids`` and ``disabled_ids`` as its mod lines."""
         self._free(name)
-        self.save(name, new_profile(name, list(enabled_ids), list(disabled_ids), enable_new))
+        self.save(name, new_profile(name, list(enabled_ids), list(disabled_ids), should_enable_new))
         return self.path(name)
 
     def copy(self, source: str, name: str) -> Path:

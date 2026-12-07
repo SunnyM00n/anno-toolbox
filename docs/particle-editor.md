@@ -111,7 +111,7 @@ The older games place an effect in the config too:
 ### 2070 and 1404: the emitter list (`.efc`)
 
 The file holds tags without a root element: `<Effect0>`, `<Effect1>` and so on. Each one is an emitter, with its
-values as `<Name>value</Name>` lines (the reader is `models.particles2070`; the format is in engine-particles
+values as `<Name>value</Name>` lines (the reader is `models.particles.particles2070`; the format is in engine-particles
 "Particles"). The two games write the same tags, with two exceptions:
 
 - 1404 has `Blending` (0 in 236 emitters, 1 in 173, 2 in 11, 3 in 4) where 2070 has `Technique`.
@@ -135,7 +135,7 @@ values as `<Name>value</Name>` lines (the reader is `models.particles2070`; the 
 | `RenderTarget`, `LReceiver`, `LEmitter`, `Reflection` / `Reflect`, `Refract`, `Shadow`, `Heat`, `Glow` | the draw's targets and switches (the names; no reader here interprets them) |
 
 Note on `Blending`: I take 1404's numbers to mean the same as 2070's for 0 and 1 (not checked). For this, the viewer's effect reader
-(`models.particles2070.parse_efc`) reads `Blending` where an emitter has
+(`models.particles.particles2070.parse_efc`) reads `Blending` where an emitter has
 no `Technique`, and 1404's additive emitters draw additive. Its 2 and 3 (15 emitters) are not known, and the viewer
 draws them as alpha blend.
 

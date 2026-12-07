@@ -3,8 +3,7 @@ assignment and an atomic on a member, as the shadow analysis (``shadow.fx``) use
 
 from __future__ import annotations
 
-from annotoolbox.render import gameshader as gs
-from annotoolbox.render import rawbuffers
+from annotoolbox.render import gameadapt, rawbuffers
 
 SHADOW = """
 struct ShadowZBounds
@@ -69,10 +68,10 @@ uint4 Word(uint i) { return cModelPerFrameDataBuffer[cOffset + i]; }
 
 
 def test_the_frames_instance_buffers_are_read_raw_a_matrix_by_its_columns_a_parameter_alike():
-    """The island view's model shaders read the frame's instance buffers raw (``gameshader.adapt(is_frame=True)``): a
+    """The island view's model shaders read the frame's instance buffers raw (``gameadapt.adapt(is_frame=True)``): a
     ``float4x3`` read as the three columns a structured buffer stores (``-Zpc``), a function parameter of a buffer
     type that only raw buffers are passed to as a raw buffer; a parameter another buffer is passed to stays."""
-    h = rawbuffers.rewrite(SKIN, gs.FRAME_INSTANCES)
+    h = rawbuffers.rewrite(SKIN, gameadapt.FRAME_INSTANCES)
     loader = rawbuffers.matrix_loader("float4x3")
     assert h.startswith(loader) and h.count("float4x3 rb_float4x3(") == 1
     assert "b.Load<float4>(a + 0), b.Load<float4>(a + 16), b.Load<float4>(a + 32)" in loader
@@ -84,15 +83,15 @@ def test_the_frames_instance_buffers_are_read_raw_a_matrix_by_its_columns_a_para
     assert "return rb_float4x3(cCurrBoneMatrixBuffer, (uint)(w.z) * 48);" in h
     assert "cModelPerFrameDataBuffer.Load<uint4>((uint)(cOffset + i) * 16)" in h
     assert "float4 Keep(StructuredBuffer<float4> list)" in h  # cOther is no raw buffer
-    plain = gs.adapt(SKIN, "Word").hlsl  # the viewer's: constant-buffer arrays as before
+    plain = gameadapt.adapt(SKIN, "Word").hlsl  # the viewer's: constant-buffer arrays as before
     assert "cbuffer cb_cCurrBoneMatrixBuffer { float4x3 cCurrBoneMatrixBuffer[256]; };" in plain
     assert (
         "rb_float4x3" not in plain
-        and "RWByteAddressBuffer cModelPerFrameDataBuffer;" in gs.adapt(SKIN, "Word", is_frame=True).hlsl
+        and "RWByteAddressBuffer cModelPerFrameDataBuffer;" in gameadapt.adapt(SKIN, "Word", is_frame=True).hlsl
     )
 
 
 def test_the_adapter_reads_the_frames_raw_buffers_and_leaves_the_rest_constant_buffers():
-    h = gs.adapt(SHADOW + "StructuredBuffer<float4> cOther;\n", "Pos").hlsl
-    assert "RWByteAddressBuffer cShadowInformation;" in h  # gameshader.RAW_BUFFERS
+    h = gameadapt.adapt(SHADOW + "StructuredBuffer<float4> cOther;\n", "Pos").hlsl
+    assert "RWByteAddressBuffer cShadowInformation;" in h  # gameadapt.RAW_BUFFERS
     assert "cbuffer cb_cOther { float4 cOther[16]; };" in h

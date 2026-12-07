@@ -61,7 +61,7 @@ def test_pause_holds_back_new_jobs_and_resume_goes_on(monkeypatch):
     shadertrack.pause(True)  # the running job (0) may end, none starts after it
     release.set()
     time.sleep(0.3)
-    assert ran == [0] and shadertrack.snapshot().paused and t.is_alive()
+    assert ran == [0] and shadertrack.snapshot().is_paused and t.is_alive()
     shadertrack.pause(False)
     t.join(5)
     assert ran == [0, 1, 2, 3] and box[0].done == 4  # it went on where it stopped
@@ -116,7 +116,7 @@ def test_the_island_window_fills_its_lists_off_the_window_thread_and_turns_to_th
     app = QApplication.instance() or QApplication([])
     path = tmp_path / "settings.json"
     CSettings(anno117=str(tmp_path), mods=str(tmp_path / "mods"), workspace=str(tmp_path / "ws")).save(path)
-    window = workbench.CMainWindow(editorapp.CApp(path), lists_wait=False)
+    window = workbench.CMainWindow(editorapp.CApp(path), should_wait_for_list=False)
     assert window.m_tabs.count() == 0  # not read yet: the window did not wait for it
     window.show_game("anno117")
     window.m_background.join()

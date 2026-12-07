@@ -59,18 +59,18 @@ def _store(doc: CBankDoc, source: bnkgraph.SSource, wem: bytes, media: int, owne
     (in the bank, or loose and streamed)."""
     new = replace(source, plugin=wem_plugin(wem), media=media)
     rec = bnkgraph.layout(doc.m_version)
-    embedded = source.stream == 0 and rec.stream0_embedded
+    embedded = source.stream == 0 and rec.is_stream0_embedded
     if embedded:
         doc.put_embedded(media, wem)
         new.size = len(wem)
-        new.high = media if rec.media_high_word else 0  # the bank's own media are found by it
+        new.high = media if rec.is_media_high_word else 0  # the bank's own media are found by it
         return new
     doc.put_loose(media, wem, bool(source.flags & LANGUAGE))
     if media != source.media and not [user for user in doc.media_users(source.media) if user != owner]:
         doc.drop_embedded(source.media)  # a prefetched start of a clip nobody plays any more
     new.stream, new.offset, new.flags = 2, 0, source.flags & ~HAS_SOURCE
-    new.size = min(len(wem), bnksfx.PREFETCH) if rec.prefetch else len(wem)
-    new.high = owner if rec.media_high_word else 0
+    new.size = min(len(wem), bnksfx.PREFETCH) if rec.should_prefetch else len(wem)
+    new.high = owner if rec.is_media_high_word else 0
     return new
 
 
@@ -121,7 +121,7 @@ def replace_track_audio(
     moves everything with the clip's length, ``keep`` keeps the trims and moves the exit cue to the new end). Returns
     the sentence about the segment for the status line."""
     hirc_object = doc.hirc_object(track)
-    if not bnkgraph.layout(doc.m_version).music_readable or hirc_object.type != bnkmusic.MUSIC_TRACK:
+    if not bnkgraph.layout(doc.m_version).is_music_readable or hirc_object.type != bnkmusic.MUSIC_TRACK:
         raise CEditError(tr("sound.music_tracks_edited_anno_117s"))
     parsed = bnkmusic.parse_track(hirc_object)
     check_index(parsed.m_sources, index, tr("sound.sources"))

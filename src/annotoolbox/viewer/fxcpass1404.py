@@ -15,9 +15,9 @@ from dataclasses import replace
 import numpy as np
 
 from ..infra.i18n import N_
-from ..models import shader2070
 from ..models.modelread import SHADER_DYE
-from ..models.shader2070 import CNoPass
+from ..models.shaders import shader2070
+from ..models.shaders.shader2070 import CNoPass
 from ..render import clothmesh, frame1404, fxcdraw, ocean1404, post2070, sky2070
 from ..render import gameshader as gs
 from ..render.frame1404 import (
@@ -122,7 +122,7 @@ class CFxcPass1404(COwnPass):
                     lambda pass_technique=technique: source.m_shaders.effect_pass(effect, defines, pass_technique)
                 )
             )
-        mesh = granny_mesh(data.vertices, item["idx"], tangents=bool(material.normal))
+        mesh = granny_mesh(data.vertices, item["idx"], has_tangents=bool(material.normal))
         maps = {"cTexture0": material.diffuse, "cTexture1": material.normal}
         maps.update({"cTexture4": values["Texture.mask"]} if dye else {})
         return stages, mesh, maps, PARTICIPANT_COLOR if dye else (1.0, 1.0, 1.0), False
@@ -136,7 +136,7 @@ class CFxcPass1404(COwnPass):
             source.m_shaders.effect_pass(frame1404.WATER_FX, defines, technique)
             for technique in (TECHNIQUE, frame1404.SHADOWED)
         ]
-        mesh = granny_mesh(data.vertices, item["idx"], tangents=("P3N3G3B3T2", "1") in defines)
+        mesh = granny_mesh(data.vertices, item["idx"], has_tangents=("P3N3G3B3T2", "1") in defines)
         cube = values.get("Texture.environment") or frame1404.SKY_CUBE
         maps = {"cTexture0": values.get("Texture.diffuse", ""), "tSkyEnv": cube, "cTexture2": cube,
                 "cWaterCausticMap": frame1404.CAUSTICS}  # fmt: skip

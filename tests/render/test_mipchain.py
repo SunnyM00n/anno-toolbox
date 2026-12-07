@@ -8,8 +8,8 @@ from unittest import mock
 
 import numpy as np
 
-from annotoolbox.models import ddsdecode
-from annotoolbox.models.ddsdecode import SDdsInfo
+from annotoolbox.models.textures import ddsdecode
+from annotoolbox.models.textures.ddsdecode import SDdsInfo
 from annotoolbox.render import mipchain
 
 
@@ -64,14 +64,14 @@ def test_a_volume_that_stops_short_gets_every_level_down_to_one_texel():
     first = np.zeros((4, 8, 8), np.uint8)
     first[:2] = 80  # the near slices
     stored = [first, np.full((2, 4, 4), 40, np.uint8)]
-    levels = mipchain.full_array_levels(stored, volume=True)
+    levels = mipchain.full_array_levels(stored, is_volume=True)
     assert [lv.shape for lv in levels] == [(4, 8, 8), (2, 4, 4), (1, 2, 2), (1, 1, 1)]
     assert levels[0] is first and levels[2].dtype == np.uint8 and levels[3].tolist() == [[[40]]]
     ramp = np.stack([np.full((2, 2, 4), v, np.float16) for v in (1.0, 3.0)])
-    assert mipchain.full_array_levels([ramp], volume=True)[1].tolist() == [[[[2.0] * 4]]]  # between the two slices
+    assert mipchain.full_array_levels([ramp], is_volume=True)[1].tolist() == [[[[2.0] * 4]]]  # between the two slices
     table = [np.full((4, 2, 4), 0.5, np.float16)]  # a flat table: (height, width, channels)
     assert [lv.shape for lv in mipchain.full_array_levels(table)] == [(4, 2, 4), (2, 1, 4), (1, 1, 4)]
-    assert mipchain.full_array_levels(levels, volume=True) == levels  # nothing missing
+    assert mipchain.full_array_levels(levels, is_volume=True) == levels  # nothing missing
 
 
 def test_a_missing_level_is_the_last_level_sampled_at_its_centres():
@@ -82,7 +82,7 @@ def test_a_missing_level_is_the_last_level_sampled_at_its_centres():
     assert mipchain.sample_level(texels, (1, 1))[0, 0, 0] == 100  # the centre between the halves
 
 
-def test_the_encoded_colour_and_alpha_read_back_close_to_what_was_sampled():
+def test_the_encoded_color_and_alpha_read_back_close_to_what_was_sampled():
     img = _leafy(16)
     for fmt in ("DXT5", "DXT3"):
         back = _decode(fmt, mipchain.encode_blocks(fmt, img), 16, 16).astype(int)

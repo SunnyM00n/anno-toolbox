@@ -43,7 +43,7 @@ def test_fields_decode_what_they_encode():
 def test_every_builtin_the_codec_names_is_in_the_table():
     ids = {**phoenixedit.BUILTIN, **phoenixedit.BUILTIN_VIDEO, **phoenixedit.BUILTIN_ANIMATION}
     for name, uid in ids.items():
-        if name != "ImageId":
+        if name != "ImageId":  # a second name of DynamicImageId's id
             assert fields.BUILTIN_BY_ID[uid].name in (name, "Start", "Stop", "Pause", "Resume", "Started", "Stopped",
                                                       "Paused", "Resumed", "Completed")  # fmt: skip
     assert {b.name for b in fields.builtins_of("label")} >= {"Text", "Position", "ReferenceSize"}
@@ -173,7 +173,7 @@ def test_texts_samples_and_view_models(ui_tree, tmp_path):
     stub = ("---@class rdgs.CTestSceneData\n---@field Title rdgs.CTextData\n---@field Count number\n"
             "--- Gets the child game object Title\n--- Gets the value of Count\n--- Sets the value of Count\n")  # fmt: skip
     c = viewmodels.parse_stub(stub)
-    assert [(f.name, f.kind, f.settable) for f in c.fields] == [("Title", "child", False), ("Count", "value", True)]
+    assert [(f.name, f.kind, f.is_settable) for f in c.fields] == [("Title", "child", False), ("Count", "value", True)]
     models = viewmodels.CViewModels([c])
     assert models.class_for_scene("testscene") is c
     samples = viewmodels.CSamples(tmp_path / "s.json")
@@ -209,7 +209,7 @@ def test_library_names_components_and_paths(ui_tree):
 
 
 def test_animation_tracks_interpolate():
-    root = phoenixedit.new_object(SCHEMA, phoenixedit.WIDGET_TEMPLATE, root=True, guid=bytes(16), versions=VERSIONS)
+    root = phoenixedit.new_object(SCHEMA, phoenixedit.WIDGET_TEMPLATE, is_root=True, guid=bytes(16), versions=VERSIONS)
     anim = phoenixedit.new_object(SCHEMA, "b03e911f", guid=bytes(range(16)), versions=VERSIONS)
     phoenixedit.set_field(anim, "FrameRate", 60)
     phoenixedit.set_field(anim, "Duration", 30)
@@ -267,7 +267,7 @@ def window(ui_tree, tmp_path):
 
     qt = QApplication.instance() or QApplication([])
     w = CUiWindow(CSettings(workspace=str(tmp_path / "ws"), project=str(tmp_path / "proj")))
-    w.m_sync_layout = True  # the layout runs on this thread: the frame is there at once
+    w.m_is_layout_synchronous = True  # the layout runs on this thread: the frame is there at once
     w._opened("anno117", "", _CGame("anno117", ui_tree, None))
     yield w
     for doc in w.m_docs.values():
@@ -285,7 +285,7 @@ def _move_picture(window) -> None:
 
 
 def test_the_window_opens_a_file_edits_and_keeps_it(window):
-    from annotoolbox.uiedit import canvas
+    from annotoolbox.uiedit import canvas, phoenixdraw
 
     settings = window.settings
     window.open_file("testscene")
@@ -298,7 +298,7 @@ def test_the_window_opens_a_file_edits_and_keeps_it(window):
     window.save()
     saved = Path(settings.project) / "ui-edits" / "anno117" / GEN / WIDGET
     assert saved.read_bytes() == window.doc.to_bytes() and not window.doc.dirty
-    img = canvas.render(window.m_frame, window.m_pictures, 0.25)
+    img = canvas.render(window.m_frame, window.m_pictures, phoenixdraw.DRAWING, 0.25)
     assert (img.width(), img.height()) == (480, 270)
 
 
@@ -454,12 +454,13 @@ def test_the_states_that_show_a_widget_file_come_through_the_files_that_place_it
 def test_the_window_places_in_a_window_shape_and_checks_the_open_file(window, monkeypatch):
     """View > Window shape reaches the layout (its ratio and height) and is kept; the Layout checks dock checks the
     shown frame and outlines a picked finding in the preview."""
+    from annotoolbox.uicore import windows
+    from annotoolbox.uicore.framerules import SFrameFinding
     from annotoolbox.uiedit import checkdock, previewmenus
     from annotoolbox.uiengine import windowshapes
-    from annotoolbox.uiengine.framecheck import SFrameFinding
 
     window.open_file("testscene")
-    previewmenus.set_shape(window, windowshapes.find("2560x1440"))
+    previewmenus.set_shape(window, windows.find(windowshapes.SHAPES, "2560x1440"))
     assert (window.m_ctx.m_window_aspect, window.m_ctx.m_window_height_px) == (2560 / 1440, 1440.0)
     assert previewmenus.kept_shape(window).name == "2560x1440"
     found = SFrameFinding("overlap", "two tiles", ("overlap",), ((0.0, 0.0, 10.0, 10.0),))

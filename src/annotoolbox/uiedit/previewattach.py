@@ -45,7 +45,7 @@ def attach(window, game: str) -> CStore:
         )
     panel = getattr(window, "preview_panel", None)
     if panel is not None:
-        previewpanel.open_game(window, store, loading=game == "anno117")  # its choices come with the catalogue
+        previewpanel.open_game(window, store, is_loading=game == "anno117")  # its choices come with the catalogue
     return store
 
 

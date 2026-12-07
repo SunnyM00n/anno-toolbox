@@ -46,7 +46,7 @@ def test_candidates_respect_the_allowed_templates_the_needed_property_and_the_se
     assert picker.candidates(doc, SValueSpec("Ref", "Asset"))[0] == new  # the change set's new assets first
 
 
-def test_a_colour_is_the_signed_argb_number_of_the_games_files():
+def test_a_color_is_the_signed_argb_number_of_the_games_files():
     white = picker.from_argb("-1")
     assert (white.red(), white.green(), white.blue(), white.alpha()) == (255, 255, 255, 255)
     veil = picker.from_argb("553648127")  # 0x20FFFFFF, a translucent white of 117's own data
@@ -63,7 +63,7 @@ def test_files_follow_the_values_filter():
     assert picker.files_for(paths, "") == paths
 
 
-def test_the_form_offers_a_picker_beside_a_reference_a_colour_and_a_file_name(qt, doc):
+def test_the_form_offers_a_picker_beside_a_reference_a_color_and_a_file_name(qt, doc):
     form = CAssetForm()
     form.m_doc = doc
     spec = SValueSpec("Ref", "Asset", needed_property="Building")
@@ -129,7 +129,7 @@ def test_a_read_only_value_cannot_be_typed_beside_its_picker(qt, doc):
     form = CAssetForm()
     form.show_asset(doc, 2001)
     for kind in ("Flags", "Asset", "Color", "String"):
-        row = form.field(SValueSpec("Kinds", kind, read_only=True), ("Building", "Kinds"))
+        row = form.field(SValueSpec("Kinds", kind, is_read_only=True), ("Building", "Kinds"))
         line = row.findChild(QLineEdit)
         assert line.isReadOnly() or not line.isEnabled(), kind
     assert not form.field(SValueSpec("Kinds", "Flags"), ("Building", "Kinds")).findChild(QLineEdit).isReadOnly()

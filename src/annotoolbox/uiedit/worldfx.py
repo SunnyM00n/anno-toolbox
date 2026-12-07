@@ -13,10 +13,11 @@ from dataclasses import replace
 
 import numpy as np
 
-from ..models import mipchain
+from ..models.textures import mipchain
+from ..uicore import uvmap
+from ..uicore.picturedecode import SPicture
 from ..uiengine import effects
 from ..uiengine.layout import Matrix, SDrawItem
-from ..uiengine.pictures import SPicture
 from .worldscene import CScene
 
 MAX_SIDE = 2048  # the most a world picture is made at, per side
@@ -42,9 +43,7 @@ def shade(
     item_effects = item.effects
     if "background_blur" in item_effects or "world_darken" in item_effects:
         kept = {k: value for k, value in item_effects.items() if k not in effects.WORLD and k not in SCENE_ONLY}
-        flat = replace(
-            item, color=(255, 255, 255), alpha=1.0, nine=None, uv_offset_scale=(0.0, 0.0, 1.0, 1.0), effects=kept
-        )
+        flat = replace(item, color=(255, 255, 255), alpha=1.0, nine=None, uv=uvmap.WHOLE, effects=kept)
         return flat, world_picture(item, picture, scene, frame)
     if "island_shading" in item_effects and picture is not None:
         kept = {k: value for k, value in item_effects.items() if k not in effects.WORLD and k not in SCENE_ONLY}
@@ -77,7 +76,7 @@ def world_picture(item: SDrawItem, picture: SPicture | None, scene: CScene, fram
     effects = item.effects
     dark = effects.get("world_darken")
     key = ("world", scene.m_uid, picture.key if picture else None, tuple(round(component, 3) for component in item.matrix), item.size,
-           item.uv_offset_scale, frame, "background_blur" in effects, repr(sorted(dark.items())) if dark else "")  # fmt: skip
+           item.uv, frame, "background_blur" in effects, repr(sorted(dark.items())) if dark else "")  # fmt: skip
     return _remember(key, lambda: _world(item, picture, scene, frame))
 
 
@@ -87,7 +86,7 @@ def _world(item: SDrawItem, picture: SPicture | None, scene: CScene, frame: tupl
     u_fraction = (np.arange(count_x, dtype=np.float32) + 0.5) / count_x
     v_fraction = (np.arange(count_y, dtype=np.float32) + 0.5) / count_y
     local_x, local_y = np.meshgrid(u_fraction * item.size[0], v_fraction * item.size[1])
-    colour = scene.sample(
+    color = scene.sample(
         matrix_a * local_x + matrix_c * local_y + offset_x,
         matrix_b * local_x + matrix_d * local_y + offset_y,
         frame,
@@ -95,49 +94,46 @@ def _world(item: SDrawItem, picture: SPicture | None, scene: CScene, frame: tupl
     )
     dark = item.effects.get("world_darken")
     if dark:
-        colour = darken(colour, dark)
+        color = darken(color, dark)
     mask = np.ones((count_y, count_x), bool)
     if picture is not None:  # the shader drops the pixels whose picture alpha is zero and keeps the rest whole
-        u_offset, v_offset, u_scale, v_scale = item.uv_offset_scale
-        pixel_x = np.clip(((u_offset + u_fraction * u_scale) * picture.width).astype(np.int32), 0, picture.width - 1)
-        pixel_y = np.clip(((v_offset + v_fraction * v_scale) * picture.height).astype(np.int32), 0, picture.height - 1)
-        mask = picture.rgba[pixel_y[:, None], pixel_x[None, :], 3] > 0
+        mask = uvmap.region(picture.rgba, item.uv.matrix, (count_x, count_y), item.uv.address)[..., 3] > 0
     rgba = np.zeros((count_y, count_x, 4), np.uint8)
-    rgba[..., :3] = mipchain.linear_to_srgb8(colour)
+    rgba[..., :3] = mipchain.linear_to_srgb8(color)
     rgba[..., 3] = np.where(mask, 255, 0)
     return SPicture(f"world|{picture.key if picture else ''}|{count_x}x{count_y}", rgba)
 
 
-def darken(colour: np.ndarray, settings: dict) -> np.ndarray:
+def darken(color: np.ndarray, settings: dict) -> np.ndarray:
     """The world darken: the linear colour multiplied by the effect's colour (taken from display to linear light),
     by the share ``Intensity`` says."""
     tint = effects.to_rgb(settings.get("Color")) or (0.0, 0.0, 0.0)
     amount = settings.get("Intensity")
     amount = 1.0 if amount is None else float(amount)
-    tinted = colour * _linear(np.array(tint))
-    return colour + (tinted - colour) * amount
+    tinted = color * _linear(np.array(tint))
+    return color + (tinted - color) * amount
 
 
 def island_picture(item: SDrawItem, picture: SPicture) -> SPicture:
     """The island picture drawn as the strategy map draws it: its blue channel (the distance to the coast) becomes
     hatching, a border and a contrast in the effect's colours."""
     effects = item.effects["island_shading"]
-    key = ("island", picture.key, tuple(round(component, 3) for component in item.matrix[:4]), item.size, item.uv_offset_scale,
+    key = ("island", picture.key, tuple(round(component, 3) for component in item.matrix[:4]), item.size, item.uv,
            repr(sorted(effects.items())))  # fmt: skip
     return _remember(key, lambda: _island(item, picture, effects))
 
 
-def texel_rates(matrix: Matrix, size_px: tuple[float, float], uv: tuple[float, float, float, float],
+def texel_rates(matrix: Matrix, size_px: tuple[float, float], spans: tuple[float, float],
                 texels: tuple[int, int]) -> tuple[float, float, float]:  # fmt: skip
     """What the shader's screen derivatives of the texture coordinates give for an affine widget: the texels a screen
     pixel covers along x and along y (``fwidth`` of the coordinates times the picture size), and the angle of the
     picture's x axis on the screen."""
     matrix_a, matrix_b, matrix_c, matrix_d = matrix[:4]
     det = matrix_a * matrix_d - matrix_b * matrix_c or 1e-9
-    u_per_unit, v_per_unit = (
-        uv[2] / max(size_px[0], 1e-9),
-        uv[3] / max(size_px[1], 1e-9),
-    )  # the coordinates per local unit
+    u_per_unit, v_per_unit = (  # the coordinates per local unit
+        spans[0] / max(size_px[0], 1e-9),
+        spans[1] / max(size_px[1], 1e-9),
+    )
     rate_x = texels[0] * u_per_unit * (abs(matrix_d) + abs(matrix_c)) / abs(det)
     rate_y = texels[1] * v_per_unit * (abs(matrix_b) + abs(matrix_a)) / abs(det)
     return rate_x, rate_y, math.atan2(-matrix_c / det, matrix_d / det)
@@ -172,27 +168,27 @@ def _island(item: SDrawItem, picture: SPicture, shading: dict) -> SPicture:
     ink_linear, paper_linear = _linear(ink), _linear(paper)
     factor = float(shading.get("HighlightFactor") or 0.0)
     contrast = float(shading.get("HighlightContrast") or 0.0)
-    rate_x, rate_y, align = texel_rates(item.matrix, item.size, item.uv_offset_scale, (width, height))
+    rate_x, rate_y, align = texel_rates(item.matrix, item.size, uvmap.span(item.uv.matrix), (width, height))
     u_values, v_values = np.meshgrid((np.arange(width) + 0.5) / width, (np.arange(height) + 0.5) / height)
     scaled = np.clip(3.0 * np.sqrt(distance), 0.0, 1.0) * (1.0 + factor)
     layers = hatch_layers(
         u_values.astype(np.float32), v_values.astype(np.float32), align + float(shading.get("Angle") or 0.0)
     )
     inked = sum(layer * weight for layer, weight in zip(layers, hatch_weights(1.0 - scaled), strict=True))
-    colour = paper_linear + (ink_linear - paper_linear) * np.clip(inked, 0.0, 1.0)[..., None]  # lerp(fg, bg, 1 - ink)
+    color = paper_linear + (ink_linear - paper_linear) * np.clip(inked, 0.0, 1.0)[..., None]  # lerp(fg, bg, 1 - ink)
     border = 10.0 * (rate_x + rate_y)  # ten pixels of a 1920 wide screen, in texels
     edge = _smoothstep(min(max(1.0 - border, 0.0), 1.0), 1.0, distance * border)[..., None]
-    colour = ink_linear + (colour - ink_linear) * edge
-    colour = np.clip(ink_linear + (colour - ink_linear) * (1.0 + contrast * factor), 0.0, 1.0)
+    color = ink_linear + (color - ink_linear) * edge
+    color = np.clip(ink_linear + (color - ink_linear) * (1.0 + contrast * factor), 0.0, 1.0)
     rgba = np.empty_like(picture.rgba)
-    rgba[..., :3] = mipchain.linear_to_srgb8(colour)
+    rgba[..., :3] = mipchain.linear_to_srgb8(color)
     rgba[..., 3] = picture.rgba[..., 3]
     return SPicture(f"island|{picture.key}|{width}x{height}", rgba)
 
 
-def _linear(colour: np.ndarray) -> np.ndarray:
+def _linear(color: np.ndarray) -> np.ndarray:
     """A display colour (floats 0..1) in linear light."""
-    return mipchain.srgb_to_linear(np.round(colour * 255).astype(np.uint8)).astype(np.float32)
+    return mipchain.srgb_to_linear(np.round(color * 255).astype(np.uint8)).astype(np.float32)
 
 
 def _smoothstep(low: float, high: float, x: np.ndarray) -> np.ndarray:

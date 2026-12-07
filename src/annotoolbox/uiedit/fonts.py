@@ -14,9 +14,9 @@ from dataclasses import dataclass
 from PySide6.QtGui import QFont, QFontMetricsF
 
 from ..suite.gamefonts import CFontRegistry
+from ..uicore.linebreak import SLines, SSized
+from ..uicore.textstyle import STextStyle
 from ..uiengine import fields, textmetrics
-from ..uiengine.labels import STextStyle
-from ..uiengine.textmetrics import SLines
 
 FALLBACK = "Georgia"  # a system serif where the game's font cannot be read
 
@@ -25,7 +25,7 @@ FALLBACK = "Georgia"  # a system serif where the game's font cannot be read
 class SFontFace:
     family: str
     scale: float = 1.0  # the localized font's ScalingFactor
-    loaded: bool = False  # the game's own outlines, not a stand-in
+    is_loaded: bool = False  # the game's own outlines, not a stand-in
 
 
 class CGameFonts:
@@ -54,7 +54,7 @@ class CGameFonts:
     def lookup(self, guid: str | None, language: str = "english") -> tuple[str | None, float]:
         """(family, scale) for ``layout.Context.fonts``; the family is None where the game's font is not read."""
         face = self.family(guid, language)
-        return (face.family if face.loaded else None), face.scale
+        return (face.family if face.is_loaded else None), face.scale
 
     def stand_in(self) -> SFontFace:
         """The first font file of the game's font assets that loads: drawn where a style's font cannot be read
@@ -81,7 +81,7 @@ class CGameFonts:
 
 
 class CFontMetrics:
-    """The preview's text metrics (``uiengine.interfaces.IMetrics``): the glyph data where a style's font has it
+    """The preview's text metrics (``uicore.interfaces.IMetrics``): the glyph data where a style's font has it
     (``STextStyle.face``), else the font file through Qt."""
 
     def __init__(self, files) -> None:
@@ -106,17 +106,17 @@ def qfont(style: STextStyle) -> QFont:
     font = QFont(style.family or FALLBACK)
     font.setStyleHint(QFont.StyleHint.Serif)
     font.setPixelSize(max(1, round(style.size)))
-    font.setBold(style.bold)
-    font.setItalic(style.italic)
+    font.setBold(style.is_bold)
+    font.setItalic(style.is_italic)
     return font
 
 
-def sized(style: STextStyle) -> textmetrics.SSized:
+def sized(style: STextStyle) -> SSized:
     """The face that measures a style at its size: its glyph data, else its font file through Qt."""
     if style.face is not None:
-        return style.face.sized(style.size, style.numbers_style in textmetrics.TABULAR, style.standard_ligatures)
+        return style.face.sized(style.size, style.numbers_style in textmetrics.TABULAR, style.has_standard_ligatures)
     metrics = QFontMetricsF(qfont(style))
-    return textmetrics.SSized(metrics.horizontalAdvance, metrics.height(), metrics.ascent())
+    return SSized(metrics.horizontalAdvance, metrics.height(), metrics.ascent())
 
 
 def lay_out(text: str, style: STextStyle, width_px: float, height_px: float = 0.0) -> SLines:

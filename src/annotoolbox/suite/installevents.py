@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -33,6 +34,7 @@ REQUEST_LIFETIME = 600.0  # seconds a request is honoured: a cancelled uninstall
 OLD_DOWNLOADS = "updates"  # the old updater's download folder, in the data folder
 UPDATED = "updated"  # in the data folder: the updater restarted the program after an update (holds the new version)
 SHORTCUTS_MADE = "shortcuts-made"  # in the data folder: the program has made its shortcuts once (0.2.0 never could)
+_PLAIN_NAME = re.compile(r"[A-Za-z0-9._-]+")  # a folder name cmd reads as it is
 
 
 def first_run_pending(folder: Path | None = None) -> bool:
@@ -84,11 +86,11 @@ def tidy_old_downloads(folder: Path | None = None) -> None:
     shutil.rmtree((folder or local_data_dir()) / OLD_DOWNLOADS, ignore_errors=True)
 
 
-def request_uninstall(delete_data: bool, folder: Path | None = None, now: float | None = None) -> None:
+def request_uninstall(should_delete_data: bool, folder: Path | None = None, now: float | None = None) -> None:
     """The uninstall dialog's answer, left for the event that runs when the uninstaller starts the program."""
     folder = folder or local_data_dir()
     path = folder / UNINSTALL_REQUEST
-    if not delete_data:
+    if not should_delete_data:
         path.unlink(missing_ok=True)
         return
     folder.mkdir(parents=True, exist_ok=True)
@@ -111,12 +113,16 @@ def delete_requested(folder: Path | None = None, now: float | None = None) -> bo
 
 
 def _spawn_remove(path: Path) -> None:
-    """``rmdir`` apart from this program, so a big cache does not run into the event's time limit."""
+    """``rmdir`` apart from this program, so a big cache does not run into the event's time limit. cmd reads its
+    command line again (``&``, ``%VAR%`` in a user name), so it gets only the folder's own name, run in its parent."""
     if sys.platform != "win32":
         subprocess.Popen(["rm", "-rf", "--", str(path)], close_fds=True, start_new_session=True)
         return
+    if not _PLAIN_NAME.fullmatch(path.name):
+        raise ValueError(f"not a name to hand to cmd: {path.name!r}")
     comspec = os.environ.get("ComSpec", r"C:\Windows\System32\cmd.exe")
-    subprocess.Popen([comspec, "/c", "rmdir", "/s", "/q", str(path)], close_fds=True, **NO_WINDOW)
+    command = [comspec, "/d", "/c", "rmdir", "/s", "/q", path.name]
+    subprocess.Popen(command, cwd=str(path.parent), close_fds=True, **NO_WINDOW)
 
 
 def delete_data(folder: Path, spawn: Callable[[Path], None] = _spawn_remove) -> Path | None:

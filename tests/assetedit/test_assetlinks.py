@@ -64,8 +64,8 @@ def game(tmp_path):
 
 
 def test_the_layout_follows_the_links_and_no_other_game_does():
-    assert LAYOUTS["anno2205"].follow_links
-    assert not any(lay.follow_links for key, lay in LAYOUTS.items() if key != "anno2205")
+    assert LAYOUTS["anno2205"].should_follow_links
+    assert not any(lay.should_follow_links for key, lay in LAYOUTS.items() if key != "anno2205")
 
 
 def test_linked_files_hang_below_the_group_that_names_them(game):

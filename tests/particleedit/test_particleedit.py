@@ -25,7 +25,7 @@ from tests.particleedit.particleeditfakes import particle_game as game  # noqa: 
 from annotoolbox.formats import efc1701
 from annotoolbox.formats.efc1701edit import CBraceDoc, field_text
 from annotoolbox.formats.rdp117 import parse_rdp
-from annotoolbox.models.particles2070 import parse_efc
+from annotoolbox.models.particles.particles2070 import parse_efc
 from annotoolbox.particleedit import outline, projectpart, rdptools, saving
 from annotoolbox.particleedit.curves import COLORS, SBraceColors, SBraceGraph, SXmlCurve
 from annotoolbox.particleedit.effectdoc import BRACE, RDP, XML, CEffectDoc
@@ -65,7 +65,7 @@ def test_a_field_edit_is_undone_to_the_same_bytes(tree117):  # noqa: F811
     assert effect.to_bytes() == tree117.read(RDP_PATH) and effect.preview_path() == RDP_PATH
 
 
-def test_a_tint_and_a_fade_change_the_ticks_colours_only(tree117):  # noqa: F811
+def test_a_tint_and_a_fade_change_the_ticks_colors_only(tree117):  # noqa: F811
     effect = CEffectDoc.open(tree117, "anno117", RDP_PATH)
     before = parse_rdp(effect.to_bytes())
     effect.apply(rdptools.tint(effect.m_doc, (0.5, 1.0, 1.0, 1.0)))
@@ -129,7 +129,7 @@ def test_a_1701_emitter_keeps_its_two_loop_lines_and_its_quotes(tree1701):
     assert effect.to_bytes() == tree1701.read(EFC1701)
 
 
-def test_a_1701_graph_and_colour_list_are_edited(tree1701):
+def test_a_1701_graph_and_color_list_are_edited(tree1701):
     effect = CEffectDoc.open(tree1701, "anno1701", EFC1701)
     (emitter,) = outline.outline(effect)
     kinds = {type(c.curve) for c in emitter.children}
@@ -138,10 +138,10 @@ def test_a_1701_graph_and_colour_list_are_edited(tree1701):
     effect.apply(alpha.set_points([(0.0, 0.0), (0.3, 0.8), (1.0, 0.0)]))
     read = efc1701.read_efc(effect.to_bytes().decode("latin-1"))[0]
     graph = read.graph("Alpha")
-    assert not graph.single and len(graph.points) == 3 and graph.at(0.3) == pytest.approx(0.8)
+    assert not graph.is_single and len(graph.points) == 3 and graph.at(0.3) == pytest.approx(0.8)
     (emitter,) = outline.outline(effect)  # the tree is read again after an edit
-    colours = next(c.curve for c in emitter.children if isinstance(c.curve, SBraceColors))
-    effect.apply(colours.set_stops([(0.0, (1.0, 0.5, 0.0, 1.0)), (1.0, (0.0, 0.0, 0.0, 0.0))]))
+    colors = next(c.curve for c in emitter.children if isinstance(c.curve, SBraceColors))
+    effect.apply(colors.set_stops([(0.0, (1.0, 0.5, 0.0, 1.0)), (1.0, (0.0, 0.0, 0.0, 0.0))]))
     read = efc1701.read_efc(effect.to_bytes().decode("latin-1"))[0]
     assert read.colors["Color"].at(0.5) == pytest.approx((0.5, 0.25, 0.0, 0.5))
     effect.m_undo.undo()
@@ -209,7 +209,7 @@ def test_the_project_holds_the_save_and_reopens_it(tree117, tmp_path):  # noqa: 
     saved = projectpart.EDITS.saved_files(project, "anno117")
     assert buildout.read_all(projectpart.PART.render(project, None, lambda _m: None)) == {RDP_PATH: effect.to_bytes()}
     again = CEffectDoc.open(tree117, "anno117", RDP_PATH, held=lambda p: saved[p].read_bytes() if p in saved else None)
-    assert again.to_bytes() == effect.to_bytes() and again.m_notes and not parse_rdp(again.to_bytes()).looped
+    assert again.to_bytes() == effect.to_bytes() and again.m_notes and not parse_rdp(again.to_bytes()).is_looped
 
 
 def test_the_curve_models_read_what_the_bakers_read(tree2070):

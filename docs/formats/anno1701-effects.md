@@ -2,7 +2,7 @@
 
 This page is hand-written. It was read from the History Edition's 208 `.efc` files (`data/graphics/effects/efc/`).
 The reader is `src/annotoolbox/formats/efc1701.py`. The viewer makes its particles from it in
-`src/annotoolbox/models/particles1701.py`. The file format below is what the files hold. **How the game plays the
+`src/annotoolbox/render/particles1701.py`. The file format below is what the files hold. **How the game plays the
 values is inferred** from their names, their ranges and what the effects are for (smoke, fire, fountains). Nothing
 here was checked in the game. 2070's `.efc` is XML, a different format
 (`../engine-particles.md`).

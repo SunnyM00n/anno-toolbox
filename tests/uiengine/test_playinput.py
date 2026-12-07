@@ -3,15 +3,22 @@ widgets under it from the point, and a mouse handler that is off takes no press.
 
 from __future__ import annotations
 
+import uuid
 from types import SimpleNamespace
 
 import pytest
+from tests.ui.uifakes import SCHEMA
+from tests.uiedit.uieditfakes import IMAGE, image_file, image_node, root_node, template_container, ui_file_bytes
+from tests.uiedit.uieditfakes import UIEDIT_VERSIONS as VERSIONS
 
-from annotoolbox.uiengine import layout, playinput
+from annotoolbox.formats import phoenix, phoenixedit
+from annotoolbox.sources import gametree
+from annotoolbox.uiengine import layout, playinput, uifiles, viewmodels
 from annotoolbox.uiengine.layout import SClip
 from annotoolbox.uiengine.playstate import SHit
 
 HANDLER, BLOCK = 3, 8
+TOP, PART = (str(uuid.uuid5(uuid.NAMESPACE_URL, f"playinput-{n}")) for n in ("top", "part"))
 
 
 def _hit(name: str, x: float, values: dict | None = None, clips: tuple = (), parent: tuple = ()) -> SHit:
@@ -35,6 +42,33 @@ def test_a_point_outside_the_masks_does_not_reach_the_widget():
     assert playinput.contains(hit, 25.0, 50.0) and not playinput.contains(hit, 75.0, 50.0)
     exclusive = SClip((1.0, 0.0, 0.0, 1.0, 0.0, 0.0), (50.0, 100.0), soft={"ExclusiveMask": True})
     assert playinput.contains(_hit("Row", 0.0, clips=(exclusive,)), 75.0, 50.0)
+
+
+@pytest.mark.parametrize(("shown", "reachable"), [(True, 1), (False, 0)])
+def test_a_widget_under_an_undrawn_intersecting_mask_leaves_no_area_for_the_input(tmp_path, shown, reachable):
+    """The game cannot click it (input.md "Masks and the hit test"): an invisible mode-7 mask hides what it covers."""
+    root = root_node(TOP)
+    wf = phoenixedit.CWidgetFile(SCHEMA, root, versions=VERSIONS)
+    mask = image_node("Mask")
+    phoenixedit.set_field(mask, "MaskMode", 1)
+    covered = template_container("Covered", PART)
+    phoenixedit.set_field(covered, "c90bf7fc", True)
+    wf.add_instance(mask)
+    wf.add_instance(covered)
+    wf.add_property("Shown", "bool", shown)
+    wf.bind(wf.own("Shown"), wf.end(mask, [phoenixedit.BUILTIN["Visible"]]))
+    wf.finish("playinput-masked")
+    gen = tmp_path / "game" / phoenix.GENERATED
+    gen.mkdir(parents=True)
+    part = root_node(PART)
+    inner = phoenixedit.CWidgetFile(SCHEMA, part, versions=VERSIONS)
+    inner.add_instance(image_node("Face"))
+    inner.finish("playinput-part")
+    for key, data in ((TOP, ui_file_bytes("WI", root)), (PART, ui_file_bytes("WI", part)), (IMAGE, image_file())):
+        (gen / key).write_bytes(data)
+    files = uifiles.CUiFiles(gametree.loose_tree(tmp_path / "game"))
+    frame = layout.place(TOP, files.root(TOP), layout.CContext(files, viewmodels.CSamples()))
+    assert [hit.element.name for hit in frame.hits].count("Covered") == reachable
 
 
 def test_a_click_blocker_keeps_what_lies_under_it(table):

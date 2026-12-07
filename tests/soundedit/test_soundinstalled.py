@@ -92,7 +92,7 @@ def test_attenuations_layers_and_rtpc_lists_of_the_installs_render_back_unchange
         for o in doc.objects_of(bnkgraph.LAYER):
             node = doc.graph[o.id]
             at = bnkgraph.child_block(o, doc.m_family, set(node.children))
-            if at is None or not node.exact:
+            if at is None or not node.is_exact:
                 continue
             layers, rest = bnkcurves.read_layers(o.payload, at + 4 + 4 * len(node.children))
             assert o.payload[: at + 4 + 4 * len(node.children)] + bnkcurves.render_layers(layers, rest) == o.payload
@@ -100,7 +100,7 @@ def test_attenuations_layers_and_rtpc_lists_of_the_installs_render_back_unchange
         for o in doc.m_bank.hirc:
             if o.type in (bnkgraph.SOUND, *bnkgraph.CONTAINERS):
                 node = doc.graph.get(o.id)
-                kids = node.children if node is not None and node.exact and doc.m_family != bnkgraph.NEW else None
+                kids = node.children if node is not None and node.is_exact and doc.m_family != bnkgraph.NEW else None
                 try:
                     start, end = bnkcurves.rtpc_span(o, doc.m_version, kids)
                 except ValueError:  # 117: the few containers whose positioning the node base reader does not know

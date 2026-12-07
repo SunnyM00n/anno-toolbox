@@ -163,7 +163,7 @@ These were read from all 24 maps. The editor draws them (`island-editor.md`, "Ot
 
 Note: read on 2026-10-27.
 
-## How the game finds a map (read from the program, not run)
+## How the game finds a map (not tried in a run)
 
 The game reads the archive index `maindata/file.db` (a FileDB v1 tree of folders and files) once at start and finds
 every file through it. An entry says which archive of the index's list holds the bytes, where they are, how long
@@ -216,7 +216,7 @@ of the pages checked, the slope per tile is `(-(2R/255-1) / (2G/255-1), -(2B/255
 (correlation 0.92 on level 0, 0.77 to 0.85 on level 1, regression slope 1.0 to 1.1).
 
 A height edit adds the slope of its delta (the bilinear delta blurred over a tile, then differentiated) to the slope
-a page stores and renormalises. It encodes again only the 4 x 4 blocks the edit changes (`models/bc1encode`:
+a page stores and renormalises. It encodes again only the 4 x 4 blocks the edit changes (`models/textures/bc1encode`:
 principal-axis range fit, 42.6 dB on a real page). The rest of a page keeps its bytes. The build puts the rewritten
 pages into our archive and points the index at them (the index has an entry for every page). The tint pages and the
 grit map are kept. Only the shading is rewritten: a page keeps the detail it had. How the game's shader uses the

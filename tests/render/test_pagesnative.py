@@ -23,7 +23,7 @@ def test_the_bakes_splat_maps_are_a_bindless_range_and_its_buffers_volatile():
     ps = FakeReflection([FakeBinding("cbPerFrame", "cbuffer", 0), FakeBinding("cTerrainHeightTex", "texture", 17),
             FakeBinding("cTrnBakeSplatTextures", "texture", 0, count=96, space=1), FakeBinding("cbTerrainBaking", "cbuffer", 0, space=2),
             FakeBinding("cSplatsBuffer", "structured", 6, space=2)])  # fmt: skip
-    plan = nativelayout.SBindingPlan.of([vs, ps], bindless=("cTrnBakeSplatTextures",), volatile=True)
+    plan = nativelayout.SBindingPlan.of([vs, ps], bindless=("cTrnBakeSplatTextures",), is_volatile=True)
     assert [(s.space, s.bindless) for s in plan.layouts] == [(0, False), (1, False), (1, True), (2, False)]
     assert plan.layouts[0].tuples() == [("texture", 17, 1), ("volatile", 0, 1)]
     assert plan.layouts[1].tuples() == [("volatile", 0, 1)] and plan.layouts[2].tuples() == [("texture", 0, 0)]
@@ -86,7 +86,7 @@ def test_the_states_qrhi_left_are_taken_back_ahead_of_the_modules_list_and_told_
 def test_a_splat_map_goes_up_as_stored_with_its_rows_pitch():
     from annotoolbox.render import bakenative
 
-    info = SimpleNamespace(format="DXT1", faces=1, width_px=8, height_px=8, mips=1, srgb=True, depth=1)
+    info = SimpleNamespace(format="DXT1", faces=1, width_px=8, height_px=8, mips=1, is_srgb=True, depth=1)
     dds = SimpleNamespace(m_info=info, stored=lambda level: bytes(32))
     s = bakenative.CStored(dds)
     assert s.m_format == "BC1_UNORM_SRGB" and s.pitch(0) == 16 and s.m_levels[0] == bytes(32)
@@ -105,7 +105,7 @@ def _game():
     if not nativegpu.available():
         pytest.skip(f"the native module: {nativegpu.reason()}")
     from annotoolbox.infra import dxc
-    from annotoolbox.models import shadernative
+    from annotoolbox.models.shaders import shadernative
     from annotoolbox.sources.anno117 import CAnno117Files
 
     compiler = dxc.CDxc.find(anno117=root)
@@ -113,7 +113,7 @@ def _game():
 
 
 def test_the_shipped_page_chain_and_the_bake_run_on_the_software_rasteriser():
-    from annotoolbox.models import shaderdefines
+    from annotoolbox.models.shaders import shaderdefines
     from annotoolbox.render import bakenative, gamedraw, pagesnative, terrainbake, terraindraw
 
     compiler, natives = _game()

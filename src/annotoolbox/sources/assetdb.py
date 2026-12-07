@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, overload
 
 
 def as_list(value: Any) -> list:
@@ -27,6 +27,18 @@ def entries(node: Any) -> list[dict]:
 def entry_values(node: Any, key: str) -> list:
     """The ``key`` field of every entry of a ToolOne list that sets it."""
     return [item.get(key) for item in entries(node) if item.get(key) not in (None, "")]
+
+
+@overload
+def optional_int(value: Any) -> int | None: ...
+
+
+@overload
+def optional_int(value: Any, default: int) -> int: ...
+
+
+@overload
+def optional_int(value: Any, default: int | None) -> int | None: ...
 
 
 def optional_int(value: Any, default: int | None = None) -> int | None:

@@ -96,14 +96,6 @@ class CSummary:
         self.m_notes.append((text, places))
 
 
-def number(text: str | None, default: int = 0) -> int:
-    """A tag tree's number text as an integer, ``default`` for none or for text that is no number."""
-    try:
-        return int(text)
-    except (TypeError, ValueError):
-        return default
-
-
 def u16(data: bytes) -> int:
     return struct.unpack_from("<H", data)[0] if len(data) >= 2 else 0
 

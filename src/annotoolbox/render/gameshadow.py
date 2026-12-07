@@ -68,12 +68,12 @@ class SCascade:
 @dataclass(frozen=True)
 class SCascades:
     """The cascades of a frame: ``cascades`` fitted on the CPU, or none when the game's analysis fits them on the
-    GPU (``gpu``) into the information buffer."""
+    GPU (``is_gpu``) into the information buffer."""
 
     cascades: tuple
     light: np.ndarray  # cLgtDirection: the way the light travels
     max_distance_m: float
-    gpu: bool = False
+    is_gpu: bool = False
     size: int = SIZE  # the map's side (``cShadowMapSize``: the engine's caster culling reads it)
     used: int = COUNT  # the cascades drawn and read (``cUsedShadowPartitions``, the quality's): shadows end sooner
 
@@ -246,7 +246,7 @@ def cascade_key(cascades: SCascades) -> tuple:
         for cascade in cascades.cascades
     )
     light = np.asarray(cascades.light).tobytes()
-    return each, light, float(cascades.max_distance_m), cascades.gpu, cascades.size, cascades.used
+    return each, light, float(cascades.max_distance_m), cascades.is_gpu, cascades.size, cascades.used
 
 
 def cascade_mask(cascades: SCascades, centres: np.ndarray, radii: np.ndarray, margin: float = 0.05,
@@ -290,7 +290,7 @@ class CShadowMap:
         terrain = ground.fill() if ground is not None else None
 
         def before(batch) -> None:
-            if not cascades.gpu:  # fitted on the CPU: the information goes up from here
+            if not cascades.is_gpu:  # fitted on the CPU: the information goes up from here
                 batch.uploadStaticBuffer(shadow_info_buffer, info_bytes(cascades))
 
         seen = cascade_key(cascades)

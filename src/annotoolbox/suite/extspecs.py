@@ -132,16 +132,18 @@ class SUiCompare:
     add_view_action: Callable[[Any, Any, str], Any]
     texts: Callable[[Any], dict[str, str]]
     show: Callable[[Any], None]
+    kinds: tuple[str, ...] = ("phoenix",)  # the UI app's page kinds it applies to (``uiedit.uihost``)
 
 
 @dataclass(frozen=True)
 class SUiCheck:
     """A check of the UI editor's Layout checks dock beyond the layout's own (``features.UI_CHECKS``):
-    ``run(settings, key, root, frame)`` gives ``uiengine.framecheck.SFrameFinding`` rows for the open file as the
+    ``run(settings, key, root, frame)`` gives ``uicore.framerules.SFrameFinding`` rows for the open file as the
     preview placed it; it runs off the window's thread and reads what it needs from the suite's settings."""
 
     title: str
     run: Callable[[Any, str, dict, Any], list]
+    kinds: tuple[str, ...] = ("phoenix",)  # the UI app's page kinds it applies to
 
 
 @dataclass(frozen=True)

@@ -14,7 +14,7 @@ import re
 import numpy as np
 
 from ....islands.islandgrid import ground_at
-from ....models import bc1encode, ddsdecode
+from ....models.textures import bc1encode, ddsdecode
 from .session import CSession2205
 
 HEADER = 128  # the DDS header; the top mip follows it

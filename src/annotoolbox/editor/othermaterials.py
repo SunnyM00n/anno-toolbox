@@ -48,7 +48,9 @@ def original_path(path: str) -> str:
     return "data/" + re.sub(rf"^{IMPORTED}/\d+/", "", path.replace("\\", "/"), flags=re.I)
 
 
-def texture_png(files, path: str, is_normal: bool = False, is_opaque: bool = False, use_alpha: bool = False) -> bytes:
+def texture_png(
+    files, path: str, is_normal: bool = False, is_opaque: bool = False, should_use_alpha: bool = False
+) -> bytes:
     """An imported material's texture (``path``: a map of ``materials``) as PNG, read from the other game's ``files``
     (the first of its ``_<n>.dds`` files), shaped as ``islandassets.finish_png`` does."""
     from PIL import Image
@@ -59,7 +61,7 @@ def texture_png(files, path: str, is_normal: bool = False, is_opaque: bool = Fal
     if not found:
         raise FileNotFoundError(path)
     picture = finish_image(
-        Image.fromarray(fileresolve.decode(files.read(found[0])), "RGBA"), is_normal, is_opaque, use_alpha
+        Image.fromarray(fileresolve.decode(files.read(found[0])), "RGBA"), is_normal, is_opaque, should_use_alpha
     )
     out = io.BytesIO()  # in memory: a temp folder a closing program left open raised at its exit
     picture.save(out, "PNG")
@@ -76,11 +78,13 @@ class COtherMaterials:
     def vanilla_materials(self) -> list[dict]:
         return [material for key, files in self.m_other_games.items() for material in materials(files, key)]
 
-    def texture_png(self, psd: str, is_normal: bool = False, is_opaque: bool = False, use_alpha: bool = False) -> bytes:
+    def texture_png(
+        self, psd: str, is_normal: bool = False, is_opaque: bool = False, should_use_alpha: bool = False
+    ) -> bytes:
         files = self.m_other_games.get(game_of(psd) or "")
         if files is None:
-            return super().texture_png(psd, is_normal, is_opaque, use_alpha)  # type: ignore[misc]
-        return texture_png(files, psd, is_normal, is_opaque, use_alpha)
+            return super().texture_png(psd, is_normal, is_opaque, should_use_alpha)  # type: ignore[misc]
+        return texture_png(files, psd, is_normal, is_opaque, should_use_alpha)
 
 
 def restyle(text: str, game: str, into: str) -> str:

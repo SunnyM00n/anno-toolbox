@@ -28,8 +28,9 @@ from PySide6.QtWidgets import (
 )
 
 from ..infra.i18n import N_, number, tr
-from ..models import configtree, fileresolve
-from ..models.configtree import SNode, SSequence
+from ..models import fileresolve
+from ..models.cfg import configtree
+from ..models.cfg.configtree import SNode, SSequence
 from ..sources.overlay import normalize
 from ..suite import theme
 from .modelscene import CScene

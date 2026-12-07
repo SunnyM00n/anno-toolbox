@@ -286,7 +286,7 @@ def ocean_pass(
         for chunk_draw, _own in draws:
             chunk_draw.draw(command_buffer, size_px)
 
-    draw_pass(ctx, framebuffer, prepare, record, clear=False)
+    draw_pass(ctx, framebuffer, prepare, record, should_clear=False)
 
 
 def water_values(camera: gameshader.SCamera, diffuse) -> dict:
@@ -475,7 +475,7 @@ class CFrame2070:
                             depth_func="<=" if self.m_parts.sky is not None else None)  # fmt: skip
         if blended:
             ctx = self.m_ctx
-            self.m_blend_copy.draw(target, {"gBlend": self.m_blend}, {"flip": bool(ctx.m_flip_offscreen)}, depth_test=False,
+            self.m_blend_copy.draw(target, {"gBlend": self.m_blend}, {"flip": bool(ctx.m_flip_offscreen)}, is_depth_test=False,
                                  blend=(ctx.ONE, ctx.ONE_MINUS_SRC_ALPHA))  # fmt: skip
 
     def _unshadowed(self) -> tuple[dict, dict]:
@@ -490,14 +490,14 @@ class CFrame2070:
         self.m_blend_clear = self.m_blend_clear or CComposite(self.m_ctx, CLEAR_FS)
         self.m_blend_copy = self.m_blend_copy or CComposite(self.m_ctx, BLEND_FS)
         self.m_blend_clear.draw(
-            self.m_blend_fbo, {}, {}, depth_test=False
+            self.m_blend_fbo, {}, {}, is_depth_test=False
         )  # the colour only: the depth is the G-buffer's
         eye = np.asarray(camera.eye, float)
         order = sorted(models, key=lambda model: -float(np.linalg.norm(np.asarray(model.m_world, float)[:3, 3] - eye)))
         values, maps = shadow
         draw_models(self.m_ctx, self.m_blend_depth_fbo, order,
                     lambda model, render_pass, signature, batch: model.prepare(render_pass, signature, batch, camera, sun, maps, values),
-                    lambda model, command_buffer: model.draw(command_buffer, size_px), clear=False)  # fmt: skip
+                    lambda model, command_buffer: model.draw(command_buffer, size_px), should_clear=False)  # fmt: skip
 
     def _water(
         self, size_px, camera: gameshader.SCamera, sun: SSun2070, water: list, sea: SSea | None, shadow: tuple | None
@@ -505,8 +505,8 @@ class CFrame2070:
         """The water step over the lit scene: the scene and the depth copied once, which every water surface refracts
         and measures its depth against, then the sea (with ``shadow``: its values and maps) and model water
         (``model_water.fx``), drawn tested and written against the G-buffer's depth."""
-        self.m_depth_copy.draw(self.m_read_fbo, {"gDepth": self.m_depth}, {}, depth_test=False)
-        self.m_lit_copy.draw(self.m_refraction_fbo, {"gLit": self.m_lit}, {}, depth_test=False)
+        self.m_depth_copy.draw(self.m_read_fbo, {"gDepth": self.m_depth}, {}, is_depth_test=False)
+        self.m_lit_copy.draw(self.m_refraction_fbo, {"gLit": self.m_lit}, {}, is_depth_test=False)
         if sea is not None:
             copies = {"cTexture5": self.m_refraction.native, "cTexture6": self.m_read_depth.native}
             inputs = SSeaInputs(copies, shadow)
@@ -520,7 +520,7 @@ class CFrame2070:
                 render_pass, signature, batch, camera, sun, maps
             ),
             lambda model, command_buffer: model.draw(command_buffer, size_px),
-            clear=False,
+            should_clear=False,
         )
 
     def _forward(self, size_px, camera: gameshader.SCamera, sun: SSun2070, lamps: list, maps: dict) -> None:
@@ -532,7 +532,7 @@ class CFrame2070:
         for light_draw in draws:  # the light volumes through the camera's mirrored projection: their faces swap
             light_draw.m_is_mirrored = camera.mirror
         if draws:
-            self.m_depth_copy.draw(self.m_read_fbo, {"gDepth": self.m_depth}, {}, depth_test=False)
+            self.m_depth_copy.draw(self.m_read_fbo, {"gDepth": self.m_depth}, {}, is_depth_test=False)
         light_maps = {**maps, "cTexture2": self.m_read_depth.native}
         sprites = lights.m_sprites if lights is not None else []
 
@@ -557,7 +557,7 @@ class CFrame2070:
             for light_draw in draws:
                 light_draw.draw(command_buffer, size_px)
 
-        draw_pass(self.m_ctx, self.m_lit_depth_fbo, prepare, record, clear=False)
+        draw_pass(self.m_ctx, self.m_lit_depth_fbo, prepare, record, should_clear=False)
 
     def _drop(self) -> None:
         # a framebuffer releases only its render targets: every attachment is the owner's to release

@@ -7,7 +7,7 @@ import math
 import struct
 import zlib
 
-from ..formats import a7mread, filedb
+from ..formats import a7mread, filedb, isd2070
 from . import seabed
 from .islandgrid import AREA_ISLAND, BUILD_FLOOR, HEIGHT_UNITS, UNDERWATER_BUILD, read_bits, read_sparse, write_bits
 
@@ -531,6 +531,14 @@ def fill_empty_meshes(rd3d, grid_tiles: int, files: dict[str, bytes]) -> dict[st
 
 class CTerrainMixin:
     """The methods of ``CIslandBuilder`` that build the terrain."""
+
+    # the builder's state these use (``CIslandBuilder`` sets it)
+    island: isd2070.CIsland
+    size: int  # the grid's edge in tiles
+    heights: list  # per row the corner heights
+    rd3d: filedb.STag
+    game_session_manager: filedb.STag
+    report: dict[str, object]
 
     # Heights
     def tile_height(self, x: int, z: int) -> float:

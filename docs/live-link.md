@@ -29,7 +29,7 @@ The transport, the reloads of assets, texts, scenes, models and effects, select,
 
 ## 1. What the game can reload while it runs
 
-This section describes the game's code on update 3.0.
+This section describes how the game behaves on update 3.0.
 "Follows" means the game re-reads it by itself once asked.
 "Restart" means nothing in the game re-reads it.
 
@@ -62,7 +62,7 @@ The text and texture reloads were seen in the game on the same day.
 
 ### 1.1 Reloading what needs a restart today
 
-This section describes the game's code on update 3.0.
+This section describes how the game behaves on update 3.0.
 Nothing of it was tried in a game.
 
 - **The engine keeps file-change handlers** for models, model configs, effect files with their material definitions,
@@ -908,8 +908,8 @@ The game side of the link is a download of its own: the **link helper**.
 It is a `version.dll` for Anno 117 that holds the link, the reload of models, model configs and effect files, and
 nothing else.
 Its source is in the Toolbox's repository (`native/livelink/`, with its own README).
-Each release builds it on GitHub's Windows runner and attaches `version.dll`, `live-link-SHA256SUMS` and a build
-attestation to the release page.
+Each release builds it on GitHub's Windows runner and attaches `version.dll` to the release page, with its hash in
+`SHA256SUMS` and a build attestation.
 The build is reproducible, so a copy built from the same tag with the same compiler has the same checksum.
 
 - **One game build.** The helper supports Anno 117 update 3.0.1 (`Anno117.exe` of 388925432 bytes).
@@ -933,8 +933,8 @@ The build is reproducible, so a copy built from the same tag with the same compi
   assets and texts, a restart for the rest (section 6).
   The game link panel's search answers "no game answered".
   Nothing else changes, because every editor works without the helper.
-- **The Toolbox tells about a new helper.** The update check (`installer.md` "Updates") compares the release's
-  `live-link-SHA256SUMS` with the SHA256 of the installed `Bin\Win64\version.dll` when it is ours.
+- **The Toolbox tells about a new helper.** The update check (`installer.md` "Updates") compares the `version.dll` line
+  of the release's `SHA256SUMS` with the SHA256 of the installed `Bin\Win64\version.dll` when it is ours.
   It is ours when the marker text of its log is in the file, or when it is the last release's helper.
   Otherwise the check compares with the hash the last release had.
   A difference shows a notice in the status bar with a link to the release page.

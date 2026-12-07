@@ -1,6 +1,6 @@
 """The feedback file's loops as the object builder's feedback timeline edits them: per item and state of the object
 its loops (enter, repeat, leave), a loop's elements as bars over the time one play of the actor gives them, and the
-edits a bar's new length, a new place, a new or a removed element make in the document (``models.cfgdoc``). No Qt.
+edits a bar's new length, a new place, a new or a removed element make in the document (``models.cfg.cfgdoc``). No Qt.
 
 ``items(doc)`` lists the items, ``bars(doc, item, state, loop)`` a loop's bars, ``retimed`` / ``moved`` / ``added`` /
 ``removed`` the edits. docs/tool-suite.md section 23, "The feedback timeline".
@@ -12,8 +12,9 @@ import copy
 from dataclasses import dataclass
 
 from ..infra.i18n import N_, english
-from . import cfgdoc, feedbackplay
-from .cfgdoc import SDoc, SEdit, SNode
+from . import feedbackplay
+from .cfg import cfgdoc
+from .cfg.cfgdoc import SDoc, SEdit, SNode
 from .feedbackread import element_kind
 
 KINDS = {0: N_("common.walk"), 1: N_("common.play"), 2: N_("common.wait"), 3: N_("common.branch"), 4: N_("common.walk_spline"), 6: N_("common.show_hide"),
@@ -48,7 +49,7 @@ class SBar:
     kind: int
     start: float
     end: float
-    played: bool
+    is_played: bool
 
 
 def items(doc: SDoc) -> list[SItem]:
@@ -144,7 +145,7 @@ def retimed(bar: SBar, seconds: float) -> list[SEdit]:
     elif bar.kind == 12:
         put("MinPlayTime", str(max(e.int("MinPlayTime") + delta, 0)))
         put("MaxPlayTime", str(max(e.int("MaxPlayTime") + delta, 0)))
-    elif bar.kind in (0, 4, 11, 13) and bar.played and new > 0 and e.float("SpeedFactorF") > 0:
+    elif bar.kind in (0, 4, 11, 13) and bar.is_played and new > 0 and e.float("SpeedFactorF") > 0:
         put("SpeedFactorF", f"{e.float('SpeedFactorF') * old / new:.6f}")
     return out
 

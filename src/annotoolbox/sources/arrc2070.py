@@ -22,7 +22,7 @@ APP_FOLDER = "%AppFolder%/"
 DEFAULT_PACKAGES = ("mod",)
 FINGERPRINT = "data/graphics/ui/icons/arrc/"  # the mod's own icon folder, which no other installer carries
 # The colour words of the mod's variant configs, read from v2.11 on 2026-11-29 (docs/skins-arrc.md "Inventory")
-COLOURS = frozenset(
+COLORS = frozenset(
     (
         "black red beige blue coffee green grey lightgreen lilac olivegreen orange pink purple rose skyblue "
         "turquoise umber violet yellow"
@@ -58,7 +58,7 @@ class SSkinVariant:
     """A colour variant of one of 2070's model configs: the vanilla config, the colour word and the mod's config."""
 
     base_cfg: str
-    colour: str
+    color: str
     cfg: str
 
 
@@ -121,11 +121,11 @@ def skin_variants(cfgs: Iterable[str], is_vanilla: Callable[[str], bool]) -> Ite
     in ``data/`` or, for the add-on's models the mod recolours under ``data/``, in ``addondata/``."""
     for path in sorted({cfg.replace("\\", "/").lower() for cfg in cfgs}):
         folder, _, name = path.rpartition("/")
-        stem, _, colour = name.removesuffix(".cfg").rpartition("_")
-        if not name.endswith(".cfg") or colour not in COLOURS or not stem or is_vanilla(path):
+        stem, _, color = name.removesuffix(".cfg").rpartition("_")
+        if not name.endswith(".cfg") or color not in COLORS or not stem or is_vanilla(path):
             continue
         base_cfg = f"{folder}/{stem}.cfg" if folder else f"{stem}.cfg"
         for candidate in (base_cfg, f"addon{base_cfg}" if base_cfg.startswith("data/") else ""):
             if candidate and is_vanilla(candidate):
-                yield SSkinVariant(base_cfg=candidate, colour=colour, cfg=path)
+                yield SSkinVariant(base_cfg=candidate, color=color, cfg=path)
                 break

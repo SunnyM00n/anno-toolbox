@@ -10,8 +10,8 @@ from __future__ import annotations
 
 import numpy as np
 
-from ..models.shaderforward import switched_on
 from .frameforward import CForwardModel
+from .shaderforward import switched_on
 
 FX = "data/shaders/fx/cloth.fx"
 TECHNIQUE = "Default"

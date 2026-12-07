@@ -28,11 +28,11 @@ def classify(
     path: str,
     size_bytes: int,
     read: Callable[[], bytes],
-    compare: bool,
+    should_compare: bool,
     source: str | tuple[str, str] = "",
 ) -> SFileChange:
-    """The record of one file. ``compare``: read it (for its digest, and to tell a file that is the game's own, ``SAME``)."""
-    data = read() if compare else None
+    """The record of one file. ``should_compare``: read it (for its digest, and to tell a file that is the game's own, ``SAME``)."""
+    data = read() if should_compare else None
     sha = digest(data) if data is not None else ""
     if not base.exists(path):
         return SFileChange(path, NEW, size_bytes, digest=sha, source=source)

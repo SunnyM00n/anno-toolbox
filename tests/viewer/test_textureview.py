@@ -8,7 +8,7 @@ import numpy as np
 from tests.ddsfiles import make_bc7_dds
 from tests.viewer.viewerfakes import settle_texture_view, wait_for_pixels
 
-from annotoolbox.models.ddsdecode import CDdsFile
+from annotoolbox.models.textures.ddsdecode import CDdsFile
 from annotoolbox.viewer import textureview
 
 

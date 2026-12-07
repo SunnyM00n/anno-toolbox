@@ -43,7 +43,7 @@ def _opened(qt, tmp_path):
     win.open_game("anno117", is_waiting=True)
     settle(qt, win)
     yield win
-    win.doc.m_dirty = False
+    win.doc.m_is_dirty = False
     win.close()
 
 
@@ -71,7 +71,7 @@ def test_an_applied_edit_changes_the_row_shows_its_problems_and_is_kept_in_the_p
         for line in [window.m_detail.m_problems.item(i).text() for i in range(window.m_detail.m_problems.count())]
     )
     window._apply("Speichern {1}")
-    assert window.m_model.index(0, 1).data() == "changed" and window.doc.m_dirty
+    assert window.m_model.index(0, 1).data() == "changed" and window.doc.m_is_dirty
     window.save()
     saved = CEditFile.load(projectpart.edits_path(window.project(), "anno117"))
     assert saved.get("german", "-10").text == "Speichern {1}" and saved.get("german", "-10").source.startswith("Save")
@@ -93,7 +93,7 @@ def test_a_save_that_fails_in_the_close_prompt_keeps_the_window_open(qt, window,
     monkeypatch.setattr(QMessageBox, "warning", lambda _w, _t, text, *_a: shown.append(text))
     window.show()
     window._apply("Speichern {0}")
-    assert not window.close() and window.isVisible() and window.doc.m_dirty
+    assert not window.close() and window.isVisible() and window.doc.m_is_dirty
     assert shown and "the disk is full" in shown[0]
 
 

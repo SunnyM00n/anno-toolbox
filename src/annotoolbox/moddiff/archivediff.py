@@ -86,7 +86,7 @@ def compare_members(
     rest. ``compare_bytes``: how many other files are compared byte for byte."""
     say = progress or (lambda _message: None)
     base = CGameBase(game)
-    run = CRun(base, say, remember=False)
+    run = CRun(base, say, should_remember=False)
     step = SModEffect(label, label)
     compared = 0
     for path in sorted(members):

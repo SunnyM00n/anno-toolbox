@@ -50,7 +50,7 @@ def catalogue() -> pc.SCatalogue:
     )
     cat.portraits = [pc.SOption(38962, "Marcia", "p/38962.png"), pc.SOption(5, "Other", "p/5.png")]
     cat.emblems = [pc.SOption(125990, "Sphinx", "e/1.png"), pc.SOption(6, "Eagle", "e/2.png")]
-    cat.colours = [pc.SOption(91304, "Lapis", rgb=(38, 97, 156)), pc.SOption(7, "Red", rgb=(200, 0, 0))]
+    cat.colors = [pc.SOption(91304, "Lapis", rgb=(38, 97, 156)), pc.SOption(7, "Red", rgb=(200, 0, 0))]
     cat.banner = {"BannerShape": [pc.SOption(92736, "Round"), pc.SOption(8, "Square")]}
     cat.titles = {"prefix": [pc.SOption(9, "Lord")], "suffix": [pc.SOption(10, "the Great")]}
     cat.regions = [pc.SOption(pd.LATIUM, "Latium"), pc.SOption(pd.ALBION, "Albion")]
@@ -60,18 +60,21 @@ def catalogue() -> pc.SCatalogue:
     cat.unlocks = [pc.SOption(21, "Forum", group="Public"), pc.SOption(22, "Temple", group="Public"),
                    pc.SOption(23, "Mine", group="Production")]  # fmt: skip
     cat.research = [pc.SOption(31, "Tools", group="Economy", tier=1), pc.SOption(32, "Roads", group="Economy", tier=2),
-                    pc.SOption(33, "Harvest", group="Economy", tier=3, repeatable=True),
+                    pc.SOption(33, "Harvest", group="Economy", tier=3, is_repeatable=True),
                     pc.SOption(34, "Legion", group="Army", tier=1),
         pc.SOption(35, "Rite", group="Nile", tier=1, dlc=11),
         pc.SOption(36, "Cut", group=pc.UNUSED, tier=1)]  # fmt: skip
     cat.setup = {"SetupStartCredits": [pc.SOption(0, "Low"), pc.SOption(1, "High")],
                  "SetupTaxes": [pc.SOption(0, "Fair"), pc.SOption(2, "Spare")]}  # fmt: skip
     cat.presets = [pc.SOption(41206, "Campaign"), pc.SOption(41207, "Hard")]
+    cat.kinds = {"Warehouse": [pc.SOption(3310, "Warehouse I", "w1.png"), pc.SOption(3311, "Warehouse II"),
+                               pc.SOption(7055, "Celtic Warehouse")],
+                 "Residence": [pc.SOption(3087, "Peasants"), pc.SOption(pd.RESIDENCE, "Patricians")]}  # fmt: skip
     return cat
 
 
-def panel_for(tmp_path, project: bool = False, note=None, icons=None):
-    file = tmp_path / "preview.json" if project else None
+def panel_for(tmp_path, has_project: bool = False, note=None, icons=None):
+    file = tmp_path / "preview.json" if has_project else None
     store = pd.CStore({}, "anno117", file)
     return previewpanel.CPreviewPanel(store, catalogue(), icons, note)
 
@@ -84,7 +87,7 @@ def test_every_tab_is_built_with_tool_tips_and_no_access_key_twice(qt, tmp_path)
     panel = panel_for(tmp_path)
     from annotoolbox.suite import widgets
 
-    assert panel.m_tabs.count() == 7 and not panel.m_loading
+    assert panel.m_tabs.count() == len(previewpanel.TABS) and not panel.m_is_loading
     for s in panel.m_sections:
         letters = widgets.access_letters([panel.m_tabs.tabText(i) for i in range(panel.m_tabs.count())]
                                          + [panel.m_keep.text(), panel.m_reset_all.text(), panel.m_reset_played.text()]
@@ -96,6 +99,32 @@ def test_every_tab_is_built_with_tool_tips_and_no_access_key_twice(qt, tmp_path)
         assert control.toolTip()
     for s in panel.m_sections:
         assert all(label.buddy() is not None and label.toolTip() for label in s.m_keyed if hasattr(label, "buddy"))
+
+
+def test_the_object_menus_tab_follows_the_open_menu_and_steps_through_its_kinds_objects(qt, tmp_path):
+    panel = panel_for(tmp_path)
+    store = panel.m_store
+    store.learn(panel.catalogue.defaults(pd.SDefaults()))
+    objects = panel.objects()
+    panel.follow_scene("omkontorwarehousescene")
+    assert objects.kind() == "Warehouse" and objects.m_object.count() == 3
+    assert objects.m_object.current_guid() == 3310  # the install's first, no choice made
+    objects.step(1)
+    assert store.m_defaults.menu_objects == {"Warehouse": 3311} and objects.m_object.current_guid() == 3311
+    objects.step(-1)  # back to the kind's own default: no change kept
+    assert store.m_defaults.menu_objects == {} and pd.changes(store.m_defaults) == {}
+    objects.step(-1)  # round the list: the last
+    assert store.m_defaults.menu_object("Warehouse") == 7055
+    panel.follow_scene("quicktoolsscene")  # no selection opens it: the tab stays on its kind
+    assert objects.kind() == "Warehouse"
+    panel.follow_scene("omresidencescene")
+    assert objects.kind() == "Residence" and objects.m_object.current_guid() == pd.RESIDENCE  # the campaign's
+    objects.m_filter.setText("peas")
+    assert objects.m_object.count() == 1 and objects.m_object.itemText(0) == "Peasants"
+    objects.m_object.picked.emit(3087)
+    assert store.m_defaults.menu_objects == {"Warehouse": 7055, "Residence": 3087}
+    panel.reset_names(("menu_objects",))
+    assert store.m_defaults.menu_objects == {}
 
 
 def test_a_change_reaches_the_store_and_current(qt, tmp_path):
@@ -217,7 +246,7 @@ def test_a_reset_of_one_value_and_of_all_and_of_the_play_modes_choices(qt, tmp_p
     store = panel.m_store
     assert not panel.m_reset_all.isEnabled() and not panel.m_reset_played.isEnabled()
     store.set("money", 7)
-    store.set("goods", 9, play=True)
+    store.set("goods", 9, is_play_mode=True)
     store.set("options.banner.BannerShape", 8)
     assert panel.m_reset_all.isEnabled() and panel.m_reset_played.isEnabled()
     money = next(b for b in panel.m_resets if b.m_names == ("money",))
@@ -234,7 +263,7 @@ def test_a_reset_of_one_value_and_of_all_and_of_the_play_modes_choices(qt, tmp_p
 
 
 def test_keep_in_project(qt, tmp_path):
-    panel = panel_for(tmp_path, project=True)
+    panel = panel_for(tmp_path, has_project=True)
     store = panel.m_store
     assert panel.m_keep.isEnabled() and not panel.m_keep.isChecked()
     store.set("money", 11)
@@ -250,15 +279,15 @@ def test_keep_in_project(qt, tmp_path):
 
 def test_loading_the_catalogue_later_and_a_game_without_one(qt, tmp_path):
     store = pd.CStore({}, "anno117")
-    panel = previewpanel.CPreviewPanel(store, None, None, None, loading=True)
-    assert panel.m_state.text() and panel.m_loading
+    panel = previewpanel.CPreviewPanel(store, None, None, None, is_loading=True)
+    assert panel.m_state.text() and panel.m_is_loading
     assert section(panel, previewpanel.CCharactersSection).m_lists["pirate"].count() == 3  # the campaign's three
     store.set("input", "xbox")
     panel.set_catalogue(catalogue())
-    assert not panel.m_loading and not panel.m_state.text()
+    assert not panel.m_is_loading and not panel.m_state.text()
     assert section(panel, previewpanel.CPlatformSection).m_inputs.button(1).isChecked()
     panel.set_catalogue(None)
-    assert panel.m_state.text() and panel.m_tabs.count() == 7
+    assert panel.m_state.text() and panel.m_tabs.count() == len(previewpanel.TABS)
     empty = previewpanel.CPreviewPanel()
     assert empty.m_tabs.count() == 0 and empty.m_state.text() and not empty.m_reset_all.isEnabled()
 
@@ -298,7 +327,7 @@ def test_the_panel_is_the_windows_dock_and_follows_its_store(window, qt, tmp_pat
     """In the window: the dock exists, a game's store is shown, a change lays the preview out again."""
     panel = window.preview_panel
     assert "Preview settings" in window.docks and window.docks["Preview settings"].widget() is panel
-    assert panel.m_store is window.preview_store and panel.m_tabs.count() == 7
+    assert panel.m_store is window.preview_store and panel.m_tabs.count() == len(previewpanel.TABS)
     window.show_dock("Preview settings")
     open_scene(window, next(iter(window.game.m_files.m_entries)))
     settle_window(window)
@@ -327,9 +356,9 @@ def test_a_white_icon_goes_on_a_dark_tile(qt):
 
     white = np.zeros((8, 8, 4), dtype=np.uint8)
     white[2:6, 2:6] = 255
-    coloured = white.copy()
-    coloured[..., :3] = (200, 30, 30)
-    assert previewwidgets.is_white(white) and not previewwidgets.is_white(coloured)
+    colored = white.copy()
+    colored[..., :3] = (200, 30, 30)
+    assert previewwidgets.is_white(white) and not previewwidgets.is_white(colored)
     image = QImage(8, 8, QImage.Format.Format_RGBA8888)
     image.fill(0xFFFFFFFF)
     tile = previewwidgets.on_tile(image)

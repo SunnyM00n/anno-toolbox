@@ -1,5 +1,5 @@
 """The viewer's look by Anno 1701's own shaders: each material's Direct3D 9 effect compiled from the install by
-``d3dcompiler_43`` as shader model 4 (``models.shader1701``) and drawn forward-lit on Direct3D 11 with the sun's
+``d3dcompiler_43`` as shader model 4 (``render.shader1701``) and drawn forward-lit on Direct3D 11 with the sun's
 shadow and its sky and clouds (``render.frame1701``, ``sky1701``); a group that does not compile keeps our look.
 
 ``CFxcPass1701(renderer)`` is 1404's pass (``fxcpass1404.CFxcPass1404``) with 1701's source, frame, sky and maps; no
@@ -12,9 +12,8 @@ from dataclasses import replace
 
 import numpy as np
 
-from ..models import shader1701
 from ..othergames.isd1701 import TILE
-from ..render import frame1701, fxcdraw, ocean1701, sky1701
+from ..render import frame1701, fxcdraw, ocean1701, shader1701, sky1701
 from ..render import gameshader as gs
 from ..render.frame1404 import config_text, granny_mesh
 from ..render.frame1701 import AMBIENT, LIGHT, PROFILE, CFrame1701, CModel1701, read_light
@@ -95,7 +94,7 @@ class CFxcPass1701(CFxcPass1404):
             )
         semantics = {i.semantic for i in stages[0].vertex_stage.inputs}
         mesh = granny_mesh(
-            data.vertices, item["idx"], tangents="TANGENT" in semantics, uvs=2 if "TEXCOORD1" in semantics else 1
+            data.vertices, item["idx"], has_tangents="TANGENT" in semantics, uvs=2 if "TEXCOORD1" in semantics else 1
         )
         maps = {name: values.get(f"Texture.{slot}", "") for name, slot in shader1701.MAPS.items()}
         # water.fx tints the sheet by pcObjDyeColor, which the dye effects read as the player's: white there **[I]**

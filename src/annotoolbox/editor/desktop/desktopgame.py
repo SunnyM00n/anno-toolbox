@@ -170,7 +170,7 @@ class CGameIsland(CGameEnd, CGameShadow, CIslandBake):
         self.m_edits = 0  # edits seen: the kept opaque frame ends with one (``desktopgamestill``)
         self.m_animated = False  # the frame moves with the view's clock or still settles: the view draws on
         self.m_error = ""
-        self.m_source = None  # models.shaderview.CShaderSource: the install's shaders, once read (the objects compile)
+        self.m_source = None  # render.shaderview.CShaderSource: the install's shaders, once read (the objects compile)
         self.m_quality = None  # render.quality.SQuality the frame was made for (None: the best)
         # whether the shaders were not in the build cache (a first start; None: not known yet): the view's own look
         # draws while they compile (island-117-view.md "Speed", part 6)
@@ -235,12 +235,12 @@ class CGameIsland(CGameEnd, CGameShadow, CIslandBake):
         and the pages' compute shaders (else every node from the view's heights), the bake's (else our own), the
         shadow's (else no shadow)."""
         from ...infra import dxc
-        from ...models import shaderview
+        from ...render import shaderview
 
         files = self.m_renderer.m_editor.m_files
         game = getattr(files, "m_game", files)  # the install's, not a mod folder's
         compiler = dxc.CDxc.find(anno117=install_folder(game))
-        source = self.m_source = shaderview.shared(game, compiler, frame_instances=True)  # (gameinstances)
+        source = self.m_source = shaderview.shared(game, compiler, is_frame_instances=True)  # (gameinstances)
         try:
             self.m_cold = not source.cached(terraindraw.STAGES)  # a first start: the view's look draws meanwhile
         except Exception:  # the sources do not read: the compile below says why
@@ -342,7 +342,7 @@ class CGameIsland(CGameEnd, CGameShadow, CIslandBake):
         self._water_passes(passes)
         if shading is not None:  # the water's copies, the sea, the visible sky, haze and clouds (phases 6 and 7)
             transparent, held = bool(passes.transparent), not options.waves  # held: the ocean is not stepped again
-            self.m_extras.passes(passes, passes.sky, seconds, ctx, transparent, options.sky_parts, held=held)
+            self.m_extras.passes(passes, passes.sky, seconds, ctx, transparent, options.sky_parts, is_held=held)
             self._fog(passes.atmosphere)
         near, far = frame_planes(camera)  # with clouds the rays reach their own far plane (frame-117-viewer.md 12)
         cam = self.m_frame.camera(size_px, (x, y, z), camera.m_target, camera.m_fov_rad, near, far, self.m_extras.far())
@@ -351,7 +351,7 @@ class CGameIsland(CGameEnd, CGameShadow, CIslandBake):
         # the ground stage's order: the terrain, the cut-outs clearing its depth, the decals, the models
         drawn = (models if native is None else []) + objects.cutouts + decals + objects.gbuffer
         self.m_frame.render(
-            target, size_px, drawn, cam, light, finish=False, shading=shading, passes=passes,
+            target, size_px, drawn, cam, light, should_finish=False, shading=shading, passes=passes,
             reuse=reuse_of(
                 self, view_frame, size_px, options, models, decals, objects, passes.shading is not None, shadows
             ),
@@ -372,7 +372,7 @@ class CGameIsland(CGameEnd, CGameShadow, CIslandBake):
         moving = not options.is_clock_held and any(  # the water and the clouds move with the view's clock
             render_pass is not None for render_pass in (passes.sea, passes.inland, passes.clouds)
         )
-        fitted = shadows and self._m_late and self.m_frame.m_cascades is not None and self.m_frame.m_cascades.gpu
+        fitted = shadows and self._m_late and self.m_frame.m_cascades is not None and self.m_frame.m_cascades.is_gpu
         settling = self._m_unbaked or (self.m_pages is not None and self.m_pages.busy()) or fitted  # fitted: read back
         self.m_animated, self.m_settling = (
             bool(moving or settling or (self.m_native_shading and self.m_native_shading.settling())),

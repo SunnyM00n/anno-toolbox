@@ -35,12 +35,12 @@ STATIC, SKINNED = "P3f_N3f_T2f", "P3f_N3f_T2f_I4b_W4b"  # the RDM layouts a Gran
 class SRecordOptions:
     """What ``granny_to_rdm`` makes beyond the glTF export's needs: ``colours`` the vertex colours as a ``C4c``
     element of an unskinned mesh (bytes B, G, R, A, as 2070 stores them), ``skin`` the skin elements' names (a
-    second and later ``I4b`` or ``W4b`` hold zeros: 2205's 16-bone layout), ``turn`` the model turned half a turn
+    second and later ``I4b`` or ``W4b`` hold zeros: 2205's 16-bone layout), ``should_turn`` the model turned half a turn
     about y (x and z negated; a proper rotation, so the skins stay exact)."""
 
-    colours: bool = False
+    has_colors: bool = False
     skin: str = "I4b_W4b"
-    turn: bool = False
+    should_turn: bool = False
 
 
 # Granny to RDM
@@ -58,13 +58,13 @@ def _turned(mesh):
     )
 
 
-def _row(elements, position, normal, uv, colour, joints, weights) -> bytes:
+def _row(elements, position, normal, uv, color, joints, weights) -> bytes:
     """One vertex: the value each element takes by its usage (the first ``I4b`` and ``W4b`` the skin's, later ones zero)."""
     seen: Counter[int] = Counter()
     out = []
     for element in elements:
         slot, seen[element.usage] = seen[element.usage], seen[element.usage] + 1
-        value = {0: position, 1: normal, 4: uv, 5: colour}.get(element.usage)
+        value = {0: position, 1: normal, 4: uv, 5: color}.get(element.usage)
         if element.usage in (6, 7):
             value = (joints if element.usage == 7 else weights) if slot == 0 else (0, 0, 0, 0)
         out.append(encode(element, value))
@@ -79,16 +79,16 @@ def _rdm_mesh(
 ) -> tuple[SMesh, list[str]]:
     """A Granny mesh (``grannyglb.SGrannyMesh``) as an RDM mesh record of float vertices, skinned by ``skin``, and
     its material names in the order its submeshes number them."""
-    coloured = options.colours and skin is None and granny_mesh.colors is not None
-    layout = SKINNED.replace("I4b_W4b", options.skin) if skin is not None else STATIC + ("_C4c" if coloured else "")
+    colored = options.has_colors and skin is None and granny_mesh.colors is not None
+    layout = SKINNED.replace("I4b_W4b", options.skin) if skin is not None else STATIC + ("_C4c" if colored else "")
     elements = parse(layout)
     rows, positions = [], [tuple(component / scale for component in position) for position in granny_mesh.positions]
     for k, (position, normal, uv) in enumerate(zip(positions, granny_mesh.normals, granny_mesh.uvs, strict=True)):
-        colour = (
-            bytes(round(min(max(granny_mesh.colors[k][c], 0.0), 1.0) * 255) for c in (2, 1, 0, 3)) if coloured else None
+        color = (
+            bytes(round(min(max(granny_mesh.colors[k][c], 0.0), 1.0) * 255) for c in (2, 1, 0, 3)) if colored else None
         )
         joints, weights = (skin[1][k], weight_bytes(skin[2][k])) if skin is not None else (None, None)
-        rows.append(_row(elements, position, normal, uv, colour and tuple(colour), joints, weights))
+        rows.append(_row(elements, position, normal, uv, color and tuple(color), joints, weights))
     indices, submeshes, names = [], [], []
     for name, triangles in granny_mesh.groups:
         if name not in names:
@@ -142,7 +142,7 @@ def granny_to_rdm(
             joint.name = name
     materials: list[str] = []
     for granny_mesh in meshes_of(root):
-        granny_mesh = _turned(granny_mesh) if options.turn else granny_mesh
+        granny_mesh = _turned(granny_mesh) if options.should_turn else granny_mesh
         mesh, names = _rdm_mesh(
             granny_mesh, granny_skin(granny_mesh, skeletons, owners.get(granny_mesh.at)), scale, options
         )
@@ -158,10 +158,12 @@ def granny_to_rdm(
     for joint in (
         j for skeleton in out.skeletons for j in skeleton.joints
     ):  # a uniform scale moves an inverse bind's move
-        joint.position = tuple(component / scale for component in joint.position)
+        x, y, z = joint.position
+        joint.position = (x / scale, y / scale, z / scale)
     for key in (k for animation in out.animations for track in animation.tracks for k in track.keys):
-        key.position = tuple(component / scale for component in key.position)
-    if options.turn:
+        x, y, z = key.position
+        key.position = (x / scale, y / scale, z / scale)
+    if options.should_turn:
         _turn_rig(out)
     return out
 

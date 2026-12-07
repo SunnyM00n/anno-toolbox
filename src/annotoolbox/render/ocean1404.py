@@ -30,7 +30,7 @@ from .frame1404 import (
 from .fxcdraw import NO_DEPTH, CFxcDraw
 from .gamedraw import CMesh, CProgram
 from .nativepass import draw_pass
-from .ocean1701 import CGridSurfaces, SBounds, screen_triangle, trapezoid
+from .ocean1701 import CGridSurfaces, SBounds, point_grid_mesh, screen_triangle, trapezoid
 from .ocean2070 import sample_grid
 
 GRID_FX = "data/system/shaders/fx/waterprojgrid.fx"
@@ -167,11 +167,8 @@ def grid_mesh(grid: tuple[int, int] = GRID) -> CMesh:
     k + w + 1); the surface reads the position map there, between its texels (linear, as the engine's Direct3D 10
     path does)."""
     width, height = grid
-    coord_u, coord_v = np.meshgrid(np.arange(width) / (width - 1), np.arange(height) / (height - 1))
-    data = np.stack([coord_u.ravel(), coord_v.ravel()], 1).astype("<f4")
-    k = (np.arange(height - 1)[:, None] * width + np.arange(width - 1)[None, :]).ravel()
-    index = np.stack([k, k + width, k + 1, k + 1, k + width, k + width + 1], 1).ravel().astype(np.uint32)
-    return CMesh(data.tobytes(), 8, ((0, 7, 2, 0),), index, width * height)
+    corners = ((0, 0), (0, 1), (1, 0), (1, 0), (0, 1), (1, 1))
+    return point_grid_mesh(np.arange(width) / (width - 1), np.arange(height) / (height - 1), corners)
 
 
 def fades(eye, corners: tuple) -> tuple[float, float]:
@@ -274,7 +271,7 @@ class COcean1404(CGridSurfaces):
         draw_pass(self.m_ctx, framebuffer,
                   lambda render_pass, signature, batch: pas.prepare(render_pass, signature, batch, textures,
                                                      lambda constants: gs.set_values(constants.values(), surface)),
-                  lambda command_buffer: pas.draw(command_buffer, size_px), clear=False)  # fmt: skip
+                  lambda command_buffer: pas.draw(command_buffer, size_px), should_clear=False)  # fmt: skip
         return True
 
     def release(self) -> None:

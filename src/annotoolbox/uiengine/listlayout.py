@@ -15,6 +15,7 @@ import math
 from ..formats import phoenixedit
 from . import fields
 from .arrange import components
+from .scopevalues import DATA_SOURCE
 from .viewmodels import CSamples
 
 # the widget types a list file names (or extends), by their GUID's first part
@@ -27,7 +28,8 @@ RADIAL = {
     "radial-list": ((0x3C1898AF, 0x3A606D94, 0x37B56040), (0.0, 180.0, 50.0)),
     "radial-wheel": ((0x3D6EA808, 0x3AFA1D66, 0x3D4CBCB7), (0.0, 360.0, 100.0)),
 }
-PLACEHOLDER_ITEMS = 3  # elements shown for a list whose sample values hold none
+PLACEHOLDER_ITEMS = 1  # elements shown for a list nothing is known of: the one item its file stores
+RECORDED = 0x0FFFFFF2  # what the baseline passes into a list: the items the game held (below the files' ids)
 # the list and grid properties (the Widget Library's UniqueIds)
 LIST_HORIZONTAL, LIST_SPACE, LIST_VISIBLE = 0x38700F5E, 0x3FFDE5EF, 0x374A4E11
 GRID_HORIZONTAL, GRID_SPACE_X, GRID_SPACE_Y = 0x3641914A, 0x31757E14, 0x33C30462
@@ -86,18 +88,25 @@ def list_kind(files, root: dict) -> str | None:
     return next((KINDS[type_name] for type_name in type_chain(files, root) if type_name in KINDS), None)
 
 
-def element_count(samples: CSamples, owner: str) -> int:
-    """The elements the sample values hold for the list instance ``owner`` (its data source's preview values, or
-    values set by hand)."""
-    prefix = CSamples.key(owner, [0x30000001]) + "/"
-    found = set()
+def element_count(samples: CSamples, owner: str, inputs: dict | None = None) -> int:
+    """The elements of the list instance ``owner`` given ``inputs``: those a value set by hand names, else the count
+    the game's recordings hold (``RECORDED``), else the rows the files store (preview values, and the placing
+    instance's own below its data source), else ``PLACEHOLDER_ITEMS``."""
+    recorded = (inputs or {}).get(RECORDED)
+    given = (inputs or {}).get(DATA_SOURCE)
+    stored = [path[0] - ELEMENT + 1 for path, _ in getattr(given, "local", ()) if path and path[0] >= ELEMENT]
+    prefix = CSamples.key(owner, [DATA_SOURCE]) + "/"
+    found, by_hand = set(), False
     for key in samples.given_under(prefix):  # made-up values fill elements, they do not add any
         part = key[len(prefix) :].split("/", 1)[0]
         if len(part) == 8 and int(part, 16) >= ELEMENT:
             found.add(part)
+            by_hand = by_hand or key not in samples.m_seeded
+    if recorded is not None and not by_hand:
+        return int(recorded)
     if found:
         return max(int(hex_digits, 16) - ELEMENT for hex_digits in found) + 1
-    return PLACEHOLDER_ITEMS if samples.m_fill else 1
+    return max(stored, default=PLACEHOLDER_ITEMS)
 
 
 def element_key(owner: str, index: int) -> str:
@@ -257,9 +266,8 @@ def sectors(kind: str, inputs: dict, count: int, groups: tuple = ()) -> list[tup
     start, total, radius = (_number(inputs, uid, default) for uid, default in zip(ids, defaults, strict=True))
     if groups:
         return _grouped(count, list(groups), start, total, radius)
-    step = (
-        total / count if total >= 360.0 and count else (total / (count - 1) if count > 1 else 0.0)
-    )  # no copies: no step to take
+    # no copies: no step to take
+    step = total / count if total >= 360.0 and count else (total / (count - 1) if count > 1 else 0.0)
     return [_point(start + step * i, radius, step) for i in range(count)]
 
 

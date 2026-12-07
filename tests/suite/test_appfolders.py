@@ -91,7 +91,7 @@ def test_the_import_puts_each_file_into_its_apps_folder_and_the_build_is_identic
 
 
 def test_a_copy_import_with_no_hashes_takes_the_files_too(tmp_path):
-    mod, proj, _report = do_import(tmp_path, use_links=False, is_hashed=False)
+    mod, proj, _report = do_import(tmp_path, should_use_links=False, is_hashed=False)
     assert (proj.folder / "object-edits/anno117/data/graphics/b.ifo").is_file()
     build(proj)
     assert carriedpart.compare_trees(mod, proj.build_dir).identical

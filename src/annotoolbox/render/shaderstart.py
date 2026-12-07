@@ -1,5 +1,5 @@
 """The start-up stage of the game look's shaders, once per game build: the variants the game does not ship, compiled
-for the native backend (``models.shadernative``), and the QRhi path's compiles of every phase it still draws, so that
+for the native backend (``models.shaders.shadernative``), and the QRhi path's compiles of every phase it still draws, so that
 opening an island compiles nothing. ``SPLASH`` runs while the start-up screen shows, ``MODELS`` in the background.
 
 ``on_start`` is the entry (``suite.shell``): it runs the first part and gives the second as a ``CLater``, whose
@@ -19,8 +19,8 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 
 from ..infra import buildcache, shadertrack
-from ..models import shadercache, shadernative, shaderview
-from . import loader
+from ..models.shaders import shadercache, shadernative
+from . import loader, shaderview
 from .loader import VIEW_WORKERS
 
 ENV = "ANNO_SHADER_START"  # "0": no start-up stage (the view compiles on demand, as before)
@@ -134,16 +134,16 @@ def phase_jobs(source: shaderview.CShaderSource, native: frozenset[str] = frozen
     return jobs
 
 
-def native_jobs(natives: shadernative.CNativeShaders, objects: bool = False) -> list[SJob]:
+def native_jobs(natives: shadernative.CNativeShaders, has_objects: bool = False) -> list[SJob]:
     """The fixed passes' effects (``EFFECTS``) whose variant the game does not ship: compiled for the native backend;
-    with the native ``objects`` the techniques of the effects a part draws with (``OBJECT_EFFECTS``: a part's
-    shaders are found by them, ``objectsnative.role_calls``)."""
+    with the native ``has_objects`` the techniques of the effects a part draws with (``OBJECT_EFFECTS``: a part's
+    shaders are found by them, ``nativepartshaders.role_calls``)."""
     out = []
     for stem in EFFECTS:
         variant = natives.variant(stem)
         if not natives.shipped(variant):
             out.append(SJob(f"{stem} (not shipped)", lambda variant=variant: natives.fallback(variant), "native"))
-    for stem in object_effects(natives) if objects else ():
+    for stem in object_effects(natives) if has_objects else ():
         out.append(SJob(f"{stem} (techniques)", lambda s=stem: natives.techniques(s), "native"))
     return out
 
@@ -212,7 +212,7 @@ def plan(files, compiler, part: str = SPLASH) -> tuple[SPlan, shaderview.CShader
     """A part's jobs for an install (``files``: its tree) and the game's compiler, on the view's shared source: an
     island opened while a part runs waits for a compile in flight instead of making it again (``run`` keeps what a
     part makes in the build cache, not in the session's memory: ``CShaderSource.passing``)."""
-    source = shaderview.shared(files, compiler, frame_instances=True)
+    source = shaderview.shared(files, compiler, is_frame_instances=True)
     natives = shadernative.CNativeShaders(source.m_files, compiler, source.m_game, source.m_graphics)
     native = native_phases()
     if part == SPLASH:
@@ -354,7 +354,7 @@ class CLater:
             self.m_thread.join(wait)
 
 
-def on_start(install: str, renderer: str, hardware: bool, status: Callable[[str], None],
+def on_start(install: str, renderer: str, is_hardware: bool, status: Callable[[str], None],
              detail: Callable[[str], None]) -> CLater | None:  # fmt: skip
     """The stage as the program's start runs it (``suite.shell``): only with a 117 install, hardware acceleration and
     Direct3D 12 as the views' device (where the game look draws), each part only once a build; ``status`` and
@@ -367,7 +367,7 @@ def on_start(install: str, renderer: str, hardware: bool, status: Callable[[str]
     from ..sources.gametree import open_game
     from . import rhiview
 
-    if not install or not hardware or not is_enabled() or rhiview.chosen(renderer) != "d3d12":
+    if not install or not is_hardware or not is_enabled() or rhiview.chosen(renderer) != "d3d12":
         return None
     first, second = quick_key(Path(install), SPLASH), quick_key(Path(install), MODELS)
     if buildcache.get(NAMESPACE, first) is not None and buildcache.get(NAMESPACE, second) is not None:

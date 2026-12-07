@@ -14,8 +14,9 @@ import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from pathlib import Path
 
-from ..models.textures import dds_to_png
+from ..models.textures.texturelayer import dds_to_png
 from .overlay import CSourceTree, normalize
+from .textureintake import scale_box
 
 ICONS_FILE = "data/config/game/icons.xml"
 ICON_FILE_MAP = "data/config/gui/iconfilemap.xml"
@@ -104,6 +105,7 @@ class CIconTable:
         self.m_tree = tree
         self.m_work_dir = work_dir
         self._m_decoded: dict[int, object] = {}  # file id -> PIL image
+        self._m_original_px: dict[int, tuple[int, int]] = {}  # file id -> the size of the game's atlas
         self.m_atlases, self.m_icons = load_icon_data(tree.read_bytes, tree.exists)
 
     def lookup(self, guid: int) -> SIconRef | None:
@@ -127,28 +129,50 @@ class CIconTable:
                 else dds_to_png(texture_path, self.m_work_dir / "atlas")
             )
             image = Image.open(png).convert("RGBA")
+            key = self.m_tree.texture_key(atlas.path) or atlas.path
+            self._m_original_px[file_id] = self.m_tree.original_size(key) or image.size
             self._m_decoded[file_id] = image
         return image
 
+    def cell_size(self, guid: int) -> tuple[int, int] | None:
+        """The game's cell of the icon of ``guid`` in pixels, whatever the atlas as read; None without an icon."""
+        ref = self.lookup(guid)
+        if ref is None:
+            return None
+        return self.m_atlases[ref.file_id].tile_width, self.m_atlases[ref.file_id].tile_height
+
+    def texture_scale(self, guid: int) -> int:
+        """How many pixels of the icon's atlas as read stand for one of the game's (1 without a replacement)."""
+        ref = self.lookup(guid)
+        key = None if ref is None else self.m_tree.texture_key(self.m_atlases[ref.file_id].path)
+        return 1 if key is None else self.m_tree.texture_scale(key)
+
     def tile(self, guid: int):
-        """The icon of ``guid`` as a PIL image at the atlas' size, or None."""
+        """The icon of ``guid`` as a PIL image at the size of the atlas as read (larger from a replacement), or
+        None."""
         ref = self.lookup(guid)
         if ref is None:
             return None
         atlas = self.m_atlases[ref.file_id]
         image = self._atlas_image(ref.file_id)
-        box = tile_box(atlas, image.width, image.height, ref.index)
-        return image.crop((box[0], box[1], box[0] + box[2], box[1] + box[3])) if box else None
+        original_px = self._m_original_px[ref.file_id]  # the cells of iconfilemap.xml are the game's pixels
+        box = tile_box(atlas, *original_px, ref.index)
+        if box is None:
+            return None
+        x, y, width, height = scale_box(box, image.size, original_px)
+        return image.crop((x, y, x + width, y + height))
 
     def export(self, guid: int, destination: Path, scale: int = 2) -> Path | None:
-        """Write the icon of ``guid`` as PNG (upscaled ``scale`` times) or return None."""
+        """Write the icon of ``guid`` as PNG at ``scale`` times the game's cell, or return None."""
         tile = self.tile(guid)
         if tile is None:
             return None
         from PIL import Image
 
-        if scale > 1:
-            tile = tile.resize((tile.width * scale, tile.height * scale), Image.LANCZOS)
+        atlas = self.m_atlases[self.m_icons[guid][0].file_id]  # ``tile`` found it
+        size_px = (atlas.tile_width * max(1, scale), atlas.tile_height * max(1, scale))
+        if tile.size != size_px:
+            tile = tile.resize(size_px, Image.LANCZOS)
         destination.parent.mkdir(parents=True, exist_ok=True)
         tile.save(destination)
         return destination

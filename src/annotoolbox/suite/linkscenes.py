@@ -12,7 +12,7 @@ from collections.abc import Callable, Iterable
 from functools import cache
 from pathlib import Path
 
-DATA = Path(__file__).parent / "data" / "ui-states.txt"
+DATA = Path(__file__).parent / "data" / "ui-state-names.txt"
 SCENE_SUFFIX = "scene"
 
 Resolver = Callable[[list[str]], Iterable[str]]  # changed UI file paths -> the names of the states that show them
@@ -23,7 +23,7 @@ _g_resolvers: list[Resolver] = []
 def state_names() -> dict[str, str]:
     """The game's UI state names by their lower-case spelling (the one a scene file's name has)."""
     lines = DATA.read_text(encoding="utf-8").splitlines()
-    return {line.lower(): line for line in map(str.strip, lines) if line}
+    return {line.lower(): line for line in map(str.strip, lines) if line and not line.startswith("#")}
 
 
 def scene_state(path: str) -> str:

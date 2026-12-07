@@ -136,7 +136,7 @@ def test_an_edit_since_is_named_and_the_undo_needs_to_be_told_to_drop_it(tmp_pat
     with pytest.raises(handover.CHandoverRefused, match="asset changes"):
         handover.undo(proj)
     assert handover.state(proj) is not None and path.is_file()
-    assert handover.undo(proj, discard=True) == 3 and not path.exists()
+    assert handover.undo(proj, should_discard=True) == 3 and not path.exists()
 
 
 def test_a_change_set_that_was_empty_before_is_restored_by_the_undo(tmp_path, game):

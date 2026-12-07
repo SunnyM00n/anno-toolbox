@@ -249,15 +249,15 @@ class CNativeAtmosphere:
 
     def run(self, ctx, frame, size_px, camera, sky, atmosphere, look, clouds) -> None:
         """``gameatmosphere.CAtmosphere.run``'s passes over ``frame``'s depth into its lit colour; with
-        ``look.temporal`` (where the variant and the module have what it needs) a quarter of the pixels marched."""
+        ``look.is_temporal`` (where the variant and the module have what it needs) a quarter of the pixels marched."""
         owner, look = self.m_owner, look or gameatmosphere.SLook()
         atmosphere.targets(ctx, size_px)
         half = tuple(atmosphere.m_target.size[:2])
         fog = atmosphere.fog_map(ctx)
         heights = atmosphere.m_heights if fog is not None else None
-        look = replace(look, temporal=look.temporal and self.m_can_accumulate)
+        look = replace(look, is_temporal=look.is_temporal and self.m_can_accumulate)
         history = self.m_history
-        if look.temporal:
+        if look.is_temporal:
             history.targets(half)
             history.step(camera, half)
         else:
@@ -265,7 +265,7 @@ class CNativeAtmosphere:
 
         def fill(constants) -> None:
             atmosphere.fill(constants, camera, sky, look, clouds)
-            if look.temporal:
+            if look.is_temporal:
                 constants.set("cFrameCounter", history.m_frame_counter)
 
         def nothing(*_args) -> None:
@@ -275,7 +275,7 @@ class CNativeAtmosphere:
         down = lambda command_buffer: guarded(  # noqa: E731
             owner, self._draw, command_buffer, self.m_down, {"cDepthBuffer": frame.m_depth}, fill, camera, half
         )
-        draw_pass(ctx, atmosphere.m_half_fbo, nothing, nothing, targets=0, clear=False, external=down)
+        draw_pass(ctx, atmosphere.m_half_fbo, nothing, nothing, targets=0, should_clear=False, external=down)
         scatter = (frame, half, fill, camera, atmosphere, look, clouds, fog, heights)
         compute_pass(ctx, lambda command_buffer: guarded(owner, self._scatter, command_buffer, *scatter),
                                    lambda batch: owner.pin_info(batch, frame, frame.m_cascades))  # fmt: skip
@@ -285,7 +285,9 @@ class CNativeAtmosphere:
         def up(command_buffer):
             return guarded(owner, self._draw, command_buffer, self.m_up, upsample, fill, camera, size_px)
 
-        draw_pass(ctx, self._lit(ctx, frame), nothing, nothing, targets=len(LIT_FORMATS), clear=False, external=up)
+        draw_pass(
+            ctx, self._lit(ctx, frame), nothing, nothing, targets=len(LIT_FORMATS), should_clear=False, external=up
+        )
 
     def _draw(self, command_buffer, kernel, qrhi: dict, fill, camera, size_px) -> None:
         """One full-screen strip of ``kernel`` reading ``qrhi`` (QRhi's textures by name)."""
@@ -300,7 +302,7 @@ class CNativeAtmosphere:
     def _scatter(self, command_buffer, frame, half, fill, camera, atmosphere, look, clouds, fog, heights) -> None:
         """The clouds' march, the atmosphere beyond them, the fog and the atmosphere before them, the blur."""
         owner, common = self.m_owner, self.m_owner.m_common
-        kernels = {**self.m_kernels, **(self.m_temporal if look.temporal else {})}
+        kernels = {**self.m_kernels, **(self.m_temporal if look.is_temporal else {})}
         buffers = {key: k.write(common.m_list, 0, fill, fill.memo) for key, k in kernels.items()}
         common.camera(owner.m_element, camera)
         common.m_list.execute()
@@ -319,14 +321,14 @@ class CNativeAtmosphere:
                 named.update(seen)
             small = (groups(half[0], gameatmosphere.BLUR_GROUP), groups(half[1], gameatmosphere.BLUR_GROUP), 1)
             k, blurred = self.m_kernels, rec.qrhi(atmosphere.m_blurred.native)
-            if look.temporal:
+            if look.is_temporal:
                 self._march_quads(rec, named, buffers, half, blurred)
             else:
                 grid = (groups(half[0], gameatmosphere.GROUP), groups(half[1], gameatmosphere.GROUP), 1)
                 k["clouds"].record(rec, 0, named, buffers["clouds"], grid)
                 k["end"].record(rec, 0, named, buffers["end"], small)
                 k["fog"].record(rec, 0, named, buffers["fog"], grid)
-            if look.blur:  # across into the second target and back (SCATTER_BLUR_ENABLE)
+            if look.is_blur:  # across into the second target and back (SCATTER_BLUR_ENABLE)
                 target = named["cScatteringTarget"]
                 for key, source, destination in (("blur.h", target, blurred), ("blur.v", blurred, target)):
                     k[key].record(rec, 0, {**named, "cScatteringBlurSrc": source, "cScatteringBlurDst": destination}, buffers[key],

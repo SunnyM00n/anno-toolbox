@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from ..models import ddsdecode
+from ..models.textures import ddsdecode
 
 ENCODED = ("DXT1", "DXT3", "DXT5", "ATI1", "ATI2")  # the formats this module decodes and encodes again
 ENCODE_MOST = 256  # a larger last level is copied by block too: decoding it would hold the window's thread [ours]
@@ -79,17 +79,17 @@ def plain_levels(stored: list[bytes], size_px: tuple[int, int], dtype: str = "u1
     return out
 
 
-def full_array_levels(levels: list[np.ndarray], volume: bool = False) -> list[np.ndarray]:
-    """Decoded ``levels`` ((height, width[, channels]) arrays; with ``volume`` (depth, height, width[, channels]),
+def full_array_levels(levels: list[np.ndarray], is_volume: bool = False) -> list[np.ndarray]:
+    """Decoded ``levels`` ((height, width[, channels]) arrays; with ``is_volume`` (depth, height, width[, channels]),
     each level half as deep too) and the levels past them down to one texel: the last given one sampled at the new
     texels' centres, bilinearly in a slice and linearly between slices."""
     first, last = levels[0], levels[-1]
-    sides = first.shape[:3] if volume else (1, *first.shape[:2])
+    sides = first.shape[:3] if is_volume else (1, *first.shape[:2])
     out = list(levels)
     if len(out) >= chain_length(*sides):
         return out
-    bare = last.ndim == (3 if volume else 2)  # no channel axis
-    source = (last if volume else last[None]).astype(np.float32)
+    bare = last.ndim == (3 if is_volume else 2)  # no channel axis
+    source = (last if is_volume else last[None]).astype(np.float32)
     source = source[..., None] if bare else source
     for level in range(len(out), chain_length(*sides)):
         depth, level_height, level_width = (max(1, side >> level) for side in sides)
@@ -97,7 +97,7 @@ def full_array_levels(levels: list[np.ndarray], volume: bool = False) -> list[np
         z_low, z_high, z_fraction = _centres(depth, len(slices))
         got = slices[z_low] * (1 - z_fraction)[:, None, None, None] + slices[z_high] * z_fraction[:, None, None, None]
         got = _cast(got[..., 0] if bare else got, last.dtype)
-        out.append(got if volume else got[0])
+        out.append(got if is_volume else got[0])
     return out
 
 
@@ -148,18 +148,18 @@ def encode_blocks(block_format: str, image: np.ndarray) -> bytes:
     """``image`` ([h, w, 4] uint8 RGBA) in ``block_format`` (one of ``ENCODED``)."""
     blocks = to_blocks(image).astype(np.int32)
     if block_format == "DXT1":
-        return encode_bc1(blocks, punch=True).tobytes()
+        return encode_bc1(blocks, is_punch=True).tobytes()
     if block_format == "ATI1":
         return encode_bc4(blocks[:, :, 0]).tobytes()
     if block_format == "ATI2":
         return np.concatenate([encode_bc4(blocks[:, :, 0]), encode_bc4(blocks[:, :, 1])], axis=1).tobytes()
-    colour = encode_bc1(blocks, punch=False)
+    color = encode_bc1(blocks, is_punch=False)
     if block_format == "DXT5":
         alpha = encode_bc4(blocks[:, :, 3])
     else:  # DXT3: explicit 4-bit alpha, two texels a byte, the low nibble first
         nibbles = np.clip((blocks[:, :, 3] + 8) // 17, 0, 15).astype(np.uint8)
         alpha = nibbles[:, 0::2] | (nibbles[:, 1::2] << 4)
-    return np.concatenate([alpha, colour], axis=1).tobytes()
+    return np.concatenate([alpha, color], axis=1).tobytes()
 
 
 def _word565(rgb: np.ndarray) -> np.ndarray:
@@ -169,18 +169,18 @@ def _word565(rgb: np.ndarray) -> np.ndarray:
     return (red << 11) | (green << 5) | blue
 
 
-def encode_bc1(blocks: np.ndarray, punch: bool) -> np.ndarray:
+def encode_bc1(blocks: np.ndarray, is_punch: bool) -> np.ndarray:
     """[n, 16, 4] RGBA blocks as BC1 colour blocks ([n, 8] uint8): the box of the block's colours as the endpoints,
-    each texel the nearest of the palette ``ddsdecode`` reads back; with ``punch`` a block with a texel under half
+    each texel the nearest of the palette ``ddsdecode`` reads back; with ``is_punch`` a block with a texel under half
     alpha in the three-colour mode, that texel transparent (BC2 and BC3 read the four-colour mode only)."""
     block_count = len(blocks)
     high, low = _word565(blocks[:, :, :3].max(axis=1)), _word565(blocks[:, :, :3].min(axis=1))
-    clear = blocks[:, :, 3] < 128 if punch else np.zeros((block_count, 16), bool)
+    clear = blocks[:, :, 3] < 128 if is_punch else np.zeros((block_count, 16), bool)
     three = clear.any(axis=1)
-    colour_0 = np.where(three, np.minimum(high, low), np.maximum(high, low))
-    colour_1 = np.where(three, np.maximum(high, low), np.minimum(high, low))
-    endpoint_0, endpoint_1 = ddsdecode.expand565(colour_0), ddsdecode.expand565(colour_1)
-    four = colour_0 > colour_1 if punch else np.ones(block_count, bool)
+    color_0 = np.where(three, np.minimum(high, low), np.maximum(high, low))
+    color_1 = np.where(three, np.maximum(high, low), np.minimum(high, low))
+    endpoint_0, endpoint_1 = ddsdecode.expand565(color_0), ddsdecode.expand565(color_1)
+    four = color_0 > color_1 if is_punch else np.ones(block_count, bool)
     palette = np.stack([endpoint_0, endpoint_1, np.where(four[:, None], (2 * endpoint_0 + endpoint_1) // 3, (endpoint_0 + endpoint_1) // 2),
                         np.where(four[:, None], (endpoint_0 + 2 * endpoint_1) // 3, 0)], axis=1)  # fmt: skip
     distance = ((blocks[:, :, None, :3] - palette[:, None, :, :]) ** 2).sum(axis=-1)
@@ -188,8 +188,8 @@ def encode_bc1(blocks: np.ndarray, punch: bool) -> np.ndarray:
     index = np.where(clear, 3, distance.argmin(axis=-1)).astype(np.uint32)
     bits = (index << (2 * np.arange(16, dtype=np.uint32))[None, :]).sum(axis=1, dtype=np.uint32)
     out = np.zeros((block_count, 8), np.uint8)
-    out[:, 0:2] = np.stack([colour_0 & 255, colour_0 >> 8], axis=1)
-    out[:, 2:4] = np.stack([colour_1 & 255, colour_1 >> 8], axis=1)
+    out[:, 0:2] = np.stack([color_0 & 255, color_0 >> 8], axis=1)
+    out[:, 2:4] = np.stack([color_1 & 255, color_1 >> 8], axis=1)
     out[:, 4:8] = bits.astype("<u4").view(np.uint8).reshape(block_count, 4)
     return out
 

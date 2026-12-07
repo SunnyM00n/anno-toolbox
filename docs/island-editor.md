@@ -15,7 +15,8 @@ The island build applies them on top of every build, so the island build and a h
 
 The code is in `src/annotoolbox/editor/` (the island, the edit document, the modes), `editor/desktop/` (the
 window) and `othergames/` (the other games' installs and islands).
-The module map is the layout table of [`README.md`](../README.md).
+The module map is `modules.md`, one section per subpackage; the overview is the layout table of
+[`README.md`](../README.md).
 
 ## The parts
 
@@ -138,7 +139,7 @@ The work area path was built on 2026-11-10.
 | Select by click; focus; go to a place | exists | `desktopview` |
 | Multi-select (add, toggle, a box, every entry of a model) | built | `selection.CSelection`; in the window Shift+click and Edit > Select the same model (`desktop/desktopgroup`); a box drawn in the view est. 1 h |
 | Move, turn, tilt, scale by gizmo or typed | exists | `desktopview`, Properties |
-| A model of several materials drawn with each material's maps | built | `modelparts.model_parts` on `models/configtree`; the mesh cut per material (`mesh_glb(rdm, material)`) |
+| A model of several materials drawn with each material's maps | built | `modelparts.model_parts` on `models/cfg/configtree`; the mesh cut per material (`mesh_glb(rdm, material)`) |
 | The same on several objects at once, as one change | built | `selection.CSelection.move` / `turn` / `scale` / `delete` / `duplicate`; in the window the gizmo's move carries the others, Del and Ctrl+D act on all; a group turn and scale on the gizmo est. 2 h |
 | Copy and paste, also into another island | built | `selection.copy` / `paste` (a clipboard of plain data); Ctrl+C, Ctrl+V at the cursor's spot |
 | Height brushes (raise, lower, flatten, smooth), paint, forest, path blockers | exists | `editsession`, `sessionpath` |
@@ -991,7 +992,7 @@ A built island draws them from its final heights and strokes in any case.
   - Land that grew out of the sea takes the colour of the nearest land one pixel inside the old coast.
 - A stroke is laid as the island build lays it (`islandground.stroke_cover`: the stroke's round soft brush times its
   strength, the colour blended by that cover).
-  Its colour is the mean colour of the material's diffuse map (`terrain2070.material_colour`, decoded in process).
+  Its colour is the mean colour of the material's diffuse map (`terrain2070.material_color`, decoded in process).
   The colour of a material comes from the island's material set (`materialorder.set_files`: ID to the material file).
   For a 117 material the palette added, it comes from the edit file's `materials`.
 - A stroke whose material has no colour (a set entry with no diffuse map) is left out of the pictures, and only the
@@ -1083,7 +1084,7 @@ A stroke names the factor it multiplies the albedo with: 1 leaves it, and below 
 The page's texel takes `rgb x factor^(1/2.2)`, with the factor blended in by the stroke's cover
 (`islandground.stroke_cover`: the round soft brush times its strength).
 The colour then goes back to YCC (the inverse of the signed square is `u = sign(v) sqrt|v|`).
-Only the 4 x 4 blocks a stroke changes are encoded again (`models/bc1encode`), and the rest of a page keeps its bytes.
+Only the 4 x 4 blocks a stroke changes are encoded again (`models/textures/bc1encode`), and the rest of a page keeps its bytes.
 
 The edit file keeps `tint`: `[{"color": [fr, fg, fb], "radius", "strength", "points": [[x, z], ...]}]`.
 The vanilla island build (`groundedit.apply`) and the built island's build lay the strokes on the pages that exist.
@@ -1451,7 +1452,7 @@ applies the heights twice.
 **Built and tested:**
 
 - 2205: heights, paint, rivers and lakes (`editor/formats/a7m/sessionground`), and the normal-map pages after a height
-  edit (`editor/formats/a7m/sessionpages`, `models/bc1encode`).
+  edit (`editor/formats/a7m/sessionpages`, `models/textures/bc1encode`).
   There are no blank 2205 islands: its sessions are baked maps.
 - 1701: rivers, coast lines and properties (`editor/formats/isc/water`, `.isc` written by the build), and the river
   blocking lists redrawn (`editor/formats/isc/blockings`).
@@ -1488,7 +1489,7 @@ The audit is recorded in `audit-2026-11.md`.
   gives)
 - the picker of the other games' materials
 - a live preview of the tint in the look of the game's own shaders
-- the unnamed rules (they cannot be settled without the game or a reading of the executable)
+- the unnamed rules (they cannot be settled without the game)
 
 **In-game checks:**
 

@@ -2,7 +2,7 @@
 of a skin, and the triangles per material; its skeletons and animations as they are read (``formats/rdmread``).
 
 ``read_meshes(data)`` is the entry; ``groups`` keeps the file's own material numbers (a submesh names one), which a
-config maps to its materials (``models.configtree.material_lods``). Vertex elements: docs/formats/rdm.md "Vertices".
+config maps to its materials (``models.cfg.configtree.material_lods``). Vertex elements: docs/formats/rdm.md "Vertices".
 """
 
 from __future__ import annotations

@@ -7,7 +7,8 @@ import pytest
 
 from annotoolbox.formats.rdmglb import rdm_to_glb
 from annotoolbox.formats.rdmwrite import FORMAT_P4H_N4B_G4B_B4B_T2H, SRdmMeshData, SRdmSubmesh, write_rdm
-from annotoolbox.models import cfg2070, modelread
+from annotoolbox.models import modelread
+from annotoolbox.models.cfg import cfg2070
 
 CFG = r"""<m_Config><m_Models>
 <m_Config><m_FileName>data\gfx\rdm\house_lod0.rdm</m_FileName><m_ConfigType>MODEL</m_ConfigType><m_Materials>

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from typing import Any
 
 from .streetgrid2070 import STREET_TYPES, SStreetGrid
 
@@ -98,14 +99,16 @@ def _cell(present: set[tuple[int, int]], x: int, z: int, guid: int) -> SStreetCe
     return SStreetCell((x, z), guid, cell, turn)
 
 
-def tile_uv(turn: int, s: float, t: float) -> tuple[float, float]:
+def tile_uv(turn: int, s: Any, t: Any) -> tuple[Any, Any]:
     """The place (u, v) in a cell of the point (s, t) of its tile (0..1; s along +x, t along +z): turn 0 puts the cell's
-    top towards +z and its right edge towards +x, each step a quarter clockwise, never mirrored."""
+    top towards +z and its right edge towards +x, each step a quarter clockwise, never mirrored. ``s`` and ``t``: two
+    numbers, or two arrays of them (the view's tiles), and so is the result."""
     return ((s, 1 - t), (1 - t, 1 - s), (1 - s, t), (t, s))[turn % TURNS]
 
 
-def sheet_uv(cell: int, turn: int, s: float, t: float) -> tuple[float, float]:
-    """The place on the whole sheet (0..1) of the point (s, t) of a tile drawn with ``cell`` turned ``turn``."""
+def sheet_uv(cell: int, turn: int, s: Any, t: Any) -> tuple[Any, Any]:
+    """The place on the whole sheet (0..1) of the point (s, t) of a tile drawn with ``cell`` turned ``turn`` (numbers
+    or arrays, as ``tile_uv``)."""
     u, v = tile_uv(turn, s, t)
     return (cell % COLS + u) / COLS, (cell // COLS + v) / ROWS
 

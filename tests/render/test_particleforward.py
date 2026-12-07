@@ -41,7 +41,7 @@ def test_the_quaternions_turn_a_point_as_the_files_angles_do():
 
 
 def test_the_tracks_put_each_tick_at_its_column_and_blank_the_rest():
-    mats = [SRdpMaterial(order=1, additive=True), SRdpMaterial(order=0)]
+    mats = [SRdpMaterial(order=1, is_additive=True), SRdpMaterial(order=0)]
     fx = _effect(mats, starts=[6, 1], counts=[4, 3], which=[0, 1])
     tr = pf.tracks(fx)
     assert tr.rows.tolist() == [1, 0]  # the material of order 0 first
@@ -60,7 +60,7 @@ def test_the_tracks_put_each_tick_at_its_column_and_blank_the_rest():
 def test_a_draw_takes_the_emitter_without_its_scale_the_time_as_a_share_and_the_materials_by_four():
     mats = [SRdpMaterial(view_aligned=0, color_boost=13, crop=(0.5, 0.25, 0.25, 0.25)), SRdpMaterial()]
     fx = _effect(mats, starts=[0, 2], counts=[3, 3], which=[0, 1])
-    fx.sort = True
+    fx.should_sort = True
     tr = pf.tracks(fx)
     world = np.diag([-2.0, 2.0, 2.0, 1.0])
     world[:3, 3] = (1, 2, 3)
@@ -79,7 +79,7 @@ def test_movies_lines_and_waves_are_left_to_our_drawer_and_additive_runs_are_nev
     fx = _effect([SRdpMaterial(line_type=1)], [0], [2], [0])
     assert pf.not_drawn(fx)
     fx = _effect([SRdpMaterial()], [0], [2], [0])
-    fx.lighting = fx.self_occlusion = True
+    fx.is_lighting = fx.is_self_occlusion = True
     assert not pf.not_drawn(fx)
     assert pf.not_drawn(replace(fx, frame_ms=0.0)) and pf.not_drawn(replace(fx, frame_count=0))  # a file's FrameTime 0
     assert ("PARTICLE_ENABLE_LIGHTING", "") in pf.defines(fx, False)
@@ -92,11 +92,11 @@ def test_movies_lines_and_waves_are_left_to_our_drawer_and_additive_runs_are_nev
 
 def test_a_node_that_receives_shadows_takes_the_shadow_variant_on_its_blended_runs_only_and_soft_sets_bit_4():
     fx = _effect([SRdpMaterial()], [0], [2], [0])
-    fx.lighting = True
-    assert pf.SHADOWED in pf.defines(fx, False, shadows=True) and pf.SHADOWED not in pf.defines(fx, False)
-    assert pf.SHADOWED not in pf.defines(fx, True, shadows=True)  # the additive path has no diffuse term to darken
+    fx.is_lighting = True
+    assert pf.SHADOWED in pf.defines(fx, False, has_shadows=True) and pf.SHADOWED not in pf.defines(fx, False)
+    assert pf.SHADOWED not in pf.defines(fx, True, has_shadows=True)  # the additive path has no diffuse term to darken
     tr = pf.tracks(fx)
-    soft = pf.SPlacement(np.identity(4), soft=True, depth_bias=True)
+    soft = pf.SPlacement(np.identity(4), is_soft=True, is_depth_bias=True)
     flags = pf.effect_values(fx, tr, soft, tr.runs[0])["cParticleFlags"]
     assert flags == pf.EMITTER_BOUND | pf.SOFT | pf.DEPTH_BIAS and pf.SOFT == 16 and pf.DEPTH_BIAS == 8
     assert pf.effect_values(fx, tr, pf.SPlacement(np.identity(4)), tr.runs[0])["cParticleFlags"] == pf.EMITTER_BOUND
@@ -105,7 +105,7 @@ def test_a_node_that_receives_shadows_takes_the_shadow_variant_on_its_blended_ru
 @pytest.mark.skipif(not os.environ.get("ANNO2205_DIR"), reason="needs an installed Anno 2205 (ANNO2205_DIR)")
 def test_the_installed_games_particle_pass_compiles_with_its_own_compiler():
     from annotoolbox.infra import fxc
-    from annotoolbox.models import shaderforward
+    from annotoolbox.render import shaderforward
     from annotoolbox.render.particlefx import load_rdp
     from annotoolbox.sources import gametree
 
@@ -120,6 +120,6 @@ def test_the_installed_games_particle_pass_compiles_with_its_own_compiler():
     assert "cParticleMaterialTex" in {b.name for b in ps.reflection.bindings}
     additive = source.technique_state(pf.FX, pf.defines(fx, True), pf.TECHNIQUE, pf.ADDITIVE_SLOT)
     assert additive.blend and additive.dest == "one" and not additive.depth_write
-    vs, ps = source.effect_pass(pf.FX, pf.defines(fx, False, shadows=True), pf.TECHNIQUE)
+    vs, ps = source.effect_pass(pf.FX, pf.defines(fx, False, has_shadows=True), pf.TECHNIQUE)
     read = {b.name for b in ps.reflection.bindings}
     assert {"cShadowMap", "cReadOnlyDepthBuffer"} <= read  # the shadow variant and the soft fade's depth copy

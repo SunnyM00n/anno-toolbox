@@ -28,7 +28,7 @@ def grid(doc: CAssetDocument, guids: list[int], columns: list[str]) -> list[tupl
     rows = []
     for guid in guids:
         layers = doc.layers(guid)
-        original = doc.layers(guid, original=True) if guid in doc.m_changes.m_assets else None
+        original = doc.layers(guid, is_original=True) if guid in doc.m_changes.m_assets else None
         cells = []
         for column in columns:
             path = tuple(column.split("/"))

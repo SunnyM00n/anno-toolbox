@@ -1,0 +1,54 @@
+"""The records of a 2070 dialog's values: what a fill plan writes into which window, from which source and by which rule.
+
+A plan (``fillplans``) returns ``SFill`` records; ``valuesapply.apply`` writes them into a copy of the dialog
+(docs/ui/old-gui-engine.md 3.4).
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from enum import IntEnum
+
+
+class ESource(IntEnum):
+    """Where a value comes from, the most trusted first."""
+
+    GAME_DATA = 0  # assets, balancing, texts and icons through the install's archive order
+    SAVED_GAME = 1
+    GIVEN = 2  # a game state the caller described (a state file)
+    STORED = 3  # the dialog's own stored value
+    PLACEHOLDER = 4  # nothing knows it: the dialog's stored value stays, marked
+    SAMPLE = 5  # our own sample value, never game data (a plan added by a tool writes them)
+
+
+# the marks of docs/ui/old-gui-engine.md: from the shipped files, the game's own behaviour, or inferred
+FILES, GAME_RULE, INFERRED = "F", "E", "I"
+
+
+class CLiteralText(str):
+    """A text written by a plan: it is shown as it is, never looked up as a text id."""
+
+
+@dataclass(frozen=True)
+class SFill:
+    """One window property a plan writes.
+
+    ``window`` is the end of the window's PATHID path (``GROUP_BOX1/BUTTON_BOX/BUTTON_DRAG1``), inside a component
+    too. ``value`` None writes nothing: the window keeps what the dialog stores (a marked placeholder).
+    """
+
+    window: str
+    prop: str  # VISIBLE, TEXT, TEXTGUID, ICONGUID, TEMPLATE, STATE, ALPHA, WIDTH, LEFT, BACKGROUND, CARD
+    value: object
+    source: ESource
+    mark: str = INFERRED  # FILES, GAME_RULE or INFERRED: how the rule is known
+    note: str = ""
+
+
+def shown(window: str, is_shown: bool, source: ESource, mark: str, note: str) -> SFill:
+    return SFill(window, "VISIBLE", is_shown, source, mark, note)
+
+
+def placeholder(window: str, prop: str, note: str) -> SFill:
+    """A window the code writes whose value nothing offline knows."""
+    return SFill(window, prop, None, ESource.PLACEHOLDER, INFERRED, note)

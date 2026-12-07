@@ -19,10 +19,10 @@ TWEEN = "a91c68a5-9803-4016-af14-d28b054325d2"  # the base every tween component
 # a tween's start and end property names and the built-in property it drives (None: its own CurrentValue)
 TARGETS = {
     "Animator": ("StartValue", "EndValue", None),
-    "AlphaTween": ("StartAlpha", "EndAlpha", 0x80000006),
-    "ScaleTween": ("StartScale", "EndScale", 0x80000035),
-    "PositionTween": ("StartPosition", "EndPosition", 0x80000001),
-    "RotationTween": ("StartRotationAngle", "EndRotationAngle", 0x80000003),
+    "AlphaTween": ("StartAlpha", "EndAlpha", phoenixedit.BUILTIN["AlphaTint"]),
+    "ScaleTween": ("StartScale", "EndScale", phoenixedit.BUILTIN["Scale"]),
+    "PositionTween": ("StartPosition", "EndPosition", phoenixedit.BUILTIN["Position"]),
+    "RotationTween": ("StartRotationAngle", "EndRotationAngle", phoenixedit.BUILTIN["RotationAngle"]),
 }
 
 

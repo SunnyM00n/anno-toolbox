@@ -40,7 +40,8 @@ def bake_matrix(
 
 def map_file(files, name: str):
     """A material's map (``x.psd`` names the ``x_0.dds`` the game loads) as a DDS file, None when the game has none."""
-    from ...models import ddsdecode, fileresolve
+    from ...models import fileresolve
+    from ...models.textures import ddsdecode
 
     path = fileresolve.texture_file(name, files.exists) if name else ""
     try:
@@ -80,7 +81,7 @@ class CPaintedMaps:
 
     def __init__(self, ground, order: dict[int, int]) -> None:
         self.m_ground, self.m_order = ground, order
-        self._m_kept = None  # the island file's maps, when they cannot be read again
+        self._m_kept: tuple | None = None  # the island file's maps, when they cannot be read again
         self.m_committed: tuple | None = None  # the maps with the committed strokes (made at the first stroke)
         self.m_strokes: list = []  # the committed strokes painted into ``committed``
         self.m_before: list = []  # per committed stroke its box and the words there before it (``_commit``)
@@ -90,16 +91,20 @@ class CPaintedMaps:
         """A copy of the island file's (ids, alphas)."""
         if self.m_ground.reread is not None:
             return tuple(np.array(layer, np.uint32) for layer in self.m_ground.reread())
-        return self._m_kept[0].copy(), self._m_kept[1].copy()
+        # before the first stroke the ground's own maps are still the file's
+        kept = self._m_kept if self._m_kept is not None else (self.m_ground.ids, self.m_ground.alphas)
+        return kept[0].copy(), kept[1].copy()
 
-    def _start(self) -> None:
-        """The first stroke: the file's maps into ``ground`` (read again if the bake let them go), the copies."""
+    def _start(self) -> tuple:
+        """The first stroke: the file's maps into ``ground`` (read again if the bake let them go), the copies;
+        returns the committed maps."""
         ground = self.m_ground
         if not ground.has_maps():
             ground.ids, ground.alphas = self.base()
         elif ground.reread is None:
             self._m_kept = (ground.ids.copy(), ground.alphas.copy())
         self.m_committed = (ground.ids.copy(), ground.alphas.copy())
+        return self.m_committed
 
     def _box(self, strokes: list) -> tuple[int, int, int, int]:
         """The alpha texels (min_x, min_z, max_x, max_z: block aligned, one block wider) the strokes reach."""
@@ -121,7 +126,7 @@ class CPaintedMaps:
         for stroke in strokes:
             paint_map(maps[0], maps[1], [stroke], per, self.m_order)
 
-    def _commit(self, strokes: list) -> list[tuple[int, int, int, int]]:
+    def _commit(self, committed_maps: tuple, strokes: list) -> list[tuple[int, int, int, int]]:
         """``strokes`` painted into the committed maps one by one, the words of each one's box kept from before it:
         an undo puts them back, where it read the island's maps again and painted every stroke anew (50 to 496 ms on
         the window's thread, performance.md 6, item 7). Returns the boxes."""
@@ -131,11 +136,11 @@ class CPaintedMaps:
             self.m_before.append(
                 (
                     box,
-                    self.m_committed[0][min_z // block : max_z // block, min_x // block : max_x // block].copy(),
-                    self.m_committed[1][min_z:max_z, min_x:max_x].copy(),
+                    committed_maps[0][min_z // block : max_z // block, min_x // block : max_x // block].copy(),
+                    committed_maps[1][min_z:max_z, min_x:max_x].copy(),
                 )
             )
-            self._paint(self.m_committed, [stroke])
+            self._paint(committed_maps, [stroke])
             boxes.append(box)
         return boxes
 
@@ -146,27 +151,29 @@ class CPaintedMaps:
 
         committed, changed = painted_strokes(committed, self.m_order), []
         current = (painted_strokes([current], self.m_order) or [None])[0] if current is not None else None
-        if self.m_committed is None:
+        committed_maps = self.m_committed
+        if committed_maps is None:
             if not committed and current is None:
                 return []  # nothing painted yet: the maps are the file's
-            self._start()
+            committed_maps = self._start()
         elif not self.m_ground.has_maps():  # strokes went in before the bake let the maps go: the committed ones back
-            self.m_ground.ids, self.m_ground.alphas = self.m_committed[0].copy(), self.m_committed[1].copy()
+            self.m_ground.ids, self.m_ground.alphas = committed_maps[0].copy(), committed_maps[1].copy()
         texels, block = self.m_ground.alphas.shape[0], self.m_ground.block
         old = self.m_strokes
         kept = all(old_stroke is stroke for old_stroke, stroke in zip(old, committed, strict=False))
         if kept and len(committed) >= len(old):
-            changed += self._commit(committed[len(old) :])
+            changed += self._commit(committed_maps, committed[len(old) :])
         elif kept:  # the last strokes undone: the words under each put back, the newest first
             for box, ids, alphas in reversed(self.m_before[len(committed) :]):
                 min_x, min_z, max_x, max_z = box
-                self.m_committed[0][min_z // block : max_z // block, min_x // block : max_x // block] = ids
-                self.m_committed[1][min_z:max_z, min_x:max_x] = alphas
+                committed_maps[0][min_z // block : max_z // block, min_x // block : max_x // block] = ids
+                committed_maps[1][min_z:max_z, min_x:max_x] = alphas
                 changed.append(box)
             del self.m_before[len(committed) :]
         else:  # replaced: all again from the file's maps
-            self.m_committed, self.m_before = self.base(), []
-            self._commit(committed)
+            committed_maps = self.m_committed = self.base()
+            self.m_before = []
+            self._commit(committed_maps, committed)
             changed.append((0, 0, texels, texels))
         self.m_strokes = committed
         if self.m_shown is not None:
@@ -174,10 +181,10 @@ class CPaintedMaps:
         self.m_shown = self._box([current]) if current is not None else None
         boxes = changed + ([self.m_shown] if self.m_shown is not None else [])
         for min_x, min_z, max_x, max_z in boxes:  # the shown maps: the committed ones there
-            self.m_ground.ids[min_z // block : max_z // block, min_x // block : max_x // block] = self.m_committed[0][
+            self.m_ground.ids[min_z // block : max_z // block, min_x // block : max_x // block] = committed_maps[0][
                 min_z // block : max_z // block, min_x // block : max_x // block
             ]
-            self.m_ground.alphas[min_z:max_z, min_x:max_x] = self.m_committed[1][min_z:max_z, min_x:max_x]
+            self.m_ground.alphas[min_z:max_z, min_x:max_x] = committed_maps[1][min_z:max_z, min_x:max_x]
         if current is not None:
             self._paint((self.m_ground.ids, self.m_ground.alphas), [current])
         return boxes
@@ -397,7 +404,7 @@ class CIslandBake:
                 program["bakeOut"].value = out
                 self.m_renderer.m_terrain_vao.render()
             for target, (source, _shader) in self.ENCODES.items():
-                self.m_composites[target].draw(lane[target][0], {source: lane[source][1]}, {}, depth_test=False)
+                self.m_composites[target].draw(lane[target][0], {source: lane[source][1]}, {}, is_depth_test=False)
             self._store(lane, terrain.m_cache.m_slices[node])
             terrain.m_cache.baked(node)
         program["bakeOut"].value = 0

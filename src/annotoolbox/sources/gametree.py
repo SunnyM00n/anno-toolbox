@@ -17,8 +17,10 @@ from pathlib import Path
 
 from ..formats.packedmod import CPackedMod, CPackError, packed_folders
 from ..formats.rda import CRdaError
+from ..models.textures.imagehead import CImageHeadError
 from ..othergames import installs, linuxfinder
 from ..paths import documents_dir
+from . import textureintake2070
 from .overlay import normalize
 
 GAMES = {
@@ -51,6 +53,8 @@ class CGameTree:
         self.m_name, self.m_game, self.m_stamp = name, game, stamp  # stamp: what changes when the files do
         self._m_read, self._m_origin, self._m_holders = read, origin, holders
         self.m_local_of: Callable[[str], Path | None] | None = None  # a key's real file, where the files are loose
+        # a key's size in the game's own file, where ``read`` may give a replaced texture
+        self.m_original_size_of: Callable[[str], tuple[int, int] | None] | None = None
         self.m_folder: Path | None = None  # the install it was opened from (its tools: the shader compiler)
         self.m_paths = sorted({normalize(path) for path in paths})
         self._m_known = set(self.m_paths)
@@ -77,6 +81,11 @@ class CGameTree:
         rest = [entry for entry in reversed(held) if entry != winner]
         return ([winner] if winner else []) + rest
 
+    def original_size(self, path: str) -> tuple[int, int] | None:
+        """The size in pixels of the game's own picture where ``read`` may give a larger replacement; None where the
+        file read is the game's (or no picture)."""
+        return self.m_original_size_of(normalize(path)) if self.m_original_size_of is not None else None
+
     def local(self, path: str) -> Path | None:
         """The real file a path is read from when the tree is loose files (a folder, a mod folder), else None."""
         return self.m_local_of(normalize(path)) if self.m_local_of is not None and self.exists(path) else None
@@ -100,6 +109,7 @@ class CGameTree:
             stamp_of([], f"{self.m_stamp}|{top.m_stamp}"),
         )
         merged.m_local_of = lambda key: top.local(key) if top.exists(key) else None
+        merged.m_original_size_of = lambda key: None if top.exists(key) else self.original_size(key)
         return merged
 
 
@@ -192,9 +202,10 @@ def _some_files(folder: Path, cap: int = LOOSE_STAMP_FILES) -> list[Path]:
     return found
 
 
-def open_game(key: str, folder: Path, cache: Path | None = None) -> CGameTree:
+def open_game(key: str, folder: Path, cache: Path | None = None, texture_intake: Path | None = None) -> CGameTree:
     """The installed game ``key`` (a key of ``GAMES``) at ``folder``; a folder without the game's archives is read as
-    loose files. Opening indexes every archive (117: a few seconds)."""
+    loose files. Opening indexes every archive (117: a few seconds). ``texture_intake``: a folder or archive of
+    higher-resolution textures 2070's files are read from (docs/texture-intake.md; other games have no rules yet)."""
     folder = Path(folder)
     game = _record(key)
     if not game.present(folder):
@@ -203,6 +214,10 @@ def open_game(key: str, folder: Path, cache: Path | None = None) -> CGameTree:
         return _named(loose_tree(folder), key)
     index = game.index(folder, cache)
     stamp = game_stamp(key, folder)
+    intake = textureintake2070.intake(texture_intake) if texture_intake and key == "anno2070" else None
+    if intake is not None:
+        index.m_intake = intake  # 2070's overlay: set before anything is read
+        stamp = stamp_of([], f"{stamp}|{intake.fingerprint()}")
     if hasattr(index, "holders"):  # 117's archive map
         found = CGameTree(
             GAMES[key], index.read, index.iter_paths(""), index.archive_of, key, index.holders, index.deleted(), stamp
@@ -212,7 +227,19 @@ def open_game(key: str, folder: Path, cache: Path | None = None) -> CGameTree:
             GAMES[key], index.read_bytes, index.iter_paths(), _archive_file(index), key, _candidates(index), (), stamp
         )
     found.m_folder = folder
+    if intake is not None:
+        found.m_original_size_of = _original_sizes(index)
     return found
+
+
+def _original_sizes(overlay) -> Callable[[str], tuple[int, int] | None]:
+    def original_size(key: str) -> tuple[int, int] | None:
+        try:
+            return overlay.original_size(key)
+        except CImageHeadError:  # a head that does not read: the picture's own size serves
+            return None
+
+    return original_size
 
 
 def _archive_file(tree) -> Callable[[str], str | None]:

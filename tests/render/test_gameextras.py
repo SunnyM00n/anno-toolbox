@@ -43,7 +43,7 @@ def test_the_switched_off_water_motion_steps_the_ocean_once_and_a_set_time_every
     extras, ocean, _clouds = _extras()
     for seconds in (1.0, 1.0, 1.0, 2.0, 2.0):
         passes = _passes()
-        extras.passes(passes, None, seconds, None, True, held=True)
+        extras.passes(passes, None, seconds, None, True, is_held=True)
         assert passes.water is not None and passes.water.m_waves == {"Dx": "map"}  # the maps stay handed over
     assert ocean.steps == [1.0, 2.0]
     for _frame in range(3):  # a picture at a set time: a frame recorded while the shaders compile may never run
@@ -69,7 +69,7 @@ def test_the_over_frames_switches_reach_the_look_and_the_clouds():
     extras, _ocean, clouds = _extras()
     passes = _passes()
     extras.passes(passes, object(), 1.0, None, False, gameextras.SSkyParts(is_temporal=True, is_cache_kept=True))
-    assert passes.look.temporal and clouds.m_is_cache_kept
+    assert passes.look.is_temporal and clouds.m_is_cache_kept
     passes = _passes()
     extras.passes(passes, object(), 1.0, None, False)  # every pixel marched, the cache made anew: the default
-    assert not passes.look.temporal and not clouds.m_is_cache_kept
+    assert not passes.look.is_temporal and not clouds.m_is_cache_kept

@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import re
 import xml.etree.ElementTree as ET
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import PurePosixPath
 
 from ..formats import gltf as gltf_format
@@ -29,10 +29,12 @@ def _form(job: SJob) -> str:
     return "glb" if "glb" in job.formats else "gltf"
 
 
-def _lod_chain(job: SJob, path: str) -> list[str]:
-    from ..models import configtree  # numpy: the light install exports the plain kinds without it
+def lod_chain(path: str, exists: Callable[[str], bool]) -> list[str]:
+    """The level-of-detail files a mesh named at any level stands for (at most ``LOD_LEVELS``) that ``exists``; the
+    file named where none does."""
+    from ..models.cfg import configtree  # numpy: the light install exports the plain kinds without it
 
-    return configtree.lod_files(path, job.source.exists, any_level=True, count=LOD_LEVELS)
+    return configtree.lod_files(path, exists, is_any_level=True, count=LOD_LEVELS)
 
 
 def _folder_files(job: SJob, suffix: str) -> list[str]:
@@ -67,6 +69,26 @@ def _animations(job: SJob, rdm: rdmread.SRdmFile) -> list[rdmgltf.SSource]:
     return out
 
 
+def find_texture(source, path: str, material: str, notes: list[str]) -> rdmgltf.STexture | None:
+    """The glTF texture of a material's texture name: the file the files hold for it (as written, else the
+    ``_0.dds`` or ``.dds`` of its stem), or None with the reason in ``notes``."""
+    path = normalize(path)
+    if not path:
+        return None
+    stem = re.sub(r"\.\w+$", "", path)
+    found = next((candidate for candidate in (path, stem + "_0.dds", stem + ".dds") if source.exists(candidate)), "")
+    if not found:
+        notes.append(f"texture {path} of material {material} is not in the files")
+        return None
+    try:
+        texture, note = images.texture_of(source.read(found), found, material)
+    except (ValueError, OSError, KeyError) as exc:
+        notes.append(str(exc))
+        return None
+    notes += [note] if note else []
+    return texture
+
+
 def _textures(job: SJob, sources: list[rdmgltf.SSource], notes: list[str]) -> list[rdmgltf.STexture]:
     out, seen = [], set()
     for source in sources:
@@ -75,25 +97,15 @@ def _textures(job: SJob, sources: list[rdmgltf.SSource], notes: list[str]) -> li
             if not path or path in seen:
                 continue
             seen.add(path)
-            tries = [path, re.sub(r"\.\w+$", "", path) + "_0.dds", re.sub(r"\.\w+$", "", path) + ".dds"]
-            found = next((candidate for candidate in tries if job.source.exists(candidate)), "")
-            if not found:
-                notes.append(f"texture {path} of material {material.name} is not in the files")
-                continue
-            try:
-                texture, note = images.texture_of(job.source.read(found), found, material.name)
-            except ValueError as exc:
-                notes.append(str(exc))
-                continue
-            out.append(texture)
-            notes += [note] if note else []
+            if (texture := find_texture(job.source, path, material.name, notes)) is not None:
+                out.append(texture)
     return out
 
 
 def rdm_files(job: SJob, path: str, stem: str = "") -> tuple[dict[str, bytes], list[str]]:
     """The glTF files (name -> bytes) and notes of one ``.rdm`` game path. ``stem`` names the files other than the
     ``.rdm``'s own (a config's meshes: ``<config>-<mesh>``, so the mesh's own export in the batch keeps its name)."""
-    paths = _lod_chain(job, path) if job.options.lods else [path]
+    paths = lod_chain(path, job.source.exists) if job.options.has_lods else [path]
     sources = [
         rdmgltf.SSource(PurePosixPath(member_path).name, rdmread.read_rdm(job.source.read(member_path)))
         for member_path in paths
@@ -102,8 +114,8 @@ def rdm_files(job: SJob, path: str, stem: str = "") -> tuple[dict[str, bytes], l
         return {}, [f"{path}: no mesh (an animation file goes along with the mesh it moves: anims_folder)"]
     animations = _animations(job, sources[0].rdm)
     notes: list[str] = []
-    textures = _textures(job, sources, notes) if job.options.with_textures else []
-    options = rdmgltf.SOptions(axes=job.options.axes, strict=job.options.strict)
+    textures = _textures(job, sources, notes) if job.options.has_textures else []
+    options = rdmgltf.SOptions(axes=job.options.axes, is_strict=job.options.is_strict)
     builder, more = rdmgltf.export(sources, animations, textures, options)
     suffix = ".glb" if _form(job) == "glb" else ".gltf"
     target = PurePosixPath(path).with_name(stem + suffix) if stem else PurePosixPath(path).with_suffix(suffix)
@@ -150,7 +162,7 @@ def granny_files(
     if not rdm.meshes and not rdm.animations:
         return {}, [f"{path}: no mesh and no animation"]
     name = PurePosixPath(path).with_suffix(".rdm").name
-    options = rdmgltf.SOptions(axes=job.options.axes, strict=job.options.strict)
+    options = rdmgltf.SOptions(axes=job.options.axes, is_strict=job.options.is_strict)
     builder, notes = rdmgltf.export([rdmgltf.SSource(name, rdm)], [], [], options)
     suffix = ".glb" if _form(job) == "glb" else ".gltf"
     target = PurePosixPath(path).with_name(stem + suffix) if stem else PurePosixPath(path).with_suffix(suffix)
@@ -202,7 +214,8 @@ def _mesh_refs(job: SJob) -> list[str]:
     """The path of every mesh a config names: the file its game loads for the name (``mesh_file``: a
     117 config names the ``.fbx``, the game ships the ``.rdm``), else the name as a path; 1404's configs name Granny
     ``.gr2`` files. A config that does not parse is searched for ``.rdm`` and ``.gr2`` names."""
-    from ..models import configtree, fileresolve  # numpy, as above
+    from ..models import fileresolve  # numpy, as above
+    from ..models.cfg import configtree
 
     text = job.data.decode("utf-8", "replace")
     try:
@@ -211,7 +224,10 @@ def _mesh_refs(job: SJob) -> list[str]:
         names = [match.group(0).strip() for match in MESH_REF.finditer(text)]
     names = [name for name in names if name and re.search(r"\.(rdm|fbx|gr2)$", name.strip(), re.IGNORECASE)]
     return list(
-        dict.fromkeys(fileresolve.mesh_file(name, job.source.exists) or normalize(name, studio=True) for name in names)
+        dict.fromkeys(
+            fileresolve.mesh_file(name, job.source.exists) or normalize(name, should_cut_studio_path=True)
+            for name in names
+        )
     )
 
 

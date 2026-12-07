@@ -18,7 +18,7 @@ from PySide6.QtGui import (
     QRhiTextureUploadEntry,
 )
 
-from ..models.ddsdecode import CDdsFile, CUnsupportedDds
+from ..models.textures.ddsdecode import CDdsFile, CUnsupportedDds
 from . import mipchain
 from .gametextures import BLOCK_FORMATS, SRGB_BLOCKS
 from .rhidevice import LINEAR, LINEAR_MIPMAP_LINEAR, CTexture
@@ -59,13 +59,15 @@ def stored_blocks(data: bytes, limit: int) -> SBlockMap | None:
     return SBlockMap(info.format, width_px, height_px, levels[: mipchain.chain_length(width_px, height_px)])
 
 
-def block_texture(ctx, blocks: SBlockMap, srgb: bool) -> CTexture | None:
+def block_texture(ctx, blocks: SBlockMap, is_srgb: bool) -> CTexture | None:
     """The texture of ``blocks`` on a QRhi device, its levels uploaded in the frame's batch; None where the device
     cannot take the format (or the sRGB view of it), so the caller decodes instead."""
     rhi = getattr(ctx, "m_rhi", None)
-    if rhi is None or (srgb and ctx.m_decode_srgb):  # OpenGL ES samples sRGB blocks undecoded (``CRhiContext.texture``)
+    if rhi is None or (
+        is_srgb and ctx.m_decode_srgb
+    ):  # OpenGL ES samples sRGB blocks undecoded (``CRhiContext.texture``)
         return None
-    flags = QRhiTexture.Flag.MipMapped | (QRhiTexture.Flag.sRGB if srgb else QRhiTexture.Flag(0))
+    flags = QRhiTexture.Flag.MipMapped | (QRhiTexture.Flag.sRGB if is_srgb else QRhiTexture.Flag(0))
     block_format = BLOCK_FORMATS[blocks.format]
     if not rhi.isTextureFormatSupported(block_format, flags):
         return None
@@ -74,7 +76,7 @@ def block_texture(ctx, blocks: SBlockMap, srgb: bool) -> CTexture | None:
         native.destroy()
         return None
     texture = CTexture(
-        ctx, (blocks.width_px, blocks.height_px), 4, m_srgb=srgb, m_mipmapped=True, native=native,
+        ctx, (blocks.width_px, blocks.height_px), 4, m_srgb=is_srgb, m_mipmapped=True, native=native,
         m_serial=CRecorder.next_serial(), m_target=False,
     )  # fmt: skip
     texture.filter = (LINEAR_MIPMAP_LINEAR, LINEAR)

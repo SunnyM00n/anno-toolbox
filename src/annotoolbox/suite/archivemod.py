@@ -226,7 +226,7 @@ def import_archive_mod(
     game: str | None = None,
     settings=None,
     say: Say = lambda _t: None,
-    use_links: bool = True,
+    should_use_links: bool = True,
 ) -> SArchiveReport:
     """Import the archive (a ``.rda``) or the folder of files at ``source`` as a new project in ``folder`` for
     ``game`` (when the archive's version leaves one game, it may be left out). The source is never changed. Raises
@@ -238,13 +238,13 @@ def import_archive_mod(
     existed = folder.is_dir()
     folder.mkdir(parents=True, exist_ok=True)
     try:
-        return _import(source, folder, game, settings, say, use_links)
+        return _import(source, folder, game, settings, say, should_use_links)
     except BaseException:
-        clear(folder, remove=not existed)
+        clear(folder, should_remove=not existed)
         raise
 
 
-def _import(source: Path, folder: Path, game: str | None, settings, say: Say, use_links: bool) -> SArchiveReport:
+def _import(source: Path, folder: Path, game: str | None, settings, say: Say, should_use_links: bool) -> SArchiveReport:
     started = time.monotonic()
     say(tr("common.import_reading", name=source.name))
     archive = _open(source) if source.is_file() else None
@@ -271,7 +271,7 @@ def _import(source: Path, folder: Path, game: str | None, settings, say: Say, us
     if archive is not None:
         target = archiverecord.original_path(folder, record)
         target.parent.mkdir(parents=True, exist_ok=True)
-        buildout.CPlacer(use_links).put(str(source), str(target))
+        buildout.CPlacer(should_use_links).put(str(source), str(target))
         record.original = True
         _write_manifest(folder, rows)  # the rebuild takes what is still the imported bytes from the archive
         say(tr("common.archive_mod_checking"))

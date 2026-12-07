@@ -34,10 +34,10 @@ Say = Callable[[str], None]
 
 @dataclass
 class SConflict:
-    """A file both sides changed (``removed``: the mod deleted a file the person changed)."""
+    """A file both sides changed (``is_removed``: the mod deleted a file the person changed)."""
 
     rel: str
-    removed: bool = False
+    is_removed: bool = False
 
 
 @dataclass
@@ -211,7 +211,7 @@ def _compare(made: CReimportPlan, project: projects.CProject, meta: importmeta.S
             if _is_original(mine, *old[rel]):
                 made.m_removed.append(rel)
             else:
-                made.m_conflicts.append(SConflict(rel, removed=True))
+                made.m_conflicts.append(SConflict(rel, is_removed=True))
 
 
 def _sort_one(made: CReimportPlan, rel: str, how: str) -> None:
@@ -239,7 +239,11 @@ def apply(made: CReimportPlan, choices: dict[str, str] | None = None, say: Say =
     todo = [
         *made.m_update,
         *made.m_added,
-        *(conflict.rel for conflict in made.m_conflicts if choices.get(conflict.rel) == TAKE and not conflict.removed),
+        *(
+            conflict.rel
+            for conflict in made.m_conflicts
+            if choices.get(conflict.rel) == TAKE and not conflict.is_removed
+        ),
     ]
     for rel in todo:
         places = _where(made.m_folder, made.m_game, rel, nested)
@@ -253,7 +257,7 @@ def apply(made: CReimportPlan, choices: dict[str, str] | None = None, say: Say =
         say("")
     for rel in [
         *made.m_removed,
-        *(conflict.rel for conflict in made.m_conflicts if conflict.removed and choices.get(conflict.rel) == TAKE),
+        *(conflict.rel for conflict in made.m_conflicts if conflict.is_removed and choices.get(conflict.rel) == TAKE),
     ]:
         for old in _where(made.m_folder, made.m_game, rel, nested):
             if old.is_file():

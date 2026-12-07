@@ -170,8 +170,8 @@ def overlap(first: np.ndarray, second: np.ndarray) -> float:
     return 0.0 if best is math.inf else float(best)
 
 
-def snap_place(position, rotation, polygons: Polygons, ground: bool = False, height_at=None) -> list[float]:
+def snap_place(position, rotation, polygons: Polygons, is_ground: bool = False, height_at=None) -> list[float]:
     """``position`` moved onto the footprint's grid (``snap_origin``), onto the ground when asked."""
     x, z = snap_origin(polygons, position, rotation)
-    y = float(height_at(x, z)) if ground and height_at is not None else float(position[1])
+    y = float(height_at(x, z)) if is_ground and height_at is not None else float(position[1])
     return [x, y, z]

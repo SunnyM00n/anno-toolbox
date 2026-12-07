@@ -26,8 +26,8 @@ def modinfo(
     description: str,
     *,
     version: str = "0.1.0",
-    safe_to_remove: bool = True,
-    requires_new_game: bool = False,
+    is_safe_to_remove: bool = True,
+    does_require_new_game: bool = False,
     difficulty: str = "unchanged",
     scripts: dict | None = None,
     load_after: tuple[str, ...] = (),
@@ -41,8 +41,8 @@ def modinfo(
     cannot do either says so in ``setup_flags``, engine-modloader "modinfo.json"). ``load_after``:
     ``Dependencies.LoadAfter``; ``dependencies``: more kinds; ``extra``: more top-level fields, last.
     """
-    setup: dict = {"SafeToRemove": safe_to_remove, "Multiplayer": True, "Campaign": True}
-    if requires_new_game:
+    setup: dict = {"SafeToRemove": is_safe_to_remove, "Multiplayer": True, "Campaign": True}
+    if does_require_new_game:
         setup["RequiresNewGame"] = True
     setup.update(setup_flags or {})
     if difficulty not in DIFFICULTIES:

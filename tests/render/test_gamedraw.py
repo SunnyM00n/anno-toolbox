@@ -201,7 +201,7 @@ def test_the_shadow_pass_hands_its_models_a_fill_keyed_by_the_cascades_and_named
         prepare(caster, None, (0, 1), FakeBatch()) for caster in casters])  # fmt: skip
     shadow = gameshadow.CShadowMap.__new__(gameshadow.CShadowMap)
     shadow.m_ctx, shadow.m_size_px, shadow.m_fbo = None, 64, None
-    cascades = gameshadow.SCascades(_cascades().cascades, _cascades().light, 50.0, gpu=True)
+    cascades = gameshadow.SCascades(_cascades().cascades, _cascades().light, 50.0, is_gpu=True)
     ground = gameframe.SGround(512.0, {}, {"cGritScale": [1.0, 2.0, 0.0, 0.0]})
     shadow.render([model], _camera(), cascades, None)
     shadow.render([model], _camera(), cascades, None, ground)

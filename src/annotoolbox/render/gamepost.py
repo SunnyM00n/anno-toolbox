@@ -49,8 +49,8 @@ class CPostPass:
     four vertices from their ids. ``state``: the technique's blends per target and depth (None: one target, no
     blend, no depth), ``depth_always``: the depth written whatever it was (``ZFunc ALWAYS``)."""
 
-    def __init__(self, rhi, program: CProgram, state: SPassState | None = None, depth_always: bool = False) -> None:
-        self.m_rhi, self.m_program, self.m_state, self.m_depth_always = rhi, program, state, depth_always
+    def __init__(self, rhi, program: CProgram, state: SPassState | None = None, is_depth_always: bool = False) -> None:
+        self.m_rhi, self.m_program, self.m_state, self.m_depth_always = rhi, program, state, is_depth_always
         self.m_constants = {name: gs.CConstants(cbuffer) for name, cbuffer in program.m_cbuffers.items()}
         self.m_res = CResources(rhi, program.m_numbers, program.m_stages.__getitem__, self.m_constants,
                              lambda name: program.m_vertex_stage.types.get(name) or program.m_pixel_stage.types.get(name) or "")  # fmt: skip
@@ -113,15 +113,17 @@ class CPostPass:
 
 
 def full_screen(
-    ctx, post: CPostPass, framebuffer, size_px, named: dict, fill, *, targets: int = 1, clear: bool = True
+    ctx, post: CPostPass, framebuffer, size_px, named: dict, fill, *, targets: int = 1, should_clear: bool = True
 ) -> None:
     """``post`` drawn over the whole of ``framebuffer`` (``size_px``) as a pass of its own, its resources by name from ``named``;
-    ``clear`` False: over what the target holds."""
+    ``should_clear`` False: over what the target holds."""
 
     def prepare(render_pass, _signature, batch) -> None:
         post.prepare(batch, render_pass, named, fill, targets)
 
-    draw_pass(ctx, framebuffer, prepare, lambda command_buffer: post.draw(command_buffer, size_px), clear=clear)
+    draw_pass(
+        ctx, framebuffer, prepare, lambda command_buffer: post.draw(command_buffer, size_px), should_clear=should_clear
+    )
 
 
 class CGamePost:

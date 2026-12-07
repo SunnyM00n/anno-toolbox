@@ -45,14 +45,14 @@ def ask_binding(parent: QWidget, own: dict[int, tuple[str, int]], top: elements.
     chosen_operator, accepted = QInputDialog.getItem(parent, tr(TITLE), tr("ui.the_operator"), ops, 0, False)
     if not accepted:
         return None
-    target = choose_end(parent, tr("ui.the_target"), own, top, targets=True)
+    target = choose_end(parent, tr("ui.the_target"), own, top, has_targets=True)
     if target is None:
         return None
     return source, list(operators.OPERATORS)[ops.index(chosen_operator)], target
 
 
 def choose_end(parent: QWidget, what: str, own: dict[int, tuple[str, int]], top: elements.SElement | None,
-               targets: bool = False) -> bindings.SEndSpec | None:  # fmt: skip
+               has_targets: bool = False) -> bindings.SEndSpec | None:  # fmt: skip
     """One end of a binding, picked from the file's own properties, its elements' built-in properties (actions only
     as targets, events only as sources) and a typed constant (sources only)."""
     choices: list[tuple[str, bindings.SEndSpec]] = [
@@ -64,13 +64,13 @@ def choose_end(parent: QWidget, what: str, own: dict[int, tuple[str, int]], top:
         for builtin in fields.builtins_of(element.kind):
             if (
                 builtin.kind == "property"
-                or (builtin.kind == "action" and targets)
-                or (builtin.kind == "event" and not targets)
+                or (builtin.kind == "action" and has_targets)
+                or (builtin.kind == "event" and not has_targets)
             ):
                 choices.append(
                     (f"{element.name}.{builtin.name}", bindings.SEndSpec("path", element.guid, (builtin.uid,)))
                 )
-    if not targets:
+    if not has_targets:
         choices.append((tr("ui.a_constant"), bindings.SEndSpec("constant")))
     text, accepted = QInputDialog.getItem(parent, tr(TITLE), what, [choice[0] for choice in choices], 0, True)
     if not accepted:

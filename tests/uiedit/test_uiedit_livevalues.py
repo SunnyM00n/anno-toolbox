@@ -61,7 +61,7 @@ def test_a_recording_survives_a_restart_and_is_cleared(tmp_path):
     held = liverecord.from_reply(link_reply({"guid": "g", "text": "a"}), "data/ui/x", "anno117", "b1", "t1")
     liverecord.CRecordings(tmp_path).save(held)
     again = liverecord.CRecordings(tmp_path).load("anno117", "data/ui/x")  # a new run reads it back
-    assert again is not None and again.recorded and again.widgets == held.widgets and again.build == "b1"
+    assert again is not None and again.is_recorded and again.widgets == held.widgets and again.build == "b1"
     assert liverecord.CRecordings(tmp_path).load("anno1800", "data/ui/x") is None  # per game
     newer = liverecord.from_reply(link_reply({"guid": "g", "text": "b"}), "data/ui/x", "anno117", "b2", "t2")
     liverecord.CRecordings(tmp_path).save(newer)  # taking again replaces it

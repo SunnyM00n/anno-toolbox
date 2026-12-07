@@ -41,13 +41,13 @@ class SValueSpec:
     maximum: float | None = None
     description: str = ""
     category: str = ""
-    expert: bool = False
-    read_only: bool = False
-    percent: bool = False
+    is_expert: bool = False
+    is_read_only: bool = False
+    is_percent: bool = False
     allow_empty: bool = False
     file_filter: str = ""
-    borrowed: bool = False  # the description is another game's
-    written: bool = False  # the description is the editor's own (``descriptions.py``)
+    is_borrowed: bool = False  # the description is another game's
+    is_written: bool = False  # the description is the editor's own (``descriptions.py``)
     extras: dict[str, str] = field(default_factory=dict)
 
     @property
@@ -90,7 +90,7 @@ class SPropertySpec:
     group: tuple[str, ...]
     values: list[SValueSpec]
     description: str = ""
-    written: bool = False  # the description is the editor's own
+    is_written: bool = False  # the description is the editor's own
 
     def child(self, name: str) -> SValueSpec | None:
         return next((value_spec for value_spec in self.values if value_spec.name == name), None)
@@ -192,9 +192,9 @@ def read_value(element: ET.Element) -> SValueSpec:
         maximum=number(element, "Max"),
         description=text(element, "Description"),
         category=text(element, "Category"),
-        expert=flag(element, "IsProValue"),
-        read_only=flag(element, "ReadOnly"),
-        percent=flag(element, "IsPercent"),
+        is_expert=flag(element, "IsProValue"),
+        is_read_only=flag(element, "ReadOnly"),
+        is_percent=flag(element, "IsPercent"),
         allow_empty=flag(element, "AllowEmpty"),
         file_filter=text(element, "Filter"),
         extras=extras,
@@ -272,9 +272,9 @@ def _borrow_values(values: list[SValueSpec], donors: list[SValueSpec]) -> int:
         if donor is None:
             continue
         if not value_spec.description and donor.description:
-            value_spec.description, value_spec.borrowed = donor.description, True
+            value_spec.description, value_spec.is_borrowed = donor.description, True
             gained += 1
         value_spec.category = value_spec.category or donor.category
-        value_spec.expert = value_spec.expert or donor.expert
+        value_spec.is_expert = value_spec.is_expert or donor.is_expert
         gained += _borrow_values(value_spec.items, donor.items)
     return gained

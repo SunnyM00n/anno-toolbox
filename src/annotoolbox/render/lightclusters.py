@@ -99,8 +99,8 @@ class ILamp(Protocol):
     cone: tuple[float, float]  # Theta and Phi, whole angles
     size: tuple[float, float]  # Width and Height
     falloff: float
-    double_sided: bool
-    no_fog: bool
+    is_double_sided: bool
+    is_fog_off: bool
 
 
 def from_config(lamp: ILamp, place, color):
@@ -119,7 +119,7 @@ def from_config(lamp: ILamp, place, color):
         inner, outer = (math.cos(float(angle) / 2) for angle in lamp.cone)
         return SSpotLight(position, float(lamp.range), color, tuple(axis), inner, outer, float(lamp.falloff))
     width, height = lamp.size
-    flags = (AREA_DOUBLE_SIDED if lamp.double_sided else 0) | (AREA_NO_FOG if lamp.no_fog else 0)
+    flags = (AREA_DOUBLE_SIDED if lamp.is_double_sided else 0) | (AREA_NO_FOG if lamp.is_fog_off else 0)
     x = matrix[:3, 0] * width / 2
     # the second axis is -z: the shader lights the side away from cross(axis1, axis2), so the light faces -y as a spot
     axis2 = (float(height), 0.0, 0.0) if found[1] == 5 else tuple(-matrix[:3, 2] * height / 2)

@@ -45,7 +45,7 @@ def apply(schema: SSchema, table: dict[str, str]) -> int:
         node = _spec(schema, key)
         if node is not None and not node.description:
             node.description = text
-            node.written = True
+            node.is_written = True
             gained += 1
     return gained
 

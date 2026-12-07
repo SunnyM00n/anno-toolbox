@@ -117,7 +117,7 @@ def scan(files: list[bytes], templates: str = "") -> list[SPlaceable]:
                 "name": entry.name, "template": entry.template, "base": entry.base, "group": groups[entry.group],
                 "variations": variations_of(body), "terrain": _terrain(body), "building": bool(BUILDING.search(body)),
                 "members": [int(member) for member in MEMBER.findall(body)] if entry.template == MENU_TEMPLATE else [],
-                "icon": normalize(icon.group(1).decode("utf-8", "replace"), lower=False) if icon else "",
+                "icon": normalize(icon.group(1).decode("utf-8", "replace"), should_lower=False) if icon else "",
             }  # fmt: skip
     buildings, template_terrain = _template_facts(templates)
     defaults = template_models(templates)

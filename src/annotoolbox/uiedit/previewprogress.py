@@ -241,7 +241,7 @@ class CResearchSection(_CTreeSection):
             leaf = QTreeWidgetItem(group, [option.name, str(option.tier)])
             leaf.setData(0, DATA, option)
             leaf.setToolTip(0, f"{option.name} ({option.guid})")
-            if option.repeatable:
+            if option.is_repeatable:
                 spin = QSpinBox()
                 spin.setRange(0, 99)
                 spin.setToolTip(tr("ui.preview_count_tip"))
@@ -259,7 +259,7 @@ class CResearchSection(_CTreeSection):
 
     def _checked(self, item, column: int) -> None:
         option = item.data(0, DATA)
-        if column == 0 and isinstance(option, SOption) and not option.repeatable:
+        if column == 0 and isinstance(option, SOption) and not option.is_repeatable:
             self._node(option, 1 if item.checkState(0) == CHECKED else 0)
 
     def _node(self, option: SOption, value: int) -> None:
@@ -281,7 +281,7 @@ class CResearchSection(_CTreeSection):
         for leaf in self._leaves():
             option = leaf.data(0, DATA)
             value = defaults.researched(option.guid, option.tier)
-            if option.repeatable:
+            if option.is_repeatable:
                 self.m_counts[option.guid].setValue(int(value))
             else:
                 leaf.setCheckState(0, CHECKED if value >= 1 else UNCHECKED)
@@ -304,7 +304,7 @@ class CResearchSection(_CTreeSection):
 
     def _done(self, leaf) -> bool:
         option = leaf.data(0, DATA)
-        return self.m_counts[option.guid].value() > 0 if option.repeatable else leaf.checkState(0) == CHECKED
+        return self.m_counts[option.guid].value() > 0 if option.is_repeatable else leaf.checkState(0) == CHECKED
 
     def update_icons(self) -> None:
         for leaf in self._leaves():

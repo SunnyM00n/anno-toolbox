@@ -117,8 +117,8 @@ def test_the_sort_names_each_files_kind_and_owner():
     }
     for rel, (kind, owner) in cases.items():
         got = modclassify.classify("anno117", rel)
-        assert (got.kind, got.owner, got.understood) == (kind, owner, True), rel
-    assert not modclassify.classify("anno117", "x/a.weird").understood
+        assert (got.kind, got.owner, got.is_understood) == (kind, owner, True), rel
+    assert not modclassify.classify("anno117", "x/a.weird").is_understood
     assert modclassify.classify("anno1800", "data/ui/studio/generated/scene").owner == "carried"
     assert modclassify.extension("a/B.CFG.XML") == ".cfg.xml" and modclassify.extension("a/scene") == "(none)"
 

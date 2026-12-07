@@ -14,6 +14,7 @@ import os
 import time
 from collections import ChainMap
 from dataclasses import dataclass, field
+from typing import TypeGuard
 
 import numpy as np
 from PySide6.QtGui import QRhiBuffer
@@ -25,7 +26,8 @@ from ...render.gameinstances import NO_INSTANCES, CFrameInstances, CInstanceRun,
 from ...render.gamemaps import CMapPool, CPooledTable
 from ...render.instancestore import SPlaces
 from ...render.nativeblocks import CLevelBlocks
-from ...render.objectsnative import CNativePart, SNativeStages, SPartLevel, SPartShaders
+from ...render.nativepartshaders import SNativeStages, SPartShaders
+from ...render.objectsnative import CNativePart, SPartLevel
 from ...render.quality import lod_rules
 from .desktopframe import GRASS_FAR
 from .desktopgameclusters import CGameClusters, SClusterFrame
@@ -208,7 +210,7 @@ class _CPart:
         self.begin()
 
 
-def _on_device(part) -> bool:
+def _on_device(part) -> TypeGuard[_CPart | CNativePart]:
     """Whether a part is on the device: the current path's or the native backend's (not an exception, not compiling)."""
     return isinstance(part, (_CPart, CNativePart))
 
@@ -406,7 +408,7 @@ class CGameObjects:
         self._m_last = (key if not self.m_waiting and not self.m_ahead_left else None, out)
         return out
 
-    def _batch_parts(self, batch, source, cold: bool, fallback: set) -> tuple[list, list, dict]:
+    def _batch_parts(self, batch, source, is_cold: bool, fallback: set) -> tuple[list, list, dict]:
         """(the parts to draw as (view part, part), the drawn keys, the parts by id) of a batch near; a batch whose parts
         are all settled (on the device, or failed: the view's look draws them) keeps them between frames while no part
         was let go or replaced (``m_parts_changed``): a frame looked them up one by one, some 660 on Egypt's quadrant
@@ -430,7 +432,7 @@ class CGameObjects:
             else:
                 is_whole = is_whole and part is not None
                 has_failed_part = has_failed_part or part is not None
-                if part is not None or cold or batch.m_key[1] in self.m_fallback:
+                if part is not None or is_cold or batch.m_key[1] in self.m_fallback:
                     fallback.add(batch.m_key[1])  # the view's look draws it; also while it compiles on a first start
             self.m_waiting += part is None and id(view_part) not in seen
             seen[id(view_part)] = part
@@ -591,8 +593,9 @@ class CGameObjects:
         table = self._table([batch for batch, _built in drawing])
         index = table.visible(self._cells_in_view([batch for batch, _built in drawing], view_frame))
         levels = cull.lod_levels(table.m_centres[index], table.m_radii[index], *camera, 5)
-        if len(out.clusters.full):  # a distance cluster drawn in full stands for them
-            levels[self.m_clusters.hidden(table, out.clusters)[index]] = -1
+        hidden = self.m_clusters.hidden(table, out.clusters) if len(out.clusters.full) else None
+        if hidden is not None:  # a distance cluster drawn in full stands for them
+            levels[hidden[index]] = -1
         masks = None
         if has_shadows and cascades is not None:
             frame = getattr(self.m_island, "m_frame", None)
@@ -615,8 +618,8 @@ class CGameObjects:
         for k, (batch, built) in enumerate(drawing):
             is_kept = blocks is not None and self._is_kept(batch, built)
             for level, run_start, run_stop in runs.get(k, ()):  # level by level: a level's parts are one block
-                block = blocks.block(batch, built, level, self._places_of(batch)) if is_kept else None
-                if block is not None:  # its native parts' draws made with every block's at once (``finish``)
+                block = blocks.block(batch, built, level, self._places_of(batch)) if blocks and is_kept else None
+                if blocks is not None and block is not None:  # its native parts' draws made with every block's at once
                     blocks.add(out, block, run_start, run_stop - run_start)
                 masked = masks[run_start:run_stop] if masks is not None else None
                 for view_part, part in built if block is None else block.m_rest:
@@ -753,7 +756,7 @@ class CGameObjects:
         for key, part in [
             (candidate_key, candidate)
             for candidate_key, candidate in self.m_parts.items()
-            if getattr(candidate, "m_native", False)
+            if _on_device(candidate) and getattr(candidate, "m_native", False)
         ]:
             part.release()
             del self.m_parts[key]
@@ -771,6 +774,7 @@ class CGameObjects:
             self.m_renderer.m_ctx.later(texture)
         if self.m_pool is not None:
             self.m_pool.release()
+        if self.m_instances is not None:
             self.m_instances.release()
         self.m_neutral, self.m_pool, self.m_instances = None, None, None
         for job in self.m_jobs.values():  # compiled again when asked: the pool took their maps

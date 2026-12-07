@@ -11,7 +11,7 @@ import pytest
 pytest.importorskip("PySide6")
 
 from annotoolbox.infra.dxc import SConstantBuffer, SVariable
-from annotoolbox.render import eyeadapt, gameshader, rawbuffers
+from annotoolbox.render import eyeadapt, gameadapt, gameshader, rawbuffers
 
 EYE = """
 RWStructuredBuffer<uint> cMergedHistogramOut;
@@ -49,12 +49,23 @@ def test_the_engines_values_go_into_the_histograms_constants():
 
 
 def test_the_exposure_and_histograms_are_raw_buffers():
-    out = rawbuffers.rewrite(EYE, gameshader.RAW_BUFFERS)
+    out = rawbuffers.rewrite(EYE, gameadapt.RAW_BUFFERS)
     assert "StructuredBuffer" not in out.replace("RWByteAddressBuffer", "")
     assert "cMergedHistogramOut.InterlockedAdd((uint)(i) * 4 + 0, count)" in out
     assert "cExposureBuffer.Load<float>((uint)(0) * 4)" in out
     assert "cMergedHistogramIn.Load<uint>((uint)(3) * 4)" in out
     assert "cExposureOut.Store<float>" in out
+
+
+def test_the_frame_clock_gives_the_time_between_frames_or_a_benchs_fixed_steps():
+    clock = eyeadapt.CFrameClock()
+    times = iter([10.0, 10.25, 11.0])
+    clock.m_clock = lambda: next(times)
+    assert clock.elapsed() is None and clock.elapsed() == 0.25
+    clock.restart()
+    assert clock.elapsed() is None  # the first frame after a restart
+    clock.steady(0.5)
+    assert [clock.elapsed() for _ in range(3)] == [None, 0.5, 0.5]
 
 
 def test_overloads_by_a_textures_element_type_get_one_bindless_copy():
@@ -63,7 +74,7 @@ def test_overloads_by_a_textures_element_type_get_one_bindless_copy():
         "float  TexelFetch(Texture2D<float > tex, int2 p)\n{ return tex.Load(int3(p, 0)); }\n"
         "float4 TexelFetch(Texture2D<float4> tex, int2 p)\n{ return tex.Load(int3(p, 0)); }\n"
     )
-    out = gameshader.adapt(text, "Main").hlsl
+    out = gameadapt.adapt(text, "Main").hlsl
     assert out.count("TexelFetch(BindlessTex tex, int2 p);") == 1  # HLSL cannot overload by return type alone
     assert out.count("TexelFetch(BindlessTex tex, int2 p)\n{") == 1
     assert out.count("TexelFetch(Texture2D<float4> tex, int2 p)") == 2

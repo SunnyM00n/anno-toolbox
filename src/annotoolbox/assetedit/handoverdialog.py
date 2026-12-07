@@ -42,16 +42,16 @@ def _hand_take(project, made) -> str:
     return tr("assets.handover_taken", n=len(handover.take(project, made).files))
 
 
-def _hand_undo(project, discard: bool) -> str:
-    return tr("assets.handover_undone", n=handover.undo(project, discard))
+def _hand_undo(project, should_discard: bool) -> str:
+    return tr("assets.handover_undone", n=handover.undo(project, should_discard))
 
 
 def _layer_take(project, made) -> str:
     return tr("assets.layered_taken", include=layered.take(project, made)["include"])
 
 
-def _layer_undo(project, discard: bool) -> str:
-    layered.undo(project, discard)
+def _layer_undo(project, should_discard: bool) -> str:
+    layered.undo(project, should_discard)
     return tr("assets.layered_undone")
 
 

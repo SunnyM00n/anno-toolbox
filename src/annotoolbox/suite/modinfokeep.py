@@ -132,9 +132,9 @@ class _CText:
         return self.m_text[begin:i]
 
 
-def _render(value, indent: str, multiline: bool) -> str:
+def _render(value, indent: str, is_multiline: bool) -> str:
     """A value as JSON text: a list on one line unless the one it replaces spread over several."""
-    if isinstance(value, list) and multiline and value:
+    if isinstance(value, list) and is_multiline and value:
         inner = ",\n".join(f"{indent}{INDENT}{json.dumps(item, ensure_ascii=False)}" for item in value)
         return f"[\n{inner}\n{indent}]"
     return json.dumps(value, ensure_ascii=False)

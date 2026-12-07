@@ -27,13 +27,13 @@ def test_normalize():
 
 def test_normalize_doubled_slashes_and_case():
     assert normalize("data/maps//X.psd") == "data/maps/x.psd"
-    assert normalize("//Data/A.cfg", lower=False) == "Data/A.cfg"
+    assert normalize("//Data/A.cfg", should_lower=False) == "Data/A.cfg"
 
 
 def test_normalize_studio_paths():
     studio = "D:\\Projects\\anno8\\game\\data\\Graphics\\X.cfg"
-    assert normalize(studio, studio=True) == "data/graphics/x.cfg"
-    assert normalize(studio, studio=True, lower=False) == "data/Graphics/X.cfg"
+    assert normalize(studio, should_cut_studio_path=True) == "data/graphics/x.cfg"
+    assert normalize(studio, should_cut_studio_path=True, should_lower=False) == "data/Graphics/X.cfg"
     assert normalize(studio) == "d:/projects/anno8/game/data/graphics/x.cfg"
 
 
@@ -158,6 +158,26 @@ def test_glob_and_iter(source_root: Path):
     assert list(tree.iter_paths("data/graphics/buildings", suffix=".rdm")) == [
         "data/graphics/buildings/bakery/rdm/bakery_lod0.rdm"
     ]
+
+
+def test_iter_paths_gives_the_sorted_keys_of_a_prefix_and_sorts_the_index_once(source_root: Path, monkeypatch):
+    sorts: list[int] = []
+
+    def counting(items):
+        sorts.append(1)
+        return sorted(items)
+
+    tree = CSourceTree(source_root)
+    keys = sorted(tree._m_index)
+    monkeypatch.setattr(overlay, "sorted", counting, raising=False)
+    prefixes = ["", "data/", "data/graphics/buildings", "addondata/", keys[0], keys[-1], "\\Data\\", "zz", "0"]
+    for prefix in prefixes:
+        start = normalize(prefix)
+        assert list(tree.iter_paths(prefix)) == [key for key in keys if key.startswith(start)], prefix
+        assert list(tree.iter_paths(prefix, suffix=".RDM")) == [
+            key for key in keys if key.startswith(start) and key.endswith(".rdm")
+        ]
+    assert len(sorts) == 1
 
 
 def test_files_directly_in_skips_subfolders_and_sorts_by_name():

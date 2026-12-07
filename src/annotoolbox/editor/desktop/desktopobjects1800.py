@@ -15,10 +15,10 @@ from dataclasses import dataclass, replace
 import numpy as np
 
 from ...infra.i18n import tr
-from ...models.shaderforward import PREZ_NORMALS, CNoPass, block_state
 from ...render import cull, gamedraw, objects1800, terrain1800
 from ...render.fxcdraw import CDummies
 from ...render.quality import SETTINGS_FILE
+from ...render.shaderforward import PREZ_NORMALS, CNoPass, block_state
 from ...render.shadowforward import CASTER_BIAS, CASTER_SLOPE
 from .desktopgameobjects import CGameObjects, SDrawn, _CPart
 from .desktopgameparts import CSharedMaps, level_meshes
@@ -36,7 +36,7 @@ class SCompiled:
     (None: it casts nothing), its meshes per level of detail with the matrices each takes, its maps (the shader's name
     -> (path, ``CDdsFile``)), the material's fields and the part's bounding sphere."""
 
-    colour: tuple
+    color: tuple
     state: object
     shadow: tuple | None
     levels: list
@@ -49,12 +49,12 @@ class SCompiled:
 
 def part_levels(files, part: dict) -> list:
     """A part's meshes per level of detail, cut to its material (117's rule, ``desktopgameparts.compile_part``)."""
-    from ...models import configtree
+    from ...models.cfg import configtree
 
     levels: list = []
     for path in configtree.lod_files(part["mesh"], files.exists):
         numbers = cull.level_numbers(part.get("lod_materials") or [], part.get("material"), len(levels))
-        found = level_meshes(files, path, numbers, strict=not levels)
+        found = level_meshes(files, path, numbers, is_strict=not levels)
         levels.append(found or levels[-1])
     return levels
 
@@ -62,7 +62,8 @@ def part_levels(files, part: dict) -> list:
 def part_maps(files, values: dict, game: str = "anno1800") -> dict:
     """The maps a material's fields name (a shader's texture name -> (the file the game loads, its ``CDdsFile``)); a
     map that does not read is left to the frame's stand-in."""
-    from ...models import ddsdecode, fileresolve
+    from ...models import fileresolve
+    from ...models.textures import ddsdecode
 
     out = {}
     for name, raw in values.items():
@@ -87,15 +88,15 @@ def compile_part(source: objects1800.CObjectSource, files, part: dict) -> SCompi
         raise CNoPass("not a model of the game's shaders")
     if "Type" in values and "ShaderID" not in values:  # a .prp: the game's prop shaders
         return compile_prop(source, files, part)
-    technique = source.colour_technique(values)
-    colour, state = source.model_pass(values, technique), _forward_state(source.model_state(values, technique))
+    technique = source.color_technique(values)
+    color, state = source.model_pass(values, technique), _forward_state(source.model_state(values, technique))
     shadow = source.model_pass(values, source.CASTER) if source.has_technique(values, source.CASTER) else None
     levels, sphere = _geometry(files, part, int(float(values.get("NumBonesPerVertex", 0) or 0)))
     try:
         prepass = source.prepass(values) if not state.blend else None
     except (CNoPass, RuntimeError):  # drawn all the same, left out of the occlusion
         prepass = None
-    return SCompiled(colour, state, shadow, levels, part_maps(files, values, source.m_game), values, sphere, prepass)
+    return SCompiled(color, state, shadow, levels, part_maps(files, values, source.m_game), values, sphere, prepass)
 
 
 def compile_prop(source: objects1800.CObjectSource, files, part: dict) -> SCompiled:
@@ -104,7 +105,7 @@ def compile_prop(source: objects1800.CObjectSource, files, part: dict) -> SCompi
     depth pre-pass, its levels, maps and sphere (island-1800-2205-view.md 15, 16)."""
     values = part["values"]
     fx, defines, (_stem, technique, slot, caster, normals) = source.prop_material(values)
-    colour = source.effect_pass(fx, defines, technique)
+    color = source.effect_pass(fx, defines, technique)
     state = _forward_state(source.technique_state(fx, defines, technique, slot))
     if state.blend and state.stencil:  # 2205's decal props test the sea's stencil mark, which the view writes not
         state = replace(state, stencil=False)
@@ -121,7 +122,7 @@ def compile_prop(source: objects1800.CObjectSource, files, part: dict) -> SCompi
             prepass = None
     levels, sphere = _geometry(files, part, 0)
     return SCompiled(
-        colour, state, shadow, levels, part_maps(files, values, source.m_game), values, sphere, prepass, True
+        color, state, shadow, levels, part_maps(files, values, source.m_game), values, sphere, prepass, True
     )
 
 
@@ -156,7 +157,7 @@ class SDevice:
 
     pool: objects1800.CMaps2D
     dummies: CDummies
-    colour: objects1800.CSharedBuffers
+    color: objects1800.CSharedBuffers
     cast: objects1800.CSharedBuffers
     rows: objects1800.CFrameRows
 
@@ -182,7 +183,7 @@ class CPart1800(_CPart):
         self.m_ctx, self.m_got, self.m_device, self.m_pool = ctx, got, device, device.pool
         self.m_is_transparent, self.m_fields = bool(got.state.blend), got.fields
         self.m_passes, self.m_made = {}, set()  # nothing made ahead (117's ``_CPart.ahead``)
-        self.m_colour = gamedraw.CProgram(*got.colour)
+        self.m_color = gamedraw.CProgram(*got.color)
         self.m_caster = gamedraw.CProgram(*got.shadow) if got.shadow is not None else None
         self.m_prez = (gamedraw.CProgram(*got.prepass[0]), got.prepass[1]) if got.prepass is not None else None
         self.m_paths = {name: path for name, (path, _dds) in got.maps.items()}
@@ -213,9 +214,9 @@ class CPart1800(_CPart):
         if got is None:
             device, ctx = self.m_device, self.m_ctx
             seen = objects1800.SBinding(
-                device.colour, rows=device.rows, is_mirrored=True, fallbacks=dict(terrain1800.FALLBACKS)
+                device.color, rows=device.rows, is_mirrored=True, fallbacks=dict(terrain1800.FALLBACKS)
             )
-            colour = objects1800.CDraws(ctx, self.m_colour, mesh, self.m_got.state, device.dummies, seen)
+            color = objects1800.CDraws(ctx, self.m_color, mesh, self.m_got.state, device.dummies, seen)
             cast = prez = None
             # 1800's cascades look along the light with x right and y up: the view's mirror and theirs cancel
             if self.m_caster is not None:
@@ -225,11 +226,11 @@ class CPart1800(_CPart):
                 prez = objects1800.CDraws(
                     ctx, self.m_prez[0], mesh, self.m_prez[1], device.dummies, replace(seen, fallbacks={})
                 )
-            got = self.m_draws[id(mesh)] = (colour, cast, prez)
+            got = self.m_draws[id(mesh)] = (color, cast, prez)
         return got
 
     def models(self, level: int, worlds: np.ndarray, shadows: bool, spheres: tuple,
-               colours: np.ndarray | None = None) -> tuple[list, list]:  # fmt: skip
+               colors: np.ndarray | None = None) -> tuple[list, list]:  # fmt: skip
         """This frame's runs of ``worlds`` at ``level`` (with their casters when ``shadows``), at most
         ``objects1800.chunk_size`` instances each, a prop run with its props' ``colours`` (their words); (runs,
         [])."""
@@ -237,17 +238,15 @@ class CPart1800(_CPart):
         centres, radii = spheres
         kind = self.PROP_RUN if self.m_got.is_prop else self.RUN
         for mesh, bones in self.m_got.levels[min(level, len(self.m_got.levels) - 1)]:
-            colour, cast, prez = self._draws(mesh)
+            color, cast, prez = self._draws(mesh)
             run_instances = self.PROP_CHUNK if self.m_got.is_prop else self.chunk(bones)
             for start in range(0, len(worlds), run_instances):
                 caster = cast.take() if shadows and cast is not None else None
                 end = start + run_instances
-                run = kind(
-                    colour.take(), caster, self, worlds[start:end], (centres[start:end], radii[start:end]), bones
-                )
+                run = kind(color.take(), caster, self, worlds[start:end], (centres[start:end], radii[start:end]), bones)
                 run.with_prepass(prez.take() if prez is not None else None)
-                if colours is not None and self.m_got.is_prop:
-                    run.m_colours = colours[start : start + run_instances]
+                if colors is not None and self.m_got.is_prop:
+                    run.m_colors = colors[start : start + run_instances]
                 out.append(run)
         self.m_runs += out
         return out, []
@@ -279,7 +278,7 @@ class CObjects1800(CGameObjects):
         super().__init__(island)
         self.m_tables: list = []  # the quality levels' ``LODDistances`` (``objects1800.lod_tables``), once read
         self.m_device: SDevice | None = None
-        self._m_colour_table, self._m_colour_words = None, np.zeros(0, np.uint32)  # ``_colours``' last
+        self._m_color_table, self._m_color_words = None, np.zeros(0, np.uint32)  # ``_colors``' last
 
     def _part(self, part: dict, source):
         """The device side of a view part: its ``CPart1800``, an exception (the view draws it) or None while it
@@ -347,36 +346,36 @@ class CObjects1800(CGameObjects):
         order, runs = table.runs(index, levels)
         picked = index[order]
         matrices, centres, radii = table.m_mats[picked], table.m_centres[picked], table.m_radii[picked]
-        colours = self._colours(table)[picked]
+        colors = self._colors(table)[picked]
         for k, (_b, built) in enumerate(drawing):
             for spec, part in built:
                 for level, start, end in runs.get(k, ()):
                     worlds = part_worlds(matrices[start:end], spec["matrix"])
                     draws, _cast = part.models(
-                        level, worlds, shadows, (centres[start:end], radii[start:end]), colours[start:end]
+                        level, worlds, shadows, (centres[start:end], radii[start:end]), colors[start:end]
                     )
                     (out.transparent if part.m_is_transparent else out.gbuffer).extend(draws)
 
     @staticmethod
-    def colour_rows(stored: np.ndarray) -> np.ndarray:
+    def color_rows(stored: np.ndarray) -> np.ndarray:
         """The props' colours as the game's prop rows hold them, of the island's stored colours ([n, 4] floats):
         1800's colour words (``objects1800.prop_words``)."""
         return objects1800.prop_words(stored)
 
-    def _colours(self, table) -> np.ndarray:
-        """Each instance's prop colour (``colour_rows`` of the island's stored colour; white for what stores none) in
+    def _colors(self, table) -> np.ndarray:
+        """Each instance's prop colour (``color_rows`` of the island's stored colour; white for what stores none) in
         ``table``'s order, made again with the table."""
-        if self._m_colour_table is not table:
+        if self._m_color_table is not table:
             rows = []
             for batch in table.m_batches:
                 stored = np.asarray(
                     [entry.color or (1.0, 1.0, 1.0, 1.0) for entry in batch.m_entries], np.float32
                 ).reshape(-1, 4)
-                got = self.colour_rows(stored)
+                got = self.color_rows(stored)
                 rows.append(got[batch.m_cells.m_order] if batch.m_cells is not None else got[:0])
-            self._m_colour_table = table
-            self._m_colour_words = np.concatenate(rows) if rows else self.colour_rows(np.zeros((0, 4), np.float32))
-        return self._m_colour_words
+            self._m_color_table = table
+            self._m_color_words = np.concatenate(rows) if rows else self.color_rows(np.zeros((0, 4), np.float32))
+        return self._m_color_words
 
     def place(self, drawn: SDrawn, used: int, cascades: tuple) -> None:
         """The frame's instance data of ``drawn``'s runs into the frame's rows at once, their casters into the

@@ -16,7 +16,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from ..models.configtree import SSpinSpec
+from ..models.cfg.configtree import SSpinSpec
 from ..models.meshxform import euler_quat
 
 

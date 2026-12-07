@@ -394,8 +394,8 @@ class CModelLibrary:
 
     # background work
     def _flatten(self, cfg: str, matrix: np.ndarray, depth: int, parts: list, effects: list, decals: list,
-                 deform: bool = False) -> None:  # fmt: skip
-        """A config's parts, effects and decals placed by ``matrix``, its nested configs' after them; ``deform``: a
+                 should_deform: bool = False) -> None:  # fmt: skip
+        """A config's parts, effects and decals placed by ``matrix``, its nested configs' after them; ``should_deform``: a
         FILE above bends it to the terrain (``modelparts``)."""
         spec = self.m_editor.model(cfg)
         for decal in spec.get("decals", ()):
@@ -435,14 +435,14 @@ class CModelLibrary:
                         "material": number,  # the mesh's material number (None: the whole mesh)
                         "values": material.get("values") or {},  # the MATERIAL's fields (the game's own shaders)
                         "lod_materials": part.get("lod_materials") or [],  # per level the config's material per number
-                        "deform": deform or bool(part.get("deform")),  # bent to the terrain (the game's shaders)
+                        "deform": should_deform or bool(part.get("deform")),  # bent to the terrain (the game's shaders)
                     }
                 )
         if depth < MAX_DEPTH:
             for nested in spec["files"]:
                 try:
                     self._flatten(nested["cfg"], matrix @ trs(nested["position"], nested["rotation"], nested["scale"]), depth + 1, parts, effects,
-                                  decals, deform or bool(nested.get("deform")))  # fmt: skip
+                                  decals, should_deform or bool(nested.get("deform")))  # fmt: skip
                 except (
                     Exception
                 ):  # pattern: ok (loader thread: a nested config that does not read, the rest still draws)
@@ -500,7 +500,7 @@ class CModelLibrary:
     def _load_levels(self, part: dict) -> None:
         """A part's ``_lodN`` meshes cut to its material (``MaterialLODInfos``) as the game draws them; a level whose
         material is gone, or that does not read, ends the chain (rendering/camera.md 3)."""
-        from ..models.configtree import lod_files
+        from ..models.cfg.configtree import lod_files
         from .cull import level_numbers
 
         key = part["mesh_key"] + "@levels"
@@ -578,27 +578,29 @@ class CModelLibrary:
                 for index in range(len(effect.materials)):
                     texture = effect.texture_of(index)
                     if texture:
-                        self._load_texture("fx:" + texture, texture, normal=False, effect=True)
+                        self._load_texture("fx:" + texture, texture, is_normal=False, is_effect=True)
         except Exception:  # pattern: ok (loader thread: an effect that names no maps, the file is not left loading)
             pass
         with self._m_lock:
             self._m_effects[path] = found
         self.m_changed.set()
 
-    def _load_texture(self, key: str, path: str, normal: bool, effect: bool = False) -> None:
+    def _load_texture(self, key: str, path: str, is_normal: bool, is_effect: bool = False) -> None:
         with self._m_lock:
             if key in self._m_textures:
                 return
             self._m_textures[key] = None
-        self._decode_texture(key, path, normal, effect)
+        self._decode_texture(key, path, is_normal, is_effect)
 
-    def _decode_texture(self, key: str, path: str, normal: bool, effect: bool = False) -> None:
+    def _decode_texture(self, key: str, path: str, is_normal: bool, is_effect: bool = False) -> None:
         try:
             from PIL import Image
 
-            mode = "RGB" if normal else "RGBA"
+            mode = "RGB" if is_normal else "RGBA"
             png = (
-                self.m_editor.effect_texture_png(path) if effect else self.m_editor.texture_png(path, is_normal=normal)
+                self.m_editor.effect_texture_png(path)
+                if is_effect
+                else self.m_editor.texture_png(path, is_normal=is_normal)
             )
             image = Image.open(io.BytesIO(png)).convert(mode)
             got = (image.width, image.height, len(mode), image.tobytes())

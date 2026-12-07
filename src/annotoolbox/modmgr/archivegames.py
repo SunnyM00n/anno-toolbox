@@ -213,10 +213,12 @@ class CLooseGame:
     copied, with its hash, and the files that were there before), and the ``engine.ini`` switch. Nothing is written
     for a game that ``LOOSE_CONFIRMED`` does not list unless ``force`` is set (a test, or the check)."""
 
-    def __init__(self, key: str, install: Path, workspace: Path, force: bool = False, ini: Path | None = None) -> None:
+    def __init__(
+        self, key: str, install: Path, workspace: Path, should_force: bool = False, ini: Path | None = None
+    ) -> None:
         self.m_key, self.m_install = key, Path(install)
         self.m_root = Path(workspace) / LOOSE_DIR / key
-        self.m_force = force
+        self.m_force = should_force
         self._m_ini = ini
 
     @property

@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import time
 import uuid
+from dataclasses import replace
 
 from tests.fakegame import FakeGame, connect, disconnect
 from tests.ui.uifakes import SCHEMA
 
 from annotoolbox.formats import phoenix, phoenixedit, phoenixwrite
 from annotoolbox.sources import gametree
-from annotoolbox.suite import livelink
+from annotoolbox.suite import apps, livelink
 from annotoolbox.uiengine import elements, layout, listlayout, playinput, uifiles, viewmodels
 
 FULL = phoenix.full_schema(SCHEMA)
@@ -49,7 +50,7 @@ def scene_instance(type_hash: str, name: str, pos=(0.0, 0.0, 0.0)) -> dict:
 def widget_file() -> bytes:
     """A widget file: an image (64 x 32 picture), a label whose text an own property gives, anchored bottom right."""
     root = phoenixedit.new_object(
-        SCHEMA, phoenixedit.WIDGET_TEMPLATE, guid=uuid.UUID(WIDGET).bytes_le, root=True, versions=UIEDIT_VERSIONS
+        SCHEMA, phoenixedit.WIDGET_TEMPLATE, guid=uuid.UUID(WIDGET).bytes_le, is_root=True, versions=UIEDIT_VERSIONS
     )
     image = scene_instance("c19f99dd", "Picture", (10.0, 20.0, 0.0))
     phoenixedit.set_raw(image, "Image", phoenix.ref_bytes(phoenixedit.IMAGE_ASSET, IMAGE))
@@ -72,7 +73,9 @@ def image_file() -> bytes:
 
 
 def scene_file() -> bytes:
-    root = phoenixedit.new_object(SCHEMA, "1795cb2b", guid=uuid.uuid4().bytes_le, root=True, versions=UIEDIT_VERSIONS)
+    root = phoenixedit.new_object(
+        SCHEMA, "1795cb2b", guid=uuid.uuid4().bytes_le, is_root=True, versions=UIEDIT_VERSIONS
+    )
     phoenixedit.set_field(root, "ReferenceSize", (1920.0, 1080.0))
     box = scene_instance("0f561333", "Panel", (100.0, 100.0, 0.0))
     phoenixedit.set_raw(box, "Template", phoenix.ref_bytes(phoenixedit.WIDGET_TEMPLATE, WIDGET))
@@ -105,7 +108,7 @@ INNER, OUTER, LIST, ITEM = (str(uuid.uuid5(uuid.NAMESPACE_URL, n)) for n in ("in
 
 
 def root_node(guid: str) -> dict:
-    return phoenixedit.new_object(SCHEMA, phoenixedit.WIDGET_TEMPLATE, guid=uuid.UUID(guid).bytes_le, root=True,
+    return phoenixedit.new_object(SCHEMA, phoenixedit.WIDGET_TEMPLATE, guid=uuid.UUID(guid).bytes_le, is_root=True,
                                   versions=UIEDIT_VERSIONS)  # fmt: skip
 
 
@@ -168,7 +171,9 @@ def list_file() -> bytes:
 
 def composed_scene_file() -> bytes:
     """The outer file at (10, 20), a list of the files' own three preview elements, a label fed by game data."""
-    root = phoenixedit.new_object(SCHEMA, "1795cb2b", guid=uuid.uuid4().bytes_le, root=True, versions=UIEDIT_VERSIONS)
+    root = phoenixedit.new_object(
+        SCHEMA, "1795cb2b", guid=uuid.uuid4().bytes_le, is_root=True, versions=UIEDIT_VERSIONS
+    )
     phoenixedit.set_field(root, "ReferenceSize", (1920.0, 1080.0))
     outer = template_container("Outer", OUTER, (10.0, 20.0, 0.0))
     rows = template_container("Rows", LIST, (0.0, 300.0, 0.0))
@@ -201,8 +206,8 @@ KINDS = (*livelink.KINDS, livelink.VALUES)
 SCENE = "composed"  # the test scene file (test_uiedit_compose), with its label Title
 
 
-def link_reply(*widgets: dict, state: str = "Composed", file: str = INNER, cut: bool = False) -> dict:
-    return {"file": file, "scenes": [{"state": state, "widgets": list(widgets), "cut": cut}], "cut": cut}
+def link_reply(*widgets: dict, state: str = "Composed", file: str = INNER, is_cut: bool = False) -> dict:
+    return {"file": file, "scenes": [{"state": state, "widgets": list(widgets), "cut": is_cut}], "cut": is_cut}
 
 
 def settle_window(window) -> None:
@@ -212,7 +217,7 @@ def settle_window(window) -> None:
     def opening() -> bool:  # a file being decoded off the window's thread
         return window._m_opening is not None and (window.doc is None or window.doc.m_key != window._m_opening)
 
-    while (window._m_placing or window._m_queued or opening()) and time.time() < deadline:
+    while (window._m_is_placing or window._m_queued or opening()) and time.time() < deadline:
         window.m_background.join()
         window.qt.processEvents()
 
@@ -257,7 +262,7 @@ def take_and_use_offline(window, monkeypatch) -> None:
     window.live_held = window.live_loaded = None  # what a restart starts with
     livevalues.use_recorded(window)
     settle_window(window)
-    assert window.live_held.recorded and "LIVE 42" in window._live_texts().values()
+    assert window.live_held.is_recorded and "LIVE 42" in window._live_texts().values()
     assert any(i.kind == "text" and i.text == "LIVE 42" for i in window.m_frame.items)  # filled offline
     note = window.values_label.text()
     assert "recorded" in note and "3.0" in note and "stale: 1" in note  # the gone widget keeps its sample
@@ -376,7 +381,9 @@ def scene_pictures(tmp_path, top: str, widget_files: dict[str, bytes]) -> list[t
     """Where the pictures stand in a scene that places the widget file ``top``."""
     gen = tmp_path / "game" / GEN
     gen.mkdir(parents=True)
-    scene = phoenixedit.new_object(SCHEMA, "1795cb2b", guid=uuid.uuid4().bytes_le, root=True, versions=UIEDIT_VERSIONS)
+    scene = phoenixedit.new_object(
+        SCHEMA, "1795cb2b", guid=uuid.uuid4().bytes_le, is_root=True, versions=UIEDIT_VERSIONS
+    )
     phoenixedit.set_field(scene, "ReferenceSize", (1920.0, 1080.0))
     wf = phoenixedit.CWidgetFile(SCHEMA, scene, versions=UIEDIT_VERSIONS)
     wf.add_instance(template_container("Top", top))
@@ -386,3 +393,9 @@ def scene_pictures(tmp_path, top: str, widget_files: dict[str, bytes]) -> list[t
     files = uifiles.CUiFiles(gametree.loose_tree(tmp_path / "game"))
     frame = layout.place("scene", files.root("scene"), layout.CContext(files, viewmodels.CSamples()))
     return [layout.apply(i.matrix, 0, 0) for i in frame.items if i.kind == "image"]
+
+
+def page_kinds(makers: dict) -> tuple:
+    """The UI app's page kinds as the suite registers them (``suite.apps._ui_kinds``), only those with a stand-in
+    page in ``makers`` (kind key -> maker)."""
+    return tuple(replace(kind, make=makers[kind.key]) for kind in apps._ui_kinds() if kind.key in makers)

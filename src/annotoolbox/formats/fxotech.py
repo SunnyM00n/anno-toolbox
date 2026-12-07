@@ -210,12 +210,12 @@ class CTables:
     def dimension(self, resource: fxbind.SResource) -> int | None:
         return dimension(self.m_source.m_by_name[resource.name])
 
-    def state(self, resource: fxbind.SResource, compute: bool) -> int:
+    def state(self, resource: fxbind.SResource, should_compute: bool) -> int:
         """The state a pass wants a resource in: written; read by a compute pass; else by its table's visibility
         (the pixel stage, another one, every one)."""
         if resource.kind.endswith("UAV"):
             return UAV_STATE
-        if compute:
+        if should_compute:
             return SRV_STATE_NON_PIXEL
         seen = self.table_visibility(fxbind._table_of(resource))
         if seen is None:
@@ -275,7 +275,7 @@ def _bound(sources: list[int], shaders: dict[int, SShader]) -> set[str]:
     return out
 
 
-def _lists(tables: CTables, bound: set[str], compute: bool) -> tuple[dict[str, list[Tag]], int]:
+def _lists(tables: CTables, bound: set[str], should_compute: bool) -> tuple[dict[str, list[Tag]], int]:
     """A pass's binding lists by table (the global constant buffers only counted), in each table's order."""
     lists: dict[str, list[Tag]] = {
         list_name: [] for list_name in ("ConstantBuffers", "ConstantsSRV", "ConstantsUAV", "GlobalsSRV")
@@ -303,7 +303,7 @@ def _lists(tables: CTables, bound: set[str], compute: bool) -> tuple[dict[str, l
                 item.children.append(A("RangeType", u8(fxbind.KINDS.index(resource.kind))))
             if dimension_code is not None:
                 item.children.append(A("Dimension", u8(dimension_code)))
-            item.children += [_binding(slot), A("ResourceState", u32(tables.state(resource, compute)))]
+            item.children += [_binding(slot), A("ResourceState", u32(tables.state(resource, should_compute)))]
             lists[key].append(item)
     return lists, global_constant_buffer_count
 

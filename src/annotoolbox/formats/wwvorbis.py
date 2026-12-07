@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from ..infra import buildcache
-from ..infra.tools import NO_WINDOW, find_tool
+from ..infra.tools import FFMPEG_TIMEOUT_S, NO_WINDOW, find_tool
 from . import riff
 
 CACHE = "vorbis"  # buildcache namespace: ffmpeg's Ogg Vorbis by the PCM, the settings and the ffmpeg build
@@ -584,18 +584,23 @@ def to_ogg(data: bytes, library: CLibrary) -> bytes:
     return ogg_pages(out)
 
 
+def _run_ffmpeg(command: list[str], data: bytes | None) -> subprocess.CompletedProcess:
+    """ffmpeg's run, ``CWemError`` when it hangs past ``FFMPEG_TIMEOUT_S``."""
+    try:
+        return subprocess.run(
+            command, input=data, capture_output=True, check=False, timeout=FFMPEG_TIMEOUT_S, **NO_WINDOW
+        )
+    except subprocess.TimeoutExpired:
+        raise CWemError(f"ffmpeg: timed out after {FFMPEG_TIMEOUT_S} s") from None
+
+
 def decode(data: bytes, library: CLibrary, ffmpeg: Path) -> tuple[bytes, int, int]:
     """PCM (16 bit, interleaved) of a Wwise Vorbis file through ffmpeg: (pcm, channels, rate)."""
     wem = parse_wem(data)
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temp_dir:
         ogg_path = Path(temp_dir) / "in.ogg"
         ogg_path.write_bytes(to_ogg(data, library))
-        done = subprocess.run(
-            [str(ffmpeg), "-loglevel", "error", "-i", str(ogg_path), "-f", "s16le", "-"],
-            capture_output=True,
-            check=False,
-            **NO_WINDOW,
-        )
+        done = _run_ffmpeg([str(ffmpeg), "-loglevel", "error", "-i", str(ogg_path), "-f", "s16le", "-"], None)
     if done.returncode:
         raise CWemError(done.stderr.decode("utf-8", "replace").strip())
     return done.stdout, wem.channels, wem.rate_hz
@@ -664,7 +669,7 @@ def vorbis_ogg(pcm: bytes, channels: int, rate_hz: int, ffmpeg: Path, quality: i
         "pipe:0",
     ]
     command += ["-ar", str(SAMPLE_RATE_HZ), "-c:a", "libvorbis", "-q:a", str(quality), "-f", "ogg", "pipe:1"]
-    done = subprocess.run(command, input=pcm, capture_output=True, check=False, **NO_WINDOW)
+    done = _run_ffmpeg(command, pcm)
     if done.returncode or not done.stdout:
         raise CWemError("ffmpeg: " + done.stderr.decode("utf-8", "replace").strip()[:200])
     buildcache.put(CACHE, key, done.stdout)

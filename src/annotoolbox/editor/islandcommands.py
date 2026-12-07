@@ -13,7 +13,7 @@ import os
 from pathlib import Path
 
 from ..infra.i18n import tr
-from ..islands import regions
+from ..islands.ports import regions
 
 
 def env_var(key: str) -> str:
@@ -56,7 +56,7 @@ def register(sub: argparse._SubParsersAction) -> None:
     port_parser.add_argument("--cache", type=Path, help="where the install index and the regions' inventories are kept")
     port_parser.set_defaults(func=cmd_convert)
     regions_parser = sub.add_parser("regions", help="the regions of a game and what their islands name")
-    regions_parser.add_argument("game", choices=list(regions.GENERATION))
+    regions_parser.add_argument("game", choices=list(regions.generation()))
     regions_parser.set_defaults(func=cmd_regions)
 
 
@@ -86,7 +86,7 @@ def cmd_convert(args) -> int:
     games = islandconvert.source_games()
     if args.game not in games:
         raise ValueError(tr("islands.no_port_edition_ports", game=args.game, games=", ".join(games)))
-    if not any(region.id == args.to for region in regions.REGIONS):
+    if not any(region.id == args.to for region in regions.every_region()):
         raise ValueError(tr("islands.unknown_region_island_regions_lists", region=args.to))
     if args.name and len(args.islands) > 1:
         raise ValueError(tr("islands.name_names_one_island_given", count=len(args.islands)))

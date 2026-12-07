@@ -4,8 +4,8 @@ a scroll bar, a draggable button, a list, a radial wheel, an info tip, a scene l
 mode"). Runs on the window's thread on what the layout left; ``playmode`` is the Qt side.
 
 ``under`` (masks and click blockers), ``kinds``; ``hover_values`` and ``press_values`` the passing events; ``click``,
-``slide``, ``scroll``, ``drag_to``, ``pick_entry``, ``wheel_focus`` the kept changes (``SOutcome``); ``entries`` a
-toggle's or combo box's entries; ``tip`` an info tip's text. The keyboard's and the pad's focus is ``focus``.
+``slide``, ``scroll``, ``drag_to``, ``pick_entry``, ``wheel_focus`` the kept changes (``SOutcome``; ``write`` keeps
+one value and its two-way setting); ``entries`` a toggle's or combo box's entries; ``tip`` an info tip's text.
 """
 
 from __future__ import annotations
@@ -13,8 +13,11 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field
 
+from ..formats import phoenixedit
 from ..infra.i18n import tr
-from . import arrange, bindings, fields, listlayout
+from . import arrange, bindings, fields, listlayout, scrollpanel, textentry
+from .components import gamepad, hitarea
+from .components.interaction import SCROLL_GROUP
 from .layout import apply, invert
 from .playstate import ELEMENT, SHit, Trail, name_of
 from .previewdefaults import PLAY
@@ -32,7 +35,8 @@ RESTRICTION, IN_RANGE = 0x33B48861, 1391134490  # its PositionRestriction, Speci
 SWITCH_ENTRIES, COMBO_ENTRIES, COMBO_INDEX = 0x3761E2F0, 0x310878E9, 0x31B666DC
 BLOCKER, BLOCKER_ENABLED, CLICK_BLOCKER = "22bd7058", 0x7C04C32C, 0x367A712C  # Blocker, its Enabled; IsClickBlocker
 MOUSE_ENABLED, REACT_TO_CLICKS = 0x7C87F245, 0x7297A9D1  # the game's mouse handler's IsEnabled, ReactToClicks
-POSITION, SCALE, ROTATION = 0x80000001, 0x80000035, 0x80000003
+POSITION, SCALE = phoenixedit.BUILTIN["Position"], phoenixedit.BUILTIN["Scale"]
+ROTATION = phoenixedit.BUILTIN["RotationAngle"]
 MOUSE = ("dcf471c7", "caffb4ce", "ea4f1025")  # the game's mouse handler, MouseHandler, MouseBaseHandler
 TAB_BAR, TAB_ELEMENT, INFO_TIP = "4f14c372", "f36d9167", "d2efb1b6"
 ON_PRESS, ON_RELEASE, ON_ENTER = 0x351AC0D8, 0x302142A6, 0x37FBD979  # Button's events
@@ -44,15 +48,17 @@ SWITCH_INDEX, COMBO_OPEN = 0x39A38F1C, 0x3CB0AA80
 FOCUSED, SELECTION = 0x3DA1E9C8, 0x3FDCEC67  # the wheel's FocusedIndex, CurrentSelectionIndex
 TIP_GUID, TIP_REF, TIP_TEXT = 0x728D7F13, 0x7B839511, 0x79BB3A2E  # InfotipGUID, RefGUID, RefTextID
 TWO_WAY = "bba41a31"
-CONTROLS = ("tab", "checkbox", "switch", "combo", "slider", "wheel", "scrollbar")
-PRESSABLE = (*CONTROLS, "button", "mouse")
+CONTROLS = ("tab", "checkbox", "switch", "combo", "slider", "wheel", "scrollbar", "textfield", "search")
+PRESSABLE = (*CONTROLS, "button", "mouse", "prompt")
+PROMPTS = {gamepad.PROMPT_WIDGET}  # the pad's button prompt widget: its press is its ``Trigger``
 
 
 @dataclass
 class SOutcome:
     """What an input changed: values kept for the Play session (``kept``: trail, path, value), the lists scrolled
     (``scrolls``: trail, first shown element), choices for the Preview settings (``choices``: store name -> value,
-    ``keys`` their sample keys), a status note, a scene to open."""
+    ``keys`` their sample keys), a status note, a scene to open, the widget the focus moves to, the list items that
+    left their list (``removals``: the list's trail, the item's shown index)."""
 
     kept: list = field(default_factory=list)
     choices: dict = field(default_factory=dict)
@@ -60,6 +66,9 @@ class SOutcome:
     note: str = ""
     open: str = ""
     scrolls: list = field(default_factory=list)
+    removals: list = field(default_factory=list)
+    focus: Trail | None = None  # the widget the keyboard's focus goes to (a ``FocusRestore``)
+    is_focus_cleared: bool = False  # the focus goes to no widget (a ``FocusRestore`` that saved none)
 
 
 @dataclass(frozen=True)
@@ -87,7 +96,11 @@ def contains(hit: SHit, x: float, y: float) -> bool:
     modelled, since a clip does not carry its mode (clipping-and-masks.md "Combining masks")."""
     if not _inside(hit.matrix, hit.size, x, y):
         return False
-    return all((clip.soft or {}).get("ExclusiveMask") or _inside(clip.matrix, clip.size, x, y) for clip in hit.clips)
+    return all(
+        (clip.soft or {}).get("ExclusiveMask")
+        or any(_inside(piece.matrix, piece.size, x, y) for piece in clip.pieces or (clip,))
+        for clip in hit.clips
+    )
 
 
 def local(hit: SHit, x: float, y: float) -> tuple[float, float]:
@@ -104,11 +117,18 @@ def under(frame, x: float, y: float, ctx=None) -> list[SHit]:
     found = list({hit.trail: hit for hit in (frame.hits if frame is not None else ()) if contains(hit, x, y)}.values())
     if ctx is None:
         return found
+    found = [hit for hit in found if _in_shape(ctx, hit, x, y)]
     blocker = next((i for i in range(len(found) - 1, -1, -1) if is_blocker(ctx, found[i])), None)
     if blocker is None:
         return found
     top = found[blocker].trail
     return [hit for i, hit in enumerate(found) if i >= blocker or _below(top, hit.trail)]
+
+
+def _in_shape(ctx, hit: SHit, x: float, y: float) -> bool:
+    """Whether the point lies in the hit shape of the widget's ``HitArea`` (the whole rectangle without one)."""
+    uid = comps(ctx, hit).get(hitarea.GUID)
+    return uid is None or hitarea.reaches(hit, uid, *apply(invert(hit.matrix), x, y))
 
 
 def is_blocker(ctx, hit: SHit) -> bool:
@@ -122,7 +142,7 @@ def is_blocker(ctx, hit: SHit) -> bool:
 def reacts(ctx, hit: SHit) -> bool:
     """Whether a widget takes a press: a control, a button, or a mouse handler that is enabled and reacts to clicks."""
     found = kinds(ctx, hit)
-    if found & {*CONTROLS, "button"}:
+    if found & {*CONTROLS, "button", "prompt"}:
         return True
     handler = comps(ctx, hit).get(MOUSE[0])
     if handler is not None:
@@ -179,7 +199,9 @@ def _kinds(ctx, hit: SHit) -> frozenset[str]:
     chain = set(listlayout.type_chain(ctx.m_files, root)) if root is not None else set()
     out = {name for name, types in (("button", BUTTONS), ("checkbox", CHECKBOXES), ("slider", SLIDERS),
                                     ("switch", SWITCHES), ("combo", COMBOS), ("wheel", WHEELS),
-                                    ("scrollbar", SCROLLBARS), ("draggable", DRAGGABLES)) if chain & types}  # fmt: skip
+                                    ("scrollbar", SCROLLBARS), ("draggable", DRAGGABLES),
+                                    ("scrollpanel", scrollpanel.SCROLL_PANELS), ("prompt", PROMPTS),
+                                    ("textfield", textentry.TEXT_FIELDS), ("search", textentry.SEARCH_INPUTS)) if chain & types}  # fmt: skip
     if root is not None and listlayout.list_kind(ctx.m_files, root) in ("list", "grid"):
         out.add("list")
     components = comps(ctx, hit)
@@ -194,6 +216,12 @@ def _kinds(ctx, hit: SHit) -> frozenset[str]:
 def _mouse(ctx, hit: SHit) -> int | None:
     components = comps(ctx, hit)
     return next((components[mouse_component] for mouse_component in MOUSE if mouse_component in components), None)
+
+
+def mouse_enabled(ctx, hit: SHit) -> bool | None:
+    """None for a widget without a mouse handler, else whether its handler is enabled."""
+    handler = _mouse(ctx, hit)
+    return None if handler is None else bool(hit.values.get((handler, MOUSE_ENABLED), True))
 
 
 def hover_values(ctx, hit: SHit) -> dict:
@@ -213,6 +241,8 @@ def press_values(ctx, hit: SHit, is_released: bool) -> dict:
         out[(mouse_component, M_UP if is_released else M_DOWN)] = True
     if "button" in kinds(ctx, hit):
         out[(ON_RELEASE if is_released else ON_PRESS,)] = True
+    if is_released and "prompt" in kinds(ctx, hit):
+        out[(gamepad.TRIGGER,)] = True
     components = comps(ctx, hit)
     if is_released and TAB_ELEMENT in components:
         out[(components[TAB_ELEMENT], TAB_SELECT)] = True
@@ -252,7 +282,7 @@ def setting_for(ctx, frame, hit: SHit, path: tuple, depth: int = 0) -> tuple[str
 
 def _field(ctx, frame, hit: SHit, end, depth: int) -> tuple[str, str] | None:
     scope = hit.scope
-    own = scope._own_end(end)
+    own = scope.own_end(end)
     if own is not None:  # the file's own property: whoever places the file binds it on
         parent = by_trail(frame, hit.trail[:-1]) if depth < 12 else None
         return setting_for(ctx, frame, parent, (own,), depth + 1) if parent is not None else None
@@ -270,7 +300,7 @@ def _field(ctx, frame, hit: SHit, end, depth: int) -> tuple[str, str] | None:
     return name_of(ctx, key), key
 
 
-def _write(ctx, frame, hit: SHit, path: tuple, value, out: SOutcome) -> None:
+def write(ctx, frame, hit: SHit, path: tuple, value, out: SOutcome) -> None:
     """A control's new value: kept for the session, and a choice where a two-way binding writes it back."""
     out.kept.append((hit.trail, tuple(path), value))
     found = setting_for(ctx, frame, hit, path)
@@ -292,18 +322,18 @@ def click(ctx, frame, hits: list[SHit], point: tuple[float, float], current: str
         if "tab" in k:
             _tab(ctx, frame, hit, out)
         elif "checkbox" in k:
-            _write(ctx, frame, hit, (IS_CHECKED,), not bool(hit.values.get((IS_CHECKED,))), out)
+            write(ctx, frame, hit, (IS_CHECKED,), not bool(hit.values.get((IS_CHECKED,))), out)
         elif "switch" in k:
             step = -1 if local(hit, *point)[0] < 0.5 else 1  # its left and right buttons
             count = max(1, len(entries(ctx, hit, models)))
-            _write(ctx, frame, hit, (SWITCH_INDEX,), (int(hit.values.get((SWITCH_INDEX,)) or 0) + step) % count, out)
+            write(ctx, frame, hit, (SWITCH_INDEX,), (int(hit.values.get((SWITCH_INDEX,)) or 0) + step) % count, out)
         elif "combo" in k:
-            _write(ctx, frame, hit, (COMBO_OPEN,), not bool(hit.values.get((COMBO_OPEN,))), out)
+            write(ctx, frame, hit, (COMBO_OPEN,), not bool(hit.values.get((COMBO_OPEN,))), out)
         elif "wheel" in k:
             focused = wheel_focus(ctx, frame, point)
             if focused is not None:
                 for path in ((FOCUSED,), (SELECTION,)):
-                    _write(ctx, frame, focused[0], path, focused[1], out)
+                    write(ctx, frame, focused[0], path, focused[1], out)
         else:
             continue
         break
@@ -342,7 +372,7 @@ def _tab(ctx, frame, hit: SHit, out: SOutcome) -> None:
         if i == mine or candidate.values.get(path) is not False:  # one already unselected is left as it is (and kept)
             out.kept.append((candidate.trail, path, i == mine))
     if bar is not None:
-        _write(ctx, frame, bar, (comps(ctx, bar)[TAB_BAR], SELECTED_TAB), mine, out)
+        write(ctx, frame, bar, (comps(ctx, bar)[TAB_BAR], SELECTED_TAB), mine, out)
 
 
 def slider_range(hit: SHit) -> tuple[float, float]:
@@ -358,17 +388,16 @@ def slide(ctx, frame, hits: list[SHit], point: tuple[float, float]) -> SOutcome 
         return None
     fraction_x, fraction_y = local(hit, *point)
     width, height = hit.size
-    fraction = min(
-        1.0, max(0.0, 1.0 - fraction_y if height > width * 1.5 else fraction_x)
-    )  # an upright slider grows upwards
+    # an upright slider grows upwards
+    fraction = min(1.0, max(0.0, 1.0 - fraction_y if height > width * 1.5 else fraction_x))
     minimum, maximum = slider_range(hit)
     steps = int(hit.values.get((S_STEPS,)) or 0)
     out = SOutcome()
     if steps > 0:
         step = round(fraction * steps)
-        _write(ctx, frame, hit, (S_STEP,), step, out)
+        write(ctx, frame, hit, (S_STEP,), step, out)
         fraction = step / steps
-    _write(ctx, frame, hit, (S_VALUE,), minimum + (maximum - minimum) * fraction, out)
+    write(ctx, frame, hit, (S_VALUE,), minimum + (maximum - minimum) * fraction, out)
     return out
 
 
@@ -381,6 +410,19 @@ def scroll(ctx, frame, hits: list[SHit], steps: int, first: int) -> tuple[Trail,
     across, last = reach
     new = max(0, min(first + steps * across, last))
     return (hit.trail, new) if new != first else None
+
+
+def marks_content(ctx):
+    """The test for a scroll panel's content: a widget a ``ScrollGroup`` marks (``scrollpanel.read``)."""
+    return lambda hit: SCROLL_GROUP in comps(ctx, hit)
+
+
+def scroll_panel(ctx, frame, hit: SHit, steps: int) -> SOutcome | None:
+    """The wheel over a scroll panel moves its content (``scrollpanel``); None for any other widget or at an end."""
+    if "scrollpanel" not in kinds(ctx, hit):
+        return None
+    found = scrollpanel.wheeled(frame, hit, steps, marks_content(ctx))
+    return SOutcome(kept=[found]) if found is not None else None
 
 
 def _reach(frame, hit: SHit, first: int) -> tuple[int, int] | None:
@@ -431,10 +473,8 @@ def drag_to(ctx, frame, drag: SDrag, point: tuple[float, float], scrolls: dict) 
         for component in tuple(hit.values.get((SCALE,), fields.get(hit.element.node, "Scale", (1.0, 1.0))))[:2]
     )
     turn = math.radians(float(hit.values.get((ROTATION,), fields.get(hit.element.node, "RotationAngle", 0.0)) or 0.0))
-    delta_x, delta_y = (
-        (end_x - start_x) * scale_x,
-        (end_y - start_y) * scale_y,
-    )  # the move in the parent's units: the widget's own scale and turn
+    # the move in the parent's units: the widget's own scale and turn
+    delta_x, delta_y = (end_x - start_x) * scale_x, (end_y - start_y) * scale_y
     x = drag.origin[0] + delta_x * math.cos(turn) - delta_y * math.sin(turn)
     y = drag.origin[1] + delta_x * math.sin(turn) + delta_y * math.cos(turn)
     min_position, max_position = hit.values.get((MIN_POS,)), hit.values.get((MAX_POS,))
@@ -450,7 +490,7 @@ def drag_to(ctx, frame, drag: SDrag, point: tuple[float, float], scrolls: dict) 
             min(max(y, float(min_position[1])), float(max_position[1])),
         )
     old = hit.values.get((POSITION,), fields.get(hit.element.node, "Position", (0.0, 0.0, 0.0)))
-    _write(ctx, frame, hit, (POSITION,), (x, y, float(old[2]) if len(old) > 2 else 0.0), out)
+    write(ctx, frame, hit, (POSITION,), (x, y, float(old[2]) if len(old) > 2 else 0.0), out)
     return out
 
 
@@ -466,6 +506,12 @@ def _scroll_bar(ctx, frame, bar: SHit, point, scrolls: dict, out: SOutcome) -> N
         moved = (fraction * span, float(position[1])) if across else (float(position[0]), fraction * span)
         out.kept.append((handle.trail, (POSITION,), (*moved, float(position[2]) if len(position) > 2 else 0.0)))
     listed = scrolled_by(frame, bar)
+    owner = by_trail(frame, bar.trail[:-1]) if listed is None else None
+    if owner is not None and "scrollpanel" in kinds(ctx, owner):  # a panel's own bar, bound to its ScrollInfo
+        state = scrollpanel.read(frame, owner, marks_content(ctx))
+        if state is not None:
+            out.kept.append(scrollpanel.moved(state, fraction * state.limit))
+        return
     reach = _reach(frame, listed, scrolls.get(listed.trail, 0)) if listed is not None else None
     if reach is not None:
         across_count, last = reach
@@ -563,11 +609,11 @@ def pick_entry(ctx, frame, combo: SHit, index: int) -> SOutcome:
     """A combo box's entry chosen from its list: its ``SelectedIndex`` (and the index property its placing binds two
     ways, which the file passes on), the list closed."""
     out = SOutcome()
-    _write(ctx, frame, combo, (COMBO_INDEX,), index, out)
+    write(ctx, frame, combo, (COMBO_INDEX,), index, out)
     if not out.choices:
         for path in _two_way_paths(combo):
-            _write(ctx, frame, combo, path, index, out)
-    _write(ctx, frame, combo, (COMBO_OPEN,), False, out)
+            write(ctx, frame, combo, path, index, out)
+    write(ctx, frame, combo, (COMBO_OPEN,), False, out)
     return out
 
 

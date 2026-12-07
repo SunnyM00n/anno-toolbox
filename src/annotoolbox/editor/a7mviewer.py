@@ -226,7 +226,9 @@ class CA6mViewer(CA7mViewer):
         found = self.game_assets().why_none(guid, variation)
         if found:
             return found
-        return f"{CReason.UNREADABLE}: " + tr("islands.source_not_game", source=self._asset(guid).variations[variation])
+        asset = self._asset(guid)  # ``why_none`` said why when there is none
+        source = asset.variations[variation] if asset is not None else str(guid)
+        return f"{CReason.UNREADABLE}: " + tr("islands.source_not_game", source=source)
 
     def island(self) -> dict:
         out = super().island()

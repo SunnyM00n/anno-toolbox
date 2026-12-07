@@ -76,7 +76,7 @@ def test_the_constants_by_name():
     assert np.allclose(ocean1701.deep_color(light, (0.2, 0.4, 0.8, 0.0)), np.array([0.2, 0.4, 0.8]) * 0.85)
 
 
-def test_a_profiles_ocean_colour():
+def test_a_profiles_ocean_color():
     text = "<North><OceanWaterColor><r>0.2</r>\n<g>0.447059</g> <b>0.8</b>\n<a>0</a></OceanWaterColor></North>"
     assert ocean1701.ocean_color(text, "North") == (0.2, 0.447059, 0.8, 0.0)
     assert ocean1701.ocean_color("", "North") == (0.2, 0.447, 0.8, 0.0)
@@ -87,7 +87,7 @@ def test_the_installed_sea_effects_compile():
     if not root or not Path(root).is_dir():
         pytest.skip("ANNO1701_DIR is not set")
     from annotoolbox.infra import fxc
-    from annotoolbox.models import shader1701
+    from annotoolbox.render import shader1701
     from annotoolbox.sources import gametree
 
     try:
@@ -109,9 +109,9 @@ def test_the_installed_sea_effects_compile():
 
 
 def test_the_position_pass_writes_its_float_target_unclamped():
-    from annotoolbox.models import shader1701
+    from annotoolbox.render import shader1701
 
-    assert "oTarget = c;" in shader1701.pixel_wrapper([], None, [], {}, "", clamp=False)
+    assert "oTarget = c;" in shader1701.pixel_wrapper([], None, [], {}, "", should_clamp=False)
     assert "oTarget = saturate(c);" in shader1701.pixel_wrapper([], None, [], {}, "")
     assert ocean1701.DISP_FX.endswith(shader1701.FLOAT_TARGETS)
 

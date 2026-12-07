@@ -140,8 +140,8 @@ class CGizmoControls:
                 best, best_distance = handle, distance
         return best
 
-    def set_gizmo(self, mode: str, tilt: bool = False) -> None:
-        self.m_gizmo.m_mode, self.m_gizmo.m_tilt = mode, tilt
+    def set_gizmo(self, mode: str, is_tilt: bool = False) -> None:
+        self.m_gizmo.m_mode, self.m_gizmo.m_tilt = mode, is_tilt
         self.update()
 
     # the gizmo

@@ -407,7 +407,7 @@ def _fold(text: str) -> str:
 
 def declarations(preprocessed: str) -> SDeclarations:
     """What a variant declares (``SDeclarations``). Two variants whose parts are the same differ there only in what
-    their shaders' code does (models.shaderprebuild holds the compiled shaders against each other)."""
+    their shaders' code does (models.shaders.shaderprebuild holds the compiled shaders against each other)."""
     text = _LINE_MARK_RE.sub("", preprocessed)
     out, found, last, head, depth = [], SDeclarations(""), 0, 0, 0
     i = 0

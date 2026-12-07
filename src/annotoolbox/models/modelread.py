@@ -18,10 +18,11 @@ from pathlib import Path
 from ..formats import rdmread
 from ..formats.rdmio import all_mesh_blocks
 from ..sources.overlay import normalize
-from . import cfg2070, fileresolve
-from .cfg2070 import SBillboardCluster, SMaterial
+from . import fileresolve
+from .cfg import cfg2070
+from .cfg.cfg2070 import SBillboardCluster, SMaterial
 from .meshxform import qmul, qrotate
-from .shader2070 import material_values
+from .shaders.shader2070 import material_values
 
 Vec3 = tuple[float, float, float]
 Quat = tuple[float, float, float, float]
@@ -53,14 +54,14 @@ PLANT_INSTANCING_SHADERS = (0, 1, 2)  # Model Wind, Grass, Vegetation: the insta
 # lengths a second, its alpha x 0.25 is the opacity (materials-2070 section 2)
 FOAM_SPEEDS = (0.5, 1.0)
 FOAM_OPACITY = 0.25
-COLOUR_USAGE = rdmread.LETTERS.index("C")  # a vertex element's usage: the colour
+COLOR_USAGE = rdmread.LETTERS.index("C")  # a vertex element's usage: the colour
 
 
 def foam_values(mesh: rdmread.SMesh | None) -> tuple[float, float, float]:
     """(speed of the first sample, of the second, opacity) of a foam sheet from its 2070 mesh's vertex colours, read
     as the shader reads them (``.bgra`` of the stored bytes): the means over the vertices, as 117's slot takes them
     per material (the fade to the vertices whose alpha is 0 is lost). A mesh without colours: full speed and opacity."""
-    index = mesh.element_at(COLOUR_USAGE) if mesh else None
+    index = mesh.element_at(COLOR_USAGE) if mesh else None
     if mesh is None or index is None or not mesh.vertex_count:
         return (FOAM_SPEEDS[0], FOAM_SPEEDS[1], FOAM_OPACITY)
     rows = mesh.element(index)  # stored blue, green, red, alpha
@@ -143,13 +144,13 @@ class SLeaves:
 
 @dataclass(frozen=True)
 class SPlacedEffect:
-    """A particle effect file (``.efc``) the config places; ``started``: a sequence of the config names it (an effect
+    """A particle effect file (``.efc``) the config places; ``is_started``: a sequence of the config names it (an effect
     of one-shot emitters plays only then)."""
 
     file: str
     place: SPlace
     color: Vec3 | None
-    started: bool
+    is_started: bool
 
 
 @dataclass(frozen=True)
@@ -266,7 +267,7 @@ def read_config(text: str, texture: Callable[[str], str], path: str = "") -> SMo
     for k, cluster in enumerate(cfg.billboard_clusters):
         diffuse = next(iter(surfaces(cluster.materials, texture)), SSurface("", "", "")).diffuse
         colors = cluster.colors or [(1.0, 1.0, 1.0, 1.0)]
-        color = tuple(sum(colour[i] for colour in colors) / len(colors) for i in range(3))
+        color = tuple(sum(corner[i] for corner in colors) / len(colors) for i in range(3))
         out.leaves.append(SLeaves(normalize(path), k, place_of(cluster.transform), diffuse, color))
     return out
 

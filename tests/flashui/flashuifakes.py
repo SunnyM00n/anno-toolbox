@@ -67,7 +67,7 @@ def movie_bytes() -> bytes:
     ]
     tags = [
         STag(feuread.FILE_ATTRIBUTES, bytes([8, 0, 0, 0])),
-        STag(feuread.EXPORTER, struct.pack("<I", 2), long=True),
+        STag(feuread.EXPORTER, struct.pack("<I", 2), is_long=True),
         STag(feuread.FONT, feuwrite.encode_font(font)),
         STag(feuread.IMAGE, feuwrite.encode_image(image, feuread.IMAGE)),
         STag(feuread.ATLAS_IMAGE, feuwrite.encode_image(icon, feuread.ATLAS_IMAGE)),

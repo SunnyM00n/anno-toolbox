@@ -152,10 +152,10 @@ def files_left(sgd, dgd, ledger: CLedger) -> None:
         ledger.add("island data", f"_gamedata/{head if '/' in name else name}", LEFT_OUT, 1)
 
 
-def object_kept(src_names, dst_names, guid: int, same_game: bool) -> bool:
+def object_kept(src_names, dst_names, guid: int, is_same_game: bool) -> bool:
     """Whether an object whose asset no region table names may stay as it is: within a game always, between games
     only when the target has this asset number as the same asset (a GUID is one asset only within a game)."""
-    if same_game:
+    if is_same_game:
         return True
     mine = src_names(guid)
     return mine is not None and dst_names(guid) == mine
@@ -167,7 +167,7 @@ def ground_entries(ledger: CLedger, ids, size_tiles: int, texts: tuple[str, str]
     ``CLAMPED``); several source materials on one target are ``MERGED``, one to a different one ``MAPPED``."""
     import numpy as np
 
-    from ..islands.regiontables import set_materials
+    from ..islands.ports.regiontables import set_materials
 
     source_materials = {material.id: material for material in set_materials(texts[0])}
     target_materials = {material.id: material for material in set_materials(texts[1])}

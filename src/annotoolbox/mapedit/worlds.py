@@ -14,6 +14,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from ..formats import isd2070
+from ..sources.assetdb import optional_int
 from .template import KIND_FIXED, KIND_SLOT, KIND_START, SElement
 
 NEW = {"x": "PositionX", "z": "PositionZ", "w": "Width", "h": "Height", "rot": "Direction", "file": "Filename",
@@ -40,7 +41,7 @@ class CWorld:
     names: dict = field(default_factory=lambda: dict(NEW), repr=False)
     extents: dict[int, tuple[int, int]] = field(default_factory=dict, repr=False)  # id(node) -> Width, Height
     entries: dict[int, tuple] = field(default_factory=dict, repr=False)  # id(node) -> (key, value) of its entry
-    random: bool = False  # a random-map template (.tww)
+    is_random: bool = False  # a random-map template (.tww)
     edge_of: Callable[[SElement], int] | None = field(default=None, repr=False)  # an island file's edge
 
     @property
@@ -55,14 +56,14 @@ class CWorld:
 
     @property
     def edges(self) -> tuple[int, ...]:
-        return RANDOM_EDGES.get(self.game, (128,)) if self.random else ()
+        return RANDOM_EDGES.get(self.game, (128,)) if self.is_random else ()
 
     def extent(self, element: SElement) -> int:
         """The edge of an element's square: as read while its file (or size) is the one read, else 0 for a fixed
         island (the caller asks the file) and the game's edge for a placeholder."""
         width_tiles, height_tiles = self.extents.get(id(element.tag), (0, 0))
         same = element.read_as is not None and id(element.tag) in self.extents
-        if element.kind == KIND_SLOT and self.random:
+        if element.kind == KIND_SLOT and self.is_random:
             if same and element.size == element.read_as["size"]:
                 return max(width_tiles, height_tiles)
             return self.edges[min(element.size, len(self.edges) - 1)]
@@ -85,17 +86,17 @@ class CWorld:
 
     # the island list
     def _rebuild_islands(self, islands: isd2070.SNode) -> None:
-        kind = KIND_SLOT if self.random else KIND_FIXED
+        kind = KIND_SLOT if self.is_random else KIND_FIXED
         listed = []
         for element in (element for element in self.elements if element.kind == kind):
             if element.tag is None or id(element.tag) not in self.entries:
                 self._new_entry(element, islands)
-                if self.random and not element.clime:  # a new placeholder takes the climate of the one it copies
+                if self.is_random and not element.clime:  # a new placeholder takes the climate of the one it copies
                     element.clime = element.tag.int("Climes") or element.tag.int("Clime")
-                for name, tag in BITS_1701.items() if self.random else ():  # and its bits
+                for name, tag in BITS_1701.items() if self.is_random else ():  # and its bits
                     setattr(element, name, getattr(element, name) or element.tag.int(tag))
             key, value = self.entries[id(element.tag)]
-            (self._sync_placeholder if self.random else self._sync_island)(element)
+            (self._sync_placeholder if self.is_random else self._sync_island)(element)
             listed += [key, value] if key is not None else [value]
         held = {id(node) for pair in self.entries.values() for node in pair if node is not None}
         first = next((i for i, child in enumerate(islands.children) if id(child) in held), len(islands.children))
@@ -109,7 +110,7 @@ class CWorld:
             raise ValueError("this map has no island to copy the new one's record from")
         key, value = list(self.entries.values())[-1]
         value = copy.deepcopy(value)
-        inner = _inner(value, self.random)
+        inner = _inner(value, self.is_random)
         if element.tag is not None:  # nodes compare by value: find the copied one by identity
             parent = next(node for node in value.iter() if any(child is inner for child in node.children))
             parent.children = [element.tag if child is inner else child for child in parent.children]
@@ -118,7 +119,7 @@ class CWorld:
         if key is not None:
             key = copy.deepcopy(key)
             key.text = str(
-                max((_number(k.text) or 0 for k, _v in self.entries.values() if k is not None), default=0) + 1
+                max((optional_int(k.text) or 0 for k, _v in self.entries.values() if k is not None), default=0) + 1
             )
         self.entries[id(element.tag)] = (key, value)
 
@@ -187,13 +188,6 @@ class CWorld:
         starts.children = rest[:first] + [element.tag for element in mine] + rest[first:]
 
 
-def _number(text: str | None):
-    try:
-        return int(text)
-    except (TypeError, ValueError):
-        return None
-
-
 def _set(node: isd2070.SNode, name: str, value) -> None:
     """A child's text set where it differs (a vanilla value keeps its spelling: ``0`` stays ``0``); a new child is
     written in the style of its neighbours (1701's short closing tags)."""
@@ -201,8 +195,8 @@ def _set(node: isd2070.SNode, name: str, value) -> None:
     text = str(value)
     if child is None:
         like = node.children[-1] if node.children else node
-        node.children.append(isd2070.SNode(name, text, short=like.short, tail=like.tail))
-    elif child.text is None or child.text.strip() != text and _number(child.text) != value:
+        node.children.append(isd2070.SNode(name, text, is_short=like.is_short, tail=like.tail))
+    elif child.text is None or child.text.strip() != text and optional_int(child.text) != value:
         child.text = text
 
 
@@ -211,9 +205,9 @@ def _new_start(starts: isd2070.SNode) -> isd2070.SNode:
     held = starts.findall("i")
     if held:
         return copy.deepcopy(held[-1])
-    node = isd2070.SNode("i", short=starts.short, tail=starts.tail)
+    node = isd2070.SNode("i", is_short=starts.is_short, tail=starts.tail)
     for name in ("x", "y"):
-        node.children.append(isd2070.SNode(name, "0", short=starts.short, tail=starts.tail))
+        node.children.append(isd2070.SNode(name, "0", is_short=starts.is_short, tail=starts.tail))
     return node
 
 
@@ -229,19 +223,21 @@ def _starts_node(cfg: isd2070.SNode) -> isd2070.SNode | None:
     return next((cfg.find(name) for name in STARTS if cfg.find(name) is not None), None)
 
 
-def _inner(value: isd2070.SNode, random: bool) -> isd2070.SNode | None:
-    name = "Island" if random else "IslandConfig"
+def _inner(value: isd2070.SNode, is_random: bool) -> isd2070.SNode | None:
+    name = "Island" if is_random else "IslandConfig"
     return next((node for node in value.iter() if node.name == name), None)
 
 
-def _entries(islands: isd2070.SNode, random: bool) -> list[tuple[isd2070.SNode | None, isd2070.SNode, isd2070.SNode]]:
+def _entries(
+    islands: isd2070.SNode, is_random: bool
+) -> list[tuple[isd2070.SNode | None, isd2070.SNode, isd2070.SNode]]:
     """(key, value, the island's node) of each entry of the island map, in file order."""
     out, key = [], None
     for child in islands.children:
         if child.name.startswith("k"):
             key = child
             continue
-        inner = _inner(child, random)
+        inner = _inner(child, is_random)
         if inner is not None:
             out.append((key, child, inner))
         key = None
@@ -281,7 +277,7 @@ def read(data: bytes, game: str) -> CWorld:
     random = cfg.name == RANDOM
     names = OLD if cfg.find("m_Width") is not None else NEW
     size_names = ("m_Width", "m_Height") if names is OLD else ("Width", "Height")
-    world = CWorld(game, root, (cfg.int(size_names[0]), cfg.int(size_names[1])), names=names, random=random)
+    world = CWorld(game, root, (cfg.int(size_names[0]), cfg.int(size_names[1])), names=names, is_random=random)
     islands = _islands_node(cfg)
     for key, value, inner in _entries(islands, random) if islands is not None else []:
         element = (_read_placeholder if random else _read_island)(world, inner)

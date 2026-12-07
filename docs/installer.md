@@ -236,8 +236,8 @@ Three layers apply, all before the old files are replaced:
 
 1. **The updater's own hashes.** Each package is checked against the SHA1 and SHA256 of the release feed. A delta that
    does not rebuild the same full package is refused, and the full package is used.
-2. **Our `SHA256SUMS`.** The release carries it. It lists `Setup.exe`, the full and delta packages of the release, the
-   feed's index files, and the exes. Before the download, `updates.verify_feed` requires two things. The feed's SHA256
+2. **Our `SHA256SUMS`.** The release carries it. It lists every file of the release (below, "What SHA256SUMS lists").
+   Before the download, `updates.verify_feed` requires two things. The feed's SHA256
    of every package it is about to fetch must be the one `SHA256SUMS` lists, and the feed's version must be the
    release's.
 3. **The build attestation.** GitHub's CI signs a statement that these exact files were built from the tagged commit of
@@ -247,10 +247,10 @@ Three layers apply, all before the old files are replaced:
 An update over several releases is a **delta chain**: an install on 0.3.0 that updates to 0.3.2 downloads
 `AnnoToolbox-0.3.1-delta.nupkg` and then `AnnoToolbox-0.3.2-delta.nupkg`. The feed lists both. A package that the newest
 release's `SHA256SUMS` does not list is therefore looked up in the checksum file of the release its file name names
-(`AnnoToolbox-<version>-delta.nupkg`, the tag `v<version>`, `SHA256SUMS` or `SHA256SUMS-linux` by system), which
+(`AnnoToolbox-<version>-delta.nupkg`, the tag `v<version>`, its `SHA256SUMS`), which
 `updates.stage` fetches over the same network call. A package that is in neither list, or whose hash differs, is
-refused. Installs of v0.3.2 and earlier cannot do this lookup, so the release build also writes the earlier packages
-into the newest list (below, "What SHA256SUMS lists").
+refused. Installs of v0.3.2 and earlier cannot do this lookup, so each release also lists the earlier packages in its
+own list.
 
 Note, 2026-11-26: a v0.3.0 install updating to v0.3.2 failed with "AnnoToolbox-0.3.1-delta.nupkg is not in SHA256SUMS",
 because v0.3.2's list held only its own files. I fixed v0.3.2 by hand: its `SHA256SUMS` and `SHA256SUMS-linux` on GitHub
@@ -263,8 +263,8 @@ what the attestation of layer 3 is for.
 
 ### The link helper's notice
 
-The release carries the link helper (`version.dll`, with `live-link-SHA256SUMS`; [`live-link.md`](live-link.md)
-section 15). At each check, the updater reads that checksum file, and only that file. The latest release is looked at
+The release carries the link helper (`version.dll`; [`live-link.md`](live-link.md) section 15), listed in
+`SHA256SUMS`. At each check, the updater reads that checksum file, and only that file. The latest release is looked at
 even when the program is up to date. The updater compares the file with the hash the last checked release had
 (`helper_seen` in the settings), so a release that carries the same helper again announces nothing. The first check only
 records the hash.
@@ -295,98 +295,44 @@ fetches it, verifies it as in "Verifying a download", and puts it there.
   time). The call deletes the settings and caches only for a request that is **at most ten minutes old**. A request from
   an uninstall that was cancelled never deletes anything later, and a failed start of the uninstaller withdraws it at
   once. The call moves the data folder aside by a rename, which is instant, and has a separate `rmdir` remove it. A big
-  cache therefore does not run into the call's 30 seconds. Without a request the call leaves the folder alone.
+  cache therefore does not run into the call's 30 seconds. The `rmdir` runs in the folder's parent and is given only the
+  folder's own name, so a user name with `&` or `%` in the path never reaches the command line of `cmd`.
+  Without a request the call leaves the folder alone.
 - The call removes the shortcuts in both ways (see "Shortcuts").
 - The uninstaller removes the whole install folder. A program that was running from a copied folder has no
   uninstaller to start, and the menu entry is not shown.
 
 ## The move from v0.1.x
 
-**What the old program does.** A 0.1.x program (the Windows-installer versions) reads only the release page's *latest*
-release. It needs that release to carry **`AnnoToolbox-<that version>.msi` and `SHA256SUMS`**. It downloads the `.msi`
-and checks its SHA256 against `SHA256SUMS`. It then closes itself and runs `msiexec /i` on the file, in Windows' own
-installer window, with progress. A release without the `.msi` makes the old program answer "the release page's answer
-is not usable" and offer nothing. Its code is fixed, because it is on people's computers, so the move has to arrive as
-an `.msi` with that name.
+0.1.x was installed by a Windows-installer `.msi`, and its updater read only the latest release. The 0.2 releases
+therefore each carried a small migration package (`AnnoToolbox-<version>.msi`, built with WiX) that replaced the old
+install and ran `Setup.exe`. From 0.3.0 on no release carries it. A 0.1.x program that did not move says it cannot
+check for updates: its person downloads `AnnoToolbox-win-Setup.exe` from the releases page and runs it once.
 
-**What every release of the 0.2 line therefore carries: a migration package**, `AnnoToolbox-<version>.msi`. It is built
-with the same WiX 6.0.2 as before and used for this one job (`scripts/installer_wix.py`):
+What the program still does for those installs (`suite/migrate.py`):
 
-1. It has the **same upgrade code** as the old installer and a higher version, so Windows removes the old install as a
-   major upgrade and installs the package. The removal covers the old install's files, its Start menu entry, its
-   desktop shortcut and its registry records. The install is per user with no administrator, the same as the old one.
-2. It carries the release's `Setup.exe` (`%LOCALAPPDATA%\Anno Toolbox Migration\Setup.exe`) and **runs it, as the user,
-   once its own install has finished**. `Setup.exe` installs the new program and starts it. The setup page then opens
-   on that start, in front of the person who clicked "Download and install" in the old program.
-3. Before the old install is removed, a registry search reads which of its shortcuts existed (the old installer's
-   component records). The package writes the answer, and its own product code, to
-   `HKCU\Software\AnnoToolboxMigration`.
-4. **The program removes the package's own leftover.** The package registers itself in the *Apps* list, which would
-   show the migration entry beside the new program. At its first start, the program reads the product code from that
-   key. It runs `msiexec /x <code> /qn /norestart` on a thread of its own, using the `msiexec` of the Windows folder's
-   `System32` and the arguments as a list. Windows' installer allows one install at a time, and the package may still
-   be finishing when the program starts. The call is therefore tried again every 5 seconds for a minute, and a
-   still-busy answer is left for the next start (the key stays until the removal worked). Then the *Apps* list shows
-   only the new program.
-5. **Settings and caches are never touched** by any of this. They live in `%LOCALAPPDATA%\anno-toolbox`, outside every
-   folder the old install owned. The old install's records that the removal deletes are its own registry values, not
-   the program's settings.
-6. **The shortcut choice carries over.** The new program makes no shortcut by itself. The setup page starts from the
-   old install's choice: a person who had the Start menu entry and no desktop shortcut finds exactly that ticked.
-7. The `after-install` call removes the old updater's download folder (`updates` in the data folder).
+- **An old install still there** (`Setup.exe` run by hand): the setup page finds the old installer's entries in the
+  *Apps* list (the Windows-installer entries of "Anno Toolbox": `WindowsInstaller` set, a product code as the key) and
+  offers to remove them. The settings and caches stay: they live in `%LOCALAPPDATA%\anno-toolbox`, outside every
+  folder the old install owned. This detection was not seen on a real install.
+- **The shortcut choice** carries over: the setup page starts from the old install's (or the migration package's)
+  record in the registry.
+- **The migration package's own entry** in the *Apps* list is removed at the first start that finds its record
+  (`msiexec /x <code> /qn /norestart`, tried again while another install runs). With nothing to do it costs one
+  registry read.
 
-**Who does not get the move automatically.** The old program only looks at the *latest* release. Every 0.2.x release
-carries the package named after its own version, so a 0.1.x install moves through whichever 0.2.x is the latest when it
-checks. **The package is built only while the version is below 0.3.0** (`MIGRATION_BELOW` in `scripts/build_app.py`).
-The release workflow builds it through that script, and the log says "none for ..." from 0.3.0. From 0.3.0 on, an old
-install that had not moved sees "not usable" and must **install `Setup.exe` once by hand** from the releases page. The
-setup page then offers that older install for removal (its settings stay). The same two sentences go into the notes of
-every 0.2.x release and of 0.3.0 (the ready line below).
-
-**A person who runs `Setup.exe` by hand while the old install is there** has two entries and, while the old one stays,
-two Start menu entries. The setup page finds the old installer's entries in the *Apps* list. They are the
-Windows-installer entries of "Anno Toolbox": `WindowsInstaller` set, with a product code as the key. The page offers to
-remove them with its box. This detection reads the per-user *Apps* registry key. Its layout for a per-user installer
-package was not seen on a real install (see the checklist).
-
-**Ready line for the release notes** (0.2.x and 0.3.0):
-
-> Moving from 0.1.x: the program's own "Download and install" in 0.1.x brings you to the new installer in this release
-> (your settings and caches are kept). From version 0.3.0 on this bridge is no longer built: if your 0.1.x program says
-> it cannot check for updates, download `AnnoToolbox-win-Setup.exe` from this page and run it once; it offers to
-> remove the older installation, and your settings stay.
-
-**How long the leftover removal stays.** The program's removal of the migration package's entry costs one registry read
-at a start when there is nothing to do. It stays while any supported release carries the package. Once no supported
-release does (0.2.x out of support), these can go together:
-
-- `migrate.py`,
-- its call in `suite/shell.py`,
-- the migration key, and
-- `scripts/installer_wix.py` (the signing helpers move to `build_app.py`).
-
-The old-install offer on the setup page can stay, because a person can still have an old install.
-
-## What replaced the Windows-installer code, and what stays
-
-| Was | Now |
-|---|---|
-| The full program as an `.msi`, written by WiX (`installer_wix.wxs`, a component per folder, its pages, its upgrade rules) | `Setup.exe` and the update packages from `vpk pack` (`build_app.py --pack`) |
-| `AnnoToolbox-<old>-to-<new>.msp` patches, `updates.choose`, `download_update`, `start_installer`, `patched-version.txt` | The installer's delta packages; `updates.stage` and `updates.apply` |
-| The installer's welcome, license and feature pages, per-machine scope, `INSTALLFOLDER` on the command line | The setup page (choices after the install), `Setup.exe --installto`; the licenses ship in the program folder |
-| WiX (the full program, UI extension) | WiX only for the migration package, without its UI extension (`installer_wix.py`, about 130 lines) |
-| `installer_bundle.py`, the PyInstaller folder, texconv, the schemas, `SHA256SUMS`, signing, the attestation | Unchanged in purpose (signing now goes through the packer) |
-| The update check, its once-a-day gate, the notice and its dialog, the link helper's notice | Kept; only the install step behind "Download and install" changed |
+Note: 0.1.x installs were migrated by that package up to 0.3.0. The code that built it, and WiX with it, was removed on
+2026-12-04.
 
 ## The unsigned installer and Windows' reputation check
 
 `Setup.exe` and the exes are **not signed**. A code-signing certificate costs money and needs an identity check, and an
 unsigned file is what a small free project has today. Windows reacts in two places:
 
-- **SmartScreen** shows "Windows protected your PC" when `Setup.exe` (or the migration package) is run from a download,
+- **SmartScreen** shows "Windows protected your PC" when `Setup.exe` is run from a download,
   with the publisher "Unknown". Click *More info*, then *Run anyway* to start it. SmartScreen's reputation grows with
   downloads of the same file, and a new version starts from zero again. A program started by the updater is not
-  downloaded by a browser and gets no such page. The migration package is started by the old program.
+  downloaded by a browser and gets no such page.
 - A browser may flag the download as "uncommon". Verify the download instead (below).
 
 `Setup.exe` is an unofficial fan project's installer. The program is not made, endorsed or supported by Ubisoft, and it
@@ -401,7 +347,7 @@ at the publisher's reputation and not at whether the chain is locally trusted. N
 The build has an optional signing step, which is off by default.
 
 - `--sign 'COMMAND {file}'` is passed to the packer (`--signTemplate`, the command run once per file with `{{file}}`).
-  The packer signs the program's exes and libraries and `Setup.exe`, and the migration package is signed the same way.
+  The packer signs the program's exes and libraries and `Setup.exe`.
 - `--sign-file PATH` signs any built file in the same way (used for a library built elsewhere).
 - The command is yours. It can be `signtool sign /fd SHA256 /tr <timestamp url> /td SHA256 /a {file}` with a
   certificate in the store, or a script that hands the file to a signing service and waits for the result.
@@ -417,31 +363,43 @@ Who signs:
 
 ## Verifying a download
 
-Each release has `SHA256SUMS` next to `Setup.exe` and the packages, in the format of `sha256sum`. It lists:
-
-- `Setup.exe`,
-- the full and delta packages of the release,
-- the update feed's index files,
-- the migration package (while it is built), and
-- `AnnoToolbox.exe`, `AnnoToolbox.com` and any library our package ships, as they are in the program folder, and
-- the `.nupkg` lines of every earlier release's checksum file, for the names it does not list yet (see below).
+Each release has one `SHA256SUMS`, in the format of `sha256sum`.
 
 ### What SHA256SUMS lists
 
-Installs of v0.3.2 and earlier check every package of their update against the **newest** release's list only, and an
-update over several releases downloads one delta per release. The build therefore appends the package lines of all
-earlier releases. With `--delta-from` it reads the repository's release list through the GitHub API (the job's token),
-downloads each published release's `SHA256SUMS` (the Linux job: `SHA256SUMS-linux`), and adds each `.nupkg` line whose
-file name is not listed yet; the first listing of a name wins. A release without that file is skipped (the 0.2.x
-releases, or a release of the other system). The first release has no earlier ones and ships its own lines.
+- every file the release carries, of both systems: `Setup.exe`, the AppImage, the tarball, the full and delta packages,
+  the update feeds' index files and the link helper `version.dll`;
+- the `.nupkg` lines of every earlier release's checksum files, for the names it does not list yet.
 
-A listing or a download that fails stops the build. A list without the older packages would make the update of an older
-install fail, and the release cannot be fixed afterwards except by hand, so a loud failure beats a quiet gap. The
-read-back (`installer_bundle.write_sums_file`) checks the release's own lines first; then it checks the whole file,
-where only the carried packages may be absent from the folder. Any other missing file still fails the build.
+The release workflow's publish job writes it once, over the files of both builds (`scripts/release_sums.py`).
+
+**The earlier packages** are there for installed versions up to v0.3.2: they check every package of their update
+against the **newest** release's list only, and an update over several releases downloads one delta per release (later
+versions look an earlier release's list up themselves). The script reads the repository's release list through the
+GitHub API (the job's token), downloads each published release's `SHA256SUMS` and `SHA256SUMS-linux`, and adds each
+`.nupkg` line whose file name is not listed yet; the first listing of a name wins. A release without those files is
+skipped. A listing or a download that fails stops the publish job: a list without the older packages would make the
+update of an older install fail, and the release cannot be fixed afterwards except by hand. The read-back
+(`installer_bundle.write_sums_file`) checks the release's own lines first; then it checks the whole file, where only
+the carried packages may be absent from the folder.
+
+**Two more checksum files, for installed versions** (v0.4.1 and older read them by name):
+
+| File | Content | Read by | Without it |
+|---|---|---|---|
+| `SHA256SUMS-linux` | a copy of `SHA256SUMS` | the update check on Linux, v0.2.2 to v0.4.1 | those installs see no usable release and cannot update themselves |
+| `live-link-SHA256SUMS` | the line of `version.dll` | the new-helper notice on Windows, v0.2.0 to v0.4.1 | those installs announce no new link helper |
+
+Both go from `release_sums.py` in the next minor release after the first one whose program reads `SHA256SUMS`
+alone: if that first one is v0.4.2, they go in v0.5.0; if it is v0.5.0, they go in v0.6.0. So every install gets one
+release with both readers to update through. A Linux install still older than that by then downloads the new AppImage
+by hand, so the notes of the release before say so. `SHA256SUMS` lists only the files attached to the release; the
+program's own `.exe` and `.pyd` files inside the packages are not listed.
+
+Note: rule set by the owner on 2026-12-04.
 
 The release's files carry **build provenance attestations** made by GitHub's CI. An attestation is a signed statement
-that this exact file was built from this repository's tagged commit by the release workflow.
+that this exact file comes from a run of this repository's release workflow on the tagged commit.
 
 ```powershell
 Get-FileHash .\AnnoToolbox-win-Setup.exe -Algorithm SHA256       # compare with the line in SHA256SUMS
@@ -450,12 +408,12 @@ gh attestation verify .\SHA256SUMS --repo <owner>/anno-toolbox
 ```
 
 ```bash
-sha256sum -c --ignore-missing SHA256SUMS     # the exes in it exist only after an install
+sha256sum -c --ignore-missing SHA256SUMS     # checks the files you downloaded
 ```
 
 The attestation says where the file came from, and the checksum says that it was not changed on the way. Neither is a
-signature that a Windows dialog shows. The build itself writes `SHA256SUMS` and reads it back
-(`installer_bundle.verify_sums`). A mismatch stops the build.
+signature that a Windows dialog shows. The script that writes `SHA256SUMS` reads it back
+(`installer_bundle.verify_sums`). A mismatch stops the release.
 
 ## Linux
 
@@ -472,14 +430,10 @@ GPU BC7 encoder and the Direct3D 12 island view.
 | `AnnoToolbox-linux-x86_64.AppImage` | The release: one file, run it (`chmod +x`, double click) or put it anywhere. It holds the same program as the Windows folder, without texconv (the codebook file is in it) and without the Direct3D 12 module |
 | `AnnoToolbox-<version>-linux-x86_64.tar.gz` | The same program folder as a plain archive, for a computer without FUSE or for a look inside. It has no installer and no updater (the update notice sends to the release page); `install-desktop-entry.sh` in it writes a menu entry for the folder it sits in |
 | `AnnoToolbox-<version>-linux-full.nupkg`, `-linux-delta.nupkg`, `releases.linux.json`, `RELEASES-linux`, `assets.linux.json` | The update feed of the AppImage: the packer's (Velopack's) Linux channel, delta packages included. The names carry `linux` so they never meet the Windows files on the same release |
-| `SHA256SUMS-linux` | The checksums of the Linux files above. Both lists are attested by the release workflow |
+| `SHA256SUMS` | The release's one checksum list, Linux files included (above, "What SHA256SUMS lists") |
 
-Notes on the table:
-
-- The AppImage has one program file, `AnnoToolbox`. It is the window, and started with a command (`AnnoToolbox rdm ...`)
-  it is the command line too, so there is no split into two files.
-- The Windows job attaches `SHA256SUMS`, and two jobs cannot write one file. That is why the Linux files have their own
-  list.
+The AppImage has one program file, `AnnoToolbox`. It is the window, and started with a command (`AnnoToolbox rdm ...`)
+it is the command line too, so there is no split into two files.
 
 **What the system provides.** The AppImage brings Python, Qt (PySide6), numpy, scipy, Pillow, moderngl, miniaudio and the
 packer's updater. Qt's window plugin loads a few system libraries that are on every desktop distribution: `libEGL`,
@@ -499,8 +453,8 @@ that was seen: see "What was verified, Linux". The setup page's two boxes are **
 
 **Updates.** The flow is the same as on Windows (above):
 
-- The check reads `releases/latest` and needs `SHA256SUMS-linux` on the release. A release without Linux files says so
-  and offers nothing.
+- The check reads `releases/latest` and needs `SHA256SUMS` and an AppImage on the release. A release without Linux
+  files says so and offers nothing.
 - `updates.verify_feed` ties the packer's feed to that file.
 - The download is the delta when one fits.
 - The packer's updater (`UpdateNix`, inside the AppImage) replaces the AppImage file and restarts it. It has no window
@@ -533,13 +487,11 @@ The script is the same as on Windows. What it does differently on Linux (`script
 - no Direct3D 12 module,
 - `vpk pack` writes an AppImage, with an icon PNG drawn by the script packed in,
 - the AppImage is renamed after its architecture,
-- the tarball is made,
-- `SHA256SUMS-linux` is written, and
+- the tarball is made, and
 - `--smoke` also starts the AppImage with `--appimage-extract-and-run`.
 
-`.github/workflows/release.yml` has a `linux` job (Ubuntu 22.04) that does this on a tag and attaches the files next to
-the Windows ones. A `v0.2.0` tag builds the Windows files only. The public repository's CI workflow has the same build
-without publishing (`linux-build`). It runs only when started by hand, never on a push.
+The release builds it on a tag with `build.yml` (below, "The release workflows"). The CI workflow runs the same build
+without publishing (`linux-build`), only when started by hand.
 
 Note: the experimental status was written on 2026-11-19. The Linux download after 0.2.0 was decided on 2026-11-18.
 
@@ -556,7 +508,6 @@ The build needs these:
 - **vpk**, the installer's packer, a .NET tool installed per user with no administrator
   (`dotnet tool install vpk --version 1.2.161 --tool-path tools/vpk`; [`../tools/README.md`](../tools/README.md)).
   **Its version is the version of the `velopack` module**, pinned exactly in both places.
-- for the migration package, WiX 6.0.2 (`dotnet tool install wix --version 6.0.2 --tool-path tools/wix`)
 
 ```bash
 python scripts/build_app.py --edition public --smoke --pack    # the public edition
@@ -570,10 +521,8 @@ The result is in `out/installer/public/`:
 - `AnnoToolbox/` (the program folder),
 - `AnnoToolbox-win-Setup.exe`,
 - `AnnoToolbox-<version>-full.nupkg` (and `-delta.nupkg` when an earlier release was there),
-- the feed's index files (`releases.win.json`, `RELEASES`, `assets.win.json`),
-- `AnnoToolbox-<version>.msi` (the migration package, while it is built),
-- `SHA256SUMS`, and
-- `upload-list.txt` (what a release attaches).
+- the feed's index files (`releases.win.json`, `RELEASES`, `assets.win.json`), and
+- `upload-list.txt` (what a release attaches of these; it is not attached itself).
 
 The build runs these steps:
 
@@ -587,50 +536,58 @@ The build runs these steps:
    `-rc1`), `--packTitle`, `--packAuthors`, `--runtime win-x64`, `--shortcuts None`, `--noPortable` and
    `--delta BestSpeed`. **The deltas are made against the earlier release's full package, which has to be in the output
    folder.** `--delta-from` fetches it with `vpk download github`. The first release has none, and says so.
-6. For the public edition and a version below `MIGRATION_BELOW` (0.3.0), WiX writes the migration package with that
-   `Setup.exe` inside.
-7. The checksums are written and verified.
+6. `upload-list.txt` is written.
 
 **What the folder check does.** The package's non-Python files (the language files, the tables) must be in the bundle
 (`package_data_missing`). The schemas must sit next to the exes.
 
-The public edition's release is built in the public repository by `.github/workflows/release.yml` (written by the
-export from `scripts/editor_public/release.yml`). On a tag `v<version>` the workflow does these steps:
+### The release workflows
 
-- it checks that the tag is the package's version,
-- it builds on a Windows runner,
-- it packs, with the deltas from the earlier release,
-- it writes `SHA256SUMS`,
-- it attests the files, and
-- it attaches them to the release.
+The public repository's workflows are written by the export from `scripts/editor_public/`:
 
-`upload-list.txt` names the files to attach, so the earlier release's packages that the delta download left in the
-folder are not uploaded again. The workflow's action versions are pinned by commit.
+| File in the repository | Template | What |
+|---|---|---|
+| `.github/actions/setup/action.yml` | `setup-action.yml` | The shared setup and the version pins: Python, Qt's system libraries on Linux, the package and the build's Python tools, the codebooks and texconv with their SHA256, `vpk` |
+| `.github/workflows/build.yml` | `build.yml` | Called by the two below, for `windows` or `linux`: Windows builds the Direct3D 12 module, the program (smoke start), the packages and the link helper; Linux (Ubuntu 22.04) the program, the AppImage (started too), its feed and the tarball. `delta` packs against the previous release. It publishes nothing: the files are the artifact `installer` or `installer-linux` |
+| `.github/workflows/release.yml` | `release.yml` | On a tag `v<version>`: `windows` and `linux` (both `build.yml` with the delta), then `publish` |
+| `.github/workflows/ci.yml` | `ci.yml` | By hand only: the tests (`test`), the two builds without a delta (`windows-build`, `linux-build`) and the Direct3D 12 module with its tests (`render-module`) |
+
+The `publish` job needs both builds, and it alone may write (the build jobs only read):
+
+1. it checks that the tag is the package's version,
+2. it downloads both artifacts into one folder,
+3. it writes the checksum files over all of them (`scripts/release_sums.py`, "What SHA256SUMS lists"),
+4. it attests every file, and
+5. it creates the release as a draft with generated notes (or takes the one the tag has already), uploads every file
+   and only then publishes it, so the update check never sees a release with files missing.
+
+`upload-list.txt` names the files a build hands on, so the earlier release's packages that the delta download left in
+the folder are not attached again.
 
 **The versions it pins:**
 
 | Tool | Version | Where |
 |---|---|---|
-| `actions/checkout` | v7.0.1 (by commit) | `ci.yml`, `release.yml` |
-| `actions/setup-python` | v7.1.0 (by commit) | both |
-| `actions/upload-artifact` | v7.0.2 (by commit) | `release.yml` |
+| `actions/checkout` | v7.0.1 (by commit) | `ci.yml`, `build.yml`, `release.yml` |
+| `actions/setup-python` | v7.1.0 (by commit) | `actions/setup` |
+| `actions/upload-artifact` | v7.0.2 (by commit) | `build.yml` |
+| `actions/download-artifact` | v8.0.2 (by commit) | `release.yml` |
 | `actions/attest-build-provenance` | v4.2.2 (by commit) | `release.yml` |
-| Python | 3.12, 3.13, 3.14 in the tests; 3.14 for the release | both |
-| PyInstaller | 6.22.3 (exact) | `release.yml` |
-| `vpk` (the .NET tool) and the `velopack` module | 1.2.161, both exact | `release.yml`, `build_app.VPK_VERSION` |
-| texconv (DirectXTex) | `may2026`, by its SHA256 | `release.yml` |
-| ww2ogg codebooks | commit `14ed9b0d`, by their SHA256 | `release.yml` (both jobs) |
-| WiX | 6.0.2 (the migration package only) | `release.yml`, `installer_wix.WIX_VERSION` |
+| Python | 3.12, 3.13, 3.14 in the tests; 3.14 for the release | `ci.yml`, `actions/setup` |
+| PyInstaller | 6.22.3 (exact) | `actions/setup` |
+| nanobind | 2.9.2 (exact) | `actions/setup` |
+| `vpk` (the .NET tool) and the `velopack` module | 1.2.161, both exact | `build_app.VPK_VERSION` |
+| texconv (DirectXTex) | `may2026`, by its SHA256 | `actions/setup` |
+| ww2ogg codebooks | commit `14ed9b0d`, by their SHA256 | `actions/setup` |
 
 The `velopack` module was released on 2026-09-29, and the tool is the same release on NuGet.
 
 The libraries of the `gui` extra are floors (`PySide6>=6.7`, `moderngl>=5.10`, `numpy>=1.26`, `scipy>=1.11`,
-`Pillow>=10`), so the release builds with the newest of each. The floors say what the code needs at least. **WiX 7 is
-out (7.0.1) but stays unused.** It asks for an acceptance of its Open Source Maintenance Fee EULA, which is the owner's
-decision, not a build step.
+`Pillow>=10`), so the release builds with the newest of each. The floors say what the code needs at least.
 
-Note: the versions were looked up on 2026-11-16, and every pinned tool was at its latest release then. The newest
-libraries on that date were PySide6 6.12.0, moderngl 5.13.0, numpy 2.5.5, scipy 1.18.1 and Pillow 13.0.0.
+Note: the versions were looked up on 2026-11-16 (`download-artifact` on 2026-12-04), and every pinned tool was at its
+latest release then. The newest libraries on 2026-11-16 were PySide6 6.12.0, moderngl 5.13.0, numpy 2.5.5,
+scipy 1.18.1 and Pillow 13.0.0.
 
 ## What was verified, and what was not
 
@@ -638,7 +595,6 @@ Run on the build machine (2026-11-16, Windows 11):
 
 - the whole test set of this page's logic:
   - the packer's command,
-  - the migration package's source, read as XML,
   - the feed against the checksums, with a stand-in updater,
   - the start-up calls' logic,
   - the old install's removal, with a stand-in for the registry and the process,
@@ -658,9 +614,8 @@ PyInstaller build yet (item 1).
 **Not run, and only a real release or the owner can check.** No installer, `Setup.exe` or `msiexec` was run on this
 machine, as agreed.
 
-1. A real release through the workflow. The YAML and the commands were read, and the packer and the build functions were
-   run by hand on a test folder. The full PyInstaller build and the WiX build of the migration package were not run in
-   this session.
+1. A release through the workflows of 2026-12-04 (`build.yml` and the `publish` job): they were read and checked with
+   actionlint, not run. Releases up to v0.4.1 ran through the earlier two-job workflow.
 2. **`Setup.exe`**: that it installs per user, shows the *Apps* entry with the right name, publisher and version, and
    **starts the program, which opens the setup page**. The first-run call must have fired on that start.
 3. **The shortcut target**: that the install root holds a launcher named `AnnoToolbox.exe`. Velopack's documentation
@@ -672,14 +627,9 @@ machine, as agreed.
 5. **Help > Uninstall...**, with and without the box: the updater's `uninstall` entry point (named in Velopack's CLI
    reference), the removal of the shortcuts, the data folder removal after the program has exited, and that an uninstall
    from the *Apps* list keeps the data.
-6. **The move from 0.1.x**, from a real 0.1.2 install. "Download and install" in 0.1.2 runs the migration package, the
-   old install and its shortcuts are replaced, `Setup.exe` runs as the user, the program starts on the setup page with
-   the old shortcut choice, the migration entry disappears from the *Apps* list (the key
-   `HKCU\Software\AnnoToolboxMigration` is gone), and the settings and caches are as they were. Also whether Windows'
-   installer lets the package start `Setup.exe` after its last step without a prompt, and the 1618 retry in practice.
-7. The per-user registry layout the old-install detection reads (`Software\Microsoft\Windows\CurrentVersion\Uninstall`
-   keyed by the product code), and the old installer's component records the package searches.
-8. Signing (there is no certificate), and a start on a computer that has no Python installed.
+6. The per-user registry layout the old-install detection reads (`Software\Microsoft\Windows\CurrentVersion\Uninstall`
+   keyed by the product code).
+7. Signing (there is no certificate), and a start on a computer that has no Python installed.
 
 ### Linux (2026-11-18)
 
@@ -715,7 +665,7 @@ Further results:
   `APPIMAGE` names the file; the setup page opens anyway for a person with no settings file),
 - a double click on the created `.desktop` file (GNOME's "trust" prompt: the program asks `gio` to mark it trusted),
 - Help > Uninstall's removal of a real AppImage,
-- the release workflow's `linux` job and the CI's `linux-build` (read, not run), and
+- the release workflow's Linux build and the CI's `linux-build` (read, not run here), and
 - attesting the Linux files.
 
 Note: this page was written on 2026-11-16 for the move to Velopack in 0.2.0. The earlier Windows-installer results (a

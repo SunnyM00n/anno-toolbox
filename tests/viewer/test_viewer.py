@@ -23,9 +23,9 @@ from tests.viewer.viewerfakes import viewer_game as game  # noqa: F401
 from annotoolbox.exporting import banks
 from annotoolbox.formats.rdmread import SAnimation, SJoint, SKeyframe, SSkeleton, STrack
 from annotoolbox.models import fileresolve, skinning
-from annotoolbox.models.configtree import SNode, fnv1a32
-from annotoolbox.models.mipchain import exposed_srgb8
+from annotoolbox.models.cfg.configtree import SNode, fnv1a32
 from annotoolbox.models.rdmmesh import read_meshes
+from annotoolbox.models.textures.mipchain import exposed_srgb8
 from annotoolbox.sources import gametree
 from annotoolbox.suite import buildout
 from annotoolbox.viewer import browser, dataview, modelscene, panels
@@ -479,7 +479,7 @@ def test_a_scene_reads_the_metal_map_lights_and_decals(game):  # noqa: F811
 def test_a_2070_light_with_a_spin_keeps_its_motion():
     from types import SimpleNamespace
 
-    from annotoolbox.models import cfg2070
+    from annotoolbox.models.cfg import cfg2070
 
     spinning = cfg2070.SLight({"Range": 3.0}, None, False, spins=[cfg2070.SSpin((0.0, 1.0, 0.0), 1.0)])
     still = cfg2070.SLight({"Range": 3.0}, None, False)

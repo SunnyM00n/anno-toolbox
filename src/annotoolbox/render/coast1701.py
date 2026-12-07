@@ -48,9 +48,9 @@ def _frac(x: float) -> float:
     return x - math.trunc(x)
 
 
-def clocks(seconds: float, steep: bool) -> list[float]:
+def clocks(seconds: float, is_steep: bool) -> list[float]:
     """``vcUsrConstant0`` of a technique at the coast object's clock ``seconds``."""
-    if not steep:
+    if not is_steep:
         return [_frac(speed * seconds) for speed in FLAT_SPEEDS]
     rate, amount = STEEP_SWAY
     return [*(_frac(speed * seconds) for speed in STEEP_SPEEDS), _frac(amount * math.sin(rate * seconds))]

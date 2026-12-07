@@ -49,12 +49,12 @@ def _more(count: int, what: str) -> str:
     return f"... and {count:,} more {what} (the full report and the CSV have them all)"
 
 
-def markdown(report: SReport, full: bool = False) -> str:
-    """The comparison as Markdown text (``full``: every target, value and file; else the summary)."""
-    return "".join(markdown_lines(report, full))
+def markdown(report: SReport, is_full: bool = False) -> str:
+    """The comparison as Markdown text (``is_full``: every target, value and file; else the summary)."""
+    return "".join(markdown_lines(report, is_full))
 
 
-def markdown_lines(report: SReport, full: bool = False) -> Iterator[str]:
+def markdown_lines(report: SReport, is_full: bool = False) -> Iterator[str]:
     """The Markdown line by line, each with its newline: the header and counts, the conflicts, the changes by file, the
     files, what the loader would drop."""
     counts = report.counts()
@@ -64,16 +64,16 @@ def markdown_lines(report: SReport, full: bool = False) -> Iterator[str]:
     yield "- Mods in load order: " + (", ".join(report.mods) or SHOWN) + "\n"
     shown = ", ".join(f"{count:,} {k}" for k, count in counts.items() if count)
     yield f"- Found: {shown or 'nothing'}\n"
-    if not full:
+    if not is_full:
         yield "- This is the summary; the full report lists every target, value and file\n"
     yield from _lines(["", "## Conflicts", ""])
-    yield from _conflicts(report.conflicts, full)
+    yield from _conflicts(report.conflicts, is_full)
     yield from _lines(["", "## Changes", ""])
-    yield from _changes(report.targets, full)
+    yield from _changes(report.targets, is_full)
     yield from _lines(["## Files", ""])
-    yield from _files(report.files, full)
+    yield from _files(report.files, is_full)
     yield from _lines(["", "## Dropped by the loader", ""])
-    dropped = report.dropped if full else report.dropped[:DROPPED_LINES]
+    dropped = report.dropped if is_full else report.dropped[:DROPPED_LINES]
     yield from _lines([f"- {line}" for line in dropped] or [SHOWN])
     if len(dropped) < len(report.dropped):
         yield _more(len(report.dropped) - len(dropped), "lines") + "\n"
@@ -85,16 +85,16 @@ def _lines(lines: list[str]) -> Iterator[str]:
         yield line + "\n"
 
 
-def _conflicts(conflicts: list[SConflict], full: bool) -> Iterator[str]:
+def _conflicts(conflicts: list[SConflict], is_full: bool) -> Iterator[str]:
     if not conflicts:
         yield SHOWN + "\n"
         return
     yield "| Level | Kind | Target | Path | Mods and values in load order | Winner | Decided by |\n"
     yield "|---|---|---|---|---|---|---|\n"
-    shown = conflicts if full else conflicts[:CONFLICT_ROWS]
+    shown = conflicts if is_full else conflicts[:CONFLICT_ROWS]
     for conflict in shown:
         who = conflict.file if not conflict.key else f"{conflict.key} {conflict.name}".strip()
-        values = _cell(_conflict_values(conflict, None if full else WIDTH))
+        values = _cell(_conflict_values(conflict, None if is_full else WIDTH))
         yield (
             f"| {conflict.level} | {conflict.kind} | {_cell(who)} | {_cell(conflict.path)} | {values} | {conflict.winner} | "
             f"{conflict.decided} |\n"
@@ -103,16 +103,16 @@ def _conflicts(conflicts: list[SConflict], full: bool) -> Iterator[str]:
         yield "\n" + _more(len(conflicts) - len(shown), "conflicts") + "\n"
 
 
-def _changes(targets: list[CTarget], full: bool) -> Iterator[str]:
+def _changes(targets: list[CTarget], is_full: bool) -> Iterator[str]:
     if not targets:
         yield SHOWN + "\n"
     for file, group in groupby(targets, key=lambda target: target.m_file):
         found = list(group)
         kinds = Counter(target.m_kind for target in found)
         yield f"### `{file}` ({', '.join(f'{count:,} {k}' for k, count in kinds.items())})\n\n"
-        shown = found if full else found[:TARGETS_PER_FILE]
+        shown = found if is_full else found[:TARGETS_PER_FILE]
         for target in shown:
-            yield from _lines(target_lines(target, None if full else VALUES_PER_TARGET, None if full else WIDTH))
+            yield from _lines(target_lines(target, None if is_full else VALUES_PER_TARGET, None if is_full else WIDTH))
         if len(shown) < len(found):
             yield _more(len(found) - len(shown), "targets in this file") + "\n"
         yield "\n"
@@ -161,10 +161,10 @@ def _size(byte_count: int) -> str:
     )
 
 
-def _files(files: list[SFileChange], full: bool) -> Iterator[str]:
+def _files(files: list[SFileChange], is_full: bool) -> Iterator[str]:
     if not files:
         yield SHOWN + "\n"
-    elif full:
+    elif is_full:
         for file_change in files:
             yield (
                 f"- `{file_change.path}`: {file_change.kind}, {file_change.size_bytes} bytes"
@@ -222,8 +222,8 @@ def csv_rows(report: SReport) -> list[list[str]]:
     return list(csv_iter(report))
 
 
-def write(report: SReport, path: Path, full: bool = False) -> None:
-    """The report to ``path``: ``.csv`` as CSV (UTF-8 with a mark, so a spreadsheet reads it), else Markdown (``full``:
+def write(report: SReport, path: Path, is_full: bool = False) -> None:
+    """The report to ``path``: ``.csv`` as CSV (UTF-8 with a mark, so a spreadsheet reads it), else Markdown (``is_full``:
     every target and file; the CSV is always complete)."""
     path = Path(path)
     if path.suffix.lower() == ".csv":
@@ -231,4 +231,4 @@ def write(report: SReport, path: Path, full: bool = False) -> None:
             csv.writer(stream, lineterminator="\n").writerows(csv_iter(report))
     else:
         with path.open("w", encoding="utf-8", newline="\n") as stream:
-            stream.writelines(markdown_lines(report, full))
+            stream.writelines(markdown_lines(report, is_full))

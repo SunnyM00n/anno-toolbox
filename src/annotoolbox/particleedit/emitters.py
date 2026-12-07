@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from ..formats import efc1701edit
 from ..formats.efc1701edit import CBraceDoc, SGroup, SLine
 from ..infra.i18n import tr
-from ..models import cfgdoc
+from ..models.cfg import cfgdoc
 from . import curves, fieldinfo
 from .effectdoc import BRACE, XML, CEffectDoc
 

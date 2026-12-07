@@ -22,7 +22,7 @@ def _sync(view, game: bytes, *, heights_edited: bool, game_terrain: bool = True)
     change = SimpleNamespace(heights=view.m_session.m_heights if heights_edited else None)
     view._take_pending = lambda: change
     view.m_editor, view.m_loader = SimpleNamespace(game_heights=None), SimpleNamespace(get=lambda key, read: game)
-    view._m_shown_game_terrain, view._m_ground_version = False, 0
+    view._m_is_shown_game_terrain, view._m_ground_version = False, 0
     view._update_terrain = view._sync_batches = view._sync_ground = lambda *args: None
     view._game_heights_of = lambda got: CFramePasses._game_heights_of(view, got)
     return CFramePasses._sync_scene(view, SimpleNamespace(game_terrain=game_terrain))

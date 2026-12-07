@@ -2,13 +2,15 @@
 colour per 32 x 32 tile, the tiles merged, the exposure worked out and eased into the buffer the tone map reads.
 
 ``CEyeAdaptation(rhi, stages)`` is the entry (the compiled shaders by pass, ``STAGES``); ``run(ctx, image, size_px,
-seconds)`` records the three passes and leaves the exposure in ``exposure`` (``cExposureBuffer``). The engine's values
-and the viewer's stand-ins: docs/rendering/frame-117-viewer.md section 6.
+seconds)`` records the three passes and leaves the exposure in ``exposure`` (``cExposureBuffer``); ``CFrameClock``
+gives ``seconds``. The engine's values and the viewer's stand-ins: docs/rendering/frame-117-viewer.md section 6.
 """
 
 from __future__ import annotations
 
 import struct
+import time
+from collections.abc import Callable
 
 from PySide6.QtGui import QRhiReadbackResult
 
@@ -29,6 +31,33 @@ CONSTANTS = {"cHistogramMin": -12.0, "cHistogramRange": 16.0, "cHistogramFilterM
              "cMinExposure": 1.0, "cMaxExposure": MAX_EXPOSURE, "cAdaptationSpeedUp": 1.0,
              "cAdaptationSpeedDown": 0.8, "cExposureTarget": 0.18, "cExposureTargetRange": 0.0}  # fmt: skip
 SETTLE = 1.0  # seconds: a frame later than this after the last one starts at the target (no easing)
+
+
+class CFrameClock:
+    """The eye adaptation's time between frames: the wall clock, or from ``steady`` on a bench's fixed steps."""
+
+    def __init__(self) -> None:
+        self.m_clock: Callable[[], float] = time.monotonic
+        self._m_last_frame: float | None = None
+
+    def elapsed(self) -> float | None:
+        """The seconds since the last frame (None: the first one, or the first after ``restart``)."""
+        now = self.m_clock()
+        step = None if self._m_last_frame is None else now - self._m_last_frame
+        self._m_last_frame = now
+        return step
+
+    def restart(self) -> None:
+        """The next frame counts as the first: the exposure starts at its target."""
+        self._m_last_frame = None
+
+    def steady(self, step: float) -> None:
+        """From the next frame on, the exposure starts at its target and eases by ``step`` seconds a frame, whatever
+        the frames cost: two ways of drawing grabbed after the same number of frames have the same exposure history
+        (``scripts/native_compare.py``)."""
+        frames = iter(range(1 << 62))
+        self.m_clock = lambda: next(frames) * step
+        self._m_last_frame = None
 
 
 def fill(constants: gs.CConstants, size_px: tuple[int, int], seconds: float | None) -> None:

@@ -71,7 +71,7 @@ class SPlaced:
     tint: tuple[float, float, float] = (1.0, 1.0, 1.0)
     alpha: float = 1.0
     speed: float = 1.0
-    started: bool = True
+    is_started: bool = True
     sheet: tuple[int, int, int] | None = None
     begun_s: float = 0.0
 
@@ -141,7 +141,7 @@ def records(effect: SEffect, sprites, placed: SPlaced, matrices: np.ndarray) -> 
         )
         rows[..., 19] = material.view_aligned if material.view_aligned in (FIXED, CAMERA, UPRIGHT) else CAMERA
         rows[..., 20] = -rotations[None, :, 1]  # the file's turn about the quad's normal, as the game negates it
-        out.append((effect.texture_of(index), material.additive, rows.reshape(-1, FLOATS)))
+        out.append((effect.texture_of(index), material.is_additive, rows.reshape(-1, FLOATS)))
     return out
 
 
@@ -157,7 +157,7 @@ def collect(
         for effect in effects:
             if left <= 0:
                 break
-            if not effect.looped and not placed.started:
+            if not effect.is_looped and not placed.is_started:
                 continue
             sprites = effect.at(now - placed.begun_s, placed.speed)
             if not len(sprites):

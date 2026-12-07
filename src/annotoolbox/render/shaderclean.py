@@ -1,6 +1,6 @@
 """The QRhi path's compiled game shaders a phase no longer needs, found and removed: the compiles of a phase the native
 backend now draws, and those of an earlier game build. A manifest per game build and phase lists every build cache
-entry the QRhi path wrote or read (``record``, from ``models.shaderview``); only those entries are removed, and only
+entry the QRhi path wrote or read (``record``, from ``render.shaderview``); only those entries are removed, and only
 from the QRhi path's own namespace (never the native backend's fallback compiles, never another game's cache).
 
 ``offer(build, native)`` says what could go and its size, ``remove(offer)`` removes it. docs/build-cache.md, "The QRhi
@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 
 from ..infra import buildcache
 
-SHADERS = "game-shaders"  # models.shaderview.NAMESPACE: the QRhi path's compiles (variant records and shaders)
+SHADERS = "game-shaders"  # render.shaderview.NAMESPACE: the QRhi path's compiles (variant records and shaders)
 MANIFESTS = "game-shaders-manifest"  # <build>/<phase>.txt: one entry key a line
 MODELS, OTHER = "models", "other"  # a material's variants; a compile of no fixed phase (the view's own passes)
 _lock = threading.Lock()

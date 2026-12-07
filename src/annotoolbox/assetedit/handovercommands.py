@@ -44,11 +44,11 @@ def cmd_handover(args: argparse.Namespace) -> int:
     project = projects.CProject.open(args.folder)
     try:
         if args.undo and args.layered:
-            layered.undo(project, discard=args.yes)
+            layered.undo(project, should_discard=args.yes)
             print(tr("assets.layered_undone"))
             return 0
         if args.undo:
-            print(tr("assets.handover_undone", n=handover.undo(project, discard=args.yes)))
+            print(tr("assets.handover_undone", n=handover.undo(project, should_discard=args.yes)))
             return 0
         settings = CSettings.load(args.settings or settings_file())
         way = layered if args.layered else handover

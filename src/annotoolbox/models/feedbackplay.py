@@ -45,13 +45,13 @@ class SMovement:
 @dataclass(frozen=True)
 class SBuilt:
     """One actor the object makes of an item: the item's index, the actor's number among the item's, its unit
-    ((GUID, variation) or None), its random seed; ``main`` the object itself (played for the barriers, not drawn)."""
+    ((GUID, variation) or None), its random seed; ``is_main`` the object itself (played for the barriers, not drawn)."""
 
     item: int
     number: int
     unit: tuple[int, int] | None
     seed: int
-    main: bool = False
+    is_main: bool = False
 
 
 def build(feedback: SFeedback, seed: int = 0, quality: float = 1.0) -> list[SBuilt]:
@@ -63,7 +63,7 @@ def build(feedback: SFeedback, seed: int = 0, quality: float = 1.0) -> list[SBui
     for item, actor in enumerate(feedback.actors):
         if not actor.states:
             continue
-        if actor.main_object:
+        if actor.is_main_object:
             out.append(SBuilt(item, 0, None, seed * 7919 + item * 101, True))
             continue
         if rng.randrange(100) > actor.chance:
@@ -73,7 +73,7 @@ def build(feedback: SFeedback, seed: int = 0, quality: float = 1.0) -> list[SBui
         else:
             count = rng.randint(actor.actor_count, max(actor.actor_count, actor.max_count))
         for number in range(count):
-            if not actor.always_visible and rng.random() > quality:
+            if not actor.is_always_visible and rng.random() > quality:
                 continue
             unit = actor.units[number % len(actor.units)] if actor.units else None  # chosen: the list in turn
             out.append(SBuilt(item, number, unit, seed * 7919 + item * 101 + number))
@@ -83,11 +83,11 @@ def build(feedback: SFeedback, seed: int = 0, quality: float = 1.0) -> list[SBui
 @dataclass(frozen=True)
 class SPose:
     """Where an actor is at a time: place, heading (radians about +y), shown, the sequence it plays and since when,
-    its scale and how far it has faded in (``alpha``; ``visible`` from half way)."""
+    its scale and how far it has faded in (``alpha``; ``is_visible`` from half way)."""
 
     position: tuple[float, float, float]
     heading: float
-    visible: bool
+    is_visible: bool
     sequence: int
     since_s: float
     scale: float = 1.0
@@ -202,11 +202,11 @@ class _CPlayer:
     """Runs an actor's elements into segments and fades; ``script`` is a generator that stops at each barrier
     (yields its id and arrival time, is sent the time it opens)."""
 
-    def __init__(self, feedback: SFeedback, seed: int, movement: SMovement | None = None, scale_speed: bool = True,
+    def __init__(self, feedback: SFeedback, seed: int, movement: SMovement | None = None, should_scale_speed: bool = True,
                  cycle: Callable[[int], float] | None = None) -> None:  # fmt: skip
         self.m_feedback, self.m_random_generator = feedback, random.Random(seed)
         self.m_movement = movement or SMovement()
-        self.m_scale_speed = scale_speed
+        self.m_scale_speed = should_scale_speed
         cycles = self.m_movement.cycles
         self.m_cycle = cycle or (lambda sequence: cycles.get(sequence) or 1.0)
         self.m_time_s, self.m_position, self.m_heading, self.m_shown = 0.0, (0.0, 0.0, 0.0), 0.0, 0.0
@@ -249,7 +249,7 @@ class _CPlayer:
         else:
             self.m_position, self.m_heading = (0.0, 0.0, 0.0), 0.0  # the object's origin
         self.m_shown = self.m_heading
-        self.m_fades.append((self.m_time_s, loop.visible, 1 if loop.fade else 0))
+        self.m_fades.append((self.m_time_s, loop.is_visible, 1 if loop.should_fade else 0))
 
     def run(self, elements, depth: int = 0):
         for element in elements:
@@ -290,7 +290,7 @@ class _CPlayer:
         yield from self.run(first.elements)
         while self.m_time_s < HORIZON:
             before = self.m_time_s
-            if repeat.reset:  # every pass starts again at the default place and visibility
+            if repeat.should_reset:  # every pass starts again at the default place and visibility
                 self.start(repeat, number)
             yield from self.run(repeat.elements)
             if self.m_time_s < before + MIN_STEP:  # an empty or instant loop stands to the horizon
@@ -461,7 +461,7 @@ def play_all(feedback: SFeedback, built: list[SBuilt], state: int,
         for loop in _loops(actor, state):
             barriers_in(loop.elements, own)
         reachable.update(set(own))  # an actor waits at one barrier at a time
-        player = _CPlayer(feedback, built_actor.seed, movement(built_actor), actor.scale_speed)
+        player = _CPlayer(feedback, built_actor.seed, movement(built_actor), actor.should_scale_speed)
         players.append(player)
         scripts.append(player.script(_loops(actor, state), built_actor.number))
     waiting: dict[int, tuple[int, float]] = {}
@@ -501,7 +501,7 @@ def play(feedback: SFeedback, actor: SActor, state: int, seed: int = 0, cycle=No
          movement: SMovement | None = None) -> CTimeline:  # fmt: skip
     """One actor's timeline alone in ``state`` (its barriers open by its own arrivals); ``cycle(sequence)`` the
     seconds one play of a sequence takes (default: ``movement``'s, else 1)."""
-    player = _CPlayer(feedback, seed, movement, actor.scale_speed, cycle)
+    player = _CPlayer(feedback, seed, movement, actor.should_scale_speed, cycle)
     required = actor.barriers
     script, arrived, send, held = player.script(_loops(actor, state)), Counter(), None, False
     while True:

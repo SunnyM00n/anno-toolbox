@@ -140,7 +140,7 @@ encoder for exactly this scheme, so the decoder is tested on files built in the 
 
 ## Model configs that name the files
 
-**1404** `.cfg` is 2070's model config (`models/cfg2070.py` parses it): `m_Models` (`MODEL`: `m_FileName` a `.gr2`),
+**1404** `.cfg` is 2070's model config (`models/cfg/cfg2070.py` parses it): `m_Models` (`MODEL`: `m_FileName` a `.gr2`),
 `m_InstancingModels` (`m_InstancingModel`, tinted by `m_ColorR0`..: grass and trunks), `m_Clothes`, `m_Files` (nested
 configs), `m_InstancingBBClusters` (a tree's leaf cards, numbered in hex), each with `m_Materials` by `m_Name` and an
 `m_Transformer` chain. Texture names say `.png`; the game ships `<stem>_0.dds` (2,827 of the 2,971 diffuse names in

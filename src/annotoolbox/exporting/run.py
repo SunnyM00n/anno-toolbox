@@ -57,26 +57,26 @@ class CFolderSource:
 @dataclass
 class SOptions:
     """What the exports can be asked for beyond the forms. ``png_depth`` is 8 or 16 for a texture's ``png`` form;
-    ``all_mips`` writes every mip level (else the largest), ``all_faces`` every face of a cube or array and every
+    ``is_all_mips`` writes every mip level (else the largest), ``is_all_faces`` every face of a cube or array and every
     slice; ``hdr_form`` is "exr" or "hdr" for a float texture; ``exposure`` (stops) brightens a float texture's
-    8-bit PNG; ``axes`` ("gltf" mirrors, "anno" keeps the stored values), ``strict``, ``lods``, ``with_textures`` and
+    8-bit PNG; ``axes`` ("gltf" mirrors, "anno" keeps the stored values), ``is_strict``, ``has_lods``, ``has_textures`` and
     ``anims_folder`` are the model export's (docs/rdm-gltf.md); ``rdm_target`` is the game a Granny file's ``rdm``
-    form is for; ``language`` limits language texts to one language; ``force`` overwrites files that exist."""
+    form is for; ``language`` limits language texts to one language; ``should_force`` overwrites files that exist."""
 
     png_depth: int = 8
-    all_mips: bool = False
-    all_faces: bool = True
-    all_slices: bool = True
+    is_all_mips: bool = False
+    is_all_faces: bool = True
+    is_all_slices: bool = True
     hdr_form: str = "exr"
     exposure: float = 0.0
     axes: str = "gltf"
-    strict: bool = False
-    lods: bool = False
-    with_textures: bool = True
+    is_strict: bool = False
+    has_lods: bool = False
+    has_textures: bool = True
     anims_folder: str = ""
     rdm_target: str = "anno117"
     language: str = ""
-    force: bool = False
+    should_force: bool = False
 
 
 @dataclass
@@ -169,7 +169,7 @@ def _put(target: Path, body: bytes) -> None:
     write_atomic(target, body)
 
 
-def _write(out: Path, files: dict[str, bytes], force: bool, claimed: dict[str, str], source: str) -> SWritten:
+def _write(out: Path, files: dict[str, bytes], should_force: bool, claimed: dict[str, str], source: str) -> SWritten:
     """Write ``files`` below ``out``. ``claimed`` maps the names this run already made to their source: two sources
     that make one name (``a.tga`` and ``a.png`` both give ``a.png``) must not overwrite each other."""
     done = SWritten()
@@ -180,7 +180,7 @@ def _write(out: Path, files: dict[str, bytes], force: bool, claimed: dict[str, s
             continue
         try:
             target = _target(out, name)
-            if target.exists() and not force:
+            if target.exists() and not should_force:
                 done.skipped.append(name)
             else:
                 _put(target, body)
@@ -225,7 +225,7 @@ def export_path(
         entry.notes += made.notes
         entry.status = made.status
     who = f"{entry.archive}: {path}" if entry.archive else path  # two folders may each hold a path of one name
-    done = _write(out, files, options.force, {} if claimed is None else claimed, who)
+    done = _write(out, files, options.should_force, {} if claimed is None else claimed, who)
     entry.files = done.written
     if done.skipped:
         entry.notes.append(f"left as they were (exist; force overwrites): {', '.join(done.skipped)}")

@@ -205,13 +205,13 @@ class CIsd1701Viewer(CIsdViewer):
             for k, placed_object in enumerate(self.m_isl.objects())
         ]
 
-    def shapes(self, scan: bool = False) -> dict[int, grid1701.SShape]:
+    def shapes(self, should_scan: bool = False) -> dict[int, grid1701.SShape]:
         """GUID -> footprint: the island's own objects', else the table read off every shipped island (kept in the
-        cache; ``scan`` makes it when it is not there yet, minutes the first time)."""
+        cache; ``should_scan`` makes it when it is not there yet, minutes the first time)."""
         with self._m_shape_lock:
             if self._m_table is None:
                 self._m_table = self._kept_shapes()
-            if scan and not self._m_table:
+            if should_scan and not self._m_table:
                 self._m_table = grid1701.scan_shapes(self.m_tree2070)
                 self._keep_shapes(self._m_table)
             if self._m_own is None:
@@ -260,7 +260,7 @@ class CIsd1701Viewer(CIsdViewer):
             return polygons
         key = cfg.replace("\\", "/").lower()
         guid = next((object_guid for object_guid, models in self._ocf_models().items() if key in models), None)
-        shape = self.shapes(scan=True).get(guid) if guid is not None else None
+        shape = self.shapes(should_scan=True).get(guid) if guid is not None else None
         return [grid1701.polygon(shape)] if shape else []
 
     def placeables(self) -> list:

@@ -25,7 +25,8 @@ RENDER_SCALES = (1.0, 0.85, 0.75, 0.6, 0.5)  # [ours]: the game has no render sc
 def add_actions(menu, choose: Callable[[str], None]) -> dict[str, QAction]:
     """The entries of a Rendering quality menu: the game's own settings, the presets and Custom (which opens the
     window); ``choose`` gets the entry's key (``PLAYER``, a key of ``quality.PRESETS`` or ``quality.CUSTOM``)."""
-    group = QActionGroup(menu, exclusive=True)
+    group = QActionGroup(menu)
+    group.setExclusive(True)
     actions: dict[str, QAction] = {}
     entries = (
         (PLAYER, N_("common.quality_as_in_game")),

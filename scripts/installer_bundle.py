@@ -1,7 +1,8 @@
 """What goes into the Toolbox installer: the editions, the version, the files beside the program, the notices.
 
-The pure parts of ``build_app.py`` (the PyInstaller folder and the installer's packing) and ``installer_wix.py`` (the
-migration package); every rule is in ``docs/installer.md``. Nothing here starts a tool, so the tests run it on small synthetic trees.
+The pure parts of ``build_app.py`` (the PyInstaller folder and the installer's packing) and ``release_sums.py`` (a
+release's checksum files); every rule is in ``docs/installer.md``. Nothing here starts a tool, so the tests run it on
+small synthetic trees.
 """
 
 from __future__ import annotations
@@ -22,6 +23,7 @@ PROGRAM = (
     "AnnoToolbox"  # the program's name: AnnoToolbox.exe (the window) and, on Windows, AnnoToolbox.com (the console)
 )
 CONSOLE_BUILD = PROGRAM + "-console"  # the console build's name inside PyInstaller, renamed to AnnoToolbox.com
+MANUFACTURER = "Sunny_Moon and the Anno Toolbox contributors"  # the publisher in Windows' Apps list
 RUNTIME_FILES = (  # read beside the program at run time (paths.REPO_ROOT / ...); the apps stop without the first
     "docs/formats/phoenix-schema.json",
     "docs/formats/phoenix-schema-1800.json",
@@ -102,10 +104,6 @@ class Edition:
     key: str  # "full" (this repository: with its extension parts) or "public" (the exported tree)
     package: str  # the folder under src/
     product: str  # the product's name in Windows ("Apps and features", the Start menu)
-    install_folder: str
-    upgrade_code: str  # stable for ever: a newer version of this edition replaces the older one through it
-    registry_key: str
-    suffix: str  # in the migration package's file name
 
     @property
     def pack_id(self) -> str:
@@ -114,15 +112,9 @@ class Edition:
 
 
 EDITIONS = {
-    "full": Edition(
-        "full", "", "Anno Toolbox (full edition)", "Anno Toolbox Full",
-        "{529726BE-CA44-4717-B621-38733B4B08DA}", r"Software\AnnoToolboxFull", "-full",
-    ),
-    "public": Edition(
-        "public", "annotoolbox", "Anno Toolbox", "Anno Toolbox",
-        "{A922A368-B6B5-4050-88CD-C1F589B86AD7}", r"Software\AnnoToolbox", "",
-    ),
-}  # fmt: skip
+    "full": Edition("full", "", "Anno Toolbox (full edition)"),
+    "public": Edition("public", "annotoolbox", "Anno Toolbox"),
+}
 
 
 def edition_of(tree: Path, wanted: str | None = None) -> Edition:
@@ -152,18 +144,6 @@ def semver(version: str) -> str:
         raise SystemExit(f"cannot make a SemVer version of {version!r}")
     major, minor, patch, tail = found.groups()
     return f"{major}.{minor}.{patch or 0}" + (f"-{tail}" if tail else "")
-
-
-def msi_version(version: str) -> str:
-    """A version Windows Installer takes: up to three numbers (the upgrade check ignores a fourth), the rest dropped."""
-    numbers = re.match(r"\d+(?:\.\d+){0,2}", version)
-    if not numbers:
-        raise SystemExit(f"cannot make an installer version of {version!r}")
-    parts = [int(part) for part in numbers.group(0).split(".")]
-    parts += [0] * (3 - len(parts))
-    if parts[0] > 255 or parts[1] > 255 or parts[2] > 65535:
-        raise SystemExit(f"{version}: too large for an installer version (255.255.65535)")
-    return ".".join(map(str, parts))
 
 
 # What sits beside the program

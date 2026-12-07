@@ -53,7 +53,9 @@ def _sources(inputs: list[Path]) -> list[tuple[run.CFolderSource, list[str]]]:
 
 def cmd_export(args: argparse.Namespace) -> int:
     formats = {form.strip() for form in args.format.split(",") if form.strip()}
-    options = run.SOptions(all_mips=args.all_mips, hdr_form=args.hdr_form, rdm_target=args.rdm_target, force=args.force)
+    options = run.SOptions(
+        is_all_mips=args.all_mips, hdr_form=args.hdr_form, rdm_target=args.rdm_target, should_force=args.force
+    )
     if message := run.missing_tools(formats):
         print(message)
     entries: list[run.SEntry] = []

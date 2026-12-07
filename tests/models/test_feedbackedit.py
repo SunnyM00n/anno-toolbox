@@ -11,7 +11,8 @@ from pathlib import Path
 import pytest
 from tests.fakes import INSTALL_VARS
 
-from annotoolbox.models import cfgdoc, cfgpatch, feedbackedit
+from annotoolbox.models import feedbackedit
+from annotoolbox.models.cfg import cfgdoc, cfgpatch
 from annotoolbox.modloader.engine import run_text
 from annotoolbox.modloader.patchdoc import CPatchDoc
 
@@ -63,7 +64,7 @@ def test_a_loops_elements_are_bars_of_the_time_a_play_gives_them():
     (item,) = feedbackedit.items(doc)
     assert item.states == {1: 0}
     bars = feedbackedit.bars(doc, item, 1, 1)
-    assert [b.kind for b in bars] == [0, 1, 2] and all(b.played for b in bars)
+    assert [b.kind for b in bars] == [0, 1, 2] and all(b.is_played for b in bars)
     assert bars[0].end - bars[0].start == pytest.approx(2.0)  # one unit at 0.5 a second
     assert bars[1].end - bars[1].start == pytest.approx(2.0) and bars[1].start == bars[0].end
     assert 1.0 <= bars[2].end - bars[2].start <= 3.0

@@ -1,14 +1,15 @@
 """Package the Anno Toolbox as a Windows program (a folder with two exes) and as an installer with updates.
 
 PyInstaller in folder mode over the Toolbox's window and command line (``suite/toolbox.py``), then the installer's
-packer (``vpk``: ``Setup.exe``, the full and delta update packages) and, for the public edition, the small migration
-``.msi`` that WiX builds. Usage, requirements and the result: ``--help``, ``docs/installer.md`` and scripts/README.md.
+packer (``vpk``: ``Setup.exe``, the full and delta update packages). Usage, requirements and the result: ``--help``,
+``docs/installer.md`` and scripts/README.md.
 """
 
 from __future__ import annotations
 
 import argparse
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -18,7 +19,6 @@ from pathlib import Path
 
 import installer_bundle as bundle
 import installer_linux as linux
-import installer_wix as wix
 
 try:  # the public edition's rules need the full source's layers; an exported tree is the public edition already
     import installer_edition as rules
@@ -30,7 +30,6 @@ WINDOWS = sys.platform == "win32"  # the other system the program is built for i
 LINUX = sys.platform.startswith("linux")
 TOOLBOX_EXCLUDES = ("tkinter", "pytest", "IPython", "matplotlib")  # in the build's environment, never used
 VPK_VERSION = "1.2.161"  # the packer and the velopack wheel are pinned to the same version (docs/installer.md)
-MIGRATION_BELOW = (0, 3, 0)  # releases below this version carry the migration .msi (docs/installer.md)
 UPLOAD_LIST = "upload-list.txt"  # what a release carries, one name per line (the release workflow reads it)
 FEED_FILES = ("releases.win.json", "RELEASES", "assets.win.json")  # the update feed's index files
 EPILOG = """\
@@ -46,10 +45,11 @@ machine it runs on (suite.settings.detect).
 --source TREE builds from another tree: the exported public edition (src/annotoolbox) gives the public build, which is
 checked against the layers of the full source (installer_edition.py). --smoke starts every app once. --pack runs the
 installer's packer (vpk, tools/README.md) on the folder: Setup.exe, the full update package and, when an earlier
-release is in the output folder, the delta; for the public edition also the migration .msi (WiX, tools/wix); then
-SHA256SUMS beside them. --delta-from REPO_URL first downloads the earlier release's packages for the delta.
---sign 'COMMAND {file}' signs the program's files (vpk) and the migration .msi (off by default); --sign-file PATH signs
-any built file the same way. --icon and --notes pass an icon and a Markdown notes file to the packer.
+release is in the output folder, the delta; upload-list.txt names the files a release attaches (their checksums are
+written over every system's files: release_sums.py). --delta-from REPO_URL first downloads the earlier release's
+packages for the delta. --sign 'COMMAND {file}' signs the program's files through the packer (off by default);
+--sign-file PATH signs any built file the same way. --icon and --notes pass an icon and a Markdown notes file to the
+packer.
 """
 LAUNCHER = """import multiprocessing
 import sys
@@ -246,7 +246,7 @@ def pack_command(
     deltas against the earlier packages in ``out``, x64."""
     command = [
         vpk, "pack", "--packId", edition.pack_id, "--packVersion", bundle.semver(version), "--packDir", str(app),
-        "--mainExe", f"{bundle.PROGRAM}.exe", "--packTitle", edition.product, "--packAuthors", wix.MANUFACTURER,
+        "--mainExe", f"{bundle.PROGRAM}.exe", "--packTitle", edition.product, "--packAuthors", bundle.MANUFACTURER,
         "--outputDir", str(out), "--runtime", "win-x64", "--shortcuts", "None", "--noPortable", "--delta", "BestSpeed",
     ]  # fmt: skip
     if icon:
@@ -292,41 +292,17 @@ def pack(app: Path, tree: Path, edition: bundle.Edition, out: Path, arguments) -
     return release_files(out, edition, version)
 
 
-def carries_migration(edition: bundle.Edition, version: str) -> bool:
-    """Whether a release of ``version`` carries the migration .msi: the public edition's 0.2.x releases, for the old
-    updater that reads only the latest release. From ``MIGRATION_BELOW`` on it is skipped."""
-    return edition.key == "public" and tuple(map(int, bundle.msi_version(version).split("."))) < MIGRATION_BELOW
+def sign_commands(template: str, paths: list[str]) -> list[list[str]]:
+    """One argv per file from ``template`` (a command with ``{file}``); an error when the template has no place."""
+    if "{file}" not in template:
+        raise SystemExit("--sign needs a command with {file} in it, e.g. 'signtool sign /fd SHA256 /a {file}'")
+    parts = shlex.split(template, posix=False)  # split first: a path with a space stays one argument
+    return [[part.replace("{file}", path) for part in parts] for path in paths]
 
 
-def make_migration(tree: Path, edition: bundle.Edition, out: Path, setup: Path, sign_command: str | None) -> Path:
-    """The migration package of the public edition, with this release's ``Setup.exe`` inside."""
-    tool = wix.find_wix()
-    if tool is None:
-        raise SystemExit(f"WiX not found: dotnet tool install wix --version {wix.WIX_VERSION} --tool-path tools/wix")
-    version = bundle.msi_version(bundle.package_version(tree / "src" / edition.package))
-    msi = wix.build_migration(tool, edition, version, setup, out)
-    if sign_command:
-        wix.sign(sign_command, [str(msi)])
-    return msi
-
-
-def write_sums(out: Path, files: list[Path], edition: bundle.Edition, earlier: list[str] | None = None) -> Path:
-    """SHA256SUMS: the release's files and the program's own exes and libraries, read back and checked at once, then
-    the packages of the ``earlier`` releases' checksum files (a delta chain across releases; ``installer_bundle``)."""
-    app = out / bundle.PROGRAM
-    packed = [f"{bundle.PROGRAM}/{file_name}" for file_name in wix.signable(bundle.folder_files(app), edition.package)]
-    return bundle.write_sums_file(out, "SHA256SUMS", [*(path.name for path in files), *packed], earlier)
-
-
-def earlier_checksums(arguments, sums_name: str) -> list[str]:
-    """The earlier releases' checksum files of this system, when the build works from an earlier release at all
-    (``--delta-from``). A listing or download that fails stops the build: a release whose list lacks the packages of
-    an older install's delta chain would fail that install's update (docs/installer.md). The first release has none."""
-    if not arguments.delta_from:
-        return []
-    texts = bundle.earlier_sums(arguments.delta_from, sums_name, os.environ.get("GITHUB_TOKEN", ""))
-    print(f"earlier releases' {sums_name}: {len(texts)} read")
-    return texts
+def sign(template: str, paths: list[str]) -> None:
+    for argv in sign_commands(template, paths):
+        subprocess.run(argv, check=True)
 
 
 def build_toolbox(arguments) -> int:
@@ -365,28 +341,17 @@ def build_toolbox(arguments) -> int:
 
 
 def pack_release(app: Path, tree: Path, edition: bundle.Edition, out: Path, arguments) -> None:
-    """The packer, the files only this system's release carries, the checksums and the list of what a release attaches."""
+    """The packer, the files only this system's release carries and the list of what a release attaches."""
     started = time.time()
     files = pack(app, tree, edition, out, arguments)
-    version = bundle.package_version(tree / "src" / edition.package)
     if LINUX:
+        version = bundle.package_version(tree / "src" / edition.package)
         files = finish_linux(app, edition, out, version, arguments)
     for file_path in files:
         print(f"release file: {file_path.name} ({file_path.stat().st_size / 2**20:.1f} MB)")
     print(f"packed in {time.time() - started:.0f} s")
-    if LINUX:
-        sums = linux.write_sums(out, files, earlier_checksums(arguments, linux.SUMS))
-    else:
-        if carries_migration(edition, version):
-            setup = out / f"{edition.pack_id}-win-Setup.exe"
-            files.append(make_migration(tree, edition, out, setup, arguments.sign))
-            print(f"migration package: {files[-1]} ({files[-1].stat().st_size / 2**20:.0f} MB)")
-        else:
-            print(f"migration package: none for {edition.key} {version} (carried below {MIGRATION_BELOW})")
-        sums = write_sums(out, files, edition, earlier_checksums(arguments, "SHA256SUMS"))
-    names = [*(path.name for path in files), sums.name]
-    (out / UPLOAD_LIST).write_text("\n".join(names) + "\n", encoding="utf-8", newline="\n")
-    print(f"checksums: {sums} (verified); the files of the release are listed in {UPLOAD_LIST}")
+    (out / UPLOAD_LIST).write_text("".join(f"{path.name}\n" for path in files), encoding="utf-8", newline="\n")
+    print(f"the files of the release are listed in {UPLOAD_LIST}")
 
 
 def finish_linux(app: Path, edition: bundle.Edition, out: Path, version: str, arguments) -> list[Path]:
@@ -420,7 +385,7 @@ def main(argv=None) -> int:
     parser.add_argument(
         "--sign",
         metavar="COMMAND",
-        help="signing command with {file}; signs the program's files and the migration .msi",
+        help="signing command with {file}; signs the program's files",
     )
     parser.add_argument("--sign-file", metavar="PATH", action="append", help="sign this file with --sign and stop")
     parser.add_argument("--skip-bundle", action="store_true", help="reuse the program folder of the last build")
@@ -432,7 +397,7 @@ def main(argv=None) -> int:
     if arguments.sign_file:
         if not arguments.sign:
             raise SystemExit("--sign-file needs --sign COMMAND")
-        wix.sign(arguments.sign, arguments.sign_file)
+        sign(arguments.sign, arguments.sign_file)
         return 0
     return build_toolbox(arguments)
 

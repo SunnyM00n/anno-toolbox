@@ -104,7 +104,7 @@ def test_required_dependencies_are_reported_missing_and_the_mod_loads_anyway(tmp
     found, _ = mods.find_mods([tmp_path], 8)
     res = resolve_profile(found, mods.read_profile("needs\nthere\n# off\n"), ())
     assert "needs" in ids(res.order)
-    assert {(m.dep, m.installed) for m in res.missing} == {("gone", False), ("off", True)}
+    assert {(m.dep, m.is_installed) for m in res.missing} == {("gone", False), ("off", True)}
     assert any("needs: is missing a dependency gone" in p for p in res.problems)
 
 

@@ -91,14 +91,14 @@ def case_clashes(files: list) -> list[tuple[str, str]]:
     return [(seen[low], rel) for rel, _size in files if seen.setdefault(low := rel.lower(), rel) != rel]
 
 
-def case_clash_lines(clashes: list[tuple[str, str]], left_out: bool) -> list[str]:
+def case_clash_lines(clashes: list[tuple[str, str]], is_left_out: bool) -> list[str]:
     if not clashes:
         return []
     shown = "; ".join(f"{first} / {second}" for first, second in clashes[:SHOWN]) + (
         " ..." if len(clashes) > SHOWN else ""
     )
     count_text = number(len(clashes))
-    if left_out:
+    if is_left_out:
         return [tr("common.import_case_clash_left_out", n=count_text, list=shown)]
     return [tr("common.import_case_clash_kept", n=count_text, list=shown)]
 
@@ -179,7 +179,7 @@ def condition_lines(found: SConditions, mod, ctx: CImportContext) -> list[str]:
 
 
 def stamp_lines(mod, ctx: CImportContext) -> list[str]:
-    """The game build the mod says it was generated for (the converter's mods write the line), against the installed
+    """The game build the mod says it was generated for (its own stamp line), against the installed
     one: a warning when they differ, a note when the install is not known."""
     from ..modloader.mods import localized
 

@@ -101,7 +101,7 @@ agree. The effects are a sketch of where they sit and how big and bright they ar
   - Both are one record in the view (`render/particlefx`): a strip of ticks that repeats. Each particle is alive for a
     range of them, with its position, size, turn and colour per tick.
   - 117's file is the strip as stored.
-  - 2070's emitters are run through the simulation that bakes them into that strip (`models/particlebake`): born every
+  - 2070's emitters are run through the simulation that bakes them into that strip (`models/particles/particlebake2070`): born every
     PEP milliseconds, moving by the velocity curves, with colour and alpha over the age. This runs once per file in
     the background (about a tenth of a second each).
   - The view plays the strip from its clock and blends between ticks. A config's time scale slows it, and its colour
@@ -553,7 +553,7 @@ what is the game's and what stands in. It also says why 1404's and 1701's seas n
 The seam in the view (for the island view's other looks): `desktoprender.CRenderer._game_sea` asks each of the old
 games' seas whether it draws (`wanted`: the island's game, its install, Direct3D, the water layer).
 
-- `_targets(..., single=True)` makes the frame single-sampled for it.
+- `_targets(..., is_single=True)` makes the frame single-sampled for it.
 - Its `draw` runs after the opaque parts and the dots, before `_draw_sea`, setting `game_sea` (so the view's own sea
   and its sea bed are left out).
 - It reads the frame's colour and depth targets (`t["color"]`, `t["depth"]`) and restores the depth test after its

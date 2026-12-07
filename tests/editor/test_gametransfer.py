@@ -16,8 +16,8 @@ from annotoolbox.editor import gametransfer, groundedit, islandconvert, largerdo
 from annotoolbox.editor.formats.a7m import edit117 as a7m_edit117
 from annotoolbox.formats import filedb
 from annotoolbox.formats.filedb import SAttrib, STag
-from annotoolbox.islands import regions, regiontables
 from annotoolbox.islands.islandgrid import read_bits
+from annotoolbox.islands.ports import regions, regiontables
 
 
 def u32(n: int) -> bytes:
@@ -293,7 +293,9 @@ def test_installed_arctic_island_in_latium_has_latiums_ground_a_mesh_for_every_n
 
     src = islandconvert.CGameSide("anno1800", CGameFiles(INSTALLED_1800))
     dst = islandconvert.CGameSide("anno117", CFiles(INSTALLED_117))
-    done = islandconvert.convert(src, dst, islandconvert.SRequest("anno1800", ARCTIC, "anno117:roman"), colours=False)
+    done = islandconvert.convert(
+        src, dst, islandconvert.SRequest("anno1800", ARCTIC, "anno117:roman"), has_colors=False
+    )
     isl = a7m_edit117.CIslandFile(done.a7m, done.info)
     assert not np.frombuffer(
         isl.game_session_manager.path("TerrainManager/DisplacementHeightMap/HeightMap").data, "<i2"

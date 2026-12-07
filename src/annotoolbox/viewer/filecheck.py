@@ -12,7 +12,8 @@ from collections import Counter
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 
-from ..models import configtree, fileresolve
+from ..models import fileresolve
+from ..models.cfg import configtree
 from ..sources.overlay import normalize
 from . import modelscene
 
@@ -99,7 +100,7 @@ def check(tree, options: SCheckOptions | None = None, progress: Callable[[int, i
     """Look up every name the configs of ``tree`` (a ``sources.gametree.CGameTree``) write, as the viewer does."""
     options = options or SCheckOptions()
     report = CReport(tree.m_game)
-    resolve = fileresolve.CResolver(tree, tree.m_game, m_keep=False)
+    resolve = fileresolve.CResolver(tree, tree.m_game, m_should_keep=False)
     configs = _picked(model_configs(tree), options.sample)
     suffixes, listed = configtree.config_suffixes(tree.m_game), set(configs)
     placed = [
@@ -158,7 +159,7 @@ def effect_textures(data: bytes, path: str) -> list[str]:
             for texture in (particle_file.texture, *(material.movie_texture for material in particle_file.materials))
             if texture
         ]
-    from ..models.particles2070 import parse_efc
+    from ..models.particles.particles2070 import parse_efc
 
     return [effect.texture for effect in parse_efc(data.decode("utf-8", "replace")) if effect.texture]
 
@@ -179,14 +180,14 @@ def _check_effect(tree, path: str, report: CReport, resolve, options: SCheckOpti
 
 def check_textures(tree, paths: Iterable[str], report: CReport, keep: int = 4) -> None:
     """Every texture file found, checked for decoding (``fileresolve.check_decode``), failures by reason."""
-    from ..models.ddsdecode import CDdsFile, CUnsupportedDds
+    from ..models.textures.ddsdecode import CDdsFile, CUnsupportedDds
 
     for path in paths:
         data = tree.read(path)
         report.m_textures += 1
         try:
             dds_info = CDdsFile(data).m_info if data[:4] == b"DDS " else None
-            report.m_formats[(dds_info.format + (" sRGB" if dds_info.srgb else "") + (" cube" if dds_info.faces == 6 else ""))
+            report.m_formats[(dds_info.format + (" sRGB" if dds_info.is_srgb else "") + (" cube" if dds_info.faces == 6 else ""))
                            if dds_info else path.rsplit(".", 1)[-1]] += 1  # fmt: skip
         except CUnsupportedDds:
             pass

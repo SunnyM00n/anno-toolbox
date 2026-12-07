@@ -14,8 +14,8 @@ design, docs/ui-editor.md the user's guide. The parts, each one job:
 - ``effects``: widget effects and soft masks; ``fonts``: the game's fonts and the text layout; ``worldscene``: the 3D
   scene behind the preview, ``worldrender`` a model or an island drawn as it, ``worldfx`` the effects that read it, ``worldmenu`` its
   View menu
-- ``canvas``: the preview's drawing interface; ``pictures``: an image asset's picture; ``uidoc``: the open file, its
-  edits on the undo stack, its bytes; ``projectpart``: the project's share of a mod
+- ``canvas``: the drawing of a ``uicore`` frame; ``phoenixdraw``: what its backends ask of this engine
+- ``uidoc``: the open file, its edits on the undo stack, its bytes; ``projectpart``: the project's share of a mod
 - ``preview``, ``graphview``, ``panels``, ``timeline`` (the sequence editor), ``pickers``, ``uiwindow``: the window (Qt);
   a game's old interface is a page of it (``guiold``)
 """

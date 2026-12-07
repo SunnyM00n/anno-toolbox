@@ -32,7 +32,7 @@ FORMAT = 1
 # What a workspace from before projects uses (kept so its islands keep their numbers). The community registry gives
 # part of it to another modder: a new project chooses its range instead (``suite.guidranges``).
 DEFAULT_RANGE = (2_100_000_000, 2_100_999_999)
-GAMES = installs.keys(lambda g: g.mod_loader)  # the games whose mod loader takes one mod folder
+GAMES = installs.keys(lambda g: g.is_mod_loader)  # the games whose mod loader takes one mod folder
 # The games a project delivers an archive to (the suite's delivery table, ``editor.archivedelivery``).
 ARCHIVE_GAMES = ("anno2070", "anno1404", "anno2205", "anno1701")
 ALL_GAMES = (*GAMES, *ARCHIVE_GAMES)

@@ -9,7 +9,7 @@ import warnings
 
 from ..formats import filedb
 from .islandterrain import bilinear, replace_dds_pixels, set_bytes
-from .riverbed import lay_river_bed
+from .rivers.riverbed2070 import lay_river_bed
 
 BASE_TEXTURE = 0  # the 2070 ground texture every chunk lays under everything else at full alpha
 # (n_water, the sea floor): what the layers' paint curve leaves of a texel shows it, as in 2070 (island-build "The ground")
@@ -329,7 +329,7 @@ class CGroundMixin:
     def material_weights(self, texels_per_tile: int, material_of: dict[int, int]):
         """Visible weight per 117 material per texel (numpy array [materials, H, W]) from the 2070 texture layers
         (island-build "The ground"): the chunks composited over the sea floor as 2070 lays them,
-        blended, 2070's river bed under the rivers (``riverbed``) and the hand-painted strokes laid over."""
+        blended, 2070's river bed under the rivers (``riverbed2070``) and the hand-painted strokes laid over."""
 
         material_ids = sorted(set(material_of.values()))
         index = {material_id: slot for slot, material_id in enumerate(material_ids)}

@@ -122,8 +122,8 @@ Each copy is bound to its element (`DataMode` 4) and is its own item (`DataMode`
 - The picture effects of a blur (nine taps), a distance field (alpha as a distance: soft edge, inner colour, outer
   glow), a blink and a texture scroll follow the shader's formulas too.
 
-**The 3D scene behind the UI** (View > Show the 3D scene behind the UI; off by default, the choice is kept): a still of
-a 3D scene is laid behind the preview, and the effects that read the world draw from it.
+**The 3D scene behind the UI** (View > Scene behind the UI > Show the 3D scene; off by default, the choice is kept; the
+submenu holds the five commands below): a still of a 3D scene is laid behind the preview, and the effects that read the world draw from it.
 
 - A widget with the **background blur** shows the scene averaged over 5 x 5 pixels, opaque wherever its picture has
   alpha.
@@ -135,18 +135,18 @@ a 3D scene is laid behind the preview, and the effects that read the world draw 
 The scene is one of four things:
 
 - a made-up **stand-in** (sky, sea, an island with roofs);
-- **a picture you pick** (View > Pick a picture for the scene behind the UI: a game screenshot, the viewer's "Save the
+- **a picture you pick** (View > Scene behind the UI > Pick a picture for it: a game screenshot, the viewer's "Save the
   picture", the island editor's view);
-- **a model of the game the renderer draws** (View > Draw the scene behind the UI from a model of the game...).
+- **a model of the game the renderer draws** (View > Scene behind the UI > Draw it from a model of the game...).
   This is a building's or a ship's config, drawn offscreen by the game's own shaders as the viewer draws it, with no
   file in between.
   It needs a Direct3D or OpenGL device;
-- **an island of the game the island editor's renderer draws** (View > Draw the scene behind the UI from an island of
+- **an island of the game the island editor's renderer draws** (View > Scene behind the UI > Draw it from an island of
   the game...).
   The island file is opened read only as the island editor opens it, and drawn by its view in the game's look.
   The first picture of an island takes minutes.
 
-View > Use the stand-in scene goes back.
+View > Scene behind the UI > Use the stand-in scene goes back.
 Save the preview as a picture includes the scene.
 With the switch off, a widget with such an effect draws as its picture does.
 The data, the shader's rule and what differs from the game are in `ui/117/world-effects.md`.
@@ -162,6 +162,9 @@ A label with `Html` on is measured without its tags, and a key cap or a picture 
 size: a key cap is the widget file its tag names, placed by the preview.
 Its text expressions show a line of the game's texts where they name one, and a placeholder otherwise.
 A label wraps at its text plane's width (a word wider than the plane breaks inside the word).
+It breaks at blanks and at zero-width spaces (U+200B).
+The Chinese, Japanese and Korean texts mark the breaks between their words with these.
+A zero-width space draws nothing and takes no room, nor do the zero-width joiners and the soft hyphen.
 It cuts by character or with an ellipsis as its overflow modes say, and keeps the whole lines that fit vertically (with
 an ellipsis in that mode).
 Its first line is as high as the font, and every further line adds the style's leading times its size.
@@ -217,7 +220,8 @@ The 117 and 1800 pages say it in the Checks list, and the 2205 and old-interface
 117's text styles carry `Bold` and `Italic` flags.
 Of the 35 shipped styles, none is bold and two are italic.
 Both italic styles are on Lisboa Sans, which has no italic file.
-So the weights are Qt's: italic is slanted by Qt, and bold would be emboldened.
+So the weights are the preview's own: it widens the glyphs for bold and leans them for italic
+(`ui/117/layout.md`, "Rich text"), and where a text has no glyph data Qt does it.
 Heuristica and Kelvin ship bold and italic files that no text style names.
 The 2070 table's weights (500, 600, 700) are applied as Qt weights.
 The Texts app shows a text's source and target boxes in the game's font of the picked text style.
@@ -239,11 +243,13 @@ Note: the fonts were added on 2026-11-17.
   first category shows its building row.
 - A video is as large as its video asset's `Resolution` times its scale.
 - An enum loader places the children whose `EnumEntry` is its current value (and those with none).
+  Where no binding gives a value, it takes the `CurrentEnumValue` its placing stores, and the first entry only
+  where that stores none.
 - A game object loader places the child made for its object's data class where the game's data says the class (the
   options scene's page: `ui/117/game-data.md`, "Object loaders"), else its first.
 - A radial list or wheel puts its items on an arc.
 
-Note: the group background, info tip and first-entry rules were added on 2026-11-24, checked against the newest dump of
+Note: the group background, info tip and first-entry rules were added on 2026-11-24, checked against the game's own state in
 152 scenes (`ui/117/layout.md`, "Round 2").
 
 A layer the author hid in the editor (`IsHidden`) starts hidden unless a binding shows it.
@@ -253,6 +259,20 @@ A picture a binding gives a size is scaled to it with its pivot.
 
 **The design view** (on by default, States and events): elements an animation fades in (stored alpha below 0.01) are
 shown.
+That holds only where the file writes the element's alpha (a binding's target, or an animation track's end).
+An element stored at alpha 0 that nothing fades in is a helper the game never shows, and it stays hidden.
+The object menus' `ui_mask`, tinted magenta in the game's editor, is one; before 2026-12-03 it covered the menus.
+A negative `UVScale` mirrors a picture round its centre, a nine-slice one as a whole.
+What only a widget state's animation fades in stays hidden too (a button's maroon selected overlay).
+A state animation is one whose name holds the word `Disabled`, `Enabled`, `Locked`, `Press`, `Pressed`, `Selected` or
+`Deselected`, or is `Select` or `DeSelect` (the word list is inferred).
+`Enabled` counts although a widget at rest is enabled: it is the way back from `Disabled`.
+Without it the shipped disabled overlays (`Base_Disabled`, the grey button texts) would show; 34 alpha ends of 117's files hang on the word (read on 2026-12-05).
+A widget at rest is not in such a state, and the game's own state holds those elements at alpha 0.
+`Default` and `Unlocked` are the rest look, so what they fade in shows.
+A state the opening does start, by the game's data or a sample value (a locked button's `IfTrueAssign`), still
+writes its values.
+Checked against the game, 27 shown elements changed with this rule, and all 27 now agree with it (2026-12-05).
 A scale or size a binding sets to zero is left as stored.
 A wrap width below two font sizes (the game binds the real one at run time) does not wrap.
 Switch it off to see the file as it starts in the game.
@@ -288,12 +308,43 @@ Note: the icon folders were seen in the game on 2026-11-16.
 - Every lock icon showed, since a lock flag was made up as `true`.
   Now all are unlocked by default.
 
+**Sharpness and transparency.** A picture is decoded for the device pixels it covers: its widget's size, times the
+scales above it, times the zoom and the screen's pixel ratio.
+
+- A nine-slice picture is read for at least its asset's size, since its border keeps that size.
+- A name under `2kimages` takes the `4kimages` copy first; a small drawing size reads a small level of it.
+- The picture grids of the Preview settings decode for the screen's pixel ratio.
+- A mask's picture is sampled in floating point at each pixel, and its soft step runs from `AlphaThreshold -
+  AlphaGradient` to `AlphaThreshold + AlphaGradient` (`rendering/ui-117.md` section 3).
+- A mask without the soft-mask effect cuts by its picture where that is a shape (more than 5 % clear), else by its
+  rectangle [I].
+- A nine-slice's parts are drawn without smoothed edges, so no seam shows between them.
+
+**Deep zoom.** A picture of a whole frame is at most 4,096 pixels on its longer side [I].
+Past that, the GPU and reference backends draw only the part in view, with a quarter of the view round it, at the screen's own pixels.
+A part is at most 4,096 pixels on a side and 12 million pixels [I].
+It is made off the window's thread; the last picture of the whole frame, enlarged, shows round it until the part arrives.
+A short pan inside the margin keeps the part drawn.
+With a 3D scene behind the UI the whole frame is still drawn, because the scene's effects read places in it.
+Text at a deep zoom is computed from its glyph curves at the full size, a whole line also where part of it is outside the view: a part full of large text takes some seconds.
+
+A soft mask with a threshold of 1 passes only the fully opaque texels of its picture, so a stretched mask with a curved edge shows steps (the object menus' body mask); whether the game shows them is not checked.
+
+**Lists the game never filled** draw nothing, as the game showed them.
+The design view outlines such a list: the list file's rectangle dotted, and its item template at the first place dashed and named as not shown by the game.
+A click on the template selects the element of the open file that holds the list.
+Play mode, screenshots and the measures do not show it.
+
+Note: built on 2026-12-04, after a report of blurred pictures and light fringes; the deep zoom and the outlines the same day.
+
 The fhd and 4k names resolve as the game's.
 117 ships one picture set (`data/ui/4k/`, `data/ui/2kimages/`, `data/ui/4kimages/`; no `data/ui/fhd/` file), and every
 `fhd` name is found under `4k`.
 Atlas entries were not checked.
 
-What differs from the game (open, `tool-suite.md` section 20):
+What differs from the game (open, `tool-suite.md` section 20).
+Every property, component, widget type and operator the game's files use, with its status in the engine and the
+ranked fixes, is in `ui/117/coverage.md` (audit of 2026-12-05):
 
 - **Text**: a label's box and its text's place in the plane follow the game's own behaviour (sizing 0 the plane, 1 the
   shown text, 2 the larger, 3 the smaller; `AlignmentY` top, centre, baseline, bottom).
@@ -303,15 +354,21 @@ What differs from the game (open, `tool-suite.md` section 20):
   The GPU and the reference draw a 117 text from its glyph curves, with the glyphs, kerning and ligatures it was
   measured with; Qt's painter draws it with the font file's outlines and advances, so a line may stand up to a pixel
   off its measured width there.
-  Bold and italic are drawn upright and regular from the glyph data.
-  Markup is drawn in the label's one look (no bold run, no colour), and a picture inside a text shows as the font's empty box.
-- **Drawing**: a picture whose `UVScale` reaches past its edge repeats, and a scale of 0 draws one row or column of
-  texels across the box.
-  I chose this; the game's address mode was not read.
+  Bold and italic, a style's or a markup run's, are the same glyphs widened or leaned, by amounts of our own
+  (`ui/117/layout.md`, "Rich text").
+  A `<font color>` run has its colour, and a picture inside a text is drawn as the widget its tag places.
+  An `img` tag is not drawn.
+- **Drawing**: a picture's part follows `UVScale`, `UVOffset`, `UVRotation` and `TextureAddressingMode`
+  (`ui/117/clipping-and-masks.md`, "A picture's part"), and a scale of 0 draws one row
+  or column of texels across the box.
+  The painter draws a turned part, or a clamped or clear one past the edge, from pixels read one by one.
+  A `UVScale` that a file copies from the picture's own `Scale` takes the scale the layout gave it, so a stretched
+  pattern repeats.
+  `DynamicImageSizing` is not applied: a picture set at run time fills the designed box.
   The multiply blend over nothing shows nothing, by the shader's rule.
-  A picture far smaller on screen than its texture is sampled without mip levels.
+  A picture is read at the stored level its size on screen asks for (below, "Sharpness").
 - **Effects**: the screen offset is not drawn.
-  The background blur, world darken and island shading are drawn when View > Show the 3D scene behind the UI is on,
+  The background blur, world darken and island shading are drawn when View > Scene behind the UI > Show the 3D scene is on,
   over a stand-in scene or a picture (below; the rule and what differs: `ui/117/world-effects.md`).
   A texture scroll and a blink run over time (View > Play the effects over time, on by default; off freezes them at
   time zero; the clock runs only while the open file has such an effect).
@@ -324,7 +381,47 @@ What differs from the game (open, `tool-suite.md` section 20):
   A mask that comes after the widgets it should cut covers nothing.
 - **Animations**: the numbering of a key's interpolator is inferred (0 holds, 1 linear, then the Widget Library's ease
   types from `Sine_In` on).
-  Events on a track are not fired.
+  An event track key that calls a tween component's action only writes the value.
+
+### Animations, their events and Timers
+
+An animation's actions and events work as in the game:
+
+- `Start` plays from 0, also while the animation plays, applies its first keys at once and fires `Started`.
+- `Stop` holds the values the widgets had and fires `Stopped`.
+  It does not fire `Completed`.
+- `Pause` keeps the time and `Resume` plays on, each with its event (`Paused`, `Resumed`).
+- A natural end fires `Stopped` and then `Completed`.
+- A binding that reads an event runs when the event happens, so chains run in time order: a fade out, then a hide;
+  one animation after another.
+- A key of an event or action track fires its event or action at its time.
+- A `Timer` component copies `TimeInterval` and `ExecutionCount` at its `Start`.
+  A count of 0 never starts, a count below 0 never ends and an interval of 0 never elapses.
+  Each interval fires `OnFire`; the last one then fires `Stopped` and `Completed`.
+
+A chain that feeds itself (a 0 s animation its own `Completed` starts again) is cut off after 400 events [I].
+The clock then stays at the last event played, and the Checks list notes the cut-off.
+Where a `PositionConverter`'s output still moved in the last placing allowed, the list notes that the placing did not settle.
+
+The code is `uiengine/animationclock.py` (the time) and `uiengine/animationrun.py` (the bindings).
+
+**In the design view** the file stands as once open.
+The preview runs what the opening starts: `AddedToScene`, a flag it starts from through `Assign`, `IfTrueAssign` or
+`IfFalseAssign`, and the scene's show event.
+It plays at most 10 s [I], so a Timer of that length has fired.
+These rules are ours [I]:
+
+- A change from false to true of a flag the preview made up starts nothing.
+- A value that hides (an alpha of 0, `Visible` off) is left out where an animation that did not run shows the same
+  property again: a game event is still to come.
+- An animation or Timer that has run through once does not start again, and an endless Timer fires once.
+
+Checked against the game on 2026-12-05, 11,039 elements of 2,081 files: 370 shown alphas differed
+before and 359 after, and 679 own visibilities before and 680 after.
+The one new difference is a preload picture that a 1 s Timer hides in the preview and the game shows.
+
+**In Play mode** what the input starts plays from the change, events and Timers included.
+The clock runs up to 30 s after a change [I].
 
 ## Layout checks
 
@@ -396,10 +493,8 @@ The kinds are:
 
 - a text whose length suits the target (a header short, a description long);
 - a plausible number (a percentage 75, a count 12, money 1500);
-- `true` for whatever decides a visibility or feeds a logical operator;
 - a real icon of the game for a picture named at run time (a light tile named after its slot where the game has no icon
-  files);
-- three elements for a list.
+  files).
 
 Each binding gets the placeholder of the kind it needs, also when another binding reads the same game value as another
 kind.
@@ -414,11 +509,22 @@ never by the widgets' names.
 A flag takes the state its name says (`state_for`).
 A lock is off (unless the preview's settings lock it), and an error, a warning, an invalid or empty value and an edit
 mode are off.
+A designer's test switch is off too (a whole word `Test`, `Debug` or `Dummy` in its name: `ActivateTest`).
+The game never turns one on, and its magenta "Holder" stand-ins stay hidden.
 Their opposites are on.
 Where the flag's own name says nothing, the name of what it feeds says it, through the operator (a flag inverted into
 `IsUnlocked` is false).
 After that come the other bindings of the file that read the same game value (one value, one state).
 Last comes the flag the target stores (a layer the file keeps hidden, such as a drag hint, stays hidden).
+A flag none of these says is not made up: nothing is written, and what it feeds keeps its stored or declared default.
+
+**How long a list is.** The first of these that says something counts:
+
+1. elements named by a value set by hand;
+2. the game's data, where it holds the list;
+3. the count the baseline recorded for the list (also in Play mode);
+4. the rows the files store (preview values);
+5. one element, the item the list's file stores.
 
 The same coherent state follows these rules:
 
@@ -427,6 +533,9 @@ The same coherent state follows these rules:
   It shows the first entry only while the value is unknown.
 - A component's property that the widget does not store reads the default its component file declares (a UI scale of 1,
   no gamepad).
+- A computed component gives what the game works out from its inputs: `Math`, `NumberToString`, `ImageSizeInfo`,
+  `IconTypeInfo`, the list index exposer and the selection pair
+  (UI reference, its components page, "Computed components").
 - What a placing file writes into a field of a placed file's object (a text file's text plane, alignment and sizing)
   reaches that file.
 - A label's alignment, sizing and overflow follow what its bindings write.
@@ -442,13 +551,64 @@ The same coherent state follows these rules:
 - An enum the game fills reads its first entry (a popup closed).
 - An intro animation has run.
   A panel that slides in stands at its end, and an animation the scene's show event or opening starts is run where it
-  fires.
+  fires, with what its events then start ("Animations, their events and Timers").
 - A page an animation fades in counts as shown (`ui/117/layout.md` "Values the game gives at run
   time").
+- A hover overlay stays hidden: the pointer starts its animation, and whatever else starts it waits for a game value
+  to change (the online status bubble).
 
 Values held from a running game win over all of it.
 
 Note: the typical state and its rules were added on 2026-11-17.
+List lengths by evidence (before: three), no made-up flags (before: `true`) and the pointer's own events in the hover
+rule were added on 2026-12-04.
+
+## Numbers and variables in the preview
+
+**Variables of a game text.** A line of the game's texts may hold variables. The forms in 117's texts are:
+
+- `{expression}`, a value the game computes (`{AssetData(...).Text}`);
+- `{expression ~Format}`, a number with one of the game's number formats;
+- `{}` and `{0}`, holes the game's code fills;
+- `{:.0f}`, a hole with its own number format (one line: "Saved {:.0f} minutes ago");
+- `[...]`, an older form.
+
+No line uses `%d`. The preview shows a variable as the text writes it, in the scene's language: "Vor {:.0f} Minuten
+gespeichert". Another line named by `{Text:GetText(id)}` is read in.
+
+**View > Sample values for variables** (off by default, kept with the editor's settings) fills a variable whose kind the
+text itself states: a number format, or `{:.0f}`. The words, their order and their spacing stay the language's. Every
+other variable stays as written. The layout checks keep stand-ins of their own.
+
+**Fields typed as numbers.** A text that would get a filler, for a field the game's data classes declare `integer` or
+`number`, shows a sample number instead, with the switch on or off. It stays a placeholder, and the baseline may
+replace it. Any other field keeps its filler.
+
+The sample digits are fixed: `123,456`, `1,234.5`, `45%`, `12:34:56`. Each convention comes from:
+
+| Convention | Source |
+|---|---|
+| Thousands separator | the language's texts: the mark most of their grouped numbers use |
+| Percent sign and the blank before it | the line `-6914956557277510909` |
+| Duration units and their blank | the lines `-6905965016664578727` (minutes) and `-6917256706937648016` (seconds); two units, as the `Duration` format of `UIConfigTextStyles` (22483) is described |
+| Clock | `HH:MM:SS`, as the `Time` format is described |
+| Digit limits and signs | the format's name, as `UIConfigTextStyles` defines it |
+| Decimal mark | no text shows it: the mark the grouping leaves free, else a point for English and the Asian languages and a comma for the others [I] |
+| The blank between two duration units | ours [I] |
+
+**Numbers the baseline recorded.** A plain number the recordings hold for a label is never shown. The preview keeps its
+shape: as many digits and decimals (up to six), its signs and marks (`/`, `:`, `%`), written as the language writes
+them. `+40 %` shows as `+12 %`, `1.416` as `1.234`. It is a typed placeholder. A recorded text, picture or flag is
+shown as before. Over the 195 scenes, 18 widgets in 10 scenes take such a sample.
+
+`TimeStamp`, `RomanNumeral`, `Speed`, `Multiply100` and `RoundedEstimation` stay as written: their results are not
+known.
+
+Measured over the 195 scenes: no drawn label holds a variable in the design view. Three fields get a typed number, all
+`integer`, and one of them is drawn (the Hall of Fame's fame). Nearly every other filler stands for a field declared
+`string`, which says nothing about numbers.
+
+Note: built on 2026-12-04; the recorded numbers' shapes the same day (before, the recorded value was shown).
 
 ## What the preview assumes about the player
 
@@ -495,7 +655,7 @@ How a value reaches the preview:
 | Region | Latium | the campaign's start province [I] |
 | Season and weather | the game's default | [I] |
 | Island | a large one of the player's | [I] |
-| Object of an object menu | Patrician Residence (3145), Jeweller (3192) | [I] |
+| Object of an object menu | the residence menu: Patrician Residence (3145); the production menu: Jeweller (3192); every other menu: the first object of its kind in the install | [I]; the kinds: `ui/117/game-data.md`, "Object menus" |
 | Money and goods | 250,000 and 500 of each good | [I] |
 
 **The store** (`previewdefaults.CStore`, one per open game, `window.preview_store`): nothing of a user's save is needed
@@ -511,7 +671,7 @@ Only what differs from the campaign is kept.
   `placeholders.is_locked(ctx, key)` is the lock rule.
 - **Write**: `Store.set(name, value, play=False)` with a field of `Defaults` (`input`, `region`, `progression`,
   `locked`, `tiers`, `characters`, `player_name` ...) or `options.<name>`.
-  `play=True` marks a choice made inside a scene, which `reset(played=True)` undoes.
+  `is_play_mode=True` marks a choice made inside a scene, which `reset(is_played=True)` undoes.
   `reset(name)` puts one value back, and `reset()` puts all of them back.
 - **Change signal**: every change calls `Store.listeners` with the new `Defaults`.
   The window's listener gives them to the preview, drops the placeholders made under the old ones and lays the preview
@@ -538,16 +698,18 @@ run time, the preview takes it from the installed game instead of a placeholder.
 - The options scene shows one tab per options page and the entries of the open page.
 - The construction menu shows the region's categories: infrastructure first (the crane), then one per tier with its
   residents' portrait and tier number, each with its buildings.
-- The residence menu and the production menu show the name, icon and category of the residence or production building
-  the Preview settings name.
-  The other object menus name no object in the game's data, so they keep placeholders rather than another building's
-  name.
+- Every object menu (`om...scene`) shows the name, icon, category and fields of the object the Preview settings chose
+  for its kind ("Object menus" tab).
+  The kind is the game's own: the selection type of the objects that open the menu.
 
 A list shows as many entries as the data holds, up to what the list shows.
 
 - **Which value wins**: live values and recordings, then a value set by hand (or the file's own preview data), then
   the game's data, then the baseline of the values the game showed (below, where the preview would otherwise make a
   value up), then a placeholder.
+  A list is the exception: the rows a list file holds for the editor give way to the game's list, and only a row set
+  by hand keeps the file's own list.
+  The baseline gives no text to a label a tooltip's data fills (above).
 - **Where a value came from**: Properties lists, on top, what the selected element is given by the open file's
   bindings and where each value came from.
   The sources are live from the game, recorded, the game's data (the asset and its field), a sample value or a
@@ -595,11 +757,12 @@ It names the build, the dates and the counts.
 | Field | Value | Kept when its share of the recordings is at least |
 |---|---|---|
 | `t` | a label's text as the id of its line (the line is read in the language of the preview) | 50 % [I] |
-| `n` | a text that is no line and has no letter (`0 %`, `12/20`), and "" for a label the game left empty | 80 % [I] |
+| `n` | a text that is no line and has no letter (`0 %`, `12/20`; the preview shows its shape only, "Numbers and variables in the preview"), and "" for a label the game left empty | 80 % [I] |
 | `r` | a label that showed a campaign character's name: the character's role and place in it (the cast of the Preview settings gives the name) | 50 % [I] |
 | `i` | an image's `DynamicImageId`: a game path, or "" (the game showed none) | 50 % [I] |
 | `p` | an image that showed a character's portrait or logo: role, place, which (the Preview settings give the picture) | 50 % [I] |
 | `v` | whether the widget is visible | 60 % [I] |
+| `c` | how many items a placed list or grid held: its most frequent count while it held any, 0 where it never did | none |
 
 Left out on purpose:
 
@@ -610,8 +773,8 @@ Left out on purpose:
 
 A widget's own property values are not kept: the label or image inside the placed file holds the value the placing file
 hands it.
-The counts of the shipped file are 1,949 widget files, 11,173 widgets with 15,294 values, and 623 context entries.
-The values are 9,652 visibilities, 5,180 pictures, 297 texts, 151 plain texts and 14 characters.
+The counts of the shipped file are 1,949 widget files, 11,175 widgets with 15,552 values, and 663 context entries.
+The values are 9,652 visibilities, 5,180 pictures, 297 texts, 258 item counts, 151 plain texts and 14 characters.
 
 **How the preview uses it.**
 The order of sources is:
@@ -623,7 +786,7 @@ The order of sources is:
 5. the game's data;
 6. a placeholder.
 
-The baseline is used in three ways:
+The baseline is used in four ways:
 
 - A label's text that would be a filler, or none, shows the baseline's: the line of its id in the preview's language, or
   the plain text.
@@ -631,6 +794,9 @@ The baseline is used in three ways:
 - An image that would draw a stand-in for a picture the game names at run time shows the baseline's picture, or none
   where the game showed none.
 - A visibility a binding computed from a made-up flag is the baseline's.
+- A list or grid has as many items as the game held (`c`). A list the game never filled shows none, so a scene that is
+  nothing but such a list draws nothing (the on-screen bubble, banner and multi-screen area scenes). Set an element's
+  value by hand, or switch the typical values off, to see its item.
 
 A value the game's data or a binding really gave is not replaced.
 The game's data and the baseline agree where both exist, and the game's data is exact for the open scene.
@@ -692,9 +858,14 @@ The fewer texts drawn are labels the game showed empty or hidden in nearly every
 nine filler labels).
 Two scenes show no picture at all now: the two gamepad prompts, which the game hides on a mouse.
 The **stored texts** went up because a label the game showed is now visible.
-Not built: the baseline for 1800 (its dumps do not exist).
-Also not built: numbers and flags beyond visibility.
+Not built: the check against the game for 1800 (no reference of its state exists).
+Also not built: flags beyond visibility.
 What a count or a flag is in a typical state is `placeholders`' and the Preview settings'.
+
+**Measured on 2026-12-04**, over the 195 scenes in English, with list lengths by evidence, no made-up flags and the
+hover rule, against the state before them: placeholders 15,134 to 12,282, filler texts 917 to 710, stand-in pictures
+666 to 651, draw items 34,168 to 30,487. The object menus' headers sit on their bodies, without the loose entry bars
+three made-up buffs and footer entries drew.
 
 ## What the preview fills, and what stays a sample
 
@@ -767,10 +938,37 @@ Every one is a value the game has only while running, or one the files do not ma
   A count, a progress, a timer or a selection is a typical value by its name (see above).
   Only a recording or the Preview settings give the real one.
 - *An object menu's object.*
-  A scene of an object menu (`om...scene`) shows its object's name, icon and texts only for a residence and a
-  production building (the Preview settings).
-  No asset says which building a menu scene belongs to, because the menu is chosen in the game's own logic.
-  So the other menus keep fillers.
+  Since 2026-12-03 every object menu (`om...scene`) shows its object's name, icon and texts: the object the Preview
+  settings chose for the menu's kind.
+  The kind is the game's own table of selection types (`ui/117/game-data.md`, "Object menus").
+  Until then only the residence and the production menu did, so the counts above still hold fillers for the other 23.
+  Since 2026-12-04 only the object's own fields take its name, icon or GUID: the header's headline and icon, the unit's
+  overview icon, a generic or defensive menu's icon and the header's info corner.
+  Its buttons, tabs, goods and popups keep their own texts, and a widget file's own property is not the object.
+  The sub-headline is the category the asset names, and empty where it names none.
+  The footer's upkeep and a production's inputs, output and by-products are the asset's lists (`FactoryBase`,
+  `Maintenance`); a list the asset leaves empty is empty, not three made-up rows.
+- *Options entries, the explainer popup, the pause menu, the construction menu's pins.*
+  Since 2026-12-04 an options entry takes its class from its `Element/Template` and shows its label's text, the info
+  panel shows the first entry's headline, description and picture, the explainer popup is its first asset (topic,
+  pictures, texts, the speaker's portrait), the pause menu's list is the ten buttons the install names (the stored rows
+  of the list file give way to the game's list) and the construction menu has its three pin groups and its ornament
+  category.
+- *Portraits.*
+  A portrait picture takes a character where the path of its field names says whose it is: the emperor's, the other
+  participant's of the diplomacy scene or the player's.
+  A building's, a trader's or a war side's portrait stays a stand-in.
+- *Typical states added on 2026-12-04.*
+  An info corner popup stands closed (`IsVisible` off, `Data.InfotipGUID` 0).
+  A tooltip's text is not given the one text the game showed in many sessions, because it changes with every hover.
+  A blur strip's colour (a designer's green) is not drawn where the scene behind is off: the game never draws it.
+- *Measured on 2026-12-04 over the 195 scenes* (English, campaign Preview settings, against the state of the same
+  morning): placeholders 14,511 to 15,607 and values from the game 10,555 to 9,586.
+  The object menus alone: 4,649 to 5,118 placeholders and 4,844 to 3,624 values from the game.
+  The drop is the point: 1,345 values were the object's name, icon or description where the game shows something else.
+  Another cause is that the construction menu now holds its pins and ornaments (141 more values, 582 more
+  placeholders: each button has its flags).
+  After the changes the frames hold 859 filler texts and 683 stand-in pictures.
 
 Open (not built): a plan for the scenes whose lists are assets (the goods, the research nodes, the shop's packages).
 Also open: 1800's field table.
@@ -825,7 +1023,7 @@ What stays a placeholder, and why:
   The preview's list does not select an item yet, which is the layout's part.
 - *The HUD bars' attribute rows*: their files read paths that start at the file, not at the scene's data object, so no
   plan reaches them.
-- *The other object menus' objects*: no asset says which building a menu shows.
+- *The other object menus' objects*: built since (above, "An object menu's object").
 
 The measuring driver was scratch code and is not kept.
 
@@ -862,7 +1060,8 @@ In Play mode the preview behaves as the game would, and nothing selects, moves o
   button's `OnMouseEnter`).
   **Pressing** adds the press, and **releasing** over it adds the release.
   What the scene's bindings start with them shows: a hover animation plays over time from the moment of the change (in
-  the nested files too), a flag, a toggle.
+  the nested files too), a flag, a toggle, and what the animations' events and Timers then start ("Animations, their
+  events and Timers").
 - **A click** does one of these:
   - selects a tab (its bar's `SelectedTabID`; the pages bound to it switch);
   - flips a checkbox;
@@ -871,18 +1070,21 @@ In Play mode the preview behaves as the game would, and nothing selects, moves o
   - opens a combo box (its list shows under it, its entries from the game's data where the resolver has them; a click
     on one picks it and closes the list);
   - picks a radial wheel's segment.
-- A **drag** moves a slider in its steps, a scroll bar's handle (the list bound to its `ScrollInfo` scrolls with it) and
-  a draggable button (within its range; `DragStarted` while dragging, `DragStopped` at the end).
-- The **wheel** scrolls a list (a grid by a row).
+- A **drag** moves a slider in its steps, a scroll bar's handle (the list bound to its `ScrollInfo` scrolls with it, or
+  the content of the scroll panel the bar belongs to) and a draggable button (within its range; `DragStarted` while
+  dragging, `DragStopped` at the end).
+- The **wheel** scrolls a list (a grid by a row) and a scroll panel's content, no further than it overflows its mask
+  (`ui/117/clipping-and-masks.md`, "Scroll areas").
   Ctrl+wheel still zooms, and the middle button or Alt still pans.
-- **Resting** on a widget with an info tip shows the tip's text: its text line, or the name and description of the asset
-  it is about from the game's data.
+- **Pointing** at a widget with an info tip shows the tip at once (the game has no rest time), as the game's definition
+  builds it, placed as its alignment says ("Info tips and sounds in Play mode"); an enabled `Blocker` in front hides it.
 - **A button that opens another screen**: where its release goes into a field named `Open<Name>`, the scene
   `<name>scene` opens in the editor (still in Play mode).
   Otherwise the status bar names the field the click fires, or says that the screen it opens is not a scene file.
 - **The scene's start**: the open file's animation that its `AddedToScene` event starts plays once and holds its end.
 - **The keyboard**: Tab and Shift+Tab move the focus over the widgets that take a press (outlined in green), in drawing
   order.
+  (The 2070 page's Tab key walks by the game's own rule instead, per parent by `TABINDEX` then `ZORDER`.)
   The arrow keys move it to the neighbour the widget names (`NeighborUp` and the others), else to the nearest widget
   that way, as a gamepad does.
   Enter or Space presses.
@@ -893,11 +1095,79 @@ In Play mode the preview behaves as the game would, and nothing selects, moves o
   the pad's D-pad.
   A scene whose `FocusNavigationConfig` switches the D-pad off then ignores them, as the game does.
   The editor reads no gamepad itself.
+- **The interaction components** (2026-12-06; the code is `uiengine/components/interactions.py` and one module per
+  component, the rules inferred from the component names unless the coverage page says otherwise, "[I]" there):
+  - A widget's **`HitArea`** shapes where the pointer reaches it (rectangle, rounded rectangle, ellipse, none).
+  - A press outside a popup with an **`AutoClose`** gives it its `Close` event while the press lasts, unless it lands on
+    or inside the popup or a widget with an **`AutoCloseException`** for the popup's `ID`.
+  - A press on a widget with an enabled **`Drag`** that has a type is a drag (`IsCurrentlyDragged`) until the release; each
+    **`DropZone`** whose `AllowedDragType` is the drag's `DragType` is valid and the first valid one under the pointer
+    the current one; a release over it fires `DropSuccessful`.
+    A press that never moved is still a click; the ghost is not drawn.
+  - A popup's **`FocusRestore`** saves the focus that entered it or left it, and `RestoreFocus` gives it back
+    (`RestoreOuterFocus` while the focus is inside, `RestoreInnerFocus` while it is outside).
+  - The wheel over a **`Zoom`** map steps its target (`ScaleTarget`) by `MouseWheelZoomStep` within its limits and
+    `CycleZoomSteps` goes to the next step (both inferred); `Scale` then glides to the target by 2 a second (from the
+    game's code) on the Play clock, `Position` keeping the point under the pointer all the way, and a notch during a
+    glide counts from the target.
+  - The pointer over a widget with a **`MouseHandlerPosition`** gives `RelativeMousePosition` its place in the widget as
+    a fraction of its box (within 0..1; at rest the declared value); `IsLeftMouseDown` and `IsRightMouseDown` are on
+    while that button is held after a press on the widget, which gets it as the topmost widget with a mouse handler [I].
+    A `Generate` of a **`RandomValueGenerator`** draws `RandomValue` between its bounds from a seeded generator of
+    the preview's own (the game's is seeded from the clock) and the status bar says so.
+  - **`RequestScrolling`** of a **`ScrollRequest`** scrolls the nearest panel to the widget's place in the content; a
+    **`ScrollGroup`** marks the content a panel scrolls.
+  - **`ListAnimation`** and **`SpriteAnimation`** run on a 100 ms clock from their start events (a sprite animation
+    with `AutoStart` from the start of Play mode).
+    An item's list animation fires `CountdownFinished` after its delay (and `LastElementFinished` for the last item);
+    the file's bindings start the item's animations.
+    A sprite animation stands at its first sprite and then shows the sprites on its picture (`UVScale`, `UVOffset`),
+    keeping `CurrentSprite` and `Completed`; the Design view keeps the stored cut.
+  - **`OpenURL`** of a **`Hyperlink`** does nothing in the game, so the status bar names the address and nothing opens.
+    A right press on a widget with an enabled **`ContextMenuMarker`** turns its `ShowsContextmenu` on (the file's
+    bindings draw the menu), and the next left press turns it off.
+  - Pointing at a widget with a **`WidgetMarker`** shows the object it names, as a stand-in for the world object's tip.
+  - In pad mode (the D-pad switch) a **`GamepadCursor`** takes the state of the widget with a mouse handler under it,
+    the focus that takes a **`GamepadButtonPrompt`** shows the text of the first prompt that is set, from that widget
+    outwards, in the status bar, and a focused widget with **`InputGamepad`** that consumes the pad's events keeps the
+    D-pad from moving the focus on.
+    The prompt widget fires its `Trigger` when it is released.
+  - A **`DynamicWidgetRemoval`** on a list item that a binding waits on (`StartRemovingFromWidget` is read) starts its
+    removal with the Delete key (the item with the focus, else under the pointer): the event fires, the file's animation
+    runs, and the item leaves its list once the animation has set `RemovingCompleted`; the items after it move up
+    (in the game the list removes the slot when its item array shrinks, which the preview's lists cannot do; the
+    event `RemovingCompleted` finishes it).
+  - A **`GamepadButtonPrompt`**'s `ButtonFeedback` is the key of its entry in the pad's hint strip (which button or
+    action it shows; no rumble): the status line adds it as a hex id, the strip is not drawn.
+- **Text entry** (2026-12-06; `uiengine/textentry.py`): a press on a **`TextField`** or **`SearchInput`**, or Tab onto
+  it, gives it the focus and a caret at the end of its text; a press elsewhere takes the focus away.
+  Typing writes the text live per key into `Text` and `DisplayedText` (stars with `PasswordMode`), a search box into
+  `SearchText` (its `DeleteButtonVisible` on while there is a text, `TextInputFocused` while it has the focus, and its
+  `DeleteButtonReleased` empties it); a two-way binding passes it on as a Preview setting like any control.
+  The keys follow the game [E]: Left and Right, Home and End (the line's ends; with Ctrl the whole text)
+  move the caret (Shift grows a selection), Up and Down a line in a `Multiline` field, Right at the end of a text
+  field runs Enter's accept step [I], Ctrl+Left and Ctrl+Right jump over the letters and digits next to the caret (a
+  blank is not skipped), Delete and Backspace erase (Ctrl+Backspace cuts the word), Insert
+  switches to overwriting, Ctrl+A selects all, Ctrl+C, X and V use the field's own clipboard, Ctrl+Shift+C and V the
+  system clipboard where `AllowSystemClipboard` is on, and a typed character stops at `MaximumCharacterCount`.
+  Inferred, since the game's rule is not known [I]: Enter fires `AcceptTextInput` and lets go of the focus (`KeepFocusOnEnterKey`
+  keeps it; with `Multiline` it is a new line), losing the focus accepts too (`AcceptTextOnLostFocus`),
+  `NumericInputOnly` with `AllowNegativeNumbers`, `TimeOnly`, `SkipInvalidFilenameCharacters` and `AllowSquareBrackets`
+  (off by default) filter the keys, and `InvalidInput` is on while the last key was refused.
+  The text with the caret (`|`) and the selection (`[ ]`) shows in a line under the field, not in the field; a click
+  puts the caret at the end (the mouse does not place it or select) and the caret does not blink.
+  A search box takes Up, Down and Enter while it has the keyboard: Up picks the last entry (none picked) or the previous
+  one, Down the first (none picked) or **also the previous one** (a quirk of the game, [E]),
+  both wrapping, among the entries of `SearchEntriesVisual` [I: which list]; the picked entry's number shows in the line
+  under the field and Enter's event for it is not fired (what the game does there is not known [I]).
+- **Scroll panels** give the bindings that read their `ScrollInfo` real values: `Position`, `ContentSize` (the content's
+  placed extent plus `Margin`) and `VisibleSize` (the viewport), each a vec2 [I for the unit], see
+  `ui/117/clipping-and-masks.md`, "Scroll areas".
 
 **Choices the game keeps.**
 Some controls write their value back into the game's data through a two-way binding.
 These are an option, a difficulty, the profile's customization, a key binding and a tab the game remembers.
-Play mode writes such a value into the Preview settings (`Store.set(..., play=True)`).
+Play mode writes such a value into the Preview settings (`Store.set(..., is_play_mode=True)`).
 It is named by the field's path of names (`play.optionsscene.GameContext ...`), never by the widget.
 Every open preview and the Preview settings then show the new value, as the game would after the change.
 The Preview settings list them under the tabs.
@@ -937,10 +1207,78 @@ run time"; the Design layout's times are there under "Open").
 The rest of a hover is the bindings of the files on the way, evaluated with the new values.
 These are a tab's file and its button's, each run again for every step of its size bindings.
 A click on an options tab widens the tab bar, so the bar's file is placed again too.
-A tab's selected look in the options scene is in game-data.md, "Checked against the game's dumps".
+A tab's selected look in the options scene is checked against the game.
 The design of each rule, and what is not built, is in `ui/117/game-data.md`, "Play mode".
 The code is `uiedit/playmode.py` (the switch and the window's side), `playinput.py` (what each input does) and
 `playstate.py` (the values in the layout, the placing again).
+
+### Info tips and sounds in Play mode
+
+Added on 2026-12-06; nothing here was seen in the game.
+A rule of our own is marked [I] with its reason.
+
+- **The tip.**
+  The widgets under the pointer are taken front to back (read from the game, 2026-12-06): the first with an enabled
+  `InfoTip` that names a tip shows the definition `InfoTipGUID` names in the game's `data/infotips/export.bin`, alone;
+  an enabled `Blocker` on a widget with none hides the tip.
+  An `InfoTipArea` is no source: it is where a tip whose `InfoTipID` is one of the area's `ID_1` to `ID_10` that are on
+  hangs [I: the ids and the flags share the ten names].
+  A widget whose tip names no definition the game has shows the name and description of the asset it is about, or its
+  text line.
+  With no tip the game shows the hovered world object's tip; the preview has no world object, so a `WidgetMarker`
+  shows the object's name as a line, marked as a stand-in.
+  There is no rest time: the tip shows as soon as the pointer is on the widget.
+- **The texts.**
+  A text is the line of the game's tables its id names, or the literal text of the element.
+  `AssetData(RefGuid).Text` (or a number for the asset) is the asset's name, and `GetInfoDescription` its description,
+  both from the game's data.
+  Any other expression reads the running game (a selection, a count, a decision) and stays as written; the card's last
+  line says how many.
+  No value is made up.
+  The game checks each element's visibility before it builds it (the check is not known [I]), so every element
+  shows here and the card's last lines say how many carry a condition.
+  The card is at least as wide as the `InfoTipBalancing` asset's `InfoTipMinWidth`.
+  The rows are the element kinds: the headline, the subheader and subline, paragraphs, label and value lines, the rules
+  and gaps, a template's included tip.
+  Images and progress bars are not drawn.
+- **Where it hangs.**
+  The tip's `InfoTipAlignment` names the point of the tip (an edge's middle, a corner, the centre) that sits on the
+  anchor [E]: `Top` is its top edge middle, so the tip hangs below the anchor.
+  The anchor is the pointer for a tip with `ShowOnMousePosition`, else the `AreaAlignment` point of the area [I];
+  `AreaOffset` shifts the box and `AreaSizeAddition` grows it [I].
+  A tip with none of these names hangs below and right of the pointer.
+  The tip is kept inside the preview [I].
+  The look of the card is ours [I]: the game's tip scene draws with its own pictures and styles.
+- **In the design view.**
+  View > Show the info tip of the selected element (off by default, the choice is kept) shows the tip of the selected
+  widget beside its box, the same way.
+- **The sounds.**
+  Each `Sound` component whose `Play` turns true while Play mode runs posts the `Audio` asset `SoundGUID` names.
+  The list in the preview's bottom left corner shows the last twelve: the widget, the asset's name and its Wwise event id
+  from the game's data.
+  With View > Play the UI sounds on (off by default) the first clip of the event in the game's banks is decoded off the
+  window's thread and played through the suite's clip player.
+  A sound the data does not name, one no bank holds, a clip the editor cannot decode and a missing audio module each
+  say so in the status bar.
+  The event is played as one plain clip [I]: the game's switches, states and mixing are not run.
+- **What it needs.**
+  The tips and sound names need the game's data (View > Fill from the game's data).
+  The code is `uiengine/infotipdefs.py`, `infotips.py`, `infotipplace.py`, `components/infotiparea.py`, `tipshow.py` and
+  `sound.py`, and `uiedit/tipcard.py` and `soundplay.py` for the window's side.
+
+### The backdrop a scene asks for
+
+A scene with a `BackgroundController` asks for a blurred and a darkened backdrop (2026-12-06, [I], not seen in the game).
+The preview places the game's `blurscene` and `darkenscene` and draws them under the scene, in the design view and in
+Play mode.
+The first scene of the stack that asks decides; the preview has one scene, so `UnderThisScene` and `UnderLastScene` give
+the same picture.
+The darken level goes into the `-Intensity` property of the darken scene's blocker widget, and that file's own bindings
+give the alpha: Level1 and Level2 0.6, Level3 and Level4 0.9, None nothing (read from the game's file).
+The blur scene draws its blur from the 3D scene behind the UI (View > Scene behind the UI > Show the 3D scene); without it the
+widget draws as its picture.
+A backdrop scene that does not lay out is noted and the scene shows without it.
+The code is `uiengine/backdrop.py`; the window gives it to the preview (`uiedit/tipcard.install`).
 
 ### Preview settings
 
@@ -972,11 +1310,16 @@ The tabs are:
   The presets are everything (the default, a repeatable node once), nothing, and up to a row.
   A preset drops the nodes set by hand; only what differs from the preset is kept (`options.research.<node>`).
 - **Platform**: the input prompts (mouse and keyboard, Xbox, PlayStation), single or multiplayer and the owned DLCs.
-- **Values**: season, island, the object of the residence and production menus, money, the stock of each good, and the
-  game's language.
+- **Object menus**: the object each kind of object menu shows (residence, production, warehouse, ship, slot ... : the
+  game's selection types), picked from the install's objects of that kind with their icons.
+  A search line filters them by name or GUID.
+  The kind follows the object menu open in the editor.
+  The buttons beside the list, and View > Previous object (Alt+Left) and Next object (Alt+Right), step through the
+  objects of the open menu's kind, so a menu can be checked building after building.
+- **Values**: season, island, money, the stock of each good, and the game's language.
 
 Below the tabs are **Keep these settings in the project** (`keep_in_project`; off when there is no project), **Reset to
-the campaign defaults** and **Reset Play mode choices** (`reset(played=True)`).
+the campaign defaults** and **Reset Play mode choices** (`reset(is_played=True)`).
 A note shows while live values or a recording are shown for the open file, since they win over these settings.
 The code is `uiedit/previewpanel.py` (the panel), `previewsections.py`, `previewsetup.py` and `previewprogress.py` (the
 tabs) and `previewwidgets.py` (the picture grids).
@@ -993,6 +1336,13 @@ The window's title shows `*` while the file has edits the project does not hold.
 - **Values of a widget file's or a component's properties**: the same, under "Its widget file's properties" and
   "Components".
   A value the instance does not set yet is added.
+- **Colours**: type `r, g, b` (each 0 to 255), or right-click the row > **Pick a colour** for the system's colour
+  dialog.
+  This works for a colour field, a colour property's value, a custom property's default and, with the file's own
+  element selected, a binding's colour constant ("Colour constants of the bindings").
+  A boxed colour is written back as the files store it (`formats/phoenix-scene-format.md`,
+  "Colours").
+  An edit writes a plain colour: a palette entry the colour named is cleared, as it would otherwise stand over it.
 - **Move and size** in the preview: drag the selected element to move it (its `Position`, in its parent's units), and
   drag the square handle at its corner to size it (its `Scale`).
 - **Add**: from the palette, an image, a label, a container or a video, as a copy of one the game ships (a label keeps
@@ -1226,6 +1576,35 @@ The page shows the dialogs, templates and backgrounds of the game, a dialog draw
 inspector for the widget picked.
 What it draws and leaves out, and why the compiled pools cannot be written, are in `ui/old-gui.md`.
 
+### Play mode on the old interface
+
+The page has the same **Design** and **Play** switch as the Phoenix page (F5 and Shift+F5).
+In Play mode the mouse acts on the open dialog and nothing is picked.
+A file opened while Play mode is on is played from its opening, and Design shows the dialog as designed again.
+
+| Input | What plays |
+|---|---|
+| Opening | each shown widget's `Show` sequence and script, so the HUD frames slide in |
+| Hover | the button's state picture with its cross-fade and text colour, the shared effects (the growing buttons, the sliding tabs) and the widget's sequence |
+| Press and release | the pressed state, the bounce, then the click |
+| Click on a toggle button | the checked state, one button on per group, and the card page its script or its group names, with the page's transition |
+| Drag | after the start threshold the drop zones show their highlight pictures |
+| Rest | the tooltip after 500 ms, by the widget's alignment |
+| Right button | the `Rightclick` state while held, then its sound and event on the release |
+| Wheel | the nearest scroll box under the pointer moves its content; a slider with its wheel on takes a step |
+| Slider | the value follows the pointer along the slider and the arrow keys |
+| Combo box | a click opens the list below the box, a row takes it; the entries come from code, so a dialog's lists are empty |
+| Keys | Tab and Shift+Tab walk the tab stops (per parent by `TABINDEX` then `ZORDER`, depth first, hidden subtrees skipped, enabled not tested, wrapping), Return and Escape press the frame's accept and cancel buttons, Space the focused one |
+| Main menu pages | a click whose script calls the page stack opens the dialog the page name stands for; a Back button returns to the one below |
+| Sounds | listed, not played: which GUID each event asks for is in the session's list |
+
+The game's own code does not run.
+What it would do stays out: pages named by number, values written into windows, the text fields' typing and the sounds' playing.
+The dialogs' Lua is not run either: only the shared effect functions and a few fixed statements are understood.
+3D tilts and flips of effect panels are drawn flat; scroll bars, a slider's thumb, an open list and the keyboard focus's picture are not drawn.
+Nothing of this was held against the game.
+The rules, with which are the game's and which are inferred, are in the old interface's engine plan ("O6: what is built").
+
 ## Speed
 
 A file is opened off the window's thread (decoded and checked for a byte-for-byte re-encoding: "opening ...").
@@ -1274,10 +1653,10 @@ The numbers and what is left are in `tool-suite.md` section 20, "Speed".
 8. Drag an image from the palette into the preview.
    Right-click its `Image` field > Choose and pick a picture.
    Set a label's `TextStyle` the same way.
-9. View > Show the 3D scene behind the UI, then View > Draw the scene behind the UI from a model of the game... and pick
+9. View > Scene behind the UI > Show the 3D scene, then Draw it from a model of the game... and pick
    a residence.
    Open `statisticsscene` or `blurscene` and compare the blurred glass with the game's over a city.
-10. View > Draw the scene behind the UI from an island of the game... with a pool island.
+10. View > Scene behind the UI > Draw it from an island of the game... with a pool island.
     Compare the blur and the darken over it with the game's over the same island.
 11. Open `statisticsscene` (its files nest 24 deep) and a scene with a list fed by its file's preview values.
     Compare the list's size and the deepest parts with the game's screen.

@@ -11,8 +11,9 @@ from __future__ import annotations
 
 from ..formats import isd2070
 from ..formats.isd2070 import SNode
-from . import cfgdoc, info1701
-from .cfgdoc import SDoc
+from . import info1701
+from .cfg import cfgdoc
+from .cfg.cfgdoc import SDoc
 
 FIXED = isd2070.FIXED  # the older games' fixed point: units to a tile
 FOOTPRINT = "BuildBlocker"
@@ -24,8 +25,8 @@ def coordinate(position: SNode, axis: str) -> SNode | None:
     return next((child for child in position.children if child.name.rstrip("f") == axis), None)
 
 
-def value(leaf: SNode | None, fixed: bool, default: float = 0.0) -> float:
-    """A coordinate leaf in tiles: a float leaf (``xf``) as it is, any other one by the fixed point when ``fixed``;
+def value(leaf: SNode | None, is_fixed: bool, default: float = 0.0) -> float:
+    """A coordinate leaf in tiles: a float leaf (``xf``) as it is, any other one by the fixed point when ``is_fixed``;
     ``default`` for a missing or unreadable one."""
     if leaf is None or leaf.text is None:
         return default
@@ -33,15 +34,15 @@ def value(leaf: SNode | None, fixed: bool, default: float = 0.0) -> float:
         number = float(leaf.text)
     except ValueError:
         return default
-    return number / FIXED if fixed and not leaf.name.endswith("f") else number
+    return number / FIXED if is_fixed and not leaf.name.endswith("f") else number
 
 
-def text(number: float, fixed: bool) -> str:
+def text(number: float, is_fixed: bool) -> str:
     """A coordinate in tiles as the file writes it: whole fixed-point units, or a float."""
-    return str(round(number * FIXED)) if fixed else cfgdoc.number_text(number)
+    return str(round(number * FIXED)) if is_fixed else cfgdoc.number_text(number)
 
 
-def fixed_style(doc: SDoc, older_game: bool) -> bool:
+def fixed_style(doc: SDoc, is_older_game: bool) -> bool:
     """Whether the file writes its numbers in fixed point: by the points it has, else by the game (2070, 1404)."""
     for node in doc.root.iter():
         for position in (child for child in node.children if child.name == "Position"):
@@ -50,13 +51,13 @@ def fixed_style(doc: SDoc, older_game: bool) -> bool:
                 return False
             if names & {"x", "z"}:
                 return True
-    return older_game
+    return is_older_game
 
 
-def points(area: SNode, fixed: bool) -> list[tuple[float, float]]:
+def points(area: SNode, is_fixed: bool) -> list[tuple[float, float]]:
     """The (x, z) of an area's ``Position`` nodes, in tiles and in order."""
     return [
-        (value(coordinate(position, "x"), fixed), value(coordinate(position, "z"), fixed))
+        (value(coordinate(position, "x"), is_fixed), value(coordinate(position, "z"), is_fixed))
         for position in area.children
         if position.name == "Position"
     ]

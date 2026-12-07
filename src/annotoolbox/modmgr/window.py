@@ -306,7 +306,7 @@ class CModManagerWindow(QMainWindow):
         plan.issues = plan.issues + self.m_deep
         log = manager.log()
         self.m_plan, self.m_text, self.m_log = plan, text, log
-        self.m_tree.set_data(manager.m_catalog, text, plan, log, editable=text is not None)
+        self.m_tree.set_data(manager.m_catalog, text, plan, log, is_editable=text is not None)
         self.m_order.set_plan(plan)
         self.m_issues.set_issues(plan.issues)
         problems = len(plan.problems)
@@ -345,8 +345,8 @@ class CModManagerWindow(QMainWindow):
         return self._m_checking
 
     @checking.setter
-    def checking(self, running: bool) -> None:
-        self._m_checking = running
+    def checking(self, is_running: bool) -> None:
+        self._m_checking = is_running
         self._actions_state()
 
     def _actions_state(self) -> None:
@@ -514,7 +514,7 @@ class CModManagerWindow(QMainWindow):
     def _installed(self, results: list[install.SInstalled]) -> None:
         notes = [note for result in results for note in result.notes]
         names = ", ".join(
-            f"{result.mod_id}{' ' + tr('mods.replaced') if result.replaced else ''}" for result in results
+            f"{result.mod_id}{' ' + tr('mods.replaced') if result.is_replaced else ''}" for result in results
         )
         self.rescan()
         said = " ".join(dict.fromkeys(result.notice for result in results if result.notice))
@@ -666,7 +666,7 @@ class CModManagerWindow(QMainWindow):
         self.statusBar().showMessage(tr("common.moving_recycle_bin", name=card.folder.name))
         # the move can take a while for a big mod; the announcement to the game is made back here, off no thread of ours
         self.m_background.run(
-            lambda: manager.remove(card, announce=False),
+            lambda: manager.remove(card, should_announce=False),
             lambda where: self._removed(manager, card, where),
             self.m_is_synchronous,
         )

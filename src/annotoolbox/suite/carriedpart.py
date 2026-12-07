@@ -148,7 +148,7 @@ def round_trip(mod: Path, folder: Path, say: Callable[[str], None] = lambda _t: 
     from .projectimport import import_mod
     from .settings import CSettings
 
-    import_mod(Path(mod), Path(folder), None, say, use_links=True, is_hashed=False)
+    import_mod(Path(mod), Path(folder), None, say, should_use_links=True, is_hashed=False)
     project = projects.CProject.open(Path(folder))
     projects.build(project, build_parts(), CSettings(), say)
     return compare_trees(Path(mod), project.build_dir, say)

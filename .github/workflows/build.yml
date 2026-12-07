@@ -1,0 +1,58 @@
+name: build
+# One system's program build, called by release.yml and ci.yml. Windows: the Direct3D 12 module, the program, its smoke
+# start, the installer's packages, the link helper. Linux (on the oldest glibc the release supports, Ubuntu 22.04:
+# 2.35): the program, the AppImage (started too), its update feed, the tarball. It publishes nothing: the files go into
+# the artifact "installer" or "installer-linux" (docs/installer.md "Build it").
+on:
+  workflow_call:
+    inputs:
+      os:
+        description: windows or linux
+        required: true
+        type: string
+      delta:
+        description: pack against the previous release, which writes the delta (a release build)
+        default: false
+        type: boolean
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ${{ inputs.os == 'windows' && 'windows-latest' || 'ubuntu-22.04' }}
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+        with:
+          extras: ${{ runner.os == 'Windows' && 'gui' || 'gui,music,convert' }}
+          packaging: "true"
+          nanobind: ${{ runner.os == 'Windows' }}
+      - name: Build the game look's Direct3D 12 module (native/d3d12/README.md) with the runner's MSVC
+        if: runner.os == 'Windows'
+        run: python scripts/build_native.py --test
+      - name: Build the program, run its smoke start, and build the packages
+        shell: bash
+        env:
+          DELTA: ${{ inputs.delta }}
+          GITHUB_TOKEN: ${{ github.token }}
+        # the earlier release's packages are downloaded first, so the packer writes the delta (the first release has none)
+        run: |
+          args=(--edition public --smoke --pack)
+          if [ "$DELTA" = true ]; then args+=(--delta-from "https://github.com/$GITHUB_REPOSITORY"); fi
+          python scripts/build_app.py "${args[@]}"
+      - name: Build the link helper (native/livelink/README.md) with the runner's MSVC
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: native\livelink\build.cmd "%GITHUB_WORKSPACE%\out\live-link"
+      - name: Collect the files of the release
+        shell: bash
+        run: |
+          mkdir -p out/release
+          while IFS= read -r name; do cp "out/installer/public/$name" out/release/; done < out/installer/public/upload-list.txt
+          if [ "$RUNNER_OS" = Windows ]; then cp out/live-link/version.dll out/release/; fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ inputs.os == 'windows' && 'installer' || 'installer-linux' }}
+          path: out/release/
+          if-no-files-found: error

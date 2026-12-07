@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 from PySide6.QtCore import QSize
@@ -27,6 +28,10 @@ from . import gameshadow, gamesky, mipchain
 from .gamebind import RAW, keyed
 from .gamecompute import CComputeStage, groups, storage_buffer
 from .gamedraw import stand_in
+
+if TYPE_CHECKING:
+    from .gameclouds import CClouds
+    from .lightclusters import SClusters
 
 Binding, TextureFormat = QRhiShaderResourceBinding, QRhiTexture.Format
 TILE = 16  # DEFERRED_SHADING_TILE_SIZE_X / _Y of the shipped variant
@@ -45,9 +50,9 @@ class SExtras:
     the inputs), the clustered lights (``lightclusters.SClusters``) and the clouds' shadow (``gameclouds.CClouds``,
     its maps among the inputs)."""
 
-    cascades: object = None
-    clusters: object = None
-    clouds: object = None
+    cascades: gameshadow.SCascades | None = None
+    clusters: SClusters | None = None
+    clouds: CClouds | None = None
 
 
 @dataclass
@@ -69,7 +74,7 @@ class SSky:
     sun_diffuse: tuple
     sh: tuple
     ambient: float = 1.0
-    night: bool = False  # the game's sky passes light the night by the moon (cDayNight)
+    is_night: bool = False  # the game's sky passes light the night by the moon (cDayNight)
 
 
 def sh_radiance(harmonics, dirs: np.ndarray) -> np.ndarray:
@@ -115,7 +120,9 @@ class CDeferredShading(CComputeStage):
 
     def __init__(self, rhi, stage, tables: STables) -> None:
         self.m_tables = tables
-        self.m_fixed: dict[str, object] = {}  # the tables, the sky cube, the lights' buffers, the stand-in textures
+        self.m_fixed: dict[
+            str, Any
+        ] = {}  # QRhi's textures and buffers: the tables, the sky cube, the lights' buffers, the stand-in textures
         self._m_sh: tuple = ()
         self.m_cube_log2 = math.log2(CUBE_SIZE)
         self._m_clusters = None
@@ -232,7 +239,7 @@ class CDeferredShading(CComputeStage):
         """What ``fill`` writes, comparable by content (a keyed fill's: ``gamebind.keyed``)."""
         clouds, clusters = extras.clouds, extras.clusters
         lights = None if clusters is None else (gs.value_key(clusters.spots), gs.value_key(clusters.areas))
-        return ("shading", gs.camera_key(camera), gs.value_key((sky.sun, sky.night, sky.ambient)), self.m_cube_log2,
+        return ("shading", gs.camera_key(camera), gs.value_key((sky.sun, sky.is_night, sky.ambient)), self.m_cube_log2,
                 gameshadow.fill_key(extras.cascades), clouds.moment() if clouds is not None else None, lights)  # fmt: skip
 
     def fill(self, constants: gs.CConstants, camera: gs.SCamera, sky: SSky, extras: SExtras) -> None:
@@ -259,13 +266,13 @@ class CDeferredShading(CComputeStage):
     def _fill(self, constants: gs.CConstants, camera: gs.SCamera, sky: SSky) -> None:
         gs.fill_frame(constants, camera)
         # packed once per layout while the sun, the sky light and the size stand: a frame fills some 20 buffers
-        token = (gs.value_key(sky.sun), bool(sky.night), gs.value_key(sky.ambient), self.m_cube_log2,
+        token = (gs.value_key(sky.sun), bool(sky.is_night), gs.value_key(sky.ambient), self.m_cube_log2,
                  tuple(camera.size_px))  # fmt: skip
         gs.replay(constants, "shading light", token, lambda buffer: self._fill_light(buffer, camera, sky))
 
     def _fill_light(self, constants: gs.CConstants, camera: gs.SCamera, sky: SSky) -> None:
         width, height = camera.size_px
-        gs.fill_sun(constants, sky.sun, sky.night)
+        gs.fill_sun(constants, sky.sun, sky.is_night)
         for key, value in (("cAmbientLightFactor", sky.ambient), ("cAmbientLightFactorOcean", sky.ambient),
                            ("cNoRTAmbientFactor", 0.7), ("cAOIntensity", 0.8), ("cSOIntensity", 0.75),
                            ("cPrefilteredSpecCubeSizeLog2", self.m_cube_log2), ("cGlowBrightness", 1.5),

@@ -4,7 +4,7 @@ over and over (a continental island's 891 parts held 13 GB of them, 3.2 GB disti
 ``CMapPool(rhi)`` holds one single-layer texture array per file, made at its first use and destroyed with its last,
 and until then the levels of the file it will upload, once (``pending``); ``CPooledTable(material, pool)`` stands where a
 ``gametextures.CTextureTable`` stands for a material: each of its files is one of the bindless stand-in's arrays
-(``gameshader.CLASSES``, the first the null texture), its slots point at layer 0 of their file's array; it takes the
+(``gameadapt.CLASSES``, the first the null texture), its slots point at layer 0 of their file's array; it takes the
 material's maps (``material.maps`` is empty after: a part not drawn yet held its own copy of each map).
 """
 
@@ -15,8 +15,7 @@ from dataclasses import replace
 
 import numpy as np
 
-from . import gamedraw, gametextures
-from . import gameshader as gs
+from . import gameadapt, gamedraw, gametextures
 
 NULL = "<null>"  # the engine's null texture: white
 _UNNAMED = itertools.count()  # a map of no known file: a key of its own, never given again (an id() would be)
@@ -131,13 +130,13 @@ class CPooledTable:
     def __init__(self, material: gamedraw.SMaterial, pool: CMapPool) -> None:
         self.m_pool = pool
         self.m_slots: dict[str, int] = {}
-        self.m_words = np.zeros(gs.SLOTS, np.uint32)
+        self.m_words = np.zeros(gameadapt.SLOTS, np.uint32)
         self.m_files: list[str] = []  # the path of each array after the null one
         unnamed: dict[int, str] = {}  # the ids of maps alive here: a map named twice is one array
         for name, dds in material.maps.items():
             path = material.paths.get(name) or unnamed.setdefault(id(dds), f"<map {next(_UNNAMED)}>")
             if path not in self.m_files:
-                if len(self.m_files) + 1 == gs.CLASSES:
+                if len(self.m_files) + 1 == gameadapt.CLASSES:
                     continue  # the parameter reads the null texture
                 self.m_files.append(path)
                 pool.want(path, dds)
@@ -149,13 +148,13 @@ class CPooledTable:
         self.m_made = False
 
     def create(self, rhi, batch) -> list:
-        """The arrays to bind (``gameshader.CLASSES`` of them: the null texture, the files, the null again)."""
+        """The arrays to bind (``gameadapt.CLASSES`` of them: the null texture, the files, the null again)."""
         if self.m_made:
             raise RuntimeError("a pooled table's arrays are made once")
         null = self.m_pool.take(batch, NULL)
         out = [null] + [self.m_pool.take(batch, path) for path in self.m_files]
         self.m_made = True
-        return out + [null] * (gs.CLASSES - len(out))
+        return out + [null] * (gameadapt.CLASSES - len(out))
 
     def drop_pixels(self) -> None:
         """Nothing to drop: the pool holds the pixels once until the arrays are made."""

@@ -59,7 +59,15 @@ class SBankListing:
 
 
 def bank_listing(data: bytes) -> SBankListing:
-    """A bank's header, its objects counted by kind, its sounds and its embedded media."""
+    """A bank's header, its objects counted by kind, its sounds and its embedded media; ``bnk.CBnkError`` for a bank
+    that does not read."""
+    try:
+        return _listing(data)
+    except (IndexError, KeyError, struct.error) as error:  # a damaged object the graph reader meets
+        raise bnk.CBnkError(f"the bank's objects do not read: {error}") from error
+
+
+def _listing(data: bytes) -> SBankListing:
     bank = bnk.parse(data)
     out = SBankListing(bank.version, bank.bank_id)
     for hirc_object in bank.hirc:
@@ -90,7 +98,7 @@ def _children(listing: SBankListing, hirc_object: bnk.SHircObject) -> tuple[list
             action = bnkgraph.read_action(hirc_object)
             return ([action.target] if action.type == bnkgraph.PLAY else []), True
         node = listing.graph.get(hirc_object.id)
-        if node is not None and node.exact:
+        if node is not None and node.is_exact:
             return node.children, True
         music = (bnkmusic.MUSIC_SEGMENT, bnkmusic.MUSIC_SWITCH_CNTR, bnkmusic.MUSIC_RANSEQ_CNTR)
         if hirc_object.type in music:
@@ -113,7 +121,7 @@ def _children(listing: SBankListing, hirc_object: bnk.SHircObject) -> tuple[list
 class SGroupChoice:
     """A switch or state group an event's containers follow: the value they start with and the values they branch on."""
 
-    state_group: bool
+    is_state_group: bool
     default: int
     values: list[int] = field(default_factory=list)
 
@@ -124,7 +132,7 @@ class SEventWalk:
     read exactly, the groups its switch containers follow and the set-switch and set-state actions it runs."""
 
     sounds: list[SBankSound | int] = field(default_factory=list)
-    exact: bool = True
+    is_exact: bool = True
     groups: dict[int, SGroupChoice] = field(default_factory=dict)
     sets: list[bnkgraph.SAction] = field(default_factory=list)
 
@@ -154,7 +162,7 @@ def walk_event(
         if hirc_object.type == ACTION:
             _note_set(hirc_object, out)
         found, read = _children(listing, hirc_object)
-        out.exact = out.exact and read
+        out.is_exact = out.is_exact and read
         todo += _branch(listing.graph.get(oid), found, choices, out)
     return out
 
@@ -173,7 +181,7 @@ def _branch(node: bnkgraph.SNode | None, children: list[int], choices: dict[int,
     switch = node.switch if node is not None else None
     if switch is None:
         return children
-    group = walk.groups.setdefault(switch.group, SGroupChoice(switch.state_group, switch.default))
+    group = walk.groups.setdefault(switch.group, SGroupChoice(switch.is_state_group, switch.default))
     group.values += [value for value in switch.branches if value not in group.values]
     if switch.group in choices:
         return switch.branches.get(choices[switch.group], [])
@@ -183,7 +191,7 @@ def _branch(node: bnkgraph.SNode | None, children: list[int], choices: dict[int,
 def event_sounds(listing: SBankListing, event: int, limit: int = 2000) -> tuple[list[SBankSound | int], bool]:
     """The sounds an event plays (every branch of its switch containers) and whether every step was read exactly."""
     walk = walk_event(listing, event, None, limit)
-    return walk.sounds, walk.exact
+    return walk.sounds, walk.is_exact
 
 
 @dataclass(frozen=True)

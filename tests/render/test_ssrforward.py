@@ -13,8 +13,7 @@ import pytest
 
 pytest.importorskip("PySide6")
 
-from annotoolbox.models import shaderforward
-from annotoolbox.render import frameforward, nativelook, ssrforward
+from annotoolbox.render import frameforward, nativelook, shaderforward, ssrforward
 from annotoolbox.render.gameshader import SCamera, direct_camera
 from annotoolbox.render.quality import SQuality
 
@@ -50,7 +49,7 @@ def test_the_switch_is_offered_for_1800_and_follows_the_quality():
 
 
 def test_a_water_material_gets_its_trace_and_an_opaque_one_its_pre_pass():
-    from annotoolbox.models.fxstage import SState
+    from annotoolbox.models.shaders.fxstage import SState
     from annotoolbox.viewer.forwardpass import CForwardPass1800
 
     class FakeShaders:

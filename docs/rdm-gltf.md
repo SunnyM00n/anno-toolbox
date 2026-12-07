@@ -16,6 +16,9 @@ pip install -e ".[textures]"      # numpy: a PNG copy of a DDS texture in an exp
 pip install -e ".[gui]"           # the full Toolbox: the windows (the viewer exports and imports models)
 ```
 
+The object builder's **File > Export > As a 3D model** writes all the meshes of a config in one glTF at their places
+([`exporting.md`](exporting.md), "A config's parts in one glTF").
+
 In the viewer:
 
 - **File > Export...** writes a model as glTF (`.glb`).

@@ -90,6 +90,10 @@ class CRangeAllocator:
         """The subclass's own keys of the registry file."""
         return {}
 
+    def about(self) -> str:
+        """The file's ``about`` line, which says who writes it and that nobody edits a number ("" leaves it out)."""
+        return ""
+
     def missing(self, key) -> KeyError:
         return CMissingKey(key, self.registry)
 
@@ -151,22 +155,22 @@ class CRangeAllocator:
         return (stat_result.st_mtime_ns, stat_result.st_size) != self._stamp
 
     # handing out
-    def get(self, key, listed: bool = True, source=None) -> int:
-        """The GUID of a key. ``listed`` False keeps it out of ``mapping`` but in the registry; ``source`` is passed
+    def get(self, key, is_listed: bool = True, source=None) -> int:
+        """The GUID of a key. ``is_listed`` False keeps it out of ``mapping`` but in the registry; ``source`` is passed
         to ``noted``."""
         if key not in self.known:
             if self._registry_changed():
                 self._merge_disk()  # another run may have taken the next number
             if key not in self.known:
-                provisional = self._unknown(key, listed)
+                provisional = self._unknown(key, is_listed)
                 if provisional is not None:  # a recording pass: the number only keeps it going
                     return provisional
         self.noted(self.known[key], key, source)
-        if listed:
+        if is_listed:
             self.mapping[key] = self.known[key]
         return self.known[key]
 
-    def _unknown(self, key, listed: bool) -> int | None:
+    def _unknown(self, key, is_listed: bool) -> int | None:
         """What a key the registry lacks gets: the next number, which it now knows (``ASSIGN``; returns None), a
         provisional one (``RECORD``), or an error (``LOOKUP``)."""
         if self.mode == LOOKUP:
@@ -176,7 +180,7 @@ class CRangeAllocator:
         if self.mode == RECORD:
             if key not in self.recorded:  # numbered after the known ones, only to keep the pass going
                 self.recorded[key] = self._next + len(self.recorded)
-            if listed:
+            if is_listed:
                 self.mapping[key] = self.recorded[key]
             return self.recorded[key]
         self.known[key] = self._next
@@ -217,6 +221,7 @@ class CRangeAllocator:
             sorted_known = sorted(self.known.items(), key=lambda kv: kv[1])
             doc = {
                 "format": 1,
+                **({"about": about} if (about := self.about()) else {}),
                 "range": [self.start - self.m_shift, self.end - self.m_shift],
                 "guids": {str(k): guid - self.m_shift for k, guid in sorted_known},
                 "names": {str(k): names[k] for k, _ in sorted_known if k in names},

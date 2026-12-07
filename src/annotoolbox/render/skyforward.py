@@ -46,13 +46,13 @@ def box_maps(light: SLight, game: str) -> dict:
     return {texture_name: cube for texture_name, cube in {**day, "cSkyBoxNight": light.skybox_night}.items() if cube}
 
 
-def sky_values(light: SLight, clouds: bool = True, mirrored: bool = False) -> dict:
-    """The sky's own constants: the boxes' turn (the prefiltered cubes', ``cube_turn``; ``mirrored``: boxes uploaded
+def sky_values(light: SLight, has_clouds: bool = True, is_mirrored: bool = False) -> dict:
+    """The sky's own constants: the boxes' turn (the prefiltered cubes', ``cube_turn``; ``is_mirrored``: boxes uploaded
     mirrored, the setting's turn mirrored, ``fxcdraw.mirrored_turn``) and their visibility (2205's
     ``cSkyBoxVisibility``, 1800's ``cSkyCloudDensity``; 0 with the clouds off)."""
-    turn = mirrored_turn(environment_turn(light)) if mirrored else cube_turn(light)
-    return {"cMtxSkyRotDay": turn, "cMtxSkyRotNight": turn, "cSkyBoxVisibility": 1.0 if clouds else 0.0,
-            "cSkyCloudDensity": light.sky_cloud_density if clouds else 0.0}  # fmt: skip
+    turn = mirrored_turn(environment_turn(light)) if is_mirrored else cube_turn(light)
+    return {"cMtxSkyRotDay": turn, "cMtxSkyRotNight": turn, "cSkyBoxVisibility": 1.0 if has_clouds else 0.0,
+            "cSkyCloudDensity": light.sky_cloud_density if has_clouds else 0.0}  # fmt: skip
 
 
 class CSkyForward:

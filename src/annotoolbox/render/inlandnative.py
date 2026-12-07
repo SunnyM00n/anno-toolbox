@@ -95,7 +95,7 @@ class CNativeInland(nativecompute.CTold):
 
         nothing = lambda *_a: None  # noqa: E731 - never called: every model is recorded natively
         nativepass.draw_models(ctx, framebuffer, [CWaterRun(model) for model in models], nothing, nothing, targets=1, depth=0.0,
-                               defer=False, native=record)  # fmt: skip
+                               should_defer=False, native=record)  # fmt: skip
 
     def flow(self, ctx, raster, expanded, flow, side: int) -> None:
         """``CInlandWater._make_flow``'s two passes after its raster draw: expanded, copied into the flow map (QRhi's

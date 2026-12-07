@@ -27,7 +27,7 @@ def dds(width, height, fourcc: bytes, body: bytes, mips: int = 1, caps2: int = 0
 
 def png_pixels(png: bytes) -> tuple[int, int, int, int, bytes]:
     """(width, height, depth, colour type, unfiltered rows) of a PNG whose rows all use filter 0."""
-    width, height, depth, colour = struct.unpack_from(">IIBB", png, 16)
+    width, height, depth, color = struct.unpack_from(">IIBB", png, 16)
     at, idat = 8, b""
     while at < len(png):
         size, kind = struct.unpack_from(">I4s", png, at)
@@ -36,7 +36,7 @@ def png_pixels(png: bytes) -> tuple[int, int, int, int, bytes]:
         at += 12 + size
     raw = zlib.decompress(idat)
     row = len(raw) // height
-    return width, height, depth, colour, b"".join(raw[y * row + 1 : (y + 1) * row] for y in range(height))
+    return width, height, depth, color, b"".join(raw[y * row + 1 : (y + 1) * row] for y in range(height))
 
 
 def exr_channels(exr: bytes) -> tuple[list[str], int, int]:
@@ -63,8 +63,8 @@ def test_a_dxt1_texture_becomes_an_8_bit_png_with_its_decoded_texels(tmp_path):
     source = folder(tmp_path, {"t/red.dds": make_dxt1_dds(8, 4)})
     (entry,) = run.export_path(source, "t/red.dds", {"png"}, tmp_path / "out")
     assert entry.status == "written" and entry.files == ["t/red.dds", "t/red.png"]
-    width, height, depth, colour, rows = png_pixels((tmp_path / "out/t/red.png").read_bytes())
-    assert (width, height, depth, colour) == (8, 4, 8, 6) and rows[:4] == bytes([255, 0, 0, 255])
+    width, height, depth, color, rows = png_pixels((tmp_path / "out/t/red.png").read_bytes())
+    assert (width, height, depth, color) == (8, 4, 8, 6) and rows[:4] == bytes([255, 0, 0, 255])
 
 
 def test_every_mip_is_written_when_asked_and_the_16_bit_form_widens_the_bytes(tmp_path):
@@ -72,10 +72,10 @@ def test_every_mip_is_written_when_asked_and_the_16_bit_form_widens_the_bytes(tm
     data = dds(8, 8, b"DXT1", bytes(8) * 4 + bytes(8) + bytes(8), mips=3)
     source = folder(tmp_path, {"t/a.dds": data})
     out = tmp_path / "out"
-    (entry,) = run.export_path(source, "t/a.dds", {"png16"}, out, run.SOptions(all_mips=True))
+    (entry,) = run.export_path(source, "t/a.dds", {"png16"}, out, run.SOptions(is_all_mips=True))
     assert sorted(entry.files) == ["t/a.dds", "t/a_mip0.png", "t/a_mip1.png", "t/a_mip2.png"] and body
-    _w, _h, depth, colour, rows = png_pixels((out / "t/a_mip0.png").read_bytes())
-    assert (depth, colour) == (16, 6) and len(rows) == 8 * 8 * 8
+    _w, _h, depth, color, rows = png_pixels((out / "t/a_mip0.png").read_bytes())
+    assert (depth, color) == (16, 6) and len(rows) == 8 * 8 * 8
     (plain,) = run.export_path(source, "t/a.dds", {"png"}, tmp_path / "o2", run.SOptions(png_depth=16))
     assert "t/a.png" in plain.files and any("png_depth" in n for n in plain.notes)
 
@@ -85,7 +85,7 @@ def test_a_cube_exports_each_face_and_a_float_texture_the_exr_and_hdr_forms(tmp_
     source = folder(tmp_path, {"t/sky.dds": cube})
     (entry,) = run.export_path(source, "t/sky.dds", {"png"}, tmp_path / "out")
     assert sorted(f for f in entry.files if f.endswith(".png")) == [f"t/sky_face{k}.png" for k in range(6)]
-    (one,) = run.export_path(source, "t/sky.dds", {"png"}, tmp_path / "out1", run.SOptions(all_faces=False))
+    (one,) = run.export_path(source, "t/sky.dds", {"png"}, tmp_path / "out1", run.SOptions(is_all_faces=False))
     assert [f for f in one.files if f.endswith(".png")] == ["t/sky.png"] and any(
         "only the first" in n for n in one.notes
     )
@@ -106,8 +106,8 @@ def test_a_cube_exports_each_face_and_a_float_texture_the_exr_and_hdr_forms(tmp_
 
 def test_the_writers_files_hold_what_was_given():
     assert imagewrite.png_bytes(2, 1, bytes([1, 2, 3, 4, 5, 6, 7, 8])) == imagewrite.png_bytes(2, 1, bytes(range(1, 9)))
-    width, height, depth, colour, rows = png_pixels(imagewrite.png_bytes(2, 1, struct.pack("<2H", 258, 65535), 1, 16))
-    assert (width, height, depth, colour) == (2, 1, 16, 0) and rows == struct.pack(">2H", 258, 65535)
+    width, height, depth, color, rows = png_pixels(imagewrite.png_bytes(2, 1, struct.pack("<2H", 258, 65535), 1, 16))
+    assert (width, height, depth, color) == (2, 1, 16, 0) and rows == struct.pack(">2H", 258, 65535)
     exr = imagewrite.exr_bytes(2, 1, {"Y": struct.pack("<2f", 1.0, 2.0)})
     assert exr_channels(exr) == (["Y"], 2, 1) and exr.endswith(struct.pack("<2f", 1.0, 2.0))
     assert imagewrite.rgbe(1.0, 0.5, 0.25) == bytes([128, 64, 32, 129])

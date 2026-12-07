@@ -20,7 +20,7 @@ from PySide6.QtGui import (
     QRhiTextureUploadEntry,
 )
 
-from . import gameshader, mipchain
+from . import gameadapt, mipchain
 
 TextureFormat = QRhiTexture.Format
 # a DDS's block kind -> the QRhi format it uploads as
@@ -45,13 +45,13 @@ class _SClass:
 
 
 class CTextureTable:
-    """A material's maps spread over ``gameshader.CLASSES`` texture arrays; ``slots`` gives each parameter its
+    """A material's maps spread over ``gameadapt.CLASSES`` texture arrays; ``slots`` gives each parameter its
     bindless index (0 is the engine's null texture, white), ``words`` the table the stand-in reads."""
 
     def __init__(self, maps: dict) -> None:
         self.m_classes: list[_SClass] = [_SClass(("null",), [np.full((4, 4, 4), 255, np.uint8)])]
         self.m_slots: dict[str, int] = {}
-        self.m_words = np.zeros(gameshader.SLOTS, np.uint32)
+        self.m_words = np.zeros(gameadapt.SLOTS, np.uint32)
         for name, dds in maps.items():
             self.add(name, dds)
 
@@ -61,7 +61,7 @@ class CTextureTable:
         stored, key = map_kind(dds)
         found = next((array_class for array_class in self.m_classes if array_class.key == key), None)
         if found is None:
-            if len(self.m_classes) == gameshader.CLASSES:
+            if len(self.m_classes) == gameadapt.CLASSES:
                 return 0  # more kinds of map than arrays: the parameter reads the null texture
             found = _SClass(key)
             self.m_classes.append(found)
@@ -82,11 +82,11 @@ class CTextureTable:
             raise RuntimeError("the maps' pixels were dropped: their arrays are made already")
         null = self.m_classes[0].maps
         return [class_array(rhi, batch, self.m_classes[k].maps if k < len(self.m_classes) else null)
-                for k in range(gameshader.CLASSES)]  # fmt: skip
+                for k in range(gameadapt.CLASSES)]  # fmt: skip
 
 
 def class_array(rhi, batch, maps: list):
-    """One texture array of maps alike (``models.ddsdecode.CDdsFile``s of one size, format and level count, stored
+    """One texture array of maps alike (``models.textures.ddsdecode.CDdsFile``s of one size, format and level count, stored
     as they are; or RGBA arrays of one size), uploaded in ``batch``."""
     first = maps[0]
     if isinstance(first, np.ndarray):
@@ -96,7 +96,7 @@ def class_array(rhi, batch, maps: list):
     else:
         dds_info = first.m_info
         flags = QRhiTexture.Flag.MipMapped if dds_info.mips > 1 else QRhiTexture.Flag(0)
-        if dds_info.srgb and dds_info.format in SRGB_BLOCKS:
+        if dds_info.is_srgb and dds_info.format in SRGB_BLOCKS:
             flags |= QRhiTexture.Flag.sRGB
         texture = rhi.newTextureArray(
             BLOCK_FORMATS[dds_info.format], len(maps), QSize(dds_info.width_px, dds_info.height_px), 1, flags
@@ -117,7 +117,7 @@ def map_kind(dds):
     dds_info = dds.m_info
     stored = dds_info.format in BLOCK_FORMATS and dds_info.faces == 1
     key = (
-        (dds_info.width_px, dds_info.height_px, dds_info.mips, dds_info.format, dds_info.srgb)
+        (dds_info.width_px, dds_info.height_px, dds_info.mips, dds_info.format, dds_info.is_srgb)
         if stored
         else (dds_info.width_px, dds_info.height_px)
     )

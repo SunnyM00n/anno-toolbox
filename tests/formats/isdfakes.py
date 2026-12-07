@@ -249,7 +249,7 @@ def isd2070_bytes() -> bytes:
     chunk_map = SNode("ChunkMap", children=[SNode("Width", str(CHUNKS)), SNode("Height", str(CHUNKS)), *elements])
     terrain = SNode(
         "Terrain",
-        short=True,
+        is_short=True,
         children=[
             SNode("TileCountX", str(ISLAND2070_SIZE)),
             SNode("TileCountZ", str(ISLAND2070_SIZE)),

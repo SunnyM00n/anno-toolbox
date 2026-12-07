@@ -103,13 +103,13 @@ class CModManager:
                 one.notice = linkannounce.announce_install(one.mod_id, one.folder, {}).text
         return found
 
-    def remove(self, card: catalog.SModCard, announce: bool = True) -> str:
+    def remove(self, card: catalog.SModCard, should_announce: bool = True) -> str:
         """The mod folder of ``card`` to the recycle bin; the profiles keep its line (the game notes it as not installed).
-        A window that moves the folder off its thread passes ``announce=False`` and calls ``announce_removal`` on its own."""
+        A window that moves the folder off its thread passes ``should_announce=False`` and calls ``announce_removal`` on its own."""
         if card.mod is not None and card.mod.m_parent is not None:
             raise install.CInstallError(tr("mods.nested_mod_part_mods_folder"))
         where = install.remove_mod(card.folder, [root.path for root in self.m_roots], self.m_trash)
-        if announce:
+        if should_announce:
             self.announce_removal(card)
         return where
 
@@ -147,12 +147,12 @@ class CModManager:
         self.m_store.save(name, text)
         return self._announce(lambda: linkannounce.announce((livelink.ASSETS, livelink.TEXTS)))
 
-    def create_profile(self, name: str, from_name: str = "", enable_new: bool = False) -> Path:
-        """A new profile: a copy of ``from_name``, else an empty one (nothing listed; ``enable_new`` for
+    def create_profile(self, name: str, from_name: str = "", should_enable_new: bool = False) -> Path:
+        """A new profile: a copy of ``from_name``, else an empty one (nothing listed; ``should_enable_new`` for
         ``EnableNewMods``)."""
         if from_name:
             return self.m_store.copy(from_name, name)
-        return self.m_store.create(name, enable_new=enable_new)
+        return self.m_store.create(name, should_enable_new=should_enable_new)
 
     # the order and what is wrong
 
@@ -172,7 +172,9 @@ class CModManager:
                 say(tr("mods.game_files_not_opened_patches_not_applied", error=error))
         read_base = None if tree is None else (lambda path: tree.read(path) if tree.exists(path) else None)
         has_base = None if tree is None else tree.exists
-        return checks.deep_check(plan, self.m_mods_dir, read_base, has_base, progress, lint=self.m_anno is not None)
+        return checks.deep_check(
+            plan, self.m_mods_dir, read_base, has_base, progress, should_lint=self.m_anno is not None
+        )
 
     # the last start
 

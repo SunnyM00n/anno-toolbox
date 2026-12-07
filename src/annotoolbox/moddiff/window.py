@@ -175,7 +175,7 @@ class CModDiffWindow(QMainWindow):
         self.m_export_action = act
         act.setEnabled(False)
         pick = QAction(tr("moddiff.choose_folder_loose_files"), self)
-        pick.triggered.connect(lambda _checked=False: self.browse("a", folder=True))
+        pick.triggered.connect(lambda _checked=False: self.browse("a", should_pick_folder=True))
         menu.addAction(pick)
 
     # the question
@@ -280,18 +280,18 @@ class CModDiffWindow(QMainWindow):
                 (manager.active() if manager.m_game != "anno1800" else "") or self.m_profile_box.currentText()
             )
 
-    def browse(self, slot: str, folder: bool = False, archive: str = "") -> None:
+    def browse(self, slot: str, should_pick_folder: bool = False, archive: str = "") -> None:
         """A folder (a mod, loose files) or a file (an archive for an archive question; ``archive``: a file of that
         dialog filter, such as a ``.zip`` of 1800 mods) into the field ``slot``."""
         box = self.m_fields[slot][1]
-        if self.mode() in WHOLE_FILES and not folder:
+        if self.mode() in WHOLE_FILES and not should_pick_folder:
             archive = archive or tr("moddiff.archives_rda_all_files")
         if archive:
             path, _filter = QFileDialog.getOpenFileName(self, tr(TITLE), "", archive)
         else:
             path = QFileDialog.getExistingDirectory(self, tr(TITLE))
         if path:
-            if folder and self.mode() not in WHOLE_FILES:
+            if should_pick_folder and self.mode() not in WHOLE_FILES:
                 self.m_mode_box.setCurrentIndex(self.m_mode_box.findData(jobs.ARCHIVE))
             box.setEditText(path)
 

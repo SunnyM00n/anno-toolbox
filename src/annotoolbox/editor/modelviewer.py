@@ -10,12 +10,14 @@ from __future__ import annotations
 
 import re
 import threading
+from typing import Any
 
 from ..formats.rdmglb import rdm_to_glb
 from ..formats.rdmread import CRdmReadError
 from ..infra.buildcache import write_atomic
 from ..infra.i18n import N_, tr
-from ..models import cfg2070, modelread
+from ..models import modelread
+from ..models.cfg import cfg2070
 from ..models.modelread import SLeaves, SModelConfig, SPiece, SPlace, SPlacedDecal
 from ..render.modellibrary import FOAM_SHADER
 from ..render.particlefx import load_efc
@@ -97,6 +99,9 @@ class CConfigModels:
     """Models read from the games' configs. A subclass sets ``tree2070`` (the game's files) and implements
     ``model_config``, ``_mesh_problem``, ``_piece_parts`` and ``mesh_glb``; the cache and locks are
     ``IslandEditor``'s."""
+
+    m_tree2070: Any  # the game's files (``CSourceTree`` or another game's tree; None without them)
+    m_notes: list[str]  # what could not be read and is left out
 
     def model_config(self, cfg: str) -> SModelConfig:
         """What a model config draws: its pieces, the configs it nests, its leaf clusters."""
@@ -193,7 +198,7 @@ class CConfigModels:
                 "rotation": list(effect.place.rotation),
                 "scale": list(effect.place.scale),
                 "color": list(effect.color) if effect.color else None,
-                "started": effect.started,
+                "started": effect.is_started,
             }
             for effect in model.effects
         ]

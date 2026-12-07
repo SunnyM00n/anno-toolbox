@@ -173,7 +173,7 @@ import numpy as np
 from pathlib import Path
 from PySide6.QtWidgets import QApplication
 from annotoolbox.infra import dxc
-from annotoolbox.models import shaderview
+from annotoolbox.render import shaderview
 from annotoolbox.render import gameinland
 from annotoolbox.render.rhiview import CRhiView
 from annotoolbox.sources.anno117 import CAnno117Files

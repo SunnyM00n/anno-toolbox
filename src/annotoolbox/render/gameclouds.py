@@ -22,7 +22,8 @@ from PySide6.QtGui import (
     QRhiTextureUploadEntry,
 )
 
-from ..models import ddsdecode, fileresolve
+from ..models import fileresolve
+from ..models.textures import ddsdecode
 from . import gameshader as gs
 from . import gameshadow, mipchain
 from .gamebind import keyed
@@ -134,11 +135,11 @@ class SCloudMaps:
     far: float = FAR_PLANE  # the engine's far plane, where a ray that meets nothing ends
 
 
-def _volume(dds: ddsdecode.CDdsFile, floats: bool) -> list[np.ndarray]:
+def _volume(dds: ddsdecode.CDdsFile, has_floats: bool) -> list[np.ndarray]:
     """Every level of a volume, slice by slice: its first channel as bytes, or RGBA as half floats."""
     out = []
     for mip in range(dds.m_info.mips):
-        if floats:
+        if has_floats:
             out.append(np.stack([dds.level_float(mip, 0, z) for z in range(dds.slices(mip))]).astype("f2"))
         else:
             out.append(np.stack([dds.level(mip, 0, z)[..., 0] for z in range(dds.slices(mip))]))
@@ -215,8 +216,8 @@ class CClouds(CComputeChain):
                                                      stand_in=self._stand)  # fmt: skip
         self.m_textures: dict = {}
         self._m_pending = True  # the maps go up with the first pass
-        self.m_cache = self._texture(TEXTURE_FORMAT.R16, CACHE, storage=True)
-        self.m_transmittance = self._texture(TEXTURE_FORMAT.RG8, (SHADOW_SIZE, SHADOW_SIZE), storage=True)
+        self.m_cache = self._texture(TEXTURE_FORMAT.R16, CACHE, has_storage=True)
+        self.m_transmittance = self._texture(TEXTURE_FORMAT.RG8, (SHADOW_SIZE, SHADOW_SIZE), has_storage=True)
         self.m_shadowed = False  # whether the transmittance holds this frame's cascades
         self.m_seconds, self.m_wind = 0.0, session_wind(maps.ambient)  # the view's time and the wind (the scroll)
         self.m_is_cache_kept = False  # the native sky keeps the self-shadow cache between frames (``skynative``)
@@ -226,8 +227,8 @@ class CClouds(CComputeChain):
         self._m_cache_made: tuple | None = None  # the key of what the self-shadow cache holds (``update``)
         self._m_shadow_made: tuple | None = None  # the key of what the cascades' transmittance holds (``shadow``)
 
-    def _texture(self, texture_format, size_px: tuple, levels: int = 1, storage: bool = False):
-        flags = QRhiTexture.Flag.UsedWithLoadStore if storage else QRhiTexture.Flag(0)
+    def _texture(self, texture_format, size_px: tuple, levels: int = 1, has_storage: bool = False):
+        flags = QRhiTexture.Flag.UsedWithLoadStore if has_storage else QRhiTexture.Flag(0)
         if levels > 1:
             flags |= QRhiTexture.Flag.MipMapped
         if len(size_px) == 3:
@@ -249,7 +250,7 @@ class CClouds(CComputeChain):
         """The volumes, the profiles and the weather map, once."""
         cloud_maps = self.m_maps
         for name, stored in cloud_maps.volumes.items():
-            levels = mipchain.full_array_levels(stored, volume=True) if len(stored) > 1 else stored
+            levels = mipchain.full_array_levels(stored, is_volume=True) if len(stored) > 1 else stored
             depth, height, width = levels[0].shape[:3]
             texture_format = TEXTURE_FORMAT.RGBA16F if levels[0].ndim == 4 else TEXTURE_FORMAT.R8
             self.m_textures[name] = texture = self._texture(texture_format, (width, height, depth), len(levels))
@@ -329,7 +330,7 @@ class CClouds(CComputeChain):
         ``scene``: what the depth the cascades are fitted to is made of besides the camera; with it the map is made
         only when the camera, the sun, the moment, the cascades or the scene changed (None: every frame)."""
         cascade_key = gameshadow.fill_key(cascades)
-        if not cascades.gpu:  # fitted on the CPU: their matrices are known here
+        if not cascades.is_gpu:  # fitted on the CPU: their matrices are known here
             cascade_key += (gameshadow.info_bytes(cascades),)
         key = ("shadow", *self._key(camera, sky), cascade_key, scene)
         if scene is not None and key == self._m_shadow_made and not self._m_pending:

@@ -15,6 +15,7 @@ def ui_host():
     pytest.importorskip("PySide6")
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication, QMainWindow
+    from tests.uiedit.uieditfakes import page_kinds
 
     from annotoolbox.suite.settings import CSettings
     from annotoolbox.uiedit import uihost, uiwindow
@@ -35,7 +36,7 @@ def ui_host():
             return False
 
     page = FakeGamePage()
-    host = uihost.CUiHost(CSettings(), {uihost.PHOENIX: lambda: page})
+    host = uihost.CUiHost(CSettings(), page_kinds({uihost.PHOENIX: lambda: page}))
     host.show_kind(uihost.PHOENIX)
     return host, page
 

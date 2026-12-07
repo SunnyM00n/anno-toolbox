@@ -81,7 +81,7 @@ class SOutcome:
     """How the command lines ended: their exit statuses in order, and whether Stop ended the job."""
 
     statuses: list[int] = field(default_factory=list)
-    stopped: bool = False
+    is_stopped: bool = False
 
     @property
     def failed(self) -> int:
@@ -112,14 +112,14 @@ def run(change, parser, lines: list[list[str]], talk: STalk, program: str = "") 
     outcome = SOutcome()
     for done, line in enumerate(lines):
         if talk.stop.is_set():
-            outcome.stopped = True
+            outcome.is_stopped = True
             break
         talk.step(done, len(lines))
         talk.log("> " + commandform.shown(program, line))
         try:
             outcome.statuses.append(_one(change, parser, line, talk))
         except CHalted:
-            outcome.stopped = True
+            outcome.is_stopped = True
             break
     talk.step(len(outcome.statuses), len(lines))
     return outcome

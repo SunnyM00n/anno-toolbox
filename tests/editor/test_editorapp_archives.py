@@ -33,7 +33,7 @@ def test_an_archive_of_the_mod_is_indexed_only_when_asked_for(tmp_path):
     mod, files = mod_with_archive(tmp_path)
     plain = CFiles(NoGame(), mod)
     assert plain.where(SOURCE) is None and plain.list("data/") == ["data/loose/free.a7m"]
-    packed = CFiles(NoGame(), mod, include_archives=True)
+    packed = CFiles(NoGame(), mod, should_include_archives=True)
     assert packed.where(SOURCE) == "mod" and packed.read(SOURCE) == files.read(SOURCE)
     assert packed.read(SOURCE.upper().replace("\\", "/")) == files.read(SOURCE)  # found as the game finds a path
     assert packed.mod_paths(".a7m") == ["data/base/provinces/roman/islands/pool/isle/isle.a7m", "data/loose/free.a7m"]
@@ -45,13 +45,13 @@ def test_a_loose_file_wins_over_the_same_path_in_an_archive(tmp_path):
     mod, files = mod_with_archive(tmp_path)
     (mod / SOURCE).parent.mkdir(parents=True)
     (mod / SOURCE).write_bytes(b"the loose one")
-    assert CFiles(NoGame(), mod, include_archives=True).read(SOURCE) == b"the loose one"
+    assert CFiles(NoGame(), mod, should_include_archives=True).read(SOURCE) == b"the loose one"
 
 
 def test_a_file_that_is_no_archive_is_listed_not_fatal(tmp_path):
     mod, _ = mod_with_archive(tmp_path)
     (mod / "broken.rda").write_bytes(b"this is not an archive at all, not even a header")
-    packed = CFiles(NoGame(), mod, include_archives=True)
+    packed = CFiles(NoGame(), mod, should_include_archives=True)
     assert packed.m_unreadable == ["broken.rda"] and packed.where(SOURCE) == "mod"
 
 
@@ -69,6 +69,6 @@ def test_the_app_lists_a_mods_islands_loose_and_packed_without_the_builds_base_c
 
 def test_an_island_read_out_of_the_archive_opens_as_any_island_file(tmp_path):
     mod, files = mod_with_archive(tmp_path)
-    packed = CFiles(NoGame(), mod, include_archives=True)
+    packed = CFiles(NoGame(), mod, should_include_archives=True)
     isl = a7m_edit117.CIslandFile(packed.read(SOURCE), packed.read(INFO))
     assert isl.size == 32 and isl.a7minfo.find("ActiveMapRect") is not None

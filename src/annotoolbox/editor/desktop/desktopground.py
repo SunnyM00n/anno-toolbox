@@ -6,11 +6,12 @@ programs, loader and session (island-editor-view "The 3D view")."""
 from __future__ import annotations
 
 import io
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
 from ...infra.i18n import tr
+from ...models.textures.texturelayer import CTextureConversionError
 from ...render.camera import gl
 from ...render.gameinland import LAVA_FLAG
 from ...render.light import srgb_hex
@@ -19,6 +20,8 @@ from ..editsession import game_of
 from .desktopgeometry import ribbon, triangulate
 
 if TYPE_CHECKING:
+    from ...render.loader import CLoader
+    from ..editsession import CEditSession
     from .desktoprender import SViewOptions
 
 GROUND_TEXTURE_MAX = 512  # 2070's own size (117's are 1024; archived 1024 in island-editor-view)
@@ -29,6 +32,8 @@ PLAIN_SIZE = 4  # a plain layer's side: one colour
 LAVA_CRUST = (0.05, 0.02, 0.012)  # a lava river's plain colour, linear [I]
 LAVA_GLOW = (0.5, 0.09, 0.0)  # and what it emits, linear: a stand-in for the game's lava shader (water.md 1.9a) [I]
 DEEP = (0.004, 0.018, 0.03)  # the sea bed beyond the island's grid, linear
+# a texture that is missing, does not decode, or needs texconv where there is none
+TEXTURE_ERRORS = (OSError, KeyError, ValueError, CTextureConversionError)
 
 
 def is_lava(spline: dict) -> bool:
@@ -38,6 +43,18 @@ def is_lava(spline: dict) -> bool:
 
 class CGroundDraw:
     """The renderer's ground and water methods; ``CRenderer`` brings the state they use."""
+
+    # the renderer's state the methods use (``desktoprender.CRenderer`` sets it)
+    m_session: CEditSession
+    m_ctx: Any  # the view's graphics context (QRhi's or moderngl's)
+    m_editor: Any  # the island editor the ground and water come from (None: none)
+    m_loader: CLoader
+    m_prog: dict
+    m_textures: dict
+    m_size_tiles: float
+    _m_dummy: Any
+    _m_dummy_array: Any
+    _m_dummy_u: Any
 
     # background loads
     def _albedo(self):
@@ -63,7 +80,7 @@ class CGroundDraw:
                 return None
             try:
                 return Image.open(io.BytesIO(self.m_editor.texture_png(path, **options)))
-            except Exception:
+            except TEXTURE_ERRORS:  # drawn in its stand-in colour; the Checks tab lists why
                 return None
 
         diffuse_image, alpha_image, normal_image = (
@@ -94,11 +111,13 @@ class CGroundDraw:
 
         best = 256
         for material in materials[:4]:
+            if not material.get("diffuse"):  # a material without its own map: drawn grey, no size to take
+                continue
             try:
                 best = max(
                     best, Image.open(io.BytesIO(self.m_editor.texture_png(material["diffuse"], is_opaque=True))).width
                 )
-            except Exception:
+            except TEXTURE_ERRORS:
                 continue
         return min(GROUND_TEXTURE_MAX, best)
 
@@ -115,7 +134,7 @@ class CGroundDraw:
         flat normal."""
         from PIL import Image
 
-        colour = (128, 128, 128)
+        color = (128, 128, 128)
         try:
             image = (
                 Image.open(io.BytesIO(self.m_editor.texture_png(material["diffuse"], is_opaque=True)))
@@ -123,11 +142,11 @@ class CGroundDraw:
                 else None
             )
             if image is not None:
-                colour = image.convert("RGB").resize((1, 1), Image.Resampling.BOX).getpixel((0, 0))
+                color = image.convert("RGB").resize((1, 1), Image.Resampling.BOX).getpixel((0, 0))
         except Exception:  # a map that does not read: grey, as a layer without one
             pass
         pixel_count = PLAIN_SIZE * PLAIN_SIZE
-        return bytes([*colour, 255]) * pixel_count, bytes([128, 128, 255]) * pixel_count
+        return bytes([*color, 255]) * pixel_count, bytes([128, 128, 255]) * pixel_count
 
     # the ground's textures
     def _sync_ground(self, change: SChange, opts: SViewOptions) -> None:
@@ -325,8 +344,8 @@ class CGroundDraw:
             prog["side2070"].value = float(ground.get("side2070", 1))
             prog["per2070"].value = float(ground.get("per2070", 16))
 
-    def _draw_water(self, view_proj, lt, eye, shadow, sea: bool = True, inland: bool = True) -> None:
-        """The sea (without ``sea``: rivers and lakes only), rivers and lakes (without ``inland``: the sea only) as
+    def _draw_water(self, view_proj, lt, eye, shadow, is_sea: bool = True, is_inland: bool = True) -> None:
+        """The sea (without ``is_sea``: rivers and lakes only), rivers and lakes (without ``is_inland``: the sea only) as
         plain surfaces: the view's own look, the fallback where the game's own shaders do not draw the water."""
         ctx, wm, fbo = self.m_ctx, self._water(), self.m_targets["msaa"]
         prog = self.m_prog["water"]
@@ -336,11 +355,11 @@ class CGroundDraw:
         ctx.blend_func = ctx.SRC_ALPHA, ctx.ONE_MINUS_SRC_ALPHA
         fbo.depth_mask = False
         prog["waterColor"].value, prog["opacity"].value = srgb_hex(0x1F5F80), 0.78
-        if sea:
+        if is_sea:
             self._water_vao(wm["sea"]).render(ctx.TRIANGLE_STRIP)
         look = srgb_hex(0x357FA3), 0.82
         prog["waterColor"].value, prog["opacity"].value = look
-        if inland:
+        if is_inland:
             self._inner_once(look)
         ctx.disable(ctx.BLEND)
         fbo.depth_mask = True

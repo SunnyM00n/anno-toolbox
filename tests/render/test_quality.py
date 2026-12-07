@@ -155,7 +155,7 @@ def test_a_frame_is_made_again_only_for_what_it_was_built_with():
 
 def test_a_map_is_uploaded_from_the_level_the_quality_allows():
     pytest.importorskip("PySide6")
-    from annotoolbox.models.ddsdecode import SDdsInfo
+    from annotoolbox.models.textures.ddsdecode import SDdsInfo
     from annotoolbox.render import gamemaps
 
     info = SDdsInfo(2048, 1024, 12, 1, "DXT1")
@@ -174,7 +174,8 @@ def test_a_map_is_uploaded_from_the_level_the_quality_allows():
 
 def test_the_island_views_maps_are_halved_to_the_quality():
     pytest.importorskip("PySide6")
-    from annotoolbox.editor.desktop.desktoprender import shadow_side, shrink
+    from annotoolbox.editor.desktop.desktoprender import shadow_side
+    from annotoolbox.editor.desktop.desktopuploads import shrink
 
     raw = np.arange(8 * 4 * 4, dtype=np.uint8).reshape(4, 8, 4)
     size, out = shrink(raw.tobytes(), (8, 4), 4, 4)

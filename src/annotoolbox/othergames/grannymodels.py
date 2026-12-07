@@ -13,8 +13,8 @@ import xml.etree.ElementTree as ET
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
-from ..models.cfg2070 import child_float
-from ..models.configtree import BARE_AMP
+from ..models.cfg.cfg2070 import child_float
+from ..models.cfg.configtree import BARE_AMP
 from ..models.modelread import ANY, SModelConfig, SPiece, SPlace, texture_path
 from ..sources.overlay import normalize
 
@@ -93,7 +93,7 @@ class SClip1701:
     file: str
     speed: float = 1000.0
     offset: float = 0.0
-    loop: bool = True
+    is_looped: bool = True
 
 
 @dataclass(frozen=True)

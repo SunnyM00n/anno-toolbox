@@ -32,11 +32,11 @@ class CExportError(ValueError):
 @dataclass(frozen=True)
 class SOptions:
     """``axes``: "gltf" mirrors Anno's left-handed space on x into glTF's right-handed one (exactly reversible),
-    "anno" keeps the stored values. ``strict``: unit normals and tangents and weights that sum to one, as the glTF
+    "anno" keeps the stored values. ``is_strict``: unit normals and tangents and weights that sum to one, as the glTF
     validator wants, instead of the stored values (a later import then rounds back to within one step)."""
 
     axes: str = "gltf"
-    strict: bool = False
+    is_strict: bool = False
 
     @property
     def mirror(self) -> bool:
@@ -53,11 +53,13 @@ class SSource:
 
 @dataclass
 class STexture:
-    """An image for a material's base colour: its bytes and MIME type, and the material it is for (None: every one)."""
+    """An image for a material's base colour: its bytes and MIME type, the material it is for (None: every one) and
+    the mesh file's name that holds it (None: any file; several files may name a material alike)."""
 
     data: bytes
     mime: str
     material: str | None = None
+    file: str | None = None
     fallback: tuple[bytes, str] | None = None  # a PNG beside a DDS that viewers can show
 
 
@@ -121,7 +123,7 @@ def export(
     for texture in textures:
         _texture(exporter, texture)
     exporter.builder.m_doc["scene"] = 0
-    scene = {"version": VERSION, "axes": options.axes, "strict": options.strict, "files": files}
+    scene = {"version": VERSION, "axes": options.axes, "strict": options.is_strict, "files": files}
     exporter.builder.m_doc["scenes"] = [_tag({"nodes": roots}, helper="scene", **scene)]
     return exporter.builder, exporter.notes
 
@@ -133,7 +135,7 @@ def _file_info(source: SSource, kind: str) -> dict:
         "kind": kind,
         "source": rdm.source,
         "exporter": rdm.exporter,
-        "big_endian": rdm.big_endian,
+        "big_endian": rdm.is_big_endian,
     }
 
 
@@ -236,7 +238,7 @@ def _attributes(exporter: _SExport, mesh: SMesh, columns: list[list[tuple]]) -> 
             attributes[f"_RDM_{i}"] = _raw(exporter, element, columns[i])
             continue
         attributes[name] = exporter.builder.accessor(
-            values, _kind(values), component, normalized=normalized, target=gltf.ARRAY_BUFFER
+            values, _kind(values), component, is_normalized=normalized, target=gltf.ARRAY_BUFFER
         )
         rest = _fourth(element, columns[i])
         if rest == "varies":
@@ -253,7 +255,7 @@ def _attributes(exporter: _SExport, mesh: SMesh, columns: list[list[tuple]]) -> 
         implied.append("JOINTS_0")  # a rigid part: the whole mesh on its skeleton's first joint
     if "JOINTS_0" in attributes and "WEIGHTS_0" not in attributes:
         attributes["WEIGHTS_0"] = exporter.builder.accessor(
-            [(255, 0, 0, 0)] * mesh.vertex_count, "VEC4", UBYTE, normalized=True
+            [(255, 0, 0, 0)] * mesh.vertex_count, "VEC4", UBYTE, is_normalized=True
         )
         implied.append("WEIGHTS_0")  # one bone a vertex
     if implied:
@@ -284,7 +286,7 @@ def _standard(exporter: _SExport, mesh: SMesh, columns, i: int, nth: int, by_usa
     if element.usage in (1, 2, 3) and nth == 0 and (element.type == 5 or (floats and element.count == 3)):
         vectors = [flip(_vector(element, row)) for row in column]
         if element.usage == 1:
-            return "NORMAL", _unit(vectors) if exporter.options.strict else vectors, FLOAT, False
+            return "NORMAL", _unit(vectors) if exporter.options.is_strict else vectors, FLOAT, False
         vectors = [
             (-first, -second, -third) for first, second, third in vectors
         ]  # stored as -dP/du, -dP/dv; glTF wants +dP/du
@@ -292,7 +294,7 @@ def _standard(exporter: _SExport, mesh: SMesh, columns, i: int, nth: int, by_usa
             return "_BITANGENT", vectors, FLOAT, False
         return (
             "TANGENT",
-            _tangents(mesh, columns, by_usage, _unit(vectors) if exporter.options.strict else vectors, mirror),
+            _tangents(mesh, columns, by_usage, _unit(vectors) if exporter.options.is_strict else vectors, mirror),
             FLOAT,
             False,
         )
@@ -303,7 +305,7 @@ def _standard(exporter: _SExport, mesh: SMesh, columns, i: int, nth: int, by_usa
     if element.usage == 7 and element.type == 5 and nth == 0:
         return "JOINTS_0", column, UBYTE, False
     if element.usage == 6 and element.type == 5 and nth == 0:
-        return "WEIGHTS_0", _weights(column) if exporter.options.strict else column, UBYTE, True
+        return "WEIGHTS_0", _weights(column) if exporter.options.is_strict else column, UBYTE, True
     return None, None, None, None
 
 
@@ -319,7 +321,7 @@ def _unit(vectors: list) -> list:
     return out
 
 
-def _tangents(mesh: SMesh, columns, by_usage, xyz: list, mirror: bool) -> list:
+def _tangents(mesh: SMesh, columns, by_usage, xyz: list, should_mirror: bool) -> list:
     """glTF's VEC4 tangents: ``xyz``, and in w the sign that turns cross(normal, tangent) towards the stored
     bitangent (computed in the stored space; a mirror turns the frame's handedness)."""
 
@@ -345,7 +347,7 @@ def _tangents(mesh: SMesh, columns, by_usage, xyz: list, mirror: bool) -> list:
                 normal[0] * tangent[1] - normal[1] * tangent[0],
             )
             sign = 1.0 if cross[0] * bitangent[0] + cross[1] * bitangent[1] + cross[2] * bitangent[2] >= 0 else -1.0
-        out.append((*direction, -sign if mirror else sign))
+        out.append((*direction, -sign if should_mirror else sign))
     return out
 
 
@@ -492,5 +494,6 @@ def _texture(exporter: _SExport, texture: STexture) -> None:
             used.append("MSFT_texture_dds")
     index = exporter.builder.add("textures", gltf_texture)
     for material in exporter.builder.m_doc.get("materials", []):
-        if texture.material is None or material.get("name") == texture.material:
+        is_file = texture.file is None or material.get("extras", {}).get(EXTRAS, {}).get("file") == texture.file
+        if is_file and (texture.material is None or material.get("name") == texture.material):
             material.setdefault("pbrMetallicRoughness", {})["baseColorTexture"] = {"index": index}

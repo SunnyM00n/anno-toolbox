@@ -77,7 +77,7 @@ def test_profile_txt_keeps_its_comments_and_its_missing_final_newline():
 
 
 def test_a_new_profile_has_the_games_layout():
-    p = pf.new_profile("Mine", on_ids=["a", "b"], off_ids=["c"], enable_new=True)
+    p = pf.new_profile("Mine", on_ids=["a", "b"], off_ids=["c"], should_enable_new=True)
     text = p.to_text()
     assert text.startswith("## Download mods at: ") and "\nEnableNewMods\nDisplayName Mine\n\na\nb\n# c\n" in text
     assert p.display_name == "Mine" and p.ids(True) == ["a", "b"] and p.ids(False) == ["c"] and p.enable_new is True
@@ -98,7 +98,7 @@ def store(tmp_path):
 def test_create_copy_rename_delete(store):
     assert store.names() == [] and store.active() == "default"
     store.create("Beta", enabled_ids=["a"])
-    store.create("alpha", disabled_ids=["b"], enable_new=True)
+    store.create("alpha", disabled_ids=["b"], should_enable_new=True)
     assert store.names() == ["alpha", "Beta"]
     store.copy("Beta", "Beta copy")
     assert store.read("Beta copy").ids(True) == ["a"] and store.read("Beta copy").display_name == "Beta copy"

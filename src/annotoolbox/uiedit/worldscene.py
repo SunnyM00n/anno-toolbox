@@ -16,7 +16,7 @@ from pathlib import Path
 
 import numpy as np
 
-from ..models import mipchain
+from ..models.textures import mipchain
 
 SIZE = (1920, 1080)  # the reference frame: the game's UI is 1920 x 1080 before it is stretched to the window
 BLUR_RADIUS = 2  # the shader's 5 x 5 taps, one pixel apart

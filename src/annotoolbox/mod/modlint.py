@@ -66,11 +66,11 @@ class SFinding:
     code: str
     where: str  # a path inside the mod, with ``:line`` for an operation
     message: str
-    unverified: bool = False  # the reference read it in the code but never saw it in the game
+    is_unverified: bool = False  # the reference read it in the code but never saw it in the game
     level: str = "warning"  # "info": harmless by the reading of the loader, listed for completeness
 
     def line(self) -> str:
-        note = " (not verified in game)" if self.unverified else ""
+        note = " (not verified in game)" if self.is_unverified else ""
         tag = "info " if self.level == "info" else ""
         return f"{tag}{self.code} {self.where}: {self.message}{note}"
 
@@ -190,8 +190,8 @@ class _CPatchLint:
     def at(self) -> str:
         return f"{self.rel}:{self.parser.CurrentLineNumber}"
 
-    def add(self, code: str, message: str, unverified: bool = False) -> None:
-        self.findings.append(SFinding(code, self.at(), message, unverified))
+    def add(self, code: str, message: str, is_unverified: bool = False) -> None:
+        self.findings.append(SFinding(code, self.at(), message, is_unverified))
 
     def ops_level(self) -> bool:
         """The current element is a direct operation slot: under ModOps, or under Groups under it."""
@@ -250,11 +250,11 @@ class _CPatchLint:
 
     def include(self, file: str | None) -> None:
         if not file:
-            self.add("X05", "<Include> without File: nothing is included", unverified=True)
+            self.add("X05", "<Include> without File: nothing is included", is_unverified=True)
             return
         base = self.mod if file.startswith(("/", "\\")) else (self.mod / self.rel).parent
         if not (base / file.lstrip("/\\")).is_file():
-            self.add("X05", f"Include {file!r} is not a file here (the path rules were not tried)", unverified=True)
+            self.add("X05", f"Include {file!r} is not a file here (the path rules were not tried)", is_unverified=True)
 
     def modop(self, attributes: dict[str, str]) -> None:
         self.ops += 1
@@ -279,7 +279,7 @@ class _CPatchLint:
             )
         self.check_base(attributes, shorthand)
         if self.rel.lower().endswith("camera.xml") and attributes.get("Path") == "/":
-            self.add("O09", 'Path="/" selects both roots of camera.xml (Normal and Simple)', unverified=True)
+            self.add("O09", 'Path="/" selects both roots of camera.xml (Normal and Simple)', is_unverified=True)
 
     def check_base(self, attributes: dict[str, str], shorthand: list[str]) -> None:
         """A shorthand path starts at <Values>; a Type= path with a GUID starts at the <Asset> (F10)."""

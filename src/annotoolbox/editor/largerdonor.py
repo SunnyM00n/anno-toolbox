@@ -146,10 +146,10 @@ def embed_bits(donor_gm: filedb.STag, source_gm: filedb.STag, place: SPlace) -> 
 
 
 def embed_cells(
-    donor_tag: filedb.STag | None, source_tag: filedb.STag | None, place: SPlace, key: str, keep: bool = False
+    donor_tag: filedb.STag | None, source_tag: filedb.STag | None, place: SPlace, key: str, should_keep: bool = False
 ) -> bool:
     """A map node of cells (``width``, ``height``, and ``key`` the bytes: ``map`` or ``val``) with the source's cells in
-    its window; the rest is the donor's own (``keep``) or zero."""
+    its window; the rest is the donor's own (``should_keep``) or zero."""
     if donor_tag is None or source_tag is None or donor_tag.find(key) is None or source_tag.find(key) is None:
         return False
     side = "x" if key == "val" else "width"
@@ -158,7 +158,7 @@ def embed_cells(
     cells_per_tile = donor_side / place.grid
     cells = (
         np.frombuffer(donor_tag.find(key).data, np.uint8).reshape(donor_side, donor_side, cell_bytes).copy()
-        if keep
+        if should_keep
         else np.zeros((donor_side, donor_side, cell_bytes), np.uint8)
     )
     cells[place.window(cells_per_tile)] = np.frombuffer(source_tag.find(key).data, np.uint8).reshape(

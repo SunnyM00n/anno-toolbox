@@ -5,8 +5,8 @@ from __future__ import annotations
 
 import xml.etree.ElementTree as ET
 
-from annotoolbox.models.particles2070 import MODEL as PARTICLES_MODEL
-from annotoolbox.models.particles2070 import PARTICLE, parse_efc
+from annotoolbox.models.particles.particles2070 import MODEL as PARTICLES_MODEL
+from annotoolbox.models.particles.particles2070 import PARTICLE, parse_efc
 from annotoolbox.sources.overlay import CSourceTree
 
 

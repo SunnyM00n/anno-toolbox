@@ -46,7 +46,8 @@ def shadow_values(shadow: SViewShadow | None) -> tuple | None:
 def _compile(tree, source: str) -> tuple:
     """In the background: the sea's two passes and the sky cube's, the set's light and waves, the waves, ripples and
     caustics (level 0, RGBA bytes) and the cloud cube's faces."""
-    from ...models import ddsdecode, shader2070
+    from ...models.shaders import shader2070
+    from ...models.textures import ddsdecode
 
     files = CFiles(tree)
     shaders = shader2070.CSource2070(files, files.compiler("anno1404"), shader2070.GLOBALS_1404, missing_empty=True)
@@ -118,8 +119,8 @@ class CGameSea1404(CIslandSea):
         if depth is None:
             return False
         own, reflection = self._begin(frame, options, targets)
-        self._pass("gamma", GAMMA_FS).draw(own["refraction_fbo"], {"gLit": targets["color"]}, {}, depth_test=False)
-        self._pass("depth", DEPTH_COPY_FS).draw(own["read_fbo"], {"gDepth": targets["depth"]}, {}, depth_test=False)
+        self._pass("gamma", GAMMA_FS).draw(own["refraction_fbo"], {"gLit": targets["color"]}, {}, is_depth_test=False)
+        self._pass("depth", DEPTH_COPY_FS).draw(own["read_fbo"], {"gDepth": targets["depth"]}, {}, is_depth_test=False)
         sun = replace(self.m_sun, direction=sun_direction(frame), seconds=float(frame.lt.get("uwTime", 0.0)))
         cam = self._flipped(game)
         self.m_ocean.m_is_mirrored = not bool(

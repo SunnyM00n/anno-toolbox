@@ -114,19 +114,19 @@ def _ref(file: str, name: str) -> feuread.SFontRef:
 def test_a_roboto_reference_draws_in_the_installs_truetype_file_and_other_faces_stand_in_with_a_reason():
     fonts = fonts2205.CFonts2205(_roboto_install())
     light = fonts.choose(_ref("Roboto_Light_Default.ffd", "Roboto Light"))
-    assert (light.family, light.weight, light.real) == ("Roboto Test Face", 300, True)
-    assert fonts.choose(_ref("Roboto_Default.ffd", "Roboto")).real
+    assert (light.family, light.weight, light.is_real) == ("Roboto Test Face", 300, True)
+    assert fonts.choose(_ref("Roboto_Default.ffd", "Roboto")).is_real
     medium = fonts.choose(_ref("Roboto_Medium_Default.ffd", "Roboto Medium"))
-    assert (medium.family, medium.weight, medium.real) == ("Roboto Test Face", 500, False)
+    assert (medium.family, medium.weight, medium.is_real) == ("Roboto Test Face", 500, False)
     arial = fonts.choose(_ref("Arial_Default.ffd", "Arial"))
-    assert (arial.family, arial.real) == ("Arial", False) and fonts.choose(None).family == "Arial"
+    assert (arial.family, arial.is_real) == ("Arial", False) and fonts.choose(None).family == "Arial"
     notes = fonts.notes()
     assert any("Roboto Medium" in n for n in notes) and any("Arial" in n for n in notes)
 
 
 def test_without_the_truetype_files_every_roboto_reference_stands_in_and_the_install_is_blamed():
     fonts = fonts2205.CFonts2205(_roboto_install(ttf=False))
-    assert not fonts.choose(_ref("Roboto_Default.ffd", "Roboto")).real
+    assert not fonts.choose(_ref("Roboto_Default.ffd", "Roboto")).is_real
     assert any("roboto-regular.ttf" in n for n in fonts.notes())
 
 
@@ -237,5 +237,5 @@ def test_the_installed_2205_descriptors_read_and_its_roboto_references_draw_in_t
     assert sum(d is not None for d in read.values()) == 6 and read["data/ui/roboto_bold_default.ffd"] is None
     assert read["data/ui/roboto_light_default.ffd"].family == "Roboto Light"
     fonts = fonts2205.CFonts2205(ui)
-    assert fonts.choose(_ref("Roboto_Light_Default.ffd", "Roboto Light")).real
-    assert not fonts.choose(_ref("Roboto_Thin_Default.ffd", "Roboto Thin")).real
+    assert fonts.choose(_ref("Roboto_Light_Default.ffd", "Roboto Light")).is_real
+    assert not fonts.choose(_ref("Roboto_Thin_Default.ffd", "Roboto Thin")).is_real

@@ -1,7 +1,7 @@
 """The preview's drawing backends: a placed frame drawn by the GPU backend, the reference backend (linear light, glyphs
 from their curves) or Qt's painter into a picture of the preview's size, meant to run off the window's thread.
 
-``draw(request, backend)`` gives the picture and the backend that drew it; ``EBackend`` names the choice (View >
+``draw(request, backend)`` (the request carries the engine's ``SDrawing``) gives the picture and the backend that drew it; ``EBackend`` names the choice (View >
 Drawing). The GPU runs on one thread of its own that keeps its OpenGL context (``gpu_state``: there, and within the
 tolerance against the reference, else why not); where it is missing or fails, the reference draws. docs/ui-editor.md
 "The preview"; the backends are docs/ui/phoenix-engine.md section 3.2.
@@ -18,10 +18,12 @@ import numpy as np
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QImage
 
-from ..models import mipchain
-from ..uiengine import lightspace
-from ..uiengine.layout import IDENTITY, SClip, SDrawItem, SFrame
-from ..uiengine.pictures import CPictures, SPicture
+from ..models.textures import mipchain
+from ..uicore import lightspace
+from ..uicore.drawlist import EBlend, SClip, SDrawItem, SFrame, SPictureRef
+from ..uicore.interfaces import IPictureSource, SDrawing
+from ..uicore.matrices import IDENTITY
+from ..uicore.picturedecode import SPicture
 from . import canvas, gpucanvas, linearcanvas, worldscene
 from .worldscene import CScene
 
@@ -40,12 +42,13 @@ class EBackend(Enum):
 
 @dataclass(frozen=True)
 class SDrawRequest:
-    """One picture of the preview: the frame, its pictures, the picture's size in pixels, the effects' time, the 3D
-    scene behind (None: the flat ``background``), and the reference backend's pictures kept from the last one."""
+    """One picture of the preview: the frame, its pictures, the picture's size in pixels, the engine's drawing, the
+    effects' time, the 3D scene behind (None: the flat ``background``), and the reference backend's pictures kept from the last one."""
 
     frame: SFrame
-    pictures: CPictures | None
+    pictures: IPictureSource | None
     size_px: tuple[int, int]
+    drawing: SDrawing
     seconds: float = 0.0
     world: CScene | None = None
     background: tuple[int, int, int] = (38, 38, 44)
@@ -78,21 +81,23 @@ class CGpuWorker:
         self._m_state: SGpuState | None = None
         self._m_lock = threading.Lock()
 
-    def state(self) -> SGpuState:
-        """The backend's state, probed once (a context opened, a probe frame held against the reference)."""
+    def state(self, drawing: SDrawing) -> SGpuState:
+        """The backend's state, probed once (a context opened, a probe frame held against the reference, drawn with
+        ``drawing``: the probe has no text and no effects)."""
         with self._m_lock:
             if self._m_state is None:
-                self._m_state = self._m_pool.submit(self._probe).result()
+                self._m_state = self._m_pool.submit(self._probe, drawing).result()
             return self._m_state
 
-    def _probe(self) -> SGpuState:
+    def _probe(self, drawing: SDrawing) -> SGpuState:
         try:
             self._m_canvas = gpucanvas.CGpuCanvas(gpucanvas.open_context())
         except Exception as error:  # pattern: ok (no moderngl, no driver, no display: the reference draws instead)
             return SGpuState(False, f"{type(error).__name__}: {error}")
         frame, pictures = probe_frame()
-        reference = lightspace.display(lightspace.compose(linearcanvas.render_target([frame], pictures, (96, 64))))
-        found = lightspace.display(lightspace.compose(self._m_canvas.render(frame, pictures, (96, 64))))
+        reference = linearcanvas.render_target([frame], pictures, (96, 64), drawing)
+        reference = lightspace.display(lightspace.compose(reference))
+        found = lightspace.display(lightspace.compose(self._m_canvas.render(frame, pictures, (96, 64), drawing)))
         difference = gpucanvas.measure(found, reference)
         if not gpucanvas.is_within(difference):
             return SGpuState(False, f"off the reference: {difference.share_within:.1%} within", difference)
@@ -105,7 +110,9 @@ class CGpuWorker:
     def _render(self, request: SDrawRequest) -> np.ndarray:
         if self._m_canvas is None:
             raise RuntimeError("the GPU backend is not there")
-        return self._m_canvas.render(request.frame, request.pictures, request.size_px, request.seconds, request.world)
+        return self._m_canvas.render(
+            request.frame, request.pictures, request.size_px, request.drawing, request.seconds, request.world
+        )
 
     def forget(self) -> None:
         """Drop the kept textures after the drawing that runs now (another game's pictures may share keys)."""
@@ -138,9 +145,9 @@ def gpu_worker() -> CGpuWorker:
         return _g_gpu[0]
 
 
-def gpu_state() -> SGpuState:
+def gpu_state(drawing: SDrawing) -> SGpuState:
     """Whether the GPU backend draws here, probed once (it may take a moment: call it off the window's thread)."""
-    return gpu_worker().state()
+    return gpu_worker().state(drawing)
 
 
 def forget_pictures() -> None:
@@ -159,16 +166,16 @@ def reset() -> None:
         worker.close()
 
 
-def chosen(backend: EBackend) -> EBackend:
+def chosen(backend: EBackend, drawing: SDrawing) -> EBackend:
     """The backend that draws for a choice: the GPU where it is ready, else the reference."""
     if backend in (EBackend.AUTOMATIC, EBackend.GPU):
-        return EBackend.GPU if gpu_state().is_ready else EBackend.REFERENCE
+        return EBackend.GPU if gpu_state(drawing).is_ready else EBackend.REFERENCE
     return backend
 
 
 def draw(request: SDrawRequest, backend: EBackend) -> tuple[QImage, EBackend]:
     """The picture of a request and the backend that drew it; a GPU that fails leaves the drawing to the reference."""
-    used = chosen(backend)
+    used = chosen(backend, request.drawing)
     if used is EBackend.PAINTER:
         return _painter(request), used
     ui, used = _target(request, used)
@@ -183,7 +190,13 @@ def _target(request: SDrawRequest, used: EBackend) -> tuple[np.ndarray, EBackend
         except Exception:  # pattern: ok (a driver that fails mid-session: the reference draws this picture)
             pass
     ui = linearcanvas.render_target(
-        [request.frame], request.pictures, request.size_px, request.seconds, request.world, request.kept
+        [request.frame],
+        request.pictures,
+        request.size_px,
+        request.drawing,
+        request.seconds,
+        request.world,
+        request.kept,
     )
     return ui, EBackend.REFERENCE
 
@@ -191,10 +204,13 @@ def _target(request: SDrawRequest, used: EBackend) -> tuple[np.ndarray, EBackend
 def layer(request: SDrawRequest, backend: EBackend) -> tuple[QImage, EBackend]:
     """The picture of a request with no scene behind: transparent where the UI draws nothing, for scenes laid over
     each other in display colour (the mirror's stack) [I: the game composes them in one target]."""
-    used = chosen(backend)
+    used = chosen(backend, request.drawing)
     if used is EBackend.PAINTER:
         zoom = _painter_zoom(request, 1)
-        return canvas.render(request.frame, request.pictures, zoom, (0, 0, 0, 0), request.seconds, request.world), used
+        image = canvas.render(
+            request.frame, request.pictures, request.drawing, zoom, (0, 0, 0, 0), request.seconds, request.world
+        )
+        return image, used
     ui, used = _target(request, used)
     rgba = np.empty(ui.shape, np.uint8)  # the composite shows the premultiplied colour at the UI's alpha
     rgba[..., :3] = lightspace.display(ui[..., :3])
@@ -227,7 +243,9 @@ def _scene(request: SDrawRequest) -> np.ndarray:
 def _painter(request: SDrawRequest) -> QImage:
     """Qt's painter in display colour (``canvas.render``) at the request's size."""
     zoom = _painter_zoom(request, 0)
-    return canvas.render(request.frame, request.pictures, zoom, request.background, request.seconds, request.world)
+    return canvas.render(
+        request.frame, request.pictures, request.drawing, zoom, request.background, request.seconds, request.world
+    )
 
 
 def _painter_zoom(request: SDrawRequest, axis: int) -> float:
@@ -247,7 +265,10 @@ class CProbePictures:
         rgba[..., 2], rgba[..., 3] = 200, np.clip(ramp[None, :] * 2, 0, 255)
         self.m_picture = SPicture("probe-gradient", rgba)
 
-    def get(self, image, image_id, size) -> SPicture:
+    def get(self, ref, size_px=(0.0, 0.0)) -> SPicture:
+        return self.m_picture
+
+    def sample(self, slot: str, size_px=(0.0, 0.0)) -> SPicture:
         return self.m_picture
 
 
@@ -256,11 +277,27 @@ def probe_frame() -> tuple[SFrame, CProbePictures]:
     additive one, a hard mask and a nine-slice."""
     mask = SClip((1.0, 0.0, 0.0, 1.0, 56.0, 8.0), (32.0, 48.0))
     items = [
-        SDrawItem("image", IDENTITY, (96.0, 64.0), (200, 180, 255), 1.0, image="probe"),
-        SDrawItem("image", (1.0, 0.0, 0.0, 1.0, 8.0, 8.0), (40.0, 40.0), (255, 64, 32), 0.5, image="probe"),
-        SDrawItem("image", (1.0, 0.0, 0.0, 1.0, 24.0, 24.0), (40.0, 32.0), (40, 90, 160), 0.8, 2, image="probe"),
+        SDrawItem("image", IDENTITY, (96.0, 64.0), (200, 180, 255), 1.0, picture=SPictureRef("probe")),
         SDrawItem(
-            "image", (1.0, 0.0, 0.0, 1.0, 48.0, 0.0), (48.0, 64.0), (90, 220, 90), 1.0, image="probe", clips=[mask]
+            "image", (1.0, 0.0, 0.0, 1.0, 8.0, 8.0), (40.0, 40.0), (255, 64, 32), 0.5, picture=SPictureRef("probe")
+        ),
+        SDrawItem(
+            "image",
+            (1.0, 0.0, 0.0, 1.0, 24.0, 24.0),
+            (40.0, 32.0),
+            (40, 90, 160),
+            0.8,
+            EBlend.ADD,
+            picture=SPictureRef("probe"),
+        ),
+        SDrawItem(
+            "image",
+            (1.0, 0.0, 0.0, 1.0, 48.0, 0.0),
+            (48.0, 64.0),
+            (90, 220, 90),
+            1.0,
+            picture=SPictureRef("probe"),
+            clips=[mask],
         ),  # fmt: skip
         SDrawItem(
             "image",
@@ -268,7 +305,7 @@ def probe_frame() -> tuple[SFrame, CProbePictures]:
             (88.0, 16.0),
             (255, 255, 255),
             1.0,
-            image="probe",
+            picture=SPictureRef("probe"),
             nine=(0.25, 0.25, 0.25, 0.25),
         ),  # fmt: skip
     ]

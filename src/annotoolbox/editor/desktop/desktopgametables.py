@@ -96,7 +96,10 @@ def batch_rows(batches: list, kept: dict) -> list[SBatchRows]:
         split = [np.split(values, cuts) for values in (mats, shown, centres, radii)]
         for k, batch, sphere, *values in zip(fresh, made, models, *split, strict=True):
             out[k] = kept[batch.m_key] = SBatchRows(batch, batch.m_cells, batch.m_box, sphere, *values)
-    return out
+    made_rows = [rows for rows in out if rows is not None]
+    if len(made_rows) != len(out):  # every batch not kept was made above
+        raise RuntimeError("a batch's rows were not made")
+    return made_rows
 
 
 class CFrameTable(_COfBatches):

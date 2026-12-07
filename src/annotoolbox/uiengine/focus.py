@@ -76,7 +76,8 @@ def forget() -> None:
 
 def type_names(ctx, hit: SHit) -> dict[str, int]:
     """The properties of the widget type of the file an instance places, by name, through the types it extends."""
-    template = hit.element.template if hit.element.kind == "container" else None
+    element = hit.element  # an ``elements.SElement`` (the hit keeps it as an object)
+    template = getattr(element, "template", None) if getattr(element, "kind", None) == "container" else None
     if not template:
         return {}
     if template not in _g_type_names:
@@ -223,12 +224,12 @@ def route(key: str, dpad_navigation_enabled: bool = True) -> str:
 
 def is_dpad_navigating(ctx, frame) -> bool:
     """Whether the D-pad moves the focus: off where a shown FocusNavigationConfig switches it off [I: the last wins]."""
-    found = True
+    is_found = True
     for hit in frame.hits if frame is not None else ():
         config = playinput.comps(ctx, hit).get(NAVIGATION)
         if config is not None:
-            found = bool(hit.values.get((config, DPAD_NAVIGATION), True))
-    return found
+            is_found = bool(hit.values.get((config, DPAD_NAVIGATION), True))
+    return is_found
 
 
 # what a move gives the widgets

@@ -6,6 +6,7 @@ a placing is kept (``canon``, ``inputs_key``). ``scope.CScope`` evaluates the bi
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, replace
 
 from ..formats import phoenixedit
@@ -15,16 +16,31 @@ from .viewmodels import CSamples
 ENUM_BOOLEAN, ENUM_VALUE = "d7ef3d58", "6c4a2404"  # the enum operators that read an enum asset
 ENUM_CONVERTERS = (ENUM_BOOLEAN, ENUM_VALUE)
 TWO_WAY = "bba41a31"  # TwoWayAssign
-ALPHA, FADED = 0x80000006, 0.01  # AlphaTint; below FADED the design view shows the widget (layout.HIDDEN_ALPHA)
+EVENT_FLAGS = ("c32c7054", "130e634e")  # EventToTrue, EventToFalse
+# below FADED the design view shows the widget (layout.HIDDEN_ALPHA)
+ALPHA, FADED = phoenixedit.BUILTIN["AlphaTint"], 0.01
 ANIMATOR = "d2506d55"  # the Animator component: StartValue, EndValue, CurrentValue (docs/ui/117/components.md)
 ANIM_START, ANIM_END, ANIM_CURRENT = 0x71047B15, 0x7BEB711E, 0x7FB90677
-ANIM_GO, ADDED = 0x78773C49, 0x8000003C  # the Animator's Start action; AddedToScene, fired as the scene opens
+ANIM_GO, ADDED = 0x78773C49, phoenixedit.BUILTIN["AddedToScene"]  # the Animator's Start action; fired at opening
 ANIM_RAN = (0x7B18ECA5, 0x7631EFBB)  # the Animator's Started and Completed events (Tween's)
+ANIMATION, START = 2, phoenixedit.BUILTIN_ANIMATION["Start"]  # an end on an animation (DataMode 2) and its Start action
+UI_SCALING = "b94942af"  # the UIScaling component, by its template GUID's first part
+POINTER_WORDS = ("enter", "leave", "hover", "press", "release", "click", "focus")  # what the pointer or focus fires
+# the mouse handler's OnMouseEnter and OnMouseLeave, the button's OnEnter: read by path, so no name to match
+POINTER_EVENTS = frozenset({0x70993B24, 0x74A6DB95, 0x37FBD979})
+# FalseToTrueChange, TrueToFalseChange, ValueChange: events of a game value changing, not of the scene's opening
+SELECTION_ANIMATIONS = ("select", "deselect")  # what a widget plays when picked and let go (files: "DeSelect" too)
+# [I] words of an animation's name for a state the design view does not assume (ui-editor.md "The design view"); a
+# "Default" or "Unlocked" look is the widget at rest and is not among them. "enabled" is, though a widget at rest is
+# enabled: it is the way back from "Disabled", and without it the shipped disabled overlays would show
+STATE_WORDS = frozenset({"disabled", "enabled", "locked", "press", "pressed", "selected", "deselected"})
+CHANGE_EVENTS = ("f8fa428f", "5b0e8ff5", "4c9ce34d")
 
-SIZE = 0x80000004
+SIZE, SCALE = phoenixedit.BUILTIN["Size"], phoenixedit.BUILTIN["Scale"]
 DATA_SOURCE, DATA_ITEM = 0x30000001, 0x30000002  # a list's array; the element (or its index) an item gets
-COMPUTED = (SIZE, 0x80000037)  # read from the placed widget, not from its stored fields
-DISPLAYED = (0x8000004F, 0x80000052)  # a label's DisplayedText and DisplayedSize: its text as laid out
+COMPUTED = (SIZE, phoenixedit.BUILTIN["BoundingBoxSize"])  # read from the placed widget, not from its stored fields
+# a label's DisplayedText and DisplayedSize: its text as laid out
+DISPLAYED = (phoenixedit.BUILTIN["DisplayedText"], phoenixedit.BUILTIN["DisplayedSize"])
 PASSES = 12  # a value one binding writes may be another one's source: passes until nothing changes, at most
 SHARES = 8  # exchanges of shared objects' fields with the placed files, at most (``Scope._share``)
 GIVEN, OWN = "<given>", "<own>"  # who wrote an object's fields besides the placed instances (``Scope.shared``)
@@ -33,7 +49,11 @@ MISSING = object()
 ALL = ("child", "*")  # in ``Scope._plan``: what reads a computed size, which every write to a child may change
 OWN_TYPES = {0: "bool", 1: "int", 2: "int", 3: "float", 4: "string", 18: "color"}  # PropertyType -> value type
 BLANK = "<a game object holding no given value>"  # ``canon``
-FIRES_DEPTH = 6  # bindings followed back from an Animator's start to the scene's opening (``Scope._fires``)
+# PropertyType AnyGameObject and ObjectReference (docs/formats/phoenix-scene-format.md)
+GAME_OBJECT_TYPES = (16, phoenixedit.PROPERTY_TYPES["gameobject"])
+FIRES_DEPTH = (
+    6  # bindings followed back from an Animator's start to the scene's opening (``openingevents.COpeningEvents.fires``)
+)
 
 
 @dataclass(frozen=True)
@@ -75,6 +95,17 @@ def with_axis(old, field: int, value, size: int = 3):
     return tuple(base)
 
 
+def scaled_axes(node: dict, written, sized: tuple[float, float]) -> tuple[float, float]:
+    """A picture's scale when both its ``Size`` (``sized``: as a scale) and its ``Scale`` (``written``) are written:
+    each axis from the scale where it differs from the stored one (it was written), else from the size [I]: a write
+    of one axis keeps the other as stored (layout.md "Scale is the size")."""
+    stored = fields.get(node, "Scale") or (1.0, 1.0, 1.0)
+    return tuple(
+        scale if isinstance(scale, (int, float)) and abs(scale - float(kept)) > 1e-6 else by_size
+        for scale, kept, by_size in zip(written[:2], stored[:2], sized, strict=True)
+    )
+
+
 def builtin_value(node: dict, uid: int):
     """The stored value behind a built-in property of an instance (its field of the same name)."""
     builtin = fields.BUILTIN_BY_ID.get(uid)
@@ -98,6 +129,64 @@ def animated_end(node: dict, path: tuple[int, ...], stored: dict, written: dict,
     if now is None or now != start:
         return None
     return written.get((path[0], ANIM_END), stored.get((path[0], ANIM_END)))
+
+
+def is_state_animation(name: str) -> bool:
+    """Whether an animation's name is one of a widget state (``Disabled``, ``LockedState``, ``SelectedPress``,
+    ``Deselect``), by its words."""
+    words = {word.lower() for word in re.findall(r"[A-Z]?[a-z]+|[A-Z]+(?![a-z])", name)}
+    return name.lower() in SELECTION_ANIMATIONS or bool(words & STATE_WORDS)
+
+
+def pointer_ends(graph, found: list, names: dict[int, str], field_name=lambda _uid: "") -> frozenset[int]:
+    """The ends the design view must not fade in: those only animations drive that the pointer starts (a hover
+    overlay: from an own property ``-Enter``, ``-Leave``, a mouse handler's events or a field of one such as
+    ``-Events.Leave``, named by ``field_name``, whatever else starts them waiting for a value to change) or that
+    play a widget state (``is_state_animation``). An animation the opening does start still writes its values.
+    ``found``: the file's animations; ``names``: its own properties by id."""
+    changes = {end.ids[0] for b in graph.bindings if b.operator in CHANGE_EVENTS for end in b.targets
+               if end.kind == "own"}  # fmt: skip
+
+    def named(end) -> str:
+        if end.kind == "own":
+            return names.get(end.ids[0], "")
+        return field_name(end.ids[-1]) if end.kind == "path" and len(end.ids) > 1 and end.ids[0] in names else ""
+
+    def by_pointer(end) -> bool:
+        if end.kind == "path" and end.ids and end.ids[-1] in POINTER_EVENTS:
+            return True
+        return any(word in (named(end) or "").lower() for word in POINTER_WORDS)
+
+    starts: dict[str, list[tuple[bool, bool]]] = {}  # per animation: (by the pointer, by a changed value) per start
+    for binding in graph.bindings:
+        hover = any(by_pointer(end) for end in binding.sources)
+        changed = any(end.kind == "own" and end.ids[0] in changes for end in binding.sources)
+        for end in binding.targets:
+            if end.mode == ANIMATION and end.ids[-1:] == [START] and end.steps:
+                starts.setdefault(end.steps[-1][1], []).append((hover, changed))
+    pointer, other = set(), set()
+    for animation in found:
+        held = starts.get(animation.guid, [])
+        overlay = any(hover for hover, _ in held) and all(hover or changed for hover, changed in held)
+        overlay = overlay or is_state_animation(animation.name)
+        (pointer if overlay else other).update(track.end for track in animation.tracks)
+    return frozenset(pointer - other)
+
+
+def fades_in(graph, guid: str | None, never: frozenset[int] = frozenset()) -> bool:
+    """Whether the file writes the ``AlphaTint`` of its instance ``guid``: a binding's target or an animation track's
+    end (an end no binding only reads). An alpha of 0 nothing writes is a helper the game never shows (the object
+    menus' ``ui_mask``), which the design view leaves hidden, as it does the ends ``never`` (``pointer_ends``);
+    without a graph or an instance, True (as before)."""
+    if graph is None or not guid:
+        return True
+    read = {end.index for binding in graph.bindings for end in binding.sources}
+    written = {end.index for binding in graph.bindings for end in binding.targets}
+    return any(
+        end.kind == "path" and end.instance == guid and end.ids[:1] == [ALPHA]
+        and (end.index in written or end.index not in read) and end.index not in never
+        for end in graph.ends
+    )  # fmt: skip
 
 
 def truthy(value) -> bool:

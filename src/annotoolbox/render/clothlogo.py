@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from ..models import ddsdecode
+from ..models.textures import ddsdecode
 
 ASSETS = "data/base/config/export/assets.xml"
 LOGO_MAP = "<player logo>"  # the name its map has in a draw's texture table
@@ -74,4 +74,4 @@ def default_logo(files, guid: int | None = None) -> ddsdecode.CDdsFile | None:
 
 def atlas_word(slot: int, dds) -> int:
     """The atlas entry of a texture at bindless index ``slot``: the index, with bit 31 set for an sRGB format."""
-    return (slot & 0x7FFFFFFF) | (SRGB_BIT if dds.m_info.srgb else 0)
+    return (slot & 0x7FFFFFFF) | (SRGB_BIT if dds.m_info.is_srgb else 0)

@@ -15,7 +15,7 @@ pytest.importorskip("PySide6")
 from tests.render.renderfakes import native_modules
 
 from annotoolbox.infra.dxc import SBinding
-from annotoolbox.models.shadercache import SCachedShader
+from annotoolbox.models.shaders.shadercache import SCachedShader
 from annotoolbox.render import gamesea, renderstates, terrainnative, waternative
 
 

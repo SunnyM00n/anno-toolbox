@@ -101,7 +101,8 @@ def _compile(tree, source: str) -> tuple:
     """In the background: the sea's passes (the position pass with the coast waves) and the coast lines' two,
     the profile's light and ocean colour, the waves (level 0, RGBA bytes), the sky cube's faces and the coast
     waves' textures."""
-    from ...models import ddsdecode, shader1701
+    from ...models.textures import ddsdecode
+    from ...render import shader1701
 
     files = CFiles(tree)
     shaders = shader1701.CSource1701(files, files.compiler("anno1701"))
@@ -172,8 +173,8 @@ class CGameSea1701(CIslandSea):
                "range": ocean1701.DEPTH_RANGE, "floorY": seabed(self.m_renderer.m_session.m_heights),
                "seabed": tuple(float(component) for component in ocean1701.deep_color(self.m_light, self.m_color))}  # fmt: skip
         inputs, copy = {"gLit": targets["color"], "gDepth": targets["depth"]}, self._pass("refraction", REFRACTION_FS)
-        copy.draw(own["refraction_fbo"], inputs, {**bed, "depthMap": False}, depth_test=False)
-        copy.draw(own["read_fbo"], inputs, {**bed, "depthMap": True}, depth_test=False)
+        copy.draw(own["refraction_fbo"], inputs, {**bed, "depthMap": False}, is_depth_test=False)
+        copy.draw(own["read_fbo"], inputs, {**bed, "depthMap": True}, is_depth_test=False)
         seconds = float(frame.lt.get("uwTime", 0.0))
         light = replace(self.m_light, direction=sun_direction(frame), seconds=seconds)
         cam = self._flipped(game)

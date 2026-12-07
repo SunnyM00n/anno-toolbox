@@ -107,7 +107,7 @@ def layered_game(game: CGame, over: dict[str, Path], layer: SLayer, layer_stamp:
     operations applied), the asset index is built over them, and ``layer`` says which assets the mod added or changed.
     The schema, the texts and the icons stay the game's."""
     files = CLayeredFiles(game.m_files, over, layer_stamp)
-    index = build_index(files, asset_files(game.m_layout, files), None, game.m_layout.follow_links)
+    index = build_index(files, asset_files(game.m_layout, files), None, game.m_layout.should_follow_links)
     return replace(game, m_files=files, m_index=index, m_layer=layer, _m_texts={})
 
 
@@ -164,7 +164,7 @@ def open_game(
     descriptions this one borrows (``SLayout.donor``), None to borrow none."""
     say = progress or (lambda _text: None)
     layout = LAYOUTS[key]
-    files = game1701.open_files(folder, cache) if layout.virtual else open_files(key, folder, cache)
+    files = game1701.open_files(folder, cache) if layout.is_virtual else open_files(key, folder, cache)
     say(tr("assets.reading_schema_game", game=layout.name))
     schema = read_schema_of(layout, files)
     notes = []
@@ -195,9 +195,9 @@ def open_game(
                 files=", ".join(layout.assets),
             )
         )
-    index = build_index(files, paths, say, layout.follow_links)
+    index = build_index(files, paths, say, layout.should_follow_links)
     game = CGame(layout, files, schema, index, notes + index.m_problems)
-    if layout.atlas_icons:
+    if layout.has_atlas_icons:
         say(tr("assets.reading_icon_tables", game=layout.name))
         game.m_icon_data = icons2070.load_icon_data(files.read, files.exists)
     return game
@@ -216,8 +216,10 @@ def installed_folder(settings, key: str) -> Path | None:
     return Path(named) if named and Path(named).is_dir() else None
 
 
-def open_installed(settings, key: str, progress: Callable[[str], None] | None = None, *, borrow: bool = False) -> CGame:
-    """The installed game ``key`` of the suite's settings, indexed into the shared cache; ``borrow``: with the donor's
+def open_installed(
+    settings, key: str, progress: Callable[[str], None] | None = None, *, should_borrow: bool = False
+) -> CGame:
+    """The installed game ``key`` of the suite's settings, indexed into the shared cache; ``should_borrow``: with the donor's
     descriptions (the forms need them, a comparison or a build does not). FileNotFoundError when a folder is unset."""
     folder = installed_folder(settings, key)
     if folder is None:
@@ -226,7 +228,7 @@ def open_installed(settings, key: str, progress: Callable[[str], None] | None = 
     if not workspace:
         raise FileNotFoundError(tr("moddiff.workspace_not_set_settings"))
     donor_key = LAYOUTS[key].donor
-    donor = installed_folder(settings, donor_key) if borrow and donor_key else None
+    donor = installed_folder(settings, donor_key) if should_borrow and donor_key else None
     return open_game(key, folder, cache_dir(workspace), donor, progress)
 
 
@@ -234,10 +236,10 @@ def installed_index(settings, key: str, workspace: str | Path) -> CAssetIndex | 
     """The asset index alone of the installed game ``key`` (no schema: for a reader of names, icons and values),
     from the shared cache of ``workspace``; None when its folder is not set or the game keeps no asset files."""
     folder, layout = installed_folder(settings, key), LAYOUTS.get(key)
-    if folder is None or layout is None or layout.virtual:
+    if folder is None or layout is None or layout.is_virtual:
         return None
     files = open_files(key, folder, cache_dir(workspace))
-    return build_index(files, asset_files(layout, files), None, layout.follow_links)
+    return build_index(files, asset_files(layout, files), None, layout.should_follow_links)
 
 
 def interface_language() -> str:

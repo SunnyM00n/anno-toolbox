@@ -211,9 +211,9 @@ def ground(
         own_files[own_path] = text.encode("utf-8")
     else:  # no own set is written: the brought-in files would be named by nothing
         own_files = {}
-    colours = paint_colours(files, text, edits) if edits.get("paint") else {}
+    colors = paint_colors(files, text, edits) if edits.get("paint") else {}
     changed, report = groundedit.apply(
-        island_file, groundedit.gamedata(files, source), edits, materialorder.set_ranks(text), colours
+        island_file, groundedit.gamedata(files, source), edits, materialorder.set_ranks(text), colors
     )
     if missing:
         report["unmatched"] = report.get("unmatched", []) + missing
@@ -226,7 +226,7 @@ def own_set_path(target: str) -> str:
     return f"{target.rsplit('/', 1)[0]}/{Path(target).stem}_materialset.cfg"
 
 
-def paint_colours(files, set_text: str, edits: dict) -> dict[int, tuple]:
+def paint_colors(files, set_text: str, edits: dict) -> dict[int, tuple]:
     """The colour (rgb, the mean of the diffuse map) of each material the edit file paints: the island's set entry, or
     the file of a material the palette added; a material with no readable diffuse map is left out."""
     names = materialorder.set_files(set_text) | {
@@ -237,11 +237,11 @@ def paint_colours(files, set_text: str, edits: dict) -> dict[int, tuple]:
         int(stroke["material"]) for stroke in edits["paint"] if isinstance(stroke.get("material"), int)
     } & names.keys():
         try:
-            colour = terrain2070.material_colour(files, names[material_id])
+            color = terrain2070.material_color(files, names[material_id])
         except (KeyError, OSError, ValueError):
-            colour = None
-        if colour is not None:
-            out[material_id] = colour
+            color = None
+        if color is not None:
+            out[material_id] = color
     return out
 
 

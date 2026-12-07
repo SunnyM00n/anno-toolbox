@@ -88,9 +88,9 @@ def write_all(files: dict[Path, bytes]) -> None:
 
 
 def run(
-    todo: list[SJob], work: Work, force: bool = False, report: Callable[[SResult], None] | None = None
+    todo: list[SJob], work: Work, should_force: bool = False, report: Callable[[SResult], None] | None = None
 ) -> list[SResult]:
-    """Run ``work`` on every job; a job's files are written only when none of them exists (or ``force``)."""
+    """Run ``work`` on every job; a job's files are written only when none of them exists (or ``should_force``)."""
     results = []
     for job in todo:
         result = SResult(job)
@@ -99,7 +99,7 @@ def run(
             there = [path for path in files if path.exists()]
             if not files:
                 result.status = "skipped"
-            elif there and not force:
+            elif there and not should_force:
                 result.status, result.error = "exists", f"{there[0]} exists (--force overwrites)"
             else:
                 write_all(files)

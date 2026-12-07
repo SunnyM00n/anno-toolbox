@@ -31,7 +31,7 @@ def test_a_backend_is_probed_once_however_often_the_list_is_asked_for(probed):
 
 
 def test_the_list_without_opengl_does_not_probe_it(probed):
-    assert rhiview.offered(with_opengl=False) == ["gl", "d3d12", "vulkan"]
+    assert rhiview.offered(has_opengl=False) == ["gl", "d3d12", "vulkan"]
     assert "opengl" not in probed
 
 
@@ -57,7 +57,7 @@ def test_a_probe_that_raises_counts_as_no_backend_and_is_not_asked_again(monkeyp
 
 
 def test_resetting_the_probes_asks_the_machine_again(probed):
-    rhiview.offered(with_opengl=False)
+    rhiview.offered(has_opengl=False)
     rhiview.reset_probes()
-    rhiview.offered(with_opengl=False)
+    rhiview.offered(has_opengl=False)
     assert probed.count("d3d12") == 2

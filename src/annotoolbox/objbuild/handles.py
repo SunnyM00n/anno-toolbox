@@ -14,8 +14,8 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from ..models import cfgdoc, cfgparts
-from ..models.cfgdoc import SDoc, SEdit, SNode, SPart, fields, is_config, kind_of, strip
+from ..models.cfg import cfgdoc, cfgparts
+from ..models.cfg.cfgdoc import SDoc, SEdit, SNode, SPart, fields, is_config, kind_of, strip
 from ..models.meshxform import qaxis, qconj, qmul, qnormalize, qrotate
 from ..render import picking
 
@@ -119,7 +119,7 @@ class SPartTarget:
     part: SPart
     frame: SFrame
     orient: SNode | None
-    own: bool = False  # the selected part is the transformer itself
+    is_own: bool = False  # the selected part is the transformer itself
 
     @property
     def placed(self) -> SPlaced:
@@ -145,7 +145,7 @@ def part_target(document: SDoc, role: str, path: str) -> SPartTarget | None:
         frame = _ancestors(document, _above(owner.path))
         for sibling in before:
             frame = frame.then(read_placed(sibling), _non_uniform(sibling))
-        return SPartTarget(role, path, document, part, frame, part.node, own=True)
+        return SPartTarget(role, path, document, part, frame, part.node, is_own=True)
     if part.section not in PLACED:
         return None
     plain = orientations(part.node)

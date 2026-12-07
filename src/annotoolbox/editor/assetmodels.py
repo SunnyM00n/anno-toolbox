@@ -72,9 +72,9 @@ class SAssetGame:
 
     assets: str  # the entry asset file
     templates: str  # the templates file (its defaults give an asset without models its variations)
-    includes: bool = False  # assets.xml names more files through its groups; read like the engine (2205)
+    does_include: bool = False  # assets.xml names more files through its groups; read like the engine (2205)
     suffixes: tuple[str, ...] = (".cfg",)  # an asset's model files
-    anywhere: bool = False  # an asset with no ``Variations`` list may name its model elsewhere (1800's props)
+    is_anywhere: bool = False  # an asset with no ``Variations`` list may name its model elsewhere (1800's props)
     library: tuple[str, ...] = ()  # the templates whose assets the editor's library offers
 
 
@@ -83,10 +83,10 @@ ASSETS_1800 = SAssetGame(
     "data/config/export/main/asset/assets.xml",
     "data/config/export/main/asset/templates.xml",
     suffixes=(".cfg", ".prp"),
-    anywhere=True,
+    is_anywhere=True,
     library=("VisualObject", "Prop"),  # the decoration an island carries: 540 and 220 assets, each with a model
 )
-ASSETS_2205 = SAssetGame("data/config/game/asset/assets.xml", "data/config/game/asset/templates.xml", includes=True)
+ASSETS_2205 = SAssetGame("data/config/game/asset/assets.xml", "data/config/game/asset/templates.xml", does_include=True)
 
 
 @dataclass(frozen=True)
@@ -141,7 +141,7 @@ def variations_of(body: bytes) -> list[str]:
     out = []
     for item in ITEM.findall(found.group(1)):
         file_match = FILENAME.search(item)
-        out.append(normalize(_text(file_match.group(1)), lower=False) if file_match else "")
+        out.append(normalize(_text(file_match.group(1)), should_lower=False) if file_match else "")
     return out
 
 
@@ -167,7 +167,7 @@ def read_assets(read: Callable[[str], bytes], game: SAssetGame) -> list[bytes]:
         except (OSError, KeyError):
             continue
         files.append(data)
-        if not game.includes:
+        if not game.does_include:
             break
         for match in re.finditer(rb"<FileName>([^<]+\.xml)</FileName>", data):
             include = normalize(_text(match.group(1)))
@@ -255,9 +255,9 @@ class CAssetModels:
 
     def _loose_model(self, body: bytes) -> list[str]:
         """The first model file named anywhere in an asset with no ``Variations`` (1800's props), as a one-item list."""
-        if not self.m_game.anywhere:
+        if not self.m_game.is_anywhere:
             return []
-        files = (normalize(_text(file_name), lower=False) for file_name in FILENAME.findall(body))
+        files = (normalize(_text(file_name), should_lower=False) for file_name in FILENAME.findall(body))
         return next(([file_name] for file_name in files if file_name.lower().endswith(self.m_game.suffixes)), [])
 
     def first_model(self, guid: int) -> str:

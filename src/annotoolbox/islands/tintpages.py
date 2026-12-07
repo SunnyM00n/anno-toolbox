@@ -13,7 +13,7 @@ import re
 import numpy as np
 
 from ..infra.i18n import tr
-from ..models import bc1encode, ddsdecode
+from ..models.textures import bc1encode, ddsdecode
 from .islandground import stroke_cover, stroke_dabs
 
 PAGE = re.compile(r"tintmaps/(\d+)/(\d+)x(\d+)\.dds$")

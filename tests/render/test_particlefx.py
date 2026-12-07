@@ -40,7 +40,7 @@ def particle(start: int, ticks: int, frames: int = 10, rise: float = 1.0) -> SBa
 
 
 def strip(*parts: SBakedParticle, additive: bool = False, looped: bool = True, name: str = "t") -> particlefx.SEffect:
-    material = SRdpMaterial(additive=additive, crop=(0.25, 0.0, 0.5, 0.25))
+    material = SRdpMaterial(is_additive=additive, crop=(0.25, 0.0, 0.5, 0.25))
     return particlefx.SEffect.from_particles(name, list(parts), [material], "data/fx/maps/fx_0.dds", 10, 100.0, looped)
 
 
@@ -86,10 +86,12 @@ def test_a_strip_without_a_frame_time_stands_still_and_a_time_before_its_start_i
 def test_a_baked_file_reads_back_as_it_was_baked():
     parts = [particle(1, 5, rise=0.5), particle(4, 4, rise=0.25)]
     data = rdp117.write_rdp(
-        rdp117.quantise(parts, [SRdpMaterial(additive=True, crop=(0, 0, 0.5, 0.5))], "data/fx/maps/fx.psd", 10, True)
+        rdp117.quantise(parts, [SRdpMaterial(is_additive=True, crop=(0, 0, 0.5, 0.5))], "data/fx/maps/fx.psd", 10, True)
     )
     fx = particlefx.load_rdp(data, "x.rdp")
-    assert fx.texture == "data/fx/maps/fx_0.dds" and fx.looped and fx.materials[0].additive  # the file the game loads
+    assert (
+        fx.texture == "data/fx/maps/fx_0.dds" and fx.is_looped and fx.materials[0].is_additive
+    )  # the file the game loads
     assert fx.frame_count == 10 and fx.frame_ms == pytest.approx(rdp117.FRAME_TIME_MS) and len(fx.start) == 2
     sprites = fx.at(5.01 * rdp117.FRAME_TIME_MS / 1000)  # frame 5: one at its last tick, the other at its second
     assert sorted(sprites.position[:, 0].round(2)) == [0.25, 2.0]
@@ -110,7 +112,7 @@ def test_a_vanilla_files_materials_name_their_own_textures():
 
 def test_a_2070_effect_file_is_simulated_per_emitter_and_what_is_not_a_sprite_is_listed():
     effects, left = particlefx.load_efc(EFC, "data/fx/steam.efc", lambda name: "data/fx/maps/fx_0.dds")
-    assert len(effects) == 1 and effects[0].looped and effects[0].materials[0].additive
+    assert len(effects) == 1 and effects[0].is_looped and effects[0].materials[0].is_additive
     assert effects[0].texture == "data/fx/maps/fx_0.dds" and effects[0].materials[0].crop == (0.25, 0.0, 0.25, 0.25)
     assert len(left) == 1 and "data/fx/steam.efc #1" in left[0]
     assert len(effects[0].at(3.0)) > 5  # a steady stream, not one puff
@@ -128,7 +130,7 @@ def test_a_fixed_quad_is_turned_as_the_game_builds_it():
     assert np.allclose(right, [[0, 0, 1]], atol=1e-6) and np.allclose(up, [[-1, 0, 0]], atol=1e-6)
 
 
-def test_the_colour_lift_of_a_material_is_the_games():
+def test_the_color_lift_of_a_material_is_the_games():
     assert particledraw.lift(0) == 1.0 and particledraw.lift(13) == pytest.approx(1.8, abs=0.02)
 
 
@@ -188,8 +190,8 @@ def test_a_frame_has_a_budget_and_a_one_shot_waits_for_its_start():
     rows = particledraw.collect([([fx], _placed(), mats)], 0.3005, np.zeros(3), budget=3)
     assert sum(len(q) for q in rows.values()) == 3 and rows[("data/fx/maps/fx_0.dds", False)][:, 0].max() == 2
     once = strip(particle(2, 4, rise=0.0), looped=False)
-    assert particledraw.collect([([once], _placed(started=False), mats)], 0.3005, np.zeros(3)) == {}
-    assert particledraw.collect([([once], _placed(started=True), mats)], 0.3005, np.zeros(3))
+    assert particledraw.collect([([once], _placed(is_started=False), mats)], 0.3005, np.zeros(3)) == {}
+    assert particledraw.collect([([once], _placed(is_started=True), mats)], 0.3005, np.zeros(3))
 
 
 def test_only_the_instances_near_and_in_view_are_picked_nearest_first():
@@ -244,7 +246,7 @@ CFG_2070 = r"""<m_Config><m_Effects>
 
 def test_a_2070_config_places_the_effects_of_its_rest_pose():
     model = modelread.read_config(CFG_2070, lambda name: "", "data/x.cfg")
-    assert [(e.file, e.started) for e in model.effects] == [("data/fx/steam.efc", True)]  # a sequence starts it
+    assert [(e.file, e.is_started) for e in model.effects] == [("data/fx/steam.efc", True)]  # a sequence starts it
     assert [path for path, _ in model.files] == ["data/fx/lamp.cfg"]  # the burning flames are for a damaged object
 
 

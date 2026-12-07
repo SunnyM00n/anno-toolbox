@@ -146,12 +146,12 @@ def is_decor(object_type: SObjectType) -> bool:
     )
 
 
-def pick_variation(count: int, variation: int | None, clamp: bool = False) -> int:
+def pick_variation(count: int, variation: int | None, should_clamp: bool = False) -> int:
     """The index of 2070 variation ``variation`` among ``count`` models: a variation out of range is the first one, or
-    with ``clamp`` the nearest."""
+    with ``should_clamp`` the nearest."""
     if variation is None:
         return 0
-    if clamp:
+    if should_clamp:
         return max(0, min(variation, count - 1))
     return variation if 0 <= variation < count else 0
 

@@ -29,7 +29,7 @@ class SRdpMaterial:
     view_aligned: int = 1  # 0 through the emitter's matrix, 1 faces the camera, 2 upright (cylindrical)
     order: int = 0  # draw order of the batches (a byte)
     color_boost: int = 0  # a byte; the engine lifts the colour by 1 + (boost * 0.07) ^ 2.2
-    additive: bool = False
+    is_additive: bool = False
     crop: tuple[float, float, float, float] = (0.0, 0.0, 1.0, 1.0)  # u, v, width, height of the texture
     refractive: int = 0
     wave: int = 0
@@ -46,7 +46,7 @@ class SRdp:
     """A parsed file as stored: quantised ticks, particle by particle in file order."""
 
     frame_count: int
-    looped: bool
+    is_looped: bool
     max_scale: float
     center: tuple[float, float, float]
     extents: tuple[float, float, float]
@@ -60,10 +60,10 @@ class SRdp:
     scales: list[tuple[int, int, int]]  # bytes: size / max_scale / 255 per axis
     colors: list[tuple[int, int, int, int]]  # bytes in file order: blue, green, red, alpha
     frame_time: float = FRAME_TIME_MS
-    self_occlusion: bool = False
-    lighting: bool = False
-    do_sort: bool = False
-    invincible: bool = False
+    is_self_occlusion: bool = False
+    is_lighting: bool = False
+    should_sort: bool = False
+    is_invincible: bool = False
     extra: dict[str, str] = field(default_factory=dict)  # header tags the reader does not model
 
     def ticks_of(self, i: int) -> int:
@@ -150,7 +150,7 @@ def _material(material: SRdpMaterial) -> bytes:
         )
         + f"<cropUVWH><w>{_float_text(crop_height)}</>\r\n<x>{_float_text(crop_u)}</>\r\n"
         f"<y>{_float_text(crop_v)}</>\r\n<z>{_float_text(crop_width)}</>\r\n</>\r\n"
-        f"<Additive>{1 if material.additive else 0}</>\r\n</>\r\n"
+        f"<Additive>{1 if material.is_additive else 0}</>\r\n</>\r\n"
     ).encode()
 
 
@@ -162,10 +162,10 @@ def write_rdp(rdp: SRdp) -> bytes:
     particle_count = len(rdp.starts)
     total = sum(rdp.ticks_of(i) for i in range(particle_count))
     head = (
-        f"<FrameCount>{rdp.frame_count}</>\r\n<FrameTime>{_float_text(rdp.frame_time)}</>\r\n<Looped>{1 if rdp.looped else 0}</>\r\n"
-        f"<ParticleCount>{particle_count}</>\r\n<SelfOcclusion>{1 if rdp.self_occlusion else 0}</>\r\n"
-        f"<Lighting>{1 if rdp.lighting else 0}</>\r\n<DoSort>{1 if rdp.do_sort else 0}</>\r\n"
-        f"<Invincible>{1 if rdp.invincible else 0}</>\r\n<MaxScale>{_float_text(rdp.max_scale)}</>\r\n"
+        f"<FrameCount>{rdp.frame_count}</>\r\n<FrameTime>{_float_text(rdp.frame_time)}</>\r\n<Looped>{1 if rdp.is_looped else 0}</>\r\n"
+        f"<ParticleCount>{particle_count}</>\r\n<SelfOcclusion>{1 if rdp.is_self_occlusion else 0}</>\r\n"
+        f"<Lighting>{1 if rdp.is_lighting else 0}</>\r\n<DoSort>{1 if rdp.should_sort else 0}</>\r\n"
+        f"<Invincible>{1 if rdp.is_invincible else 0}</>\r\n<MaxScale>{_float_text(rdp.max_scale)}</>\r\n"
     ).encode()
     head += _vector("Center", rdp.center, "xyz") + _vector("Extents", rdp.extents, "xyz")
     head += "".join(f"<{k}>{value}</>\r\n" for k, value in rdp.extra.items()).encode("latin1")
@@ -247,7 +247,7 @@ def _parse_material(block: bytes) -> SRdpMaterial:
         view_aligned=int(float(tags.get("ViewAligned", "1"))),
         order=int(float(tags.get("Order", "0"))),
         color_boost=int(float(tags.get("ColorBoost", "0"))),
-        additive=tags.get("Additive", "0") == "1",
+        is_additive=tags.get("Additive", "0") == "1",
         crop=(
             float(components.get(b"x", b"0")),
             float(components.get(b"y", b"0")),
@@ -291,7 +291,7 @@ def parse_rdp(data: bytes) -> SRdp:
     return SRdp(
         frame_count=int(flat["FrameCount"]),
         frame_time=float(flat.get("FrameTime", FRAME_TIME_MS)),
-        looped=flat.get("Looped") == "1",
+        is_looped=flat.get("Looped") == "1",
         max_scale=float(flat.get("MaxScale", "1")),
         center=_vec3(head, "Center"),
         extents=_vec3(head, "Extents"),
@@ -304,10 +304,10 @@ def parse_rdp(data: bytes) -> SRdp:
         rotations=_triples(blobs["T_Rotations"], "<3B", 3),
         scales=_triples(blobs["T_Scales"], "<3B", 3),
         colors=_quads(blobs["T_Colors"]),
-        self_occlusion=flat.get("SelfOcclusion") == "1",
-        lighting=flat.get("Lighting") == "1",
-        do_sort=flat.get("DoSort") == "1",
-        invincible=flat.get("Invincible") == "1",
+        is_self_occlusion=flat.get("SelfOcclusion") == "1",
+        is_lighting=flat.get("Lighting") == "1",
+        should_sort=flat.get("DoSort") == "1",
+        is_invincible=flat.get("Invincible") == "1",
         extra={k: value for k, value in flat.items() if k not in _HEADER_TAGS and len(k) > 1},  # not a vector's x, y, z
     )
 
@@ -345,7 +345,7 @@ def quantise(
     materials: list[SRdpMaterial],
     texture: str,
     frame_count: int,
-    looped: bool,
+    is_looped: bool,
 ) -> SRdp:
     """Pack baked particles into a file the engine reads right.
 
@@ -386,7 +386,7 @@ def quantise(
             )  # file order: blue, green, red, alpha
     return SRdp(
         frame_count=frame_count,
-        looped=looped,
+        is_looped=is_looped,
         max_scale=max_scale,
         center=center,
         extents=(extents[0], extents[1], extents[2]),
