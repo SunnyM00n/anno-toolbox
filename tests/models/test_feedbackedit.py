@@ -16,8 +16,6 @@ from annotoolbox.models.cfg import cfgdoc, cfgpatch
 from annotoolbox.modloader.engine import run_text
 from annotoolbox.modloader.patchdoc import CPatchDoc
 
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-
 NL = "\r\n"
 
 
@@ -117,7 +115,7 @@ def test_an_edited_feedback_file_saves_as_a_patch_the_loader_applies():
     assert not warnings and rebuilt.to_bytes() == doc.to_bytes()
 
 
-def test_the_window_edits_the_loops(qt_app):
+def test_the_window_edits_the_loops(qt):
     from annotoolbox.objbuild.feedbackline import CFeedbackLine
 
     line = CFeedbackLine()
@@ -144,14 +142,6 @@ def test_the_window_edits_the_loops(qt_app):
     line.close()
 
 
-@pytest.fixture(scope="module")
-def qt_app():
-    pytest.importorskip("PySide6")
-    from PySide6.QtWidgets import QApplication
-
-    return QApplication.instance() or QApplication([])
-
-
 def test_an_installed_games_loops_show_as_bars():
     from annotoolbox.sources.gametree import open_game
 
@@ -171,7 +161,7 @@ def test_an_installed_games_loops_show_as_bars():
     assert shown > 100
 
 
-def test_the_object_builder_applies_the_timelines_edits_to_the_feedback_file(qt_app, tmp_path):
+def test_the_object_builder_applies_the_timelines_edits_to_the_feedback_file(qt, tmp_path):
     from annotoolbox.objbuild.objwindow import CObjectWindow
     from annotoolbox.sources import gametree
     from annotoolbox.suite.settings import CSettings

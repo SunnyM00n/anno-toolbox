@@ -3,27 +3,19 @@ the files a file name value may take, and the form's buttons."""
 
 from __future__ import annotations
 
-import os
 import xml.etree.ElementTree as ET
-
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
 
 pytest.importorskip("PySide6")
 
-from PySide6.QtWidgets import QApplication, QLabel, QLineEdit, QToolButton
+from PySide6.QtWidgets import QLabel, QLineEdit, QToolButton
 from tests.sources.sourcesfakes import asset_game
 
 from annotoolbox.assetedit import assetform, picker
 from annotoolbox.assetedit.assetform import CAssetForm
 from annotoolbox.assetedit.assetgame import open_game
 from annotoolbox.assetedit.schema import SValueSpec
-
-
-@pytest.fixture(scope="module")
-def qt():
-    return QApplication.instance() or QApplication([])
 
 
 @pytest.fixture

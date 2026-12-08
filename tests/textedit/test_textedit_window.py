@@ -3,14 +3,10 @@ an edit is applied and kept in the project, a CSV goes out and comes back, and t
 
 from __future__ import annotations
 
-import os
-
 import pytest
 
 pytest.importorskip("PySide6")
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtWidgets import QApplication
 from tests.suite.suitefakes import shown_texts, untranslated
 from tests.textedit.texteditfakes import AUDIO, GERMAN_117, META_TWINS, METADATA, PORTRAIT, XML_117, text_export
 
@@ -19,11 +15,6 @@ from annotoolbox.suite.settings import CSettings
 from annotoolbox.textedit import exchange, projectpart
 from annotoolbox.textedit.editfile import CEditFile
 from annotoolbox.textedit.textwindow import CTextWindow
-
-
-@pytest.fixture(scope="module")
-def qt():
-    return QApplication.instance() or QApplication([])
 
 
 @pytest.fixture

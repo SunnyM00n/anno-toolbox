@@ -1,5 +1,4 @@
 import io
-import os
 from pathlib import Path
 
 import pytest
@@ -170,7 +169,6 @@ def test_a_replacement_file_is_kept_by_the_path_it_has_from_the_working_folder(t
 
 def test_the_preview_draws_the_stage_and_a_sprite_offscreen():
     pytest.importorskip("PySide6")
-    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtGui import QColor, QImage
     from PySide6.QtWidgets import QApplication
 
@@ -191,7 +189,6 @@ def test_the_preview_draws_the_stage_and_a_sprite_offscreen():
 def editor(tmp_path: Path, monkeypatch):
     """``editor(game folder or "")``: the Flash page's window offscreen, its settings under ``tmp_path``."""
     pytest.importorskip("PySide6")
-    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtCore import QSettings
     from PySide6.QtWidgets import QApplication
 

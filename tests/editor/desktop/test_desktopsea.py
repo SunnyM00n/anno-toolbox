@@ -1,7 +1,7 @@
 """The older games' seas by their own water shaders in the island view (``editor.desktop.desktopsea1701``,
 ``desktopsea2070``, ``desktopsea1404``'s shadow values; island-editor-view "1701's sea by the game's shaders" and
-"2070's sea by the game's shaders"): which islands and devices each draws on, 1701's profile and sea floor, 2070's
-ambient area, the camera in the game's axes and units, the view's sun shadow."""
+"2070's sea by the game's shaders"): which islands and devices each draws on, 1701's profile and sea floor, the
+camera in the game's axes and units, the view's sun shadow."""
 
 from __future__ import annotations
 
@@ -57,12 +57,6 @@ def test_1701s_profile_and_the_sea_floor_round_the_island():
     heights = np.full((5, 5), -100.0 / TILE)
     heights[1:4, 1:4] = 2.0
     assert desktopsea1701.seabed(heights) == pytest.approx(-100.0 / TILE)
-
-
-def test_a_2070_island_lies_in_the_ambient_area_of_its_kind():
-    assert desktopsea2070.area_of("data/levels/islands/normal/n_l03.isd") == "NorthIsland"
-    assert desktopsea2070.area_of("data\\levels\\islands\\underwater\\u_m14_rift.isd") == "Underwater_Island_North"
-    assert desktopsea2070.area_of("") == "NorthIsland"  # an island edited for 2070 from another game
 
 
 @pytest.mark.parametrize(

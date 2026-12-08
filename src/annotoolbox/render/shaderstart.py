@@ -26,8 +26,8 @@ from .loader import VIEW_WORKERS
 ENV = "ANNO_SHADER_START"  # "0": no start-up stage (the view compiles on demand, as before)
 NAMESPACE, VERSION = "shader-start", 4  # the mark of a build whose part ran (bump when a job list grows)
 SPLASH, MODELS = "splash", "models"  # the parts: on the start-up screen, in the background after it
-HOLD_POLL = 0.25  # seconds the background part waits before it looks again whether an island still loads [ours]
-LATER_WORKERS = max(1, VIEW_WORKERS // 2)  # the background part's: the cores the window and an island leave [ours]
+HOLD_POLL = 0.25  # seconds the background part waits before it looks again whether an island still loads [O]
+LATER_WORKERS = max(1, VIEW_WORKERS // 2)  # the background part's: the cores the window and an island leave [O]
 # the effects of the view's fixed passes (the render modules' STAGES; ``fixed_effects`` lists them from there, and a
 # test holds the two alike): each one's first shipped variant, compiled for the native backend when the install lacks it
 EFFECTS = ("copy", "deferred_shading", "environment", "eye_adaptation", "ocean_simulation", "posteffect_colorgrade",

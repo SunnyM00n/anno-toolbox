@@ -39,7 +39,7 @@ FALLBACKS = {"cTexture1": (128, 128, 255, 0), "cTexture4": (0, 0, 0, 255), "cPol
 FX = "data/system/shaders/fx/deferredshading.fx"
 SHADING = (FX, "DeferredShadingNoShadow")
 SHADOWED = "DeferredShadingStandardShadow"  # shadow method 0, the one map fitted round the casters
-SHADOW_BIAS = 0.002  # cShadowBias.y in the fitted range's units (ours: the engine's values were not read)
+SHADOW_BIAS = 0.002  # cShadowBias.y in the fitted range's units [I]: the engine's values were not read
 
 COMPOSITE_FS = """
 #version 330

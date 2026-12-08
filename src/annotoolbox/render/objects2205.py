@@ -53,7 +53,7 @@ def instance_words(count: int, first: int, bones: int = 1) -> np.ndarray:
 def terrain_heights(heights: np.ndarray, step_tiles: float) -> np.ndarray:
     """``HEIGHT_MAP``'s texels ([z, x] float32) from the terrain's heights (rows z, the island's x, ``step`` apart):
     a texel a world unit in the view's axes, each the height at its centre (``PlaceOnTerrain`` reads the map at
-    ``positionWS.xz / its size``, linearly) [ours: the engine's map is not read]."""
+    ``positionWS.xz / its size``, linearly) [O: the engine's map is not read]."""
     size = (heights.shape[1] - 1) * step_tiles
     sample_height = decalmesh.heights_sampler(heights, step_tiles, size)
     centres = np.arange(int(round(size))) + 0.5

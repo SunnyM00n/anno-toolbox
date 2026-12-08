@@ -18,8 +18,8 @@ import numpy as np
 
 from .cull import boxes_in_view
 
-MIN_LEVEL = 2  # the finest node: 4 tiles [ours]
-SPLIT = 2.5  # a node is split while the eye is nearer than this many times its size [ours]
+MIN_LEVEL = 2  # the finest node: 4 tiles [O]
+SPLIT = 2.5  # a node is split while the eye is nearer than this many times its size [O]
 
 
 class SNode(NamedTuple):
@@ -148,7 +148,7 @@ class CNodeBoxes:
     tests nodes against the camera, many at once (performance.md section 4, item 2). ``size_tiles``: the island's
     side, x turned over into the view's axes."""
 
-    BELOW, ABOVE = 0.5, 2.5  # how far a box reaches past the heights (the bake's and the tessellation's play) [ours]
+    BELOW, ABOVE = 0.5, 2.5  # how far a box reaches past the heights (the bake's and the tessellation's play) [O]
 
     def __init__(self, low: np.ndarray, high: np.ndarray, size_tiles: float) -> None:
         self.m_size_tiles = float(size_tiles)
@@ -215,7 +215,7 @@ def stand_ins(wanted: list[SNode], ready, before, size_tiles: float, visible=Non
     """The nodes to draw for ``wanted`` (``select``'s): each one ``ready`` (baked); one not yet by what was drawn
     before (``before``) over its square while that is ready: the larger node it split from, else the smaller ones it
     merged where they cover its ``visible`` part; else itself. A level-of-detail switch so never shows a node before
-    its bake (an unbaked slice draws black or another node's ground) [ours]. Nearest first, as ``wanted``."""
+    its bake (an unbaked slice draws black or another node's ground) [O]. Nearest first, as ``wanted``."""
     before = {candidate for candidate in before if ready(candidate)}
     if not before:
         return list(wanted)

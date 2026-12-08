@@ -10,21 +10,9 @@ import math
 import numpy as np
 
 from . import viewcolors
+from .light2070 import LOOK2070
 
-SUN_EDITOR = np.array([120.0, 200.0, -80.0]) / np.linalg.norm([120.0, 200.0, -80.0])
-LOOK2070 = {
-    "sun": (1.507, 1.235, 1.021),
-    "ambient": (0.612, 0.772, 0.788),
-    "elevation": 47.9,
-    "zenith": (0.246, 0.464, 0.594),
-    "horizon": (0.672, 1.301, 1.483),
-    "fall_off": 9.792,
-    "mood": (0.877, 0.867, 0.819, 0.2),
-}
-# The look seen under water, all in gamma-space colours and world units. Light falls off per channel with
-# (1 - depth)^exponent, depth = max(-y / 36, distance / 72); the haze takes over with (distance / 57.2)^2.52 and
-# has the colour of the light from above (``light`` x a view-dependent factor, see ``shaders.LIGHT``).
-UNDERWATER = {"light": (3.5, 3.5, 3.5)}
+SUN_EDITOR = np.array([120.0, 200.0, -80.0]) / np.linalg.norm([120.0, 200.0, -80.0])  # [O] the editor look's sun
 
 
 def srgb_hex(packed: int) -> tuple[float, float, float]:
@@ -42,9 +30,10 @@ def light(options, size_tiles: float) -> dict:
     flat = np.array([SUN_EDITOR[0], 0, SUN_EDITOR[2]])
     flat /= np.linalg.norm(flat)
     if options.look2070 or options.underwater:
-        elevation = math.radians(LOOK2070["elevation"])
-        amb, sun = lin(LOOK2070["ambient"]), lin(LOOK2070["sun"])
-        under = {"uwLight": UNDERWATER["light"], "uwCaustics": float(options.caustics)} if options.underwater else {}
+        old = options.light2070 or LOOK2070
+        elevation = math.radians(old.elevation_deg)
+        amb, sun = lin(old.ambient), lin(old.sun)
+        under = {"uwLight": old.underwater_light, "uwCaustics": float(options.caustics)} if options.underwater else {}
         return {
             **under,
             "sunDir": (flat[0] * math.cos(elevation), math.sin(elevation), flat[2] * math.cos(elevation)),
@@ -53,8 +42,9 @@ def light(options, size_tiles: float) -> dict:
             ),
             "ambientMode": 2,
             "flatAmbient": amb,
-            "sky": (2, lin(LOOK2070["zenith"]), lin(LOOK2070["horizon"]), LOOK2070["fall_off"]),
-            "fogColor": lin(LOOK2070["horizon"]),
+            "sky": (2, lin(old.zenith), lin(old.horizon), old.fall_off),
+            "fogColor": lin(old.horizon),
+            "mood": old.mood,
             "finish": 2,
             "exposure": 1.0,
         }

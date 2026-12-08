@@ -121,13 +121,6 @@ def test_a_setting_that_is_no_curve_mode_or_turn_reads_as_the_default():
     assert start_falloff(bad) == "smooth" and start_snap(bad).mode == "off" and start_snap(bad).turn == "off"
 
 
-@pytest.fixture(scope="module")
-def qt():
-    from PySide6.QtWidgets import QApplication
-
-    return QApplication.instance() or QApplication([])
-
-
 def test_the_edit_menu_shows_the_open_islands_snap_and_falloff(qt):
     from types import SimpleNamespace
 

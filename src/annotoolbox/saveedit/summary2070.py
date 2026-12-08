@@ -4,8 +4,6 @@ of each participant, the load list's numbers (``docs/save-editor.md``, "Anno 207
 
 from __future__ import annotations
 
-import struct
-
 from ..formats import bintree, savegame2070
 from ..infra.i18n import N_
 from ..sources.assetdb import optional_int
@@ -14,8 +12,6 @@ from .records import CSummary, SSection, STable, duration, guid_ref, utf16
 
 SETUP = ("Seed", "RandomMap", "GameType", "WorldSize", "IslandSize", "Fertilities", "Resources", "StartCredit",
          "DifficultyPoints", "EnableTraderQuests", "DiscoveredMap", "StartWithWarehouse", "QuestFrequency")  # fmt: skip
-RESIDENTS = "m_ResidentCountPerLevel"  # eight int32, one per player, per faction and level
-PARTICIPANT_COUNT = 8
 
 
 def _text(node, path: str) -> str:
@@ -77,12 +73,10 @@ def _setup(summary: CSummary, parameters) -> None:
 
 def _population(island) -> list[int]:
     """Per player, the residents of every faction and level of the island."""
-    out = [0] * PARTICIPANT_COUNT
-    levels = island.find("ResidentLevels")
-    for node in levels.children if levels is not None else []:
-        if node.name.startswith(RESIDENTS) and node.data and len(node.data) == 4 * PARTICIPANT_COUNT:
-            for i, count in enumerate(struct.unpack(f"<{PARTICIPANT_COUNT}i", node.data)):
-                out[i] += count
+    out = [0] * savegame2070.PLAYER_SLOTS
+    for _level, counts in savegame2070.resident_tables(island):
+        for i, count in enumerate(counts or ()):
+            out[i] += count
     return out
 
 

@@ -42,7 +42,7 @@ GPU_BOUND_MS = 0.5  # the game calls a frame GPU-bound when its wait for the las
 FRAME_CAP_FPS = 60  # the optional frame cap (``set_pacing``) [I]
 CAP_WEIGHTS = (0.5, 0.25, 0.125, 0.125)  # the game's weights of the last four frames' work times, newest first
 RECENT_FRAMES = 30  # the frames the GPU-bound share and the median wait are taken over
-MIRRORED = 4  # child widgets drawn over the frame at most: the view has three (frame rate, cursor's tile, hint) [ours]
+MIRRORED = 4  # child widgets drawn over the frame at most: the view has three (frame rate, cursor's tile, hint) [O]
 PRESENT_FS = """
 #version 330
 uniform sampler2D frame; uniform sampler2D children;

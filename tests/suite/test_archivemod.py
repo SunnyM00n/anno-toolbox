@@ -271,7 +271,6 @@ def test_a_shipped_2070_archive_rebuilds_to_the_same_bytes(tmp_path):
 
 
 def test_the_project_window_imports_an_archive_with_its_report_and_opens_the_project(tmp_path, monkeypatch):
-    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     pytest.importorskip("PySide6")
     from PySide6.QtWidgets import QApplication
 

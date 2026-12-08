@@ -25,7 +25,7 @@ from . import nativegpu, nativelayout
 # D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE | PIXEL_SHADER_RESOURCE): QRhi takes them over in it
 SHADER_READ = 0x40 | 0x80
 CONSTANT_SLOT = 256  # a constant buffer's bytes are rounded up to this (Direct3D 12's alignment)
-SETS = 64  # binding sets a kernel keeps for the resources it was handed last [ours]
+SETS = 64  # binding sets a kernel keeps for the resources it was handed last [O]
 COMPUTE_STAGE = "cs"
 
 
@@ -46,7 +46,7 @@ def records(element: SConstantBuffer, count: int) -> SConstantBuffer:
     return made
 
 
-KEPT_RECORDS = 256  # the record buffers ``records`` keeps (the oldest goes first) [ours]
+KEPT_RECORDS = 256  # the record buffers ``records`` keeps (the oldest goes first) [O]
 _g_records: dict[tuple[int, int], tuple] = {}
 
 

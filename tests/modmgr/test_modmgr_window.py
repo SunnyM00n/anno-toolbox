@@ -2,29 +2,21 @@
 
 from __future__ import annotations
 
-import os
 import shutil
 import time
 from pathlib import Path
-
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
 
 pytest.importorskip("PySide6")
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QApplication, QMessageBox
+from PySide6.QtWidgets import QMessageBox
 from tests.modmgr.modmgrfakes import make_mod, make_mods_folder
 
 from annotoolbox.modmgr import window as mw
 from annotoolbox.suite import livelink
 from annotoolbox.suite.settings import CSettings
-
-
-@pytest.fixture(scope="module")
-def qt():
-    return QApplication.instance() or QApplication([])
 
 
 def bin_(path):

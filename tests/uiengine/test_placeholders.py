@@ -5,7 +5,6 @@ bindings fire as the game's do (the one whose source changed last wins)."""
 
 from __future__ import annotations
 
-import os
 import uuid
 from types import SimpleNamespace
 
@@ -18,7 +17,6 @@ from annotoolbox.formats import phoenixedit
 from annotoolbox.sources import gametree
 from annotoolbox.uiengine import bindings, labels, layout, loaders, placeholders, uifiles, viewmodels
 
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 CHILD, COMP = (str(uuid.uuid5(uuid.NAMESPACE_URL, n)) for n in ("state-child", "state-component"))
 GAME_VALUE = [0x10000001, 0x20000002]  # a path through a game object the samples do not hold
 POSITION = phoenixedit.BUILTIN["Position"]
@@ -73,7 +71,7 @@ def test_an_enum_loader_shows_nothing_for_a_value_no_child_has(monkeypatch):
     kids = [a, b, plain]
     assert loaders.chosen("enum", kids, {loaders.CURRENT_ENUM_VALUE: 12}, True) == [b, plain]
     assert loaders.chosen("enum", kids, {loaders.CURRENT_ENUM_VALUE: 99}, True) == [plain]  # "unlocked": no lock
-    assert loaders.chosen("enum", kids, {}, True) == [a, plain]  # unknown: the design view's first entry
+    assert loaders.chosen("enum", kids, {}, True) == [plain]  # no value: no entry matches (read)
 
 
 def test_a_label_takes_the_layout_modes_its_bindings_write():

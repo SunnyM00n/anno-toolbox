@@ -46,6 +46,16 @@ def test_ambient_sets_and_products():
     assert s.water.wave_velocity == ((0.01, 0.02), (0.03, 0.04))
 
 
+def test_the_light_sets_come_from_the_ambient_map():
+    north = re.search(r"<North>.*?</North>", AMBIENT, re.S).group(0)
+    under = "".join(north.replace("North>", f"{name}>") for name in ("Underwater_Void", "Underwater_Island"))
+    sets = ambient2070.light_sets(ambient2070.parse(AMBIENT.replace("</Settings>", under + "</Settings>")))
+    assert sets.void.sun == (1.0, 0.5, 2.0) and sets.island.view_exponent == 1.84 and sets.surface.light_depth == 36.0
+    assert sets.void.absorption == (4, 5, 6) and sets.surface.ambient == (0.75, 0.75, 0.75)
+    with pytest.raises(KeyError):
+        ambient2070.light_sets(ambient2070.parse(AMBIENT))  # a missing set is named, not guessed
+
+
 def test_missing_tag_is_named():
     broken = AMBIENT.replace("<Choppiness>3.5</Choppiness>", "")
     with pytest.raises(KeyError, match="Choppiness"):

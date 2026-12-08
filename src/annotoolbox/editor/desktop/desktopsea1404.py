@@ -17,14 +17,15 @@ from ...render import gameshader as gs
 from ...render.frameforward import DEPTH_COPY_FS
 from ...render.fxcdraw import CDummies, cube_faces, cube_of
 from ...render.ocean1701 import trapezoid
-from .desktopsea import GAMMA_FS, GAMMA_LAYER_FS, CFiles, CIslandSea, SViewShadow, by_folder, sun_direction, upload
+from ...sources.overlay import by_folder
+from .desktopsea import GAMMA_FS, GAMMA_LAYER_FS, CFiles, CIslandSea, SViewShadow, sun_direction, upload
 
 JOB = "game-sea-1404"
 DEPTH_JOB = "game-sea-1404-depth"
 # the set an island shows: its world puts it in the area of its kind (NorthIsland, SouthIsland: GlobalAreas), which
-# an island in the editor has none of; its folder names the kind [ours]
+# an island in the editor has none of; its folder names the kind [O]
 SETTINGS = ("North", "South")
-MIRROR_SIDE = 1024  # the water manager's reflection map is 3/5 of the screen; a square of ours [ours]
+MIRROR_SIDE = 1024  # the water manager's reflection map is 3/5 of the screen; a square of ours [O]
 
 
 def setting_of(source: str) -> str:

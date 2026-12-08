@@ -9,5 +9,6 @@ docs/ui/old-gui-engine.md; the placing knows none of them (the values are writte
 - ``buildmenuplan2070``: the build menu's faction row, tabs, group boxes and buttons
 - ``infobarplan2070``: the info bar
 - ``productionplan2070``: the production object menu
+- ``houseplan2070``: the residence menu, its need circle and its card of the info strip
 - ``objectbuttonsplan2070``: the object menus' info strip (maintenance, energy, ecology, hit points)
 """

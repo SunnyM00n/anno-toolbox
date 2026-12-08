@@ -20,6 +20,7 @@ from pathlib import Path
 from ..infra.i18n import N_
 from ..sources import gametree
 from .cull import SLodRules
+from .qualitybudgets import CLOTH, INFINITE, PARTICLES, SHADOW, TERRAIN_BAKE, VIEW_DISTANCE
 
 GAMES = ("anno117", "anno1800")  # the games with a quality setting; every other game draws at its best
 # the game's graphics areas (engine.ini ``RenderEngine.Custom``, in the options menu's order) and each one's top level
@@ -63,20 +64,16 @@ SETTINGS_FILE = {"anno117": "data/base/config/engine/enginesettings/default.xml"
                  "anno1800": "data/config/engine/enginesettings/default.xml"}  # fmt: skip
 PLAYER_FILE = {"anno117": "config/engine.ini"}  # under the game's Documents folder; 1800's is not read
 PLAYER_FILE_ENV = "ANNO_ENGINE_INI"  # the player's engine.ini in its place (a test's file; empty: none)
-INFINITE = 1e9
-
-# [ours] what an area's level sets in the views, where the view has the feature (quality.md "The plan")
-SHADOW = ((2, 2048), (3, 2048), (4, 2048), (4, 4096), (4, 4096))  # per Shadow level: (cascades, the atlas's side)
-TEXTURE = (512, 1024, 0)  # per Texture level: the largest side a map is uploaded at (0: as stored)
-TERRAIN_BAKE = (128, 256, 256)  # per Terrain level: the bake's texels a node; tessellated from level 1
-VIEW_DISTANCE = (900.0, 1600.0, 3000.0, 6000.0, INFINITE)  # per ViewDistance level: objects farther are not drawn
-PARTICLES = (8_000, 14_000, 20_000, 30_000, 40_000)  # per Object level: the particle quads a frame draws
-CLOTH = (8, 16, 24, 48, 64)  # per Object level: the cloths simulated at once
-# the game's values per quality level where its file is not at hand: vanilla's (enginesettings/default.xml)
+TEXTURE_DROP = (2, 1, 0)  # per Texture level: the top levels a map loses as it loads, the game's rule [E]
+# [F] the game's values per quality level where its file is not at hand: vanilla's (enginesettings/default.xml;
+# 117's checked 2026-12-08 against the installed update 3.0.1)
 VANILLA = {
     "anno117": [(0.18, 16.0), (0.5, 15.0), (1.0, 14.0), (1.5, 13.0), (2.5, 12.0)],
     "anno1800": [(1.0, 12.0), (1.0, 12.0), (1.0, 10.0), (1.0, 8.0), (1.0, 6.0)],
 }  # (LODBias, MinimumObjectSizeInPixels)
+# [F] 117's ClusterStartDistance per quality level, where its file is not at hand: vanilla, checked 2026-12-08 against
+# the installed update 3.0.1
+VANILLA_CLUSTER_START = (180.0, 200.0, 200.0, 220.0, 240.0)
 
 
 @dataclass(frozen=True)
@@ -90,14 +87,14 @@ class SQuality:
     levels: tuple[int, ...] = tuple(AREAS.values())
     is_player_setting: bool = False
     level: int = 4
-    render_scale: float = 1.0  # of the view's pixels the scene is drawn at [ours]: the game keeps its resolution
+    render_scale: float = 1.0  # of the view's pixels the scene is drawn at [O]: the game keeps its resolution
     shadow_size: int = 4096  # the shadow map's side (the game frame's atlas of four cascades; the view's own map)
     shadows: bool = True
     shadow_cascades: int = 4  # the sun's cascades drawn and read (``cUsedShadowPartitions``): fewer, nearer shadows
     lod_bias: float = 2.5  # the game's ``LODBias`` (117; 1800 has none: 1)
     min_pixels: float = 12.0  # the game's ``MinimumObjectSizeInPixels``: smaller objects are not drawn
     view_distance: float = INFINITE  # objects past this many metres from the eye are not drawn
-    max_texture: int = 0  # the largest side a model's map is uploaded at (0: as stored); coarser mips cut memory
+    dropped_levels: int = 0  # the top levels a map loses as it loads (``gamemaps.droppable``)
     tessellation: bool = True  # the near terrain tessellated from the height pages (117's game look)
     bake_size: int = 256  # the terrain bake's texels per node (``terraindraw.SLICE_SIZE``, the engine's 512)
     clouds: bool = True
@@ -146,6 +143,14 @@ def game_levels(text: str) -> list[dict[str, float]]:
     return out
 
 
+def cluster_start(records: object, level: int) -> float:
+    """The ``ClusterStartDistance`` of quality ``level``: the engine settings' (``records``: ``game_levels`` of 117's
+    file; anything else while it is not read), vanilla's where they have none."""
+    if isinstance(records, list) and 0 <= level < len(records) and "ClusterStartDistance" in records[level]:
+        return float(records[level]["ClusterStartDistance"])
+    return VANILLA_CLUSTER_START[min(max(level, 0), len(VANILLA_CLUSTER_START) - 1)]
+
+
 def _numbers(found: list[tuple[str, str]]):
     """(name, number) of each ``found`` pair whose text reads as a number (``-`` and ``1.2.3`` do not)."""
     for name, text in found:
@@ -168,7 +173,7 @@ def _record_values(game: str, level: int, records: list[dict] | None) -> tuple[f
 def derive(game: str, preset: str, levels: dict[str, int], records: list[dict] | None = None) -> SQuality:
     """The quality the views draw at for the game's ``preset`` with area ``levels`` (``clamp_levels``'s): the
     engine settings' values of the levels (``records``: ``game_levels`` of the game's file; vanilla's when None)
-    and ours per level where the game's are not known (``SHADOW`` .. ``CLOTH``)."""
+    and ours per level where the game's are not known (``render.qualitybudgets``)."""
     lighting, terrain, objects = levels["Lighting"], levels["Terrain"], levels["Object"]
     cascades, shadow_size = SHADOW[levels["Shadow"]]
     bias, pixels = _record_values(game, objects, records)
@@ -181,7 +186,7 @@ def derive(game: str, preset: str, levels: dict[str, int], records: list[dict] |
         lod_bias=bias,
         min_pixels=pixels,
         view_distance=VIEW_DISTANCE[levels["ViewDistance"]],
-        max_texture=TEXTURE[levels["Texture"]],
+        dropped_levels=TEXTURE_DROP[levels["Texture"]],
         tessellation=terrain >= 1,
         bake_size=TERRAIN_BAKE[terrain],
         clouds=lighting >= 1,
@@ -307,7 +312,7 @@ def lod_rules(quality: SQuality | None, base: SLodRules | None = None) -> SLodRu
     )
 
 
-MADE_WITH = ("shadow_size", "tessellation", "max_texture", "bake_size")  # what a game frame is built for
+MADE_WITH = ("shadow_size", "tessellation", "dropped_levels", "bake_size")  # what a game frame is built for
 
 
 def remakes(made: SQuality | None, wanted: SQuality | None) -> bool:

@@ -4,26 +4,18 @@ isolated, a too-new API refused, a program started with its placeholders (the pr
 from __future__ import annotations
 
 import json
-import os
 from pathlib import Path
 from types import SimpleNamespace
-
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
 
 pytest.importorskip("PySide6")
 
-from PySide6.QtWidgets import QApplication, QLabel
+from PySide6.QtWidgets import QLabel
 from tests.sources.sourcesfakes import asset_game
 
 from annotoolbox.suite import appapi, appplugins, appprograms, project, shell
 from annotoolbox.suite.settings import CSettings
-
-
-@pytest.fixture(scope="module")
-def qt():
-    return QApplication.instance() or QApplication([])
 
 
 @pytest.fixture

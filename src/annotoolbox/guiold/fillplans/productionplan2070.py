@@ -9,7 +9,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from ...sources.assetdb import SAsset, optional_int
-from ..values import FILES, GAME_RULE, INFERRED, ESource, SFill, placeholder, shown
+from .. import measured
+from ..values import FILES, GAME_RULE, INFERRED, ESource, SFill, measured_fill, placeholder, shown
 from .planinput import SPlanInput
 
 SIMPLE, SINGLE, TWO = "PRODUCTION_SIMPLE_RESOURCE", "PRODUCTION_SINGLE_RESOURCE", "PRODUCTION_TWO_RESOURCES"
@@ -17,7 +18,6 @@ CARDS = "PRODUCTION_LAYOUT"
 LARGE_BOX = "LARGE_ACTION_BUTTON_BOX"
 HEAD_BOX = "HEAD_RIGHT_BOX"
 PAUSE = "STOPPRODUCTION"
-PAUSE_SIGN = 2600100  # the icon the dialog stores on that button
 
 
 @dataclass(frozen=True)
@@ -37,17 +37,6 @@ def _recipe(asset: SAsset) -> _SRecipe:
         materials,
         optional_int(asset.get("Farm/FarmfieldCount"), 0) if farm else 0,
     )
-
-
-def _head(plan: SPlanInput, guid: int) -> list[SFill]:
-    category = plan.data.category_text(guid)
-    return [
-        plan.data_text("NAME", guid, "the building's name"),
-        SFill("MANUFACTORY_OBJECT_BUTTON", "ICONGUID", guid, ESource.GAME_DATA, GAME_RULE, "the building's icon"),
-        placeholder("CATEGORY", "TEXT", "[ASSET_CATEGORY_NAME]: the asset has no named category")
-        if category is None
-        else plan.data_text("CATEGORY", category, "[ASSET_CATEGORY_NAME]: the asset's category group names it [I]"),
-    ]
 
 
 def _ware(plan: SPlanInput, window: str, product: str) -> list[SFill]:
@@ -119,20 +108,12 @@ def _state_flag(plan: SPlanInput, window: str, flag: bool | None, note: str) -> 
 
 
 def _usable(plan: SPlanInput, window: str, flag: bool | None, note: str) -> SFill:
-    """An ability button the code greys while it cannot be used (a screenshot of the game shows both greyed); the dialog's own
-    state where the state does not say [I]."""
-    if flag is None:
+    """An ability button the code greys while it cannot be used [M] (a screenshot of the game shows both greyed); the
+    dialog's own state where the state does not say."""
+    if flag is None or not measured.value("unusable_ability_greyed"):
         return placeholder(window, "STATE", note)
-    return SFill(window, "STATE", "Normal" if flag else "Normal+Disabled", plan.state.source, INFERRED, note)
-
-
-def _pause(plan: SPlanInput) -> SFill:
-    """The stop button draws its pause sign only while production is stopped: a screenshot of a running building
-    shows the ring and the efficiency alone [I]."""
-    if plan.state.is_paused is None:
-        return placeholder(PAUSE, "ICONGUID", "whether production is stopped")
-    sign = PAUSE_SIGN if plan.state.is_paused else -1
-    return SFill(PAUSE, "ICONGUID", sign, plan.state.source, INFERRED, "the pause sign shows while stopped")
+    look = "Normal" if flag else "Normal+Disabled"
+    return measured_fill(window, "STATE", look, plan.state.source, "unusable_ability_greyed", note)
 
 
 def _parts(plan: SPlanInput, recipe: _SRecipe) -> list[SFill]:
@@ -147,11 +128,11 @@ def _parts(plan: SPlanInput, recipe: _SRecipe) -> list[SFill]:
         shown(f"{LARGE_BOX}/INSTANT_PICKUP_VERY_LARGE", False, ESource.STORED, INFERRED, "the larger size is not seen"),
         shown(f"{LARGE_BOX}/AFFOREST_LARGE", farm, ESource.GAME_DATA, INFERRED, "it places a farm's fields"),
         placeholder(f"{LARGE_BOX}/INSTANT_PICKUP_LARGE", "VISIBLE", "whether the pickup ability is there"),
-        placeholder(f"{LARGE_BOX}/INSTANT_PICKUP_LARGE/COOLDOWN", "VISIBLE", "a running cooldown"),
+        shown(f"{LARGE_BOX}/INSTANT_PICKUP_LARGE/COOLDOWN", False, ESource.STORED, INFERRED, "no cooldown running"),
         _usable(plan, f"{LARGE_BOX}/AFFOREST_LARGE", plan.state.can_afforest, "the afforest ability is usable"),
         _usable(plan, f"{LARGE_BOX}/INSTANT_PICKUP_LARGE", plan.state.can_pick_up, "the pickup ability is usable"),
     ]
-    out.append(_pause(plan))
+    out.append(plan.pause_sign(PAUSE))
     efficiency = plan.state.efficiency
     text = None if efficiency is None else f"{plan.number(efficiency)}%"
     out.append(plan.from_state("PRODUCTION_EFFICIENCY", efficiency, text, "[SEL_BUILDING_EFFICIENCY]"))
@@ -164,7 +145,7 @@ def fill(plan: SPlanInput) -> list[SFill]:
     if guid is None or asset is None:
         return [placeholder("NAME", "TEXT", "no building is selected (state field 'selected')")]
     recipe = _recipe(asset)
-    fills = [*_head(plan, guid), *_inputs(plan, recipe), *_parts(plan, recipe)]
+    fills = [*plan.object_head(guid, "MANUFACTORY_OBJECT_BUTTON"), *_inputs(plan, recipe), *_parts(plan, recipe)]
     if recipe.product:
         fills += _product(plan, recipe)
     return fills

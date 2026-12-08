@@ -15,6 +15,7 @@ import numpy as np
 
 from ...render import viewcolors
 from ...render.cull import CInstanceCells, CTerrainChunks, reach
+from ...render.gamemaps import droppable
 from ...render.light import srgb_hex
 from ...render.modellibrary import BANNER_SHADER, bounds, instance_matrices
 from .desktopbatches import PASSES, CBatch, CInstanceSets, level_meshes
@@ -28,13 +29,16 @@ if TYPE_CHECKING:
 FRAME_BUDGET_S = 0.03  # what one frame's scene uploads may take (the rest follows in the next frames)
 
 
-def shrink(raw: bytes, size_px: tuple[int, int], component_count: int, max_side: int) -> tuple[tuple[int, int], bytes]:
-    """A map's pixels halved (each texel the mean of four) until neither side is above ``max_side`` (0: as it is)."""
+def shrink(
+    raw: bytes, size_px: tuple[int, int], component_count: int, dropped_levels: int
+) -> tuple[tuple[int, int], bytes]:
+    """A map's pixels halved (each texel the mean of four) once per level the quality drops (``gamemaps.droppable``)."""
     width_px, height_px = size_px
-    if not max_side or max(width_px, height_px) <= max_side:
+    halvings = droppable(width_px, height_px, max(size_px).bit_length(), dropped_levels)
+    if not halvings:
         return size_px, raw
     pixels = np.frombuffer(raw, np.uint8).reshape(height_px, width_px, component_count).astype(np.float32)
-    while max(width_px, height_px) > max_side and min(width_px, height_px) >= 2:
+    for _ in range(halvings):
         height_px, width_px = height_px // 2, width_px // 2
         pixels = (
             pixels[: height_px * 2, : width_px * 2]
@@ -56,7 +60,7 @@ class CUploads:
     m_meshes: dict
     m_batches: dict[tuple, CBatch]
     m_size_tiles: float
-    _m_max_texture: int
+    _m_dropped_levels: int
     _m_scene_serial: int
     _m_sync_left: int
     _m_is_shown_game_terrain: bool
@@ -113,7 +117,7 @@ class CUploads:
         if raw is None:  # uploaded once, the pixels dropped (``drop_pixels``)
             return self.m_textures.get(key)
         internal_format = (0x8C43 if component_count == 4 else 0x8C41) if is_srgb else None  # SRGB8_ALPHA8, SRGB8
-        (width_px, height_px), raw = shrink(raw, (width_px, height_px), component_count, self._m_max_texture)
+        (width_px, height_px), raw = shrink(raw, (width_px, height_px), component_count, self._m_dropped_levels)
         texture = self.m_ctx.texture((width_px, height_px), component_count, raw, internal_format=internal_format)
         texture.build_mipmaps()
         texture.anisotropy = 8.0

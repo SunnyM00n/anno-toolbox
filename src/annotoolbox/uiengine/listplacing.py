@@ -9,8 +9,9 @@ from dataclasses import replace
 from typing import TYPE_CHECKING
 
 from ..formats import phoenixedit
-from . import arrange, elements, gamedata, listlayout, loaders, playstate
+from . import arrange, baseline, elements, gamedata, listlayout, loaders, playstate
 from .layouttypes import SListed, SListFile
+from .measured import listrules
 from .scope import CScope
 from .scopeinfo import root_info
 from .scopevalues import SGameObjectRef, SListSlot
@@ -37,9 +38,9 @@ class CListPlacing:
         def placed_scope(self, node: dict, scope: CScope) -> CScope | None: ...
 
     def _select(self, item: elements.SElement, index: int) -> None:
-        """What the game gives the ``index``-th item of a tab list (``listlayout.selected``); Play mode keeps its own."""
+        """What the game gives the ``index``-th item of a tab list (``listrules.selected``); Play mode keeps its own."""
         if self.m_ctx.m_play is None and item.kind == "container":
-            if tab := listlayout.selected(self.m_ctx.root(item.template), index):
+            if tab := listrules.selected(self.m_ctx.root(item.template), index):
                 self.m_filled.setdefault(item.guid or "", {}).update(tab)
 
     def _item_size(self, item: elements.SElement, copy: CScope, index: int) -> tuple[float, float]:
@@ -83,9 +84,12 @@ class CListPlacing:
 
         # the game's elements, where known
         item_count, element = gamedata.list_elements(self.m_ctx, data, inputs, item_count, element_at)
+        recorded = inputs.get(listlayout.RECORDED)
+        if isinstance(recorded, baseline.CRecordedCount) and int(recorded) != item_count:
+            self.m_ctx.note_conflict(recorded.conflict(item_count))
         inputs = {**inputs, listlayout.TOTAL_ITEMS: item_count}
         if kind == "grid" and playstate.PLAY_UID not in inputs:  # Play mode keeps its own scroll
-            item_count, element = listlayout.scrolled(inputs, item_count, element)
+            item_count, element = listrules.scrolled(inputs, item_count, element)
         # Play mode scrolled it: from a later element on
         item_count, element = playstate.scrolled(inputs, item_count, element)
         file = replace(file, inputs=inputs)
@@ -105,7 +109,7 @@ class CListPlacing:
         slots = (SListSlot(SGameObjectRef(element(i)), i, item.guid) for i in range(item_count))
         values = [self.scope(file.key, file.root, file.inputs, file.owner_key, slot, file.is_kept)
                   .m_writes.get(item.guid, {}).get(mine) for slot in slots]  # fmt: skip
-        found = listlayout.compared(values)
+        found = listrules.compared(values)
         if found is None:
             return ()
         return (((comp, listlayout.COMPARE_MIN), found[0]), ((comp, listlayout.COMPARE_MAX), found[1]))

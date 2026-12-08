@@ -11,13 +11,12 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 
+from . import tolerances
 from .interfaces import ISpan
 from .matrices import IDENTITY, Bounds, apply, bounds
 from .textstyle import aligned_offset
 
 SCREEN_WIDTH = 1000.0  # a frame this wide is a screen-sized panel: a smaller one is a widget whose glow runs out of it
-OVERLAP_PX = 2.0  # [I] 1080p pixels two pieces may share at an edge: a file's rounding, a frame's soft rim
-SHOWN_ALPHA = 0.05  # an item fainter than this is not seen (a hover glow at rest)
 FILE, LABEL, PICTURE = "file", "label", "picture"
 QUOTED_CHARS = 40  # as much of a label's text as a finding quotes
 # the pairs judged: placed files (tiles, buttons) against each other and against labels, and a label against anything
@@ -48,7 +47,7 @@ def clipped(rect: Bounds, clips) -> Bounds | None:
 def item_rect(item) -> Bounds | None:
     """Where a draw item shows: its box after its masks, a one-line text narrowed to the text as aligned in its box;
     None for a mask, a hidden or faint item."""
-    if item.is_mask or item.alpha < SHOWN_ALPHA or item.kind not in ("image", "text", "video", "box"):
+    if item.is_mask or item.alpha < tolerances.SHOWN_ALPHA or item.kind not in ("image", "text", "video", "box"):
         return None
     rect = bounds(item.matrix, *item.size)
     style = item.style if item.kind == "text" else None
@@ -77,7 +76,7 @@ def shown_rect(item, part: Bounds | None) -> Bounds | None:
 
 
 class CShownParts:
-    """The part of each picture that shows: the box round its pixels at least ``SHOWN_ALPHA`` opaque with the item's
+    """The part of each picture that shows: the box round its pixels at least ``tolerances.SHOWN_ALPHA`` opaque with the item's
     alpha, from the game's texture (an ``IPictureSource``); a picture the game lacks counts whole: a deco
     layer of a faint glow over a screen's top then does not cut the title under it."""
 
@@ -93,7 +92,7 @@ class CShownParts:
             alpha = picture.rgba[:, :, 3]
             self._m_profiles[picture.key] = (alpha.max(axis=1), alpha.max(axis=0))
         rows, columns = self._m_profiles[picture.key]
-        need = SHOWN_ALPHA * 255 / max(item.alpha, SHOWN_ALPHA)
+        need = tolerances.SHOWN_ALPHA * 255 / max(item.alpha, tolerances.SHOWN_ALPHA)
         ys, xs = (rows >= need).nonzero()[0], (columns >= need).nonzero()[0]
         if not len(ys) or not len(xs):
             return None
@@ -152,19 +151,19 @@ def pieces(frame, name_of: Callable[[ISpan], str], game_placed: frozenset[str] =
 
 
 def overlap(a: Bounds, b: Bounds) -> tuple[float, float] | None:
-    """The width and height two rectangles share, None when it is no more than an edge (``OVERLAP_PX``)."""
+    """The width and height two rectangles share, None when it is no more than an edge (``tolerances.OVERLAP_PX``)."""
     width, height = min(a[2], b[2]) - max(a[0], b[0]), min(a[3], b[3]) - max(a[1], b[1])
-    return (width, height) if width > OVERLAP_PX and height > OVERLAP_PX else None
+    return (width, height) if width > tolerances.OVERLAP_PX and height > tolerances.OVERLAP_PX else None
 
 
 def holds(outer: Bounds, inner: Bounds) -> bool:
-    """Whether ``inner`` lies within ``outer`` (to ``OVERLAP_PX``): a frame and its label, a background and what sits
+    """Whether ``inner`` lies within ``outer`` (to ``tolerances.OVERLAP_PX``): a frame and its label, a background and what sits
     on it."""
     return (
-        inner[0] >= outer[0] - OVERLAP_PX
-        and inner[1] >= outer[1] - OVERLAP_PX
-        and inner[2] <= outer[2] + OVERLAP_PX
-        and inner[3] <= outer[3] + OVERLAP_PX
+        inner[0] >= outer[0] - tolerances.OVERLAP_PX
+        and inner[1] >= outer[1] - tolerances.OVERLAP_PX
+        and inner[2] <= outer[2] + tolerances.OVERLAP_PX
+        and inner[3] <= outer[3] + tolerances.OVERLAP_PX
     )
 
 

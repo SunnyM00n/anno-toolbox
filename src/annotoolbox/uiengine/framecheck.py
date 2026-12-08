@@ -2,8 +2,8 @@
 one screen over each other (``overlapcheck``), read from the layout engine's frame.
 
 ``frame_findings(ctx, frame, is_placed)`` and ``overlap_findings(files, key, frame)`` give ``SFrameFinding`` rows
-(``uicore.framerules``, where the rules are), each with the rectangles it judged; ``shown_parts(files)`` is the
-pictures' shown parts kept per files (``reset``). docs/ui/phoenix-engine.md section 3.4 is the plan.
+(``uicore.framerules``, where the rules are); ``recorded_findings`` those where the game's recordings differ from
+what was computed; ``shown_parts(files)`` the pictures' shown parts (``reset``). docs/ui/phoenix-engine.md 3.4.
 """
 
 from __future__ import annotations
@@ -34,6 +34,29 @@ def overlap_findings(files, key: str, frame, alternatives: frozenset[str] = froz
             "overlap", overlapcheck.describe(a, b), ("overlap", a.kind, a.name, b.kind, b.name), (a.rect, b.rect)
         )  # fmt: skip
         for a, b in overlapcheck.faults(screen, alternatives, layered, shown_parts(files))
+    ]
+
+
+def recorded_findings(ctx, files, key: str, frame) -> list[SFrameFinding]:
+    """Where the preview computed a value the game's recordings held otherwise (``CContext.m_conflicts``), for the
+    files this frame places: the computed value is shown."""
+    noted = list(ctx.m_conflicts.values())
+    if not noted:
+        return []
+    names: dict[str, dict[str, str]] = {}  # file GUID -> name CRC -> the widget's name
+    for file_key in sorted(frame_keys(key, frame)):
+        root = files.root(file_key)
+        if root is None:
+            continue
+        top = elements.tree(root)
+        held = names.setdefault(top.guid or "", {})
+        for element in top.walk():
+            if (crc := elements.crc_key(element)) is not None and element.named:
+                held[crc[4:]] = str(element.name)
+    return [
+        SFrameFinding("recorded", found.describe(names[found.file].get(found.widget, "")), ("recorded", *found.key), ())
+        for found in sorted(noted, key=lambda found: found.key)
+        if found.file in names
     ]
 
 

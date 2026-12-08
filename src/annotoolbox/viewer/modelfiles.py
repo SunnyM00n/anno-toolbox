@@ -30,7 +30,9 @@ from ..models.grannyrig import (
     subdivided,
 )
 from ..models.rdmmesh import SMeshData, SMeshFile, read_meshes
+from ..models.textures import ddsdecode
 from ..render.blocktexture import SBlockMap, stored_blocks
+from ..render.gamemaps import droppable
 
 
 def granny_meshes(data: bytes, cloth_rounds: int = 0) -> tuple[SMeshFile, list[grannyanim.SSkeleton]]:
@@ -97,6 +99,18 @@ def effects1701(text: str, name: str, texture) -> tuple[list, list[str]]:
     return out, left
 
 
+def _dropped_side(data: bytes, limit: int, dropped_levels: int) -> int:
+    """The largest side a map is read at: ``limit``, or smaller where the quality drops levels of the DDS file."""
+    if not dropped_levels:
+        return limit
+    try:
+        info = ddsdecode.CDdsFile(data).m_info
+    except ValueError:  # not a DDS the reader takes: its decode says so, or it has no levels to drop
+        return limit
+    dropped = droppable(info.width_px, info.height_px, info.mips, dropped_levels)
+    return min(limit, max(info.width_px, info.height_px) >> dropped) if dropped else limit
+
+
 class CModelFiles:
     """Meshes, textures, effects and animations of one game's tree, each read once."""
 
@@ -128,20 +142,23 @@ class CModelFiles:
 
         return self._once("mesh", path, make)
 
-    def texture(self, path: str, most: int = 0, blocks: bool = False) -> tuple[int, int, int, bytes] | SBlockMap:
-        """(width, height, 4, RGBA bytes) of a texture, its first level at most ``texture_max`` (and ``most``, the
-        rendering quality's largest map, where it is given) texels a side. With ``blocks``, a DDS whose blocks a
-        GPU takes comes as they are stored instead (``blocktexture.stored_blocks``), the rest decoded."""
-        limit = min(self.m_max_texture_px, most) if most else self.m_max_texture_px
+    def texture(
+        self, path: str, dropped_levels: int = 0, blocks: bool = False
+    ) -> tuple[int, int, int, bytes] | SBlockMap:
+        """(width, height, 4, RGBA bytes) of a texture, its first level at most ``max_texture_px`` texels a side and
+        without the ``dropped_levels`` top levels of the rendering quality. With ``blocks``, a DDS whose blocks a GPU
+        takes comes as they are stored instead (``blocktexture.stored_blocks``), the rest decoded."""
+        limit = self.m_max_texture_px
 
         def make():
             data = self.m_files.read(path)
-            if blocks and (stored := stored_blocks(data, limit)) is not None:
+            side_px = _dropped_side(data, limit, dropped_levels)
+            if blocks and (stored := stored_blocks(data, side_px)) is not None:
                 return stored
-            pixels = fileresolve.decode(data, limit)
+            pixels = fileresolve.decode(data, side_px)
             return pixels.shape[1], pixels.shape[0], 4, np.ascontiguousarray(pixels).tobytes()
 
-        return self._once("blocks" if blocks else "texture", f"{limit}:{path}", make)
+        return self._once("blocks" if blocks else "texture", f"{limit}:{dropped_levels}:{path}", make)
 
     def effect(self, path: str) -> list:
         """The effects of a particle file: a 117 ``.rdp``, a 2070 ``.efc`` (its sprite emitters) or a 1701 one (its

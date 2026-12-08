@@ -29,7 +29,30 @@ def test_a_checked_button_takes_the_pressed_text_color_from_its_own_properties(s
     props = {"TEXTSETTING": {"TEXTCOLOR": "16711680"}, "PRESSEDBUTTONTEXTCOLOR": "255"}  # not inside the settings
     assert scene.text_color_of(old, props, "Checked") == (0, 0, 255)
     assert scene.text_color_of(old, props, "Normal") == (255, 0, 0)
-    assert scene.text_color_of(old, props, "Normal+MouseOver") == (255, 0, 0)  # only checked reads them
+    assert scene.text_color_of(old, props, "Normal+MouseOver") == (255, 0, 0)
+
+
+@pytest.mark.parametrize(
+    ("state", "wanted"),
+    [
+        ("Normal", (255, 0, 0)),
+        ("Normal+MouseOver", (0, 255, 0)),
+        ("Normal+MouseButtonDown", (0, 0, 255)),
+        ("Checked", (0, 0, 255)),
+        ("Checked+MouseOver", (0, 0, 255)),
+        ("Checked+Disabled", (128, 128, 128)),
+        ("Normal+Disabled", (128, 128, 128)),
+    ],
+)
+def test_a_buttons_text_takes_the_color_of_its_state(styled, state, wanted):
+    old, _ = styled
+    props = {
+        "TEXTSETTING": {"TEXTCOLOR": "16711680"},
+        "MOUSEOVERTEXTCOLOR": "65280",
+        "PRESSEDBUTTONTEXTCOLOR": "255",
+        "DISABLEDTEXTCOLOR": "8421504",
+    }
+    assert scene.text_color_of(old, props, state) == wanted
 
 
 def test_a_text_id_the_texts_lack_draws_nothing_and_a_plan_s_literal_is_drawn(styled):

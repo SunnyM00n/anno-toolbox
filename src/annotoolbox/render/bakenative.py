@@ -102,9 +102,9 @@ class CNativeBake(CGroundPaint, CTold):
     m_native = True  # its owner tells the ways apart by it
 
     def __init__(self, device, natives, handover, ground: SGroundSource, flip, slices: int = terraindraw.SLICES,
-                 size_texels: int = SIZE, max_texture: int = 0) -> None:  # fmt: skip
+                 size_texels: int = SIZE, dropped_levels: int = 0) -> None:  # fmt: skip
         self.m_device, self.m_handover, self.m_ground = device, handover, ground
-        self.m_size_texels, self.m_max_texture = size_texels, max_texture
+        self.m_size_texels, self.m_dropped_levels = size_texels, dropped_levels
         self.m_program = object()  # no model of the current path is this bake's (``CGameIsland._take_failures``)
         made = shaders(natives)
         self.m_draw = CKernel.graphics(device, {k: (made[k], natives.reflection(made[k])) for k in ("vs", "ps")}, STATE,
@@ -164,7 +164,7 @@ class CNativeBake(CGroundPaint, CTold):
         by_slot = dict.fromkeys(range(SLOTS), self.m_white)
         for splat in ground.splats:
             for k in range(3):
-                splat_map = gamemaps.smaller(splat.maps[k], self.m_max_texture)
+                splat_map = gamemaps.smaller(splat.maps[k], self.m_dropped_levels)
                 texture = (
                     CStored(splat_map).upload(device, command_list, f"splat {splat.mat_id}.{k}")
                     if splat_map is not None

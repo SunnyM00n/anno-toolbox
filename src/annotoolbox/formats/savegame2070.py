@@ -21,6 +21,8 @@ PREAMBLE_KEEP = slice(520, 544)  # a u32 20 and a 20-byte value not understood: 
 CREDIT_UNIT = 1024  # ``Credits`` is fixed point with ten fraction bits
 PACK_LEVEL = 2  # any of 2..5 writes the game's zlib header 78 5E
 MONEY_MAX = (1 << 31) - 1
+RESIDENT_COUNT = "m_ResidentCountPerLevel"  # then the faction and level: eight int32, one per player
+PLAYER_SLOTS = 8
 
 
 class CSave2070Error(ValueError):
@@ -158,3 +160,83 @@ def set_money(save: SSave2070, amount: int, participant: int | None = None) -> S
             gold.text = str(amount)
             edited = edited.with_trees({"stats.xml": stats})
     return edited
+
+
+# What the interface shows of a game
+
+
+def _node(save: SSave2070, path: str):
+    found = save.trees["save.sww"].path(path)
+    if found is None:
+        raise CSave2070Error(f"save.sww has no {path}")
+    return found
+
+
+def resident_tables(island):
+    """``(level, counts)`` of each table of an island's ``ResidentLevels``: the faction and level, and one count per
+    player; None for a table of another size."""
+    levels = island.find("ResidentLevels")
+    for node in levels.children if levels is not None else []:
+        if node.name.startswith(RESIDENT_COUNT):
+            data = node.data or b""
+            is_whole = len(data) == 4 * PLAYER_SLOTS
+            counts = struct.unpack(f"<{PLAYER_SLOTS}i", data) if is_whole else None  # pattern: ok (length checked)
+            yield node.name.removeprefix(RESIDENT_COUNT), counts
+
+
+def read_residents(save: SSave2070, participant: int | None = None) -> dict[str, int]:
+    """The player's residents by population level (``Ecos1``), added up over the islands; ruins and the total are left
+    out."""
+    player = human_participant(save) if participant is None else participant
+    if not 0 <= player < PLAYER_SLOTS:
+        raise CSave2070Error(f"player {player} holds no residents table")
+    out: dict[str, int] = {}
+    for island in _node(save, "SaveGame/WorldConfig/Islands").children:
+        for level, counts in resident_tables(island) if island.name == "v" else ():
+            if level.endswith("Ruin") or level == "TotalResidents":
+                continue
+            if counts is None:
+                raise CSave2070Error(f"{RESIDENT_COUNT}{level} is not {PLAYER_SLOTS} numbers")
+            out[level] = out.get(level, 0) + counts[player]
+    return out
+
+
+def read_intermediate_levels(save: SSave2070, participant: int | None = None) -> list[str]:
+    """The intermediate levels the save marks as reached by the player (``m_IntermediateLevels``)."""
+    player = human_participant(save) if participant is None else participant
+    for record in participants(save.trees["save.sww"]):
+        found = record.find("m_IntermediateLevels") if record.int("m_PlayerID", -1) == player else None
+        if found is not None:
+            return [node.name for node in found.children if node.text == "1" and node.name != "NoIntermediate"]
+    raise CSave2070Error(f"the save has no m_IntermediateLevels of player {player}")
+
+
+def _owned(save: SSave2070, participant: int | None):
+    """The player's objects. A record without ``m_PlayerID`` is player 0's [I]: others name their owner."""
+    player = human_participant(save) if participant is None else participant
+    objects = _node(save, "SaveGame/m_GOPManager/Objects/Handle/Objects").children
+    return [thing for thing in objects if thing.int("m_PlayerID", 0) == player]
+
+
+def read_ship_count(save: SSave2070, participant: int | None = None) -> int:
+    return sum(thing.find("Ship") is not None for thing in _owned(save, participant))
+
+
+def read_stopped(save: SSave2070, guid: int, participant: int | None = None) -> list[bool]:
+    """Of each of the player's producers of the asset ``guid``, whether its production is stopped
+    (``m_ProductionStopped``; [I] a producer without the field runs)."""
+    found = []
+    for thing in _owned(save, participant):
+        producer = thing.find("Factory") or thing.find("Farm") if thing.int("m_GUID", -1) == guid else None
+        if producer is not None:
+            found.append(producer.value("m_ProductionStopped") == "1")
+    return found
+
+
+def is_diplomacy_active(save: SSave2070) -> bool:
+    """The game's own flag of the menu bar's diplomacy button."""
+    node = _node(save, "SaveGame/m_GameEngine/m_activationManager")
+    value = node.value("m_diplomacymenuButtonActive")
+    if value is None:
+        raise CSave2070Error("save.sww has no m_diplomacymenuButtonActive")
+    return value == "1"

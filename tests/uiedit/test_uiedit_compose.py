@@ -5,7 +5,6 @@ reference picker."""
 
 from __future__ import annotations
 
-import os
 import uuid
 
 import numpy as np
@@ -28,11 +27,9 @@ from tests.uiedit.uieditfakes import ui_file_bytes as _write
 
 from annotoolbox.formats import phoenix, phoenixedit
 from annotoolbox.sources import gametree
-from annotoolbox.uicore import linebreak
 from annotoolbox.uicore.textstyle import STextStyle
 from annotoolbox.uiengine import effects, layout, listlayout, placeholders, uifiles, viewmodels
-
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+from annotoolbox.uiengine.measured import listrules
 
 
 def _images(frame: layout.SFrame) -> list[tuple[float, float]]:
@@ -60,9 +57,9 @@ def test_a_group_is_as_large_as_what_it_holds_and_lists_count_their_elements():
     samples.m_values["f:g/30000001/90000004/2b2357a9"] = "x"
     assert listlayout.element_count(samples, "f:g") == 5
     assert listlayout.element_count(samples, "f:other") == listlayout.PLACEHOLDER_ITEMS
-    grid = listlayout.offsets("grid", {listlayout.GRID_COLUMNS: 2, listlayout.GRID_ROWS: 1}, 5, (10.0, 20.0))
+    grid = listrules.offsets("grid", {listlayout.GRID_COLUMNS: 2, listlayout.GRID_ROWS: 1}, 5, (10.0, 20.0))
     short = {listlayout.GRID_COLUMNS: 2, listlayout.CELL: (5.0,)}  # a cell size a binding left short: the item's
-    assert listlayout.offsets("grid", short, 2, (10.0, 20.0)) == [(0.0, 0.0), (10.0, 0.0)]
+    assert listrules.offsets("grid", short, 2, (10.0, 20.0)) == [(0.0, 0.0), (10.0, 0.0)]
     assert grid == [(0.0, 0.0), (10.0, 0.0), (0.0, 20.0), (10.0, 20.0), (0.0, 40.0)]  # one copy per element
 
 
@@ -170,7 +167,7 @@ def test_labels_take_the_fonts_and_the_overflow_modes(composed):
     cut = fonts.lay_out("one two three four five six", STextStyle(size=20.0, is_wrapping=True, vcut="line"), 80.0, fits)
     assert cut.lines == laid.lines[:2] and cut.height_px == pytest.approx(laid.first + 24.0)
     style = STextStyle(size=20.0, cut="ellipsis")
-    assert fonts.lay_out("a very long line of text", style, 60.0).lines[0].endswith(linebreak.ELLIPSIS)
+    assert fonts.lay_out("a very long line of text", style, 60.0).lines[0].endswith("...")
     assert fonts.CGameFonts(composed).family(None).family  # no font asset: a stand-in face
 
 

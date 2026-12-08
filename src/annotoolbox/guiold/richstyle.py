@@ -11,6 +11,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, replace
 
+from . import measured
 from .files import SFont
 from .fontfaces import BOLD, COldMetrics
 from .richmarkup import SElement
@@ -50,6 +51,7 @@ class SComputed:
     valign: str = "baseline"
     overflow: str = "visible"  # ``dotted``: a line cut with dots
     spacing: float = 0.0  # a table's ``border-spacing``
+    marker: str | None = None  # ``list-style-image``: a list item's background picture, inherited
 
     @property
     def is_block(self) -> bool:
@@ -102,14 +104,18 @@ def computed(element: SElement, parent: SComputed, decl: dict[str, str], metrics
     """``element``'s style: ``decl`` (the sheet's merged declarations) and its attributes over ``parent``'s
     inherited part."""
     out = SComputed(parent.color, parent.gradient, parent.font, parent.cell, parent.is_bold, parent.is_italic,
-                    parent.line_height, parent.align, parent.is_upper, parent.white_space)  # fmt: skip
+                    parent.line_height, parent.align, parent.is_upper, parent.white_space,
+                    marker=parent.marker)  # fmt: skip
+    if "list-style-image" in decl:
+        out = replace(out, marker=picture(decl["list-style-image"]))
     out = _font(out, decl, parent, metrics)
     attrs = element.attrs
     if element.name == "font" and color(attrs.get("color")) is not None:
         out = replace(out, color=color(attrs.get("color")))  # type: ignore[arg-type]
-    # the gradient's bottom colour stays inherited [I: a screenshot of the game]
     if color(decl.get("color")) is not None:
-        out = replace(out, color=color(decl.get("color")))  # type: ignore[arg-type]
+        # [M] the gradient's bottom colour stays inherited (``measured`` ``gradient_stays_inherited``)
+        kept = out.gradient if measured.value("gradient_stays_inherited") else None
+        out = replace(out, color=color(decl.get("color")), gradient=kept)  # type: ignore[arg-type]
     if "gradient-color" in decl:
         out = replace(out, gradient=color(decl["gradient-color"]))
     return _box(_text(out, decl, attrs), decl, attrs)

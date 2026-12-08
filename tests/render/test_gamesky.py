@@ -10,6 +10,7 @@ import pytest
 pytest.importorskip("PySide6")
 
 from annotoolbox.render import gamesky
+from annotoolbox.render.gamelight import SSky
 
 AMBIENT = """<Ambient><Settings><GroundColorAmbient><x>0.2</>
 <y>0.25</>
@@ -64,7 +65,7 @@ def test_only_the_cloudy_sky_is_made_again_when_only_the_clouds_moved():
     passes._cube_face = lambda ctx, slot, *a: calls.append(slot.key)
     clouds = SimpleNamespace(m_reflected=object(), m_wind=(1.0, 0.0), m_seconds=3.0, maps_ready=lambda: True,
                              inputs=dict)  # fmt: skip
-    sky = SimpleNamespace(sun=(0.0, -1.0, 0.2), night=False)
+    sky = SSky((0.0, -1.0, 0.2), (), (), is_night=False)
     assert passes.run(None, sky, clouds) and "transmittance" in calls and "clear cube" in calls
     calls.clear()
     clouds.m_seconds = 4.0  # the same step: nothing again
@@ -74,7 +75,7 @@ def test_only_the_cloudy_sky_is_made_again_when_only_the_clouds_moved():
     assert "cloudy cube" in calls and calls.count("sh") == 6 and calls.count("filter") == 6 * gamesky.LEVELS
     assert not {"transmittance", "multiscat", "light", "clear cube", "clear sh"} & set(calls)
     calls.clear()
-    passes.run(None, SimpleNamespace(sun=(0.0, -1.0, 0.3), night=False), clouds)  # the sun moved: all again
+    passes.run(None, SSky((0.0, -1.0, 0.3), (), (), is_night=False), clouds)  # the sun moved: all again
     assert {"transmittance", "clear cube", "clear sh"} <= set(calls)
 
 

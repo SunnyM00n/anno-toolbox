@@ -99,21 +99,48 @@ def _bin(name: str, text: str | None = None, *children: SNode, data: bytes | Non
     return SNode(name, text, data, list(children))
 
 
-def fake_save2070(path: Path, credits: int = 80000) -> Path:
+def _facts2070() -> tuple[list[SNode], list[SNode], list[SNode], list[SNode]]:
+    """What the interface reads of a game: the participant's and the engine's extra records, the objects and a further
+    island."""
+
+    def thing(guid: int, component: str, *fields: SNode, owner: str = "") -> SNode:
+        owned = [_bin("m_PlayerID", owner)] if owner else []
+        return _bin("Object", None, _bin("m_GUID", str(guid)), *owned, _bin(component, None, *fields))
+
+    levels = _bin("m_IntermediateLevels", None, _bin("NoIntermediate", "1"), _bin("IntermediateEcos", "1"),
+                  _bin("IntermediateEcos2", "1"), _bin("IntermediateTechs", "0"))  # fmt: skip
+    activation = _bin("m_activationManager", None, _bin("m_diplomacymenuButtonActive", "1"))
+    objects = [
+        thing(500, "Ship"), thing(501, "Ship", owner="4"), thing(110, "Farm"), thing(110, "Farm"),
+        thing(120, "Factory", _bin("m_ProductionStopped", "1")), thing(130, "Factory", _bin("m_ProductionStopped", "1")),
+        thing(130, "Factory"),
+    ]  # fmt: skip
+    # a second island's tables: with the first island's 12 they make 376 of Ecos1
+    residents = _bin("ResidentLevels", None,
+                     _bin("m_ResidentCountPerLevelEcos1", data=struct.pack("<8i", 364, *[9] * 7)),
+                     _bin("m_ResidentCountPerLevelEcosRuin", data=struct.pack("<8i", 7, *[0] * 7)),
+                     _bin("m_ResidentCountPerLevelTotalResidents", data=struct.pack("<8i", 376, *[9] * 7)),
+                     _bin("m_MoralePerLevelEcos1", data=struct.pack("<8i", 5, *[0] * 7)))  # fmt: skip
+    world = [_bin("m_GOPManager", None, _bin("Objects", None, _bin("Handle", None, _bin("Objects", None, *objects))))]
+    return [levels], [activation], world, [_bin("v", None, residents)]
+
+
+def fake_save2070(path: Path, credits: int = 80000, has_game_facts: bool = False) -> Path:
     """A synthetic 2070 savegame at ``path``: the V2.0 archive, ``ZZZZ`` packed binary tag trees, player 0 the human
     with ``credits`` (stored times 1,024, plus a fraction), one island, 24 bytes in the preamble as the game writes."""
     faction = _bin("i", None, _bin("PlayerId", "0"), _bin("Type", None, _bin("PlayerType", "Human")),
                    _bin("Name", data="Tester".encode("utf-16-le")), _bin("Color", "-7410177"))  # fmt: skip
     game = bintree.STree([_bin("Parameters", None, _bin("FactionInfos", None, faction), _bin("Seed", "5"))])
+    player_facts, engine_facts, world_facts, island_facts = _facts2070() if has_game_facts else ([], [], [], [])
     player = _bin("i", None, _bin("hasValue", "1"), _bin("m_PlayerID", "0"),
-                  _bin("m_Resource", None, _bin("Credits", str(credits * 1024 + 6))))  # fmt: skip
+                  _bin("m_Resource", None, _bin("Credits", str(credits * 1024 + 6))), *player_facts)  # fmt: skip
     island = _bin("v", None, _bin("IslandConfig", None, _bin("IslandID", "1"), _bin("Name", "N_L13"),
                                   _bin("Filename", "data/levels/islands/normal/n_l13.isd")),
                   _bin("ResidentLevels", None, _bin("m_ResidentCountPerLevelEcos1", data=struct.pack("<8i", 12, *[0] * 7))))  # fmt: skip
     world = _bin("WorldConfig", None, _bin("Width", "1792"), _bin("Height", "1792"),
-                 _bin("Islands", None, _bin("k", "1"), island))  # fmt: skip
-    engine = _bin("m_GameEngine", None, _bin("m_CurPlayerID", "0"), _bin("m_Players", None, player))
-    save = bintree.STree([_bin("SaveGame", None, world, engine)])
+                 _bin("Islands", None, _bin("k", "1"), island, *island_facts))  # fmt: skip
+    engine = _bin("m_GameEngine", None, _bin("m_CurPlayerID", "0"), _bin("m_Players", None, player), *engine_facts)
+    save = bintree.STree([_bin("SaveGame", None, world, engine, *world_facts)])
     stats = bintree.STree([_bin("GameStats", None, _bin("GoldAmount", str(credits)), _bin("SyncCheckSum", "649"))])
     parts = {"game2.xml": game, "save.sww": save, "stats.xml": stats}
     raw = {n: savegame2070.pack(bintree.write(t)) for n, t in parts.items()}

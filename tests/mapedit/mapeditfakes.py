@@ -97,6 +97,15 @@ def template_bytes(version: int = 3, size: int = 2048, elements=None) -> bytes:
 
 
 # A session of 64 tiles with every kind of absolute reference the inventory lists.
+TWW_2070 = (
+    b"<RandomMapTemplate><Name></Name>\r\n<Width>1792</Width>\r\n<Height>1792</Height>\r\n<IslandTemplates><k>1</k>\r\n"
+    b"<v><hasValue>1</hasValue>\r\n<Island><Type>2</Type>\r\n<Rect><left>704</left>\r\n<top>1008</top>\r\n"
+    b"<right>960</right>\r\n<bottom>1264</bottom>\r\n</Rect>\r\n<Climes>1</Climes>\r\n</Island>\r\n</v>\r\n<k>2</k>\r\n"
+    b"<v><hasValue>1</hasValue>\r\n<Island><Type>1</Type>\r\n<Rect><left>1104</left>\r\n<top>368</top>\r\n"
+    b"<right>1200</right>\r\n<bottom>464</bottom>\r\n</Rect>\r\n<Climes>2</Climes>\r\n</Island>\r\n</v>\r\n"
+    b"</IslandTemplates>\r\n<ResourceProfiles><i></i>\r\n</ResourceProfiles>\r\n<PlayerPositions></PlayerPositions>\r\n"
+    b"<PlayerPositionsEasymode></PlayerPositionsEasymode>\r\n</RandomMapTemplate>\r\n"
+)
 LEVEL_SIZE = 64
 
 

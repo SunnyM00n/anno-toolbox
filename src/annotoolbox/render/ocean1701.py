@@ -60,7 +60,7 @@ class SBounds:
 TRAPEZOID = SBounds()  # 1701's: the far edge cut at the water, the near edge 15 units above it
 SPEEDS = (0.03, 0.02, 0.01, 0.005)  # the four clocks of pcUsrConstant2 (water: 0), per second
 DEPTH_RANGE = 125.0  # the terrain's water depth (terrain_pervertex.cg): saturate(-y / 125)
-DEEP = (255, 255, 255, 255)  # the depth map's stand-in without ground below: deep water [ours]
+DEEP = (255, 255, 255, 255)  # the depth map's stand-in without ground below: deep water [O]
 POINT = SSampler("MIN_MAG_MIP_POINT", "CLAMP", "CLAMP", "CLAMP")  # a vertex texture fetch (Direct3D 9's: point)
 OCEAN = (0.2, 0.447, 0.8, 0.0)  # a profile's ocean colour where the file has none **[I]**
 

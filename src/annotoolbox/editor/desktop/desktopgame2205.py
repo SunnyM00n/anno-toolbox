@@ -14,7 +14,7 @@ from .desktopgame import sea_maps
 from .desktopgame1800 import CGameIsland1800
 
 PAGE_JOB = "game-island-normal-page"
-PAGES_IN_FLIGHT = 8  # normal pages read at once in the background [ours]
+PAGES_IN_FLIGHT = 8  # normal pages read at once in the background [O]
 NORMAL_Y_FS = bake1800.normal_fs("vec4(vec3(n.g), 1.0)")  # the normal's y as red, as the game's bake keeps it
 
 
@@ -51,7 +51,7 @@ class CGameIsland2205(CGameIsland1800):
         """2205's own bake (``bake1800``) into each node's textures, at their side (``SLICE_SIZE``)."""
         quality, terrain = self.m_quality, self.m_terrain
         made = bake1800.CBake(self.m_renderer.m_ctx, self._m_bake_stages, ground, terraindraw.SLICE_SIZE,
-                             max_texture=quality.max_texture if quality else 0, destination=lambda k: (terrain.slot_textures(k), 0))  # fmt: skip
+                             dropped_levels=quality.dropped_levels if quality else 0, destination=lambda k: (terrain.slot_textures(k), 0))  # fmt: skip
         terrain.use_levels(made.m_levels)
         return made
 

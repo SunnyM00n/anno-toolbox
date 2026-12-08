@@ -25,7 +25,7 @@ CASTER = "ObjectToShadowMap"
 FALLBACKS = {"samplerTexBump": (128, 128, 255, 0), "samplerTexOpacity": (0, 0, 0, 0)}
 # data/config/game/shadow.xml (the highest quality): where the shadow fades out, in world units (TILE a tile)
 FADE_START, FADE_DISTANCE = 2700.0, 500.0
-# vcGlbBias.x in the fitted depth range's units (ours, as 2070's: the engine's zBias is over its own range)
+# vcGlbBias.x in the fitted depth range's units [I], as 2070's: the engine's zBias is over its own range
 SHADOW_BIAS = frame2070.SHADOW_BIAS
 # vcGrnConstants: no heat, the y and w the comment gives, fully opaque; pcGrnConstants: no dirt, its brightness 1
 GRANNY = {"vcGrnConstants": [0.0, 1.0, 1.0, 1.0], "pcGrnConstants": [0.0, 1.0, 0.0, 1.0]}

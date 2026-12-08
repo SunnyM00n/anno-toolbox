@@ -5,9 +5,6 @@ the glTF import dialog with its report."""
 from __future__ import annotations
 
 import json
-import os
-
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
 from tests import rdmfiles
@@ -20,14 +17,6 @@ RDM = "data/graphics/house/house.rdm"
 DDS = "data/graphics/house/house_diff_0.dds"
 XML = "data/config/settings.xml"
 FILES = {RDM: rdmfiles.static_file(), DDS: make_dxt1_dds(), XML: b"<Settings><A>1</A></Settings>"}
-
-
-@pytest.fixture(scope="module")
-def qt():
-    pytest.importorskip("PySide6")
-    from PySide6.QtWidgets import QApplication
-
-    return QApplication.instance() or QApplication([])
 
 
 @pytest.fixture

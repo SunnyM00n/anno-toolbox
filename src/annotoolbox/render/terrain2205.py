@@ -26,7 +26,7 @@ OWN = ("cBakedDiffTex", "cBakedNormalXTex", "cBakedNormalYTex")  # what a node's
 ELEMENTS = ((0, 2, 4, 0), (5, 5, 1, 8), (5, 5, 1, 12))
 FLAT = {"cBakedSpecTex": 0, "cBakedHeightTex": 128}  # what no bake writes yet: gloss 0, the height's middle
 FIRST_LEVEL = 2  # the stored levels' first: 4 tiles a node, ours 2^2 (anno2205-map-format "Terrain")
-PAGES_KEPT = 192  # normal pages kept on the device, the longest unused let go first [ours]
+PAGES_KEPT = 192  # normal pages kept on the device, the longest unused let go first [O]
 
 
 def island_values(size_tiles: float) -> dict:

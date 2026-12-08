@@ -29,7 +29,7 @@ from .fxcdraw import CFxcDraw, CSharedBuffers, layout_key, same_objects
 
 CHUNK = 280  # instance words a draw (constants_model.fxh NUM_MODEL_CONSTANTS)
 MATRICES = shaderforward.STRUCTURED_LENGTHS["float4x3"]  # cModelMatrixBuffer as the viewer reads it
-CASTER_ROWS = 4096  # the casters' words a draw: 1024 instances of four cascades [ours: the length]
+CASTER_ROWS = 4096  # the casters' words a draw: 1024 instances of four cascades [O: the length]
 WHITE = 0x0FFFFFFF  # the word's x: object and dye colour white, opaque
 NO_TERRAIN_ADAPT = frameforward.NO_TERRAIN_ADAPT  # the word's y: the view places the objects at their own heights
 CASTERS = "cb_cModelGPUCulledInstanceData"
@@ -147,7 +147,7 @@ def words(count: int, bones: int = 1, cascades: int = 0) -> np.ndarray:
 def cascade_pairs(centres: np.ndarray, radii: np.ndarray, matrices: list) -> np.ndarray:
     """The (instance, cascade) pairs whose sphere reaches into the cascade's part of the map: ``matrices`` each
     cascade's world -> clip xy (row vectors, ``gameshadow.SCascade.matrix``) [k, 2]; what the engine's GPU culling
-    hands the casters [ours: by the spheres]."""
+    hands the casters [O: by the spheres]."""
     hom = np.c_[np.asarray(centres, float).reshape(-1, 3), np.ones(len(centres))]
     out = [np.zeros((0, 2), np.int64)]
     for i, matrix in enumerate(matrices):
@@ -218,7 +218,7 @@ def prop_rows(worlds: np.ndarray, flags: int = NO_VISIBILITY_CHECK, color_word=P
     """The props' instance data ([n, 4, 4] float32: ``GetPropInstanceData``'s four float4 each) of ``worlds`` ([n, 4,
     4], column vectors): the place and fade (shown), the turn as a quaternion, the scale and the flags word, the colour
     word, the height in its own space, the shadow's fade. The view's mirror is carried by a negative x scale: the
-    shaders turn ``position x scale`` and divide the normal by the scale [ours]."""
+    shaders turn ``position x scale`` and divide the normal by the scale [O]."""
     world_matrices = np.asarray(worlds, np.float64).reshape(-1, 4, 4)
     linear = world_matrices[:, :3, :3]
     scale = np.linalg.norm(linear, axis=1)  # the columns' lengths
@@ -833,13 +833,13 @@ def named_maps(files, names: dict, folder: str = "") -> dict:
 
 
 class CMaps2D(gamemaps.CMapPool):
-    """117's pool of maps (``gamemaps.CMapPool``: once per file, counted by the parts that name it, coarser levels past
-    the quality's largest side) with each map one plain 2D texture (``plain_texture``)."""
+    """117's pool of maps (``gamemaps.CMapPool``: once per file, counted by the parts that name it, less the quality's
+    dropped top levels) with each map one plain 2D texture (``plain_texture``)."""
 
     def take(self, batch, path: str) -> object:
         texture = self.m_arrays.get(path)
         if texture is None:
             dds = self.m_pending.pop(path)
-            dds = dds if isinstance(dds, gamemaps._CKept) else gamemaps.smaller(dds, self.m_max_size)
+            dds = dds if isinstance(dds, gamemaps._CKept) else gamemaps.smaller(dds, self.m_dropped_levels)
             texture = self.m_arrays[path] = plain_texture(self.m_rhi, batch, dds)
         return texture

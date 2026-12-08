@@ -2,8 +2,8 @@
 global one (``GlobalAmbientInfo``) whose graphs over the time of day the local setting's variances scale, and the
 engine's per-frame constants are filled from them the way the engine fills them (no Qt, no GPU).
 
-``read_light(files, local)`` is the entry, a ``SLight``; ``light_values(light, toward_sun, night)`` the members of
-``cbPerFrame`` and ``cbShadow`` by name, ``scattering_values(light, eye_height, near, far)`` the haze of
+``read_light(files, local)`` is the entry, a ``SLight``; ``light_values(light, toward_sun, is_night)`` the members of
+``cbPerFrame`` and ``cbShadow`` by name, ``scattering_values(light, eye_height_m, near, far)`` the haze of
 ``cbScattering``. What is read from the engine and what is chosen: docs/rendering/shader-compile.md section 11, "Light".
 """
 
@@ -11,24 +11,32 @@ from __future__ import annotations
 
 import math
 import xml.etree.ElementTree as ET
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import numpy as np
 
 from ..modloader.patchdoc import close_tags
+from . import measured
 from .camera import MIRROR
 
 AMBIENT_DIR = "data/config/engine/ambientsettings/"
 DEFAULT_LOCAL = "moderate_session_01"  # the temperate session's setting: the look of most of the game's buildings
-LOCALS = {"anno2205": DEFAULT_LOCAL, "anno1800": "moderate_01"}  # per game: its temperate setting (1800: the Old World)
+# per game: its temperate setting. [F] 1800's Old World: 57 of its 72 map templates name this one (``GlobalAmbientName``)
+LOCALS = {"anno2205": DEFAULT_LOCAL, "anno1800": "moderate_01_day_night"}
+# a game whose night is not read from its graphs yet: the day's light times this [M] (render/measured)
+NIGHT_RECORDS = {"anno1800": "night_1800"}
 BRDF_1800 = "data/graphics/effects/brdf/prefiltered_environment_brdf.dds"  # 1800's table of the specular light
 DAY = 0.5  # the scene's time of day the engine starts at; the graphs are read there
-NIGHT = 0.15  # the viewer's night: the light scaled as the other looks do
+MIDNIGHT = 0.0  # [F] the shaders' time of day: "0 = night, 0.5 = day" (constants.fxh, cTimeOfDay)
 GAMMA = 2.2  # the engine uploads its colours as pow(rgb, 2.2)
 VARIANCE_HOURS = 12.0  # a timed setting's variance fades out over two hours of 24 (1 - 12 |time - t|)
-LIGHT_CAP = -0.2356  # radians: the sun's direction is kept at least this far below the horizon
-# the sun disc of the sky's scattering: the engine's built-in angles (inner, outer radians) and fall-off
+LIGHT_CAP = -0.2356  # [E] radians: the sun's direction is kept at least this far below the horizon
+# [E] the sun disc of the sky's scattering: the engine's built-in angles (inner, outer radians) and fall-off
 SUN_INNER, SUN_OUTER, SUN_FALLOFF = 0.013, 0.085, 13.0
+FALLOFF_SHARES = (1.0, 0.9, 0.75)  # [E] a scattering fall-off per colour channel
+HAZE_END_MARGIN = 5.0  # [E] the haze's factor is 1 / (far - start - this)
+HEIGHT_FACTOR = 0.001  # [E] cScatteringOptimizationFactor per unit of eye height
+LATEST_HAZE_START = 0.95  # [O] of the far plane: the haze keeps room to grow
 # 1800's "Tone Mapping Lite": the combine's member -> (the setting's tag, its value when the tag is missing)
 LITE = {"cExposure": ("Exposure", 1.0), "cToneMappingEnabled": ("ToneMappingEnabled", 0.0),
         "cToneMappingMaxLinear": ("ToneMappingMaxLinear", 1.0), "cToneMappingWhite": ("ToneMappingWhite", 1.0)}  # fmt: skip
@@ -256,6 +264,27 @@ def read_light(files, local: str = DEFAULT_LOCAL, time: float = DAY) -> SLight:
     )
 
 
+def dimmed(light: SLight, factor: float) -> SLight:
+    """``light`` with its light and sky colours times ``factor``; the time, the post chain and the rest as they are."""
+    names = ("ambient", "diffuse", "second", "third", "zenith", "horizon", "sun_color")
+    return replace(light, **{name: tuple(channel * factor for channel in getattr(light, name)) for name in names})
+
+
+def read_settings(files, local: str = DEFAULT_LOCAL, game: str = "anno2205") -> tuple[SLight, SLight]:
+    """(day, night) of ``game``'s local setting ``local``: its graphs at ``DAY`` and at ``MIDNIGHT``, or for a game
+    of ``NIGHT_RECORDS`` the day dimmed; the record's defaults where the install has no such setting or it does not
+    read."""
+    record = NIGHT_RECORDS.get(game)
+    factor = None if record is None else measured.value(record)
+    try:
+        day = read_light(files, local)
+        night = read_light(files, local, MIDNIGHT) if factor is None else dimmed(day, factor)
+    except (OSError, KeyError, ValueError, SyntaxError):
+        day = SLight()
+        night = day if factor is None else dimmed(day, factor)
+    return day, night
+
+
 def lite_values(setting: ET.Element) -> dict:
     """1800's members of the "Tone Mapping Lite" path (exposure, the switch, the linear part's end and the white),
     as stored: the combine applies them to the encoded picture (shader-compile.md 11 "1800's post chain"); none for
@@ -304,19 +333,18 @@ def capped(down: Color) -> Color:
 
 def light_values(light: SLight, toward_sun, is_night: bool = False) -> dict:
     """The members of the engine's per-frame and shadow buffers the model shaders read, by name: the sun, the fill
-    lights, day or night, the cloud shadows (standing still: the viewer's wind does not blow)."""
-    night_factor = NIGHT if is_night else 1.0
+    lights, day or night, the cloud shadows (standing still: the viewer's wind does not blow). ``light``: the
+    setting for the frame's time (``read_settings``'s day or night); ``is_night``: the day and night weights."""
     toward = tuple(float(component) for component in toward_sun)
     length = math.sqrt(sum(component * component for component in toward)) or 1.0
     down = tuple(-component / length for component in toward)
     light_direction = capped(down)
-    scale = lambda color: [component * night_factor for component in color]  # noqa: E731
     support_red, support_green, support_blue, support_alpha = light.support
     cloud_x, cloud_y, cloud_z, cloud_w = light.clouds
     return {
         "cLgtDirection": list(light_direction), "cLgtDirectionInv": [-component for component in light_direction], "cLgtDirectionUncapped": list(down),
-        "cLgtDirectionBound": list(down), "cLgtAmbient": scale(light.ambient), "cLgtDiffuse": scale(light.diffuse),
-        "cAmbientLightColor1": scale(light.second), "cAmbientLightColor2": scale(light.third),
+        "cLgtDirectionBound": list(down), "cLgtAmbient": list(light.ambient), "cLgtDiffuse": list(light.diffuse),
+        "cAmbientLightColor1": list(light.second), "cAmbientLightColor2": list(light.third),
         "cAmbientLightDirInv1": list(offset_direction(down, light.second_offset)),
         "cAmbientLightDirInv2": list(offset_direction(down, light.third_offset)),
         "cSunSupportLightColor": [support_red, support_green, support_blue, support_alpha],
@@ -329,25 +357,24 @@ def light_values(light: SLight, toward_sun, is_night: bool = False) -> dict:
     }  # fmt: skip
 
 
-def scattering_values(light: SLight, eye_height_m: float, near: float, far: float, is_night: bool = False) -> dict:
-    """``cbScattering`` as the engine fills it for a camera at ``eye_height`` with the planes ``near`` and ``far``:
+def scattering_values(light: SLight, eye_height_m: float, near: float, far: float) -> dict:
+    """``cbScattering`` as the engine fills it for a camera at ``eye_height_m`` with the planes ``near`` and ``far``:
     the haze starts at the graph's share of the way to the far plane (that share is our reading) and grows over the
     rest; the sky's colours, its horizon fall-off and the sun disc's built-in angles. Every exponent stays above 0
     (the shaders' pow(0, 0) is NaN)."""
-    night_factor = NIGHT if is_night else 1.0
-    start = max(near, min(far * 0.95, light.scatter_start * far))
-    span = far - start - 5.0
+    start = max(near, min(far * LATEST_HAZE_START, light.scatter_start * far))
+    span = far - start - HAZE_END_MARGIN
     relative_height = eye_height_m / max(1e-6, far)
     horizon_falloff, distance_falloff = max(1e-3, light.horizon_falloff), max(1e-3, light.scatter_falloff)
     cos_in, cos_out = math.cos(SUN_INNER), math.cos(SUN_OUTER)
     return {
         "cScatteringStart": start, "cScatteringFactor": 1.0 / span if span > 0 else 0.0,
-        "cScatteringIntensity": light.scatter_intensity, "cScatteringDistanceFalloff": [distance_falloff, 0.9 * distance_falloff, 0.75 * distance_falloff],
-        "cScatteringHorizonFalloff": [horizon_falloff, 0.9 * horizon_falloff, 0.75 * horizon_falloff],
-        "cScatteringZenithColor": [channel * night_factor for channel in light.zenith],
-        "cScatteringHorizonColor": [channel * night_factor for channel in light.horizon],
-        "cScatteringSunColor": [channel * night_factor for channel in light.sun_color], "cScatteringSunCosOuterAngle": cos_out,
+        "cScatteringIntensity": light.scatter_intensity,
+        "cScatteringDistanceFalloff": [share * distance_falloff for share in FALLOFF_SHARES],
+        "cScatteringHorizonFalloff": [share * horizon_falloff for share in FALLOFF_SHARES],
+        "cScatteringZenithColor": list(light.zenith), "cScatteringHorizonColor": list(light.horizon),
+        "cScatteringSunColor": list(light.sun_color), "cScatteringSunCosOuterAngle": cos_out,
         "cScatteringSunFactor": 1.0 / (cos_in - cos_out) if light.sun_enabled else 0.0,
         "cScatteringSunFalloff": [SUN_FALLOFF] * 3, "cScatteringRelativeCameraHeight": relative_height,
-        "cScatteringCameraHeightFactor": 1.0 / (relative_height + 1.0), "cScatteringOptimizationFactor": eye_height_m * 0.001,
+        "cScatteringCameraHeightFactor": 1.0 / (relative_height + 1.0), "cScatteringOptimizationFactor": eye_height_m * HEIGHT_FACTOR,
     }  # fmt: skip

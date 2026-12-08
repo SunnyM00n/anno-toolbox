@@ -39,13 +39,13 @@ NODE_OWN = ("cbTerrainNode",)
 CASTER_OWN = (*NODE_OWN, "cbShadowPartition")  # a cascade's draw: its cascade too (``CCaster``)
 # the shipped caches' third switch set of each game's terrain shader: diffuse, normal and cavity (1800: grit, its
 # baked size and the tint pages too); parallax and self-shadowing read the engine's render values
-# (island-1800-2205-view.md 1) [ours]
+# (island-1800-2205-view.md 1) [O]
 DEFINES = {
     "anno1800": (("TERRAIN_BAKED_TEX_SIZE", "512"), ("DIFFUSE_ENABLED", ""), ("NORMAL_ENABLED", ""),
                  ("GRIT_ENABLED", ""), ("CAVITY_MAP_ENBLED", ""), ("TINT_MAP_ENABLED", "")),
     "anno2205": (("DIFFUSE_ENABLED", ""), ("NORMAL_ENABLED", ""), ("CAVITY_MAP_ENBLED", "")),
 }  # fmt: skip
-RENDER_PARAMS = [1.0, 0.0, 0.0, 0.0]  # cTrnRenderParams: normal map 1, no parallax, no self-shadow [E]
+RENDER_PARAMS = [1.0, 0.0, 0.0, 0.0]  # cTrnRenderParams: normal map 1, no parallax, no self-shadow [O]
 # the session's old tint map where a node has no tint page: a neutral tint as 1800's YCC stores it (Y and the chroma
 # at the middle: x 1 after ``UncompressTintColor``); the frame's stand-ins beside (no cloud noise among them)
 FALLBACKS = {**frameforward.FALLBACKS, "cTerrainTintTex": (128, 128, 128, 255),

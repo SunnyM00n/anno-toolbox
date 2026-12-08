@@ -124,7 +124,6 @@ def test_a_removed_object_takes_its_row_out_of_the_table(game):
 
 def test_the_asset_window_shows_the_forms_and_icons_of_1701(game, tmp_path, qt_app=None):
     pytest.importorskip("PySide6")
-    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
 
     QApplication.instance() or QApplication([])

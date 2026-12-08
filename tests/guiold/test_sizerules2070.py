@@ -90,6 +90,16 @@ def test_an_extent_changed_script_of_positions_and_sizes_is_read_in_its_own_stat
     assert sizerules2070.rules_of([other], sizerules2070.SFunctions(), sizerules2070.ON_CHANGE) == []
 
 
+def test_a_script_may_copy_a_whole_extent_onto_a_window_it_looks_up_in_place():
+    script = 'arg.Sender:GetWindow("../NAME_LABEL").Extent = arg.Sender.Extent;'
+    rules = sizerules2070.rules_of(
+        [SEvent("ExtentChanged", "n", script)], sizerules2070.SFunctions(), sizerules2070.ON_CHANGE
+    )
+    assert [(rule.target, rule.prop, rule.terms) for rule in rules] == [
+        ("../NAME_LABEL", prop, ((1, sizerules2070.SOperand("", prop)),)) for prop in sizerules2070.PROPS
+    ]
+
+
 def test_a_text_bars_line_follows_the_end_of_its_text_tag(tmp_path):
     changed = f"<EVENTLIST><EVENT><TYPE>ExtentChanged</TYPE><SLOT>Left_ExtentChanged</SLOT><SCRIPT>{TEXT_BAR}</SCRIPT></EVENT></EVENTLIST>"
     bar = _widget(
@@ -202,3 +212,30 @@ def test_an_assignment_naming_a_window_the_dialog_lacks_is_skipped(tmp_path):
     lua = LUA.replace('"../NAME"', '"../GONE"')
     nodes = _nodes(tmp_path, _menu(), lua)
     assert nodes["HEAD_LEFT"].local[2] == 361 - 151 and nodes["NAME"].local[2] == 100
+
+
+def test_a_row_calling_the_even_sizing_script_shares_its_width_among_the_visible_children(tmp_path):
+    changed = "<EVENTLIST><EVENT><TYPE>ExtentChanged</TYPE><SLOT>t</SLOT><SCRIPT>MainMenuUtils.MakeChildrenEvenSized(arg.Sender)</SCRIPT></EVENT></EVENTLIST>"
+    tabs = "".join(_widget("BUTTON", name, (0, 0, 246, 32)) for name in ("A", "B", "C"))
+    tabs += _widget("BUTTON", "GONE", (0, 0, 246, 32), "", "<VISIBLE>0</VISIBLE>")
+    columns = "<LINE_ORDER>0</LINE_ORDER><LINECOLUMNCOUNT>9</LINECOLUMNCOUNT><XSPACE>0</XSPACE>"
+    row = _widget("BOXLAYOUT", "TABS", (0, 0, 600, 32), tabs, columns + changed)
+    nodes = _nodes(
+        tmp_path, f"<FRAME><PATHID>F</PATHID><EXTENT><WIDTH>600</WIDTH><HEIGHT>300</HEIGHT></EXTENT>{row}</FRAME>"
+    )
+    assert [(nodes[name].local[0], nodes[name].local[2]) for name in "ABC"] == [(0, 200), (200, 200), (400, 198)]
+    assert nodes["GONE"].local[2] == 246
+
+
+def test_a_centred_frame_that_takes_its_contents_size_is_centred_again(tmp_path):
+    frame = (
+        "<FRAME><PATHID>F</PATHID><EXTENT><TOP>40</TOP><WIDTH>1280</WIDTH><HEIGHT>200</HEIGHT></EXTENT>"
+        "<AUTOSIZE>1</AUTOSIZE><LAYOUTMODEH>3</LAYOUTMODEH>"
+        + _widget("LABEL", "TITLE", (300, 20, 600, 28))
+        + _widget("PANEL", "STRIP", (0, 0, 1600, 200), "", "<LAYOUTMODEH>3</LAYOUTMODEH>")
+        + "</FRAME>"
+    )
+    nodes = _nodes(tmp_path, frame)
+    middle = scene.REFERENCE_SIZE[0] / 2
+    assert nodes["F"].rect[2] == 900 and nodes["F"].rect[0] == middle - 450
+    assert nodes["STRIP"].rect[0] == middle - 800  # against the frame's final width

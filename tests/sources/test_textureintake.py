@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 from tests.ddsfiles import make_bc7_dds, make_dxt1_dds, rgba8_dds
 from tests.formats.formatfakes import write_rda
+from tests.intakefakes import enlarged
 
 from annotoolbox.models.textures.imagehead import SImageHead
 from annotoolbox.sources import textureintake, textureintake2070
@@ -31,10 +32,6 @@ def normals(size: int = 8) -> np.ndarray:
     y, x = np.mgrid[0:size, 0:size]
     red, green = 96 + x * 8, 160 - y * 8
     return np.stack([red, green, np.full_like(x, 255), np.full_like(x, 200)], axis=-1).astype(np.uint8)
-
-
-def enlarged(pixels: np.ndarray, scale: int = 2) -> np.ndarray:
-    return np.repeat(np.repeat(pixels, scale, axis=0), scale, axis=1)
 
 
 def write(root: Path, files: dict[str, bytes]) -> Path:

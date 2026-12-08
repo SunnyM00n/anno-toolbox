@@ -100,18 +100,18 @@ class CSsr1800:
             made.append(resource)
             return resource
 
-        def tex(texture_format=TextureFormat.RGBA8, srgb=False, storage=False):
-            return kept(ctx.native_texture(small, texture_format, srgb=srgb, storage=storage))
+        def tex(texture_format=TextureFormat.RGBA8, is_srgb=False, has_storage=False):
+            return kept(ctx.native_texture(small, texture_format, is_srgb=is_srgb, has_storage=has_storage))
 
         def blurred():  # Blur0 and the results: sRGB, a framebuffer each
-            out = tex(srgb=True)
+            out = tex(is_srgb=True)
             return out, kept(ctx.framebuffer([out]))
 
-        color, gloss, depth = tex(srgb=True), tex(), kept(ctx.depth_renderbuffer(small))
+        color, gloss, depth = tex(is_srgb=True), tex(), kept(ctx.depth_renderbuffer(small))
         self.m_targets = {"color": color, "gloss": gloss, "depth": depth,
                         "trace": kept(ctx.framebuffer([color, gloss], depth)), "blur0": blurred(),
-                        "results": (blurred(), blurred()), "copy_color": tex(storage=True),
-                        "copy_depth": tex(TextureFormat.R16, storage=True)}  # fmt: skip
+                        "results": (blurred(), blurred()), "copy_color": tex(has_storage=True),
+                        "copy_depth": tex(TextureFormat.R16, has_storage=True)}  # fmt: skip
         self.m_copier.m_res.invalidate()
         self.m_size_px = size_px
         return self.m_targets

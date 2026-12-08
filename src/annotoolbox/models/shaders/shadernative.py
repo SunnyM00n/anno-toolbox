@@ -267,7 +267,7 @@ class CNativeShaders:
             same = buildcache.digest(hlsl, *arguments)
             if same not in made:
                 done = compiler.compile(hlsl, arguments, name=variant.path)
-                if not done.ok:
+                if not done.is_ok:
                     raise RuntimeError(f"{variant.stem} {technique.name}/{call.function}: {done.messages[:2000]}")
                 made[same] = done.object
             out.append(shadercache.SCachedShader(call.function, tuple(call.args), made[same]))

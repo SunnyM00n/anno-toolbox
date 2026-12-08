@@ -12,8 +12,8 @@ import numpy as np
 from .gameinstances import CULL_CASCADES, CULL_WORDS, exclusive_sums
 from .instancestore import ALPHA
 
-TOUCH_FRAMES = 100  # a block used again after this many frames asks the store for its slabs anew [ours]
-STALE_FRAMES = 1200  # a block not used for this many frames is let go (``CLevelBlocks.drop_unused``) [ours]
+TOUCH_FRAMES = 100  # a block used again after this many frames asks the store for its slabs anew [O]
+STALE_FRAMES = 1200  # a block not used for this many frames is let go (``CLevelBlocks.drop_unused``) [O]
 
 
 def _gathered(starts: np.ndarray, sizes: np.ndarray, local: np.ndarray) -> tuple[np.ndarray, np.ndarray]:

@@ -13,7 +13,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from ..uicore.matrices import Rect
-from . import designplacing, eventscripts2070, pictures2070, placing, richtext, sizerules2070
+from . import backgrounds, designplacing, eventscripts2070, measured, pictures2070, placing, richtext, sizerules2070
 from .files import COldGui, SFont, SLook
 from .gui2070 import REFERENCE_SIZE, CTemplates, SWidget, is_on, text_setting
 from .placing import Measure, SNode
@@ -24,15 +24,9 @@ from .values import CLiteralText
 SCREENS = {"5:4": (1280.0, 1024.0), "4:3": (1365.0, 1024.0), "16:10": (1638.0, 1024.0), "16:9": (1820.0, 1024.0),
            "21:9": (2389.0, 1024.0), "1920x1080 1:1": placing.screen_space(1920, 1080),
            "2560x1440 1:1": placing.screen_space(2560, 1440)}  # fmt: skip
-STATE_ORDER = ("Normal", "EmptyLayout", "FR_Background", "PB_Background")  # the state drawn at rest, the first found
+STATE_ORDER = backgrounds.REST  # the state drawn at rest, the first found
 STATES = ("Normal", "Normal+MouseOver", "Normal+MouseButtonDown", "Normal+Disabled", "Checked", "Checked+MouseOver",
           "Checked+MouseButtonDown", "Checked+Disabled")  # fmt: skip
-STATE_TEXT = {
-    "MouseOver": "MOUSEOVERTEXTCOLOR",
-    "MouseButtonDown": "PRESSEDBUTTONTEXTCOLOR",
-    "Disabled": "DISABLEDTEXTCOLOR",
-    "Checked": "PRESSEDBUTTONTEXTCOLOR",
-}  # fmt: skip  [I] checked = pressed
 
 
 def rest_look(files: COldGui, background: str, state: str = "Normal") -> SLook | None:
@@ -51,22 +45,29 @@ def text_of(files: COldGui, props: dict) -> str:
         ident = props.get("TEXT")
     ident = ident if isinstance(ident, (str, int)) else None
     is_id = isinstance(ident, str) and not isinstance(ident, CLiteralText) and ident.isdigit() and int(ident) > 0
-    if is_id and not files.has_text(ident):
-        return ""  # [I] the game draws nothing for an id the texts lack (the menu bar's tear-down button, id 142504)
+    if is_id and not files.has_text(ident) and measured.value("missing_text_is_empty"):
+        return ""  # [M] nothing is drawn for an id the texts lack (the menu bar's tear-down button, id 142504)
     return files.text(ident)
 
 
 def text_color_of(files: COldGui, props: dict, state: str) -> tuple[int, int, int] | None:
-    """The text colour in ``state``: the state's own colour where the widget names one, else ``TEXTCOLOR``."""
+    """The text colour in ``state`` [E]: disabled ``DISABLEDTEXTCOLOR``; checked (also hovered) or held down
+    ``PRESSEDBUTTONTEXTCOLOR``; hovered and not checked ``MOUSEOVERTEXTCOLOR``; else, or where the widget names none,
+    ``TEXTCOLOR``."""
+    parts = state.split("+")
+    if "Disabled" in parts or is_on(props, "DISABLE"):
+        key = "DISABLEDTEXTCOLOR"
+    elif "Checked" in parts or "MouseButtonDown" in parts:
+        key = "PRESSEDBUTTONTEXTCOLOR"
+    else:
+        key = "MOUSEOVERTEXTCOLOR" if "MouseOver" in parts else ""
     text_settings = text_setting(props)
-    for part, key in STATE_TEXT.items():
+    if key:
         value = text_settings.get(key)
-        if value in (None, "") and part == "Checked":  # [I] only the checked state reads the widget's own colours
-            value = props.get(key)
-        if part in state.split("+") and value not in (None, ""):
-            found = files.color(value)
-            if found is not None:
-                return found
+        value = props.get(key) if value in (None, "") else value  # [I] the dialogs write them in either place
+        found = None if value in (None, "") else files.color(value)
+        if found is not None:
+            return found
     return files.color(text_settings.get("TEXTCOLOR"))
 
 
@@ -177,6 +178,7 @@ def _node(run: SPlacing, widget: SWidget, parent: SNode | None) -> SNode:
         node.props = {**node.props, "SCALEX": str(rest), "SCALEY": str(rest)}
     node.size_rules = sizerules2070.rules_of(widget.events, files.size_functions)
     node.change_rules = sizerules2070.rules_of(widget.events, files.size_functions, sizerules2070.ON_CHANGE)
+    node.is_even_sized = sizerules2070.is_even_sizing(widget.events)
     if parent is not None:
         parent.children.append(node)
     return node

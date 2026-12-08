@@ -112,9 +112,6 @@ def test_a_frame_says_whether_a_picture_in_it_moves():
 
 def test_the_preview_runs_its_clock_only_for_a_frame_with_a_moving_effect_while_playing():
     pytest.importorskip("PySide6")
-    import os
-
-    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
 
     from annotoolbox.uiedit.preview import CPreview

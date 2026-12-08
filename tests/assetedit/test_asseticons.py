@@ -6,8 +6,6 @@ from __future__ import annotations
 import os
 import struct
 
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-
 import pytest
 
 pytest.importorskip("PySide6")
@@ -23,11 +21,6 @@ from tests.sources.sourcesfakes import asset_game
 from annotoolbox.assetedit import icons
 from annotoolbox.assetedit.assetgame import open_game
 from annotoolbox.assetedit.assettree import CAssetTree
-
-
-@pytest.fixture(scope="module")
-def qt():
-    return QApplication.instance() or QApplication([])
 
 
 def settle(tree) -> None:
@@ -244,7 +237,6 @@ def test_a_change_sets_icons_are_saved_and_written_to_the_games_icons_file(tmp_p
     ],
 )
 def test_every_installed_icons_file_takes_an_edit_and_reads_back(key, variable, path, tmp_path):
-    import os
     import xml.etree.ElementTree as ET
     from pathlib import Path
 

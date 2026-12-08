@@ -16,11 +16,20 @@ from .files import SLook, STile
 
 REPEAT_X, REPEAT_Y, STRETCH_X, STRETCH_Y, FLIP_Y, MIRROR_X, HIDDEN = 1, 2, 4, 64, 8, 16, 32
 SCALES_TILES = 4  # a state's flag: every tile scales by the widget's size over the state's design size
-REST = ("Normal", "EmptyLayout", "FR_Background", "PB_Background")  # a background shown before any state change
+REST = ("Normal", "EmptyLayout", "FR_Background", "PB_Background", "DZ_Background")  # shown before any state change
 BLEND_MS = 300.0
 BLENDING = ({"normal", "normal+mouseover"}, {"checked", "checked+mouseover"})
 MAX_REPEATS = 1024  # a damaged tile of a few pixels must not make millions of quads
 PLAIN = SPaint()
+
+
+@dataclass(frozen=True)
+class SWedge:
+    """The part of the screen between two angles about a point: 0 points up, they run clockwise."""
+
+    centre: tuple[float, float]
+    start_deg: float
+    end_deg: float
 
 
 @dataclass(frozen=True)
@@ -34,6 +43,7 @@ class SItem:
     is_flipped_x: bool = False
     is_flipped_y: bool = False
     is_unclipped: bool = False  # drawn past the parent's clip (an icon with ``ICONCLIP`` 0)
+    wedge: SWedge | None = None  # a circular bar's fill: cut to this part
 
 
 def state_name(state: str, kind: str, is_toggle: bool = False, is_disabled: bool = False) -> str:
@@ -70,7 +80,9 @@ def shown_look(looks: Mapping[str, SLook], wanted: str, last: SLook | None = Non
     if found is not None:
         return found
     if wanted.lower() == "checked" and _named(looks, "Checked") is None and last is None:
-        over = _named(looks, "Normal+MouseOver")  # [I] a toggled button without its own checked art shows the hover's
+        # [E] a state the background lacks keeps the picture shown last; [I] a checked button was last hovered, as it
+        # was clicked
+        over = _named(looks, "Normal+MouseOver")
         if over is not None:
             return over
     if last is not None:
@@ -124,7 +136,7 @@ def tile_cells(look: SLook, width_px: float, height_px: float) -> list[tuple[STi
     return out
 
 
-def _design_size(look: SLook) -> tuple[float, float]:
+def design_size(look: SLook) -> tuple[float, float]:
     """[I] A state's design size: its grid at the tiles' own sizes (the compiled field is not in the ``.bkg``)."""
     cells = tile_cells(replace(look, tiles=tuple(replace(t, flags=0, is_stretched_x=False, is_stretched_y=False) for t in look.tiles)), 0, 0)  # fmt: skip
     return (
@@ -167,7 +179,7 @@ def tile_items(look: SLook | None, rect: Rect, paint: SPaint = PLAIN) -> list[SI
     x, y, width, height = rect
     scale = (1.0, 1.0)
     if look.flags & SCALES_TILES:
-        design_width, design_height = _design_size(look)
+        design_width, design_height = design_size(look)
         if design_width > 0 and design_height > 0:
             scale = (width / design_width, height / design_height)
     cells = tile_cells(look, width / scale[0], height / scale[1])

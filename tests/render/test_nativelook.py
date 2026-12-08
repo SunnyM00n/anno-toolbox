@@ -365,9 +365,9 @@ def test_the_rendering_quality_menu_keeps_the_preset_per_game_and_hands_it_to_th
     assert changes[-1]["quality"] is None  # the older games draw at their best
 
 
-def test_the_viewers_maps_take_the_rendering_qualitys_largest_side():
-    """quality.md: ``max_texture`` (Low 512) cuts a map to its first stored level at or below it, under the viewer's own
-    1024; no quality, or Ultra's 0, leaves the viewer's cap."""
+def test_the_viewers_maps_lose_the_levels_the_rendering_quality_drops():
+    """quality.md "How the Texture level works": Low drops two levels of a map, under the viewer's own cap of 1024; no
+    quality, or the top level's none, leaves the viewer's cap."""
     import struct
     from types import SimpleNamespace
 
@@ -380,5 +380,5 @@ def test_the_viewers_maps_take_the_rendering_qualitys_largest_side():
     body = b"".join(bytes(8) * max(1, (side >> k) // 4) ** 2 for k in range(levels))
     files = CModelFiles(SimpleNamespace(read=lambda path: head + body))
     assert files.texture("a.dds")[:2] == (1024, 1024)
-    assert files.texture("a.dds", 512)[:2] == (512, 512) and files.texture("a.dds", 0)[:2] == (1024, 1024)
-    assert files.texture("a.dds", 2048)[:2] == (1024, 1024)  # High's 2048: the viewer's cap is tighter
+    assert files.texture("a.dds", 2)[:2] == (512, 512) and files.texture("a.dds", 0)[:2] == (1024, 1024)
+    assert files.texture("a.dds", 1)[:2] == (1024, 1024)  # one level less is 1024: the viewer's own cap

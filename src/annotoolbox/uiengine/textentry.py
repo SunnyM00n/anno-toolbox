@@ -1,9 +1,9 @@
 """Text entry in Play mode: typing in a ``TextField`` (over the editor's ``InputText``) and a ``SearchInput``, as pure
 rules on an ``SEdit`` (text, caret, the selection's other end). ``playmode`` brings the keys and keeps what ``values``
 gives: ``Text`` live (``SearchText`` for the search box), ``DisplayedText`` (stars with ``PasswordMode``), the
-flags' key filters, ``AcceptTextInput`` on Enter and on lost focus. The keys follow the game (2026-12-06, [E]); the
-accept step, the filters and the writers of ``DisplayedText`` and ``InvalidInput`` are not known, so those stay [I].
-docs/ui-editor.md "Play mode" lists every rule.
+flags' key filters, ``AcceptTextInput`` on Enter and on lost focus. The keys follow the game (2026-12-06, [E]) but
+Backspace and which clipboard Ctrl+C, X, V use [I]; the accept step, the filters and the writers of ``DisplayedText``
+and ``InvalidInput`` are not known [I]. docs/ui-editor.md "Play mode" lists every rule.
 """
 
 from __future__ import annotations

@@ -15,6 +15,7 @@ from annotoolbox.models.textures import ddsdecode
 from annotoolbox.render import gameatmosphere as ga
 from annotoolbox.render import gameclouds as gc
 from annotoolbox.render import gameshader as gs
+from annotoolbox.render.gamelight import SSky
 
 AMBIENT = """<Ambient><CloudShadowIntensity>0.8</><CloudShadowIntensityNgt>0</><ShadowCutoffHeight>0</>
 <CloudAlbedo><x>1</><y>0.9</><z>0.8</></>
@@ -198,12 +199,11 @@ def _view(x: float = 0.0) -> gs.SCamera:
 def test_the_clouds_shadow_is_made_again_only_when_what_it_reads_changed(monkeypatch):
     """With the scene's key (the viewer's ``SPasses.scene``) the cascades' transmittance is made when the camera,
     the sun, the clouds' time, the cascades or the scene changed, and kept otherwise; without one, every frame."""
-    from types import SimpleNamespace
 
     from annotoolbox.render import gameshadow
 
     clouds, log = _clouds(monkeypatch)
-    sky = SimpleNamespace(sun=(0.0, 1.0, 0.0), night=False)
+    sky = SSky((0.0, 1.0, 0.0), (), (), is_night=False)
     cascades = gameshadow.SCascades((), np.zeros(3), 100.0, is_gpu=True, used=3)
 
     def made(camera=None, scene=("model", 1), cascades=cascades) -> int:
@@ -225,10 +225,9 @@ def test_the_clouds_shadow_is_made_again_only_when_what_it_reads_changed(monkeyp
 
 
 def test_the_self_shadow_cache_is_made_again_only_for_another_camera_sun_or_moment(monkeypatch):
-    from types import SimpleNamespace
 
     clouds, log = _clouds(monkeypatch)
-    day, night = SimpleNamespace(sun=(0.0, 1.0, 0.0), night=False), SimpleNamespace(sun=(0.0, 1.0, 0.0), night=True)
+    day, night = SSky((0.0, 1.0, 0.0), (), (), is_night=False), SSky((0.0, 1.0, 0.0), (), (), is_night=True)
     for camera in (_view(), _view(), _view(2.0)):
         clouds.update(None, camera, day, {})
     assert log == ["cache", "cache"]

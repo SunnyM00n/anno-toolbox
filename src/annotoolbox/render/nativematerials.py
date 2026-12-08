@@ -20,11 +20,11 @@ from .bakenative import CStored
 from .nativecompute import records
 
 SPACE, REGISTER = 1, 3  # cBindlessTextures: t3 of space 1, unbounded
-CAPACITY = 1 << 14  # the table's descriptors: an island's distinct maps [ours]
+CAPACITY = 1 << 14  # the table's descriptors: an island's distinct maps [O]
 NULL = 0  # the engine's null texture: white (gametextures.CTextureTable)
-KEEP_FRAMES = 4  # frames a slot let go stays unused (QRhi's frames in flight may still read it) [ours]
+KEEP_FRAMES = 4  # frames a slot let go stays unused (QRhi's frames in flight may still read it) [O]
 # a frame's map uploads stop past this (one always goes up): a first visit's maps came in one frame, up to 80 ms on
-# the medium island (performance.md section 4, "What is left") [ours]
+# the medium island (performance.md section 4, "What is left") [O]
 MAPS_BUDGET_S = 0.004
 INDEX_TABLE = "cMaterialComponentIndices"
 NO_COMPONENT = 0xFFFFFFFF  # a component the material lacks
@@ -41,10 +41,10 @@ _UNNAMED = itertools.count()
 class CBindlessMaps:
     """Every map the island's materials name, once per file, at a slot of one descriptor table that all model draws
     bind (``slot``); a slot let go (``give_back``) is taken again some frames later. Uploaded on ``command_list`` (the
-    module's), as stored (``bakenative.CStored``), at most ``max_size`` texels a side (``gamemaps.smaller``)."""
+    module's), as stored (``bakenative.CStored``) less ``dropped_levels`` top levels (``gamemaps.smaller``)."""
 
-    def __init__(self, device, command_list, max_size: int = 0) -> None:
-        self.m_device, self.m_list, self.m_max_size = device, command_list, max_size
+    def __init__(self, device, command_list, dropped_levels: int = 0) -> None:
+        self.m_device, self.m_list, self.m_dropped_levels = device, command_list, dropped_levels
         self.m_layout = device.bindless_layout([("texture", SPACE)], first=REGISTER, capacity=1 << 16)
         self.m_table = device.descriptor_table(self.m_layout, CAPACITY)
         self.m_white = device.texture(4, 4, "RGBA8_UNORM", name="null map")
@@ -72,7 +72,7 @@ class CBindlessMaps:
             at, self.m_next = self.m_next, self.m_next + 1
         else:
             return NULL
-        self.m_held[path] = [at, None, 1, gamemaps.smaller(dds, self.m_max_size)]
+        self.m_held[path] = [at, None, 1, gamemaps.smaller(dds, self.m_dropped_levels)]
         return at
 
     def fill(self, paths) -> bool:

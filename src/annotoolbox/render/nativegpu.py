@@ -28,7 +28,7 @@ DEBUG_ENV = "ANNO_D3D12_DEBUG"  # "1": the debug layer on an own device, where W
 # QRhiD3D12NativeHandles: dev (0), minimumFeatureLevel, adapterLuidLow, adapterLuidHigh, commandQueue (24)
 DEVICE_AT, QUEUE_AT = 0, 24
 PIPELINES_DIR = "pipelines"  # the cache's folder of the pipeline libraries, one file per adapter
-SAVE_AFTER_S = 10.0  # a changed library is written once no worker made a pipeline for this long [I: ours]
+SAVE_AFTER_S = 10.0  # a changed library is written once no worker made a pipeline for this long [O]
 POOL_BLOCK_BYTES = 4 << 20  # one buffer of a ``CBufferPool`` [I: ours, about 300 of an island's meshes]
 POOL_ALIGN = 256  # a piece's start: a constant buffer view's alignment, so every usage can share a pool
 _g_state: dict = {}

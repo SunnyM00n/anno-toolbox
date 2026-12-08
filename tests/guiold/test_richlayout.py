@@ -6,7 +6,7 @@ from __future__ import annotations
 import pytest
 from tests.guiold.guioldfakes import font_install
 
-from annotoolbox.guiold import richmarkup, richtables
+from annotoolbox.guiold import measured, richmarkup, richtables
 from annotoolbox.guiold.fontfaces import COldMetrics
 from annotoolbox.guiold.richbox import BACKGROUND, ICON, PICTURE
 from annotoolbox.guiold.richlayout import CRichLayout, SResources
@@ -18,7 +18,8 @@ def _layout(tmp_path, sheet: str = ""):
     old = font_install(tmp_path, sheet)
     metrics = COldMetrics(old)
     resources = SResources(lambda guid: (32.0, 16.0) if guid == "7" else None,
-                           lambda path: (24.0, 12.0) if path == "pic.png" else None)  # fmt: skip
+                           lambda path: (24.0, 12.0) if path == "pic.png" else None,
+                           lambda path: (8.0, 6.0) if path.endswith(".bkg") else None)  # fmt: skip
     return CRichLayout(metrics, old.sheet, resources), root_style(metrics, metrics.font("Body"), (255, 255, 255))
 
 
@@ -44,6 +45,27 @@ def test_the_markup_is_read_as_tolerantly_as_the_game_reads_it():
     assert richmarkup.plain_text(root) == "abcdef\n&g"
 
 
+def _marks(laid) -> list[tuple[str, float, float, tuple[float, float]]]:
+    return [(i.picture.name, i.matrix[4], i.matrix[5], i.size) for i in laid.items if i.picture is not None]
+
+
+def test_a_list_item_draws_its_lists_marker_before_its_first_line_unless_it_names_its_own(tmp_path):
+    sheet = (
+        "li { display: list-item; } ul { display: block; margin-left: 14px; list-style-image: url('a.bkg'); } "
+        ".done { list-style-image: url('b.bkg'); }"
+    )
+    laid = _laid(tmp_path, '<ul><li>HO</li><li class="done">HO</li></ul>', sheet=sheet)
+    assert _marks(laid) == [("a.bkg", 6.0, 7.0, (8.0, 6.0)), ("b.bkg", 6.0, 27.0, (8.0, 6.0))]
+    plain = _laid(tmp_path / "plain", "<ul><li>HO</li></ul>", sheet="li { display: list-item; }")
+    assert _marks(plain) == []
+
+
+def test_a_picture_made_a_block_is_drawn_at_its_own_size(tmp_path):
+    sheet = ".sender { display: block; margin-top: 5px; margin-bottom: 5px; }"
+    laid = _laid(tmp_path, '<icon class="sender" type="autosize" guid="7"/>', sheet=sheet)
+    assert _marks(laid) == [("icon:7", 0.0, 5.0, (32.0, 16.0))] and laid.height == 26.0
+
+
 def test_a_plain_text_breaks_where_the_labels_line_breaker_breaks(tmp_path):
     layout, style = _layout(tmp_path)
     text = "HO HOO OH HHHHHHHH O"
@@ -51,7 +73,9 @@ def test_a_plain_text_breaks_where_the_labels_line_breaker_breaks(tmp_path):
     sized = layout.m_metrics.sized(style.font, style.cell)
     core = layout.m_metrics.style_of(style.font)
     core.is_wrapping = True
-    assert [t for _x, _y, t in _texts(laid)] == linebreak.lay_out(text, core, 60.0, 0.0, sized).lines
+    assert [t for _x, _y, t in _texts(laid)] == linebreak.lay_out(
+        text, core, 60.0, 0.0, sized, measured.BREAK_RULES
+    ).lines
     assert laid.height == 20.0 * len(_texts(laid))
 
 

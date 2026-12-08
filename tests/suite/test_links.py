@@ -3,12 +3,6 @@ it; the asset editor's "View" beside a file field; the viewer's names for the fi
 
 from __future__ import annotations
 
-import os
-
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-
-import pytest
-
 from annotoolbox.models import fileresolve
 from annotoolbox.sources import gametree
 from annotoolbox.suite import links
@@ -35,14 +29,6 @@ def test_the_viewer_finds_the_file_the_game_loads_for_a_written_name(tmp_path):
     assert game_file(tree, "Data\\UI\\icon.png") == "data/ui/icon_0.dds"
     assert game_file(tree, "data/a/mesh.fbx") == "data/a/mesh.rdm" and game_file(tree, "data/a/b.cfg") == "data/a/b.cfg"
     assert game_file(tree, "data/none.png") == "data/none.png"
-
-
-@pytest.fixture(scope="module")
-def qt():
-    pytest.importorskip("PySide6")
-    from PySide6.QtWidgets import QApplication
-
-    return QApplication.instance() or QApplication([])
 
 
 def test_the_suite_answers_each_apps_links_and_withdraws_them_on_close(qt, tmp_path):

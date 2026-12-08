@@ -17,7 +17,8 @@ from dataclasses import dataclass
 
 from ..formats import phoenixedit
 from ..uicore.linebreak import INLINE, INLINE_MAX
-from . import fields
+from . import fields, measured
+from .measured import textrules
 
 _TAG = re.compile(r"<\s*(/?)\s*([A-Za-z][\w-]*)((?:[^>'\"]|'[^']*'|\"[^\"]*\")*?)(/?)\s*>")
 _ATTRIBUTE = re.compile(r"([\w-]+)\s*=\s*(?:'([^']*)'|\"([^\"]*)\"|([^\s'\">]+))")
@@ -106,9 +107,9 @@ class _CReader:
             self.entity(is_closing, rest, is_empty)
         elif name == "custom-properties" and self.m_entity is not None:
             self.m_entity[1].extend(_attributes(rest).items())
-        elif name != "custom-properties":  # the game shows it as text ("<Pfeift 2205-Thema>"; any other [I])
+        elif name != "custom-properties":  # shown as text [M] ("<Pfeift 2205-Thema>"; any other [I])
             self.m_unknown.append(name)
-            self.text(written)
+            self.text(textrules.unknown_tag(written))
 
     def entity(self, is_closing: bool, rest: str, is_empty: bool) -> None:
         if not is_closing:
@@ -131,6 +132,9 @@ def parse(text: str) -> SMarkup:
     reader.text(text[at:])
     runs = tuple(reader.m_runs)
     return SMarkup("".join(run.text for run in runs), runs, tuple(reader.m_inline), tuple(reader.m_unknown))
+
+
+measured.on_switch(parse.cache_clear)
 
 
 def evaluate(text: str, resolve: Callable[[str, str], str | None]) -> str:

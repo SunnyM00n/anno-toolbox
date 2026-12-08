@@ -4,8 +4,8 @@
 docs/ui/117/components.md "Interaction". The game takes the first ``GamepadButtonPrompt`` with ``ShowPrompt`` set
 from the focused widget outwards; the cursor widget looks at the widget under its own place for one with a mouse
 handler. ``ConsumeGamepadEvents`` is stored data whose reader is not known: a widget that sets it keeps the D-pad
-from moving the focus on [I]. ``ButtonFeedback`` is the key of the prompt's entry in the pad's hint strip (which
-button or action it shows; no rumble [E]): ``feedback`` gives it for the status line.
+from moving the focus on [I]. ``ButtonFeedback`` is the key of the prompt's entry in the pad's hint strip [E] (that
+it says which button or action it shows is inferred [I]; no rumble): ``feedback`` gives it for the status line.
 """
 
 from __future__ import annotations
@@ -32,8 +32,8 @@ def text_id(hit, uid: int) -> str:
 
 
 def feedback(hit, uid: int) -> int:
-    """The prompt's ``ButtonFeedback`` (an enum value, 0 where there is none): which button or action the pad's hint
-    strip shows for it."""
+    """The prompt's ``ButtonFeedback`` (an enum value, 0 where there is none): the key of its entry in the pad's hint
+    strip; which button or action that names is inferred [I]."""
     found = value(hit, uid, FEEDBACK, 0)
     return found if isinstance(found, int) and not isinstance(found, bool) and found > 0 else 0
 

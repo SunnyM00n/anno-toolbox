@@ -26,12 +26,12 @@ EFFECT = "data/shaders/fx/water_ocean.fx"
 STAGES = {"vs": (EFFECT, "PatchInner", "vsOcean"), "ps": (EFFECT, "PatchInner", "psOcean")}
 WAVES = ("data/shaders/fx/water_physical_waves.fx", "tPhysicalWavesSimulation", "csPhysicalWaves")
 PHYSICAL = ("PHYSICAL_WAVES_ENABLED", "")  # the ocean's shipped variant that reads the physical waves
-WAVES_TEXELS, WAVES_CELL, WAVES_GROUP = 512, 0.5, 8  # the map's texels a side, world units a texel [ours]; its groups
-GRID, SNAP = 161, 16.0  # the grid's points a side, the step its centre keeps to (a moving grid swims) [ours]
+WAVES_TEXELS, WAVES_CELL, WAVES_GROUP = 512, 0.5, 8  # the map's texels a side, world units a texel [O]; its groups
+GRID, SNAP = 161, 16.0  # the grid's points a side, the step its centre keeps to (a moving grid swims) [O]
 DEEP = (255, 0, 0, 0)  # the open sea's WaterInfos: deep, no coast waves, no beach, no foam
 NO_FLOW = (127, 127, 255, 0)  # the open sea's WaterFlow: no flow, far from the coast
-OPEN_SEA, NO_SCIPY = 100.0, 50.0  # the coast's distance past the island's square, and at sea without scipy [ours]
-REFLECTION_SHADOW = 0.5  # cWaterShadowReflectionIntensity: the engine's [E], ours
+OPEN_SEA, NO_SCIPY = 100.0, 50.0  # the coast's distance past the island's square, and at sea without scipy [O]
+REFLECTION_SHADOW = 0.5  # cWaterShadowReflectionIntensity: the engine's [O], ours
 # what the sea reads that the island view has none of: black (no moving foam without the coast waves, planar
 # reflection, local colour, undiscovered land, gusts, no building that damps the waves)
 BLACK = ("cOceanFoamMap", "cReflectionColorMap", "cLocalWaterColorTex", "cUndiscoveredMask", "cWindTex",
@@ -101,7 +101,7 @@ def flow_map(raw: bytes) -> np.ndarray:
 
 def _cells(raw: bytes, ring: tuple) -> np.ndarray:
     """A square map of RGBA bytes (rows along z), x turned over into the view's mirrored axes, its outer ring
-    ``ring``: the maps are read clamped, and past the island's square the sea is open [ours]."""
+    ``ring``: the maps are read clamped, and past the island's square the sea is open [O]."""
     side = math.isqrt(len(raw) // 4)  # a map cut short: its whole rows
     if side < 2:  # no room for the ring: open sea
         return np.full((2, 2, 4), ring, np.uint8)
@@ -191,7 +191,7 @@ class CSeaModel(gamedraw.CGameModel):
 
 def waves_centre(camera, side: float) -> np.ndarray:
     """Where the coast waves' square is centred (world x, z): where the view's ray meets the sea, at most a third of
-    ``side`` ahead of the eye (looking up or far out: the eye's own place) [ours]."""
+    ``side`` ahead of the eye (looking up or far out: the eye's own place) [O]."""
     eye = np.asarray(camera.eye, float)
     forward = np.linalg.inv(camera.view)[2, :3]  # the engine's view looks along +z
     if forward[1] >= -1e-6:

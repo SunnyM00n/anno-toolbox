@@ -6,10 +6,10 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 import pytest
+from tests.uicore.uicorefakes import FakeDds
 
 pytest.importorskip("numpy")
 
-import numpy as np
 
 from annotoolbox.uicore import picturedecode
 from annotoolbox.uicore.drawlist import SPictureRef
@@ -23,19 +23,6 @@ class FakeGameTree:
 
     def read(self, path: str) -> bytes:
         return b""
-
-
-class FakeDds:
-    """Three levels: 256, 128 and 64 pixels wide, each filled with its own level number."""
-
-    def __init__(self, _data) -> None:
-        self.m_info = SimpleNamespace(mips=3)
-
-    def size_of(self, mip: int):
-        return (256 >> mip, 256 >> mip)
-
-    def level(self, mip: int):
-        return np.full((256 >> mip, 256 >> mip, 4), mip, dtype=np.uint8)
 
 
 @pytest.fixture

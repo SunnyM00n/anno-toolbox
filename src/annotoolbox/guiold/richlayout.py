@@ -18,9 +18,9 @@ from ..uicore import linebreak
 from ..uicore.drawlist import SDrawItem, SPictureRef
 from ..uicore.matrices import translate
 from ..uicore.textstyle import EAlign, STextStyle, aligned_offset
-from . import richstyle, richtables
+from . import measured, richstyle, richtables
 from .fontfaces import COldMetrics
-from .richbox import ICON, PICTURE, SLaid, SRichBox, backdrop, content_width
+from .richbox import BACKGROUND, ICON, PICTURE, SLaid, SRichBox, backdrop, content_width
 from .richmarkup import SElement
 from .richstyle import SComputed
 from .richtext import CStyleSheet, Step
@@ -33,10 +33,12 @@ _ALIGNS = {"center": EAlign.CENTER, "right": EAlign.RIGHT}  # ``text-align``; ev
 
 @dataclass(frozen=True)
 class SResources:
-    """The sizes of what a text names: an icon's cell by its GUID and a loose picture's by its path (None: unknown)."""
+    """The sizes of what a text names: an icon's cell by its GUID, a loose picture's by its path and a background's
+    own size by its file (None: unknown)."""
 
     icon_size: Callable[[str], tuple[float, float] | None] = lambda _guid: None
     picture_size: Callable[[str], tuple[float, float] | None] = lambda _path: None
+    background_size: Callable[[str], tuple[float, float] | None] = lambda _path: None
 
 
 @dataclass
@@ -112,7 +114,11 @@ class CRichLayout:
         top, right, bottom, left = style.margin
         pad_top, pad_right, pad_bottom, pad_left = style.padding
         inner = content_width(style, width, right + left + pad_right + pad_left)
-        laid = self.flow(element.children, style, (*ancestors, element.step), inner)
+        if element.name in ("icon", "img"):  # a picture made a block holds no children
+            atoms = self.picture(element, style)
+            laid = atoms[0].laid if atoms and atoms[0].laid is not None else SLaid(0.0, 0.0)
+        else:
+            laid = self.flow(element.children, style, (*ancestors, element.step), inner)
         used = inner if inner is not None else laid.width
         height = style.height if style.height is not None else laid.height
         if element.name == "hr" and style.height is None:
@@ -122,7 +128,20 @@ class CRichLayout:
             left + box[2] + right, top + box[3] + bottom, backdrop(style, box), [SRichBox("block", element.name, box)]
         )
         out.add(laid, left + pad_left, top + pad_top)
+        if style.display == "list-item" and style.marker:
+            out.items += self.marker(style, laid, (left + pad_left, top + pad_top))
         return out
+
+    def marker(self, style: SComputed, content: SLaid, at: tuple[float, float]) -> list[SDrawItem]:
+        """A list item's ``list-style-image`` at its own size, ending where the content starts at ``at`` and centred
+        on the first line [M] (``measured`` ``list_marker_place``)."""
+        size = self.m_resources.background_size(style.marker or "")
+        if size is None or not measured.value("list_marker_place"):
+            return []
+        first = next((box.rect[3] for box in content.boxes if box.kind == "line"), None)
+        line = richstyle.line_of(style, self.m_metrics)[0] if first is None else first
+        place = translate(at[0] - size[0], at[1] + (line - size[1]) / 2)
+        return [SDrawItem("image", place, size, picture=SPictureRef(style.marker or "", BACKGROUND))]
 
     def atoms(self, child, style: SComputed, ancestors: tuple[Step, ...], width: float | None) -> list[_SAtom]:
         """The inline pieces of a text piece or an inline element (its children styled by it)."""
@@ -182,7 +201,9 @@ class CRichLayout:
                 return []
             ref, own = SPictureRef(source, PICTURE), self.m_resources.picture_size(source)
         own = own or (style.cell, style.cell)
-        if element.name == "icon" and attrs.get("type", "").lower() == "autosize":  # the files write TYPE="AUTOSIZE"
+        # [M] a block picture has no line to be as high as (``measured`` ``block_picture_keeps_size``)
+        is_inline = style.display != "block" or not measured.value("block_picture_keeps_size")
+        if is_inline and element.name == "icon" and attrs.get("type", "").lower() == "autosize":  # also "AUTOSIZE"
             height = richstyle.line_of(style, self.m_metrics)[0]
             size = (height * own[0] / max(1.0, own[1]), height)
         else:
@@ -226,8 +247,8 @@ class CRichLayout:
         return [*broken[: kept - 1], _SLine(broken[kept - 1].atoms, False)]
 
     def dotted(self, pieces: list[_SAtom], width: float, is_forced: bool = False) -> list[_SAtom]:
-        """A line wider than ``width`` cut to whole characters with three dots after it, as a label's dots cut
-        (``linebreak.ELLIPSIS``) [I]; ``is_forced``: the dots follow a line that fits too (the last line kept)."""
+        """A line wider than ``width`` cut to whole characters with dots after it, as a label's dots cut
+        (``measured.BREAK_RULES``) [I]; ``is_forced``: the dots follow a line that fits too (the last line kept)."""
         if not is_forced and sum(atom.width for atom in pieces) <= width:
             return pieces
         while pieces:
@@ -235,8 +256,10 @@ class CRichLayout:
             if last.kind == "word":
                 cut = linebreak.cut_line(
                     last.text, lambda text, at=before, own=last.style: at + self.advance(text, own), width,
-                    True, is_forced=True)  # fmt: skip
-                if cut != linebreak.ELLIPSIS:  # the dots alone: none of the word fits, so they follow the one before
+                    True, measured.BREAK_RULES, is_forced=True)  # fmt: skip
+                if (
+                    cut != measured.BREAK_RULES.ellipsis
+                ):  # the dots alone: none of the word fits, so they follow the one before
                     return [*pieces[:-1], _SAtom("word", last.style, cut, self.advance(cut, last.style))]
             pieces = _trimmed(pieces[:-1])
         return []
@@ -360,5 +383,5 @@ def _trimmed(atoms: list[_SAtom]) -> list[_SAtom]:
 
 def _split_atom(atom: _SAtom, width: float, advance: Advance) -> list[_SAtom]:
     """A word wider than ``width`` as one atom for each of the pieces that fit (``linebreak.split_word``)."""
-    parts = linebreak.split_word(atom.text, lambda text: advance(text, atom.style), width)
+    parts = linebreak.split_word(atom.text, lambda text: advance(text, atom.style), width, measured.BREAK_RULES)
     return [replace(atom, text=part, width=advance(part, atom.style)) for part in parts]

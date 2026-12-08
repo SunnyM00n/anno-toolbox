@@ -3,7 +3,6 @@ hands to the player (Qt, offscreen). docs/ui-editor.md "Info tips and sounds in 
 
 from __future__ import annotations
 
-import os
 from types import SimpleNamespace
 
 import pytest
@@ -11,8 +10,6 @@ from tests.uiedit.uieditfakes import open_scene, settle_window
 
 from annotoolbox.uiengine import infotips
 from annotoolbox.uiengine.components import sound
-
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 CARD = infotips.SCard((infotips.SRow("headline", "Granary"), infotips.SRow("line"), infotips.SRow("paragraph", "Stores grain."),
                        infotips.SRow("value", "Capacity", "30")), held_back=2)  # fmt: skip

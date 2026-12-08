@@ -27,7 +27,7 @@ GROUP, WRAP_GROUP, LINE = 16, 32, 128  # CS_BLOCK_SIZE, FFT_WRAPUP_THREAD_GROUPS
 # cbHeightMapInit as the engine fills it from the simulator: the patch, the amplitude x 1e-8, the setting's wave
 # size as the wind's speed, its damping, the smallest wave 1000 (never changed), the seed x 10
 PATCH, AMPLITUDE_SCALE, MIN_WAVE, SEED_SCALE = 4096.0, 1e-8, 1000.0, 10
-WIND = (1.0, 0.0)  # cWindDirection in the view's axes [ours: the session's wind not read]
+WIND = (1.0, 0.0)  # cWindDirection in the view's axes [O: the session's wind not read]
 WATER = "constants_water.fxh"
 BUFFERS, FLOATS = (b"cSrcData", b"cDstData", b"cSrcOmega", b"cDstOmega"), (b"cSrcOmega", b"cDstOmega")
 _NAMES = b"|".join(BUFFERS)

@@ -8,11 +8,13 @@ from __future__ import annotations
 
 from functools import cached_property
 
-from ..sources import balancingfiles, buildmenudata2070, guibalancing2070, toolone
+from ..sources import balancingfiles, buildmenudata2070, guibalancing2070, needs2070, toolone
 from ..sources.assetdb import SAsset, optional_int
 from .files import COldGui
+from .gui2070 import extent
 
 NO_LEVEL = ("", "NoIntermediate")
+WAREHOUSE = "data/config/gui/menudefinitions/objectmenu_warehouse.dlg"
 
 
 class CGameData:
@@ -32,6 +34,20 @@ class CGameData:
         return self._assets.by_guid(guid)
 
     @cached_property
+    def warehouse_cards_height(self) -> int | None:
+        """[F] The height of the warehouse's goods card: where its tab row ends (``WAREHOUSE_TABS``' stored top and
+        height); None where the install has no such row."""
+        try:
+            dialog = self.m_files.dialog(WAREHOUSE)
+        except (OSError, KeyError, ValueError):
+            return None
+        row = next((widget for widget in dialog.walk() if widget.path_id == "WAREHOUSE_TABS"), None)
+        if row is None:
+            return None
+        _, top, _, height = extent(self.m_files.templates().effective(row))
+        return int(top + height) or None
+
+    @cached_property
     def menu(self) -> buildmenudata2070.SMenu2070 | None:
         return buildmenudata2070.read_menu(self.m_tree)
 
@@ -49,6 +65,10 @@ class CGameData:
         asset = self.asset(guid)
         category = optional_int(asset.get("Object/AssetCategory"), 0) if asset else 0
         return self._category_texts.get(category) if category else None
+
+    @cached_property
+    def needs(self) -> needs2070.SNeeds:
+        return needs2070.read(self.m_tree)
 
     @cached_property
     def resource_order(self) -> list[str]:

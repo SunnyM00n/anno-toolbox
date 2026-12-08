@@ -73,9 +73,9 @@ def test_an_alpha_of_zero_a_file_writes_is_an_animations_start_in_the_design_vie
     assert _alpha(tmp_path, 0.0) == 1.0
 
 
-def test_consider_size_follows_a_visibility_the_baseline_corrected(tmp_path):
-    """The production menu's by-product background copies its ``Visible`` into ``ConsiderSize``: the copy ran on the
-    value the preview made up, and the hidden picture stretched the body by 63 px."""
+def test_a_computed_visibility_stays_over_the_recorded_one_and_is_reported(tmp_path):
+    """The picture copies its ``Visible`` into ``ConsiderSize``: the game held it hidden in most recordings, the
+    bindings compute it shown. The computed value stays, in both, and the disagreement is noted."""
     root = root_node(INNER)
     wf = phoenixedit.CWidgetFile(SCHEMA, root, versions=VERSIONS)
     picture = image_node("Deco")
@@ -94,4 +94,6 @@ def test_consider_size_follows_a_visibility_the_baseline_corrected(tmp_path):
     ctx.m_baseline = baseline.CBaseline({"format": 1, "files": {INNER: {"0000004d": {"v": [False, 100]}}}})
     frame = layout.place(INNER, files.root(INNER), ctx)
     (box,) = frame.boxes.values()
-    assert not box.is_visible and not box.is_counted
+    assert box.is_visible and box.is_counted
+    (found,) = ctx.m_conflicts.values()
+    assert (found.field, found.computed, found.recorded) == ("visible", True, False)

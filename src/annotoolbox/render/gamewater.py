@@ -17,14 +17,15 @@ from . import gameshader as gs
 from .gamebind import keyed
 from .gamecompute import CComputeChain, CComputeStage, copy_into, groups, record
 from .gamedraw import upload_level
+from .gameocean import BANDS
 
 STAGES = {"depth": ("data/shaders/fx/copy.fx", "DepthCopyToViewZ", "csDepthCopyToViewZ")}
 ENGINE = "data/base/graphics/engine/"
 # the global maps, chosen by their channels: which files the engine binds is not written anywhere read [I]
 MAPS = {"cWaterFoamMap": f"{ENGINE}water/foam_0.dds", "cNoiseTex2": f"{ENGINE}noise/noise01_0.dds"}
 GROUP = 8  # csDepthCopyToViewZ's numthreads
-# without the ocean simulation the wave gradients are zero, this only scales them (a zero divides by zero) [ours]
-CONSTANTS = {"cBand3PatchDims": 10.0}
+# the finest band's patch size [E]; without the ocean simulation the wave gradients are zero, this only scales them
+CONSTANTS = {"cBand3PatchDims": BANDS[3][0]}
 
 
 class CSceneCopies(CComputeChain):
@@ -51,7 +52,7 @@ class CSceneCopies(CComputeChain):
             return
         self._drop()
         self.m_color = ctx.native_texture(size_px, QRhiTexture.Format.RGBA16F)
-        self.m_viewz = ctx.native_texture(size_px, QRhiTexture.Format.R32F, storage=True)
+        self.m_viewz = ctx.native_texture(size_px, QRhiTexture.Format.R32F, has_storage=True)
         self.m_size_px = size_px
 
     def inputs(self) -> dict:

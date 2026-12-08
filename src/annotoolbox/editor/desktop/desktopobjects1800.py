@@ -301,7 +301,7 @@ class CObjects1800(CGameObjects):
             return got
         if self.m_device is None:
             quality, rhi = getattr(self.m_island, "m_quality", None), self.m_renderer.m_ctx.m_rhi
-            pool = objects1800.CMaps2D(rhi, quality.max_texture if quality is not None else 0)
+            pool = objects1800.CMaps2D(rhi, quality.dropped_levels if quality is not None else 0)
             self.m_device = SDevice(
                 pool, CDummies(rhi), *self.m_island.m_shared, objects1800.CFrameRows(self.m_renderer.m_ctx)
             )

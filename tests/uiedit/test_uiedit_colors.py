@@ -3,14 +3,10 @@ constant) edited as text or in the colour dialog, written through the document w
 
 from __future__ import annotations
 
-import os
 import uuid
 from types import SimpleNamespace
 
 import pytest
-
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QApplication
 

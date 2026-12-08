@@ -9,6 +9,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import IntEnum
 
+from . import measured
+
 
 class ESource(IntEnum):
     """Where a value comes from, the most trusted first."""
@@ -21,8 +23,9 @@ class ESource(IntEnum):
     SAMPLE = 5  # our own sample value, never game data (a plan added by a tool writes them)
 
 
-# the marks of docs/ui/old-gui-engine.md: from the shipped files, the game's own behaviour, or inferred
-FILES, GAME_RULE, INFERRED = "F", "E", "I"
+# where a value comes from: the shipped files, read from the game's program, inferred, or measured on a screenshot (a
+# record of ``measured``, never proof)
+FILES, GAME_RULE, INFERRED, MEASURED = "F", "E", "I", "M"
 
 
 class CLiteralText(str):
@@ -41,12 +44,19 @@ class SFill:
     prop: str  # VISIBLE, TEXT, TEXTGUID, ICONGUID, TEMPLATE, STATE, ALPHA, WIDTH, LEFT, BACKGROUND, CARD
     value: object
     source: ESource
-    mark: str = INFERRED  # FILES, GAME_RULE or INFERRED: how the rule is known
+    mark: str = INFERRED  # FILES, GAME_RULE, INFERRED or MEASURED: how the rule is known
     note: str = ""
 
 
 def shown(window: str, is_shown: bool, source: ESource, mark: str, note: str) -> SFill:
     return SFill(window, "VISIBLE", is_shown, source, mark, note)
+
+
+def measured_fill(window: str, prop: str, value: object, source: ESource, ident: str, why: str) -> SFill:
+    """A value that rests on the measured record ``ident``, which the note leads with (``KeyError``: no record)."""
+    if not measured.known(ident):
+        raise KeyError(f"no measured record {ident!r}")
+    return SFill(window, prop, value, source, MEASURED, f"{ident}: {why}")
 
 
 def placeholder(window: str, prop: str, note: str) -> SFill:

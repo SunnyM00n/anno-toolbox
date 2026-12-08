@@ -8,15 +8,11 @@ import pytest
 
 pytest.importorskip("PySide6")
 
-import os
-
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from types import SimpleNamespace
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QImage
-from PySide6.QtWidgets import QApplication
 from tests.uiedit.uieditfakes import open_scene, settle_window
 
 from annotoolbox.uiedit import previewpanel, previewwidgets
@@ -24,11 +20,6 @@ from annotoolbox.uiengine import previewcatalogue as pc
 from annotoolbox.uiengine import previewdefaults as pd
 
 CHECKED, UNCHECKED = Qt.CheckState.Checked, Qt.CheckState.Unchecked
-
-
-@pytest.fixture(scope="module")
-def qt():
-    return QApplication.instance() or QApplication([])
 
 
 def person(role, g, name, region="Roman") -> pd.SCharacter:

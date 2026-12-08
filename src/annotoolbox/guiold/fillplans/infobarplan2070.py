@@ -6,7 +6,8 @@ raw materials, electricity, eco balance and the goods slots (docs/ui/2070/info-b
 
 from __future__ import annotations
 
-from ..values import FILES, GAME_RULE, INFERRED, ESource, SFill, placeholder, shown
+from .. import measured
+from ..values import FILES, GAME_RULE, INFERRED, ESource, SFill, measured_fill, placeholder, shown
 from .planinput import SPlanInput
 
 EMPTY_PANEL = "INFOBAR_RESOURCE_PANEL_TEMPLATE_EMPTY"
@@ -16,7 +17,6 @@ GOODS_SLOTS = 7
 ALWAYS_SHOWN_SLOTS = 2
 STRIP = "RESOURCE_RESIZE_PANEL"
 WARES_BG = "WARES_PANEL_BG"
-CENTER_WIDTH = 175  # the centre panel's stored width: with the strip closed the goods panel starts at its right edge
 
 
 def _money(plan: SPlanInput) -> list[SFill]:
@@ -114,7 +114,10 @@ def _strip(plan: SPlanInput) -> list[SFill]:
     ]
     if not plan.state.is_strip_open:
         out.append(SFill(STRIP, "WIDTH", 0, ESource.STORED, GAME_RULE, "the closed strip is 0 wide"))
-        out.append(SFill(WARES_BG, "LEFT", CENTER_WIDTH, ESource.STORED, INFERRED, "[I] 2 px left of the stored 177"))
+        left = measured.value("goods_panel_left")  # [M] the centre panel's stored width, 2 px left of the stored 177
+        if left is not None:
+            why = "the strip is closed"
+            out.append(measured_fill(WARES_BG, "LEFT", left, ESource.STORED, "goods_panel_left", why))
     return out
 
 

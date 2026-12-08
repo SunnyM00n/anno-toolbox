@@ -254,7 +254,7 @@ def cascade_mask(cascades: SCascades, centres: np.ndarray, radii: np.ndarray, ma
     """[n, COUNT]: whether a bounding sphere reaches into each of the first ``used`` cascades' squares (seen along the
     light; ``margin`` of the square around it, as cascades read back a frame or two late move a little) and, with
     ``texels`` (a cascade's side), is at least a texel across there (a smaller caster leaves no shadow the shading
-    resolves: on a continental island the far cascades' grass and bushes took most of the shadow pass) [ours: the
+    resolves: on a continental island the far cascades' grass and bushes took most of the shadow pass) [O: the
     engine culls on the GPU]."""
     found = cascades.cascades[: min(COUNT, used)]
     clip_axes = np.concatenate([cascade.matrix[:, :2] for cascade in found], axis=1)  # [4, 2 per cascade]

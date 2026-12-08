@@ -34,8 +34,8 @@ PAGE_TEXELS = 528  # a rebuilt page, its border included (rd3d PageSize 512 + 2 
 BORDER = 8
 INNER = PAGE_TEXELS - 2 * BORDER
 GROUP = 8  # TERRAIN_COMPRESS_THREAD_GROUPS_X/Y and the upload's work group
-PER_FRAME = 4  # pages rebuilt a frame [ours]
-KEEP = 160  # pages kept on the device, the longest unused let go first [ours]
+PER_FRAME = 4  # pages rebuilt a frame [O]
+KEEP = 160  # pages kept on the device, the longest unused let go first [O]
 ACTIVE_WORDS = 32  # the upload's active map: one row of 32 chunks, all set (an island view has no inactive chunk)
 TEXTURE_FORMAT = QRhiTexture.Format
 Key = tuple[int, int, int]  # (level, x, z)
@@ -55,7 +55,7 @@ def page_params(key: Key, size_tiles: float) -> list[float]:
 
 def finest_page(keys, level: int, x: float, z: float) -> Key | None:
     """The finest of ``keys`` whose square holds a node's (``level``: 2^level tiles, corner x, z) whole, None when
-    none does: the page a detailed node reads [ours: terrain-geometry.md open question 3]."""
+    none does: the page a detailed node reads [O: terrain-geometry.md open question 3]."""
     tiles = 2.0**level
     for page_level in range(MAX_PAGE_LEVEL + 1):  # finest first, each level's page looked up, not searched for
         page_size_tiles = page_tiles(page_level)

@@ -7,7 +7,8 @@ buttons, from the balancing's ``BuildmenuFrame`` and the state's residents (docs
 from __future__ import annotations
 
 from ...sources import buildmenudata2070 as menudata
-from ..values import FILES, GAME_RULE, INFERRED, ESource, SFill, placeholder, shown
+from .. import measured
+from ..values import FILES, GAME_RULE, INFERRED, ESource, SFill, measured_fill, placeholder, shown
 from .planinput import SPlanInput
 
 FACTIONS = (("Ecos", "ECO"), ("Tycoons", "TYCOON"), ("Techs", "TECH"))
@@ -35,13 +36,15 @@ KONTOR = "Kontor"  # the building type of the harbour warehouse
 
 
 class _CReach:
-    """Which of the data's intermediate levels the state's residents reach; without residents every level counts."""
+    """Which of the data's intermediate levels are reached: those the state names (a save's), else those its residents
+    reach; with neither every level counts."""
 
     def __init__(self, plan: SPlanInput) -> None:
-        residents = plan.state.residents
-        self.m_known = residents is not None
-        self.m_reached = plan.data.reached(residents or {})
-        self.m_source = plan.state.source if self.m_known else ESource.PLACEHOLDER
+        residents, levels = plan.state.residents, plan.state.intermediate_levels
+        self.m_known = residents is not None or levels is not None
+        self.m_reached = set(levels) if levels is not None else plan.data.reached(residents or {})
+        given = "residents" if levels is None else "intermediate_levels"
+        self.m_source = plan.state.source_of(given) if self.m_known else ESource.PLACEHOLDER
 
     def has(self, level: str) -> bool:
         return not self.m_known or level in ("", "NoIntermediate") or level in self.m_reached
@@ -49,12 +52,13 @@ class _CReach:
 
 def _affordable(plan: SPlanInput, guid: int) -> bool:
     """Whether the player can pay the building now; true where the state does not give the money or the goods, and for
-    a monument [I]: it is built in stages, and the capture's one (50,000 credits, 80 modules) is usable with 26,076
-    credits and 64 modules."""
+    a monument [M] (``measured`` ``monument_always_affordable``): the capture's one (50,000 credits, 80 modules) is
+    usable with 26,076 credits and 64 modules."""
     credits_needed, goods = plan.data.costs(guid)
     state = plan.state
     asset = plan.data.asset(guid)
-    if asset is not None and asset.get("Building/BuildingType") == "Monument":
+    is_monument = asset is not None and asset.get("Building/BuildingType") == "Monument"
+    if is_monument and measured.value("monument_always_affordable"):
         return True
     if state.credits is not None and state.credits < credits_needed:
         return False
@@ -62,17 +66,18 @@ def _affordable(plan: SPlanInput, guid: int) -> bool:
 
 
 def _is_taken_kontor(plan: SPlanInput, guid: int) -> bool:
-    """[I] A harbour warehouse (``Building/BuildingType`` ``Kontor``) cannot be built where the player already has an
-    island: a screenshot of the game shows the warehouse button grey with the money and goods at hand."""
+    """[M] (``measured`` ``kontor_taken``) A harbour warehouse (``Building/BuildingType`` ``Kontor``) cannot be built
+    where the player already has an island: a screenshot shows the button grey with the money and goods at hand."""
     asset = plan.data.asset(guid)
-    return bool(plan.state.has_island) and asset is not None and asset.get("Building/BuildingType") == KONTOR
+    is_kontor = asset is not None and asset.get("Building/BuildingType") == KONTOR
+    return bool(plan.state.has_island) and is_kontor and measured.value("kontor_taken")
 
 
 def _enabled(plan: SPlanInput, reach: _CReach, item: menudata.SMenuItem, kind: int, is_ornament: bool) -> bool:
     unlocked = reach.has(plan.data.needed_level(item.guid))
     if not unlocked and item.members and (kind >= CARD_ONLY_KINDS or is_ornament):
         unlocked = any(reach.has(plan.data.needed_level(member)) for member in item.members)
-    return unlocked and _affordable(plan, item.guid) and not _is_taken_kontor(plan, item.guid)
+    return unlocked and _affordable(plan, item.guid)
 
 
 def _drag(box: str, slot: int) -> str:
@@ -91,6 +96,9 @@ def _button(plan: SPlanInput, reach: _CReach, box: str, slot: int, item, kind: i
     ]
     if not _enabled(plan, reach, item, kind, is_ornament):
         fills.append(SFill(button, "STATE", "Normal+Disabled", reach.m_source, GAME_RULE, "locked or unaffordable"))
+    elif _is_taken_kontor(plan, item.guid):
+        why = "a harbour warehouse on an island the player holds"
+        fills.append(measured_fill(button, "STATE", "Normal+Disabled", reach.m_source, "kontor_taken", why))
     elif plan.state.stock is None:
         fills.append(placeholder(button, "STATE", "the island's stock decides whether it is affordable"))
     else:  # the template stores DISABLE 1: the game's code enables the buttons that can be used
@@ -105,9 +113,10 @@ def _name(plan: SPlanInput, box: str, name: int) -> list[SFill]:
         fills.append(plan.data_text(f"{bar}/TEXT", name, "the group's name (BuildingConstructionGroup)"))
     else:
         fills.append(SFill(f"{bar}/TEXT", "TEXT", "", ESource.GAME_DATA, GAME_RULE, "this group has no name"))
-        fills.append(  # the box keeps its room: the capture's ornament rows 2 and 3 draw neither tag nor line
-            shown(f"{box}/GROUP_NAME_CONTAINER/GROUP_NAME/PANEL", False, ESource.GAME_DATA, INFERRED, "no name, no bar")
-        )
+        if measured.value("unnamed_group_without_bar"):  # [M] the ornament rows 2 and 3 draw neither tag nor line
+            panel = f"{box}/GROUP_NAME_CONTAINER/GROUP_NAME/PANEL"
+            ident = "unnamed_group_without_bar"
+            fills.append(measured_fill(panel, "VISIBLE", False, ESource.GAME_DATA, ident, "no name, no bar"))
     return fills
 
 

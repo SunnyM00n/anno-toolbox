@@ -49,7 +49,6 @@ from ..render.particleforward import CForwardEffect, SPlacement
 from ..render.shaderforward import CNoPass
 from ..render.shadowforward import CASTER_BIAS, CASTER_SLOPE
 from ..sources.assetdb import number
-from .modellights import NIGHT as VIEW_NIGHT
 from .ownpass import COwnPass
 
 GAME = "anno2205"
@@ -57,9 +56,9 @@ GAME = "anno2205"
 SHADOWS = {GAME: "Obj2Shadow", "anno1800": "ModelObj2Shadow"}
 CLOUDS = "data/graphics/effects/sky/clouds.dds"  # 2205's cloud noise (its alpha: the cloud shadows)
 WATER_SHADER = 7  # both games' model_water materials (View > Rendering > Water)
-# 2205's water info under a model, the open sea [ours]: not shallow, no coast waves, full waves, deep sea
+# 2205's water info under a model, the open sea [O]: not shallow, no coast waves, full waves, deep sea
 OPEN_SEA = (0, 0, 255, 255)
-# 1800's (its WaterInfos: depth, coast waves, beach, static foam): deep, the large waves full, no coast [ours]
+# 1800's (its WaterInfos: depth, coast waves, beach, static foam): deep, the large waves full, no coast [O]
 OPEN_SEA_1800 = bytes((255, 0, 0, 0))
 
 
@@ -68,7 +67,7 @@ def frame_values(setting: ambientforward.SLight, sun, night: bool, eye_height_m:
     """The frame's light and haze constants by name for the setting, the sun direction of the view and the camera;
     ``on(part)``: View > Rendering's switches (``atmosphere`` the haze, ``clouds`` the cloud shadows)."""
     values = ambientforward.light_values(setting, sun, night)
-    values.update(ambientforward.scattering_values(setting, eye_height_m, near, far, night))
+    values.update(ambientforward.scattering_values(setting, eye_height_m, near, far))
     if not is_on("atmosphere"):
         values["cScatteringIntensity"] = 0.0  # the haze's depth is saturate(depth x intensity): none
     if not is_on("clouds"):
@@ -97,18 +96,21 @@ def shadow_quality(quality) -> tuple[int | None, int]:
     return (quality.shadow_size, quality.shadow_cascades) if quality is not None else (None, gameshadow.COUNT)
 
 
+def setting_at(source, is_night: bool) -> ambientforward.SLight:
+    """The install's setting at the view's time (``source``: ``_CSource``): noon's, or the night's
+    (``ambientforward.read_settings``)."""
+    return source.m_night if is_night else source.m_light
+
+
 class _CSource:
     """The compiler, the sources and the light of the install, read once in the background."""
 
     def __init__(self, tree, game: str = GAME) -> None:
         self.m_compiler = fxc.CFxc.find(getattr(tree, "m_folder", None))
         self.m_shaders = shaderforward.CForwardSource(tree, self.m_compiler, game)
-        try:
-            self.m_light = ambientforward.read_light(
-                tree, ambientforward.LOCALS.get(game, ambientforward.DEFAULT_LOCAL)
-            )
-        except (OSError, KeyError, ValueError, SyntaxError):  # an install without the setting: the record's defaults
-            self.m_light = ambientforward.SLight()
+        self.m_light, self.m_night = ambientforward.read_settings(
+            tree, ambientforward.LOCALS.get(game, ambientforward.DEFAULT_LOCAL), game
+        )
 
 
 class CForwardPass(COwnPass):
@@ -480,8 +482,8 @@ class CForwardPass(COwnPass):
             frame.m_shadow_size, frame.m_shadow_cascades = shadow_quality(self.m_quality)
             frame.m_scale = self._unstored()
             cam = self._camera(camera, size_px)
-            night = bool(getattr(self.m_renderer.m_state, "night", False))
-            setting = self._ready().m_light
+            night = self._is_night()
+            setting = setting_at(self._ready(), night)
             maps, values = self._frame_maps(setting, is_on)
             values.update(frame_values(setting, light.sun, night, float(cam.eye[1]), near, far, is_on))
             seconds = float(
@@ -568,30 +570,32 @@ class CForwardPass(COwnPass):
         before the view's finish (shader-compile.md 11 "1800's post chain")."""
         return 1.0 if self._on("post") else 1.0 / postforward.STORED.get(self.GAME, 1.0)
 
+    def _is_night(self) -> bool:
+        return bool(getattr(self.m_renderer.m_state, "night", False))
+
     def view_light(self, light_values: dict, night: bool) -> dict:
         """The light the view draws its own ground and sky with while the game's post chain finishes the frame: the
         setting's sun and ambient in the game's units and formula (ambient x albedo + (sun - ambient) x N.L x albedo,
         2205's ``functions_lighting_base.fxh``) and its sky colours, so the chain tones them as it tones the models
         (1800: divided as its models' colour is, ``postforward.STORED``); the view's own finish (the chain switched
-        off) shows the linear picture through ACES. ``lt`` unchanged while the install is read.
+        off) shows the linear picture through ACES. At night the setting is the night's own, so the plain shading
+        dims nothing more (``dayLight`` 1). ``lt`` unchanged while the install is read.
         docs/rendering/shader-compile.md section 11 "Post chain"."""
         if not self._on("post") or self.why_not():
             return light_values
         source = self._ready()  # after why_not, which starts reading the install
         if source is None:
             return light_values
-        setting, stored = source.m_light, postforward.STORED.get(self.GAME, 1.0)
-        k = (ambientforward.NIGHT / VIEW_NIGHT if night else 1.0) * stored  # the ground at the models' night light
-        ambient = tuple(channel * k for channel in setting.ambient)
+        setting, stored = setting_at(source, night), postforward.STORED.get(self.GAME, 1.0)
+        ambient = tuple(channel * stored for channel in setting.ambient)
         sun = tuple(
-            max(0.0, diffuse_channel - ambient_channel) * k
+            max(0.0, diffuse_channel - ambient_channel) * stored
             for diffuse_channel, ambient_channel in zip(setting.diffuse, setting.ambient, strict=True)
         )
-        sky_k = (ambientforward.NIGHT if night else 1.0) * stored
-        zenith, horizon = (tuple(channel * sky_k for channel in col) for col in (setting.zenith, setting.horizon))
+        zenith, horizon = (tuple(channel * stored for channel in col) for col in (setting.zenith, setting.horizon))
         fall = max(1e-3, setting.horizon_falloff)
         return {**light_values, "sunColor": sun, "ambientMode": 2, "flatAmbient": ambient, "sky": (2, zenith, horizon, fall),
-                "fogColor": horizon, "finish": 0, "exposure": 0.6}  # fmt: skip
+                "fogColor": horizon, "finish": 0, "exposure": 0.6, "dayLight": 1.0}  # fmt: skip
 
     def finish(self, source, size_px: tuple[int, int], lut=None):
         """The game's post chain over the view's resolved HDR colour (``source``; ``postforward.CHAINS``: 2205's
@@ -611,7 +615,7 @@ class CForwardPass(COwnPass):
             )
         if self.m_post is None:
             return None
-        light = self._ready().m_light
+        light = setting_at(self._ready(), self._is_night())
         values, extra = {**light.post, **light.lite, **chain.engine, **self._exposure(source, size_px)}, {}
         table = self._lut(light.lut) if light.lut else None
         if table is not None:
@@ -735,7 +739,7 @@ class CForwardPass1800(CForwardPass):
 
     def _make_sea(self):
         """1800's ocean (``render.ocean1800``: its small and large waves) once compiled and read in the background,
-        over an open sea: deep everywhere, no coast or beach, no foam [ours]; None until then."""
+        over an open sea: deep everywhere, no coast or beach, no foam [O]; None until then."""
 
         def parts(ready) -> tuple:
             files, local = ready.m_shaders.m_files, ambientforward.LOCALS[self.GAME]

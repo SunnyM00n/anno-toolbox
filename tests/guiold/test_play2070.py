@@ -2,7 +2,7 @@
 drags and tooltips."""
 
 import pytest
-from tests.guiold.guioldfakes import node_of, played_dialog, sequence_xml, window
+from tests.guiold.guioldfakes import middle_of, node_of, played_dialog, sequence_xml, window
 
 from annotoolbox.guiold import play2070
 
@@ -50,18 +50,13 @@ def play(tmp_path, cards: str = "<TRANSITIONTYPE>3</TRANSITIONTYPE><TRANSITIONDU
     return session, root
 
 
-def at(root, name):
-    x, y, width, height = node_of(root, name).rect
-    return x + width / 2, y + height / 2
-
-
 def scale(root, name):
     return float(node_of(root, name).props.get("SCALEX", 1.0))
 
 
 def test_hover_grows_the_button_with_the_shared_effect_and_leaving_shrinks_it(tmp_path):
     session, root = play(tmp_path)
-    session.move(*at(root, "HOVER"), 100)
+    session.move(*middle_of(root, "HOVER"), 100)
     session.advance(100 + 75)
     assert scale(root, "HOVER") == 1.0 and session.look(node_of(root, "HOVER"), 600).state == "Normal+MouseOver"
     session.move(399, 299, 1000)
@@ -72,7 +67,7 @@ def test_hover_grows_the_button_with_the_shared_effect_and_leaving_shrinks_it(tm
 
 def test_a_disabled_button_neither_grows_nor_takes_the_hover_state(tmp_path):
     session, root = play(tmp_path)
-    session.move(*at(root, "OFF"), 100)
+    session.move(*middle_of(root, "OFF"), 100)
     session.advance(300)
     assert scale(root, "OFF") == 0.8
     assert session.look(node_of(root, "OFF"), 600).state == "Normal+Disabled"
@@ -81,7 +76,7 @@ def test_a_disabled_button_neither_grows_nor_takes_the_hover_state(tmp_path):
 def test_press_and_release_bounce_and_show_the_pressed_state(tmp_path):
     session, root = play(tmp_path)
     button = node_of(root, "HOVER")
-    session.move(*at(root, "HOVER"), 100)
+    session.move(*middle_of(root, "HOVER"), 100)
     session.press(300)
     session.advance(350)
     assert scale(root, "HOVER") == pytest.approx(0.9)
@@ -93,7 +88,7 @@ def test_press_and_release_bounce_and_show_the_pressed_state(tmp_path):
 
 def test_a_state_change_carries_the_state_before_for_the_cross_fade(tmp_path):
     session, root = play(tmp_path)
-    session.move(*at(root, "HOVER"), 100)
+    session.move(*middle_of(root, "HOVER"), 100)
     look = session.look(node_of(root, "HOVER"), 160)
     assert (look.state, look.previous, look.elapsed_ms) == ("Normal+MouseOver", "Normal", 60)
     assert session.is_busy(160)
@@ -104,19 +99,19 @@ def test_a_state_change_carries_the_state_before_for_the_cross_fade(tmp_path):
 
 def test_a_sequence_plays_by_the_events_marker_and_a_missing_one_plays_nothing(tmp_path):
     session, root = play(tmp_path)
-    session.move(*at(root, "PULSE"), 100)
+    session.move(*middle_of(root, "PULSE"), 100)
     session.advance(100 + 90)
     assert scale(root, "PULSE") == pytest.approx(1.1)
     session.move(399, 299, 1000)
     session.advance(1000 + 90)
     assert scale(root, "PULSE") == pytest.approx(1.0)
-    session.move(*at(root, "GONE"), 2000)
+    session.move(*middle_of(root, "GONE"), 2000)
     session.advance(2100)
     assert scale(root, "GONE") == 1.0
 
 
 def click(session, root, name, now):
-    session.move(*at(root, name), now)
+    session.move(*middle_of(root, name), now)
     session.press(now + 1)
     session.release(now + 2)
 
@@ -149,14 +144,14 @@ def test_a_card_page_without_a_transition_switches_at_once(tmp_path):
 def test_a_drag_past_the_threshold_lights_the_zones(tmp_path):
     session, root = play(tmp_path)
     zone = node_of(root, "ZONE")
-    x, y = at(root, "SOURCE")
+    x, y = middle_of(root, "SOURCE")
     session.move(x, y, 100)
     session.press(110)
     session.move(x + 10, y, 120)
     assert not session.m_is_dragging
     session.move(x + 20, y, 130)
     assert session.m_is_dragging and session.look(zone, 130).state == "DZ_MatchingHighlight"
-    session.move(*at(root, "ZONE"), 140)
+    session.move(*middle_of(root, "ZONE"), 140)
     assert session.look(zone, 140).state == "DZ_DropOverHighlight"
     session.release(150)
     assert session.look(zone, 600).state == "Normal" and not session.m_is_dragging
@@ -164,7 +159,7 @@ def test_a_drag_past_the_threshold_lights_the_zones(tmp_path):
 
 def test_the_tooltip_shows_after_the_delay_by_its_anchor(tmp_path):
     session, root = play(tmp_path)
-    session.move(*at(root, "HOVER"), 100)
+    session.move(*middle_of(root, "HOVER"), 100)
     assert session.tooltip(400) is None and session.is_busy(400)
     tip = session.tooltip(700)
     assert (tip.text, tip.alignment, tip.anchor) == ("A hint", "1", node_of(root, "HOVER").rect)

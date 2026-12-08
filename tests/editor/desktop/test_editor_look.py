@@ -1,11 +1,8 @@
 """The editor window's remembered layout, and its look (theme, scale) - offscreen, on a synthetic settings file."""
 
-import os
-
 import pytest
 
 pytest.importorskip("PySide6")
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from annotoolbox.editor import editorapp
 from annotoolbox.editor.desktop import workbench

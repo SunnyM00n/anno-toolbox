@@ -27,8 +27,9 @@ from . import (
     textnumbers,
 )
 from .components import lookup as componentlookup
+from .measured import textrules
 from .openingevents import COpeningEvents
-from .scopeinfo import TEXT_PROPERTIES, component_default, container_default, feeds_picture, root_info
+from .scopeinfo import component_default, feeds_picture, root_info
 from .scopevalues import (
     ADDED,
     ALL,
@@ -43,6 +44,7 @@ from .scopevalues import (
     FADED,
     GAME_OBJECT_TYPES,
     GIVEN,
+    NESTED,
     OWN,
     OWN_TYPES,
     PASSES,
@@ -51,6 +53,7 @@ from .scopevalues import (
     STORED,
     TWO_WAY,
     UI_SCALING,
+    UNKNOWN,
     SGameObjectRef,
     SGivenObject,
     SListSlot,
@@ -106,8 +109,7 @@ class CScope:
                 ref = default if given.base is None else given.base
                 if isinstance(ref, SGameObjectRef):
                     stored, written = dict(given.local), dict(given.fields)
-                    if property_info.get("template") == TEXT_PROPERTIES:  # a stored value reaches the atoms below
-                        stored, written = {}, {**stored, **written}
+                    stored, written = textrules.passed_down(property_info.get("template"), stored, written)
                     self.m_shared.setdefault((None, ref.key), {}).update({STORED: stored, GIVEN: written})
                 given = given.base
             self.m_own[property_info["uid"]] = default if given is None else given
@@ -131,6 +133,10 @@ class CScope:
         self.m_run_alpha: frozenset[str] = frozenset()  # the instances whose alpha an animation that ran settled
         self.m_opening = COpeningEvents(self)
         self._m_readers = self._plan()
+        self._m_read: dict[int, list] = {}  # binding -> the source values it last ran with: it is set up
+        # what an unknown enum reaches, set at run time: ("own", uid) or (instance, property path)
+        self.m_unknown: set[tuple] = set()
+        self._m_depth: dict[int, int] = {}  # binding -> how often it is running inside itself
         playstate.seed(self, inputs, owner_key)  # Play mode's values for this placing, if it has any
         self.run(PASSES)
         for _ in range(SHARES):  # what the placed files wrote into the objects they share with this one
@@ -287,26 +293,57 @@ class CScope:
         return list(self._m_touched)
 
     def run(self, passes: int, only: set[int] | None = None) -> None:
-        """The bindings in file order once, then again only those whose source changed, until no value changes: as
-        the game, where a binding fires when what it reads changes, so of two bindings writing one value the one
-        whose source changed last wins, not the last in the file (layout.md "Bindings that lay a stack out"). A
-        binding that reads what placing a child gives (its size, its outputs) waits until the others have settled:
-        asked earlier, the child would be placed for values about to change (ui-editor.md "Speed")."""
-        todo = [only is None or i in only for i in range(len(self.m_graph.bindings))]
-        for _ in range(passes):
-            for i in self._m_order:
-                if not todo[i]:
-                    continue
-                todo[i] = False
-                self._m_touched.clear()
-                self._run(self.m_graph.bindings[i])
-                for dep in self._m_touched:
-                    for j in self._m_readers.get(dep, ()):
-                        todo[j] = True
-                    for j in self._m_readers.get(ALL, ()) if dep[0] == "child" else ():  # a size reads every write
-                        todo[j] = True
-            if not any(todo):
-                break
+        """Set each binding up in file order and run those set up whose source values changed, as the game does: a
+        change runs the bindings that read it at once, so of two writing one value the later write stays. A binding
+        that reads what placing a child gives waits until the others have settled, asked earlier the child would be
+        placed for values about to change (ui-editor.md "Speed"). ``passes`` bounds the runs [I]."""
+        waiting: dict[int, None] = {}  # the bindings that ask the host, in the order they were reached
+        budget = [passes * max(len(self.m_graph.bindings), 1)]
+        for i in self._m_order:
+            if only is None or i in only:
+                self._fire(i, waiting, budget)
+        while waiting and budget[0] > 0:
+            i = next(iter(waiting))
+            del waiting[i]
+            self._fire(i, waiting, budget)
+
+    def _fire(self, first: int, waiting: dict[int, None], budget: list[int]) -> None:
+        """Run one binding and, depth first, the set-up ones its writes change (without recursion: chains are long)."""
+        frames: list[tuple[int, list[int]]] = []
+        self._start(first, frames, waiting, budget)
+        while frames:
+            index, readers = frames[-1]
+            if not readers:
+                frames.pop()
+                self._m_depth[index] -= 1
+                continue
+            reader = readers.pop(0)
+            if reader in self._m_hosted:
+                waiting[reader] = None
+            else:
+                self._start(reader, frames, waiting, budget)
+
+    def _start(self, i: int, frames: list, waiting: dict[int, None], budget: list[int]) -> None:
+        """One evaluation of binding ``i``: nothing where its sources are as it last read them, it already runs four
+        deep (the fifth nested run is refused) or the runs are used up."""
+        if self._m_depth.get(i, 0) >= NESTED or budget[0] <= 0:
+            return
+        binding = self.m_graph.bindings[i]
+        values = self._read_sources(binding)
+        if i in self._m_read and self._m_read[i] == values:
+            return
+        is_setup = i not in self._m_read
+        self._m_read[i] = values
+        budget[0] -= 1
+        self._m_depth[i] = self._m_depth.get(i, 0) + 1
+        self._m_touched.clear()
+        self._apply(binding, values)
+        readers = []
+        for dep in self._m_touched:
+            found = [*self._m_readers.get(dep, ()), *(self._m_readers.get(ALL, ()) if dep[0] == "child" else ())]
+            # a binding is listened to once it is set up; at its own setup it does not hear itself
+            readers += [j for j in found if j in self._m_read and not (is_setup and j == i) and j not in readers]
+        frames.append((i, readers))
 
     def _plan(self) -> dict[tuple, list[int]]:
         """Which bindings read each value: an own property, or anything of a child (``ALL``: every child, which is
@@ -321,6 +358,7 @@ class CScope:
                 self.m_host is not None and any(self._asks_host(source_end) for source_end in binding.sources)
             )
         self._m_order = sorted(range(len(hosted)), key=lambda i: (hosted[i], i))
+        self._m_hosted = {i for i, is_hosted in enumerate(hosted) if is_hosted}
         return readers
 
     def _asks_host(self, end: bindings.SEnd) -> bool:
@@ -450,7 +488,7 @@ class CScope:
                 return axis(self.m_given[tuple(end.ids)], end.field)
             value = self._follow(own, rest)
             if value is None:  # an unset field of a property container holds its default
-                value = container_default(self.m_own_info.get(first), rest)
+                value = textrules.container_default(self.m_own_info.get(first), rest)
             return axis(value, end.field)
         if end.mode == bindings.ELEMENT and self.m_slot is not None:
             if first == DATA_SOURCE:
@@ -483,7 +521,7 @@ class CScope:
             # its Started and Completed have fired (layout.md "A list opens ...")
             return self.m_opening.has_run(target, path[0])
         if self.m_slot is not None and target == self.m_slot.item and self.m_slot.given:
-            hit = dict(self.m_slot.given).get(path)  # a list item's compared values (``listlayout.compared``)
+            hit = dict(self.m_slot.given).get(path)  # a list item's compared values (``listrules.compared``)
             if hit is not None:
                 return hit
         node = self.m_children.get(target)
@@ -547,9 +585,44 @@ class CScope:
             )
         return sum(self.m_versions.get(guid, 0) for guid in guids)
 
+    def unknown_targets(self) -> set[str]:
+        """The instances a binding would write from an enum nobody knows: what the design view outlines."""
+        return {holder for holder, _ in self.m_unknown if isinstance(holder, str) and holder != "own"}
+
+    def _unknown_key(self, end: bindings.SEnd) -> tuple | None:
+        """What an end names, as ``m_unknown`` holds it (None: a constant)."""
+        uid = self.own_end(end)
+        if uid is not None:
+            return ("own", uid)
+        return (self.target_of(end), tuple(end.ids)) if end.kind == "path" and end.ids else None
+
+    def _set_unknown(self, end: bindings.SEnd, is_unknown: bool) -> None:
+        """Note or clear that what ``end`` names is set at run time; its readers run again on a change."""
+        key = self._unknown_key(end)
+        if key is None or (key in self.m_unknown) == is_unknown:
+            return
+        self.m_unknown.symmetric_difference_update({key})
+        holder, rest = key
+        if holder == "own":
+            self._m_touched.append(("own", rest))
+        else:
+            self._m_touched.append(("child", holder) if holder is not None else ("own", rest[0]))
+
+    def _enum_stand_in(self, binding: bindings.SBinding) -> int | None:
+        """With the placeholders on, the design view reads an unknown enum as its first entry, kept and marked as a
+        placeholder under the source's path (a value set there by hand is used instead); else None."""
+        instances = phoenixedit.objects(binding.node, "ConverterInstance")
+        samples = self.m_ctx.m_samples
+        if not (instances and binding.sources and self.m_ctx.m_is_design_view and samples.m_should_fill):
+            return None
+        key = CSamples.key(self.m_key, binding.sources[0].ids)
+        return samples.placeholder(key, first_entry(self.m_ctx, fields.get(instances[0], "EnumAsset")))
+
     def write(self, end: bindings.SEnd, value) -> None:
         if value is None:
             return
+        if self.m_unknown:  # a known value written over what an unknown one had left open
+            self._set_unknown(end, False)
         uid = self.own_end(end)
         if uid is not None and uid in self.m_pinned:
             return
@@ -571,8 +644,10 @@ class CScope:
                 mine[path[1:]] = with_axis(self.known(own).get(path[1:]), end.field, value)
             old = slot.get(path)
             if old is None and end.field != 1 and target in self.m_children:
-                old = self.stored_value(self.m_children[target], path)  # one axis written: the others as stored
-                if old is None and path == (SIZE,):  # nothing stored: the others are the placed size (instancevalues)
+                node = self.m_children[target]
+                old = self.stored_value(node, path)  # one axis written: the others as stored
+                is_stored = self.m_ctx.values(node).get(path) is not None or builtin_value(node, SIZE) is not None
+                if path == (SIZE,) and not is_stored:  # the others are the size it is placed at (instancevalues)
                     self.m_unsized[target] = {0, 1}
             if path == (SIZE,) and target in self.m_unsized:
                 self.m_unsized[target] -= {0, 1} if end.field == 1 else {end.field - 2}
@@ -694,29 +769,37 @@ class CScope:
         """What an enum operator gives for the enum entry ``value`` (docs/ui/117/layout.md "Bindings that lay a
         stack out"): ``EnumToBoolean`` one bool per target, true for the entry its ``BindingInfos`` name; ``EnumToValue``
         the value its enum asset's value rule holds for the entry. None: not an enum entry, or no such table."""
-        instance_nodes = phoenixedit.objects(binding.node, "ConverterInstance")
-        if (
-            instance_nodes and value is None and self.m_ctx.m_is_design_view
-        ):  # unknown: the enum's first entry, as an enum loader's
-            value = first_entry(self.m_ctx, fields.get(instance_nodes[0], "EnumAsset"))
         return enumoperators.outputs(binding.operator, binding.node, len(binding.targets), value, self.m_ctx.root)
 
-    def _run(self, binding: bindings.SBinding) -> None:
+    def _read_sources(self, binding: bindings.SBinding) -> list:
+        """Every source's current value, as the evaluation reads them."""
         values = []
         for i, source_end in enumerate(binding.sources):
             self.m_asking = (binding, i)
-            values.append(self.m_ctx.resolved(self.read(source_end)))  # a colour: its drawn RGB, to compute with
+            value = self.m_ctx.resolved(self.read(source_end))  # a colour: its drawn RGB, to compute with
+            values.append(UNKNOWN if self._unknown_key(source_end) in self.m_unknown else value)
         self.m_asking = None
         if self.m_ctx.m_is_design_view and binding.operator in EVENT_FLAGS and binding.sources:
             source_end = binding.sources[0]  # the open scene was added to it (layout.md "A list opens ...")
             if source_end.kind == "path" and source_end.mode == bindings.SELF and source_end.ids == [ADDED]:
                 values[0] = True
+        return values
+
+    def _apply(self, binding: bindings.SBinding, values: list) -> None:
+        """Run the binding's operator on ``values`` and write its targets."""
         if (
             binding.operator == TWO_WAY
             and binding.targets
             and (game := self._game_side(binding.targets[0])) is not None
         ):
             self.write(binding.sources[0], game)  # what the game's data holds drives the widget (a tab's selection)
+            return
+        if binding.operator in ENUM_CONVERTERS and values and values[0] is None:
+            stand_in = self._enum_stand_in(binding)
+            values = [UNKNOWN if stand_in is None else stand_in, *values[1:]]
+        if UNKNOWN in values:  # nothing is decided here: the targets keep what the file stores
+            for end in binding.targets:
+                self._set_unknown(end, True)
             return
         if binding.operator in (operators.ASSIGN, operators.ONE_TIME, TWO_WAY) and values and values[0] is None:
             return

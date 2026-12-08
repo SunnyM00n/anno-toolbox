@@ -17,7 +17,8 @@ from ..uicore.interfaces import SDrawing
 from ..uicore.linebreak import SLines
 from ..uicore.picturedecode import SPicture
 from ..uicore.textstyle import STextStyle
-from ..uiengine import effects, glyphcover, labels, textmetrics
+from ..uiengine import effects, glyphcover, textmetrics
+from ..uiengine.measured import textrules
 from . import fonts, worldfx
 from .worldscene import CScene
 
@@ -29,7 +30,7 @@ class _CText:
         return fonts.lay_out(text, style, width_px, height_px)
 
     def top(self, style: STextStyle, height_px: float, laid: SLines, ascent: float) -> float:
-        return labels.text_top(style.valign, height_px, laid.height_px, ascent, laid.first, laid.rise)
+        return textrules.text_top(style.valign, height_px, laid.height_px, ascent, laid.first, laid.rise)
 
     def font(self, style: STextStyle) -> QFont:
         return fonts.qfont(style)
@@ -48,7 +49,7 @@ class _CGlyphText:
         (the line breaks are the layout's, ``fonts.lay_out``); each run of the text in its own look."""
         width, height = plane
         ascent = face.m_ascent * style.size
-        top = labels.text_top(style.valign, height, laid.height_px, ascent, laid.first, laid.rise)
+        top = textrules.text_top(style.valign, height, laid.height_px, ascent, laid.first, laid.rise)
         pixels_per_em = (style.size * scale[0], style.size * scale[1])
         is_tabular, has_ligatures = style.numbers_style in textmetrics.TABULAR, style.has_standard_ligatures
         sized = face.sized(style.size, is_tabular, has_ligatures)

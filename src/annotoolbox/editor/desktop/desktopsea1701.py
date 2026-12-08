@@ -19,19 +19,20 @@ from ...render.camera import gl
 from ...render.frame1404 import config_text
 from ...render.frame1701 import AMBIENT, LIGHT, read_light
 from ...render.fxcdraw import CDummies, cube_faces, cube_of
-from .desktopsea import GAMMA_LAYER_FS, CFiles, CIslandSea, SViewShadow, by_folder, sun_direction, upload
+from ...sources.overlay import by_folder
+from .desktopsea import GAMMA_LAYER_FS, CFiles, CIslandSea, SViewShadow, sun_direction, upload
 
 JOB = "game-sea-1701"
 # the ambient map's default profiles of a northern and a southern island; an island in the editor has no place on a
-# world map, so its folder picks one [ours]
+# world map, so its folder picks one [O]
 PROFILES = ("North", "South")
 REFLECTION_SIDE = 2048  # CTerrain's reflection map at the highest quality (512 x 1, 2 or 4)
-COAST_WIDTH = 96.0  # a coast line's width where the file has none for it (world units: the common one) [ours]
+COAST_WIDTH = 96.0  # a coast line's width where the file has none for it (world units: the common one) [O]
 
 # the view's linear light into the game's picture (gamma values, as an 8-bit target holds them) and the water depth
 # the game's terrain writes beside its colour (terrain_pervertex.cg: saturate(-y / 125) in world units), from the
 # view's depth. Where the view has no ground, or only the floor at the island's border height (``seabed``), the
-# game has its world's sea floor: that height's depth and the colour the water turns to over depth stand in [ours]
+# game has its world's sea floor: that height's depth and the colour the water turns to over depth stand in [O]
 REFRACTION_FS = """
 #version 330
 uniform sampler2D gLit; uniform sampler2D gDepth; uniform mat4 invViewProj;
@@ -82,7 +83,7 @@ def coast_lines(session, isl) -> list[coast1701.SCoastLine]:
             near = ((points[:, None, :] - old[None, :, :]) ** 2).sum(-1).argmin(1)
             widths, kind = np.asarray(line.widths, float)[near] * TILE, line.variation
         # the session keeps no height: y 0, as nearly every shipped coast point has it (80,517 of 80,527 in 400
-        # files) [ours]
+        # files) [O]
         xyz = np.stack([points[:, 0], np.zeros(len(points)), points[:, 1]], 1)
         out.append(coast1701.SCoastLine(xyz, widths, kind))
     return out

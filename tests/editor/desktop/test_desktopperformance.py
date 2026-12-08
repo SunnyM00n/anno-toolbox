@@ -3,13 +3,11 @@ renderer reads and makes the view skip its part, the ribbon group sits beside La
 
 from __future__ import annotations
 
-import os
 from types import SimpleNamespace
 
 import pytest
 
 pytest.importorskip("PySide6")
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from tests.editor.editorfakes import desktop_window, open_fake_island
 

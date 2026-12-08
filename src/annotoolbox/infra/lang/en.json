@@ -4135,6 +4135,7 @@
     "ui.select_element_first_widget_types": "select an element first; widget types, enums and game objects are shown for their descriptions",
     "ui.select_element_preview_list_first": "select an element in the preview or the element list first",
     "ui.selected_elements_picture": "The selected element's picture",
+    "ui.set_at_run_time": "set at run time",
     "ui.shared_pictures_movies_point": "The shared pictures the movies point at (shared/)",
     "ui.show_3d_scene_behind_ui": "Show the &3D scene (background blur, world darken, island shading)",
     "ui.show_all_bindings_not_only": "Show &all bindings (not only the selected element's)",

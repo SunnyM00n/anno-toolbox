@@ -4,7 +4,6 @@ placing again only the files on the way to the widget. docs/ui/117/game-data.md 
 
 from __future__ import annotations
 
-import os
 import uuid
 
 import pytest
@@ -48,7 +47,6 @@ from annotoolbox.uiengine import (
     viewmodels,
 )
 
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 SCENE, TARGET = "playscene", "targetscene"
 CHECKED_KEY = f"{SCENE}/{CONTEXT:08x}/{CHECKED:08x}"
 NAMES = {CHECKED: "Checked", OPEN: "OpenTarget", ICON: "Icon", CONTEXT: "GameContext"}

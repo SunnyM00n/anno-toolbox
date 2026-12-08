@@ -1,14 +1,14 @@
-"""The preview's baseline of the values the game showed in many sessions (uiengine/baseline): it replaces what the
-preview made up, live values win over it, and a value the install cannot resolve is skipped. On synthetic files."""
+"""The preview's baseline of the values the game showed in many sessions (uiengine/baseline): it fills what the
+preview would make up and never replaces a computed value, which it reports instead; live values win over it, and
+a value the install cannot resolve is skipped. On synthetic files."""
 
 from __future__ import annotations
 
-import os
 from types import SimpleNamespace
 
+from annotoolbox.formats import phoenixedit
 from annotoolbox.uiengine import baseline, elements, layout, placeholders, viewmodels
 
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 LINE = "A010D06813984305"
 OTHER = "A010D06813984306"
 SCENE = "composed"
@@ -74,9 +74,20 @@ def test_the_baseline_fills_only_what_the_preview_made_up():
     )
     assert base.apply(ctx, "f", "c", "", "label", {}, {})[baseline.BASELINE_TEXT] == "Hello"
     visible = baseline.VISIBLE
-    assert base.apply(ctx, "f", "c", "", "label", {visible: True}, {visible: True})[visible] is False  # bound
+    assert visible not in base.apply(ctx, "f", "c", "", "label", {visible: True}, {visible: True})  # computed stays
     assert visible not in base.apply(ctx, "f", "c", "", "label", {visible: True}, {})  # a stored flag stays
     assert base.apply(ctx, "f", "other", "", "label", {}, {}) == {}
+
+
+def test_a_computed_visibility_the_game_held_otherwise_is_reported_not_replaced():
+    base = baseline.CBaseline({"format": 1, "files": {"f": {"c": {"v": [False, 91]}}}})
+    visible = baseline.VISIBLE
+    found = base.disagreement("f", "c", "", {visible: True}, {visible: True})
+    assert (found.field, found.computed, found.recorded, found.share) == ("visible", True, False, 91)
+    assert "visible" in found.describe() and "91" in found.describe()
+    assert base.disagreement("f", "c", "", {visible: False}, {visible: False}) is None  # they agree
+    assert base.disagreement("f", "c", "", {visible: True}, {}) is None  # nothing computed: a stored flag
+    assert base.disagreement("f", "other", "", {visible: True}, {visible: True}) is None
 
 
 def test_a_stand_in_picture_gives_way_to_the_baseline_picture_the_install_has():
@@ -134,20 +145,51 @@ def test_a_text_a_tooltips_data_fills_gets_no_text_the_game_showed_once():
     assert not baseline.per_hover(scope("TooltipData"), "other")
 
 
-def test_a_list_shows_as_many_items_as_the_game_held(composed):
+def _rows(composed, recorded: int | None, **ctx_values) -> tuple[int, dict]:
+    """The images the composed scene's list ``Rows`` draws with a recording of ``recorded`` items, and the
+    conflicts the placing noted."""
     top = elements.tree(composed.root(SCENE))
     rows = next(e for e in top.walk() if e.name == "Rows")
+    entry = {} if recorded is None else {"c": [recorded, 90]}
+    ctx = layout.CContext(composed, viewmodels.CSamples())
+    data = {"format": 1, "files": {top.guid: {elements.crc_key(rows)[4:]: entry}}}
+    ctx.m_baseline = baseline.CBaseline(data).for_install(composed)
+    for name, value in ctx_values.items():
+        setattr(ctx, name, value)
+    frame = layout.place(SCENE, composed.root(SCENE), ctx)
+    count = sum(1 for i in frame.items if i.kind == "image" and layout.apply(i.matrix, 0, 0)[1] >= 300.0)
+    return count, ctx.m_conflicts
 
-    def count(recorded: int | None, **ctx_values) -> int:
-        entry = {} if recorded is None else {"c": [recorded, 90]}
-        ctx = layout.CContext(composed, viewmodels.CSamples())
-        data = {"format": 1, "files": {top.guid: {elements.crc_key(rows)[4:]: entry}}}
-        ctx.m_baseline = baseline.CBaseline(data).for_install(composed)
-        for name, value in ctx_values.items():
-            setattr(ctx, name, value)
-        frame = layout.place(SCENE, composed.root(SCENE), ctx)
-        return sum(1 for i in frame.items if i.kind == "image" and layout.apply(i.matrix, 0, 0)[1] >= 300.0)
 
-    assert count(None) == 3  # no recording: the three rows the scene stores
-    assert count(2) == 2 and count(1) == 1 and count(0) == 0  # never more than the game showed
-    assert count(1, m_play={}) == 1  # Play mode lists as many
+def test_a_list_nothing_is_known_of_shows_as_many_items_as_the_game_held(composed):
+    rows = next(e for e in elements.tree(composed.root(SCENE)).walk() if e.name == "Rows")
+    spacing = phoenixedit.objects(rows.node, "PropertyValues")[-1]
+    phoenixedit.set_objects(rows.node, "PropertyValues", [spacing])  # the files store no row for it
+    assert _rows(composed, None)[0] == 1  # no recording: the preview's one item
+    assert _rows(composed, 2)[0] == 2 and _rows(composed, 0)[0] == 0
+    assert _rows(composed, 2, m_play={})[0] == 2  # Play mode lists as many
+    assert not _rows(composed, 2)[1]  # a fill is no disagreement
+
+
+def test_a_list_the_files_give_rows_keeps_them_and_reports_the_recorded_count(composed):
+    assert _rows(composed, None)[0] == 3  # no recording: the three rows the scene stores
+    count, conflicts = _rows(composed, 1)
+    assert count == 3  # the recording does not replace them
+    (found,) = conflicts.values()
+    assert (found.field, found.computed, found.recorded, found.share) == ("items", 3, 1, 90)
+    assert not _rows(composed, 3)[1]
+
+
+def test_the_layout_checks_list_a_recorded_value_computed_otherwise(composed):
+    from annotoolbox.uiengine import framecheck
+
+    top = elements.tree(composed.root(SCENE))
+    rows = next(e for e in top.walk() if e.name == "Rows")
+    ctx = layout.CContext(composed, viewmodels.CSamples())
+    data = {"format": 1, "files": {top.guid: {elements.crc_key(rows)[4:]: {"c": [1, 90]}}}}
+    ctx.m_baseline = baseline.CBaseline(data).for_install(composed)
+    frame = layout.place(SCENE, composed.root(SCENE), ctx)
+    (found,) = framecheck.recorded_findings(ctx, composed, SCENE, frame)
+    assert found.check == "recorded" and found.message.startswith("Rows of ") and "computed 3" in found.message
+    ctx.forget()
+    assert framecheck.recorded_findings(ctx, composed, SCENE, frame) == []

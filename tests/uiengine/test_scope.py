@@ -5,7 +5,6 @@ gives every item from all of them (``ValueCompare``), a wheel's segments and the
 
 from __future__ import annotations
 
-import os
 import uuid
 import xml.etree.ElementTree as ET
 from types import SimpleNamespace
@@ -22,20 +21,17 @@ from annotoolbox.uiengine import (
     gamedata,
     gameplans,
     layout,
-    listlayout,
     operators,
     placeholders,
     scope,
-    scopeinfo,
     scopevalues,
     uifiles,
     viewmodels,
 )
+from annotoolbox.uiengine.measured import listrules, textrules
 from annotoolbox.uiengine.viewmodels import SClassDef, SFieldDef
 
 GEN = phoenix.GENERATED
-
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 HANDS, READS = (str(uuid.uuid5(uuid.NAMESPACE_URL, n)) for n in ("runtime-hands", "runtime-reads"))
 POSITION = phoenixedit.BUILTIN["Position"]
 FIELD = 0x2891C796  # a field of the handed object
@@ -88,15 +84,15 @@ def test_the_options_page_follows_the_tab_play_mode_selected(monkeypatch):
 
 
 def test_a_list_gives_every_item_the_smallest_and_largest_value_of_all():
-    assert listlayout.compared([(107.0, 32.0, 0.0), (190.3, 30.0, 0.0), None]) == (
+    assert listrules.compared([(107.0, 32.0, 0.0), (190.3, 30.0, 0.0), None]) == (
         (107.0, 30.0, 0.0),
         (190.3, 32.0, 0.0),
     )
-    assert listlayout.compared([None]) is None
+    assert listrules.compared([None]) is None
 
 
 def test_a_wheel_gives_each_item_its_angle_on_the_circle():
-    sectors = listlayout.sectors("radial-wheel", {0x3D4CBCB7: 84.0}, 8)
+    sectors = listrules.sectors("radial-wheel", {0x3D4CBCB7: 84.0}, 8)
     assert [round(a) for _, _, a, _ in sectors] == [0, 45, 90, 135, 180, 225, 270, 315]
     x, y, _, span = sectors[2]
     assert (round(x, 3), round(y, 3), span) == (84.0, 0.0, 45.0)  # the game's item 2 stands at 84, 0
@@ -289,7 +285,7 @@ def test_a_value_stored_in_a_text_atoms_properties_reaches_the_atoms_below(tmp_p
     """The crossplay text stores ``Leading`` 1.3 on the wrapper's ``-Properties``; the atom two files down shows it
     (the epilepsy and saving hint warnings). A stored value of any other object stays with its file."""
     outcomes = []
-    for template in (scopeinfo.TEXT_PROPERTIES, None):
+    for template in (textrules.TEXT_PROPERTIES, None):
         top, middle = (str(uuid.uuid5(uuid.NAMESPACE_URL, f"passing-{n}-{template}")) for n in ("top", "middle"))
         files = {top: _top_file(top, middle), middle: _passing_file(middle, template), READS: _reads_file()}
         outcomes.append(scene_pictures(tmp_path / str(template), top, files))
@@ -399,3 +395,53 @@ def test_an_event_from_the_scenes_opening_sets_its_flag(tmp_path):
     wf.bind(wf.end(None, [added]), wf.end(picture, [visible]), "130e634e")
     wf.finish("runtime-added")
     assert scene_pictures(tmp_path, TOP, {TOP: _write("WI", root)}) == []
+
+
+def test_a_binding_reruns_only_when_a_component_it_reads_changes(tmp_path):
+    """Read from the program: the listener compares the addressed component and re-evaluates only on a change."""
+    root = root_node(READS)
+    source, target = image_node("Source"), image_node("Target")
+    wf = phoenixedit.CWidgetFile(SCHEMA, root, versions=VERSIONS)
+    wf.add_instance(source)
+    wf.add_instance(target)
+    wf.add_property("Across", "float", 7.0)
+    wf.add_property("Down", "float", 9.0)
+    wf.bind(wf.end(source, [POSITION], 3), wf.end(target, [POSITION], 2))  # target x from source y
+    wf.bind(wf.own("Down"), wf.end(target, [POSITION], 2))  # then target x from Down: the later write stands
+    wf.bind(wf.own("Across"), wf.end(source, [POSITION], 2))  # source x: not what the first binding reads
+    wf.finish("runtime-component")
+    assert scene_pictures(tmp_path, READS, {READS: _write("WI", root)}) == [(7.0, 0.0), (9.0, 0.0)]
+
+
+def test_a_changed_value_runs_its_binding_at_once_before_the_next_one_in_the_file(tmp_path):
+    """Read from the program: a change re-evaluates the bindings that read it as it happens, not after the file's
+    other bindings, so what the file's last binding writes stands."""
+    root = root_node(READS)
+    picture = image_node("Picture")
+    wf = phoenixedit.CWidgetFile(SCHEMA, root, versions=VERSIONS)
+    wf.add_instance(picture)
+    for name, value in (("Start", 0.0), ("Late", 5.0), ("Other", 3.0)):
+        wf.add_property(name, "float", value)
+    wf.bind(wf.own("Start"), wf.end(picture, [POSITION], 2))  # reads Start, which the next binding changes
+    wf.bind(wf.own("Late"), wf.own("Start"))
+    wf.bind(wf.own("Other"), wf.end(picture, [POSITION], 2))
+    wf.finish("runtime-order")
+    assert scene_pictures(tmp_path, READS, {READS: _write("WI", root)}) == [(3.0, 0.0)]
+
+
+def test_a_binding_nested_in_itself_stops_at_the_fifth_run(tmp_path):
+    """Read from the program: the fifth nested evaluation of one binding is refused, so a value that feeds itself
+    ends after four runs; at its setup it does not hear itself."""
+    root = root_node(READS)
+    picture = image_node("Picture")
+    wf = phoenixedit.CWidgetFile(SCHEMA, root, versions=VERSIONS)
+    wf.add_instance(picture)
+    wf.add_property("Count", "float", 0.0)
+    wf.add_property("One", "float", 1.0)
+    wf.bind(wf.own("Count"), wf.end(picture, [POSITION], 2))
+    wf.add_property("Two", "float", 2.0)
+    wf.bind([wf.own("Count"), wf.own("One")], wf.own("Count"), "97f3862c")  # Add: 1 at its setup, unheard
+    wf.bind(wf.own("Two"), wf.own("One"))  # then a change: 3, which runs it again and again: 5, 7, 9
+    wf.finish("runtime-nested")
+    ((across, _down),) = scene_pictures(tmp_path, READS, {READS: _write("WI", root)})
+    assert across == 9.0

@@ -2,10 +2,7 @@
 
 from __future__ import annotations
 
-import os
 from pathlib import Path
-
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
 
@@ -18,11 +15,6 @@ from annotoolbox.infra.i18n import english
 from annotoolbox.suite import apps, guidrangedialog, guidranges, project, shell
 from annotoolbox.suite.extspecs import SAppSpec
 from annotoolbox.suite.settings import CSettings
-
-
-@pytest.fixture(scope="module")
-def qt():
-    return QApplication.instance() or QApplication([])
 
 
 @pytest.fixture
@@ -261,7 +253,6 @@ def test_work_that_ends_after_its_window_closed_is_dropped_quietly():
     import threading
 
     import shiboken6
-    from PySide6.QtWidgets import QApplication
 
     from annotoolbox.suite.background import CBackground
 

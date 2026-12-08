@@ -148,7 +148,7 @@ def ask_conflicts(parent: QWidget, made: reimport.CReimportPlan) -> dict[str, st
     table.setHorizontalHeaderLabels([tr("common.reimport_file"), tr("common.reimport_choice")])
     boxes = []
     for row, conflict in enumerate(rows):
-        table.setItem(row, 0, QTableWidgetItem(conflict.rel + (" (removed)" if conflict.removed else "")))
+        table.setItem(row, 0, QTableWidgetItem(conflict.rel + (" (removed)" if conflict.is_removed else "")))
         box = QComboBox()
         box.addItem(tr("common.reimport_keep_mine"), reimport.KEEP)
         box.addItem(tr("common.reimport_take_mod"), reimport.TAKE)

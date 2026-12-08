@@ -14,9 +14,8 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 
 from ...infra.i18n import tr
-from ...render import decalmesh
+from ...render import decalmesh, measured
 from ...render.camera import gl
-from ...render.light import LOOK2070
 from ...render.modellibrary import FOAM_SHADER, WATER_SHADER
 from ..editsession import game_of
 from . import desktopstreets
@@ -29,10 +28,9 @@ if TYPE_CHECKING:
     from .desktopdecals import CDecalLayer
     from .desktoprender import SViewOptions
 
-GRASS_FAR = 220.0  # world units from the pivot: grass is specks beyond
 STREET_SHADER = 19  # a street model: between the decals before and after the streets (render.decalmesh)
 # the islands 117's grade is read for: 1800's and 2205's looks grade in their own post chains
-# (island-1800-2205-view.md 18), and without a chain their picture stays ungraded [ours]
+# (island-1800-2205-view.md 18), and without a chain their picture stays ungraded [O]
 GRADE_GAMES = ("anno117", "anno2070")
 
 
@@ -161,7 +159,7 @@ class CFramePasses:
         """(batch, part, VAOs) of every visible batch: the street parts, the other opaque ones, and the water-shader
         parts (drawn last); the caller draws the decals between the first two. The parts the game's own shaders drew
         (``game_parts``) are left out."""
-        far_grass = frame.distance_m > GRASS_FAR
+        far_grass = frame.distance_m > measured.value("grass_far")  # no grass draws past it [M]
         streets, models, translucent = [], [], []
         for batch in self._all_batches():
             if (
@@ -274,7 +272,7 @@ class CFramePasses:
         fin["finish"].value = finish
         fin["exposure"].value = lt["exposure"]
         if "mood" in fin:
-            fin["mood"].value = LOOK2070["mood"]
+            fin["mood"].value = lt.get("mood", (0.0, 0.0, 0.0, 0.0))  # 2070's finish only
         lut = self._lut() if lt["finish"] == 1 else None
         (lut or self._m_dummy_3d).use(1)
         if "hasLut" in fin:

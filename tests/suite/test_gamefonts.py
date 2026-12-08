@@ -10,7 +10,6 @@ from fnmatch import fnmatch
 import pytest
 
 pytest.importorskip("PySide6")
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtWidgets import QApplication
 from tests.suite.suitefakes import make_ttf

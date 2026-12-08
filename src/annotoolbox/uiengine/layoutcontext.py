@@ -16,6 +16,7 @@ from . import (
     fields,
     gamedata,
     loaders,
+    measured,
     previewdefaults,
 )
 from .fields import property_values
@@ -65,6 +66,8 @@ class CContext:
     m_defaults: object = None  # what the preview assumes of the player's game (``previewdefaults.current``)
     m_baseline: baseline.CBaseline | None = None  # what the game showed in many sessions, over the install (None: off)
     m_game_data: object = None  # the installed game's data for what the game fills (``gamedata.CGameData``)
+    # where a recorded value and a computed one differ, by ``baseline.SConflict.key`` (shown, never applied)
+    m_conflicts: dict[tuple, baseline.SConflict] = field(default_factory=dict)
     m_node_values: dict[int, tuple[dict, dict]] = field(default_factory=dict)  # id(node) -> (node, ``values``)
     m_prefixes: set[str] = field(default_factory=set)  # the sample key prefixes a list counted its elements under
     m_play: dict | None = None  # Play mode's values by file (``playstate.CPlayState.trees``); None in Design mode
@@ -95,11 +98,14 @@ class CContext:
         self.m_node_values.clear()
         self.m_positions.clear()
         if root is None:
+            self.m_conflicts.clear()
             self.m_roots.clear()
             self.m_memo.clear()
             self.m_palettes.clear()
             self.m_prefixes.clear()
         else:
+            guid = elements.tree(root).guid  # the edited file notes its own again as it is placed
+            self.m_conflicts = {key: found for key, found in self.m_conflicts.items() if found.file != guid}
             self.m_roots.pop(id(root), None)
             # the files that took their type from it
             self.m_roots = {
@@ -108,12 +114,16 @@ class CContext:
             self.m_memo.forget(id(root))
             self.m_palettes = {guid: palette for guid, palette in self.m_palettes.items() if palette[0] is not root}
 
+    def note_conflict(self, found: baseline.SConflict) -> None:
+        self.m_conflicts[found.key] = found
+
     def conditions(self) -> tuple:
         """What the kept results depend on besides the files and the sample values: the view's switches."""
         return (id(self.m_files), self.m_language, self.m_is_design_view, self.m_should_draw_editor_hidden, self.m_window_aspect,
                 self.m_window_height_px, self.m_ui_scaling, self.m_text_sizing, id(self.m_samples),
                 self.m_samples.m_should_fill, tuple(sorted(self.m_live_text.items())), repr(sorted(self.m_live_values.items())),
-                previewdefaults.current(self).key(), gamedata.stamp(self), id(self.m_baseline), self.m_variables)  # fmt: skip
+                previewdefaults.current(self).key(), gamedata.stamp(self), id(self.m_baseline), self.m_variables,
+                measured.off())  # fmt: skip
 
     def live_of(self, element: elements.SElement) -> dict[tuple[int, ...], object]:
         """What the running game's widget of this element shows, as property values (by instance GUID, else by the
@@ -146,7 +156,7 @@ class CContext:
         if hit is not None and hit[0] is node:
             return hit[1]
         out = property_values(node)
-        current = fields.get(node, "CurrentEnumValue")  # an enum loader's placing: its value until one is bound
+        current = fields.get(node, "CurrentEnumValue")  # an enum loader's placing: set as the file is applied
         if current:
             out.setdefault((loaders.CURRENT_ENUM_VALUE,), current)
         comps = arrange.components(node)  # what the game fills from the player's state (previewdefaults)

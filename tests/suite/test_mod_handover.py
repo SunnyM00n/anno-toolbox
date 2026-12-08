@@ -213,7 +213,6 @@ def test_a_failed_move_puts_everything_back(tmp_path, game, monkeypatch):
 
 
 def test_the_command_line_and_the_window_take_and_undo(tmp_path, game, settings, monkeypatch):
-    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     pytest.importorskip("PySide6")
     from PySide6.QtWidgets import QApplication
 

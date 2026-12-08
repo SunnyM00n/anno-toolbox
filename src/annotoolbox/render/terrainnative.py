@@ -36,9 +36,9 @@ CAMERAS = gameshader.CAMERAS  # cCameraBuffer's elements: the main, reflection a
 SHADER_READ = 0x40 | 0x80  # D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE | PIXEL_SHADER_RESOURCE
 UNORDERED = 0x8  # D3D12_RESOURCE_STATE_UNORDERED_ACCESS: a storage buffer after QRhi's compute pass wrote it
 CONSTANT_SLOT = 256  # a constant buffer's bytes are rounded up to this (Direct3D 12's constant buffer alignment)
-KEEP_FRAMES = 4  # frames a wrapped resource or a node's data outlives its last use (QRhi's frames in flight) [ours]
+KEEP_FRAMES = 4  # frames a wrapped resource or a node's data outlives its last use (QRhi's frames in flight) [O]
 # a node turned out of view keeps its buffers and draw this long: turning back made them anew, three buffers a node
-# (performance.md section 4, item 2) [ours]
+# (performance.md section 4, item 2) [O]
 NODE_KEEP_FRAMES = 300
 Format = QRhiTexture.Format
 # QRhi's texture formats by NVRHI's names (sRGB: the RGBA8 one with ``QRhiTexture.Flag.sRGB``)
@@ -329,7 +329,7 @@ class CNativeTerrain:
         self.m_stand_ins: dict = {}  # zeros by kind (``_zeros``)
         self.m_list.write_texture(self.m_white, bytes([255]) * 64, 16)
         self.m_samplers = {name: nativegpu.samplers(device, built.plan) for name, built in self.m_techniques.items()}
-        cull = np.arange(gameshadow.COUNT, dtype=np.uint32)  # instance i casts into cascade i [ours: no culling]
+        cull = np.arange(gameshadow.COUNT, dtype=np.uint32)  # instance i casts into cascade i [O: no culling]
         self.m_cull = self._static("cTerrainShadowCullResultBuffer", cull.tobytes(), "structured", 4)
         self.m_frame = 0
         self.m_error = ""
@@ -552,7 +552,7 @@ class CNativeTerrain:
         writes = [*self._writes(casters, ground), lambda constants: gameshadow.fill(constants, cascades),
                   lambda constants: constants.set("cLgtDirection", light)]  # fmt: skip
         buffer, read = shadow_information
-        if buffer is not None and cascades.gpu:  # the analysis's last pass left it, or the read-back's copy
+        if buffer is not None and cascades.is_gpu:  # the analysis's last pass left it, or the read-back's copy
             state = COPY_SOURCE if read else UNORDERED
             information = self.m_bridge.buffer(buffer, gameshadow.INFO_BYTES, state)[0]
         else:

@@ -11,6 +11,7 @@ import pytest
 from tests.fakes import FakeFiles
 
 from annotoolbox.render import ambientforward as af
+from annotoolbox.render import measured
 
 GLOBAL = b"""<GlobalAmbientInfo><Name>Test_Global </>
 <AmbientGraph><size>2</><array><i><t>0.0</><c.r>0.0</><c.g>0.0</><c.b>0.0</><c.a>1.0</></>
@@ -73,11 +74,38 @@ def test_the_frame_values_cap_the_sun_and_set_the_fill_lights_by_azimuth_and_ele
     x, y, z = v["cAmbientLightDirInv1"]  # a quarter turn about the up axis from the sun, at elevation 0
     assert math.isclose(x, 0.0, abs_tol=1e-6) and math.isclose(z, 1.0, abs_tol=1e-6) and y == 0
     night = af.light_values(light, (0.0, 1.0, 0.0), is_night=True)
-    assert night["cLgtDiffuse"] == [c * af.NIGHT for c in light.diffuse] and night["cDayNight"][1] == 1.0
+    assert night["cLgtDiffuse"] == list(light.diffuse) and night["cDayNight"][1] == 1.0  # the graphs' light, unscaled
+    assert af.scattering_values(light, 10.0, 0.1, 200.0)["cScatteringZenithColor"] == list(light.zenith)
     s = af.scattering_values(light, 10.0, 0.1, 200.0)
     assert min(s["cScatteringSunFalloff"]) > 0 and min(s["cScatteringDistanceFalloff"]) > 0
     assert min(s["cScatteringHorizonFalloff"]) > 0 and s["cScatteringFactor"] > 0
     assert math.isclose(s["cScatteringSunFactor"], 1 / (math.cos(af.SUN_INNER) - math.cos(af.SUN_OUTER)))
+
+
+def test_the_night_is_the_settings_graphs_at_midnight():
+    files = tree("0")
+    night = af.read_light(files, "test", af.MIDNIGHT)
+    assert night.time == 0.0 and night.ambient == (0.0, 0.0, 0.0)  # the graph's first key, black
+    assert af.read_light(files, "test").ambient != night.ambient
+    day, dark = af.read_settings(files, "test")
+    assert day.time == af.DAY and dark == night
+    assert af.read_settings(files, "missing") == (af.SLight(), af.SLight())  # an install without the setting
+
+
+def test_1800s_temperate_setting_is_the_one_its_map_templates_name():
+    assert af.LOCALS["anno1800"] == "moderate_01_day_night"
+
+
+def test_1800s_night_is_the_days_light_scaled_until_its_night_cubes_are_bound():
+    files = tree("0")
+    day, night = af.read_settings(files, "test", "anno1800")
+    factor = measured.value("night_1800")
+    assert factor == 0.15
+    for name in ("ambient", "diffuse", "second", "third", "zenith", "horizon", "sun_color"):
+        assert getattr(night, name) == pytest.approx([channel * factor for channel in getattr(day, name)]), name
+    assert (night.time, night.post, night.glow) == (day.time, day.post, day.glow)  # the rest stays the day's
+    assert af.read_settings(files, "test", "anno2205")[1] == af.read_light(files, "test", af.MIDNIGHT)
+    assert af.read_settings(files, "missing", "anno1800")[1].diffuse == pytest.approx([factor] * 3)
 
 
 def test_the_post_chain_takes_the_local_bloom_and_the_graphs_times_their_variances_as_stored():

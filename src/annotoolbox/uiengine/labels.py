@@ -17,7 +17,7 @@ from ..formats import phoenixedit
 from ..uicore import linebreak, textruns
 from ..uicore.drawlist import SDrawItem
 from ..uicore.matrices import Matrix, mul, scale, translate
-from ..uicore.textstyle import EAlign, EVerticalAlign, STextStyle, aligned_offset
+from ..uicore.textstyle import STextStyle
 from . import (
     baseline,
     elements,
@@ -30,6 +30,7 @@ from . import (
     textnumbers,
 )
 from .components import textsizing
+from .measured import textrules
 
 TEXT = phoenixedit.BUILTIN["Text"]  # a label's Text, the built-in a binding writes
 HTML = phoenixedit.BUILTIN["Html"]  # its Html
@@ -53,7 +54,7 @@ MODE_IDS = {  # the built-ins a binding writes a label's layout modes through
     )
 }
 OUTLINE_SIZE = 0.04  # the fonts' OutlineSize in font sizes (all shipped fonts)
-NARROW = 2.0  # a wrap width below this many font sizes is a run-time width the preview lacks
+NARROW = 2.0  # [I] a wrap width below this many font sizes is a run-time width the preview lacks (ours)
 
 
 class IPlaces(Protocol):
@@ -67,7 +68,7 @@ class IPlaces(Protocol):
 
 def label(ctx, node: dict, overrides: dict, host: IPlaces | None = None) -> tuple[str, STextStyle, tuple[float, float]]:
     """A label's text, style and box: per axis the plane's size, the shown text's, the larger or the smaller, as its
-    sizing mode says (``sized``); ``style.plane`` is the rectangle the text aligns in, ``style.origin`` where the box
+    sizing mode says (``textrules.sized``); ``style.plane`` is the rectangle the text aligns in, ``style.origin`` where the box
     starts in it."""
     text, style = label_text(ctx, node, overrides), text_style(ctx, node, overrides)
     if style.is_html:
@@ -83,8 +84,15 @@ def label(ctx, node: dict, overrides: dict, host: IPlaces | None = None) -> tupl
         width, height = width or text_width, height or text_height
     style.plane, style.shown = (width, height), (text_width, text_height)
     modes = (mode(node, overrides, "HorizontalSizing"), mode(node, overrides, "VerticalSizing"))
-    style.origin = box_origin(style, modes, (text_width, text_height))
-    return text, style, (sized(modes[0], width, text_width), sized(modes[1], height, text_height))
+    style.origin = textrules.box_origin(style, modes, (text_width, text_height))
+    return (
+        text,
+        style,
+        (
+            textrules.sized(modes[0], width, text_width),
+            textrules.sized(modes[1], height, text_height),
+        ),
+    )
 
 
 def inline_size(ctx, node: dict, picture: textmarkup.SInline, host: IPlaces | None) -> tuple[float, float] | None:
@@ -187,9 +195,10 @@ def picture_items(ctx, node: dict, text: str, style: STextStyle, size_px: tuple[
     )
     width, height = (plane or box for plane, box in zip(style.plane, size_px, strict=True))
     laid = linebreak.lay_out(
-        markup.plain, style, width if style.is_wrapping or style.cut else 0.0, height if style.vcut else 0.0, sized
-    )
-    top = text_top(style.valign, height, laid.height_px, sized.ascent, laid.first, laid.rise)
+        markup.plain, style, width if style.is_wrapping or style.cut else 0.0, height if style.vcut else 0.0, sized,
+        textrules.break_rules(),
+    )  # fmt: skip
+    top = textrules.text_top(style.valign, height, laid.height_px, sized.ascent, laid.first, laid.rise)
     out = []
     for line in textruns.placed_lines(laid, markup.plain, style.align, width, sized, style.inline):
         for piece in textruns.pieces(line, style.runs, sized, style.inline):
@@ -198,7 +207,7 @@ def picture_items(ctx, node: dict, text: str, style: STextStyle, size_px: tuple[
             if found is None or size is None:
                 continue
             key, root, inputs, factors = found
-            y = top + line.y + (line.height - size[1]) / 2
+            y = top + line.y + textrules.picture_drop(line.height, size[1])
             matrix = mul(world, mul(translate(line.x + piece.x, y), scale(*factors)))
             out += host.picture_items(key, root, inputs, matrix, paint, owner)
     return out
@@ -216,42 +225,6 @@ def _typed(value: str, default) -> object:
     except ValueError:
         pass
     return value
-
-
-# ``AlignmentY`` as the ``EAlign`` that places the same way down the room; the others stay at the start
-_DOWN: dict[int, EAlign] = {EVerticalAlign.CENTER: EAlign.CENTER, EVerticalAlign.BOTTOM: EAlign.RIGHT}
-
-
-def box_origin(style: STextStyle, modes: tuple, shown: tuple[float, float]) -> tuple[float, float]:
-    """Where a label's box starts in its plane: on an axis whose box is the shown text's (``sized``) at the place
-    the text is aligned to, else at the plane's origin (layout.md "Labels"). A
-    baseline alignment needs the font's ascent, which is not known here: such a box stays at the origin."""
-    free = (style.plane[0] - shown[0], style.plane[1] - shown[1])
-    down = _DOWN.get(style.valign, EAlign.LEFT)
-    origin = (aligned_offset(free[0], style.align), aligned_offset(free[1], down))
-    texts = (
-        sized(axis_mode, plane, axis_shown) == axis_shown and axis_shown != plane
-        for axis_mode, plane, axis_shown in zip(modes, style.plane, shown, strict=True)
-    )
-    return tuple(value if text else 0.0 for value, text in zip(origin, texts, strict=True))
-
-
-def sized(mode, plane: float, shown: float) -> float:
-    """One axis of a label's box by its sizing mode (``TextBoxSizing``): 0 the plane, 1 the shown text, 2 the larger,
-    3 the smaller (layout.md "Labels")."""
-    return {1: shown, 2: max(plane, shown), 3: min(plane, shown)}.get(int(mode or 0), plane)
-
-
-def text_top(valign: int, plane: float, height_px: float, ascent: float, first: float, rise: float = 0.0) -> float:
-    """Where a text of ``height_px`` starts in a plane of ``plane`` by its ``AlignmentY``: 0 top, 1 centred, 2 the last
-    line's baseline on the plane's bottom edge, 3 bottom; ``first`` is the height of the first line (the font's own),
-    ``rise`` how far a top-aligned text starts above the plane for a taller picture, all in the label's own units
-    (layout.md "The text probe")."""
-    if valign == EVerticalAlign.CENTER:
-        return (plane - height_px) / 2
-    if valign == EVerticalAlign.BASELINE:
-        return plane - (height_px - first) - ascent
-    return plane - height_px if valign == EVerticalAlign.BOTTOM else -rise
 
 
 def _pair(value) -> tuple[float, float]:

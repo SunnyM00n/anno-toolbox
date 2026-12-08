@@ -11,7 +11,7 @@ from ..formats import phoenixedit
 from . import baseline, bindings, elements, fields, listlayout
 from .arrange import vector
 from .components import indexexposer
-from .layoutrules import counted_by_visible, settled
+from .layoutrules import settled
 from .scopeinfo import root_info
 from .scopevalues import ALPHA, FADED, SIZE, inputs_of, with_axis
 
@@ -37,15 +37,15 @@ def values(placer, element: elements.SElement, scope, is_self_written: bool = Tr
         mine = {**mine, **itself, **writes, **filled}
         writes = {**itself, **writes}
     open_axes = scope.m_unsized.get(element.guid)
-    if open_axes and element.kind == "container" and (SIZE,) in writes:
+    if open_axes and element.kind in ("container", "image", "video") and (SIZE,) in writes:
         mine[(SIZE,)] = _with_placed_axes(placer, element, scope, mine, open_axes)
-    found = counted_by_visible(scope.m_graph, element.guid, _baseline(placer, element, scope, mine, writes))
+    found = _baseline(placer, element, scope, mine, writes, is_self_written)
     return {**mine, **found, **placer.m_ctx.live_of(element)}
 
 
 def _with_placed_axes(placer, element: elements.SElement, scope, mine: dict, open_axes: set[int]) -> tuple:
-    """A container's written ``Size`` with the axes nobody wrote or stores taken from the size it is placed at: one
-    axis written keeps the other (layout.md "Scale is the size")."""
+    """A written ``Size`` with the axes nobody wrote or stores taken from the size the widget is placed at (its
+    natural size times its scale): one component written keeps the other (layout.md "Scale is the size")."""
     unsized = {path: value for path, value in mine.items() if path != (SIZE,)}
     natural = placer.natural_size(element, unsized, inputs_of(unsized, element.node), f"{scope.m_key}:{element.guid}")
     scales = vector(placer.drawn_scale(element.node, unsized), (1.0, 1.0))
@@ -53,9 +53,10 @@ def _with_placed_axes(placer, element: elements.SElement, scope, mine: dict, ope
     return tuple(natural[i] * scales[i] if i in open_axes else written[i] for i in (0, 1))
 
 
-def _baseline(placer, element: elements.SElement, scope, mine: dict, writes: dict) -> dict:
-    """What the game's baseline sets over ``mine`` (``baseline.CBaseline.apply``): in Play mode, whose values are the
-    input's, only a list's item count."""
+def _baseline(placer, element: elements.SElement, scope, mine: dict, writes: dict, is_whole: bool) -> dict:
+    """What the game's baseline fills in ``mine`` (``baseline.CBaseline.apply``): in Play mode, whose values are the
+    input's, only a list's item count. A computed visibility it held otherwise is noted (``is_whole``: with what the
+    file itself writes, so that the computed value is the shown one)."""
     ctx = placer.m_ctx
     base = ctx.m_baseline
     crc = elements.crc_key(element)
@@ -68,6 +69,9 @@ def _baseline(placer, element: elements.SElement, scope, mine: dict, writes: dic
     found = base.apply(ctx, top.guid, crc[4:], context, element.kind, mine, writes)
     if ctx.m_play is not None:
         return {path: value for path, value in found.items() if path == (listlayout.RECORDED,)}
+    conflict = base.disagreement(top.guid, crc[4:], context, mine, writes) if is_whole else None
+    if conflict is not None:
+        ctx.note_conflict(conflict)
     if element.kind == "label" and baseline.per_hover(scope, element.guid):
         found.pop(baseline.BASELINE_TEXT, None)
     return found

@@ -16,11 +16,10 @@ import numpy as np
 from .camera import gl
 from .cull import boxes_in_view
 from .particlefx import CAMERA, FIXED, UPRIGHT, SEffect, quad_axes
+from .qualitybudgets import PARTICLE_INSTANCES, PARTICLE_RANGE, PARTICLE_REACH
 
 MAX_QUADS = 40_000  # a frame's budget; the nearest instances are served first
-RANGE = 260.0  # world units from the camera beyond which a model's effects are not drawn
-MAX_INSTANCES = 400  # per model
-EFFECT_REACH = 14.0  # how far from the model's origin its particles may stray, for the view test
+RANGE, MAX_INSTANCES, EFFECT_REACH = PARTICLE_RANGE, PARTICLE_INSTANCES, PARTICLE_REACH  # [O] (qualitybudgets)
 FLOATS = 21  # centre 3, width axis 3, height axis 3, size 2, colour 4, texture tile 4, mode and spin 2
 GAIN = 1.0  # the effect textures' values as the 3D view's light takes them
 BOOST_SLOPE, BOOST_POWER = 0.07, 2.2  # the game's colour lift of a material: 1 + (boost * 0.07) ^ 2.2

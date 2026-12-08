@@ -59,12 +59,6 @@ void main() {
 MAP_TEXTURE = np.array([[0.5, 0, 0, 0], [0, 0.5, 0, 0], [0, 0, 1, 0], [0.5, 0.5, 0, 1]])
 
 
-def by_folder(source: str, folder: str, names: tuple[str, str]) -> str:
-    """The second of ``names`` for an island file whose path (``source``) runs through ``folder`` (a southern or an
-    underwater island's), else the first: an island in the editor has no place on a world map to pick its set by."""
-    return names[1] if f"/{folder}/" in source.replace("\\", "/").lower() else names[0]
-
-
 def sun_direction(frame) -> tuple[float, float, float]:
     """The view's way towards the sun this frame (``f.lt``) in the game's axes (x mirrored)."""
     direction = frame.lt["sunDir"]
@@ -82,7 +76,7 @@ def upload(ctx, pixels: np.ndarray):
 class SViewShadow:
     """The view's sun shadow map as a game's sea reads it: ``texture`` the game's world (row vectors) into the map's
     texture coordinates, ``depth`` the plane of the depth the map stores, ``map`` the map (``QRhiTexture``). Its
-    casters are the view's models, the game's are its own **[E]**."""
+    casters are the view's models, the game's are its own **[O]**."""
 
     texture: np.ndarray
     depth: np.ndarray

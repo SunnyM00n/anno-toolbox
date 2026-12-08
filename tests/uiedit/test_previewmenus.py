@@ -3,7 +3,6 @@ preview out again."""
 
 from __future__ import annotations
 
-import os
 from types import SimpleNamespace
 
 import pytest
@@ -13,8 +12,6 @@ pytest.importorskip("PySide6")
 from PySide6.QtWidgets import QApplication, QMenu
 
 from annotoolbox.uiedit import previewmenus
-
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 
 def test_the_variables_switch_is_off_by_default_kept_and_applied():

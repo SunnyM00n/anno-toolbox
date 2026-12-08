@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import numpy as np
 
-KEEP_SECONDS = 1.0  # a kept frame is drawn anew after this long: the clouds' shadow moves on it [ours]
+KEEP_SECONDS = 1.0  # a kept frame is drawn anew after this long: the clouds' shadow moves on it [O]
 CLOCK_KEYS = frozenset({"uwTime", "uwCaustics"})  # the light's values that move with the view's clock only
 
 

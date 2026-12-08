@@ -37,4 +37,4 @@ def texture_of(data: bytes, name: str, material: str | None = None) -> tuple[STe
     except fileresolve.CDecodeError as error:
         return dds_only, f"{path.name}: kept as DDS only ({error})"
     copy = imagewrite.png_bytes(rgba.shape[1], rgba.shape[0], rgba.tobytes(), level=9)
-    return STexture(data, "image/vnd-ms.dds", material, (copy, "image/png")), ""
+    return STexture(data, "image/vnd-ms.dds", material, fallback=(copy, "image/png")), ""

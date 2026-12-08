@@ -4,15 +4,11 @@ archive question, the export, and a failed run said in the status line."""
 
 from __future__ import annotations
 
-import os
-
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-
 import pytest
 
 pytest.importorskip("PySide6")
 
-from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox
+from PySide6.QtWidgets import QFileDialog, QMessageBox
 from tests.sources.sourcesfakes import asset_game, fake_mod
 
 from annotoolbox.assetedit import assetgame
@@ -27,11 +23,6 @@ ASSETS = "data/base/config/export/assets.xml"
 
 def price(value: int) -> str:
     return f'<ModOps><ModOp Type="merge" GUID="1001" Path="/Values/Product"><Price>{value}</Price></ModOp></ModOps>'
-
-
-@pytest.fixture(scope="module")
-def qt():
-    return QApplication.instance() or QApplication([])
 
 
 @pytest.fixture

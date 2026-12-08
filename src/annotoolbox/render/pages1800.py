@@ -31,9 +31,9 @@ STEPS = ("synth", "synth", "synth", "compact", "normal", "bc1", "pack", "granula
 DEFINES = (("TERRAIN_COMPRESS_THREAD_GROUPS_X", "8"), ("TERRAIN_COMPRESS_THREAD_GROUPS_Y", "8"),
            ("HEIGHT_COMPRESS_DELTA_COUNT", "3"))  # fmt: skip
 # the hull's factors are scaled by the page's granularity after a base three times as large (USE_GRANULARITY_MAP):
-# a third, the factors as without the map, where a node has no map yet [ours]
+# a third, the factors as without the map, where a node has no map yet [O]
 GRANULARITY = (85, 85, 85, 255)
-GRANULARITY_TEXELS = 66  # a page's granularity map, 8 page texels a texel (island-1800-2205-view.md 10) [ours]
+GRANULARITY_TEXELS = 66  # a page's granularity map, 8 page texels a texel (island-1800-2205-view.md 10) [O]
 TextureFormat = QRhiTexture.Format
 
 
@@ -59,7 +59,7 @@ def compile_stages(source) -> dict:
 
     out = {key: source.call_stage(EFFECT, DEFINES, technique) for key, technique in STAGES.items()}
     done = source.m_compiler.compile(PACK_HLSL, "csPackBlocks", "cs_5_0", name="pack")
-    if not done.ok:
+    if not done.is_ok:
         raise RuntimeError(f"csPackBlocks: {done.messages[:2000]}")
     reflection = source.m_compiler.reflect(done.object)
     out["pack"] = fxstage.SStage(done.object, "csPackBlocks", reflection, [], gameadapt.declared_types(PACK_HLSL), {})

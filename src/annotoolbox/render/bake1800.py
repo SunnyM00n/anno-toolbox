@@ -29,7 +29,7 @@ SPLAT, CLEAR_PASS = "TerrainBakeSplat", "TerrainClear"
 GRIT, TINT, MIP, DECAL = "TerrainBakeGritSplat", "TerrainBakeTint", "TerrainGenerateMip", "TerrainBakeDecal"
 MAP_KINDS = ("Diffuse", "Height", "Spec", "Normal")  # a material's maps (its xml), in the shader's order
 TEXTURES = ("cDiffuseTexture", "cHeightTexture", "cSpecTexture", "cNormalTexture")
-# a map a material lacks: grey with a full mask, the middle height, no gloss, a flat normal [ours]
+# a map a material lacks: grey with a full mask, the middle height, no gloss, a flat normal [O]
 MISSING = dict(zip(TEXTURES, ((128, 128, 128, 255), (128, 128, 128, 255), (0, 0, 0, 255), (128, 128, 255, 255)),
                    strict=True))  # fmt: skip
 OWN = ("cbTerrainBaking",)  # a splat's own buffer; ``cbPerFrame`` (1800: the session's size) is the bake's, shared
@@ -73,9 +73,9 @@ class SRecipe:
 
 RECIPES = {
     # 1800: four targets; no clear pass in its effect: albedo (0.5, 0.5, 1) where no material covers (none on the
-    # islands read), the height's middle, a flat normal [ours]. Its island matrix mirrors x, which turns the
-    # terrain's bitangent over (a cross product of mirrored vectors): the normal's v negated [ours]. The mip pass
-    # copies a point a level: the stored targets go through its diffuse and height slots [ours]
+    # islands read), the height's middle, a flat normal [O]. Its island matrix mirrors x, which turns the
+    # terrain's bitangent over (a cross product of mirrored vectors): the normal's v negated [O]. The mip pass
+    # copies a point a level: the stored targets go through its diffuse and height slots [O]
     "anno1800": SRecipe((*terrain1800.DEFINES["anno1800"], ("BAKE_NORMAL_MAP", "")), None, (0.5, 0.5, 1.0, 1.0),
                        ("albedo", "height", "gloss", "normal"), GRIT, ("albedo", "height", "gloss"),
                        {"encoded": ("albedo", terrain1800.encode_fs(is_linear=False)),
@@ -83,8 +83,8 @@ RECIPES = {
                        {"cBakedDiffTexArray": "encoded", "cBakedNormalTexArray": "flipped"},
                        ("cMipGenDiffuseTexture", "cMipGenHeightTexture"), 1.0, DECAL),
     # 2205: three targets over its own clear; its mirrored patch turns the normal's x but not the tangent: the
-    # normal's u negated [ours]; the normal's two parts a texture each, read from red. Its mip pass reads at twice
-    # the coordinate times the atlas ratio: a half ratio reads the level above whole [ours]
+    # normal's u negated [O]; the normal's two parts a texture each, read from red. Its mip pass reads at twice
+    # the coordinate times the atlas ratio: a half ratio reads the level above whole [O]
     "anno2205": SRecipe((*terrain1800.DEFINES["anno2205"], ("BAKE_NORMAL_MAP", "")), CLEAR_PASS, (0.0, 0.0, 0.0, 0.0),
                        ("albedo", "spec", "normal"), TINT, ("albedo",),
                        {"encoded": ("albedo", terrain1800.encode_fs(is_linear=False)),
@@ -431,7 +431,7 @@ class CBake:
     _write_paint = terrainbake.CBake._write_paint
 
     def __init__(self, ctx, stages: dict, ground, size_texels: int = terrainbake.SIZE, slices: int = terraindraw.SLICES,
-                 max_texture: int = 0, destination: Callable[[int], tuple] | None = None) -> None:  # fmt: skip
+                 dropped_levels: int = 0, destination: Callable[[int], tuple] | None = None) -> None:  # fmt: skip
         self.m_ctx, self.m_rhi = ctx, ctx.m_rhi
         self.m_recipe = RECIPES[stages.get("game", "anno1800")]
         self.m_program = gamedraw.CProgram(stages["vs"], stages["ps"])
@@ -450,7 +450,7 @@ class CBake:
         mip = stages.get("mip")
         self.m_mip = (gamedraw.CProgram(mip["vs"], mip["ps"]), flat_state(mip["state"])) if mip else None
         self.m_ground = ground if isinstance(ground, SGround) else with_extras(ground)
-        self.m_size_texels, self.m_max_texture = size_texels, max_texture
+        self.m_size_texels, self.m_dropped_levels = size_texels, dropped_levels
         self.m_error = ""
         self.m_dummies = CDummies(self.m_rhi)
         self.m_shared = CSharedBuffers(ctx)  # the frame's buffers, the same for every splat
@@ -491,14 +491,14 @@ class CBake:
     def _decal_uploads(self, batch) -> None:
         for name, dds in self._m_decal_files.items():
             self.m_decal_maps[name] = texture = plain_texture(
-                self.m_rhi, batch, gamemaps.smaller(dds, self.m_max_texture)
+                self.m_rhi, batch, gamemaps.smaller(dds, self.m_dropped_levels)
             )
             self.m_keep.append(texture)
         self._m_decal_files = {}
 
     def _ground_textures(self, batch) -> None:
         """The material maps (117's: ``terrainbake.material_map_textures``), 2205's tint map (BC1) and each
-        material's maps as plain 2D textures (the quality's largest side); the maps' files let go once on the
+        material's maps as plain 2D textures (less the quality's dropped levels); the maps' files let go once on the
         device."""
         ground = self.m_ground
         maps = terrainbake.material_map_textures(self.m_rhi, batch, ground)
@@ -516,7 +516,7 @@ class CBake:
             maps = {}
             for name, dds in zip(TEXTURES, splat.maps, strict=False):
                 if dds is not None:
-                    maps[name] = plain_texture(self.m_rhi, batch, gamemaps.smaller(dds, self.m_max_texture))
+                    maps[name] = plain_texture(self.m_rhi, batch, gamemaps.smaller(dds, self.m_dropped_levels))
                     self.m_keep.append(maps[name])
             self.m_maps[splat.mat_id] = maps
         ground.splats = [replace(splat, maps=()) for splat in ground.splats]

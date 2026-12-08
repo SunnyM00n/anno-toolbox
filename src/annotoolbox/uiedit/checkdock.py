@@ -39,9 +39,10 @@ ROLE = Qt.ItemDataRole.UserRole
 
 
 def run_checks(ctx, files, key: str, root: dict, frame, settings) -> list[SFrameFinding]:
-    """Every check of a placed file: the layout's own (``framecheck``), then each one ``features.UI_CHECKS`` holds;
-    one of those that fails is a "failed" row, and the others stand."""
+    """Every check of a placed file: the layout's own (``framecheck``, with the recorded values the preview computed
+    otherwise), then each one ``features.UI_CHECKS`` holds; one of those that fails is a "failed" row."""
     found = framecheck.frame_findings(ctx, frame) + framecheck.overlap_findings(files, key, frame)
+    found += framecheck.recorded_findings(ctx, files, key, frame)
     for spec in features.extensions(features.UI_CHECKS).values():
         if uihost.PHOENIX not in spec.kinds:
             continue

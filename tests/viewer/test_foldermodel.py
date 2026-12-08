@@ -3,10 +3,7 @@ down makes the rows before it, and a reset or a filter never lets a waiting chun
 
 from __future__ import annotations
 
-import os
 import time
-
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
 
@@ -19,11 +16,6 @@ from annotoolbox.viewer.browser import CFileBrowser, folder_index
 from annotoolbox.viewer.foldermodel import PATH_ROLE, CFolderModel
 
 BIG = "data/base/big/"
-
-
-@pytest.fixture(scope="module")
-def qt():
-    return QApplication.instance() or QApplication([])
 
 
 def pump(until, seconds: float = 5.0) -> bool:

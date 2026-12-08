@@ -1,7 +1,6 @@
 """The Flash UI preview's drawing rules on small synthetic movies: colour transforms, masks, blend modes, pictures
 the code colours or the game renders, missing pictures and clipped bitmap fills."""
 
-import os
 import struct
 
 import pytest
@@ -18,7 +17,6 @@ LIVE = "ExtractedFireFiles\\pngs\\rtt_PortraitHome.png"
 @pytest.fixture(scope="module")
 def qt():
     pytest.importorskip("PySide6")
-    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
 
     # a widgets application: a later test in the same worker builds widgets on whatever instance stands

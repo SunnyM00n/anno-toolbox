@@ -36,7 +36,7 @@ from .ocean2070 import sample_grid
 GRID_FX = "data/system/shaders/fx/waterprojgrid.fx"
 WATER_FX = "data/system/shaders/fx/waterdisp.fx"
 # the water manager's highest setting: the scene behind the sea from the frame's copy with its caustics, the mirrored
-# scene; the force manager's dynamic waves (ships, storms) are left out: an island view has none [ours]
+# scene; the force manager's dynamic waves (ships, storms) are left out: an island view has none [O]
 DEFINES = (("WATER_REFLECTION_ENABLED", "1"), ("WATER_BACKBUFFER_REFRACTION", "1"), ("WATER_CAUSTICS_ENABLED", "1"))
 # the surface without and with the sun's shadow (StandardShadow: shadow method 0, one map)
 STAGES = {"grid": (GRID_FX, (), "Object"), "water": (WATER_FX, DEFINES, "WithoutShadow"),
@@ -47,14 +47,14 @@ CAUSTICS = "data/graphics/effects/water/caustics_0.dds"
 GRID = (230, 280)  # the grid's points across and away from the camera (the water manager makes the grid so)
 TRAPEZOID = SBounds(left=-1.14, right=1.14, near_row=-1.28, far_row=1.14, near_depth=-0.15, near_height=0.1)
 # the medium waves fade with the distance from the eye to the trapezoid's near and far edge: 1 - (d - 18 / k) /
-# (36 / k), at least 0.2; k a value of the camera's not identified, 1 taken [ours]
+# (36 / k), at least 0.2; k a value of the camera's not identified, 1 taken [O]
 FADE_START, FADE_RANGE, FADE_FLOOR, FADE_CAMERA = 18.0, 36.0, 0.2, 1.0
-SPECULAR = (2.5, 2.0, 1.0)  # cWaterSpecular: (2.5, 2, 1) times 1 less a weather value, 0 (clear) taken [ours]
+SPECULAR = (2.5, 2.0, 1.0)  # cWaterSpecular: (2.5, 2, 1) times 1 less a weather value, 0 (clear) taken [O]
 LAND_ABOVE = 0.1  # the depth map's mask: a texel and its eight neighbours two texels off all above this height
 INV255 = np.float32(0.003921568859368563)  # the engine's 1/255 (0x3b808081)
 NO_FOAM = (0, 0, 0, 0)  # the dynamic wave map's stand-in (its green: foam)
 FLAT = (128, 128, 128, 128)  # the rain ripples' stand-in: no rain
-# the depth map's stand-in without ground (a model viewer's sea): deep everywhere, nowhere land [ours]
+# the depth map's stand-in without ground (a model viewer's sea): deep everywhere, nowhere land [O]
 OPEN_SEA = (255, 255, 255, 0)
 
 
@@ -138,7 +138,7 @@ def ring_mean(source: np.ndarray, reach: int) -> np.ndarray:
 
 def depth_map(heights: np.ndarray, step_tiles: float, depth: float = SWaves1404.depth) -> np.ndarray:
     """The water depth map as the projected grid manager builds it once per world (shader-compile.md 12, "The sea"):
-    a texel per unit, its height ``sampled`` at the texel's corner (``heights``: [z, x] at ``step`` units, bilinear [ours]);
+    a texel per unit, its height ``sampled`` at the texel's corner (``heights``: [z, x] at ``step`` units, bilinear [O]);
     red the depth ``(h + 0.5) / depth`` clamped to 1/255..1 as a byte, blurred by the 9 x 9 minimum and the 11 x 11
     mean; green that depth + 0.5 (at most 1); blue twice it, clamped; alpha 255 where the texel and its eight
     neighbours two texels off lie above ``LAND_ABOVE`` (the water clipped there). RGBA bytes [z, x]."""

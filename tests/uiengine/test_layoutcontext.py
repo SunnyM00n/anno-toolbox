@@ -9,19 +9,13 @@ import pytest
 from tests.ui.uifakes import SCHEMA
 from tests.uiedit.uieditfakes import UIEDIT_VERSIONS as VERSIONS
 from tests.uiedit.uieditfakes import arrange_files, picture_node, root_node, template_container
+from tests.uiengine.uienginefakes import bound_value
 
-from annotoolbox.formats import phoenix, phoenixedit
+from annotoolbox.formats import phoenixedit
 from annotoolbox.uiengine import elements, layout, layoutcontext, loaders
 
 UI_SCALING = "b94942af-232e-4c8a-b0a6-32d8db10afe8"
 FILE = str(uuid.uuid5(uuid.NAMESPACE_URL, "fixed"))
-
-
-def _value(path: list[int], code: int, value) -> dict:
-    node = phoenixedit.new_object(SCHEMA, "2df5f3e4", versions=VERSIONS)
-    phoenixedit.set_field(node, "PropertyIdPath", path)
-    phoenixedit.set_raw(node, "Value", phoenix.boxed(code, value))
-    return node
 
 
 def _placed_width(tmp_path, height_px: float) -> float:
@@ -62,9 +56,9 @@ def test_ui_scaling_gives_the_option_within_its_range(tmp_path):
     ctx = layout.CContext(files)
     assert ctx.values(node)[(51, layoutcontext.SCALING_FACTOR)] == 1.0  # the default option, as the dumps hold it
     ctx = layout.CContext(files, m_ui_scaling=1.5)
-    phoenixedit.set_objects(node, "PropertyValues", [_value([51, layoutcontext.MAX_FACTOR], 0x1000, 1.15)])
+    phoenixedit.set_objects(node, "PropertyValues", [bound_value([51, layoutcontext.MAX_FACTOR], 0x1000, 1.15)])
     assert ctx.values(node)[(51, layoutcontext.SCALING_FACTOR)] == pytest.approx(1.15)
-    phoenixedit.set_objects(node, "PropertyValues", [_value([51, layoutcontext.SCALING_FACTOR], 0x1000, 8.2)])
+    phoenixedit.set_objects(node, "PropertyValues", [bound_value([51, layoutcontext.SCALING_FACTOR], 0x1000, 8.2)])
     ctx.forget()
     assert ctx.values(node)[(51, layoutcontext.SCALING_FACTOR)] == pytest.approx(
         8.2

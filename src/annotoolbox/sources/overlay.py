@@ -70,6 +70,12 @@ class SArchive:
         return self.unique_id or self.name
 
 
+def by_folder(source: str, folder: str, names: tuple[str, str]) -> str:
+    """The second of ``names`` for an island file whose path (``source``) runs through ``folder`` (a southern or an
+    underwater island's), else the first: an island in the editor has no place on a world map to pick its set by."""
+    return names[1] if f"/{folder}/" in source.replace("\\", "/").lower() else names[0]
+
+
 def classify_archive(name: str) -> tuple[int, str | None] | None:
     """Return (rank, language) for an archive name, or None if unknown."""
     match = _ARCHIVE_RE.match(name)

@@ -43,6 +43,7 @@ COMPUTED = (SIZE, phoenixedit.BUILTIN["BoundingBoxSize"])  # read from the place
 DISPLAYED = (phoenixedit.BUILTIN["DisplayedText"], phoenixedit.BUILTIN["DisplayedSize"])
 PASSES = 12  # a value one binding writes may be another one's source: passes until nothing changes, at most
 SHARES = 8  # exchanges of shared objects' fields with the placed files, at most (``Scope._share``)
+NESTED = 4  # a binding runs at most four deep inside itself: the fifth nested run is refused (read)
 GIVEN, OWN = "<given>", "<own>"  # who wrote an object's fields besides the placed instances (``Scope.shared``)
 STORED = "<stored>"  # what the placing instance stores below the property: this file reads it, it is not shared
 MISSING = object()
@@ -93,17 +94,6 @@ def with_axis(old, field: int, value, size: int = 3):
         base.append(0.0)
     base[field - 2] = value
     return tuple(base)
-
-
-def scaled_axes(node: dict, written, sized: tuple[float, float]) -> tuple[float, float]:
-    """A picture's scale when both its ``Size`` (``sized``: as a scale) and its ``Scale`` (``written``) are written:
-    each axis from the scale where it differs from the stored one (it was written), else from the size [I]: a write
-    of one axis keeps the other as stored (layout.md "Scale is the size")."""
-    stored = fields.get(node, "Scale") or (1.0, 1.0, 1.0)
-    return tuple(
-        scale if isinstance(scale, (int, float)) and abs(scale - float(kept)) > 1e-6 else by_size
-        for scale, kept, by_size in zip(written[:2], stored[:2], sized, strict=True)
-    )
 
 
 def builtin_value(node: dict, uid: int):
@@ -194,9 +184,12 @@ def truthy(value) -> bool:
     return value not in (None, False, 0, 0.0, "")
 
 
+UNKNOWN = object()  # a source read as set at run time: an enum nobody knows, and what the operators make of it
+
+
 def first_entry(ctx, enum: str | None) -> int | None:
-    """The first entry of an enum asset (its UniqueId): what an enum the game fills reads in the design view while its
-    value is unknown (a popup's state: closed), as an enum loader shows its first entry."""
+    """The first entry of an enum asset (its UniqueId): the placeholder an unknown enum reads as in the design view
+    with the placeholders on [ours]."""
     root = ctx.root(enum) if enum else None
     entries = phoenixedit.objects(root, "EnumEntries") if root is not None else []
     found = int(fields.get(entries[0], "UniqueId", 0) or 0) if entries else 0

@@ -51,12 +51,12 @@ GAMES = {
     # 2205's rivers modulate the sea's own colour (the sea hands 1, 1, 1) [I]
     "anno2205": SGame("RiverDefault", False, {}, (255, 255, 255)),
 }  # fmt: skip
-# 1800's cInlandWaterTurbidity: no file holds it [E]
+# 1800's cInlandWaterTurbidity: no file holds it [I]
 TURBIDITY = 1.0
 TECHNIQUES = {"lake": "LakeDefault"}
 FLOW = {"raster": "ClusterFlow"}
 COMPUTE = {"expand": "ExpandFlow", "dilate": "Dilate"}
-# the flow raster: no blend [ours: the engine fades a ribbon's ends with a second output's alpha], no depth
+# the flow raster: no blend [O: the engine fades a ribbon's ends with a second output's alpha], no depth
 RASTER = {"blend": False, "depth_test": False, "depth_write": False, "cull": "none"}
 
 
@@ -173,7 +173,7 @@ class CInland(CComputeChain):
             side = gameinland.flow_side(self.m_size_tiles)
             TextureFormat = QRhiTexture.Format
             raster = ctx.native_texture((side, side), TextureFormat.RGBA8)
-            expanded, flow = (ctx.native_texture((side, side), TextureFormat.RGBA8, storage=True) for _ in range(2))
+            expanded, flow = (ctx.native_texture((side, side), TextureFormat.RGBA8, has_storage=True) for _ in range(2))
             self._m_targets = [raster, expanded, flow, ctx.framebuffer([raster])]
             self.m_own["cInlandWaterClusterFlowTex"] = flow.native
 

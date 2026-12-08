@@ -30,8 +30,6 @@ from annotoolbox.uiengine import (
     viewmodels,
 )
 
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-
 
 def test_fields_decode_what_they_encode():
     for code, value in ((fields.BOOL, True), (fields.I32, -5), (fields.U32, 7), (fields.FLOAT, 1.5),

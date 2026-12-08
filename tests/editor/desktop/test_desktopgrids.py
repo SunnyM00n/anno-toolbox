@@ -1,6 +1,5 @@
 """The cell grids' overlays (``desktopgrids``) and the slot links dialog's rows, on synthetic data."""
 
-import os
 from collections import Counter
 from types import SimpleNamespace
 
@@ -8,7 +7,6 @@ import numpy as np
 import pytest
 
 pytest.importorskip("PySide6")
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtWidgets import QApplication
 

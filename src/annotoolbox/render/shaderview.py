@@ -31,7 +31,7 @@ from . import gameadapt, gamedraw, gamelight, gamepost, gamesky, shadowfit
 NAMESPACE = "game-shaders"
 VERSION = 19  # bump when what a cached variant record holds changes (or the rewrite of gameadapt.adapt)
 SHADER_VERSION = 1  # bump when what a cached shader holds changes (its bytecode and reflection)
-MEMO = 8192  # the variants and shaders a source keeps at hand (the rest is read from the build cache again) [ours]
+MEMO = 8192  # the variants and shaders a source keeps at hand (the rest is read from the build cache again) [O]
 # the texture streaming's feedback buffer stays out: QRhi refused the pipeline with it (tool-suite 21)
 PASSTHROUGH = ("DISABLE_TEXTURE_FEEDBACK",)
 # the techniques a model's draws take part in, by the engine's names: the G-buffer (ModelDeferred, Deferred,
@@ -505,7 +505,7 @@ class CShaderSource:
 
 _g_shared: dict[tuple, CShaderSource] = {}
 _shared_lock = threading.Lock()
-SHARED = 2  # sources a session keeps (an install's, and a second one's while it switches) [ours]
+SHARED = 2  # sources a session keeps (an install's, and a second one's while it switches) [O]
 
 
 def shared(files, compiler: dxc.CDxc, is_frame_instances: bool = False) -> CShaderSource:

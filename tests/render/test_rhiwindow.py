@@ -5,14 +5,12 @@ through to the widget."""
 
 from __future__ import annotations
 
-import os
 import time
 from types import SimpleNamespace
 
 import pytest
 
 pytest.importorskip("PySide6")
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtCore import QPoint, QSize, Qt
 from PySide6.QtGui import QRhi, QRhiSwapChain

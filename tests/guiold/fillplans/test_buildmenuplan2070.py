@@ -95,6 +95,16 @@ def test_tabs_and_the_faction_row(tmp_path):
     assert find(tree, "PANEL_OFFSET").props["VISIBLE"] == "0"  # one faction
 
 
+def test_the_levels_a_save_holds_as_reached_decide_over_the_residents(tmp_path):
+    state = {"credits": 5000, "stock": {"Tools": 10}}
+    reached = _run(tmp_path / "a", residents={"Ecos1": 10}, intermediate_levels=["Intermediate3"], **state)
+    assert (
+        find(reached.dialog, BOX.format(1, 2) + "/BUILDMENU_BUTTON").props["ICONGUID"] == "101"
+    )  # needs Intermediate3
+    none = _run(tmp_path / "b", residents={"Ecos1": 10}, intermediate_levels=[], **state)
+    assert find(none.dialog, BOX.format(1, 2) + "/BUILDMENU_BUTTON").props["ICONGUID"] == "102"
+
+
 def test_without_residents_every_entry_shows_and_is_marked(tmp_path):
     filled = _run(tmp_path)
     assert find(filled.dialog, BOX.format(1, 3)).props["VISIBLE"] == "1"
@@ -107,3 +117,10 @@ def test_an_install_without_a_menu_is_a_placeholder(tmp_path):
     game.m_data = CGameData(game.m_files, CSourceTree(tmp_path))
     fills = buildmenuplan2070.fill(game.plan())
     assert [(f.source, f.value) for f in fills] == [(ESource.PLACEHOLDER, None)]
+
+
+def test_the_taken_warehouse_is_marked_as_the_measured_rule(tmp_path):
+    state = {"residents": {"Ecos1": 10}, "credits": 5000, "stock": {"Tools": 10}, "has_island": True}
+    button = BOX.format(1, 1) + "/BUILDMENU_BUTTON"
+    (grey,) = [item for item in _run(tmp_path, **state).fills if item.window == button and item.prop == "STATE"]
+    assert grey.mark == "M" and grey.note.startswith("kontor_taken")

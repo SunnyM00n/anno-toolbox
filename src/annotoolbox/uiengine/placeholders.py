@@ -15,6 +15,7 @@ from collections.abc import Callable
 from ..formats import phoenixedit
 from ..uicore.drawlist import SLOT
 from . import fields, operators, previewdefaults, scrollpanel, textnumbers
+from .measured import listrules
 
 PICTURE = SLOT  # a DynamicImageId the canvas draws as a named stand-in
 TEXTS = {
@@ -22,6 +23,7 @@ TEXTS = {
     "medium": "Lorem ipsum dolor sit amet",
     "long": "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore.",
 }
+# [I] sample values of our own, by the words of a property's name: no game value exists for them
 NUMBERS = (("percent", 75.0), ("progress", 0.6), ("ratio", 0.6), ("factor", 1.0), ("count", 12),
            ("amount", 250), ("money", 1500), ("cost", 1500), ("price", 1500), ("index", 0), ("level", 3),
            ("tier", 3))  # fmt: skip
@@ -39,7 +41,7 @@ PICTURE_IDS = {phoenixedit.BUILTIN["DynamicImageId"]}  # an image's DynamicImage
 # (the options tabs' texts: layout.md "Values the game gives at run time")
 PLANE_IDS = {phoenixedit.BUILTIN["TextPlane"]}
 FIXED = {"AlphaTint": 1.0, "LocalizationId": None, "ZIndex": None, "Repeat": None}  # not filled by kind
-# flags whose typical state is off: the overlay or message they show is the exception (a lock is ``is_locked``)
+# [I] ours, by name: flags whose typical state is off: the overlay or message they show is the exception (a lock is ``is_locked``)
 EXCEPTIONS = ("disable", "error", "warning", "invalid", "blocked", "forbid", "fail", "denied", "unavailable",
               "insufficient", "notenough", "missing", "empty", "editactive", "editmode")  # fmt: skip
 USUAL = ("enable", "available", "valid")  # their opposites, checked after them ("invalid" holds "valid")
@@ -130,9 +132,9 @@ def selection_for(name: str, key: str, first_of: Callable[[int], bool | None] = 
     for at, uid in reversed(ids[:-1]):
         if uid >= ELEMENT:
             chosen = index_of("/".join(parts[:at]))
-            return uid - ELEMENT == (chosen if chosen is not None else 0)
+            return listrules.opens_selected(uid - ELEMENT) if chosen is None else uid - ELEMENT == chosen
         if (first := first_of(uid)) is not None:
-            return first
+            return first and listrules.opens_selected(0)
     return False
 
 

@@ -29,7 +29,7 @@ FX = "data/system/shaders/fx/waterocean.fx"
 GRID_FX = "data/system/shaders/fx/watergrid.fx"
 TECHNIQUE = "OceanSurfaceOverWaterStandardShadow"  # shadow method 0, as the frame's
 # the water options of the owner's configuration a view can feed: no planar reflection pass and no coast (dynamic
-# waves) in a model viewer [ours]
+# waves) in a model viewer [O]
 DEFINES = (("WATER_DISPLACEMENT_MAP_ENABLED", ""), ("WATER_CAUSTICS_ENABLED", ""))
 STAGES = {"position": (GRID_FX, (), "WavePosition"), "normal": (GRID_FX, (), "WaveNormal"),
           "ocean": (FX, DEFINES, TECHNIQUE), "cube": (SKY_FX, (), CUBE_TECHNIQUE)}  # fmt: skip
@@ -45,11 +45,11 @@ RINGS = (48.0, 72.0, 96.0, 128.0, 10000.0)  # a chunk's level by its distance fr
 GRIDS = (64, 32, 16, 8, 4)  # quads a side of a chunk per level
 MORPH = 10.0, 0.1  # the last units of a ring morph towards the next coarser grid, at this rate
 PER_DRAW = 200  # cWaterChunkData's length
-MIN_REACH = 128.0  # the sea's half-width round the model at least [ours]
-DEEP = (0, 0, 0, 255)  # the water info map's stand-in: deep water everywhere (its depth factor in alpha) [ours]
+MIN_REACH = 128.0  # the sea's half-width round the model at least [O]
+DEEP = (0, 0, 0, 255)  # the water info map's stand-in: deep water everywhere (its depth factor in alpha) [O]
 # what the ocean reads without the island's maps: deep water, nothing mirrored (alpha 0), flat coast waves
 FALLBACKS = {"cTexture3": DEEP, "cTexture4": (0, 0, 0, 0), "cTexture8": (0, 0, 0, 0), "cTexture9": (0, 0, 0, 0)}
-SWELL = 4.0  # how far the waves reach up and down, for the sun's shadow depth over the sea [ours]
+SWELL = 4.0  # how far the waves reach up and down, for the sun's shadow depth over the sea [O]
 
 
 INFO_TEXEL = 2.0  # world units a texel of the water info map spans (8 a terrain chunk of 16)

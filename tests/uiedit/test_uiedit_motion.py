@@ -3,7 +3,6 @@ components played in the preview, and the window's Sequence dock offscreen."""
 
 from __future__ import annotations
 
-import os
 import uuid
 
 import pytest
@@ -16,7 +15,6 @@ from annotoolbox.formats import phoenixedit, phoenixread
 from annotoolbox.sources import gametree
 from annotoolbox.uiengine import animations, elements, fields, layout, library, tweens, uidoc, uifiles
 
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 ANIMATED = str(uuid.uuid5(uuid.NAMESPACE_URL, "animated"))
 ALPHA_TWEEN = "09d9ca6f-e3e8-4358-9b10-5ce63b067273"
 

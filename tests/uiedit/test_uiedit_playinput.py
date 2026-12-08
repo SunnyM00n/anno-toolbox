@@ -6,7 +6,6 @@ animation a hover starts played over time, a toggle's entries and a combo box's 
 from __future__ import annotations
 
 import dataclasses
-import os
 import uuid
 
 import pytest
@@ -48,7 +47,6 @@ from annotoolbox.uiengine import (
     viewmodels,
 )
 
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 KINDS = {"scrollbar": "ad55d6e7-3783-4574-87fd-bcc313e2f606", "draggable": "71b842da-47a7-4343-b130-8e073185d7f1",
          "switch": "8b647527-7eef-42c3-8a5f-a20299b72760", "combo": "4464ab4e-3922-4985-a10d-3ee41b269cf2"}  # fmt: skip
 SCROLLBAR, PIN, SWITCH, COMBO, GLOWING = (str(uuid.uuid5(uuid.NAMESPACE_URL, f"play2-{n}"))

@@ -5,8 +5,6 @@ from __future__ import annotations
 
 import os
 
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-
 import pytest
 from tests.fakes import installed
 from tests.sources.sourcesfakes import ASSET_SCHEMA, ASSET_TEMPLATES, asset_game
@@ -109,13 +107,6 @@ def labels(form, block: str = "Building") -> list[str]:
     return [lab.text().replace("<b>", "").replace("</b>", "") for lab in form.m_blocks[block].findChildren(QLabel)]
 
 
-@pytest.fixture(scope="module")
-def qt():
-    from PySide6.QtWidgets import QApplication
-
-    return QApplication.instance() or QApplication([])
-
-
 def test_the_form_leaves_out_values_whose_conditions_fail_and_the_templates_secondary_values(qt, doc):
     from annotoolbox.assetedit.assetform import CAssetForm
 
@@ -155,7 +146,6 @@ def test_the_original_value_stands_beside_an_edited_one(qt, doc):
 
 @pytest.mark.skipif(installed("anno1800") is None, reason="needs an Anno 1800 install (ANNO1800_DIR)")
 def test_the_conditions_of_the_real_1800_schema_name_values_it_defines(tmp_path):
-    import os
     from pathlib import Path
 
     from annotoolbox.assetedit.assetgame import read_schema_of

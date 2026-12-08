@@ -44,7 +44,7 @@ ENGINE_1800 = {
     "cFilmicToneMapEnabled": 0.0,
     "cUsedLUTTextures": 0,
     "cLUTWeights": [0.0, 0.0, 0.0],
-    "cGammaAdjust": 1.0,  # the options' gamma at its default **[E]**
+    "cGammaAdjust": 1.0,  # the options' gamma at its default **[I]**
     "cInvGammaAdjusted": 1 / 2.2,
 }
 

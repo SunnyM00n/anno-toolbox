@@ -209,17 +209,19 @@ class CPreview(QWidget):
         painter.end()
 
     def ghosts(self) -> list:
-        """The empty lists the design view outlines (``SFrame.ghosts``); none in Play mode."""
+        """What the design view outlines (``SFrame.ghosts``): empty lists and loaders set at run time; none in Play
+        mode."""
         return self.m_frame.ghosts if self.m_frame is not None and not self._playing() else []
 
     def _draw_ghosts(self, painter: QPainter) -> None:
-        """Each empty list's rectangle dotted and its item template dashed and named as not shown by the game."""
+        """Each empty list's rectangle dotted and its item template dashed, a loader set at run time dashed; each
+        with its name and why nothing is there."""
         for ghost in self.ghosts():
             painter.setBrush(Qt.BrushStyle.NoBrush)
             for matrix, size, style in (
                 (ghost.list_matrix, ghost.list_size, Qt.PenStyle.DotLine),
                 (ghost.matrix, ghost.size, Qt.PenStyle.DashLine),
-            ):
+            )[1 if ghost.is_set_at_run_time else 0 :]:
                 painter.setPen(QPen(QColor(*GHOST), 0, style))
                 corners = [apply(matrix, x, y) for x, y in ((0, 0), (size[0], 0), (size[0], size[1]), (0, size[1]))]
                 painter.drawPolygon([QPointF(x, y) for x, y in corners])
@@ -228,8 +230,12 @@ class CPreview(QWidget):
             painter.resetTransform()
             painter.setPen(QPen(QColor(*GHOST)))
             at = self.m_offset + QPointF(x, y) * self.m_zoom
-            painter.drawText(at + QPointF(2, -3), f"{ghost.name}: {tr('ui.template_not_shown_by_game')}")
+            painter.drawText(at + QPointF(2, -3), f"{ghost.name}: {self.ghost_text(ghost)}")
             painter.restore()
+
+    def ghost_text(self, ghost) -> str:
+        """Why an outlined place is empty."""
+        return tr("ui.set_at_run_time") if ghost.is_set_at_run_time else tr("ui.template_not_shown_by_game")
 
     def _draw_frame(self, painter: QPainter, frame: SFrame) -> None:
         """The frame as the chosen backend's picture; Qt's painter draws it while no picture of this frame is made
@@ -355,10 +361,19 @@ class CPreview(QWidget):
     # input
 
     def ghost_at(self, point: QPointF):
-        """The empty list whose outlined template lies under a point of the reference space, None if none."""
+        """The outline under a point of the reference space, None if none; one as large as the whole frame takes no
+        click, so that what is drawn stays selectable."""
+        frame_size = self.m_frame.size if self.m_frame is not None else (0.0, 0.0)
         for ghost in reversed(self.ghosts()):
             x, y = apply(invert(ghost.matrix), point.x(), point.y())
-            if ghost.size[0] > 0 and ghost.size[1] > 0 and 0 <= x <= ghost.size[0] and 0 <= y <= ghost.size[1]:
+            is_whole = ghost.size[0] >= frame_size[0] and ghost.size[1] >= frame_size[1]
+            if (
+                not is_whole
+                and ghost.size[0] > 0
+                and ghost.size[1] > 0
+                and 0 <= x <= ghost.size[0]
+                and 0 <= y <= ghost.size[1]
+            ):
                 return ghost
         return None
 
@@ -429,7 +444,8 @@ class CPreview(QWidget):
             player.mouse("move", self.to_ref(position), position)
             return
         if self._m_drag is None:
-            self.setToolTip(tr("ui.template_not_shown_by_game") if self.ghost_at(self.to_ref(position)) else "")
+            ghost = self.ghost_at(self.to_ref(position))
+            self.setToolTip(self.ghost_text(ghost) if ghost is not None else "")
         if self._m_drag is not None:
             self._m_delta = self.to_ref(position) - self._m_drag[1]
             self.update()

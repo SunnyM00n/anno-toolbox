@@ -227,7 +227,7 @@ class SLodRules:
     near: tuple = (5.0, 10.0, 15.0, 20.0)
     bias: float = 2.5
     min_pixels: float = 12.0
-    far: float = float("inf")  # past this distance from the eye nothing draws (``render.quality``) [ours]
+    far: float = float("inf")  # past this distance from the eye nothing draws (``render.quality``) [O]
 
 
 def read_lod_rules(text: str, quality: int = -1) -> SLodRules:

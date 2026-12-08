@@ -19,9 +19,9 @@ SHADER_ID = 1  # a MATERIAL's ShaderID that draws by decal_pbr (shadercache.SHAD
 EFFECT = "decal_pbr"
 ROWS = 5  # NUM_CONSTANTS_PER_DECAL (constants_decal.fxh)
 PER_DRAW = 1024 // ROWS  # MAX_NUM_DECAL_CONSTANTS: the decals one draw holds
-CELL, MAX_CELLS = 0.5, 64  # the grid's cell in world units and its most cells a side [ours]
-NEUTRAL = 0xFF808080  # a decal's own colour, ARGB, its RGB doubled by the shader: white, opaque [ours]
-NO_MIN_HEIGHT = -1000.0  # the height a decal is held at least (a building socket's): none [ours]
+CELL, MAX_CELLS = 0.5, 64  # the grid's cell in world units and its most cells a side [O]
+NEUTRAL = 0xFF808080  # a decal's own colour, ARGB, its RGB doubled by the shader: white, opaque [O]
+NO_MIN_HEIGHT = -1000.0  # the height a decal is held at least (a building socket's): none [O]
 FULL_FADE = 0xFF  # the displacement's fade (row 0's alpha, low byte): full
 # the engine's DecalVertex as the vertex shader reads it: position, normal, tangent, coordinate (age, coverage and
 # aspect read 0 from the inputs the mesh lacks)

@@ -4,11 +4,17 @@ island build reads."""
 from __future__ import annotations
 
 import fnmatch
+import importlib.util
 import os
+import sys
 from collections.abc import Iterable, Iterator
 from pathlib import Path
 
+import pytest
+
+from annotoolbox.infra import fxc
 from annotoolbox.othergames import installs
+from annotoolbox.paths import REPO_ROOT
 from annotoolbox.sources.anno117 import CAnno117Assets, CAnno117Files
 from annotoolbox.sources.assetdb import SAsset
 from annotoolbox.sources.overlay import CSourceTree
@@ -204,3 +210,29 @@ class FakeListedTree(FakeTree):
 
     def list(self, prefix: str) -> list[str]:
         return sorted(p for p in self.files if p.startswith(prefix))
+
+
+def load_script(name: str):
+    """``scripts/<name>.py`` loaded as a module of that name, for the tests of a script."""
+    spec = importlib.util.spec_from_file_location(name, REPO_ROOT / "scripts" / f"{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules.setdefault(name, module)
+    spec.loader.exec_module(module)
+    return module
+
+
+def require_fxc(library: str | None = None) -> fxc.CFxc:
+    """The FXC compiler (``library`` names which one); the test skips where there is none."""
+    if sys.platform != "win32":
+        pytest.skip("FXC is part of Windows")
+    try:
+        return fxc.CFxc.find(library=library) if library else fxc.CFxc.find()
+    except fxc.CFxcMissing as error:
+        pytest.skip(str(error))
+
+
+class FakeIslandFiles(FakeFiles):
+    """``islandview.CFiles`` as the island build reads it: ``list`` is ``iter_paths``."""
+
+    def list(self, prefix: str) -> list[str]:
+        return self.iter_paths(prefix)

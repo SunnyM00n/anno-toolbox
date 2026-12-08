@@ -189,9 +189,6 @@ def test_a_port_writes_the_links_into_its_tables_and_reports_what_it_left_out(mo
 
 
 def test_the_slots_tab_lists_filters_and_selects_like_the_objects_list(monkeypatch):
-    import os
-
-    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     widgets = pytest.importorskip("PySide6.QtWidgets")
     from annotoolbox.editor.desktop.desktopslotstab import CSlotsPanel
 

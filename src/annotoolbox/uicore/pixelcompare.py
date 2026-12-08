@@ -14,6 +14,8 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from . import tolerances
+
 PixelBounds = tuple[int, int, int, int]  # ``matrices.Bounds`` in whole screen pixels, the end excluded
 PASS, FAIL, SKIPPED = (90, 220, 110), (240, 70, 60), (140, 140, 150)
 LUMA = np.array([0.2126, 0.7152, 0.0722], np.float32)
@@ -39,7 +41,7 @@ class STolerances:
     """Section 4's measures (the first three) and the choices this measure needs beside them, all [I]."""
 
     edge_px: float = 2.0  # an edge stands at the same place within this many screen pixels
-    scene_share: float = 0.95  # the share of compared elements that pass for the scene to pass
+    scene_share: float = tolerances.SCENE_SHARE  # the share of compared elements that pass for the scene to pass
     color: float = 4.0  # an element's mean colour within this of 255 per channel
     edge_share: float = 0.9  # [I] the share of an element's edge pixels that must have a partner within edge_px
     edge_level: float = 0.08  # [I] a luma step of 8 % across 3 pixels is an edge: above JPEG noise

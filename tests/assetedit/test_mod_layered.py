@@ -4,8 +4,6 @@ mod's own assets are operations on top of the mod, and it coexists with the net 
 
 from __future__ import annotations
 
-import os
-
 import pytest
 from tests.sources.sourcesfakes import asset_game, fake_mod
 
@@ -306,7 +304,6 @@ def test_the_command_line_reports_and_takes_and_undoes(tmp_path, game_dir, setti
 
 
 def test_the_window_offers_both_ways_and_the_tree_marks_the_mods_assets(tmp_path, game, settings):
-    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     pytest.importorskip("PySide6")
     from PySide6.QtWidgets import QApplication
 

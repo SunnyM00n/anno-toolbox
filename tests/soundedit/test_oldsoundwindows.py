@@ -7,7 +7,6 @@ import pytest
 
 pytest.importorskip("PySide6")
 
-from PySide6.QtWidgets import QApplication
 from tests.sound.soundfakes import DB, tree_of
 from tests.sound.soundfakes import wav_bytes as wav
 
@@ -25,14 +24,6 @@ FILES = {
     ).encode(),
     "data/loca/eng/speech/x/1.sp": spenvelope.SEnvelope(bytes([0, 128, 255]), 50).to_bytes(),
 }
-
-
-@pytest.fixture(scope="module")
-def qt(monkeypatch_module=None):
-    import os
-
-    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-    return QApplication.instance() or QApplication([])
 
 
 def test_the_viewer_shows_a_database_a_timeline_and_an_envelope(qt, tmp_path):

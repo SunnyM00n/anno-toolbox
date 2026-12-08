@@ -123,7 +123,8 @@ def _vec(tag: str, **v: float) -> str:
     return f"<{tag}>" + "".join(f"<{k}>{x}</{k}>" for k, x in v.items()) + f"</{tag}>"
 
 
-def _setting(diffuse_power: float = 2.0, wind_z: float = 0.17) -> str:
+def ambient_setting(diffuse_power: float = 2.0, wind_z: float = 0.17) -> str:
+    """The tags of one variant of an ambient set: the diffuse colour (0.5, 0.25, 1) times ``diffuse_power``."""
     return (
         _vec("DiffuseColor", r=0.5, g=0.25, b=1, a=0)
         + f"<DiffuseColorPower>{diffuse_power}</DiffuseColorPower>"
@@ -166,9 +167,19 @@ def _setting(diffuse_power: float = 2.0, wind_z: float = 0.17) -> str:
 AMBIENT = (
     "<AmbientMap><GlobalAreas><i><Name>North</Name><Position><x>0.25</x><y>0.75</y></Position>"
     "<Setting>North</Setting></i></GlobalAreas><Settings>"
-    f"<North><Setting0>{_setting()}</Setting0><Setting1>{_setting(1.0, 0.5)}</Setting1></North>"
-    f"<Night><Setting0>{_setting(0.5)}</Setting0></Night></Settings></AmbientMap>"
+    f"<North><Setting0>{ambient_setting()}</Setting0><Setting1>{ambient_setting(1.0, 0.5)}</Setting1></North>"
+    f"<Night><Setting0>{ambient_setting(0.5)}</Setting0></Night></Settings></AmbientMap>"
 )
+
+
+def ambient_map(areas: dict[str, str], powers: dict[str, float]) -> str:
+    """An ``ambientmap.xml``: ``areas`` as area -> set, ``powers`` as set -> its ``ambient_setting``'s diffuse power."""
+    items = "".join(
+        f"<i><Name>{area}</Name><Position><x>0</x><y>0</y></Position><Setting>{name}</Setting></i>"
+        for area, name in areas.items()
+    )
+    sets = "".join(f"<{name}><Setting0>{ambient_setting(power)}</Setting0></{name}>" for name, power in powers.items())
+    return f"<AmbientMap><GlobalAreas>{items}</GlobalAreas><Settings>{sets}</Settings></AmbientMap>"
 
 
 LINES = "100=Old name\r\n101=Other\r\n"

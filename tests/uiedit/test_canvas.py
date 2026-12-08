@@ -3,8 +3,6 @@ cuts by its picture's shape where it has one. Synthetic pictures only."""
 
 from __future__ import annotations
 
-import os
-
 import pytest
 
 pytest.importorskip("PySide6")
@@ -18,8 +16,6 @@ from annotoolbox.uicore.picturedecode import SPicture
 from annotoolbox.uiedit import canvas, phoenixdraw
 from annotoolbox.uiengine import effects
 from annotoolbox.uiengine.layout import SClip, SDrawItem, SFrame
-
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 
 def _disc(side: int = 64) -> SPicture:

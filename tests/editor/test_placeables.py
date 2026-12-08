@@ -8,7 +8,7 @@ import struct
 import numpy as np
 import pytest
 from tests.editor.editorfakes import opened_island, opened_tags, placed_game_object, synthetic_file
-from tests.fakes import FakeFiles, FakeTree
+from tests.fakes import FakeFiles, FakeIslandFiles, FakeTree
 from tests.formats.isdfakes import ISLAND2070_ASSETS as ASSETS_2070
 from tests.formats.isdfakes import isd2070_bytes, opened_session2205
 from tests.formats.isdfakes import island_objects as _objects
@@ -228,11 +228,6 @@ def test_117_a_building_with_none_of_its_kind_on_the_island_is_written_as_a_plai
     assert struct.unpack_from("<I", rows[2955].find("ID").data)[0] == len(opened_tags()) + 1  # the next serial
 
 
-class _IslandFiles(FakeFiles):
-    def list(self, prefix: str) -> list[str]:
-        return self.iter_paths(prefix)
-
-
 def test_117_a_plain_placed_building_takes_the_blocks_of_its_asset_from_another_island():
     ed = opened_island()
     a7m, info = synthetic_file(ed)
@@ -240,7 +235,7 @@ def test_117_a_plain_placed_building_takes_the_blocks_of_its_asset_from_another_
     donor.children.append(filedb.STag("Building", []))
     donor.children.append(filedb.STag("Maintenance", []))
     donor_a7m, _ = synthetic_file(ed, [donor])
-    files = _IslandFiles(
+    files = FakeIslandFiles(
         {
             "data/i/i.a7m": a7m, "data/i/i.a7minfo": info, "data/base/provinces/x/islands/d/d.a7m": donor_a7m,
             assetmodels.ASSETS_117.assets: ASSETS_117,
@@ -258,7 +253,7 @@ def test_117_a_plain_placed_building_takes_the_blocks_of_its_asset_from_another_
 def test_a_template_donor_is_the_same_asset_first_then_the_same_template_and_is_read_once():
     reads = []
 
-    class Counting(_IslandFiles):
+    class Counting(FakeIslandFiles):
         def read(self, path):
             reads.append(path)
             return super().read(path)

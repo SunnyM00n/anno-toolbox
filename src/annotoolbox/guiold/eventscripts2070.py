@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field, replace
 
-from . import effects2070
+from . import effects2070, measured
 
 SENDER = "arg.Sender"
 _NUMBER = r"-?\d+(?:\.\d+)?"
@@ -113,9 +113,11 @@ def _simple(statement: str, paths: dict[str, str]) -> SAction | bool:
 
 
 def rest_scale(events: list) -> float | None:
-    """[I] The scale a widget rests at with the pointer away: what its ``MouseExit`` script scales it to (the main menu's
-    buttons ``ButtonScaleDown`` to 0.8 on leaving, which a screenshot of the top bar shows for buttons that store 1). None
-    without such a script; a branch for a toggled widget is not the rest."""
+    """The scale a widget rests at with the pointer away: what its ``MouseExit`` script scales it to [F] (the main menu's
+    buttons ``ButtonScaleDown`` to 0.8 on leaving). That a widget *starts* there is [M] (``measured``
+    ``start_at_exit_scale``). None without such a script; a branch for a toggled widget is not the rest."""
+    if not measured.value("start_at_exit_scale"):
+        return None
     for event in events:
         if event.type != "MouseExit":
             continue

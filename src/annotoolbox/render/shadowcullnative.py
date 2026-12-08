@@ -17,7 +17,7 @@ from .terrainnative import CBridge, camera_buffer
 EFFECT = "model_culler"
 INIT, CULL = "csModelCullInit", "csModelCull"
 THREADS = 512  # MODEL_CULLER_THREAD_GROUPS_X, the engine's define (``shaderdefines.ENGINE_DEFINES``)
-CULL_SIZE = 4.0  # cShadowCullSize: our texel rule's size for a round caster [E] (quality.md, the engine's is not read)
+CULL_SIZE = 4.0  # cShadowCullSize: our texel rule's size for a round caster [O] (quality.md, the engine's is not read)
 OCCUPATION_BYTES = 32 * 32 * 4  # cOccupationMap: a word a cell of the shadow map's 32 x 32
 SHADER_READ = nativeforeign.SHADER_READ
 INDIRECT = 0x200  # D3D12_RESOURCE_STATE_INDIRECT_ARGUMENT
@@ -38,7 +38,7 @@ def shaders(natives) -> dict:
 class CShadowCull(nativecompute.CTold):
     """The casters' culling on the GPU (module docstring): its kernels, the draws' arguments and the culled words it
     writes (grown to the frame's), the occupation map (every cell occupied: the shader's path without the occupation
-    marks, as on Intel [ours]) and the camera records it reads."""
+    marks, as on Intel [O]) and the camera records it reads."""
 
     def __init__(self, device, natives) -> None:
         self.m_device, self.m_module = device, nativegpu.require()

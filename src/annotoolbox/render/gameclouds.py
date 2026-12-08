@@ -30,6 +30,7 @@ from .gamebind import keyed
 from .gamecompute import CComputeChain, CComputeStage, groups, record
 from .gamedraw import dds_texture, stand_in
 from .gamesky import block, block_number, block_vector
+from .quality import SETTINGS_FILE
 
 TEXTURE_FORMAT = QRhiTexture.Format
 EFFECT = "data/shaders/fx/environment.fx"
@@ -40,7 +41,6 @@ ENGINE = "data/base/graphics/engine/clouds/"
 VOLUMES = {"cCloudBaseNoise": f"{ENGINE}base_noise.dds", "cCloudErosionNoise": f"{ENGINE}erosion_noise.dds",
            "cCloudCurlNoise": f"{ENGINE}curl_noise.dds"}  # fmt: skip
 TYPES = f"{ENGINE}cloud_types.dds"  # the height profile of each of the six cloud types
-SETTINGS = "data/base/config/engine/enginesettings/default.xml"
 GCF_CLOUDS = 1 << 5  # shared_constants.fxh
 # the engine's values, read off update 3.0 (frame-117-viewer.md 12): written by its environment, no file holds them
 DOME_RADIUS = 200000.0  # cCloudDomeRadius
@@ -50,7 +50,7 @@ CURL_INTENSITY = 7.0  # cCloudCurlIntensity
 CACHE = (128, 128, 16)  # the self-shadow cache: SSC_TILEDIMS x SSC_TILEDIMS x SSC_NUMSLICES
 CACHE_GROUP = (2, 2, 8)  # csUpdateSelfShadowCache's numthreads
 SHADOW_GROUP = 8  # csVolumetricShadow's numthreads (x, y)
-SHADOW_SIZE = 1024  # the cascades' transmittance map: ours, the engine's size is a setting [E]
+SHADOW_SIZE = 1024  # the cascades' transmittance map: ours, the engine's size is a setting [O]
 FAR_PLANE = 750.0  # the camera's far plane while clouds are drawn: ViewDistance of the top quality level [I]
 # the environment's wind (frame-117-viewer.md 12 "The wind and the scroll"): the gust's amplitude and pace, its
 # constant factor, the strength's cap, the noise's and the curl's own pace
@@ -64,7 +64,7 @@ BLOCK = 4096
 @dataclass(frozen=True)
 class SWind:
     """The session's wind: its angle (radians) and strength. The strength is the ambient's ``WindStrength``
-    (``session_wind``); the angle is the weather's at run time, which a model view does not have: 0 [E]."""
+    (``session_wind``); the angle is the weather's at run time, which a model view does not have: 0 [O]."""
 
     angle_rad: float = 0.0
     strength: float = 1.0
@@ -173,7 +173,8 @@ def read_maps(files, ambient_text: str) -> SCloudMaps:
     types = ddsdecode.CDdsFile(files.read(TYPES)).level(0)[..., 0]
     path = fileresolve.texture_file(ambient["weather"], files.exists) if ambient["weather"] else ""
     weather = ddsdecode.CDdsFile(files.read(path)) if path else None
-    far = far_plane(files.read(SETTINGS).decode("utf-8", "replace")) if files.exists(SETTINGS) else FAR_PLANE
+    settings = SETTINGS_FILE["anno117"]
+    far = far_plane(files.read(settings).decode("utf-8", "replace")) if files.exists(settings) else FAR_PLANE
     return SCloudMaps(volumes, types, weather, ambient, far)
 
 
@@ -296,7 +297,7 @@ class CClouds(CComputeChain):
 
     def _key(self, camera: gs.SCamera, sky) -> tuple:
         """What ``_fill`` writes (a keyed fill's: ``gamebind.keyed``)."""
-        return gs.camera_key(camera), gs.value_key(sky.sun), bool(sky.night), self.moment()
+        return gs.camera_key(camera), gs.value_key(sky.sun), bool(sky.is_night), self.moment()
 
     def maps_ready(self) -> bool:
         """Whether the volumes and the weather map are up (the sky passes read them after a frame's clouds)."""
@@ -304,7 +305,7 @@ class CClouds(CComputeChain):
 
     def _fill(self, buffer: gs.CConstants, camera: gs.SCamera, sky) -> None:
         gs.fill_frame(buffer, camera)
-        gs.fill_sun(buffer, sky.sun, sky.night)
+        gs.fill_sun(buffer, sky.sun, sky.is_night)
         self.fill(buffer, camera)
 
     def update(self, ctx, camera: gs.SCamera, sky, inputs: dict) -> None:

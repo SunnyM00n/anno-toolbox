@@ -9,14 +9,14 @@ sized)`` gives the lines and their size. docs/ui/phoenix-engine.md section 3.3 i
 
 from __future__ import annotations
 
-import unicodedata
 from dataclasses import dataclass
 
 from ..formats import leb128, phoenixedit, slugread
 from ..uicore import linebreak
-from ..uicore.linebreak import UNDRAWN, SLines, SSized
+from ..uicore.linebreak import SLines, SSized
 from ..uicore.textstyle import STextStyle
 from . import fields, gamelanguages, textmarkup
+from .measured import textrules
 
 GLYPH_DATA = "dd9db274"  # the font data asset's field with the glyph data (slug-font-format "Where it sits")
 RUNS_KEPT = 50_000  # measured runs a face keeps
@@ -82,7 +82,7 @@ class CGlyphFace:
         else it lacks [I]: the fallback fonts are not followed (layout.md "The glyph data's measure")."""
         if char not in self._m_glyphs:
             number = slugread.glyph_of(self.m_font, ord(char))
-            if number == 0 and unicodedata.category(char) == "Zs":  # U+00A0 in 50 of 50 labels; the others [I]
+            if number == 0 and textrules.is_drawn_as_space(char):
                 number = slugread.glyph_of(self.m_font, ord(" "))
             self._m_glyphs[char] = number
         return self._m_glyphs[char]
@@ -91,7 +91,8 @@ class CGlyphFace:
         """The glyphs a run draws: a soft hyphen and the zero-width marks left out (``UNDRAWN``), standard ligatures
         joined (``has_ligatures``, the style's ``StandardLigatures``) and figures in their tabular form
         (``is_tabular``, its ``NumbersStyle``)."""
-        numbers = [self.glyph(char) for char in text if char not in UNDRAWN]
+        undrawn = textrules.undrawn()
+        numbers = [self.glyph(char) for char in text if char not in undrawn]
         if has_ligatures:
             numbers = self._joined(numbers)
         if is_tabular:
@@ -155,5 +156,7 @@ def measured_text(text: str, style) -> str:
 
 
 def lay_out(text: str, style: STextStyle, width_px: float, height_px: float, sized: SSized) -> SLines:
-    """``measured_text`` broken and cut as the label's overflow modes say (``uicore.linebreak.lay_out``)."""
-    return linebreak.lay_out(measured_text(text, style), style, width_px, height_px, sized)
+    """``measured_text`` broken and cut as the label's overflow modes say, by 117's rules (``textrules.break_rules``)."""
+    return linebreak.lay_out(
+        measured_text(text, style), style, width_px, height_px, sized, textrules.break_rules()
+    )  # fmt: skip

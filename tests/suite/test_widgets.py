@@ -6,13 +6,6 @@ import pytest
 pytest.importorskip("PySide6")
 
 
-@pytest.fixture(scope="module")
-def qt():
-    from PySide6.QtWidgets import QApplication
-
-    return QApplication.instance() or QApplication([])
-
-
 def rows(query):
     return [(f"label {n}", n) for n in ("a1", "b2", "a3") if query in n]
 

@@ -1,25 +1,17 @@
 """The island properties dialog offscreen: the fields show the island's values and the changes become edit-file keys."""
 
-import os
 from types import SimpleNamespace
 
 import pytest
 
 pytest.importorskip("PySide6")
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtWidgets import QApplication
 from tests.editor.editorfakes import edit_island
 from tests.islands.islandfakes import vanilla_editor
 
 from annotoolbox.editor import islandprops
 from annotoolbox.editor.desktop import desktopforms
 from annotoolbox.editor.editsession import CEditSession
-
-
-@pytest.fixture(scope="module")
-def qt():
-    return QApplication.instance() or QApplication([])
 
 
 def dialog(qt, edits=None):

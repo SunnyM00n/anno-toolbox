@@ -33,8 +33,8 @@ PHYSICAL, EGYPT = (("PHYSICAL_WAVES_ENABLED", ""),), (("EGYPT_INLAND_WATER", "")
 # the variants the current path compiles (``gamesea.compile_stages``, ``gameinland.compile_stages``), by technique
 VARIANTS = {"PatchInner": ((), PHYSICAL), "RiverDefault": ((), EGYPT), "LakeDefault": ((), EGYPT),
             "RiverPreventOcean": (EGYPT,)}  # fmt: skip
-KEEP_FRAMES = 4  # frames a mesh's or a draw's buffers outlive their last use (QRhi's frames in flight) [ours]
-SETS = 256  # binding sets kept for the resources they were made with [ours]
+KEEP_FRAMES = 4  # frames a mesh's or a draw's buffers outlive their last use (QRhi's frames in flight) [O]
+SETS = 256  # binding sets kept for the resources they were made with [O]
 SKIPPED = ("sampler", "push")
 
 

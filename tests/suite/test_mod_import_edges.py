@@ -14,6 +14,7 @@ from annotoolbox.modmgr.profiles import CProfileStore
 from annotoolbox.suite import (
     carriedpart,
     importchecks,
+    importdialog,
     importmeta,
     importresume,
     project,
@@ -398,7 +399,6 @@ def test_the_commands_resume_list_and_reimport(tmp_path, monkeypatch, capsys):
 
 
 def test_the_project_window_offers_a_half_made_import_and_updates_from_the_mod(tmp_path, monkeypatch):
-    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     pytest.importorskip("PySide6")
     from PySide6.QtWidgets import QApplication
 
@@ -424,3 +424,15 @@ def test_the_project_window_offers_a_half_made_import_and_updates_from_the_mod(t
     app.processEvents()
     text = dialog.m_log.toPlainText()
     assert "1 changed in the mod only (taken)" in text and "Taken from the mod: 1 files" in text
+
+
+def test_a_conflict_with_a_file_the_mod_removed_is_listed_and_asked_about(qt, tmp_path, monkeypatch):
+    src, folder = imported(tmp_path)
+    replace(folder / "mod-files/anno117/data/other/b.txt", b"my b")  # the person's, the mod deletes it
+    (src / "data/other/b.txt").unlink()
+    made = reimport.plan(folder, src)
+    assert [(c.rel, c.is_removed) for c in made.m_conflicts] == [("data/other/b.txt", True)]
+    assert any("data/other/b.txt (removed)" in line for line in made.lines())
+    monkeypatch.setattr(importdialog.QDialog, "exec", lambda self: 0)  # the person cancels
+    assert importdialog.ask_conflicts(None, made) is None
+    made.dispose()

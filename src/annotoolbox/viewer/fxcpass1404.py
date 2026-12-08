@@ -207,7 +207,7 @@ class CFxcPass1404(COwnPass):
     def _sea_now(self):
         """The sea's draw for this frame (``CFrame1404.sea``): Ocean waves on, a ground under the model and the sea's
         passes and maps in; None otherwise. No terrain under the model: the depth map reads open sea and nothing is
-        mirrored but the sky **[E]** (shader-compile.md 12, "1404's sea in a model viewer")."""
+        mirrored but the sky **[O]** (shader-compile.md 12, "1404's sea in a model viewer")."""
         view = self._sea_view("ocean1404", sea_work, self._make_sea)
         if view is None:
             return None

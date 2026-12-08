@@ -173,6 +173,6 @@ def test_a_list_nothing_is_known_of_has_its_one_stored_item():
     assert listlayout.element_count(samples, "f:g", {listlayout.RECORDED: 4}) == 4
     samples.seed("f:g/30000001/90000006", "row")
     assert listlayout.element_count(samples, "f:g") == 7  # the file's own rows
-    assert listlayout.element_count(samples, "f:g", {listlayout.RECORDED: 4}) == 4  # the game held fewer
+    assert listlayout.element_count(samples, "f:g", {listlayout.RECORDED: 4}) == 7  # a recording replaces no row
     samples.m_values["f:g/30000001/90000008"] = "set by hand"
     assert listlayout.element_count(samples, "f:g", {listlayout.RECORDED: 4}) == 9

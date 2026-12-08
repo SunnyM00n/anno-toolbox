@@ -7,7 +7,7 @@ from __future__ import annotations
 import struct
 
 import pytest
-from tests.mapedit.mapeditfakes import ISLAND, STEM, start, template_bytes, u16_bytes
+from tests.mapedit.mapeditfakes import ISLAND, STEM, TWW_2070, start, template_bytes, u16_bytes
 from tests.mapedit.mapeditfakes import fixed_object as fixed
 from tests.mapedit.mapeditfakes import mapedit_asset as _asset
 from tests.mapedit.mapeditfakes import mapedit_game as _game
@@ -18,15 +18,6 @@ from annotoolbox.mapedit import mapdoc, mapmod, placing, pool, rules, template, 
 from annotoolbox.mapedit.template import KIND_FIXED, KIND_SLOT, KIND_START, SElement
 from annotoolbox.sources import gametree
 
-TWW_2070 = (
-    b"<RandomMapTemplate><Name></Name>\r\n<Width>1792</Width>\r\n<Height>1792</Height>\r\n<IslandTemplates><k>1</k>\r\n"
-    b"<v><hasValue>1</hasValue>\r\n<Island><Type>2</Type>\r\n<Rect><left>704</left>\r\n<top>1008</top>\r\n"
-    b"<right>960</right>\r\n<bottom>1264</bottom>\r\n</Rect>\r\n<Climes>1</Climes>\r\n</Island>\r\n</v>\r\n<k>2</k>\r\n"
-    b"<v><hasValue>1</hasValue>\r\n<Island><Type>1</Type>\r\n<Rect><left>1104</left>\r\n<top>368</top>\r\n"
-    b"<right>1200</right>\r\n<bottom>464</bottom>\r\n</Rect>\r\n<Climes>2</Climes>\r\n</Island>\r\n</v>\r\n"
-    b"</IslandTemplates>\r\n<ResourceProfiles><i></i>\r\n</ResourceProfiles>\r\n<PlayerPositions></PlayerPositions>\r\n"
-    b"<PlayerPositionsEasymode></PlayerPositionsEasymode>\r\n</RandomMapTemplate>\r\n"
-)
 TWW_1701 = (
     b"<RandomMapTemplate><Name>Neue Welt</><Width>896</><Height>896</><IslandTemplates><k>13</><v><hasValue>1</>"
     b"<Island><Rect><left>80</><top>64</><right>144</><bottom>128</></><Climes>2</><Cultures>36</><Fertilities>113</>"

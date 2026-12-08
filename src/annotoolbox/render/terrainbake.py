@@ -48,9 +48,9 @@ void csFlipNormalV(uint3 id : SV_DispatchThreadID)
     cDst[id.xy] = float4(n.r, 1.0 - n.g, n.b, n.a);
 }
 """
-SIZE = terraindraw.SLICE_SIZE  # a node's bake, texels a side (the engine's TERRAIN_BAKED_TEX_SIZE: 512) [ours]
-GRANULARITY = 64  # a node's granularity map, texels a side [ours]
-PER_FRAME = 4  # nodes baked a frame [ours]
+SIZE = terraindraw.SLICE_SIZE  # a node's bake, texels a side (the engine's TERRAIN_BAKED_TEX_SIZE: 512) [O]
+GRANULARITY = 64  # a node's granularity map, texels a side [O]
+PER_FRAME = 4  # nodes baked a frame [O]
 SPLATS = 32  # cSplatsBuffer's elements: MAX_NUGGETS_TEXTURE_MATERIALS
 DISPLACEMENT_ADD = 1  # TerrainBakeSplatFlags: TSF_DISPLACEMENT_ADD
 BAKE_STATE = SPassState(depth_test=False, depth_write=False)  # sbTerrainSplatsBulkBaking
@@ -128,7 +128,7 @@ def used_bits(ids: np.ndarray, alphas: np.ndarray, per: int) -> np.ndarray:
 
 def node_splats(ground: SGroundSource, node: SNode) -> list[SSplat]:
     """The splats a node needs, in the set's order: the materials with an alpha over its square and one tile round
-    it (the bicubic coverage reaches a texel beyond) [ours: the engine culls by its used-material bits]."""
+    it (the bicubic coverage reaches a texel beyond) [O: the engine culls by its used-material bits]."""
     cells = ground.bits
     per = ground.size / cells.shape[1]
     min_i, min_j = max(0, int(node.x / per) - 1), max(0, int(node.z / per) - 1)
@@ -285,15 +285,15 @@ class CGroundPaint:
 
 class CBake(CGroundPaint, CComputeChain):
     """The game's bake of the island's ground (module docstring). ``stages``: the compiled shaders by the keys of
-    ``STAGES`` and ``"flip"``; ``ground``: a ``SGroundSource``; ``max_texture``: the quality's largest side of a
+    ``STAGES`` and ``"flip"``; ``ground``: a ``SGroundSource``; ``dropped_levels``: the quality's dropped levels of a
     splat's maps (0: as stored), as 1800's bake takes it."""
 
-    m_max_texture = 0
+    m_dropped_levels = 0
 
     def __init__(self, ctx, stages: dict, ground: SGroundSource, slices: int = terraindraw.SLICES,
-                 size_texels: int = SIZE, alike=(), max_texture: int = 0) -> None:  # fmt: skip
+                 size_texels: int = SIZE, alike=(), dropped_levels: int = 0) -> None:  # fmt: skip
         rhi = self.m_rhi = ctx.m_rhi
-        self.m_max_texture = max_texture
+        self.m_dropped_levels = dropped_levels
         self.m_program = gamedraw.CProgram(stages["vs"], stages["ps"])
         self.m_ground = ground
         self.m_slots: list[_CSlot] = []
@@ -323,7 +323,9 @@ class CBake(CGroundPaint, CComputeChain):
         rhi, ground = self.m_rhi, self.m_ground
         self.m_textures = material_map_textures(rhi, batch, ground)
         capped = [
-            replace(splat, maps=tuple(gamemaps.smaller(map_texture, self.m_max_texture) for map_texture in splat.maps))
+            replace(
+                splat, maps=tuple(gamemaps.smaller(map_texture, self.m_dropped_levels) for map_texture in splat.maps)
+            )
             for splat in ground.splats
         ]
         table, self.m_words = splat_table(capped)

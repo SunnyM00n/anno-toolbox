@@ -12,7 +12,17 @@ import threading
 
 import numpy as np
 from PySide6.QtCore import QPointF, QRectF, Qt, Signal
-from PySide6.QtGui import QBrush, QColor, QFont, QImage, QLinearGradient, QPainter, QPen, QTransform
+from PySide6.QtGui import (
+    QBrush,
+    QColor,
+    QFont,
+    QImage,
+    QLinearGradient,
+    QPainter,
+    QPainterPath,
+    QPen,
+    QTransform,
+)
 from PySide6.QtWidgets import (
     QComboBox,
     QHeaderView,
@@ -70,6 +80,18 @@ def cut(image: QImage, tile: oldfiles.STile, original_px: tuple[int, int]) -> QR
     per_row = max(1, original_px[0] // tile.w)
     cell = QRectF((tile.x % per_row) * tile.w, (tile.x // per_row) * tile.h, tile.w, tile.h)
     return scaled(cell, image, original_px)
+
+
+def wedge_path(wedge: backgrounds.SWedge, target: QRectF) -> QPainterPath:
+    """The area of ``wedge``, reaching past every corner of ``target`` when its centre is the middle of it."""
+    centre = QPointF(*wedge.centre)
+    reach = math.hypot(target.width(), target.height())
+    circle = QRectF(centre.x() - reach, centre.y() - reach, 2 * reach, 2 * reach)
+    path = QPainterPath(centre)
+    # Qt counts from the right, against the clock
+    path.arcTo(circle, 90.0 - wedge.start_deg, wedge.start_deg - wedge.end_deg)
+    path.closeSubpath()
+    return path
 
 
 class CAtlases:
@@ -137,7 +159,8 @@ class CStage(QWidget):
 
     def __init__(self, atlases: CAtlases) -> None:
         super().__init__()
-        self.m_atlases, self.m_root, self.m_selected = atlases, None, None
+        self.m_atlases, self.m_root = atlases, None
+        self.m_selected: scene.SNode | None = None
         self.m_faces: dict[str, str] = {}  # a font file of the game -> the family it was loaded as (``COldGuiPage``)
         self.m_faces_lock = threading.Lock()  # ``m_faces`` and the page's font data: read off the window's thread too
         self.m_states: list[tuple[str, oldfiles.SLook]] = []  # a background shown on its own: its states
@@ -145,6 +168,7 @@ class CStage(QWidget):
         self.m_files: oldfiles.COldGui | None = None  # for the fonts and the icons inside texts
         self.m_state = "Normal"  # the state the widgets' pictures are drawn in (``scene.STATES``)
         self.m_text_scale = 1.0  # screen pixels per virtual pixel: the scale the game's fonts are made at
+        self.m_is_layout_only = False  # only the widgets' own rectangles (``SPictures.frame``): a placement comparison
         self._m_text: labeltext.CLabelText | None = None  # the text layout of ``m_files`` (``text_layout``)
         self._m_is_bare = False  # the draw in progress leaves the outlines out (``draw_into``)
         self.m_play = None  # the Play mode driving the dialog (``playview.CPlayDriver``), None: the design view
@@ -159,7 +183,7 @@ class CStage(QWidget):
         """The labels' text layout over the files' fonts and sheet (made again when the files or the scale change)."""
         metrics = self._m_text.m_layout.m_metrics if self._m_text is not None else None
         if metrics is None or metrics.m_files is not self.m_files or metrics.m_scale != self.m_text_scale:
-            resources = SResources(self._icon_size, self.m_atlases.size_of)
+            resources = SResources(self._icon_size, self.m_atlases.size_of, self._background_size)
             sheet = self.m_files.sheet if self.m_files is not None else richtext.CStyleSheet()
             self._m_text = labeltext.CLabelText(COldMetrics(self.m_files, self.m_text_scale), sheet, resources)
         return self._m_text  # type: ignore[return-value]
@@ -167,6 +191,10 @@ class CStage(QWidget):
     def _icon_size(self, guid: str) -> tuple[float, float] | None:
         tile = self.m_files.icon(guid) if self.m_files is not None else None
         return (float(tile.w), float(tile.h)) if tile is not None else None
+
+    def _background_size(self, path: str) -> tuple[float, float] | None:
+        look = scene.rest_look(self.m_files, path) if self.m_files is not None else None
+        return backgrounds.design_size(look) if look is not None else None
 
     def _scale(self) -> tuple[float, float, float]:
         width, height = self.m_screen
@@ -241,6 +269,8 @@ class CStage(QWidget):
         painter.save()
         if item.is_unclipped:
             painter.setClipping(False)
+        if item.wedge is not None:  # before a mirroring: the angles are the screen's
+            painter.setClipPath(wedge_path(item.wedge, target), Qt.ClipOperation.IntersectClip)
         if item.is_flipped_x or item.is_flipped_y:  # mirrored about the target's middle
             painter.translate(target.center())
             painter.scale(-1.0 if item.is_flipped_x else 1.0, -1.0 if item.is_flipped_y else 1.0)
@@ -282,11 +312,11 @@ class CStage(QWidget):
             painter.setTransform(QTransform(*entry.matrix), True)
             painter.setOpacity(entry.alpha)
             pictures = self.pictures_of(node, by_ancestor, entry.scale)
-            self.draw_items(painter, pictures.under)
-            if node.text:  # the text box is the client area, at least 1 x 1
+            self.draw_items(painter, pictures.frame if self.m_is_layout_only else pictures.under)
+            if node.text and not self.m_is_layout_only:  # the text box is the client area, at least 1 x 1
                 x, y, width, height = entry.client
                 self._text(painter, node, QRectF(x, y, max(1.0, width), max(1.0, height)))
-            self.draw_items(painter, pictures.over)
+            self.draw_items(painter, [] if self.m_is_layout_only else pictures.over)
             painter.restore()
             if not self._m_is_bare and self.m_play is None:
                 painter.save()
