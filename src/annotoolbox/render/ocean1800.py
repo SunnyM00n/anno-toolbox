@@ -30,7 +30,7 @@ MAPS = {
     "cWaterRippleBumpMap": "water/ripples.dds",
 }  # fmt: skip
 # what the view has none of: no planar reflection, no underwater map, no buildings' footprint; flat large waves
-# where their FFT does not compile [ours]
+# where their FFT does not compile [O]
 FALLBACKS = {
     **sea2205.FALLBACKS, "cLargeWaveDisplacementMap": (0, 0, 0, 0), "cLargeWaveGradientMap": (0, 0, 0, 0),
     "cUnderwaterHeightMap": (0, 0, 0, 0), "cPropBlurredVisibilityTex": (0, 0, 0, 0), "cUndiscoveredMask": (0, 0, 0, 0),
@@ -44,8 +44,8 @@ OCEAN = {
     "cUVScale": 1 / (PATCH * DISPLACEMENT), "cPerlinGradient": [2.0, 2.2, 2.6], "cPerlinSize": 2.6,
     "cUVOffset": 1 / 1024, "cGridLen": 512 / PATCH, "cDisplacementScale": DISPLACEMENT, "cWaterInfoDebugMode": -1.0,
 }  # fmt: skip
-SPAN = 5  # the patches cover the island's square and twice as much again on every side [ours]
-NEAR_PATCH, SPLIT = 32.0, 1.5  # the smallest patch's side, split while the eye is nearer than 1.5 sides [ours]
+SPAN = 5  # the patches cover the island's square and twice as much again on every side [O]
+NEAR_PATCH, SPLIT = 32.0, 1.5  # the smallest patch's side, split while the eye is nearer than 1.5 sides [O]
 PATCH_BUFFER = "cbOceanFFTPerCall"  # a patch's own values (a root descriptor in 1800): its slot of the frame's rows
 OCEAN_BUFFERS = ("cbOceanFFT", "cbWater")  # the ocean's values, the same for every patch of a frame
 
@@ -80,7 +80,7 @@ def read_water(text: str) -> SWater:
 
 def frame_values(water: SWater) -> dict:
     """The setting's water in the frame's ``cbPerFrame`` (``constants.fxh``), the water clean (``cWaterQuality``, the
-    island's pollution: at 0 the sea takes its polluted olive) [ours]."""
+    island's pollution: at 0 the sea takes its polluted olive) [O]."""
     return {"cWaterViewDepth": water.view_depth, "cWaterLightDepth": water.light_depth,
             "cAbsorption": water.absorption, "cCausticsIntensity": water.caustics, "cWaterQuality": 1.0}  # fmt: skip
 
@@ -105,7 +105,7 @@ def read_maps(files) -> dict:
 
 def patch_values(x: float, z: float, side: float, eye) -> dict:
     """``cbOceanFFTPerCall`` of a patch of ``side`` at (x, z): the grid's 0..1 corners scaled and placed in the local
-    space, which is the world's here (the waves' coordinates run on across the patches), the eye in it [ours]."""
+    space, which is the world's here (the waves' coordinates run on across the patches), the eye in it [O]."""
     local = np.identity(4)
     local[0, 0] = local[2, 2] = side
     local[3, 0], local[3, 2] = x, z  # row vectors: mul(position, M)
@@ -117,7 +117,7 @@ def stitched_indices(cell_count: int, mask: int) -> np.ndarray:
     """``sea2205.grid_mesh``'s triangles with the odd vertices of the edges in ``mask`` (bits: x 0, x 1, z 0, z 1)
     folded onto their even neighbours, the triangles that fold flat left out: that edge then meets a patch of
     twice the side vertex for vertex, with no crack where the displaced heights differ (island-1800-2205-view.md 19)
-    [ours: the engine's patch mesh is not read]."""
+    [O: the engine's patch mesh is not read]."""
     remap, vertex_side = np.arange((cell_count + 1) ** 2), cell_count + 1
     odd = np.arange(1, cell_count, 2)
     edges = (
@@ -198,7 +198,7 @@ def edge_masks(cells: np.ndarray) -> np.ndarray:
 
 def surface_values(water: SWater, size_tiles: float, seconds: float) -> dict:
     """``cbOceanFFT`` and ``cbWater`` but the patch: the engine's ocean values, the wave time, the setting's colours,
-    the island's maps over its square, the caustics' drift [E]."""
+    the island's maps over its square, the caustics' drift [O]."""
     drift = seconds * sea2205.DRIFT
     return {**OCEAN, "cWaveTime": waves1800.wave_time(seconds), "cChoppyScale": water.choppiness,
             "cWaterColorDeep": list(water.deep), "cWaterColorShallow": list(water.shallow),

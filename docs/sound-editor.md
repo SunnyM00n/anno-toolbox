@@ -230,7 +230,7 @@ them shows a page instead of the bank tree:
 The viewer opens the same files read-only (tables of sounds, lists with their sounds' files, ambients). It also opens
 a model's `.snd` (the sounds on each animation sequence) and a spoken line's `.sp` (its loudness as bars). A
 double-click plays the file. The tests run this part on synthetic files and read-only on the three installs: every
-database, timeline and envelope is written back byte for byte (`tests/soundedit/test_sounddb.py`).
+database, timeline and envelope is written back byte for byte (`tests/formats/test_sounddb.py`).
 **Nothing was heard in a game.**
 It is currently unknown whether the games take a WAV for an MP3 sound, a clip of another length, or an added sound id.
 

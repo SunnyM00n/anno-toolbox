@@ -17,7 +17,8 @@ from typing import Any
 
 import numpy as np
 
-from ...render import decalmesh
+from ...infra.i18n import tr
+from ...render import decalmesh, light2070
 from ...render import shaders as S
 from ...render.camera import COrbitCamera, gl, look_at, ortho
 from ...render.cull import CCellTable, SLodCamera, frustum_planes
@@ -56,8 +57,10 @@ class SViewOptions:
     game_terrain: bool = False  # the saved island's near terrain from its height pages (``gameterrain``), edits on top
     game_light: bool = False  # the game's light, which the game's look draws in (``native`` sets it; no switch)
     look2070: bool = False
-    underwater: bool = False  # 2070's look seen under water (``render.light.UNDERWATER``); implies look2070
+    underwater: bool = False  # 2070's look seen under water; implies look2070
     caustics: bool = False  # ... with moving light patterns on what lies below
+    # the island's light set for the 2070 looks; the renderer fills it (``_with_light2070``), None: the copied table
+    light2070: light2070.SLook2070 | None = None
     scheme: str = "light"  # the editor look's sky and fog follow the window's theme (viewcolors)
     cull: bool = True  # draw only what the camera sees (render.cull)
     particles: bool = False  # the effects placed in models (render.particledraw)
@@ -188,7 +191,7 @@ class CRenderer(CUploads, CGroundDraw, CFramePasses, CPicking):
         self._m_table = None  # (key, CCellTable, batch index): every batch's cells (``_pass_codes``)
         self._m_frame_codes: dict = {}  # pass -> this frame's codes of every cell
         self._m_frame_lod: SLodCamera | None = None
-        self._m_max_texture = 0  # the largest side a model's map is uploaded at (0: as it is; ``render.quality``)
+        self._m_dropped_levels = 0  # the top levels a model's map loses as it is uploaded (``render.quality``)
         # the models are asked for by the first frame, once its look says which load in full (``_sync_full``)
         if editor is not None:
             self.m_loader.get("albedo", self._albedo)
@@ -510,13 +513,14 @@ class CRenderer(CUploads, CGroundDraw, CFramePasses, CPicking):
         game = self._game_drawable(options)  # the game's frame casts its own shadows: the view's pass would be waste
         self._sync_full(options)
         game_heights = self._sync_scene(options)
+        options = self._with_light2070(options)
         lighting = light(options, self.m_size_tiles)
         lighting["uwTime"] = self._water_clock(options)
         self.m_stats = dict.fromkeys(("calls", "instances", "instances_of", "terrain", "terrain_of", "shadow_calls"), 0)
         self._m_lit, self._m_frame_codes = {}, {}
         quality = options.quality
         scale_factor *= quality.render_scale if quality is not None else 1.0
-        self._m_max_texture = quality.max_texture if quality is not None else 0  # maps uploaded from now on
+        self._m_dropped_levels = quality.dropped_levels if quality is not None else 0  # maps uploaded from now on
         width_px, height_px = max(1, int(size_px[0] * scale_factor)), max(1, int(size_px[1] * scale_factor))
         game_sea = self._game_sea(options)
         # one sample when the game's 2070 sea reads the depth or the game look draws (its frame is single-sampled and
@@ -579,6 +583,21 @@ class CRenderer(CUploads, CGroundDraw, CFramePasses, CPicking):
         ctx.disable(ctx.BLEND)
         self._finish(targets, fbo, size_px, lighting, drew)
         self.draw_overlays(view_proj, overlays)
+
+    def _with_light2070(self, options: SViewOptions) -> SViewOptions:
+        """``options`` with the island's light set for a 2070 look, read once in the background from the 2070
+        install; as they are while it reads and without an install (``light`` then takes the copied table)."""
+        if not (options.look2070 or options.underwater) or options.light2070 is not None:
+            return options
+        tree = getattr(self.m_editor, "m_tree2070", None)
+        if tree is None:
+            return options
+        source = str(getattr(self.m_editor, "m_source", ""))
+        got = self.m_loader.get("light2070", lambda: light2070.read(tree, source))
+        if isinstance(got, Exception):
+            self._message(tr("islands.no_2070_look", reason=got))
+            return options
+        return replace(options, light2070=got) if got is not None else options
 
     def _game_drawable(self, options: SViewOptions) -> bool:
         """Whether the look asks for the game's own shaders and they can draw now (``desktopgame``; why not is said

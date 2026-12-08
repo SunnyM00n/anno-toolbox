@@ -64,7 +64,7 @@ def renderer(*, look: str = SHADERS, stand_in: bool = False) -> tuple[CModelRend
 def lit_draw(r: CModelRenderer) -> FakeLitProgram:
     material = N(diffuse="maps/wall_diff.dds", normal="maps/wall_norm.dds", color=(0.2, 0.4, 0.8), opacity=1.0)
     item = {"gpu": False, "vaos": {"main": N(render=lambda: None)}}
-    frame = N(view_proj=np.identity(4), lt=None, eye=None, shadow=None)
+    frame = N(view_proj=np.identity(4), lt={}, eye=None, shadow=None)
     r._draw_lit(material, item, np.identity(4), frame, False)
     return r.m_prog["lit"]
 

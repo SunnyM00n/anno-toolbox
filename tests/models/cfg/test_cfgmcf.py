@@ -3,10 +3,6 @@ file built like the shipped ones (their classes and fields read over all of the 
 
 from __future__ import annotations
 
-import os
-
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-
 import pytest
 
 from annotoolbox.models.cfg import cfgfields, cfgmcf

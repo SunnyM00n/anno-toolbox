@@ -3,14 +3,11 @@ during a layout wait for it, and a file is decoded off the window's thread. The 
 
 from __future__ import annotations
 
-import os
 import threading
 
 from tests.uiedit.uieditfakes import INNER, open_scene, settle_window, title_element
 
 from annotoolbox.uiengine import elements, fields, layout, uidoc
-
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 
 def _matrices(frame: layout.SFrame) -> list[tuple]:

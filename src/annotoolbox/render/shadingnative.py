@@ -199,7 +199,7 @@ class CNativeShading(nativecompute.CTold):
                "cAtmosphereTransmittanceLUT": sky.m_transmittance, "cAtmosphereMultiscatLUT": sky.m_multiscat}  # fmt: skip
         if cascades is not None:
             out["cShadowMap"] = recording.qrhi(frame.m_shadow.m_texture)
-            if cascades.gpu:
+            if cascades.is_gpu:
                 out["cShadowInformation"] = recording.qrhi_buffer(
                     frame.m_info, gameshadow.INFO_BYTES, nativeforeign.COPY_SOURCE
                 )
@@ -214,7 +214,7 @@ class CNativeShading(nativecompute.CTold):
         cascades = frame.m_cascades
         info = None
         if cascades is not None:
-            info = self.m_info_copy if cascades.gpu else self.m_info
+            info = self.m_info_copy if cascades.is_gpu else self.m_info
         out = {**self.m_clusters, "cLightBuffer": self.m_sky.m_light}
         return {**out, "cShadowInformation": info} if info is not None else out
 
@@ -230,7 +230,7 @@ class CNativeShading(nativecompute.CTold):
         module's own copy of the CPU's fit."""
         if cascades is None:
             return
-        if cascades.gpu:
+        if cascades.is_gpu:
             self.m_common.m_pins.copy_source(batch, frame.m_info, gameshadow.INFO_BYTES * gameshadow.COUNT)
             return
         data = gameshadow.info_bytes(cascades)
@@ -295,7 +295,7 @@ class CNativeShading(nativecompute.CTold):
 
             def fill(buffer: gs.CConstants, k=k) -> None:
                 gs.fill_frame(buffer, camera)
-                gs.fill_sun(buffer, sky.sun, sky.night)
+                gs.fill_sun(buffer, sky.sun, sky.is_night)
                 clouds.fill(buffer, camera)
                 gameshadow.fill(buffer, cascades)
                 buffer.set("cCurrentCascade", k)
@@ -321,7 +321,7 @@ class CNativeShading(nativecompute.CTold):
             shading.record(recording, 0, named, main, (groups(size_px[0], TILE), groups(size_px[1], TILE), 1))
             light = recording.qrhi_buffer(self.m_qrhi_light, gamesky.LIGHT_BYTES, nativeforeign.COPY_DEST)
             recording.copy_buffer(light, self.m_sky.m_light, gamesky.LIGHT_BYTES)
-            if cascades is not None and cascades.gpu:
+            if cascades is not None and cascades.is_gpu:
                 recording.copy_buffer(self.m_info_copy, named["cShadowInformation"], self.m_info_copy.size)
         self._told_after()
 

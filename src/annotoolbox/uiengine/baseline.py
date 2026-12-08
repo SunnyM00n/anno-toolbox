@@ -1,16 +1,17 @@
 """The preview's baseline: the values the game really shows, derived from layout dumps of many sessions and shipped as
 ``data/ui-baseline-117.json`` (references and plain values only: a text id, a picture path, a flag).
 
-Per widget file and widget (its name CRC), and per placing context (the container that places the file) where that
-changes the value, the file holds the value the game held most often, with its share. ``CBaseline.apply`` hands the
-layout what replaces a value the preview would make up: a label's filler text, an image's stand-in picture, a
-visibility a binding computed from made-up flags. Live values win over it; a value that does not resolve on this
-install (a text id or picture the game does not have) is skipped. docs/ui-editor.md, "The baseline".
+Per widget file and widget (its name CRC), and per placing context where that changes the value, the file holds the
+value the game held most often, with its share. ``CBaseline.apply`` hands the layout what fills a value the preview
+would make up: a label's filler text, an image's stand-in picture, the items of a list nothing is known of. It never
+replaces a computed value: ``disagreement`` and ``CRecordedCount`` report where the two differ (``SConflict``).
+docs/ui-editor.md, "The baseline".
 """
 
 from __future__ import annotations
 
 import json
+from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
@@ -22,6 +23,52 @@ DATA = Path(__file__).parent / "data" / "ui-baseline-117.json"
 VISIBLE, IMAGE_ID = (phoenixedit.BUILTIN["Visible"],), (phoenixedit.BUILTIN["DynamicImageId"],)
 TEXT = (phoenixedit.BUILTIN["Text"],)
 BASELINE_TEXT = (0xBA5E1E01,)  # a label's baseline text, handed to ``labels.label_text`` among its values
+
+
+@dataclass(frozen=True)
+class SConflict:
+    """A recorded value the preview's rules computed otherwise: the computed one is shown."""
+
+    file: str  # the widget file's GUID
+    widget: str  # the widget's name CRC (hex)
+    context: str  # the placing container the record belongs to, "" for any
+    field: str  # "visible" or "items"
+    computed: object
+    recorded: object
+    share: int  # of the recordings that held it, percent (0: not kept with the value)
+
+    @property
+    def key(self) -> tuple[str, str, str, str]:
+        return self.file, self.widget, self.context, self.field
+
+    def describe(self, name: str = "") -> str:
+        """One line: the widget (``name`` where known), what was computed and what the game held."""
+        who = f"{name or self.widget} of {self.file[:8]}"
+        share = f" in {self.share} % of the recordings" if self.share else ""
+        return f"{who}: {self.field} computed {self.computed}, the game held {self.recorded}{share}"
+
+
+class CRecordedCount(int):
+    """The items the game held in a placed list, with whose record it is, so that a list the rules count otherwise
+    can report it (``conflict``)."""
+
+    m_file: str
+    m_widget: str
+    m_context: str
+    m_share: int
+
+    def __new__(cls, count: int, file: str, widget: str, context: str, share: int) -> CRecordedCount:
+        found = super().__new__(cls, count)
+        found.m_file, found.m_widget, found.m_context, found.m_share = file, widget, context, share
+        return found
+
+    def __repr__(self) -> str:  # a part of what the layout keeps a result by: two widgets' records stay apart
+        return f"recorded({int(self)}, {self.m_file}, {self.m_widget}, {self.m_context})"
+
+    def conflict(self, computed: int) -> SConflict:
+        return SConflict(
+            self.m_file, self.m_widget, self.m_context, "items", computed, int(self), self.m_share
+        )  # fmt: skip
 
 
 class CBaseline:
@@ -87,15 +134,16 @@ class CBaseline:
         return value if self.m_exists[value] else None
 
     def apply(self, ctx, file: str, crc: str, context: str, kind: str, values: dict, written: dict) -> dict:
-        """What the baseline sets over an instance's ``values`` (``written``: what the scope's bindings wrote into
-        it): the label's baseline text where its own is a filler or none, the image's picture where it is a
-        stand-in, the items a placed list held, the visibility a binding wrote. Empty where nothing applies."""
+        """What the baseline fills in an instance's ``values``: the label's baseline text where its own is a filler or
+        none, the image's picture where it is a stand-in, and the items a placed list held (used only where nothing
+        is known of them, ``listlayout.element_count``). Never a computed value: ``disagreement`` reports those.
+        ``written`` is not used here. Empty where nothing applies."""
         entry = self.entry(file, crc, context)
         if not entry:
             return {}
         out: dict = {}
         if kind == "container" and "c" in entry:
-            out[(listlayout.RECORDED,)] = entry["c"][0]
+            out[(listlayout.RECORDED,)] = CRecordedCount(entry["c"][0], file, crc, context, _share(entry["c"]))
         if kind == "label":
             current = values.get(TEXT)
             if current is None or placeholders.is_filler(current):
@@ -108,10 +156,22 @@ class CBaseline:
                 shown = self.picture(ctx, entry)
                 if shown is not None:
                     out[IMAGE_ID] = shown
-        held = entry.get("v")
-        if held and VISIBLE in written and isinstance(held[0], bool) and values.get(VISIBLE) != held[0]:
-            out[VISIBLE] = held[0]
         return out
+
+    def disagreement(
+        self, file: str, crc: str, context: str, values: dict, written: dict
+    ) -> SConflict | None:  # fmt: skip
+        """The visibility a binding computed (``written``) where the game held the other one; None where they agree
+        or nothing was computed."""
+        held = self.entry(file, crc, context).get("v")
+        computed = values.get(VISIBLE)
+        if not held or VISIBLE not in written or not isinstance(held[0], bool) or computed == held[0]:
+            return None
+        return SConflict(file, crc, context, "visible", computed, held[0], _share(held))
+
+
+def _share(held: list) -> int:
+    return int(held[1]) if len(held) > 1 and isinstance(held[1], (int, float)) else 0
 
 
 def per_hover(scope, guid: str | None) -> bool:

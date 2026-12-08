@@ -523,7 +523,7 @@ def _fill_frame(constants: CConstants, camera: SCamera) -> None:
 
 
 # the wind the plants and trees sway in: still, from +x (the tree shader normalises the direction: a zero one would
-# put every vertex at NaN and the tree would vanish) [ours]
+# put every vertex at NaN and the tree would vanish) [O]
 STILL_AIR = (("cCurrWindDirection", [1.0, 0.0]), ("cLastWindDirection", [1.0, 0.0]), ("cCurrWindStrength", 0.0),
              ("cLastWindStrength", 0.0))  # fmt: skip
 

@@ -89,8 +89,9 @@ class SBox:
 
 @dataclass(frozen=True)
 class SGhost:
-    """What the design view outlines for a list the game did not fill: the list file's rectangle and its item template
-    at the first place. It draws nothing; ``owner``: id() of the open file's element a click on it selects."""
+    """What the design view outlines where nothing is placed [ours]: a list the game did not fill (the list file's
+    rectangle and its item template at the first place) or a loader whose value is set at run time (its box, twice).
+    It draws nothing; ``owner``: id() of the open file's element a click on it selects."""
 
     list_matrix: Matrix
     list_size: tuple[float, float]
@@ -98,6 +99,7 @@ class SGhost:
     size: tuple[float, float]
     owner: int
     name: str
+    is_set_at_run_time: bool = False  # a loader without a value, not an empty list
 
 
 @dataclass

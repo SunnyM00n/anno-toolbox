@@ -231,7 +231,6 @@ def test_installed_games_are_only_read(key, tmp_path):
 @pytest.fixture
 def installs_page(tmp_path):
     """``installs_page(**settings)`` makes the Installs page offscreen for those settings (a workspace is given)."""
-    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     pytest.importorskip("PySide6")
     from PySide6.QtWidgets import QApplication
 

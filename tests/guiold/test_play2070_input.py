@@ -1,6 +1,6 @@
 """A synthetic dialog played with the keyboard, the right button, the wheel, sliders, combo boxes, page calls and sounds."""
 
-from tests.guiold.guioldfakes import node_of, played_dialog, window
+from tests.guiold.guioldfakes import middle_of, node_of, played_dialog, window
 
 from annotoolbox.guiold import eventscripts2070, play2070
 
@@ -57,13 +57,8 @@ def play(tmp_path):
     return session, root
 
 
-def at(root, name):
-    x, y, width, height = node_of(root, name).rect
-    return x + width / 2, y + height / 2
-
-
 def click(session, root, name, now, is_right=False):
-    session.move(*at(root, name), now)
+    session.move(*middle_of(root, name), now)
     session.press(now + 1, is_right)
     session.release(now + 2, is_right)
 
@@ -128,7 +123,7 @@ def test_a_disabled_stop_does_not_take_the_focus_by_a_press(tmp_path):
 def test_the_right_button_shows_its_state_and_plays_its_sound_and_event(tmp_path):
     session, root = play(tmp_path)
     ok = node_of(root, "OK")
-    session.move(*at(root, "OK"), 100)
+    session.move(*middle_of(root, "OK"), 100)
     session.press(110, is_right=True)
     assert session.look(ok, 110).state == "Rightclick" and session.m_pressed is None
     session.release(120, is_right=True)
@@ -163,7 +158,7 @@ def test_a_shown_widget_plays_its_show_sound_and_hover_plays_none(tmp_path):
     session.start(0)
     assert guids(session) == [(98872, "show")]
     session.m_cues.clear()
-    session.move(*at(root, "OK"), 100)
+    session.move(*middle_of(root, "OK"), 100)
     session.move(399, 299, 200)
     assert session.m_cues == []
 
@@ -266,11 +261,11 @@ def test_a_focused_combo_box_steps_with_the_arrows_and_escape_shuts_its_list(tmp
 
 def test_a_drag_plays_its_start_sound_and_the_drop_sound_by_where_it_ends(tmp_path):
     session, root = play(tmp_path)
-    x, y = at(root, "SRC")
+    x, y = middle_of(root, "SRC")
     session.move(x, y, 100)
     session.press(110)
     session.move(x + 30, y, 120)
-    session.move(*at(root, "ZONE"), 130)
+    session.move(*middle_of(root, "ZONE"), 130)
     session.release(140)
     assert guids(session) == [(98870, "drag"), (98871, "drop_ok")]
     session.m_cues.clear()

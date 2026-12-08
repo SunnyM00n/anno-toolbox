@@ -35,6 +35,8 @@ class STemplateRun:
     trail: tuple | None = ()  # the placing instances from the open file down (``playstate.Trail``; None: a measure)
     placing: str = ""  # the baseline's key of the placing container (``Placer._placing_key``)
     groups: tuple = ()  # the placing container's ``RadialGroupLayout`` groups, for a wheel (``listlayout.radial_groups``)
+    box: tuple | None = None  # the placing container's box: (where it starts, its size)
+    name: str = ""  # the placing container's name, for an outline in its place
 
 
 @dataclass

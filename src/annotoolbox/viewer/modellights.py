@@ -18,11 +18,14 @@ from ..render.light import light
 from . import plainshading
 
 if TYPE_CHECKING:
+    from ..render.light2070 import SLook2070
     from .modelscene import CScene
     from .viewstate import SViewState
 
 SHADERS = "shaders"  # the look of the game's own shaders (nativelook.NATIVE)
-NIGHT = 0.06  # the sun and the sky light at night, against the lights
+# [O] night's sun and sky light for what our plain shading draws in the game's-shaders look (unless a pass lights the
+# view with its own night), so the lights show; 117's pass is handed it too: its graphs at night are not read yet
+NIGHT = 0.06
 
 
 def under(node: str, roots) -> bool:
@@ -39,6 +42,7 @@ class _SLook:
     caustics: bool = False
     game_light: bool = False
     scheme: str = "light"
+    light2070: SLook2070 | None = None  # None: the copied table (the viewer has no island to pick a set by)
 
 
 class CModelLights:

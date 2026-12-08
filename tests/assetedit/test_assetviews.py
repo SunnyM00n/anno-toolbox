@@ -3,10 +3,6 @@ cell, and the printed report and word counts of an asset (assetedit/report.py)."
 
 from __future__ import annotations
 
-import os
-
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-
 import json
 
 import pytest

@@ -4,13 +4,9 @@ check of the preview over a large picture."""
 from __future__ import annotations
 
 import argparse
-import os
 import time
 
 import numpy as np
-
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-
 from PySide6.QtGui import QImage
 
 from annotoolbox.flashui import uicommands, uirender

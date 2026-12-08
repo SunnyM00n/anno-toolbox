@@ -13,16 +13,20 @@ from dataclasses import dataclass, field, replace
 from ..sources.assetdb import decimal
 from ..uicore.matrices import Rect
 from . import backgrounds
-from .backgrounds import SItem
-from .color2070 import IDENTITY_HSV, ColorReader, EShader, SPaint, paint_of
+from .backgrounds import SItem, SWedge
+from .color2070 import ColorReader, EShader, SPaint, paint_of
 from .files import SLook, STile
 from .gui2070 import is_on
 
 GAUGES = ("PB_Background", "PB_Bar", "PB_Overlay")  # the background states a gauge is drawn from
 GAUGE_KINDS = ("PROGRESSBAR", "CIRCULARLYPROGRESSBAR")  # the widget kinds that are gauges
-DISABLED_ICON_ALPHA = 0.35  # [I] fitted to four disabled icon buttons in a screenshot of the game (0.34 to 0.36 each)
-GREYED_ICON_ALPHA = 0.425  # [I] fitted to two greyed ability buttons in a screenshot of the game (error 3 of 255, plain
-GREYED_SATURATION = 0.15  # alpha alone 11): their icons drawn at this alpha with the saturation cut to 0.15
+ENDINGS = {
+    "A1": 0.0,
+    "B1": 360.0,
+    "A2": 360.0,
+    "B2": 360.0,
+}  # a circular bar's angles, as ``DEFAULT_TEMPLATE`` has them
+DISABLED_ICON_ALPHA = 0.4  # [E] a disabled widget's icon is grey and at most this opaque
 LookReader = Callable[[str], Mapping[str, SLook]]  # ``files.COldGui.background``
 
 
@@ -49,6 +53,7 @@ class SPictures:
     under: list[SItem] = field(default_factory=list)
     over: list[SItem] = field(default_factory=list)
     look: SLook | None = None  # the background state drawn
+    frame: list[SItem] = field(default_factory=list)  # the widget's own rectangle alone: its background layers
 
 
 @dataclass(frozen=True)
@@ -106,9 +111,10 @@ def background_items(
 
 
 def icon_rect(placed: SSubject, icon: STile) -> Rect:
-    """Where a widget's icon goes. ``ICONSTRETCH`` 1: the client area less ``ICONSPACE`` (left, top, right, bottom
-    insets). 0: the icon's own size, [I] centred in that same area. ``ICONSCALE`` k draws it at the scale
-    1 + (window scale - 1) x k; the rectangle is before the widget's own scale, which the painter applies."""
+    """Where a widget's icon goes [E]. ``ICONSTRETCH`` 1: the client area less ``ICONSPACE`` (``ICONLEFT`` and
+    ``ICONTOP``, then ``ICONWIDTH`` and ``ICONHEIGHT`` as the right and bottom insets). 0: the icon at its own size
+    with its top left at ``ICONLEFT`` and ``ICONTOP``. ``ICONSCALE`` k draws it at the scale 1 + (window scale - 1) x
+    k; the rectangle is before the widget's own scale, which the painter applies."""
     space = placed.props.get("ICONSPACE")
     space = space if isinstance(space, dict) else {}
 
@@ -129,37 +135,31 @@ def icon_rect(placed: SSubject, icon: STile) -> Rect:
     return out[0] - grown_x / 2, out[1] - grown_y / 2, out[2] + grown_x, out[3] + grown_y
 
 
-def _is_dimmed(placed: SSubject, look: SLook | None) -> bool:
-    """A disabled widget whose background draws no ``Disabled`` state (an icon button has none at all): its icon."""
-    return asked_state(placed).endswith("Disabled") and (look is None or not look.name.lower().endswith("disabled"))
-
-
-def _is_greyed(placed: SSubject, look: SLook | None) -> bool:
-    """A disabled widget whose background has a ``Disabled`` state: the game greys its icon in code [I: the production
-    menu's ability buttons and the build menu's, whatever the state's own picture]."""
-    if look is None or not asked_state(placed).endswith("Disabled"):
-        return False
-    return look.name.lower().endswith("disabled")
-
-
-def _greyed(paint: SPaint) -> SPaint:
-    """``paint`` with the greyed icon's alpha and its saturation cut to ``GREYED_SATURATION``."""
-    hue, saturation, value = paint.color if paint.shader == EShader.HSV else IDENTITY_HSV
-    return SPaint(EShader.HSV, (hue, saturation * GREYED_SATURATION, value), paint.alpha * GREYED_ICON_ALPHA)
+def _disabled_paint(paint: SPaint) -> SPaint:
+    """[E] A disabled widget's icon, whatever its background: the widget's colour turned grey (saturation 0, its value
+    kept) and the alpha at most ``DISABLED_ICON_ALPHA``."""
+    if paint.shader is EShader.HSV:
+        grey = (paint.color[0], 0.0, paint.color[2])
+    else:
+        top = max(paint.color)
+        grey = (top, top, top)
+    return SPaint(paint.shader, grey, min(paint.alpha, DISABLED_ICON_ALPHA))
 
 
 def icon_items(sources: SPictureSources, placed: SSubject, look: SLook | None) -> list[SItem]:
-    """The icon's quad: tinted by the state's ``m_IconColor``, past the parent's clip with ``ICONCLIP`` 0."""
+    """The icon's quad: tinted by the state's ``m_IconColor`` (a disabled widget's by ``_disabled_paint`` alone), past
+    the parent's clip with ``ICONCLIP`` 0."""
     icon = placed.icon
     if icon is None or not icon.atlas or icon.w <= 0 or icon.h <= 0:
         return []
     target = icon_rect(placed, icon)
     if target[2] <= 0 or target[3] <= 0:
         return []
-    alpha = placed.alpha * (DISABLED_ICON_ALPHA if _is_dimmed(placed, look) else 1.0)
-    paint = paint_of(sources.color, placed.props, look.icon_tint if look is not None else None, alpha)
-    if _is_greyed(placed, look) and paint.shader in (EShader.ICON, EShader.HSV):
-        paint = _greyed(paint)
+    is_greyed = is_disabled(placed.props, placed.is_disabled) or placed.state.endswith("Disabled")
+    tint = look.icon_tint if look is not None and not is_greyed else None
+    paint = paint_of(sources.color, placed.props, tint, placed.alpha)
+    if is_greyed:
+        paint = _disabled_paint(paint)
     source = (float(icon.x), float(icon.y), float(icon.w), float(icon.h))
     return [SItem(icon.atlas, source, target, paint, is_unclipped=not is_on(placed.props, "ICONCLIP", True))]
 
@@ -173,33 +173,54 @@ def picture_items(placed: SSubject, size: tuple[float, float] | None) -> list[SI
     return [SItem(path, (0.0, 0.0, float(size[0]), float(size[1])), placed.rect, SPaint(alpha=placed.alpha))]
 
 
-def progress_share(props: dict) -> float:
-    """The filled share of a progress bar by its stored ``CURRENTVALUE`` and ``MAXVALUE``."""
+def progress_share(props: dict, is_clamped: bool = True) -> float:
+    """The filled share of a progress bar by its ``CURRENTVALUE`` and ``MAXVALUE``; a circular bar's is not limited."""
     most = decimal(props.get("MAXVALUE"), 0.0)
-    return max(0.0, min(1.0, decimal(props.get("CURRENTVALUE"), 0.0) / most)) if most > 0 else 0.0
+    share = decimal(props.get("CURRENTVALUE"), 0.0) / most if most > 0 else 0.0
+    return max(0.0, min(1.0, share)) if is_clamped else share
 
 
-def progress_items(sources: SPictureSources, placed: SSubject) -> list[SItem]:
-    """``PB_Background``, ``PB_Bar`` cut at the value (not stretched), ``PB_Overlay``. [I] The cut keeps the left part,
-    or the bottom part of a vertical bar. A round gauge draws no bar: how its angles cut it is not read."""
+def sector_edges(props: dict, share: float) -> tuple[float, float]:
+    """The two angles a circular bar's fill lies between at ``share``, the lower first [E]: one end moves from ``A1``
+    to ``B1``, the other from ``A2`` to ``B2``."""
+    angles = {name: decimal(props.get(name), default) for name, default in ENDINGS.items()}
+    start = angles["A1"] + (angles["B1"] - angles["A1"]) * share
+    end = angles["A2"] + (angles["B2"] - angles["A2"]) * share
+    return min(start, end), max(start, end)
+
+
+def _bar_items(placed: SSubject, items: list[SItem]) -> list[SItem]:
+    """``PB_Bar``'s quads cut at the value [E]: a straight bar's from the left (a vertical one's from the bottom, none
+    with a ``MAXVALUE`` below 2), a circular bar's to its wedge, angle 0 up and clockwise."""
+    x, y, width, height = placed.rect
+    if placed.kind == "CIRCULARLYPROGRESSBAR":
+        start, end = sector_edges(placed.props, progress_share(placed.props, is_clamped=False))
+        if end - start >= 360.0:
+            return items
+        wedge = SWedge((x + width / 2, y + height / 2), start, end)
+        return [replace(item, wedge=wedge) for item in items] if end > start else []
+    if decimal(placed.props.get("MAXVALUE"), 0.0) < 2:
+        return []
+    share = progress_share(placed.props)
+    if is_on(placed.props, "PROGRESSBAR_VERTICAL"):
+        return backgrounds.cut_items(items, (x, y + height * (1.0 - share), width, height * share))
+    return backgrounds.cut_items(items, (x, y, width * share, height))
+
+
+def progress_items(sources: SPictureSources, placed: SSubject, names: tuple[str, ...] = GAUGES) -> list[SItem]:
+    """``PB_Background``, ``PB_Bar`` cut at the value (not stretched), ``PB_Overlay``; those of ``names``."""
     if placed.kind not in GAUGE_KINDS:
         return []
     looks = _states(sources, placed)
-    x, y, width, height = placed.rect
-    share = progress_share(placed.props)
-    if is_on(placed.props, "PROGRESSBAR_VERTICAL"):
-        filled = (x, y + height * (1.0 - share), width, height * share)
-    else:
-        filled = (x, y, width * share, height)
     out = []
-    for name in GAUGES:
+    for name in names:
         look = looks.get(name)
-        if look is None or (name == "PB_Bar" and placed.kind != "PROGRESSBAR"):
+        if look is None:
             continue
         items = backgrounds.tile_items(
             look, placed.rect, paint_of(sources.color, placed.props, look.tint, placed.alpha)
         )
-        out += backgrounds.cut_items(items, filled) if name == "PB_Bar" else items
+        out += _bar_items(placed, items) if name == "PB_Bar" else items
     return out
 
 
@@ -225,7 +246,7 @@ def widget_pictures(
     and ``elapsed_ms`` are a cross-fade's."""
     before = asked_state(replace(placed, state=previous)) if previous else ""
     under, look = background_items(sources, placed, before, elapsed_ms)
-    under += picture_items(placed, picture_size)
-    under += progress_items(sources, placed)
+    frame = under + progress_items(sources, placed, (GAUGES[0], GAUGES[2]))
+    under = under + picture_items(placed, picture_size) + progress_items(sources, placed)
     under += icon_items(sources, placed, look)
-    return SPictures(under, overlay_items(sources, placed, look), look)
+    return SPictures(under, overlay_items(sources, placed, look), look, frame)

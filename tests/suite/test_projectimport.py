@@ -385,7 +385,6 @@ def test_the_built_imported_mod_passes_the_modcheck_with_a_jsonc_modinfo(tmp_pat
 
 
 def test_the_project_window_imports_a_mod_with_its_report_and_opens_the_project(tmp_path, monkeypatch):
-    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     pytest.importorskip("PySide6")
     from PySide6.QtWidgets import QApplication
 

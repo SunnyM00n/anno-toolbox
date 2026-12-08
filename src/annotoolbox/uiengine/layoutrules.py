@@ -25,7 +25,7 @@ from .scopeinfo import component_default, pointer_hidden
 from .scopevalues import ALPHA, FADED, fades_in
 
 STRETCH_BY_ANCESTORS, STRETCHED = "630a2417", 0x7E83E9AE  # NineSliceStretchByAncestors, its StretchedByAncestors
-VISIBLE, CONSIDER_SIZE = phoenixedit.BUILTIN["Visible"], phoenixedit.BUILTIN["ConsiderSize"]
+VISIBLE = phoenixedit.BUILTIN["Visible"]
 SCALE, ZINDEX = phoenixedit.BUILTIN["Scale"], phoenixedit.BUILTIN["ZIndex"]
 COLOR_TINT = phoenixedit.BUILTIN["ColorTint"]
 UV_OFFSET, UV_SCALE = phoenixedit.BUILTIN["UVOffset"], phoenixedit.BUILTIN["UVScale"]
@@ -186,19 +186,6 @@ def read_effects(ctx, node: dict, overrides: dict) -> dict[str, dict[str, object
     """``effects.read`` of an instance, its colours as drawn."""
     found = effects.read(node, overrides, ctx.root)
     return {kind: {name: ctx.resolved(value) for name, value in values.items()} for kind, values in found.items()}
-
-
-def counted_by_visible(graph, guid: str | None, found: dict) -> dict:
-    """``found`` (what the baseline sets on an instance) with ``ConsiderSize`` following a corrected ``Visible`` where
-    the file copies the instance's ``Visible`` into it: the copy ran on the value the preview made up."""
-    visible = found.get((VISIBLE,))
-    if visible is None or not any(
-        [(end.instance, end.ids) for end in binding.sources] == [(guid, [VISIBLE])]
-        and [(end.instance, end.ids) for end in binding.targets] == [(guid, [CONSIDER_SIZE])]
-        for binding in graph.bindings
-    ):
-        return found
-    return {**found, (CONSIDER_SIZE,): visible}
 
 
 def info_tips(ctx, in_file: list) -> list[tuple]:

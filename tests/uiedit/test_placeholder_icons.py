@@ -3,10 +3,6 @@ an asset the island editor's Place list shows. Synthetic trees only."""
 
 from __future__ import annotations
 
-import os
-
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-
 import pytest
 
 pytest.importorskip("PySide6")

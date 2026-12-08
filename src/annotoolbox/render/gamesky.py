@@ -29,17 +29,17 @@ STAGES = {"transmittance": (EFFECT, "ComputeTransmittance", "csComputeTransmitta
           "sky": (EFFECT, "ComputeSky", "csComputeSky"),
           "sh": (EFFECT, "ConvolveIrradianceSH", "csConvolveSkyIrradianceSH"),
           "filter": (EFFECT, "FilterReflection", "csFilterReflection")}  # fmt: skip
-TRANSMITTANCE, MULTISCAT, CUBE = (256, 64), (32, 32), 64  # the engine's sizes are settings: ours [E]
+TRANSMITTANCE, MULTISCAT, CUBE = (256, 64), (32, 32), 64  # the engine's sizes are settings: ours [O]
 LEVELS = int(math.log2(CUBE)) + 1
 # the clouds in the sky's light are made again this often: about 180 passes, a frame's spike, for a drift too slow to
-# see in the 64-pixel cube (island-117-view.md "Speed", part 10) [ours]
+# see in the 64-pixel cube (island-117-view.md "Speed", part 10) [O]
 CLOUD_STEP = 10.0
 LIGHT_BYTES = 9 * 16 * 2 + 32  # LightData: two float4[9], LgtDiffuse and LgtSky with their padding
 AMBIENT = "data/base/config/engine/ambientsettings/{}.xml"
 # a face's direction, right and up axis in Direct3D's cube order (+X, -X, +Y, -Y, +Z, -Z)
 FACES = (((1, 0, 0), (0, 0, -1), (0, 1, 0)), ((-1, 0, 0), (0, 0, 1), (0, 1, 0)), ((0, 1, 0), (1, 0, 0), (0, 0, -1)),
          ((0, -1, 0), (1, 0, 0), (0, 0, 1)), ((0, 0, 1), (1, 0, 0), (0, 1, 0)), ((0, 0, -1), (-1, 0, 0), (0, 1, 0)))  # fmt: skip
-# what no file holds [E]: Earth's radii (the Rayleigh numbers are Earth's per metre), Mie bases, the ozone layer
+# what no file holds [I]: Earth's radii (the Rayleigh numbers are Earth's per metre), Mie bases, the ozone layer
 ENGINE = {"cAtmosphereRadiusBottom": 6360000.0, "cAtmosphereRadiusTop": 6460000.0, "cAtmosphereMieScattering": 1.0,
           "cAtmosphereMieAbsorption": 0.11, "cAtmosphereOzoneAbsorption": (0.650, 1.881, 0.085),
           "cAtmosphereOzonePeak": 25000.0, "cAtmosphereOzoneWidth": 15000.0}  # fmt: skip
@@ -154,7 +154,7 @@ class CSkyPasses(CComputeChain):
             self._m_clouds.fill(constants, None)
         for key, value in {**self.m_atmosphere, **SKY_GEN}.items():
             constants.set(key, value)
-        gs.fill_sun(constants, sky.sun, sky.night)  # sky.fx: toSun = -cSunDirection
+        gs.fill_sun(constants, sky.sun, sky.is_night)  # sky.fx: toSun = -cSunDirection
         direction, right, up = FACES[slot.face]
         for key, value in (("cSkyFaceDir", direction), ("cSkyFaceX", right), ("cSkyFaceY", up),
                            ("cSkyFaceID", slot.face), ("cSkyRoughness", slot.level / (LEVELS - 1)),
@@ -167,7 +167,7 @@ class CSkyPasses(CComputeChain):
         time by ``CLOUD_STEP``; True when they ran."""
         clouds = clouds if clouds is not None and clouds.m_reflected is not None and clouds.maps_ready() else None
         moment = (int(clouds.m_seconds // CLOUD_STEP), clouds.m_wind) if clouds is not None else None
-        key = (tuple(np.round(np.asarray(sky.sun, float), 4)), sky.night, moment)
+        key = (tuple(np.round(np.asarray(sky.sun, float), 4)), sky.is_night, moment)
         if key == self._m_done:
             return False
         # only the clouds moved: the tables and the clear sky's coefficients in the light buffer still hold

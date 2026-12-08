@@ -13,7 +13,7 @@ from typing import Any, NamedTuple
 from ..formats import phoenixedit
 from ..infra.i18n import tr
 from . import animationclock as clock
-from . import animations, arrange, bindings, elements, gamedata, operators
+from . import animations, arrange, bindings, elements, gamedata, measured, operators
 from .scopeinfo import component_default
 from .scopevalues import ALPHA, ANIMATION, FADED, FIRES_DEPTH, truthy
 
@@ -226,9 +226,9 @@ class CRun:
 
     def _is_undone_later(self, end: bindings.SEnd, value) -> bool:
         """Whether ``value`` is the starting pose of an animation that was not started and that ends at what the widget
-        stores: a reset the game follows by starting it (a panel's ``Anim_In``) [I]."""
+        stores: a reset the game follows by starting it (a panel's ``Anim_In``) [I], measured from one scene."""
         node = self.m_scope.m_children.get(end.instance)
-        if node is None or len(end.ids) != 1:
+        if node is None or len(end.ids) != 1 or not measured.value("layout.reset_before_its_animation_skipped"):
             return False
         stored = self.m_scope.stored_value(node, tuple(end.ids))
         if end.field != 1:

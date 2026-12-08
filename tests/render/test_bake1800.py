@@ -202,11 +202,11 @@ def test_1800s_look_bakes_with_the_four_maps_its_bake_reads():
     look.m_renderer, look._m_bake_stages, look.m_quality = (
         SimpleNamespace(m_ctx="ctx"),
         {"vs": 1},
-        SimpleNamespace(max_texture=512),
+        SimpleNamespace(dropped_levels=2),
     )
     with mock.patch.object(bake1800, "CBake") as made:
         look._new_bake("ground", 128)
-    made.assert_called_once_with("ctx", {"vs": 1}, "ground", 128, max_texture=512)
+    made.assert_called_once_with("ctx", {"vs": 1}, "ground", 128, dropped_levels=2)
 
 
 def test_1800s_look_hands_the_shown_objects_baked_decals_to_its_bake_and_the_views_layer_leaves_them_out():

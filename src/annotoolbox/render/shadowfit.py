@@ -76,7 +76,7 @@ class CShadowFit(CComputeChain):
         if self.m_half is None or self.m_half.size != half:
             if self.m_half is not None:
                 self.m_half.release()
-            self.m_half = ctx.native_texture(half, QRhiTexture.Format.R32F, storage=True)
+            self.m_half = ctx.native_texture(half, QRhiTexture.Format.R32F, has_storage=True)
         return self.m_half
 
     def run(self, ctx, depth, size_px: tuple[int, int], camera: gs.SCamera, sun, shadow_information) -> None:

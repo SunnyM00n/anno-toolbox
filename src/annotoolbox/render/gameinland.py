@@ -19,7 +19,7 @@ from PySide6.QtGui import QRhiTexture
 
 from ..models.textures import ddsdecode
 from ..sources.anno117 import ASSETS_XML_PATH
-from . import gamedraw, gameshader, renderstates
+from . import gamedraw, gameshader, measured, renderstates
 from .clothsim import unit_bytes
 from .gamecompute import CComputeChain, CComputeStage, copy_into, groups, record
 from .gamesea import CSeaModel, read_water
@@ -49,14 +49,14 @@ BLACK = ("cWaterRippleBumpMap", "cUndiscoveredMask", "cWindTex", "cTerrainCoarse
          "cWaterInfoMapRG", "cWaterInfoMapBA", "cOceanFoamMap", "cPhysicalWavesMap0")  # fmt: skip
 RIPPLES = "cWaterRippleBumpMap"  # of them the one volume
 # InlandWaterVertex as the view feeds it: position, normal, tangent, bitangent (bytes read .bgra), the coordinate,
-# the three flow speeds, the flags (its stored layout is the engine's [E])
+# the three flow speeds, the flags (its stored layout is the engine's [I])
 VERTEX = np.dtype([("pos", "<f4", 3), ("n", "u1", 4), ("t", "u1", 4), ("b", "u1", 4), ("uv", "<f4", 2),
                    ("speed", "<f4", 3), ("flags", "<u4")])  # fmt: skip
 ELEMENTS = ((0, 7, 3, 0), (4, 5, 1, 12), (4, 5, 1, 16), (4, 5, 1, 20), (4, 7, 2, 24), (4, 7, 3, 32), (4, 4, 1, 44))
 RIGHT_SHORE, START, END = 1, 2, 4  # IVF_IS_RIGHT_SHORE, IVF_IS_START, IVF_IS_END
-MEAN_SPEEDS = (1.65, 2.96, 1.77)  # vanilla rivers' mean u0, for a point without (water.md 1.1) [ours]
+MEAN_SPEEDS = (1.65, 2.96, 1.77)  # vanilla rivers' mean u0, for a point without (water.md 1.1) [O]
 WIDTH = 4.0  # a river point's width when the line has none (as the view's own ribbon)
-FLOW_TEXELS, FLOW_MAX = 2.0, 2048  # the flow map's texels a world unit and its largest side [ours]
+FLOW_TEXELS, FLOW_MAX = 2.0, 2048  # the flow map's texels a world unit and its largest side [O]
 # the look's fields of a River or Lake block -> cbInlandWater; the vanilla template's values (water.md 1.10)
 LOOK = {"ColorShallow": "cIWColorShallow", "ColorDeep": "cIWColorDeep", "ScatterColor": "cIWScatterColor",
         "ScatterStrength": "cIWScatterStrength", "WaveIntensity": "cIWWaveIntensity", "ShallowDepth": "cIWShallowDepth",
@@ -68,7 +68,7 @@ TEMPLATE = {"ColorShallow": (0.847, 0.839, 0.796), "ColorDeep": (0.365, 0.522, 0
             "AbsorptionShallow": 0.9, "ViewDepth": 8.0, "AbsorptionSmoothness": 0.6, "MaxFoamDepth": 0.1}  # fmt: skip
 LAKE_TEMPLATE = {**TEMPLATE, "ShallowDepth": 0.4, "ViewDepth": 4.0}
 # what no file holds: the engine's values for a body without the season's look (wave size, speed, the physical waves'
-# share 1, Egypt's weights 0 / 1 / 0, no gust); no height offset or flag [ours] (island-117-view.md "Phase 6", step 4)
+# share 1, Egypt's weights 0 / 1 / 0, no gust); no height offset or flag [O] (island-117-view.md "Phase 6", step 4)
 FIXED = {"cIWWaveSize": 1.0, "cIWWaveSpeed": 1.0, "cIWPhysicalWaveIntensity": 1.0, "cIWLargeWaveWeight": 0.0,
          "cIWMediumWaveWeight": 1.0, "cIWSmallWaveWeight": 0.0, "cIWSmallWaveWindGustBoost": 0.0,
          "cIWHeightOffset": 0.0, "cIWShaderFlags": 0}  # fmt: skip
@@ -77,16 +77,6 @@ FIXED = {"cIWWaveSize": 1.0, "cIWWaveSpeed": 1.0, "cIWPhysicalWaveIntensity": 1.
 # block's (island-117-view.md "Round 12")
 RENDER_FLAGS, GLOBAL_SHADING = 3, 0x20
 LAVA_FLAG = 4  # IWF_LAVA: the river takes ``LavaRiverDefault`` (rendering/water.md 1.9a)
-# cbInlandWaterGlobal's lava values and cLavaTimer: no game file holds them (the engine sets them), so these are
-# stand-ins tuned by eye against the shader's own ranges, the timer high (the lava fully spread) [I]
-LAVA = {"cLavaTimer": 1.0e5, "cLavaNoiseScale": 0.3, "cLavaNoiseDistortion": 0.6, "cLavaNoiseDetail": 6.0,
-        "cLavaNoiseRoughness": 0.5, "cLavaNoiseFactor": 2.0, "cLavaNoiseOffset": 0.3,
-        "cLavaNoiseSpeedOffsetFactor": 0.3, "cLavaSpeedMult": 0.1, "cLavaNormalStrength": 0.5, "cLavaBrightness": 3.0,
-        "cLavaStoneAlbedo": 0.04, "cLavaSpreadSpeed": 10.0, "cLavaDisplacement": 0.3, "cLavaDisplacementDetail": 4.0,
-        "cLavaDisplacementMidlevel": 0.0, "cLavaNoiseDispMax": 0.5, "cLavaNoiseDispMin": -0.5,
-        "cLavaNoiseStoneClamp": 0.6, "cLavaNoiseLavaClamp": 0.0, "cLavaColorTemperatureFactor": 0.4,
-        "cLavaGlowTint": [1.0, 1.0, 1.0], "cLavaGloss": 0.5, "cLavaStoneGloss": 0.2, "cLavaSlowCompress": 0.5,
-        "cLavaSlowBend": 0.01, "cLavaSpeedOff": 0.0}  # fmt: skip
 GLOBALS = "data/base/config/engine/globals.xml"
 SEASON = "DLC03_InlandWater_{}Season"
 # the season record's fields (AmbientInlandWater) and their cbInlandWater names; the colours are vectors
@@ -431,7 +421,7 @@ class CInlandWater(CComputeChain):
             self.m_prevent = (gamedraw.CProgram(stages["river.vs"], pixel_stage), state)
         self.m_bodies: list[SBody] = []
         self.m_size_tiles, self.m_seconds = 0.0, 0.0
-        self.m_session_ms: float | None = None  # the season cycle's time (None: the view's clock from its start) [ours]
+        self.m_session_ms: float | None = None  # the season cycle's time (None: the view's clock from its start) [O]
         self._m_season = (DRY, 0.0)  # the season factor and river height the looks hold
         self.m_own: dict = {}  # the maps every draw binds: the flow map, the gradients, the engine's, black
         self._m_targets: list = []  # the flow map's raster target, its expansion, the map, their framebuffer
@@ -481,7 +471,7 @@ class CInlandWater(CComputeChain):
         self._m_made = [*(texture for texture, _description in uploads), black, volume, gradients]
         side = flow_side(self.m_size_tiles)
         raster = ctx.native_texture((side, side), TextureFormat.RGBA8)
-        expanded, flow = (ctx.native_texture((side, side), TextureFormat.RGBA8, storage=True) for _ in range(2))
+        expanded, flow = (ctx.native_texture((side, side), TextureFormat.RGBA8, has_storage=True) for _ in range(2))
         self._m_targets = [raster, expanded, flow, ctx.framebuffer([raster])]
         self.m_own["cInlandWaterClusterFlowTex"] = flow.native
 
@@ -581,7 +571,8 @@ class CInlandWater(CComputeChain):
                 model.look = {**model.look, **look_values(model.body, self.m_seasons, season)}
         seconds = self.m_seconds
         frame = {"cTimer": [seconds, 0.0, seconds, seconds], "cWaveTime": seconds, "cTerrainSize": [self.m_size_tiles, self.m_size_tiles, 1 / self.m_size_tiles,
-                 1 / self.m_size_tiles], "cWaterInfoCoord": [1 / self.m_size_tiles] * 2, **self.m_water, **LAVA}  # fmt: skip
+                 1 / self.m_size_tiles], "cWaterInfoCoord": [1 / self.m_size_tiles] * 2, **self.m_water,
+                 **measured.value("lava")}  # fmt: skip
         for model in self._m_models:
             model.m_values = {**model.look, **frame}
         return list(self._m_models)

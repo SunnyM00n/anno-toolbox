@@ -6,7 +6,6 @@ share, and the window offscreen (the form, the graph, the preview's scene, the p
 from __future__ import annotations
 
 import math
-import os
 
 import pytest
 from tests.objbuild.objbuildfakes import SHARED_HOUSE_CFG as SHARED
@@ -31,8 +30,6 @@ from annotoolbox.particleedit.curves import COLORS, SBraceColors, SBraceGraph, S
 from annotoolbox.particleedit.effectdoc import BRACE, RDP, XML, CEffectDoc
 from annotoolbox.suite import buildout
 from annotoolbox.suite.project import CProject
-
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 
 def test_each_syntax_reads_and_writes_back_byte_for_byte(tree117, tree2070, tree1701):  # noqa: F811

@@ -17,6 +17,7 @@ from ..uicore import fontcell, linebreak
 from ..uicore.fontcell import whole
 from ..uicore.linebreak import SSized
 from ..uicore.textstyle import STextStyle
+from . import measured
 from .files import COldGui, SFont
 
 DECORATED = frozenset(
@@ -162,7 +163,7 @@ class COldMetrics:
     def measure(self, text: str, style: STextStyle, width_px: float) -> tuple[float, float]:
         """``IMetrics.measure``: a plain text's size in its style, wrapped at ``width_px`` when that is not 0."""
         sized = self.sized(self.font(style.font), style.size, style.is_bold)
-        laid = linebreak.lay_out(text, style, width_px, 0.0, sized)
+        laid = linebreak.lay_out(text, style, width_px, 0.0, sized, measured.BREAK_RULES)
         return laid.width_px, laid.height_px
 
     def family(self, font: str | None, language: str) -> tuple[str | None, float]:

@@ -104,9 +104,6 @@ def test_the_bar_follows_the_tracker_from_another_thread_and_its_button_toggles_
 
 def test_the_island_window_fills_its_lists_off_the_window_thread_and_turns_to_the_asked_game(tmp_path):
     pytest.importorskip("PySide6")
-    import os
-
-    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
 
     from annotoolbox.editor import editorapp

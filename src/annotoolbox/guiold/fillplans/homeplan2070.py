@@ -1,13 +1,14 @@
 """The fill plan of the main menu's home page (``main_menu_00_home``) and the overlay over it
 (``main_menu_overlay``): which panels show, the offline texts and the title card.
 
-``fill_page`` and ``fill_overlay`` are the entries. Marks [E] rules the game follows, [I] inferred
+``fill_page`` and ``fill_overlay`` are the entries. Marks [E] rules the game follows, [I] inferred, [M] measured
 (docs/ui/old-gui-engine.md, "Fill plans").
 """
 
 from __future__ import annotations
 
-from ..values import FILES, GAME_RULE, INFERRED, ESource, SFill, placeholder, shown
+from .. import measured
+from ..values import FILES, GAME_RULE, INFERRED, ESource, SFill, measured_fill, placeholder, shown
 from .planinput import SPlanInput
 
 NO_ELECTIONS = 1002770  # "Keine laufenden Wahlen." (no election running)
@@ -43,15 +44,19 @@ def _online_panels(plan: SPlanInput) -> list[SFill]:
 
 
 def _elections(source: ESource) -> list[SFill]:
-    """Offline, the council and senate rows are greyed and say that no election runs [I]."""
+    """Offline, the council and senate rows are greyed and say that no election runs [M] (``measured``)."""
     out = []
+    if not measured.value("offline_elections_greyed"):
+        return out
     for panel, button, state in (
         ("WORLD_PATRON_PANEL", "WORLD_PATRON_BUTTON", "WORLD_PATRON_STATE"),
         ("SENATE_PANEL", "SENATE_BUTTON", "SENATE_STATE"),
     ):
-        out.append(SFill(f"{panel}/{button}/DESCRIPTION", "TEXTGUID", NO_ELECTIONS, ESource.GAME_DATA, note="offline"))
-        out.append(SFill(f"{panel}/{button}", "STATE", "Normal+Disabled", source, note="greyed offline"))
-        out.append(shown(f"{panel}/{button}/{state}", False, source, INFERRED, "no election, no result bars"))
+        description = f"{panel}/{button}/DESCRIPTION"
+        ident, row = "offline_elections_greyed", f"{panel}/{button}"
+        out.append(measured_fill(description, "TEXTGUID", NO_ELECTIONS, ESource.GAME_DATA, ident, "offline"))
+        out.append(measured_fill(row, "STATE", "Normal+Disabled", source, ident, "greyed offline"))
+        out.append(measured_fill(f"{row}/{state}", "VISIBLE", False, source, ident, "no election, no result bars"))
     return out
 
 
@@ -59,7 +64,8 @@ def _quick_start(plan: SPlanInput) -> SFill:
     """The quick start continues the last game: shown where there is one [I: a screenshot of the game shows none and no such row]."""
     if plan.state.can_continue is None:
         return placeholder("QUICKSTART_PANEL", "VISIBLE", "which of the game's fill steps shows it is not read")
-    return _panel("QUICKSTART_PANEL", plan.state.can_continue, plan.state.source, INFERRED, "a last game to continue")
+    source = plan.state.source_of("can_continue")
+    return _panel("QUICKSTART_PANEL", plan.state.can_continue, source, INFERRED, "a last game to continue")
 
 
 def fill_page(plan: SPlanInput) -> list[SFill]:

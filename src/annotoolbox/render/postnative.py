@@ -33,7 +33,7 @@ DRAWS = {"grade": ("posteffect_colorgrade", "vsColorGrade", "psColorGrade", "Col
          "tonemap": ("posteffect_tonemap", "vsTonemap", "psTonemap", "Tonemap"),
          "composite": ("composite", "vsComposite", "psComposite", "RenderComposite")}  # fmt: skip
 HDR = "RGBA16_FLOAT"  # the grade's and the tone map's targets, as the current path's (gamepost)
-# the composite's frame values: the options' gamma at its default and SDR output (GCF_USE_HDR clear) [E]
+# the composite's frame values: the options' gamma at its default and SDR output (GCF_USE_HDR clear) [I]
 COMPOSITE = {"cGammaAdjust": 1.0, "cGlobalFlags": 0}
 READ_BYTES = 32  # the exposure buffer's head a bench reads back, as ``eyeadapt.CEyeAdaptation._readback``
 

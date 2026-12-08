@@ -106,19 +106,6 @@ def widget_types(ctx, root: dict) -> tuple[tuple[tuple[str, int], ...], list[dic
     return tuple(types), props
 
 
-TEXT_PROPERTIES = "5967c1cd-8fbf-40f2-9781-97a231d04f58"  # the template of the text atoms' ``-Properties``
-LEADING_FIELD = 0x25EF14E9  # its ``Leading``
-# What an unset field of a property container holds. The template is no shipped file, so these are the game's dumps':
-# 381 of 384 labels that bind their Leading to the container and are given none hold 1.2 (layout.md "Leading").
-CONTAINER_DEFAULTS: dict[tuple[str | None, tuple[int, ...]], float] = {(TEXT_PROPERTIES, (LEADING_FIELD,)): 1.2}
-
-
-def container_default(own_info: dict | None, rest: list[int]):
-    """The default of a field (``rest``: the path under the property) of the container an own property holds
-    (``own_info``: its ``bindings.property_info``); None where none is known."""
-    return CONTAINER_DEFAULTS.get(((own_info or {}).get("template"), tuple(rest)))
-
-
 def component_default(ctx, node: dict, path: tuple[int, ...]):
     """The default a component's file declares for one of its properties (``path``: the instance's component id, the
     property's id), for an instance that stores no value of it: the state the game starts it in, a UI scale of 1 and

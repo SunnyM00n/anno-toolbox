@@ -21,9 +21,11 @@ NULL = "<null>"  # the engine's null texture: white
 _UNNAMED = itertools.count()  # a map of no known file: a key of its own, never given again (an id() would be)
 
 
+MOST_DROPPED = 4  # the levels a map can lose at most [E] (quality.md "How the Texture level works")
+
+
 class _CCoarser:
-    """A stored map from its level ``skip`` down: what the device gets when its finer levels are past the quality's
-    largest side."""
+    """A stored map from its level ``skip`` down: what the device gets when the quality drops its finer levels."""
 
     def __init__(self, dds, skip: int) -> None:
         self.m_dds, self.m_skip = dds, skip
@@ -40,12 +42,11 @@ class _CCoarser:
 
 
 class _CKept:
-    """A stored map's levels from the quality's largest side down, copied out of its file (the file let go): what a
-    map waits in the pool as until its array is made (at Medium a 4096 map's top two levels, 15/16 of it, are not
-    uploaded, so they are not kept either)."""
+    """A stored map's levels below the dropped ones, copied out of its file (the file let go): what a map waits in the
+    pool as until its array is made (the dropped levels are not uploaded, so they are not kept either)."""
 
-    def __init__(self, dds, most: int) -> None:
-        coarse = smaller(dds, most)
+    def __init__(self, dds, dropped_levels: int) -> None:
+        coarse = smaller(dds, dropped_levels)
         self.m_info = coarse.m_info
         self.m_levels = [bytes(coarse.stored(k)) for k in range(self.m_info.mips)]
 
@@ -53,28 +54,33 @@ class _CKept:
         return self.m_levels[level]
 
 
-def smaller(dds, most: int):
-    """``dds`` without the levels larger than ``most`` texels a side (0, or no coarser level to start at: as it is);
-    a block-compressed level stays at least 4 texels a side."""
-    if not most or dds is None:
+def droppable(width_px: int, height_px: int, mips: int, dropped_levels: int) -> int:
+    """How many of ``dropped_levels`` top levels a map of that size and ``mips`` levels loses, as the game drops them:
+    both sides stay a multiple of 4, one level at least stays, ``MOST_DROPPED`` at most."""
+    dropped = 0
+    while dropped < min(dropped_levels, MOST_DROPPED, mips - 1):
+        halved = (width_px >> (dropped + 1), height_px >> (dropped + 1))
+        if any(not side or side % 4 for side in halved):
+            break
+        dropped += 1
+    return dropped
+
+
+def smaller(dds, dropped_levels: int):
+    """``dds`` without the top levels the quality drops (``droppable``; as it is when it loses none)."""
+    if not dropped_levels or dds is None:
         return dds
     i = dds.m_info
-    skip = 0
-    while (
-        max(i.width_px >> skip, i.height_px >> skip) > most
-        and skip + 1 < i.mips
-        and min(i.width_px, i.height_px) >> (skip + 1) >= 4
-    ):
-        skip += 1
+    skip = droppable(i.width_px, i.height_px, i.mips, dropped_levels)
     return _CCoarser(dds, skip) if skip else dds
 
 
 class CMapPool:
     """One texture array per map file on the device, counted by the tables that name it (module docstring)."""
 
-    def __init__(self, rhi, max_size: int = 0) -> None:
+    def __init__(self, rhi, dropped_levels: int = 0) -> None:
         self.m_rhi = rhi
-        self.m_max_size = max_size  # the largest side uploaded: coarser levels first (``render.quality``; 0: all)
+        self.m_dropped_levels = dropped_levels  # of each map's top levels (``render.quality``)
         self.m_arrays: dict[str, object] = {}
         self.m_users: dict[str, int] = {}
         self.m_pending: dict[str, object] = {}  # path -> its ``DdsFile`` until its array is made
@@ -84,7 +90,7 @@ class CMapPool:
         self.m_users[path] = self.m_users.get(path, 0) + 1
         if path not in self.m_arrays and path != NULL and path not in self.m_pending:
             stored, _key = gametextures.map_kind(dds)
-            self.m_pending[path] = _CKept(dds, self.m_max_size) if stored else dds
+            self.m_pending[path] = _CKept(dds, self.m_dropped_levels) if stored else dds
 
     def take(self, batch, path: str) -> object:
         """The array of ``path`` (made from its pixels and uploaded in ``batch`` on first use)."""
@@ -94,7 +100,7 @@ class CMapPool:
                 pixels = [np.full((4, 4, 4), 255, np.uint8)]
             else:
                 dds = self.m_pending.pop(path)
-                dds = dds if isinstance(dds, _CKept) else smaller(dds, self.m_max_size)
+                dds = dds if isinstance(dds, _CKept) else smaller(dds, self.m_dropped_levels)
                 stored, _key = gametextures.map_kind(dds)
                 pixels = [dds if stored else dds.level(0)]
             texture_array = self.m_arrays[path] = gametextures.class_array(self.m_rhi, batch, pixels)

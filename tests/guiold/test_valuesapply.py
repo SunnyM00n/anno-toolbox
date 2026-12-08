@@ -2,15 +2,12 @@
 
 from __future__ import annotations
 
-import os
-
 import pytest
 from tests.guiold.guioldfakes import BAR_STRUCT, CFakeGame, dialog, find
 
 from annotoolbox.guiold import scene, valuesapply
 from annotoolbox.guiold.values import CLiteralText, ESource, SFill
 
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 BAR = "NAME_BAR"
 
 
@@ -25,6 +22,16 @@ def test_a_left_value_moves_the_window_and_keeps_the_rest_of_its_extent(tmp_path
     tree, missed = valuesapply.apply(game.m_files, source, [_fill("PLAIN", "LEFT", 175)])
     assert not missed and find(tree, "PLAIN").props["EXTENT"] == {"LEFT": "175", "WIDTH": "56"}
     assert source.children[0].props["EXTENT"]["LEFT"] == "177"
+    tree, _ = valuesapply.apply(game.m_files, source, [_fill("PLAIN", "HEIGHT", 500), _fill("PLAIN", "TOP", 3)])
+    assert find(tree, "PLAIN").props["EXTENT"] == {"LEFT": "177", "WIDTH": "56", "HEIGHT": "500", "TOP": "3"}
+
+
+def test_a_text_color_goes_into_the_labels_text_setting(tmp_path):
+    game = CFakeGame(tmp_path)
+    source = game.parse(dialog(["VALUE"]))
+    source.children[0].props["TEXTSETTING"] = {"TEXTGUID": "5"}
+    tree, _ = valuesapply.apply(game.m_files, source, [_fill("VALUE", "TEXTCOLOR", "PositiveValueGreen")])
+    assert find(tree, "VALUE").props["TEXTSETTING"] == {"TEXTGUID": "5", "TEXTCOLOR": "PositiveValueGreen"}
 
 
 def test_values_go_into_a_copy_and_into_components(tmp_path):

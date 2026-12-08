@@ -252,20 +252,20 @@ class CIslandBake:
         from ...render import bakenative
 
         quality = self.m_quality
-        most = quality.max_texture if quality is not None else 0
+        dropped = quality.dropped_levels if quality is not None else 0
         handover = getattr(self, "_m_handover", None)
         pages_ok = self.m_pages is None or getattr(self.m_pages, "m_native", False)
         if handover is not None and pages_ok and bakenative.is_enabled() and not self._m_native_bake_off:
             try:
                 return bakenative.CNativeBake(self._m_device, self._m_natives, handover, ground, self._m_bake_stages["flip"],
-                                             size_texels=size_texels, max_texture=most)  # fmt: skip
+                                             size_texels=size_texels, dropped_levels=dropped)  # fmt: skip
             except (
                 Exception
             ) as exc:  # pattern: ok (a call into the native module; said once, the current path's from now on)
                 self._m_native_bake_off = True
                 self.m_renderer._message(tr("islands.games_native_bake", reason=f"{type(exc).__name__}: {exc}"[:300]))
         return terrainbake.CBake(self.m_renderer.m_ctx, self._m_bake_stages, ground, size_texels=size_texels, alike=self.m_terrain.m_island,
-                                max_texture=most)  # fmt: skip
+                                dropped_levels=dropped)  # fmt: skip
 
     def _drop_native_bake(self, why: str) -> None:
         """The native bake failed (said once): the current path's bake from the next frame, of the ground read

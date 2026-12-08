@@ -185,7 +185,7 @@ class CNativeSky:
             self.fill_clouds(constants, None)
         for key, value in {**self.m_atmosphere, **gamesky.SKY_GEN}.items():
             constants.set(key, value)
-        gs.fill_sun(constants, sky.sun, sky.night)
+        gs.fill_sun(constants, sky.sun, sky.is_night)
 
     def _named(self, key: str, named: dict) -> dict:
         """``named`` with stand-ins for what kernel ``key`` reads that nothing hands (zeros of the declared kind)."""
@@ -249,7 +249,7 @@ class CNativeSky:
 
         def fill(constants: gs.CConstants) -> None:
             gs.fill_frame(constants, camera)
-            gs.fill_sun(constants, sky.sun, sky.night)
+            gs.fill_sun(constants, sky.sun, sky.is_night)
             self.fill_clouds(constants, camera)
             constants.set("cSSCUpdateFactor", factor)
             constants.set("cFrameCounter", self.m_cache_frames)  # the kept cache's sample along the sun turns
@@ -263,7 +263,7 @@ class CNativeSky:
         if description is None:  # no clouds, no cache to keep
             return 1.0
         centre = np.array([camera.eye[0], camera.eye[2]], float)
-        moment = (tuple(np.round(np.asarray(sky.sun, float), 4)), sky.night, description.m_wind)
+        moment = (tuple(np.round(np.asarray(sky.sun, float), 4)), sky.is_night, description.m_wind)
         last, self._m_cache_at = self._m_cache_at, (centre, moment, description.m_seconds)
         if (
             not description.m_is_cache_kept
@@ -296,7 +296,7 @@ class CNativeSky:
                 if description is not None and clouds
                 else None
             )
-            key = (tuple(np.round(np.asarray(sky.sun, float), 4)), sky.night, moment)
+            key = (tuple(np.round(np.asarray(sky.sun, float), 4)), sky.is_night, moment)
             if key == self._m_done:
                 return False
             clouds_only = clouds and self._m_done[:2] == key[:2]

@@ -123,6 +123,21 @@ def test_the_views_ground_and_sky_take_the_settings_light_in_the_games_formula_w
     assert p.view_light(ours, False) is ours  # the chain off: the view's own look
 
 
+def test_at_night_the_views_ground_takes_the_midnight_setting_and_is_not_dimmed_again():
+    pytest.importorskip("PySide6")
+    from annotoolbox.render import ambientforward as af
+    from annotoolbox.viewer import forwardpass as fp
+
+    p = fp.CForwardPass.__new__(fp.CForwardPass)
+    day = af.SLight(ambient=(0.2, 0.2, 0.2), diffuse=(4.0, 3.0, 2.0), zenith=(0.5, 0.5, 0.5))
+    night = af.SLight(ambient=(0.05, 0.05, 0.1), diffuse=(0.2, 0.2, 0.4), zenith=(0.01, 0.01, 0.02))
+    source = type("S", (), {"m_light": day, "m_night": night})()
+    p.why_not, p._ready, p.m_switches = (lambda: ""), (lambda: source), {}
+    lt = p.view_light({"sunDir": (0.0, 1.0, 0.0)}, True)
+    assert lt["flatAmbient"] == night.ambient and lt["sunColor"] == pytest.approx((0.15, 0.15, 0.3))
+    assert lt["sky"][1] == night.zenith and lt["dayLight"] == 1.0
+
+
 def test_without_the_post_chain_1800s_quarter_stored_color_is_multiplied_back_and_2205s_kept():
     pytest.importorskip("PySide6")
     from annotoolbox.viewer import forwardpass as fp

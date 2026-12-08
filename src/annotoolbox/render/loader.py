@@ -11,7 +11,7 @@ from collections.abc import Hashable
 from concurrent.futures import ThreadPoolExecutor
 
 # the island view's workers: its game shaders compile and read side by side, a compiler each (shaderview), the
-# cores less two for the window and the models (island-117-view.md "Speed", part 14) [ours]
+# cores less two for the window and the models (island-117-view.md "Speed", part 14) [O]
 VIEW_WORKERS = max(2, min(6, (os.cpu_count() or 4) - 2))
 
 

@@ -505,7 +505,7 @@ class CConverterWindow(QMainWindow):
         self.m_progress.setValue(1)
         if isinstance(outcome, BaseException):
             message = tr("convert.job_failed", error=outcome)
-        elif outcome.stopped:
+        elif outcome.is_stopped:
             message = tr("convert.stopped")
         elif outcome.failed:
             message = tr("convert.failed_count", failed=outcome.failed, total=len(outcome.statuses))

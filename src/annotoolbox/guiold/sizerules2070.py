@@ -31,9 +31,12 @@ _LOCAL_VALUE = re.compile(r"local\s+(?P<name>\w+)\s*=\s*(?P<expression>.+)$")
 _TERM = re.compile(
     rf"\s*(?P<sign>[-+]?)\s*(?:(?P<number>\d+(?:\.\d+)?)|(?P<name>{_NAME})(?P<up>(?:\.Parent)*)\.{_FIELD}|(?P<alias>\w+))"
 )
+_INLINE = re.compile(rf'(?P<base>{_NAME}):GetWindow\("(?P<path>[^"]*)"\)\.')  # a window looked up where it is set
+_EXTENT = re.compile(rf"(?P<name>{_NAME})\.Extent\s*=\s*(?P<from>{_NAME})\.Extent$")
 _CALL = re.compile(rf"(?P<name>\w+)\(\s*{re.escape(SENDER)}\s*\)$")
 _AXIS = {("Size", "X"): "Width", ("Size", "Y"): "Height", ("Position", "X"): "Left", ("Position", "Y"): "Top"}
 _PAIR = {"Point": ("Left", "Top"), "Size": ("Width", "Height")}
+_EVEN = re.compile(rf"MainMenuUtils\.MakeChildrenEvenSized\(\s*{re.escape(SENDER)}\s*\)")
 
 
 @dataclass(frozen=True)
@@ -121,12 +124,26 @@ def _assigns(found: re.Match, windows: dict[str, str], values: dict[str, Terms])
     return [SAssign(target, prop, part) for prop, part in zip(_PAIR[found["make"]], parts, strict=True) if part]
 
 
+def _in_place(statement: str, windows: dict[str, str]) -> str:
+    """The statement with a target it looks up in place (``w:GetWindow("p").X = ...``) named like a local."""
+    found = _INLINE.match(statement)
+    if found is None or found["base"] not in windows:
+        return statement
+    name = f"window{len(windows)}"
+    windows[name] = _join(windows[found["base"]], found["path"])
+    return f"{name}.{statement[found.end() :]}"
+
+
 def _function(param: str, body: str) -> SFunction | None:
     windows = {param: ""}
     values: dict[str, Terms] = {}
     out = SFunction(param)
-    for statement in _statements(body):
-        if found := _LOCAL.match(statement):
+    for line in _statements(body):
+        statement = _in_place(line, windows)
+        if (found := _EXTENT.match(statement)) and found["name"] in windows and found["from"] in windows:
+            source = windows[found["from"]]
+            out.assigns.extend(SAssign(windows[found["name"]], prop, ((1, SOperand(source, prop)),)) for prop in PROPS)
+        elif found := _LOCAL.match(statement):
             if found["base"] not in windows:
                 return None
             windows[found["name"]] = _join(windows[found["base"]], found["path"])
@@ -176,3 +193,8 @@ def rules_of(events: list[SEvent], functions: SFunctions, types: tuple[str, ...]
             if function is not None:
                 out.extend(function.assigns)
     return out
+
+
+def is_even_sizing(events: list[SEvent]) -> bool:
+    """Whether the row shares its width among its visible children (a loop and a division: no ``SAssign`` says it)."""
+    return any(event.type in ON_CHANGE and _EVEN.search(event.script or "") for event in events)

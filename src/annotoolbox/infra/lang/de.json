@@ -4135,6 +4135,7 @@
     "ui.select_element_first_widget_types": "Wähle zuerst ein Element; Widget-Typen, Enums und Spielobjekte werden mit ihren Beschreibungen angezeigt",
     "ui.select_element_preview_list_first": "Wähle zuerst ein Element in der Vorschau oder der Elementliste",
     "ui.selected_elements_picture": "Das Bild des gewählten Elements",
+    "ui.set_at_run_time": "zur Laufzeit gesetzt",
     "ui.shared_pictures_movies_point": "Die geteilten Bilder, auf die die Filme verweisen (shared/)",
     "ui.show_3d_scene_behind_ui": "Die &3D-Szene zeigen (Hintergrundunschärfe, Weltabdunklung, Inselschattierung)",
     "ui.show_all_bindings_not_only": "&Alle Bindungen anzeigen (nicht nur die des gewählten Elements)",

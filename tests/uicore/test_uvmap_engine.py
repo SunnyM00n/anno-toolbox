@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-import os
 from types import SimpleNamespace
 
 import numpy as np
@@ -109,7 +108,6 @@ class _Pictures:
 
 
 def _drawn(uv: uvmap.SUv, nine=None) -> np.ndarray:
-    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     pytest.importorskip("PySide6")
     from annotoolbox.uiedit import canvas, phoenixdraw
 
@@ -156,7 +154,6 @@ def _beside_the_seam(image) -> np.ndarray:
 
 def test_the_painter_always_blends_a_picture_drawn_larger():
     """The 8 texel picture is drawn 4 times larger: as in the game's shader the pixels beside the seam are a blend."""
-    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     pytest.importorskip("PySide6")
     from annotoolbox.uiedit import canvas, phoenixdraw
 

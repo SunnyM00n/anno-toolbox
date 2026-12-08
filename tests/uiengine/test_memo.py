@@ -340,14 +340,14 @@ def test_a_size_is_read_once_the_placed_files_inputs_are_written(tmp_path, monke
     from tests.uiedit.uieditfakes import scene_pictures
 
     made, runs = [], []
-    init, run = scope.CScope.__init__, scope.CScope._run
+    init, run = scope.CScope.__init__, scope.CScope._apply
 
     def counted(self, key, *args, **kwargs) -> None:
         made.append(key)
         init(self, key, *args, **kwargs)
 
     monkeypatch.setattr(scope.CScope, "__init__", counted)
-    monkeypatch.setattr(scope.CScope, "_run", lambda self, b: (runs.append(b), run(self, b))[1])
+    monkeypatch.setattr(scope.CScope, "_apply", lambda self, b, values: (runs.append(b), run(self, b, values))[1])
     pictures = scene_pictures(tmp_path, MEASURES, _measured_scene(tmp_path))
     assert (94.0, 72.0) in pictures  # the marker at the placed file's size: its picture at 30, 40 and 64 x 32
     assert made.count(SIZED) == 1 and made.count(MEASURES) == 1

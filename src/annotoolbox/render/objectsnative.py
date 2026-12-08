@@ -33,8 +33,8 @@ ENV = "ANNO_NATIVE_OBJECTS"  # "0": the objects by the current path (the rewrite
 MATERIAL_INDEX = "cbMaterialIndex"  # the root constants that carry the draw's cGlobalMaterialIndex
 BINDLESS = "cBindlessTextures"  # the engine's table of maps (``nativematerials.CBindlessMaps``)
 PARTITION = "cbShadowPartition"  # a cut-out's shadow passes: the cascade they draw into (``CNativeCutOut``)
-OPEN_DESCRIPTOR_COUNT = 64  # the stand-in table of another unbounded array: its descriptors [ours]
-KEPT_SET_COUNT = 512  # binding sets kept for the resources they were made with [ours]
+OPEN_DESCRIPTOR_COUNT = 64  # the stand-in table of another unbounded array: its descriptors [O]
+KEPT_SET_COUNT = 512  # binding sets kept for the resources they were made with [O]
 TARGETS = {"gbuffer": GBUFFER_FORMATS, "lit": LIT_FORMATS, "shadow": []}  # a technique's colour targets by pass
 # QRhi's blend factors (``renderstates.blend_factor``) by the module's names
 FACTORS = {"Zero": "zero", "One": "one", "SrcColor": "src_color", "OneMinusSrcColor": "inv_src_color",
@@ -343,14 +343,14 @@ class _CPassSets:
 class CNativeObjects(CTold):
     """The objects' draws on the native backend (module docstring)."""
 
-    def __init__(self, device, natives, has_stencil: bool = True, max_texture: int = 0) -> None:
+    def __init__(self, device, natives, has_stencil: bool = True, dropped_levels: int = 0) -> None:
         self.m_device, self.m_natives = device, natives
         self.m_module = nativegpu.load()
         self.m_list = device.command_list()
         self.m_is_deferred = False  # True: its owner submits the list once a frame after the passes (``submit``)
         self.m_list.open()
         self.m_bridge = CBridge(device)
-        self.m_maps = CBindlessMaps(device, self.m_list, max_texture)
+        self.m_maps = CBindlessMaps(device, self.m_list, dropped_levels)
         self.m_tables = CMaterialTables(device)
         self.m_stand_ins = CStandIns(device, self.m_list)
         self.m_instances = CInstanceBuffers(device)
@@ -781,7 +781,7 @@ class SFrameDraws:
         """What a record of casters binds by name besides the frame's: the parts' and the ground's maps and the
         cascades' information (the analysis's, moved for that record's pass, or the CPU's fit)."""
         objects, (buffer, read) = self.objects, analysis
-        if buffer is not None and cascades.gpu:  # the analysis's last pass left it, or the read-back's copy
+        if buffer is not None and cascades.is_gpu:  # the analysis's last pass left it, or the read-back's copy
             information = objects.m_bridge.buffer(buffer, gameshadow.INFO_BYTES, COPY_SOURCE if read else UNORDERED)[0]
         else:
             information = objects._constant(("shadow", "cShadowInformation"), gameshadow.info_bytes(cascades), "structured",

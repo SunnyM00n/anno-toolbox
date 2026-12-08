@@ -3,15 +3,13 @@ view, a tooltip, nothing in Play mode."""
 
 from __future__ import annotations
 
-import os
 from types import SimpleNamespace
-
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtCore import QPointF
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QApplication
 
+from annotoolbox.infra.i18n import tr
 from annotoolbox.uicore.drawlist import SGhost
 from annotoolbox.uiedit import preview
 from annotoolbox.uiengine.layout import SBox, SFrame
@@ -51,3 +49,11 @@ def test_play_mode_shows_no_outline_and_takes_no_click_on_it():
     widget = _widget(is_playing=True)
     assert widget.ghosts() == [] and widget.pick(QPointF(120, 120)) is None
     assert not _has_ghost_color(widget)
+
+
+def test_an_outline_says_why_nothing_is_there():
+    widget = _widget(is_playing=False)
+    empty = SGhost(UNIT, (200.0, 100.0), UNIT, (80.0, 40.0), 7, "Rows")
+    pages = SGhost(UNIT, (80.0, 40.0), UNIT, (80.0, 40.0), 7, "Pages", is_set_at_run_time=True)
+    assert widget.ghost_text(empty) != widget.ghost_text(pages)
+    assert widget.ghost_text(pages) == tr("ui.set_at_run_time")

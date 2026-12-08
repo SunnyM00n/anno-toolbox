@@ -85,9 +85,6 @@ def test_a_file_that_is_no_archive_is_said(tmp_path):
 
 def test_the_window_imports_an_archive_for_an_archive_game_only(tmp_path):
     pytest.importorskip("PySide6")
-    import os
-
-    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
 
     QApplication.instance() or QApplication([])

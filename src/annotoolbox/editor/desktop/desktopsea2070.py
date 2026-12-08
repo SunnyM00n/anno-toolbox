@@ -11,20 +11,17 @@ from __future__ import annotations
 
 import numpy as np
 
-from ...render import coast2070, frame2070, ocean2070, sky2070
+from ...render import coast2070, frame2070, light2070, ocean2070, sky2070
 from ...render import gameshader as gs
 from ...render.frameforward import DEPTH_COPY_FS
 from ...render.fxcdraw import CDummies
-from .desktopsea import CFiles, CIslandSea, by_folder, sun_direction, upload
+from ...sources import ambient2070
+from .desktopsea import CFiles, CIslandSea, sun_direction, upload
 
 JOB = "game-sea-2070"
 INFO_JOB = "game-sea-2070-info"
-# the area an island lies in when its map names none, above and under water (the world's ambient areas); the variant
-# follows the island's ecology in game: the first, its best, stands in
-AREAS = ("NorthIsland", "Underwater_Island_North")
-VARIANT = 0
-MARGIN = 256.0  # how far the sea's chunks reach past the island's edge [ours: the engine's go to the frustum's end]
-WARM = 20.0  # seconds of coast waves run before the first picture, so that it shows them settled [ours]
+MARGIN = 256.0  # how far the sea's chunks reach past the island's edge [O: the engine's go to the frustum's end]
+WARM = 20.0  # seconds of coast waves run for a held clock's picture, so that it shows them settled [I]
 
 # the view's linear light into the game's lit scene, stored halved (``LOW_QUALITY_HDR_ENABLED``)
 HALF_COPY_FS = """
@@ -46,25 +43,17 @@ void main() {
 """
 
 
-def area_of(source: str) -> str:
-    """The ambient area of an island file (``source``: its path in the install): its map names none, so the engine
-    puts it in the area of its kind, above or under water (``AREAS``)."""
-    return by_folder(source, "underwater", AREAS)
-
-
 def _compile(tree, source: str) -> tuple:
     """In the background: the sea's and the coast waves' stages, the island's ambient set, the sky's cloud noise and
     the engine's water maps (level 0, RGBA bytes)."""
     from ...models.shaders import shader2070
-    from ...sources import ambient2070
 
     files = CFiles(tree)
     shaders = shader2070.CSource2070(files, files.compiler("anno2070"))
     wanted = {**ocean2070.STAGES, "ocean": (ocean2070.FX, ocean2070.ISLAND_DEFINES, ocean2070.TECHNIQUE),
               **coast2070.STAGES}  # fmt: skip
     stages = {stage_name: shaders.effect_pass(*stage_arguments) for stage_name, stage_arguments in wanted.items()}
-    ambient = ambient2070.parse(files.read(ambient2070.AMBIENT_MAP).decode("latin-1"))
-    setting = ambient.setting(ambient.area(area_of(source)).setting, VARIANT)
+    setting = light2070.island_setting(ambient2070.read(tree), source)
     paths = (*ocean2070.WAVES.values(), ocean2070.RIPPLES, ocean2070.CAUSTICS, coast2070.COAST)
     maps = {path: files.level0(path) for path in paths}
     return stages, setting, sky2070.read_volume(files), maps
@@ -129,16 +118,18 @@ class CGameSea2070(CIslandSea):
         view_camera = self._camera(camera, targets["size"])
         waves = frame2070.ocean_waves(self.m_ocean, sea, sun.seconds)
         coast = {"cTexture1": own["read"].native, "cTexture3": info_map[1].native, "cTexture4": waves["cTexture0"]}
-        self._coast_waves(view_camera, sun.seconds, coast, texel, is_still=options.particle_time is not None)
+        is_held = options.particle_time is not None or not options.waves
+        self._coast_waves(view_camera, sun.seconds, coast, texel, is_held)
         inputs = frame2070.SSeaInputs(copies, shadow, waves)
         frame2070.ocean_pass(ctx, own["sea_fbo"], targets["size"], view_camera, sun, self.m_ocean, sea, inputs)
         self._end(targets, SEA_FS)
         return True
 
-    def _coast_waves(self, camera: gs.SCamera, seconds: float, maps: dict, texel: tuple, is_still: bool) -> None:
-        """The coast waves stepped to ``seconds`` round what ``camera`` sees (``coast2070``): the first time, and for a
-        still picture's clock (``is_still``) set back, from ``WARM`` seconds before it, so that a picture shows them
-        settled and two pictures of one moment agree."""
+    def _coast_waves(self, camera: gs.SCamera, seconds: float, maps: dict, texel: tuple, is_held: bool) -> None:
+        """The coast waves stepped to ``seconds`` round what ``camera`` sees (``coast2070``). A running clock starts
+        them flat and lets them run, as the game does [F]. A held clock (``is_held``: a still picture, or the water
+        motion off) at its first picture or set back runs them from ``WARM`` seconds before it, so that a picture shows
+        them settled and two pictures of one moment agree."""
         coast = self.m_coast
         view = (camera.eye, -np.asarray(camera.view, float)[:3, 2], camera.view @ camera.projection)
 
@@ -150,7 +141,7 @@ class CGameSea2070(CIslandSea):
 
             return put
 
-        if coast.m_last is None or (is_still and seconds < coast.m_last):
+        if is_held and (coast.m_last is None or seconds < coast.m_last):
             coast.restart()
             time_s = seconds - WARM
             while time_s < seconds:

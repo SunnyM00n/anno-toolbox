@@ -10,9 +10,11 @@ from tests.ui.uifakes import SCHEMA
 from tests.uiedit.uieditfakes import UIEDIT_VERSIONS as VERSIONS
 from tests.uiedit.uieditfakes import arrange_files as _files
 from tests.uiedit.uieditfakes import picture_node, scene_instance
+from tests.uiengine.uienginefakes import bound_value
 
 from annotoolbox.formats import phoenix, phoenixedit
 from annotoolbox.uiengine import arrange, elements, listlayout, loaders
+from annotoolbox.uiengine.measured import listrules
 
 STACK, ALIGN, BG = 11, 12, 13  # component ids of the instance
 
@@ -102,9 +104,10 @@ def test_a_vertical_stack_has_its_paddings_and_the_margin_moves_nothing():
     arrange.arrange(rule, [first, second])
     assert second.rect[:2] == (0.0, 0.0)  # the last child leads, at the group's origin
     assert first.rect[:2] == (0.0, 10.0 + 2.0)  # then the first with its top padding
-    hidden = arrange.SSlot(None, (1.0, 0.0, 0.0, 1.0, 9.0, 9.0), (5.0, 5.0), (9.0, 9.0, 14.0, 14.0), False)
-    arrange.arrange(rule, [hidden, first])
-    assert hidden.rect == (9.0, 9.0, 14.0, 14.0)  # a hidden child is neither placed nor counted
+    plain = arrange.SSlot(None, (1.0, 0.0, 0.0, 1.0, 9.0, 9.0), (5.0, 5.0), (9.0, 9.0, 14.0, 14.0), False)
+    arrange.arrange(rule, [plain, first])
+    # ConsiderSize off: placed at the cursor (after ``first``, walked last-to-first) and takes no room (read)
+    assert plain.rect[:2] == (0.0, 15.0)
 
 
 def test_a_containers_size_is_the_union_of_what_counts_and_a_stacks_margin_grows_it():
@@ -286,11 +289,12 @@ def _loader_child(name: str, entry: int = 0, template: str | None = None) -> ele
 
 
 def test_an_enum_loader_keeps_the_children_of_its_current_value():
+    """The loader takes the file's stored value as the file is applied; there is no first-entry fallback (read)."""
     kids = [_loader_child("always"), _loader_child("a", 100), _loader_child("b", 200), _loader_child("b2", 200)]
     names = lambda picked: [k.name for k in picked]  # noqa: E731
     assert names(loaders.chosen("enum", kids, {loaders.CURRENT_ENUM_VALUE: 200}, True)) == ["always", "b", "b2"]
-    assert names(loaders.chosen("enum", kids, {}, True)) == ["always", "a"]  # unknown value: the design shows the first
-    assert names(loaders.chosen("enum", kids, {}, False)) == ["always"]  # as the game starts: no entry matches
+    assert names(loaders.chosen("enum", kids, {}, True)) == ["always"]  # no value: no entry matches
+    assert names(loaders.chosen("enum", kids, {}, False)) == ["always"]
     assert names(loaders.chosen("enum", kids, {loaders.CURRENT_ENUM_VALUE: 300}, False)) == ["always"]
 
 
@@ -302,10 +306,10 @@ def test_an_object_loader_shows_its_first_classed_child():
 
 
 def test_radial_lists_place_their_items_on_an_arc():
-    half = listlayout.offsets("radial-list", {0x3C1898AF: 0.0, 0x3A606D94: 180.0, 0x37B56040: 100.0}, 3, (1.0, 1.0))
+    half = listrules.offsets("radial-list", {0x3C1898AF: 0.0, 0x3A606D94: 180.0, 0x37B56040: 100.0}, 3, (1.0, 1.0))
     assert half[0] == pytest.approx((0.0, -100.0)) and half[2] == pytest.approx((0.0, 100.0))  # top to bottom
     assert half[1] == pytest.approx((100.0, 0.0))
-    ring = listlayout.offsets("radial-wheel", {}, 4, (1.0, 1.0))  # the wheel's defaults: a full circle, radius 100
+    ring = listrules.offsets("radial-wheel", {}, 4, (1.0, 1.0))  # the wheel's defaults: a full circle, radius 100
     assert ring[1] == pytest.approx((100.0, 0.0)) and math.hypot(*ring[3]) == pytest.approx(100.0)
     assert len({tuple(round(v, 3) for v in p) for p in ring}) == 4  # a full circle leaves its end free
 
@@ -473,13 +477,6 @@ def test_an_info_tip_takes_its_reference_widgets_rectangle_and_counts_for_no_siz
     assert not box.is_counted
 
 
-def _value(path: list[int], code: int, value) -> dict:
-    node = phoenixedit.new_object(SCHEMA, "2df5f3e4", versions=VERSIONS)
-    phoenixedit.set_field(node, "PropertyIdPath", path)
-    phoenixedit.set_raw(node, "Value", phoenix.boxed(code, value))
-    return node
-
-
 def test_a_groups_box_holds_its_background_and_a_pivot_fraction_is_of_that_box(tmp_path):
     """The badge's "iconComplete" (dumps of 2026-11-23): a group whose background is stretched 5 round its content
     and whose pivot is half its size is centred on its place (-32 to 32), as the background is part of its box."""
@@ -499,8 +496,8 @@ def test_a_groups_box_holds_its_background_and_a_pivot_fraction_is_of_that_box(t
         phoenixedit.component(SCHEMA, "33ee79a6-ebdc-4aae-8fd7-0c41b6dc1dd8", "Background", BG, VERSIONS),
         phoenixedit.component(SCHEMA, "c7b1e237-d1a6-4d84-b103-151d80f94439", "Pivot", ALIGN, VERSIONS)])  # fmt: skip
     phoenixedit.set_objects(group, "PropertyValues", [
-        _value([BG, arrange.BACKGROUND_MARGIN], 0x1300, (5.0, 5.0, 5.0, 5.0)),
-        _value([ALIGN, 0x752E0643], 0x1200, (0.5, 0.5, 0.0))])  # fmt: skip
+        bound_value([BG, arrange.BACKGROUND_MARGIN], 0x1300, (5.0, 5.0, 5.0, 5.0)),
+        bound_value([ALIGN, 0x752E0643], 0x1200, (0.5, 0.5, 0.0))])  # fmt: skip
     wf = phoenixedit.CWidgetFile(SCHEMA, root, versions=VERSIONS)
     wf.add_instance(group)
     wf.finish("bg")
@@ -518,9 +515,9 @@ def test_a_list_of_tabs_selects_its_first_entry():
     tab = root_node(str(__import__("uuid").uuid5(__import__("uuid").NAMESPACE_URL, "tab")))
     phoenixedit.set_objects(tab, "Components", [phoenixedit.component(
         SCHEMA, "f36d9167-2615-466e-b064-80f9e3d9976a", "Tab", 41, VERSIONS)])  # fmt: skip
-    assert listlayout.selected(tab, 0) == {(41, listlayout.TAB_SELECTED): True}
-    assert listlayout.selected(tab, 2) == {(41, listlayout.TAB_SELECTED): False}
-    assert listlayout.selected(root_node(str(__import__("uuid").uuid4())), 0) == {}
+    assert listrules.selected(tab, 0) == {(41, listlayout.TAB_SELECTED): True}
+    assert listrules.selected(tab, 2) == {(41, listlayout.TAB_SELECTED): False}
+    assert listrules.selected(root_node(str(__import__("uuid").uuid4())), 0) == {}
 
 
 ANIMATED = str(__import__("uuid").uuid5(__import__("uuid").NAMESPACE_URL, "animated"))
@@ -551,3 +548,53 @@ def test_an_animation_the_opening_starts_has_fired_its_started_event(tmp_path, i
     files = _files(tmp_path, **{ANIMATED: root})
     frame = layout.place(ANIMATED, files.root(ANIMATED), layout.CContext(files))
     assert len([item for item in frame.items if item.kind == "image"]) == (2 if is_started else 1)
+
+
+def test_a_stacks_box_is_its_length_and_widest_grown_by_the_margin_from_minus_left_minus_top():
+    """Read from the program: size = (left + right + length, top + bottom + widest), origin (-left, -top), the
+    paddings inside the length; no child moves for the margin."""
+    rule = _rule(STACK_SPACE=10.0, STACK_MARGIN=(4.0, 6.0, 2.0, 1.0))
+    first, second = _slot(0, 0, 10, 10), _slot(0, 0, 20, 30, pad=(5.0, 0.0, 3.0, 0.0))
+    box = arrange.arrange(rule, [first, second])
+    assert (second.rect[0], first.rect[0]) == (5.0, 38.0)
+    assert box == (-4.0, -6.0, 48.0 + 2.0, 30.0 + 1.0)
+    assert arrange.arrange(rule, []) == (-4.0, -6.0, 2.0, 1.0)  # no child: the margin alone
+
+
+def test_a_group_without_a_rules_box_keeps_the_union_of_its_children():
+    assert arrange.arrange(arrange.SRule(), [_slot(1, 2, 3, 4)]) is None
+
+
+def _back(**kw) -> arrange.SSlot:
+    slot = _slot(0, 0, 8, 8, **kw)
+    slot.is_background = True
+    return slot
+
+
+def test_a_backgrounds_box_leaves_the_margin_out_when_the_background_does_not_count():
+    """Read from the program: the owner's box is the margin rectangle when the background has ``ConsiderSize``, else
+    the content union without the margin."""
+    rule = arrange.read_rule({arrange.BACKGROUND: BG}, {(BG, arrange.BACKGROUND_MARGIN): (2.0, 3.0, 4.0, 5.0)})
+    counted = _back(does_hold=True)
+    assert arrange.arrange(rule, [counted, _slot(10, 20, 30, 40)]) == (8.0, 17.0, 44.0, 65.0)
+    plain = _back(does_hold=False)
+    assert arrange.arrange(rule, [plain, _slot(10, 20, 30, 40)]) == (10.0, 20.0, 40.0, 60.0)
+    assert plain.rect == (8.0, 17.0, 44.0, 65.0)  # the background itself is stretched the same
+
+
+def test_a_background_with_no_content_that_counts_covers_its_own_box_and_its_padding_moves_it():
+    rule = arrange.read_rule({arrange.BACKGROUND: BG}, {(BG, arrange.BACKGROUND_MARGIN): (2.0, 2.0, 2.0, 2.0)})
+    back = _back(pad=(5.0, 7.0, 0.0, 0.0))
+    arrange.arrange(rule, [back, _slot(0, 0, 100, 100, does_hold=False)])
+    assert back.size == (12.0, 12.0) and back.rect[:2] == (-2.0 + 5.0, -2.0 + 7.0)
+
+
+def test_a_label_or_an_only_child_is_no_background():
+    only = _slot(0, 0, 8, 8)
+    arrange.mark_background(arrange.SRule(background=(1.0,) * 4), [only], ["image"])
+    assert not only.is_background
+    first, second = _slot(0, 0, 8, 8), _slot(0, 0, 8, 8)
+    arrange.mark_background(arrange.SRule(background=(1.0,) * 4), [first, second], ["label", "image"])
+    assert not first.is_background
+    arrange.mark_background(arrange.SRule(background=(1.0,) * 4), [first, second], ["image", "label"])
+    assert first.is_background and not second.is_background

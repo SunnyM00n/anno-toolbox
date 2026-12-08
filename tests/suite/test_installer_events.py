@@ -470,7 +470,6 @@ def test_the_default_window_of_the_installed_program_is_the_suite_not_the_editor
 
 def _window(settings):
     pytest.importorskip("PySide6")
-    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication, QMainWindow
 
     QApplication.instance() or QApplication([])

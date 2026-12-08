@@ -5,9 +5,9 @@ other QRhi frames in ``test_rhi``). Skipped without a ``d3dcompiler_47.dll`` or 
 from __future__ import annotations
 
 import os
-import sys
 
 import pytest
+from tests.fakes import require_fxc
 
 from annotoolbox.infra import fxc
 
@@ -22,17 +22,8 @@ float4 vsMain(float3 p : POSITION, float2 uv : TEXCOORD0) : SV_Position
 """
 
 
-def _fxc() -> fxc.CFxc:
-    if sys.platform != "win32":
-        pytest.skip("FXC is a Windows DLL")
-    try:
-        return fxc.CFxc.find()
-    except fxc.CFxcMissing as e:
-        pytest.skip(str(e))
-
-
 def test_fxc_compiles_with_includes_and_defines_and_reflects():
-    f = _fxc()
+    f = require_fxc()
     asked = []
 
     def include(name: str, parent: str) -> bytes | None:
@@ -57,7 +48,7 @@ def test_fxc_compiles_with_includes_and_defines_and_reflects():
 
 
 def test_a_reader_that_raises_fails_the_include_with_its_message_instead_of_crashing_the_compiler():
-    f = _fxc()
+    f = require_fxc()
 
     def broken(name: str, parent: str) -> bytes | None:
         raise OSError("archive entry unreadable")
@@ -69,7 +60,7 @@ def test_a_reader_that_raises_fails_the_include_with_its_message_instead_of_cras
 
 
 def test_the_games_flag_word_compiles():
-    f = _fxc()
+    f = require_fxc()
     done = f.compile("float4 ps() : SV_Target { return 1; }", "ps", "ps_4_0", flags=fxc.GAME_FLAGS)
     assert done.is_ok, done.messages
     assert not f.compile("float4 ps() : SV_Target { return 1; }", "ps", "ps_5_0", flags=fxc.NO_PRESHADER).is_ok
@@ -137,7 +128,7 @@ print(json.dumps({"failed": v.m_failed, "made": getattr(v, "made", None), "dxil"
 
 
 def test_a_dxbc_shader_draws_on_direct3d_11_as_it_is():
-    _fxc()
+    require_fxc()
     from tests.render.renderfakes import render_backends, run_child
 
     if "d3d11" not in render_backends():

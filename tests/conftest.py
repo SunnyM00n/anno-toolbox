@@ -8,13 +8,14 @@ import shutil
 from pathlib import Path
 
 import pytest
-from tests import childguard, hangguard, memorygate, qtcleanup
+from tests import childguard, hangguard, installdirs, memorygate, modalguard, qtcleanup
 from tests.ddsfiles import make_bc7_dds
 from tests.models.modelfakes import BAKERY_CFG, TREE_CFG
 
 from annotoolbox.models.textures import texturelayer
 from annotoolbox.sources import gametree
 from annotoolbox.sources.overlay import CSourceTree
+from annotoolbox.suite import settings as suite_settings
 from annotoolbox.uiengine import layout as layout_uiedit
 from annotoolbox.uiengine import uifiles
 
@@ -49,11 +50,30 @@ def _children_die_with_the_run():
     childguard.kill_children_with_me()
 
 
+_INSTALL_LINES = pytest.StashKey[list[str]]()
+
+
+def pytest_addoption(parser):
+    parser.addoption(
+        "--installs",
+        action="store_true",
+        help="also run the tests on the installed games: fill the unset ANNO*_DIR variables from the games found "
+        "(about an hour)",
+    )
+
+
+def pytest_report_header(config):
+    return config.stash.get(_INSTALL_LINES, [])
+
+
 def pytest_configure(config):
     """Qt runs offscreen for every test (``QT_QPA_PLATFORM``). A parallel run keeps the tests of one ``xdist_group`` on
     one worker: the views that open a whole island and the shader runs on the software rasteriser (``island_view``)
     slowed each other past their limit (docs/maintainers.md "Test children")."""
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")  # no test opens a window on the desktop
+    # an xdist worker inherits the variables the controller set
+    if getattr(config.option, "installs", False) and not hasattr(config, "workerinput"):
+        config.stash[_INSTALL_LINES] = installdirs.fill(os.environ, suite_settings.detect)
     config.addinivalue_line(
         "markers", "time_limit(seconds): the hang guard's limit for a slow test (tests/hangguard.py)"
     )
@@ -92,6 +112,14 @@ def _hang_guard(request):
     disarm = hangguard.arm(request.node.nodeid, limit, capture.suspend_global_capture if capture else None)
     yield
     disarm()
+
+
+@pytest.fixture(autouse=True)
+def _no_modal_dialogs(monkeypatch):
+    """A dialog that would wait for the user fails the test (tests/modalguard.py) instead of hanging the run."""
+    calls = modalguard.arm(monkeypatch)
+    yield
+    assert not calls, f"the test reached modal dialogs: {calls}"
 
 
 @pytest.fixture(autouse=True)

@@ -8,6 +8,7 @@ import numpy as np
 import pytest
 
 gameinland = pytest.importorskip("annotoolbox.render.gameinland")
+measured = pytest.importorskip("annotoolbox.render.measured")
 
 
 def _vertices(mesh) -> np.ndarray:
@@ -245,4 +246,4 @@ def test_a_river_with_the_lava_flag_draws_by_the_lava_technique_and_a_normal_one
     assert not gameinland.is_lava_river(gameinland.SBody("Lake", [], flags=15))
     assert gameinland.STAGES["lava.ps"][1:] == ("LavaRiverDefault", "psRiverLava")
     assert gameinland.look_values(lava15)["cIWLavaFlowOffset"] == -10000.0  # permanent lava
-    assert gameinland.look_values(water)["cIWFlags"] == 3 and gameinland.LAVA["cLavaTimer"] > 0
+    assert gameinland.look_values(water)["cIWFlags"] == 3 and measured.value("lava")["cLavaTimer"] > 0

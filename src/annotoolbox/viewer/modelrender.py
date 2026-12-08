@@ -24,7 +24,6 @@ from ..render.blocktexture import SBlockMap, block_texture
 from ..render.camera import MIRROR, COrbitCamera, gl, look_at, ortho, perspective
 from ..render.gameframe import SLight
 from ..render.gamelight import SSky
-from ..render.light import LOOK2070
 from ..render.loader import VIEW_WORKERS, CLoader
 from ..render.modellibrary import banner_arrays
 from ..render.particledraw import CParticleDrawer, SPlaced, collect
@@ -238,8 +237,8 @@ class CModelRenderer(CModelLights, CModelPoses):
         return arrived or game_arrived or getattr(self.m_ctx, "m_make_left", 0) > 0
 
     def _texture_key(self, path: str, srgb: bool) -> str:
-        most = getattr(self.m_state.quality, "max_texture", 0) or 0  # the rendering quality's largest map (117, 1800)
-        return ("s:" if srgb else "l:") + (f"{most}:" if most else "") + path
+        dropped = getattr(self.m_state.quality, "dropped_levels", 0)  # of each map, by the rendering quality
+        return ("s:" if srgb else "l:") + (f"{dropped}:" if dropped else "") + path
 
     def _texture(self, path: str, srgb: bool, missing: bool = False, lazy: bool = False):
         """The GPU texture of a file; None while it loads. One that cannot be read (not there, a format the decoders
@@ -252,11 +251,11 @@ class CModelRenderer(CModelLights, CModelPoses):
             return self.m_textures[key] if self.m_textures[key] is not None or not missing else self._missing_texture()
         if lazy:
             return None
-        most = getattr(self.m_state.quality, "max_texture", 0) or 0
+        dropped = getattr(self.m_state.quality, "dropped_levels", 0)
         blocks = self._m_blocks and getattr(self.m_ctx, "m_rhi", None) is not None
         blocks = blocks and not (srgb and self.m_ctx.m_decode_srgb)  # QRhi's OpenGL samples sRGB blocks undecoded
-        job = f"{'blk' if blocks else 'tex'}:{most}:{path}"
-        got = self._ask(job, lambda: self.m_files.texture(path, most, blocks))
+        job = f"{'blk' if blocks else 'tex'}:{dropped}:{path}"
+        got = self._ask(job, lambda: self.m_files.texture(path, dropped, blocks))
         if got is None:
             future = self.m_loader.m_futures.get(job)
             if future is not None and future.done():
@@ -602,7 +601,8 @@ class CModelRenderer(CModelLights, CModelPoses):
                 color = material.color if texture is not None else (0.6, 0.6, 0.6)
         prog["tint"].value = tuple(float(min(c, 1.5)) for c in color)
         prog["opacity"].value = material.opacity
-        prog["dayLight"].value = NIGHT if self.m_state.night else 1.0
+        # a pass that lit the view at its own night says 1: nothing more is dimmed
+        prog["dayLight"].value = frame.lt.get("dayLight", NIGHT if self.m_state.night else 1.0)
         prog["kind"].value = 3 if blended else 0
         prog["uvOffset"].value = (0.0, 0.0)
         count, pos, col, reach = self._m_lights
@@ -721,7 +721,7 @@ class CModelRenderer(CModelLights, CModelPoses):
         final_program["finish"].value = finish
         final_program["exposure"].value = light_values["exposure"]
         if "mood" in final_program:
-            final_program["mood"].value = LOOK2070["mood"]
+            final_program["mood"].value = light_values.get("mood", (0.0, 0.0, 0.0, 0.0))  # 2070's finish only
         lut = self._lut() if light_values["finish"] == 1 else None
         (lut or self._m_dummy_3d).use(1)
         if "hasLut" in final_program:

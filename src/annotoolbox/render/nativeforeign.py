@@ -22,8 +22,8 @@ COPY_DEST, COPY_SOURCE = 0x400, 0x800
 CONSTANT_SLOT = 256
 READS = ("texture", "typed", "structured", "raw")
 WRITES = ("rwtexture", "rwtyped", "rwstructured", "rwraw")
-SETS = 8  # binding sets a kernel keeps per slot for what it was handed last [ours]
-PINS = 24  # read-backs kept alive until QRhi has filled them (a few frames of three a frame) [ours]
+SETS = 8  # binding sets a kernel keeps per slot for what it was handed last [O]
+PINS = 24  # read-backs kept alive until QRhi has filled them (a few frames of three a frame) [O]
 
 
 class CNativeError(RuntimeError):

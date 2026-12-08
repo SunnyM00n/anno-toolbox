@@ -31,7 +31,7 @@ def test_online_with_a_ship_nothing_is_greyed_and_what_is_unknown_stays_as_store
 
 
 def test_without_another_player_the_diplomacy_button_is_greyed(tmp_path):
-    tree = _run(tmp_path, "menubuttons", MENU, has_opponents=False)
+    tree = _run(tmp_path, "menubuttons", MENU, is_diplomacy_active=False)
     assert find(tree, "DIPLOMACYMENU_BUTTON").props["FILLSTATE"] == "Normal+Disabled"
     assert "FILLSTATE" not in find(tree, "BUILDMENU_BUTTON").props
     unknown = _run(tmp_path, "menubuttons", MENU)

@@ -4,10 +4,6 @@ the project (the live link told), the shapes over the view, and the window offsc
 
 from __future__ import annotations
 
-import os
-
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-
 import pytest
 from tests.fakegame import FakeLink
 from tests.objbuild.objbuildfakes import HOUSE_CFG as HOUSE

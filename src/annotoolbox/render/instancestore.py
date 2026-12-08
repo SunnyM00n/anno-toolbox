@@ -22,8 +22,8 @@ QUATERNION_BIAS = 524287.0  # ``UncompressQuaternion64``: a stored component's z
 QUATERNION_STEP = 0.5**0.5 / 524287.0
 ROW_WORDS = 12  # a record and a bone matrix are 12 words (48 bytes) each
 EVERYTHING = None  # a consumer's changes when it has to take every row (new, or too many ranges to keep)
-MAX_RANGES = 256  # a consumer's ranges kept before it takes every row instead [ours]
-KEEP_FRAMES = 600  # a slab not drawn for this many frames is let go (turning at 30 a second: 20 s) [ours]
+MAX_RANGES = 256  # a consumer's ranges kept before it takes every row instead [O]
+KEEP_FRAMES = 600  # a slab not drawn for this many frames is let go (turning at 30 a second: 20 s) [O]
 
 
 def bone_rows(worlds: np.ndarray, joints: int = 0) -> np.ndarray:

@@ -4,10 +4,6 @@ as three difficulties, the mine slot dialog, and what a slow read, another game 
 
 from __future__ import annotations
 
-import os
-
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-
 import pytest
 
 pytest.importorskip("PySide6")
@@ -24,11 +20,6 @@ from annotoolbox.mapedit.template import KIND_FIXED
 from annotoolbox.suite.settings import CSettings
 
 MAP = STEM + ".a7tinfo"
-
-
-@pytest.fixture(scope="module")
-def qt():
-    return QApplication.instance() or QApplication([])
 
 
 def settle(window: CMapWindow) -> None:

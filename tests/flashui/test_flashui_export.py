@@ -113,7 +113,6 @@ def test_a_tree_row_knows_its_picture():
 
 def test_the_window_offers_the_export_and_writes_one_picture(tmp_path: Path, monkeypatch):
     pytest.importorskip("PySide6")
-    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtCore import QSettings
     from PySide6.QtWidgets import QApplication, QFileDialog
 

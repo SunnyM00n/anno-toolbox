@@ -4,7 +4,7 @@ import struct
 from pathlib import Path
 
 import pytest
-from tests.fakes import FakeFiles
+from tests.fakes import FakeFiles, FakeIslandFiles
 from tests.islands.islandfakes import grid_tag as _grid
 from tests.islands.islandfakes import island117_bytes as _island
 
@@ -42,13 +42,6 @@ def test_a_new_island_is_registered_next_to_its_original():
     assert "<GUID>42376</GUID>" in a7m_edit117.random_island(assets, SOURCE)
     assert a7m_edit117.random_island(assets, "data/other.a7m") is None
     assert a7m_edit117.edit_name(SOURCE) == "117_isle.json" and a7m_edit117.new_name(SOURCE) == "isle_edit"
-
-
-class FakeIslandFiles(FakeFiles):
-    """``islandview.CFiles`` as the build reads it: ``list`` is ``iter_paths``."""
-
-    def list(self, prefix: str) -> list[str]:
-        return self.iter_paths(prefix)
 
 
 def test_a_blank_island_is_cleared_named_registered_as_set_and_checked(tmp_path):

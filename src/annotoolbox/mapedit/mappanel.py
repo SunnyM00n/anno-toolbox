@@ -204,7 +204,7 @@ class CMapPanel(QWidget):
     def show_map(self, doc) -> None:
         if doc is None:
             return
-        self.m_random = not doc.is_template and doc.m_record.random
+        self.m_random = not doc.is_template and doc.m_record.is_random
         self.m_game, self.m_fertility_names = doc.m_game, doc.m_maps.m_fertilities
         names = doc.size_names()
         if [self.m_size.itemText(i) for i in range(self.m_size.count())] != names:

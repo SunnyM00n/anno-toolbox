@@ -20,7 +20,7 @@ import numpy as np
 from PySide6.QtGui import QRhiBuffer
 
 from ...infra.i18n import tr
-from ...render import cull, gamedraw, gameshadow
+from ...render import cull, gamedraw, gameshadow, measured
 from ...render.gamecompute import carry
 from ...render.gameinstances import NO_INSTANCES, CFrameInstances, CInstanceRun, CPartPass, SDrawnSet, SPartInputs
 from ...render.gamemaps import CMapPool, CPooledTable
@@ -28,8 +28,7 @@ from ...render.instancestore import SPlaces
 from ...render.nativeblocks import CLevelBlocks
 from ...render.nativepartshaders import SNativeStages, SPartShaders
 from ...render.objectsnative import CNativePart, SPartLevel
-from ...render.quality import lod_rules
-from .desktopframe import GRASS_FAR
+from ...render.quality import SETTINGS_FILE, lod_rules
 from .desktopgameclusters import CGameClusters, SClusterFrame
 from .desktopgameparts import (
     DEPTH_ONLY,
@@ -47,13 +46,12 @@ from .desktopgametables import CFrameTable, CReach, part_worlds
 JOB = "game-object:{}"
 BLOCKS_ENV = "ANNO_NATIVE_BLOCKS"  # "0": every native part's draws made on their own each frame (``nativeblocks``)
 RULES_JOB = "game-object-lod-rules"
-ENGINE_SETTINGS = "data/base/config/engine/enginesettings/default.xml"  # the LOD rules (rendering/camera.md 3)
 CASCADES = gameshadow.COUNT  # an unculled caster instance is drawn once per cascade
 MAKE_BUDGET = 0.025  # seconds of a frame the device side of new parts may take (``_part``); the rest: the next frames
-AHEAD = 2  # parts made on the device ahead of their first draw, a frame (a part's first pipelines: tens of ms) [ours]
+AHEAD = 2  # parts made on the device ahead of their first draw, a frame (a part's first pipelines: tens of ms) [O]
 # a model within AHEAD_REACH times the distance it can be drawn at has its parts compiled and made ahead; past
 # KEEP_REACH times it for KEEP_SECONDS they are let go, compiled again as it nears (island-117-view.md "Speed",
-# part 9) [ours]
+# part 9) [O]
 AHEAD_REACH, KEEP_REACH, KEEP_SECONDS = 1.25, 1.6, 20.0
 
 
@@ -302,7 +300,7 @@ class CGameObjects:
         textures = ChainMap(self.m_neutral or {}, terrain.m_textures if terrain is not None else {})
         if self.m_pool is None:
             quality = getattr(self.m_island, "m_quality", None)
-            self.m_pool = CMapPool(self.m_renderer.m_ctx.m_rhi, quality.max_texture if quality is not None else 0)
+            self.m_pool = CMapPool(self.m_renderer.m_ctx.m_rhi, quality.dropped_levels if quality is not None else 0)
             self.m_instances = CFrameInstances(self.m_renderer.m_ctx.m_rhi)
             self.m_instances.m_is_terrain_adapted = self.m_is_terrain_adapted
         if self._m_made > MAKE_BUDGET:
@@ -526,7 +524,7 @@ class CGameObjects:
         if batch.m_key[0] in ("markers", "ghost") or not batch.m_count or not batch.m_parts or batch.m_cells is None:
             return False
         return self.m_renderer._layer_on(batch, options) and not (
-            batch.m_key[0] == "grass" and view_frame.distance_m > GRASS_FAR
+            batch.m_key[0] == "grass" and view_frame.distance_m > measured.value("grass_far")
         )
 
     def _frame_key(self, view_frame, projection, size_px, has_shadows: bool, cascades, batches: list) -> tuple:
@@ -691,7 +689,7 @@ class CGameObjects:
             files = getattr(self.m_renderer.m_editor.m_files, "m_game", self.m_renderer.m_editor.m_files)
 
             def read() -> cull.SLodRules:
-                return cull.read_lod_rules(files.read(ENGINE_SETTINGS).decode("utf-8", errors="replace"))
+                return cull.read_lod_rules(files.read(SETTINGS_FILE["anno117"]).decode("utf-8", errors="replace"))
 
             got = self.m_renderer.m_loader.get(RULES_JOB, read)
             if got is None:

@@ -17,12 +17,12 @@ from . import previewdefaults
 
 ICON_FOLDER = re.compile(r"/(?:icon[a-z_]*|3dicons|icons)/")  # where the games keep their icon pictures
 GENERIC_WORDS = {"icon", "image", "picture", "texture", "dynamic", "sprite"}  # no help in choosing an icon
-# the icon folders the game draws for a widget of such a name, most first (seen in the game, 2026-11-16: "Icon" 38 %
-# generic, 31 % attributes; the "2DHolder" pictures buildings and goods); the rest of the names: generic, attributes
-FOLDERS = (("portrait", ("/portraits/",)), ("logo", ("/logos/",)), ("emblem", ("/logos/",)),
-           ("2dholder", ("/building/", "/production_goods/")), ("production", ("/production_goods/",)),
-           ("good", ("/production_goods/",)), ("status", ("/city_status/",)), ("need", ("/building/", "/generic/")),
-           ("minimap", ("/hud_minimap/",)), ("", ("/icon_content/generic/", "/icon_content/attributes/")))  # fmt: skip
+# [O] our stand-in for a picture the game fills at run time: per word of the slot's name ("": any other) the icon
+# folders to take it from, in the order the running game drew them most (docs/ui/117/layout.md "Measured, open")
+ICON_FOLDERS = (("portrait", ("/portraits/",)), ("logo", ("/logos/",)), ("emblem", ("/logos/",)),
+    ("2dholder", ("/building/", "/production_goods/")), ("production", ("/production_goods/",)),
+    ("good", ("/production_goods/",)), ("status", ("/city_status/",)), ("need", ("/building/", "/generic/")),
+    ("minimap", ("/hud_minimap/",)), ("", ("/icon_content/generic/", "/icon_content/attributes/")))  # fmt: skip
 
 
 def candidates(image_id: str) -> list[str]:
@@ -96,12 +96,12 @@ class CPictures:
 
     def _sample_path(self, slot: str) -> str | None:
         """An icon for a run-time slot: one sharing the longest word of the slot's name, from the folders the game
-        draws for such a name (``FOLDERS``) where they hold one, else from every icon folder."""
+        chooses for such a name (``ICON_FOLDERS``) where they hold one, else from every icon folder."""
         icons = self._icon_paths()
         if not icons:
             return None
         low = slot.lower().replace("_", "")
-        folders = next(folder_name for word, folder_name in FOLDERS if word in low)
+        folders = next(folder_name for word, folder_name in ICON_FOLDERS if word in low)
         icons = [path for path in icons if any(folder_name in path for folder_name in folders)] or icons
         words = [
             candidate_word

@@ -4,15 +4,11 @@ Mods app, a file that is no save said in the status line, and what a slow or fai
 
 from __future__ import annotations
 
-import os
-
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-
 import pytest
 
 pytest.importorskip("PySide6")
 
-from PySide6.QtWidgets import QApplication, QMessageBox
+from PySide6.QtWidgets import QMessageBox
 from tests.saveedit.saveeditfakes import damaged_117, fake_save117, fake_save2070, ships_save
 from tests.sources.sourcesfakes import fake_mod
 
@@ -21,11 +17,6 @@ from annotoolbox.saveedit import locations, shipdelete117
 from annotoolbox.saveedit.savewindow import CSavesWindow
 from annotoolbox.suite import links
 from annotoolbox.suite.settings import CSettings
-
-
-@pytest.fixture(scope="module")
-def qt():
-    return QApplication.instance() or QApplication([])
 
 
 @pytest.fixture

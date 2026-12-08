@@ -72,7 +72,7 @@ class CObjects2205(CObjects1800):
 
     def _rules(self) -> cull.SLodRules:
         """2205 ships no engine settings with level-of-detail distances: every part at its first level, the smallest
-        size drawn 117's rule [ours]."""
+        size drawn 117's rule [O]."""
         if self.m_rules is None:
             self.m_rules = cull.SLodRules(bias=1.0)
         return self.m_rules

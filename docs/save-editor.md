@@ -155,6 +155,16 @@ The **binary tag tree** (`BIN `) is laid out as follows:
 | `stats.xml` | `GameStats` | `Version` (UTF-16, `1.00.00`), `PlayingTimeMilliSec`, `GameType`, `Inhabitants`, `SaveGameType`, `GoldAmount`, `SyncCheckSum` (not understood) |
 | `preview.jpg`, `minimap.jpg` | pictures | shown |
 
+**What the interface preview reads** as well (`formats/savegame2070`, seen in an installed game's saves):
+
+- The residents per level of the whole game: the islands' `ResidentLevels` tables added up, without the ruins' and the
+  total's.
+- The player's `m_IntermediateLevels`: one entry per unlock, `1` when reached.
+- `m_GOPManager/Objects/Handle/Objects/Object`: `m_GUID`, `m_PlayerID` (a record without it is player 0's [I]) and one
+  node per component: `Ship` marks a ship, `Factory` or `Farm` a producer, `m_ProductionStopped` `1` a stopped one (a
+  producer without the field runs [I]).
+- `m_GameEngine/m_activationManager/m_diplomacymenuButtonActive`: whether the menu bar's diplomacy button is on.
+
 **Money** is `m_Resource/Credits` of the player, in fixed point with ten fraction bits: the sample's `81913862` is
 79,994.006 credits, and `stats.xml` `GoldAmount` holds the whole credits (79994) for the load list.
 

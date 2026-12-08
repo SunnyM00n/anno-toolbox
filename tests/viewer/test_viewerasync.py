@@ -3,12 +3,9 @@ supersedes an older one, so a stale scene or table never lands, and a big table 
 
 from __future__ import annotations
 
-import os
 import threading
 import time
 from types import SimpleNamespace
-
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
 from tests.viewer.viewerfakes import VIEWER_HOUSE_CFG as HOUSE
@@ -25,11 +22,6 @@ from annotoolbox.viewer import browser, modelscene, soundview
 from annotoolbox.viewer.viewerwindow import CViewerWindow, with_index
 
 WALL = "data/base/graphics/walls/wall_diff_0.dds"
-
-
-@pytest.fixture(scope="module")
-def qt():
-    return QApplication.instance() or QApplication([])
 
 
 def pump(until, seconds: float = 10.0) -> bool:

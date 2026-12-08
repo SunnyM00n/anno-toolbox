@@ -432,8 +432,9 @@ The preset goes into the view's state (`SViewState.quality`) and from there to t
   draws its shadow cascades in a map of the preset's size, reading the preset's number of cascades
   (`forwardpass.drawn_size`, `shadow_quality`).
 - 117's frame takes its render scale, shadow map and cascades the same way.
-- Every 2D map the view loads is cut to the preset's largest side (`max_texture`: Low 512) under the viewer's own 1024
-  (`ModelFiles.texture`). The cubes and 1800's grade table are read as stored.
+- Every 2D map the view loads drops the preset's top levels (`dropped_levels`: two at Texture 0, one at Texture 1),
+  under the viewer's own cap of 1024 texels a side (`ModelFiles.texture`). The cubes and 1800's grade table are read as
+  stored.
 
 Not applied, with the reason:
 

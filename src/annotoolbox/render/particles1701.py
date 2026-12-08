@@ -23,7 +23,7 @@ MAX_PARTICLES = 400  # one emitter's particles over its loop, thinned evenly bey
 FIXED, CAMERA, UPRIGHT = 0, 1, 2  # SRdpMaterial.view_aligned
 ALIGNMENT = {0: CAMERA, 1: UPRIGHT, 2: FIXED}  # an emitter's Alignment (inferred: 2 lies as its Rotation turns it)
 FLAT = qaxis((1.0, 0.0, 0.0), -math.pi / 2)  # lays a card (it stands in x-y) on the ground, its normal up
-FIREWORK_SPARK = 12.0  # world units a spark is wide per unit of StartWidth (a guess: the file gives no size)
+FIREWORK_SPARK = 12.0  # [I] a spark's width in world units per unit of StartWidth: a firework's file gives no size
 NOT_DRAWN = {
     "GrannyEffect": "a model the effect shows: the preview plays sprites, a model is drawn by the viewer's mesh view",
     "VolumeChainsEffect": "the file names its chain's numbers (Stretch, Spread, Move) but not how the links move",

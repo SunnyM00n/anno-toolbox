@@ -3,10 +3,7 @@
 from __future__ import annotations
 
 import json
-import os
 import threading
-
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
 from tests.fakegame import FakeLink

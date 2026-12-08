@@ -4,24 +4,14 @@ a GPU that is not there leaves the drawing to the reference."""
 
 from __future__ import annotations
 
-import os
-
 import pytest
 
 from annotoolbox.uicore.drawlist import SPictureRef
 from annotoolbox.uiengine.layout import IDENTITY, SDrawItem, SFrame
 
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 previewdraw = pytest.importorskip("annotoolbox.uiedit.previewdraw")
 phoenixdraw = pytest.importorskip("annotoolbox.uiedit.phoenixdraw")
 EBackend, SDrawRequest = previewdraw.EBackend, previewdraw.SDrawRequest
-
-
-@pytest.fixture
-def qt():
-    from PySide6.QtWidgets import QApplication
-
-    return QApplication.instance() or QApplication([])
 
 
 def _half_box() -> SFrame:

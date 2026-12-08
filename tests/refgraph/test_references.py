@@ -3,12 +3,9 @@ offscreen; and, where an install is named by ``ANNO*_DIR``, that files known to 
 
 from __future__ import annotations
 
-import os
-
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-
 import csv
 import io
+import os
 from pathlib import Path
 
 import pytest
@@ -423,14 +420,6 @@ def test_a_2205_movie_names_its_pictures_with_the_exporters_folders_dropped_and_
 
 
 # the browser
-
-
-@pytest.fixture(scope="module")
-def qt():
-    pytest.importorskip("PySide6")
-    from PySide6.QtWidgets import QApplication
-
-    return QApplication.instance() or QApplication([])
 
 
 def test_the_browsers_box_filters_to_the_unreferenced_files_with_the_kind_and_the_search(qt, tmp_path):

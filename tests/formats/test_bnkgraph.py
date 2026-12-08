@@ -5,7 +5,6 @@ viewer's event walk with a switch or state choice."""
 
 from __future__ import annotations
 
-import os
 import struct
 
 import pytest
@@ -131,7 +130,6 @@ def test_the_installed_banks_read_to_exact_graphs(game):
 
 
 def test_the_sound_view_offers_the_switch_of_an_event_and_plays_the_chosen_branch(tmp_path):
-    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     widgets = pytest.importorskip("PySide6.QtWidgets")
     app = widgets.QApplication.instance() or widgets.QApplication([])
     from annotoolbox.viewer.soundview import CSoundView

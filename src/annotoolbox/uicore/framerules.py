@@ -10,13 +10,12 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 
+from . import tolerances
 from .drawlist import SFrame
 from .matrices import Bounds, bounds
-from .overlapcheck import QUOTED_CHARS, SCREEN_WIDTH, SHOWN_ALPHA
+from .overlapcheck import QUOTED_CHARS, SCREEN_WIDTH
 from .textstyle import STextStyle
 
-TOLERANCE_PX = 1.5  # 1080p pixels: a file's rounding and a font's rounded metrics
-OUTSIDE_TOLERANCE_PX = 8.0  # a picture this far past the frame is more than a glow
 PLACEHOLDER = "Lorem ipsum"  # the text the preview makes up where the game gives one: not to be judged
 
 
@@ -34,7 +33,7 @@ class SFrameFinding:
 
 def text_overflow(needed: float, box: float, is_wrapping: bool, cut: str) -> bool:
     """Whether a one-line text of width ``needed`` runs past a box of ``box`` (a wrapping or cutting label does not)."""
-    return not is_wrapping and not cut and box > 0 and needed > box + TOLERANCE_PX
+    return not is_wrapping and not cut and box > 0 and needed > box + tolerances.TEXT_FIT_PX
 
 
 def outside(rect: Bounds, frame: tuple[float, float]) -> bool:
@@ -42,10 +41,10 @@ def outside(rect: Bounds, frame: tuple[float, float]) -> bool:
     if frame[0] < SCREEN_WIDTH:
         return False
     return (
-        rect[0] < -OUTSIDE_TOLERANCE_PX
-        or rect[1] < -OUTSIDE_TOLERANCE_PX
-        or rect[2] > frame[0] + OUTSIDE_TOLERANCE_PX
-        or rect[3] > frame[1] + OUTSIDE_TOLERANCE_PX
+        rect[0] < -tolerances.OUTSIDE_FRAME_PX
+        or rect[1] < -tolerances.OUTSIDE_FRAME_PX
+        or rect[2] > frame[0] + tolerances.OUTSIDE_FRAME_PX
+        or rect[3] > frame[1] + tolerances.OUTSIDE_FRAME_PX
     )
 
 
@@ -56,7 +55,7 @@ def frame_findings(
     frame; ``is_placed``: another file places it, so its pictures are judged there."""
     out = [SFrameFinding("note", note) for note in frame.notes]
     for item in frame.items:
-        if item.alpha < SHOWN_ALPHA or item.is_mask:
+        if item.alpha < tolerances.SHOWN_ALPHA or item.is_mask:
             continue
         if (
             item.kind == "text"

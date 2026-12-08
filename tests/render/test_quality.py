@@ -39,7 +39,7 @@ def test_a_preset_sets_the_games_areas_and_takes_the_values_of_their_levels():
     assert not low.tessellation and not low.ssao and ultra.view_distance == quality.INFINITE
     assert low.render_scale == ultra.render_scale == 1.0  # the game's presets keep the resolution
     high = quality.preset("anno117", "High")  # Terrain and Texture top at 2: High has them at the top already
-    assert (high.area("Shadow"), high.area("Terrain"), high.area("Texture"), high.max_texture) == (2, 2, 2, 0)
+    assert (high.area("Shadow"), high.area("Terrain"), high.area("Texture"), high.dropped_levels) == (2, 2, 2, 0)
     vanilla = quality.preset("anno117", "Medium")  # no file: vanilla 117's level 1
     assert (vanilla.lod_bias, vanilla.min_pixels, vanilla.ssr) == (0.5, 15.0, False)
     assert quality.preset("anno1800", "Medium", records).lod_bias == 0.5  # 1800's file has no LODBias: ours stays 1
@@ -69,7 +69,7 @@ def test_a_custom_quality_is_kept_and_read_back():
     stored = quality.store(custom)
     assert stored["preset"] == quality.CUSTOM and stored["levels"]["Shadow"] == 4
     back = quality.resolve("anno117", stored)
-    assert back == custom and (back.shadow_cascades, back.max_texture, back.render_scale) == (4, 0, 0.75)
+    assert back == custom and (back.shadow_cascades, back.dropped_levels, back.render_scale) == (4, 0, 0.75)
     assert quality.store(quality.preset("anno117", "High")) == "High"
 
 
@@ -153,7 +153,7 @@ def test_a_frame_is_made_again_only_for_what_it_was_built_with():
     assert not quality.remakes(None, None)
 
 
-def test_a_map_is_uploaded_from_the_level_the_quality_allows():
+def test_a_map_is_uploaded_without_the_top_levels_the_texture_level_drops():
     pytest.importorskip("PySide6")
     from annotoolbox.models.textures.ddsdecode import SDdsInfo
     from annotoolbox.render import gamemaps
@@ -161,26 +161,41 @@ def test_a_map_is_uploaded_from_the_level_the_quality_allows():
     info = SDdsInfo(2048, 1024, 12, 1, "DXT1")
     asked = []
     dds = SimpleNamespace(m_info=info, stored=lambda level, face=0: asked.append(level) or b"")
-    small = gamemaps.smaller(dds, 512)
+    small = gamemaps.smaller(dds, 2)
     assert (small.m_info.width_px, small.m_info.height_px, small.m_info.mips) == (512, 256, 10)
     small.stored(0)
-    assert asked == [2] and gamemaps.smaller(dds, 0) is dds and gamemaps.smaller(dds, 4096) is dds
-    pool = gamemaps.CMapPool(None, 512)  # waiting for its array, the map keeps only the levels it will upload
+    assert asked == [2] and gamemaps.smaller(dds, 0) is dds
+    pool = gamemaps.CMapPool(None, 2)  # waiting for its array, the map keeps only the levels it will upload
     asked.clear()
     pool.want("a.dds", dds)
     kept = pool.m_pending["a.dds"]
     assert asked == list(range(2, 12)) and kept.m_info.width_px == 512 and len(kept.m_levels) == 10
 
 
-def test_the_island_views_maps_are_halved_to_the_quality():
+def test_the_levels_dropped_keep_both_sides_a_multiple_of_four_and_one_level():
+    pytest.importorskip("PySide6")
+    from annotoolbox.render.gamemaps import droppable
+
+    assert droppable(512, 512, 10, 2) == 2 and droppable(512, 512, 10, 0) == 0  # a small map is cut as a large one
+    assert droppable(300, 300, 9, 2) == 0 and droppable(24, 24, 5, 2) == 1  # 150 and 6 are no multiples of 4
+    assert droppable(1024, 1024, 1, 2) == 0 and droppable(1024, 1024, 2, 2) == 1  # the last stored level stays
+    assert droppable(8192, 8192, 14, 9) == 4  # at most four
+
+
+def test_the_texture_level_drops_two_one_or_no_levels():
+    levels = [quality.derive("anno117", "Custom", {**quality.preset_levels("High"), "Texture": k}) for k in range(3)]
+    assert [made.dropped_levels for made in levels] == [2, 1, 0]
+
+
+def test_the_island_views_maps_lose_the_same_levels():
     pytest.importorskip("PySide6")
     from annotoolbox.editor.desktop.desktoprender import shadow_side
     from annotoolbox.editor.desktop.desktopuploads import shrink
 
-    raw = np.arange(8 * 4 * 4, dtype=np.uint8).reshape(4, 8, 4)
-    size, out = shrink(raw.tobytes(), (8, 4), 4, 4)
-    assert size == (4, 2) and np.frombuffer(out, np.uint8).reshape(2, 4, 4)[0, 0, 0] == round(raw[:2, :2, 0].mean())
-    assert shrink(b"x", (8, 4), 4, 0) == ((8, 4), b"x")
+    raw = np.arange(16 * 8 * 4, dtype=np.uint8).reshape(8, 16, 4)
+    size, out = shrink(raw.tobytes(), (16, 8), 4, 1)
+    assert size == (8, 4) and np.frombuffer(out, np.uint8).reshape(4, 8, 4)[0, 0, 0] == round(raw[:2, :2, 0].mean())
+    assert shrink(b"x", (16, 8), 4, 0) == ((16, 8), b"x")
     assert shadow_side(None) == 2048 and shadow_side(quality.preset("anno117", "Low")) == 1024
 
 
@@ -201,3 +216,11 @@ def test_an_installed_games_engine_settings_give_its_five_levels(game, env, key,
         text = tree.read(quality.SETTINGS_FILE[game]).decode("utf-8", "replace")
     levels = quality.game_levels(text)
     assert len(levels) == 5 and [lv[key] for lv in levels] == [row[column] for row in quality.VANILLA[game]]
+
+
+def test_the_clusters_start_distance_is_the_files_and_vanillas_where_it_has_none():
+    records = quality.game_levels("<QualityLevel0><ClusterStartDistance>90</ClusterStartDistance></QualityLevel0>")
+    assert quality.cluster_start(records, 0) == 90.0
+    assert quality.cluster_start(records, 4) == quality.VANILLA_CLUSTER_START[4]  # the file has no such level
+    assert quality.cluster_start(None, -1) == quality.VANILLA_CLUSTER_START[0]  # not read yet; a level off the list
+    assert quality.cluster_start(OSError(), 9) == quality.VANILLA_CLUSTER_START[-1]

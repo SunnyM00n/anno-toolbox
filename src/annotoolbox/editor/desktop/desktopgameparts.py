@@ -25,9 +25,9 @@ CUT_OUT_VOLUME = 4
 CUT_OUT_FILE = "model_volume_cutout"
 # the stencil bits it sets: the sea's and the rivers' cut-out bits with CUT_OUT_WATER, else the water's own (defines.fxh)
 CUT_OUT_WATER_BITS, CUT_OUT_TERRAIN_BITS = 0x01 | 0x02, 0x08
-SHADOW_CUT_OUT_BIT = 0x01  # the shadow map's stencil holds only the cut-outs' count [ours]
+SHADOW_CUT_OUT_BIT = 0x01  # the shadow map's stencil holds only the cut-outs' count [O]
 # CutOutShadow's pixel shaders flip and test the bit in the game's own array; with the bit in the stencil they draw
-# nothing: this one stands in for both [ours]
+# nothing: this one stands in for both [O]
 SHADOW_CUT_OUT_PS = (
     "void psCutOutShadowStencil(float4 position : SV_Position) {}\n",
     "psCutOutShadowStencil",
@@ -96,7 +96,7 @@ class SCutOutStages:
     @staticmethod
     def shadow_states() -> tuple[renderstates.SPassState, renderstates.SPassState]:
         """``CutOutShadow``'s two passes: the game flips and clears a bit per shadow texel in an array of its own
-        (``cShadowCutout``); here the shadow map's stencil holds that bit, counted and cleared alike [ours]."""
+        (``cShadowCutout``); here the shadow map's stencil holds that bit, counted and cleared alike [O]."""
         return _count_and_clear(SHADOW_CUT_OUT_BIT, "INVERT")
 
 

@@ -36,17 +36,19 @@ DETAILED = {stage: (EFFECT, "TerrainDeferredDetailed", function) for stage, func
 SHADOW = {"vs": (EFFECT, "TerrainShadow", "vsTerrainShadow"), "ps": (EFFECT, "TerrainShadow", "psTerrainShadow")}
 SHADOW_DETAILED = {**{stage: (EFFECT, "TerrainShadowDetailed", function) for stage, function in (("vs", "vsTerrainShadow"),
                    ("hs", "hsTerrainShadow"), ("ds", "dsTerrainShadow"))}, "ps": SHADOW["ps"]}  # fmt: skip
-DETAILED_LEVEL = 3  # nodes of up to 8 tiles are tessellated from their page (the engine's: 1 and 2 tiles) [ours]
+# nodes of up to 8 tiles are tessellated from their page [O] (the engine's: 1 and 2 tiles, which our tree does not
+# make; island-117-view.md names why the limit is not lower)
+DETAILED_LEVEL = 3
 # a patch's corners with u along z: the hull's clockwise triangles (``triangle_cw``) then face up under the island's
 # mirrored matrix, as the stored meshes' do (island-1800-2205-view.md 8: in 117's order they faced down)
 PATCH_CORNERS = [0, 3, 2, 1]
-GRID_SKIRT = 1.0  # world units the skirt of a node drawn from the view's heights hangs (a page departs <= 1) [ours]
+GRID_SKIRT = 1.0  # world units the skirt of a node drawn from the view's heights hangs (a page departs <= 1) [O]
 UNIT = 1 / 32  # a nugget: Terrain/UnitScale, cTrnUnitScale
 STRIDE = 16  # NuggetsVertex: x, y, z, u as u16; normal and V's low byte; tangent and V's high byte
 # the vertex as the shader's three inputs read it (COLOR0..2): u16 x 4, then two packed byte vectors (rdm.md types)
 ELEMENTS = ((5, 2, 4, 0), (5, 5, 1, 8), (5, 5, 1, 12))
 SLICES = 128  # nodes baked at once: the baked arrays' layers
-SLICE_SIZE = 256  # a node's bake, texels a side, whatever its size (the engine's: 512) [ours]
+SLICE_SIZE = 256  # a node's bake, texels a side, whatever its size (the engine's: 512) [O]
 NODE_BUFFER, NODE_SLOT = "cbTerrainNode", 256  # a node's own constants, one slot each: a dynamic offset's step
 # the session's maps that read "none" as 0 (a white stand-in would lay grit and cliff over all the ground, wet it, burn
 # it): the grit and cliff coverage, the wetness, the wildfire; the session fills them, an island view has none
@@ -658,7 +660,7 @@ class CTerrain:
         """A node's vertices: as the island stores them ("stored"), else from the heights with a skirt hung by the
         domain shader below the page's surface ("detailed": quad patches in the corner order that makes the
         tessellator's triangles face up), or a skirt that covers the steps to the tessellated and stored nodes beside
-        it [ours]."""
+        it [O]."""
         if kind[0] == "stored":
             tiles = 2**node.level
             vertices, indices = self.m_source.meshes[node.level][(int(node.x // tiles), int(node.z // tiles))]
@@ -693,7 +695,7 @@ class CTerrain:
         return model
 
     def _tint(self, node: SNode):
-        """The node's tint page (the finest that holds it whole: as its height page [ours]) and its page parameters,
+        """The node's tint page (the finest that holds it whole: as its height page [O]) and its page parameters,
         read and made on first use (uploaded with ``uploads``); None for an island without tint pages."""
         from ..models.textures import ddsdecode
 

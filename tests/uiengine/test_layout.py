@@ -44,6 +44,8 @@ def _recorded_empty(composed, **view):
     """The composed scene placed with a recording of 0 items for its list ``Rows``, under the view switches given."""
     top = elements.tree(composed.root("composed"))
     rows = next(e for e in top.walk() if e.name == "Rows")
+    spacing = phoenixedit.objects(rows.node, "PropertyValues")[-1]
+    phoenixedit.set_objects(rows.node, "PropertyValues", [spacing])  # the files store no row for it
     data = {"format": 1, "files": {top.guid: {elements.crc_key(rows)[4:]: {"c": [0, 100]}}}}
     ctx = layout.CContext(composed, viewmodels.CSamples())
     ctx.m_baseline = baseline.CBaseline(data).for_install(composed)
@@ -101,3 +103,57 @@ def test_a_container_given_one_axis_of_its_size_keeps_its_files_other_axis(tmp_p
     top = elements.tree(files.root(FILE))
     (box,) = [frame.boxes[id(e.node)] for e in top.walk() if e.name == "Held"]
     assert box.size == (64.0, 170.0)
+
+
+def test_a_whole_size_gives_both_scale_axes_over_a_written_scale(tmp_path):
+    """Read from the program: the ``Size`` setter writes both scale axes from the natural size; only a binding that
+    writes one component keeps the other axis."""
+    root = root_node(FILE)
+    wf = phoenixedit.CWidgetFile(SCHEMA, root, versions=VERSIONS)
+    picture = wf.add_instance(image_node("Arc"))
+    wf.add_property("Wanted", "vec3", (128.0, 64.0, 0.0))
+    wf.add_property("Factor", "vec3", (3.0, 5.0, 1.0))
+    wf.bind(wf.own("Factor"), wf.end(picture, [phoenixedit.BUILTIN["Scale"]]))
+    wf.bind(wf.own("Wanted"), wf.end(picture, [SIZE]))
+    wf.finish("layout-size-over-scale")
+    (item,) = [i for i in _placed(tmp_path, root).items if i.kind == "image"]
+    natural = item.size
+    assert (item.matrix[0] * natural[0], item.matrix[3] * natural[1]) == (128.0, 64.0)
+
+
+def _loader_scene(tmp_path, stored: int | None):
+    """A file placing an enum loader with two entries, its placing storing ``stored``."""
+    loader_key = str(uuid.uuid5(uuid.NAMESPACE_URL, "layout-loader"))
+    loader = root_node(loader_key)
+    phoenixedit.set_raw(loader, "WidgetType", phoenix.ref_bytes("ab6b1e33", "c0222ddb-0000-0000-0000-000000000000"))
+    inner = phoenixedit.CWidgetFile(SCHEMA, loader, versions=VERSIONS)
+    for name, entry in (("First", 100), ("Second", 200)):
+        picture = image_node(name)
+        phoenixedit.set_field(picture, "EnumEntry", entry)
+        inner.add_instance(picture)
+    inner.finish("layout-loader")
+    root = root_node(FILE)
+    wf = phoenixedit.CWidgetFile(SCHEMA, root, versions=VERSIONS)
+    held = template_container("Pages", loader_key)
+    if stored is not None:
+        phoenixedit.set_field(held, "CurrentEnumValue", stored)
+    wf.add_instance(held)
+    wf.finish("layout-loader-host")
+    return arrange_files(tmp_path, **{FILE: root, loader_key: loader}), held
+
+
+def test_a_loader_without_a_value_places_nothing_and_is_reported_as_set_at_run_time(tmp_path):
+    files, held = _loader_scene(tmp_path, None)
+    frame = layout.place(FILE, files.root(FILE), layout.CContext(files))
+    assert not [i for i in frame.items if i.kind == "image"]  # no entry is picked
+    (ghost,) = frame.ghosts
+    assert ghost.is_set_at_run_time and ghost.name == "Pages" and min(ghost.size) > 0
+    assert ghost.owner in frame.boxes
+    for view in ({"m_is_design_view": False}, {"m_play": {}}):
+        assert layout.place(FILE, files.root(FILE), layout.CContext(files, **view)).ghosts == []
+
+
+def test_a_loader_with_a_stored_value_shows_it_and_is_not_reported(tmp_path):
+    files, _held = _loader_scene(tmp_path, 200)
+    frame = layout.place(FILE, files.root(FILE), layout.CContext(files))
+    assert len([i for i in frame.items if i.kind == "image"]) == 1 and frame.ghosts == []

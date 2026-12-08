@@ -5,11 +5,8 @@ the panels' helpers, the window offscreen and the renderer in a standalone OpenG
 from __future__ import annotations
 
 import math
-import os
 import struct
 import time
-
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import numpy as np
 import pytest
@@ -187,14 +184,6 @@ def test_a_fields_file_name_links_to_the_file_the_game_loads():
 
 
 # the window and the renderer
-
-
-@pytest.fixture(scope="module")
-def qt():
-    pytest.importorskip("PySide6")
-    from PySide6.QtWidgets import QApplication
-
-    return QApplication.instance() or QApplication([])
 
 
 def viewer_window(tmp_path):
@@ -782,3 +771,15 @@ def test_a_folder_of_loose_files_is_listed_off_the_windows_thread(qt, window, tm
     monkeypatch.setattr(gametree, "loose_tree", refused)
     window.open_folder(folder, is_waiting=True)
     assert "no access" in window.statusBar().currentMessage() and window.m_tree.m_name == "loose"
+
+
+def test_the_game_shaders_light_reads_the_viewers_own_light_record():
+    from annotoolbox.render import lightclusters
+
+    lamp = modelscene.SPlacedLight(
+        "l", np.identity(4), (1.0, 1.0, 1.0), kind=5, size=(2.0, 4.0), is_double_sided=True, is_fog_off=True
+    )
+    area = lightclusters.from_config(lamp, np.identity(4), lamp.color)
+    assert area.flags == lightclusters.AREA_DOUBLE_SIDED | lightclusters.AREA_NO_FOG
+    plain = modelscene.SPlacedLight("p", np.identity(4), (1.0, 1.0, 1.0), kind=5)
+    assert lightclusters.from_config(plain, np.identity(4), plain.color).flags == 0

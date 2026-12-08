@@ -28,7 +28,7 @@ SIMULATIONS = ("Coastal", "Offshore")  # slices 0-3 and 4-7
 # the engine's band table: patch size in metres, the wave numbers' range (frame-117-viewer.md 10)
 BANDS = ((2521.0, 0.0, 0.13), (1201.0, 0.13, 0.2), (211.0, 0.2, 1.19), (31.0, 1.19, 3.4028234663852886e38))
 CONSTANTS = {f"cBand{k}PatchDims": band[0] for k, band in enumerate(BANDS)}
-WIND = (1.0, 0.0)  # the session's wind direction is the engine's [E]
+WIND = (1.0, 0.0)  # the session's wind direction is the engine's [I]
 COMPONENTS = ("Dx", "Dy", "Dz")
 
 

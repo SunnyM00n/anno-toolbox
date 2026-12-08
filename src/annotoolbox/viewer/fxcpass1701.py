@@ -57,7 +57,7 @@ class CFxcPass1701(CFxcPass1404):
     def _sea_now(self):
         """The sea's draw for this frame (``CFrame1701.sea``): Ocean waves on, a ground under the model and the sea's
         passes and maps in; None otherwise. In the game's world units (the view counts tiles): no terrain under the
-        model, so the depth map reads deep water and nothing is mirrored but the sky cube **[E]**."""
+        model, so the depth map reads deep water and nothing is mirrored but the sky cube **[O]**."""
         view = self._sea_view("ocean1701", lambda shader_source: {k: shader_source.shaders.effect_pass(*stage) for k, stage in ocean1701.STAGES.items()},
                               lambda got: ocean1701.COcean1701(self.m_renderer.m_ctx, got, self._dummies()))  # fmt: skip
         if view is None:

@@ -15,7 +15,7 @@ import numpy as np
 from ..models.textures import ddsdecode
 
 ENCODED = ("DXT1", "DXT3", "DXT5", "ATI1", "ATI2")  # the formats this module decodes and encodes again
-ENCODE_MOST = 256  # a larger last level is copied by block too: decoding it would hold the window's thread [ours]
+ENCODE_MOST = 256  # a larger last level is copied by block too: decoding it would hold the window's thread [O]
 _TO5, _TO6 = 31 / 255, 63 / 255
 
 

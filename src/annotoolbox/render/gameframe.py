@@ -208,7 +208,7 @@ class CGameFrame:
         self._drop()
         ctx = self.m_ctx
         self.m_targets = [
-            ctx.native_texture(size_px, texture_format, srgb=ALBEDO_SRGB and k == 1)
+            ctx.native_texture(size_px, texture_format, is_srgb=ALBEDO_SRGB and k == 1)
             for k, texture_format in enumerate(GBUFFER)
         ]
         if self.m_has_stencil:
@@ -217,7 +217,7 @@ class CGameFrame:
             self.m_depth = ctx.depth_renderbuffer(size_px)
         self.m_fbo = ctx.framebuffer(self.m_targets, self.m_depth)
         formats = (QRhiTexture.Format.RGBA16F, QRhiTexture.Format.R8)
-        self.m_lit = [ctx.native_texture(size_px, texture_format, storage=True) for texture_format in formats]
+        self.m_lit = [ctx.native_texture(size_px, texture_format, has_storage=True) for texture_format in formats]
         self.m_lit_fbo = ctx.framebuffer(self.m_lit, self.m_depth)  # RTT_DEFAULT: the transparent pass draws into it
         self.m_size_px = size_px
 
@@ -328,7 +328,7 @@ class CGameFrame:
         native = passes.shading if passes.shading is not None and not passes.shading.m_error else None
         if native is not None:
             inputs, extras = native.shade(
-                self.m_ctx, self, size_px, camera, *shading, clusters, clouds, held=bool(reuse)
+                self.m_ctx, self, size_px, camera, *shading, clusters, clouds, is_held=bool(reuse)
             )
             if reuse is False:
                 self.m_still.save_lit(self)

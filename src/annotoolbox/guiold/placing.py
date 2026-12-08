@@ -73,6 +73,7 @@ class SNode:
     is_settled: bool = True  # on a root: False where the last pass ``layout`` allows still moved something
     size_rules: list[sizerules2070.SAssign] = field(default_factory=list)  # its Tick script, read as data
     change_rules: list[sizerules2070.SAssign] = field(default_factory=list)  # its ExtentChanged script
+    is_even_sized: bool = False  # its script shares its width among its visible children
 
     @property
     def name(self) -> str:
@@ -205,14 +206,12 @@ def layout(run: SPass, root: SNode, screen: tuple[float, float]) -> None:
 def _pass(run: SPass, node: SNode, parent: SNode | None, screen: tuple[float, float]) -> None:
     """One widget's pass: its modes, its children's passes, a box's placing, then its autosize and its modes again."""
 
-    def own_modes() -> None:
-        if parent is None:
-            _set(node, *run.stored[node])
-            place_frame(node, screen)
-        else:
-            apply_modes(node, client_size(parent))
-
-    own_modes()
+    if parent is None:
+        _set(node, *run.stored[node])
+        place_frame(node, screen)
+    else:
+        apply_modes(node, client_size(parent))
+    area = screen if parent is None else client_size(parent)
     if node.kind == "CARDLAYOUT":
         _size_cards(run, node)
     sized: list[SNode] = []
@@ -222,17 +221,36 @@ def _pass(run: SPass, node: SNode, parent: SNode | None, screen: tuple[float, fl
             sized.append(child)
             _resize_parent(run, node, sized)
     _apply_size_rules(run, node, node.size_rules)  # the frame's Tick: before the box stacks, after its children's sizes
+    if node.is_even_sized:
+        _share_width(node)
     if node.kind == "BOXLAYOUT":
         _stack(node)
     if is_on(node.props, "AUTOSIZE") and node.children:  # [I] a widget without children keeps its stored size
         _autosize(node)
-        if parent is not None:
-            apply_modes(node, client_size(parent))
+        apply_modes(node, area)
+        if parent is None:
+            _keep_fitted_size(run, node)
     if resize_axes(node):  # before its parent places it: a box stacks it at this size
         _size_to_text(run, node)
-        if parent is not None:
-            apply_modes(node, client_size(parent))
+        apply_modes(node, area)
     _apply_size_rules(run, node, node.change_rules)  # its ExtentChanged: once it has its size
+
+
+def _keep_fitted_size(run: SPass, frame: SNode) -> None:
+    """An aligned frame starts the next pass at the size it took from its content, so its children's modes act on it."""
+    place = list(run.stored[frame])
+    for axis, name in enumerate(MODES):
+        if prop(frame, name) in (CENTRE, FAR):
+            place[axis + 2] = frame.local[axis + 2]
+    run.stored[frame] = (place[0], place[1], place[2], place[3])
+
+
+def _share_width(row: SNode) -> None:
+    """``MakeChildrenEvenSized``: each visible child takes the width over their number, the last one 2 px less."""
+    shown = [child for child in row.children if child.is_visible]
+    for index, child in enumerate(shown):
+        x, y, _, height = child.local
+        _set(child, x, y, row.local[2] / len(shown) - (2 if index == len(shown) - 1 else 0), height)
 
 
 def _size_cards(run: SPass, cards: SNode) -> None:

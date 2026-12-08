@@ -12,13 +12,14 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from . import linebreak
-from .linebreak import ELLIPSIS, INLINE, INLINE_MAX, SLines, SSized
+from .linebreak import INLINE, INLINE_MAX, SLines, SSized
 from .textstyle import aligned_offset
 
 # Synthetic bold and italic [I]: no shipped font has a bold or slanted face of its own for a label, and the game's
 # amounts are not known. FreeType's: a bold outline is 1/24 em wider (half on each side), an italic leans 0.2126.
 BOLD_REACH_EM = 1 / 48
 ITALIC_SLANT = 0.2126
+CUT_MARKS = ("...", chr(0x2026))  # the dots a cut may end in (``linebreak.SBreakRules.ellipsis``)
 
 
 @dataclass(frozen=True)
@@ -63,7 +64,8 @@ def line_starts(lines: Sequence[str], plain: str) -> list[int]:
         kept = line
         found = plain.find(kept, at)
         while found < 0 and kept:  # the dots of an ellipsis are not in the text
-            kept = kept[:-1] if not kept.endswith(ELLIPSIS) else kept[: -len(ELLIPSIS)]
+            mark = next((mark for mark in CUT_MARKS if kept.endswith(mark)), kept[-1])
+            kept = kept[: -len(mark)]
             found = plain.find(kept, at)
         found = max(found, at)
         starts.append(found)

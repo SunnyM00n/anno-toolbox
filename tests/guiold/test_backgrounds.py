@@ -6,7 +6,7 @@ import pytest
 
 pytest.importorskip("numpy")
 
-from annotoolbox.guiold import backgrounds
+from annotoolbox.guiold import backgrounds, scene
 from annotoolbox.guiold.files import SLook, STile
 
 
@@ -106,6 +106,14 @@ def test_a_cut_takes_the_source_along_also_of_a_mirrored_quad():
     (cut,) = backgrounds.cut_items([mirrored], (0.0, 15.0, 5.0, 5.0))
     assert cut.source == (7.5, 0.0, 2.5, 2.5)
     assert backgrounds.cut_items([item], (30.0, 0.0, 5.0, 5.0)) == []
+
+
+def test_a_drop_zone_rests_on_its_background_and_not_on_a_drags_highlight():
+    names = ("DZ_MatchingHighlight", "DZ_DropOverHighlight", "DZ_Background")
+    looks = {name: _look(name) for name in names}
+    assert backgrounds.rest_state(looks).name == "DZ_Background"
+    assert backgrounds.shown_look(looks, "Normal").name == "DZ_Background"
+    assert "DZ_Background" in scene.STATE_ORDER
 
 
 def test_only_rest_and_hover_cross_fade_in_300_ms_and_a_turned_fade_goes_on_from_its_point():

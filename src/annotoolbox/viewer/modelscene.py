@@ -123,8 +123,8 @@ class SPlacedLight:
     kind: int = 0
     cone: tuple = (0.5, 0.8)
     size: tuple = (1.0, 1.0)
-    double_sided: bool = False
-    no_fog: bool = False
+    is_double_sided: bool = False
+    is_fog_off: bool = False
     clustered: bool = True
     when: tuple[int, ...] = ()
     times: tuple[tuple[int, int, float], ...] = ()

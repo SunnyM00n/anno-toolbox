@@ -4,10 +4,6 @@ and an app that cannot show the game stays as it is and says so."""
 
 from __future__ import annotations
 
-import os
-
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-
 import pytest
 
 pytest.importorskip("PySide6")
@@ -27,11 +23,6 @@ from annotoolbox.suite.gamesync import SAppGame
 from annotoolbox.suite.settings import CSettings
 
 A, B, C = "anno117", "anno1800", "anno2070"
-
-
-@pytest.fixture(scope="module")
-def qt():
-    return QApplication.instance() or QApplication([])
 
 
 class FakeApp(QMainWindow):

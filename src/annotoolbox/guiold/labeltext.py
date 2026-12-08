@@ -23,7 +23,9 @@ from .richtext import CStyleSheet, SStyle
 
 HORIZONTAL = ("left", "center", "right", "justify")  # ALIGNMENT_HORIZONTAL 0 to 3; 4 and up: the style's own
 VERTICAL = {"top": 0, "middle": 1, "bottom": 2}  # ALIGNMENT_VERTICAL 0 to 2; 3 and up: the style's own
-FONT_COLOR = (235, 235, 220)  # [I] TEXTCOLOR 0, the font's colour: most such labels sit on dark frames
+# [I] TEXTCOLOR 0, the font's own colour: what it resolves to is not read from the files or the program, so a light
+# colour of our own (most such labels sit on dark frames); old-gui-engine "Open questions for the program"
+FONT_COLOR = (235, 235, 220)
 MAX_KEPT = 4096  # laid texts kept: dropped all at once when full
 
 

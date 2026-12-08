@@ -11,6 +11,7 @@ import pytest
 
 pytest.importorskip("PySide6")
 
+from annotoolbox.editor.desktop import desktopsea2070
 from annotoolbox.models.shaders import fxstage
 from annotoolbox.render import coast2070
 from annotoolbox.render import gameshader as gs
@@ -64,3 +65,38 @@ def test_the_mirrored_camera_keeps_what_lies_above_the_water_and_clips_below():
     assert -1.0 <= depth((0.0, 3.0, 0.0)) <= 1.0  # a mast above the water, seen in the mirror
     assert depth((0.0, -3.0, 0.0)) < -1.0  # the sea bed: in front of the moved near plane, clipped
     assert depth((0.0, 0.0, 0.0)) == pytest.approx(-1.0, abs=1e-6)  # the water itself lies on it
+
+
+class FakeCoast:
+    def __init__(self):
+        self.m_last, self.steps, self.restarts = None, [], 0
+
+    def restart(self):
+        self.m_last, self.restarts = None, self.restarts + 1
+
+    def step(self, seconds, view, maps, fill):
+        if self.m_last is None or seconds - self.m_last > coast2070.STEP:
+            self.m_last = seconds
+            self.steps.append(seconds)
+
+
+def _waves(seconds: float, is_held: bool, coast: FakeCoast | None = None) -> FakeCoast:
+    sea = desktopsea2070.CGameSea2070.__new__(desktopsea2070.CGameSea2070)
+    sea.m_coast = coast or FakeCoast()
+    eye = np.array([10.0, 40.0, 0.0])
+    camera = gs.SCamera(eye, gs.look_at(eye, np.zeros(3)), gs.perspective(0.6, 1.6, 1.0, 400.0), 1.0, 400.0, (160, 100))
+    sea._coast_waves(camera, seconds, {}, (0.0, 0.0), is_held=is_held)
+    return sea.m_coast
+
+
+def test_a_running_views_first_picture_starts_the_waves_flat_as_the_game_does():
+    assert _waves(100.0, is_held=False).steps == [100.0]  # no warm-up before the first picture
+
+
+def test_a_held_clock_shows_the_waves_settled_and_only_warms_them_once():
+    coast = _waves(100.0, is_held=True)
+    assert len(coast.steps) > 500 and coast.steps[0] == pytest.approx(100.0 - desktopsea2070.WARM)
+    assert coast.m_last == pytest.approx(100.0, abs=coast2070.STEP)
+    count = len(coast.steps)
+    assert len(_waves(100.0, is_held=True, coast=coast).steps) == count  # the same moment again: nothing to run
+    assert len(_waves(50.0, is_held=True, coast=coast).steps) > count + 500  # an earlier moment: from flat again

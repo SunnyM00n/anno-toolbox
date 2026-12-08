@@ -72,14 +72,14 @@ def _write(files: COldGui, widget: SWidget, fill: SFill) -> None:
     elif fill.prop == "TEXTGUID":
         widget.props["TEXT"] = ""
         _own_dict(widget, "TEXTSETTING")["TEXTGUID"] = str(value) if value else "-1"
+    elif fill.prop == "TEXTCOLOR":  # a label's colour sits in its text setting
+        _own_dict(widget, "TEXTSETTING")["TEXTCOLOR"] = str(value)
     elif fill.prop == "TEMPLATE":
         widget.templates = [str(value)]
     elif fill.prop == "STATE":
         widget.props["FILLSTATE"] = str(value)
-    elif fill.prop == "WIDTH":
-        _own_dict(widget, "EXTENT")["WIDTH"] = str(value)
-    elif fill.prop == "LEFT":
-        _own_dict(widget, "EXTENT")["LEFT"] = str(value)
+    elif fill.prop in ("LEFT", "TOP", "WIDTH", "HEIGHT"):
+        _own_dict(widget, "EXTENT")[fill.prop] = str(value)
     elif fill.prop == "CARD":
         picked = [child for child in widget.children if child.path_id == value]
         widget.children = picked or widget.children

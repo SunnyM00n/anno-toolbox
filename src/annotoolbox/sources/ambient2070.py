@@ -242,6 +242,46 @@ def read(tree: CSourceTree) -> SAmbientMap:
 
 
 @dataclass(frozen=True)
+class SLightSet:
+    """One setting of ``ambientmap.xml`` as a look takes it: the sun and ambient (colours times their power, gamma)
+    and the light under water."""
+
+    sun: Vec
+    ambient: Vec
+    absorption: Vec = (1.0, 1.0, 1.0)  # UnderWaterLightAbsorptionExponents
+    view_depth: float = 57.2  # UnderWaterViewDepth: the fog is full at this distance
+    view_exponent: float = 2.52
+    light_depth: float = 36.0  # UnderWaterLightDepth: nothing deeper is lit; the distance term runs over twice it
+
+
+@dataclass(frozen=True)
+class SSets:
+    """The three sets the underwater look is made of: the open sea's, an underwater island's, and the surface's."""
+
+    void: SLightSet  # Underwater_Void, the open sea
+    island: SLightSet  # Underwater_Island
+    surface: SLightSet  # North: the scale 2070's light is taken against
+
+
+SET_NAMES = {"void": "Underwater_Void", "island": "Underwater_Island", "surface": "North"}
+
+
+def light_set(setting: SSetting) -> SLightSet:
+    """A setting as the underwater look's light set."""
+    water = setting.water
+    return SLightSet(
+        tuple(setting.sun), tuple(setting.ambient), tuple(water.under_absorption), water.under_view_depth,
+        water.under_view_exponent, water.under_light_depth,
+    )  # fmt: skip
+
+
+def light_sets(ambient: SAmbientMap) -> SSets:
+    """The underwater look's sets of the ambient map (``read``), their first variant (Setting0); ``KeyError`` names a
+    missing set."""
+    return SSets(**{field: light_set(ambient.setting(name)) for field, name in SET_NAMES.items()})
+
+
+@dataclass(frozen=True)
 class SLight:
     """``light.xml``: the light used when no set applies."""
 

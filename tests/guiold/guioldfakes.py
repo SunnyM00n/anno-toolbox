@@ -77,6 +77,16 @@ def balancing() -> str:
     return (
         f"<Properties>{menu}"
         f"<AssetCategoryNames><EcoWareProduction><Name>{CATEGORY_TEXT}</Name></EcoWareProduction></AssetCategoryNames>"
+        "<DemandEfficiency><Ecos1><Granulate>20</Granulate><Tools>80</Tools></Ecos1></DemandEfficiency>"
+        "<DemandColor><Granulate><Color>-2</Color></Granulate><Tools><Color>-1</Color></Tools></DemandColor>"
+        "<ProductCategory><Tools><Category>Food</Category></Tools><Granulate><Category>Food</Category></Granulate></ProductCategory>"
+        "<CategoryQuotes><Ecos1><Category>"
+        "<Food><Citysize><Small><UpgradeQuote>80</UpgradeQuote></Small></Citysize><Needed>LevelMaintaining</Needed></Food>"
+        "<Drink><Citysize /><Needed>NotNeeded</Needed></Drink>"
+        "<Activity><Citysize /><Needed>UpgradeRelevant</Needed></Activity>"
+        "</Category></Ecos1></CategoryQuotes>"
+        "<Categories><Food><Demands><Item><Ware>Tools</Ware></Item></Demands></Food>"
+        "<Activity><Demands><Item><Building>141</Building></Item><Item><Building>140</Building></Item></Demands></Activity></Categories>"
         "<ProductIconGUID><Tools><icon>500</icon></Tools><Granulate><icon>501</icon></Granulate></ProductIconGUID>"
         "<FertilityIconGUID><Soy><icon>600</icon></Soy></FertilityIconGUID>"
         "<ResourceIconGUID><Oil><icon>700</icon></Oil><Basalt><icon>701</icon></Basalt></ResourceIconGUID>"
@@ -110,6 +120,15 @@ def assets() -> str:
         _asset(301, "Ornament", gated),
         _asset(110, "FarmBuilding", farm),
         _asset(120, "FactoryBuilding", works),
+        _asset(
+            130,
+            "ResidenceBuilding",
+            "<ResidenceBuilding><MaxResidentCount>8</MaxResidentCount></ResidenceBuilding>"
+            "<Hitpoints><MaxHitpoints>800</MaxHitpoints></Hitpoints>"
+            "<Building><BuildingLevel>Ecos1</BuildingLevel></Building>",
+        ),
+        _asset(140, "PublicBuilding", "<Building><BuildingLevel>Ecos1</BuildingLevel></Building>"),
+        _asset(141, "PublicBuilding", "<Building><BuildingLevel>Tycoons1</BuildingLevel></Building>"),
     ]
     category = (
         f"<Group><Name>EcoWareProduction</Name><GUID>{CATEGORY_GROUP}</GUID>"
@@ -137,6 +156,12 @@ def dialog(paths: list[str], structs: dict[str, int] | None = None) -> str:
     return f"<FRAME><PATHID>F</PATHID>{body}</FRAME>"
 
 
+_WAREHOUSE = (
+    "<FRAME><PATHID>OBJECTMENU_WAREHOUSE</PATHID><PANEL><PATHID>WARES_PANEL</PATHID><PANEL><PATHID>WAREHOUSE_TABS"
+    "</PATHID><EXTENT><TOP>442</TOP><HEIGHT>61</HEIGHT></EXTENT></PANEL></PANEL></FRAME>"
+)
+
+
 class CFakeGame:
     """The install on disk with the readers a plan needs."""
 
@@ -146,6 +171,7 @@ class CFakeGame:
             "data/config/game/properties.xml": balancing(),
             "data/config/game/assets.xml": assets(),
             "data/config/gui/menudefinitions/__custom_windows.dlg": _COMPONENTS,
+            "data/config/gui/menudefinitions/objectmenu_warehouse.dlg": _WAREHOUSE,
         }
         if has_addon:
             paths["addondata/config/balancing/addon_01_assets.xml"] = "<AssetList />"
@@ -156,7 +182,7 @@ class CFakeGame:
         texts = root / "data/loca/eng/txt/gui.txt"
         texts.parent.mkdir(parents=True, exist_ok=True)
         texts.write_bytes(
-            "# t\n11=Infrastructure\n12=Harbour\n110=Basalt works\n777=Production building\n1000543=Offline mode\n1002770=No elections\n".encode(
+            '# t\n11=Infrastructure\n12=Harbour\n110=Basalt works\n777=Production building\n1000543=Offline mode\n1002770=No elections\n1810000=<font color="F73939">\n1810002=<font color="20D224">\n1810006=<font color="F6D401">\n'.encode(
                 "utf-16"
             )
         )
@@ -355,3 +381,9 @@ def placed_nodes(tmp_path: Path, dialog: str, extra: dict | None = None, **optio
         path.write_text(text, encoding="utf-8")
     old = files.COldGui(gametree.loose_tree(tmp_path / "game"))
     return {n.name: n for n in scene.build(old, old.dialog(GUI + "menudefinitions/one.dlg"), **options).walk()}
+
+
+def middle_of(root: scene.SNode, name: str) -> tuple[float, float]:
+    """The point in the middle of the node ``name``, where a test points the mouse."""
+    x, y, width, height = node_of(root, name).rect
+    return x + width / 2, y + height / 2

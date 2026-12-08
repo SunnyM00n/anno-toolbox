@@ -14,7 +14,7 @@ import numpy as np
 from .gamedraw import CMesh
 
 EFFECT = "model_pbr"
-COLOR = (0.55, 0.55, 0.52)  # the view's own ground (modelrender) [ours]
+COLOR = (0.55, 0.55, 0.52)  # the view's own ground (modelrender) [O]
 # a plain material: no maps of its own, the colour, rough (the fxm defaults for the rest)
 VALUES = {"ShaderID": "8", "DIFFUSE_ENABLED": "0", "NORMAL_ENABLED": "0", "METALLIC_TEX_ENABLED": "0",
           "cDiffuseColor.r": str(COLOR[0]), "cDiffuseColor.g": str(COLOR[1]), "cDiffuseColor.b": str(COLOR[2]),

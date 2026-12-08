@@ -50,7 +50,7 @@ The view's parts:
   picked with a click, and Del clears its tile. The library's "forest of this island" group plants one. A forest tree
   stays on its tile (117's forest is a tile map): it has no gizmo.
 - **Props**: the island's prop grid. Grass and bushes (a model placed more than 200 times) are the grass layer,
-  without shadows and left out beyond 220 units. Every prop is listed, picked, moved and deleted like an object:
+  without shadows and left out beyond 220 units **[M]**. Every prop is listed, picked, moved and deleted like an object:
   grass, bushes, 2070's waterfalls, their splashes, the rainbow, fires and lights.
 - **Markers**: 117's editor-only objects (herds, audio spots, markers, blockers) as coloured pins per kind.
 - **Pins for objects without a model**: an object whose asset names no model, only a placeholder, or whose config
@@ -402,14 +402,16 @@ one another.
   - Each 16-tile chunk paints its layers in its own order (the order per chunk and the 17x17 alpha maps,
     `ground2070`). The bottom layer is opaque and each further one is at `saturate(5*(a-1) + 6*coverage)` with `a` its
     texture's alpha, in raw gamma values.
-  - The North preset's sun and ambient are used (2070's "ambient where unlit, sun where lit" in linear light is an
-    ambient light plus a sun light of the difference), with its sky colours.
+  - The sun, ambient, sky colours and mood colour are those of the island's light set (`render/light2070`), read from
+    the 2070 install. A surface island takes `North`, an island in an `underwater` folder `Underwater_Island`. Without
+    an install the view takes a copy of `North`. 2070's "ambient where unlit, sun where lit" in linear light is an
+    ambient light plus a sun light of the difference.
   - A final pass has the scene clipped at 2, the Uncharted 2 curve white at 2 and the mood colour.
   - The sea on Direct3D is drawn by 2070's own shaders (below).
   - Not yet: bloom, 2070's rivers and lakes, its gamma-space fog formula, clouds and the Blinn highlight.
 - **Underwater look** (islands edited for 2070; Rendering > Underwater look, `--looks underwater` in
   `scripts/editor_shots.py`): the 2070 look as the game shows the sea floor from below, for the underwater islands
-  (`light.UNDERWATER`, the shader's `underwater`). Colours are worked in gamma space.
+  (the shader's `underwater`). Colours are worked in gamma space.
   - Light is absorbed per channel by `(1 - depth)^(1.97, 1.09, 1.09)` with `depth = max(-y / 36, distance / 72)`, so
     the red is gone first.
   - The haze takes over with the weight `(distance / 57.2)^2.52`. Its colour is the light from above times
@@ -417,10 +419,10 @@ one another.
     it is dark looking down and white looking up. An empty pixel (the sky) takes that colour too.
   - An eye above the sea counts as at the surface. The sea's surface and the dark bed are not drawn, and the frame is
     finished as in the 2070 look.
-  - The light colour is one neutral constant (3.5 in gamma), where the game reads it from the island's preset.
+  - The light colour is the sun of the open sea's set, `Underwater_Void` (3.5 in gamma in the shipped file).
   - **Caustics** add two layers of light patterns drifting against each other, stronger with depth, before the
     absorption. The patterns are procedural, while the game samples a texture, so only their kind and strength follow
-    it (frozen with Freeze particles' clock in `scripts/editor_shots.py`, `--looks caustics`).
+    it (frozen with Freeze particles' clock in `scripts/editor_shots.py`, `--looks caustics`). Their strength is ours **[M]**.
   - Not yet: caustics scaled by the surface's slope and shadow, the sun rays, plankton and bubbles, and the light of
     point lights through water.
   - Seen on `u_m14_rift` (render only, not compared with the game's own picture).

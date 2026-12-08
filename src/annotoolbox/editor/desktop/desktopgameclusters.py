@@ -18,7 +18,7 @@ import numpy as np
 from ...infra.i18n import tr
 from ...render import gameshadow
 from ...render.distanceclusters import CClusterAtlas, CFarViewError, SPiece, merge, read_far_view, region_of
-from ...render.quality import game_levels
+from ...render.quality import SETTINGS_FILE, cluster_start, game_levels
 
 if TYPE_CHECKING:
     from ...render.clustersnative import CNativeClusters, SClusterMeshOnDevice
@@ -27,18 +27,18 @@ if TYPE_CHECKING:
 
 FAR_JOB, BUILD_JOB = "game-cluster-far:{}", "game-cluster-build:{}"
 SHADERS_JOB, DISTANCES_JOB = "game-cluster-shaders", "game-cluster-distances"
-ENGINE_SETTINGS = "data/base/config/engine/enginesettings/default.xml"  # ClusterStartDistance per quality level
-KINDS = ("objects", "props")  # the batches merged; the view draws its grass only near (``GRASS_FAR``)
+KINDS = (
+    "objects",
+    "props",
+)  # the batches merged; the view draws its grass only near (``render.measured`` ``grass_far``)
 # the regions' sides per level [I]: level 0's 16 (the vertex's 8 bits step 0.06, half a pixel at the start
 # distance); level L's twice the one below, drawn from 2^L times the start distance, where its steps are as small
 # on screen (distance-clusters.md "Regions")
 LEVELS_M = (16.0, 32.0, 64.0, 128.0)
 FADE_M = 20.0  # the cross-fade's width past the start distance [I]: the engine's window is not read
 SETTLE_S = 1.0  # a region an edit touched is built again once it has not changed for this long [I]
-# vanilla 117's ClusterStartDistance per quality level (enginesettings/default.xml), until the file is read
-VANILLA_START = (180.0, 200.0, 200.0, 220.0, 240.0)
 ANIMATED_SHADERS = (7, 28)  # water and banner parts move on the view's clock: their models stay individual
-MAX_BUILDS = 2  # region builds in flight at once [ours]: the view's workers also compile parts
+MAX_BUILDS = 2  # region builds in flight at once [O]: the view's workers also compile parts
 
 
 @dataclass
@@ -407,12 +407,9 @@ class CGameClusters:
         files = getattr(self.m_renderer.m_editor.m_files, "m_game", self.m_renderer.m_editor.m_files)
 
         def read() -> list:
-            return game_levels(files.read(ENGINE_SETTINGS).decode("utf-8", errors="replace"))
+            return game_levels(files.read(SETTINGS_FILE["anno117"]).decode("utf-8", errors="replace"))
 
-        levels = self.m_renderer.m_loader.get(DISTANCES_JOB, read)
-        if isinstance(levels, list) and level < len(levels) and "ClusterStartDistance" in levels[level]:
-            return float(levels[level]["ClusterStartDistance"])
-        return VANILLA_START[min(max(level, 0), len(VANILLA_START) - 1)]
+        return cluster_start(self.m_renderer.m_loader.get(DISTANCES_JOB, read), level)
 
     def release(self) -> None:
         self._drop_device()

@@ -102,3 +102,9 @@ def test_no_selection_or_an_unknown_building_is_a_placeholder(tmp_path):
     for state in ({}, {"selected": 4}):
         filled = _run(tmp_path / str(len(state)), **state)
         assert [f.source for f in filled.fills] == [ESource.PLACEHOLDER]
+
+
+def test_no_cooldown_ring_shows_while_none_runs(tmp_path):
+    filled = _run(tmp_path, selected=110)
+    ring = find(filled.dialog, "LARGE_ACTION_BUTTON_BOX/INSTANT_PICKUP_LARGE/COOLDOWN")
+    assert ring.props["VISIBLE"] == "0"

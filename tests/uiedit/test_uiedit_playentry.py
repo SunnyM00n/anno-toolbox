@@ -3,15 +3,12 @@ Enter accepts it, and a search box keeps its text apart (docs/ui-editor.md "Play
 
 from __future__ import annotations
 
-import os
 from types import SimpleNamespace
 
 import pytest
 from tests.uiengine.entryfakes import placed
 
 from annotoolbox.uiengine import playinput, textentry
-
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 QtCore = pytest.importorskip("PySide6.QtCore")
 QtGui = pytest.importorskip("PySide6.QtGui")

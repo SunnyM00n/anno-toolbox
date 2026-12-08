@@ -4,7 +4,6 @@ picture's name and not a text, and a game object is never shown as a text."""
 
 from __future__ import annotations
 
-import os
 import uuid
 from types import SimpleNamespace
 
@@ -16,9 +15,9 @@ from tests.uiedit.uieditfakes import ui_file_bytes as _write
 from annotoolbox.formats import phoenix, phoenixedit
 from annotoolbox.sources import gametree
 from annotoolbox.uiengine import bindings, labels, layout, placeholders, scope, scopeinfo, uifiles
+from annotoolbox.uiengine.measured import textrules
 from annotoolbox.uiengine.scopevalues import SGameObjectRef
 
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 LOCA = "A010 D068 1398 4305"
 PICTURE_FILE = str(uuid.uuid5(uuid.NAMESPACE_URL, "noplaceholders-picture"))
 HOLDER_FILE = str(uuid.uuid5(uuid.NAMESPACE_URL, "noplaceholders-holder"))
@@ -69,15 +68,15 @@ def test_a_written_leading_wins_over_the_text_styles():
 
 def test_an_unset_leading_of_the_text_atoms_properties_container_is_the_games_default():
     """The container's template is no shipped file: what the dumps hold where nothing sets the field."""
-    info = {"template": scopeinfo.TEXT_PROPERTIES}
+    info = {"template": textrules.TEXT_PROPERTIES}
     own = SimpleNamespace(m_own={7: None}, m_own_info={7: info}, m_given={}, _follow=lambda value, rest: None)
-    end = bindings.SEnd(0, "path", {}, [(bindings.SELF, None)], [7, scopeinfo.LEADING_FIELD])
+    end = bindings.SEnd(0, "path", {}, [(bindings.SELF, None)], [7, textrules.LEADING_FIELD])
     assert scope.CScope.read(own, end) == 1.2
-    own.m_given = {(7, scopeinfo.LEADING_FIELD): 1.35}  # what the placing file stores wins
+    own.m_given = {(7, textrules.LEADING_FIELD): 1.35}  # what the placing file stores wins
     assert scope.CScope.read(own, end) == 1.35
     own.m_given, own.m_own_info = {}, {7: {"template": "another"}}
     assert scope.CScope.read(own, end) is None
-    assert scopeinfo.container_default(None, [scopeinfo.LEADING_FIELD]) is None
+    assert textrules.container_default(None, [textrules.LEADING_FIELD]) is None
 
 
 def test_a_game_object_is_no_text():

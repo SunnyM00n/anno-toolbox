@@ -237,14 +237,15 @@ Note: the fonts were added on 2026-11-17.
 - A background layout stretches the group's first layer round the others that count (hidden ones too) plus its
   margin.
 - A stack gives a hidden child that counts its room.
-- A group's box holds its background, and a pivot fraction is a point of that box from its smallest corner.
+- A group's box is the one its stack or background layout sets, else the union of its children; a pivot fraction is
+  a point of that box from its start.
 - An info tip widget stands at its `ReferenceWidget`'s rectangle, as large as it, and counts for no size.
 - A list of tabs opens on its first entry, and in the design view what that starts runs: the construction menu's
   first category shows its building row.
 - A video is as large as its video asset's `Resolution` times its scale.
 - An enum loader places the children whose `EnumEntry` is its current value (and those with none).
-  Where no binding gives a value, it takes the `CurrentEnumValue` its placing stores, and the first entry only
-  where that stores none.
+  Its value is the `CurrentEnumValue` its placing stores until a binding gives one; without either it places no
+  entry, as the game's program does, and the design view outlines it as set at run time.
 - A game object loader places the child made for its object's data class where the game's data says the class (the
   options scene's page: `ui/117/game-data.md`, "Object loaders"), else its first.
 - A radial list or wheel puts its items on an arc.
@@ -329,6 +330,12 @@ With a 3D scene behind the UI the whole frame is still drawn, because the scene'
 Text at a deep zoom is computed from its glyph curves at the full size, a whole line also where part of it is outside the view: a part full of large text takes some seconds.
 
 A soft mask with a threshold of 1 passes only the fully opaque texels of its picture, so a stretched mask with a curved edge shows steps (the object menus' body mask); whether the game shows them is not checked.
+
+**Loaders whose value is set at run time** place no entry: neither the placing stores a `CurrentEnumValue` nor a
+binding gives one, and no first entry is picked.
+The design view outlines such a loader's box dashed, named as set at run time. The outline is the editor's own mark
+and not part of the screen; Play mode and the checks see nothing there.
+A loader with a stored value shows that entry.
 
 **Lists the game never filled** draw nothing, as the game showed them.
 The design view outlines such a list: the list file's rectangle dotted, and its item template at the first place dashed and named as not shown by the game.
@@ -503,6 +510,9 @@ So what the preview shows does not depend on which part of the scene was placed 
 The panel lists the value the first one made.
 Write a value to keep your own; right-click > Reset to a placeholder drops it again.
 With the fill off, the scene shows only the values set by hand.
+An enum nobody knows then stays unknown through the operators: no entry is picked, what its bindings would write
+keeps what the file stores, and the design view outlines each such widget as set at run time (as a loader without a
+value). A value from a binding that does not depend on it clears the mark.
 
 **The typical state**: the placeholders make one coherent state of the scene, by evaluating the bindings with them,
 never by the widgets' names.
@@ -530,7 +540,7 @@ The same coherent state follows these rules:
 
 - An enum loader given a value none of its children has shows none of them, as the game does (a lock loader set to
   "unlocked").
-  It shows the first entry only while the value is unknown.
+  It shows no entry while the value is unknown.
 - A component's property that the widget does not store reads the default its component file declares (a UI scale of 1,
   no gamepad).
 - A computed component gives what the game works out from its inputs: `Math`, `NumberToString`, `ImageSizeInfo`,
@@ -548,7 +558,8 @@ The same coherent state follows these rules:
   object menu's background height).
 - A label's shown text and its size are read as laid out.
 - A list's `ValueCompare` gives every item the smallest and largest value of all items (the widest tab).
-- An enum the game fills reads its first entry (a popup closed).
+- An enum nobody knows reads its first entry (a popup closed), as a placeholder: it is kept with the samples under the
+  binding's source and marked as generated, and a value written there is used instead [ours].
 - An intro animation has run.
   A panel that slides in stands at its end, and an animation the scene's show event or opening starts is run where it
   fires, with what its events then start ("Animations, their events and Timers").
@@ -732,7 +743,9 @@ A list shows as many entries as the data holds, up to what the list shows.
 
 Without a running game, the preview makes a value up wherever a scene reads one at run time.
 The **baseline** (`uiengine/baseline.py`, the shipped file `uiengine/data/ui-baseline-117.json`, **View > Use the game's
-typical values**, on by default, 117 only) replaces such a value by the one the game itself held most often.
+typical values**, on by default, 117 only) fills such a value with the one the game itself held most often.
+It never replaces a value the preview computed: where the two differ, the computed one is shown, and
+**Layout checks** lists the difference as a `recorded` finding.
 
 **Where it comes from.**
 The source is 4,606 recordings of the widgets of the running game, mostly in German.
@@ -762,7 +775,7 @@ It names the build, the dates and the counts.
 | `i` | an image's `DynamicImageId`: a game path, or "" (the game showed none) | 50 % [I] |
 | `p` | an image that showed a character's portrait or logo: role, place, which (the Preview settings give the picture) | 50 % [I] |
 | `v` | whether the widget is visible | 60 % [I] |
-| `c` | how many items a placed list or grid held: its most frequent count while it held any, 0 where it never did | none |
+| `c` | how many items a placed list or grid held: its most frequent count while it held any, 0 where it never did; used only where nothing is known of the list's items | none |
 
 Left out on purpose:
 
@@ -786,24 +799,29 @@ The order of sources is:
 5. the game's data;
 6. a placeholder.
 
-The baseline is used in four ways:
+The baseline fills three things and reports two:
 
 - A label's text that would be a filler, or none, shows the baseline's: the line of its id in the preview's language, or
   the plain text.
   A stored designers' text such as `!Reset` counts as a filler here.
 - An image that would draw a stand-in for a picture the game names at run time shows the baseline's picture, or none
   where the game showed none.
-- A visibility a binding computed from a made-up flag is the baseline's.
-- A list or grid has as many items as the game held (`c`). A list the game never filled shows none, so a scene that is
-  nothing but such a list draws nothing (the on-screen bubble, banner and multi-screen area scenes). Set an element's
-  value by hand, or switch the typical values off, to see its item.
+- A list or grid that neither the files nor a value set by hand give any item has as many as the game held (`c`). A
+  list the game never filled then shows none, so a scene that is nothing but such a list draws nothing (the on-screen
+  bubble, banner and multi-screen area scenes). Set an element's value by hand, or switch the typical values off, to
+  see its item.
+- A visibility a binding computed that the game held otherwise is **reported**, not replaced.
+- A list's count from the files or the game's data that the game held otherwise is **reported**, not replaced.
 
-A value the game's data or a binding really gave is not replaced.
+A value the game's data, a file or a binding gave is never replaced.
 The game's data and the baseline agree where both exist, and the game's data is exact for the open scene.
 A baseline value that does not resolve on the install is skipped (a line or picture another build or DLC set does not
 have).
 Play mode, live values and recordings win over all of it.
 The Properties "where a value came from" list is not changed, because the baseline is the preview's own fill.
+
+Note: until 2026-12-08 the baseline also replaced computed visibilities and list counts. The counts measured below
+were made with that behaviour, so they are no longer what the preview does.
 
 **What is per player or per session** comes from the Preview settings' campaign data, not from the recordings.
 This is the player's name and portrait, the rivals, the emperor and the pirates (`previewdefaults`).
@@ -1137,14 +1155,17 @@ In Play mode the preview behaves as the game would, and nothing selects, moves o
     runs, and the item leaves its list once the animation has set `RemovingCompleted`; the items after it move up
     (in the game the list removes the slot when its item array shrinks, which the preview's lists cannot do; the
     event `RemovingCompleted` finishes it).
-  - A **`GamepadButtonPrompt`**'s `ButtonFeedback` is the key of its entry in the pad's hint strip (which button or
-    action it shows; no rumble): the status line adds it as a hex id, the strip is not drawn.
+  - A **`GamepadButtonPrompt`**'s `ButtonFeedback` is the key of its entry in the pad's hint strip [E] (that it says
+    which button or action the strip shows is inferred [I]; no rumble): the status line adds it as a hex id, the strip
+    is not drawn.
 - **Text entry** (2026-12-06; `uiengine/textentry.py`): a press on a **`TextField`** or **`SearchInput`**, or Tab onto
   it, gives it the focus and a caret at the end of its text; a press elsewhere takes the focus away.
   Typing writes the text live per key into `Text` and `DisplayedText` (stars with `PasswordMode`), a search box into
   `SearchText` (its `DeleteButtonVisible` on while there is a text, `TextInputFocused` while it has the focus, and its
   `DeleteButtonReleased` empties it); a two-way binding passes it on as a Preview setting like any control.
-  The keys follow the game [E]: Left and Right, Home and End (the line's ends; with Ctrl the whole text)
+  The keys follow the game [E], except Backspace and which clipboard Ctrl+C, X and V use, which are inferred [I], and
+  the last hop from the field's text to the widget, which is inferred too [I]: Left and Right, Home and End (the
+  line's ends; with Ctrl the whole text)
   move the caret (Shift grows a selection), Up and Down a line in a `Multiline` field, Right at the end of a text
   field runs Enter's accept step [I], Ctrl+Left and Ctrl+Right jump over the letters and digits next to the caret (a
   blank is not skipped), Delete and Backspace erase (Ctrl+Backspace cuts the word), Insert

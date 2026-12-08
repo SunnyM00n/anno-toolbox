@@ -37,7 +37,7 @@ STAGES = {"grade.vs": ("data/shaders/fx/posteffect_colorgrade.fx", "ColorGrade",
           "tonemap.ps": ("data/shaders/fx/posteffect_tonemap.fx", "Tonemap", "psTonemap")}  # fmt: skip
 # the full-screen triangle: clip position, texture coordinate (Direct3D's: v down, row 0 at the top)
 TRIANGLE = {"float3": [(-1, -1, 0), (3, -1, 0), (-1, 3, 0)], "float2": [(0, 1), (2, 1), (0, -1)]}
-# the values of the ambient and globals.xml (rendering/lighting.md 6); the grade cube's weight is the engine's [E]
+# the values of the ambient and globals.xml (rendering/lighting.md 6); the grade cube's weight is the engine's [I]
 CONSTANTS = {"cExposure": 0.55, "cTonemapLowEdge": 0.1, "cTonemapLowPower": 0.7, "cUsedLUTTextures": 1,
              "cLUTWeights": (1.0, 0.0, 0.0), "cHDRExposure": 0.0, "cViewportCropFactor": (1.0, 1.0),
              "cUpscaleFactor": 1.0, "cUpscaleMipBiasGrad": 1.0}  # fmt: skip

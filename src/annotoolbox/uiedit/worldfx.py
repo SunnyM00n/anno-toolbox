@@ -22,8 +22,8 @@ from .worldscene import CScene
 
 MAX_SIDE = 2048  # the most a world picture is made at, per side
 KEPT = 48  # pictures kept
-DEFAULT_INK, DEFAULT_PAPER = (0.14, 0.12, 0.10), (0.84, 0.78, 0.66)  # island colours the game's bindings would give
-HATCH_LINES = (24, 32, 44, 60, 80, 110)  # a stand-in for the two hatch pictures: lines across a unit, per layer
+DEFAULT_INK, DEFAULT_PAPER = (0.14, 0.12, 0.10), (0.84, 0.78, 0.66)  # [O] island colours, bound in the game
+HATCH_LINES = (24, 32, 44, 60, 80, 110)  # [O] a stand-in for the two hatch pictures: lines across a unit, per layer
 HATCH_WIDTH = (0.20, 0.24, 0.30, 0.36, 0.44, 0.54)  # and how much of each period the line covers
 SCENE_ONLY = (
     "blur",

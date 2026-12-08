@@ -9,6 +9,7 @@ import pytest
 pytest.importorskip("PySide6")
 
 from annotoolbox.render import gameatmosphere as ga
+from annotoolbox.render.gamelight import SSky
 
 
 def test_the_passes_and_the_values_of_ours():
@@ -41,7 +42,7 @@ def test_an_islands_fog_map_is_two_layers_turned_into_the_views_axes_and_sets_th
     c = gs.CConstants(SConstantBuffer("cbEnvironment", 32, [SVariable(n, o, 4 if o < 16 else 16, "float", 1, 1)
                                                           for n, o in names]))  # fmt: skip
     camera = gs.SCamera(np.zeros(3), np.identity(4), np.identity(4), 0.1, 10.0, (4, 4))
-    sky = type("Sky", (), {"sun": (0.0, 1.0, 0.0), "night": False})()
+    sky = SSky((0.0, 1.0, 0.0), (), (), is_night=False)
     monkeypatch.setattr(gs, "fill_frame", lambda c, camera: None)
     monkeypatch.setattr(gs, "fill_sun", lambda c, sun, night: None)
     atmosphere.fill(c, camera, sky, ga.SLook())
@@ -208,7 +209,7 @@ def test_the_viewers_atmosphere_marches_a_quarter_of_the_pixels_and_fills_only_t
     from annotoolbox.render import gameshader as gs
 
     air, log, worked = _atmosphere(monkeypatch, temporal_stages=True)
-    sky = SimpleNamespace(sun=(0.0, 1.0, 0.0), night=False)
+    sky = SSky((0.0, 1.0, 0.0), (), (), is_night=False)
     lit = SimpleNamespace(color_attachments=[1, 2])
     air.run(None, lit, (16, 8), _camera(), sky, {}, ga.SLook(is_temporal=True))
     assert [(key, copies) for key, _fill, copies in log] == [
@@ -240,7 +241,7 @@ def test_a_frame_that_marched_every_pixel_leaves_the_next_accumulated_frame_to_f
     from annotoolbox.render import gameshader as gs
 
     air, log, worked = _atmosphere(monkeypatch, temporal_stages=True)
-    sky = SimpleNamespace(sun=(0.0, 1.0, 0.0), night=False)
+    sky = SSky((0.0, 1.0, 0.0), (), (), is_night=False)
     lit = SimpleNamespace(color_attachments=[1])
     marched = gs.CConstants(SConstantBuffer("cb", 16, [SVariable("cFrameCounter", 0, 4, "uint")]))
     for look in (ga.SLook(is_temporal=True), ga.SLook(is_temporal=False), ga.SLook(is_temporal=True)):
@@ -257,7 +258,7 @@ def test_an_atmosphere_without_the_stages_over_frames_marches_every_pixel_as_bef
     from types import SimpleNamespace
 
     air, log, _worked = _atmosphere(monkeypatch, temporal_stages=False)
-    sky = SimpleNamespace(sun=(0.0, 1.0, 0.0), night=False)
+    sky = SSky((0.0, 1.0, 0.0), (), (), is_night=False)
     air.run(None, SimpleNamespace(color_attachments=[1]), (16, 8), _camera(), sky, {}, ga.SLook(is_temporal=True))
     assert [key for key, _fill, _copies in log] == ["down", "clouds", "end", "fog", "blur.h", "blur.v", "up"]
     assert len({id(fill) for _key, fill, _copies in log}) == 1 and air.m_history is None

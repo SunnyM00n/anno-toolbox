@@ -1,6 +1,6 @@
 """The ``TextSizing`` component: it reports a text sizing factor. On a label that is the label's own factor (its
 built-in ``TextSizingFactor``, a run-time value a binding writes), else the scene's: the context's ``m_text_sizing``
-(1 without a scene client, as in every dump; the option that sets it is not in plain code). On any other widget it is
+(1 without a scene client, as in every dump; no file states which option sets it). On any other widget it is
 the scene's [E, 2026-12-06]. ``labels.text_style`` scales a label's font size by the same factor. Start at ``KIND``.
 """
 

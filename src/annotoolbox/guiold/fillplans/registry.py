@@ -14,11 +14,22 @@ from ..values import ESource, SFill
 from ..valuesapply import apply
 from . import (
     buildmenuplan2070,
+    campaignplan2070,
+    harbourplan2070,
     homeplan2070,
+    houseplan2070,
     hudplan2070,
     infobarplan2070,
+    loadingplan2070,
+    messageplan2070,
     objectbuttonsplan2070,
+    objectmenuplan2070,
     productionplan2070,
+    questplan2070,
+    rankingplan2070,
+    screenplan2070,
+    shipplan2070,
+    specialplan2070,
 )
 from .planinput import SPlanInput
 
@@ -31,6 +42,30 @@ PLANS: dict[str, Callable[[SPlanInput], list[SFill]]] = {
     "menubuttons": hudplan2070.fill_menubuttons,
     "objectmenu_manufactory": productionplan2070.fill,
     "objectmenu_buttons": objectbuttonsplan2070.fill,
+    "objectmenu_house": houseplan2070.fill,
+    "objectmenu_warehouse": objectmenuplan2070.fill_warehouse,
+    "objectmenu_ark": objectmenuplan2070.fill_ark,
+    "objectmenu_marketplace": objectmenuplan2070.fill_marketplace,
+    "objectmenu_statisticbuilding": objectmenuplan2070.fill_statistic_building,
+    "objectmenu_public": objectmenuplan2070.fill_public,
+    "objectmenu_resource": objectmenuplan2070.fill_resource,
+    "objectmenu_monument": objectmenuplan2070.fill_monument,
+    "objectmenu_neutral_base": harbourplan2070.fill,
+    "objectmenu_special": specialplan2070.fill,
+    "objectmenu_lighthouse": objectmenuplan2070.fill_lighthouse,
+    "objectmenu_missile_launcher": objectmenuplan2070.fill_missile_launcher,
+    "objectmenu_flotsam": objectmenuplan2070.fill_flotsam,
+    "objectmenu_media": objectmenuplan2070.fill_head_only,
+    "objectmenu_laboratory": objectmenuplan2070.fill_head_only,
+    "objectmenu_academy2": objectmenuplan2070.fill_head_only,
+    "loading_screen": loadingplan2070.fill,
+    "statistic_menu": screenplan2070.fill_statistics,
+    "diplomacy_menu": screenplan2070.fill_diplomacy,
+    "campaign_title": campaignplan2070.fill_title,
+    "thirdpartymessage": messageplan2070.fill,
+    "newsmenu": questplan2070.fill,
+    "mission_ranking": rankingplan2070.fill,
+    "objectmenu_ship": shipplan2070.fill,
 }
 
 

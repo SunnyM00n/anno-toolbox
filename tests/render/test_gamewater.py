@@ -24,7 +24,8 @@ def test_the_ground_square_faces_up_as_the_model_shader_unpacks_it():
 
 
 def test_the_waters_constants_and_maps():
-    assert gamewater.CONSTANTS["cBand3PatchDims"] > 0  # the caustics divide by it
+    # the caustics divide by it; one source, the engine's band table (gameocean.BANDS), with or without the waves
+    assert gamewater.CONSTANTS["cBand3PatchDims"] == 31.0
     assert set(gamewater.MAPS) == {"cWaterFoamMap", "cNoiseTex2"}
     assert set(gamewater.STAGES) == {"depth"} and gamewater.STAGES["depth"][2] == "csDepthCopyToViewZ"
 

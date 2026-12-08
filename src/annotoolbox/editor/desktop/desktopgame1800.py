@@ -46,12 +46,13 @@ JOB = "game-island-shaders-forward"
 SOURCE_JOB = "game-island-files-forward"
 DECAL_JOB = "game-island-baked-decal-maps-{}"  # the maps of a set of baked decals (``_bake_decals``)
 # the air and water at their best: 0 turns the props' leaves and trunks into the polluted tints (functions_environment
-# .fxh GetAirQuality) and the sea into its polluted colours [E: the engine's values on a clean island]
+# .fxh GetAirQuality) and the sea into its polluted colours [O: the engine's values on a clean island]
 CLEAN = {"cAirQuality": 1.0, "cWaterQuality": 1.0}
-# the island's ambient setting by a word of its path (the first that matches), else the game's temperate one [ours]
+# the island's ambient setting by a word of its path (the first that matches), else the game's temperate one [O];
+# 1800's "moderate": [F] 57 of its 72 map templates name the day and night one
 SETTINGS = {
     "anno1800": (("colony01", "south_america_caribic_01"), ("colony02", "colony_02"), ("arctic", "dlc03_01"),
-                 ("moderate", "moderate_01")),
+                 ("moderate", "moderate_01_day_night")),
     "anno2205": (("arctic", "arctic_session01"), ("moon", "moon_session_01"), ("tundra", "tundra_session_01"),
                  ("earth", "moderate_session_01")),
 }  # fmt: skip
@@ -251,14 +252,14 @@ class CGameIsland1800(CGameIsland):
         return bake1800.with_extras(ground, grit=bake1800.read_grit(text))
 
     def _new_bake(self, ground, size_texels: int):
-        """The game's own bake (``bake1800``) at the quality's bake size and largest map side, into the arrays."""
+        """The game's own bake (``bake1800``) at the quality's bake size and dropped map levels, into the arrays."""
         quality = self.m_quality
         return bake1800.CBake(
             self.m_renderer.m_ctx,
             self._m_bake_stages,
             ground,
             size_texels,
-            max_texture=quality.max_texture if quality else 0,
+            dropped_levels=quality.dropped_levels if quality else 0,
         )
 
     def _bake_island(self) -> dict:

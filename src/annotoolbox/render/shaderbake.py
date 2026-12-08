@@ -236,7 +236,7 @@ def _background() -> ThreadPoolExecutor:
 
 def _compile_dxbc(compiler, key: str, hlsl: bytes, entry: str, profile: str) -> bytes | None:
     done = compiler.compile(hlsl.decode("utf-8", "replace"), entry, profile, flags=DXBC_FLAGS)
-    if not done.ok:
+    if not done.is_ok:
         return None
     buildcache.put(NAMESPACE, key, done.object)
     return done.object

@@ -25,10 +25,10 @@ from ...viewer.forwardpass import CForwardPass, sky_work
 # the cloud noise (white, the noise in alpha) the frame reads as cCloudTex: 2205's the viewer's; 1800's the
 # environment's cloud layer, its own noise of the same kind (constants.fxh "cloud shadows & cloud layer") [I]
 CLOUDS = {"anno2205": CLOUDS_2205, "anno1800": "data/graphics/effects/environment/cloud_layer_0.dds"}
-CLOUD_WIND = 2.0  # world units a second the clouds move at the setting's speed 1 [ours: the engine's wind not read]
-WIND = (1.0, 0.0)  # the wind's direction in the view's axes, the clouds' and the plants' [ours: the session's not read]
-WIND_STRENGTH = 1.0  # a setting without WindStrength [ours]
-SETTLED = 0.002  # the exposure's change that is no longer seen: less than a step of an 8-bit channel [ours]
+CLOUD_WIND = 2.0  # world units a second the clouds move at the setting's speed 1 [O: the engine's wind not read]
+WIND = (1.0, 0.0)  # the wind's direction in the view's axes, the clouds' and the plants' [O: the session's not read]
+WIND_STRENGTH = 1.0  # a setting without WindStrength [O]
+SETTLED = 0.002  # the exposure's change that is no longer seen: less than a step of an 8-bit channel [O]
 MIRROR_CUBES = {"anno2205": True, "anno1800": False}  # the viewer's choice per game (its turn carries the mirror)
 # the chain's encoded picture as linear light: the view's final pass encodes by sRGB again (its finish 3)
 DECODE_FS = """
@@ -122,7 +122,7 @@ def read_wind(text: str) -> float:
 
 def wind_values(strength: float, seconds: float, wind=WIND) -> dict:
     """The frame's clock and wind as the plants' and fields' vertex shaders read them (``ComputeWind``,
-    ``ComputeFieldWind``): ``cTimer`` the view's seconds, the setting's strength along ``wind`` [E: the session's
+    ``ComputeFieldWind``): ``cTimer`` the view's seconds, the setting's strength along ``wind`` [I: the session's
     direction], ``cAccumulatedWind`` their integral at a steady wind (``constants.fxh``)."""
     clock = float(seconds)
     return {"cTimer": [clock, 0.0, clock, 0.0], "cWindDirection": list(wind), "cWindStrength": float(strength),
@@ -132,7 +132,7 @@ def wind_values(strength: float, seconds: float, wind=WIND) -> dict:
 def cloud_deltas(light: ambientforward.SLight, seconds: float, wind=WIND) -> list[float]:
     """``cCloudShadowsDeltas``: how far each of the noise's two layers moved by ``seconds`` (``CalculateCloudShadowNoise``
     reads at ``positionWS.xz x 0.01 x scale - deltas.xy`` and ``x 0.015 x scale - deltas.zw``): the setting's speed
-    (``CloudShadowParams.y``) along ``wind``, both layers moving the same distance over the ground [E: the engine's]."""
+    (``CloudShadowParams.y``) along ``wind``, both layers moving the same distance over the ground [I: the engine's]."""
     scale, speed_per_s = light.clouds[0], light.clouds[1]
     far = seconds * speed_per_s * CLOUD_WIND
     out = []

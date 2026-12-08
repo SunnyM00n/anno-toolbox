@@ -3,12 +3,10 @@ an edit made while one runs neither breaks it nor changes what it writes. Offscr
 
 from __future__ import annotations
 
-import os
 import threading
 
 import pytest
 
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 pytest.importorskip("PySide6")
 
 from PySide6.QtWidgets import QApplication

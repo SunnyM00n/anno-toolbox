@@ -3,8 +3,6 @@ target, a hard mask, the composite over a flat scene, a text, and the measure ag
 
 from __future__ import annotations
 
-import os
-
 import numpy as np
 import pytest
 
@@ -14,7 +12,6 @@ from annotoolbox.uicore.picturedecode import SPicture
 from annotoolbox.uicore.textstyle import STextStyle
 from annotoolbox.uiengine.layout import SClip, SDrawItem, SFrame
 
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 moderngl = pytest.importorskip("moderngl")
 gpucanvas = pytest.importorskip("annotoolbox.uiedit.gpucanvas")
 phoenixdraw = pytest.importorskip("annotoolbox.uiedit.phoenixdraw")

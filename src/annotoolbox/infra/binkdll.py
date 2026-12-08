@@ -112,7 +112,7 @@ def load(path: Path):
 
 class CMovie:
     """An open Bink file: ``info``, ``frames()``, ``close()`` (or ``with``). ``dll`` is the library to use; without
-    it ``find_dll`` chooses by the file's version from ``roots``, taking the Bink 2 library when ``audio`` is set
+    it ``find_dll`` chooses by the file's version from ``roots``, taking the Bink 2 library when ``has_audio`` is set
     (the Bink 1 library did not return the sound; ``docs/ui2070-loading.md``)."""
 
     def __init__(
@@ -223,7 +223,7 @@ def _opaque(bgra: bytes) -> bytes:
 def open_movie(source: Path | bytes, roots: Iterable[Path] = (), has_audio: bool = False) -> CMovie:
     """A ``CMovie`` of a file or of its bytes."""
     if isinstance(source, bytes):
-        return CMovie.from_bytes(source, roots=roots, audio=has_audio)
+        return CMovie.from_bytes(source, roots=roots, has_audio=has_audio)
     return CMovie(source, roots=roots, has_audio=has_audio)
 
 

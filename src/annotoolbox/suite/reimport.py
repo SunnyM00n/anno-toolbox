@@ -77,7 +77,7 @@ class CReimportPlan:
             (N_("common.reimport_mine"), self.m_mine),
             (
                 N_("common.reimport_conflicts"),
-                [conflict.rel + (" (removed)" if conflict.removed else "") for conflict in self.m_conflicts],
+                [conflict.rel + (" (removed)" if conflict.is_removed else "") for conflict in self.m_conflicts],
             ),
         ):
             if rows:

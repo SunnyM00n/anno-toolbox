@@ -3,8 +3,11 @@ shaders: the ground blends (the editor's weights, 117's bake, 2070's chunk layer
 banner leaves, the water shader's parts, the sky and the three frame finishes (rendering/README).
 
 Every scene shader writes linear light into a half-float frame; ``FINAL_FS`` grades it. The scene is
-mirrored on x (view x = size - x), so Anno's tiles are ``vec2(size - p.x, p.z)``.
+mirrored on x (view x = size - x), so Anno's tiles are ``vec2(size - p.x, p.z)``. The editor look's own shading is
+ours [O]; the underwater formula (water.md section 6) and 2070's finish (rendering-2070.md 5) are the game's [F].
 """
+
+from . import measured
 
 LIGHT = """
 uniform vec3 sunDir; uniform vec3 sunColor;
@@ -39,6 +42,7 @@ vec3 lit(vec3 albedo, vec3 n, vec3 world, float shade) {
     float ndl = max(dot(n, sunDir), 0.0);
     return albedo * (ambientAt(n) + sunColor * ndl * shade);
 }
+// 2070's Underwater_Void set [F] (water.md section 6): the exponents here, the depths 36 / 72, 57.2 and 2.52 below
 const vec3 UW_EXP = vec3(1.97, 1.09, 1.09);
 // two layers of light patterns drifting against each other, deeper = stronger (an approximation of a texture)
 float causticLayer(vec2 p) {
@@ -53,7 +57,7 @@ vec3 underwater(vec3 c, vec3 world) {
     if (uwFx.x > 0.5) {
         vec2 p = world.xz - world.y * 0.1;
         float k = causticLayer(p * 1.4 + uwFx.y * vec2(0.5, 0.3)) * causticLayer(p * 0.9 - uwFx.y * vec2(0.4, 0.5));
-        g += vec3(20.0, 20.0, 16.0) * k * 0.12 * depth;
+        g += vec3(20.0, 20.0, 16.0) * k * CAUSTICS_STRENGTH * depth;  // 2070's colour [F], our strength [M]
     }
     vec3 absorb = pow(vec3(1.0 - depth), UW_EXP);
     vec3 v = toEye / max(dist, 1e-4);
@@ -68,6 +72,7 @@ vec3 fogged(vec3 c, vec3 world) {
     return mix(c, fogColor, smoothstep(fogNear, fogFar, d));
 }
 """
+LIGHT = LIGHT.replace("CAUSTICS_STRENGTH", repr(measured.value("caustics_strength")))
 
 # a normal map without tangents: the frame from the derivatives of position and uv (cheap, per pixel)
 PERTURB = """
@@ -213,10 +218,8 @@ void main() {
         m.y = -m.y;  // Anno's normal maps are DirectX-style (green down)
         n = perturb(n, vWorld, vUv, normalize(m));
     }
-    if (kind == 2) n = normalize(n * 0.7 + normalize(eye - vWorld) * 0.3);  // the crown's outside, a little to the eye
     vec3 albedo = base.rgb * tint;
     vec3 c = lit(albedo, n, vWorld, kind == 1 ? 1.0 : shadowAt(vWorld, n)) + albedo * emissive;
-    if (kind == 1) c += vec3(0.04);
     color = vec4(fogged(c, vWorld), kind == 1 ? base.a * opacity : 1.0);
 }
 """

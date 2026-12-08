@@ -23,7 +23,7 @@ ROLES = {"main": ("vsDistanceCluster", "psDistanceClusterDeferred"),
          "shadow": ("vsDistanceClusterShadow", "psDistanceClusterShadow")}  # fmt: skip
 RECORD_NAME = "cbDistanceCluster"  # a root view: each draw's record of one buffer
 RECORD_BYTES = 256  # a constant buffer view's alignment: a region's record
-MAX_REGIONS = 4096  # records in the buffer [ours]: a continental island has a few hundred regions
+MAX_REGIONS = 4096  # records in the buffer [O]: a continental island has a few hundred regions
 MATERIAL_BYTES = 16
 ELEMENTS = ((5, 4, 1, 0), (4, 4, 1, 4))  # COLOR0 and TEXCOORD0, one uint each (``VSInDistanceCluster``)
 ONE = SDrawnSet(None, None, None, 1)  # a region is one draw of one instance

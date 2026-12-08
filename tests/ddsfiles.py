@@ -50,3 +50,16 @@ def dxt5_flat_file() -> bytes:
     head = b"DDS " + struct.pack("<7I", 124, 0x000A1007, 4, 4, 16, 0, 0) + bytes(44)
     head += struct.pack("<II4s5I", 32, 0x4, b"DXT5", 0, 0, 0, 0, 0) + struct.pack("<5I", 0x1000, 0, 0, 0, 0)
     return head + bytes([255, 255]) + bytes(6) + struct.pack("<HH", 0x8400, 0x7BE0) + b"\xaa" * 4
+
+
+def dxt1_page(rgb) -> bytes:
+    """A DXT1 file of an ``(h, w, 3)`` image as a terrain page is laid out: the 128-byte header, the one mip."""
+    from annotoolbox.models.textures import bc1encode
+
+    height, width = rgb.shape[:2]
+    head = bytearray(128)
+    head[:4] = b"DDS "
+    struct.pack_into("<7I", head, 4, 124, 0x81007, height, width, width * height // 2, 0, 1)
+    struct.pack_into("<II4s", head, 76, 32, 4, b"DXT1")
+    struct.pack_into("<I", head, 108, 0x1000)
+    return bytes(head) + bc1encode.encode_blocks(bc1encode.to_blocks(rgb)).tobytes()

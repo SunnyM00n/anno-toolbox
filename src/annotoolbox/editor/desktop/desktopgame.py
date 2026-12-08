@@ -749,8 +749,8 @@ class CGameIsland(CGameEnd, CGameShadow, CIslandBake):
 
         if self._m_device is not None and objectsnative.is_enabled():
             try:
-                most = self.m_quality.max_texture if self.m_quality is not None else 0
-                self.m_native_objects = objectsnative.CNativeObjects(self._m_device, natives, True, most)
+                dropped = self.m_quality.dropped_levels if self.m_quality is not None else 0
+                self.m_native_objects = objectsnative.CNativeObjects(self._m_device, natives, True, dropped)
                 self.m_native_objects.m_is_deferred = True
             except Exception as exc:  # the objects by the current path, said once
                 self.m_renderer._message(

@@ -1,9 +1,5 @@
 """Play mode on the old interface's page: the stage's mouse events reach the dialog and the picture changes."""
 
-import os
-
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-
 import pytest
 from tests.guiold.guioldfakes import node_of, window
 
@@ -16,11 +12,6 @@ from PySide6.QtWidgets import QApplication
 
 DIALOG = "data/config/gui/menu/page.dlg"
 SCRIPT = "MainMenuUtils.ButtonScaleUp(arg.Sender);"
-
-
-@pytest.fixture(scope="module")
-def app():
-    return QApplication.instance() or QApplication([])
 
 
 def install(tmp_path):
@@ -56,7 +47,7 @@ def place_of(stage, node):
     return QPointF(offset_x + (x + width / 2) * zoom, offset_y + (y + height / 2) * zoom)
 
 
-def test_play_mode_takes_the_mouse_and_design_mode_gives_the_dialog_back(app, tmp_path):
+def test_play_mode_takes_the_mouse_and_design_mode_gives_the_dialog_back(qt, tmp_path):
     page = page_of(tmp_path)
     stage = page.m_stage
     picked = []
@@ -95,7 +86,7 @@ def menu_install(tmp_path):
     return gametree.loose_tree(tmp_path)
 
 
-def test_the_main_menu_pages_go_forward_and_back_by_the_dialogs_own_calls(app, tmp_path):
+def test_the_main_menu_pages_go_forward_and_back_by_the_dialogs_own_calls(qt, tmp_path):
     from annotoolbox.guiold.view import COldGuiPage
 
     page = COldGuiPage(menu_install(tmp_path))
@@ -121,7 +112,7 @@ def test_the_main_menu_pages_go_forward_and_back_by_the_dialogs_own_calls(app, t
     assert page.m_pages is None
 
 
-def test_the_stage_hands_the_right_button_the_wheel_and_the_keys_to_the_dialog(app, tmp_path):
+def test_the_stage_hands_the_right_button_the_wheel_and_the_keys_to_the_dialog(qt, tmp_path):
     from PySide6.QtCore import QPoint
     from PySide6.QtGui import QKeyEvent, QWheelEvent
 
@@ -147,7 +138,7 @@ def test_the_stage_hands_the_right_button_the_wheel_and_the_keys_to_the_dialog(a
     assert stage.focusPolicy() == Qt.FocusPolicy.NoFocus
 
 
-def test_a_file_opened_in_play_mode_is_played(app, tmp_path):
+def test_a_file_opened_in_play_mode_is_played(qt, tmp_path):
     page = page_of(tmp_path)
     page.set_play(True)
     first = page.m_play.m_session
@@ -156,7 +147,7 @@ def test_a_file_opened_in_play_mode_is_played(app, tmp_path):
     assert page.m_stage.m_play is page.m_play
 
 
-def test_the_old_pages_window_has_the_switch_and_a_game_opens_with_it(app, tmp_path):
+def test_the_old_pages_window_has_the_switch_and_a_game_opens_with_it(qt, tmp_path):
     from annotoolbox.uiedit.oldpage import COldWindow
 
     class Settings:

@@ -235,7 +235,7 @@ def test_an_islands_light_is_its_regions_setting():
     from annotoolbox.editor.desktop.desktopgame1800 import setting_of
 
     assert setting_of("anno1800", "data/dlc06/sessions/islands/pool/colony02_s_01/x.a7m") == "colony_02"
-    assert setting_of("anno1800", "data/sessions/islands/pool/moderate/moderate_s_01/x.a7m") == "moderate_01"
+    assert setting_of("anno1800", "data/sessions/islands/pool/moderate/moderate_s_01/x.a7m") == "moderate_01_day_night"
     assert setting_of("anno2205", "data/sessions/maps/session_earth_02/x.a6m") == "moderate_session_01"
     assert setting_of("anno2205", "data/sessions/maps/session_arctic_01/x.a6m") == "arctic_session01"
 
@@ -296,6 +296,9 @@ for native in (False, True):
         time.sleep(0.2)
         img = view.picture(160, 120)
     for _ in range(3):  # the bake and the uploads land over a frame or two
+        img = view.picture(160, 120)
+    # new draws are made within a frame's time budget (nativepass.prepared), slower on Direct3D 12: until none waits
+    while view.m_ctx.m_make_left and time.monotonic() - start < 240:
         img = view.picture(160, 120)
     out[native] = np.array([[img.pixelColor(x, y).getRgb()[:3] for x in range(160)] for y in range(120)], float)
 game = view.r.m_game

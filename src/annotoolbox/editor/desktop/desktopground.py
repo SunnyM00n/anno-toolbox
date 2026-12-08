@@ -29,8 +29,8 @@ GROUND_TEXTURE_MAX = 512  # 2070's own size (117's are 1024; archived 1024 in is
 # island-editor-view "Looks")
 PLAIN_GROUND = ("anno117", "anno1800", "anno2205")
 PLAIN_SIZE = 4  # a plain layer's side: one colour
-LAVA_CRUST = (0.05, 0.02, 0.012)  # a lava river's plain colour, linear [I]
-LAVA_GLOW = (0.5, 0.09, 0.0)  # and what it emits, linear: a stand-in for the game's lava shader (water.md 1.9a) [I]
+LAVA_CRUST = (0.05, 0.02, 0.012)  # a lava river's plain colour, linear: the editor look's own [O]
+LAVA_GLOW = (0.5, 0.09, 0.0)  # and what it emits, linear: a stand-in for the game's lava shader (water.md 1.9a) [O]
 DEEP = (0.004, 0.018, 0.03)  # the sea bed beyond the island's grid, linear
 # a texture that is missing, does not decode, or needs texconv where there is none
 TEXTURE_ERRORS = (OSError, KeyError, ValueError, CTextureConversionError)

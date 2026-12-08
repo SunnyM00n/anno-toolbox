@@ -3,18 +3,14 @@ cache cannot answer for a freed object, the effect cache cannot answer for anoth
 
 from __future__ import annotations
 
-import os
-
 import numpy as np
-from tests.fakes import FakeFiles
-
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-
 from PySide6.QtWidgets import QApplication
+from tests.fakes import FakeFiles
 
 from annotoolbox.uicore.picturedecode import SPicture
 from annotoolbox.uiedit import canvas, panels
 from annotoolbox.uiengine import effects, fields, playinput
+from annotoolbox.uiengine.measured import listrules
 
 
 def _field(name: str, code: int, value) -> fields.SField:
@@ -117,10 +113,9 @@ def test_a_track_whose_keys_are_stored_out_of_time_order_still_reads_in_time_ord
 
 
 def test_a_radial_wheel_of_no_items_places_none():
-    from annotoolbox.uiengine import listlayout
 
-    assert listlayout.sectors("radial-wheel", {}, 0) == []
-    assert listlayout.offsets("radial-wheel", {}, 0, (10.0, 10.0)) == []
+    assert listrules.sectors("radial-wheel", {}, 0) == []
+    assert listrules.offsets("radial-wheel", {}, 0, (10.0, 10.0)) == []
 
 
 def test_an_empty_dlc_entry_of_the_catalogue_is_skipped():

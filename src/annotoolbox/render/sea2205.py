@@ -34,18 +34,18 @@ MAPS = {
     "cWaterFoamMap": "foam_0.dds", "cWaterFoamRampMap": "foam_ramp_0.dds", "cWaterFoamNoiseMap": "foam_noise_0.dds",
     "cWaterCausticsMap": "caustics.dds", "cNoiseTex": "noise.dds", "cWaterRipplesMap": "ripples.dds",
 }  # fmt: skip
-# what the view has none of: no planar reflection (the sky's alone), still water, no coast distance [ours]
+# what the view has none of: no planar reflection (the sky's alone), still water, no coast distance [O]
 FALLBACKS = {
     **frameforward.FALLBACKS, "cReflectionColorMap": (0, 0, 0, 0), "cReflectionDepthMap": (0, 0, 0, 0),
     "cWaterFlowMap": (127, 127, 255, 0), "cWaterDistanceMap": (0, 0, 255, 0),
 }  # fmt: skip
-WAVES_SIDE = 256  # the ordinary waves map's side in texels [E]
-WAVES_SPAN = 64.0  # world units one repeat of it covers [E]
-GRID = 32  # cells a chunk side (cWaterGridSize) [ours]
+WAVES_SIDE = 256  # the ordinary waves map's side in texels [O]
+WAVES_SPAN = 64.0  # world units one repeat of it covers [O]
+GRID = 32  # cells a chunk side (cWaterGridSize) [O]
 CHUNKS = 128  # chunks a draw (constants_water.fxh NUM_WATER_CHUNK_CONSTANTS)
-NEAR_CHUNK = 16.0  # the smallest chunk's side in world units [ours]
-SPLIT = 2.5  # a chunk is split while the eye is nearer than this many of its sides [ours]
-DRIFT = 0.01  # the caustics' and foam's drift in their maps a second [E]
+NEAR_CHUNK = 16.0  # the smallest chunk's side in world units [O]
+SPLIT = 2.5  # a chunk is split while the eye is nearer than this many of its sides [O]
+DRIFT = 0.01  # the caustics' and foam's drift in their maps a second [O]
 
 
 @dataclass(frozen=True)
@@ -138,7 +138,7 @@ def view_map(raw: bytes) -> tuple[int, bytes] | None:
 def chunks(eye, size_tiles: float, near: float = NEAR_CHUNK, split: float = SPLIT) -> np.ndarray:
     """The sea's chunks over the session's square (``cWaterChunks``: x, z, side, the distance its coarser
     neighbour begins at less its side, where its grid fades to every second vertex): a quadtree split while the eye
-    is nearer than ``split`` sides [ours]."""
+    is nearer than ``split`` sides [O]."""
     ex, ey, ez = (float(component) for component in eye)
     out, todo = [], [(0.0, 0.0, float(size_tiles))]
     while todo:
@@ -155,7 +155,7 @@ def chunks(eye, size_tiles: float, near: float = NEAR_CHUNK, split: float = SPLI
 
 def wave_values(water: SWater, seconds: float, step: float, sides=(512, 1024, 1024)) -> dict:
     """The ordinary waves' constants at ``seconds`` (``step``: the seconds since the last run): the setting's layers,
-    each moved by its velocities in texels of its map a second [E: the engine's offsets not read]."""
+    each moved by its velocities in texels of its map a second [I: the engine's offsets not read]."""
     out: dict = {"cTexelSizeTS": [1 / WAVES_SIDE, 0.0, 0.0, 1 / WAVES_SIDE],
                  "cTexelSizeWS": [WAVES_SPAN / WAVES_SIDE] * 2, "cTime": max(1e-3, step),
                  "cFoamCreationThreshold": water.foam[0], "cFoamCreationStrength": water.foam[1],

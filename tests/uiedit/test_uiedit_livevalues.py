@@ -4,7 +4,6 @@ file changed, cleared; what the game assigned (an asset, an icon, a portrait) lo
 
 from __future__ import annotations
 
-import os
 import uuid
 
 import pytest
@@ -24,10 +23,10 @@ from tests.uiedit.uieditfakes import (
 from annotoolbox.suite import linkprotocol, livelink
 from annotoolbox.uiengine import elements, liverecord, pictures
 
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-
-
 # the values, with no window
+
+
+pytestmark = pytest.mark.usefixtures("no_link_left")
 
 
 def test_a_reply_keeps_only_the_shown_values():
@@ -254,9 +253,3 @@ def test_a_value_matched_by_its_name_crc_is_named_live_in_the_properties(window)
     finally:
         gamedata.origins = gamedata_origins
     assert seen and seen[0]  # the origin of its values is the game, not a sample
-
-
-@pytest.fixture(autouse=True)
-def _no_link_left():
-    yield
-    livelink.reset()

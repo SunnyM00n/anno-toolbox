@@ -40,11 +40,11 @@ STAGES = {"quad": (EFFECT, "DownsampleDepth", "vsCommonFullScreenQuad"),
 DOWNSAMPLE = 2  # DOWNSAMPLE_FACTOR of the shipped variant
 GROUP, BLUR_GROUP = 16, 8  # the scattering passes' numthreads, the blur's and the atmosphere's end
 WHITE = ("cShadowWeatherMap", "cTransmittanceMap")  # no cloud shadow: clear air (the clouds hand their own)
-# the haze's fade near the camera: the engine's environment record's first seven floats [I] (frame-117-viewer.md 11)
+# the haze's fade near the camera: the seven values the engine's environment starts with [E] (frame-117-viewer.md 11)
 FADE = {"cScatterFadeSunY": 0.35, "cScatterFadeSunYBlend": 0.1, "cScatterFadeRayY": -0.4, "cScatterFadeRayYBlend": 0.2,
         "cScatterFadeMinScatter": 0.05, "cScatterFadeScatterDist": 100.0, "cScatterFadeScatterBlendDist": 40.0}  # fmt: skip
 NO_FADE = {**FADE, "cScatterFadeMinScatter": 1.0}
-# ours: no distant band, no fog [E]
+# ours: no distant band, no fog [O]
 ENVIRONMENT = {"cAtmosphereDistantScatterStrength": 0.0, "cVolumetricMaxDistance": 3000.0, "cFogDensity": 0.0}
 # an island's fog (``CAtmosphere.set_fog``): the engine's own values, which no file holds (noise: scale, strength,
 # speed), the timing globals.xml's (island-117-view.md "Phase 7: the session fog", round 11)
@@ -188,8 +188,8 @@ class CAtmosphere(CComputeChain):
         half = (groups(size_px[0], DOWNSAMPLE), groups(size_px[1], DOWNSAMPLE))
         self.m_half = ctx.depth_renderbuffer(half)
         self.m_half_fbo = ctx.framebuffer([], self.m_half)
-        self.m_target = ctx.native_texture(half, QRhiTexture.Format.RGBA16F, storage=True)
-        self.m_blurred = ctx.native_texture(half, QRhiTexture.Format.RGBA16F, storage=True)
+        self.m_target = ctx.native_texture(half, QRhiTexture.Format.RGBA16F, has_storage=True)
+        self.m_blurred = ctx.native_texture(half, QRhiTexture.Format.RGBA16F, has_storage=True)
         self.m_size_px = size_px
 
     def can_accumulate(self) -> bool:
@@ -205,20 +205,20 @@ class CAtmosphere(CComputeChain):
         """What ``fill`` writes, comparable by content (a keyed fill's: ``gamebind.keyed``)."""
         fog = (self.m_fog is not None, self.m_fog_size, self.m_heights is not None)
         moment = clouds.moment() if clouds is not None else None
-        return "atmosphere", gs.camera_key(camera), gs.value_key(sky.sun), bool(sky.night), look, fog, moment
+        return "atmosphere", gs.camera_key(camera), gs.value_key(sky.sun), bool(sky.is_night), look, fog, moment
 
     def fill(self, constants: gs.CConstants, camera: gs.SCamera, sky, look: SLook, clouds=None) -> None:
         """The passes' constants by name (the native atmosphere's too: ``atmospherenative``)."""
         gs.fill_frame(constants, camera)
         # packed once per layout while the sun and the look stand (``m_atmosphere`` is never changed in place)
-        token = (gs.value_key(sky.sun), bool(sky.night), self.m_atmosphere, bool(look.should_fade), bool(look.is_temporal),
+        token = (gs.value_key(sky.sun), bool(sky.is_night), self.m_atmosphere, bool(look.should_fade), bool(look.is_temporal),
                  self.m_fog is not None, self.m_fog_size, self.m_heights is not None)  # fmt: skip
         gs.replay(constants, "atmosphere", token, lambda buffer: self._fill_still(buffer, sky, look))
         if clouds is not None:
             clouds.fill(constants, camera)
 
     def _fill_still(self, constants: gs.CConstants, sky, look: SLook) -> None:
-        gs.fill_sun(constants, sky.sun, sky.night)
+        gs.fill_sun(constants, sky.sun, sky.is_night)
         for key, value in {**self.m_atmosphere, **ENVIRONMENT, **(FADE if look.should_fade else NO_FADE)}.items():
             constants.set(key, value)
         for key, value in CLOUD_LAYER.items():
@@ -329,9 +329,9 @@ class CAtmosphere(CComputeChain):
         if self.m_history is not None and tuple(self.m_history.size[:2]) == half:
             return
         self._drop_history()
-        self.m_history = ctx.native_texture(half, QRhiTexture.Format.RGBA16F, storage=True)
+        self.m_history = ctx.native_texture(half, QRhiTexture.Format.RGBA16F, has_storage=True)
         quads = (groups(half[0], QUAD), groups(half[1], QUAD))
-        self.m_rays = ctx.native_texture(quads, QRhiTexture.Format.R8UI, storage=True)
+        self.m_rays = ctx.native_texture(quads, QRhiTexture.Format.R8UI, has_storage=True)
         self._m_history_blank = True
         self.m_accumulation.restart()
 
