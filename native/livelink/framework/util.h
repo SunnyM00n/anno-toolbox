@@ -1,4 +1,6 @@
-/* Pure helpers with no game or Windows dependency, so the host tests can exercise them. */
+/* Pure helpers with no game or Windows dependency, so the host tests can exercise them: util.c (format, ini, small
+   numbers), sessrec.c (per-session records), savebuf.c (save blocks), pathtext.c (paths, text, hashes), textscan.c
+   (the mods' files), modprofiles.c, detmath.c. */
 #ifndef HLIB_UTIL_H
 #define HLIB_UTIL_H
 
@@ -11,6 +13,34 @@
 int hlib_vformat(char *out, int cap, const char *fmt, va_list ap);
 int hlib_format(char *out, int cap, const char *fmt, ...);
 
+/* A table that grows by doubling: room for need records of size bytes at *p (capacity in *cap, 32 at the first
+   growth); 0 when memory runs out, the table untouched. */
+int hlib_grow(void **p, int *cap, int need, size_t size);
+
+/* A byte writer for the save blocks: a failed growth sets bad and every later put is ignored. hlib_buf_done gives
+   the block (malloc'd, its length in *len), or NULL when it is bad. */
+typedef struct {
+    uint8_t *p;
+    size_t n, cap;
+    int bad;
+} HlibBuf;
+void hlib_buf_put(HlibBuf *b, const void *d, size_t n);
+uint8_t *hlib_buf_done(HlibBuf *b, size_t *len);
+/* The reader of a block written that way, from its start: {block, length}. get: n bytes into d, zeros and bad past
+   the end, and every later get the same. take: the next n bytes in place, NULL (and bad) past the end. */
+typedef struct {
+    const uint8_t *p;
+    size_t n, at;
+    int bad;
+} HlibRd;
+void hlib_rd_get(HlibRd *r, void *d, size_t n);
+const uint8_t *hlib_rd_take(HlibRd *r, size_t n);
+uint32_t hlib_rd_u32(HlibRd *r);
+/* A save block's tagged records, each {u16 tag, u16 length, payload}. next: the record at *at, *at moved past it: 1
+   read, 0 the block's end, -1 a record cut short. */
+void hlib_buf_rec(HlibBuf *b, uint16_t tag, const void *payload, uint16_t len);
+int hlib_rec_next(const uint8_t *b, size_t len, size_t *at, uint16_t *tag, uint16_t *n, const uint8_t **q);
+
 /* The library's ini: one key=value per line; a UTF-8 BOM, blanks around key and value and '#' / ';' comment
    lines are allowed. Returns the pairs read (up to max); *cut = 1 when lines with a pair were left over. */
 typedef struct {
@@ -20,16 +50,26 @@ typedef struct {
 } HlibIniPair;
 int hlib_ini_parse(const char *text, HlibIniPair *out, int max, int *cut);
 int hlib_ini_bool(const char *v);            /* 1/on/true/yes 1, 0/off/false/no 0, anything else -1 */
+int hlib_same_word(const char *a, const char *b); /* 1 when equal but for the case of ASCII letters */
 int hlib_ini_int(const char *v, int *out);   /* a decimal number or a switch word (1/0); 0 when neither */
 
-/* Per-session records: each record starts with this head. The slot of key among the n records (stride bytes
+/* Per-session records: each record starts with this head. A module's cap on records (MAX_SESSIONS) is [I]: 16 by
+   default, far above the sessions a game keeps open, and fewer where a record is large. The slot of key among the n records (stride bytes
    each); with create a new one takes the next free place or, when all max are taken, the least recently used
    (*reused = 1: the caller frees its old content). The caller fills a new record. -1 when absent or key 0. */
 typedef struct {
     void *key;
     uint32_t used;
 } HlibSessHead;
-int hlib_sess_slot(void *records, size_t stride, int *n, int max, void *key, int create, uint32_t *clock, int *reused);
+/* a module's record table: its records, their stride, the count in use, the most there are and the use clock */
+typedef struct {
+    void *records;
+    size_t stride;
+    int *n;
+    int max;
+    uint32_t *clock;
+} HlibSessTable;
+int hlib_sess_slot(const HlibSessTable *t, void *key, int create, int *reused);
 
 /* The sessions of the running game a module has seen (max places, NULL free), for state that belongs to the game
    and not to one session: note a key once; drop one at its session's end and learn how many are left (0: the game
@@ -39,6 +79,16 @@ int hlib_keys_drop(void **keys, int max, void *key);
 
 int hlib_cmp_u32(const void *a, const void *b); /* for qsort and bsearch over uint32_t */
 int hlib_clamp(int v, int lo, int hi);
+#define HLIB_CMD_ARG_MAX 4095 /* a synced command's argument: 12 bits (hlib.h hlib_command_send) */
+/* [I] A walk over an engine list or table stops here, far above any seen in game: a longer one is a broken or a
+   changed layout and must end the walk instead of looping. */
+#define HLIB_WALK_MAX 4096
+
+/* A bounded wait for engine state that is not ready yet (a component walk that answered -1): HLIB_WAIT_READY when
+   ready, else HLIB_WAIT_AGAIN (try at the next frame or step) until max tries were spent, then HLIB_WAIT_GIVE_UP;
+   *tries counts the tries that were not ready. */
+enum { HLIB_WAIT_READY = 0, HLIB_WAIT_AGAIN = 1, HLIB_WAIT_GIVE_UP = 2 };
+int hlib_wait_step(int ready, int *tries, int max);
 
 /* Per-island turns of a pass on the upkeep pass, which comes once per island area with that area's buildings only: a
    clock per area, so one island's call cannot use up another island's turn. An area is due when it is new, when
@@ -85,22 +135,26 @@ int hlib_note_changed(HlibNotes *t, int area, const int *v, int nv);
 const char *hlib_find(const char *p, const char *end, const char *s); /* the first s in [p, end), 0 none */
 /* the text of <tag>..</tag> in [p, end): its start and end, 0 when absent */
 int hlib_xml_span(const char *p, const char *end, const char *tag, const char **b, const char **e);
+/* the text of the element a path of names names ("Values/Ark/MoveTool"), each one a top-level child of the one before
+   (the first of [p, end) at its top level): a tag of the same name inside another block is not taken. 0 when absent */
+int hlib_xml_path(const char *p, const char *end, const char *path, const char **b, const char **e);
 /* the GUID of the nearest GUID="n" before p (at most window bytes back, not before start), 0 none */
 uint32_t hlib_guid_before(const char *start, const char *p, int window);
 /* a record of a table sorted by GUID whose first field is the GUID, 0 none */
 const void *hlib_by_guid(const void *sorted, int n, size_t stride, uint32_t guid);
-/* The status markers the mod's tools write for mod-only states (<mod>.markers.json, "markers"): the buff that
-   carries the marker of a state, 0 when the file has none. */
-uint32_t hlib_marker_buff(const char *json, size_t len, const char *state);
-
-/* JSON of the mod's files, read in place: the value after "key": in [p, e) (0 when absent); the end of the value at
-   p (an object or array past its closing bracket, a string past its quote, a number at its delimiter); the members
-   of the object at p one by one (the key copied, its value; the position after it, 0 at the end). */
+/* The numbers and lists of an asset's XML. int: blanks, a sign and digits of [b, e), 0 when there are none. num:
+   <tag>'s number in [p, e), dflt when absent. item: the next <Item>..</Item> from *p, *p moved past it; 0 at the end.
+   nested: a tag's span like xml_span, but one that holds tags of its own name; after (may be 0): past its end. */
+long long hlib_xml_int(const char *b, const char *e);
+long long hlib_xml_num(const char *p, const char *e, const char *tag, long long dflt);
+int hlib_xml_item(const char **p, const char *e, const char **b, const char **ie);
+int hlib_xml_nested(const char *p, const char *e, const char *tag, const char **b, const char **ie, const char **after);
+/* JSON of the mods' data files, read in place: the value after "key": in [p, e) (0 when absent); the end of the
+   value at p (an object or array past its closing bracket, a string past its quote, a number at its delimiter);
+   the members of the object at p one by one (the key copied, its value; the position after it, 0 at the end). */
 const char *hlib_json_value(const char *p, const char *e, const char *key);
-/* the value of key, else of old_key (a file written before the key was renamed) */
-const char *hlib_json_value_or(const char *p, const char *e, const char *key, const char *old_key);
-/* 1 when the NUL-terminated text names key or old_key as a quoted key */
-int hlib_json_has(const char *text, const char *key, const char *old_key);
+/* 1 when the NUL-terminated text names key as a quoted key */
+int hlib_json_has(const char *text, const char *key);
 const char *hlib_json_end(const char *p, const char *e);
 const char *hlib_json_next(const char *p, const char *e, char *key, int cap, const char **value);
 long long hlib_json_int(const char *p, const char *e);
@@ -118,7 +172,6 @@ enum { HLIB_WORLD_UNKNOWN = 0, HLIB_WORLD_OURS = 1, HLIB_WORLD_VANILLA = 2 };
 
 /* Classify a GUID against an inclusive [first,last] range; 0 (no GUID) stays unknown. */
 int hlib_world_of(uint32_t guid, uint32_t first, uint32_t last);
-const char *hlib_world_name(int world);
 
 /* Copy a UTF-16 run into an ascii buffer, non-ascii -> '?', always NUL-terminated; returns length. */
 int hlib_u16_to_ascii(const uint16_t *p, size_t n, char *out, int cap);
@@ -129,6 +182,14 @@ int hlib_u16_path_eq(const uint16_t *p, size_t n, const uint16_t *cstr);
 
 /* Last path component of an ascii string (after the final / or \\). */
 const char *hlib_tail(const char *p);
+/* the file name of path up to its first '.', cut to cap - 1 and terminated; its length */
+static inline int hlib_stem(const char *path, char *out, int cap) {
+    const char *t = hlib_tail(path);
+    int n = 0;
+    while (t[n] && t[n] != '.' && n < cap - 1) out[n] = t[n], n++;
+    if (cap > 0) out[n] = 0;
+    return n;
+}
 
 /* A decimal number from the mods' text, always with a point whatever the locale (strtod's rules otherwise: blanks,
    sign, digits, fraction, exponent); *end = s when there is no number. */
@@ -184,6 +245,23 @@ void hlib_rng_salt_clear(void);   /* the game is over */
 uint32_t hlib_rng_mix(uint32_t area, uint32_t stream, long long time, uint32_t idx, uint32_t upper); /* < upper */
 uint32_t hlib_rng_draw(HlibRngCursor *c, uint32_t area, uint32_t stream, long long time, uint32_t upper);
 
+/* 32-bit FNV: the start value and the prime. One FNV-1a step over a whole word, and FNV-1a over n bytes, both
+   continuing h (HLIB_FNV_OFFSET to start). Inline, so a logic file's test needs no other source. */
+#define HLIB_FNV_OFFSET 2166136261u
+#define HLIB_FNV_PRIME 16777619u
+static inline uint32_t hlib_fnv1a_word(uint32_t h, uint32_t v) { return (h ^ v) * HLIB_FNV_PRIME; }
+static inline uint32_t hlib_fnv1a_bytes(uint32_t h, const void *data, size_t n) {
+    const uint8_t *b = (const uint8_t *)data;
+    for (size_t i = 0; i < n; i++) h = hlib_fnv1a_word(h, b[i]);
+    return h;
+}
+/* Wwise names a bank and an event by the FNV-1 hash (multiply, then xor) of its name in ASCII lower case. */
+static inline uint32_t hlib_wwise_id(const char *name) {
+    uint32_t h = HLIB_FNV_OFFSET;
+    for (const unsigned char *c = (const unsigned char *)name; c && *c; c++)
+        h = (h * HLIB_FNV_PRIME) ^ (uint32_t)(*c >= 'A' && *c <= 'Z' ? *c + 32 : *c);
+    return h;
+}
 /* FNV-1a over 32 bits of input, for deterministic per-(seed,area,fertility) draws that must be the
    same on every peer and across a reload. */
 uint32_t hlib_fnv1a_u32(uint32_t seed, uint32_t value);
@@ -200,7 +278,7 @@ int hlib_kind_is_ai(int kind);
    found, as while an asset reload keeps the lookups off); a list that is there but cannot be read counts as two. */
 int hlib_human_tally(int list_broken, int humans, int unreadable);
 
-/* The asset reload's pending state (engine.c): 1 while it holds. One whose engine start line was not seen lapses after
+/* The asset reload's pending state (engine_assets.c): 1 while it holds. One whose engine start line was not seen lapses after
    max_ms (a lost line cannot keep the lookups dark); once the engine began its rebuild only the end line ends it. */
 int hlib_reload_holds(int pending, int started, uint64_t since_ms, uint64_t now_ms, uint64_t max_ms);
 
@@ -221,41 +299,22 @@ int hlib_profile_rewrite(const char *text, const char *name, const char *previou
 /* mod-loader.log as the game's loader writes it at every start: 1 mod_id is among the enabled mods, 0 it is not,
    -1 the list is not complete (no "Enabled mods:" summary yet); *count the summary's number, -1 without it. */
 int hlib_loader_log_enables(const char *log, const char *mod_id, int *count);
-/* The title's buttons of one group as the engine keeps them; ours is appended once (a type the game has none of). */
-typedef struct {
-    uint16_t type, pad[3];
-    uint64_t text;
-} HlibTitleButton;
-/* the group with ours added in out: the new count, 0 when ours is already there, -1 when out is too small */
-int hlib_title_buttons_add(const HlibTitleButton *b, int n, uint16_t type, uint64_t text, HlibTitleButton *out,
-                            int cap);
+/* 1 when a path (UTF-16, n units; the engine keeps config paths lower case with forward slashes) holds dir (lower
+   case, forward slashes), written in either case with either slash */
+int hlib_u16_path_has(const uint16_t *s, size_t n, const char *dir);
 
-/* 1 when a config path (UTF-16, n units; the engine keeps it lower case with forward slashes) lies under the mod's
-   status markers, data/anno2070/graphics/ui/status/ (either case, either slash) */
-int hlib_status_cfg_path(const uint16_t *s, size_t n);
-
-/* Our assets are named a2070_<source GUID>_<name> (a2070_<name> without a source GUID): the source GUID an asset was
-   made from, which the mod's registry keeps next to ours. The scan reads <GUID>n</GUID><Name>..</Name> pairs of an
-   assets.xml text and returns how many of our assets with a source GUID it found (up to max). */
+/* Assets named <prefix><source guid>_<name> (<prefix><name> without one): the GUID an asset was made from. The scan
+   reads <GUID>n</GUID><Name>..</Name> pairs of an assets.xml text and returns how many assets with a source GUID it
+   found (up to max); ours is the asset's own GUID. */
 typedef struct {
     uint32_t ours, source;
 } HlibSourcePair;
-uint32_t hlib_name_source(const char *name); /* the source GUID in an asset name, 0 when it has none */
-int hlib_scan_sources(const char *text, size_t len, HlibSourcePair *out, int max);
+uint32_t hlib_name_source(const char *name, const char *prefix); /* the GUID in an asset name, 0 when it has none */
+int hlib_scan_sources(const char *text, size_t len, const char *prefix, HlibSourcePair *out, int max);
 
 /* The game time a session context gives, as the engine's Maintenance tick reads it: the context's own clock, but in
    states 5 and 6 the game clock (global_ms, -1 when unknown); no context or state 8 (none): -1. */
 long long hlib_game_time_pick(int has_ctx, int state, long long ctx_ms, long long global_ms);
-
-/* The switch button's steps (modeswitch.c): a click asks (the game's popup, else a Windows box), Yes writes the
-   profile, and the title's next update quits through the game's own Quit. A click while one runs is ignored.
-   hlib_switch_step gives the state after an event, the same state when the event does not apply. */
-enum { HLIB_SW_IDLE, HLIB_SW_ASKING, HLIB_SW_QUIT, HLIB_SW_LEAVING };
-enum { HLIB_SW_EV_CLICK, HLIB_SW_EV_CANCEL, HLIB_SW_EV_FAILED, HLIB_SW_EV_WRITTEN, HLIB_SW_EV_TITLE };
-int hlib_switch_step(int state, int event);
-/* 1 when popup id is among the game's open popups: entries of stride bytes between begin and end, each starting with
-   its id (at most 64 looked at; no id or no list: 0) */
-int hlib_popup_listed(const unsigned char *begin, const unsigned char *end, unsigned stride, int id);
 
 /* The cost meter: per module lock its calls, the time inside and waiting for the lock (microseconds) since the
    last report. The line names the busiest (most time inside first) up to top, those with at least min_us. */

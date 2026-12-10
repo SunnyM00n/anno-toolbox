@@ -11,6 +11,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import os
 import re
 import secrets
 import struct
@@ -25,6 +26,7 @@ PROTOCOL = 1
 MAX_FRAME = 1 << 20  # a frame's JSON, bytes
 SESSION_FOLDER = "live-link"
 SESSION_FILE = "session.json"
+LOCAL_FOLDER = "anno-live-link"  # under %LOCALAPPDATA%, then a folder per game
 DEFAULT_GAME = "anno117"
 LINK_GAMES = ("anno117", "anno1800", "anno2205")  # the games whose helper speaks this protocol, each with its own pipe
 PIPE_PATTERN = re.compile(r"\\\\\.\\pipe\\(anno\d{3,4})-live-link-[A-Za-z0-9_-]{1,64}")
@@ -117,7 +119,7 @@ def verify(token: str, purpose: str, value: str, given: object) -> bool:
 
 @dataclass(frozen=True)
 class SSessionInfo:
-    """What the game writes at its start into ``live-link/session.json`` and deletes at its end."""
+    """What the game writes at its start into ``session.json`` (``session_files``) and deletes at its end."""
 
     pipe: str
     token: str
@@ -129,8 +131,35 @@ class SSessionInfo:
 
 
 def session_folder(user_dir: Path | None = None, game: str = DEFAULT_GAME) -> Path:
-    """Where the session file of ``game`` is: ``live-link`` in its folder under Documents (``user_dir`` for a test)."""
+    """``live-link`` in the game's folder under Documents (``user_dir`` for a test): where the link helper of Toolbox
+    v0.4.3 and older, and the helper library, write the session file."""
     return (user_dir or gametree.user_dir(game)) / SESSION_FOLDER
+
+
+def local_session_folder(game: str = DEFAULT_GAME, local_dir: Path | None = None) -> Path:
+    """Where the link helper writes the session file of ``game``: ``anno-live-link/<game>`` under the local app data
+    folder (``local_dir`` for a test). Without ``%LOCALAPPDATA%`` (Linux) the one beside the game's Documents folder,
+    in the same Wine prefix."""
+    if local_dir is None:
+        found = os.environ.get("LOCALAPPDATA")
+        local_dir = Path(found) if found else gametree.user_dir(game).parent.parent / "AppData" / "Local"
+    return local_dir / LOCAL_FOLDER / game
+
+
+def session_files(user_dir: Path | None = None, game: str = DEFAULT_GAME, local_dir: Path | None = None) -> list[Path]:
+    """The places the session file of ``game`` may be, the one written last first (a game that crashed leaves its
+    file behind). A given ``user_dir`` without a ``local_dir`` (a test) looks under it only."""
+    places = [session_folder(user_dir, game) / SESSION_FILE]
+    if local_dir is not None or user_dir is None:
+        places.insert(0, local_session_folder(game, local_dir) / SESSION_FILE)
+    return sorted(places, key=_written, reverse=True)
+
+
+def _written(path: Path) -> float:
+    try:
+        return path.stat().st_mtime
+    except OSError:
+        return 0.0  # not there: after those that are, in the order given
 
 
 def parse_session(text: str, game: str = "") -> SSessionInfo:
@@ -157,13 +186,16 @@ def parse_session(text: str, game: str = "") -> SSessionInfo:
     return SSessionInfo(pipe, token, PROTOCOL, **fields, pid=process_id if isinstance(process_id, int) else 0)
 
 
-def read_session(user_dir: Path | None = None, game: str = DEFAULT_GAME) -> SSessionInfo | None:
-    """The running ``game``'s session, or None when there is no file or it is not a usable one."""
-    path = session_folder(user_dir, game) / SESSION_FILE
-    try:
-        return parse_session(path.read_text(encoding="utf-8"), game)
-    except (OSError, CSessionError):
-        return None
+def read_session(
+    user_dir: Path | None = None, game: str = DEFAULT_GAME, local_dir: Path | None = None
+) -> SSessionInfo | None:
+    """The running ``game``'s session, or None when no place of ``session_files`` holds a usable file."""
+    for path in session_files(user_dir, game, local_dir):
+        try:
+            return parse_session(path.read_text(encoding="utf-8"), game)
+        except (OSError, CSessionError):
+            continue
+    return None
 
 
 def session_text(session: SSessionInfo) -> str:

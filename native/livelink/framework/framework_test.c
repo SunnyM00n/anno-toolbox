@@ -1,17 +1,20 @@
 /* Host test of the framework: the layer registry (layer.c) and the dispatch (dispatch.c) on real calls, with the hook
-   primitives and the guard stood in; the feature classes and the run-time switch (features_logic.c); and the target
-   table's update-stability rows (targets.h) against the build's rows. build.cmd test. */
+   primitives and the guard stood in; the feature classes and the run-time switch (features_logic.c); the direct
+   hit's damage record (health_logic.c); and the target table's update-stability rows (targets.h) against the build's
+   rows. build.cmd test. Start at main. */
 #include "layer.c"
 #include "dispatch.c"
 #include "ledger.c"
 #include "features_logic.h"
+#include "health_logic.h"
 #include "util.h"
 #include "vslot_logic.h"
 #include <stdio.h>
 #include <string.h>
 #include <stdarg.h>
+#include "hosttest.h"
 
-static int g_fail, g_install_ok = 1, g_installs, g_logs;
+static int g_install_ok = 1, g_installs, g_logs;
 
 /* the ledger's engine side stood in: the thread's session and the meta storage's add, recorded in call order */
 static int g_sid = -1, g_nadds;
@@ -28,14 +31,6 @@ void hlib_log_once(volatile LONG *done, const char *fmt, ...) {
     (void)fmt;
     if (InterlockedIncrement(done) == 1) g_logs++;
 }
-
-#define CHECK(c)                                                    \
-    do {                                                            \
-        if (!(c)) {                                                 \
-            printf("framework_test: FAILED %s (line %d)\n", #c, __LINE__); \
-            g_fail++;                                               \
-        }                                                           \
-    } while (0)
 
 void hlib_log(const char *m) {
     (void)m;
@@ -89,6 +84,66 @@ int hlib_guarded(const char *site, HlibThunk fn, void *ctx) {
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return 0;
     }
+}
+
+/* a class table of four slots in a stand-in image, and the core's slot write over it */
+static unsigned char g_image[64];
+static void *g_class_table[4];
+static int g_slot_writes, g_slot_fail_at = -1; /* the write that fails */
+static void *(*g_knows)(void *const *slot);
+unsigned char *hlib_image_base(void) { return g_image; }
+void *hlib_target(int id) { return id == T_AREA_TICK ? (void *)g_class_table : NULL; }
+int hlib_redirect_slot_at(void **slot, void *replacement, void **previous) {
+    if (g_slot_writes++ == g_slot_fail_at) return 0;
+    if (previous) *previous = *slot;
+    *slot = replacement;
+    return 1;
+}
+void hlib_slot_chain_knows(void *(*original_of)(void *const *slot)) { g_knows = original_of; }
+
+static void *g_next_a, *g_next_b;
+static int g_ours_a, g_ours_b, g_theirs;
+
+static void test_slot_layers(void) {
+    HlibSlotLayer two[2] = {{T_AREA_TICK, 0, 8, &g_ours_a, &g_next_a}, {T_AREA_TICK, 2 * sizeof(void *), 16, &g_ours_b, &g_next_b}};
+    int rows = s_nrows;
+    g_class_table[0] = g_image + 8;
+    g_class_table[2] = &g_theirs; /* another hook, or another build */
+    CHECK(!hlib_slot_layers("s", HLIB_REPLACES, "test", two, 2));
+    CHECK(g_class_table[0] == g_image + 8 && g_slot_writes == 0 && s_nrows == rows && !g_next_a);
+    g_class_table[2] = g_image + 16;
+    CHECK(!hlib_slot_layers("s", HLIB_REPLACES, NULL, two, 2)); /* a replace says why */
+    CHECK(!hlib_slot_layers("s", 0, "test", two, 2));
+    HlibSlotLayer gone = {T_UPKEEP_PASS, 0, 8, &g_ours_a, &g_next_a};
+    CHECK(!hlib_slot_layers("s", HLIB_REPLACES, "test", &gone, 1)); /* its table is not resolved */
+    HlibSlotLayer twice[2] = {two[0], two[0]};
+    CHECK(!hlib_slot_layers("s", HLIB_REPLACES, "test", twice, 2) && s_nrows == rows);
+    /* the second write fails: the first is put back */
+    g_slot_fail_at = 1;
+    CHECK(!hlib_slot_layers("s", HLIB_REPLACES, "test", two, 2));
+    CHECK(g_class_table[0] == g_image + 8 && g_class_table[2] == g_image + 16 && s_nrows == rows);
+    g_slot_fail_at = -1;
+    hlib_dispatch_module(5);
+    CHECK(hlib_slot_layers("s", HLIB_REPLACES, "test", two, 2));
+    hlib_dispatch_module(-1);
+    CHECK(g_class_table[0] == &g_ours_a && g_class_table[2] == &g_ours_b && s_nrows == rows + 2);
+    CHECK(g_next_a == g_image + 8 && g_next_b == g_image + 16);
+    CHECK(!hlib_slot_layers("t", HLIB_REPLACES, "test", two, 1)); /* the slot is taken */
+    CHECK(g_knows == hlib_slot_layer_original && g_knows(&g_class_table[2]) == g_image + 16 && !g_knows(&g_class_table[1]));
+    /* the module's switch: originals back, then ours again; another module's switch leaves them */
+    CHECK(hlib_slot_layers_withdraw(4, 1) == 0 && hlib_slot_layers_withdraw(-1, 1) == 0);
+    CHECK(hlib_slot_layers_withdraw(5, 1) == 0 && g_class_table[0] == g_image + 8 && g_class_table[2] == g_image + 16);
+    CHECK(hlib_slot_layers_withdraw(5, 1) == 0);
+    CHECK(hlib_slot_layers_withdraw(5, 0) == 0 && g_class_table[0] == &g_ours_a && g_class_table[2] == &g_ours_b);
+    /* a slot another hook took since is left to it, and counted */
+    g_class_table[0] = &g_theirs;
+    CHECK(hlib_slot_layers_withdraw(5, 1) == 1 && g_class_table[0] == &g_theirs && g_class_table[2] == g_image + 16);
+    g_class_table[0] = &g_ours_a;
+    CHECK(hlib_slot_layers_withdraw(5, 0) == 0 && g_class_table[2] == &g_ours_b);
+    CHECK(hlib_slot_layers_restore() == 2 && g_class_table[0] == g_image + 8 && g_class_table[2] == g_image + 16);
+    int logs = g_logs;
+    hlib_layers_report();
+    CHECK(g_logs >= logs + 3); /* the summary and a line per slot */
 }
 
 /* three modules' layers on one target */
@@ -303,6 +358,14 @@ static void test_vslots(void) {
     VSlotTable full = {0};
     for (int i = 0; i < VS_MAX_CLASSES; i++) CHECK(vs_add(&full, (void *const *)vt_more[i], oa) == i);
     CHECK(vs_add(&full, (void *const *)vt_more[VS_MAX_CLASSES], oa) == -1 && full.n == VS_MAX_CLASSES);
+    /* only engine functions are wrapped: one outside the image, a missing one or one of ours is refused */
+    static char image[64];
+    void *in[VS_MAX_SLOTS] = {image + 8, image + 16}, *ours[VS_MAX_SLOTS] = {image + 40, image + 48};
+    void *outside[VS_MAX_SLOTS] = {image + 8, image + 64}, *gone[VS_MAX_SLOTS] = {NULL, image + 16};
+    void *wrapped[VS_MAX_SLOTS] = {image + 8, image + 48};
+    CHECK(vs_wrappable(in, ours, image, image + 64));
+    CHECK(!vs_wrappable(outside, ours, image, image + 64) && !vs_wrappable(gone, ours, image, image + 64));
+    CHECK(!vs_wrappable(wrapped, ours, image, image + 64));
 }
 
 /* feature classes (features_logic.c): each class's default, the ini over it both ways, a word that is no switch, the
@@ -315,9 +378,15 @@ static void test_classes(void) {
     CHECK(fc_decide(HLIB_DEV, -1) == 0 && fc_decide(HLIB_DEV, hlib_ini_bool("yes")) == 1 && fc_decide(HLIB_DEV, 0) == 0);
     CHECK(fc_decide(HLIB_EXPERIMENTAL, -1) == 0 && fc_decide(HLIB_EXPERIMENTAL, hlib_ini_bool("1")) == 1);
     CHECK(fc_decide(HLIB_EXPERIMENTAL, hlib_ini_bool("maybe")) == 0 && fc_decide(HLIB_GAME, hlib_ini_bool("2")) == 1);
-    CHECK(fc_switch_class("dormant") == HLIB_GAME && fc_switch_class("Mode_Switch_Button") == HLIB_GAME);
+    CHECK(fc_switch_class("dormant") == HLIB_GAME && fc_switch_class("Mode_Switch_Button") == 0);
+    static const HlibSwitch edition[] = {{"mode_switch_button", HLIB_GAME}, {"branch_fs", HLIB_EXPERIMENTAL}, {0, 0}};
+    CHECK(fc_listed_class(edition, "Mode_Switch_Button") == HLIB_GAME && fc_listed_class(edition, "branch_fs") == HLIB_EXPERIMENTAL);
+    CHECK(fc_listed_class(edition, "trees") == 0 && fc_listed_class(NULL, "branch_fs") == 0 && fc_listed_class(edition, NULL) == 0);
     CHECK(fc_switch_class("safe_mode") == HLIB_DEV && fc_switch_class("trees") == 0 && fc_switch_class(NULL) == 0);
     CHECK(fc_decide(fc_switch_class("unknown_key"), -1) == 0);
+    /* the lifecycle is off unless the ini turns it on: the game runs as before it */
+    CHECK(fc_switch_class("lifecycle") == HLIB_EXPERIMENTAL && fc_decide(fc_switch_class("lifecycle"), -1) == 0);
+    CHECK(fc_decide(fc_switch_class("lifecycle"), 1) == 1);
     CHECK(!strcmp(fc_class_name(HLIB_GAME), "game") && !strcmp(fc_class_name(HLIB_EXPERIMENTAL), "experimental") &&
           !strcmp(fc_class_name(9), "none"));
 }
@@ -365,6 +434,27 @@ static void test_toggle(void) {
     CHECK(hlib_dispatch_withdraw(7, 0) == 2 && hlib_dispatch_module_ready(7, &missing)); /* post-session live (ledger) */
 }
 
+/* the direct hit's damage record (health_logic.c): owner first, actor, where, source, the rest 0 */
+static void test_damage_record(void) {
+    unsigned char rec[T_DMGREC_SIZE];
+    HlibHit hit = {10000.0f, T_PARTICIPANT_NEUTRAL, 0x0001000200000123LL, 512.5f, -3.0f, T_HP_SOURCE_INCIDENT};
+    uint32_t owner;
+    long long actor;
+    float x, z;
+    uint16_t source;
+    int rest = 0;
+    memset(rec, 0xcc, sizeof(rec));
+    hh_damage_record(rec, &hit);
+    memcpy(&owner, rec, 4), memcpy(&actor, rec + T_OFF_DMGREC_ATTACKER, 8);
+    memcpy(&x, rec + T_OFF_DMGREC_X, 4), memcpy(&z, rec + T_OFF_DMGREC_X + 4, 4);
+    memcpy(&source, rec + T_OFF_DMGREC_SOURCE, 2);
+    CHECK(owner == T_PARTICIPANT_NEUTRAL && actor == hit.actor && x == 512.5f && z == -3.0f && source == T_HP_SOURCE_INCIDENT);
+    for (int i = 4; i < T_OFF_DMGREC_ATTACKER; i++) rest |= rec[i];
+    for (int i = T_OFF_DMGREC_ATTACKER + 8; i < (int)T_OFF_DMGREC_X; i++) rest |= rec[i];
+    for (int i = T_OFF_DMGREC_SOURCE + 2; i < T_DMGREC_SIZE; i++) rest |= rec[i];
+    CHECK(rest == 0); /* nothing of an earlier record left in the gaps */
+}
+
 /* the game's session keys: noted once, the game over when the last is dropped; the shared uint32_t order */
 static void test_keys(void) {
     void *keys[2] = {0};
@@ -382,7 +472,15 @@ static void test_keys(void) {
     CHECK(v[0] == 1 && v[1] == 7 && v[2] == 3000000000u);
 }
 
-/* the multiplayer refusals' human count and the asset reload's pending state (engine.c's pure rules) */
+/* the bounded wait: again while tries are left, then give up; a ready answer ends it at once */
+static void test_wait(void) {
+    int tries = 0;
+    CHECK(hlib_wait_step(0, &tries, 3) == HLIB_WAIT_AGAIN && hlib_wait_step(0, &tries, 3) == HLIB_WAIT_AGAIN);
+    CHECK(hlib_wait_step(1, &tries, 3) == HLIB_WAIT_READY && tries == 2);
+    CHECK(hlib_wait_step(0, &tries, 3) == HLIB_WAIT_GIVE_UP && tries == 3);
+}
+
+/* the multiplayer refusals' human count and the asset reload's pending state (util.h's pure rules) */
 static void test_link_guards(void) {
     CHECK(hlib_human_tally(0, 1, 0) == 1 && hlib_human_tally(0, 0, 0) == 0); /* single player, no game */
     CHECK(hlib_human_tally(0, 0, 7) == 7); /* every participant unread (an asset reload holds): not single player */
@@ -397,18 +495,16 @@ static void test_link_guards(void) {
 
 int main(void) {
     test_layers();
+    test_slot_layers();
     test_link_guards();
     test_keys();
+    test_wait();
     test_dispatch();
     test_ledger();
     test_classes();
     test_toggle();
+    test_damage_record();
     test_target_meta();
     test_vslots();
-    if (g_fail) {
-        printf("framework_test: %d check(s) failed\n", g_fail);
-        return 1;
-    }
-    printf("framework_test: all checks passed\n");
-    return 0;
+    HOSTTEST_END("framework_test");
 }

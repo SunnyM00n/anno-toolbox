@@ -1,0 +1,20 @@
+# The sources of the library that live in this folder, one per line, relative to it. The builds read it (README "Building").
+debug_logic.c
+livelink_log_logic.c
+livelink_logic.c
+livelink_lua_logic.c
+livelink_reload.c
+livelink_requests.c
+livelink_session.c
+livelink_start.c
+livelink_wire_logic.c
+livevalues_logic.c
+mod_livelink.c
+mod_livereload.c
+mod_livevalues.c
+modules_logic.c
+reload_files.c
+reload_logic.c
+stability_logic.c
+widgetread.c
+widgetread_logic.c

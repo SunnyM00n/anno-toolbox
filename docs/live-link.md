@@ -201,7 +201,10 @@ Note: built on 2026-11-07.
   A pipe needs no network port, so there is no firewall question and no port clash, and no web page can reach it.
   (The studio's 2010 tool opened a socket and Windows asked.)
   The pipe accepts local clients of the same user only, one client at a time.
-- **A session file** tells the suite where the pipe is: `<Documents>/Anno 117 - Pax Romana/live-link/session.json`.
+- **A session file** tells the suite where the pipe is: `%LOCALAPPDATA%\anno-live-link\anno117\session.json`.
+  The link helper of Toolbox v0.4.3 and older wrote it to
+  `<Documents>/Anno 117 - Pax Romana/live-link/session.json`; the suite still reads that place too, and takes the
+  newer file. A Toolbox of v0.4.3 or older does not find a newer helper.
   It holds the game build, helper library version, pipe name, protocol version and a fresh random token.
   It is written at the start and deleted at the end of the game, and it lives in the user's own folder.
 - **A handshake with the token**: the game sends a random challenge, and the suite answers with a keyed hash of it and
@@ -255,9 +258,11 @@ A message the game build cannot serve is answered `unavailable`.
 3. **No code execution**: a closed set of messages with typed arguments (numbers, names matching `[A-Za-z0-9_./-]`).
    The link never takes script text, a command line or a native address from the client.
    The Lua it runs is built from fixed templates.
-4. **No file writes by the game side** but these, all under `<Documents>/Anno 117 - Pax Romana/`:
-   - `live-link/session.json`, the session file with the pipe's name and token, deleted when the game ends (and
-     when the link cannot come up);
+4. **No file writes by the game side** but these:
+   - `%LOCALAPPDATA%\anno-live-link\anno117\session.json`, the session file with the pipe's name and token, written
+     whole, deleted when the game ends (and when the link cannot come up);
+
+   and under `<Documents>/Anno 117 - Pax Romana/`:
    - `log/helper-library.log`, the helper library's log (past 8 MB it becomes `log/helper-library.old.log`, one older
      file kept);
    - the save `livelink.a8s` in the profile's save folder (`accounts/<account>/<profile>/`), written by the game's
@@ -908,11 +913,13 @@ The game side of the link is a download of its own: the **link helper**.
 It is a `version.dll` for Anno 117 that holds the link, the reload of models, model configs and effect files, and
 nothing else.
 Its source is in the Toolbox's repository (`native/livelink/`, with its own README).
+The source also carries the framework of the helper library that the link is built on.
+The link helper has it switched off.
 Each release builds it on GitHub's Windows runner and attaches `version.dll` to the release page, with its hash in
 `SHA256SUMS` and a build attestation.
 The build is reproducible, so a copy built from the same tag with the same compiler has the same checksum.
 
-- **One game build.** The helper supports Anno 117 update 3.0.1 (`Anno117.exe` of 388925432 bytes).
+- **One game build.** The helper supports Anno 117 update 3.0.2 (`Anno117.exe` of 391198200 bytes).
   At start it compares the running executable's file size, time stamp and image size with the build it was made for.
   On any other build it stays inert.
   It forwards the system's version calls, as Windows' own `version.dll` would, its log says `library inert`, and the
@@ -946,7 +953,9 @@ The build is reproducible, so a copy built from the same tag with the same compi
   - the Toolbox connects, and
   - a second game build leaves it inert.
 
-Note: built on 2026-11-15.
+Note: built on 2026-11-15. Moved to update 3.0.2 on 2026-12-10. Seen in the game on update 3.0.2 the same day: the
+link connected, the in-game pick sent the picked object, a texts and an assets reload of a test mod finished, and
+nothing went wrong; reading values was not tried.
 
 ## 16. Anno 1800 and Anno 2205 (the helper's core and the Toolbox's client are built; nothing tried in a game)
 
@@ -990,7 +999,7 @@ That design is not read to the end yet.
   screen only, for the same reason as 1800).
   Not tried.
 
-**The Toolbox's side** (planned): the client finds the game by the session file in that game's own Documents folder and
+**The Toolbox's side** (planned): the client finds the game by that game's own session file (section 3) and
 takes the game from the welcome, so the asset editor opens the right game.
 The panel and the manual routes say the game's own way.
 A release attaches one helper per game, each as its own download, and the update check compares each with the helper
@@ -1022,7 +1031,7 @@ Note: researched on 2026-11-16.
 (`game117.h`, `game1800.h`, `game2205.h`, chosen by `game.h`).
 Each header holds these things:
 
-- the game's folder under Documents (where the log, the settings file and the session file live),
+- the game's folder under Documents (where the log and the settings file live) and its session file's place,
 - the pipe's name,
 - the id the welcome gives (`anno117`, `anno1800`, `anno2205`, the Toolbox's game keys),
 - the game's own log and the mod loader's files, and
@@ -1041,7 +1050,7 @@ The subscription builds of both games are another size and stay inert.
 The 2205 build check reads the file's size and the header's plain values and touches nothing else of the executable.
 2205's helper never patches its code.
 
-**The Toolbox's client knows the game.** It looks for the session file of each game in that game's own Documents folder
+**The Toolbox's client knows the game.** It looks for the session file of each game in its own place (section 3)
 (Anno 117, Anno 1800, Anno 2205; the first game that answers is linked).
 It checks that the pipe, the session file and the welcome all name the same game.
 The status bar and the debug palette say `linked to Anno 1800 (build ...)` and so on.

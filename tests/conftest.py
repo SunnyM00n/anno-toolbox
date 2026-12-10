@@ -10,32 +10,12 @@ from pathlib import Path
 import pytest
 from tests import childguard, hangguard, installdirs, memorygate, modalguard, qtcleanup
 from tests.ddsfiles import make_bc7_dds
+from tests.models.feedbackfakes import BUILDING_CFG, DUMMIES, PLAY, UNIT_CFG, WALK, fc2070, item
 from tests.models.modelfakes import BAKERY_CFG, TREE_CFG
 
-from annotoolbox.models.textures import texturelayer
 from annotoolbox.sources import gametree
 from annotoolbox.sources.overlay import CSourceTree
 from annotoolbox.suite import settings as suite_settings
-from annotoolbox.uiengine import layout as layout_uiedit
-from annotoolbox.uiengine import uifiles
-
-from tests.models.feedbackfakes import BUILDING_CFG, DUMMIES, PLAY, UNIT_CFG, WALK, fc2070, item
-from tests.uiedit.uieditfakes import (
-    GEN,
-    IMAGE,
-    INNER,
-    LIST,
-    OUTER,
-    WIDGET,
-    composed_scene_file,
-    image_file,
-    inner_file,
-    list_file,
-    outer_file,
-    scene_file,
-    settle_window,
-    widget_file,
-)
 
 # numpy's and scipy's own OpenBLAS each commit about 750 MB at import, one buffer per core; in every xdist worker that
 # ran the machine out of commit (Errno 22, dead workers): one BLAS thread a test process (CONTRIBUTING "Parallel runs")
@@ -142,15 +122,23 @@ def _no_real_game_link(monkeypatch):
     monkeypatch.setattr(
         linkprotocol,
         "read_session",
-        lambda user_dir=None, game=linkprotocol.DEFAULT_GAME: read(user_dir, game) if user_dir else None,
+        lambda user_dir=None, game=linkprotocol.DEFAULT_GAME, local_dir=None: (
+            read(user_dir, game, local_dir) if user_dir else None
+        ),
     )
 
 
 @pytest.fixture(autouse=True)
 def _no_repo_edits(monkeypatch):
     """No test writes an edit file into the checkout's own island-edits/ folder."""
-    from annotoolbox.islands import islandedits
     from annotoolbox.paths import REPO_ROOT
+
+    try:
+        from annotoolbox.islands import islandedits
+    except ModuleNotFoundError as error:
+        if error.name != "numpy":
+            raise
+        return  # the light install: the module cannot be imported, so no test can save through it
 
     guarded, save = (REPO_ROOT / "island-edits").resolve(), islandedits.save
 
@@ -515,6 +503,8 @@ def qt():
 
 @pytest.fixture
 def fake_textures(monkeypatch):
+    from annotoolbox.models.textures import texturelayer  # needs numpy
+
     def write(src, dst, is_srgb=False):
         assert not is_srgb  # BC7_UNORM, as 117's own particle maps (tests/models/textures/test_texture_formats.py)
         dst.parent.mkdir(parents=True, exist_ok=True)  # a model map's folder is not made by its caller
@@ -543,6 +533,11 @@ def sound_window(monkeypatch):
 
 @pytest.fixture
 def ui_tree(tmp_path: Path):
+    # the UI engine needs numpy, which the light install lacks: imported here, so a test that asks for it skips
+    from tests.uiedit.uieditfakes import GEN, IMAGE, WIDGET, image_file, scene_file, widget_file
+
+    from annotoolbox.uiengine import layout as layout_uiedit
+
     gen = tmp_path / "game" / GEN
     gen.mkdir(parents=True)
     (gen / WIDGET).write_bytes(widget_file())
@@ -566,10 +561,15 @@ def ui_tree(tmp_path: Path):
 
 @pytest.fixture
 def composed(tmp_path):
-    gen = tmp_path / "game" / GEN
+    from tests.uiedit import uieditfakes as fakes
+
+    from annotoolbox.uiengine import uifiles
+
+    gen = tmp_path / "game" / fakes.GEN
     gen.mkdir(parents=True)
-    for key, data in ((INNER, inner_file()), (OUTER, outer_file()), (LIST, list_file()), (IMAGE, image_file()),
-                      ("composed", composed_scene_file())):  # fmt: skip
+    files = {fakes.INNER: fakes.inner_file(), fakes.OUTER: fakes.outer_file(), fakes.LIST: fakes.list_file()}
+    files |= {fakes.IMAGE: fakes.image_file(), "composed": fakes.composed_scene_file()}
+    for key, data in files.items():
         (gen / key).write_bytes(data)
     return uifiles.CUiFiles(gametree.loose_tree(tmp_path / "game"))
 
@@ -585,6 +585,7 @@ def window(scene_files, tmp_path):
     """The UI editor's window on the composed scene, its first layout done."""
     pytest.importorskip("PySide6")
     from PySide6.QtWidgets import QApplication
+    from tests.uiedit.uieditfakes import settle_window
 
     from annotoolbox.suite.settings import CSettings
     from annotoolbox.uiedit.uiwindow import CUiWindow, _CGame

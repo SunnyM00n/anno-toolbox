@@ -1,5 +1,7 @@
-/* Live reload, the pure part (reload_logic.h). Host-tested by reload_test.c. */
+/* Live reload, the pure part (reload_logic.h). Host-tested by reload_test.c.
+   Start at rl_plan_batch and rl_decide. */
 #include "reload_logic.h"
+#include "util.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -139,6 +141,8 @@ int rl_mod_of_path(const RLMods *m, const char *abs, char *rel, int cap) {
     return -1;
 }
 
+int rl_gate_fresh(uint64_t asked_ms, uint64_t now_ms) { return asked_ms && now_ms - asked_ms < RL_GATE_FRESH_MS; }
+
 /* the queue */
 
 int rl_queue_push(RLQueue *q, int kind, int mod, const char *path, uint32_t batch) {
@@ -175,8 +179,13 @@ int rl_queue_batch(RLQueue *q, const RLRequest *items, int n, uint32_t batch) {
     return queued;
 }
 
-int rl_plan_batch(const RLMods *m, const char *id, const char *const *paths, int n, uint32_t batch, RLHasFileFn has_file,
-                  void *ctx, RLRequest *items, RLRefused *refused, int cap, int *nrefused) {
+int rl_plan_batch(const RLBatch *b, RLRequest *items, RLRefused *refused, int cap, int *nrefused) {
+    const RLMods *m = b->mods;
+    const char *id = b->id, *const *paths = b->paths;
+    int n = b->n;
+    uint32_t batch = b->batch;
+    RLHasFileFn has_file = b->has_file;
+    void *ctx = b->ctx;
     int k = 0, named = id && *id;
     *nrefused = 0;
     for (int i = 0; i < n; i++) {
@@ -243,9 +252,7 @@ int rl_event_build(unsigned char *rec, const RLEventLayout *l, const uint16_t *p
 /* the scan */
 
 uint32_t rl_hash(const char *s) {
-    uint32_t h = 2166136261u;
-    for (; *s; s++) h = (h ^ (unsigned char)*s) * 16777619u;
-    return h;
+    return hlib_fnv1a_bytes(HLIB_FNV_OFFSET, s, strlen(s));
 }
 
 void rl_snap_init(RLSnap *s) { memset(s, 0, sizeof(*s)); }

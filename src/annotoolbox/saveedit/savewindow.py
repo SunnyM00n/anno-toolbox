@@ -95,6 +95,7 @@ class CSavesWindow(QMainWindow):
 
     def _build(self) -> None:
         bar = QToolBar(tr("saves.saves"), self, movable=False)
+        bar.setObjectName("savesBar")
         self.addToolBar(bar)
         self.m_game_box = QComboBox()
         for key in locations.LOCATIONS:

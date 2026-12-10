@@ -272,6 +272,7 @@ src/annotoolbox/flashui/uiseam.py
 src/annotoolbox/flashui/uiwindow.py
 src/annotoolbox/formats/__init__.py
 src/annotoolbox/formats/a7mread.py
+src/annotoolbox/formats/archivemapedit.py
 src/annotoolbox/formats/bink.py
 src/annotoolbox/formats/bintree.py
 src/annotoolbox/formats/bnk.py
@@ -366,7 +367,9 @@ src/annotoolbox/guiold/fillplans/loadingplan2070.py
 src/annotoolbox/guiold/fillplans/messageplan2070.py
 src/annotoolbox/guiold/fillplans/objectbuttonsplan2070.py
 src/annotoolbox/guiold/fillplans/objectmenuplan2070.py
+src/annotoolbox/guiold/fillplans/panelplan2070.py
 src/annotoolbox/guiold/fillplans/planinput.py
+src/annotoolbox/guiold/fillplans/preliminary2070.py
 src/annotoolbox/guiold/fillplans/productionplan2070.py
 src/annotoolbox/guiold/fillplans/questplan2070.py
 src/annotoolbox/guiold/fillplans/rankingplan2070.py
@@ -1261,6 +1264,7 @@ tests/flashui/test_flashui_render.py
 tests/fontfiles.py
 tests/formats/formatfakes.py
 tests/formats/isdfakes.py
+tests/formats/test_archivemapedit.py
 tests/formats/test_bink.py
 tests/formats/test_bintree.py
 tests/formats/test_bnkbase.py
@@ -1308,6 +1312,8 @@ tests/guiold/fillplans/test_measuredplans.py
 tests/guiold/fillplans/test_messageplan2070.py
 tests/guiold/fillplans/test_objectbuttonsplan2070.py
 tests/guiold/fillplans/test_objectmenuplan2070.py
+tests/guiold/fillplans/test_panelplan2070.py
+tests/guiold/fillplans/test_preliminary2070.py
 tests/guiold/fillplans/test_productionplan2070.py
 tests/guiold/fillplans/test_questplan2070.py
 tests/guiold/fillplans/test_rankingplan2070.py
@@ -1593,6 +1599,7 @@ tests/suite/test_settingsdialog.py
 tests/suite/test_shaderbar.py
 tests/suite/test_splash.py
 tests/suite/test_suite.py
+tests/suite/test_toolbar_names.py
 tests/suite/test_toolbox.py
 tests/suite/test_widgets.py
 tests/systems/quest/conftest.py

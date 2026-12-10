@@ -23,12 +23,15 @@ from .shell import CSuiteWindow
 
 def _islands(shell: CSuiteWindow):
     from ..editor import editorapp
+    from ..editor.desktop.desktopislands import open_at_start
     from ..editor.desktop.workbench import CMainWindow
 
-    window = CMainWindow(
-        app=editorapp.CApp(shell.m_settings_path, settings=shell.m_settings), should_wait_for_list=False
-    )
+    start = shell.take_island_start()
+    app = editorapp.CApp(shell.m_settings_path, start.games if start else None, shell.m_settings)
+    window = CMainWindow(app=app, should_wait_for_list=False)
     window.show_game(shell.m_settings.game)  # the Islands panel on the suite's game, once its lists are read
+    if start:
+        open_at_start(window, start)
     return window
 
 

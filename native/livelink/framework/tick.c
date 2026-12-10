@@ -110,23 +110,50 @@ static int job_wanted(HlibPoint at) {
 }
 
 static int s_slots_wanted;
+static volatile LONG s_slots_foreign;
 
-/* the stepped session's manager: its vtable wrapped once per class, the table filled before the slots go in */
+/* both slots, each only when the slot still holds the original read for the table; when the second fails the first
+   is put back, so a class is wrapped whole or not at all */
+static int slots_wrap(void **slot[VS_MAX_SLOTS], void *const orig[VS_MAX_SLOTS], void *const wrap[VS_MAX_SLOTS]) {
+    void *seen[VS_MAX_SLOTS] = {0};
+    int k = 0;
+    for (; k < VS_MAX_SLOTS; k++)
+        if (!hlib_redirect_slot_at(slot[k], wrap[k], &seen[k]) || seen[k] != orig[k]) break;
+    if (k == VS_MAX_SLOTS) return 1;
+    for (int j = seen[k] && seen[k] != orig[k] ? k : k - 1; j >= 0; j--)
+        if (!hlib_redirect_slot_at(slot[j], seen[j], NULL))
+            hlib_logf("tick: the session manager's step slot %d could not be put back", j);
+    return 0;
+}
+
+/* the stepped session's manager: its vtable wrapped once per class, the table filled before the slots go in; a table
+   outside the game's image, or a step another module took, is left alone (vs_wrappable) */
 static void slots_check(void) {
     if (!s_slots_wanted || s_vs_full) return;
     char *(*gsm_of)(void) = (char *(*)(void))hlib_target(T_SESSION_GSM);
     void ***gsm = gsm_of ? (void ***)gsm_of() : NULL;
     void **vt = gsm ? *gsm : NULL;
     if (!vt || vs_find(&s_vs, vt) >= 0) return; /* unlocked read: a row, once added, never changes */
+    void **slot[VS_MAX_SLOTS] = {&vt[T_VT_GSM_SESSION_STEP / sizeof(void *)], &vt[T_VT_GSM_POST_STEP / sizeof(void *)]};
+    void *const wrap[VS_MAX_SLOTS] = {(void *)session_slot, (void *)post_slot};
+    if (!hlib_in_image(vt) || !hlib_in_image(slot[0]) || !hlib_in_image(slot[1])) {
+        hlib_log_once(&s_slots_foreign, "tick: the session manager's table lies outside the game's image, its steps stay "
+                                         "unwrapped");
+        return;
+    }
     AcquireSRWLockExclusive(&s_vs_lock);
-    void *orig[VS_MAX_SLOTS] = {vt[T_VT_GSM_SESSION_STEP / sizeof(void *)], vt[T_VT_GSM_POST_STEP / sizeof(void *)]};
-    int row = vs_add(&s_vs, vt, orig);
-    if (row >= 0) {
+    void *orig[VS_MAX_SLOTS] = {*slot[0], *slot[1]};
+    unsigned char *base = hlib_image_base();
+    int row = -1;
+    if (!vs_wrappable(orig, wrap, base, base + T_BUILD_SIZEOFIMAGE))
+        hlib_log_once(&s_slots_foreign, "tick: a session manager's step slot holds no function of the game (another "
+                                         "module's hook?), its steps stay unwrapped");
+    else if ((row = vs_add(&s_vs, vt, orig)) >= 0) {
         MemoryBarrier(); /* the originals are in the table before a wrapper can be reached */
-        int ok = hlib_redirect_slot_at(&vt[T_VT_GSM_SESSION_STEP / sizeof(void *)], (void *)session_slot, NULL) &&
-                 hlib_redirect_slot_at(&vt[T_VT_GSM_POST_STEP / sizeof(void *)], (void *)post_slot, NULL);
+        int ok = slots_wrap(slot, orig, wrap);
         if (ok) hlib_point_set_live(HLIB_AT_SESSION_STEP); /* the post-session step proves itself at its first call */
-        hlib_logf("tick: the session manager's step slots %s (class %d)", ok ? "wrapped" : "not writable", row);
+        hlib_logf("tick: the session manager's step slots %s (class %d)", ok ? "wrapped" : "not wrapped (not writable, or "
+                  "changed while they were)", row);
     } else if (s_vs.n >= VS_MAX_CLASSES && InterlockedExchange(&s_vs_full, 1) == 0) {
         hlib_log("tick: more session manager classes than the table holds, the rest keep their steps unwrapped");
     }

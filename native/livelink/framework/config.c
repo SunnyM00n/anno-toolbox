@@ -2,7 +2,9 @@
    settings that change the simulation (every peer must share them), their digest, and the Config chunk a save
    carries and a load compares. */
 #include "core_int.h"
+#include "config_logic.h"
 #include "features_logic.h"
+#include "framework.h"
 #include "util.h"
 #include <stdlib.h>
 #include <string.h>
@@ -13,13 +15,29 @@ static HlibIniPair s_ini[MAX_INI];
 static int s_nini;
 int s_safe_mode;
 
+/* The branch's settings: two tables, the one in use named by s_overlay_at, so a swap at the title never rewrites the
+   pairs a reader holds. Empty unless the switch `lifecycle` let a branch set them. */
+static HlibIniPair s_overlay[2][CFO_MAX];
+static int s_noverlay[2];
+static volatile LONG s_overlay_at;
+
+/* The player's ini line first, then the branch's. A key of the licenses module (licenses, licenses_cap...) was
+   spelled "licences" in the released ini: an old file is read once more under that spelling, the new key wins when
+   both are there. */
 HlibIniPair *cfg_pair(const char *key) {
-    for (int i = 0; i < s_nini; i++)
-        if (0 == lstrcmpiA(s_ini[i].key, key)) {
-            s_ini[i].used = 1;
-            return &s_ini[i];
-        }
-    return NULL;
+    char old[64];
+    const char *old_key = NULL;
+    int at = (int)s_overlay_at, from;
+    if (0 == strncmp(key, "licenses", 8) && lstrlenA(key) < (int)sizeof(old)) {
+        lstrcpyA(old, "licences");
+        lstrcpyA(old + 8, key + 8);
+        old_key = old;
+    }
+    int i = cfo_pick(s_ini, s_nini, s_overlay[at], s_noverlay[at], key, old_key, &from);
+    if (i < 0) return NULL;
+    HlibIniPair *p = from == CFO_FROM_INI ? &s_ini[i] : &s_overlay[at][i];
+    p->used = 1;
+    return p;
 }
 
 static void cfg_warn(HlibIniPair *p, const char *what, int dflt) {
@@ -32,6 +50,7 @@ static void cfg_warn(HlibIniPair *p, const char *what, int dflt) {
 int hlib_feature_on(const char *name) {
     int cls = core_feature_class(name);
     if (!cls) cls = fc_switch_class(name);
+    if (!cls) cls = fc_listed_class(hlib_edition()->switches, name);
     int dflt = fc_default(cls);
     HlibIniPair *p = cfg_pair(name);
     int b = p ? hlib_ini_bool(p->value) : -1;
@@ -57,10 +76,20 @@ int hlib_config_str(const char *key, char *out, int cap) {
     return 1;
 }
 
+void hlib_config_expect(const char *const *keys, int count) {
+    for (int i = 0; i < count; i++) cfg_pair(keys[i]);
+}
+
 /* the keys no module asked for: a typo, or a key of a module that is off */
 void cfg_report_unused(void) {
+    int at = (int)s_overlay_at;
     for (int i = 0; i < s_nini; i++)
         if (!s_ini[i].used) hlib_logf("config: %s is not read by this start (unknown key, or its module is off)", s_ini[i].key);
+    for (int i = 0; i < s_noverlay[at]; i++)
+        if (!s_overlay[at][i].used)
+            hlib_logf("config: %s of the branch's settings is not read by this start (unknown key, its module is off, or "
+                      "the ini sets it)",
+                      s_overlay[at][i].key);
 }
 
 int cfg_unused_count(void) {
@@ -69,11 +98,11 @@ int cfg_unused_count(void) {
     return n;
 }
 
-/* The start mode (the edition's, hlib.h HlibStartMode): full or dormant, decided once after the ini; the link
-   helper has none and takes its link start, an edition without one always the full start. */
+/* The start mode (the edition's, hlib.h HlibStartMode): full or dormant, decided once after the ini and the build
+   check; the link helper has none and takes its link start, an edition without one always the full start. */
 static int s_full = 1;
 
-static void decide_start(void) {
+void core_decide_start(void) {
     const HlibEdition *ed = hlib_edition();
     if (ed->link_only) {
         s_full = 0;
@@ -85,9 +114,18 @@ static void decide_start(void) {
 
 int hlib_dormant(void) { return !s_full; }
 
+static const char *s_forced_reason;
+
+void core_force_dormant(const char *reason) {
+    s_full = 0;
+    s_forced_reason = reason;
+}
+
 void config_dormant_reason(char *out, int cap) {
     const HlibStartMode *m = hlib_edition()->mode;
-    if (m && m->dormant_reason)
+    if (s_forced_reason)
+        lstrcpynA(out, s_forced_reason, cap);
+    else if (m && m->dormant_reason)
         m->dormant_reason(out, cap);
     else
         lstrcpynA(out, "the edition's start mode decided so", cap);
@@ -97,6 +135,10 @@ int config_late_check(int final) {
     const HlibStartMode *m = hlib_edition()->mode;
     return m && m->late_check ? m->late_check(final) : 1;
 }
+
+static int s_shift = -1; /* Shift as sampled at the process's attach, -1 not sampled */
+
+void hlib_config_shift_sampled(int held) { s_shift = held != 0; }
 
 void load_config(void) {
     static char text[16384];
@@ -108,9 +150,8 @@ void load_config(void) {
         hlib_logf("config: %d setting(s) read from helper-library.ini", s_nini);
         if (len >= (int)sizeof(text) - 1 || cut) hlib_log("config: the ini is longer than the library reads, the rest is ignored");
     }
-    s_safe_mode = hlib_feature_on("safe_mode") || (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
+    s_safe_mode = cfo_safe_mode(hlib_feature_on("safe_mode"), s_shift, (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0);
     if (s_safe_mode) hlib_log("config: safe mode, every module stays off");
-    decide_start();
 }
 
 /* Settings that change the simulation: what every peer of a game must share. Each is logged at start and at every
@@ -121,7 +162,7 @@ void load_config(void) {
 
 static struct {
     const char *key;
-    int value;
+    int value, dflt; /* dflt: the module's own, for a value read again after the branch's settings changed */
     volatile LONG *off;
 } s_sim[MAX_SIM];
 static volatile LONG s_nsim;
@@ -131,16 +172,32 @@ int hlib_config_sim(const char *key, int dflt, volatile LONG *off) {
     for (int i = 0; i < s_nsim; i++)
         if (0 == lstrcmpA(s_sim[i].key, key)) {
             s_sim[i].value = v;
+            s_sim[i].dflt = dflt;
             if (off) s_sim[i].off = off;
             return v;
         }
     if (s_nsim < MAX_SIM) {
         s_sim[s_nsim].key = key;
         s_sim[s_nsim].value = v;
+        s_sim[s_nsim].dflt = dflt;
         s_sim[s_nsim].off = off;
         InterlockedIncrement(&s_nsim);
     }
     return v;
+}
+
+void hlib_config_fact(const char *key, int value) {
+    for (int i = 0; i < s_nsim; i++)
+        if (0 == lstrcmpA(s_sim[i].key, key)) {
+            s_sim[i].value = s_sim[i].dflt = value;
+            return;
+        }
+    if (s_nsim < MAX_SIM) {
+        s_sim[s_nsim].key = key;
+        s_sim[s_nsim].value = s_sim[s_nsim].dflt = value;
+        s_sim[s_nsim].off = NULL;
+        InterlockedIncrement(&s_nsim);
+    }
 }
 
 /* the hash is over the whole text whatever cap the caller gives */
@@ -151,6 +208,8 @@ uint32_t hlib_config_digest(char *text, int cap) {
     if (m && m->digest_key) n = hlib_format(all, DIGEST_CAP, "%s=%d ", m->digest_key, m->active ? m->active() : 0);
     /* the library's build and save format: two builds with the same settings still play other rules (determinism V7) */
     n += hlib_format(all + n, DIGEST_CAP - n, "library=%08x save_format=%d", hlib_library_build(), HLIB_SAVE_FORMAT);
+    /* the switch orders the bring-up by the records, so the modules' subscriptions run in another order */
+    if (hlib_lifecycle_enabled()) n += hlib_format(all + n, DIGEST_CAP - n, " lifecycle=1");
     for (int i = 0; i < s_nsim; i++) n += hlib_format(all + n, DIGEST_CAP - n, " %s=%d", s_sim[i].key, s_sim[i].value);
     n += hlib_format(all + n, DIGEST_CAP - n, " modules=");
     for (int i = 0, first = 1; i < s_module_count; i++)
@@ -171,12 +230,38 @@ void log_digest(const char *when) {
     for (const char *p = text; *p; p += hlib_text_piece(p, LOG_PIECE)) pieces++;
     hlib_logf("config: simulation settings %s, digest %08x (every player of a game must have the same), %d key(s) in %d "
                "line(s):",
-               when, h, (int)s_nsim + 3 + (hlib_edition()->mode && hlib_edition()->mode->digest_key), pieces);
+               when, h,
+               (int)s_nsim + 3 + (hlib_edition()->mode && hlib_edition()->mode->digest_key) + hlib_lifecycle_enabled(),
+               pieces);
     for (const char *p = text; *p;) {
         int k = hlib_text_piece(p, LOG_PIECE);
         hlib_logf("config:   %.*s", k, p);
         p += k;
     }
+}
+
+/* The branch's settings swapped: at the title only, so no running game sees a changed digest; the simulation
+   settings read again with their modules' defaults and the digest logged, as the modules will read them at their
+   next load. */
+int hlib_config_overlay_set(const HlibIniPair *pairs, int n, const char *branch) {
+    if (!hlib_feature_on("lifecycle")) return 0;
+    if (hlib_sessions_live()) {
+        hlib_logf("config: the settings of branch %s are not laid over while a session runs", branch);
+        return 0;
+    }
+    int next = 1 - (int)s_overlay_at;
+    if (n < 0) n = 0;
+    if (n > CFO_MAX) n = CFO_MAX;
+    for (int i = 0; i < n; i++) {
+        s_overlay[next][i] = pairs[i];
+        s_overlay[next][i].used = s_overlay[next][i].warned = 0;
+    }
+    s_noverlay[next] = n;
+    InterlockedExchange(&s_overlay_at, next);
+    hlib_logf("config: %d setting(s) of branch %s laid over helper-library.ini (the ini's own lines win)", n, branch);
+    for (int i = 0; i < s_nsim; i++) s_sim[i].value = hlib_config_int(s_sim[i].key, s_sim[i].dflt);
+    if (s_nsim) log_digest("after the branch's settings changed"); /* at the fork no module has read one yet */
+    return 1;
 }
 
 /* The settings a save was written with ride it as the chunk "Config"; a load compares them with this start's.
@@ -261,9 +346,9 @@ static void config_compare(const char *saved, uint32_t len) {
 static void config_load(HlibSaver *sv, int version) {
     static uint32_t last;
     const void *data;
-    uint32_t len, h = 2166136261u;
+    uint32_t len;
     if (version < 1 || !hlib_saver_get(sv, &data, &len)) return;
-    for (uint32_t i = 0; i < len; i++) h = (h ^ ((const unsigned char *)data)[i]) * 16777619u;
+    uint32_t h = hlib_fnv1a_bytes(HLIB_FNV_OFFSET, data, len);
     if (h == last && s_diff_pending) return; /* every session of one load carries the same block */
     last = h;
     config_compare((const char *)data, len);

@@ -21,11 +21,17 @@ typedef struct {
     const char *arg_name;    /* "percentage", "guid" or "value" */
     const char *state_field; /* the game's field that holds a toggle's state ("" none) */
     int confirm;             /* destructive: the suite asks first (the game does not) */
+    int net;                 /* synced: the game sends it to every player (the cheat registry's worksInMultiplayer) */
 } DbgCommand;
 
+/* The table: the game's own commands, then the tables a module of the build added (dbg_extend), in that order. */
 int dbg_count(void);
 const DbgCommand *dbg_at(int i);
 const DbgCommand *dbg_find(const char *id); /* NULL when it is not in the table */
+/* A module's own commands after the game's (a feature module of the full library; called from its install, before the
+   link serves a request). 1 kept; 0 when DBG_TABLES_MAX tables are in or an id is one the table has already. */
+#define DBG_TABLES_MAX 4
+int dbg_extend(const DbgCommand *table, int n);
 
 /* The typed values of a request: names[i], num[i] and isbool[i] (a JSON true or false). 1 and the call text (the
    template with the value put in) in call; else 0 and the sentence why. Every argument present, of its kind and in

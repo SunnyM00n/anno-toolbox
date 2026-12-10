@@ -5,7 +5,7 @@
    build.cmd test; the "user" folder is the first argument, the scenario's switches are files there (pipe_run.py):
    humans.txt, loading.txt, drop.txt (no engine lines), hang.txt (the Lua call blocks), session.txt (a session is in;
    fast.txt: speed 3, paused.txt: paused already, nopause.txt: the pause never lands),
-   scenario.txt (a scheduled scenario load). */
+   scenario.txt (a scheduled scenario load), biglog.txt (a long pass). */
 #define _CRT_SECURE_NO_WARNINGS
 #include "hlib.h"
 #include "debug_logic.h"
@@ -48,14 +48,6 @@ void hlib_log_n(int *counter, int cap, const char *fmt, ...) {
     va_end(ap);
     say("LOG", text);
 }
-int hlib_format(char *out, int cap, const char *fmt, ...) {
-    va_list ap;
-    int n;
-    va_start(ap, fmt);
-    n = vsnprintf(out, (size_t)cap, fmt, ap);
-    va_end(ap);
-    return n;
-}
 int hlib_user_path(char *out, const char *rel) {
     int n = snprintf(out, MAX_PATH, "%s\\%s", g_user, rel);
     for (char *c = out; *c; c++)
@@ -75,7 +67,11 @@ int hlib_config_int(const char *key, int dflt) {
 int hlib_feature_on(const char *name) { return strcmp(name, "probe") || !flag("nodump.txt"); }
 int hlib_guarded(const char *site, HlibThunk fn, void *ctx) {
     (void)site;
-    fn(ctx);
+    __try {
+        fn(ctx);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return 0;
+    }
     return 1;
 }
 void hlib_register_module(const HlibModule *m, int feature_class) { (void)m, (void)feature_class; }
@@ -127,9 +123,9 @@ int hlib_target_ok(int id) {
     return id == T_UI_FRAME || id == T_SCRIPT_RUN_COMMAND || id == T_SCRIPT_RESULT_FREE || id == T_RECRUIT_FREE_STR ||
            id == T_DATA_SCRIPT_MANAGER || id == T_DATA_LOCAL_PLAYER || id == T_DATA_PAUSE_MANAGER || id == T_DATA_ASSETDATA_MGR;
 }
-void hlib_registry_invalidate(void) { InterlockedIncrement(&g_invalidated); }
+void hlib_data_replaced(void) { InterlockedIncrement(&g_invalidated); }
 
-/* the asset reload's guard, as engine.c keeps it: the state is what the test looks at */
+/* the asset reload's guard, as engine_assets.c keeps it: the state is what the test looks at */
 void hlib_asset_reload_begin(void) {
     InterlockedExchange(&g_pending, 1);
     say("STATE", "pending on");
@@ -140,7 +136,7 @@ void hlib_asset_reload_started(void) {
 void hlib_asset_reload_end(void) {
     InterlockedIncrement(&g_gen);
     InterlockedExchange(&g_pending, 0);
-    hlib_registry_invalidate();
+    hlib_data_replaced();
     say("STATE", "pending off");
 }
 int hlib_asset_reload_pending(void) { return (int)g_pending; }
@@ -151,6 +147,7 @@ int hlib_live_reload_install(void) { return 0; }
 int hlib_live_reload_loading(void) { return flag("loading.txt"); }
 int hlib_live_reload_mods(char (*id)[64], char (*folder)[260], int cap) {
     (void)id, (void)folder, (void)cap;
+    if (flag("fault.txt")) *(volatile int *)0 = 1; /* on the pipe thread, in the middle of a request */
     return 0;
 }
 int hlib_live_reload_batch(const char *id, const char *const *paths, int n, const char *source, uint32_t *batch) {
@@ -220,6 +217,7 @@ int hlib_live_link_values_now(void *ui, char (*states)[64], int n, const uint8_t
     (void)ui;
     *unknown = *open = 0;
     if (!hlib_live_link_values_ready()) return -1;
+    if (flag("screenlocked.txt")) return HLIB_VALUES_BUSY;
     v_build();
     lv_buf_init(&b, data, cap);
     lv_open(&b, file);
@@ -262,6 +260,14 @@ static void append(const char *rel, const char *text) {
     WriteFile(h, text, (DWORD)strlen(text), &put, NULL);
     CloseHandle(h);
 }
+/* biglog.txt: a pass that writes more than half a megabyte before its end line, one warning a line */
+static void big_pass(void) {
+    static char lines[100 * 120 + 1];
+    int n = 0;
+    for (int i = 0; i < 100; i++) n += snprintf(lines + n, sizeof lines - (size_t)n, "[00:00:01] [warning] %-90d\n", i);
+    for (int i = 0; i < 50; i++) append("mods\\mod-loader.log", lines);
+}
+
 static DWORD WINAPI engine_lines(void *unused) {
     (void)unused;
     Sleep(300);
@@ -290,7 +296,7 @@ int hlib_lua_run(const char *cmd, char *text, int cap) {
     }
     if (strstr(cmd, "Cheat")) { /* the debug commands: what the stand-in game answers, and what was run */
         const char *give = "";
-        if (strstr(cmd, "table.concat(o, \";\") end)()") && strstr(cmd, "local av, st"))
+        if (strstr(cmd, "table.concat(o, \";\") end)()") && strstr(cmd, "local function p(id"))
             give = "ignore_building_costs,1,0;incidents,1,1;heal_selected,0,-;fps_view,1,-";
         else if (strstr(cmd, "Cheat.CheatNames")) give = "Fast_Build;Give-Money";
         else if (strstr(cmd, "return Cheat.GlobalCheats.")) give = "true";
@@ -302,6 +308,7 @@ int hlib_lua_run(const char *cmd, char *text, int cap) {
     }
     if (strstr(cmd, "Mods:LoadMods")) {
         if (flag("hang.txt")) Sleep(2500);
+        if (flag("biglog.txt")) big_pass();
         append("mods\\mod-loader.log", "[00:00:01] Patching completed in 2s (0 warnings, 0 errors)\n");
     } else if (!strstr(cmd, "ExecuteFilter")) {
         return 1;
@@ -314,13 +321,23 @@ int hlib_lua_run(const char *cmd, char *text, int cap) {
 #include "livelink_reload.c"
 #include "livelink_requests.c"
 
+/* a stand-in module's family: demo.answer answers, demo.silent neither answers nor holds (the link answers for it) */
+static const char *const k_demo[] = {"demo.answer", "demo.silent"};
+
+static void demo_start(const LLRequest *r, uint64_t now_ms) {
+    (void)now_ms;
+    if (!strcmp(r->type, "demo.answer")) hlib_live_link_answer("ok", "", NULL);
+}
+
+static const HlibLinkRequests k_demo_family = {"demo", k_demo, 2, 0, demo_start, NULL};
+
 int main(int argc, char **argv) {
     char path[MAX_PATH];
     if (argc < 2) return 2;
     if (!strcmp(argv[1], "--table")) { /* the table of debug commands, for pipe_run.py to compare with the suite's */
         for (int i = 0; i < dbg_count(); i++) {
             const DbgCommand *c = dbg_at(i);
-            printf("%s|%s|%d|%s|%s|%d\n", c->id, c->tmpl, c->arg, c->arg_name, c->state_field, c->confirm);
+            printf("%s|%s|%d|%s|%s|%d|%d\n", c->id, c->tmpl, c->arg, c->arg_name, c->state_field, c->confirm, c->net);
         }
         return 0;
     }
@@ -332,11 +349,14 @@ int main(int argc, char **argv) {
     append("log\\Anno117_LOGFILE_TEST_2026-11-13.log", "game started\n");
     append("mods\\mod-loader.log", "loader started\n");
     set_speed(flag("paused.txt") ? 5 : flag("fast.txt") ? 3 : 2);
+    if (flag("demo.txt") && !hlib_live_link_serve(&k_demo_family)) return 4;
     if (!hlib_live_link_install()) return 3;
     say("READY", s_pipe_name);
+    int was_connected = 0;
     for (;;) { /* the UI thread: a frame every 10 ms, until the test deletes stop.txt's opposite: quit.txt appears */
         *(volatile int *)(g_asset_mgr + T_OFF_ASSETDATA_ACTION) = flag("scenario.txt") ? 2 : 0;
         if (g_frame) g_frame(NULL);
+        if (hlib_live_link_connected() != was_connected) say("CLIENT", (was_connected = !was_connected) ? "on" : "off");
         if (flag("quit.txt")) break;
         Sleep(10);
     }

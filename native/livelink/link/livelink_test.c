@@ -1,21 +1,15 @@
 /* Host test of the live link's pure part (livelink_logic.c): the hashes against published vectors, the handshake proof
    against the suite's, frames, the JSON reader, the message set and what a changed file needs, the answers, the rate,
-   the gate, the Lua templates and the loader log. No game needed. */
+   the gate, the Lua templates and the loader log. No game needed. Start at main. */
 #define _CRT_SECURE_NO_WARNINGS
 #include "livelink_logic.h"
+#include "util.h"
+#include "hosttest.h"
 
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
-
-static int g_fail;
-#define CHECK(c)                                                        \
-    do {                                                                \
-        if (!(c)) {                                                     \
-            printf("livelink_test: %s:%d: %s\n", __FILE__, __LINE__, #c); \
-            g_fail++;                                                   \
-        }                                                               \
-    } while (0)
+#include <windows.h>
 
 static void sha_hex(const void *msg, size_t n, char *out) {
     LLSha s;
@@ -104,6 +98,8 @@ static void test_json(void) {
     CHECK(ll_json_parse("{\"a\":1,}", 8, t, 40) == -1 && ll_json_parse("[1 2]", 5, t, 40) == -1 && ll_json_parse("", 0, t, 40) == -1);
     CHECK(ll_json_parse("[[[[[[[[[[1]]]]]]]]]]", 21, t, 40) == -1); /* nesting is limited */
     CHECK(ll_json_parse("[1,2,3,4,5]", 11, t, 3) == -1);            /* more tokens than the table holds */
+    CHECK(ll_json_parse("[1\0]", 4, t, 40) == -1);                   /* a NUL is no digit */
+    CHECK(ll_json_parse("\"\\u00\0" "0\"", 8, t, 40) == -1);      /* nor a hex digit */
     {
         const char *bad = "[\"caf\xc3\xa9\", \"a\\u00e9\", \"\\q\"]";
         n = ll_json_parse(bad, strlen(bad), t, 40);
@@ -142,6 +138,7 @@ static void test_requests(void) {
     CHECK(parse("{\"id\":6,\"type\":\"select\",\"args\":{\"guid\":9007199254740993}}", &r, err) == 0);
     CHECK(parse("{\"id\":6,\"type\":\"select\",\"args\":{\"object\":4294967296}}", &r, err) == 1 && r.object == 4294967296LL);
     CHECK(parse("{\"id\":6,\"type\":\"jump\",\"args\":{\"session\":\"s1\",\"position\":[1,2.5,-3]}}", &r, err) == 1 && r.npos == 3 && r.pos[1] == 2.5);
+    CHECK(parse("{\"id\":6,\"type\":\"jump\",\"args\":{\"position\":[1.5]}}", &r, err) == 1 && r.pos[0] == 1.5);
     CHECK(parse("{\"id\":6,\"type\":\"jump\",\"args\":{\"position\":[1,2,\"x\"]}}", &r, err) == 0);
     CHECK(parse("{\"id\":6,\"type\":\"read\",\"args\":{\"guid\":5,\"fields\":[\"Building/BuildCost\"]}}", &r, err) == 1 && r.nfields == 1);
     CHECK(parse("{\"id\":6,\"type\":\"read\",\"args\":{\"guid\":5,\"fields\":[\"a b\"]}}", &r, err) == 0);
@@ -193,12 +190,12 @@ static void test_data(void) {
     LLPass p = {1, 3.0, 1, 0, 1, 0, "No matching node"};
     const char *why;
     strcpy(ids[0], "m1"), strcpy(folders[0], "C:/mods/m1");
-    CHECK(ll_welcome_json(out, sizeof out, "anno117", "392218104", "lib 1", LL_KIND_ASSETS | LL_KIND_MODELS | LL_KIND_SELECT, ids, folders, 1, "ab") > 0);
+    CHECK(ll_welcome_json(out, sizeof out, &(LLWelcome){"anno117", "392218104", "lib 1", LL_KIND_ASSETS | LL_KIND_MODELS | LL_KIND_SELECT, ids, folders, 1, "ab"}) > 0);
     CHECK(!strcmp(out, "{\"game\":\"anno117\",\"build\":\"392218104\",\"library\":\"lib 1\",\"protocol\":1,\"kinds\":[\"assets\",\"models\"],"
                        "\"mods\":[{\"id\":\"m1\",\"folder\":\"C:/mods/m1\"}],\"proof\":\"ab\"}")); /* select is no reload kind */
-    CHECK(ll_welcome_json(out, sizeof out, "anno117", "1", "lib 1", LL_KIND_DEBUG, ids, folders, 0, "ab") > 0 &&
+    CHECK(ll_welcome_json(out, sizeof out, &(LLWelcome){"anno117", "1", "lib 1", LL_KIND_DEBUG, ids, folders, 0, "ab"}) > 0 &&
           strstr(out, "\"kinds\":[\"debug\"]"));
-    CHECK(ll_welcome_json(out, sizeof out, "anno117", "1", "lib 1", LL_KIND_VALUES | LL_KIND_FOLLOW, ids, folders, 0, "ab") > 0 &&
+    CHECK(ll_welcome_json(out, sizeof out, &(LLWelcome){"anno117", "1", "lib 1", LL_KIND_VALUES | LL_KIND_FOLLOW, ids, folders, 0, "ab"}) > 0 &&
           strstr(out, "\"kinds\":[\"values\",\"follow\"]"));
     CHECK(ll_topic_bit("ui.scene") == LL_TOPIC_SCENE && !strcmp(ll_topic_name(LL_TOPIC_SCENE), "ui.scene"));
     CHECK(ll_selection_json(out, sizeof out, 4711, 180023, "5000") > 0 && !strcmp(out, "{\"objects\":[{\"id\":4711,\"guid\":180023,\"session\":\"5000\"}]}"));
@@ -285,9 +282,89 @@ static void test_log(void) {
     ll_pass_scan(log, strlen(log), &p);
     CHECK(p.completed && p.seconds == 3.0 && p.warnings == 1 && p.errors == 1 && p.no_matching_node == 1 && p.missing_file == 1);
     CHECK(!strcmp(p.first_problem, "No matching node: /Values/Foo"));
+    { /* a problem line that ends at its second bracket has no text: nothing of the line before may show */
+        const char *bare = "[info] xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n[2026] [error]\n";
+        ll_pass_scan(bare, strlen(bare), &p);
+        CHECK(p.errors == 1 && !p.first_problem[0]);
+    }
     ll_pass_scan("[info] Search mods...\n", 22, &p);
     CHECK(!p.completed && !p.warnings);
     CHECK(ll_log_complete("abc\ndef", 7) == 4 && ll_log_complete("abc\n", 4) == 4 && ll_log_complete("abc", 3) == 0);
+    ll_pass_scan("[info] Patching completed in 1.5s\n", strlen("[info] Patching completed in 1.5s\n"), &p);
+    CHECK(p.completed && p.seconds == 1.5); /* the locale-free parser */
+    { /* a pass read in two parts: the counts summed, the first problem and the end line kept */
+        LLPass sum = {0}, part;
+        const char *a = "[t] [warning] first\n[t] [error] x\n", *b = "[t] [warning] second\n[t] Patching completed in 4s\n";
+        ll_pass_scan(a, strlen(a), &part), ll_pass_add(&sum, &part);
+        CHECK(!sum.completed && sum.warnings == 1 && sum.errors == 1);
+        ll_pass_scan(b, strlen(b), &part), ll_pass_add(&sum, &part);
+        CHECK(sum.completed && sum.seconds == 4.0 && sum.warnings == 2 && sum.errors == 1 && !strcmp(sum.first_problem, "first"));
+    }
+}
+
+static void test_log_json(void) {
+    static char out[4096], text[1024];
+    size_t at = 0;
+    CHECK(ll_log_json(out, sizeof out, "a\r\nb\n", 5, 20) == 2 && !strcmp(out, "{\"lines\":[\"a\",\"b\"]}"));
+    CHECK(ll_log_json(out, sizeof out, "", 0, 20) == 0);
+    for (int i = 0; i < 25; i++) at += (size_t)snprintf(text + at, sizeof text - at, "l%d\n", i);
+    CHECK(ll_log_json(out, sizeof out, text, at, 20) == 21 && strstr(out, "\"l19\"") && !strstr(out, "\"l20\"") &&
+          strstr(out, ",\"5 lines skipped\"]}")); /* a drop is reported, not silent */
+}
+
+/* what the client does with every frame: a text that is not UTF-8 ends the connection */
+static int strict_utf8(const char *s) { return MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, s, -1, NULL, 0) > 0; }
+
+/* lead, then n times a two-byte letter: with the right lead a fixed byte limit falls inside a letter */
+static void accented(char *out, const char *lead, int n) {
+    while (*lead) *out++ = *lead++;
+    for (int i = 0; i < n; i++) *out++ = '\xc3', *out++ = '\xa9';
+    *out = 0;
+}
+
+static void test_frames_are_utf8(void) {
+    static char out[16384], text[2048];
+    char ids[1][64], folders[1][260], fields[1][LL_FIELD_LEN], s[64];
+    LLPass p;
+    /* a well-formed text as it is; a stray, cut or overlong sequence as U+FFFD */
+    CHECK(ll_json_escape("caf\xc3\xa9 \xe2\x82\xac", s, sizeof s) > 0 && !strcmp(s, "caf\xc3\xa9 \xe2\x82\xac"));
+    CHECK(ll_json_escape("Br\xfc" "cke", s, sizeof s) > 0 && !strcmp(s, "Br\\ufffdcke"));
+    CHECK(ll_json_escape("a\xc3", s, sizeof s) > 0 && !strcmp(s, "a\\ufffd"));
+    CHECK(ll_json_escape("\xc0\xaf", s, sizeof s) > 0 && !strcmp(s, "\\ufffd\\ufffd"));
+    /* a mod folder in the ANSI code page in the welcome */
+    strcpy(ids[0], "m1"), strcpy(folders[0], "C:/mods/Br\xfc" "cke");
+    CHECK(ll_welcome_json(out, sizeof out, &(LLWelcome){"anno117", "1", "lib 1", 0, ids, folders, 1, "ab"}) > 0 && strict_utf8(out));
+    /* a long log line, split without cutting a letter */
+    accented(text, "x", 600);
+    strcat(text, "\n");
+    CHECK(ll_log_json(out, sizeof out, text, strlen(text), 20) >= 2 && strict_utf8(out) && !strstr(out, "\\ufffd"));
+    /* the first problem of a pass, cut at its room */
+    memcpy(text, "[t] [warning] ", 14);
+    accented(text + 14, "", 200);
+    ll_pass_scan(text, strlen(text), &p);
+    CHECK(p.warnings == 1 && p.first_problem[0] && strict_utf8(p.first_problem));
+    /* a read value longer than its room */
+    strcpy(fields[0], "Text");
+    accented(text, "", 600);
+    CHECK(ll_values_json(out, sizeof out, fields, 1, text) > 0 && strict_utf8(out) && !strstr(out, "\\ufffd"));
+}
+
+static void test_log_budget(void) {
+    LLLogBudget b = {0};
+    int held = -1, taken = 0;
+    for (int i = 0; i < 10; i++) taken += ll_log_take(&b, 1000 + (uint64_t)i, 3, &held);
+    CHECK(taken == 3 && !held);
+    CHECK(!ll_log_take(&b, 60999, 3, &held));              /* the same minute */
+    CHECK(ll_log_take(&b, 61000, 3, &held) && held == 8); /* the next: room again, what was left out said once */
+    CHECK(ll_log_take(&b, 61001, 3, &held) && !held);
+}
+
+static void test_limits(void) {
+    CHECK(ll_stall_ms(20, 5000) == 20000 && ll_stall_ms(0, 5000) == 5000 && ll_stall_ms(-3000000, 5000) == 5000);
+    CHECK(ll_stall_ms(2147483647, 5000) == 86400000); /* a huge ini value does not overflow */
+    CHECK(ll_event_fits(0, 0, 128 * 1024) && !ll_event_fits(256, 0, 1));
+    CHECK(ll_event_fits(31, 31u * 128 * 1024, 128 * 1024) && !ll_event_fits(32, 32u * 128 * 1024, 128 * 1024)); /* 4 MB */
+    CHECK(!ll_event_fits(0, 0, 5u << 20) && !ll_event_fits(3, 6u << 20, 1)); /* answers alone may pass the cap */
 }
 
 static void test_title(void) {
@@ -327,8 +404,8 @@ static void test_banks_and_save(void) {
     LLSaveWatch w = {-1, 0};
     char json[512];
     const char *why;
-    CHECK(ll_wwise_id("Init") == 0x50c63a23u && ll_wwise_id("INIT") == LL_BANK_INIT_ID && ll_wwise_id("") == 2166136261u);
-    CHECK(ll_wwise_id("MyBank") == 0x79461f55u);
+    CHECK(hlib_wwise_id("Init") == 0x50c63a23u && hlib_wwise_id("INIT") == LL_BANK_INIT_ID && hlib_wwise_id("") == HLIB_FNV_OFFSET);
+    CHECK(hlib_wwise_id("MyBank") == 0x79461f55u);
     memset(r, 0, sizeof r);
     strcpy(r[0].name, "mybank"), r[0].id = 77, r[0].code = LL_BANK_DONE, r[0].ak = 1;
     strcpy(r[1].name, "other"), r[1].id = 78, r[1].code = LL_BANK_UNLOAD_FAILED, r[1].ak = 2;
@@ -348,7 +425,42 @@ static void test_banks_and_save(void) {
     CHECK(ll_save_watch(&w, 1, 900, 1600 + LL_SAVE_STABLE_MS) && !ll_save_watch(&w, 0, 900, 5000) && !ll_save_watch(&w, 1, 0, 5100));
 }
 
+/* a module's family of requests (docs/live-link.md section 19): added once, parsed with values only, gated by its bit */
+static void test_extra(void) {
+    static const char *const names[] = {"demo.list", "demo.set"};
+    static const char *const taken[] = {"jump"}, *const bad[] = {"a b"}, *const other[] = {"other.ask"};
+    char err[160], out[512], ids[1][64] = {{0}}, folders[1][260] = {{0}};
+    const char *why;
+    LLRequest r;
+    int bit;
+    ll_extra_reset();
+    CHECK(parse("{\"id\":1,\"type\":\"demo.set\",\"args\":{}}", &r, err) == -1); /* unknown before the module adds it */
+    CHECK((bit = ll_extra_add("test", names, 2)) == LL_KIND_EXTRA);
+    CHECK(!ll_extra_add("test", other, 1));  /* a kind once */
+    CHECK(!ll_extra_add("x", taken, 1));     /* a name of the closed set */
+    CHECK(!ll_extra_add("y", names, 1));     /* a name of another family */
+    CHECK(!ll_extra_add("z", bad, 1));       /* a name outside the safe characters */
+    CHECK(!ll_extra_add("w", other, 0));     /* no names */
+    CHECK(!ll_extra_add("debug", other, 1) && !ll_extra_add("assets", other, 1) && !ll_extra_add("follow", other, 1));
+    /* a family named after a kind the link serves itself would read as that kind in the welcome */
+    CHECK(ll_extra_add("other", other, 1) == LL_KIND_EXTRA << 1);
+    CHECK(parse("{\"id\":2,\"type\":\"demo.set\",\"args\":{\"values\":{\"zoom\":3,\"north\":true}}}", &r, err) == 1 &&
+          r.nvalues == 2 && !strcmp(r.vname[0], "zoom") && r.vval[0] == 3.0 && r.vbool[1] && r.vval[1] == 1.0);
+    CHECK(parse("{\"id\":3,\"type\":\"demo.list\"}", &r, err) == 1 && r.nvalues == 0);
+    CHECK(parse("{\"id\":4,\"type\":\"demo.set\",\"args\":{\"zoom\":3}}", &r, err) == 0 && strstr(err, "unexpected"));
+    CHECK(parse("{\"id\":5,\"type\":\"demo.set\",\"args\":{\"values\":{\"zoom\":\"far\"}}}", &r, err) == 0);
+    CHECK(ll_kind_of_request("demo.set") == bit && ll_kind_of_request("other.ask") == LL_KIND_EXTRA << 1);
+    CHECK(!strcmp(ll_kind_name(bit), "test") && !strcmp(ll_kind_name(LL_KIND_EXTRA << 1), "other"));
+    parse("{\"id\":6,\"type\":\"demo.set\"}", &r, err);
+    CHECK(ll_gate(&r, 0, LL_KIND_ASSETS, &why) == 2 && ll_gate(&r, 0, bit, &why) == 0 && ll_gate(&r, 1, bit, &why) == 1);
+    CHECK(ll_welcome_json(out, sizeof out, &(LLWelcome){"anno117", "1", "lib 1", LL_KIND_DEBUG | (LL_KIND_EXTRA << 1), ids, folders, 0, "ab"}) > 0 &&
+          strstr(out, "\"kinds\":[\"debug\",\"other\"]"));
+    ll_extra_reset();
+    CHECK(ll_kind_of_request("demo.set") == 0);
+}
+
 int main(void) {
+    test_extra();
     test_hashes();
     test_proof();
     test_frames();
@@ -360,13 +472,12 @@ int main(void) {
     test_rate_and_gate();
     test_lua();
     test_log();
+    test_log_json();
+    test_frames_are_utf8();
+    test_limits();
+    test_log_budget();
     test_title();
     test_scenes();
     test_banks_and_save();
-    if (g_fail) {
-        printf("livelink_test: %d check(s) failed\n", g_fail);
-        return 1;
-    }
-    printf("livelink_test: ok\n");
-    return 0;
+    HOSTTEST_END("livelink_test");
 }

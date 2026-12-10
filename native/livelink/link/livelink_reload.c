@@ -55,7 +55,10 @@ static size_t text_from(const char *path, uint64_t from, char *buf, size_t cap, 
     *size = 0;
     h = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING, 0, NULL);
     if (h == INVALID_HANDLE_VALUE) return 0;
-    GetFileSizeEx(h, &end);
+    if (!GetFileSizeEx(h, &end)) {
+        CloseHandle(h);
+        return 0;
+    }
     *size = (uint64_t)end.QuadPart;
     if (*size < from) from = 0;
     at.QuadPart = (LONGLONG)from;
@@ -302,17 +305,29 @@ static void confirm_progress(ULONGLONG now) {
     }
 }
 
-static void pass_progress(ULONGLONG now) {
-    static char buf[256 * 1024], data[2048], msg[200];
+/* the loader's new whole lines since the last frame, counted into the pass in flight: a pass may write far more
+   than one read takes */
+static void pass_read(void) {
+    static char buf[256 * 1024];
     uint64_t size;
     size_t n = llr_log_from(llm_fl.off, buf, sizeof buf, &size);
-    LLPass p;
-    ll_pass_scan(buf, n, &p);
-    if (p.completed) {
-        ll_pass_json(data, sizeof data, &p);
-        snprintf(msg, sizeof msg, "patched in %.0f s, %d warning(s), %d error(s)%s%s", p.seconds, p.warnings, p.errors,
-                 p.first_problem[0] ? "; first: " : "", p.first_problem);
-        llm_log_off = (size < llm_fl.off ? 0 : llm_fl.off) + n;
+    LLPass part;
+    if (size < llm_fl.off) llm_fl.off = 0, memset(&llm_fl.pass, 0, sizeof llm_fl.pass); /* written anew */
+    ll_pass_scan(buf, n, &part);
+    ll_pass_add(&llm_fl.pass, &part);
+    llm_fl.off += n;
+    if (!n && size - llm_fl.off >= sizeof buf - 1) llm_fl.off += sizeof buf - 1; /* a line longer than a read */
+}
+
+static void pass_progress(ULONGLONG now) {
+    static char data[2048], msg[200];
+    const LLPass *p = &llm_fl.pass;
+    pass_read();
+    if (p->completed) {
+        ll_pass_json(data, sizeof data, p);
+        snprintf(msg, sizeof msg, "patched in %.0f s, %d warning(s), %d error(s)%s%s", p->seconds, p->warnings, p->errors,
+                 p->first_problem[0] ? "; first: " : "", p->first_problem);
+        llm_log_off = llm_fl.off;
         if (!s_glog[0]) { /* no game log to watch: the pass's end is all there is to go by */
             hlib_asset_reload_end();
             llm_answer("done", msg, data);
@@ -496,7 +511,7 @@ void llr_start_banks(const LLRequest *r, ULONGLONG now) {
     s_nbank = r->nnames;
     for (int i = 0; i < r->nnames; i++) {
         snprintf(s_bank[i].res.name, LL_NAME_LEN, "%s", r->names[i]);
-        s_bank[i].res.id = ll_wwise_id(r->names[i]);
+        s_bank[i].res.id = hlib_wwise_id(r->names[i]);
         if (s_bank[i].res.id == LL_BANK_INIT_ID) bank_end(&s_bank[i], LL_BANK_PROTECTED); /* the Init bank carries every bus */
     }
     hlib_logf("live link: banks: %d bank(s) are unloaded and loaded again", s_nbank);
@@ -548,7 +563,7 @@ static void save_progress(ULONGLONG now) {
             llm_answer("unavailable", "the game's command runner did not take the load command (see the log)", NULL);
             return;
         }
-        hlib_registry_invalidate();
+        hlib_data_replaced();
         hlib_logf("live link: session: saved (%lld bytes), loading it again", (long long)size);
         llm_answer("done", "saved the session as \"" LL_SESSION_SAVE "\" and asked the game to load it: the island files are read anew while it loads", NULL);
     } else if (ll_waited_out(llm_fl.started, now, SAVE_WAIT_MS)) {
@@ -608,7 +623,7 @@ void llr_progress(ULONGLONG now) {
 }
 
 /* An asset request: a running single-player session is paused first (the game's own pause, a command that lands on
-   the next tick), then the pass runs; the speed goes back in llm_answer() (section 14.2). */
+   the next tick), then the pass runs; the speed goes back in llm_answer(). */
 void llr_start_pass(ULONGLONG now, int rebuild_only, const char *what) {
     int speed = -1, have;
     if (hlib_live_reload_loading()) {
@@ -689,11 +704,12 @@ void llr_start_files(const LLRequest *r, ULONGLONG now, const char *want) {
 /* The engine's own scene reload, started the way its (compiled out) file watcher would: the states' ids go into the
    record's vector and its countdown is set to 2; the UI frame's tick then marks the states, runs the reload on the
    engine's lane and clears the busy byte once the scenes are loaded. The buffer is the engine's allocator's (the
-   record's destructor frees it with the engine's free): ours is used again only while the record still points at it,
-   a record that holds none gets a fresh one (the old may be freed with an earlier record), and one that holds another
-   buffer is not written over. */
+   record's destructor frees it with the engine's free): ours is used again only while the same record still points
+   at it with our room (a freed address may come back as another's), a record that holds none gets a fresh one (the
+   old may be freed with an earlier record), and one that holds another buffer is not written over. */
 void llr_start_scenes(const LLRequest *r, ULONGLONG now) {
-    static int32_t *vec; /* the buffer the record was last given; valid only while the record points at it */
+    static int32_t *vec;          /* the buffer a record was last given; valid only while that record points at it */
+    static unsigned char *vec_of; /* that record */
     uint32_t ids[LL_NAMES_MAX];
     int32_t unique[LL_NAMES_MAX];
     int unknown, n, empty;
@@ -735,7 +751,7 @@ void llr_start_scenes(const LLRequest *r, ULONGLONG now) {
     }
     begin = (int32_t **)(rec + T_OFF_SCENE_RELOAD_IDS), end = begin + 1, cap = begin + 2;
     empty = !*begin && !*end && !*cap;
-    if (!empty && !(vec && *begin == vec)) {
+    if (!empty && !(vec && rec == vec_of && *begin == vec && *cap == vec + SCENE_IDS_MAX)) {
         llm_answer("unavailable", "the record's id list belongs to the engine in this build: not written over", NULL);
         return;
     }
@@ -749,7 +765,7 @@ void llr_start_scenes(const LLRequest *r, ULONGLONG now) {
     }
     memcpy(vec, unique, (size_t)n * sizeof(int32_t));
     hlib_scenes_reloaded(); /* the widgets die in the reload: forgotten before it, and again after it */
-    *begin = vec, *end = vec + n, *cap = vec + SCENE_IDS_MAX;
+    *begin = vec, *end = vec + n, *cap = vec + SCENE_IDS_MAX, vec_of = rec;
     *(int *)(rec + T_OFF_SCENE_RELOAD_COUNT) = 2;
     hlib_logf("live link: scenes: %d state(s) handed to the engine's reload (%d name(s) unknown)", n, unknown);
     llm_fl.kind = FL_SCENES, llm_fl.started = now;

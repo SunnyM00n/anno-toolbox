@@ -19,6 +19,94 @@ static int hlib_relay_fits(int stolen, int call_off) {
     return call_off > 0 && call_off + 5 <= stolen && HLIB_RELAY_CALL_END(call_off) <= HLIB_RELAY_SLOT;
 }
 
+/* A small x64 length decoder over prologue shapes: the length of the instruction at p, 0 for one it does not know.
+   riprel: it addresses memory by its own position; rel: it is a relative branch. Either kind cannot be copied. */
+static int hlib_x64_len(const unsigned char *p, int max, int *riprel, int *rel) {
+    int i = 0, rex = 0, imm = 0, modrm = 0, opsize16 = 0;
+    *riprel = *rel = 0;
+    for (; i < max && (p[i] == 0x66 || p[i] == 0xF2 || p[i] == 0xF3 || p[i] == 0x2E || p[i] == 0x3E || p[i] == 0x64 ||
+                       p[i] == 0x65 || p[i] == 0xF0); i++)
+        if (p[i] == 0x66) opsize16 = 1;
+    if (i < max && (p[i] & 0xF0) == 0x40) rex = p[i++];
+    if (i >= max) return 0;
+    unsigned char op = p[i++];
+    if (op == 0xC5 || op == 0xC4) { /* a VEX prefix (2 / 3 bytes), then an opcode with a modrm and no immediate */
+        i += op == 0xC5 ? 1 : 2;
+        if (i >= max) return 0;
+        i++;
+        modrm = 1;
+    } else if (op == 0x0F) {
+        if (i >= max) return 0;
+        unsigned char o2 = p[i++];
+        if (o2 >= 0x80 && o2 <= 0x8F) {
+            *rel = 1;
+            return i + 4;
+        }
+        if (o2 == 0x05 || o2 == 0xA2) return i;
+        if (o2 == 0x1F || o2 == 0x1E || (o2 >= 0x10 && o2 <= 0x17) || (o2 >= 0x28 && o2 <= 0x2F) || (o2 >= 0x40 && o2 <= 0x4F) ||
+            (o2 >= 0x90 && o2 <= 0x9F) || o2 == 0xAF || o2 == 0xB6 || o2 == 0xB7 || o2 == 0xBE || o2 == 0xBF || o2 == 0xD6 ||
+            o2 == 0xEF || o2 == 0x6F || o2 == 0x7F || o2 == 0x6E || o2 == 0x7E || o2 == 0x54 || o2 == 0x57 || o2 == 0xD4 || o2 == 0x11)
+            modrm = 1;
+        else
+            return 0;
+    } else if ((op < 0x40 && (op & 7) < 4) || op == 0x63 || (op >= 0x84 && op <= 0x8B) || op == 0x8D || op == 0x8F ||
+               op == 0xFE || op == 0xFF || (op >= 0xD0 && op <= 0xD3)) {
+        modrm = 1;
+    } else if (op == 0x69 || op == 0x81 || op == 0xC7) {
+        modrm = 1, imm = opsize16 ? 2 : 4;
+    } else if (op == 0x6B || op == 0x80 || op == 0x83 || op == 0xC0 || op == 0xC1 || op == 0xC6) {
+        modrm = 1, imm = 1;
+    } else if (op == 0xF6 || op == 0xF7) {
+        if (i >= max) return 0;
+        modrm = 1, imm = ((p[i] >> 3) & 7) < 2 ? (op == 0xF6 ? 1 : 4) : 0;
+    } else if ((op >= 0x50 && op <= 0x5F) || (op >= 0x90 && op <= 0x99) || op == 0xC3 || op == 0xCC) {
+        return i;
+    } else if (op < 0x40 && (op & 7) == 4) {
+        return i + 1;
+    } else if (op < 0x40 && (op & 7) == 5) {
+        return i + 4;
+    } else if (op == 0x6A || op == 0xA8 || (op >= 0xB0 && op <= 0xB7)) {
+        return i + 1;
+    } else if (op == 0x68 || op == 0xA9) {
+        return i + (opsize16 ? 2 : 4);
+    } else if (op >= 0xB8 && op <= 0xBF) {
+        return i + ((rex & 8) ? 8 : opsize16 ? 2 : 4);
+    } else if (op == 0xE8 || op == 0xE9) {
+        *rel = 1;
+        return i + 4;
+    } else if (op == 0xEB || (op >= 0x70 && op <= 0x7F) || (op >= 0xE0 && op <= 0xE3)) {
+        *rel = 1;
+        return i + 1;
+    } else {
+        return 0;
+    }
+    if (i >= max) return 0;
+    unsigned char m = p[i++], mod = m >> 6, rm = m & 7;
+    /* FF /2../5: a call or a jump through a register or memory, which leaves the copy */
+    if (op == 0xFF && ((m >> 3) & 7) >= 2 && ((m >> 3) & 7) <= 5) *rel = 1;
+    if (mod != 3 && rm == 4) {
+        if (i >= max) return 0;
+        unsigned char sib = p[i++];
+        if (mod == 0 && (sib & 7) == 5) i += 4;
+    }
+    if (mod == 0 && rm == 5) *riprel = 1, i += 4;
+    else if (mod == 1) i += 1;
+    else if (mod == 2) i += 4;
+    return i + imm;
+}
+
+/* the bytes of whole, movable instructions at p that make room for a redirect: 0 when the opening has none (an
+   instruction that is not known or cannot be copied, or a function that ends before it) */
+static int hlib_movable_prefix(const unsigned char *p) {
+    int n = 0;
+    while (n < HLIB_REDIRECT_WIDTH) {
+        int riprel, rel, len = hlib_x64_len(p + n, 16, &riprel, &rel);
+        if (!len || riprel || rel || p[n] == 0xC3 || p[n] == 0xCC) return 0;
+        n += len;
+    }
+    return n;
+}
+
 static void hlib_abs_jump(unsigned char *at, void *to) {
     at[0] = 0xFF;
     at[1] = 0x25;

@@ -1,6 +1,5 @@
-/* Shared contract for the helper library: the core services every feature module uses and the
-   module interface itself. This header
-   names nothing from the game; concrete locations live only in targets.h. */
+/* Shared contract for the helper library: the core services every feature module uses and the module interface
+   itself. This header names nothing from the game; concrete locations live only in targets.h. */
 #ifndef HLIB_H
 #define HLIB_H
 
@@ -9,9 +8,9 @@
 #include "game.h"
 
 #define HLIB_VERSION "helper-library 0.1"
-/* The save format of the full mode's saves, carried in the meta part's marker: raised when a release breaks a rule
-   of save compatibility on purpose. The guard refuses a save of a higher format (a newer build) before any module
-   reads it; a lower one is migrated by the modules' chunk versions. */
+/* The save format of the mod's saves, carried in the meta part's marker: raised when a release breaks a rule of save
+   compatibility on purpose. The guard refuses a save of a higher format (a newer build) before any module reads it;
+   a lower one is migrated by the modules' chunk versions. */
 #define HLIB_SAVE_FORMAT 1
 /* this build of the library, a stamp every peer of a game must share (it joins the settings digest) */
 uint32_t hlib_library_build(void);
@@ -23,12 +22,18 @@ void hlib_logf(const char *fmt, ...);
 void hlib_log_n(int *counter, int cap, const char *fmt, ...);
 /* the first line of a kind only (*done counts the calls) */
 void hlib_log_once(volatile LONG *done, const char *fmt, ...);
+/* from now on every line goes to the disk before the write returns (a process about to end or fault, the quit probe) */
+void hlib_log_write_through(void);
 /* at most one line per ms of wall time; the next line that passes says how many were held back */
 typedef struct {
     volatile LONG64 next_ms;
     volatile LONG held;
 } HlibLogRate;
 void hlib_log_every(HlibLogRate *rate, int ms, const char *fmt, ...);
+/* Every log line, as written (time and line end included), also handed to fn: one listener, the last one set, for a
+   module that keeps the last lines in memory. It runs on the logging thread and must only copy. */
+typedef void (*HlibLogTap)(const char *line, int len);
+void hlib_log_tap(HlibLogTap fn);
 
 /* configuration and feature switches */
 /* Read once at start from the log folder's ini, and from a key held at start (safe mode).
@@ -38,48 +43,45 @@ void hlib_log_every(HlibLogRate *rate, int ms, const char *fmt, ...);
 int hlib_feature_on(const char *name); /* 1 if the named feature is enabled */
 int hlib_config_int(const char *key, int dflt); /* "key=value" of the ini, decimal or a switch word */
 int hlib_config_str(const char *key, char *out, int cap); /* its text, trimmed; 0 when absent */
+/* A module that reads some keys only later (when an action runs) names them at its start, so the unused-key report
+   does not flag them. A key stays unused when its module is off. */
+void hlib_config_expect(const char *const *keys, int count);
 /* A setting that changes the simulation: every peer of a game must use the same value. Read like
    hlib_config_int, and it goes into the settings digest the log, the save and the load compare; off is the
    module's dead flag, which the core sets when a game of several players loads a save made with another
    value (0: log only). */
 int hlib_config_sim(const char *key, int dflt, volatile LONG *off);
 uint32_t hlib_config_digest(char *text, int cap); /* the simulation settings as "key=value ..." and their hash */
+/* The game's window (window.c): a top window of this process, its title read without a message to its thread.
+   HLIB_WINDOW_TITLED: the first visible one without an owner and with a title; HLIB_WINDOW_LARGEST: the visible one
+   with the largest client area. NULL none; width and height (either may be NULL) its client size, 0 for none. */
+enum { HLIB_WINDOW_TITLED = 0, HLIB_WINDOW_LARGEST = 1 };
+HWND hlib_game_window(int how, int *width, int *height);
 
 /* files under the game's folder in Documents (game.h) */
 int hlib_user_path(char *out, const char *rel);          /* out holds MAX_PATH; 0 if it does not fit */
+/* The same as a wide path with '/' only, cap units; rel is in the code page cp (CP_ACP, or CP_UTF8, where an invalid
+   sequence is refused). 0 if it does not fit. */
+int hlib_user_wpath(wchar_t *out, int cap, const char *rel, unsigned cp);
 int hlib_read_text(const char *path, char *buf, int cap); /* NUL-terminated; the length or -1 */
 
-/* The mods as data (mods.c). The mods folder is indexed once (assets.xml and every .json, the assets.xml texts kept
-   while the modules come up); every file of that name ("*tail": ending so) is handed on whole, or by its path only. */
+/* The mods as data (mods.c). The branch's data place (the mods folder) is indexed at start (assets.xml and every
+   .json, the assets.xml texts kept while the modules come up); every file of that name ("*tail": ending so) is
+   handed on whole, or by its path only. With the switch `lifecycle` on the index is built again after an asset
+   reload and its generation moves: a module's load reads it anew. */
 typedef void (*HlibFileFn)(const char *path, const char *text, size_t len, void *ctx);
 typedef void (*HlibPathFn)(const char *path, void *ctx);
 int hlib_mods_each(const char *file_name, HlibFileFn fn, void *ctx); /* files handed on */
 int hlib_mods_paths(const char *file_name, HlibPathFn fn, void *ctx);
+/* the branch's main documents (the edition's main_document unless the branch record names another) handed on */
+int hlib_main_document_each(HlibFileFn fn, void *ctx);
+uint32_t hlib_mods_generation(void); /* 0 before the first build; moves with each build */
 void hlib_mods_index(void);   /* builds the index now (the core does, on its own thread) */
 void hlib_mods_release(void); /* drops the kept texts once the modules are up */
+/* a path the index handed on, read whole (a branch's table through the game, else from disk); hlib_file_free */
+char *hlib_mods_read(const char *path, size_t *len);
 char *hlib_file_read(const char *path, size_t *len);                  /* NUL-terminated, hlib_file_free */
 void hlib_file_free(char *buf);
-/* The asset registry (registry.c): one record per GUID of ours, built lazily from the engine's asset (the asset
-   manager's lookup) and the library's table (the "helper_registry" and "helper_slots" blocks of the mod's
-   anno2070-conversion.json, read once and indexed by GUID). A field both have is the engine's. Modules ask here;
-   they do not read the mods' assets.xml for these facts. */
-typedef struct {
-    uint32_t guid;
-    uint32_t source;   /* the source GUID it was made from, 0 none */
-    int slot_type;     /* the slot type value its Slot/SlotType must carry (7.. = the mod's own kinds), 0 none */
-    int role;          /* 1 a slot asset of a kind of the mod's own, 2 a building that stands on one, 0 other */
-    int known;         /* 1 when the library's table has the GUID */
-    void *asset;       /* the engine's asset now (a reload replaces it), 0 when the engine has none */
-} HlibRules;
-int hlib_rules(uint32_t guid, HlibRules *out); /* 1 when either source knows the GUID */
-typedef void (*HlibRulesFn)(const HlibRules *r, void *ctx);
-int hlib_rules_each_slot(HlibRulesFn fn, void *ctx); /* every record with a slot kind of ours (asset 0); how many */
-int hlib_rules_slot_types(int *first);                /* how many own slot types the table names, the first's value */
-void hlib_registry_invalidate(void);                  /* the asset reload: the table is read again at the next ask */
-/* The source GUID one of our assets was made from, 0 when it has none (the registry's "helper_registry"). For the
-   log lines that name our assets. */
-uint32_t hlib_source_guid(uint32_t ours);
-
 /* the running build and target resolution */
 /* Resolve() checks the build identity, then validates each target. On an unknown build or a target
    that does not match, the whole library (or the owning module) stays inert and says why. */
@@ -112,22 +114,76 @@ typedef struct {
     volatile LONG pending;            /* set after a key was stored in ends: the holder scans all slots */
     volatile LONG faults;             /* script readouts that faulted in a row (HLIB_SCRIPT_MUTE_AFTER mutes the module) */
     volatile LONG64 calls, inside, wait, max; /* the cost meter (performance counter ticks), the core reports it */
+    int module; /* the registry index of the module whose install made it (the gate's), -1 none */
 } HlibLock;
 void hlib_lock_init(HlibLock *k, const char *name); /* once, before the module's hooks go in */
-int hlib_locked(HlibLock *k, const char *site, HlibThunk fn, void *ctx); /* 1 ran clean; 0 not run or faulted */
+/* 1 ran clean; 0 not run (faulted before, or with the switch `lifecycle` on its module suspended or stopped) or
+   faulted */
+int hlib_locked(HlibLock *k, const char *site, HlibThunk fn, void *ctx);
+/* A module's own test whether its work runs: the lock made, not faulted, and with the switch `lifecycle` on its
+   module active. */
+int hlib_running(const HlibLock *k);
+/* 1 while the branch of this start is in force: its start mode's verdict, which the mod loader's late check can turn
+   off (the modules stay placed and act as outside it); 1 for an edition without a start mode. A module of a branch
+   asks it beside hlib_running until the switch stops such a module instead. */
+int hlib_branch_on(void);
+/* a module of a branch: running, and the branch in force or the module's force setting */
+int hlib_running_in_branch(const HlibLock *k, int force);
+/* While the branch is in force, what retires key there (its start mode's retired: the drops of its build cover the
+   key's job); NULL otherwise. The core leaves a retired module off; a module asks it for a part of its own. */
+const char *hlib_branch_retires(const char *key);
+/* A module's own fault outside a guarded entry of its lock (a hook not placed, work outside the lock that faulted, a
+   save block it cannot read): the module off for the game, logged once, its lifecycle state faulted. 1 when this call
+   did it. */
+int hlib_lock_fault(HlibLock *k, const char *why);
 /* A save block newer than the module reads (version over max): logged, the module off for the game; 1 then. */
 int hlib_chunk_newer(HlibLock *k, const char *name, int version, int max);
-/* a script readout under the lock: a fault makes that call answer 0; HLIB_SCRIPT_MUTE_AFTER in a row mute the module
-   (dead) */
+/* a script function under the lock: while the module is off, or when the call faults, it answers its type's
+   "nothing" (the number 0 is true in Lua, so a flag answers false); HLIB_SCRIPT_MUTE_AFTER faults in a row mute the
+   module (dead). The macro goes by the first type the function returns (its declaration in a *_decls_*.c; check_dll_tree.py). */
 #define HLIB_SCRIPT_MUTE_AFTER 20
-int hlib_locked_script(HlibLock *k, HlibScriptFn fn, void *L);
-#define HLIB_LOCKED_SCRIPT(lock, fn) \
-    static int lua_##fn(void *L) { return hlib_locked_script(&(lock), fn, L); }
+typedef enum { HLIB_OFF_NUMBER, HLIB_OFF_FLAG, HLIB_OFF_TEXT } HlibOffAnswer;
+int hlib_locked_script(HlibLock *k, HlibScriptFn fn, void *L, HlibOffAnswer off);
+#define HLIB_LOCKED_BINDING(lock, fn, off) \
+    static int lua_##fn(void *L) { return hlib_locked_script(&(lock), fn, L, off); }
+#define HLIB_LOCKED_SCRIPT(lock, fn) HLIB_LOCKED_BINDING(lock, fn, HLIB_OFF_NUMBER) /* 0 */
+#define HLIB_LOCKED_FLAG(lock, fn) HLIB_LOCKED_BINDING(lock, fn, HLIB_OFF_FLAG)     /* false */
+#define HLIB_LOCKED_TEXT(lock, fn) HLIB_LOCKED_BINDING(lock, fn, HLIB_OFF_TEXT)     /* "" */
 /* A session end for the module (its hlib_on_session_end listener calls this): run now when the lock is free
    or already this thread's, else kept for the module's next locked entry. Never waits for another thread. */
 void hlib_locked_end(HlibLock *k, HlibSessionFn fn, void *key);
 
 /* module interface */
+/* A branch as a module's load sees it: its id and the document its rules come from. */
+typedef struct {
+    const char *id;            /* the start mode's branch until the descriptor */
+    const char *main_document; /* the branch's main document by name (hlib_main_document_each reads it) */
+} HlibBranch;
+
+/* A module's lifecycle. needs (the design's `requires`, a C++20 word, and the overlay's C++ includes this header):
+   started before it, stopped after it, never in a circle; uses: started before it where that forms no circle (its
+   calls into them answer "off" while they do not run). Keys are module names, each list ending in 0. A record whose
+   load, start, stop and drop are all 0 keeps today's install, which attaches, reads and starts in one; one with any
+   of them is attached by its install, then loaded and started by the core, and may be stopped and dropped at the
+   title. load must not take its own lock (its gate is closed). */
+#define HLIB_NEEDS_MAX 4
+#define HLIB_USES_MAX 8
+typedef struct {
+    const char *needs[HLIB_NEEDS_MAX + 1];
+    const char *uses[HLIB_USES_MAX + 1];
+    int (*load)(const HlibBranch *b); /* the branch's documents read: 1 ready, 0 nothing to run on (stays stopped) */
+    void (*start)(void);              /* its gate is open: timers of its own, scene states for entry */
+    void (*stop)(void);               /* at the title: its own work closed, widget pointers and handles forgotten */
+    void (*drop)(void);               /* every table its load filled emptied */
+} HlibLifecycle;
+/* A step with nothing of its own: a record whose stop is this has steps, so the core may stop and start it at the
+   title, and the core's withdraw, gate and table answer are the whole of it (.stop = hlib_step_none). */
+void hlib_step_none(void);
+/* A module and every active module that needs it stopped, dropped, loaded and started again at the title, the rest
+   running on (a local profile's switch). The count of modules cycled; -1 with why when the switch `lifecycle` is
+   off, a session runs, the module is unknown or not active, or the plan cannot be made. */
+int hlib_modules_cycle(const char *name, const char **why);
+
 /* A feature module fills one of these and registers it from its hlib_register_<name>() entry,
    which core calls from a fixed list (no static-init-order surprises across files). */
 typedef struct {
@@ -146,6 +202,9 @@ typedef struct {
        the simulation (never switched in a game of several players), HLIB_PRESENT when it only reads. */
     int (*toggle)(int on);
     int lane;
+    /* its lifecycle (above); every record names one, set by designator (.lifecycle = &k_lifecycle), which
+       check_build_numbers.py checks with its keys and that needs and uses form no circle */
+    const HlibLifecycle *lifecycle;
 } HlibModule;
 
 /* The feature class a module registers with (owner, 2026-11-14): its default when the ini does not name its key. */
@@ -164,10 +223,41 @@ typedef struct {
     int (*late_check)(int final);               /* a check after the start (final: the last try); 1 done; 0 none */
     const char *digest_key;                     /* the mode's key in the settings digest, 0 none */
     int (*active)(void);                        /* its value there: 1 while the mode runs */
+    const char *branch;                         /* the branch a full start runs (the modules' loads see it), 0 anno117 */
+    /* what retires a key (a module or a setting) in the branch of this start, NULL none or not a branch start; 0
+       never */
+    const char *(*retired)(const char *key);
 } HlibStartMode;
 
+/* A save chunk of the edition and the module keys whose install registers it: with the switch `lifecycle` on, the
+   block of a chunk none of whose owners is active is kept as the save held it. */
+typedef struct {
+    const char *chunk;
+    const char *owners[2]; /* the second 0 for a chunk of one module */
+} HlibChunkOwner;
+
+/* a framework switch that is no module (config.c): its name and the class of its default */
+typedef struct {
+    const char *name;
+    int feature_class;
+} HlibSwitch;
+/* The game's data was replaced (an asset reload, a new index): the edition's caches over it are dropped */
+void hlib_data_replaced(void);
+
+/* A tool any mod can use: what a dormant start and the link start bring up beside the modules. The edition registers
+   its tools in every start (register_tools), in the order they come up; the core names none of them. */
+typedef struct {
+    const char *module; /* the module key it runs as: the link start lists that module by it */
+    /* its own part of such a start, on the watcher's thread: its switch asked, its targets resolved, installed; who
+       names the start for the log, link_start is 1 in the link helper's; 1 when it runs */
+    int (*start)(const char *who, int link_start);
+    void (*link_report)(void); /* after the link start listed its modules; 0 none */
+    void (*stop)(void);        /* at the process's end; 0 none */
+} HlibTool;
+void hlib_register_tool(const HlibTool *t);
+
 /* The edition: what the core is linked into. The core asks it and never calls a module; the build provides it, the
-   full library in mod_scaffolds.c, the link helper (build.cmd link) in link/linkonly.c. */
+   full library in an edition file of its own, the link helper in link/linkonly.c. */
 typedef struct {
     const char *name;               /* "full", "link": the log's word */
     int link_only;                  /* 1: no start mode, the start is the link start */
@@ -176,11 +266,28 @@ typedef struct {
     void (*before_report)(void);    /* the full start, the modules up, before the config report; 0 none */
     void (*after_report)(void);     /* the full start after the config report; 0 none */
     const HlibStartMode *mode;      /* 0: always the full start */
+    /* right after the build guard, before either start and the mods index (the boot hooks that must be in place before
+       the mod loader runs: the branch probes); 0 none */
+    void (*early)(void);
+    const HlibChunkOwner *chunk_owners; /* every module chunk of the build, ending in a row with chunk 0; 0 none */
+    const HlibSwitch *switches; /* the edition's framework switches, ending in a row with name 0; 0 none */
+    void (*data_replaced)(void); /* what hlib_data_replaced drops; 0 none */
+    /* the mod's main document by file name, read when no branch record names another (mods.c); 0 none */
+    const char *main_document;
+    /* what its script sets' table names begin with, and its save blocks' names; a branch record may name others
+       (lifecycle.c); 0 none */
+    const char *table_prefix, *save_prefix;
+    void (*attach)(void); /* at the process's attach, under the loader's lock: no shell, no waiting; 0 none */
+    void (*register_tools)(void); /* every tool of the build, once, before either start (hlib_register_tool); 0 none */
 } HlibEdition;
 const HlibEdition *hlib_edition(void);
 /* Poll these targets until they match (the image is finalised shortly after load), each that does not is logged; 1
    when all matched. For a start that brings up only a few parts (the dormant start's). */
 int hlib_resolve_only(const int *ids, int n);
+/* The same with its own pace: a pass every every_ms for at most total_ms (a boot hook cannot wait 2 s a pass). */
+int hlib_resolve_within(const int *ids, int n, int every_ms, int total_ms);
+/* Milliseconds since the library was loaded (its DllMain), for the probes' timelines. */
+double hlib_load_ms(void);
 
 /* The modules as the live link lists them, and the run-time switch (core.c). */
 typedef struct {
@@ -210,8 +317,8 @@ int hlib_lua_arg(void *L, int n, double *out);
 double hlib_lua_num(void *L, int n); /* the same, 0 when it is no number */
 int hlib_lua_argstring(void *L, int n, char *out, int cap);
 
-/* Declared script functions (script_api.c, the source of the manifest script-api.json). A module binds its
-   C function to a declared name in install(); the binding layer builds Anno2070<Module> with Revision()
+/* Declared script functions (script_api.h, the source of the manifest script-api.json). A module binds its
+   C function to a declared name in install(); the binding layer builds the module's table with Revision()
    and the bound functions when the engine creates its script state, only while the module runs. Each call
    is guarded: a fault mutes that function. Readouts return what the last tick left; actions queue a
    synced command. hlib_script_changed bumps the table's Revision(). */
@@ -222,6 +329,10 @@ int hlib_module_active(const char *name); /* 1 while the module of that feature 
    UI binding, which calls the readouts without the script engine. */
 HlibScriptFn hlib_script_find(const char *table, const char *name);
 long hlib_script_revision(const char *table);
+/* A player's click: the UI binding sets this around its call of a script action, so the action tells a player's command
+   from a script's (a quest's script runs on every peer). The previous setting returned; the answer is the thread's. */
+int hlib_script_ui_call(int on);
+int hlib_script_from_ui(void);
 
 /* The UI's frame (uiframe.c): fn runs once per UI frame on the UI thread, after the game's UI states updated their
    scenes (ui: the engine's state controller), guarded. The first listener places the observer; 1 when it is in
@@ -229,8 +340,9 @@ long hlib_script_revision(const char *table);
 typedef void (*HlibUiFrameFn)(void *ui);
 int hlib_on_ui_frame(const char *owner, HlibUiFrameFn fn);
 /* The live link reloaded the scenes of some UI states (uiframe.c): every widget is a new object, so a module that keeps
-   widget pointers registers fn and forgets them on its next frame. */
-void hlib_on_scenes_reloaded(void (*fn)(void));
+   widget pointers registers fn and forgets them on its next frame. fn runs under the module's lock k, so a fault in
+   it switches the module off (hlib_locked). */
+void hlib_on_scenes_reloaded(HlibLock *k, void (*fn)(void));
 void hlib_scenes_reloaded(void);
 
 /* central simulation tick */
@@ -252,10 +364,10 @@ int hlib_tick_ms(void);                       /* game milliseconds one step stan
    a lock (hlib_locked_end). */
 void hlib_on_session_end(const char *owner, HlibSessionFn fn);
 int hlib_session_listeners(void);
-void hlib_session_note(int sid, void *key, void *ctx, long long now); /* the core's watch (engine.c, tick.c) */
+void hlib_session_note(int sid, void *key, void *ctx, long long now); /* the core's watch (engine_session.c, tick.c) */
 void hlib_session_merge(int sid, void *key);                         /* an island merge (persist.c) */
 void hlib_session_loaded(void *key);                                 /* a session read from a save (persist.c) */
-void hlib_session_closed(int sid, void *key);                        /* the engine closed it (engine.c) */
+void hlib_session_closed(int sid, void *key);                        /* the engine closed it (session.c) */
 int hlib_lifecycle_install(int final); /* the observer on the engine's session close, once a listener exists */
 
 /* shared events (events.c): hook points several modules listen to, observed once, every listener guarded */
@@ -276,51 +388,54 @@ typedef void (*HlibAreaFn)(int area_id, void *area, void *ctx);
    how many were handed on */
 int hlib_each_island_area(HlibAreaFn fn, void *ctx);
 /* Synced actions: hlib_command_send queues (area, code, arg[4]) on the lockstep buffer; on every client, on
-   the same step, each listener sees it and returns 1 when the code is its own (the energy module's codes carry
-   HLIB_CMD_ENERGY in their top byte, the trees' erase is 0x100 | mask); keep the arguments small and
-   non-negative (0..4095). */
+   the same step, each listener sees it and returns 1 when the code is its own (a module's codes carry its family
+   in their top byte); keep the arguments small and non-negative (0..HLIB_CMD_ARG_MAX, util.h). */
 #define HLIB_CMD_SLOT 0x2070        /* the brush slot the commands ride on; the real brush never uses it */
-#define HLIB_CMD_ENERGY 0x45000000  /* top byte of the energy module's codes */
-#define HLIB_CMD_STARTFACTION 0x53000000
-#define HLIB_CMD_LICENCES 0x4c000000
-#define HLIB_CMD_ARKFACTIONS 0x41000000
-#define HLIB_CMD_META 0x4d000000 /* the meta provider (the server's stand-in) */
-#define HLIB_CMD_QUESTS 0x51000000
-#define HLIB_CMD_ITEMS 0x49000000      /* research queues (mod_items.c) */
-#define HLIB_CMD_PROPAGANDA 0x50000000 /* the stations' channels (mod_specials.c) */
-#define HLIB_CMD_CATASTROPHES 0x43000000 /* the debug start (mod_catastrophes.c) */
-#define HLIB_CMD_FLEET 0x46000000        /* a submarine's dive (mod_fleet.c) */
-#define HLIB_CMD_SECTORS 0x58000000      /* a sector added to the game (mod_sessions.c) */
-#define HLIB_CMD_TAX 0x54000000          /* the tax screw choices (mod_tax.c) */
-#define HLIB_CMD_UPGRADES 0x55000000     /* the city centre's upgrade button (mod_upgrades.c; | 2) */
-#define HLIB_CMD_DIPLOMACY 0x44000000    /* a diplomacy action of the mod (mod_diplomacy.c) */
-#define HLIB_CMD_GODMODE 0x47000000      /* the god mode mod's flags and start tons (mod_godmode.c) */
-#define HLIB_CMD_ACTIONS 0x4b000000      /* a special action's use (mod_specialactions.c) */
-#define HLIB_CMD_ACTIVEITEMS 0x4a000000  /* a used island item's click (mod_activeitems.c) */
-#define HLIB_CMD_FARMFIELDS 0x52000000   /* a farm's automatic fields (mod_farmautofill.c; | 1) */
-/* The meta step: the diplomacy manager's own tick, once per meta step (100 ms of game time) on every peer, on the
-   lane the net commands run on; fn runs after the engine's work, guarded. Game-wide work that must not run in the
-   parallel area jobs (the mod's treaties, the trade prices) goes here; there is no session in the thread's context. */
+/* The meta step: the diplomacy manager's own tick, once per meta step (100 ms of game time) on every peer, on the lane
+   the net commands run on; fn runs after the engine's work, guarded. Game-wide work that must not run in the parallel
+   area jobs (treaties, trade prices) goes here; there is no session in the thread's context. */
 typedef void (*HlibMetaFn)(void);
 void hlib_on_meta_tick(const char *owner, HlibMetaFn fn);
 typedef int (*HlibCommandFn)(short area, int32_t code, const int32_t arg[4]);
 void hlib_on_command(const char *owner, HlibCommandFn fn);
 int hlib_command_send(short area, int32_t code, const int32_t arg[4]);
 int hlib_command_ready(void); /* 1 once the carrier is in place */
+/* an object id in a command's four 12-bit arguments */
+static inline void hlib_oid_args(long long oid, int32_t *arg) {
+    for (int i = 0; i < 4; i++) arg[i] = (int32_t)(oid >> (12 * i) & 0xfff);
+}
+static inline long long hlib_oid_of(const int32_t *arg) {
+    long long oid = 0;
+    for (int i = 0; i < 4; i++) oid |= (long long)(arg[i] & 0xfff) << (12 * i);
+    return oid;
+}
 /* The tree brush itself, for the one module that owns it: called with the engine's original. */
 typedef void *(*HlibBrushOrig)(void *wm, short slot, int count, short area, int *rect);
 typedef void *(*HlibBrushFn)(HlibBrushOrig orig, void *wm, short slot, int count, short area, int *rect);
 void hlib_on_brush(HlibBrushFn fn);
 void hlib_events_install(int final); /* the core calls it after every resolution pass */
 
-/* game objects (engine.c): the few fields every module reads, through the target table */
+/* game objects (engine_object.c): the few fields every module reads, through the target table */
 uint32_t hlib_obj_guid(const void *obj);
 uint32_t hlib_obj_owner(const void *obj);       /* the owning participant's GUID */
 int hlib_obj_area(const void *obj);              /* the area id (session, island, kind bits) */
 long long hlib_obj_id(const void *obj);          /* the engine's object id (scripts name objects by it) */
 const float *hlib_obj_pos(const void *obj);      /* x, y, z */
 void *hlib_obj_component(void *obj, int which);  /* HLIB_COMP_* of the object, 0 if it has none */
+void *hlib_obj_property(void *obj, unsigned prop); /* the component of a property id (T_PROP_*), 0 if it has none */
 void *hlib_obj_by_id(long long id);              /* the object of an id in the current session, 0 if gone */
+/* A hit through the game's own damage path with a damage record of ours
+   (health_logic.c), in the object's area scope; 1 when the engine took it. On the simulation. The fleet's area hit
+   sets its strike flag around it; the ship's debug command calls it directly where the fleet does not run. */
+typedef struct {
+    float damage;     /* the hit points it takes, > 0 */
+    uint32_t owner;   /* the participant it counts for (T_PARTICIPANT_NEUTRAL: nobody's) */
+    long long actor;  /* the object that dealt it, 0 none */
+    float x, z;       /* where it landed */
+    uint16_t source;  /* the HitpointChangeSource (T_HP_SOURCE_*) */
+} HlibHit;
+int hlib_health_hit(void *obj, const HlibHit *hit);
+void *hlib_selected_object(void);                /* the first object the player selected (UI thread), 0 none */
 enum { HLIB_COMP_PAUSABLE, HLIB_COMP_BUFFABLE, HLIB_COMP_FACTORY, HLIB_COMP_RESIDENCE, HLIB_COMP_LOGISTIC,
        HLIB_COMP_WAREHOUSE, HLIB_COMP_ITEMS, HLIB_COMP_COUNT };
 void *hlib_factory_object(void *factory);        /* the game object of a factory component */
@@ -360,7 +475,33 @@ int hlib_first_session(void);
 /* The upkeep pass walks every session's buildings: fn runs once per session index that has an area in
    area_of (area_of[sid], 0 none), inside that session's scope. */
 typedef void (*HlibSidFn)(int sid, void *ctx);
-void hlib_each_session(const int area_of[64], HlibSidFn fn, void *ctx);
+#define HLIB_SESSION_SLOTS 64 /* the session indexes an area id carries */
+void hlib_each_session(const int area_of[HLIB_SESSION_SLOTS], HlibSidFn fn, void *ctx);
+/* the game object of a component of an upkeep or walk list, 0 for none */
+void *hlib_comp_object(const void *comp);
+/* fn once per session that owns one of the n components' objects, inside that session's scope (hlib_each_session) */
+void hlib_upkeep_sessions(void *const *comps, int n, HlibSidFn fn, void *ctx);
+/* Shared engine points (hookpoints.c): one layer each, placed by the first listener; 1 listening. Listeners run
+   last-registered first, on the engine's thread, unguarded: a listener keeps its own gate, lock and guard.
+   Placement: after the engine's verdict on building `building` at pos (x, z); a listener refuses by setting *result
+   to T_PLACE_REFUSED while it is still 0 (result and pos may be NULL). */
+typedef struct {
+    int *result;
+    uint32_t building;
+    const float *pos;
+} HlibPlacement;
+typedef void (*HlibPlacementFn)(const HlibPlacement *p);
+int hlib_on_placement(const char *owner, HlibPlacementFn fn);
+/* after a session's unit step that was not paused; sys is the session's unit system */
+typedef void (*HlibUnitsStepFn)(void *sys);
+int hlib_on_units_stepped(const char *owner, HlibUnitsStepFn fn);
+/* the unit system's list, at most max entries; an entry's unit may be NULL */
+typedef struct {
+    const char *entries;
+    int n;
+} HlibUnits;
+HlibUnits hlib_units_of(const void *sys, int max);
+const char *hlib_unit_at(HlibUnits u, int i);
 /* Storages: a building's own (its logistic node's) and an island's shared one (its warehouses). An amount and
    capacity of a product (-1: not a storage the library knows); a change through the storage's own add or take
    (negative), as a delivery makes it: simulation only, on the area's own step. */
@@ -369,17 +510,18 @@ void *hlib_area_storage(int area_id);
 int hlib_storage_amount(void *storage, uint32_t product, int *capacity);
 int hlib_storage_change(void *storage, uint32_t product, int amount);
 int hlib_transporters_free(void *obj); /* its logistic node's transporters not out now, -1 none */
+int hlib_transporters_out(void *obj);  /* its logistic node's transporters out now, -1 none */
 /* Every component of a property id in an area of the thread's session (fn per component); how many. */
 typedef void (*HlibCompFn)(void *component, void *ctx);
 int hlib_area_components(int area_id, uint16_t prop, HlibCompFn fn, void *ctx);
 /* the same, but -1 when the area's component manager cannot be walked (not built yet, or being filled): the caller
    tries again later and does not take an empty answer for an island with no such component */
 int hlib_area_components_ok(int area_id, uint16_t prop, HlibCompFn fn, void *ctx);
-/* The island area of an id in the thread's session: the object the engine's area scope holds (TLS +0x1f0), with the
+/* The island area of an id in the thread's session: the object the engine's area scope holds, with the
    component manager, the item storage and the incident manager. hlib_area gives the construction area of the same
-   id (owner, economy, limited lodes): a different object. NULL when the session has no such area. */
+   id (owner, economy, `LimitedLode` amounts): a different object. NULL when the session has no such area. */
 void *hlib_island_area(int area_id);
-/* the file stem of the island an island area belongs to (a2070_n_l16), 0 when unknown */
+/* the file stem of the island an island area belongs to (like my_island_01), 0 when unknown */
 int hlib_island_stem(int area_id, char *out, int cap);
 int hlib_lode_add(void *area, uint32_t fertility, int amount);    /* seed or refill, clamped to the maximum */
 int hlib_lode_remove(void *area, uint32_t fertility, int amount); /* take, floor 0 */
@@ -389,47 +531,29 @@ int hlib_lode_remove(void *area, uint32_t fertility, int amount); /* take, floor
 void hlib_notify_use(const char *owner);
 int hlib_notify_ready(void);
 int hlib_notify(uint32_t notification, int area_id, uint32_t participant); /* 1 when queued */
-/* The mod's status markers over buildings (markers.c): the mod's buff of a mod-only state ("WoodResourceEmpty"), put
-   on or taken off a building. A module that raises any calls hlib_markers_use in install(); set returns 1 when the
-   building's buffs changed. */
-void hlib_markers_use(const char *owner);
-uint32_t hlib_marker_guid(const char *state); /* the buff, 0 when the mods name none */
-int hlib_marker_set(void *obj, const char *state, int on);
-
 /* participants (players, human and AI) */
-/* Every module applies to all participants, not just the local human. For AI the mod's rules apply, including the
-   mod's AI cheats. */
+/* Every module applies to all participants, not just the local human. For an AI the rules module's own rules apply,
+   its AI cheats included. */
 /* The list is the game's own, one for the whole game (session is unused), sorted by GUID, so every
    peer sees the same order; identify a participant by its GUID, the index only iterates. */
 typedef struct {
     int index;            /* 0..count-1 */
     uint32_t guid;        /* the participant's asset: its identity in areas, saves and commands */
-    int kind;             /* 0 human, 1 rival (second party), 2 third party (traders, pirates), 3 virtual, -1 unknown */
-    int is_ai;            /* kind 1 or 2 */
+    int kind;             /* HLIB_PK_* (util.h): human, rival, third party (traders, pirates), virtual; -1 unknown */
+    int is_ai;            /* HLIB_PK_SECOND or HLIB_PK_THIRD */
     uint32_t profile;     /* AI: the character's asset (= guid); 0 for a human */
     int difficulty;       /* a rival's: 0 easy, 1 medium, 2 hard; -1 for everyone else */
-    uint32_t ai_rules;    /* bitset of the mod's AI exceptions that apply, from the rules hook */
+    uint32_t ai_rules;    /* bitset of the AI exceptions that apply, from the rules hook */
 } HlibParticipant;
 int hlib_participant_count(void *session);
 int hlib_participant_info(void *session, int index, HlibParticipant *out); /* 1 on success */
 int hlib_human_count(void);             /* the human participants of the game (more than one: multiplayer); one that
                                             cannot be read counts as one */
 uint32_t hlib_local_participant(void);  /* GUID of the participant this client plays, 0 if none */
-/* The per-participant hook: the module that owns the mod's AI rules (arkfactions) answers ai_rules for a participant
-   whose other fields are filled. One provider; without one ai_rules is 0. */
+/* The per-participant hook: the module that owns the AI rules (ark) answers ai_rules for a
+   participant whose other fields are filled. One provider; without one ai_rules is 0. */
 typedef uint32_t (*HlibAiRulesFn)(const HlibParticipant *p);
 void hlib_participant_rules(HlibAiRulesFn fn);
-/* the ai_rules bits; each module applies the bits of its system */
-#define HLIB_AI_REFILL 0x001u           /* coal / oil on its islands topped up (arkfactions) */
-#define HLIB_AI_UPGRADE_NO_NEEDS 0x002u /* homes rise a level without needs */
-#define HLIB_AI_NO_RESIDENT_SIM 0x004u  /* no needs, growth, ruins or protests for its homes */
-#define HLIB_AI_BUDGET 0x008u           /* the mod's budget instead of credits (arkfactions) */
-#define HLIB_AI_RECORD_SETS 0x010u      /* builds its faction's record sets: every faction open, no start choice */
-#define HLIB_AI_FREE_SHIPS 0x020u
-#define HLIB_AI_FREE_ITEMS 0x040u
-#define HLIB_AI_PROGRESS_CAPPED 0x080u  /* its progress level never passes the human's */
-#define HLIB_AI_NO_LICENCES 0x100u
-
 /* synchronised randomness */
 /* Deterministic across peers: draws from the game's own per-session/per-area generator, never from
    C rand(). Use for any simulation choice. A pure hash (util) is fine for a value that must be the
@@ -438,12 +562,10 @@ uint32_t hlib_rand(void *session, uint32_t upper_exclusive);  /* session is unus
 /* The draws also carry the game's salt (util.h, rngsalt.c), so another game deals other numbers; no module changes.
    Work on one area draws from that area's own stream (util.h hlib_rng_draw, the session's game time), never from
    hlib_rand: the engine steps a session's areas as parallel jobs, so the session generator would hand its numbers
-   out in thread order. hlib_rand stays for work on the session's own step. One stream id per purpose: */
-enum { HLIB_RNG_TREES_STEP = 1, HLIB_RNG_TREES_FELL, HLIB_RNG_TREES_PLANT, HLIB_RNG_TREES_ERASE };
-enum { HLIB_RNG_QUESTS = 0x51 }; /* the quest schedule's game-wide draws (one stream over a fixed area id) */
+   out in thread order. hlib_rand stays for work on the session's own step. A stream has one id per purpose. */
 int hlib_rand_ok(void);                       /* 1 if the synchronised generator can be reached right now */
 
-/* engine access (engine.c) */
+/* engine access (the engine_*.c files) */
 void *hlib_asset(uint32_t guid);                 /* asset by GUID, 0 if none; 0 while an asset reload is pending */
 void *hlib_assets_of_template(uint16_t tmpl);    /* begin/end pair holder, 0 if none; 0 while an asset reload is pending */
 /* The asset reload's guard: from the request to the engine's own end line the asset lookups answer 0, so every
@@ -464,6 +586,22 @@ int hlib_narrow_str(const void *engine_string, char *out, int cap);   /* 8-bit s
 int hlib_lode_amount(void *area, uint32_t fertility); /* current deposit stock on an island area, -1 if unavailable */
 void *hlib_area(int area_id);  /* an area of the session in the thread's context, 0 if none */
 int hlib_area_at(float x, float z);     /* the area id at a world position of that session, -1 none */
+int hlib_camera_look(float *x, float *z); /* the active session camera's look-at point; 0 none (UI thread) */
+/* the session's playable rectangle in tiles (x0, z0, x1, z1: the minimap record's area, as the minimap painter reads
+   it), of the thread's session; 0 none */
+int hlib_session_map_rect(float rect[4]);
+/* the engine's own move order for one unit of the thread's session, buffered on the simulation the way a recruited
+   unit is sent to its rally point: every peer runs it the same, so no net command is sent. The order's id, -1 when
+   the session has no unit command buffer */
+long long hlib_unit_move_order(long long oid, float x, float z);
+/* A 2D Wwise event on the sound engine's listener object (its camera position), as 117 posts a UI sound: the playing
+   id, 0 when not posted (no event, the sound engine not up yet, or no loaded bank holds the event). */
+uint32_t hlib_sound_post(uint32_t event);
+/* An island's lakes (River components with the lake flag): each one's level (its object's y) and render water id; how
+   many, at most max. A water body's height offset in the renderer (the one 117's seasons move rivers and lakes with:
+   a render command of the thread's session); 1 sent. Render only: no simulation reads it. */
+int hlib_area_lakes(int area_id, float *levels, int *ids, int max);
+int hlib_inland_water_offset(int water_id, float offset);
 int hlib_ground_height(float x, float z, float *h); /* the terrain's height there; 0 (h 0) when it cannot be read */
 uint32_t hlib_area_owner(int area_id);  /* the participant owning an area, 0 none */
 uint32_t hlib_current_participant(void); /* the participant the engine acts for on this thread (a command's sender) */
@@ -477,6 +615,7 @@ int hlib_meta_add(uint32_t participant, uint32_t product, int amount);
 int hlib_asset_unlocked(uint32_t participant, uint32_t guid); /* 1, 0, -1 unknown */
 int hlib_unlock_thread(void); /* 1 on the thread the engine's unlocks run on (elsewhere the engine defers them) */
 int hlib_lead_peer(void); /* 1 when this client plays the first human participant: it sends the game-wide commands */
+uint32_t hlib_lead_participant(void); /* the lead peer's participant (the first human), 0 none: a command's check */
 
 /* persistence (persist.c) */
 /* Each module stores its state as a versioned chunk inside the game's own save, through the engine's
@@ -487,6 +626,8 @@ typedef void (*HlibSaveFn)(HlibSaver *s, int version);
 typedef void (*HlibLoadFn)(HlibSaver *s, int version);
 /* 1 when registered; 0 (and a log line) when the chunk table is full */
 int hlib_persist_register(const char *chunk, int version, HlibSaveFn save, HlibLoadFn load);
+/* A chunk an older library wrote under another name: read only, never written (the module registers the new name too). */
+int hlib_persist_register_legacy(const char *chunk, int version, HlibLoadFn load);
 /* A chunk of game-wide state, written into every session's block: the save's game time leads each block and a load
    hands the newest of them on, the others as absent, so the module's load must keep its state on an absent block.
    hlib_persist_load_begins starts a new load's choice (the save marker's read and the game's end). */
@@ -537,9 +678,21 @@ int hlib_layers(const char *owner, const HlibLayer *layers, int count); /* 1 pla
 /* The same for a target that is a 5-byte jump thunk of ordinary code (its row's bytes `e9` + rel32): the first layer
    re-points the thunk, a later one is spliced in behind it like any layer; undone when the library unloads. */
 int hlib_thunk_layer(const char *owner, const HlibLayer *layer);
-/* The last resort, a patch inside 117's code where no entry layer can reach (catalogue section 8): a jump to our
-   code over a target's recorded run (whole instructions; back = the first byte after), or bytes at an offset into
-   targets. Recorded like the layers, with the kind of their effect on 117's work; low update stability. */
+/* Layers on slots of class tables, where the game's own table is the extension point: no code byte changes. A batch (up
+   to 64) of one kind, all or nothing: every slot must hold the function at expected_rva, else none is redirected. fn
+   goes into the slot and *next receives what it held. Recorded, reported and withdrawn with its module like the other
+   layers; a later hook of the slot chain on one of them knows the table's own function. 1 placed. */
+typedef struct {
+    int table;             /* targets.h id of the table */
+    unsigned offset;       /* the slot's byte offset in it */
+    uint32_t expected_rva; /* the function that must sit there */
+    void *fn;              /* our function with the slot's signature */
+    void **next;           /* receives what fn calls on */
+} HlibSlotLayer;
+int hlib_slot_layers(const char *owner, int kind, const char *why, const HlibSlotLayer *slots, int count);
+/* The last resort, a patch inside 117's code where no entry layer can reach: a jump to our code over a target's
+   recorded run (whole instructions; back = the first byte after), or bytes at an offset into targets. Recorded like
+   the layers, with the kind of their effect on 117's work; low update stability. */
 typedef struct {
     int target, offset;
     const void *bytes;
@@ -571,6 +724,12 @@ int hlib_subscribe(const char *owner, HlibPoint at, HlibLane lane, void *fn); /*
 /* 1 once the point's source is in place on this build (its subscribers are called); a module that keeps an older
    path for a point whose target may be planned asks this before it leaves that path */
 int hlib_point_live(HlibPoint at);
+/* The heartbeats (dispatch.c): when a point last ran (GetTickCount64 ms, 0 never) and on which thread; the present's
+   beat comes from a module that wraps the swap chain's Present (0 when none does). The crash report's stall watch
+   reads them from its own thread. */
+uint64_t hlib_point_last(HlibPoint at, uint32_t *thread);
+void hlib_present_beat(void);
+uint64_t hlib_present_last(uint32_t *thread);
 typedef void (*HlibSessionStepFn)(void *session_manager); /* the stepped session's game session manager */
 /* Game-wide simulation work once per step, the same on every peer and outside the parallel area jobs: the first
    session's post-session step once it has run in its session's context, the meta step until then (lane 8; whether
@@ -587,7 +746,7 @@ int hlib_meta_add_later(uint32_t participant, uint32_t product, int amount);
    (8, every peer at the same point) or the UI's (10). Subscribe in install(); fn gets the event's payload, guarded.
    Where the listener add or a descriptor does not resolve nothing is delivered and hlib_engine_event_live says 0, so
    a module keeps its older path meanwhile. */
-typedef enum { HLIB_EV_META_UNLOADED, HLIB_EV_SESSION_LOADED, HLIB_EV_DESYNC, HLIB_EV_COUNT } HlibEngineEvent;
+typedef enum { HLIB_EV_META_GAME_UNLOADED, HLIB_EV_SESSION_LOADED, HLIB_EV_DESYNC_DETECTED, HLIB_EV_COUNT } HlibEngineEvent;
 typedef void (*HlibEventFn)(const void *payload);
 int hlib_on_engine_event(const char *owner, HlibEngineEvent ev, HlibLane lane, HlibEventFn fn); /* 1 kept */
 int hlib_engine_event_live(HlibEngineEvent ev, HlibLane lane);

@@ -748,18 +748,19 @@ It never replaces a value the preview computed: where the two differ, the comput
 **Layout checks** lists the difference as a `recorded` finding.
 
 **Where it comes from.**
-The source is 4,606 recordings of the widgets of the running game, mostly in German.
+The source is 5,181 recordings of the widgets of the running game, mostly in German.
 They are kept per widget file and widget (its name CRC, as live values match).
 Where the placing context (the container that places the file) changes the value, they are kept per context too.
 For each, the baseline keeps the value held most often across the recordings, with its share.
 Several widgets of one file in one recording (a list's items) share that recording's one vote.
 So a widget that shows a different text per item is not given one of them.
-Two game builds are among the recordings: update 3.0 (3,821 recordings) and update 3.0.1 (785).
+Two game builds are among the recordings: update 3.0 (3,821 recordings) and update 3.0.1 (1,360).
+None is of update 3.0.2.
 A game update changes texts, pictures and visibilities, so where at least two recordings of the newest build hold a
 value, that build alone decides it, and the older recordings count only where the newest has too few.
 
-Note: the recordings were made from 2026-11-16 to 23. The newest build was added on 2026-11-23.
-Held out against the newest recordings, the build rule raised the texts the baseline gets right from 106 to 156 of 295
+Note: the recordings were made from 2026-11-16 to 28. The newest build was added on 2026-11-23.
+Held out on that day against the newest recordings, the build rule raised the texts the baseline gets right from 106 to 156 of 295
 and its wrong pictures fell from 619 to 482 of 10,421 (see "Measured on 2026-11-23" below).
 
 **What it holds** (references and plain values, no game content: a text id is not its text, a picture is a path, no
@@ -786,8 +787,8 @@ Left out on purpose:
 
 A widget's own property values are not kept: the label or image inside the placed file holds the value the placing file
 hands it.
-The counts of the shipped file are 1,949 widget files, 11,175 widgets with 15,552 values, and 663 context entries.
-The values are 9,652 visibilities, 5,180 pictures, 297 texts, 258 item counts, 151 plain texts and 14 characters.
+The counts of the shipped file are 1,986 widget files, 11,494 widgets with 16,043 values, and 709 context entries.
+The values are 10,060 visibilities, 5,255 pictures, 302 texts, 268 item counts, 141 plain texts and 17 characters.
 
 **How the preview uses it.**
 The order of sources is:

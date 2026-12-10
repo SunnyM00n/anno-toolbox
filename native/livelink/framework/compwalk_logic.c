@@ -61,7 +61,7 @@ void *cw_pool(const char *map, uint16_t prop) {
     if (!cw_followable(buckets)) return NULL;
     const char *const *bk = (const char *const *)(buckets + ((h & *(const unsigned long long *)(map + T_OFF_CMAP_MASK)) << 4));
     const char *it = bk[1];
-    for (int k = 0; cw_followable(it) && it != end && k < 4096; k++) {
+    for (int k = 0; cw_followable(it) && it != end && k < HLIB_WALK_MAX; k++) {
         if (*(const uint32_t *)(it + T_OFF_HMAP_KEY) == key) return *(void *const *)(it + T_OFF_HMAP_VALUE);
         if (it == bk[0]) break;
         it = *(const char *const *)(it + 8);

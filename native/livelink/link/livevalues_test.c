@@ -3,19 +3,11 @@
 #define _CRT_SECURE_NO_WARNINGS
 #include "livevalues_logic.h"
 #include "widgetread_logic.h"
+#include "hosttest.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-
-static int g_fail;
-#define CHECK(c)                                                          \
-    do {                                                                  \
-        if (!(c)) {                                                       \
-            printf("livevalues_test: %s:%d: %s\n", __FILE__, __LINE__, #c); \
-            g_fail++;                                                     \
-        }                                                                 \
-    } while (0)
 
 typedef struct Node {
     LvIdentity id;
@@ -287,6 +279,5 @@ int main(void) {
     test_the_largest_dumped_files_fit();
     test_texts_are_escaped_and_kept_utf8();
     test_guid_text_round_trip();
-    printf(g_fail ? "livevalues_test: %d failure(s)\n" : "livevalues_test: ok\n", g_fail);
-    return g_fail ? 1 : 0;
+    HOSTTEST_END("livevalues_test");
 }

@@ -288,27 +288,38 @@ def test_a_software_adapter_draws_the_same_picture(tmp_path):
     assert got["hw"][1].std() > 1.0 and diff < 3.0, diff  # the same picture within rasterisation differences
 
 
-def test_the_rendering_menu_lists_the_games_looks_and_keeps_the_choice(monkeypatch):
+def _menu_117(monkeypatch, has_direct3d: bool):
+    """117's Rendering menu, its compiler found, on a system with or without Direct3D whatever the test runs on; the
+    window, what the menu set in its view and the devices it asked for."""
     pytest.importorskip("PySide6")
     from types import SimpleNamespace
 
     from PySide6.QtWidgets import QApplication, QMenu
 
+    from annotoolbox.render import rhiview
     from annotoolbox.suite.settings import CSettings
     from annotoolbox.viewer import renderingmenu
 
     QApplication.instance() or QApplication([])
     monkeypatch.setattr(nl, "find_compiler", lambda game, folder: DXC)
     monkeypatch.setattr(nl, "exe_version", lambda folder: "Anno117.exe 1.0")
-    _post_not_yet(monkeypatch)
+    monkeypatch.setattr(nl, "direct3d_here", lambda: has_direct3d)
+    monkeypatch.setattr(rhiview, "direct3d_here", lambda: has_direct3d)  # imported there by name
+    backends = ["gl", "d3d12", "d3d11", "opengl"] if has_direct3d else ["gl", "opengl"]
+    monkeypatch.setattr(rhiview, "offered", lambda has_opengl=True: backends)
     changes, devices = [], []
     window = SimpleNamespace(
         m_tree=SimpleNamespace(m_game="anno117", m_folder=None), m_settings=CSettings(), m_is_gl_host=False,
-        m_model=SimpleNamespace(m_backend="d3d12"), set_state_quietly=lambda **c: changes.append(c),
+        m_model=SimpleNamespace(m_backend="d3d12" if has_direct3d else "gl"),
+        set_state_quietly=lambda **c: changes.append(c),
         set_renderer=lambda name, should_remember=True: devices.append(name), statusBar=lambda: None,
     )  # fmt: skip
-    menu = renderingmenu.CRenderingMenu(window, QMenu())
-    menu._m_backends = set(ALL)
+    return renderingmenu.CRenderingMenu(window, QMenu()), window, changes, devices
+
+
+def test_the_rendering_menu_lists_the_games_looks_and_keeps_the_choice(monkeypatch):
+    _post_not_yet(monkeypatch)
+    menu, window, changes, devices = _menu_117(monkeypatch, has_direct3d=True)
     menu.apply()
     assert changes[-1]["look"] == nl.NATIVE and changes[-1]["switches"]["shadows"] and not devices
     menu.rebuild()
@@ -320,6 +331,21 @@ def test_the_rendering_menu_lists_the_games_looks_and_keeps_the_choice(monkeypat
     editor.trigger()
     assert window.m_settings.rendering["anno117"]["look"] == "editor" and changes[-1]["look"] == "editor"
     assert devices[-1] == "gl"  # our look on our own default device
+
+
+def test_without_direct3d_the_rendering_menu_greys_the_games_look_out_and_draws_ours(monkeypatch):
+    """viewer.md "The renderer": a look that cannot draw is listed with its reason, and ours is the fallback."""
+    from annotoolbox.infra.i18n import tr
+
+    menu, window, changes, devices = _menu_117(monkeypatch, has_direct3d=False)
+    nl.SChoice(look=nl.NATIVE).store(window.m_settings.rendering, "anno117")  # kept by a Windows settings file
+    menu.apply()
+    assert changes[-1]["look"] == nl.PLAIN and not devices
+    menu.rebuild()
+    native, plain = menu.m_menu.actions()[:2]
+    assert native.text().startswith("Anno 117's own shaders") and tr("common.game_look_windows_only") in native.text()
+    assert not native.isEnabled() and not native.isChecked() and plain.isEnabled() and plain.isChecked()
+    assert window.m_settings.rendering["anno117"]["look"] == nl.NATIVE  # the choice stays for a system that can
 
 
 def test_the_rendering_quality_menu_keeps_the_preset_per_game_and_hands_it_to_the_view(monkeypatch):

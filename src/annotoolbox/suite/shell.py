@@ -48,7 +48,7 @@ from . import (
     updatenotice,
     widgets,
 )
-from .extspecs import SAppSpec
+from .extspecs import SAppSpec, SIslandStart
 from .settings import CSettings, settings_file
 
 TITLE = splash.NAME  # the suite's name (2026-11-09)
@@ -77,6 +77,7 @@ class CSuiteWindow(QMainWindow):
         self, apps: list[SAppSpec], settings: CSettings, settings_path: Path, parts=None, deliveries=None
     ) -> None:
         super().__init__()
+        self.m_island_start: SIslandStart | None = None  # until the Islands app's page takes it
         self.m_apps = {app.key: app for app in apps if not app.window}
         self.m_window_apps = {app.key: app for app in apps if app.window}  # apps that open a window of their own
         self.m_settings, self.m_settings_path = settings, settings_path
@@ -100,6 +101,11 @@ class CSuiteWindow(QMainWindow):
         self._attach_game_link()
         self.m_updates = updatenotice.attach(self)  # None in a build without a release page
         self.m_game_sync = gamesync.CGameSync(self)
+
+    def take_island_start(self) -> SIslandStart | None:
+        """What the program's start asks of the Islands app, given once: to the page that is made first."""
+        start, self.m_island_start = self.m_island_start, None
+        return start
 
     def _make_switcher(self, apps: list[SAppSpec]) -> None:
         """The tool bar down the left side: an action per app (a key each, ``app_shortcut``), then Project."""
@@ -419,10 +425,11 @@ def run(
     parts=None,
     deliveries=None,
     has_smoke: bool = False,
+    island_start: SIslandStart | None = None,
 ) -> int:
     """The program: the window on the app ``start`` (else the one last used, else the first; an app with a window of
-    its own opens that over the last used one). ``has_smoke``: open every app once, say which started, close without
-    saving the settings; 1 when one failed, 2 for an unknown ``start``."""
+    its own opens that over the last used one), ``island_start`` handed to the Islands app. ``has_smoke``: open every
+    app once, say which started, close without saving the settings; 1 when one failed, 2 for an unknown ``start``."""
     if start and start not in (keys := [app.key for app in apps]):
         print(f"error: no app {start!r} (the apps: {', '.join(keys)})", file=sys.stderr)
         return 2
@@ -452,6 +459,7 @@ def run(
                                      splash.detail)  # fmt: skip
     splash.status(tr("common.opening_window"))
     window = CSuiteWindow(apps, settings, path, parts, deliveries)
+    window.m_island_start = island_start
     if has_smoke:
         return smoke_test(application, window)
     saved = window.m_settings.apps.get("shell", {}).get("app")

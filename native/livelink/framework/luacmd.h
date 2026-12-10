@@ -6,7 +6,11 @@
 
 /* 1 when the runner was called; text (cap bytes, may be NULL) gets the result's text, "" when it has none. */
 int hlib_lua_run(const char *cmd, char *text, int cap);
-/* 1 when every target the runner needs matched this build */
+/* 1 when every target the runner needs matched this build (it only reads what a resolve found: resolve them first) */
 int hlib_lua_run_ok(void);
+/* the runner's targets, for a caller that resolves its own before the live link does (the early bring-up) */
+const int *hlib_lua_run_targets(int *n);
+/* the targets a result's text is read back through: without them every command's text is "" */
+const int *hlib_lua_text_targets(int *n);
 
 #endif

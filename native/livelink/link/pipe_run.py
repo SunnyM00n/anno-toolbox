@@ -9,6 +9,7 @@ It does not show that the engine does what the stand-ins say."""
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 import tempfile
@@ -16,11 +17,12 @@ import threading
 import time
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = next(folder for folder in Path(__file__).resolve().parents if (folder / "src" / "annotoolbox").is_dir())
 sys.path.insert(0, str(ROOT / "src"))
 
 from annotoolbox.suite import debugcommands, linkclient, livelink  # noqa: E402
-from annotoolbox.suite.livelink import Sent  # noqa: E402
+from annotoolbox.suite import linkprotocol as proto  # noqa: E402
+from annotoolbox.suite.livelink import SSent  # noqa: E402
 
 failures: list[str] = []
 
@@ -38,20 +40,36 @@ class Game:
         self.dir = tempfile.TemporaryDirectory(prefix="livelink-pipe-")
         self.user = Path(self.dir.name)
         self.name = game
+        self.local = self.user / "local"
+        self.local.mkdir()
         for name in flags:
             (self.user / name).write_text("", encoding="ascii")
         self.lines: list[str] = []
         self.proc = subprocess.Popen(
-            [exe, str(self.user)], stdout=subprocess.PIPE, text=True, encoding="utf-8", errors="replace"
+            [exe, str(self.user)],
+            stdout=subprocess.PIPE,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            env={**os.environ, "LOCALAPPDATA": str(self.local)},  # the session file's place
         )
         threading.Thread(target=self._read, daemon=True).start()
         self.link = None
-        deadline = time.monotonic() + 15
-        while time.monotonic() < deadline and not any(line.startswith("READY") for line in self.lines):
-            time.sleep(0.05)
-        check(any(line.startswith("READY") for line in self.lines), "the stand-in game starts and opens its pipe")
-        self.link = linkclient.connect_game(self.user, game=game)
-        check(self.link is not None and self.link.connected, "the client finds the game through its session file")
+        try:
+            deadline = time.monotonic() + 15
+            while time.monotonic() < deadline and not any(line.startswith("READY") for line in self.lines):
+                time.sleep(0.05)
+            check(any(line.startswith("READY") for line in self.lines), "the stand-in game starts and opens its pipe")
+            self.link = self.connect()
+            check(self.link is not None and self.link.connected, "the client finds the game through its session file")
+        except BaseException:
+            # no caller can stop() it yet: left running, it holds the build's output open and the build never ends
+            self.proc.kill()
+            raise
+
+    def connect(self):
+        """A client of this game, through its session file."""
+        return linkclient.connect_game(self.user, game=self.name, local_dir=self.local)
 
     def _read(self) -> None:
         for line in self.proc.stdout:
@@ -113,6 +131,32 @@ def confirmed_on_the_engines_end_line(game, link) -> None:
         game.states()[-3:] == ["STATE pending on", "STATE rebuild started", "STATE pending off"],
         "pending around the rebuild too",
     )
+
+
+def a_long_pass_is_read_to_its_end(game, link) -> None:
+    reply = link.reload(livelink.ASSETS)
+    check(
+        reply.status == livelink.DONE, f"a pass of half a megabyte is seen to its end ({reply.status}: {reply.message})"
+    )
+    check("5000 warning(s)" in reply.message, f"every warning of it is counted ({reply.message})")
+
+
+def a_fault_ends_the_connection_cleanly(game, link) -> None:
+    def printed(line: str) -> bool:
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline and line not in game.lines:
+            time.sleep(0.05)
+        return line in game.lines
+
+    check(printed("CLIENT on"), "the game counts the client")
+    game.flag("fault.txt")
+    link.files_changed(["data/x.xml"])
+    check(printed("CLIENT off"), f"after a fault the game no longer counts a client {game.lines[-3:]}")
+    game.flag("fault.txt", False)
+    again = game.connect()
+    check(again is not None and again.connected, "and the next client is served")
+    if again is not None:
+        again.close()
 
 
 def dropped_without_a_line(game, link) -> None:
@@ -230,14 +274,14 @@ def debug_commands_run_from_their_table(game, link) -> None:
     listing = link.debug_list()
     commands = listing.data.get("commands", {})
     check(
-        listing.ok and commands.get("ignore_building_costs") == {"available": True, "state": False},
+        listing.is_ok and commands.get("ignore_building_costs") == {"available": True, "state": False},
         f"the list ({listing})",
     )
     check(
         commands.get("heal_selected", {}).get("available") is False, "a command the probe does not find is unavailable"
     )
     check(
-        commands.get("unlock_all", {}).get("available") is False and len(commands) == len(debugcommands.commands()),
+        commands.get("unlock_all", {}).get("available") is False and len(commands) == len(debugcommands.baseline()),
         "every id is listed",
     )
     check(listing.data.get("cheats") == ["Fast_Build", "Give-Money"], "the game's own cheats are listed")
@@ -262,7 +306,7 @@ def debug_commands_run_from_their_table(game, link) -> None:
 
     def raw(name: str, args: dict):
         """What the client's own checks would stop, sent anyway."""
-        return link._transmit(Sent(name, args))
+        return link._transmit(SSent(name, args))
 
     before = len(lua_lines(game))
     for name, args in (
@@ -278,24 +322,28 @@ def debug_commands_run_from_their_table(game, link) -> None:
     check(len(lua_lines(game)) == before, "nothing refused reached the Lua runner")
 
 
+def table_lines(commands) -> list[str]:
+    """The catalogue's rows as the library's host tests print their table (--table): id|call|kind|arg|state|confirm|net."""
+    kinds = {debugcommands.PERCENT: "1", debugcommands.GUID: "2", debugcommands.FLAG: "3"}
+    out = []
+    for command in commands:
+        arg = command.args[0] if command.args else None
+        out.append(
+            f"{command.id}|{command.call}|{kinds[arg.kind] if arg else 0}|{arg.name if arg else ''}|{command.state}"
+            f"|{int(command.confirm)}|{int(command.net)}"
+        )
+    return out
+
+
 def debug_table_equals_the_suites(exe: str) -> None:
     out = subprocess.run([exe, "--table"], capture_output=True, text=True, check=True).stdout.splitlines()
-    kinds = {debugcommands.PERCENT: "1", debugcommands.GUID: "2", debugcommands.FLAG: "3"}
-    mine = {}
-    for command in debugcommands.commands().values():
-        arg = command.args[0] if command.args else None
-        mine[command.id] = (
-            f"{command.id}|{command.call}|{kinds[arg.kind] if arg else 0}|{arg.name if arg else ''}|{command.state}|{int(command.confirm)}"
-        )
-    check(
-        sorted(out) == sorted(mine.values()),
-        f"the game's table is the suite's catalogue: {sorted(set(out) ^ set(mine.values()))[:4]}",
-    )
+    mine = table_lines(debugcommands.baseline().values())  # the link helper holds the game's own commands only
+    check(sorted(out) == sorted(mine), f"the game's table is the suite's catalogue: {sorted(set(out) ^ set(mine))[:4]}")
 
 
 def debug_commands_are_off_without_the_second_switch(game, link) -> None:
     check(not link.supports(livelink.DEBUG), "no debug capability without live_link_commands")
-    reply = link._transmit(Sent("debug.list", {}))
+    reply = link._transmit(SSent("debug.list", {}))
     check(
         reply.status == livelink.UNAVAILABLE and "live_link_commands=1" in reply.message,
         f"a debug request is unavailable ({reply})",
@@ -304,7 +352,7 @@ def debug_commands_are_off_without_the_second_switch(game, link) -> None:
 
 
 def debug_commands_are_refused_in_multiplayer(game, link) -> None:
-    reply = link._transmit(Sent("debug.run", {"command": "fps_view"}))
+    reply = link._transmit(SSent("debug.run", {"command": "fps_view"}))
     check(reply.status == livelink.REFUSED, f"refused in multiplayer ({reply})")
     check(lua_lines(game) == [], "nothing ran")
 
@@ -320,13 +368,13 @@ def debug_commands_wait_for_a_quiet_game(game, link) -> None:
     check(link.debug_run("fps_view").status == livelink.BUSY, "busy while a session loads")
     game.flag("loading.txt", False)
     check(link.debug_run("fps_view").status == livelink.DONE, "and it runs when the game is quiet")
-    check(link.debug_list().ok, "the list is a read: no wait")
+    check(link.debug_list().is_ok, "the list is a read: no wait")
 
 
 def modules_are_listed_and_switched(game, link) -> None:
     listing = link.modules_list()
     names = [m.get("name") for m in listing.data.get("modules", [])]
-    check(listing.ok and names == ["trees", "farm_growth", "probe"], f"the module list ({listing})")
+    check(listing.is_ok and names == ["trees", "farm_growth", "probe"], f"the module list ({listing})")
     first = listing.data["modules"][0] if names else {}
     check(first.get("class") == "experimental" and first.get("switchable") is False, f"class and switch ({first})")
     done = link.modules_set("probe", False)
@@ -337,7 +385,7 @@ def modules_are_listed_and_switched(game, link) -> None:
 
 
 def modules_are_refused_in_multiplayer(game, link) -> None:
-    reply = link._transmit(Sent("modules.set", {"module": "probe", "on": False}))
+    reply = link._transmit(SSent("modules.set", {"module": "probe", "on": False}))
     check(reply.status == livelink.REFUSED and "multiplayer" in reply.message, f"refused in multiplayer ({reply})")
 
 
@@ -349,11 +397,11 @@ def live_values_of_the_open_file(game, link) -> None:
     check(link.supports(livelink.VALUES), "the welcome names the live values")
     scene = link.ui_values(["HUD"])
     widgets = (scene.data.get("scenes") or [{}])[0].get("widgets", [])
-    check(scene.ok and [w.get("name") for w in widgets] == ["Title", "Panel"], f"the scene's own widgets ({scene})")
+    check(scene.is_ok and [w.get("name") for w in widgets] == ["Title", "Panel"], f"the scene's own widgets ({scene})")
     check(widgets[0].get("text") == "Hello" and widgets[1].get("values") == {"7": 2.5}, f"what they show {widgets}")
     placed = link.ui_values(["HUD", "Pause"], file=PANEL_FILE)
     widgets = (placed.data.get("scenes") or [{}])[0].get("widgets", [])
-    check(placed.ok and placed.data.get("file") == PANEL_FILE, f"the widget file's widgets ({placed})")
+    check(placed.is_ok and placed.data.get("file") == PANEL_FILE, f"the widget file's widgets ({placed})")
     check([w.get("name") for w in widgets] == ["Amount", "Icon"], f"only the file's own widgets {widgets}")
     check(widgets[1].get("visible") is False and widgets[1].get("image") == "icon_wood", f"a hidden image {widgets}")
     check(all(set(w) <= ANSWERED for w in widgets), "nothing but the shown values")
@@ -362,21 +410,27 @@ def live_values_of_the_open_file(game, link) -> None:
     other = link.ui_values(["HUD"], file="00000000-0000-0000-0000-000000000000")
     check(other.status == livelink.SKIPPED and "not placed" in other.message, f"a file the scene lacks ({other})")
     for args in ({"states": ["HUD"], "file": "not-a-guid"}, {"file": PANEL_FILE}):
-        reply = link._transmit(Sent("ui.values", args))
-        check(not reply.ok, f"the game refuses {args} ({reply})")
+        reply = link._transmit(SSent("ui.values", args))
+        check(not reply.is_ok, f"the game refuses {args} ({reply})")
     asked = [line for line in game.lines if line.startswith("VALUES ")]
     check(asked == ["VALUES HUD"] * 2 + ["VALUES Pause"] * 2 + ["VALUES Nothing", "VALUES HUD"], f"walked {asked}")
 
 
 def live_values_need_the_build_and_a_quiet_game(game, link) -> None:
     check(not link.supports(livelink.VALUES), "no live values when the widget classes do not match")
-    reply = link._transmit(Sent("ui.values", {"states": ["HUD"]}))
+    reply = link._transmit(SSent("ui.values", {"states": ["HUD"]}))
     check(reply.status == livelink.UNAVAILABLE, f"unavailable on that build ({reply})")
     game.flag("novalues.txt", False)
     game.flag("loading.txt")
-    reply = link._transmit(Sent("ui.values", {"states": ["HUD"]}))
+    reply = link._transmit(SSent("ui.values", {"states": ["HUD"]}))
     check(reply.status == livelink.BUSY, f"busy while a session loads ({reply})")
     check(not any(line.startswith("VALUES ") for line in game.lines), "no scene was walked")
+
+
+def live_values_while_the_screen_is_locked(game, link) -> None:
+    game.flag("screenlocked.txt")
+    reply = link.ui_values(["HUD"])
+    check(reply.status == livelink.BUSY, f"a screen another thread works on is answered busy ({reply})")
 
 
 def live_values_are_refused_in_multiplayer(game, link) -> None:
@@ -408,7 +462,7 @@ def following_the_open_scenes(game, link) -> None:
     open_scenes(game, "10 5 ConstructionMenu HUD", "6 2 Blur Game")
     time.sleep(0.4)
     check(seen == [], "no event before the subscription")
-    check(link.subscribe([livelink.SCENE]).ok, "the topic is taken")
+    check(link.subscribe([livelink.SCENE]).is_ok, "the topic is taken")
     first = wait_for(seen, 2)
     check([(e.get("change"), e.get("state"), e.get("order")) for e in first] == [("opened", "Blur", 1), ("opened", "ConstructionMenu", 2)],
           f"every open scene, parents first ({first})")  # fmt: skip
@@ -422,7 +476,7 @@ def following_the_open_scenes(game, link) -> None:
     gone = wait_for(seen, 4)[3:]
     check([(e.get("change"), e.get("state"), e.get("order")) for e in gone] == [("closed", "ConstructionMenu", 2)],
           f"closed, with its opening's number ({gone})")  # fmt: skip
-    check(link.unsubscribe([livelink.SCENE]).ok, "unsubscribed")
+    check(link.unsubscribe([livelink.SCENE]).is_ok, "unsubscribed")
     open_scenes(game)
     time.sleep(0.6)
     check(len(seen) == 4, f"no event after the unsubscribe ({seen[4:]})")
@@ -440,9 +494,24 @@ def following_needs_the_build(game, link) -> None:
     seen: list = []
     link.on(livelink.SCENE, seen.append)
     open_scenes(game, "6 2 Blur Game")
-    check(link.subscribe([livelink.SCENE]).ok, "the topic is still taken")
+    check(link.subscribe([livelink.SCENE]).is_ok, "the topic is still taken")
     time.sleep(0.6)
     check(seen == [], "but no event comes")
+
+
+def a_silent_module_request_is_answered_by_the_link(game, link) -> None:
+    """A module's family (docs/live-link.md section 19): its answer goes through; a request its module neither answers
+    nor holds is answered "unavailable" at once, so the link is free for the next."""
+    proto.REQUESTS.update(
+        {"demo.silent": (), "demo.answer": ()}
+    )  # a module's names join the closed set as linktest's do
+    check(
+        "demo" in (link.m_welcome.get("kinds") or []), f"the welcome lists the family ({link.m_welcome.get('kinds')})"
+    )
+    silent = link._transmit(SSent("demo.silent", {}))
+    check(silent.status == livelink.UNAVAILABLE and "neither answered nor held" in silent.message, f"silent ({silent})")
+    answered = link._transmit(SSent("demo.answer", {}))
+    check(answered.status == livelink.OK, f"the next request is served ({answered})")
 
 
 def a_game_without_an_engine_side(game, link) -> None:
@@ -450,9 +519,11 @@ def a_game_without_an_engine_side(game, link) -> None:
     id and no reload kind, and everything else "unavailable"."""
     check(link.status().game == game.name, f"the welcome names the game ({link.status().game})")
     check(link.capabilities() == frozenset(), f"no kind of reload ({sorted(link.capabilities())})")
-    check(link.welcome.get("kinds") == [] and link.welcome.get("mods") == [], f"an empty welcome ({link.welcome})")
-    check(link._transmit(Sent("ping", {})).ok, "ping is answered")
-    check(link.subscribe([livelink.SELECTION]).ok, "subscribing is answered")
+    check(
+        link.m_welcome.get("kinds") == [] and link.m_welcome.get("mods") == [], f"an empty welcome ({link.m_welcome})"
+    )
+    check(link._transmit(SSent("ping", {})).is_ok, "ping is answered")
+    check(link.subscribe([livelink.SELECTION]).is_ok, "subscribing is answered")
     for name, args in (
         ("files.changed", {"paths": ["data/a.xml"]}),
         ("reload.assets", {}),
@@ -464,7 +535,7 @@ def a_game_without_an_engine_side(game, link) -> None:
         ("ui.values", {"states": ["HUD"]}),
         ("modules.list", {}),
     ):
-        reply = link._transmit(Sent(name, args))
+        reply = link._transmit(SSent(name, args))
         check(
             reply.status == livelink.UNAVAILABLE and "not served" in reply.message,
             f"{name} is unavailable ({reply.status}: {reply.message})",
@@ -482,6 +553,8 @@ def main() -> int:
         print("pipe_run: ok" if not failures else f"pipe_run: {len(failures)} check(s) failed")
         return 1 if failures else 0
     run(exe, confirmed_on_the_engines_end_line)
+    run(exe, a_long_pass_is_read_to_its_end, ("biglog.txt",))
+    run(exe, a_fault_ends_the_connection_cleanly)
     run(exe, dropped_without_a_line, ("drop.txt",))
     run(exe, busy_while_saving_and_loading)
     run(exe, refused_in_multiplayer, ("humans.txt",))
@@ -501,9 +574,11 @@ def main() -> int:
     run(exe, modules_are_refused_in_multiplayer, ("commands.txt", "humans.txt"))
     run(exe, live_values_of_the_open_file)
     run(exe, live_values_need_the_build_and_a_quiet_game, ("novalues.txt",))
+    run(exe, live_values_while_the_screen_is_locked)
     run(exe, live_values_are_refused_in_multiplayer, ("humans.txt",))
     run(exe, following_the_open_scenes)
     run(exe, following_needs_the_build, ("novalues.txt",))
+    run(exe, a_silent_module_request_is_answered_by_the_link, ("demo.txt",))
     print("pipe_run: ok" if not failures else f"pipe_run: {len(failures)} check(s) failed")
     return 1 if failures else 0
 

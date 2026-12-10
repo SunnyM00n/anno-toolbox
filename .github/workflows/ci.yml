@@ -9,7 +9,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        # a named image: ubuntu-latest moved to 26.04, where the setup action's apt packages were not found
+        os: [ubuntu-24.04, windows-latest]
         python: ["3.12", "3.13", "3.14"]
         extras: ["dev", "dev,gui"]  # the light install, and with the windows
     env:

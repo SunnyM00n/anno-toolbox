@@ -407,6 +407,7 @@ def test_the_project_window_imports_a_mod_with_its_report_and_opens_the_project(
 
 
 def test_the_round_trip_of_a_built_mod_is_identical_and_leaves_the_mod_alone(tmp_path):
+    pytest.importorskip("PySide6")  # without the apps the build holds the carried files only
     mod = make_mod(tmp_path / "src")
     before = {p: p.read_bytes() for p in mod.rglob("*") if p.is_file()}
     diff = carriedpart.round_trip(mod, tmp_path / "verify")

@@ -1,7 +1,12 @@
 /* Persistence: each module registers a versioned chunk, written as one extra named block into the game's own save
    through the engine's serializer (no side file). The engine looks fields up by name, so a vanilla game never asks
-   for the block: an old save loads with defaults, a vanilla game drops the block on its next save. */
-#include "hlib.h"
+   for the block: an old save loads with defaults, a vanilla game drops the block on its next save. (The carrier, the
+   block format and the meta part's marker.) With the switch `lifecycle` on, a chunk whose module is not active keeps
+   its block as read (over persist_logic.c); off, every chunk is its module's, as before. Start at
+   hlib_persist_register, then hlib_persist_install. */
+#include "core_int.h"
+#include "framework.h"
+#include "persist_logic.h"
 #include "targets.h"
 #include "util.h"
 #include <string.h>
@@ -19,13 +24,41 @@ static struct {
     HlibLoadFn load;
     long long best;  /* a game-wide chunk: the newest stamp delivered in this load */
     LONG seen_gen;   /* the load that stamp belongs to */
+    int module;      /* the installing module, -1 the framework's: its gate decides the chunk's route */
 } s_chunks[MAX_CHUNKS];
 static volatile LONG s_chunk_count;
 static volatile LONG s_load_gen = 1; /* a new load starts a new choice of the game-wide blocks */
 static SRWLOCK s_global_lock = SRWLOCK_INIT;
 
-#define MAX_ISLAND_FNS 4 /* trees and the harbour reach on 2026-11-14 */
+/* the blocks kept as read, per chunk and session, while their module is not active (switch `lifecycle`) */
+static PslStore s_kept;
+static SRWLOCK s_kept_lock = SRWLOCK_INIT;
+
+static const HlibChunkOwner *owner_row(const char *chunk) {
+    const HlibChunkOwner *t = hlib_edition()->chunk_owners;
+    for (; t && t->chunk; t++)
+        if (!strcmp(t->chunk, chunk)) return t;
+    return NULL;
+}
+
+/* a registration whose module the edition's owner table does not name: its block's route would follow the wrong
+   module while that module is off, so the line names both */
+static void owner_check(const char *chunk, int module) {
+    const HlibChunkOwner *row = owner_row(chunk);
+    const char *key = module >= 0 && module < s_module_count ? s_modules[module]->name : NULL;
+    if (!hlib_lifecycle_enabled() || !key) return;
+    if (!row)
+        hlib_logf("persist: chunk '%s' of module %s is not in the edition's owner table: while %s is not installed its "
+                  "block is dropped at a save (lifecycle)",
+                  chunk, key, key);
+    else if (strcmp(row->owners[0], key) && (!row->owners[1] || strcmp(row->owners[1], key)))
+        hlib_logf("persist: chunk '%s' registered by module %s, the owner table names %s (lifecycle)", chunk, key,
+                  row->owners[0]);
+}
+
+#define MAX_ISLAND_FNS 4 /* trees and the harbor reach on 2026-11-14 */
 static HlibIslandFn s_island_fn[MAX_ISLAND_FNS];
+static int s_island_module[MAX_ISLAND_FNS]; /* the installing module (the lifecycle's gate), -1 the framework's */
 static volatile LONG s_island_fns;
 /* the session whose state is being written or read, per thread: the engine runs session work as scheduler jobs, each
    with its own thread-local session context, so two sessions may serialise at once */
@@ -41,6 +74,8 @@ static int chunk_add(const char *chunk, int version, HlibSaveFn save, HlibLoadFn
     s_chunks[s_chunk_count].global = global;
     s_chunks[s_chunk_count].save = save;
     s_chunks[s_chunk_count].load = load;
+    s_chunks[s_chunk_count].module = hlib_installing_module();
+    owner_check(chunk, s_chunks[s_chunk_count].module);
     InterlockedIncrement(&s_chunk_count); /* a save running meanwhile sees the entry whole */
     hlib_logf("persist: chunk '%s' v%d registered%s", chunk, version, global ? " (game-wide: the newest block wins)" : "");
     return 1;
@@ -49,10 +84,26 @@ static int chunk_add(const char *chunk, int version, HlibSaveFn save, HlibLoadFn
 int hlib_persist_register(const char *chunk, int version, HlibSaveFn save, HlibLoadFn load) {
     return chunk_add(chunk, version, save, load, 0);
 }
+int hlib_persist_register_legacy(const char *chunk, int version, HlibLoadFn load) {
+    return chunk_add(chunk, version, NULL, load, 0);
+}
 int hlib_persist_register_global(const char *chunk, int version, HlibSaveFn save, HlibLoadFn load) {
     return chunk_add(chunk, version, save, load, 1);
 }
 void hlib_persist_load_begins(void) { InterlockedIncrement(&s_load_gen); }
+
+/* not at the meta part's read: whether the load menu reads a save's meta part during a game is not known */
+void hlib_persist_game_over(void) {
+    AcquireSRWLockExclusive(&s_kept_lock); /* no kept block of this game may reach the next one's saves */
+    psl_clear(&s_kept);
+    ReleaseSRWLockExclusive(&s_kept_lock);
+}
+
+void hlib_persist_session_over(void *key) {
+    AcquireSRWLockExclusive(&s_kept_lock);
+    psl_forget_session(&s_kept, key);
+    ReleaseSRWLockExclusive(&s_kept_lock);
+}
 
 void hlib_persist_on_island(HlibIslandFn fn) {
     if (s_island_fns >= MAX_ISLAND_FNS) {
@@ -60,7 +111,14 @@ void hlib_persist_on_island(HlibIslandFn fn) {
         return;
     }
     s_island_fn[s_island_fns] = fn;
+    s_island_module[s_island_fns] = hlib_installing_module();
     InterlockedIncrement(&s_island_fns);
+}
+
+void hlib_persist_owned(int module, int *chunks, int *islands) {
+    *chunks = *islands = 0;
+    for (int i = 0; i < s_chunk_count; i++) *chunks += s_chunks[i].module == module;
+    for (int i = 0; i < s_island_fns; i++) *islands += s_island_module[i] == module;
 }
 void *hlib_persist_session(void) { return s_session; }
 
@@ -73,10 +131,8 @@ typedef struct {
 } NameKey;
 
 static void make_key(NameKey *k, const char *text) {
-    uint32_t h = 2166136261u;
-    unsigned long long n = 0;
-    for (; text[n]; n++) h = (h ^ (unsigned char)text[n]) * 16777619u;
-    k->hash = h;
+    unsigned long long n = strlen(text);
+    k->hash = hlib_fnv1a_bytes(HLIB_FNV_OFFSET, text, (size_t)n);
     k->pad = 0;
     k->text = text;
     k->len = n;
@@ -97,26 +153,40 @@ typedef unsigned long long (*NameFn)(void *table, NameKey *key);
 typedef long long (*WriteFn)(void *stream, short id, int size, const void *data);
 typedef unsigned int *(*FindFn)(void *stream, short id);
 
+/* the branch's save prefix, "" the edition's (it is written into saves) */
+static char s_save_prefix[MDS_SAVE_PREFIX_CAP];
+
+void hlib_persist_prefix(const char *prefix) { lstrcpynA(s_save_prefix, prefix ? prefix : "", sizeof(s_save_prefix)); }
+
 static void block_name(char *out, const char *chunk) {
-    int n = 0;
-    const char *pre = "A2070.";
-    while (*pre) out[n++] = *pre++;
-    while (*chunk && n < 62) out[n++] = *chunk++;
-    out[n] = 0;
+    psl_block_name(out, s_save_prefix[0] ? s_save_prefix : hlib_edition()->save_prefix, chunk);
 }
 
 int hlib_stream_reading(void *stream) { return *((unsigned char *)stream + T_OFF_STREAM_READ) != 0; }
 
-int hlib_block_put(void *stream, const char *chunk, int version, const void *data, uint32_t len) {
+/* the chunk's block name added to a stream being written, its id in *id; 0 when the stream or the targets are not
+   there */
+static int block_id(void *stream, const char *chunk, short *id) {
     NameFn add = (NameFn)hlib_target(T_SER_NAME_ADD);
-    WriteFn write = (WriteFn)hlib_target(T_SER_WRITE_ATTRIB);
-    if (!stream || hlib_stream_reading(stream) || !add || !write) return 0;
+    if (!stream || hlib_stream_reading(stream) || !add || !hlib_target(T_SER_WRITE_ATTRIB)) return 0;
     char name[72];
     NameKey key;
     block_name(name, chunk);
     make_key(&key, name);
     void *table = *(void **)((char *)stream + T_OFF_STREAM_NAMES);
-    short id = (short)add(table, &key);
+    *id = (short)add(table, &key);
+    return 1;
+}
+
+static void attribute_write(void *stream, short id, uint32_t size, const void *bytes) {
+    WriteFn write = (WriteFn)hlib_target(T_SER_WRITE_ATTRIB);
+    write(stream, id, (int)size, bytes);
+    *(int *)((char *)stream + T_OFF_STREAM_ATTRS) += 1;
+}
+
+int hlib_block_put(void *stream, const char *chunk, int version, const void *data, uint32_t len) {
+    short id;
+    if (!block_id(stream, chunk, &id)) return 0;
     uint32_t total = 12 + len;
     unsigned char *buf = (unsigned char *)HeapAlloc(GetProcessHeap(), 0, total);
     if (!buf) return 0;
@@ -124,10 +194,17 @@ int hlib_block_put(void *stream, const char *chunk, int version, const void *dat
     ((uint32_t *)buf)[1] = (uint32_t)version;
     ((uint32_t *)buf)[2] = len;
     if (len) memcpy(buf + 12, data, len);
-    write(stream, id, (int)total, buf);
-    *(int *)((char *)stream + T_OFF_STREAM_ATTRS) += 1;
+    attribute_write(stream, id, total, buf);
     HeapFree(GetProcessHeap(), 0, buf);
     return (int)total;
+}
+
+/* a kept block written back: the attribute's bytes exactly as the save held them */
+static int attribute_put(void *stream, const char *chunk, const unsigned char *bytes, uint32_t size) {
+    short id;
+    if (!block_id(stream, chunk, &id)) return 0;
+    attribute_write(stream, id, size, bytes);
+    return 1;
 }
 
 int hlib_saver_put(HlibSaver *s, const void *data, uint32_t len) {
@@ -184,8 +261,8 @@ int hlib_saver_get(HlibSaver *s, const void **data, uint32_t *len) {
     return 1;
 }
 
-/* The block of one chunk in a save being read: its stored version and payload, 0 if absent or damaged. */
-int hlib_block_find(void *stream, const char *chunk, int *version, const unsigned char **payload, uint32_t *len) {
+/* The attribute under one chunk's block name in a save being read, whatever it holds: its size and bytes; 0 none. */
+static int attribute_find(void *stream, const char *chunk, const unsigned int **bytes, uint32_t *size) {
     NameFn find = (NameFn)hlib_target(T_SER_NAME_FIND);
     FindFn attrib = (FindFn)hlib_target(T_SER_FIND_ATTRIB);
     if (!find || !attrib) return 0;
@@ -197,8 +274,16 @@ int hlib_block_find(void *stream, const char *chunk, int *version, const unsigne
     if ((unsigned)id == 0xffffffffu) return 0;
     unsigned int *a = attrib(stream, (short)id);
     if (!a) return 0;
-    uint32_t size = a[0];
-    const unsigned int *d = a + 2;
+    *size = a[0];
+    *bytes = a + 2;
+    return 1;
+}
+
+/* The block of one chunk in a save being read: its stored version and payload, 0 if absent or damaged. */
+int hlib_block_find(void *stream, const char *chunk, int *version, const unsigned char **payload, uint32_t *len) {
+    const unsigned int *d;
+    uint32_t size;
+    if (!attribute_find(stream, chunk, &d, &size)) return 0;
     if (size < 12 || d[0] != BLOCK_MAGIC || d[2] > size - 12) return 0;
     *version = (int)d[1];
     *payload = (const unsigned char *)(d + 3);
@@ -270,13 +355,92 @@ static void chunk_work(void *p) {
         s_chunks[i].load(&sv, 0); /* no block: an older save, the module keeps its defaults */
 }
 
-static void run_chunks(SerCall *c, int reading) {
-    for (int i = 0; i < s_chunk_count; i++) {
-        ChunkCall cc = {c->rm, c->stream, i, reading};
-        char site[64];
-        hlib_format(site, sizeof(site), "persist %s %s", reading ? "load" : "save", s_chunks[i].chunk);
-        hlib_guarded(site, chunk_work, &cc);
+static void chunk_guarded(SerCall *c, int i, int reading) {
+    ChunkCall cc = {c->rm, c->stream, i, reading};
+    char site[64];
+    hlib_format(site, sizeof(site), "persist %s %s", reading ? "load" : "save", s_chunks[i].chunk);
+    hlib_guarded(site, chunk_work, &cc);
+}
+
+/* The core's side of a pass with the switch `lifecycle` on (persist_logic.h PslOps); ctx is the serializer call. */
+static int op_open(void *ctx, int module) {
+    (void)ctx;
+    return module != PSL_NO_MODULE && hlib_module_open(module);
+}
+static int op_find(void *ctx, const char *chunk, const unsigned char **bytes, uint32_t *size) {
+    const unsigned int *d;
+    if (!attribute_find(((SerCall *)ctx)->stream, chunk, &d, size)) return 0;
+    *bytes = (const unsigned char *)d;
+    return 1;
+}
+static int op_write(void *ctx, const char *chunk, const unsigned char *bytes, uint32_t size) {
+    return attribute_put(((SerCall *)ctx)->stream, chunk, bytes, size);
+}
+static void op_load(void *ctx, int i) { chunk_guarded((SerCall *)ctx, i, 1); }
+static void op_save(void *ctx, int i) { chunk_guarded((SerCall *)ctx, i, 0); }
+static void op_lock(void *ctx, int exclusive) {
+    (void)ctx;
+    if (exclusive) AcquireSRWLockExclusive(&s_kept_lock);
+    else AcquireSRWLockShared(&s_kept_lock);
+}
+static void op_unlock(void *ctx, int exclusive) {
+    (void)ctx;
+    if (exclusive) ReleaseSRWLockExclusive(&s_kept_lock);
+    else ReleaseSRWLockShared(&s_kept_lock);
+}
+
+/* the registered chunks at their own indexes, then the owner table's chunks no install registered */
+static int pass_chunks(PslChunk *out, int cap) {
+    int n = 0;
+    for (int i = 0; i < s_chunk_count && n < cap; i++, n++) {
+        out[n].chunk = s_chunks[i].chunk;
+        out[n].modules[0] = s_chunks[i].module;
+        out[n].modules[1] = PSL_NO_MODULE;
+        out[n].registered = 1;
     }
+    for (const HlibChunkOwner *t = hlib_edition()->chunk_owners; t && t->chunk && n < cap; t++) {
+        int known = 0;
+        for (int i = 0; i < s_chunk_count && !known; i++) known = !strcmp(s_chunks[i].chunk, t->chunk);
+        if (known) continue;
+        out[n].chunk = t->chunk;
+        for (int k = 0; k < PSL_OWNERS; k++) {
+            int m = t->owners[k] ? hlib_module_index(t->owners[k]) : -1;
+            out[n].modules[k] = m < 0 ? PSL_NO_MODULE : m;
+        }
+        out[n].registered = 0;
+        n++;
+    }
+    return n;
+}
+
+static void run_owned(SerCall *c, int reading) {
+    static int n_kept, n_written, n_refused;
+    PslChunk chunks[MAX_CHUNKS * 2];
+    PslCounts k;
+    const PslOps ops = {c, op_open, op_find, op_write, op_load, op_save, op_lock, op_unlock};
+    int n = pass_chunks(chunks, MAX_CHUNKS * 2);
+    if (reading) psl_load_pass(&s_kept, &ops, chunks, n, c->rm, &k);
+    else psl_save_pass(&s_kept, &ops, chunks, n, c->rm, &k);
+    if (k.kept)
+        hlib_log_n(&n_kept, 16, "persist: session %p read: %d block(s) of modules not active kept as the save held them "
+                   "(%s first, %u bytes), written back unchanged at its saves (lifecycle)",
+                   c->rm, k.kept, k.first, (unsigned)k.bytes);
+    if (k.written)
+        hlib_log_n(&n_written, 16, "persist: session %p written: %d kept block(s) written back unchanged (%s first, %u "
+                   "bytes; lifecycle)",
+                   c->rm, k.written, k.first, (unsigned)k.bytes);
+    if (k.refused)
+        hlib_log_n(&n_refused, 8, "persist: session %p read: %d block(s) of modules not active NOT kept (over %u MB "
+                   "kept, or no memory): dropped at its next save, as before (lifecycle)",
+                   c->rm, k.refused, (unsigned)(PSL_KEEP_MAX_BYTES >> 20));
+}
+
+static void run_chunks(SerCall *c, int reading) {
+    if (hlib_lifecycle_enabled()) {
+        run_owned(c, reading);
+        return;
+    }
+    for (int i = 0; i < s_chunk_count; i++) chunk_guarded(c, i, reading);
 }
 
 static void serialize_work(void *p) {
@@ -286,7 +450,8 @@ static void serialize_work(void *p) {
         char *placement = *(char **)((char *)c->ctx + T_OFF_SERCTX_PLACEMENT);
         /* the session watch first: a key back from an earlier game ends before the island reaches a module */
         if (placement) hlib_session_merge(*(short *)(placement + T_OFF_PLACE_SESSION) & T_AREA_SESSION_MASK, c->rm);
-        for (int i = 0; i < s_island_fns; i++) s_island_fn[i](c->rm, placement);
+        for (int i = 0; i < s_island_fns; i++) /* the gate is open for all with the switch lifecycle off */
+            if (hlib_module_open(s_island_module[i])) s_island_fn[i](c->rm, placement);
         return;
     }
     if (mode != T_SER_MODE_STATE_A && mode != T_SER_MODE_STATE_B) return;
@@ -308,9 +473,6 @@ static void serialize_observer(void *rm, void *stream, void *ctx) {
     hlib_guarded("persist", serialize_work, &c);
 }
 
-void hlib_config_persist(void); /* config.c: the simulation settings ride every save that carries a chunk */
-void hlib_rngsalt_register(void); /* rngsalt.c: so does the game salt of the draws */
-
 /* placed on the first pass with a chunk or an island listener and the serializer's targets matched; a chunk
    registered later rides it as well */
 void hlib_persist_install(int final) {
@@ -331,6 +493,13 @@ void hlib_persist_install(int final) {
         hlib_rngsalt_register();
     }
     HlibLayer l = {T_REGROW_SERIALIZE, HLIB_AFTER, (void *)serialize_observer, (void **)&o_serialize, 0};
-    if (hlib_layers("persist", &l, 1))
+    if (hlib_layers("persist", &l, 1)) {
         hlib_logf("persist: %d chunk(s) ride the session state serializer", (int)s_chunk_count);
+        int owned = 0;
+        for (const HlibChunkOwner *t = hlib_edition()->chunk_owners; t && t->chunk; t++) owned++;
+        if (hlib_lifecycle_enabled())
+            hlib_logf("persist: the owner table names %d chunk(s); a block whose module is not active is kept as the "
+                      "save held it and written back unchanged (lifecycle)",
+                      owned);
+    }
 }

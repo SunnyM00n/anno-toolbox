@@ -3,8 +3,8 @@
    jump through a table filled here from the real %SystemRoot%\System32\version.dll, so the game's version calls work
    unchanged. DllMain then starts the core on a worker thread (core.c), which brings up the feature modules behind
    the build guard. Build: build.cmd. */
+#include "framework.h"
 #include "hlib.h"
-#include "livelink.h"
 
 static const char *const g_names[] = {
     "GetFileVersionInfoA",        "GetFileVersionInfoByHandle",  "GetFileVersionInfoExA",
@@ -14,9 +14,6 @@ static const char *const g_names[] = {
     "VerInstallFileW",            "VerLanguageNameA",            "VerLanguageNameW",
     "VerQueryValueA",             "VerQueryValueW"};
 FARPROC g_fn[17];
-
-void hlib_core_start(void);
-int hlib_thunks_restore(void); /* hooks.c */
 
 /* What an export does when the system DLL lacks it: fails as Windows' own missing function would (0, the last error
    ERROR_PROC_NOT_FOUND), instead of a jump to address 0. VerInstallFile's 0 means success, so it answers a failure bit. */
@@ -41,7 +38,7 @@ static int resolve_real(void) {
     HMODULE real = NULL;
     int found = 0;
     if (n > 0 && n < MAX_PATH - 16) {
-        lstrcatA(sys, "/version.dll");
+        lstrcatA(sys, "\\version.dll"); /* the loader takes backslashes only in a full path */
         real = LoadLibraryA(sys);
     }
     for (int i = 0; i < (int)(sizeof(g_names) / sizeof(g_names[0])); i++) {
@@ -57,6 +54,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved) {
         HMODULE self;
         int found;
         DisableThreadLibraryCalls(inst);
+        hlib_log_hold(); /* until the watcher knows the Documents folder */
         /* pinned: a FreeLibrary must not unload an image the game's code is hooked into */
         if (!GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_PIN | GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, (LPCSTR)(void *)DllMain, &self))
             hlib_log("could not pin the library in the process");
@@ -65,15 +63,18 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved) {
             hlib_logf("the system version.dll gave %d of its %d functions; the others fail as missing", found,
                        (int)(sizeof(g_names) / sizeof(g_names[0])));
         char exe[MAX_PATH];
-        GetModuleFileNameA(NULL, exe, MAX_PATH);
+        DWORD n = GetModuleFileNameA(NULL, exe, MAX_PATH);
+        if (n == 0 || n >= MAX_PATH) lstrcpyA(exe, "an executable whose path could not be read");
         hlib_logf("loaded into %s (exe base %p), %s build %08x, save format %d", exe, (void *)GetModuleHandleA(NULL),
                    HLIB_VERSION, hlib_library_build(), HLIB_SAVE_FORMAT);
+        if (hlib_edition()->attach) hlib_edition()->attach(); /* what must stand before the game reads its first file */
         hlib_core_start();
     } else if (reason == DLL_PROCESS_DETACH) {
         /* pinned, so this is the process's end; a FreeLibrary (reserved 0) reaches here only when the pin failed: the
-           re-pointed thunks are put back */
-        hlib_live_link_shutdown(); /* the session file goes with the game, however it ends */
-        if (!reserved) hlib_logf("unloading: %d thunk(s) put back", hlib_thunks_restore());
+           re-pointed thunks and redirected slots are put back */
+        hlib_tools_stop(); /* the link's session file goes with the game, however it ends */
+        hlib_log_release(); /* a game that ended before the watcher got there keeps its lines */
+        if (!reserved) hlib_logf("unloading: %d thunk(s) and %d table slot(s) put back", hlib_thunks_restore(), hlib_slot_layers_restore());
         else hlib_log("unloading");
     }
     return TRUE;

@@ -24,10 +24,48 @@ typedef char script_result_size[sizeof(ScriptResult) == T_SCRIPT_RESULT_SIZE ? 1
 /* the result's text is freed by its own call since 3.0: without it every text over 15 characters would leak */
 static const int g_need[] = {T_SCRIPT_RUN_COMMAND, T_SCRIPT_RESULT_FREE, T_RECRUIT_FREE_STR, T_DATA_SCRIPT_MANAGER};
 
+/* the value of a command, taken back from the script registry (read_value) */
+static const int g_text_need[] = {T_LUA_RAWGETI, T_LUA_TOLSTRING, T_LUA_SETTOP};
+
+const int *hlib_lua_text_targets(int *n) {
+    *n = (int)(sizeof g_text_need / sizeof g_text_need[0]);
+    return g_text_need;
+}
+
 int hlib_lua_run_ok(void) {
     for (size_t i = 0; i < sizeof g_need / sizeof g_need[0]; i++)
         if (!hlib_target_ok(g_need[i])) return 0;
     return 1;
+}
+
+const int *hlib_lua_run_targets(int *n) {
+    *n = (int)(sizeof g_need / sizeof g_need[0]);
+    return g_need;
+}
+
+/* The runner never fills the result's text: the value is only a Lua reference, a holder {L, ref} made by lua_ref. So
+   the value is taken back from the registry and read as a string, then popped. Needs the three Lua targets, which a
+   caller that wants text resolves; without them the text stays "". */
+#define LUA_REGISTRYINDEX_117 (-10000)
+
+static void read_value(const ScriptResult *out, char *text, int cap) {
+    typedef int (*RawGetI)(void *L, int idx, int n);
+    typedef const char *(*ToLString)(void *L, int idx, size_t *len);
+    typedef void (*SetTop)(void *L, int idx);
+    RawGetI rawgeti = (RawGetI)hlib_target(T_LUA_RAWGETI);
+    ToLString tolstring = (ToLString)hlib_target(T_LUA_TOLSTRING);
+    SetTop settop = (SetTop)hlib_target(T_LUA_SETTOP);
+    const char *holder = (const char *)out->ref;
+    size_t len = 0;
+    if (!holder || !rawgeti || !tolstring || !settop) return;
+    void *L = *(void *const *)holder;
+    rawgeti(L, LUA_REGISTRYINDEX_117, *(const int *)(holder + sizeof(void *)));
+    const char *s = tolstring(L, -1, &len);
+    if (s) {
+        size_t n = len < (size_t)cap - 1 ? len : (size_t)cap - 1;
+        memcpy(text, s, n), text[n] = 0;
+    }
+    settop(L, -2);
 }
 
 int hlib_lua_run(const char *cmd, char *text, int cap) {
@@ -53,6 +91,8 @@ int hlib_lua_run(const char *cmd, char *text, int cap) {
             const char *p = out.text.cap > 15 ? out.text.u.ptr : out.text.u.buf;
             size_t n = out.text.size < (size_t)cap - 1 ? out.text.size : (size_t)cap - 1;
             memcpy(text, p, n), text[n] = 0;
+        } else if (text && cap > 0) {
+            read_value(&out, text, cap);
         }
         drop(&out); /* as the key binding does: the Lua reference, then the text (its own call since 3.0) */
         drop_text(&out.text);

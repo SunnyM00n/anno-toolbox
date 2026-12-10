@@ -36,10 +36,7 @@ def rows(link: livelink.CLiveLink | None = None) -> list[tuple[str, str]]:
     """The panel's facts as (label, text); every text is a sentence a person can read without the protocol."""
     link = link or livelink.current()
     status = link.status()
-    session = (
-        linkprotocol.session_folder(game=livelink.target_game() or linkprotocol.DEFAULT_GAME)
-        / linkprotocol.SESSION_FILE
-    )
+    session = linkprotocol.session_files(game=livelink.target_game() or linkprotocol.DEFAULT_GAME)[0]
     mods = [str(linked_mod.get("id", "")) for linked_mod in getattr(link, "m_mods", []) if isinstance(linked_mod, dict)]
     return [
         (

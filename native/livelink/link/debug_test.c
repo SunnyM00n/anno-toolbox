@@ -2,18 +2,10 @@
    probe's reading and the answers. No game needed. */
 #define _CRT_SECURE_NO_WARNINGS
 #include "debug_logic.h"
+#include "hosttest.h"
 
 #include <stdio.h>
 #include <string.h>
-
-static int g_fail;
-#define CHECK(c)                                                      \
-    do {                                                              \
-        if (!(c)) {                                                   \
-            printf("debug_test: %s:%d: %s\n", __FILE__, __LINE__, #c); \
-            g_fail++;                                                 \
-        }                                                             \
-    } while (0)
 
 static int call_of(const char *id, const char *name, double v, int is_bool, char *call, const char **why) {
     char names[1][DBG_NAME_LEN] = {{0}};
@@ -25,17 +17,49 @@ static int call_of(const char *id, const char *name, double v, int is_bool, char
     return dbg_call(c, (const char(*)[DBG_NAME_LEN])names, num, isbool, 1, call, 200, why);
 }
 
+/* a template is one call of a fixed object: "Object.Path:Method(...)", letters, digits, '_' and '.' before the colon */
+static int one_call(const char *t) {
+    const char *colon = strchr(t, ':'), *paren = strchr(t, '(');
+    if (!colon || !paren || paren < colon || colon == t) return 0;
+    for (const char *p = t; p < colon; p++)
+        if (!((*p >= 'a' && *p <= 'z') || (*p >= 'A' && *p <= 'Z') || (*p >= '0' && *p <= '9') || *p == '_' || *p == '.')) return 0;
+    return t[strlen(t) - 1] == ')' && !strchr(t, ';') && !strchr(t, '"') && !strchr(t, '\'') && !strstr(t, "--");
+}
+
 static void test_table(void) {
-    CHECK(dbg_count() == 30);
+    CHECK(dbg_count() == 63);
     CHECK(dbg_find("heal_selected") && dbg_find("heal_selected")->arg == DBG_PERCENT);
     CHECK(!dbg_find("os.exit") && !dbg_find("") && !dbg_find("Heal_selected"));
     for (int i = 0; i < dbg_count(); i++) { /* every template is one call of a fixed object, nothing free */
         const DbgCommand *c = dbg_at(i);
-        CHECK(!strncmp(c->tmpl, "Cheat.GlobalCheats:", 19) || !strncmp(c->tmpl, "Cheats:", 7));
-        CHECK(strchr(c->tmpl, '(') && c->tmpl[strlen(c->tmpl) - 1] == ')' && !strchr(c->tmpl, ';') && !strchr(c->tmpl, '"'));
+        CHECK(one_call(c->tmpl));
         CHECK((c->arg == DBG_NO_ARG) == (strchr(c->tmpl, '{') == NULL));
+        for (int j = 0; j < i; j++) CHECK(strcmp(dbg_at(j)->id, c->id) != 0);
     }
     CHECK(dbg_find("destroy_selected")->confirm && !dbg_find("heal_selected")->confirm);
+    CHECK(dbg_find("script_console") && !strcmp(dbg_find("script_console")->tmpl, "Scripts:ToggleScriptConsole()"));
+    CHECK(dbg_find("unlock_asset")->net && !dbg_find("tech_research_all")->net && dbg_find("tech_reset_all")->confirm);
+}
+
+/* a module's table after the game's (dbg_extend): found, listed and probed; a second copy of an id is refused */
+static void test_extend(void) {
+    static const DbgCommand more[] = {
+        {"mod_start", "ModTable:Start(Area.Current.ID, {guid})", DBG_GUID, "guid", "", 0, 1},
+        {"mod_dive", "ModTable:Dive()", DBG_NO_ARG, "", "", 0},
+    };
+    static const DbgCommand clash[] = {{"heal_selected", "ModTable:Heal()", DBG_NO_ARG, "", "", 0}};
+    char call[200], cmd[16384], json[16384];
+    const char *why;
+    int before = dbg_count();
+    CHECK(!dbg_find("mod_start") && !dbg_extend(NULL, 1) && !dbg_extend(more, 0));
+    CHECK(!dbg_extend(clash, 1) && dbg_count() == before);
+    CHECK(dbg_extend(more, 2) && dbg_count() == before + 2 && dbg_at(before + 1) == &more[1]);
+    CHECK(!dbg_extend(more, 2)); /* its ids are in now */
+    CHECK(dbg_find("mod_start") == &more[0] && dbg_find("mod_dive") == &more[1] && !dbg_at(before + 2));
+    CHECK(call_of("mod_start", "guid", 8513, 0, call, &why) && !strcmp(call, "ModTable:Start(Area.Current.ID, 8513)"));
+    CHECK(dbg_list_lua(cmd, sizeof cmd) && strstr(cmd, "p(\"mod_dive\", function() return ModTable.Dive end)"));
+    CHECK(dbg_list_json(json, sizeof json, "mod_dive,1,-", "") > 0 && strstr(json, "\"mod_dive\":{\"available\":true,\"state\":null}") &&
+          strstr(json, "\"mod_start\":{\"available\":false,\"state\":null}"));
 }
 
 static void test_values(void) {
@@ -71,9 +95,12 @@ static void test_lua(void) {
     CHECK(!dbg_run_lua(call, cmd, 20));
     CHECK(dbg_state_lua(dbg_find("incidents"), cmd, sizeof cmd) && strstr(cmd, "return Cheat.GlobalCheats.IncidentsDisabled end"));
     CHECK(!dbg_state_lua(dbg_find("upgrade_check"), cmd, sizeof cmd) && !dbg_state_lua(dbg_find("heal_selected"), cmd, sizeof cmd));
-    CHECK(dbg_list_lua(cmd, sizeof cmd) && strlen(cmd) < 12000 && strstr(cmd, "av = Cheat.GlobalCheats.ToggleIgnoreThreats ~= nil") &&
-          strstr(cmd, "av = Cheats:") == NULL && strstr(cmd, "av = Cheats.DestroySelectedObjects ~= nil") &&
-          strstr(cmd, "\"version_label,\"") && strstr(cmd, "return table.concat(o, \";\") end)()"));
+    CHECK(dbg_list_lua(cmd, sizeof cmd) && strlen(cmd) < 12000 &&
+          strstr(cmd, "p(\"ignore_threats\", function() return Cheat.GlobalCheats.ToggleIgnoreThreats end, "
+                      "function() return Cheat.GlobalCheats.IgnoreThreats end)") &&
+          strstr(cmd, "return Cheats:") == NULL && strstr(cmd, "p(\"destroy_selected\", function() return Cheats.DestroySelectedObjects end)") &&
+          strstr(cmd, "p(\"monument_pause\", function() return Selection.Object.Monument.PauseUpgrade end)") &&
+          strstr(cmd, "p(\"version_label\",") && strstr(cmd, "return table.concat(o, \";\") end)()"));
     CHECK(!dbg_list_lua(cmd, 500));
     CHECK(dbg_cheats_lua(cmd, sizeof cmd) && strstr(cmd, "Cheat.CheatNames"));
     CHECK(dbg_cheat_lua(cmd, sizeof cmd, "Show_All-1.0") && strstr(cmd, "Cheat:TriggerCheatByName(\"Show_All-1.0\")"));
@@ -104,10 +131,6 @@ int main(void) {
     test_values();
     test_lua();
     test_answers();
-    if (g_fail) {
-        printf("debug_test: %d check(s) failed\n", g_fail);
-        return 1;
-    }
-    printf("debug_test: ok\n");
-    return 0;
+    test_extend(); /* last: it adds to the table */
+    HOSTTEST_END("debug_test");
 }

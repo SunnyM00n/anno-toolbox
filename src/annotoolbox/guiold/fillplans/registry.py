@@ -24,6 +24,7 @@ from . import (
     messageplan2070,
     objectbuttonsplan2070,
     objectmenuplan2070,
+    panelplan2070,
     productionplan2070,
     questplan2070,
     rankingplan2070,
@@ -57,7 +58,7 @@ PLANS: dict[str, Callable[[SPlanInput], list[SFill]]] = {
     "objectmenu_flotsam": objectmenuplan2070.fill_flotsam,
     "objectmenu_media": objectmenuplan2070.fill_head_only,
     "objectmenu_laboratory": objectmenuplan2070.fill_head_only,
-    "objectmenu_academy2": objectmenuplan2070.fill_head_only,
+    "objectmenu_academy2": objectmenuplan2070.fill_academy2,
     "loading_screen": loadingplan2070.fill,
     "statistic_menu": screenplan2070.fill_statistics,
     "diplomacy_menu": screenplan2070.fill_diplomacy,
@@ -66,6 +67,14 @@ PLANS: dict[str, Callable[[SPlanInput], list[SFill]]] = {
     "newsmenu": questplan2070.fill,
     "mission_ranking": rankingplan2070.fill,
     "objectmenu_ship": shipplan2070.fill,
+    "objectmenu_academy": objectmenuplan2070.fill_academy,
+    "objectmenu_ruin": objectmenuplan2070.fill_ruin,
+    "endgame_screen": panelplan2070.fill_endgame,
+    "ingame_timer": panelplan2070.fill_timer,
+    "popup_passive_trade_modifier": panelplan2070.fill_passive_trade,
+    "popup_traderoute_ware_modifier": panelplan2070.fill_route_ware,
+    "addon_info": panelplan2070.fill_addon_info,
+    "uplay_notification": panelplan2070.fill_platform_notice,
 }
 
 

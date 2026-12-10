@@ -574,6 +574,9 @@ the folder are not attached again.
 | `actions/download-artifact` | v8.0.2 (by commit) | `release.yml` |
 | `actions/attest-build-provenance` | v4.2.2 (by commit) | `release.yml` |
 | Python | 3.12, 3.13, 3.14 in the tests; 3.14 for the release | `ci.yml`, `actions/setup` |
+| The Linux runner of the tests and of `publish` | `ubuntu-24.04` (named: `ubuntu-latest` moved to 26.04, where the install of Qt's system libraries failed) | `ci.yml`, `release.yml` |
+| The Linux runner of the build | `ubuntu-22.04` (the oldest glibc the release supports) | `build.yml` |
+| The Windows runner | `windows-latest` | `ci.yml`, `build.yml` |
 | PyInstaller | 6.22.3 (exact) | `actions/setup` |
 | nanobind | 2.9.2 (exact) | `actions/setup` |
 | `vpk` (the .NET tool) and the `velopack` module | 1.2.161, both exact | `build_app.VPK_VERSION` |

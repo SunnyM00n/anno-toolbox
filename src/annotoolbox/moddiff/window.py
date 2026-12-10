@@ -101,6 +101,7 @@ class CModDiffWindow(QMainWindow):
     def _question_bar(self) -> None:
         """The tool bar: the question, the game, the profile, the two fields with their choosers and Compare."""
         bar = QToolBar(tr("moddiff.question"), self, movable=False)
+        bar.setObjectName("modDiffBar")
         self.addToolBar(bar)
         self.m_mode_box, self.m_game_box, self.m_profile_box = QComboBox(), QComboBox(), QComboBox()
         for mode, name in MODE_NAMES.items():

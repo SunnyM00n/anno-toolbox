@@ -13,7 +13,7 @@ from tests.sources.sourcesfakes import asset_game
 
 from annotoolbox.infra.i18n import english
 from annotoolbox.suite import apps, guidrangedialog, guidranges, project, shell
-from annotoolbox.suite.extspecs import SAppSpec
+from annotoolbox.suite.extspecs import SAppSpec, SIslandStart
 from annotoolbox.suite.settings import CSettings
 
 
@@ -192,6 +192,28 @@ def test_the_island_editor_is_the_shells_first_app_and_keeps_its_own_window_stat
     window.close()
     layout = CSettings.load(settings[1]).layout
     assert "state" in layout and "geometry" not in layout  # a page has no place of its own on the screen
+
+
+@pytest.mark.parametrize(
+    ("start", "opened"),
+    [
+        (SIslandStart("data/x/i.a7m", Path("m"), Path("e.json")), ("file", "data/x/i.a7m", Path("m"), Path("e.json"))),
+        (SIslandStart("data/x/i.a7m", games=("anno1800",)), ("game", "anno1800", "data/x/i.a7m")),
+    ],
+)
+def test_the_islands_page_takes_the_starts_island_once(qt, settings, monkeypatch, start, opened):
+    from annotoolbox.editor.desktop.workbench import CMainWindow
+
+    calls = []
+    monkeypatch.setattr(CMainWindow, "open_file", lambda _w, *args, **_k: calls.append(("file", *args)))
+    monkeypatch.setattr(CMainWindow, "open", lambda _w, *args, **_k: calls.append(("game", *args)))
+    window = shell.CSuiteWindow(list(apps.BUILTIN), *settings)
+    window.m_island_start = start
+    page = window.show_app("islands")
+    qt.processEvents()
+    assert calls == [opened] and page.m_app.m_games == start.games
+    assert window.take_island_start() is None
+    window.close()
 
 
 def test_the_smoke_start_opens_every_app_and_the_project_window(qt, settings, capsys):

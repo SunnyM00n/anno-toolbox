@@ -402,7 +402,9 @@ anno-toolbox --games anno1800     # the editor for 1800 only
 The island editor is also the first app of the tool suite's window (`tool-suite.md`).
 You start that window with the `studio` command, or with `--app islands` on the program's own command line.
 It shows the editor beside the asset editor behind an app switcher, on the same settings.
-The editor's window, its docks and its edits are the same as when it runs alone.
+The editor's docks and its edits are the same on every start: the program always opens the suite's window.
+The program's own command line also takes an island, with `--mod`, `--edits` and `--games` as `desktop` does:
+`python -m annotoolbox data/.../name.a7m --mod <folder>` opens the suite's window on the Islands app with that island.
 
 **The settings** are the Anno 117 and 2070 installs, the other games' folders, 117's mods folder, 1800's mods folder,
 the 2205 folder to patch, the workspace and the theme.

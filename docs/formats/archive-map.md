@@ -32,3 +32,23 @@ rule:
 - a path the map does not list keeps the name rule's archive.
 
 The read takes about 4 seconds on the installed build (148 MB).
+
+## Writing
+
+`formats.archivemapedit.edit_map` makes a new map from an existing one, with further archives listed:
+
+- the document is read and written whole; the installed 117's map comes back byte for byte when nothing changes
+  (checked on 2026-12-08 on update 3.0.1 and on 2026-12-10 on update 3.0.2);
+- an added archive goes to the end of `ArchiveFiles` by its path, its second byte 0 as the game's own;
+- each member of it takes the path's entry, or a new pair at the end of `FileMap`: the pairs are in no order;
+- `Position`, `CompressedSize`, `UncompressedSize` and `ModificationTime` are the archive's, and `Flags` is 1 for a
+  compressed member and absent for a stored one;
+- a path of a deleted block of an added archive leaves the map.
+
+The key is the 64-bit FNV-1a over the path's UTF-16 units, lower case. Whether the game reads a map written this way has
+not been seen in a game.
+
+Note: the check of 2026-12-10 read the installed map of update 3.0.2, wrote it with `edit_map(data, [])` to a file
+outside the install and compared the two. Both have 148,948,656 bytes and are the same. The written map reads as
+454,144 entries, 22,958 of them flagged deleted, and 44 archives. It covers the unchanged map only; adding archives is
+covered by the tests on made-up data.

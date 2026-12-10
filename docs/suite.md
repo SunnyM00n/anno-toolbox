@@ -31,7 +31,8 @@ python -m annotoolbox --app islands     # the suite's window, on the Islands app
 python -m annotoolbox --app assets      # ... on the Asset editor
 python -m annotoolbox --app ui          # ... on the UI editor (every game's interface files)
 python -m annotoolbox --app islands --smoke   # open every app once and close: a check that they start
-python -m annotoolbox                         # the island editor on its own
+python -m annotoolbox                         # the suite's window, on the Viewer
+python -m annotoolbox data/.../name.a7m       # ... on the Islands app, with that island open (--mod, --edits, --games)
 ```
 
 **No separate Python install.** The Toolbox ships as a Windows installer (`AnnoToolbox-win-Setup.exe`), the one way to
@@ -52,7 +53,7 @@ It carries no game files on its own, and it searches your computer for the games
 terminal and `AnnoToolbox.exe` is the window, as with `devenv.com`. On Linux there is one program.
 
 Started without a command, the installed console program (`.com`) prints its help, and the window program (`.exe`)
-opens the window. A checkout's `anno-toolbox` alone opens the window.
+opens the window (on the Islands app). A checkout's `anno-toolbox` alone opens the window on the Viewer.
 
 The Toolbox ships as the installer only. It is not on PyPI. A checkout of the repository (its README) installs light
 (`pip install -e .`) or full (`pip install -e ".[gui]"`).

@@ -138,7 +138,22 @@ int hlib_live_link_values_ready(void) {
     return g_ready;
 }
 
-/* One state's open scene under its client's lock; 1 when its tree was walked (the file found in it or not). */
+typedef struct {
+    LvBuf *b;
+    const char *name;
+    const uint8_t *file;
+    const LvReader *r;
+    const void *root;
+    LvStats *st;
+} SceneWalk;
+
+static void walk_scene(void *ctx) {
+    const SceneWalk *w = (const SceneWalk *)ctx;
+    lv_scene(w->b, w->name, w->file, w->r, w->root, w->st);
+}
+
+/* One state's open scene under its client's lock; 1 when its tree was walked (the file found in it or not), -1 when
+   the lock is taken by another thread. */
 static int scene_of(LvBuf *b, void *ui, uint32_t id, const char *name, const uint8_t *file) {
     char *(*get)(void *, int) = (char *(*)(void *, int))hlib_target(T_UI_GET_STATE);
     size_t head = b->n;
@@ -152,13 +167,9 @@ static int scene_of(LvBuf *b, void *ui, uint32_t id, const char *name, const uin
         if (!client) return 0;
         WrProps c = {(CRITICAL_SECTION *)(client + T_OFF_CLIENT_LOCK), NULL, 1, 0, "live link"};
         LvReader r = {identify, shown, children, &c};
-        EnterCriticalSection(c.cs);
-        __try {
-            lv_scene(b, name, file, &r, *(void **)(client + T_OFF_CLIENT_ROOT), &st);
-            walked = 1;
-        } __finally {
-            LeaveCriticalSection(c.cs);
-        }
+        SceneWalk w = {b, name, file, &r, *(void **)(client + T_OFF_CLIENT_ROOT), &st};
+        if (!wr_walk_locked(c.cs, walk_scene, &w)) return -1;
+        walked = 1;
     } __except (hlib_fault_filter(GetExceptionCode())) {
         b->n = head, b->p[head] = 0, b->scenes = scenes; /* the lock is back; nothing of this scene is answered */
         hlib_logf("live link: the scene of %s could not be walked; the other states go on", name);
@@ -230,8 +241,13 @@ int hlib_live_link_values_now(void *ui, char (*states)[64], int n, const uint8_t
             int64_t length;
         } view = {states[i], (int64_t)strlen(states[i])};
         uint32_t id = id_of(&view);
-        if (id == 0xffffffffu || id >= T_UI_ID_LIMIT) (*unknown)++;
-        else *open += scene_of(&b, ui, id, states[i], file);
+        if (id == 0xffffffffu || id >= T_UI_ID_LIMIT) {
+            (*unknown)++;
+            continue;
+        }
+        int walked = scene_of(&b, ui, id, states[i], file);
+        if (walked < 0) return HLIB_VALUES_BUSY;
+        *open += walked;
     }
     lv_close(&b);
     return b.scenes;

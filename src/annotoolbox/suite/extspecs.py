@@ -99,6 +99,17 @@ class SSettingsRows:
 
 
 @dataclass(frozen=True)
+class SIslandStart:
+    """What the program's start asks of the Islands app: the ``island`` to open (a game path, in the folder ``mod``
+    or the game, with the edit file ``edits``) and the only ``games`` the editor deals with (None for all)."""
+
+    island: str | None = None
+    mod: Path | None = None
+    edits: Path | None = None
+    games: tuple[str, ...] | None = None
+
+
+@dataclass(frozen=True)
 class SAppSpec:
     """An app of the suite's window (``features.APPS`` for one an extension adds): ``make(shell)`` returns its page,
     made when it is first shown; ``prepare`` runs before the program's first window (the OpenGL format); ``links``:
@@ -233,6 +244,15 @@ class SConverterPage:
 
     title: str
     make: Callable[[Any], Any]
+
+
+@dataclass(frozen=True)
+class SModPage:
+    """A page of the Mods app beside its own (``features.MOD_PAGES``): ``make(settings, background, say,
+    is_synchronous)`` returns its widget, made with the window; ``title`` is its tab's text id."""
+
+    title: str
+    make: Callable[[Any, Any, Callable[[str], None], bool], Any]
 
 
 @dataclass(frozen=True)

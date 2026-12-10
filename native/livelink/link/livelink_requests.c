@@ -34,7 +34,8 @@ void llq_start_values(const LLRequest *r) {
     }
     got = hlib_live_link_values_now(llm_ui, (char(*)[64])r->names, r->nnames, r->has_file ? file : NULL, data, sizeof data,
                                     &unknown, &open);
-    if (got < 0) llm_answer("unavailable", "the live widget values are not in place in this game build", NULL);
+    if (got == HLIB_VALUES_BUSY) llm_answer("busy", "the game is working on that screen: ask again", NULL);
+    else if (got < 0) llm_answer("unavailable", "the live widget values are not in place in this game build", NULL);
     else if (got > 0) llm_answer("ok", strstr(data, "\"cut\":true}") ? "cut at the answer's size" : "", data);
     else if (unknown == r->nnames) llm_answer("skipped", "none of the names is a UI state of the game", NULL);
     else if (!open) llm_answer("skipped", "none of the named states has its scene open", NULL);
@@ -161,4 +162,66 @@ void llq_start_modules_set(const LLRequest *r) {
     }
     ml_set_json(json, sizeof json, r->module, r->on);
     llm_answer("done", "", json);
+}
+
+/* The families of requests the library's modules serve (hlib_live_link_serve; docs/live-link.md section 19): added at a
+   module's start, before the count that makes them seen; the UI frame hands a request of one to its module. */
+static const HlibLinkRequests *s_family[LL_EXTRA_FAMILIES];
+static int s_family_bit[LL_EXTRA_FAMILIES], s_held = -1;
+static volatile LONG s_nfamily;
+
+int hlib_live_link_serve(const HlibLinkRequests *family) {
+    int bit;
+    if (!family || !family->start || s_nfamily >= LL_EXTRA_FAMILIES || !(bit = ll_extra_add(family->kind, family->names, family->n))) {
+        hlib_logf("live link: the requests of %s were not added (the table is full or a name is taken)", family && family->kind ? family->kind : "?");
+        return 0;
+    }
+    s_family[s_nfamily] = family, s_family_bit[s_nfamily] = bit;
+    InterlockedIncrement(&s_nfamily);
+    hlib_logf("live link: %d request(s) of the kind %s are served (%s first)", family->n, family->kind, family->names[0]);
+    return 1;
+}
+
+static int family_of(const LLRequest *r) {
+    int bit = ll_kind_of_request(r->type);
+    for (int f = 0; f < s_nfamily; f++)
+        if (s_family_bit[f] == bit) return f;
+    return -1;
+}
+
+int llq_ext_kinds(void) {
+    int bits = 0;
+    for (int f = 0; f < s_nfamily; f++) bits |= s_family_bit[f];
+    return bits;
+}
+
+int llq_ext_quiet(const LLRequest *r) {
+    int f = family_of(r);
+    for (int i = 0; f >= 0 && i < s_family[f]->n; i++)
+        if (!strcmp(s_family[f]->names[i], r->type)) return (s_family[f]->quiet_mask >> i) & 1;
+    return 0;
+}
+
+int llq_ext_start(const LLRequest *r, ULONGLONG now) {
+    int f = family_of(r);
+    if (f < 0) return 0;
+    s_held = f;
+    s_family[f]->start(r, now);
+    if (llm_fl.type[0] && llm_fl.kind != FL_EXT) /* neither answered nor held: the link would stay busy until the client goes */
+        llm_answer("unavailable", "the module neither answered nor held the request", NULL);
+    return 1;
+}
+
+void llq_ext_progress(ULONGLONG now) {
+    if (s_held < 0 || !s_family[s_held]->progress) llm_answer("error", "the request was held with nothing to carry it on", NULL);
+    else if (ll_waited_out(llm_fl.started, now, LLX_HOLD_MAX_MS)) llm_answer("error", "the module did not answer in time", NULL);
+    else s_family[s_held]->progress(now);
+}
+
+void hlib_live_link_answer(const char *status, const char *message, const char *data) {
+    if (llm_fl.type[0]) llm_answer(status, message ? message : "", data); /* only while a request is in flight */
+}
+
+void hlib_live_link_hold(void) {
+    if (llm_fl.type[0]) llm_fl.kind = FL_EXT;
 }

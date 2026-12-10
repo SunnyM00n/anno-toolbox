@@ -2,18 +2,10 @@
    end line, the busy rules, the watchdog and the sentences. No game needed. */
 #define _CRT_SECURE_NO_WARNINGS
 #include "stability_logic.h"
+#include "hosttest.h"
 
 #include <stdio.h>
 #include <string.h>
-
-static int g_fail;
-#define CHECK(c)                                                              \
-    do {                                                                      \
-        if (!(c)) {                                                           \
-            printf("stability_test: %s:%d: %s\n", __FILE__, __LINE__, #c); \
-            g_fail++;                                                         \
-        }                                                                     \
-    } while (0)
 
 static void test_marks(void) {
     SLMarks m;
@@ -130,10 +122,5 @@ int main(void) {
     test_watchdog();
     test_notes();
     test_pause();
-    if (g_fail) {
-        printf("stability_test: %d check(s) failed\n", g_fail);
-        return 1;
-    }
-    printf("stability_test: ok\n");
-    return 0;
+    HOSTTEST_END("stability_test");
 }

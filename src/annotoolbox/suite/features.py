@@ -37,6 +37,7 @@ UI_CHECKS = "ui_checks"  # a check of the UI editor's Layout checks dock (``exts
 LINK_KINDS = "link_kinds"  # more kinds a game's welcome may list for the live link (a name each)
 DEBUG_COMMANDS = "debug_commands"  # more commands of the debug palette for a game (``extspecs.SDebugCommands``)
 HELP_ENTRIES = "help_entries"  # more entries of the Help menu (``extspecs.SHelpEntry``)
+MOD_PAGES = "mod_pages"  # a page of the Mods app beside its own (``extspecs.SModPage``)
 
 EXTENSIONS = ""
 
