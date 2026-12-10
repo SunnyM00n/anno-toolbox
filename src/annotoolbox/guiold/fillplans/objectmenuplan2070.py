@@ -8,6 +8,8 @@ neutral harbour (``harbourplan2070``).
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from .. import measured
 from ..values import FILES, GAME_RULE, INFERRED, ESource, SFill, measured_fill, placeholder, shown
 from .planinput import SPlanInput
@@ -214,6 +216,20 @@ def fill_head_only(plan: SPlanInput) -> list[SFill]:
     return head_fills(plan, "OBJECT_BUTTON") or _no_selection()
 
 
+def _academy(plan: SPlanInput, frame: str) -> list[SFill]:
+    """An academy's chosen module has a ``NAME`` window too, so the head's is named from the frame."""
+    fills = fill_head_only(plan)
+    return [replace(item, window=f"{frame}/NAME") if item.window == "NAME" else item for item in fills]
+
+
+def fill_academy(plan: SPlanInput) -> list[SFill]:
+    return _academy(plan, "OBJECTMENU_ACADEMY")
+
+
+def fill_academy2(plan: SPlanInput) -> list[SFill]:
+    return _academy(plan, "OBJECTMENU_ACADEMY2")
+
+
 def fill_lighthouse(plan: SPlanInput) -> list[SFill]:
     head = head_fills(plan, "OBJECT_BUTTON")
     if head is None:
@@ -276,6 +292,10 @@ def fill_flotsam(plan: SPlanInput) -> list[SFill]:
     if not name:
         return _no_selection()
     return [plan.from_state("NAME", name, None, "the object's name")]
+
+
+def fill_ruin(plan: SPlanInput) -> list[SFill]:
+    return head_fills(plan, "RUIN_OBJECT_BUTTON") or _no_selection()
 
 
 def fill_public(plan: SPlanInput) -> list[SFill]:

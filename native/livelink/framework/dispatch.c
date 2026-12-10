@@ -4,7 +4,8 @@
 #include "framework.h"
 #include "util.h"
 
-#define DP_MAX 32
+/* subscribers per point: 44 modules end a session (2026-11-29); check_build_numbers.py fails when one outgrows it */
+#define DP_MAX 64
 #define MUTE_AFTER 20 /* consecutive faults that mute a subscriber of a point that otherwise keeps calling it */
 
 typedef struct {
@@ -20,11 +21,15 @@ typedef struct {
 /* the module whose install runs on this thread: its subscriptions are its own, for the run-time switch */
 static __declspec(thread) int t_module = -1;
 void hlib_dispatch_module(int module) { t_module = module; }
+int hlib_installing_module(void) { return t_module; }
 
 static Sub s_sub[HLIB_AT_COUNT][DP_MAX];
 static volatile LONG s_n[HLIB_AT_COUNT];
 static volatile LONG s_live[HLIB_AT_COUNT];   /* the point's source is in place (hlib_point_live) */
 static volatile LONG64 s_runs[HLIB_AT_COUNT]; /* dispatches since the last report: frames and steps */
+/* the heartbeats: each point's last run and its thread, the present's beat; plain stores, a reader takes a torn pair */
+static volatile LONG64 s_last_ms[HLIB_AT_COUNT], s_present_ms;
+static volatile LONG s_last_thread[HLIB_AT_COUNT], s_present_thread;
 static SRWLOCK s_wlock = SRWLOCK_INIT;
 
 /* each point: its name, where it runs, its lane, and whether one fault mutes a subscriber for the game (else MUTE_AFTER in a row do) */
@@ -52,6 +57,21 @@ int hlib_subscribers(HlibPoint at) { return point_ok(at) ? (int)s_n[at] : 0; }
 int hlib_point_live(HlibPoint at) { return point_ok(at) && s_live[at]; }
 void hlib_point_set_live(HlibPoint at) {
     if (point_ok(at)) InterlockedExchange(&s_live[at], 1);
+}
+
+uint64_t hlib_point_last(HlibPoint at, uint32_t *thread) {
+    if (thread) *thread = point_ok(at) ? (uint32_t)s_last_thread[at] : 0;
+    return point_ok(at) ? (uint64_t)s_last_ms[at] : 0;
+}
+
+void hlib_present_beat(void) {
+    s_present_ms = (LONG64)GetTickCount64();
+    s_present_thread = (LONG)GetCurrentThreadId();
+}
+
+uint64_t hlib_present_last(uint32_t *thread) {
+    if (thread) *thread = (uint32_t)s_present_thread;
+    return (uint64_t)s_present_ms;
 }
 
 int hlib_subscribe(const char *owner, HlibPoint at, HlibLane lane, void *fn) {
@@ -99,6 +119,13 @@ int hlib_dispatch_withdraw(int module, int off) {
     return n;
 }
 
+int hlib_dispatch_owned(int module) {
+    int n = 0;
+    for (int at = 0; at < HLIB_AT_COUNT; at++)
+        for (int i = 0; i < (int)s_n[at]; i++) n += s_sub[at][i].module == module;
+    return n;
+}
+
 int hlib_dispatch_module_ready(int module, HlibPoint *missing) {
     for (int at = 0; at < HLIB_AT_COUNT; at++)
         for (int i = 0; i < (int)s_n[at]; i++)
@@ -122,7 +149,11 @@ static void call_one(void *p) {
 
 int hlib_dispatch(HlibPoint at, HlibRunner run, void *ctx) {
     int n = hlib_subscribers(at);
-    if (point_ok(at)) InterlockedIncrement64(&s_runs[at]);
+    if (point_ok(at)) {
+        InterlockedIncrement64(&s_runs[at]);
+        s_last_ms[at] = (LONG64)GetTickCount64();
+        s_last_thread[at] = (LONG)GetCurrentThreadId();
+    }
     for (int i = 0; i < n; i++) {
         Sub *s = &s_sub[at][i];
         if (s->dead || s->off) continue;
@@ -212,8 +243,9 @@ void hlib_dispatch_budget(int seconds) {
                worst_p && frames ? worst_p->us / 1000.0 / (double)frames : 0.0, BUDGET_PRESENT_US / 1000.0,
                steps ? sim_us / 1000.0 / (double)steps : 0.0, BUDGET_SIM_US / 1000.0, worst_s ? worst_s->owner : "-");
     for (int i = 0; i < n; i++) {
-        if (!rows[i].over || spend_of(told, &ntold, rows[i].owner, 1)->over) continue;
-        spend_of(told, &ntold, rows[i].owner, 1)->over = 1;
+        Spend *named = rows[i].over ? spend_of(told, &ntold, rows[i].owner, 1) : NULL; /* NULL: the table is full */
+        if (!named || named->over) continue;
+        named->over = 1;
         hlib_logf("budget: %s spent %.3f ms a frame on the presentation side, over its line of %.2f ms (measured, not cut)",
                    rows[i].owner, rows[i].us / 1000.0 / (double)frames, BUDGET_PRESENT_US / 1000.0);
     }

@@ -16,7 +16,8 @@
 #define G_SETTINGS_FILE "log/helper-library.ini"
 #define G_LOG_FILE "log/helper-library.log"
 #define G_LOG_OLD_FILE "log/helper-library.old.log"
-#define G_SESSION_DIR "live-link"
-#define G_SESSION_FILE "live-link/session.json"
+/* the live link's session file, under %LOCALAPPDATA%: not in Documents, which is often synced */
+#define G_SESSION_DIR "anno-live-link/anno2205"
+#define G_SESSION_FILE "anno-live-link/anno2205/session.json"
 
 #endif

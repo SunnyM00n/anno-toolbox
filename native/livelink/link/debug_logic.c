@@ -40,16 +40,75 @@ static const DbgCommand TABLE[] = {
     {"fps_view", S "ToggleFpsView()", DBG_NO_ARG, "", "", 0},
     {"debug_ui", S "ToggleDebugUI()", DBG_NO_ARG, "", "", 0},
     {"version_label", S "ToggleVersionLabel()", DBG_NO_ARG, "", "", 0},
+    /* the game's debug pages: the buttons whose action is one script call (suite/debugpages.py, the same rows) */
+    {"tech_visible_all", "TechHandler:CheatVisibleAll()", DBG_NO_ARG, "", "", 0},
+    {"tech_researchable_all", "TechHandler:CheatResearchableAll()", DBG_NO_ARG, "", "", 0},
+    {"tech_research_all", "TechHandler:CheatResearchAll()", DBG_NO_ARG, "", "", 0},
+    {"tech_reset_all", "TechHandler:CheatResetAll()", DBG_NO_ARG, "", "", 1},
+    {"tech_start", "TechHandler:StartTech({guid})", DBG_GUID, "guid", "", 0},
+    {"tech_complete", "TechHandler:CompleteTechResearch({guid}, true)", DBG_GUID, "guid", "", 0},
+    {"tech_reset", "TechHandler:ResetTech({guid})", DBG_GUID, "guid", "", 0},
+    {"unlock_toggle_all", "Unlock:ToggleCheatUnlockAll()", DBG_NO_ARG, "", "", 0},
+    {"unlock_asset", "Unlock:UnlockNet({guid})", DBG_GUID, "guid", "", 0, 1},
+    {"relock_asset", "Unlock:RelockNet({guid})", DBG_GUID, "guid", "", 0, 1},
+    {"quest_storyline", "Quests:CheatStartStoryLineForCurrentPlayerNet({guid})", DBG_GUID, "guid", "", 0, 1},
+    {"governor_decision", "GovernorDecision:CheatStartGovernorDecisionForCurrentPlayerNet({guid})", DBG_GUID, "guid", "", 0, 1},
+    {"quest_pool_cooldown", "Quests:CheatEndPoolCooldownNet({guid})", DBG_GUID, "guid", "", 0, 1},
+    {"quest_pool_reset", "Quests:CheatResetPoolEntriesNet({guid})", DBG_GUID, "guid", "", 0, 1},
+    {"tutorial_reset", "Quests:ResetTutorialQuestsNet()", DBG_NO_ARG, "", "", 1, 1},
+    {"season_end", "Season:CheatEndCurrentSeasonIn20s()", DBG_NO_ARG, "", "", 0},
+    {"scenario_finished", "WinLose:CheatScenarioFinished()", DBG_NO_ARG, "", "", 1},
+    {"scenario_reset", "Scenarios:ResetScenario()", DBG_NO_ARG, "", "", 1},
+    {"camera_sequence", "CameraSequenceManager:CheatStartCameraSequence({guid})", DBG_GUID, "guid", "", 0},
+    {"monument_upgrade", "Selection.Object.Monument:CheatUpgradeMicro()", DBG_NO_ARG, "", "", 0},
+    {"monument_phase", "Selection.Object.Monument:CheatMicroPhase()", DBG_NO_ARG, "", "", 0},
+    {"monument_pause", "Selection.Object.Monument:PauseUpgrade()", DBG_NO_ARG, "", "", 0},
+    {"construction_ready", "Selection.Object.DelayedConstruction:CheatReady()", DBG_NO_ARG, "", "", 0},
+    {"item_in_slot", "Selection.Object.ItemContainer:CheatItemInSlot({guid}, 1)", DBG_GUID, "guid", "", 0},
+    {"render_conditions_on", "DebugRender:SetCommonRenderConditions(7,true)", DBG_NO_ARG, "", "", 0},
+    {"render_conditions_off", "DebugRender:SetCommonRenderConditions(7,false)", DBG_NO_ARG, "", "", 0},
+    {"season_visuals", "Season:CheatToggleSkipVisualUpdates()", DBG_NO_ARG, "", "", 0},
+    {"debug_picking", "Selection:SetEnableDebugDrawPicking({value})", DBG_FLAG, "value", "", 0},
+    {"debug_quest", "Quests:SetDebugQuestGUID({guid})", DBG_GUID, "guid", "", 0},
+    {"debug_object", "Objects:SetDebugObjectGUID({guid})", DBG_GUID, "guid", "", 0},
+    {"script_console", "Scripts:ToggleScriptConsole()", DBG_NO_ARG, "", "", 0},
+    {"cheat_page", "Cheat:ToggleInGameDebugCheatPage()", DBG_NO_ARG, "", "", 0},
+    {"irrigation_reinit", "Irrigation:DebugReInitGrids()", DBG_NO_ARG, "", "", 0},
 };
 #define COUNT ((int)(sizeof TABLE / sizeof TABLE[0]))
 
-int dbg_count(void) { return COUNT; }
-const DbgCommand *dbg_at(int i) { return i >= 0 && i < COUNT ? &TABLE[i] : NULL; }
+static const DbgCommand *g_more[DBG_TABLES_MAX];
+static int g_more_n[DBG_TABLES_MAX], g_tables;
+
+int dbg_count(void) {
+    int n = COUNT;
+    for (int t = 0; t < g_tables; t++) n += g_more_n[t];
+    return n;
+}
+
+const DbgCommand *dbg_at(int i) {
+    if (i < 0) return NULL;
+    if (i < COUNT) return &TABLE[i];
+    i -= COUNT;
+    for (int t = 0; t < g_tables; t++) {
+        if (i < g_more_n[t]) return &g_more[t][i];
+        i -= g_more_n[t];
+    }
+    return NULL;
+}
 
 const DbgCommand *dbg_find(const char *id) {
-    for (int i = 0; i < COUNT; i++)
-        if (!strcmp(TABLE[i].id, id)) return &TABLE[i];
+    for (int i = 0, n = dbg_count(); i < n; i++)
+        if (!strcmp(dbg_at(i)->id, id)) return dbg_at(i);
     return NULL;
+}
+
+int dbg_extend(const DbgCommand *table, int n) {
+    if (!table || n <= 0 || g_tables >= DBG_TABLES_MAX) return 0;
+    for (int i = 0; i < n; i++)
+        if (dbg_find(table[i].id)) return 0;
+    g_more[g_tables] = table, g_more_n[g_tables] = n, g_tables++;
+    return 1;
 }
 
 int dbg_call(const DbgCommand *c, const char (*names)[DBG_NAME_LEN], const double *num, const char *isbool, int n, char *call,
@@ -106,7 +165,7 @@ int dbg_run_lua(const char *call, char *cmd, int cap) {
 int dbg_state_lua(const DbgCommand *c, char *cmd, int cap) {
     if (!c->state_field[0]) return 0;
     {
-        char object[48];
+        char object[96];
         const char *colon = strchr(c->tmpl, ':');
         snprintf(object, sizeof object, "%.*s", (int)(colon - c->tmpl), c->tmpl);
         return put(cmd, cap,
@@ -116,27 +175,27 @@ int dbg_state_lua(const DbgCommand *c, char *cmd, int cap) {
     }
 }
 
+/* One helper p(id, method, state) for every row keeps the probe short: each row is two small functions, each run
+   inside pcall, so a missing object or a selection that is not there reads as "not available". */
 int dbg_list_lua(char *cmd, int cap) {
-    int n = put(cmd, cap, "(function() local o = {} ");
+    int n = put(cmd, cap,
+                "(function() local o = {} local function p(id, f, s) local ok, v = pcall(f) local st = \"-\" if s then "
+                "local k, w = pcall(s) if k and w ~= nil then st = w and \"1\" or \"0\" end end "
+                "o[#o + 1] = id .. \",\" .. ((ok and v ~= nil) and \"1\" or \"0\") .. \",\" .. st end ");
     int len = n ? (int)strlen(cmd) : 0;
     if (!n) return 0;
-    for (int i = 0; i < COUNT; i++) {
-        const DbgCommand *c = &TABLE[i];
-        char object[48], method[64];
+    for (int i = 0, count = dbg_count(); i < count; i++) {
+        const DbgCommand *c = dbg_at(i);
+        char object[96], method[80];
         const char *colon = strchr(c->tmpl, ':'), *paren = strchr(c->tmpl, '(');
+        if (!colon || !paren || paren < colon) return 0;
         snprintf(object, sizeof object, "%.*s", (int)(colon - c->tmpl), c->tmpl);
         snprintf(method, sizeof method, "%.*s", (int)(paren - colon - 1), colon + 1);
-        if (!put(cmd + len, cap - len,
-                 "do local av, st = false, \"-\" pcall(function() av = %s.%s ~= nil end) ", object, method))
-            return 0;
+        if (!put(cmd + len, cap - len, "p(\"%s\", function() return %s.%s end", c->id, object, method)) return 0;
         len += (int)strlen(cmd + len);
-        if (c->state_field[0]) {
-            if (!put(cmd + len, cap - len, "pcall(function() local v = %s.%s if v ~= nil then st = v and \"1\" or \"0\" end end) ", object,
-                     c->state_field))
-                return 0;
-            len += (int)strlen(cmd + len);
-        }
-        if (!put(cmd + len, cap - len, "o[#o + 1] = \"%s,\" .. (av and \"1\" or \"0\") .. \",\" .. st end ", c->id)) return 0;
+        if (c->state_field[0] && !put(cmd + len, cap - len, ", function() return %s.%s end", object, c->state_field)) return 0;
+        len += (int)strlen(cmd + len);
+        if (!put(cmd + len, cap - len, ") ")) return 0;
         len += (int)strlen(cmd + len);
     }
     return put(cmd + len, cap - len, "return table.concat(o, \";\") end)()");
@@ -212,10 +271,11 @@ int dbg_list_json(char *out, size_t cap, const char *probe, const char *cheats) 
     size_t at = 0;
     int first = 1;
     if (!append(out, cap, &at, "{\"commands\":{")) return -1;
-    for (int i = 0; i < COUNT; i++) {
+    for (int i = 0, count = dbg_count(); i < count; i++) {
+        const char *id = dbg_at(i)->id;
         char a = '0', s = '-';
-        if (!probe_of(probe, TABLE[i].id, &a, &s)) a = '0';
-        if (!append(out, cap, &at, "%s\"%s\":{\"available\":%s,\"state\":%s}", first ? "" : ",", TABLE[i].id, a == '1' ? "true" : "false",
+        if (!probe_of(probe, id, &a, &s)) a = '0';
+        if (!append(out, cap, &at, "%s\"%s\":{\"available\":%s,\"state\":%s}", first ? "" : ",", id, a == '1' ? "true" : "false",
                     s == '1' ? "true" : s == '0' ? "false" : "null"))
             return -1;
         first = 0;

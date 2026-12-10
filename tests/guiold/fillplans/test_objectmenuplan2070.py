@@ -112,7 +112,7 @@ def test_the_lighthouse_checks_its_time_of_day_noon_unless_told(tmp_path):
     assert [i.value for i in unknown.fills if i.window == "BOX"] == [None]
 
 
-@pytest.mark.parametrize("name", ["objectmenu_media", "objectmenu_laboratory", "objectmenu_academy2"])
+@pytest.mark.parametrize("name", ["objectmenu_media", "objectmenu_laboratory"])  # the academies: test_panelplan2070
 def test_a_building_whose_body_the_program_fills_gets_its_head(tmp_path, name):
     filled = _run(tmp_path, name, [*HEAD, "OBJECT_BUTTON"], selected=110)
     assert not filled.missed, filled.missed

@@ -11,19 +11,20 @@
 typedef void (*AddFn)(void *dispatcher, unsigned long long lane, void *descriptor, void *delegate);
 
 static const int s_descriptor[HLIB_EV_COUNT] = {
-    [HLIB_EV_META_UNLOADED] = T_EVT_META_UNLOADED,
+    [HLIB_EV_META_GAME_UNLOADED] = T_EVT_META_UNLOADED,
     [HLIB_EV_SESSION_LOADED] = T_EVT_SESSION_LOADED,
-    [HLIB_EV_DESYNC] = T_EVT_DESYNC,
+    [HLIB_EV_DESYNC_DETECTED] = T_EVT_DESYNC,
 };
 static const char *const s_name[HLIB_EV_COUNT] = {
-    [HLIB_EV_META_UNLOADED] = "MetaGameUnloaded",
+    [HLIB_EV_META_GAME_UNLOADED] = "MetaGameUnloaded",
     [HLIB_EV_SESSION_LOADED] = "SessionLoaded",
-    [HLIB_EV_DESYNC] = "MPDeSyncDetected",
+    [HLIB_EV_DESYNC_DETECTED] = "MPDeSyncDetected",
 };
 
 typedef struct {
     const char *owner[BUS_MAX];
     HlibEventFn fn[BUS_MAX];
+    int module[BUS_MAX]; /* the installing module (the lifecycle's gate), -1 the framework's */
     volatile LONG dead[BUS_MAX];
     int n, live;
     unsigned char delegate[T_DELEGATE_SIZE]; /* lives as long as the process: the engine keeps a pointer to it */
@@ -43,7 +44,8 @@ static void bus_deliver(void *ctx, const void *payload) {
     Route *r = (Route *)ctx;
     for (int i = 0; i < r->n; i++) {
         BusCall c = {r->fn[i], payload};
-        if (!r->dead[i] && !hlib_guarded(r->owner[i], bus_one, &c)) InterlockedExchange(&r->dead[i], 1);
+        if (r->dead[i] || !hlib_module_open(r->module[i])) continue; /* open for all with the switch lifecycle off */
+        if (!hlib_guarded(r->owner[i], bus_one, &c)) InterlockedExchange(&r->dead[i], 1);
     }
 }
 
@@ -54,11 +56,20 @@ int hlib_on_engine_event(const char *owner, HlibEngineEvent ev, HlibLane lane, H
     int ok = !r->live && r->n < BUS_MAX; /* subscribers come before the route goes in (install time) */
     if (ok) {
         r->owner[r->n] = owner;
+        r->module[r->n] = hlib_installing_module();
         r->fn[r->n++] = fn;
     }
     ReleaseSRWLockExclusive(&s_bus_lock);
     if (!ok) hlib_logf("bus: %s's subscription to %s not taken (after the start or no room)", owner, s_name[ev]);
     return ok;
+}
+
+int hlib_bus_owned(int module) {
+    int n = 0;
+    for (int e = 0; e < HLIB_EV_COUNT; e++)
+        for (int lane = HLIB_SIM; lane <= HLIB_PRESENT; lane++)
+            for (int i = 0; i < s_route[e][lane].n; i++) n += s_route[e][lane].module[i] == module;
+    return n;
 }
 
 int hlib_engine_event_live(HlibEngineEvent ev, HlibLane lane) {

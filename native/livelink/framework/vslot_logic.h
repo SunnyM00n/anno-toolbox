@@ -30,6 +30,19 @@ static void *vs_original(const VSlotTable *t, const void *object, int k) {
     return i < 0 ? NULL : t->original[i][k];
 }
 
+/* 1 when a live table's step functions may be wrapped: each lies in the game's image [lo, hi) and none is one of our
+   wrappers (a slot another module took, or a table that is no engine table, is left alone) */
+static int vs_wrappable(void *const originals[VS_MAX_SLOTS], void *const wrappers[VS_MAX_SLOTS], const void *lo,
+                        const void *hi) {
+    for (int k = 0; k < VS_MAX_SLOTS; k++) {
+        const char *o = (const char *)originals[k];
+        if (!o || o < (const char *)lo || o >= (const char *)hi) return 0;
+        for (int j = 0; j < VS_MAX_SLOTS; j++)
+            if (originals[k] == wrappers[j]) return 0;
+    }
+    return 1;
+}
+
 /* a vtable to wrap: its row, or -1 when it is wrapped already or the table is full */
 static int vs_add(VSlotTable *t, void *const *vtable, void *const originals[VS_MAX_SLOTS]) {
     if (!vtable || vs_find(t, vtable) >= 0 || t->n >= VS_MAX_CLASSES) return -1;

@@ -1,7 +1,7 @@
 """The Toolbox's one command line: the commands that need no window, and the window.
 
 The window-less ``GROUPS`` (``rdm``, ``export``, ``rda`` on the core alone; ``island`` needs numpy) run on a light
-install (no PySide6). Anything else starts the window: the island editor, or with ``--app`` the suite's window; that
+install (no PySide6). Anything else starts the suite's window (on the Islands app when an island is named); that
 needs the ``gui`` extra, and without it ``main`` says so instead of failing in an import. ``main`` is the entry point
 of the installed command and of ``python -m <package>``. A windowed program has no console: ``report_errors`` and
 ``start_log`` put its errors and its log lines into ``<appdata>/logs``. docs/tool-suite.md.
@@ -16,6 +16,7 @@ from pathlib import Path
 
 from .. import __version__
 from ..infra.i18n import tr
+from .extspecs import SIslandStart
 
 PROG = "anno-toolbox"  # the installed command's name (the public edition renames it)
 WINDOW_PROGRAM = (
@@ -104,7 +105,8 @@ def game_keys(text: str) -> tuple[str, ...]:
 
 def window_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog=prog_name(), description="The window: the island editor, or with --app the suite."
+        prog=prog_name(),
+        description="The window: the suite with all its apps; with an island file, on the Islands app with it open.",
     )
     parser.add_argument("--version", action="version", version=__version__)
     parser.add_argument("island", nargs="?", help="an island file (a game path) to open at once")
@@ -114,7 +116,7 @@ def window_parser() -> argparse.ArgumentParser:
         "--games", type=game_keys, metavar="KEYS", help="restrict the editor to these games (anno117,anno1800,...)"
     )
     parser.add_argument("--app", metavar="APP", help="the suite's window, on this app (islands, assets, viewer, ...)")
-    parser.add_argument("--smoke", action="store_true", help="with --app: open every app once and close")
+    parser.add_argument("--smoke", action="store_true", help="open every app once and close")
     return parser
 
 
@@ -287,29 +289,35 @@ def run_window(argv: list[str]) -> int:
         splash.close()  # it closes itself when the first window shows; this is the error and early-exit way
 
 
-def default_app(args: argparse.Namespace, is_frozen: bool) -> str | None:
-    """The suite's app to open: ``--app``'s, else (the installed program, started from a shortcut with no arguments)
-    the island editor's page in the suite's window; None for the island editor alone."""
+def default_app(args: argparse.Namespace, is_frozen: bool) -> str:
+    """The app the suite's window opens on: ``--app``'s, else the island editor's page when an island file or its
+    options are given (``island_start``) or for the installed program (its shortcut), else the viewer."""
     if args.app:
         return args.app
-    plain = not (args.island or args.mod or args.edits or args.games)
-    return "islands" if is_frozen and plain else None
+    return "islands" if is_frozen or island_start(args) else "viewer"
+
+
+def island_start(args: argparse.Namespace) -> SIslandStart | None:
+    """What the island arguments ask of the Islands app; None when none is given."""
+    if not (args.island or args.mod or args.edits or args.games):
+        return None
+    return SIslandStart(args.island, args.mod, args.edits, args.games)
 
 
 def start_window(args: argparse.Namespace) -> int:
     from . import splash
 
     splash.status(tr("common.loading_apps"))
-    app = default_app(args, bool(getattr(sys, "frozen", False)))
-    if app:
-        from . import apps, shell
+    from . import apps, shell
 
-        return shell.run(
-            apps.available(), start=app, parts=apps.parts(), deliveries=apps.deliveries(), has_smoke=args.smoke
-        )
-    from ..editor.desktop.workbench import run
-
-    return run(args.island, args.mod, args.edits, args.games)
+    return shell.run(
+        apps.available(),
+        start=default_app(args, bool(getattr(sys, "frozen", False))),
+        parts=apps.parts(),
+        deliveries=apps.deliveries(),
+        has_smoke=args.smoke,
+        island_start=island_start(args),
+    )
 
 
 def console_program(executable: str | None = None, frozen: bool | None = None) -> bool:

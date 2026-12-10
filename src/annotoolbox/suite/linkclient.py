@@ -412,24 +412,30 @@ def _merge(replies: list[SReply]) -> SReply:
 
 
 def connect_game(
-    user_dir: Path | None = None, opener: Callable[[str], IChannel] | None = None, game: str = ""
+    user_dir: Path | None = None,
+    opener: Callable[[str], IChannel] | None = None,
+    game: str = "",
+    local_dir: Path | None = None,
 ) -> livelink.CLiveLink | None:
     """The connector: read the session file of ``game`` (none: of each of ``LINK_GAMES`` in turn, the first that
-    answers wins; ``user_dir``, a test's, belongs to the one game named or Anno 117), open its pipe, do the handshake;
+    answers wins; ``user_dir`` and ``local_dir``, a test's, belong to the one game named or Anno 117), open its pipe,
+    do the handshake;
     None when no game answers (and with the default pipe opener always off Windows: ``supported``)."""
     if opener is None:
         if not supported():
             return None
         opener = CPipeChannel.connect
     for each in (game,) if game else (proto.DEFAULT_GAME,) if user_dir else proto.LINK_GAMES:
-        link = _connect_one(each, user_dir, opener)
+        link = _connect_one(each, user_dir, opener, local_dir)
         if link is not None:
             return link
     return None
 
 
-def _connect_one(game: str, user_dir: Path | None, opener: Callable[[str], IChannel]) -> livelink.CLiveLink | None:
-    session = proto.read_session(user_dir, game)
+def _connect_one(
+    game: str, user_dir: Path | None, opener: Callable[[str], IChannel], local_dir: Path | None
+) -> livelink.CLiveLink | None:
+    session = proto.read_session(user_dir, game, local_dir)
     if session is None:
         return None
     try:

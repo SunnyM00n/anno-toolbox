@@ -30,6 +30,7 @@ from PySide6.QtWidgets import (
     QPushButton,
     QTableWidget,
     QTableWidgetItem,
+    QToolBar,
     QVBoxLayout,
 )
 
@@ -46,6 +47,14 @@ def ok_cancel(dialog: QDialog) -> QDialogButtonBox:
     buttons.accepted.connect(dialog.accept)
     buttons.rejected.connect(dialog.reject)
     return buttons
+
+
+def fixed_tool_bar(title: str, window, name: str) -> QToolBar:
+    """A tool bar that stays where it is put, named ``name``: the window's saveState keys a bar by a fixed object
+    name (not the translated title) and warns about one without."""
+    bar = QToolBar(title, window, movable=False, floatable=False)
+    bar.setObjectName(name)
+    return bar
 
 
 def stop_button(window, stop: Callable[[], None]) -> QPushButton:

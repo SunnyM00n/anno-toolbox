@@ -109,9 +109,17 @@ typedef struct {
     int warnings, errors, no_matching_node, missing_file;
     char first_problem[160];
 } LLPass;
+/* what the welcome says: the game, its build, the library, the request kinds served, the enabled mods and the proof */
+typedef struct {
+    const char *game, *build, *library;
+    int kinds_bits;
+    char (*mod_ids)[64];
+    char (*mod_folders)[260];
+    int nmods;
+    const char *proof;
+} LLWelcome;
 /* the data of the answers and events */
-int ll_welcome_json(char *out, size_t cap, const char *game, const char *build, const char *library, int kinds_bits,
-                    char (*mod_ids)[64], char (*mod_folders)[260], int nmods, const char *proof);
+int ll_welcome_json(char *out, size_t cap, const LLWelcome *w);
 int ll_selection_json(char *out, size_t cap, int64_t object, int64_t guid, const char *session); /* object < 0: none */
 /* the text a read came back with (one line per field) as {"values":{"<field>":"<line>",...}} */
 int ll_values_json(char *out, size_t cap, char fields[][LL_FIELD_LEN], int n, const char *text);
@@ -152,6 +160,14 @@ enum {
 };
 /* ui.values, the live widget values; the ui.scene event (no request: the welcome lists it as "follow") */
 enum { LL_KIND_VALUES = 16384, LL_KIND_FOLLOW = 32768 };
+/* Requests a module adds to the closed set (livelink.h, hlib_live_link_serve; docs/live-link.md section 19): a family of
+   names, each taking at most the typed `values` argument, with a kind bit of its own (LL_KIND_EXTRA and up) and its
+   name in the welcome. The bit, 0 when the table is full or a name is malformed, too long or taken. */
+#define LL_EXTRA_FAMILIES 4
+#define LL_EXTRA_NAMES 8
+enum { LL_KIND_EXTRA = 65536 };
+int ll_extra_add(const char *kind_name, const char *const *names, int n);
+void ll_extra_reset(void); /* the host tests: no family */
 int ll_kind_of_request(const char *type); /* the LL_KIND_* a request needs; 0 for the control requests */
 int ll_gate(const LLRequest *r, int multiplayer, int kinds_bits, const char **why);
 const char *ll_kind_name(int bit);
@@ -174,9 +190,25 @@ int ll_lua_read_object(char *cmd, int cap, int64_t object, char fields[][LL_FIEL
 /* the selection's text "id,guid,session" parsed; 1 when there is one */
 int ll_selection_parse(const char *text, int64_t *object, int64_t *guid, char *session, int cap);
 
+/* The requests' log: a budget of lines a minute, so a long session still logs and a busy client cannot fill the file.
+   1 when one more line fits; *held gets the lines the last minute left out, on the first line of the next. */
+typedef struct {
+    uint64_t since;
+    int used, held;
+} LLLogBudget;
+int ll_log_take(LLLogBudget *b, uint64_t now_ms, int per_minute, int *held);
+/* the ini's live_link_stall_s as milliseconds, at least min_ms, at most a day */
+int ll_stall_ms(int seconds, int min_ms);
+/* whether one more event of add bytes may wait for a client that does not read, with count frames of bytes queued */
+int ll_event_fits(int count, size_t bytes, size_t add);
 void ll_pass_scan(const char *text, size_t len, LLPass *p);
+/* a pass read in parts: part's lines, which follow sum's, counted into sum */
+void ll_pass_add(LLPass *sum, const LLPass *part);
 /* what the next lines of the log are: complete lines only; the offset after the last one (the rest waits) */
 size_t ll_log_complete(const char *text, size_t len);
+/* the `log` topic's event data for these lines: at most max_lines of them, a last entry "n lines skipped" when more came
+   (or one could not be escaped); the number of entries, 0 for none */
+int ll_log_json(char *out, size_t cap, const char *text, size_t len, int max_lines);
 
 /* the window title with the link's mark (UTF-16): on adds " [live link]" once, off takes it away; the new length */
 int ll_title_mark(const uint16_t *title, int len, uint16_t *out, int cap, int on);
@@ -195,7 +227,6 @@ int ll_scene_ids(const uint32_t *ids, int n, int32_t *out, int cap, int *unknown
 int ll_scene_message(char *out, int cap, char names[][LL_NAME_LEN], const int *known, int n);
 
 /* Sound banks: Wwise's id of a name, and what became of each bank of a reload.banks request */
-uint32_t ll_wwise_id(const char *name);
 #define LL_BANK_INIT_ID 0x50c63a23u /* the Init bank: never unloaded by the link */
 enum { LL_BANK_DONE = 1, LL_BANK_UNLOAD_FAILED, LL_BANK_LOAD_FAILED, LL_BANK_PROTECTED, LL_BANK_TIMEOUT };
 typedef struct {

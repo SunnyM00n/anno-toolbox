@@ -1,9 +1,8 @@
-/* The game salt for the per-area draws (util.c hlib_rng_mix): without it a new game dealt the same "random" outcomes
-   for the same area and game time. One value per game: the salt of the lowest session GUID among the maps loaded
-   before the first step (so the same on every peer whatever order the sessions load in), fixed from the first step
-   on (a session added later cannot change it), saved as the chunk "rngsalt" in every session's block (a loaded game
-   gets its own salt back, a save without the block the old streams, salt 0). The state machine and its tests:
-   util.c, host_test.c. */
+/* The game salt for the per-area draws (detmath.c hlib_rng_mix): without it a new game dealt the same "random"
+   outcomes for the same area and game time. One value per game: the salt of the lowest session GUID among the maps
+   loaded before the first step (so the same on every peer whatever order the sessions load in), fixed from the first
+   step on (a session added later cannot change it), saved as the chunk "rngsalt" in every session's block (a loaded
+   game gets its own salt back, a save without the block the old streams, salt 0). The state machine: detmath.c. */
 #include "core_int.h"
 #include "targets.h"
 #include <string.h>

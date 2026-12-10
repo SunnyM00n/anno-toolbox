@@ -245,6 +245,7 @@ def test_installing_an_archive_mod_is_left_to_the_person_and_other_projects_go_t
 
 
 def test_the_command_imports_builds_and_verifies_an_archive(tmp_path, monkeypatch, capsys):
+    pytest.importorskip("PySide6")  # without the apps the build holds the carried files only
     from annotoolbox.suite import importcommands
 
     source = make_archive(tmp_path / "farm-mod.rda", monkeypatch)

@@ -34,7 +34,7 @@ from ..infra.i18n import N_, tr
 from ..modloader.activations import ACTIVATIONS
 from ..modloader.loadlog import SLoadLog
 from ..modloader.profilefile import CProfileText
-from ..suite import gamesync, importdialog, links, project, widgets
+from ..suite import features, gamesync, importdialog, links, project, widgets
 from ..suite.background import CBackground, CJobTalk, CStopped
 from . import catalog, details, gameguard, install
 from .checks import PROBLEM, SIssue, SPlan
@@ -86,6 +86,7 @@ class CModManagerWindow(QMainWindow):
 
     def _build(self) -> None:
         bar = QToolBar(tr("mods.profile"), self, movable=False)
+        bar.setObjectName("modsBar")
         self.addToolBar(bar)
         self.m_game_box = QComboBox()
         for key, name in GAMES.items():
@@ -140,6 +141,9 @@ class CModManagerWindow(QMainWindow):
         self.m_pages = QTabWidget()
         self.m_pages.addTab(body, tr("common.mods"))
         self.m_pages.addTab(self.m_installs, tr("common.installs"))
+        for page in features.extensions(features.MOD_PAGES).values():
+            made = page.make(self.m_settings, self.m_background, self.statusBar().showMessage, self.m_is_synchronous)
+            self.m_pages.addTab(made, tr(page.title))
         self.m_pages.currentChanged.connect(
             lambda page: self.m_toolbar.setVisible(page == 0)
         )  # the bar is the mods' own

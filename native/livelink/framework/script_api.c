@@ -1,14 +1,14 @@
-/* The declarations of the script surface and the manifest writer (script_api.h). A module adds its table and
-   functions here, then binds its C functions to the names in install() (recipe). */
+/* The script surface (script_api.h): the core's own tables, the collection of every linked set and the manifest
+   writer. A module's table does not go here: it goes into its folder's <folder>_decls_<game>.c (recipe). */
 #include "script_api.h"
+#include <windows.h>
 
-const HlibScriptTableDecl g_script_tables[] = {
+static const HlibScriptTableDecl core_tables[] = {
     {"HelperLibrary", 0, "the library itself: present whenever it runs, whatever is switched on"},
     {"HelperLink", 0, "the live link to the tool suite (the companion mod's key binding and label): whether it is connected, sending the selected object to it"},
 };
-const int g_script_table_count = (int)(sizeof(g_script_tables) / sizeof(g_script_tables[0]));
 
-const HlibScriptFnDecl g_script_fns[] = {
+static const HlibScriptFnDecl core_fns[] = {
     {"HelperLink", "Connected", HLIB_SCRIPT_READOUT, "", "boolean", "true: the tool suite is connected to the live link"},
     {"HelperLink", "EditSelected", HLIB_SCRIPT_ACTION, "", "boolean",
      "sends the selected object to the suite as an edit request (as Ctrl+Shift+E does); true when it was queued"},
@@ -23,7 +23,61 @@ const HlibScriptFnDecl g_script_fns[] = {
      "participant 1..count: GUID, kind (0 human, 1 rival, 2 third party, 3 virtual), AI, difficulty "
      "(0 easy, 1 medium, 2 hard, -1 none)"},
 };
-const int g_script_fn_count = (int)(sizeof(g_script_fns) / sizeof(g_script_fns[0]));
+
+static const HlibScriptSet core_set = {"Helper", core_tables, HLIB_SCRIPT_COUNT(core_tables), core_fns,
+                                       HLIB_SCRIPT_COUNT(core_fns)};
+
+/* the marks around the linked sets' pointers; the linker may pad between them with zeros */
+__declspec(allocate(".hlsd$a")) static const HlibScriptSet *const s_first = 0;
+__declspec(allocate(".hlsd$z")) static const HlibScriptSet *const s_last = 0;
+
+static const HlibScriptTableDecl *s_tables[HLIB_SCRIPT_TABLES_MAX];
+static const char *s_prefix[HLIB_SCRIPT_TABLES_MAX]; /* the prefix of each table's set */
+static const HlibScriptFnDecl *s_fns[HLIB_SCRIPT_FNS_MAX];
+static int s_ntables, s_nfns, s_over;
+static INIT_ONCE s_once = INIT_ONCE_STATIC_INIT;
+
+static void take(const HlibScriptSet *set) {
+    for (int i = 0; i < set->ntables; i++) {
+        if (s_ntables >= HLIB_SCRIPT_TABLES_MAX) {
+            s_over = 1;
+            break;
+        }
+        s_prefix[s_ntables] = set->prefix;
+        s_tables[s_ntables++] = &set->tables[i];
+    }
+    for (int i = 0; i < set->nfns; i++) {
+        if (s_nfns >= HLIB_SCRIPT_FNS_MAX) {
+            s_over = 1;
+            break;
+        }
+        s_fns[s_nfns++] = &set->fns[i];
+    }
+}
+
+static BOOL CALLBACK collect_once(PINIT_ONCE once, PVOID arg, PVOID *ctx) {
+    (void)once, (void)arg, (void)ctx;
+    take(&core_set);
+    for (const HlibScriptSet *const volatile *p = &s_first + 1; p < &s_last; p++)
+        if (*p) take(*p);
+    return TRUE;
+}
+
+static void collect(void) { InitOnceExecuteOnce(&s_once, collect_once, NULL, NULL); }
+
+int hlib_script_table_count(void) {
+    collect();
+    return s_ntables;
+}
+
+const HlibScriptTableDecl *hlib_script_table(int t) { return t >= 0 && t < hlib_script_table_count() ? s_tables[t] : 0; }
+
+int hlib_script_fn_count(void) {
+    collect();
+    return s_nfns;
+}
+
+const HlibScriptFnDecl *hlib_script_fn(int i) { return i >= 0 && i < hlib_script_fn_count() ? s_fns[i] : 0; }
 
 static int str_eq(const char *a, const char *b) {
     for (; *a && *a == *b; a++, b++) {
@@ -31,15 +85,47 @@ static int str_eq(const char *a, const char *b) {
     return *a == *b;
 }
 
+/* the branch's table prefix: s_branch "" while the declared names are published */
+static char s_declared[HLIB_SCRIPT_NAME_CAP / 2], s_branch[HLIB_SCRIPT_NAME_CAP / 2];
+
+static void copy_prefix(char *out, const char *s) {
+    int n = 0;
+    for (; s && s[n] && n < HLIB_SCRIPT_NAME_CAP / 2 - 1; n++) out[n] = s[n];
+    out[n] = 0;
+}
+
+void hlib_script_prefix(const char *declared, const char *branch) {
+    int same = !declared || !branch || str_eq(declared, branch);
+    copy_prefix(s_declared, same ? "" : declared);
+    copy_prefix(s_branch, same ? "" : branch);
+}
+
+const char *hlib_script_global(int t, char *out, int cap) {
+    const HlibScriptTableDecl *d = hlib_script_table(t);
+    if (!d || !s_branch[0] || !str_eq(s_prefix[t], s_declared)) return d ? d->table : "";
+    const char *rest = d->table;
+    for (const char *p = s_declared; *p; p++) rest++; /* every table of a set starts with its prefix */
+    int n = 0;
+    for (const char *p = s_branch; *p && n < cap - 1; p++) out[n++] = *p;
+    for (; *rest && n < cap - 1; rest++) out[n++] = *rest;
+    out[n] = 0;
+    return *rest ? d->table : out;
+}
+
 int hlib_script_table_index(const char *table) {
-    for (int i = 0; i < g_script_table_count; i++)
-        if (str_eq(g_script_tables[i].table, table)) return i;
+    char published[HLIB_SCRIPT_NAME_CAP];
+    for (int i = 0; i < hlib_script_table_count(); i++)
+        if (str_eq(s_tables[i]->table, table)) return i;
+    for (int i = 0; s_branch[0] && i < s_ntables; i++)
+        if (str_eq(hlib_script_global(i, published, sizeof(published)), table)) return i;
     return -1;
 }
 
 int hlib_script_fn_index(const char *table, const char *name) {
-    for (int i = 0; i < g_script_fn_count; i++)
-        if (str_eq(g_script_fns[i].table, table) && str_eq(g_script_fns[i].name, name)) return i;
+    int t = hlib_script_table_index(table);
+    const char *declared = t >= 0 ? s_tables[t]->table : table; /* a set may add functions to a table it declares */
+    for (int i = 0; i < hlib_script_fn_count(); i++)
+        if (str_eq(s_fns[i]->table, declared) && str_eq(s_fns[i]->name, name)) return i;
     return -1;
 }
 
@@ -123,8 +209,8 @@ int hlib_script_manifest(char *out, int cap) {
     v[n] = 0;
     put(&o, v);
     put(&o, ",\n  \"tables\": [\n");
-    for (int t = 0; t < g_script_table_count; t++) {
-        const HlibScriptTableDecl *d = &g_script_tables[t];
+    for (int t = 0; t < hlib_script_table_count(); t++) {
+        const HlibScriptTableDecl *d = s_tables[t];
         put(&o, "    {\"table\": ");
         put_str(&o, d->table);
         put(&o, ", \"module\": ");
@@ -136,15 +222,15 @@ int hlib_script_manifest(char *out, int cap) {
         put_str(&o, d->doc);
         put(&o, ",\n      \"functions\": [\n");
         int last = -1;
-        for (int i = 0; i < g_script_fn_count; i++)
-            if (str_eq(g_script_fns[i].table, d->table)) last = i;
+        for (int i = 0; i < s_nfns; i++)
+            if (str_eq(s_fns[i]->table, d->table)) last = i;
         put_fn(&o, HLIB_SCRIPT_REVISION, HLIB_SCRIPT_READOUT, "", "number",
                "bumped whenever anything this table shows changed; a binding refreshes on a change", last < 0);
-        for (int i = 0; i < g_script_fn_count; i++) {
-            const HlibScriptFnDecl *f = &g_script_fns[i];
+        for (int i = 0; i < s_nfns; i++) {
+            const HlibScriptFnDecl *f = s_fns[i];
             if (str_eq(f->table, d->table)) put_fn(&o, f->name, f->kind, f->args, f->returns, f->doc, i == last);
         }
-        put(&o, t + 1 < g_script_table_count ? "      ]},\n" : "      ]}\n");
+        put(&o, t + 1 < s_ntables ? "      ]},\n" : "      ]}\n");
     }
     put(&o, "  ]\n}\n");
     return o.over ? -1 : o.n;
@@ -167,16 +253,16 @@ static int is_type(const char *s, int n) {
 }
 
 int hlib_script_check(char *why, int cap) {
-    if (g_script_table_count > HLIB_SCRIPT_TABLES_MAX) return fail(why, cap, "more tables than the binding keeps: ", "raise HLIB_SCRIPT_TABLES_MAX");
-    for (int t = 0; t < g_script_table_count; t++) {
-        /* the library's own tables are Helper<Name>, a module's carry its family's prefix */
-        const char *name = g_script_tables[t].table, *pre = g_script_tables[t].module ? "Anno2070" : "Helper";
+    collect();
+    if (s_over) return fail(why, cap, "more declarations than the binding keeps: ", "raise HLIB_SCRIPT_TABLES_MAX or HLIB_SCRIPT_FNS_MAX");
+    for (int t = 0; t < s_ntables; t++) {
+        const char *name = s_tables[t]->table, *pre = s_prefix[t];
         for (int k = 0; pre[k]; k++)
-            if (name[k] != pre[k]) return fail(why, cap, "table name without its prefix (Helper, Anno2070): ", name);
+            if (name[k] != pre[k]) return fail(why, cap, "table name without its set's prefix: ", name);
         if (hlib_script_table_index(name) != t) return fail(why, cap, "table declared twice: ", name);
     }
-    for (int i = 0; i < g_script_fn_count; i++) {
-        const HlibScriptFnDecl *f = &g_script_fns[i];
+    for (int i = 0; i < s_nfns; i++) {
+        const HlibScriptFnDecl *f = s_fns[i];
         if (hlib_script_table_index(f->table) < 0) return fail(why, cap, "function of an undeclared table: ", f->name);
         if (hlib_script_fn_index(f->table, f->name) != i) return fail(why, cap, "function declared twice: ", f->name);
         if (str_eq(f->name, HLIB_SCRIPT_REVISION)) return fail(why, cap, "Revision is added by the binding: ", f->table);

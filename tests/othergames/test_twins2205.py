@@ -44,6 +44,7 @@ def test_name_twins_need_a_shared_file_name():
 
 
 def test_dds_info_and_signature_of_a_mip_chain():
+    pytest.importorskip("PIL")  # the signature is None without Pillow
     data = _dds(64, 64, _picture(64, 1), mips=7)
     info = twins2205.dds_info(data)
     assert (info.width, info.height, info.mips, info.format) == (64, 64, 7, "RGBA")

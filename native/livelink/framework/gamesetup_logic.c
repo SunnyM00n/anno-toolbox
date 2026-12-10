@@ -30,11 +30,6 @@ int gs_pick(const void *prop, int field) {
 
 int gs_incident_level(int value) { return value >= 0 && value <= 2 ? value : -1; }
 
-int gs_quest_percent(int value) {
-    static const int pct[3] = {85, 100, 130}; /* Often, Normal, Rare = the mod's Often, Standard, Sometimes */
-    return value >= 0 && value <= 2 ? pct[value] : 0;
-}
-
 const char *gs_level_name(int field, int value) {
     static const char *const three[3] = {"Easy", "Medium", "Hard"}, *const cooldown[3] = {"Often", "Normal", "Rare"},
                               *const five[5] = {"VeryEasy", "Easy", "Medium", "Hard", "VeryHard"};

@@ -1,5 +1,9 @@
 /* Host test of hooks.c's code writes: an entry redirect placed and taken out again, again and again, on a
-   function three other threads call without pause; every call must still return its value. build.cmd test. */
+   function three other threads call without pause; every call must still return its value. build.cmd test.
+   Start at main. */
+#include "targets.h"
+static HlibTarget s_row; /* the bytes the test's site "was resolved on", for every target id */
+#define HOOK_ROW(id) ((void)(id), &s_row)
 #include "hooks.c"
 #include <stdio.h>
 
@@ -31,29 +35,55 @@ static DWORD WINAPI caller(LPVOID p) {
     return 0;
 }
 
-/* the thunk retarget: a non-jump site refused, the old target kept as next, the rel32 re-pointed and put back */
+/* the resolved bytes of the test's site: what s_row says the site held when it was resolved */
+static void row_set(const void *bytes, int n) {
+    memset(&s_row, 0, sizeof s_row);
+    s_row.rva = 1;
+    s_row.verify_len = (uint8_t)n;
+    memcpy(s_row.verify, bytes, (size_t)n);
+}
+
+/* the thunk retarget: a non-jump site refused, a jump re-pointed since it was resolved (another hook) refused, the
+   old target kept as next, the rel32 re-pointed and put back */
 static int (*o_thunk)(int);
 static int thunked(int x) { return o_thunk(x) + 100; }
 static int thunk_case(unsigned char *mem) {
     DWORD old;
-    unsigned char *fn = mem + 0x200, *thunk = mem + 0x40;
+    unsigned char *fn = mem + 0x200, *thunk = mem + 0x40, jump[5] = {0xE9};
     VirtualProtect(mem, 0x1000, PAGE_EXECUTE_READWRITE, &old);
     memcpy(fn, "\x8d\x41\x02\xc3", 4); /* lea eax, [rcx+2] ; ret */
-    int32_t rel = (int32_t)(fn - (thunk + 5)), was;
+    int32_t rel = (int32_t)(fn - (thunk + 5)), was, other = rel + 0x10;
+    memcpy(jump + 1, &rel, 4);
+    row_set(jump, 5);
     thunk[0] = 0x90;
     VirtualProtect(mem, 0x1000, PAGE_EXECUTE_READ, &old);
     g_site = thunk;
     int refused = !hlib_thunk_retarget(0, (void *)thunked, (void **)&o_thunk);
     VirtualProtect(mem, 0x1000, PAGE_EXECUTE_READWRITE, &old);
     thunk[0] = 0xE9;
+    memcpy(thunk + 1, &other, 4);
+    VirtualProtect(mem, 0x1000, PAGE_EXECUTE_READ, &old);
+    int moved = !hlib_thunk_retarget(0, (void *)thunked, (void **)&o_thunk) && !memcmp(thunk + 1, &other, 4);
+    VirtualProtect(mem, 0x1000, PAGE_EXECUTE_READWRITE, &old);
     memcpy(thunk + 1, &rel, 4);
     VirtualProtect(mem, 0x1000, PAGE_EXECUTE_READ, &old);
+    if (!moved) {
+        printf("FAIL hooks_test thunk: a jump re-pointed since it was resolved was retargeted\n");
+        return 0;
+    }
     int placed = hlib_thunk_retarget(0, (void *)thunked, (void **)&o_thunk);
     int (*call)(int) = (int (*)(int))thunk;
+    MEMORY_BASIC_INFORMATION page;
+    VirtualQuery(s_thunk_page, &page, sizeof page); /* live relays stay executable at every moment */
+    int relay_page_ok = page.Protect == PAGE_EXECUTE_READWRITE;
     int through = call(5), next_ok = (unsigned char *)o_thunk == fn;
     int back = hlib_thunks_restore();
     memcpy(&was, thunk + 1, 4);
     int plain = call(5);
+    if (!relay_page_ok) {
+        printf("FAIL hooks_test thunk: the relay page is not executable and writable for good (%lx)\n", (unsigned long)page.Protect);
+        return 0;
+    }
     if (!refused || !placed || !next_ok || through != 107 || back != 1 || was != rel || plain != 7) {
         printf("FAIL hooks_test thunk: refused %d, placed %d, next %d, through %d, back %d, rel %d, after %d\n", refused,
                placed, next_ok, through, back, was == rel, plain);
@@ -63,80 +93,244 @@ static int thunk_case(unsigned char *mem) {
     return 1;
 }
 
-/* The prefix rule of the entry hooks: the stolen bytes are copied to the relay verbatim, so they must be whole
-   instructions without a rip-relative operand or a relative branch, other than the one call hlib_build_relay
-   rewrites. A small x64 length decoder over the prologue shapes; an opcode it does not know fails the test, so the
-   decoder is extended with the table rather than a row going unchecked. 0: undecodable, else the length. */
-static int decode(const unsigned char *p, int max, int *riprel, int *rel) {
-    int i = 0, rex = 0, imm = 0, modrm = 0, opsize16 = 0;
-    *riprel = *rel = 0;
-    for (; i < max && (p[i] == 0x66 || p[i] == 0xF2 || p[i] == 0xF3 || p[i] == 0x2E || p[i] == 0x3E || p[i] == 0x64 ||
-                       p[i] == 0x65 || p[i] == 0xF0); i++)
-        if (p[i] == 0x66) opsize16 = 1;
-    if (i < max && (p[i] & 0xF0) == 0x40) rex = p[i++];
-    if (i >= max) return 0;
-    unsigned char op = p[i++];
-    if (op == 0xC5 || op == 0xC4) { /* a VEX prefix (2 / 3 bytes), then an opcode with a modrm and no immediate */
-        i += op == 0xC5 ? 1 : 2;
-        if (i >= max) return 0;
-        i++;
-        modrm = 1;
-    } else if (op == 0x0F) {
-        if (i >= max) return 0;
-        unsigned char o2 = p[i++];
-        if (o2 >= 0x80 && o2 <= 0x8F) {
-            *rel = 1;
-            return i + 4;
-        }
-        if (o2 == 0x05 || o2 == 0xA2) return i;
-        if (o2 == 0x1F || o2 == 0x1E || (o2 >= 0x10 && o2 <= 0x17) || (o2 >= 0x28 && o2 <= 0x2F) || (o2 >= 0x40 && o2 <= 0x4F) ||
-            (o2 >= 0x90 && o2 <= 0x9F) || o2 == 0xAF || o2 == 0xB6 || o2 == 0xB7 || o2 == 0xBE || o2 == 0xBF || o2 == 0xD6 ||
-            o2 == 0xEF || o2 == 0x6F || o2 == 0x7F || o2 == 0x6E || o2 == 0x7E || o2 == 0x54 || o2 == 0x57 || o2 == 0xD4 || o2 == 0x11)
-            modrm = 1;
-        else
-            return 0;
-    } else if ((op < 0x40 && (op & 7) < 4) || op == 0x63 || (op >= 0x84 && op <= 0x8B) || op == 0x8D || op == 0x8F ||
-               op == 0xFE || op == 0xFF || (op >= 0xD0 && op <= 0xD3)) {
-        modrm = 1;
-    } else if (op == 0x69 || op == 0x81 || op == 0xC7) {
-        modrm = 1, imm = opsize16 ? 2 : 4;
-    } else if (op == 0x6B || op == 0x80 || op == 0x83 || op == 0xC0 || op == 0xC1 || op == 0xC6) {
-        modrm = 1, imm = 1;
-    } else if (op == 0xF6 || op == 0xF7) {
-        if (i >= max) return 0;
-        modrm = 1, imm = ((p[i] >> 3) & 7) < 2 ? (op == 0xF6 ? 1 : 4) : 0;
-    } else if ((op >= 0x50 && op <= 0x5F) || (op >= 0x90 && op <= 0x99) || op == 0xC3 || op == 0xCC) {
-        return i;
-    } else if (op < 0x40 && (op & 7) == 4) {
-        return i + 1;
-    } else if (op < 0x40 && (op & 7) == 5) {
-        return i + 4;
-    } else if (op == 0x6A || op == 0xA8 || (op >= 0xB0 && op <= 0xB7)) {
-        return i + 1;
-    } else if (op == 0x68 || op == 0xA9) {
-        return i + 4;
-    } else if (op >= 0xB8 && op <= 0xBF) {
-        return i + ((rex & 8) ? 8 : 4);
-    } else if (op == 0xE8 || op == 0xE9) {
-        *rel = 1;
-        return i + 4;
-    } else if (op == 0xEB || (op >= 0x70 && op <= 0x7F) || (op >= 0xE0 && op <= 0xE3)) {
-        *rel = 1;
-        return i + 1;
-    } else {
+/* the byte patch: written into a site that holds the bytes it was resolved on, refused (nothing written) on one whose
+   bytes changed since (another hook) */
+static int patch_case(unsigned char *mem) {
+    DWORD old;
+    unsigned char *fn = mem + 0x300, three = 3, four = 4;
+    VirtualProtect(mem, 0x1000, PAGE_EXECUTE_READWRITE, &old);
+    memcpy(fn, "\x8d\x41\x02\xc3", 4); /* lea eax, [rcx+2] ; ret */
+    VirtualProtect(mem, 0x1000, PAGE_EXECUTE_READ, &old);
+    g_site = fn;
+    row_set("\x8d\x41\x02\xc3", 4);
+    HlibPatch p = {0, 2, &three, 1};
+    int written = hlib_patch_bytes(&p, 1) && ((int (*)(int))fn)(5) == 8;
+    HlibPatch q = {0, 2, &four, 1}; /* the site now holds 3 where it was resolved on 2 */
+    int refused = !hlib_patch_bytes(&q, 1) && fn[2] == 3;
+    if (!written || !refused) {
+        printf("FAIL hooks_test patch: written %d, refused on changed bytes %d (byte now %d)\n", written, refused, fn[2]);
         return 0;
     }
-    if (i >= max) return 0;
-    unsigned char m = p[i++], mod = m >> 6, rm = m & 7;
-    if (mod != 3 && rm == 4) {
-        if (i >= max) return 0;
-        unsigned char sib = p[i++];
-        if (mod == 0 && (sib & 7) == 5) i += 4;
+    printf("hooks_test: the byte patch passed\n");
+    return 1;
+}
+
+/* The slot chain (slotchain_logic.h, hlib_slot_chain_wrap): a table in this program's data is the class's table, and
+   a foreign hook outside the program (a jump in allocated memory, as a third party's overlay sits in its own module)
+   takes whatever the slot holds as its original, each time it hooks. Hooked before and after ours, the two must not
+   call each other: the call ends once in the table's own function, found in the program's file. */
+typedef int (*ChainFn)(int);
+static volatile LONG g_real_calls, g_mine_calls, g_foreign_calls;
+static int chain_real(int x) {
+    InterlockedIncrement(&g_real_calls);
+    return x + 2;
+}
+static void *g_table[2] = {(void *)chain_real, (void *)chain_real}; /* the file holds chain_real, moved by the load */
+static HlibSlotChain g_chain[2];
+static __declspec(thread) int t_chain_depth[2];
+static ChainFn g_foreign_next, g_plain_next;
+static __declspec(thread) int t_foreign_depth;
+static unsigned char *g_foreign_jump; /* the foreign hook's address: outside every module */
+
+static int chain_through(int k, int x) {
+    InterlockedIncrement(&g_mine_calls);
+    int r = ((ChainFn)hlib_slot_chain_enter(&g_chain[k], &t_chain_depth[k]))(x);
+    hlib_slot_chain_leave(&t_chain_depth[k]);
+    return r;
+}
+static int chain_mine0(int x) { return chain_through(0, x); }
+static int chain_other(int x) { return x; }
+static void *g_layered_table[1] = {(void *)chain_real};
+static void *layered_original(void *const *slot) { return slot == &g_layered_table[0] ? (void *)chain_other : NULL; }
+static int chain_mine1(int x) { return chain_through(1, x); }
+static int chain_plain(int x) { return g_plain_next(x); } /* the wrap before the fix: the saved pointer, always */
+
+static int chain_foreign(int x) {
+    InterlockedIncrement(&g_foreign_calls);
+    if (++t_foreign_depth > 8) { /* the endless recursion of the crash, cut so the test can report it */
+        t_foreign_depth--;
+        return -1;
     }
-    if (mod == 0 && rm == 5) *riprel = 1, i += 4;
-    else if (mod == 1) i += 1;
-    else if (mod == 2) i += 4;
-    return i + imm;
+    int r = g_foreign_next(x);
+    t_foreign_depth--;
+    return r;
+}
+static void foreign_hook(void **slot) {
+    g_foreign_next = (ChainFn)*slot;
+    *slot = g_foreign_jump;
+}
+
+static int chain_case(unsigned char *mem) {
+    DWORD old;
+    VirtualProtect(mem, 0x1000, PAGE_EXECUTE_READWRITE, &old);
+    g_foreign_jump = mem + 0x400;
+    hlib_abs_jump(g_foreign_jump, (void *)chain_foreign);
+    /* before the fix: foreign, plain ours, foreign again; the two call each other until the cut */
+    foreign_hook(&g_table[0]);
+    g_plain_next = (ChainFn)g_table[0];
+    g_table[0] = (void *)chain_plain;
+    foreign_hook(&g_table[0]);
+    int looped = ((ChainFn)g_table[0])(5) == -1;
+    /* the crash's order with the chain: foreign, ours, foreign again */
+    g_table[0] = (void *)chain_real;
+    g_real_calls = g_mine_calls = g_foreign_calls = 0;
+    foreign_hook(&g_table[0]);
+    int wrapped = hlib_slot_chain_wrap(&g_chain[0], &g_table[0], (void *)chain_mine0, "hooks_test foreign first");
+    int found = g_chain[0].real == (void *)chain_real && g_chain[0].next == (void *)g_foreign_jump;
+    foreign_hook(&g_table[0]);
+    int result = ((ChainFn)g_table[0])(5);
+    int once = g_real_calls == 1 && g_foreign_calls == 2 && g_mine_calls == 2 && g_chain[0].reentered;
+    int again = hlib_slot_chain_wrap(&g_chain[0], &g_table[0], (void *)chain_mine0, "hooks_test again");
+    int kept = g_table[0] == (void *)g_foreign_jump && g_chain[0].next == (void *)g_foreign_jump; /* never re-patched */
+    /* ours first, then the foreign hook: foreign, ours, the table's own */
+    g_real_calls = g_mine_calls = g_foreign_calls = 0;
+    int first = hlib_slot_chain_wrap(&g_chain[1], &g_table[1], (void *)chain_mine1, "hooks_test ours first");
+    foreign_hook(&g_table[1]);
+    int second = ((ChainFn)g_table[1])(5) == 7 && g_real_calls == 1 && g_mine_calls == 1 && !g_chain[1].reentered;
+    /* a table outside every module has no owner whose function a re-entry could call: left alone */
+    HlibSlotChain loose = {0};
+    void **heap_table = (void **)(mem + 0x800);
+    heap_table[0] = (void *)g_foreign_jump;
+    int refused = !hlib_slot_chain_wrap(&loose, heap_table, (void *)chain_mine0, "hooks_test no owner") &&
+                  heap_table[0] == (void *)g_foreign_jump && !loose.next;
+    /* a slot a slot layer holds: the registry's original is the owner's function, not what the file says */
+    static HlibSlotChain layered;
+    g_layered_table[0] = (void *)g_foreign_jump;
+    hlib_slot_chain_knows(layered_original);
+    int known = hlib_slot_chain_wrap(&layered, &g_layered_table[0], (void *)chain_mine0, "hooks_test layered") &&
+                layered.real == (void *)chain_other && layered.next == (void *)g_foreign_jump;
+    hlib_slot_chain_knows(NULL);
+    if (!known) {
+        printf("FAIL hooks_test chain: a slot layer's original was not taken as the owner's function\n");
+        return 0;
+    }
+    if (!looped || !wrapped || !found || result != 7 || !once || !again || !kept || !first || !second || !refused) {
+        printf("FAIL hooks_test chain: looped before %d, wrapped %d, found %d, result %d, once %d (real %ld, foreign %ld, "
+               "ours %ld), again %d, kept %d, ours first %d/%d, no owner %d\n", looped, wrapped, found, result, once,
+               g_real_calls, g_foreign_calls, g_mine_calls, again, kept, first, second, refused);
+        return 0;
+    }
+    printf("hooks_test: the slot chain passed (two hooks re-patching each other end once in the table's own function)\n");
+    return 1;
+}
+
+/* A function patched in place: the table's own function starts with a jump to a hook outside the
+   program, and the hook calls back through the slot. Wrapped anyway, next and real both lead into the hook, so the two
+   call each other until the cut; hlib_slot_chain_wrap leaves such a slot alone. A jump inside the program is wrapped. */
+#pragma section(".hkcode", read, execute)
+__declspec(allocate(".hkcode")) static unsigned char g_owner_code[48] = {0xC3};
+static void *g_patched_table[3] = {g_owner_code, g_owner_code + 16, g_owner_code + 32};
+static HlibSlotChain g_patched_chain[3];
+static __declspec(thread) int t_patched_depth[3], t_hook_depth;
+
+static int patched_through(int k, int x) {
+    int r = ((ChainFn)hlib_slot_chain_enter(&g_patched_chain[k], &t_patched_depth[k]))(x);
+    hlib_slot_chain_leave(&t_patched_depth[k]);
+    return r;
+}
+static int patched_mine0(int x) { return patched_through(0, x); }
+static int patched_mine2(int x) { return patched_through(2, x); }
+static int patched_hook(int x) { /* the hook's body calls through the slot, as the overlay's does */
+    if (++t_hook_depth > 8) {
+        t_hook_depth--;
+        return -1;
+    }
+    int r = ((ChainFn)g_patched_table[0])(x);
+    t_hook_depth--;
+    return r;
+}
+
+/* the patch's jump at g_owner_code (mov rax; jmp rax to a body in allocated memory), a jump into kernel32 at +16 and
+   a thunk to chain_real at +32; the three shapes the landing follows besides, and a jump to itself */
+static void patched_write(unsigned char *mem) {
+    DWORD old;
+    unsigned char *body = mem + 0xC00;
+    void *hook = (void *)patched_hook, *kernel = (void *)GetProcAddress(GetModuleHandleA("kernel32.dll"), "GetTickCount");
+    void *far_end = mem + 0xD30;
+    int32_t rel = (int32_t)((unsigned char *)chain_real - (g_owner_code + 37));
+    memcpy(body, "\x48\x83\xec\x28\x48\xb8", 6); /* sub rsp, 28h ; mov rax, patched_hook ; call rax ; add rsp, 28h ; ret */
+    memcpy(body + 6, &hook, 8);
+    memcpy(body + 14, "\xff\xd0\x48\x83\xc4\x28\xc3", 7);
+    memcpy(mem + 0xD00, "\xeb\xfe", 2);
+    memcpy(mem + 0xD10, "\x49\xbb", 2);
+    memcpy(mem + 0xD12, &far_end, 8);
+    memcpy(mem + 0xD1A, "\x41\xff\xe3", 3);
+    memcpy(mem + 0xD30, "\x90\xc3", 2);
+    memcpy(mem + 0xD40, "\xeb\x0e", 2);
+    VirtualProtect(g_owner_code, sizeof g_owner_code, PAGE_EXECUTE_READWRITE, &old);
+    memcpy(g_owner_code, "\x48\xb8", 2);
+    memcpy(g_owner_code + 2, &body, 8);
+    memcpy(g_owner_code + 10, "\xff\xe0", 2);
+    memcpy(g_owner_code + 16, "\xff\x25\x00\x00\x00\x00", 6);
+    memcpy(g_owner_code + 22, &kernel, 8);
+    g_owner_code[32] = 0xE9;
+    memcpy(g_owner_code + 33, &rel, 4);
+    VirtualProtect(g_owner_code, sizeof g_owner_code, old, &old);
+    FlushInstructionCache(GetCurrentProcess(), g_owner_code, sizeof g_owner_code);
+}
+
+static int patched_case(unsigned char *mem) {
+    patched_write(mem);
+    int shapes = hlib_slot_chain_landing(mem + 0xD10) == mem + 0xD30 && hlib_slot_chain_landing(mem + 0xD40) == mem + 0xD50 &&
+                 !hlib_slot_chain_landing(mem + 0xD00) && hlib_slot_chain_landing(g_owner_code) == mem + 0xC00;
+    /* the wrap without the check: ours, the hook, ours again, the hook again, until the cut */
+    int planned = hlib_slot_chain_plan(&g_patched_chain[0], g_patched_table[0], (void *)patched_mine0, g_patched_table[0], 0) ==
+                  HLIB_CHAIN_WRAP;
+    g_patched_table[0] = (void *)patched_mine0;
+    int looped = ((ChainFn)g_patched_table[0])(5) == -1 && g_patched_chain[0].reentered;
+    g_patched_table[0] = g_owner_code;
+    memset(&g_patched_chain[0], 0, sizeof g_patched_chain[0]);
+    /* with the check: the patched slot left alone, the jump into kernel32 too, the program's own thunk wrapped */
+    int refused = !hlib_slot_chain_wrap(&g_patched_chain[0], &g_patched_table[0], (void *)patched_mine0, "hooks_test patched") &&
+                  g_patched_table[0] == (void *)g_owner_code && !g_patched_chain[0].next;
+    int other_module = !hlib_slot_chain_wrap(&g_patched_chain[1], &g_patched_table[1], (void *)patched_mine0, "hooks_test kernel32") &&
+                       g_patched_table[1] == (void *)(g_owner_code + 16) && !g_patched_chain[1].next;
+    g_real_calls = 0;
+    int thunk = hlib_slot_chain_wrap(&g_patched_chain[2], &g_patched_table[2], (void *)patched_mine2, "hooks_test own thunk") &&
+                ((ChainFn)g_patched_table[2])(5) == 7 && g_real_calls == 1;
+    if (!shapes || !planned || !looped || !refused || !other_module || !thunk) {
+        printf("FAIL hooks_test patched in place: shapes %d, looped without the check %d/%d, refused %d, other module %d, own thunk %d\n",
+               shapes, planned, looped, refused, other_module, thunk);
+        return 0;
+    }
+    printf("hooks_test: the patched-function check passed (a slot whose function is patched in place is left alone)\n");
+    return 1;
+}
+
+/* The prefix rule of the entry hooks: the stolen bytes are copied to the relay verbatim, so they must be whole
+   instructions without a rip-relative operand or a relative branch, other than the one call hlib_build_relay
+   rewrites. relay.h's decoder reads them; an opcode it does not know fails the test, so the decoder is extended with
+   the table rather than a row going unchecked. */
+/* what an inline layer outside the game may move (relay.h hlib_movable_prefix): never a call or a jump through a
+   register or memory, which would leave the copy; a push of memory moves; 16-bit immediates are 2 bytes */
+static int movable_case(void) {
+    unsigned char code[32];
+    static const unsigned char branches[][4] = {{0xFF, 0xD0}, {0xFF, 0xE0}, {0xFF, 0x50, 0x10}, {0xFF, 0x60, 0x10},
+                                                {0xFF, 0x18}, {0xFF, 0x28}, {0x41, 0xFF, 0xD2}};
+    for (int i = 0; i < (int)(sizeof(branches) / sizeof(branches[0])); i++) {
+        memset(code, 0x90, sizeof(code));
+        int n = branches[i][2] ? 3 : 2;
+        memcpy(code + 2, branches[i], (size_t)n);
+        if (hlib_movable_prefix(code)) {
+            printf("FAIL hooks_test movable: the indirect branch %02x %02x is taken as movable\n", branches[i][0], branches[i][1]);
+            return 0;
+        }
+    }
+    memset(code, 0x90, sizeof(code));
+    code[0] = 0xFF, code[1] = 0x70, code[2] = 0x10; /* push qword [rax+16] */
+    int riprel, rel;
+    static const unsigned char word_ops[][4] = {{0x66, 0xB8, 1, 2}, {0x66, 0x68, 1, 2}, {0x66, 0xA9, 1, 2}};
+    if (!hlib_movable_prefix(code)) {
+        printf("FAIL hooks_test movable: a push of memory is refused\n");
+        return 0;
+    }
+    for (int i = 0; i < 3; i++)
+        if (hlib_x64_len(word_ops[i], 4, &riprel, &rel) != 4) {
+            printf("FAIL hooks_test movable: the 16-bit immediate of 66 %02x is not 2 bytes\n", word_ops[i][1]);
+            return 0;
+        }
+    printf("hooks_test: the movable prefix refuses indirect branches\n");
+    return 1;
 }
 
 /* every entry hook of the table: the prefix is whole instructions, position independent, and fits a relay */
@@ -158,7 +352,7 @@ static int targets_case(void) {
         }
         int at = 0;
         while (at < t->verify_len) {
-            int riprel, rel, n = decode(t->verify + at, t->verify_len - at, &riprel, &rel);
+            int riprel, rel, n = hlib_x64_len(t->verify + at, t->verify_len - at, &riprel, &rel);
             if (!n || at + n > t->verify_len) {
                 printf("FAIL hooks_test targets: %s: instruction at +%d is not decodable (or is cut by the prefix end); extend the "
                        "decoder or the prefix\n", g_target_names[id], at);
@@ -216,7 +410,7 @@ int main(void) {
                g_hooked, after);
         return 1;
     }
-    if (!thunk_case(mem) || !targets_case()) return 1;
+    if (!thunk_case(mem) || !patch_case(mem) || !chain_case(pads) || !patched_case(pads) || !movable_case() || !targets_case()) return 1;
     printf("hooks_test: all passed (%ld calls, %ld through the redirect)\n", g_calls, g_hooked);
     return 0;
 }

@@ -3,10 +3,12 @@
    code calls them), as the studio's file watcher would have: a made-up file event, one request a frame, at the
    render-safe point (a layer before the render engine's BeginFrame). Requests come from a key (Ctrl+Shift+R: a
    change scan), the trigger file mods/live-reload.txt (its lines, or a scan) and later the live link (livereload.h).
-   The pure part is reload_logic.c. Unverified in game. */
+   The pure part is reload_logic.c. Unverified in game. Start at hlib_live_reload_install. */
 #include "hlib.h"
+#include "enginestr_logic.h"
 #include "livelink.h"
 #include "livereload.h"
+#include "reload_files.h"
 #include "reload_logic.h"
 #include "targets.h"
 #include "util.h"
@@ -30,6 +32,10 @@ static RLMods s_mods;                   /* written once before s_mods_ready */
 static RLSnap s_last;                   /* the scan thread's */
 static int s_have_baseline, s_models = 1, s_effects = 1, s_key = 'R', s_poll_ms = 500, s_wait = 600;
 static int n_wait, n_vt;
+/* the gate for the render thread, written on the UI frame (gate_ask) */
+static volatile LONG64 s_gate_ms; /* when it was asked; 0 none since the last request came */
+static volatile LONG s_gate_humans;
+static const char *volatile s_gate_busy; /* the link's guard: why a request waits, NULL none */
 static BeginFrameFn o_begin;
 static volatile LONG s_render_tid, s_ui_tid;
 static HlibReloadResult s_res[RESULTS_MAX]; /* under s_qlock: what each request came to, for the live link's answers */
@@ -77,10 +83,12 @@ static int loading(void) {
 
 /* an engine std::wstring's characters; 0 when it does not look like a path */
 static const uint16_t *wchars(const unsigned char *s, int *len) {
-    uint64_t n = *(const uint64_t *)(s + T_STD_STR_SIZE), cap = *(const uint64_t *)(s + T_STD_STR_CAP);
-    if (n == 0 || n >= RL_PATH_MAX || cap < n) return NULL;
+    static const HlibEStrLayout layout = HLIB_ESTR_WIDE;
+    size_t n;
+    const uint16_t *w = (const uint16_t *)hlib_estr_data(s, &layout, RL_PATH_MAX - 1, &n);
+    if (!w || !n) return NULL;
     *len = (int)n;
-    return cap > T_STD_WSTR_INLINE ? *(const uint16_t *const *)s : (const uint16_t *)s;
+    return w;
 }
 
 static int weq(const uint16_t *w, int n, const char *s) {
@@ -143,13 +151,7 @@ static int find_effects(const char *path, int *in_use, uint16_t *spell, int *sle
     return found;
 }
 
-static int file_ok(int mod, const char *rel) {
-    char full[RL_PATH_MAX * 2];
-    WIN32_FILE_ATTRIBUTE_DATA a;
-    if (hlib_format(full, sizeof full, "%s/%s", s_mods.mod[mod].folder, rel) >= (int)sizeof full - 1) return 0;
-    if (!GetFileAttributesExA(full, GetFileExInfoStandard, &a) || (a.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) return 0;
-    return a.nFileSizeHigh || a.nFileSizeLow;
-}
+static int file_ok(int mod, const char *rel) { return rl_file_ok(s_mods.mod[mod].folder, rel); }
 
 /* the engine's handler on a made-up event; a C++ throw (the file read's "Can't open the file") is caught here, any
    other fault goes on to the module's guard */
@@ -179,25 +181,14 @@ static double ms_since(LARGE_INTEGER t0) {
 
 static const char *mod_id(int mod) { return mod >= 0 && mod < s_mods.n ? s_mods.mod[mod].id : "?"; }
 
-/* The link's guards for the queue (a save, a session change, an asset reload: the request waits), asked at most every
-   BUSY_ASK_MS while requests wait: the save test reads the profiles' folders, and this runs on the render thread. */
-#define BUSY_ASK_MS 100
-static const char *engine_busy(void) {
-    static ULONGLONG next;
-    static const char *why;
-    ULONGLONG now = GetTickCount64();
-    if (now >= next) why = hlib_live_link_busy(0), next = now + BUSY_ASK_MS;
-    return why;
-}
-
 /* one request: decide, run, log; 1 when it leaves the queue */
 static int run_request(RLRequest *r) {
     uint16_t w[RL_PATH_MAX];
     int len = rl_widen(r->path, w, RL_PATH_MAX), threw = 0, in_use = 0, ok = 0;
     unsigned char *model = NULL;
     void *listener = NULL;
-    const char *busy = engine_busy();
-    RLState st = {hlib_human_count() > 1, loading(), file_ok(r->mod, r->path), 1, 0, r->tries, s_wait, busy != NULL};
+    const char *busy = s_gate_busy;
+    RLState st = {s_gate_humans > 1, loading(), file_ok(r->mod, r->path), 1, 0, r->tries, s_wait, busy != NULL};
     LARGE_INTEGER t0;
     if (r->kind == RL_MODEL) {
         model = find_model(r->path, w, &len);
@@ -266,7 +257,7 @@ static void drain_work(void *unused) {
     RLRequest *front = rl_queue_front(&s_q);
     if (front) r = *front;
     ReleaseSRWLockExclusive(&s_qlock);
-    if (!front) return;
+    if (!front || !rl_gate_fresh((uint64_t)s_gate_ms, GetTickCount64())) return;
     int done = run_request(&r);
     AcquireSRWLockExclusive(&s_qlock);
     if (done) {
@@ -302,6 +293,7 @@ static int queue_items(RLRequest *items, int n, const char *source, uint32_t bat
         }
         counts[items[i].kind]++;
     }
+    InterlockedExchange64(&s_gate_ms, 0); /* an answer from before this request does not cover it */
     AcquireSRWLockExclusive(&s_qlock);
     q = rl_queue_batch(&s_q, items, n, batch);
     InterlockedExchange(&s_queued, s_q.n);
@@ -329,7 +321,7 @@ int hlib_live_reload_batch(const char *id, const char *const *paths, int n, cons
     number = (uint32_t)InterlockedIncrement(&s_batch);
     if (batch) *batch = number;
     AcquireSRWLockExclusive(&lock);
-    k = rl_plan_batch(&s_mods, id, paths, n, number, has_file, NULL, items, refused, CHANGES_MAX, &nr);
+    k = rl_plan_batch(&(RLBatch){&s_mods, id, paths, n, number, has_file, NULL}, items, refused, CHANGES_MAX, &nr);
     for (int i = 0; i < nr; i++) {
         hlib_logf("live reload: %s (%s) refused: %s", refused[i].path, source, refused[i].why);
         result_add(number, RL_NONE, refused[i].path, HLIB_RELOAD_REFUSED, 0, refused[i].why);
@@ -371,33 +363,12 @@ int hlib_live_reload_results(uint32_t batch, HlibReloadResult *out, int cap, int
 
 /* the scan */
 
-static void walk(RLSnap *s, int mod, const char *dir, const char *rel) {
-    char pat[RL_PATH_MAX * 2], sub[RL_PATH_MAX];
-    WIN32_FIND_DATAA f;
-    if (hlib_format(pat, sizeof pat, "%s/%s*", dir, rel) >= (int)sizeof pat - 1) return;
-    HANDLE h = FindFirstFileExA(pat, FindExInfoBasic, &f, FindExSearchNameMatch, NULL, FIND_FIRST_EX_LARGE_FETCH);
-    if (h == INVALID_HANDLE_VALUE) return;
-    do {
-        if (f.cFileName[0] == '.') continue;
-        if (hlib_format(sub, sizeof sub, "%s%s", rel, f.cFileName) >= (int)sizeof sub - 1) continue;
-        if (f.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
-            if (hlib_format(sub, sizeof sub, "%s%s/", rel, f.cFileName) < (int)sizeof sub - 1) walk(s, mod, dir, sub);
-        } else {
-            uint64_t t = ((uint64_t)f.ftLastWriteTime.dwHighDateTime << 32) | f.ftLastWriteTime.dwLowDateTime;
-            rl_snap_add(s, mod, sub, t);
-        }
-    } while (FindNextFileA(h, &f));
-    FindClose(h);
-}
-
 static int includes(int mod, const char *fx, const char *fxh, void *ctx) {
-    char full[RL_PATH_MAX * 2];
     size_t len = 0;
     (void)ctx;
-    if (hlib_format(full, sizeof full, "%s/%s", s_mods.mod[mod].folder, fx) >= (int)sizeof full - 1) return 0;
-    char *text = hlib_file_read(full, &len);
+    char *text = rl_file_text(s_mods.mod[mod].folder, fx, &len);
     int yes = text && rl_fx_includes(text, len, fxh);
-    hlib_file_free(text);
+    free(text);
     return yes;
 }
 
@@ -407,7 +378,7 @@ static void scan_work(void *source) {
     LARGE_INTEGER t0;
     QueryPerformanceCounter(&t0);
     rl_snap_init(&now);
-    for (int m = 0; m < s_mods.n; m++) walk(&now, m, s_mods.mod[m].folder, "");
+    for (int m = 0; m < s_mods.n; m++) rl_walk(&now, m, s_mods.mod[m].folder);
     rl_snap_sort(&now);
     if (!s_have_baseline) {
         hlib_logf("live reload: %d model, config and effect file(s) of %d enabled mod(s) noted in %.0f ms; a change after "
@@ -449,12 +420,16 @@ static void read_mods(void) {
     static RLMods m;
     if (!hlib_user_path(path, LOADER_LOG)) return;
     char *log = hlib_file_read(path, &len);
-    if (log && rl_parse_loader_log(log, &m) >= 0 && m.complete) {
+    const char *how = "";
+    char *utf8 = log ? rl_log_utf8(log, len, CP_ACP, &how) : NULL; /* the folders are UTF-8 from here on */
+    if (utf8 && rl_parse_loader_log(utf8, &m) >= 0 && m.complete) {
         s_mods = m;
         InterlockedExchange(&s_mods_ready, 1);
+        hlib_logf("live reload: the loader's log read as %s", how);
         for (int i = 0; i < s_mods.n; i++) hlib_logf("live reload: enabled mod %s at %s", s_mods.mod[i].id, s_mods.mod[i].folder);
         hlib_live_reload_scan("the start");
     }
+    free(utf8);
     hlib_file_free(log);
 }
 
@@ -510,6 +485,18 @@ static void key(void) {
     was = down;
 }
 
+/* The link's guards for the queue (a save, a session change, an asset reload) and the number of players, asked on
+   the UI frame while requests wait: the save test reads the profiles' folders, which the render thread must not. */
+#define GATE_ASK_MS 100
+static void gate_ask(ULONGLONG now) {
+    static ULONGLONG next;
+    if (!s_queued || (s_gate_ms && now < next)) return;
+    next = now + GATE_ASK_MS;
+    InterlockedExchange(&s_gate_humans, hlib_human_count());
+    InterlockedExchangePointer((PVOID volatile *)&s_gate_busy, (PVOID)hlib_live_link_busy(0));
+    InterlockedExchange64(&s_gate_ms, (LONG64)now);
+}
+
 static void frame_listener(void *ui) {
     static ULONGLONG next_mods, next_poll;
     ULONGLONG now = GetTickCount64();
@@ -519,6 +506,7 @@ static void frame_listener(void *ui) {
         if (now >= next_mods) next_mods = now + MODS_RETRY_MS, read_mods();
         return;
     }
+    gate_ask(now);
     key();
     if (now >= next_poll) next_poll = now + (ULONGLONG)s_poll_ms, trigger_file();
 }
@@ -527,7 +515,7 @@ static const int g_need[] = {T_RENDER_BEGIN_FRAME, T_DATA_RENDER_ENGINE, T_DATA_
                              T_DATA_SESSION_LOADER_OWNER, T_DATA_SHADER_MANAGER, T_MODEL_FILE_EVENT,
                              T_CONFIG_FILE_EVENT, T_SHADER_FILE_EVENT, T_UI_FRAME, T_DATA_LOCAL_PLAYER};
 
-/* the dormant start (no full mode): the live link brings the reload up beside it when both are switched on */
+/* the dormant start: the live link brings the reload up beside it when both are switched on */
 const int *hlib_live_reload_targets(int *n) {
     *n = (int)(sizeof g_need / sizeof g_need[0]);
     return g_need;
@@ -566,5 +554,6 @@ int hlib_live_reload_install(void) {
 
 static void lr_install(void) { hlib_live_reload_install(); }
 
-static const HlibModule g_mod = {"live_reload", lr_resolve, lr_install, 0};
+static const HlibLifecycle k_lifecycle = {{0}, {0}};
+static const HlibModule g_mod = {"live_reload", lr_resolve, lr_install, 0, .lifecycle = &k_lifecycle};
 void hlib_register_live_reload(void) { hlib_register_module(&g_mod, HLIB_DEV); }

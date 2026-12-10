@@ -2,30 +2,29 @@
    thread reads, checks and answers what needs no engine (the handshake, ping, subscriptions, what a changed file
    needs); every other request waits in one slot for the UI frame, which runs the game's own reloads and calls (a Lua
    command as a key binding runs it, the live reload's queue for models and effects), one at a time, and answers when
-   they are over. The pure part is livelink_logic.c (host-tested). Unverified in game. */
+   they are over. The pure part is livelink_logic.c (host-tested). Unverified in game. Start at
+   hlib_live_link_install. */
 #include "hlib.h"
 #include "debug_logic.h"
 #include "livelink.h"
 #include "livelink_logic.h"
 #include "livelink_module.h"
+#include "livelink_session.h"
 #include "livereload.h"
 #include "luacmd.h"
 #include "modules_logic.h"
 #include "stability_logic.h"
 #include "targets.h"
 #include "util.h"
-#include <sddl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #define PIPE_BASE G_PIPE_BASE
-#define SESSION_DIR G_SESSION_DIR
 #define SESSION_FILE G_SESSION_FILE
 #define GAME_NAME G_ID
 #define HANDSHAKE_MS 5000
 #define WRITE_MS 5000
-#define OUT_MAX 256
 #ifndef LL_STALL_MIN_MS /* the host test of the pipe shortens the waits */
 #define LL_STALL_MIN_MS 5000
 #endif
@@ -44,7 +43,8 @@ typedef struct Out {
 
 static volatile LONG s_on, s_client, s_topics, s_epoch, s_mb, s_installed, s_edit_asked;
 static volatile LONG s_scene_reset; /* a new subscription to ui.scene: the client was told nothing yet */
-static char s_token[40], s_pipe_name[96], s_session_path[MAX_PATH], s_build[24];
+static char s_token[40], s_pipe_name[96], s_build[24];
+static wchar_t s_session_path[MAX_PATH];
 static HANDLE s_stop, s_wake, s_pipe;
 static int s_kinds, s_edit_key = 'E', s_sel_ms = 500, s_log_ms = 500, s_scene_ms = 250;
 static LLRequest s_req, s_parse; /* the slot the UI frame reads; the pipe thread's own decode target */
@@ -52,7 +52,7 @@ static uint32_t s_req_epoch;
 static SRWLOCK s_olock = SRWLOCK_INIT;
 static Out *s_head, *s_tail;
 static int s_out_n;
-static int n_log;
+static size_t s_out_bytes;
 
 LLFlight llm_fl;
 /* the stall watchdog: written by the UI thread, read by the pipe thread, which calls nothing in the engine */
@@ -64,6 +64,26 @@ uint64_t llm_log_off;
 static char s_sel_last[96];
 void *llm_ui;
 static int s_title_on;
+
+#define LOG_PER_MINUTE 120
+
+/* a request's log line, from either thread */
+static void request_log(const char *fmt, ...) {
+    static LLLogBudget budget;
+    static SRWLOCK lock = SRWLOCK_INIT;
+    char msg[1100];
+    va_list ap;
+    int held = 0, room;
+    AcquireSRWLockExclusive(&lock);
+    room = ll_log_take(&budget, GetTickCount64(), LOG_PER_MINUTE, &held);
+    ReleaseSRWLockExclusive(&lock);
+    if (held) hlib_logf("live link: %d request line(s) were left out of the last minute", held);
+    if (!room) return;
+    va_start(ap, fmt);
+    hlib_vformat(msg, sizeof msg, fmt, ap);
+    va_end(ap);
+    hlib_log(msg);
+}
 
 /* outgoing frames: the UI thread queues, the pipe thread writes (an answer of an old connection is dropped) */
 
@@ -79,12 +99,12 @@ static void out_push(const char *json, int len, uint32_t epoch, int is_event) {
     }
     o->next = NULL, o->epoch = epoch, o->is_event = is_event;
     AcquireSRWLockExclusive(&s_olock);
-    if (s_out_n >= OUT_MAX && is_event) {
+    if (is_event && !ll_event_fits(s_out_n, s_out_bytes, o->n)) {
         free(o); /* events are dropped when the peer does not read; an answer never is */
     } else {
         if (s_tail) s_tail->next = o;
         else s_head = o;
-        s_tail = o, s_out_n++;
+        s_tail = o, s_out_n++, s_out_bytes += o->n;
     }
     ReleaseSRWLockExclusive(&s_olock);
     SetEvent(s_wake);
@@ -95,7 +115,7 @@ static Out *out_pop(void) {
     AcquireSRWLockExclusive(&s_olock);
     o = s_head;
     if (o && !(s_head = o->next)) s_tail = NULL;
-    if (o) s_out_n--;
+    if (o) s_out_n--, s_out_bytes -= o->n;
     ReleaseSRWLockExclusive(&s_olock);
     return o;
 }
@@ -148,7 +168,7 @@ static int send_json(Conn *c, const char *json, int len) {
 
 static int reply(Conn *c, const LLRequest *r, const char *status, const char *message, const char *data) {
     static char json[LLM_JSON_MAX];
-    hlib_log_n(&n_log, 400, "live link: %s (request %u): %s%s%s", r->type, r->id, status, *message ? ", " : "", message);
+    request_log("live link: %s (request %u): %s%s%s", r->type, r->id, status, *message ? ", " : "", message);
     return send_json(c, json, ll_answer_json(json, sizeof json, r->id, status, message, data));
 }
 
@@ -170,7 +190,8 @@ static int hello(Conn *c, const LLRequest *r) {
     }
     ll_proof(s_token, "game", r->nonce, proof);
     n = hlib_live_reload_mods(ids, folders, 64);
-    if (ll_welcome_json(data, sizeof data, GAME_NAME, s_build, HLIB_VERSION, s_kinds, ids, folders, n, proof) < 0) return 0;
+    if (ll_welcome_json(data, sizeof data, &(LLWelcome){GAME_NAME, s_build, HLIB_VERSION, s_kinds | llq_ext_kinds(), ids, folders, n, proof}) < 0)
+        return 0;
     c->shaken = 1;
     InterlockedExchange(&s_topics, 0);
     InterlockedExchange(&s_client, 1);
@@ -202,7 +223,7 @@ static int handle(Conn *c, const char *json, size_t len) {
     const LLRequest *r = &s_parse;
     if (!c->shaken) {
         if (rc != 1) {
-            hlib_log_n(&n_log, 400, "live link: the first frame was not a valid hello: %s", err);
+            request_log("live link: the first frame was not a valid hello: %s", err);
             return 0;
         }
         return hello(c, r);
@@ -234,6 +255,27 @@ static int take_frames(Conn *c) {
     return rc == 0;
 }
 
+/* The game window's title says a client is connected. On the pipe thread: setting it sends the window's own thread a
+   message and waits for it, which must not hold a frame. The text is read without one (InternalGetWindowText); only
+   the change is sent, and a failed try waits a second. */
+#define TITLE_RETRY_MS 1000
+
+static void title_sync(ULONGLONG at) {
+    static ULONGLONG next;
+    HWND found;
+    WCHAR cur[512];
+    uint16_t out[540];
+    DWORD_PTR sent = 0;
+    int want = s_client != 0, n, now;
+    if (!G_HAS_ENGINE || want == s_title_on || at < next) return;
+    next = at + TITLE_RETRY_MS;
+    found = hlib_game_window(HLIB_WINDOW_TITLED, NULL, NULL);
+    if (!found || (n = InternalGetWindowText(found, cur, 512)) <= 0) return;
+    now = ll_title_mark((const uint16_t *)cur, n, out, 540, want);
+    if (now < 0 || !SendMessageTimeoutW(found, WM_SETTEXT, 0, (LPARAM)out, SMTO_ABORTIFHUNG, 200, &sent)) return;
+    s_title_on = want;
+}
+
 static int flush_out(Conn *c) {
     Out *o;
     while ((o = out_pop()) != NULL) {
@@ -256,54 +298,74 @@ static void check_stall(uint32_t epoch) {
     out_push(json, ll_event_json(json, sizeof json, "stalled", data), epoch, 1);
 }
 
-static void serve(void *pipe_handle) {
-    HANDLE pipe = (HANDLE)pipe_handle;
-    Conn c = {0};
-    static uint8_t chunk[8192];
-    OVERLAPPED rov = {0};
+/* What a connection holds while it runs. Static, not on the thread's stack: a fault unwinds serve with a read still
+   in flight, and the kernel may write its result until the cleanup has cancelled it. */
+typedef struct {
+    Conn c;
+    OVERLAPPED rov;
+    uint8_t chunk[8192];
+    int reading;
+} Serving;
+
+static void serve_loop(Serving *s) {
+    Conn *c = &s->c;
     DWORD got = 0;
-    int reading = 0, alive;
     char greeting[160];
-    c.pipe = pipe, c.epoch = (uint32_t)InterlockedIncrement(&s_epoch), c.deadline = GetTickCount64() + HANDSHAKE_MS;
-    ll_inbuf_init(&c.in), ll_rate_init(&c.rate, GetTickCount64());
-    alive = random_hex(c.challenge, 16);
-    rov.hEvent = CreateEventA(NULL, TRUE, FALSE, NULL);
-    out_clear();
-    alive = alive && send_json(&c, greeting, ll_greeting_json(greeting, sizeof greeting, c.challenge));
-    while (alive) {
-        HANDLE h[3];
+    if (!s->rov.hEvent || !random_hex(c->challenge, 16)) return;
+    if (!send_json(c, greeting, ll_greeting_json(greeting, sizeof greeting, c->challenge))) return;
+    for (;;) {
+        HANDLE h[3] = {s->rov.hEvent, s_wake, s_stop};
         DWORD w;
-        h[0] = rov.hEvent, h[1] = s_wake, h[2] = s_stop;
-        if (!reading) {
-            ResetEvent(rov.hEvent);
-            if (!ReadFile(pipe, chunk, sizeof chunk, NULL, &rov) && GetLastError() != ERROR_IO_PENDING) break;
-            reading = 1;
+        if (!s->reading) {
+            ResetEvent(s->rov.hEvent);
+            if (!ReadFile(c->pipe, s->chunk, sizeof s->chunk, NULL, &s->rov) && GetLastError() != ERROR_IO_PENDING) return;
+            s->reading = 1;
         }
         w = WaitForMultipleObjects(3, h, FALSE, 200);
         if (w == WAIT_OBJECT_0) {
-            reading = 0;
-            if (!GetOverlappedResult(pipe, &rov, &got, FALSE) || !got) break;
-            if (!ll_inbuf_feed(&c.in, chunk, got) || !take_frames(&c)) break;
+            s->reading = 0;
+            if (!GetOverlappedResult(c->pipe, &s->rov, &got, FALSE) || !got) return;
+            if (!ll_inbuf_feed(&c->in, s->chunk, got) || !take_frames(c)) return;
         } else if (w == WAIT_OBJECT_0 + 2) {
-            break;
+            return;
         }
-        if (!flush_out(&c)) break;
-        if (c.shaken) check_stall(c.epoch);
-        if (!c.shaken && GetTickCount64() > c.deadline) {
+        if (!flush_out(c)) return;
+        title_sync(GetTickCount64());
+        if (c->shaken) check_stall(c->epoch);
+        if (!c->shaken && GetTickCount64() > c->deadline) {
             hlib_log("live link: a client did not finish the handshake in time");
-            break;
+            return;
         }
     }
-    if (reading) {
-        CancelIoEx(pipe, &rov);
-        GetOverlappedResult(pipe, &rov, &got, TRUE);
+}
+
+static void serve_end(Serving *s) {
+    DWORD got = 0;
+    if (s->reading) {
+        CancelIoEx(s->c.pipe, &s->rov);
+        GetOverlappedResult(s->c.pipe, &s->rov, &got, TRUE);
     }
-    CloseHandle(rov.hEvent);
-    if (c.shaken) hlib_log("live link: the client left");
+    if (s->rov.hEvent) CloseHandle(s->rov.hEvent);
+    if (s->c.shaken) hlib_log("live link: the client left");
     InterlockedExchange(&s_client, 0);
     InterlockedExchange(&s_topics, 0);
-    ll_inbuf_free(&c.in);
+    ll_inbuf_free(&s->c.in);
     out_clear();
+}
+
+static void serve(void *pipe_handle) {
+    static Serving s;
+    memset(&s, 0, sizeof s);
+    s.c.pipe = (HANDLE)pipe_handle;
+    s.c.epoch = (uint32_t)InterlockedIncrement(&s_epoch), s.c.deadline = GetTickCount64() + HANDSHAKE_MS;
+    ll_inbuf_init(&s.c.in), ll_rate_init(&s.c.rate, GetTickCount64());
+    s.rov.hEvent = CreateEventA(NULL, TRUE, FALSE, NULL);
+    out_clear();
+    __try {
+        serve_loop(&s);
+    } __finally { /* also when a fault unwinds to the guard around this */
+        serve_end(&s);
+    }
 }
 
 static DWORD WINAPI pipe_main(void *unused) {
@@ -317,8 +379,11 @@ static DWORD WINAPI pipe_main(void *unused) {
         err = GetLastError();
         if (!connected && err == ERROR_IO_PENDING) {
             HANDLE h[2];
+            DWORD w;
             h[0] = ov.hEvent, h[1] = s_stop;
-            if (WaitForMultipleObjects(2, h, FALSE, INFINITE) != WAIT_OBJECT_0) {
+            while ((w = WaitForMultipleObjects(2, h, FALSE, TITLE_RETRY_MS)) == WAIT_TIMEOUT)
+                title_sync(GetTickCount64()); /* the mark goes once the client left, also after a failed try */
+            if (w != WAIT_OBJECT_0) {
                 DWORD unused;
                 CancelIoEx(s_pipe, &ov);
                 GetOverlappedResult(s_pipe, &ov, &unused, TRUE); /* the connect is over before ov goes */
@@ -351,7 +416,7 @@ void llm_answer(const char *status, const char *message, const char *data) {
         llr_pause_release(status, message, data, msg, sizeof msg, dat, sizeof dat);
         message = msg, data = dat;
     }
-    hlib_log_n(&n_log, 400, "live link: %s (request %u): %s%s%s", llm_fl.type, llm_fl.id, status, *message ? ", " : "", message);
+    request_log("live link: %s (request %u): %s%s%s", llm_fl.type, llm_fl.id, status, *message ? ", " : "", message);
     if (llm_fl.epoch == (uint32_t)s_epoch)
         out_push(json, ll_answer_json(json, sizeof json, llm_fl.id, status, message, data), llm_fl.epoch, 0);
     finish();
@@ -371,6 +436,7 @@ static int request_gated(const LLRequest *r) {
         return 1;
     }
     debug = ll_request_is(r, "debug.run") || ll_request_is(r, "debug.cheat") || ll_request_is(r, "modules.set");
+    debug |= llq_ext_quiet(r); /* a module's request that waits for a quiet game */
     reload = !strncmp(r->type, "reload.", 7);
     values = ll_request_is(r, "ui.values"); /* a read of the widget trees: not while the scenes may be torn down */
     /* every reload and every debug change: not while a session loads, a save is written, the session changes or an
@@ -379,7 +445,7 @@ static int request_gated(const LLRequest *r) {
         llm_answer("busy", why, NULL);
         return 1;
     }
-    gate = ll_gate(r, hlib_human_count() > 1, s_kinds, &why);
+    gate = ll_gate(r, hlib_human_count() > 1, s_kinds | llq_ext_kinds(), &why);
     if (gate) {
         llm_answer(gate == 1 ? "refused" : "unavailable", why, NULL);
         return 1;
@@ -433,7 +499,7 @@ static void start_request(ULONGLONG now) {
     else if (ll_request_is(r, "debug.cheat")) llq_start_debug_cheat(r);
     else if (ll_request_is(r, "modules.list")) llq_start_modules_list();
     else if (ll_request_is(r, "modules.set")) llq_start_modules_set(r);
-    else llm_answer("unavailable", "not served by this game build", NULL);
+    else if (!llq_ext_start(r, now)) llm_answer("unavailable", "not served by this game build", NULL);
 }
 
 /* the selection as the game holds it: "id,guid,session", or "" */
@@ -499,60 +565,7 @@ static void poll_log(ULONGLONG now) {
         ll_pass_scan(buf, n, &p);
         if (p.completed && ll_pass_json(json, sizeof json, &p) > 0) post_event("reload", json);
     }
-    if (s_topics & LL_TOPIC_LOG) {
-        size_t used = 0, at = 0;
-        int lines = 0;
-        used += (size_t)snprintf(json, sizeof json, "{\"lines\":[");
-        while (at < n && lines < 20 && used + 1200 < sizeof json) {
-            char line[512], esc[1100];
-            size_t k = 0;
-            while (at + k < n && buf[at + k] != '\n' && k < sizeof line - 1) k++;
-            memcpy(line, buf + at, k), line[k] = 0;
-            at += k + (at + k < n && buf[at + k] == '\n');
-            if (k && line[k - 1] == '\r') line[k - 1] = 0;
-            if (ll_json_escape(line, esc, sizeof esc) < 0) continue;
-            used += (size_t)snprintf(json + used, sizeof json - used, "%s\"%s\"", lines ? "," : "", esc);
-            lines++;
-        }
-        snprintf(json + used, sizeof json - used, "]}");
-        if (lines) post_event("log", json);
-    }
-}
-
-/* The game window's title says a client is connected. The text is read without a message (InternalGetWindowText: a
-   window message to another thread can stall this frame); only the change is sent, and a failed try waits a second. */
-#define TITLE_RETRY_MS 1000
-typedef struct {
-    DWORD pid;
-    HWND found;
-} FindWin;
-
-static BOOL CALLBACK find_window(HWND h, LPARAM p) {
-    FindWin *f = (FindWin *)p;
-    DWORD pid = 0;
-    WCHAR one[2];
-    GetWindowThreadProcessId(h, &pid);
-    if (pid == f->pid && IsWindowVisible(h) && !GetWindow(h, GW_OWNER) && InternalGetWindowText(h, one, 2) > 0) {
-        f->found = h;
-        return FALSE;
-    }
-    return TRUE;
-}
-
-static void title_sync(ULONGLONG at) {
-    static ULONGLONG next;
-    FindWin f = {GetCurrentProcessId(), NULL};
-    WCHAR cur[512];
-    uint16_t out[540];
-    DWORD_PTR sent = 0;
-    int want = s_client != 0, n, now;
-    if (want == s_title_on || at < next) return;
-    next = at + TITLE_RETRY_MS;
-    EnumWindows(find_window, (LPARAM)&f);
-    if (!f.found || (n = InternalGetWindowText(f.found, cur, 512)) <= 0) return;
-    now = ll_title_mark((const uint16_t *)cur, n, out, 540, want);
-    if (now < 0 || !SendMessageTimeoutW(f.found, WM_SETTEXT, 0, (LPARAM)out, SMTO_ABORTIFHUNG, 200, &sent)) return;
-    s_title_on = want;
+    if ((s_topics & LL_TOPIC_LOG) && ll_log_json(json, sizeof json, buf, n, 20) > 0) post_event("log", json);
 }
 
 /* The open scenes for a client that follows them (topic ui.scene, docs/live-link.md section 18): the UI states are
@@ -563,19 +576,16 @@ static void poll_scenes(ULONGLONG now) {
     static LsOpen open[LS_MAX];
     static LsChange changes[LS_EVENTS];
     char data[512];
-    FindWin f = {GetCurrentProcessId(), NULL};
-    RECT rc = {0};
-    int n, got, first;
+    int n, got, first, width, height;
     if (!(s_kinds & LL_KIND_FOLLOW) || !(s_topics & LL_TOPIC_SCENE) || now < next) return;
     next = now + (ULONGLONG)s_scene_ms;
     if ((first = InterlockedExchange(&s_scene_reset, 0)) != 0) ls_reset(&seen);
     if ((n = hlib_live_link_scenes_now(llm_ui, open, LS_MAX)) < 0) return;
     if (first) hlib_logf("live link: follow: %d scene(s) open", n);
     if (!(got = ls_diff(&seen, open, n, changes, LS_EVENTS))) return;
-    EnumWindows(find_window, (LPARAM)&f); /* the size the scenes are laid out at; only when something changed */
-    if (f.found) GetClientRect(f.found, &rc);
+    hlib_game_window(HLIB_WINDOW_TITLED, &width, &height); /* the size the scenes are laid out at; only on a change */
     for (int i = 0; i < got; i++)
-        if (ls_event_json(data, sizeof data, &changes[i], (int)rc.right, (int)rc.bottom) > 0) post_event("ui.scene", data);
+        if (ls_event_json(data, sizeof data, &changes[i], width, height) > 0) post_event("ui.scene", data);
 }
 
 /* the request's step, guarded: a fault answers the request and frees the slot (and gives the speed back) instead of
@@ -584,6 +594,8 @@ static void request_step(void *now) {
     if (s_mb == MB_FILLED) {
         InterlockedExchange(&s_mb, MB_BUSY);
         start_request(*(ULONGLONG *)now);
+    } else if (llm_fl.kind == FL_EXT) {
+        llq_ext_progress(*(ULONGLONG *)now); /* a module's request it holds */
     } else if (llm_fl.kind) {
         llr_progress(*(ULONGLONG *)now);
     } else {
@@ -601,7 +613,6 @@ static void frame_listener(void *ui) {
     if (!s_on) return; /* placed before the pipe: an install that failed later leaves it idle */
     llm_ui = ui;
     InterlockedExchange64(&s_last_frame_ms, (LONG64)now);
-    title_sync(now);
     if (!hlib_guarded("live link request", request_step, &now) && s_mb == MB_BUSY &&
         !hlib_guarded("live link fault answer", answer_fault, NULL))
         finish(); /* the answer faulted too: the slot is freed at least */
@@ -614,54 +625,15 @@ static void frame_listener(void *ui) {
 
 /* install: the pipe, its session file, the thread */
 
-static PSECURITY_DESCRIPTOR user_only(void) {
-    HANDLE tok = NULL;
-    DWORD n = 0;
-    TOKEN_USER *u;
-    char *sid = NULL, sddl[256];
-    PSECURITY_DESCRIPTOR sd = NULL;
-    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &tok)) return NULL;
-    GetTokenInformation(tok, TokenUser, NULL, 0, &n);
-    u = (TOKEN_USER *)malloc(n ? n : 1);
-    if (u && GetTokenInformation(tok, TokenUser, u, n, &n) && ConvertSidToStringSidA(u->User.Sid, &sid)) {
-        snprintf(sddl, sizeof sddl, "D:P(A;;GA;;;%s)", sid); /* the one account that runs the game, nobody else */
-        ConvertStringSecurityDescriptorToSecurityDescriptorA(sddl, SDDL_REVISION_1, &sd, NULL);
-        LocalFree(sid);
-    }
-    free(u);
-    CloseHandle(tok);
-    return sd;
-}
-
-static int open_pipe(void) {
-    SECURITY_ATTRIBUTES sa = {sizeof sa, NULL, FALSE};
-    sa.lpSecurityDescriptor = user_only();
-    if (!sa.lpSecurityDescriptor) return 0;
-    s_pipe = CreateNamedPipeA(s_pipe_name, PIPE_ACCESS_DUPLEX | FILE_FLAG_OVERLAPPED | FILE_FLAG_FIRST_PIPE_INSTANCE,
-                              PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS, 1, 65536, 65536, 0, &sa);
-    LocalFree(sa.lpSecurityDescriptor);
-    return s_pipe != INVALID_HANDLE_VALUE;
-}
-
 static int write_session(void) {
-    char dir[MAX_PATH], json[1024];
-    HANDLE h;
-    DWORD put = 0;
-    int n;
-    if (!hlib_user_path(dir, SESSION_DIR) || !hlib_user_path(s_session_path, SESSION_FILE)) return 0;
-    CreateDirectoryA(dir, NULL);
-    n = ll_session_json(json, sizeof json, s_pipe_name, s_token, GAME_NAME, s_build, HLIB_VERSION, GetCurrentProcessId());
-    if (n < 0) return 0;
-    h = CreateFileA(s_session_path, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
-    if (h == INVALID_HANDLE_VALUE) return 0;
-    if (!WriteFile(h, json, (DWORD)n, &put, NULL)) put = 0;
-    CloseHandle(h);
-    return put == (DWORD)n;
+    char json[1024];
+    int n = ll_session_json(json, sizeof json, s_pipe_name, s_token, GAME_NAME, s_build, HLIB_VERSION, GetCurrentProcessId());
+    return lls_write_session(s_session_path, json, n);
 }
 
 /* an install that failed after the pipe: nothing of it stays, no token on disk */
 static void install_undo(void) {
-    if (s_session_path[0]) DeleteFileA(s_session_path);
+    if (s_session_path[0]) DeleteFileW(s_session_path);
     s_session_path[0] = 0;
     if (s_pipe && s_pipe != INVALID_HANDLE_VALUE) CloseHandle(s_pipe);
     if (s_stop) CloseHandle(s_stop);
@@ -671,7 +643,7 @@ static void install_undo(void) {
 }
 
 void hlib_live_link_shutdown(void) {
-    if (s_session_path[0]) DeleteFileA(s_session_path);
+    if (s_session_path[0]) DeleteFileW(s_session_path);
     s_session_path[0] = 0;
     if (s_stop) SetEvent(s_stop);
 }
@@ -753,8 +725,7 @@ int hlib_live_link_install(void) {
     if (s_log_ms < 100) s_log_ms = 100;
     s_scene_ms = hlib_config_int("live_link_scene_ms", 250);
     if (s_scene_ms < 100) s_scene_ms = 100;
-    s_stall_ms = hlib_config_int("live_link_stall_s", SL_STALL_MS / 1000) * 1000;
-    if (s_stall_ms < LL_STALL_MIN_MS) s_stall_ms = LL_STALL_MIN_MS;
+    s_stall_ms = ll_stall_ms(hlib_config_int("live_link_stall_s", SL_STALL_MS / 1000), LL_STALL_MIN_MS);
     /* the UI frame first (its listener idles until s_on), then the pipe and its file, undone when they fail; the reload
        only after them, the thread last (a client's welcome lists the kinds) */
     if (G_HAS_ENGINE && !hlib_on_ui_frame("live link", frame_listener)) {
@@ -765,7 +736,7 @@ int hlib_live_link_install(void) {
     snprintf(s_pipe_name, sizeof s_pipe_name, PIPE_BASE "%lu", GetCurrentProcessId());
     s_stop = CreateEventA(NULL, TRUE, FALSE, NULL);
     s_wake = CreateEventA(NULL, FALSE, FALSE, NULL);
-    if (!s_stop || !s_wake || !random_hex(s_token, 16) || !open_pipe() || !write_session()) {
+    if (!s_stop || !s_wake || !random_hex(s_token, 16) || (s_pipe = lls_open_pipe(s_pipe_name)) == INVALID_HANDLE_VALUE || !write_session()) {
         hlib_log("live link: the pipe or its session file could not be made, no link");
         install_undo();
         return 0;
@@ -785,7 +756,7 @@ int hlib_live_link_install(void) {
     if (G_HAS_ENGINE && (!hlib_target_ok(T_DATA_SES_TRANSITIONS) || !hlib_target_ok(T_DATA_PAUSE_MANAGER) || !hlib_target_ok(T_DATA_SESSION_TABLE)))
         hlib_logf("live link: guards not located on this build: %s%s%s", hlib_target_ok(T_DATA_SES_TRANSITIONS) ? "" : "session switch ",
                    hlib_target_ok(T_DATA_PAUSE_MANAGER) ? "" : "pause ", hlib_target_ok(T_DATA_SESSION_TABLE) ? "" : "session (no pause) ");
-    hlib_logf("live link: ready on %s (reloads: %s%s%s%s%s%s%s%s; one client of this user, the token in %s); unverified in game", s_pipe_name,
+    hlib_logf("live link: ready on %s (reloads: %s%s%s%s%s%s%s%s; one client of this user, the token in %%LOCALAPPDATA%%/%s); unverified in game", s_pipe_name,
                s_kinds & LL_KIND_ASSETS ? "assets texts ambient " : "", s_kinds & LL_KIND_SCENES ? "scenes " : "",
                s_kinds & LL_KIND_MODELS ? "models effects " : "",
                s_kinds & LL_KIND_BANKS ? "banks " : "", s_kinds & LL_KIND_SESSION ? "session " : "",
@@ -796,7 +767,9 @@ int hlib_live_link_install(void) {
 
 static void ll_install(void) { hlib_live_link_install(); }
 
-static const HlibModule g_mod = {"live_link", ll_resolve, ll_install, 0};
+/* the reload's results it serves */
+static const HlibLifecycle k_lifecycle = {{0}, {"live_reload"}};
+static const HlibModule g_mod = {"live_link", ll_resolve, ll_install, 0, .lifecycle = &k_lifecycle};
 void hlib_register_live_link(void) {
     if (hlib_edition()->link_only)
         hlib_register_module(&g_mod, HLIB_GAME); /* the link helper exists for the link: on unless live_link=0 */

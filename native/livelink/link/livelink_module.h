@@ -11,7 +11,7 @@
 #define LLM_JSON_MAX (128 * 1024)
 #define LLM_TEXT_MAX (16 * 1024)
 
-enum { FL_NONE, FL_PASS, FL_FILES, FL_SCENES, FL_BANKS, FL_SAVE, FL_CONFIRM, FL_PAUSE };
+enum { FL_NONE, FL_PASS, FL_FILES, FL_SCENES, FL_BANKS, FL_SAVE, FL_EXT, FL_CONFIRM, FL_PAUSE };
 
 /* what the UI frame has in flight */
 typedef struct {
@@ -19,7 +19,8 @@ typedef struct {
     uint32_t id, epoch, batch;
     char type[24];
     ULONGLONG started;
-    uint64_t off; /* the loader log's size when a pass started */
+    uint64_t off; /* a pass: the loader log read so far (its size at the start), after the last whole line */
+    LLPass pass;  /* and what those lines came to */
     int seen_busy;
     ULONGLONG zero_at; /* a scene reload: when its countdown was first seen ended */
     char names[LL_NAMES_MAX][LL_NAME_LEN];
@@ -65,5 +66,11 @@ void llq_start_debug_run(const LLRequest *r);
 void llq_start_debug_cheat(const LLRequest *r);
 void llq_start_modules_list(void);
 void llq_start_modules_set(const LLRequest *r);
+/* the families of requests modules serve (hlib_live_link_serve): their kind bits, whether a request waits for a quiet
+   game, its start (0 when no family has it) and the held request's step (FL_EXT) */
+int llq_ext_kinds(void);
+int llq_ext_quiet(const LLRequest *r);
+int llq_ext_start(const LLRequest *r, ULONGLONG now);
+void llq_ext_progress(ULONGLONG now);
 
 #endif

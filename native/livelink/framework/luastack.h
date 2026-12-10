@@ -59,6 +59,25 @@ static void ls_push_lightud(void *L, void *p) { ls_push_raw(L, (uint64_t)(uintpt
 /* Index of the first argument: a call with a colon passes the table first, a call with a dot does not. */
 static int ls_first_arg(void *L) { return ls_tag(L, 1) == T_LUA_TAG_TABLE ? 2 : 1; }
 
+/* The frame of the library's own UI call running on this thread and the typed text it passed, 0 none (util.c).
+   Whoever builds such a frame sets both around the call and puts the previous ones back. */
+extern __declspec(thread) const void *ls_ui_frame;
+extern __declspec(thread) const char *ls_ui_typed;
+
+/* The text the library's own UI call passed at index i: a light pointer to it, since its frame holds no script
+   strings. Any other state or light pointer is not read. 1 copied into out (cut to cap). */
+static int ls_ui_text(void *L, int i, char *out, int cap) {
+    unsigned char *v = ls_slot(L, i);
+    const char *s;
+    if (cap < 1 || L != ls_ui_frame || !v || *(int *)(v + T_LUA_OFF_TAG) != T_LUA_TAG_LIGHTUD) return 0;
+    memcpy(&s, v, sizeof(s));
+    if (!s || s != ls_ui_typed) return 0;
+    int k = 0;
+    for (; k < cap - 1 && s[k]; k++) out[k] = s[k];
+    out[k] = 0;
+    return 1;
+}
+
 static int ls_number(void *L, int i, double *out) {
     unsigned char *v = ls_slot(L, i);
     if (!v || *(int *)(v + T_LUA_OFF_TAG) != T_LUA_TAG_NUMBER) return 0;

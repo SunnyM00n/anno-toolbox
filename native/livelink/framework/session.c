@@ -8,7 +8,7 @@
 #include <string.h>
 
 /* Session lifecycle (hlib.h): the listeners are the dispatch's session-end subscribers. One record per session
-   slot (util.c hlib_life_note). */
+   slot (sessrec.c hlib_life_note). */
 static HlibLifeSlot s_life[HLIB_LIFE_SLOTS];
 static SRWLOCK s_life_lock = SRWLOCK_INIT;
 static int n_life_begin, n_life_end;
@@ -27,6 +27,7 @@ static void life_end(void *key, int sid, const char *why) {
     hlib_log_n(&n_life_end, 32, "session: the session of key %p (index %d) is over (%s); its module state is dropped", key, sid,
                 why);
     hlib_dispatch(HLIB_AT_SESSION_END, end_run, key);
+    hlib_persist_session_over(key); /* the blocks kept for a module that is not active go with it */
 }
 
 /* The slot a session context names itself (the engine's own test in its scope guard); the area id's low bits are
@@ -96,6 +97,7 @@ void hlib_session_closed(int sid, void *key) {
     if (key) life_end(key, sid, "the engine closed it");
     if (!hlib_sessions_live()) {
         hlib_rngsalt_game_over();
+        hlib_persist_game_over();
         hlib_persist_load_begins(); /* the next load chooses its game-wide blocks afresh */
     }
 }
@@ -143,6 +145,7 @@ static void meta_unloaded(const void *payload) {
     (void)payload;
     hlib_log("session: the engine says the game is over (MetaGameUnloaded)");
     hlib_rngsalt_game_over();
+    hlib_persist_game_over();
     hlib_persist_load_begins();
 }
 static void desync(const void *payload) {
@@ -155,8 +158,8 @@ static void desync(const void *payload) {
 int hlib_lifecycle_install(int final) {
     static int done, bus;
     if (!bus++) {
-        hlib_on_engine_event("session", HLIB_EV_META_UNLOADED, HLIB_SIM, meta_unloaded);
-        hlib_on_engine_event("session", HLIB_EV_DESYNC, HLIB_SIM, desync);
+        hlib_on_engine_event("session", HLIB_EV_META_GAME_UNLOADED, HLIB_SIM, meta_unloaded);
+        hlib_on_engine_event("session", HLIB_EV_DESYNC_DETECTED, HLIB_SIM, desync);
     }
     if (done || !hlib_session_listeners()) return done;
     if (!hlib_target_ok(T_SESSION_CLOSE) || !hlib_target_ok(T_DATA_SESSION_TABLE)) {

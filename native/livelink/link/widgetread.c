@@ -8,6 +8,7 @@ enum { CLASS_DEPTH = 8, CLASS_PROPS = 128, STRING_MAX = 4096 };
 
 static void *g_container_update, *g_group_update;
 static int g_classes = -1, n_fail;
+static int g_readers_off; /* a built-in reader faulted once: none is called again while the game runs */
 
 int wr_readable(const void *p) { return (uintptr_t)p >= 0x10000u && !((uintptr_t)p & 7); }
 
@@ -57,6 +58,13 @@ char *wr_client_of(char *state) {
     return wr_readable(client) && wr_readable(*(void **)(client + T_OFF_CLIENT_ROOT)) ? client : NULL;
 }
 
+void *wr_child(const void *slot) {
+    void **vt = wr_readable(slot) ? *(void ***)slot : NULL;
+    if (!vt || !hlib_in_image(vt)) return NULL;
+    void *child = ((void *(*)(const void *))vt[T_VT_RT_CHILD])(slot);
+    return wr_readable(child) ? child : NULL;
+}
+
 int wr_children(const void *w, const void **out, int cap, int *cut, const char *who) {
     const char *rt = (const char *)w;
     int got = 0;
@@ -67,10 +75,8 @@ int wr_children(const void *w, const void **out, int cap, int *cut, const char *
         if (!wr_readable(kids)) return 0;
         if (n > (unsigned)cap) *cut = 1, n = (unsigned)cap; /* the first cap are walked, the reader says it is cut */
         for (unsigned i = 0; i < n && got < cap; i++) {
-            void **vt = wr_readable(kids[i]) ? *(void ***)kids[i] : NULL;
-            if (!vt || !hlib_in_image(vt)) continue;
-            void *child = ((void *(*)(void *))vt[T_VT_RT_CHILD])(kids[i]);
-            if (wr_readable(child)) out[got++] = child;
+            void *child = wr_child(kids[i]);
+            if (child) out[got++] = child;
         }
     } __except (hlib_fault_filter(GetExceptionCode())) {
         hlib_log_n(&n_fail, 8, "%s: a widget's children could not be read (after %d)", who, got);
@@ -114,6 +120,7 @@ static const void *property_marker(const char *cls) {
 void wr_each_property(WrProps *c, char *rt, WrEachProperty each, void *ctx, const char **class_name) {
     void *props = *(void **)(rt + T_OFF_RT_OBSERVABLE);
     void **pvt = wr_readable(props) ? *(void ***)props : NULL;
+    if (g_readers_off) c->getters = 0;
     if (!pvt || !hlib_in_image(pvt)) return;
     const char *cls = ((const char *(*)(void *))pvt[T_VT_PROPS_CLASS])(props), *k = cls;
     if (!wr_readable(cls) || ((void *(*)(void *))pvt[T_VT_PROPS_WIDGET])(props) != rt) return;
@@ -140,6 +147,10 @@ int wr_read_property(WrProps *c, const void *rec, void *props, int (*take)(void 
                      void *out) {
     __declspec(align(16)) unsigned char var[T_PHX_VARIANT_SIZE];
     int status = -1, ok = 0;
+    if (g_readers_off) {
+        c->getters = 0;
+        return 0;
+    }
     LONG depth = c->cs->RecursionCount;
     void (*free_variant)(void *) = (void (*)(void *))hlib_target(T_PHX_VARIANT_FREE);
     void **vt = *(void ***)rec;
@@ -152,11 +163,21 @@ int wr_read_property(WrProps *c, const void *rec, void *props, int (*take)(void 
     } __except (hlib_fault_filter(GetExceptionCode())) {
         while (c->cs->RecursionCount > depth && c->cs->OwningThread == (HANDLE)(uintptr_t)GetCurrentThreadId())
             LeaveCriticalSection(c->cs);
-        c->faults++, c->getters = 0, ok = 0;
-        hlib_logf("%s: the reader of %s faulted; no built-in property is read for the rest of this walk", c->who,
+        c->faults++, c->getters = 0, ok = 0, g_readers_off = 1;
+        hlib_logf("%s: the reader of %s faulted; no built-in property is read again while the game runs", c->who,
                    (const char *)*(void *const *)((const char *)rec + T_OFF_PROP_NAME));
     }
     return ok;
+}
+
+int wr_walk_locked(CRITICAL_SECTION *cs, void (*walk)(void *ctx), void *ctx) {
+    if (!TryEnterCriticalSection(cs)) return 0;
+    __try {
+        walk(ctx);
+    } __finally {
+        LeaveCriticalSection(cs);
+    }
+    return 1;
 }
 
 const char *wr_template_of(const char *file) {

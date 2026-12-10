@@ -2,20 +2,26 @@
    on a target places the entry redirect (hooks.c); a later one, of any module, is spliced in behind the innermost
    (it calls on what that layer called, that layer now calls it), so one target carries several modules' layers in
    the order they came and the original runs once. A layer that may leave the original out, and every patch, carries
-   its kind and why: logged when placed, listed in the start's report. */
+   its kind and why: logged when placed, listed in the start's report. Slots of class tables go in as a batch of
+   their own (hlib_slot_layers). */
 #include "framework.h"
 #include "targets.h"
 
 #define LY_MAX 192
 #define LY_BATCH 16
+#define LY_SLOT_BATCH 64
 
-enum { PLACED_LAYER, PLACED_JUMP, PLACED_BYTES, PLACED_THUNK };
+enum { PLACED_LAYER, PLACED_JUMP, PLACED_BYTES, PLACED_THUNK, PLACED_SLOT };
 
 typedef struct {
     const char *owner, *why;
     int target, kind, placed;
     void *fn;
     void **next;
+    /* a slot's row only: where the slot is, the module that placed it, whether its original is back in it */
+    void **slot;
+    unsigned offset;
+    int module, withdrawn;
 } Row;
 
 static Row s_rows[LY_MAX];
@@ -27,7 +33,8 @@ static const char *kind_name(int k) {
     return k >= HLIB_BEFORE && k <= HLIB_SKIPS ? names[k] : names[0];
 }
 static const char *placed_name(int p) {
-    return p == PLACED_JUMP ? "jump" : p == PLACED_BYTES ? "bytes" : p == PLACED_THUNK ? "thunk" : "layer";
+    static const char *const names[] = {"layer", "jump", "bytes", "thunk", "slot"};
+    return names[p];
 }
 static int splices(int p) { return p == PLACED_LAYER || p == PLACED_THUNK; } /* a later layer goes in behind it */
 
@@ -39,7 +46,7 @@ static int innermost(int target) {
 }
 static int patched(int target) {
     for (int i = 0; i < s_nrows; i++)
-        if (s_rows[i].target == target && !splices(s_rows[i].placed)) return 1;
+        if (s_rows[i].target == target && !splices(s_rows[i].placed) && s_rows[i].placed != PLACED_SLOT) return 1;
     return 0;
 }
 
@@ -174,13 +181,149 @@ int hlib_site_bytes(const char *owner, const HlibPatch *patches, int count, int 
     return ok;
 }
 
+/* the row of a slot layer on this slot, -1 none */
+static int slot_row(void *const *slot) {
+    for (int i = 0; i < s_nrows; i++)
+        if (s_rows[i].placed == PLACED_SLOT && s_rows[i].slot == slot) return i;
+    return -1;
+}
+
+static void **slot_address(const HlibSlotLayer *s) {
+    unsigned char *table = (unsigned char *)hlib_target(s->table);
+    return table ? (void **)(table + s->offset) : NULL;
+}
+
+/* from -> to, only while the slot holds from; previous (may be 0) gets what it held, before the store */
+static int swap_slot(void **slot, void *from, void *to, void **previous) {
+    void *held = NULL;
+    void **keep = previous ? previous : &held;
+    if (*slot != from || !hlib_redirect_slot_at(slot, to, keep)) return 0;
+    if (*keep == from) return 1;
+    hlib_redirect_slot_at(slot, *keep, NULL); /* another writer came between the look and the store */
+    return 0;
+}
+
+/* NULL when slot i of a batch may go in, else why not */
+static const char *slot_check(const HlibSlotLayer *s, int i) {
+    if (s[i].table < 0 || s[i].table >= T_COUNT) return "an unknown target";
+    if (!s[i].fn || !s[i].next) return "a slot without its function or next";
+    void **slot = slot_address(&s[i]);
+    if (!slot) return "its table is not resolved";
+    if (slot_row(slot) >= 0) return "the same slot twice";
+    for (int j = 0; j < i; j++)
+        if (s[j].table == s[i].table && s[j].offset == s[i].offset) return "one slot twice in a batch";
+    if (*slot != (void *)(hlib_image_base() + s[i].expected_rva)) return "it does not hold the expected function";
+    return NULL;
+}
+
+/* every slot written, or the ones written put back; NULL done, else why with *at the slot it stopped at */
+static const char *write_slots(const HlibSlotLayer *s, int count, int *at) {
+    for (int i = 0; i < count; i++) {
+        void *expected = (void *)(hlib_image_base() + s[i].expected_rva);
+        if (swap_slot(slot_address(&s[i]), expected, s[i].fn, s[i].next)) continue;
+        *at = i;
+        while (i--) swap_slot(slot_address(&s[i]), s[i].fn, *s[i].next, NULL);
+        return "it could not be written, the others are put back";
+    }
+    return NULL;
+}
+
+static const char *slot_batch_check(int kind, const HlibSlotLayer *s, int count, const char *why, int *at) {
+    if (kind < HLIB_BEFORE || kind > HLIB_SKIPS) return "a batch without its kind";
+    if (kind >= HLIB_REPLACES && (!why || !why[0])) return "a replace or skip without its reason";
+    if (s_nrows + count > LY_MAX) return "the layer table is full";
+    for (int i = 0; i < count; i++) {
+        const char *bad = slot_check(s, i);
+        if (bad) return *at = i, bad;
+    }
+    return NULL;
+}
+
+int hlib_slot_layers(const char *owner, int kind, const char *why, const HlibSlotLayer *slots, int count) {
+    int at = -1;
+    if (count < 1 || count > LY_SLOT_BATCH) {
+        hlib_logf("layers: %s: a batch holds 1 to 64 slots, nothing redirected", owner);
+        return 0;
+    }
+    AcquireSRWLockExclusive(&s_lock);
+    const char *bad = slot_batch_check(kind, slots, count, why, &at);
+    if (!bad) bad = write_slots(slots, count, &at);
+    for (int i = 0; !bad && i < count; i++) {
+        Row r = {owner, why, slots[i].table, kind, PLACED_SLOT, slots[i].fn, slots[i].next};
+        r.slot = slot_address(&slots[i]);
+        r.offset = slots[i].offset;
+        r.module = hlib_installing_module();
+        s_rows[s_nrows++] = r;
+    }
+    ReleaseSRWLockExclusive(&s_lock);
+    if (!bad) {
+        hlib_slot_chain_knows(hlib_slot_layer_original);
+        hlib_logf("layers: %s: %d slot(s) redirected, %s (%s)", owner, count, kind_name(kind), why ? why : "no reason given");
+    } else if (at >= 0) {
+        hlib_logf("layers: %s: slot 0x%X of %s: %s, nothing redirected", owner, slots[at].offset,
+                  g_target_names[slots[at].table], bad);
+    } else {
+        hlib_logf("layers: %s: %s, nothing redirected", owner, bad);
+    }
+    return !bad;
+}
+
+void *hlib_slot_layer_original(void *const *slot) {
+    AcquireSRWLockShared(&s_lock);
+    int i = slot_row(slot);
+    void *original = i >= 0 ? *s_rows[i].next : NULL;
+    ReleaseSRWLockShared(&s_lock);
+    return original;
+}
+
+/* one row's original back into its slot (off 1) or ours again (off 0); 1 changed, 0 it was so already, -1 left as
+   it is (another hook holds the slot). Under the exclusive lock. */
+static int slot_switch(Row *r, int off) {
+    void *ours = r->fn, *theirs = *r->next;
+    if (r->withdrawn == off) return 0;
+    if (!swap_slot(r->slot, off ? ours : theirs, off ? theirs : ours, NULL)) {
+        hlib_logf("layers: %s: slot 0x%X of %s was taken by another hook since, left as it is", r->owner, r->offset,
+                  g_target_names[r->target]);
+        return -1;
+    }
+    r->withdrawn = off;
+    return 1;
+}
+
+int hlib_slot_layers_withdraw(int module, int off) {
+    int left = 0;
+    if (module < 0) return 0;
+    AcquireSRWLockExclusive(&s_lock);
+    for (int i = 0; i < s_nrows; i++)
+        if (s_rows[i].placed == PLACED_SLOT && s_rows[i].module == module) left += slot_switch(&s_rows[i], off) < 0;
+    ReleaseSRWLockExclusive(&s_lock);
+    return left;
+}
+
+int hlib_slot_layers_restore(void) {
+    int n = 0;
+    AcquireSRWLockExclusive(&s_lock);
+    for (int i = 0; i < s_nrows; i++)
+        if (s_rows[i].placed == PLACED_SLOT) n += slot_switch(&s_rows[i], 1) > 0;
+    ReleaseSRWLockExclusive(&s_lock);
+    return n;
+}
+
+int hlib_layer_on(int target) {
+    AcquireSRWLockShared(&s_lock);
+    int on = innermost(target) >= 0;
+    ReleaseSRWLockShared(&s_lock);
+    return on;
+}
+
 /* One summary line and one line per declared replace, skip and patch: the start's list for the audit. */
 void hlib_layers_report(void) {
-    int kinds[HLIB_SKIPS + 1] = {0}, jumps = 0, bytes = 0, thunks = 0, targets = 0, layers = 0;
+    int kinds[HLIB_SKIPS + 1] = {0}, jumps = 0, bytes = 0, thunks = 0, targets = 0, layers = 0, slots = 0, back = 0;
     AcquireSRWLockShared(&s_lock);
     for (int i = 0; i < s_nrows; i++) {
         const Row *r = &s_rows[i];
-        if (r->placed == PLACED_JUMP) jumps++;
+        if (r->placed == PLACED_SLOT) slots++, back += r->withdrawn;
+        else if (r->placed == PLACED_JUMP) jumps++;
         else if (r->placed == PLACED_BYTES) bytes++;
         else if (r->placed == PLACED_THUNK) thunks++;
         else {
@@ -190,11 +333,14 @@ void hlib_layers_report(void) {
         }
     }
     hlib_logf("layers: %d layer(s) on %d target(s) (before %d, after %d, around %d, replaces %d, skips %d); %d patch(es) "
-               "inside 117's code (jumps %d, bytes %d); %d thunk(s) re-pointed",
+               "inside 117's code (jumps %d, bytes %d); %d thunk(s) re-pointed; %d table slot(s) redirected (%d withdrawn)",
                layers, targets, kinds[HLIB_BEFORE], kinds[HLIB_AFTER], kinds[HLIB_AROUND], kinds[HLIB_REPLACES],
-               kinds[HLIB_SKIPS], jumps + bytes, jumps, bytes, thunks);
+               kinds[HLIB_SKIPS], jumps + bytes, jumps, bytes, thunks, slots, back);
     for (int i = 0; i < s_nrows; i++)
-        if (s_rows[i].kind >= HLIB_REPLACES || s_rows[i].placed != PLACED_LAYER)
+        if (s_rows[i].placed == PLACED_SLOT)
+            hlib_logf("layers:   %s slot %s %s +0x%X", s_rows[i].owner, kind_name(s_rows[i].kind),
+                       g_target_names[s_rows[i].target], s_rows[i].offset);
+        else if (s_rows[i].kind >= HLIB_REPLACES || s_rows[i].placed != PLACED_LAYER)
             hlib_logf("layers:   %s %s %s %s", s_rows[i].owner, placed_name(s_rows[i].placed), kind_name(s_rows[i].kind),
                        g_target_names[s_rows[i].target]);
     ReleaseSRWLockShared(&s_lock);

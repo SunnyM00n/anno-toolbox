@@ -32,7 +32,6 @@ from PySide6.QtWidgets import (
     QStackedWidget,
     QTabBar,
     QTabWidget,
-    QToolBar,
     QVBoxLayout,
     QWidget,
 )
@@ -42,6 +41,7 @@ from ...islands.donor117 import GRID_SIZES
 from ...render import quality, rhiview
 from ...suite import centralmenu, features, gamesync, icons, qualitydialog, theme, widgets
 from ...suite.background import CBackground, long_lived, release_long_lived
+from ...suite.extspecs import SIslandStart
 from ...suite.settingsdialog import CSettingsDialog, applied
 from .. import archivedelivery, editorapp
 from . import flycamera
@@ -59,7 +59,7 @@ from .desktopeditor import (
 )
 from .desktopforms import edit_menu as forms_menu
 from .desktopgroup import edit_menu
-from .desktopislands import CGameTab, tab_title
+from .desktopislands import CGameTab, open_at_start, tab_title
 from .desktopjobs import CANCEL, STOP, WAIT, CJobRunner
 from .desktopprogress import COpenProgress
 from .desktoprhiview import make_island_view
@@ -261,14 +261,14 @@ class CMainWindow(CJobRunner, QMainWindow):
             self.m_app.save_layout({})
 
     def _toolbars(self) -> None:
-        bar = QToolBar(tr("islands.ribbon"), self, movable=False, floatable=False)
+        bar = widgets.fixed_tool_bar(tr("islands.ribbon"), self, "islandsRibbon")
         bar.addWidget(self.m_ribbon)
         self.addToolBar(Qt.ToolBarArea.TopToolBarArea, bar)
         self.addToolBarBreak()
         self.m_view_tabs = QTabBar(drawBase=False, expanding=False)
         for title in PAGES.values():
             self.m_view_tabs.addTab(tr(title))
-        row = QToolBar(tr("islands.views"), self, movable=False, floatable=False)
+        row = widgets.fixed_tool_bar(tr("islands.views"), self, "islandsViews")
         row.addWidget(self.m_view_tabs)
         self.addToolBar(Qt.ToolBarArea.TopToolBarArea, row)
 
@@ -899,10 +899,7 @@ def run(
     application.setStyle("Fusion")  # the native style ignores parts of the dark palette
     window = CMainWindow(games=games, should_wait_for_list=False)
     window.show()
-    if island and games:
-        QTimer.singleShot(0, lambda: window.open(games[0], island, is_waiting=False))
-    elif island:
-        QTimer.singleShot(0, lambda: window.open_file(island, mod, edits, is_waiting=False))
+    open_at_start(window, SIslandStart(island, mod, edits, games))
     if smoke is not None:
         started = time.monotonic()
         timer = QTimer(window, interval=500)

@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QHBoxLayout,
@@ -25,6 +25,7 @@ from ...infra.i18n import tr
 from ...islands.ports import regions
 from ...othergames import installs
 from ...suite import features, theme
+from ...suite.extspecs import SIslandStart
 from ...suite.widgets import access_keys, access_letters
 from .. import archivedelivery, editorapp
 from ..editlists import group_rows
@@ -32,6 +33,16 @@ from ..islandgroups import OTHER, OTHER_TITLE
 
 GROUP_ROLE = Qt.ItemDataRole.UserRole + 1  # on the header rows of a grouped list
 GAME_NAMES = {k: g.name for k, g in installs.GAMES.items()}
+
+
+def open_at_start(window, start: SIslandStart) -> None:
+    """Open the island the program's start names in the editor ``window`` once the event loop runs; with ``games``
+    the island is a path in the first of them."""
+    island, games = start.island, start.games
+    if island and games:
+        QTimer.singleShot(0, window, lambda: window.open(games[0], island, is_waiting=False))
+    elif island:
+        QTimer.singleShot(0, window, lambda: window.open_file(island, start.mod, start.edits, is_waiting=False))
 
 
 def tab_title(name: str) -> str:

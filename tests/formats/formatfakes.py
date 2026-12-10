@@ -1,5 +1,5 @@
-"""Builders of binary and text files of the file formats: Wwise banks, CSL scripts, Granny files, RDA archives,
-baked particles and Setup Factory installers."""
+"""Builders of binary and text files of the file formats: Wwise banks, CSL scripts, Granny files, RDA archives, 117's
+archive map, baked particles and Setup Factory installers."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ import zlib
 from dataclasses import dataclass
 from pathlib import Path
 
-from annotoolbox.formats import bnk, bnkgraph, bnksfx, grannyoodle, rda, setupfactory
+from annotoolbox.formats import archivemapedit, bnk, bnkgraph, bnksfx, filedb, grannyoodle, rda, setupfactory
 from annotoolbox.formats import grannyread as gr
 from annotoolbox.formats import grannywrite as gw
 from annotoolbox.formats.rda import FLAG_COMPRESSED, FLAG_CONTIGUOUS, FLAG_ENCRYPTED, V2_0
@@ -566,6 +566,29 @@ def write_rda(path: Path, blocks: list[tuple[int, dict[str, bytes]]], v: rda.SRd
     struct.pack_into("<" + v.uint, out, first_block_pos, block_offsets[0] if block_offsets else len(out))
     path.write_bytes(bytes(out))
     return path
+
+
+def archive_map(archives: list[str], files: dict[str, tuple[int, int]]) -> bytes:
+    """A ``file_h.db`` as docs/formats/archive-map.md lays it out: ``archives`` by path, ``files`` as path -> (archive
+    index, flags); a deleted file (flag 8) has no position, and the first archive's index is left out."""
+    pairs = []
+    for path, (index, flags) in files.items():
+        fields = [filedb.SAttrib("FileName", path.encode("utf-16-le"))]
+        if index:
+            fields.append(filedb.SAttrib("ArchiveFileIndex", struct.pack("<I", index)))
+        if not flags & 8:
+            fields += [filedb.SAttrib(name, struct.pack("<Q", 7)) for name in ("Position", "CompressedSize")]
+            fields += [filedb.SAttrib(name, struct.pack("<Q", 7)) for name in ("UncompressedSize", "ModificationTime")]
+        if flags:
+            fields.append(filedb.SAttrib("Flags", struct.pack("<I", flags)))
+        pairs += [filedb.SAttrib("#32768", archivemapedit.path_key(path)), filedb.STag("#1", fields)]
+    listed = [
+        filedb.STag("#1", [filedb.SAttrib("#32768", path.encode("utf-16-le")), filedb.SAttrib("#32768", b"\0")])
+        for path in archives
+    ]
+    last = filedb.SAttrib("LastArchiveFile", "maindata/file_browse_patterns.rda".encode("utf-16-le"))
+    parts = [filedb.STag("FileMap", pairs), filedb.STag("FileTree"), filedb.STag("ArchiveFiles", listed), last]
+    return filedb.write(filedb.STag("", [filedb.STag("ArchiveMap", parts)]))
 
 
 def baked_particle(start=0, ticks=4, material=0, x0=-1.0, x1=1.0, color=(1.0, 0.5, 0.25, 1.0)):

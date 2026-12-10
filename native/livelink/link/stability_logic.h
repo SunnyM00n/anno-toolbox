@@ -55,9 +55,9 @@ int sl_stalled(uint64_t last_frame_ms, uint64_t asset_since_ms, uint64_t now_ms,
 /* the stalled event's data: how long the game has been silent, and why that may be */
 int sl_stalled_json(char *out, size_t cap, uint64_t silent_ms);
 
-/* The pause for an asset request (section 14.2): the pause manager's applied game speed, the game's own Lua calls of
-   its speed buttons. The link pauses a running single-player session before the pass and sets the speed it found
-   again after the engine's end line, unless the player changed the speed in between or the reload ended in an error. */
+/* The pause for an asset request: the pause manager's applied game speed, the game's own Lua calls of its speed
+   buttons. The link pauses a running single-player session before the pass and sets the speed it found again after
+   the engine's end line, unless the player changed the speed in between or the reload ended in an error. */
 enum { SL_SPEED_PAUSE_PLAYABLE = 0, SL_SPEED_NORMAL = 2, SL_SPEED_FAST = 3, SL_SPEED_FASTEST = 4, SL_SPEED_PAUSE_FULL = 5 };
 #define SL_LUA_PAUSE "Pause:Paused()"
 #define SL_PAUSE_WAIT_MS 3000 /* the pause is a game command: it lands on the next tick */

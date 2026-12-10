@@ -1,18 +1,13 @@
 /* Host test of the live reload's pure part (reload_logic.c): the path rules, the loader's list, the queue, the file
    event record, the scan and its changes with includes, the trigger file and the decision. No game needed. */
 #include "reload_logic.h"
+#include "reload_files.h"
+#include "hosttest.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
-
-static int g_fail;
-#define CHECK(c)                                                    \
-    do {                                                            \
-        if (!(c)) {                                                 \
-            printf("reload_test: %s:%d: %s\n", __FILE__, __LINE__, #c); \
-            g_fail++;                                               \
-        }                                                           \
-    } while (0)
+#include <windows.h>
 
 static void test_paths(void) {
     char p[RL_PATH_MAX];
@@ -238,20 +233,86 @@ static void test_plan(void) {
     snprintf(m.mod[0].id, sizeof m.mod[0].id, "one"), snprintf(m.mod[0].folder, sizeof m.mod[0].folder, "C:/m/one");
     snprintf(m.mod[1].id, sizeof m.mod[1].id, "two"), snprintf(m.mod[1].folder, sizeof m.mod[1].folder, "C:/m/two");
     m.n = 2, m.complete = 1;
-    k = rl_plan_batch(&m, NULL, paths, 6, 41, has_b, NULL, items, refused, 8, &nr);
+    k = rl_plan_batch(&(RLBatch){&m, NULL, paths, 6, 41, has_b, NULL}, items, refused, 8, &nr);
     CHECK(k == 2 && nr == 4);
     CHECK(items[0].kind == RL_MODEL && items[0].mod == 0 && !strcmp(items[0].path, "data/a.rdm") && items[0].batch == 41);
     CHECK(items[1].kind == RL_EFFECT && items[1].mod == 1 && items[1].batch == 41);
     for (int i = 0; i < nr; i++) CHECK(refused[i].batch == 41 && refused[i].why);
     CHECK(!strcmp(refused[0].path, "data/c.fxh") && strstr(refused[0].why, "include"));
     CHECK(strstr(refused[1].why, "enabled mod") && strstr(refused[2].why, "not a model"));
-    k = rl_plan_batch(&m, "two", paths + 4, 1, 42, has_b, NULL, items, refused, 8, &nr); /* named mod: no search */
+    k = rl_plan_batch(&(RLBatch){&m, "two", paths + 4, 1, 42, has_b, NULL}, items, refused, 8, &nr); /* named mod: no search */
     CHECK(k == 0 && nr == 1 && refused[0].batch == 42);
-    k = rl_plan_batch(&m, "nope", paths + 1, 1, 43, has_b, NULL, items, refused, 8, &nr);
+    k = rl_plan_batch(&(RLBatch){&m, "nope", paths + 1, 1, 43, has_b, NULL}, items, refused, 8, &nr);
     CHECK(k == 0 && nr == 1 && strstr(refused[0].why, "enabled mod"));
 }
 
+static int log_reads_as(const char *log, size_t len, const char *want, const char *how_part) {
+    const char *how = "";
+    char *text = rl_log_utf8(log, len, 1252, &how);
+    int ok = text && !strcmp(text, want) && strstr(how, how_part);
+    free(text);
+    return ok;
+}
+
+static void test_log_encoding(void) {
+    CHECK(log_reads_as("\xef\xbb\xbf" "a\n", 5, "a\n", "byte order mark"));
+    CHECK(log_reads_as("Br\xc3\xbc\n", 5, "Br\xc3\xbc\n", "UTF-8"));
+    CHECK(log_reads_as("Br\xfc\n", 4, "Br\xc3\xbc\n", "ANSI")); /* Windows-1252, translated */
+    CHECK(log_reads_as("Br\xc3\xbc\nx\xc3", 7, "Br\xc3\xbc\nx\xc3", "UTF-8")); /* a half-written line */
+}
+
+static void write_file(const wchar_t *folder, const wchar_t *name, const char *text) {
+    wchar_t path[MAX_PATH];
+    DWORD put;
+    swprintf(path, MAX_PATH, L"%ls\\%ls", folder, name);
+    HANDLE h = CreateFileW(path, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    CHECK(h != INVALID_HANDLE_VALUE);
+    WriteFile(h, text, (DWORD)strlen(text), &put, NULL);
+    CloseHandle(h);
+}
+
+/* a mod folder with letters no Western code page holds */
+static void test_files_of_a_folder_with_other_letters(void) {
+    wchar_t temp[MAX_PATH], root[MAX_PATH], data[MAX_PATH], path[MAX_PATH];
+    char folder[RL_PATH_MAX * 3];
+    size_t len = 0;
+    GetTempPathW(MAX_PATH, temp);
+    swprintf(root, MAX_PATH, L"%lshlib reload \x00fc \x4e2d %lu", temp, GetCurrentProcessId());
+    swprintf(data, MAX_PATH, L"%ls\\data", root);
+    CHECK(CreateDirectoryW(root, NULL) && CreateDirectoryW(data, NULL));
+    write_file(data, L"a.fx", "#include \"b.fxh\"\n");
+    write_file(data, L"empty.rdm", "");
+    CHECK(WideCharToMultiByte(CP_UTF8, 0, root, -1, folder, sizeof folder, NULL, NULL) > 0);
+    CHECK(rl_file_ok(folder, "data/a.fx"));
+    CHECK(!rl_file_ok(folder, "data/empty.rdm") && !rl_file_ok(folder, "data/none.fx") && !rl_file_ok(folder, "data"));
+    char *text = rl_file_text(folder, "data/a.fx", &len);
+    CHECK(text && rl_fx_includes(text, len, "data/b.fxh"));
+    free(text);
+    CHECK(!rl_file_text(folder, "data/none.fx", &len));
+    RLSnap s;
+    rl_snap_init(&s);
+    rl_walk(&s, 0, folder);
+    CHECK(s.n == 2);
+    rl_snap_free(&s);
+    CHECK(!rl_file_ok("C:/\xfc", "a.fx")); /* a folder that is no UTF-8 finds nothing */
+    swprintf(path, MAX_PATH, L"%ls\\a.fx", data);
+    DeleteFileW(path);
+    swprintf(path, MAX_PATH, L"%ls\\empty.rdm", data);
+    DeleteFileW(path);
+    RemoveDirectoryW(data);
+    RemoveDirectoryW(root);
+}
+
+static void test_gate(void) {
+    CHECK(!rl_gate_fresh(0, 100));                                 /* never asked: nothing runs */
+    CHECK(rl_gate_fresh(1000, 1000) && rl_gate_fresh(1000, 1499));
+    CHECK(!rl_gate_fresh(1000, 1500) && !rl_gate_fresh(1000, 999)); /* old, and an answer from after now */
+}
+
 int main(void) {
+    test_gate();
+    test_log_encoding();
+    test_files_of_a_folder_with_other_letters();
     test_paths();
     test_mods();
     test_queue();
@@ -261,10 +322,5 @@ int main(void) {
     test_trigger();
     test_decide();
     test_plan();
-    if (g_fail) {
-        printf("reload_test: %d check(s) failed\n", g_fail);
-        return 1;
-    }
-    printf("reload_test: all checks passed\n");
-    return 0;
+    HOSTTEST_END("reload_test");
 }

@@ -363,20 +363,22 @@ waits = view.m_pacing.report()  # the frames so far waited in beginFrame, timed
 view.set_pacing(True, 60.0)  # VSync off and the cap: the chain is made again without VSync, frames stay near 60 a second
 view.grabFramebuffer()
 no_vsync = bool(view._m_swap_chain.flags() & QRhiSwapChain.Flag.NoVSync)
-count = [0]
+starts, cap_waits_s = [], []
 frame_now = view.frame_now
-def counted():
-    count[0] += 1
+def timed():
+    starts.append(time.perf_counter())
     frame_now()
-view.frame_now = counted
-started = time.perf_counter()
-while time.perf_counter() - started < 1.0:
+    cap_waits_s.append(view.m_pacing.m_next_at_s - time.perf_counter())  # what the cap still holds the next one
+view.frame_now = timed
+deadline = time.perf_counter() + 30.0
+while len(starts) < 60 and time.perf_counter() < deadline:
     app.processEvents()
     view.update()
     time.sleep(0.001)
-capped_rate = count[0] / (time.perf_counter() - started)
+capped_rate = (len(starts) - 1) / (starts[-1] - starts[0]) if len(starts) > 1 else 0.0
 print(json.dumps({"own": type(view) is CWindowIslandView3D, "remade": remade, "failed": view.m_failed,
                   "waits": waits, "no_vsync": no_vsync, "capped_rate": capped_rate,
+                  "capped_frames": len(starts), "longest_cap_wait_s": max(cap_waits_s, default=0.0),
                   "errors": view.m_ctx.m_errors,
                   "std": float(px.std()), "whole": [whole.width(), whole.height()], "size": list(size),
                   "gpu": gpu is not None, "resized": resized, "through": seen, "cursor": cursor,
@@ -399,4 +401,8 @@ def test_the_island_view_draws_in_its_own_window_and_lets_input_through():
     assert got["mirrored"] >= 1  # the frame rate's label drawn over the frame
     assert got["waits"]["frames"] > 0  # every frame's beginFrame was timed
     assert got["no_vsync"]  # the VSync switch is the swap chain's flag
-    assert 20 < got["capped_rate"] < 75  # the cap of 60 a second holds with VSync off (it would draw far faster)
+    assert got["capped_rate"] < 75  # the cap of 60 a second holds with VSync off (it would draw far faster)
+    # no least rate: a shared runner's frame may take longer than 1/60 s. The cap itself must not stall the view:
+    # frames keep coming, and it never holds one back longer than its frame time (performance.md 6.7)
+    assert got["capped_frames"] == 60, got
+    assert got["longest_cap_wait_s"] <= 1 / 60, got

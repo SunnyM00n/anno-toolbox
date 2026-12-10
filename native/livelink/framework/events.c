@@ -8,6 +8,7 @@
 #include "targets.h"
 
 static HlibBrushFn s_brush;
+static int s_brush_module = -1; /* its installing module: while it is not active the game's own brush runs */
 
 void hlib_on_factory(const char *owner, HlibFactoryFn fn) {
     hlib_subscribe(owner, HLIB_AT_FACTORY, HLIB_SIM, (void *)fn);
@@ -18,7 +19,11 @@ void hlib_on_buildings(const char *owner, HlibBuildingsFn fn) {
 void hlib_on_command(const char *owner, HlibCommandFn fn) {
     hlib_subscribe(owner, HLIB_AT_COMMAND, HLIB_SIM, (void *)fn);
 }
-void hlib_on_brush(HlibBrushFn fn) { s_brush = fn; }
+void hlib_on_brush(HlibBrushFn fn) {
+    s_brush_module = hlib_installing_module();
+    s_brush = fn;
+}
+int hlib_brush_owner(void) { return s_brush ? s_brush_module : -1; }
 void hlib_on_map_loaded(const char *owner, HlibMapFn fn) {
     hlib_subscribe(owner, HLIB_AT_MAP_LOADED, HLIB_SIM, (void *)fn);
 }
@@ -147,9 +152,9 @@ static unsigned long long load_observer(void *job, void *tpl, void *settings, ch
 }
 
 /* The island areas of the session in the thread's context, as the engine's own walks take them, each handed on as
-   its construction area (owner, economy, fertilities, limited lodes); the ids are copied first, so a listener's
-   engine calls cannot move the list under the walk. An id the construction areas do not hold yet is skipped and
-   logged: the list's own pointer is the island area, a different object. */
+   its construction area (owner, economy, fertilities, `LimitedLode` amounts); the ids are copied first, so a
+   listener's engine calls cannot move the list under the walk. An id the construction areas do not hold yet is
+   skipped and logged: the list's own pointer is the island area, a different object. */
 int hlib_each_island_area(HlibAreaFn fn, void *ctx) {
     static int n_skip, n_odd;
     short ids[1024];
@@ -188,7 +193,8 @@ static void *brush_observer(void *wm, short slot, int count, short area, int *re
         hlib_dispatch(HLIB_AT_COMMAND, cmd_run, &c);
         return NULL;
     }
-    return s_brush ? s_brush(o_brush, wm, slot, count, area, rect) : o_brush(wm, slot, count, area, rect);
+    if (s_brush && hlib_module_open(s_brush_module)) return s_brush(o_brush, wm, slot, count, area, rect);
+    return o_brush(wm, slot, count, area, rect);
 }
 
 typedef void *(*NetBufFn)(void);

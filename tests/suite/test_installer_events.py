@@ -5,6 +5,7 @@ Every folder is a temp folder and every registry and process is a stand-in: noth
 import os
 import sys
 import time
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -460,9 +461,36 @@ def test_the_default_window_of_the_installed_program_is_the_suite_not_the_editor
 
     plain = toolbox.window_parser().parse_args([])
     assert toolbox.default_app(plain, is_frozen=True) == "islands"
-    assert toolbox.default_app(plain, is_frozen=False) is None
+    assert toolbox.default_app(plain, is_frozen=False) == "viewer"  # the command from a checkout: the viewer
     assert toolbox.default_app(toolbox.window_parser().parse_args(["--app", "viewer"]), is_frozen=True) == "viewer"
-    assert toolbox.default_app(toolbox.window_parser().parse_args(["a.a7m"]), is_frozen=True) is None
+    assert toolbox.island_start(plain) is None
+
+
+@pytest.mark.parametrize("is_frozen", [True, False])
+def test_a_start_with_island_arguments_opens_the_suite_on_the_islands_app(is_frozen):
+    from annotoolbox.suite import toolbox
+    from annotoolbox.suite.extspecs import SIslandStart
+
+    line = ["a.a7m", "--mod", "m", "--edits", "e.json", "--games", "anno1800"]
+    args = toolbox.window_parser().parse_args(line)
+    assert toolbox.default_app(args, is_frozen) == "islands"
+    assert toolbox.island_start(args) == SIslandStart("a.a7m", Path("m"), Path("e.json"), ("anno1800",))
+    games_only = toolbox.window_parser().parse_args(["--games", "anno1800"])
+    assert toolbox.default_app(games_only, is_frozen) == "islands"
+    assert toolbox.island_start(games_only) == SIslandStart(games=("anno1800",))
+
+
+def test_the_window_start_hands_the_island_arguments_to_the_suite(monkeypatch):
+    pytest.importorskip("PySide6")
+    from annotoolbox.suite import apps, shell, toolbox
+
+    got = {}
+    monkeypatch.setattr(apps, "available", lambda: [])
+    monkeypatch.setattr(apps, "parts", lambda: [])
+    monkeypatch.setattr(apps, "deliveries", lambda: {})
+    monkeypatch.setattr(shell, "run", lambda _apps, **options: got.update(options) or 0)
+    assert toolbox.start_window(toolbox.window_parser().parse_args(["a.a7m"])) == 0
+    assert got["start"] == "islands" and got["island_start"].island == "a.a7m"
 
 
 # the windows

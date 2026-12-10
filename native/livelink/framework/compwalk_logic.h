@@ -1,16 +1,17 @@
 /* The island area's component manager, read as the engine reads it, pure: the island area of an area id in the area
-   manager's list, the manager's two maps and a property's pool in them. engine.c walks the pools with them
-   (hlib_area_components); modules_test.c covers them on memory laid out as build117.h says. Every pointer is checked
-   before it is followed: a manager the engine has not built yet holds other values. */
+   manager's list, the manager's two maps and a property's pool in them. engine_world.c walks the pools with them
+   (hlib_area_components); compwalk_test.c covers them on memory laid out as build117.h says. Every pointer is
+   checked before it is followed: a manager the engine has not built yet holds other values. */
 #ifndef HLIB_COMPWALK_LOGIC_H
 #define HLIB_COMPWALK_LOGIC_H
 
 #include <stdint.h>
+#include "util.h"
 
 /* an address of user space, aligned to 8 */
 int cw_followable(const void *p);
 
-#define CW_MAX_AREAS 4096 /* a sanity bound on the session's area list */
+#define CW_MAX_AREAS HLIB_WALK_MAX /* the session's area list */
 
 /* The island area of `area_id` in the game session manager's area list (16-byte {u16 id, area} entries sorted by id),
    as the scope guard looks it up; not the construction area of the same id, which the area getter returns. NULL when

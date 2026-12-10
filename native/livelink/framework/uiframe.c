@@ -39,17 +39,40 @@ int hlib_on_ui_frame(const char *owner, HlibUiFrameFn fn) {
     return s_placed == 1;
 }
 
-/* the scene reload's listeners (hlib.h): registered at a module's install, told on the reload's thread */
+/* the scene reload's listeners (hlib.h): registered at a module's install with its lock, told on the reload's thread
+   under it, so a fault switches that module off; a module that is not active is not told (the lifecycle's gate, open
+   for all with the switch off): its stop forgets its widgets */
 #define MAX_RELOADED 8
 static void (*s_reloaded[MAX_RELOADED])(void);
+static int s_reloaded_module[MAX_RELOADED];
+static HlibLock *s_reloaded_lock[MAX_RELOADED];
 static volatile LONG s_nreloaded;
 
-void hlib_on_scenes_reloaded(void (*fn)(void)) {
+void hlib_on_scenes_reloaded(HlibLock *k, void (*fn)(void)) {
+    if (!k || !fn) return;
     LONG i = InterlockedIncrement(&s_nreloaded) - 1;
-    if (fn && i < MAX_RELOADED) s_reloaded[i] = fn;
+    if (i >= MAX_RELOADED) {
+        hlib_logf("ui frame: no room for another scene-reload listener (%d), module %d's is dropped", MAX_RELOADED,
+                  hlib_installing_module());
+        return;
+    }
+    s_reloaded_module[i] = hlib_installing_module();
+    s_reloaded_lock[i] = k;
+    s_reloaded[i] = fn;
 }
 
+static void tell(void *ctx) { (*(void (**)(void))ctx)(); }
+
+/* each under its own module's lock and guard: a fault switches that module off, and neither skips the others nor is
+   charged to the live link's request */
 void hlib_scenes_reloaded(void) {
     for (LONG i = 0; i < s_nreloaded && i < MAX_RELOADED; i++)
-        if (s_reloaded[i]) s_reloaded[i]();
+        if (s_reloaded[i] && hlib_module_open(s_reloaded_module[i]))
+            hlib_locked(s_reloaded_lock[i], "scene reload listener", tell, &s_reloaded[i]);
+}
+
+int hlib_scenes_owned(int module) {
+    int n = 0;
+    for (LONG i = 0; i < s_nreloaded && i < MAX_RELOADED; i++) n += s_reloaded[i] && s_reloaded_module[i] == module;
+    return n;
 }

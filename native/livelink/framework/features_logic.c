@@ -18,10 +18,16 @@ static const struct {
     const char *name;
     int feature_class;
 } k_switches[] = {
-    {"dormant", HLIB_GAME},            /* outside the full mode no module comes up */
-    {"mode_switch_button", HLIB_GAME}, /* the title's switch between the two games */
+    {"dormant", HLIB_GAME},            /* in a dormant start no module comes up */
     {"safe_mode", HLIB_DEV},           /* every module off, for a start that crashes */
+    {"lifecycle", HLIB_EXPERIMENTAL},  /* the module states and their gate (lifecycle.c) */
 };
+
+int fc_listed_class(const HlibSwitch *list, const char *name) {
+    for (; list && list->name && name; list++)
+        if (0 == lstrcmpiA(list->name, name)) return list->feature_class;
+    return 0;
+}
 
 int fc_switch_class(const char *name) {
     for (unsigned i = 0; name && i < sizeof(k_switches) / sizeof(k_switches[0]); i++)

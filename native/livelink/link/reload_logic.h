@@ -40,6 +40,11 @@ int rl_mod_by_id(const RLMods *m, const char *id);    /* index or -1 */
    normalised as rl_norm_path; -1 when it lies in none (refused). */
 int rl_mod_of_path(const RLMods *m, const char *abs, char *rel, int cap);
 
+/* What the render thread may not ask itself (the players, a save or a session change under way) is asked on the UI
+   frame while requests wait; 1 when that answer, taken at asked_ms (0: none yet), is recent enough to run on. */
+#define RL_GATE_FRESH_MS 500
+int rl_gate_fresh(uint64_t asked_ms, uint64_t now_ms);
+
 /* the queue: drained one request per render frame, oldest first; a request already queued is not queued twice */
 typedef struct {
     int kind, mod;
@@ -66,8 +71,18 @@ typedef struct {
     const char *why;
     uint32_t batch;
 } RLRefused;
-int rl_plan_batch(const RLMods *m, const char *id, const char *const *paths, int n, uint32_t batch, RLHasFileFn has_file,
-                  void *ctx, RLRequest *items, RLRefused *refused, int cap, int *nrefused);
+/* the paths one request names: the loader's mods, the mod it names ("" none), the batch's number and whether a mod
+   holds a file */
+typedef struct {
+    const RLMods *mods;
+    const char *id;
+    const char *const *paths;
+    int n;
+    uint32_t batch;
+    RLHasFileFn has_file;
+    void *ctx;
+} RLBatch;
+int rl_plan_batch(const RLBatch *b, RLRequest *items, RLRefused *refused, int cap, int *nrefused);
 
 /* the file event record the handlers read: a zeroed record, the path as the engine's std::wstring at path_off (inline
    up to inline_chars, else in heap, which must hold the path and its terminator), the kind at kind_off */
