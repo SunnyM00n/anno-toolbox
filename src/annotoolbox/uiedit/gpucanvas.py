@@ -123,6 +123,18 @@ def linear_texels(picture: SPicture) -> np.ndarray:
     return lightspace.premultiplied(straight)
 
 
+def ink_of(texels: np.ndarray, left_px: int, top_px: int) -> tuple[np.ndarray | None, int, int]:
+    """The part of a text's picture that holds ink, and where its top left corner lies (``left_px``, ``top_px`` are
+    the picture's own); None where nothing is drawn. A text's picture is padded by its box on every side (it may reach
+    past the box), and a transparent texel draws nothing, so the padding is not converted or uploaded."""
+    alpha = texels[..., 3] > 0
+    rows, columns = np.flatnonzero(alpha.any(axis=1)), np.flatnonzero(alpha.any(axis=0))
+    if not len(rows):
+        return None, left_px, top_px
+    top, bottom, left, right = int(rows[0]), int(rows[-1]) + 1, int(columns[0]), int(columns[-1]) + 1
+    return texels[top:bottom, left:right], left_px + left, top_px + top
+
+
 class CGpuCanvas:
     """Draws batches on ``ctx`` (moderngl's API); the program and the pictures' textures are kept by key."""
 
@@ -272,11 +284,13 @@ class CGpuCanvas:
         text_canvas = linearcanvas.CLinearCanvas(painter, drawing)
         text_canvas.text(item)
         painter.end()
-        texels = canvas.pixel_array(image)
+        texels, left_px, top_px = ink_of(canvas.pixel_array(image), left_px, top_px)
+        if texels is None:
+            return found, None
         left, top = left_px / zoom_x, top_px / zoom_y
-        right, bottom = (left_px + image.width()) / zoom_x, (top_px + image.height()) / zoom_y
+        right, bottom = (left_px + texels.shape[1]) / zoom_x, (top_px + texels.shape[0]) / zoom_y
         quad = gpubatch.quad_vertices(IDENTITY, (left, top, right, bottom), IDENTITY, (1.0, 1.0, 1.0, 1.0))
-        texture = self.m_ctx.texture((image.width(), image.height()), 4,
+        texture = self.m_ctx.texture((texels.shape[1], texels.shape[0]), 4,
                                      np.ascontiguousarray(texels, np.float16).tobytes(), dtype="f2")  # fmt: skip
         texture.filter = (self.m_ctx.NEAREST, self.m_ctx.NEAREST)  # one texel a target pixel: drawn as it was laid
         return SBatch("quads", None, found.blend, found.clips, [quad]), texture

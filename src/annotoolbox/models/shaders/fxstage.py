@@ -208,7 +208,7 @@ class SFxcGame:
     flags: int
     profile: Callable[[fxeffect.SShaderCall], str]
     uses: Callable[[str, str], bool]
-    parameters: bool = False
+    uses_parameters: bool = False
 
 
 @dataclass
@@ -300,7 +300,7 @@ class CFxcSource:
         inputs = []
         if call.stage == "vs":
             hlsl, inputs = gameadapt.vertex_inputs(hlsl, entry)
-            if not inputs and self.m_record.parameters:
+            if not inputs and self.m_record.uses_parameters:
                 hlsl, inputs = parameter_inputs(hlsl, entry)
         states = built.samplers if samplers is None else samplers
         used = {k: value for k, value in states.items() if self.m_record.uses(hlsl, k)}

@@ -27,7 +27,9 @@ class CMinimapPanel(QLabel):
     def __init__(self, session, background=None, say: Callable[[str], None] | None = None) -> None:
         super().__init__(alignment=Qt.AlignmentFlag.AlignCenter)
         self.m_session, self.m_background, self.m_say = session, background, say
-        self._m_painting = self._m_again = False  # a paint runs off the window's thread; another is due after it
+        self._m_is_painting = self._m_should_repaint = (
+            False  # a paint runs off the window's thread; another is due after it
+        )
         self.setMinimumSize(QSize(96, 96))
         self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Ignored)
         self.setToolTip(tr("islands.tip.land_above_sea_level_coast"))
@@ -57,23 +59,23 @@ class CMinimapPanel(QLabel):
             except Exception as exc:  # as a background's work hands it over: said, the island still opens
                 self._painted(exc)
             return
-        if self._m_painting:
-            self._m_again = True
+        if self._m_is_painting:
+            self._m_should_repaint = True
             return
-        self._m_painting = True
+        self._m_is_painting = True
         self.m_background.run(lambda: _picture(heights, pixels), self._painted)
 
     def _painted(self, picture) -> None:
         if not shiboken6.isValid(self):  # the island was closed while it painted
             return
-        self._m_painting = False
+        self._m_is_painting = False
         if isinstance(picture, np.ndarray):
             self.m_picture = picture
             self._show()
         elif self.m_say is not None:
             self.m_say(tr("islands.minimap_not_painted", error=f"{type(picture).__name__}: {picture}"))
-        if self._m_again:
-            self._m_again = False
+        if self._m_should_repaint:
+            self._m_should_repaint = False
             self.repaint_map()
 
     def _show(self) -> None:

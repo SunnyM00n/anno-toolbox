@@ -20,10 +20,18 @@ def test_the_header_gives_version_frames_size_rate_and_alpha(tmp_path: Path):
     p = tmp_path / "a.bik"
     p.write_bytes(header_bytes(b"BIKi", 750, (1280, 720), 25))
     h = bink.header_of(p)
-    assert (h.version, h.frames, h.width, h.height, h.fps, h.is_alpha, h.tracks) == (1, 750, 1280, 720, 25.0, False, ())
+    assert (h.version, h.frames, h.width, h.height, h.fps, h.has_alpha, h.tracks) == (
+        1,
+        750,
+        1280,
+        720,
+        25.0,
+        False,
+        (),
+    )
     p.write_bytes(header_bytes(b"KB2i", 240, (1920, 1080), 30, flags=bink.ALPHA_FLAG))
     h = bink.header_of(p)
-    assert h.version == 2 and h.is_alpha and h.fps == 30.0
+    assert h.version == 2 and h.has_alpha and h.fps == 30.0
 
 
 def test_bytes_that_are_no_bink_file_raise_a_value_error(tmp_path: Path):
@@ -49,4 +57,4 @@ def test_a_file_is_whole_when_its_size_field_matches_and_only_for_the_asked_vers
 
 def test_a_header_cut_after_the_rate_reads_without_flags_and_tracks():
     h = bink.read_header(header_bytes(b"BIKi", 5, (4, 2), 25, flags=bink.ALPHA_FLAG)[: bink.CORE_SIZE])
-    assert (h.frames, h.width, h.is_alpha, h.tracks) == (5, 4, False, ())
+    assert (h.frames, h.width, h.has_alpha, h.tracks) == (5, 4, False, ())

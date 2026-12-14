@@ -146,8 +146,8 @@ def test_textures_for_the_page_lose_what_the_browser_would_spoil(tmp_path):
     normal, ground = tmp_path / "n.png", tmp_path / "g.png"
     Image.fromarray(np.full((4, 4, 4), (128, 128, 0, 3), np.uint8), "RGBA").save(normal)  # RG normal, gloss in A
     Image.fromarray(np.full((4, 4, 4), (90, 80, 70, 0), np.uint8), "RGBA").save(ground)  # a blend weight in A
-    islandassets.finish_png(normal, is_normal=True, is_opaque=False)
-    islandassets.finish_png(ground, is_normal=False, is_opaque=True)
+    islandassets.finish_png(normal, is_normal_map=True, is_opaque=False)
+    islandassets.finish_png(ground, is_normal_map=False, is_opaque=True)
     n = np.asarray(Image.open(normal))
     assert Image.open(normal).mode == "RGB" and tuple(n[0, 0]) == (128, 128, 255)  # straight up, B rebuilt
     assert Image.open(ground).mode == "RGB" and tuple(np.asarray(Image.open(ground))[0, 0]) == (90, 80, 70)
@@ -217,7 +217,7 @@ def test_the_view_draws_each_material_of_a_mesh_from_its_own_cut_of_the_mesh():
             asked.append((path, material))
             raise FileNotFoundError(path)  # the cut is asked for; no mesh needed here
 
-        def texture_png(self, path, is_normal=False):
+        def texture_png(self, path, is_normal_map=False):
             raise FileNotFoundError(path)
 
     library = CModelLibrary(FakeEditor())
@@ -264,7 +264,7 @@ def test_a_gallery_swatch_is_made_once_and_read_back_from_the_cache(tmp_path):
         def _lock(self, path):
             return threading.Lock()
 
-        def texture_png(self, psd, is_normal=False, is_opaque=False, use_alpha=False):
+        def texture_png(self, psd, is_normal_map=False, is_opaque=False, use_alpha=False):
             asked.append((psd, is_opaque))
             out = io.BytesIO()
             image.new("RGBA", (8, 8), (10, 200, 30, 0)).save(out, "PNG")

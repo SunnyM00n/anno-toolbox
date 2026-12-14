@@ -19,6 +19,7 @@ from annotoolbox.suite.project import CProject
 from annotoolbox.uiengine import (
     animations,
     bindings,
+    designpick,
     elements,
     fields,
     layout,
@@ -278,7 +279,7 @@ def _move_picture(window) -> None:
     """Open the widget file and move its picture: the file has an edit the project does not."""
     window.open_file(WIDGET)
     picture = next(e for e in window.m_top.walk() if e.kind == "image")
-    window.preview.moved.emit(id(picture.node), 5.0, 5.0)
+    window.preview.moved.emit(designpick.own_path(picture), 5.0, 5.0)
     assert window.doc.dirty
 
 
@@ -290,9 +291,12 @@ def test_the_window_opens_a_file_edits_and_keeps_it(window):
     assert window.m_frame is not None and any(i.kind == "image" for i in window.m_frame.items)
     window.open_file(WIDGET)
     picture = next(e for e in window.m_top.walk() if e.kind == "image")
-    window.preview.selected.emit(id(picture.node))  # through the signal: a 64-bit id
-    window.preview.moved.emit(id(picture.node), 5.0, 5.0)
+    path = designpick.own_path(picture)  # the selection's key: it names the picture after every new layout
+    window.preview.selected.emit(designpick.SSelection((), path))
+    assert window.m_selected is not None and window.m_selected.node is picture.node
+    window.preview.moved.emit(path, 5.0, 5.0)
     assert fields.get(picture.node, "Position") == (15.0, 25.0, 0.0) and window.doc.dirty
+    assert window.m_selected.node is picture.node  # still selected after the edit's layout
     window.save()
     saved = Path(settings.project) / "ui-edits" / "anno117" / GEN / WIDGET
     assert saved.read_bytes() == window.doc.to_bytes() and not window.doc.dirty
@@ -377,12 +381,14 @@ def test_closing_drops_a_scene_still_being_drawn(window, monkeypatch):
 
 
 def test_a_number_its_field_does_not_hold_is_said_and_leaves_the_file(window, monkeypatch):
-    from PySide6.QtWidgets import QMessageBox
 
+    from annotoolbox.suite import dialogs
     from annotoolbox.uiedit import panels, timeline
 
-    shown: list[str] = []
-    monkeypatch.setattr(QMessageBox, "warning", lambda _w, _t, text, *_a: shown.append(text))
+    shown: list[tuple] = []
+    monkeypatch.setattr(
+        dialogs, "show_error", lambda _w, _t, what, why, to_do, details: shown.append((what, why, details))
+    )
     window.open_file(WIDGET)
     picture = next(e for e in window.m_top.walk() if e.kind == "image")
     before = window.doc.to_bytes()
@@ -391,6 +397,7 @@ def test_a_number_its_field_does_not_hold_is_said_and_leaves_the_file(window, mo
     )  # no 32 bits: it raised out of the signal
     window.props.edit_field.emit(picture.node, "RotationAngle", 1e40)  # nor a float of 32
     assert len(shown) == 2 and window.doc.to_bytes() == before and not window.doc.dirty
+    assert all(what and why and "Traceback" in details for what, why, details in shown)  # the technical text apart
     for text in ("inf", "-inf", "nan"):  # typed where a whole number goes: refused as any other word
         with pytest.raises(ValueError):
             panels.parse(text, fields.U32)

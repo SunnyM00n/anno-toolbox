@@ -151,7 +151,7 @@ class CComposite:
         self.m_program = ctx.program(vertex_shader=FINAL_VS, fragment_shader=fragment)
         self.m_full = ctx.vertex_array(self.m_program, [])
 
-    def draw(self, target, textures: dict, uniforms: dict, *, is_depth_test: bool = True, blend=None,
+    def draw(self, target, textures: dict, uniforms: dict, *, should_depth_test: bool = True, blend=None,
              depth_func: str | None = None) -> None:  # fmt: skip
         """``textures`` (uniform name -> texture, one unit each) and ``uniforms`` (bytes are written as they are) into
         ``target``; ``blend``: (source, destination) factors, None for none. The view's wireframe, depth function and
@@ -170,7 +170,7 @@ class CComposite:
         ctx.wireframe = False
         if depth_func is not None:
             ctx.depth_func = depth_func
-        (ctx.enable if is_depth_test else ctx.disable)(ctx.DEPTH_TEST)
+        (ctx.enable if should_depth_test else ctx.disable)(ctx.DEPTH_TEST)
         if blend is not None:
             ctx.enable(ctx.BLEND)
             ctx.blend_func = blend

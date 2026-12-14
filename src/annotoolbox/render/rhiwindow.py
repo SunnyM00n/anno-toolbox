@@ -544,14 +544,14 @@ class CRhiWindowView(QWidget):
         uniforms = {"places": pack_rects(mirror.m_places, MIRRORED), "sources": pack_rects(mirror.m_sources, MIRRORED),
                     "childCount": len(mirror.m_places)}  # fmt: skip
         textures = {"frame": self._m_frame, "children": mirror.texture(ctx)}
-        self._m_present.draw(self._fit_display(), textures, uniforms, is_depth_test=False)
+        self._m_present.draw(self._fit_display(), textures, uniforms, should_depth_test=False)
 
     def _fit_display(self) -> CFramebuffer:
         """The swap chain's back buffer as the present pass's framebuffer (its render target this frame)."""
         chain = self._swap_chain()
         size_px = chain.currentPixelSize().toTuple()
         if self._m_display is None or self._m_display.size != size_px:
-            self._m_display = CFramebuffer(self._context(), [_CSwapChainTarget(size_px)], None, m_display=True)
+            self._m_display = CFramebuffer(self._context(), [_CSwapChainTarget(size_px)], None, m_is_display=True)
         # ``rhipass``'s signature: (colour formats, depth, samples, resolve); the swap chain's format named apart
         signature = ((("swap chain", int(chain.format().value)),), False, 1, False)
         target = (chain.currentFrameRenderTarget(), self._m_render_pass, signature)

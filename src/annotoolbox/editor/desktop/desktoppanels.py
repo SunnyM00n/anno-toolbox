@@ -236,7 +236,7 @@ class CLibraryPanel(QWidget):
         editor = doc.m_editor
 
         def done(result):
-            if not doc.m_alive:
+            if not doc.m_is_alive:
                 return
             if isinstance(result, Exception):
                 doc.say(tr("islands.could_not_prepare", name=entry["name"], error=result))
@@ -289,7 +289,7 @@ class CObjectsPanel(QWidget):
         background.run(lambda: object_groups(entries), lambda groups: self._grouped(asked, groups))
 
     def _grouped(self, asked: int, groups) -> None:
-        if asked == self._m_asked and isinstance(groups, dict) and shiboken6.isValid(self) and self.m_doc.m_alive:
+        if asked == self._m_asked and isinstance(groups, dict) and shiboken6.isValid(self) and self.m_doc.m_is_alive:
             self._show_groups(groups)
 
     def _show_groups(self, groups: dict) -> None:
@@ -303,7 +303,7 @@ class CObjectsPanel(QWidget):
         few = sum(len(group_models) for group_models in groups.values()) <= 40
         for category in sorted(groups):
             models = groups[category]
-            count = sum(1 for entries in models.values() for entry in entries if entry.visible)
+            count = sum(1 for entries in models.values() for entry in entries if entry.is_visible)
             is_category_hidden = category in hidden_items.m_types
             top = QTreeWidgetItem([category, (tr("common.hidden") + " · " if is_category_hidden else "") + str(count)])
             top.setData(0, Qt.ItemDataRole.UserRole, category)
@@ -313,12 +313,13 @@ class CObjectsPanel(QWidget):
                 hidden = (
                     group in hidden_items.m_groups
                     or is_category_hidden
-                    or (hidden_items.m_foliage and is_foliage(entries[0].base))
+                    or (hidden_items.m_is_foliage_hidden and is_foliage(entries[0].base))
                 )
                 child = QTreeWidgetItem(
                     [
                         label_of(entries[0].base),
-                        (tr("common.hidden") + " · " if hidden else "") + str(sum(entry.visible for entry in entries)),
+                        (tr("common.hidden") + " · " if hidden else "")
+                        + str(sum(entry.is_visible for entry in entries)),
                     ]
                 )
                 child.setToolTip(0, group)
@@ -326,7 +327,7 @@ class CObjectsPanel(QWidget):
                 top.addChild(child)
                 if 1 < len(entries) <= INSTANCE_ROWS:  # a few objects of one model: each can be picked
                     for entry in entries:
-                        if entry.visible:
+                        if entry.is_visible:
                             row = QTreeWidgetItem(
                                 [f"x {entry.position[0]:.1f}  z {entry.position[2]:.1f}", ""]
                             )  # i18n: ok (axis names)
@@ -336,7 +337,7 @@ class CObjectsPanel(QWidget):
         self.m_tree.resizeColumnToContents(0)
 
     def _entries(self, group: str):
-        return [entry for entry in self.m_doc.m_session.m_entries if entry.alive and group_key(entry.base) == group]
+        return [entry for entry in self.m_doc.m_session.m_entries if entry.is_alive and group_key(entry.base) == group]
 
     def _click(self, item) -> None:
         if item.parent() is None:
@@ -397,7 +398,7 @@ class CObjectsPanel(QWidget):
     def set_foliage(self, is_hidden: bool) -> None:
         """Trees, bushes and grass out of the view (the objects and the forest and grass layers)."""
         view = self.m_doc.m_view
-        view.m_hidden.m_foliage = is_hidden
+        view.m_hidden.m_is_foliage_hidden = is_hidden
         self.m_doc.set_layer("forest", not is_hidden)
         self.m_doc.set_layer("grass", not is_hidden)
         view.apply_hidden()
@@ -457,7 +458,7 @@ class CPropertiesPanel(QWidget):
     def _visible(self, keys) -> None:
         for field_key, spin_box in self.m_fields.items():
             self.m_form.setRowVisible(spin_box, field_key in keys)
-        base = self.m_entry.base if self.m_entry is not None and self.m_entry.alive else {}
+        base = self.m_entry.base if self.m_entry is not None and self.m_entry.is_alive else {}
         self.m_form.setRowVisible(
             self.m_tint, "x" in keys and self.m_entry is not None and self.m_entry.color is not None
         )
@@ -481,7 +482,7 @@ class CPropertiesPanel(QWidget):
         self.m_entry = entry
         if self.m_doc.m_view.m_water_sel is not None:
             return self.show_water(self.m_doc.m_view.m_water_sel)
-        if entry is None or not entry.alive:
+        if entry is None or not entry.is_alive:
             self.m_title.setText(tr("islands.nothing_selected"))
             return self._visible(())
         added = " " + tr("islands.added") if entry.added is not None else ""
@@ -489,7 +490,7 @@ class CPropertiesPanel(QWidget):
         if entry.kind == "tree":
             self.m_title.setText(tr("islands.forest_tree_tile_del_clears", info=summary, tile=entry.tile))
             return self._visible(())
-        if not entry.visible:
+        if not entry.is_visible:
             summary += " · " + tr("islands.deleted")
         self.m_title.setText(summary)
         values = self._values(entry)
@@ -606,7 +607,7 @@ class CPropertiesPanel(QWidget):
                     session.end_water(before, tr("islands.river_width"))
             return
         entry = self.m_entry
-        if entry is None or not entry.alive or entry.kind == "tree":
+        if entry is None or not entry.is_alive or entry.kind == "tree":
             return
         values = self._values(entry)
         if key not in values or self._unchanged(key, values[key]):

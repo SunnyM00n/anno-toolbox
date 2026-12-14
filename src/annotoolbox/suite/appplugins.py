@@ -31,6 +31,7 @@ APPS_ENV = "ANNO_TOOLBOX_APPS_DIR"  # another apps folder (a test, a portable co
 APPS_FOLDER = "apps"  # in the config folder
 MANIFEST = "app.json"
 DISABLED_FILE = "disabled.json"  # the ids the person switched off, a JSON list
+WORK_FILE = "addon-parts.json"  # in a project: the ids of the added apps whose parts went into a build, a JSON list
 DEFAULT_FUNCTION = "register"  # what a manifest's ``entry`` calls when it names only a file
 OK, FAILED, REFUSED, DISABLED = "ok", "failed", "refused", "disabled"
 PYTHON, PROGRAM = "python", "program"
@@ -51,6 +52,7 @@ class SFound:
     error: str = ""
     app: appapi.SExternalApp | None = None
     program: appprograms.SProgram | None = None
+    is_key_taken: bool = False  # failed because another app has its key: a folder of that name is not its own
 
 
 _g_found: list[SFound] | None = None
@@ -218,6 +220,7 @@ def discover(
         if item.key in used:
             item.status, item.error = FAILED, tr("appapi.key_in_use", key=item.key)
             item.app = item.program = None
+            item.is_key_taken = True
         used.add(item.key)
     return found
 
@@ -278,7 +281,40 @@ def specs(found: list[SFound]) -> list[SAppSpec]:
     return [spec_of(candidate) for candidate in found if candidate.status != DISABLED]
 
 
-def _part_of(app: appapi.SExternalApp) -> projects.SPart:
+def _built_with(folder: Path) -> set[str]:
+    """The ids of the added apps a build of the project in ``folder`` had files of (empty without the record)."""
+    try:
+        data = json.loads((folder / WORK_FILE).read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return set()
+    return {entry for entry in data if isinstance(entry, str)} if isinstance(data, list) else set()
+
+
+def _remember(folder: Path, app_id: str) -> None:
+    ids = _built_with(folder)
+    if app_id not in ids:
+        write_atomic(folder / WORK_FILE, json.dumps(sorted(ids | {app_id}), indent=1).encode("utf-8"))
+
+
+def _has_saved(project: projects.CProject, found: SFound) -> bool:
+    """Whether the project holds work of an app that cannot be asked: a build had its files before, or the folder
+    named after its key (``<key>``, ``<key>-edits``) holds a file."""
+    if found.id in _built_with(project.folder):
+        return True
+    names = () if found.is_key_taken else (found.key, f"{found.key}-edits")
+    return any(path.is_file() for name in names for path in (project.folder / name).rglob("*"))
+
+
+def _unloaded_part(found: SFound) -> projects.SPart:
+    """The part of an app that did not load: it has work when the project holds some, and then stops the build."""
+
+    def render(_project, _settings, _log):
+        raise ValueError(tr("appapi.part_not_loaded", title=found.title, error=found.error))
+
+    return projects.SPart(f"unloaded:{found.id}", found.title, lambda project: _has_saved(project, found), render)
+
+
+def _part_of(app_id: str, app: appapi.SExternalApp) -> projects.SPart:
     part = app.part
     assert part is not None
 
@@ -293,6 +329,8 @@ def _part_of(app: appapi.SExternalApp) -> projects.SPart:
             pieces = path.replace("\\", "/").split("/") if isinstance(path, str) else [""]
             if not pieces[0] or any(piece in ("", ".", "..") or ":" in piece for piece in pieces):
                 raise RuntimeError(tr("appapi.part_bad_path", title=app.title, path=repr(path)))
+        if files:
+            _remember(project.folder, app_id)
         return files
 
     def has_work(project) -> bool:
@@ -305,12 +343,19 @@ def _part_of(app: appapi.SExternalApp) -> projects.SPart:
 
 
 def parts(found: list[SFound]) -> list[projects.SPart]:
-    """The project parts of the working apps that declare one, after the built-in parts."""
-    return [
-        _part_of(candidate.app)
+    """The project parts of the working apps that declare one, after the built-in parts; for a Python app that
+    failed or was refused, a part that stops the build of a project holding its work (a disabled app has none)."""
+    working = [
+        _part_of(candidate.id, candidate.app)
         for candidate in found
         if candidate.status == OK and candidate.app is not None and candidate.app.part is not None
     ]
+    unloaded = [
+        _unloaded_part(candidate)
+        for candidate in found
+        if candidate.kind == PYTHON and candidate.status in (FAILED, REFUSED)
+    ]
+    return [*working, *unloaded]
 
 
 def programs(found: list[SFound]) -> list[appprograms.SProgram]:

@@ -191,7 +191,7 @@ class CFeedbackLine(QWidget):
         self.m_item.setCurrentIndex(min(max(keep, 0), len(self.m_items) - 1) if self.m_items else -1)
         self.m_item.blockSignals(False)
         for widget in (self.m_add, self.m_remove, self.m_earlier, self.m_later):
-            widget.setEnabled(bool(self.m_items) and document is not None and document.exact)
+            widget.setEnabled(bool(self.m_items) and document is not None and document.is_exact)
         self._states()
 
     def _states(self) -> None:

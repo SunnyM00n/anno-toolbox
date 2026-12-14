@@ -82,8 +82,8 @@ class CEyeAdaptation(CComputeChain):
         self.m_merged = storage_buffer(rhi, BINS * 4)
         self.m_tiles = None
         self.m_tile_count = 0
-        self._m_started = False
-        self.m_read_back = False
+        self._m_has_started = False
+        self.m_should_read_back = False
         self.m_readback: QRhiReadbackResult | None = None
 
     def _tile_buffer(self, count: int):
@@ -103,7 +103,7 @@ class CEyeAdaptation(CComputeChain):
         inputs = {"cImageTex": image.native, "cPerTileHistogramsOut": tiles, "cPerTileHistogramsIn": tiles,
                   "cMergedHistogramOut": self.m_merged, "cMergedHistogramIn": self.m_merged, "cExposureOut": self.m_exposure}  # fmt: skip
 
-        first = not self._m_started  # the passes run when the frame is recorded: decide now
+        first = not self._m_has_started  # the passes run when the frame is recorded: decide now
         frame_seconds = None if first else seconds
 
         def setup(constants: gs.CConstants) -> None:
@@ -116,16 +116,16 @@ class CEyeAdaptation(CComputeChain):
         record(ctx, self.m_stages["tiles"], inputs, setup, (*grid, 1), before=start)
         record(ctx, self.m_stages["merge"], inputs, setup, (groups(grid[0] * grid[1], MERGE_GROUP), 1, 1),
                before=lambda batch: batch.uploadStaticBuffer(self.m_merged, bytes(BINS * 4)))  # fmt: skip
-        after = self._readback if self.m_read_back else None
+        after = self._readback if self.m_should_read_back else None
         record(ctx, self.m_stages["exposure"], inputs, setup, (1, 1, 1), after)
-        self._m_started = True
+        self._m_has_started = True
 
     def restart(self) -> None:
         """The next run starts at the target at once (a new model, a view drawn after a pause)."""
-        self._m_started = False
+        self._m_has_started = False
 
     def _readback(self):
-        self.m_read_back = False
+        self.m_should_read_back = False
         batch = self.m_rhi.nextResourceUpdateBatch()
         self.m_readback = QRhiReadbackResult()
         batch.readBackBuffer(self.m_exposure, 0, 8 * 4, self.m_readback)

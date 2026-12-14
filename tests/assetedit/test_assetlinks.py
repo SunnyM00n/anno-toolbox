@@ -142,3 +142,17 @@ def test_the_installed_2205_is_one_tree_of_a_few_roots(tmp_path):
         e.guid for e in game.m_index.m_entries if game.m_index.m_groups[e.group][:2] == ("Objects", "Buildings")
     )
     assert game.document().group_range(guid) is not None  # inherited from the group the list gives a range
+
+
+def test_the_value_filter_has_a_help_button_that_names_every_operator(qt):
+    from annotoolbox.assetedit import filters
+    from annotoolbox.assetedit.assettree import CAssetTree
+
+    tree = CAssetTree()
+    button = tree.m_filter_help
+    assert button.accessibleName() and all(op in button.toolTip() for op in filters.OPS)
+    assert (
+        "Building/Upkeep >= 5" in button.toolTip() and filters.parse("Building/Upkeep >= 5") is not None
+    )  # its example works
+    button.click()  # shows the same text at the button; nothing is filtered by it
+    assert tree.m_value_filter.text() == ""

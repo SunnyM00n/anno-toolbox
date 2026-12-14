@@ -24,7 +24,7 @@ def test_the_bakes_splat_maps_are_a_bindless_range_and_its_buffers_volatile():
             FakeBinding("cTrnBakeSplatTextures", "texture", 0, count=96, space=1), FakeBinding("cbTerrainBaking", "cbuffer", 0, space=2),
             FakeBinding("cSplatsBuffer", "structured", 6, space=2)])  # fmt: skip
     plan = nativelayout.SBindingPlan.of([vs, ps], bindless=("cTrnBakeSplatTextures",), is_volatile=True)
-    assert [(s.space, s.bindless) for s in plan.layouts] == [(0, False), (1, False), (1, True), (2, False)]
+    assert [(s.space, s.is_bindless) for s in plan.layouts] == [(0, False), (1, False), (1, True), (2, False)]
     assert plan.layouts[0].tuples() == [("texture", 17, 1), ("volatile", 0, 1)]
     assert plan.layouts[1].tuples() == [("volatile", 0, 1)] and plan.layouts[2].tuples() == [("texture", 0, 0)]
     assert plan.index(1, 0) == 2

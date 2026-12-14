@@ -1,7 +1,7 @@
 """The scenes a UI state shows together, worked out without the game: the state with its parents up to the root, each
 with its scene, and the states that open with a parent and stay open beside it (resident: the HUD's bars).
 
-``read(path)`` reads a state table (``STATES_117`` for Anno 117, ``scripts/scene_stacks.py`` writes it); ``stack(states,
+``read(path)`` reads a state table (``STATES_117`` for Anno 117, a generated table); ``stack(states,
 name)`` gives the scene files from the bottom to the top. docs/ui/117/ui-states.md "The scene stack offline"; the
 order between the parts is ours [I], the live link's ``ui.scene`` order is the game's (``follow``).
 """

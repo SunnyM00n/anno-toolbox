@@ -153,7 +153,7 @@ def _objects(session: CEditSession) -> list[SFinding]:
     out = []
     grid_size = session.m_size_tiles
     for entry in session.m_entries:
-        if not (entry.alive and entry.visible) or entry.kind == "tree":
+        if not (entry.is_alive and entry.is_visible) or entry.kind == "tree":
             continue
         x, y, z = _place(entry)
         name = label_of(entry.base) or entry.cfg or tr("islands.an_object")

@@ -53,7 +53,7 @@ class SMaterial:
     color: tuple[float, float, float] = (1.0, 1.0, 1.0)
     shader: int = MODEL_SHADER
     node: str = ""
-    hidden: bool = False  # a terrain cut-out: drawn by the game as a hole, not as a surface
+    is_hidden: bool = False  # a terrain cut-out: drawn by the game as a hole, not as a surface
     metal: str = ""  # R metallic, A ambient occlusion
     opacity: float = 1.0  # cOpacity of the decal-like shaders
     values: tuple = ()  # the MATERIAL node's fields as (name, value), for the game's own shaders
@@ -97,9 +97,9 @@ class SPlacedEffect:
     tint: tuple[float, float, float] = (1.0, 1.0, 1.0)
     alpha: float = 1.0
     motion: tuple = ()
-    soft: bool = False
-    shadows: bool = False
-    depth_bias: bool = False
+    is_soft: bool = False
+    has_shadows: bool = False
+    has_depth_bias: bool = False
     when: tuple[int, ...] = ()
     times: tuple[tuple[int, int, float], ...] = ()
     started: int = -1  # the slot a sequence's effect element starts it by (-1: no sequence starts it, it runs on)
@@ -125,7 +125,7 @@ class SPlacedLight:
     size: tuple = (1.0, 1.0)
     is_double_sided: bool = False
     is_fog_off: bool = False
-    clustered: bool = True
+    is_clustered: bool = True
     when: tuple[int, ...] = ()
     times: tuple[tuple[int, int, float], ...] = ()
     volume: float = 0.0
@@ -156,7 +156,7 @@ class SPlacedDecal:
     material: SMaterial
     motion: tuple = ()
     kind: str = "Terrain"
-    on_streets: bool = True  # 2070's decals lie over its streets (rendering/mapping.md "Decals and ground pieces")
+    is_on_streets: bool = True  # 2070's decals lie over its streets (rendering/mapping.md "Decals and ground pieces")
     when: tuple[int, ...] = ()
     times: tuple[tuple[int, int, float], ...] = ()
 
@@ -215,7 +215,7 @@ def _steps(parent_steps: tuple, node: SNode, prefix: str, scene: CScene) -> tupl
         if 1 <= spec.alignment <= 7:  # the light, the wind, the camera, the clock (motion.SAlign)
             own_steps.append(SAlign(spec.alignment, local, spec.conditions))
         if any(spec.offset):
-            own_steps.append(SBob(spec.offset, spec.position_speed, spec.position_rotate, local, spec.conditions))
+            own_steps.append(SBob(spec.offset, spec.position_speed, spec.does_rotate_position, local, spec.conditions))
         spin = spin_of(configtree.SSpinSpec(spec.rotation, spec.speed, spec.oscillation, spec.conditions))
         if spin is not None:
             own_steps.append(replace(spin, when=spec.conditions))
@@ -258,7 +258,7 @@ def build(files, path: str, game: str, options: SOptions | None = None) -> CScen
     if game == "anno1701":
         _mcf1701(files, path, scene)
     elif game in GRANNY or game == "anno2070":  # 1404: 2070's config format over Granny meshes
-        _cfg2070(files, path, (), "", scene, 0, options.follow, granny=game in GRANNY)
+        _cfg2070(files, path, (), "", scene, 0, options.follow, is_granny=game in GRANNY)
         scene.m_tree = configtree.read_tree(files.read(path).decode("utf-8", "replace"))
     else:
         _new_engine(files, path, (), "", scene, options, 0)
@@ -325,9 +325,9 @@ def _new_engine(
                     name,
                     rest_matrix,
                     motion=motion,
-                    soft=on["SoftParticlesEnabled"],
-                    shadows=on["ReceiveShadows"],
-                    depth_bias=on["UseDepthBias"],
+                    is_soft=on["SoftParticlesEnabled"],
+                    has_shadows=on["ReceiveShadows"],
+                    has_depth_bias=on["UseDepthBias"],
                     started=slot if slot in started else -1,
                     **states_of(node, prefix, scene),
                 )  # fmt: skip
@@ -482,7 +482,7 @@ def _when2070(item, prefix: str, scene: CScene) -> tuple[int, ...]:
 
 
 def _part2070(
-    model, node: str, parent_steps: tuple, prefix: str, path: str, scene: CScene, texture, granny=False
+    model, node: str, parent_steps: tuple, prefix: str, path: str, scene: CScene, texture, is_granny=False
 ) -> SPart | None:
     """A 2070 MODEL or CLOTH (``cfg2070.SCloth``: its rest pose, the simulation's vertices are not the viewer's) as a
     part; None, noted, when its mesh is not in the files. A 1404 one (``granny``) keys its materials by name, as its
@@ -500,15 +500,15 @@ def _part2070(
     cloth = model if isinstance(model, cfg2070.SCloth) else None
     tint = tuple(getattr(model, "tint", None) or (1.0, 1.0, 1.0))
     part.materials = {
-        s.name.lower() if granny else i: SMaterial(
-            s.name, s.diffuse, s.normal, tint if granny else s.color,
-            WATER_SHADER if s.kind == "water" and not granny else FOAM_SHADER if s.kind == "foam" and not granny
-            else MODEL_SHADER, f"{node}/Materials/{i}", s.kind == "cutout" and not granny,
+        s.name.lower() if is_granny else i: SMaterial(
+            s.name, s.diffuse, s.normal, tint if is_granny else s.color,
+            WATER_SHADER if s.kind == "water" and not is_granny else FOAM_SHADER if s.kind == "foam" and not is_granny
+            else MODEL_SHADER, f"{node}/Materials/{i}", s.kind == "cutout" and not is_granny,
             values=shader2070.material_values(model.materials[i], texture, model.color_transform, cloth),
-            foam=foam if s.kind == "foam" and not granny else ())
+            foam=foam if s.kind == "foam" and not is_granny else ())
         for i, s in enumerate(surfaces)
     }  # fmt: skip
-    part.default = next(iter(part.materials.values()), SMaterial()) if granny else part.materials.get(0, SMaterial())
+    part.default = next(iter(part.materials.values()), SMaterial()) if is_granny else part.materials.get(0, SMaterial())
     part.cloth = cloth_part2070(cloth) if cloth is not None else None
     part.animations = [
         SClip(resolve.mesh(a.filename, path, node, "animation") or normalize(a.filename), a.scale, a.loop_count)
@@ -518,7 +518,7 @@ def _part2070(
 
 
 def _cfg2070(
-    files, path: str, parent_steps: tuple, prefix: str, scene: CScene, depth: int, follow=True, granny=False
+    files, path: str, parent_steps: tuple, prefix: str, scene: CScene, depth: int, should_follow=True, is_granny=False
 ) -> None:
     """A 2070 config (or 1404's, ``granny``: the same format over Granny meshes) and the ones it nests. A part, effect
     or nested file a ``VISIBILITY_TRANSFORM`` shows only in a state carries the mask (``SPart.when``)."""
@@ -529,7 +529,7 @@ def _cfg2070(
     nodes = [(f"{prefix}Models/{k}", model) for k, model in enumerate(cfg.models) if model.filename]
     nodes += [(f"{prefix}Clothes/{k}", cloth) for k, cloth in enumerate(cfg.cloths) if cloth.filename]
     for node, model in nodes:
-        part = _part2070(model, node, parent_steps, prefix, path, scene, texture, granny)
+        part = _part2070(model, node, parent_steps, prefix, path, scene, texture, is_granny)
         if part is not None:
             scene.m_parts.append(part)
     for k, cluster in enumerate(cfg.billboard_clusters):
@@ -538,25 +538,32 @@ def _cfg2070(
     _lights_and_decals2070(cfg, parent_steps, prefix, scene, texture)
     started = started_slots(scene, depth)
     for k, e in enumerate(cfg.effects):
-        if e.filename and not e.damage and resolve.effect(e.filename, path, f"{prefix}Effects/{k}"):
+        if e.filename and not e.is_damage and resolve.effect(e.filename, path, f"{prefix}Effects/{k}"):
             rest_matrix, motion = placed(_steps2070(parent_steps, e, prefix))
             node, when = f"{prefix}Effects/{k}", _when2070(e, prefix, scene)
             slot = e.index if e.index in started else -1  # 2070's m_EffectID names an effect's m_Index
             scene.m_effects.append(SPlacedEffect(node, normalize(e.filename), rest_matrix, motion=motion, when=when,
                                                  started=slot))  # fmt: skip
     for k, f in enumerate(cfg.files):
-        if not f.filename or f.damage:
+        if not f.filename or f.is_damage:
             continue
         name = resolve.config(f.filename, path, f"{prefix}Files/{k}")
         scene.m_when_of[f"{prefix}Files/{k}/"] = _when2070(f, prefix, scene)  # its parts need its mask too
-        if not follow:
+        if not should_follow:
             continue
         if not name or depth >= MAX_DEPTH:
             _not_followed(scene, f"{prefix}Files/{k}", normalize(f.filename), name)
             continue
         try:
             _cfg2070(
-                files, name, _steps2070(parent_steps, f, prefix), f"{prefix}Files/{k}/", scene, depth + 1, True, granny
+                files,
+                name,
+                _steps2070(parent_steps, f, prefix),
+                f"{prefix}Files/{k}/",
+                scene,
+                depth + 1,
+                True,
+                is_granny,
             )
         except Exception as exc:  # a nested config that does not read: the rest still draws
             scene.note(
@@ -573,7 +580,7 @@ def _cfg2070(
 def _lights_and_decals2070(cfg, parent_steps: tuple, prefix: str, scene: CScene, texture) -> None:
     """2070's lights (always shining ones only: a switched one waits for a state) and its terrain decals."""
     for k, light in enumerate(cfg.lights):
-        if light.visible_when or light.lit_when or light.damage:
+        if light.visible_when or light.lit_when or light.is_damage:
             continue
         values = light.values
         rest_matrix, motion = placed(_steps2070(parent_steps, light, prefix))

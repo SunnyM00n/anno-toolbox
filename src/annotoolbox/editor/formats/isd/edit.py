@@ -625,7 +625,7 @@ class CIsland2070Editor(CRdmModels, CIslandEditor):
 
     def island_json(self) -> bytes:
         data = super().island_json()
-        if not getattr(self, "_m_notes_read", False):
+        if not getattr(self, "_m_did_read_notes", False):
             self._say_notes(json.loads(data))
         return data
 
@@ -636,8 +636,8 @@ class CIsland2070Editor(CRdmModels, CIslandEditor):
 
     def _say_notes(self, data: dict) -> None:
         """The notes travel inside the island's data: a cached island still says them, once."""
-        if not getattr(self, "_m_notes_read", False):
-            self._m_notes_read = True
+        if not getattr(self, "_m_did_read_notes", False):
+            self._m_did_read_notes = True
             self.m_notes.extend(data.get("model_notes", []))
 
     def ground_textures(self) -> dict:
@@ -823,20 +823,20 @@ class CIsland2070Editor(CRdmModels, CIslandEditor):
             )
         return source
 
-    def texture_png(self, psd: str, is_normal: bool = False, is_opaque: bool = False, use_alpha: bool = False) -> bytes:
+    def texture_png(self, psd: str, is_normal_map: bool = False, is_opaque: bool = False,
+                    use_alpha: bool = False) -> bytes:  # fmt: skip
         if psd.lower().startswith("data/anno2070/"):  # a made-drawable model's
-            return super().texture_png(psd, is_normal, is_opaque, use_alpha)
+            return super().texture_png(psd, is_normal_map, is_opaque, use_alpha)
         from PIL import Image
 
-        out = self._cached(f"2070|{psd}|{is_normal}|{is_opaque}|{use_alpha}", ".png")
+        out = self._cached(f"2070|{psd}|{is_normal_map}|{is_opaque}|{use_alpha}", ".png")
         with self._lock(out):
             if not out.is_file():
                 try:  # decoded in process, every format the old games ship (fileresolve.decode)
                     with whole_file(out) as scratch:
-                        Image.fromarray(fileresolve.decode(self.m_tree2070.read_bytes(psd)), "RGBA").save(
-                            scratch, "PNG"
-                        )
-                        finish_png(scratch, is_normal, is_opaque, use_alpha)
+                        pixels = fileresolve.decode(self.m_tree2070.read_bytes(psd))
+                        Image.fromarray(pixels, "RGBA").save(scratch, "PNG")
+                        finish_png(scratch, is_normal_map, is_opaque, use_alpha)
                 except (OSError, KeyError, ValueError) as exc:  # listed in the Checks tab, drawn as missing
                     self.texture_failure(psd, exc)
                     raise

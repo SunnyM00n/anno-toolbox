@@ -65,8 +65,8 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved) {
         char exe[MAX_PATH];
         DWORD n = GetModuleFileNameA(NULL, exe, MAX_PATH);
         if (n == 0 || n >= MAX_PATH) lstrcpyA(exe, "an executable whose path could not be read");
-        hlib_logf("loaded into %s (exe base %p), %s build %08x, save format %d", exe, (void *)GetModuleHandleA(NULL),
-                   HLIB_VERSION, hlib_library_build(), HLIB_SAVE_FORMAT);
+        hlib_logf("loaded into %s (exe base %p), %s%s build %08x, save format %d", exe, (void *)GetModuleHandleA(NULL),
+                   HLIB_VERSION, HLIB_RELEASE_TEXT, hlib_library_build(), HLIB_SAVE_FORMAT);
         if (hlib_edition()->attach) hlib_edition()->attach(); /* what must stand before the game reads its first file */
         hlib_core_start();
     } else if (reason == DLL_PROCESS_DETACH) {

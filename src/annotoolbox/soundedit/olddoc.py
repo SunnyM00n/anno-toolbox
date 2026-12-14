@@ -60,6 +60,23 @@ def convert_clip(target: str, clip: bytes, source_suffix: str) -> bytes:
     return data
 
 
+def convert_speech(path: str, clip: bytes, source_suffix: str) -> dict[str, bytes]:
+    """The two files a spoken line at ``path`` (an MP3 under a speech folder) becomes: the MP3 and the ``.sp``
+    envelope beside it. Slow like ``convert_clip``, and reads no document either."""
+    path = checked_path(path)
+    if suffix_of(path) != ".mp3":
+        raise COldEditError(f"{path} is not a speech line (an MP3)")
+    try:
+        samples, rate = export.mono_samples(clip, source_suffix)
+        mp3 = export.to_mp3(clip, source_suffix)
+    except export.CToolMissing as exc:
+        raise COldEditError(str(exc)) from exc
+    except (banks.CUnplayable, ValueError) as exc:
+        raise COldEditError(f"the clip does not read: {exc}") from exc
+    envelope = spenvelope.SEnvelope.from_samples(samples, rate).to_bytes()
+    return {path: mp3, path[: -len(".mp3")] + ".sp": envelope}
+
+
 class COldSoundDoc:
     def __init__(self, tree, path: str) -> None:
         self.m_tree, self.m_path = tree, path
@@ -190,22 +207,6 @@ class COldSoundDoc:
         (the database then names the WAV). Returns the path written."""
         return self.put_clip(sound, *self.prepare_clip(sound, clip, source_suffix))
 
-    def prepare_speech(self, path: str, clip: bytes, source_suffix: str) -> dict[str, bytes]:
-        """The two files a spoken line at ``path`` (an MP3 under a speech folder) becomes: the MP3 and the ``.sp``
-        envelope beside it. Slow like ``prepare_clip``; ``put_files`` applies it."""
-        path = checked_path(path)
-        if suffix_of(path) != ".mp3":
-            raise COldEditError(f"{path} is not a speech line (an MP3)")
-        try:
-            samples, rate = export.mono_samples(clip, source_suffix)
-            mp3 = export.to_mp3(clip, source_suffix)
-        except export.CToolMissing as exc:
-            raise COldEditError(str(exc)) from exc
-        except (banks.CUnplayable, ValueError) as exc:
-            raise COldEditError(f"the clip does not read: {exc}") from exc
-        envelope = spenvelope.SEnvelope.from_samples(samples, rate).to_bytes()
-        return {path: mp3, path[: -len(".mp3")] + ".sp": envelope}
-
     def put_files(self, label: str, files: dict[str, bytes]) -> list[str]:
         """Files written as they are (one undo step); returns their paths."""
         self._push(label, None, files)
@@ -214,7 +215,7 @@ class COldSoundDoc:
     def replace_speech(self, path: str, clip: bytes, source_suffix: str) -> list[str]:
         """The spoken line at ``path`` says ``clip`` and its ``.sp`` envelope next to it follows; returns the two
         paths written."""
-        return self.put_files("replace_speech", self.prepare_speech(path, clip, source_suffix))
+        return self.put_files("replace_speech", convert_speech(path, clip, source_suffix))
 
     def timeline(self, path: str) -> sndtimeline.STimeline:
         """A model's ``.snd`` as it is now (an edit's, else the game's); COldEditError when it does not read."""

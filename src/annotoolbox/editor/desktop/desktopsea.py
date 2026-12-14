@@ -126,7 +126,7 @@ class CIslandSea:
         self.m_empty_mirror: dict | None = None  # the targets (``m_mirror``) cleared while the reflections are off
         self.m_targets: dict = {}
         self.m_passes: dict = {}
-        self.m_error = False  # said once: the view's own sea from then on
+        self.m_has_error = False  # said once: the view's own sea from then on
         self.m_heights_map = None  # the heights' map: (the heights' version, its texture, its texels a side)
         self._m_asked = None  # its job in the background
 
@@ -161,7 +161,7 @@ class CIslandSea:
         the sea on, above water, on Direct3D."""
         renderer, session = self.m_renderer, self.m_renderer.m_session
         return (
-            not self.m_error
+            not self.m_has_error
             and game_of(session.m_island) in self.GAMES
             and getattr(renderer.m_editor, "m_tree2070", None) is not None
             and hasattr(renderer.m_ctx, "native_pass")
@@ -191,7 +191,7 @@ class CIslandSea:
 
     def fail(self, exc: Exception) -> None:
         """Said once on the message line; the view's own sea from then on."""
-        self.m_error = True
+        self.m_has_error = True
         self.m_renderer._message(tr("islands.games_sea_reason", reason=f"{type(exc).__name__}: {exc}"[:300]))
 
     def draw(self, frame, options, targets: dict, camera, size_px: tuple[int, int]) -> bool:
@@ -205,7 +205,7 @@ class CIslandSea:
             self.fail(exc)
             self.m_renderer.m_ctx.enable(self.m_renderer.m_ctx.DEPTH_TEST)
             return False
-        self.m_renderer.m_animated |= drew and not options.is_clock_held  # the waves move with the view's clock
+        self.m_renderer.m_is_animated |= drew and not options.is_clock_held  # the waves move with the view's clock
         return drew
 
     def _targets(self, targets: dict) -> dict:
@@ -228,14 +228,16 @@ class CIslandSea:
         (``_reflection``); (the targets, the reflection map)."""
         own = self._targets(targets)
         reflection = self._reflection(frame, options, targets)
-        self._pass("clear", CLEAR_FS).draw(own["clear_fbo"], {}, {}, is_depth_test=False)
+        self._pass("clear", CLEAR_FS).draw(own["clear_fbo"], {}, {}, should_depth_test=False)
         return own, reflection
 
     def _end(self, targets: dict, fragment: str, did_draw: bool = True) -> None:
         """The sea's layer into the view's frame where it drew (``fragment``: the layer's light back into the view's),
         and the depth test on again for the view's passes after it (a composite leaves it off)."""
         if did_draw:
-            self._pass("sea", fragment).draw(targets["msaa"], {"gSea": self.m_targets["sea"]}, {}, is_depth_test=False)
+            self._pass("sea", fragment).draw(
+                targets["msaa"], {"gSea": self.m_targets["sea"]}, {}, should_depth_test=False
+            )
         self.m_renderer.m_ctx.enable(self.m_renderer.m_ctx.DEPTH_TEST)
 
     def _camera(self, camera, size_px: tuple[int, int]) -> gs.SCamera:
@@ -283,7 +285,9 @@ class CIslandSea:
             if self.m_empty_mirror is not own:
                 own["fbo"].use()
                 own["fbo"].clear(0.0, 0.0, 0.0, 0.0, depth=1.0)
-                self._pass("gamma", GAMMA_FS).draw(own["gamma_fbo"], {"gLit": own["color"]}, {}, is_depth_test=False)
+                self._pass("gamma", GAMMA_FS).draw(
+                    own["gamma_fbo"], {"gLit": own["color"]}, {}, should_depth_test=False
+                )
                 targets["msaa"].use()
                 ctx.viewport = (0, 0, *targets["size"])
                 self.m_empty_mirror = own
@@ -309,7 +313,7 @@ class CIslandSea:
             stats,
             {},
         )  # the frame's own figures, and its light set again by the next part
-        self._pass("gamma", GAMMA_FS).draw(own["gamma_fbo"], {"gLit": own["color"]}, {}, is_depth_test=False)
+        self._pass("gamma", GAMMA_FS).draw(own["gamma_fbo"], {"gLit": own["color"]}, {}, should_depth_test=False)
         targets["msaa"].use()
         ctx.viewport = (0, 0, *targets["size"])
         return own["gamma"].native

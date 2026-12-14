@@ -107,30 +107,30 @@ class CPlayTyping:
         self._edited(*found)
         return True
 
-    def _edit_key(self, edit: textentry.SEdit, key, is_shift: bool, is_ctrl: bool, typed: str):
+    def _edit_key(self, edit: textentry.SEdit, key, is_shift_held: bool, is_ctrl_held: bool, typed: str):
         """(the new state, whether a character was refused) a key gives the edit, None for a key it does not take."""
         rule = self.m_rules
         if key in TEXT_MOVES:
-            if is_ctrl and key in (Qt.Key.Key_Left, Qt.Key.Key_Right) and not rule.is_search:
-                return textentry.jump(edit, key == Qt.Key.Key_Right, is_shift), False
-            return textentry.move(edit, TEXT_MOVES[key], is_shift, is_ctrl), False
-        if key == Qt.Key.Key_Backspace and is_ctrl and not rule.is_search:
+            if is_ctrl_held and key in (Qt.Key.Key_Left, Qt.Key.Key_Right) and not rule.is_search:
+                return textentry.jump(edit, key == Qt.Key.Key_Right, is_shift_held), False
+            return textentry.move(edit, TEXT_MOVES[key], is_shift_held, is_ctrl_held), False
+        if key == Qt.Key.Key_Backspace and is_ctrl_held and not rule.is_search:
             return textentry.cut_word(edit), False
         if key in (Qt.Key.Key_Backspace, Qt.Key.Key_Delete):
             return textentry.erase(edit, key == Qt.Key.Key_Delete), False
-        if is_ctrl and key == Qt.Key.Key_A:
+        if is_ctrl_held and key == Qt.Key.Key_A:
             return textentry.select_all(edit), False
-        if is_ctrl and key in (Qt.Key.Key_C, Qt.Key.Key_X, Qt.Key.Key_V):
-            return self._clip(edit, key, is_shift)
-        if typed and not is_ctrl:
+        if is_ctrl_held and key in (Qt.Key.Key_C, Qt.Key.Key_X, Qt.Key.Key_V):
+            return self._clip(edit, key, is_shift_held)
+        if typed and not is_ctrl_held:
             return textentry.insert(edit, rule, typed, self.m_is_overwriting)
         return None
 
-    def _clip(self, edit: textentry.SEdit, key, is_shift: bool):
+    def _clip(self, edit: textentry.SEdit, key, is_shift_held: bool):
         """Ctrl+C, X, V: the field's own clipboard; with Shift (C and V) the system's, which a field uses only where
         ``AllowSystemClipboard`` is on: it copies the whole text and pastes trimmed of blanks and line breaks."""
         rule = self.m_rules
-        if is_shift and key != Qt.Key.Key_X:
+        if is_shift_held and key != Qt.Key.Key_X:
             if not rule.is_clipboard:
                 return edit, False
             system = QGuiApplication.clipboard()
@@ -163,7 +163,7 @@ class CPlayTyping:
             self._edit_end(is_accepting=False)
             self._focus_to(None)
 
-    def _vertical(self, edit: textentry.SEdit, is_up: bool, is_shift: bool) -> bool:
+    def _vertical(self, edit: textentry.SEdit, is_up: bool, is_shift_held: bool) -> bool:
         """Up or Down in the field being edited: a search box chooses among the entries it lists (``textentry.pick``;
         taken while it has the keyboard), a multiline field moves a line, another field leaves the key to the focus
         rules; True when taken."""
@@ -178,7 +178,7 @@ class CPlayTyping:
             return True
         if not rule.is_multiline:
             return False
-        self.m_edit = textentry.move_line(edit, is_up, is_shift)
+        self.m_edit = textentry.move_line(edit, is_up, is_shift_held)
         self.m_window.preview.update()
         return True
 

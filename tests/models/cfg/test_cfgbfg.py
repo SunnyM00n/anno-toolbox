@@ -85,7 +85,7 @@ def test_an_edit_that_keeps_every_list_needs_no_bfg():
     leaf = next(f for f in cfgdoc.fields(edited.find("Models/0").node) if f.name == "FileName")
     cfgdoc.set_value(leaf.node, "data/other.fbx").do()
     found = cfgbfg.reindex(base, edited, _bfg())
-    assert not found.changed and not found.problems and found.data == _bfg()
+    assert not found.is_changed and not found.problems and found.data == _bfg()
 
 
 def test_a_removed_part_takes_its_entry_and_the_far_view_goes():
@@ -93,7 +93,7 @@ def test_a_removed_part_takes_its_entry_and_the_far_view_goes():
     files = edited.find("Files")
     cfgdoc.remove(files.node, edited.find("Files/1").node).do()
     found = cfgbfg.reindex(base, edited, _bfg())
-    assert found.changed and not found.problems
+    assert found.is_changed and not found.problems
     assert _markers(found.data, "Files") == [10, 12] and _markers(found.data, "Models") == [
         20,
         21,
@@ -117,7 +117,7 @@ def test_a_new_part_gets_an_entry_without_baked_content_and_a_new_list_is_made_i
     cfgdoc.insert(lights, 0, [cfgparts.new_part(edited, "LIGHT")]).do()
     made.do()
     found = cfgbfg.reindex(base, edited, _bfg())
-    assert not found.problems and found.changed
+    assert not found.problems and found.is_changed
     assert _markers(found.data, "Models") == [20, 21, None]
     top = filedb.read(found.data).find("Config")
     new_model = top.find("Models").children[2]
@@ -132,7 +132,7 @@ def test_a_part_moved_keeps_the_entries_of_the_ones_that_stayed_and_the_list_cha
     base, edited = _cfg(), _cfg()
     cfgdoc.move(edited.find("Files").node, edited.find("Files/2").node, -2).do()
     found = cfgbfg.reindex(base, edited, _bfg())
-    assert found.changed and not found.problems
+    assert found.is_changed and not found.problems
     assert len(_markers(found.data, "Files")) == 3 and cfgbfg.mismatches(edited, found.data) == []
 
 
@@ -193,6 +193,6 @@ def test_the_shipped_bfg_line_up_with_their_configs_and_follow_a_removal(tmp_pat
                 next(c for c in edited.parts().node.children if cfgdoc.strip(c.name) == name), lists[name][0]
             ).do()
             found = cfgbfg.reindex(base, edited, data)
-            assert found.changed and cfgbfg.mismatches(edited, found.data) == [], stem
+            assert found.is_changed and cfgbfg.mismatches(edited, found.data) == [], stem
             removed += 1
     assert checked > 300 and removed > 200

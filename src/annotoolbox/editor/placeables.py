@@ -167,10 +167,10 @@ def from_object_configs(texts: dict[str, str]) -> list[SPlaceable]:
     return out
 
 
-def search(rows: list[SPlaceable], query: str = "", buildings_only: bool = False) -> list[SPlaceable]:
+def search(rows: list[SPlaceable], query: str = "", is_buildings_only: bool = False) -> list[SPlaceable]:
     """The rows whose name, GUID or template holds ``query`` (case-insensitive), a GUID match first."""
     needle = query.strip().lower()
-    found = [placeable for placeable in rows if not buildings_only or placeable.building]
+    found = [placeable for placeable in rows if not is_buildings_only or placeable.building]
     if not needle:
         return found
     exact = [placeable for placeable in found if needle.isdigit() and placeable.guid == int(needle)]

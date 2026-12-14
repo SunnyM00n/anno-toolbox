@@ -20,7 +20,7 @@ from ..models.cfg import cfgdoc, cfgparts
 from ..models.cfg.cfgdoc import SDoc
 from ..render import rhiview
 from ..sources import gametree
-from ..suite import appfolders, centralmenu, gameopen, gamesync, links, project, widgets
+from ..suite import appfolders, centralmenu, docklayout, gameopen, gamesync, links, project, widgets, windowkit
 from ..suite.background import CBackground
 from ..viewer.browser import CFileBrowser
 from ..viewer.modelfiles import CModelFiles
@@ -76,9 +76,9 @@ class CObjectWindow(QMainWindow):
             dock.setWidget(widget)
             self.addDockWidget(area, dock)
             self.m_docks[key] = dock
-        self.resizeDocks([self.m_docks["Files"], self.m_docks["Properties"]], [340, 380], Qt.Orientation.Horizontal)
         self.tabifyDockWidget(self.m_docks["Sequences"], self.m_docks["Feedback loops"])
         self.m_docks["Sequences"].raise_()
+        self.m_layout = docklayout.for_app(self, settings, APP, self._dock_sizes)  # kept between starts
         self.m_redraw = QTimer(self, singleShot=True, interval=REDRAW_MS, timeout=self._redraw)
         self._menus()
         self._wire()
@@ -130,9 +130,13 @@ class CObjectWindow(QMainWindow):
         self.m_lod = 0
         for lod in range(5):
             lods.addAction(tr("common.lod_n", n=lod), lambda lod=lod: self._set_lod(lod))
-        view.addAction(tr("common.frame_model"), lambda: self.m_view.frame_model(), QKeySequence("F"))
+        frame = view.addAction(tr("common.frame_model"), lambda: self.m_view.frame_model(), QKeySequence("F"))
+        self.m_view_bar = windowkit.view_bar(
+            self, "objectsViewBar", tr("common.menu.view").replace("&", ""), (frame, lods)
+        )
         windows = self.menuBar().addMenu(tr("common.menu.window"))
         widgets.add_docks(windows, self.m_docks.values())
+        widgets.assign_access_keys([docklayout.add_reset(windows, self.m_layout)], widgets.menu_groups(windows))
 
     def _handle_menu(self, menu) -> None:
         """Off, Move (W), Rotate (E), Scale (R): the handles over the selected part; the keys work in the view."""
@@ -161,7 +165,7 @@ class CObjectWindow(QMainWindow):
         self.m_sequences.edits.connect(lambda edits: self._apply("cfg", *edits))
         self.m_sequences.select.connect(lambda path: self.m_objects.select("cfg", path))
         self.m_sequences.changed.connect(self._seek)
-        self.m_sequences.playing.connect(lambda is_playing: setattr(self.m_view, "m_playing", is_playing))
+        self.m_sequences.playing.connect(lambda is_playing: setattr(self.m_view, "m_is_playing", is_playing))
         self.m_sequences.m_speed.valueChanged.connect(lambda speed: setattr(self.m_view, "m_speed", speed))
         self.m_feedback.edits.connect(lambda edits: self._apply("fc", *edits))
         self.m_feedback.select.connect(lambda path: self.m_objects.select("fc", path))
@@ -256,9 +260,9 @@ class CObjectWindow(QMainWindow):
         self.m_objects.show_object(object_doc)
         self.m_objects.setCurrentItem(self.m_objects.topLevelItem(0))
         self.m_feedback.show_doc(object_doc.document("fc"))
-        self._redraw(is_frame=True)
+        self._redraw(should_frame=True)
         self._title()
-        stuck = [opened.read for opened in object_doc.m_opened.values() if not opened.document.exact]
+        stuck = [opened.read for opened in object_doc.m_opened.values() if not opened.document.is_exact]
         if stuck:
             self.statusBar().showMessage(tr("objects.read_only_not_back_byte", files=", ".join(stuck)), 12000)
 
@@ -325,7 +329,7 @@ class CObjectWindow(QMainWindow):
     def options(self) -> SOptions:
         return SOptions(lod=self.m_lod, shared=self.m_shared_action.isChecked())
 
-    def _redraw(self, is_frame: bool = False) -> None:
+    def _redraw(self, should_frame: bool = False) -> None:
         """The 3D view, the sequences and the overlay from the object as it is now."""
         if self.m_object_doc is None:
             return
@@ -337,7 +341,7 @@ class CObjectWindow(QMainWindow):
         said = self.m_figures.graft(self.m_scene, self.m_object_doc)
         if said:
             self.statusBar().showMessage(said, 8000)
-        self.m_view.show_scene(self.m_scene, self.m_files, frame=is_frame)
+        self.m_view.show_scene(self.m_scene, self.m_files, should_frame=should_frame)
         self.m_sequences.show_doc(self.m_object_doc.document("cfg"), self.m_scene)
         self._overlay()
 
@@ -377,7 +381,7 @@ class CObjectWindow(QMainWindow):
         part = document.find(row.path) if row.kind != "empty" else None
         shown = part is not None and row.kind == "part"
         self.m_props.show_fields(
-            cfgdoc.fields(part.node) if shown else [], not document.exact, part.kind if shown else ""
+            cfgdoc.fields(part.node) if shown else [], not document.is_exact, part.kind if shown else ""
         )
         self.m_view.m_state.selected = row.path if row.role == "cfg" and row.kind == "part" else None
         self.m_view.update()
@@ -389,7 +393,7 @@ class CObjectWindow(QMainWindow):
 
     def _apply(self, role: str, *edits) -> None:
         document = self.m_object_doc.document(role) if self.m_object_doc is not None else None
-        if document is None or not document.exact:
+        if document is None or not document.is_exact:
             self.statusBar().showMessage(tr("objects.file_read_only_not_back"), 8000)
             return
         self.m_object_doc.apply(role, *edits)
@@ -573,7 +577,7 @@ class CObjectWindow(QMainWindow):
         self.m_overlay.update()
         state_time = self.m_view.m_state.time
         self.m_sequences.tick(state_time)
-        if self.m_view.m_playing:
+        if self.m_view.m_is_playing:
             self.m_view.m_state.animation = {
                 **self.m_sequences.animations(state_time),
                 **self.m_figures.animations(state_time),
@@ -591,10 +595,16 @@ class CObjectWindow(QMainWindow):
         """The Toolbox's first step of closing: the question about unsaved edits, nothing released."""
         return self.confirm_discard()
 
+    def _dock_sizes(self) -> None:
+        """The side docks' widths at the first start, once the window has its size (the Toolbox's standard)."""
+        sides = [self.m_docks["Files"], self.m_docks["Properties"]]
+        self.resizeDocks(sides, [docklayout.LEFT_PX, docklayout.RIGHT_PX], Qt.Orientation.Horizontal)
+
     def closeEvent(self, event) -> None:
         if not widgets.may_close(self):
             event.ignore()
             return
+        self.m_layout.remember()
         self.m_view.release()
         super().closeEvent(event)
 

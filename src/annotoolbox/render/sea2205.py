@@ -200,7 +200,7 @@ class CSeaDraw:
     """Up to ``CHUNKS`` chunks of the sea as a model of the forward frame's blended pass (it reads the scene's
     copies: ``water``), its ``cbWater`` written each frame."""
 
-    m_blended, m_water, m_shadow, m_prepass, m_ssr = True, True, None, None, None
+    m_is_blended, m_is_water, m_shadow, m_prepass, m_ssr = True, True, None, None, None
 
     def __init__(self, draw: CFxcDraw, sea: CSea2205) -> None:
         self.m_draw_call, self.m_sea, self.m_later = draw, sea, []

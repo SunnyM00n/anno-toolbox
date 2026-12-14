@@ -31,6 +31,16 @@ def _children_die_with_the_run():
 
 
 _INSTALL_LINES = pytest.StashKey[list[str]]()
+# the build switches the in-game checklist tells the owner to set in his shell
+_SWITCHES = (
+    "ANNO_OWN_VANILLA",
+    "ANNO_OWN_CONTENT",
+    "ANNO_OWN_MAP_FRAME",
+    "ANNO_OWN_NODE_BASES",
+    "ANNO_FLAT_PAMSY",
+    "ANNO_OWN_WIDGETS",
+    "ANNO_UI_BLEND_COMPENSATION",
+)
 
 
 def pytest_addoption(parser):
@@ -51,6 +61,9 @@ def pytest_configure(config):
     one worker: the views that open a whole island and the shader runs on the software rasteriser (``island_view``)
     slowed each other past their limit (docs/maintainers.md "Test children")."""
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")  # no test opens a window on the desktop
+    os.environ.pop("ANNO_EXTENSIONS_DIR", None)  # one's own extensions would add to the apps under test
+    for name in _SWITCHES:  # the default build is the one under test; a test of a switch sets it itself
+        os.environ.pop(name, None)
     # an xdist worker inherits the variables the controller set
     if getattr(config.option, "installs", False) and not hasattr(config, "workerinput"):
         config.stash[_INSTALL_LINES] = installdirs.fill(os.environ, suite_settings.detect)

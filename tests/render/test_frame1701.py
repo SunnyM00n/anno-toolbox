@@ -173,11 +173,11 @@ def test_1701s_water_sheets_are_switched_by_view_rendering_water(qt):
     from annotoolbox.viewer import fxcpass1701
 
     assert nativelook.GAMES["anno1701"].features["water"] == nativelook.YES
-    sheet, house = N(m_water=True, m_paths={}, m_maps={}), N(m_water=False, m_paths={}, m_maps={})
+    sheet, house = N(m_is_water=True, m_paths={}, m_maps={}), N(m_is_water=False, m_paths={}, m_maps={})
     rendered = []
     p = fxcpass1701.CFxcPass1701.__new__(fxcpass1701.CFxcPass1701)
     p.m_renderer = N(m_ctx=None, m_state=N(time=0.0))
-    p.m_sky_stages, p.m_sky_broken = None, True
+    p.m_sky_stages, p.m_is_sky_broken = None, True
     p.m_frame = N(render=lambda target, size, found, *a: rendered.append(found), m_backdrop=None)
     p._split = lambda drawn: ([(k, None, {}, np.identity(4), m) for k, m in enumerate(drawn)], [], 0)
     p._ready = lambda: N(m_sun=frame1701.SLight1701((0.0, 1.0, 0.0)))
@@ -290,7 +290,7 @@ def test_the_old_engines_sky_reads_no_clouds_while_its_map_loads_or_with_the_clo
     assert dome.m_draw_call.m_fallbacks["cTexture0"][3] == 0 and dome.maps() == {}
     assert nativelook.GAMES["anno1404"].features["clouds"] == nativelook.YES
     p = fxcpass1404.CFxcPass1404.__new__(fxcpass1404.CFxcPass1404)
-    p.m_switches, p.m_sky_stages, p.m_sky_broken = {"clouds": False}, object(), False
+    p.m_switches, p.m_sky_stages, p.m_is_sky_broken = {"clouds": False}, object(), False
     p._cube = lambda path: "cube"
     frame = SimpleNamespace(m_sky=dome)
     p._sky(frame)
@@ -322,7 +322,7 @@ def test_a_camera_in_the_games_axes_puts_every_point_where_the_views_camera_does
     eye, target = (3.0, 7.0, 11.0), (1.0, 0.5, -2.0)
     view = gs.direct_camera((64, 32), eye, target, 0.8, 1.0, 101.0)
     game = gs.direct_camera((64, 32), eye, target, 0.8, 1.0, 101.0, should_use_game_axes=True)
-    assert game.mirror and not view.mirror and game.eye == pytest.approx((-3.0, 7.0, 11.0))
+    assert game.is_mirrored and not view.is_mirrored and game.eye == pytest.approx((-3.0, 7.0, 11.0))
     for p in ((2.0, 1.0, -3.0, 1.0), (-40.0, 0.25, 9.5, 1.0)):  # a point of the view's and the same of the game's
         point = np.array(p)
         assert np.array_equal(
@@ -352,7 +352,7 @@ def test_the_old_engines_draw_in_the_games_own_axes_and_read_their_maps_as_store
     cam = gs.direct_camera((64, 32), (0.0, 5.0, 10.0), (0.0, 0.0, 0.0), 0.8, 1.0, 101.0, should_use_game_axes=True)
     world = sky1701.cloud_values(SLight1701((0.0, 1.0, 0.0)), cam, 0.0, 0)["vcMtxWorld"]
     assert (np.array([1.0, 0.0, 0.0, 1.0]) @ world)[0] > 100  # the quad's +x corner on the game's +x side
-    assert sky1701._projection(cam)[0, 0] < 0 < sky1701._projection(replace(cam, mirror=False))[0, 0]
+    assert sky1701._projection(cam)[0, 0] < 0 < sky1701._projection(replace(cam, is_mirrored=False))[0, 0]
     monkeypatch.setattr(sky1701, "CFxcDraw", lambda *a: N(m_is_mirrored=False))
     monkeypatch.setattr(sky1701, "CProgram", lambda vs, ps: None)
     stages = N(vertex_stage=None, pixel_stage=None, state=None)

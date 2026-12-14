@@ -104,7 +104,7 @@ class CIslandControls(CGizmoControls, COverlayDraw):
         self._m_frame_times: deque[float] = deque(maxlen=30)
         self._m_last_paint = 0.0
         self._m_input_at = self._m_drawn_at = time.monotonic()  # the last input, the last redraw the timer asked for
-        self._m_painted = False
+        self._m_has_painted = False
         self._m_paint_end, self._m_paint_s = 0.0, 0.0  # when the last paint ended and what it took (``_resting``)
         self._m_hover: QPoint | None = None
         self._m_hover_done: QPoint | None = None
@@ -219,7 +219,7 @@ class CIslandControls(CGizmoControls, COverlayDraw):
             self.m_fps_label.setText(tr("islands.view_cannot_draw", error=failed))  # also after a single frame
             self.m_fps_label.adjustSize()
             return
-        if self._m_painted and self._m_frame_times:
+        if self._m_has_painted and self._m_frame_times:
             fps = f"{len(self._m_frame_times) / max(1e-6, sum(self._m_frame_times)):.0f}"
             memory = gpuinfo.video_memory()  # the card's own and the system memory it maps for this process
             used = (memory.local + memory.shared) / 2**30 if memory is not None else 0.0
@@ -228,7 +228,7 @@ class CIslandControls(CGizmoControls, COverlayDraw):
             )
             self.m_fps_label.setText(text + self.pacing_note())
             self.m_fps_label.adjustSize()
-            self._m_painted = False
+            self._m_has_painted = False
 
     def pacing_note(self) -> str:
         """What the frame rate label adds about what limits the frames (the view in a window of its own says)."""
@@ -276,7 +276,7 @@ class CIslandControls(CGizmoControls, COverlayDraw):
         if (
             renderer is not None
             and not self._resting(now)
-            and (renderer.changed() or (renderer.m_animated and self._due(renderer, now)))
+            and (renderer.changed() or (renderer.m_is_animated and self._due(renderer, now)))
         ):
             self.update()
         if self._m_hover is not None and self._m_hover != self._m_hover_done and self.m_session is not None:
@@ -296,7 +296,7 @@ class CIslandControls(CGizmoControls, COverlayDraw):
         now = time.perf_counter()
         if 0 < now - self._m_last_paint < 0.25:  # a longer gap is a rest, not a slow frame
             self._m_frame_times.append(now - self._m_last_paint)
-        self._m_last_paint, self._m_painted = now, True
+        self._m_last_paint, self._m_has_painted = now, True
         pixel_ratio = self.devicePixelRatioF()
         if self.m_session is None:
             framebuffer.use()
@@ -359,7 +359,7 @@ class CIslandControls(CGizmoControls, COverlayDraw):
             self.set_tool("place")
 
     def select(self, entry: SEntry | None) -> None:
-        self.m_selected = entry if (entry is None or entry.alive) else None
+        self.m_selected = entry if (entry is None or entry.is_alive) else None
         self.m_group.sync(self.m_selected)
         self.selectionChanged.emit(self.m_selected)
         self.update()
@@ -377,12 +377,12 @@ class CIslandControls(CGizmoControls, COverlayDraw):
         if self.m_hidden.count():
             changed = self.m_hidden.apply(self.m_session.m_entries)
         else:  # nothing hidden: only those still hidden change (asking each entry took a second on a continent)
-            changed = {entry for entry in self.m_session.m_entries if entry.hidden}
+            changed = {entry for entry in self.m_session.m_entries if entry.is_hidden}
             for entry in changed:
-                entry.hidden = False
+                entry.is_hidden = False
         if changed and self.m_renderer is not None:
             self.m_renderer.on_change(SChange(entries=changed))
-        if self.m_selected is not None and self.m_selected.hidden:
+        if self.m_selected is not None and self.m_selected.is_hidden:
             self.select(None)
         self.update()
 
@@ -587,10 +587,10 @@ class CIslandControls(CGizmoControls, COverlayDraw):
     def _turn_key(self) -> None:
         """E: the turn handle, and again the tilt handle (about the model's own axes)."""
         if self.m_gizmo.m_mode == "rotate":
-            self.m_gizmo.m_tilt = not self.m_gizmo.m_tilt
+            self.m_gizmo.m_can_tilt = not self.m_gizmo.m_can_tilt
         self.m_gizmo.m_mode = "rotate"
         self.status.emit(
-            tr("islands.rotate_tilt_about_models_own") if self.m_gizmo.m_tilt else tr("islands.rotate_turn")
+            tr("islands.rotate_tilt_about_models_own") if self.m_gizmo.m_can_tilt else tr("islands.rotate_turn")
         )
 
     def river_selected(self) -> bool:
@@ -602,7 +602,7 @@ class CIslandControls(CGizmoControls, COverlayDraw):
             if self.m_session.delete_river_point(self.m_water_sel["river"], self.m_water_sel["point"]):
                 self.select_water(None)
         elif self.m_group.delete() or self.m_selected is not None:
-            if self.m_selected is not None and self.m_selected.alive and self.m_selected.visible:
+            if self.m_selected is not None and self.m_selected.is_alive and self.m_selected.is_visible:
                 self.m_session.delete(self.m_selected)
             self.select(None)
 

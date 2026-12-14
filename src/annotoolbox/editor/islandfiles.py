@@ -120,7 +120,7 @@ def _draw(editor, cfg: str, report: SIslandsReport, depth: int, seen: set[str]) 
                     seen.add(name)
                     report.textures += 1
                     try:
-                        editor.texture_png(name, is_normal=slot == "normal")
+                        editor.texture_png(name, is_normal_map=slot == "normal")
                     except Exception:  # kept by the editor's texture_failures, counted below
                         continue
     if depth < MAX_DEPTH:

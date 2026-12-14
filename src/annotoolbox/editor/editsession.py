@@ -78,9 +78,9 @@ class SEntry:
     rotation: list = field(default_factory=lambda: [0.0, 0.0, 0.0, 1.0])
     scale: object = 1.0
     color: list | None = None  # a prop's tint (r, g, b, a); None for what has none
-    visible: bool = True  # not deleted (a tree: its tile planted)
-    alive: bool = True  # an added entry taken out again
-    hidden: bool = False  # hidden in the view only
+    is_visible: bool = True  # not deleted (a tree: its tile planted)
+    is_alive: bool = True  # an added entry taken out again
+    is_hidden: bool = False  # hidden in the view only
     layer: str = "objects"
     batch: tuple | None = None
     slot: int = -1
@@ -96,7 +96,7 @@ class SEntry:
 
     @property
     def shown(self) -> bool:
-        return self.alive and self.visible and not self.hidden
+        return self.is_alive and self.is_visible and not self.is_hidden
 
 
 class CEditSession(CTerrainEdits):
@@ -191,7 +191,7 @@ class CEditSession(CTerrainEdits):
         )
         color = values.get("color")
         entry.color = [float(value) for value in color] if color else None
-        entry.visible = not (change and change.get("deleted"))
+        entry.is_visible = not (change and change.get("deleted"))
         self.m_entries.append(entry)
         self._join_batch(entry)
         return entry
@@ -226,12 +226,12 @@ class CEditSession(CTerrainEdits):
             list(entry.position),
             list(entry.rotation),
             copy.copy(entry.scale),
-            entry.visible,
+            entry.is_visible,
             copy_json(entry.color),
         )
 
     def _restore(self, entry: SEntry, state: tuple) -> None:
-        record, entry.position, entry.rotation, entry.scale, entry.visible, entry.color = (
+        record, entry.position, entry.rotation, entry.scale, entry.is_visible, entry.color = (
             copy_json(state[0]),
             list(state[1]),
             list(state[2]),
@@ -321,7 +321,7 @@ class CEditSession(CTerrainEdits):
 
     def set_color(self, entry: SEntry, color) -> None:
         """Tint a prop (r, g, b, a, each 0 to 1 and over) as one change."""
-        if entry.kind != "prop" or self.m_readonly or not entry.alive:
+        if entry.kind != "prop" or self.m_readonly or not entry.is_alive:
             return
         start = self._state(entry)
         entry.color = [round(float(component), 4) for component in color]
@@ -334,7 +334,7 @@ class CEditSession(CTerrainEdits):
 
     def delete(self, entry: SEntry) -> None:
         """Take an entry off the island (a tree, a placed object, one of the island's own), one undo step."""
-        if self.m_readonly or not entry.alive:
+        if self.m_readonly or not entry.is_alive:
             return
         if entry.kind == "tree":
             tile, before = entry.tile, self.m_edits["forest"].get(entry.tile)
@@ -343,12 +343,14 @@ class CEditSession(CTerrainEdits):
             def back():
                 self._forest_value(tile, before)
                 self._set_tree(tile, True)
-                self._notify(SChange(entries={self.m_trees[tile]}, forest=True))
+                self._notify(SChange(entries={self.m_trees[tile]}, did_change_forest=True))
 
             self._push(
-                tr("islands.delete_tree"), back, lambda: (self._plant(tile, False), self._notify(SChange(forest=True)))
+                tr("islands.delete_tree"),
+                back,
+                lambda: (self._plant(tile, False), self._notify(SChange(did_change_forest=True))),
             )
-            self._notify(SChange(entries={entry}, forest=True))
+            self._notify(SChange(entries={entry}, did_change_forest=True))
             return
         if entry.added is not None:
             rows = self.m_edits["added_objects" if entry.kind == "object" else "added_props"]
@@ -356,20 +358,20 @@ class CEditSession(CTerrainEdits):
 
             def take():
                 rows.remove(entry.added)
-                entry.alive = False
-                self._notify(SChange(entries={entry}, structure=True))
+                entry.is_alive = False
+                self._notify(SChange(entries={entry}, did_change_structure=True))
 
             def put():
                 rows.insert(min(row_index, len(rows)), entry.added)
-                entry.alive = True
-                self._notify(SChange(entries={entry}, structure=True))
+                entry.is_alive = True
+                self._notify(SChange(entries={entry}, did_change_structure=True))
 
             take()
             self._push(tr("islands.delete"), put, take)
             return
         start = self._state(entry)
         self._edits_for(entry.kind)[entry.key] = {"deleted": True}
-        entry.visible = False
+        entry.is_visible = False
         after = self._state(entry)
         self._push(
             tr("islands.delete"), lambda: self._apply_state(entry, start), lambda: self._apply_state(entry, after)
@@ -387,21 +389,21 @@ class CEditSession(CTerrainEdits):
 
         def take():
             rows.remove(record)
-            entry.alive = False
-            self._notify(SChange(entries={entry}, structure=True))
+            entry.is_alive = False
+            self._notify(SChange(entries={entry}, did_change_structure=True))
 
         def put():
             rows.append(record)
-            entry.alive = True
-            self._notify(SChange(entries={entry}, structure=True))
+            entry.is_alive = True
+            self._notify(SChange(entries={entry}, did_change_structure=True))
 
         self._push(label or tr("islands.place_lower"), take, put)
-        self._notify(SChange(entries={entry}, structure=True))
+        self._notify(SChange(entries={entry}, did_change_structure=True))
         return entry
 
     def duplicate(self, entry: SEntry) -> SEntry | None:
         """A copy two tiles off, as an added entry (Ctrl+D)."""
-        if self.m_readonly or entry.kind == "tree" or not entry.alive:
+        if self.m_readonly or entry.kind == "tree" or not entry.is_alive:
             return None
         if entry.base.get("clone"):
             keep = {
@@ -445,7 +447,7 @@ class CEditSession(CTerrainEdits):
         if pick.get("tree") is not None:
             x, z = math.floor(position[0]), math.floor(position[2])
             tile_key = f"{x},{z}"
-            if (tile_key in self.m_trees and self.m_trees[tile_key].visible) or self.height_at(
+            if (tile_key in self.m_trees and self.m_trees[tile_key].is_visible) or self.height_at(
                 x + 0.5, z + 0.5
             ) < FOREST_LAND:
                 return None  # a tile with a tree, or water: the build plants no tree there either
@@ -455,14 +457,14 @@ class CEditSession(CTerrainEdits):
             def back():
                 self._forest_value(tile_key, before)
                 self._set_tree(tile_key, False)
-                self._notify(SChange(entries={self.m_trees[tile_key]}, forest=True))
+                self._notify(SChange(entries={self.m_trees[tile_key]}, did_change_forest=True))
 
             self._push(
                 tr("islands.plant_tree"),
                 back,
-                lambda: (self._plant(tile_key, True), self._notify(SChange(forest=True))),
+                lambda: (self._plant(tile_key, True), self._notify(SChange(did_change_forest=True))),
             )
-            self._notify(SChange(entries={self.m_trees[tile_key]}, forest=True, structure=True))
+            self._notify(SChange(entries={self.m_trees[tile_key]}, did_change_forest=True, did_change_structure=True))
             return self.m_trees[tile_key]
         rotation = yaw_quat(yaw_rad)
         position_values = [float(value) for value in position]
@@ -517,7 +519,7 @@ class CEditSession(CTerrainEdits):
         self.m_edits["lake_outlines"][str(lake_index)] = moved_outline(
             self.lake_outline(lake_index), point_index, position
         )
-        self._notify(SChange(water=True))
+        self._notify(SChange(did_change_water=True))
 
     def water_snapshot(self) -> dict:
         snapshot = {"rivers": copy_json(self.m_edits["rivers"]), "lakes": copy_json(self.m_edits["lakes"])}
@@ -532,7 +534,7 @@ class CEditSession(CTerrainEdits):
         for key in ("coast", "blocker_shapes"):
             if key in snapshot:
                 self.m_edits[key] = copy_json(snapshot[key])
-        self._notify(SChange(water=True))
+        self._notify(SChange(did_change_water=True))
 
     def slot_rows(self) -> list[dict]:
         """The island's slots by asset: ``guid``, ``name``, ``listed`` (what the island's file lists), ``now`` (the
@@ -555,7 +557,7 @@ class CEditSession(CTerrainEdits):
             row = rows.get(entry.base.get("guid"))
             if row is not None and entry.kind == "object":
                 row["name"] = row["name"] or label_of(entry.base)
-                row["now"] += int(entry.alive and entry.visible)
+                row["now"] += int(entry.is_alive and entry.is_visible)
         return list(rows.values())
 
     def cells(self, grid: str | None):
@@ -583,7 +585,7 @@ class CEditSession(CTerrainEdits):
         changed = {"points": [list(point) for point in river["points"]], "widths": list(river["widths"])}
         change(changed)
         self.m_edits["rivers"][str(river_index)] = changed
-        self._notify(SChange(water=True))
+        self._notify(SChange(did_change_water=True))
 
     def move_river_point(self, river_index: int, point_index: int, position) -> None:
         self.edit_river(
@@ -596,7 +598,7 @@ class CEditSession(CTerrainEdits):
 
     def set_lake_level(self, lake_index: int, level: float) -> None:
         self.m_edits["lakes"][str(lake_index)] = num(round(level * 100) / 100)
-        self._notify(SChange(water=True))
+        self._notify(SChange(did_change_water=True))
 
     def delete_river_point(self, river_index: int, point_index: int) -> bool:
         if len(self.river(river_index)["points"]) <= 2:

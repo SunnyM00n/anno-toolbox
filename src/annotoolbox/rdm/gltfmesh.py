@@ -290,7 +290,7 @@ class _CColumns:
                 else None
             )
             normals = (
-                [self._vector("NORMAL", i, is_normal=True) for i in range(self.gathered.count)]
+                [self._vector("NORMAL", i, is_normal_map=True) for i in range(self.gathered.count)]
                 if "NORMAL" in self.gathered.values
                 else None
             )
@@ -299,11 +299,11 @@ class _CColumns:
             self.document.notes.append(f"{self.who}: filled the tangent frame the document lacks from {how}")
         return self._frames
 
-    def _vector(self, name: str, i: int, is_normal: bool = False) -> tuple[float, float, float]:
+    def _vector(self, name: str, i: int, is_normal_map: bool = False) -> tuple[float, float, float]:
         vector = self._floats(name, i)[:3]
         if self.exact:
             return (self.linear[0][0] * vector[0], self.linear[1][1] * vector[1], self.linear[2][2] * vector[2])
-        matrix = meshxform.normal_matrix(self.linear) if is_normal else self.linear
+        matrix = meshxform.normal_matrix(self.linear) if is_normal_map else self.linear
         out = meshxform.apply(matrix, vector)
         length = sum(component * component for component in out) ** 0.5
         return tuple(component / length for component in out) if length > 1e-12 else out
@@ -335,7 +335,7 @@ class _CColumns:
             elif usage == 3 and name not in self.gathered.values:
                 direction = tangents.stored(self._bitangent(i))
             else:
-                direction = self._vector(name, i, is_normal=usage == 1)
+                direction = self._vector(name, i, is_normal_map=usage == 1)
                 direction = direction if usage == 1 else tangents.stored(direction)
             out.append(self._direction_bytes(element, direction, raw[i] if raw is not None else None, fourth))
         return out

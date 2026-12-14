@@ -65,12 +65,12 @@ class CBatch:
         self.m_parts: list | None = (
             None  # (part dict, its finest mesh's VAO specs) per mesh; None until the model is in
         )
-        self.m_lean = False  # its parts are their boxes alone: the game's look draws the model (picking reads them)
+        self.m_is_lean = False  # its parts are their boxes alone: the game's look draws the model (picking reads them)
         self.m_lods: dict[int, list] = {}  # id of a part dict -> per coarser level its meshes' VAO specs
         self.m_levels = 1  # the levels of detail its parts have, the finest included
         self.m_lods_waiting: list = []  # the parts whose coarser levels are still loading
         self.m_vaos: list = []  # per mesh of ``parts``: (part, {pass: per level the VAOs it draws, "pick": VAO})
-        self.m_dirty = True
+        self.m_is_dirty = True
         self.m_box: tuple[np.ndarray, np.ndarray] | None = None  # the model's own box (Anno axes)
         self.m_mats: np.ndarray | None = None  # every instance's matrix (the view's space): where its decals lie
         self.m_version = 0  # counts the instance writes (the decals are laid again)

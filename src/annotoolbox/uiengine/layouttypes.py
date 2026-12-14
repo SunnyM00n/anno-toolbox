@@ -19,6 +19,10 @@ class SPaint:
     alpha: float = 1.0
     clips: tuple[SClip, ...] = ()
     effects: dict = field(default_factory=dict)  # drawn effects of the containers above (effects.drawn)
+    # the input's view of what is above: their boxes (matrix, size), and whether one of them takes nothing under it
+    # (a ``Scale`` axis of 0, a ``HitArea`` of shape None); input.md "The hit test"
+    reach: tuple = ()
+    is_cut: bool = False
 
 
 @dataclass(frozen=True)

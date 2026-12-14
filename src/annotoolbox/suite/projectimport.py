@@ -228,7 +228,7 @@ class SOptions:
     is_resumable: bool = False
     context: importchecks.CImportContext | None = None
     is_resuming: bool = False
-    folder_existed: bool = False
+    did_folder_exist: bool = False
 
 
 class _CPlacer:
@@ -476,7 +476,7 @@ def import_mod(
     if not source.exists():
         raise CImportRefused(tr("common.import_source_missing", path=source))
     _check_target(source, folder)
-    options = SOptions(should_use_links, is_hashed, is_resumable, context, folder_existed=folder.is_dir())
+    options = SOptions(should_use_links, is_hashed, is_resumable, context, did_folder_exist=folder.is_dir())
     return run(source, folder, settings, say, options)
 
 
@@ -487,7 +487,7 @@ def run(source: Path, folder: Path, settings, say: Say, options: SOptions) -> SI
     registry = options.context.m_registry if options.context else None
     folder.mkdir(parents=True, exist_ok=True)
     importresume.write_journal(
-        folder, importresume.SJournal(str(source), options.use_links, options.is_hashed, options.folder_existed)
+        folder, importresume.SJournal(str(source), options.use_links, options.is_hashed, options.did_folder_exist)
     )
     importresume.register(registry, folder)
     stopped: list[bool] = []
@@ -506,11 +506,11 @@ def run(source: Path, folder: Path, settings, say: Say, options: SOptions) -> SI
             importresume.write_journal(
                 folder,
                 importresume.SJournal(
-                    str(source), options.use_links, options.is_hashed, options.folder_existed, importresume.STOPPED
+                    str(source), options.use_links, options.is_hashed, options.did_folder_exist, importresume.STOPPED
                 ),
             )
         else:
-            clear(folder, should_remove=not options.folder_existed)
+            clear(folder, should_remove=not options.did_folder_exist)
             importresume.unregister(registry, folder)
         raise
     importresume.finish(folder, registry)

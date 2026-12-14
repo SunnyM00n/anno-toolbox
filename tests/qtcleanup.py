@@ -10,8 +10,8 @@ import sys
 
 
 def release_windows() -> int:
-    """Delete every top-level widget that is still alive and let Qt carry the deletions out; returns how many there were
-    (0 when no test used the widgets at all)."""
+    """Delete every parentless top-level widget that is still alive and let Qt carry the deletions out; returns how
+    many there were (0 when no test used the widgets at all)."""
     widgets = sys.modules.get("PySide6.QtWidgets")
     if widgets is None:
         return 0
@@ -20,7 +20,9 @@ def release_windows() -> int:
     app = widgets.QApplication.instance()
     if app is None:
         return 0
-    tops = widgets.QApplication.topLevelWidgets()
+    # A popup with a parent (a tool bar's overflow menu, a combo box's list) is a top-level widget too, but its owner
+    # holds a pointer to it and deletes it itself: deleting it here first leaves that pointer dangling (a crash on Linux).
+    tops = [widget for widget in widgets.QApplication.topLevelWidgets() if widget.parent() is None]
     count = len(tops)
     for widget in tops:
         widget.deleteLater()

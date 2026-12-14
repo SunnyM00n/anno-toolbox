@@ -25,7 +25,7 @@ TEXTURES = linkprotocol.TEXTURE  # not a message of its own: asset reload, then 
 class SNotice:
     """What an announcement came to: ``sent`` (a game got a request), the sentence for the status line, the replies."""
 
-    sent: bool
+    was_sent: bool
     text: str
     replies: tuple[SReply, ...] = ()
 
@@ -146,7 +146,9 @@ def _push(groups: dict[str, list[str]], mod_id: str, paths: list[str], new: set[
     if not link.connected:
         return SNotice(False, _manual(groups) + "".join(f" ({note})" for note in notes), tuple(replies))
     sent = any(link_reply.sent for link_reply in replies)
-    bad = [link_reply.message for link_reply in replies if not link_reply.is_ok and link_reply.message]
+    bad = list(  # one reason for several kinds is said once
+        dict.fromkeys(link_reply.message for link_reply in replies if not link_reply.is_ok and link_reply.message)
+    )
     if left_out:
         bad.append(tr("common.not_sent_game_link_takes", names=", ".join(left_out)))
     done = ", ".join(reloaded)

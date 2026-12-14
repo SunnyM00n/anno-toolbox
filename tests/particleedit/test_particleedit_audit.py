@@ -252,7 +252,7 @@ def test_1800_patches_the_config_as_117_does_and_2205_replaces_it_whole(game):
         effect = CEffectDoc.open(tree, key, RDP_PATH, CFG)
         effect.apply(rdptools.tint(effect.m_doc, (0.5, 1.0, 1.0, 1.0)))
         found = {w.way: w for w in saving.ways(effect)}
-        assert found[saving.COPY].allowed and ("ModOps patch" in found[saving.COPY].why) is patched
+        assert found[saving.COPY].is_allowed and ("ModOps patch" in found[saving.COPY].why) is patched
         plan = saving.plan(effect, saving.COPY)
         copy = "data/base/house/house_smoke.rdp"
         assert set(plan.files) == ({copy, CFG + ".xml"} if patched else {copy, CFG}), key

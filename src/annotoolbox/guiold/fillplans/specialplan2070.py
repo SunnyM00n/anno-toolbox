@@ -17,7 +17,7 @@ COVERING = ("HOSPITAL", "FIRE_STATION", "POLICE_STATION")  # cards that show a s
 PICTURE_NAMES = {"wind_park": "WINDPARK", "offshore_wind_park": "OFFSHORE_WINDPARK"}  # else the key in capitals [F]
 ACTION_SIGN = 2600099  # the icon the dialog stores on CLEAN_UP_BUILDING [F]
 OWN_CARDS = {"MONITORING_STATION": "MONITORING_STATION_SELF"}  # one's own station; the other offers to give up [I]
-NUMBERS = {"electricity": "PRODUCED_ENERGY", "eco": "OZONE_VALUE"}
+NUMBERS = {"energy": "PRODUCED_ENERGY", "eco": "OZONE_VALUE"}
 
 
 def _number(plan: SPlanInput, window: str, kind: str) -> SFill:

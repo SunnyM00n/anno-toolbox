@@ -250,13 +250,13 @@ def read_config(text: str, texture: Callable[[str], str], path: str = "") -> SMo
     out.files = [
         (normalize(nested.filename), place_of(nested.transform))
         for nested in cfg.files
-        if nested.filename and not nested.visible_when and not nested.damage
+        if nested.filename and not nested.visible_when and not nested.is_damage
     ]
     named = {index for seq in cfg.sequences for _start, _end, index in seq.effects}
     out.effects = [  # an effect in a state (damage, a mask) or on a bone is not in the model's rest pose
         SPlacedEffect(normalize(effect.filename), place_of(effect.transform), effect.color, effect.index in named)
         for effect in cfg.effects
-        if effect.filename and not effect.visible_when and not effect.damage and effect.bone is None
+        if effect.filename and not effect.visible_when and not effect.is_damage and effect.bone is None
     ]
     for decal in cfg.decals:
         found = surfaces(decal.materials[:1], texture)

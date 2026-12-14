@@ -101,7 +101,7 @@ def cmd_convert(args) -> int:
             args.name,
             args.pool_region,
             args.fit,
-            reskin=args.reskin,
+            should_reskin=args.reskin,
         )
         for path in dict.fromkeys(args.islands)
     ]

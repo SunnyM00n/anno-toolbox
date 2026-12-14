@@ -171,7 +171,7 @@ def test_a_copy_for_one_model_points_its_117_config_at_it_with_a_patch(tree117):
     assert outline.outline(effect)[-1].key == "model/0"
     effect.apply(rdptools.tint(effect.m_doc, (1.0, 1.0, 1.0, 0.5)))
     way = {w.way: w for w in saving.ways(effect)}
-    assert way[saving.COPY].allowed and way[saving.COPY].path == "data/base/house/house_smoke.rdp"
+    assert way[saving.COPY].is_allowed and way[saving.COPY].path == "data/base/house/house_smoke.rdp"
     plan = saving.plan(effect, saving.COPY)
     assert not plan.problems and set(plan.files) == {"data/base/house/house_smoke.rdp", SHARED + ".xml"}
     assert b"house_smoke.rdp" in plan.files[SHARED + ".xml"] and plan.stale == [SHARED]
@@ -190,7 +190,7 @@ def test_a_copy_in_2070_replaces_the_config_whole_in_its_own_slashes(tree2070):
 
 def test_a_new_file_needs_its_extension_and_a_free_path(tree2070):
     effect = CEffectDoc.open(tree2070, "anno2070", EFC)
-    assert not {w.way: w for w in saving.ways(effect)}[saving.COPY].allowed
+    assert not {w.way: w for w in saving.ways(effect)}[saving.COPY].is_allowed
     assert saving.plan(effect, saving.NEW, "data/x/new.rdp").problems
     assert saving.plan(effect, saving.NEW, "../x/new.efc").problems
     assert saving.plan(effect, saving.NEW, CFG2070.replace(".cfg", ".efc")).files
@@ -281,7 +281,7 @@ def test_the_play_bar_holds_at_the_end_without_loop(qt, tree1701, tmp_path):
     window.m_view.m_state.time = 4.0
     bar.follow()
     assert (
-        not window.m_view.m_playing
+        not window.m_view.m_is_playing
         and window.m_view.m_state.time == pytest.approx(1.5)
         and bar.m_slider.value() == 1000
     )

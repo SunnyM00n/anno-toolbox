@@ -14,10 +14,10 @@ from annotoolbox.editor.desktop import desktopgamedecals as decals
 
 class FakeDraw:
     def __init__(self) -> None:
-        self.m_released = False
+        self.m_is_released = False
 
     def release(self) -> None:
-        self.m_released = True
+        self.m_is_released = True
 
 
 class FakeLibrary:
@@ -43,7 +43,7 @@ def test_a_frame_with_the_same_resolved_batches_skips_the_placing(monkeypatch):
     Egypt's quadrant, performance.md 6.10): with the same batches, all configs resolved and none waiting for its
     instances, a frame takes the looks as they stand."""
     batch = SimpleNamespace(m_count=1, m_parts=[{}], m_mats=np.identity(4)[None], m_key=("models", "a.cfg"),
-                            m_version=1, m_dirty=False, m_entries=[])  # fmt: skip
+                            m_version=1, m_is_dirty=False, m_entries=[])  # fmt: skip
     library = FakeLibrary()
     renderer = SimpleNamespace(m_batches={"a": batch}, m_library=library, m_editor=SimpleNamespace(m_files=None),
                                m_loader=SimpleNamespace(get=lambda job, make: None), _layer_on=lambda b, o: True)  # fmt: skip
@@ -57,9 +57,9 @@ def test_a_frame_with_the_same_resolved_batches_skips_the_placing(monkeypatch):
     looked = library.m_looks
     game.frame(None, None)
     assert library.m_looks == looked and game.m_waiting == 0 and game._m_key[1] == (False,)
-    batch.m_dirty = True  # its rows changed, its instances not yet written
+    batch.m_is_dirty = True  # its rows changed, its instances not yet written
     game.frame(None, None)
-    batch.m_dirty, batch.m_version = False, 2
+    batch.m_is_dirty, batch.m_version = False, 2
     game.frame(None, None)
     assert library.m_looks == looked + 4 and game._m_key[0] == ((("models", "a.cfg"), 2),)
     game.frame(None, None)
@@ -85,6 +85,8 @@ def test_a_regroup_keeps_the_looks_that_stayed_and_the_texture_arrays_of_those_t
     stays, moves, goes = (game.m_looks[key] for key in ("stays", "moves", "goes"))
     kept_draw, moved_draw = stays.m_draws[0], moves.m_draws[0]
     game._regroup({"stays": {shape: [place.copy()]}, "moves": {shape: [moved]}})
-    assert game.m_looks["stays"] is stays and stays.m_draws == [kept_draw] and not kept_draw.m_released
-    assert game.m_looks["moves"] is moves and moved_draw.m_released and moves.m_draws == [] and moves.m_maps == [array]
+    assert game.m_looks["stays"] is stays and stays.m_draws == [kept_draw] and not kept_draw.m_is_released
+    assert (
+        game.m_looks["moves"] is moves and moved_draw.m_is_released and moves.m_draws == [] and moves.m_maps == [array]
+    )
     assert moves.m_shapes == {shape: [moved]} and "goes" not in game.m_looks and goes.m_maps == []

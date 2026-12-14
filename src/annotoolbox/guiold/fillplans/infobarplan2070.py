@@ -1,5 +1,5 @@
 """The fill plan of the info bar (``infobar``): the money and residents, the island in view with its fertilities and
-raw materials, electricity, eco balance and the goods slots (docs/ui/2070/info-bar.md).
+raw materials, energy, eco balance and the goods slots (docs/ui/2070/info-bar.md).
 
 ``fill`` is the entry. What the bar shows of the world comes from the state; the rules are the bar's own.
 """

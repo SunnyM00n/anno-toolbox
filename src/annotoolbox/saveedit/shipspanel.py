@@ -103,7 +103,7 @@ class CShipsPanel(QWidget):
 
     def update_button(self) -> None:
         """Delete is on for a chosen ship while nothing is planned or written, and says why it is not otherwise."""
-        if self.m_is_planning or self.m_window.m_busy:
+        if self.m_is_planning or self.m_window.m_is_busy:
             why = tr("saves.tip.write_busy")
         elif self.chosen() is None:
             why = tr("saves.tip.pick_ship_first")
@@ -114,7 +114,7 @@ class CShipsPanel(QWidget):
     def delete_chosen(self) -> None:
         """Plan the delete of the chosen ship off the window's thread, then ask before it is written."""
         ship, save = self.chosen(), self.m_save
-        if ship is None or save is None or self.m_is_planning or self.m_window.m_busy:
+        if ship is None or save is None or self.m_is_planning or self.m_window.m_is_busy:
             return
         self.m_is_planning = True
         self.update_button()

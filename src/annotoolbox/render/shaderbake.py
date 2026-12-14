@@ -165,12 +165,12 @@ def _layout(reflection: dict) -> tuple[dict[str, SMember], int]:
     return {}, 0
 
 
-def _bake_stage(qsb: Path, source: str, suffix: str, scratch: Path, is_reflect: bool = True) -> tuple[bytes, dict]:
+def _bake_stage(qsb: Path, source: str, suffix: str, scratch: Path, should_reflect: bool = True) -> tuple[bytes, dict]:
     """One stage baked, and (``is_reflect``) the baker's reflection of it."""
     source_file, out = scratch / f"shader.{suffix}", scratch / f"shader.{suffix}.qsb"
     source_file.write_text(source, encoding="utf-8", newline="\n")
     _run(qsb, [*TARGETS, "-o", str(out), str(source_file)])
-    return out.read_bytes(), reflection(_run(qsb, ["-d", str(out)])) if is_reflect else {}
+    return out.read_bytes(), reflection(_run(qsb, ["-d", str(out)])) if should_reflect else {}
 
 
 def bake(ported: SPorted) -> SBaked:

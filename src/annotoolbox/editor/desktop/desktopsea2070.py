@@ -102,9 +102,11 @@ class CGameSea2070(CIslandSea):
             return False
         own, reflection = self._begin(frame, options, targets)
         self._pass("half", HALF_COPY_FS).draw(
-            own["refraction_fbo"], {"gLit": targets["color"]}, {}, is_depth_test=False
+            own["refraction_fbo"], {"gLit": targets["color"]}, {}, should_depth_test=False
         )
-        self._pass("depth", DEPTH_COPY_FS).draw(own["read_fbo"], {"gDepth": targets["depth"]}, {}, is_depth_test=False)
+        self._pass("depth", DEPTH_COPY_FS).draw(
+            own["read_fbo"], {"gDepth": targets["depth"]}, {}, should_depth_test=False
+        )
         sun = frame2070.sun_of(self.m_setting, sun_direction(frame), float(frame.lt.get("uwTime", 0.0)))
         half, maps = (
             float(session.m_size_tiles) / 2,

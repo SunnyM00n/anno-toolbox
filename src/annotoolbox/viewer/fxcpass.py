@@ -170,10 +170,10 @@ class CFxcPass(COwnPass):
         super().__init__(renderer)
         self.m_frame: CFrame2070 | None = None
         # the lighting does not compile: our look draws everything (``broken``, the base's, says why a frame failed)
-        self.m_shading_broken = False
+        self.m_is_shading_broken = False
         self.m_parts: dict | None = None  # the compiled parts, once
-        self.m_parts_broken = False
-        self.m_ocean_broken = False
+        self.m_are_parts_broken = False
+        self.m_is_ocean_broken = False
         self.m_ground = False  # the sea drew last frame: it stands for the view's ground (modelrender)
         self.m_post: post2070.CPostChain2070 | None = None
         self.m_sun_now: SSun2070 | None = None  # this frame's light, for the post sequence
@@ -215,11 +215,11 @@ class CFxcPass(COwnPass):
         model.m_bones = mesh.bone_count(int(values.get("Bones", 0)))
         effect = shader2070.model_effect(values)
         if stages.technique in BLENDS:  # its object colour with the fade in its alpha
-            model.m_blended, model.m_color = True, object_rgba(values)
+            model.m_is_blended, model.m_color = True, object_rgba(values)
         elif effect.endswith(DYE_EFFECT):  # the dye mask shows the player's colour
             model.m_color = PARTICIPANT_COLOR
         elif effect.endswith(WATER_EFFECT):  # its object colour is the water's, its alpha the depth to it
-            model.m_water, model.m_diffuse = True, tuple(values.get("DiffuseColor", model.m_diffuse))
+            model.m_is_water, model.m_diffuse = True, tuple(values.get("DiffuseColor", model.m_diffuse))
             model.m_color = object_rgba(values)
         return model
 
@@ -230,12 +230,12 @@ class CFxcPass(COwnPass):
             if slot == "environment":
                 model.m_maps[name] = self._cube(path) if path else None
                 continue
-            model.m_maps[name] = self._map(path, missing=slot == "diffuse")
+            model.m_maps[name] = self._map(path, has_checker=slot == "diffuse")
 
     def _frame(self):
         """The frame (the G-buffer and the lighting pass) of this device; None while the lighting shaders compile,
         False when they do not."""
-        if self.m_frame is None and not self.m_shading_broken:
+        if self.m_frame is None and not self.m_is_shading_broken:
             effect, technique = frame2070.SHADING
             self.m_frame = self._part(
                 "shading",
@@ -243,17 +243,17 @@ class CFxcPass(COwnPass):
                 lambda stages: CFrame2070(self.m_renderer.m_ctx, stages, self._dummies()),
                 N_("viewer.games_deferred_shading"),
                 N_("viewer.our_look"),
-                lambda: setattr(self, "m_shading_broken", True),
+                lambda: setattr(self, "m_is_shading_broken", True),
             )
         if self.m_frame is not None:
             self._set_parts(self.m_frame)
-        return False if self.m_shading_broken else self.m_frame
+        return False if self.m_is_shading_broken else self.m_frame
 
     def _set_parts(self, frame: CFrame2070) -> None:
         """The frame's shadow, sky and lights as compiled and switched on (each off while it compiles)."""
-        if self.m_parts is None and not self.m_parts_broken:
+        if self.m_parts is None and not self.m_are_parts_broken:
             self.m_parts = self._part("parts2070", compile_parts, lambda got: got, N_("viewer.games_shadow_sky_lights"),
-                                    N_("viewer.frame_without_them"), lambda: setattr(self, "m_parts_broken", True))  # fmt: skip
+                                    N_("viewer.frame_without_them"), lambda: setattr(self, "m_are_parts_broken", True))  # fmt: skip
         got, ctx = self.m_parts, self.m_renderer.m_ctx
         if got is None:
             return
@@ -267,7 +267,7 @@ class CFxcPass(COwnPass):
                 "lights": lambda: lights2070.CLightVolumes(ctx, got["lights"], self._dummies())}  # fmt: skip
         for name, switch in (("shadowed", "shadows"), ("sky", "atmosphere"), ("lights", "lights")):
             fxcdraw.switched(frame.m_parts, name, self._on(switch), made[name])
-        make_ocean = None if self.m_ocean_broken else lambda: self._make_ocean(got["volume"])
+        make_ocean = None if self.m_is_ocean_broken else lambda: self._make_ocean(got["volume"])
         fxcdraw.switched(frame.m_parts, "ocean", self._on("waves"), make_ocean)
 
     def _make_ocean(self, volume):
@@ -285,7 +285,7 @@ class CFxcPass(COwnPass):
             made,
             N_("viewer.games_ocean"),
             N_("viewer.no_sea"),
-            lambda: setattr(self, "m_ocean_broken", True),
+            lambda: setattr(self, "m_is_ocean_broken", True),
         )
 
     def _sea(self, ground) -> ocean2070.SSea | None:
@@ -314,7 +314,7 @@ class CFxcPass(COwnPass):
             model.m_world = self._world(place)
             model.m_palette = item.get("matrices") if item.get("skinned") is not None else None
             self._maps(model)
-            water, blended = getattr(model, "m_water", False), getattr(model, "m_blended", False)
+            water, blended = getattr(model, "m_is_water", False), getattr(model, "m_is_blended", False)
             if (self._on("water") or not water) and (self._on("transparent") or not blended):
                 found.append(model)
         frame = self._frame() if found else None

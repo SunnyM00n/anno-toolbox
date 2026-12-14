@@ -41,11 +41,11 @@ def rows(link: livelink.CLiveLink | None = None) -> list[tuple[str, str]]:
     return [
         (
             tr("common.connection"),
-            status.text if status.connected or linkclient.supported() else tr("common.live_link_windows_only_why"),
+            status.text if status.is_connected or linkclient.supported() else tr("common.live_link_windows_only_why"),
         ),
         (
             tr("common.game_takes"),
-            ", ".join(sorted(status.kinds)) if status.connected and status.kinds else tr("common.none"),
+            ", ".join(sorted(status.kinds)) if status.is_connected and status.kinds else tr("common.none"),
         ),
         (tr("common.mods_game_enabled"), ", ".join(mods) if mods else tr("common.none_known")),
         (

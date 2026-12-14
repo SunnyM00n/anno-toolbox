@@ -232,7 +232,7 @@ def spy(*a, **k):
     seen["camera"], seen["box"] = a[3], k["passes"].box
     return render(*a, **k)
 gp.m_frame.render = spy
-gp.m_fit.m_read_back = True
+gp.m_fit.m_should_read_back = True
 view.picture(320, 240)
 view.picture(320, 240)
 bounds, info = (bytes(r.data) for r in gp.m_fit.m_readbacks)

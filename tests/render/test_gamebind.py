@@ -282,10 +282,10 @@ def test_a_three_component_srgb_texture_is_srgb_on_the_device_too(rhi):
     rgb, rgba = ctx.texture((4, 4), 3, grey, internal_format=0x8C41), ctx.texture((4, 4), 4, internal_format=0x8C43)
     plain = ctx.texture((4, 4), 3, grey)
     flag = gamedraw.QRhiTexture.Flag.sRGB
-    assert rgb.m_srgb and rgba.m_srgb and not plain.m_srgb
+    assert rgb.m_is_srgb and rgba.m_is_srgb and not plain.m_is_srgb
     assert rgb.native.flags() & flag and not plain.native.flags() & flag
     assert rgb.native.format() == gamedraw.TextureFormat.RGBA8  # padded to four: the only 8-bit sRGB format
     ctx.m_decode_srgb = True  # QRhi's OpenGL samples sRGB undecoded: decoded on the way in, kept as half floats
     decoded = ctx.texture((4, 4), 3, grey, internal_format=0x8C41)
-    assert decoded.dtype == "f2" and not decoded.m_srgb
+    assert decoded.dtype == "f2" and not decoded.m_is_srgb
     ctx.release()

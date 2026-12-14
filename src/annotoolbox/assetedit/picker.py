@@ -113,7 +113,7 @@ def to_argb(color: QColor) -> str:
 
 def pick_color(parent, text: str) -> str | None:
     """The value text of the colour chosen in the system's dialog (alpha included), None when cancelled."""
-    chosen = pick_qcolor(parent, from_argb(text), is_alpha=True)
+    chosen = pick_qcolor(parent, from_argb(text), has_alpha_slider=True)
     return to_argb(chosen) if chosen is not None else None
 
 

@@ -50,14 +50,14 @@ def test_the_ambients_atmosphere_and_the_engines_values():
     assert a["cAtmosphereMieScaleHeight"] == 1200  # not in the file: the default of the Roman ambient
     assert a["cAtmosphereMoonScatterFactor"] == 0.17 and a["cAtmosphereMoonStrength"] == (0.379, 0.433, 1.097)
     assert a["cAtmosphereRadiusBottom"] == 6360000.0  # the engine's [E]
-    assert gamesky.block(AMBIENT, "Missing") == ""
+    assert gamesky.read_atmosphere("<Ambient></>")["cAtmosphereMieG"] == 0.8  # no block in the file: the default
 
 
 def test_only_the_cloudy_sky_is_made_again_when_only_the_clouds_moved():
     from types import SimpleNamespace
 
     passes = object.__new__(gamesky.CSkyPasses)  # no device: the passes are counted, not recorded
-    passes._m_done, passes._m_clouds, passes.m_read_back, passes.m_compiled = (), None, False, {}
+    passes._m_done, passes._m_clouds, passes.m_should_read_back, passes.m_compiled = (), None, False, {}
     passes.m_transmittance = passes.m_multiscat = passes.m_light = passes.m_sky = passes.m_reflection = None
     calls = []
     passes._pass = lambda ctx, slot, *a: calls.append(slot.key if not slot.should_clear else "clear sh")
@@ -112,7 +112,7 @@ while time.time() - start < 600:
         break
     time.sleep(0.03)
 sky = view.m_renderer.m_game_pass.m_sky
-sky.m_read_back, sky._m_done = True, ()
+sky.m_should_read_back, sky._m_done = True, ()
 view.picture(160, 120)
 view.picture(160, 120)
 d = np.frombuffer(bytes(sky.m_readback.data), np.float32)

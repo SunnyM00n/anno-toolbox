@@ -21,7 +21,7 @@ from ..formats import a7mread, filedb
 from ..formats.packedmod import CPackedMod, CPackError, packed_folders
 from ..formats.rda import CRdaArchive, CRdaError
 from .islandchecks import CIslandChecks
-from .islandgrid import read_bits
+from .islandgrid import land_tiles, read_bits
 from .islandground import slot_weights
 from .islandterrain import node_tiles
 from .materialorder import set_ranks
@@ -164,7 +164,7 @@ class CIslandView(CIslandChecks):
         )
         self.size = (coarse_width - 1) // 2
         self.texels = terrain.find("MaterialMapWidth").u32() // self.size
-        self.land = np.asarray(read_bits(self.game_session_manager.path("WorldManager/Water")), dtype=bool)
+        self.land = land_tiles(self.game_session_manager)
         self.material_set = terrain.find("MaterialSetFileName").data.decode("utf-16-le").replace("\\", "/")
         self._tex_cache: dict[str, np.ndarray] = {}
         self._lod_cache: dict[int, tuple[np.ndarray, np.ndarray]] = {}

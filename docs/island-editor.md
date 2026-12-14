@@ -416,7 +416,16 @@ Layout > Reset layout forgets it).
 
 **The theme** is System (the default: light or dark as Windows says, switching live when Windows does), Light or Dark.
 Both palettes keep 1800's tool look with the orange accent (`suite/theme`).
+The theme is the application's palette as well as the window's, so a dialog or a widget made later starts from it.
+Text stands against its background at 4.5 : 1 or more in both palettes.
+This holds for labels, buttons, fields, rows (the alternate ones too), headers, tabs, rich-text boxes, forms in scroll
+areas and the status bar, in every app.
+The colours are tool choices [I]: the light palette's accent as a text colour (`accent_text`), its status bar colours
+per mode and the overlay labels' backing are darker than the first choice for that contrast.
 The 3D view's own colours follow the theme live (see below).
+
+Note: measured on offscreen grabs of every app in both palettes; not seen
+on a real screen.
 
 **The workspace** (default `%LOCALAPPDATA%/anno-toolbox/workspace`) is where everything the editor writes goes:
 

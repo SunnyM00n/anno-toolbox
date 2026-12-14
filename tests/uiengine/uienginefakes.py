@@ -1,26 +1,13 @@
-"""Stand-ins for the engine core's tests: a built operator probe (its widget file stands in for a shipped file whose
-bindings run between its own properties) and glyph data with a kerning pair patched in."""
+"""Stand-ins for the engine core's tests: glyph data with a kerning pair patched in, and a bound property value."""
 
 from __future__ import annotations
 
-import json
 import struct
-import uuid
 
 from tests.ui.uifakes import SCHEMA
-from tests.ui.uifakes import UI_VERSIONS as VERSIONS
 from tests.uiedit.uieditfakes import UIEDIT_VERSIONS
 
-from annotoolbox.formats import phoenix, phoenixedit, phoenixread, phoenixwrite, slugread, slugwrite
-from annotoolbox.uiengine import bindings
-from annotoolbox.uiengine import fields
-
-
-def uids_of(root: dict) -> dict[str, int]:
-    """Each custom property's UniqueId by name."""
-    return {
-        phoenixedit.object_name(prop): int(fields.get(prop, "UniqueId")) for prop in bindings.custom_properties(root)
-    }
+from annotoolbox.formats import phoenix, phoenixedit, slugread, slugwrite
 
 
 def kerned(data: bytes, left: str, right: str, amount_em: float) -> bytes:
@@ -42,5 +29,3 @@ def bound_value(path: list[int], code: int, value) -> dict:
     phoenixedit.set_field(node, "PropertyIdPath", path)
     phoenixedit.set_raw(node, "Value", phoenix.boxed(code, value))
     return node
-
-

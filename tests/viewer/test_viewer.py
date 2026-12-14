@@ -554,7 +554,7 @@ def test_a_skin_posed_on_the_gpu_draws_as_the_cpu_poses_it(game):  # noqa: F811
     pictures = []
     for gpu in (False, True):
         renderer = CModelRenderer(ctx, CModelFiles(game))
-        renderer.m_gpu_skin = gpu
+        renderer.m_can_gpu_skin = gpu
         renderer.show(scene)
         fbo = ctx.framebuffer([ctx.renderbuffer((96, 64), 4)], ctx.depth_renderbuffer((96, 64)))
         camera = CModelCamera((0, 0, 0), 5.0)

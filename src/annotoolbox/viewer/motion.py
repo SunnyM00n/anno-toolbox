@@ -101,7 +101,7 @@ class SBob:
 
     offset: tuple[float, float, float]
     speed_rad_s: float
-    rotate: bool
+    does_rotate: bool
     local: np.ndarray
     when: int = 0
 
@@ -109,7 +109,7 @@ class SBob:
         phase = (self.speed_rad_s * seconds) % (2 * math.pi)
         x, y, z = self.offset
         v = np.array([x * math.sin(phase), y * math.sin(phase + math.pi / 2), z * math.sin(phase + math.pi)])
-        if self.rotate:  # the engine's quaternion of the phase on every axis, its vector part negated
+        if self.does_rotate:  # the engine's quaternion of the phase on every axis, its vector part negated
             qx, qy, qz, qw = euler_quat(phase, phase, phase)
             v = _qrotate((-qx, -qy, -qz, qw), v)
         t = np.identity(4)

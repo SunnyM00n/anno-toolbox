@@ -66,13 +66,13 @@ class CCleanup(QObject):
         self.step.connect(lambda done, total: self._line(tr("common.shader_cleanup_progress", done=done,
                                                                   total=total)))  # fmt: skip
         self.ended.connect(self._ended)
-        self.m_busy = False
+        self.m_is_busy = False
 
     def look(self, is_menu: bool = False) -> None:
         """Search in the background; the pop-up asks when there is something (``is_menu``: always answer)."""
-        if self.m_busy:
+        if self.m_is_busy:
             return
-        self.m_busy = True
+        self.m_is_busy = True
         if is_menu:
             self._line(tr("common.shader_cleanup_reading"))
 
@@ -86,7 +86,7 @@ class CCleanup(QObject):
         threading.Thread(target=work, name="shader-cleanup", daemon=True).start()
 
     def _found(self, got, is_menu: bool) -> None:
-        self.m_busy = False
+        self.m_is_busy = False
         self.m_label.hide()
         state = self.m_window.m_settings.apps.setdefault(SETTING, {})
         if isinstance(got, Exception) or not got:
@@ -119,7 +119,7 @@ class CCleanup(QObject):
         return widgets.ask_choice(self.m_window, title, "\n\n".join(lines), choices, default="later", escape="later")
 
     def _remove(self, got: shaderclean.SOffer) -> None:
-        self.m_busy = True
+        self.m_is_busy = True
 
         def work() -> None:
             done = shaderclean.remove(got, lambda n, total: self._emit(self.step, n, total) if n % 50 == 0 else None)
@@ -128,7 +128,7 @@ class CCleanup(QObject):
         threading.Thread(target=work, name="shader-cleanup", daemon=True).start()
 
     def _ended(self, done: shaderclean.SRemoved) -> None:
-        self.m_busy = False
+        self.m_is_busy = False
         text = tr("common.shader_cleanup_done", count=f"{done.entries:,}", size=_size(done.size))
         if done.failed:
             text += "\n" + tr("common.shader_cleanup_failed", count=len(done.failed), first=done.failed[0])

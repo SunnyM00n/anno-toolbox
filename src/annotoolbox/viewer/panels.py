@@ -374,7 +374,7 @@ class CSequencePanel(QWidget):
             seconds = number(sequence.duration_ms / 1000, 2)
             text = (
                 tr("viewer.label_seconds_s_looped", label=sequence.label, seconds=seconds)
-                if sequence.looped
+                if sequence.is_looped
                 else tr("viewer.label_seconds_s", label=sequence.label, seconds=seconds)
             )
             self.m_choice.addItem(text, ("seq", k))  # i18n: ok (a datum)

@@ -72,9 +72,9 @@ def _turned_only(camera: gs.SCamera) -> np.ndarray:
 
 
 def _projection(camera: gs.SCamera) -> np.ndarray:
-    """The sky's own projection, after the view's x mirror for a camera in the game's axes (``SCamera.mirror``)."""
+    """The sky's own projection, after the view's x mirror for a camera in the game's axes (``SCamera.is_mirrored``)."""
     proj = gs.perspective(FOV, camera.size_px[0] / max(1, camera.size_px[1]), NEAR, FAR)
-    return gs.X_MIRROR @ proj if camera.mirror else proj
+    return gs.X_MIRROR @ proj if camera.is_mirrored else proj
 
 
 def _translation(x: float, y: float, z: float) -> np.ndarray:
@@ -149,13 +149,13 @@ class CSky1701:
         for draw in (self.m_dome, *self.m_layers):  # through the camera's mirrored projection: their faces swap
             draw.m_is_mirrored = True
         self.m_sky_map = self.m_cloud_map = None
-        self.m_clouds = True
+        self.m_has_clouds = True
 
     def _draws(self, camera: gs.SCamera, light) -> list:
         if self.m_sky_map is None:
             return []
         out = [(self.m_dome, {"samplerTex0": self.m_sky_map}, sky_values(light, camera))]
-        if self.m_clouds and self.m_cloud_map is not None:
+        if self.m_has_clouds and self.m_cloud_map is not None:
             maps = {f"samplerTex{k}": self.m_cloud_map for k in range(3)}
             seconds = float(getattr(light, "seconds", 0.0))
             out += [

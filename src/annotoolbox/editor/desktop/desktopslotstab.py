@@ -101,6 +101,6 @@ class CSlotsPanel(QWidget):
 
     def _click(self, item) -> None:
         entry = item.data(0, Qt.ItemDataRole.UserRole)
-        if entry is None or not entry.alive:
+        if entry is None or not entry.is_alive:
             return
         fly_to(self.m_doc.m_view, [entry])

@@ -308,7 +308,9 @@ def png_to_bc4(source: Path, destination: Path) -> Path:
     except OSError as exc:
         raise CTextureConversionError(f"{source} is not an image: {exc}") from exc
     levels = mipchain.mip_chain(pixels)
-    buildcache.write_atomic(destination, bc4encode.encode_dds([level[..., 0] for level in levels], dx10=True))
+    buildcache.write_atomic(
+        destination, bc4encode.encode_dds([level[..., 0] for level in levels], has_dx10_header=True)
+    )
     return destination
 
 

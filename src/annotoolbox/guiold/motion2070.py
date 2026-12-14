@@ -18,10 +18,15 @@ from .curves2070 import ease
 from .gui2070 import SSequence
 from .placing import SNode
 
-# a sequence's property -> ours; the 3D tilts (``XRot``, ``ZValue`` ...) of an effect panel are not drawn
+# a sequence's property -> ours; the 3D tilt of an effect panel (``tilt2070``) is written as its ``XROT`` ... properties
 SEQUENCE_PROPERTIES = {"ScaleX": "scale_x", "ScaleY": "scale_y", "Alpha": "alpha", "Left": "left", "Top": "top",
-                       "RGBColor": "rgb", "ColorOperation": "operation"}  # fmt: skip
-PROPS = {"scale_x": "SCALEX", "scale_y": "SCALEY", "alpha": "ALPHA", "rotation": "ROTATION"}
+                       "RGBColor": "rgb", "ColorOperation": "operation", "XRot": "x_rotation", "YRot": "y_rotation",
+                       "ZRot": "z_rotation", "XRotCenter": "x_pivot", "YRotCenter": "y_pivot",
+                       "ZValue": "z_value"}  # fmt: skip
+TILTS = {"x_rotation": "XROT", "y_rotation": "YROT", "z_rotation": "ZROT", "x_pivot": "XROTCENTER",
+         "y_pivot": "YROTCENTER", "z_value": "ZVALUE"}  # fmt: skip
+PROPS = {"scale_x": "SCALEX", "scale_y": "SCALEY", "alpha": "ALPHA", "rotation": "ROTATION", **TILTS}
+NO_OFFSET = {"rotation", *TILTS}  # the properties whose designed value is 0 where the widget sets none (the rest: 1)
 TOUCHED = (*PROPS.values(), "COLOR", "COLOROPERATION", "RGBCOLOR")
 
 
@@ -74,7 +79,7 @@ class CMotion:
     def _designed(self, node: SNode, name: str):
         base = self.base_of(node)
         if name in PROPS:
-            return decimal(base.props.get(PROPS[name]), 1.0 if name != "rotation" else 0.0)
+            return decimal(base.props.get(PROPS[name]), 0.0 if name in NO_OFFSET else 1.0)
         if name in ("left", "top"):
             return node.local[0 if name == "left" else 1]
         if name in ("width", "height"):
@@ -207,6 +212,9 @@ class CMotion:
                 for name, factor in zip(("SCALEX", "SCALEY"), look.scale, strict=True):
                     node.props[name] = str(decimal(node.props.get(name), 1.0) * factor)
                 node.props["SCALECENTER"] = "1"
+            if look.tilt != (0.0, 0.0):
+                for key, angle in zip(("XROT", "YROT"), look.tilt, strict=True):
+                    node.props[key] = str(decimal(node.props.get(key), 0.0) + angle)  # on the card's own tilt
             moves.append((node, look.offset[0], look.offset[1]))
         moves += [(node, *shift) for node, shift in (shifts or {}).items()]
         self._move(moves)

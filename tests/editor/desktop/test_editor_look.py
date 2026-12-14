@@ -37,7 +37,7 @@ def test_the_layout_is_remembered_between_runs_and_reset_forgets_it(tmp_path):
     again.reset_layout()
     assert not again.m_docks["Properties"].isHidden()
     assert CSettings.load(path).layout == {}
-    again.m_persist_layout = False
+    again.m_should_persist_layout = False
     again.m_docks["Properties"].hide()
     again.close()
     assert CSettings.load(path).layout == {}  # a window that does not persist writes nothing
@@ -50,7 +50,7 @@ def test_a_damaged_remembered_layout_leaves_the_default(tmp_path):
     settings.save(path)
     window = _window(path)
     assert not window.m_docks["Islands"].isHidden()
-    window.m_persist_layout = False
+    window.m_should_persist_layout = False
     window.close()
 
 
@@ -116,7 +116,7 @@ def test_the_rendering_quality_is_kept_per_game_and_set_on_the_view(tmp_path):
     doc.apply_quality()
     assert view.m_opts.quality is None
     window.m_doc = None
-    window.m_persist_layout = False
+    window.m_should_persist_layout = False
     window.close()
 
 
@@ -151,5 +151,5 @@ def test_the_shipped_shaders_switch_is_kept_turns_every_native_phase_and_says_wh
     nativegpu.want(True)  # a change forgets the failure
     assert nativegpu.on()
     window.m_view.m_renderer = None
-    window.m_persist_layout = False
+    window.m_should_persist_layout = False
     window.close()

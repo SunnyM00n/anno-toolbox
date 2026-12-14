@@ -23,9 +23,9 @@ def value(hit, uid: int | None, property_id: int, default=None):
     return default if found is None else found
 
 
-def is_true(hit, uid: int | None, property_id: int, default: bool) -> bool:
+def is_true(hit, uid: int | None, property_id: int, is_true_by_default: bool) -> bool:
     """A flag of a component of a placed widget (``value``, read as a boolean)."""
-    return bool(value(hit, uid, property_id, default))
+    return bool(value(hit, uid, property_id, is_true_by_default))
 
 
 def below(trail: tuple, top: tuple) -> bool:

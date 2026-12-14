@@ -179,9 +179,9 @@ class CNativeSky:
                            ("cSkyConvolveClearSky", int(slot.should_clear))):  # fmt: skip
             constants.set(key, value)
 
-    def _fill_run(self, constants: gs.CConstants, sky, is_clouds: bool) -> None:
+    def _fill_run(self, constants: gs.CConstants, sky, is_cloud_run: bool) -> None:
         """The constants of one run of the chain: the clouds' (``is_clouds``), the atmosphere's and the sun's."""
-        if is_clouds:  # their constants first: the sky's own win where both name one (as CSkyPasses)
+        if is_cloud_run:  # their constants first: the sky's own win where both name one (as CSkyPasses)
             self.fill_clouds(constants, None)
         for key, value in {**self.m_atmosphere, **gamesky.SKY_GEN}.items():
             constants.set(key, value)
@@ -194,7 +194,7 @@ class CNativeSky:
         declared = {binding.name: binding for binding in refl.bindings}
         strides = {constant_buffer.name: constant_buffer.size for constant_buffer in refl.cbuffers}
         for spec in kernel.m_plan.layouts:
-            if spec.bindless:
+            if spec.is_bindless:
                 out.setdefault(spec.items[0].name, self._table(kernel, spec))
                 continue
             for item in spec.items:

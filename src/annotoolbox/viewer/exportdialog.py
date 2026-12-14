@@ -298,13 +298,13 @@ class CExportRun(QObject):
         )
 
 
-def summary_text(entries: list[run.SEntry], out: Path, cancelled: bool = False) -> str:
+def summary_text(entries: list[run.SEntry], out: Path, is_cancelled: bool = False) -> str:
     """What an export did: counts by status, the first failures, where the index is."""
     counts = Counter(entry.status for entry in entries)
     written = number(counts.get("written", 0))
     lines = [
         tr("viewer.count_exported_cancelled", count=written)
-        if cancelled
+        if is_cancelled
         else tr("viewer.count_exported", count=written)
     ]
     for status, label in (

@@ -59,12 +59,12 @@ def relative(hit: SHit, uid: int, point: tuple[float, float]) -> tuple[float, fl
     return (x, y) if math.isfinite(x) and math.isfinite(y) else None
 
 
-def down(uid: int, is_left: bool, is_right: bool) -> dict:
+def down(uid: int, is_left_button: bool, is_right_button: bool) -> dict:
     """The button flags (path -> value) of a widget a press landed on, ``is_left`` and ``is_right`` while that button
     is held; only a flag that is on is given (off is the declared value)."""
     return {
         (uid, flag): True
-        for flag, is_held in ((IS_LEFT_MOUSE_DOWN, is_left), (IS_RIGHT_MOUSE_DOWN, is_right))
+        for flag, is_held in ((IS_LEFT_MOUSE_DOWN, is_left_button), (IS_RIGHT_MOUSE_DOWN, is_right_button))
         if is_held
     }
 

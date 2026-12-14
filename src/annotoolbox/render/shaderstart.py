@@ -57,7 +57,7 @@ class SResult:
     done: int = 0
     failed: list[str] = field(default_factory=list)
     seconds: float = 0.0
-    stopped: bool = False  # ``stop`` came before every job ran (the program closed): the build stays unmarked
+    is_stopped: bool = False  # ``stop`` came before every job ran (the program closed): the build stays unmarked
 
 
 @dataclass(frozen=True)
@@ -251,7 +251,7 @@ class SGate:
 
     hold: Callable[[], bool] | None = None
     stop: threading.Event = field(default_factory=threading.Event)
-    low: bool = False
+    is_low_priority: bool = False
 
     def wait(self) -> None:
         while not self.stop.is_set() and (shadertrack.paused() or (self.hold is not None and self.hold())):
@@ -284,12 +284,12 @@ def run(build_plan: SPlan, source, progress: Callable[[int, int, str], None] | N
             return job.run()
 
     try:
-        with ThreadPoolExecutor(workers, "shader-start", _lower_priority if gate.low else None) as pool:
+        with ThreadPoolExecutor(workers, "shader-start", _lower_priority if gate.is_low_priority else None) as pool:
             futures = {pool.submit(run_job, scheduled): scheduled for scheduled in build_plan.jobs}
             for future in as_completed(futures):
                 job, error = futures[future], future.exception()
                 if isinstance(error, CStopped):
-                    result.stopped = True
+                    result.is_stopped = True
                     continue
                 if error is not None:
                     result.failed.append(f"{job.label}: {type(error).__name__}: {error}"[:300])
@@ -300,7 +300,7 @@ def run(build_plan: SPlan, source, progress: Callable[[int, int, str], None] | N
     finally:
         shadertrack.batch(0, 0)
     result.seconds = time.perf_counter() - start
-    if not result.failed and not result.stopped:
+    if not result.failed and not result.is_stopped:
         buildcache.put(NAMESPACE, mark_key(build_plan, source), str(int(time.time())).encode())
     return result
 
@@ -314,7 +314,7 @@ class CLater:
     def __init__(self, tree, compiler, quick: str, hold: Callable[[], bool] | None = loader.loading,
                  opener: Callable[[], tuple] | None = None) -> None:  # fmt: skip
         self.m_tree, self.m_compiler, self.m_quick, self.m_opener = tree, compiler, quick, opener
-        self.m_gate = SGate(hold, low=True)
+        self.m_gate = SGate(hold, is_low_priority=True)
         self.m_thread: threading.Thread | None = None
         self.m_result: SResult | None = None
 
@@ -332,7 +332,7 @@ class CLater:
                 self.m_tree, self.m_compiler = self.m_opener()
             build_plan, source = plan(self.m_tree, self.m_compiler, MODELS)
             if self.m_gate.stop.is_set():
-                self.m_result = SResult(stopped=True)
+                self.m_result = SResult(is_stopped=True)
             elif needed(build_plan, source):
                 if progress is not None:
                     progress(0, len(build_plan.jobs))
@@ -340,7 +340,7 @@ class CLater:
                 self.m_result = run(build_plan, source, each, LATER_WORKERS, self.m_gate)
             else:
                 self.m_result = SResult()
-            if not self.m_result.failed and not self.m_result.stopped:
+            if not self.m_result.failed and not self.m_result.is_stopped:
                 buildcache.put(NAMESPACE, self.m_quick, b"1")
         except Exception:  # the view compiles on demand, as before
             self.m_result = None

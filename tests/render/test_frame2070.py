@@ -136,9 +136,9 @@ def test_the_object_color_follows_the_color_transform_as_the_engine_applies_it()
     blue = (0.1, 0.2, 0.8)
     assert cfg2070.object_color(None, blue) == (1.0, 1.0, 1.0, 1.0)  # a building without one: white
     assert cfg2070.object_color(None, blue, is_shown=True) == (*blue, 1.0)  # ShowPlayerColor: the owner's
-    water = cfg2070.SColorTransform((0.7, 0.8, 0.9), override=True, apply_always=True, alpha=0.7)
+    water = cfg2070.SColorTransform((0.7, 0.8, 0.9), does_override=True, should_apply_always=True, alpha=0.7)
     assert cfg2070.object_color(water, blue) == (0.7, 0.8, 0.9, 0.7)  # replaced, its alpha kept
-    flag = cfg2070.SColorTransform((1.0, 0.5, 1.0), multiply=True, apply_always=True)
+    flag = cfg2070.SColorTransform((1.0, 0.5, 1.0), does_multiply=True, should_apply_always=True)
     assert cfg2070.object_color(flag, blue) == pytest.approx((0.1, 0.1, 0.8, 1.0))  # the owner's colour times it
     skipped = cfg2070.SColorTransform((0.5, 0.5, 0.5))  # not applied to a ShowPlayerColor object
     assert cfg2070.object_color(skipped, blue, is_shown=True) == (*blue, 1.0)
@@ -146,11 +146,11 @@ def test_the_object_color_follows_the_color_transform_as_the_engine_applies_it()
 
 def test_a_materials_values_carry_its_diffuse_color_object_color_and_cloth():
     mat = cfg2070.SMaterial("w", 1, "P4h_N4b_G4b_B4b_T2h", {}, {}, {"diffuse": (1.0, 1.0, 1.0, 0.6)})
-    ct = cfg2070.SColorTransform((0.2, 0.3, 0.4), multiply=True, alpha=0.5)
+    ct = cfg2070.SColorTransform((0.2, 0.3, 0.4), does_multiply=True, alpha=0.5)
     values = dict(shader2070.material_values(mat, lambda name: name, ct))
     assert values["DiffuseColor"] == (1.0, 1.0, 1.0, 0.6) and values["ObjectColor"] == (0.2, 0.3, 0.4, 0.5)
     assert values["ObjectPlayer"] == 1 and "ClothRipple" not in values
-    cloth = cfg2070.SCloth("c.rdm", [mat], None, double_sided=True, ripple=(1.0, 0.7, 0.5))
+    cloth = cfg2070.SCloth("c.rdm", [mat], None, is_double_sided=True, ripple=(1.0, 0.7, 0.5))
     values = dict(shader2070.material_values(mat, lambda name: name, None, cloth))
     assert values["ClothRipple"] == (1.0, 0.7, 0.5) and values["DoubleSided"] == 1 and values["ObjectPlayer"] == 0
     from annotoolbox.viewer import fxcpass

@@ -16,6 +16,6 @@ design, docs/ui-editor.md the user's guide. The parts, each one job:
   View menu
 - ``canvas``: the drawing of a ``uicore`` frame; ``phoenixdraw``: what its backends ask of this engine
 - ``uidoc``: the open file, its edits on the undo stack, its bytes; ``projectpart``: the project's share of a mod
-- ``preview``, ``graphview``, ``panels``, ``timeline`` (the sequence editor), ``pickers``, ``uiwindow``: the window (Qt);
-  a game's old interface is a page of it (``guiold``)
+- ``preview``, ``previewpick`` (its pointer), ``designselect`` (the selection across files), ``graphview``, ``panels``, ``inspector``,
+  ``timeline``, ``pickers``, ``uidocks``, ``doctabs``, ``uiwindow``: the window (Qt); the old interface is a page
 """

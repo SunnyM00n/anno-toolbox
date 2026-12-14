@@ -12,9 +12,9 @@ from __future__ import annotations
 from PySide6.QtCore import QSize
 from PySide6.QtGui import QRhiTexture
 
+from ..formats.ambientread import block, block_number
 from . import gameshader as gs
 from .gamecompute import CComputeChain, CComputeStage, groups, record
-from .gamesky import block, block_number
 
 EFFECT = "data/shaders/fx/ocean_simulation.fx"
 # pass -> (effect, technique, function); 256 is no power of 8, so the radix-2 passes (section 10)
@@ -79,7 +79,7 @@ class COceanSimulation(CComputeChain):
         self.m_temp = self._array(half4)
         self.m_waves = {comp: self._array(half) for comp in COMPONENTS}
         self.m_gradients = self._array(half4)
-        self._m_started = False
+        self._m_has_started = False
 
     def _array(self, texture_format):
         texture = self.m_rhi.newTextureArray(
@@ -118,9 +118,9 @@ class COceanSimulation(CComputeChain):
             "cOmega": self.m_omega,
             **{f"cHt{component}": self.m_ht[component] for component in COMPONENTS},
         }
-        if not self._m_started:
+        if not self._m_has_started:
             record(ctx, self.m_stages["init"], spectra, fill, grid)
-            self._m_started = True
+            self._m_has_started = True
         record(ctx, self.m_stages["update"], spectra, fill, grid)
         for comp in COMPONENTS:
             named = {"cIFFTInput": self.m_ht[comp], "cIFFTTemp": self.m_temp, "cIFFTOutput": self.m_waves[comp],

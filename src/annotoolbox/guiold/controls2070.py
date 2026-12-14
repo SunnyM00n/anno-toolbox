@@ -10,7 +10,7 @@ from __future__ import annotations
 from . import sliders2070
 from .combos2070 import CCombo
 from .placing import SNode
-from .scroll2070 import CScroll
+from .scroll2070 import CScroll, is_scrolling
 
 
 def nearest(chain: list[SNode], kind: str) -> SNode | None:
@@ -23,7 +23,7 @@ class CControls:
 
     def __init__(self, root: SNode) -> None:
         nodes = list(root.walk())
-        self.m_scrolls = {node: CScroll(node) for node in nodes if node.kind == "SCROLLBOX"}
+        self.m_scrolls = {node: CScroll(node) for node in nodes if is_scrolling(node)}
         self.m_sliders = {node: sliders2070.initial(node) for node in nodes if node.kind == "SLIDER"}
         self.m_combos = {node: CCombo() for node in nodes if node.kind == "COMBOBOX"}
 

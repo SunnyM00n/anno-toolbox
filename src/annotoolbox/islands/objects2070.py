@@ -39,9 +39,9 @@ BUILDING_MODEL_TEMPLATES = {
     *("OrnamentFeedbackBuilding", "Warehouse", "WarehouseWithGuns", "Markethouse", "WarehouseWithoutTrading"),
 }
 # The buildings that stand ready on the campaign, scenario and world-event islands (specialislands), drawn as models:
-# the player's and the factions' settlements, the Ark, the harbor warehouses, the ruins and monuments. Quay pieces
-# (``Harbour``), fields' rows, video screens, units and ships are left out. Their models get the island's own copy
-# like the buildings mod's kinds, so the two parts never write one file twice.
+# the player's and the factions' settlements, the Ark, the harbor warehouses, the ruins and monuments, field rows and
+# video screens. Units and ships stand as posed models or spawn at markers (``unitspawn``). Their models get the
+# island's own copy like the buildings mod's kinds, so the two parts never write one file twice.
 PREBUILT_TEMPLATES = {
     *("NeutralEcoBalanceBuilding", "SimpleBuilding", "SimpleFeedbackBuilding", "SimpleLinkedObjectBlocking"),
     *("Ark", "AcademyBuilding", "PropagandaBuilding", "MobilePropagandaBuilding", "SupportBuilding"),

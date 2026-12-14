@@ -22,6 +22,7 @@ from PySide6.QtGui import (
     QRhiTextureUploadEntry,
 )
 
+from ..formats.ambientread import block, block_number, block_vector
 from ..models import fileresolve
 from ..models.textures import ddsdecode
 from . import gameshader as gs
@@ -29,7 +30,6 @@ from . import gameshadow, mipchain
 from .gamebind import keyed
 from .gamecompute import CComputeChain, CComputeStage, groups, record
 from .gamedraw import dds_texture, stand_in
-from .gamesky import block, block_number, block_vector
 from .quality import SETTINGS_FILE
 
 TEXTURE_FORMAT = QRhiTexture.Format
@@ -216,10 +216,10 @@ class CClouds(CComputeChain):
             self.m_stages[f"shadow{k}"] = CComputeStage(rhi, stages["shadow"], self.m_stages.get("shadow0"),
                                                      stand_in=self._stand)  # fmt: skip
         self.m_textures: dict = {}
-        self._m_pending = True  # the maps go up with the first pass
+        self._m_is_pending = True  # the maps go up with the first pass
         self.m_cache = self._texture(TEXTURE_FORMAT.R16, CACHE, has_storage=True)
         self.m_transmittance = self._texture(TEXTURE_FORMAT.RG8, (SHADOW_SIZE, SHADOW_SIZE), has_storage=True)
-        self.m_shadowed = False  # whether the transmittance holds this frame's cascades
+        self.m_is_shadowed = False  # whether the transmittance holds this frame's cascades
         self.m_seconds, self.m_wind = 0.0, session_wind(maps.ambient)  # the view's time and the wind (the scroll)
         self.m_is_cache_kept = False  # the native sky keeps the self-shadow cache between frames (``skynative``)
         self._m_white = None
@@ -263,12 +263,12 @@ class CClouds(CComputeChain):
             batch.uploadTexture(texture, description)
             for name in ("cCloudWeatherTexture", "cCloudWeatherTextureBlend", "cShadowWeatherMap"):
                 self.m_textures[name] = texture
-        self._m_pending = False
+        self._m_is_pending = False
 
     def inputs(self) -> dict:
         """The clouds' textures by the names the passes read (the cascades' transmittance once it was made)."""
         out = {**self.m_textures, "cSelfShadowCacheRO": self.m_cache}
-        if self.m_shadowed:
+        if self.m_is_shadowed:
             out["cTransmittanceMap"] = self.m_transmittance
         return out
 
@@ -301,7 +301,7 @@ class CClouds(CComputeChain):
 
     def maps_ready(self) -> bool:
         """Whether the volumes and the weather map are up (the sky passes read them after a frame's clouds)."""
-        return not self._m_pending
+        return not self._m_is_pending
 
     def _fill(self, buffer: gs.CConstants, camera: gs.SCamera, sky) -> None:
         gs.fill_frame(buffer, camera)
@@ -312,11 +312,11 @@ class CClouds(CComputeChain):
         """The self-shadow cache around the camera, made anew (``cSSCUpdateFactor`` 1: no history to blend), unless
         it holds what the same camera, sun and moment make already."""
         key = ("cache", *self._key(camera, sky))
-        if key == self._m_cache_made and not self._m_pending:
+        if key == self._m_cache_made and not self._m_is_pending:
             return
 
         def before(batch) -> None:
-            if self._m_pending:
+            if self._m_is_pending:
                 self._upload_maps(batch)
 
         named = {**inputs, **self.inputs(), "cSelfShadowCacheRW": self.m_cache}
@@ -334,14 +334,14 @@ class CClouds(CComputeChain):
         if not cascades.is_gpu:  # fitted on the CPU: their matrices are known here
             cascade_key += (gameshadow.info_bytes(cascades),)
         key = ("shadow", *self._key(camera, sky), cascade_key, scene)
-        if scene is not None and key == self._m_shadow_made and not self._m_pending:
-            self.m_shadowed = True
+        if scene is not None and key == self._m_shadow_made and not self._m_is_pending:
+            self.m_is_shadowed = True
             return
         named = {**inputs, **self.inputs(), "cVolumetricShadowTarget": self.m_transmittance}
         part = groups(SHADOW_SIZE // 2, SHADOW_GROUP)  # each cascade a quarter of the map (gameshadow.DIVISIONS)
 
         def before(batch) -> None:
-            if self._m_pending:
+            if self._m_is_pending:
                 self._upload_maps(batch)
 
         for k in range(min(gameshadow.COUNT, cascades.used)):
@@ -353,7 +353,7 @@ class CClouds(CComputeChain):
 
             record(ctx, self.m_stages[f"shadow{k}"], named, keyed(fill, (*key, k)), (part, part, 1),
                    before=before if k == 0 else None)  # fmt: skip
-        self.m_shadowed = True
+        self.m_is_shadowed = True
         self._m_shadow_made = key if scene is not None else None
 
     def release(self) -> None:
@@ -363,5 +363,5 @@ class CClouds(CComputeChain):
             if texture is not None and not any(texture is done for done in gone):
                 texture.destroy()
                 gone.append(texture)
-        self.m_textures, self._m_white, self._m_pending = {}, None, True
+        self.m_textures, self._m_white, self._m_is_pending = {}, None, True
         self._m_cache_made = self._m_shadow_made = None

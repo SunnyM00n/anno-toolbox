@@ -151,15 +151,15 @@ class CPooledTable:
             self.m_words[slot] = (self.m_files.index(path) + 1) << 16
         pool.want(NULL, None)
         material.maps.clear()  # the pool's now
-        self.m_made = False
+        self.m_is_made = False
 
     def create(self, rhi, batch) -> list:
         """The arrays to bind (``gameadapt.CLASSES`` of them: the null texture, the files, the null again)."""
-        if self.m_made:
+        if self.m_is_made:
             raise RuntimeError("a pooled table's arrays are made once")
         null = self.m_pool.take(batch, NULL)
         out = [null] + [self.m_pool.take(batch, path) for path in self.m_files]
-        self.m_made = True
+        self.m_is_made = True
         return out + [null] * (gameadapt.CLASSES - len(out))
 
     def drop_pixels(self) -> None:

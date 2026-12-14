@@ -138,7 +138,7 @@ def rows(entries: Iterable, assets: dict[int, SSlotAsset]) -> list[SSlotRow]:
     out = []
     for entry in entries:
         asset = assets.get(entry.base.get("guid")) if entry.kind == "object" else None
-        if asset is not None and entry.alive and entry.visible:
+        if asset is not None and entry.is_alive and entry.is_visible:
             out.append(SSlotRow(entry, asset))
     return out
 

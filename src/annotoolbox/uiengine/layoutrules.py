@@ -47,7 +47,7 @@ def paint_key(paint: SPaint) -> tuple:
     """What of a ``SPaint`` decides the items drawn under it (the masks as their rectangles and pictures)."""
     clips = tuple((clip.matrix, clip.size, clip.picture, repr(clip.soft), repr(clip.pieces), clip.uv)
                   for clip in paint.clips)  # fmt: skip
-    return paint.color, paint.alpha, clips, repr(sorted(paint.effects.items()))
+    return paint.color, paint.alpha, clips, repr(sorted(paint.effects.items())), paint.reach, paint.is_cut
 
 
 def picture_ref(ctx, asset: str | None, image_id: str | None) -> SPictureRef | None:

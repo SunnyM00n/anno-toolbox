@@ -343,7 +343,7 @@ class SCamera:
     far: float
     size_px: tuple[int, int]
     shadow_far: float = 0.0  # where the sun's cascades end when not at the far plane (0: at it)
-    mirror: bool = False  # in the game's own axes: the projection starts with the view's x mirror (``X_MIRROR``)
+    is_mirrored: bool = False  # in the game's own axes: the projection starts with the view's x mirror (``X_MIRROR``)
 
     @property
     def shadow_distance(self) -> float:
@@ -365,7 +365,7 @@ def direct_camera(
     projection = perspective(fov_rad, size_px[0] / max(1, size_px[1]), near, far)
     if should_use_game_axes:
         eye, target, projection = X_MIRROR[:3, :3] @ eye, X_MIRROR[:3, :3] @ target, X_MIRROR @ projection
-    return SCamera(eye, look_at(eye, target), projection, near, far, size_px, mirror=should_use_game_axes)
+    return SCamera(eye, look_at(eye, target), projection, near, far, size_px, is_mirrored=should_use_game_axes)
 
 
 def as_columns(matrix: np.ndarray) -> np.ndarray:
@@ -437,7 +437,7 @@ def camera_key(camera: SCamera) -> tuple:
         key = camera.__dict__["_key"] = (np.asarray(camera.view).tobytes(), np.asarray(camera.projection).tobytes(),
                                          np.asarray(camera.eye).tobytes(), camera.near, camera.far,
                                          tuple(camera.size_px), getattr(camera, "shadow_far", 0.0),
-                                         getattr(camera, "mirror", False))  # fmt: skip
+                                         getattr(camera, "is_mirrored", False))  # fmt: skip
     return key
 
 

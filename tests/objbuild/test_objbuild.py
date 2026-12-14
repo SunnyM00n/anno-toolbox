@@ -57,7 +57,7 @@ def test_the_ways_to_save_write_what_they_say(game):  # noqa: F811
     refused = writeback.plan(hidden, writeback.REPLACE)
     assert not refused.files and "shared/" in refused.problems[0]
     old = CObjectDoc.open(game, "data/graphics/old/old.cfg", "anno2070")
-    assert [w.way for w in writeback.ways(old) if w.allowed] == ["new", "replace"]
+    assert [w.way for w in writeback.ways(old) if w.is_allowed] == ["new", "replace"]
 
 
 def test_a_save_lands_in_the_project_and_tells_the_game(game, tmp_path):  # noqa: F811
@@ -70,7 +70,7 @@ def test_a_save_lands_in_the_project_and_tells_the_game(game, tmp_path):  # noqa
             SHARED: b"x",
             SHARED + ".xml": b"<ModOps />",
         }
-        assert projectpart.PART.has_work(project) and notice.sent and "files.changed" in link.names
+        assert projectpart.PART.has_work(project) and notice.was_sent and "files.changed" in link.names
     finally:
         livelink.reset()
 

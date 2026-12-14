@@ -73,9 +73,9 @@ class CFramePasses:
     m_fullscreen: dict
     m_textures: dict
     m_meshes: dict
-    m_game_decals: bool
-    m_game_sea: bool
-    m_game_inland: bool
+    m_did_draw_game_decals: bool
+    m_did_draw_game_sea: bool
+    m_did_draw_game_inland: bool
     _m_game_heights: tuple[bytes, np.ndarray] | None
     _m_dummy_3d: Any
 
@@ -120,7 +120,7 @@ class CFramePasses:
             return None
         ghost = {self.m_ghost.m_key[1]} if self.m_ghost is not None and self.m_ghost.m_key[0] == "ghost" else set()
         if not game.compiled():
-            return None if game.m_cold else ghost
+            return None if game.m_is_cold else ghost
         return set(game.m_objects.m_fallback) | ghost  # the model about to be placed: the view's look draws it
 
     def _sync_full(self, opts: SViewOptions) -> None:
@@ -133,7 +133,7 @@ class CFramePasses:
             if (
                 batch.m_parts is not None
                 and batch.m_key[0] != "markers"
-                and batch.m_lean == self.m_library.full(batch.m_key[1])
+                and batch.m_is_lean == self.m_library.full(batch.m_key[1])
             ):
                 batch.m_parts = None  # the game's look took the model over, or gave it back: its other meshes
                 batch.release_draws()
@@ -169,7 +169,7 @@ class CFramePasses:
                 or (batch.m_key[0] == "grass" and far_grass)
             ):
                 continue
-            if batch.m_lean:  # its boxes are for picking: the game's look draws it (or will once its parts are in)
+            if batch.m_is_lean:  # its boxes are for picking: the game's look draws it (or will once its parts are in)
                 continue
             if not self._cull(batch, frame.planes, frame.lod):
                 continue
@@ -190,7 +190,9 @@ class CFramePasses:
     def _lay_decals(self, frame: SFrame, opts: SViewOptions) -> None:
         """The decals of the shown models laid on the drawn ground, again when the objects or the ground changed; none
         while the game's decal shader lays them."""
-        if self.m_game_decals:  # a laying begun while the game's compiled is given up: ``busy`` waited on it for good
+        if (
+            self.m_did_draw_game_decals
+        ):  # a laying begun while the game's compiled is given up: ``busy`` waited on it for good
             self.m_decals.stop_laying()
             return
         if self.m_library is None:
@@ -223,7 +225,7 @@ class CFramePasses:
             heights, session.m_step_tiles, (session.m_width_samples - 1) * session.m_step_tiles
         )
         if self.m_decals.update(key, placed, height_at, session.m_step_tiles, self.m_prog["model"]):
-            self.m_animated = True  # the rest is laid in the next frames
+            self.m_is_animated = True  # the rest is laid in the next frames
 
     def _street_cells(self) -> list:
         """The island's stored streets as decals (``desktopstreets``), made once; their sheets are asked of the model
@@ -316,8 +318,8 @@ class CFramePasses:
             fp["viewProj"].write(gl(frame.view_proj))
             fp["alpha"].value, fp["gain"].value, fp["pointSize"].value = 1.0, 1.0, 1.0
             if not opts.underwater:  # under water neither the surface nor the dark bed is between eye and haze
-                sea = not self.m_game_sea  # the game's sea drew in its frame: the rivers and lakes alone
-                inland = not self.m_game_inland  # and its rivers and lakes: the sea alone, or nothing
+                sea = not self.m_did_draw_game_sea  # the game's sea drew in its frame: the rivers and lakes alone
+                inland = not self.m_did_draw_game_inland  # and its rivers and lakes: the sea alone, or nothing
                 if sea:
                     self._water()["bed"].render(self.m_ctx.TRIANGLE_STRIP)
                 if sea or inland:

@@ -185,7 +185,7 @@ def own_device(adapter: int = -1):
 
 def layout(device, spec: nativelayout.SLayoutSpec):
     """The module's binding layout of one of a plan's layouts (a bindless one: its unbounded array)."""
-    if spec.bindless:
+    if spec.is_bindless:
         item = spec.items[0]
         return device.bindless_layout([(item.kind, spec.space)], first=item.slot, capacity=1 << 16)
     return device.layout(spec.tuples(), space=spec.space)

@@ -48,7 +48,7 @@ class CPropertyEditor(QTreeWidget):
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
-        self.m_game, self.m_part_kind, self.m_source_names, self.m_read_only = "", "", False, False
+        self.m_game, self.m_part_kind, self.m_source_names, self.m_is_read_only = "", "", False, False
         self.m_files: Callable[[], Iterable[str]] = tuple
         self.setColumnCount(2)
         self.setHeaderLabels([tr("common.field"), tr("common.value_lower")])
@@ -59,7 +59,7 @@ class CPropertyEditor(QTreeWidget):
         self.itemDoubleClicked.connect(self._double)
 
     def show_fields(self, fields: list[SField], is_read_only: bool = False, part_kind: str = "") -> None:
-        self.m_part_kind, self.m_read_only = part_kind, is_read_only
+        self.m_part_kind, self.m_is_read_only = part_kind, is_read_only
         self.blockSignals(True)
         self.clear()
         swatches = self._swatches(fields)
@@ -190,7 +190,7 @@ class CPropertyEditor(QTreeWidget):
         if column == 0:
             if entry.kind == "file" and entry.field.value.strip():
                 self.open_file.emit(entry.field.value.strip())
-        elif self.m_read_only:
+        elif self.m_is_read_only:
             return
         elif entry.kind == "file":
             self._pick_file(entry.field)

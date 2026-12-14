@@ -105,7 +105,7 @@ def _usable(name: str) -> bool:
     if name == "gl":
         return _moderngl_attaches()
     if name == "vulkan" and not direct3d_here():
-        return vulkanprobe.probe().ok
+        return vulkanprobe.probe().is_ok
     return True
 
 
@@ -113,7 +113,7 @@ def blocked(name: str) -> str:
     """Why a backend is not offered here, in the interface language ("" when it can be)."""
     if name in ("d3d12", "d3d11") and not direct3d_here():
         return tr("common.backend_windows_only")
-    if name == "vulkan" and not (probe := vulkanprobe.probe()).ok:
+    if name == "vulkan" and not (probe := vulkanprobe.probe()).is_ok:
         return probe.why
     if name == "gl" and not _moderngl_attaches():
         return tr("common.backend_gl_not_wayland")
@@ -155,7 +155,7 @@ def available(name: str) -> bool:
         params.fallbackSurface = QRhiGles2InitParams.newFallbackSurface()
         return QRhi.probe(QRhi.Implementation.OpenGLES2, params) and _opengl_runs_our_glsl()
     if name == "vulkan":
-        return vulkanprobe.probe().ok
+        return vulkanprobe.probe().is_ok
     return False
 
 

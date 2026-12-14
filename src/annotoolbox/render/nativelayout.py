@@ -45,7 +45,7 @@ class SLayoutSpec:
 
     space: int
     items: list[SItem] = field(default_factory=list)
-    bindless: bool = False
+    is_bindless: bool = False
 
     def tuples(self) -> list[tuple[str, int, int]]:
         return [(i.kind, i.slot, i.count) for i in self.items]
@@ -94,7 +94,7 @@ class SBindingPlan:
             if space == ROOT_SPACE and kind == "cbuffer":
                 roots.append(SItem("volatile", register, sizes.get(name, 16), name))
             elif count == 0:  # unbounded: a bindless layout of its own, bound by a descriptor table
-                open_ranges.append(SLayoutSpec(space, [SItem(kind, register, 0, name)], bindless=True))
+                open_ranges.append(SLayoutSpec(space, [SItem(kind, register, 0, name)], is_bindless=True))
             else:
                 layouts.setdefault(space, SLayoutSpec(space)).items.append(SItem(kind, register, count, name))
         ordered = []
@@ -114,7 +114,7 @@ class SBindingPlan:
     def index(self, space: int, bindless_slot: int | None = None) -> int:
         """The place of a space's table (or of its bindless range at ``bindless_slot``) among the layouts."""
         for i, spec in enumerate(self.layouts):
-            if spec.space == space and spec.bindless == (bindless_slot is not None):
+            if spec.space == space and spec.is_bindless == (bindless_slot is not None):
                 if bindless_slot is None or spec.items[0].slot == bindless_slot:
                     return i
         raise KeyError((space, bindless_slot))

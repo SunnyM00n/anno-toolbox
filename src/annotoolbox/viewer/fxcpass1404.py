@@ -51,7 +51,7 @@ def sea_work(source: _CSource) -> dict:
     """In the background: the sea's passes (the grid's effect includes a ``noise.fxh`` no install ships: read as
     empty, as the island view does) and the sky cube's."""
     shaders = shader2070.CSource2070(
-        source.m_shaders.m_files, source.m_compiler, shader2070.GLOBALS_1404, missing_empty=True
+        source.m_shaders.m_files, source.m_compiler, shader2070.GLOBALS_1404, is_missing_empty=True
     )
     stages = {k: shaders.effect_pass(*stage) for k, stage in ocean1404.STAGES.items()}
     return {**stages, "cube": shaders.effect_pass(frame1404.SKY_FX, (), sky2070.CUBE_TECHNIQUE)}
@@ -95,11 +95,11 @@ class CFxcPass1404(COwnPass):
         super().__init__(renderer)
         self.m_frame: CFrame1404 | None = None
         self.m_sky_stages = None  # the compiled sky, once
-        self.m_sky_broken = False
+        self.m_is_sky_broken = False
         self.m_post: post2070.CPostChain2070 | None = None
         self.m_sun_now: SSun1404 | None = None
         self.m_sea = None  # the game's sea under the model (Ocean waves)
-        self.m_sea_broken = False
+        self.m_is_sea_broken = False
         self.m_ground = False  # the sea drew last frame: it stands for the view's ground (modelrender)
         self._m_view = None  # this frame's (camera, size, ground place) for the sea
         self.m_sky_cube: sky2070.CSkyCube | None = None  # the sky the sea reflects
@@ -147,16 +147,16 @@ class CFxcPass1404(COwnPass):
         draws = [fxcdraw.CFxcDraw(self.m_renderer.m_ctx, CProgram(stage.vertex_stage, stage.pixel_stage), mesh, stage.state, self._dummies()) if stage else None
                  for stage in stages]  # fmt: skip
         model = self.m_models[key] = (self.WATER_MODEL if water else self.MODEL)(*draws)
-        model.m_paths, model.m_color, model.m_water = maps, tuple(color[:3]), water
+        model.m_paths, model.m_color, model.m_is_water = maps, tuple(color[:3]), water
         model.m_alpha = float(color[3]) if len(color) > 3 else 1.0  # a water sheet's colour carries its alpha
         return model
 
     def _sky_compiled(self, key: str, compile_):
         """The sky's compiled stages (``compile_(source)`` once, in the background), None while they compile or
         where they failed (said once: the view's sky)."""
-        if self.m_sky_stages is None and not self.m_sky_broken:
+        if self.m_sky_stages is None and not self.m_is_sky_broken:
             self.m_sky_stages = self._part(key, compile_, lambda got: got, N_("viewer.games_sky"), N_("viewer.views_sky"),
-                                         lambda: setattr(self, "m_sky_broken", True))  # fmt: skip
+                                         lambda: setattr(self, "m_is_sky_broken", True))  # fmt: skip
         return self.m_sky_stages
 
     def _sky(self, frame: CFrame1404) -> None:
@@ -185,7 +185,7 @@ class CFxcPass1404(COwnPass):
             model.m_world = self._world(place)
             for name, path in model.m_paths.items():
                 model.m_maps[name] = self._map_of(name, path)
-            if self._on("water") or not model.m_water:
+            if self._on("water") or not model.m_is_water:
                 found.append(model)
         if found:
             self.m_frame = self.m_frame or self.FRAME(self.m_renderer.m_ctx)
@@ -242,11 +242,11 @@ class CFxcPass1404(COwnPass):
         passes asked for (``compile_(source)``, then ``make(stages)`` into ``sea``; a failure said once); None
         otherwise."""
         camera, size, ground = self._m_view or (None, None, None)
-        if ground is None or not self._on("waves") or self.m_sea_broken:
+        if ground is None or not self._on("waves") or self.m_is_sea_broken:
             return None
         if self.m_sea is None:
             self.m_sea = self._part(key, compile_, make, N_("viewer.games_sea"), N_("viewer.no_sea"),
-                                  lambda: setattr(self, "m_sea_broken", True))  # fmt: skip
+                                  lambda: setattr(self, "m_is_sea_broken", True))  # fmt: skip
         return camera, size
 
     def _make_sea(self, stages: dict):
@@ -271,7 +271,7 @@ class CFxcPass1404(COwnPass):
         maps (``CUBES``); the colour map shows the checker when its file does not read."""
         if not path:
             return None
-        return self._cube(path) if name in self.CUBES else self._map(path, missing=name == self.COLOR_MAP)
+        return self._cube(path) if name in self.CUBES else self._map(path, has_checker=name == self.COLOR_MAP)
 
     def finish(self, source, size_px: tuple[int, int], lut=None):
         """1404's post sequence over the view's picture (``post2070.STEPS_1404``): the finished linear texture, the

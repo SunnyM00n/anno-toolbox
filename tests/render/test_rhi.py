@@ -264,6 +264,8 @@ with tempfile.TemporaryDirectory() as tmp:
             if not r.busy() and r.m_box is not None and len(r.m_items) == len(scene.m_parts):
                 break
             time.sleep(0.02)
+        loaded = {k: repr(f.result()) if f.done() else "pending" for k, f in r.m_loader.m_futures.items()}
+        assert r.m_box is not None, (look, r.m_messages, loaded)  # a part that did not load says why here
         cam.frame(*r.m_box)
         r.render(fbo, (96, 64), cam, state)
         gl = np.frombuffer(fbo.read(components=3), np.uint8).reshape(64, 96, 3)[::-1].astype(float)
@@ -325,14 +327,40 @@ def test_the_island_view_draws_on_qrhi():
     assert got["picked"] and got["gpu"] and got["sky"]  # a click finds the object in the id picture, none in the sky
 
 
+OFF_SCREEN_WINDOW = """
+import json
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QApplication, QWidget
+from tests.render.renderfakes import keep_off_screen
+app = QApplication([])
+window = QWidget()
+window.resize(900, 600)
+keep_off_screen(window)
+window.show()
+app.processEvents()
+frame = window.frameGeometry()
+print(json.dumps({"shown": window.isVisible(), "on_screen": any(s.geometry().intersects(frame) for s in app.screens()),
+                  "tool": window.windowType() == Qt.WindowType.Tool, "active": window.isActiveWindow()}))
+"""
+
+
+def test_a_gpu_tests_window_is_shown_on_no_screen_and_takes_no_focus():
+    if sys.platform != "win32":
+        pytest.skip("the GPU tests open windows on Windows only")
+    pytest.importorskip("PySide6")
+    assert run_child(OFF_SCREEN_WINDOW) == {"shown": True, "on_screen": False, "tool": True, "active": False}
+
+
 HIDDEN_VIEW = """
 import json
 from PySide6.QtWidgets import QApplication, QVBoxLayout, QWidget
+from tests.render.renderfakes import keep_off_screen
 from annotoolbox.editor.desktop.desktoprhiview import CRhiIslandView3D
 app = QApplication([])
 window = QWidget()
 QVBoxLayout(window).addWidget(view := CRhiIslandView3D(window, "%s"))
 window.resize(900, 600)
+keep_off_screen(window)
 window.show()
 app.processEvents()
 shown = view.picture(64, 64) is not None and view.fixedColorBufferSize().isEmpty()
@@ -362,6 +390,7 @@ def test_the_view_follows_its_window_and_a_hidden_view_keeps_its_size():
 MOVED_VIEW = """
 import json
 from PySide6.QtWidgets import QApplication, QVBoxLayout, QWidget
+from tests.render.renderfakes import keep_off_screen
 from annotoolbox.render import shaders as S
 from annotoolbox.render.rhiview import CRhiView
 app = QApplication([])
@@ -385,6 +414,7 @@ def window():
     w = QWidget()
     QVBoxLayout(w)
     w.resize(200, 150)
+    keep_off_screen(w)
     return w
 a, b = window(), window()
 view = V("%s", a)
@@ -400,7 +430,7 @@ app.processEvents()
 img = view.grabFramebuffer()
 view.old.release()  # the first device's texture, let go after the device was: destroyed at once
 left = len(first._m_srbs) + len(first._m_pipelines) + len(first._m_samplers) + len(first._m_doomed) + len(first._m_dying)
-print(json.dumps({"made": view.made, "gone": view.gone, "held": held, "left": left, "released": first.m_released,
+print(json.dumps({"made": view.made, "gone": view.gone, "held": held, "left": left, "released": first.m_is_released,
                   "new": view.m_ctx is not None and view.m_ctx is not first, "failed": view.m_failed,
                   "errors": view.m_ctx.m_errors, "px": img.pixelColor(50, 50).getRgb()[:3]}))
 """

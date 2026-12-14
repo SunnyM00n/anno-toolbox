@@ -260,7 +260,7 @@ class CGameObjects:
         self._m_frame_table: CFrameTable | None = None  # every shown batch's instances (``_draws``)
         # (id of a batch, id of a view part) -> (the part, its places in the store: ``_places``)
         self._m_places: dict[tuple, tuple] = {}
-        self.m_qrhi_drawn = False  # the last frame drew a part by the current path: its QRhi buffers take the rows
+        self.m_did_draw_qrhi = False  # the last frame drew a part by the current path: its QRhi buffers take the rows
         self.m_is_background = True  # native parts' pipelines made by the module's workers (``background_pipelines``)
         self._m_reach: CReach | None = None  # every shown batch's cells against the camera (``_near``)
         # per batch key its part of the frame table and its model's sphere, kept while the batch stays
@@ -379,7 +379,7 @@ class CGameObjects:
             if isinstance(part, _CPart):  # a native part keeps nothing between frames
                 part.begin()
         drawing, fallback, near_parts = [], set(), {}
-        cold = getattr(self.m_island, "m_cold", False)
+        cold = getattr(self.m_island, "m_is_cold", False)
         near = self._near(batches, view_frame, projection, size_px, rules)
         if len(self._m_batch_parts) > 2 * len(batches) + 64:  # batches made anew by edits leave theirs behind
             self._m_batch_parts = {}
@@ -514,7 +514,7 @@ class CGameObjects:
         """The frame's instances into their buffers, before the passes (``desktopgame``; nothing new at a still
         camera)."""
         if self.m_instances is not None:
-            if self.m_qrhi_drawn:  # the QRhi buffers only for the current path's parts
+            if self.m_did_draw_qrhi:  # the QRhi buffers only for the current path's parts
                 self.m_instances.upload(batch)
             native = getattr(self.m_island, "m_native_objects", None)
             if native is not None:  # the native parts' copy, on the module's list
@@ -611,7 +611,7 @@ class CGameObjects:
         local = picked - table.m_starts[table.m_batch[picked]]  # each drawn instance among its batch's
         masks = masks[keep][order] if masks is not None else None
         cut: list = []  # the cut-out volumes' casters
-        self.m_qrhi_drawn = False
+        self.m_did_draw_qrhi = False
         blocks = self._block_frame(has_shadows)
         for k, (batch, built) in enumerate(drawing):
             is_kept = blocks is not None and self._is_kept(batch, built)
@@ -631,10 +631,10 @@ class CGameObjects:
     def _part_draws(self, out: SDrawn, cut: list, part, level: int, drawn: SDrawnSet, has_shadows: bool,
                     masked) -> None:  # fmt: skip
         """One part's draws of ``drawn`` at ``level`` into ``out``'s lists (``cut``: the cut-out volumes' casters)."""
-        self.m_qrhi_drawn |= isinstance(part, _CPart)
+        self.m_did_draw_qrhi |= isinstance(part, _CPart)
         draws, cast = part.models(level, drawn, has_shadows, masked)
         native = getattr(part, "m_native", False)  # objectsnative.CNativePart: recorded by the backend
-        if native and not part.m_filled:  # its maps go up over frames (``CBindlessMaps.fill``)
+        if native and not part.m_is_filled:  # its maps go up over frames (``CBindlessMaps.fill``)
             self.m_maps_left += 1
             return
         into = out.transparent if part.m_is_transparent else out.cutouts if part.m_cutout else out.gbuffer

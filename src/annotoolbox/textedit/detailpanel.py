@@ -24,6 +24,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..infra.i18n import tr
+from ..suite import theme
 from . import checks
 from .glossary import SGlossary
 
@@ -66,6 +67,7 @@ class CDetailPanel(QWidget):
         super().__init__(parent)
         self.m_view = SRowView()
         self.actions = actions
+        self.m_actions = actions  # (``actions`` is also a method of every widget)
         self.m_title = QLabel()
         self.m_title.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         self.m_source_box = QPlainTextEdit(readOnly=True)
@@ -87,18 +89,10 @@ class CDetailPanel(QWidget):
         self.m_drawn_label = QLabel()
         self.m_plain_font = self.m_target_box.font()  # what the boxes use where the game's font is not read
         self.m_play_buttons: dict[str, QPushButton] = {}
-        apply_button = QPushButton(tr("texts.apply_ctrl_plus_enter"))
-        revert_button = QPushButton(tr("texts.revert_games_text"))
-        copy_button = QPushButton(tr("texts.copy_source"))
-        apply_button.clicked.connect(lambda: self.m_view.key and actions.apply(self.m_target_box.toPlainText()))
-        revert_button.clicked.connect(lambda: self.m_view.key and actions.revert())
-        copy_button.clicked.connect(lambda: self.m_target_box.setPlainText(self.m_source_box.toPlainText()))
         self.m_fill_button.clicked.connect(lambda: self.m_view.key and actions.fill_twins())
         for combo in ("Ctrl+Return", "Ctrl+Enter"):
-            QShortcut(QKeySequence(combo), self.m_target_box, activated=apply_button.click)
-        buttons = QHBoxLayout()
-        for button in (apply_button, revert_button, copy_button):
-            buttons.addWidget(button)
+            QShortcut(QKeySequence(combo), self.m_target_box, activated=self.apply)
+        buttons = QHBoxLayout()  # Apply, Revert and Copy source are the window's tool bar
         buttons.addWidget(self.m_counter, 1, Qt.AlignmentFlag.AlignRight)
         style = QHBoxLayout()
         style.addWidget(self.m_style_box)
@@ -128,6 +122,21 @@ class CDetailPanel(QWidget):
         self.m_style_box.currentIndexChanged.connect(lambda _index: self._live())
         self.m_style_box.currentIndexChanged.connect(lambda _index: self._show_face())
         self.setEnabled(False)
+
+    def apply(self) -> None:
+        """Take the target box's text as the shown line's (Ctrl+Enter, the tool bar's Apply)."""
+        if self.m_view.key:
+            self.m_actions.apply(self.m_target_box.toPlainText())
+
+    def revert(self) -> None:
+        """Put the game's text back for the shown line."""
+        if self.m_view.key:
+            self.m_actions.revert()
+
+    def copy_source(self) -> None:
+        """Start the translation from the source text."""
+        if self.m_view.key:
+            self.m_target_box.setPlainText(self.m_source_box.toPlainText())
 
     def show_row(self, view: SRowView) -> None:
         self.m_view = view
@@ -183,6 +192,13 @@ class CDetailPanel(QWidget):
         self.m_counter.setText(
             tr("texts.target_of_source_characters", target=len(text), source=len(self.m_view.source))
         )
+        is_long = self.is_longer(text)  # no limit of the game is known: longer than the source is the hint [I]
+        self.m_counter.setStyleSheet(f"color: {theme.colors()['accent']}; font-weight: bold" if is_long else "")
+        self.m_counter.setToolTip(tr("texts.longer_than_source") if is_long else "")
+
+    def is_longer(self, text: str) -> bool:
+        """Whether a translation is longer than its source (it may not fit the place the source fits)."""
+        return bool(self.m_view.key) and len(text) > len(self.m_view.source) > 0
 
     def set_styles(self, choices: list[tuple[str, str]]) -> None:
         """The picker's styles after its two fixed entries (the target language's localized fonts), the pick kept."""

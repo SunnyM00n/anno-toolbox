@@ -499,7 +499,7 @@ class CTerrain:
         self._m_casters: dict[SNode, CTerrainModel] = {}
         self.m_pages: terrainpages.CPages | None = None  # the owner's
         self.m_source: SIslandSource | None = None
-        self.m_files_shown = False  # the island files' own geometry (pages, stored meshes) where nothing was edited
+        self.m_are_files_shown = False  # the island files' own geometry (pages, stored meshes) where nothing was edited
         self.m_edited: np.ndarray | None = None  # per block of the finest nodes: its heights differ from the file's
         self.m_cache = terrainnodes.CSliceCache(SLICES)
         self.m_models: dict[SNode, CTerrainModel] = {}
@@ -520,7 +520,7 @@ class CTerrain:
         # each frame of a stroke took 24 to 58 ms (performance.md 6, item 4)
         self._m_vertex_normals = CRegional(vertex_normals, has_cells=False)
         self._m_page = CRegional(normal_page, has_cells=True)
-        self._m_page_dirty = True
+        self._m_is_page_dirty = True
 
     def set_heights(self, heights: np.ndarray, box=None) -> None:
         """New heights (world units, [row][column] over the island); ``box`` (tiles x0, z0, x1, z1): only the nodes
@@ -532,7 +532,7 @@ class CTerrain:
             samples = (*rows, *cols)
         for part in (self._m_vertex_normals, self._m_page):
             part.spoil(samples)
-        self.m_heights, self._m_page_dirty = heights, True
+        self.m_heights, self._m_is_page_dirty = heights, True
         hit = self.m_cache.spoil(box if box is not None else (0.0, 0.0, self.m_size_tiles, self.m_size_tiles))
         for node in list(self.m_models) if box is None else hit:
             model = self.m_models.pop(node, None)
@@ -634,7 +634,7 @@ class CTerrain:
         ("stored", the page for its normals or None, ..) when the island stores its mesh, else ("grid", None, ..):
         the view's heights; the last item tells the page's textures apart (a page rebuilt makes the model again)."""
         island_source = self.m_source
-        if island_source is None or not self.m_files_shown or self._edited(node):
+        if island_source is None or not self.m_are_files_shown or self._edited(node):
             return ("grid", None, 0)
         ready = self.m_pages.m_ready if self.m_pages is not None else {}
         page = terrainpages.finest_page(island_source.pages, node.level, node.x, node.z)
@@ -742,9 +742,9 @@ class CTerrain:
                              for k, raw in enumerate(levels)])  # fmt: skip
             batch.uploadTexture(texture, description)
         self._m_tint_uploads.clear()
-        if self.m_heights is None or not self._m_page_dirty:
+        if self.m_heights is None or not self._m_is_page_dirty:
             return
-        self._m_page_dirty = False
+        self._m_is_page_dirty = False
         texels, (x, y) = self.page_region()
         raw = np.ascontiguousarray(texels).tobytes()
         if self.m_page is None:
@@ -778,6 +778,6 @@ class CTerrain:
         self.m_slots.release()
         self.m_cache.clear()
         self.m_cache.m_dropped.clear()
-        self._m_page_dirty = True
+        self._m_is_page_dirty = True
         for part in (self._m_vertex_normals, self._m_page):
             part.spoil(None)

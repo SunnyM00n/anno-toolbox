@@ -62,7 +62,7 @@ def pick_flags(parent, name: str, names: tuple[str, ...], value: int) -> int | N
 
 def pick_color(parent, channels: list[int]) -> list[int] | None:
     """A colour's channels (r, g, b and a when there are four, 0 to 255) from the system's dialog."""
-    chosen = pick_qcolor(parent, QColor(*channels), is_alpha=len(channels) == 4)
+    chosen = pick_qcolor(parent, QColor(*channels), has_alpha_slider=len(channels) == 4)
     if chosen is None:
         return None
     out = [chosen.red(), chosen.green(), chosen.blue()]

@@ -12,6 +12,141 @@ const char *hlib_find(const char *p, const char *end, const char *s) {
     return NULL;
 }
 
+int hlib_pools_scan(HlibPools *ps, const char *xml, size_t len) {
+    static const char head[] = "<Template>AssetPool</Template>";
+    const char *end = xml + len, *p = xml;
+    int added = 0;
+    while ((p = hlib_find(p, end, head)) != NULL) {
+        const char *ae = hlib_asset_end(p, end), *gb, *ge, *lb, *le, *q;
+        p += sizeof(head) - 1;
+        if (!hlib_xml_span(p, ae, "GUID", &gb, &ge) || !hlib_xml_span(p, ae, "AssetList", &lb, &le)) continue;
+        uint32_t guid = (uint32_t)hlib_json_int(gb, ge);
+        if (!guid || hlib_pool_find(ps, guid)) continue;
+        int n = 0;
+        for (q = lb; (q = hlib_find(q, le, "<Asset>")) != NULL; q += 7) n++;
+        if (ps->n == ps->cap) {
+            int cap = ps->cap ? ps->cap * 2 : 64;
+            HlibPool *grown = (HlibPool *)realloc(ps->pool, sizeof(HlibPool) * (size_t)cap);
+            if (!grown) return added;
+            ps->pool = grown, ps->cap = cap;
+        }
+        HlibPool *pl = &ps->pool[ps->n];
+        pl->guid = guid;
+        pl->n = 0;
+        pl->member = (uint32_t *)malloc(sizeof(uint32_t) * (size_t)(n ? n : 1));
+        if (!pl->member) return added;
+        for (q = lb; (q = hlib_find(q, le, "<Asset>")) != NULL; q += 7) {
+            uint32_t m = (uint32_t)hlib_json_int(q + 7, le);
+            if (m) pl->member[pl->n++] = m;
+        }
+        ps->n++, added++;
+    }
+    return added;
+}
+
+const HlibPool *hlib_pool_find(const HlibPools *ps, uint32_t guid) {
+    for (int i = 0; guid && i < ps->n; i++)
+        if (ps->pool[i].guid == guid) return &ps->pool[i];
+    return NULL;
+}
+
+static void expand_into(const HlibPools *ps, uint32_t guid, int depth, uint32_t *out, int max, int *n, uint32_t *seen, int max_seen,
+                        int *nseen) {
+    const HlibPool *pl = hlib_pool_find(ps, guid);
+    if (!pl) {
+        if (*n < max) out[(*n)++] = guid;
+        return;
+    }
+    if (seen && *nseen < max_seen) seen[(*nseen)++] = guid;
+    for (int i = 0; i < pl->n; i++) {
+        if (depth >= 1 && hlib_pool_find(ps, pl->member[i])) { /* deeper than one level: a name, not opened */
+            if (seen && *nseen < max_seen) seen[(*nseen)++] = pl->member[i];
+            continue;
+        }
+        expand_into(ps, pl->member[i], depth + 1, out, max, n, seen, max_seen, nseen);
+    }
+}
+
+int hlib_pool_expand(const HlibPools *ps, uint32_t guid, uint32_t *out, int max, uint32_t *pools_seen, int max_seen, int *nseen) {
+    int n = 0, ns = 0;
+    expand_into(ps, guid, 0, out, max, &n, pools_seen, max_seen, nseen ? nseen : &ns);
+    return n;
+}
+
+void hlib_pools_free(HlibPools *ps) {
+    for (int i = 0; i < ps->n; i++) free(ps->pool[i].member);
+    free(ps->pool);
+    memset(ps, 0, sizeof(*ps));
+}
+
+int hlib_in_asset_list(const char *xml, const char *p) {
+    for (const char *q = p; q > xml + 11; q--) { /* the nearest list tag before p: an opening one means inside */
+        if (q[-1] == '>' && q - xml >= 12 && !memcmp(q - 12, "</AssetList>", 12)) return 0;
+        if (q[-1] == '>' && q - xml >= 11 && !memcmp(q - 11, "<AssetList>", 11)) return 1;
+    }
+    return 0;
+}
+
+static int span_add(HlibListSpans *s, const char *b, const char *e) {
+    if (s->n == s->cap) {
+        int cap = s->cap ? s->cap * 2 : 64;
+        const char **nb = (const char **)realloc((void *)s->b, sizeof(char *) * (size_t)cap);
+        if (!nb) return 0;
+        s->b = nb;
+        const char **ne = (const char **)realloc((void *)s->e, sizeof(char *) * (size_t)cap);
+        if (!ne) return 0;
+        s->e = ne, s->cap = cap;
+    }
+    s->b[s->n] = b, s->e[s->n] = e, s->n++;
+    return 1;
+}
+
+int hlib_list_spans_scan(HlibListSpans *s, const char *xml, size_t len) {
+    static const char open[] = "<AssetList>", close[] = "</AssetList>";
+    const char *end = xml + len, *p = xml, *from = NULL;
+    memset(s, 0, sizeof(*s));
+    while ((p = (const char *)memchr(p, '<', (size_t)(end - p))) != NULL) {
+        if (end - p >= 12 && !memcmp(p, close, 12)) {
+            if (from && !span_add(s, from, p + 12)) return hlib_list_spans_free(s), -1;
+            from = NULL;
+            p += 12;
+        } else if (end - p >= 11 && !memcmp(p, open, 11)) {
+            if (!from) from = p + 11; /* an opening tag inside a list changes nothing */
+            p += 11;
+        } else {
+            p++;
+        }
+    }
+    if (from && !span_add(s, from, end)) return hlib_list_spans_free(s), -1;
+    return s->n;
+}
+
+int hlib_list_spans_in(const HlibListSpans *s, const char *p) {
+    int lo = 0, hi = s->n - 1;
+    while (lo <= hi) {
+        int mid = (lo + hi) / 2;
+        if (p < s->b[mid])
+            hi = mid - 1;
+        else if (p >= s->e[mid])
+            lo = mid + 1;
+        else
+            return 1;
+    }
+    return 0;
+}
+
+void hlib_list_spans_free(HlibListSpans *s) {
+    free((void *)s->b);
+    free((void *)s->e);
+    memset(s, 0, sizeof(*s));
+}
+
+const char *hlib_asset_end(const char *p, const char *end) {
+    static const char next[] = "<Asset><Template>";
+    const char *stop = hlib_find(p + 1, end, next), *op = hlib_find(p + 1, end, "</ModOp>");
+    return stop && (!op || stop < op) ? stop : op ? op : end;
+}
+
 int hlib_xml_span(const char *p, const char *end, const char *tag, const char **b, const char **e) {
     char open[64], close[64];
     size_t n = strlen(tag);
@@ -229,6 +364,22 @@ void hlib_json_str(const char *obj, const char *e, const char *key, char *out, i
     for (v++; v < e && *v != '"'; v++)
         if (n < cap - 1) out[n++] = *v;
     out[n] = 0;
+}
+
+int hlib_json_name(const char *obj, const char *e, const char *key, char *out, int cap) {
+    const char *v = hlib_json_value(obj, e, key), *q;
+    out[0] = 0;
+    if (!v || v >= e || *v != '"') return 0;
+    for (q = v + 1; q < e && *q != '"'; q++) {
+    }
+    if (q >= e) return 0; /* the text stopped before the closing quote: a cut name would be another name */
+    size_t n = (size_t)(q - (v + 1));
+    if (!n || n >= (size_t)cap) return 0;
+    for (const char *c = v + 1; c < q; c++)
+        if (!((*c >= 'a' && *c <= 'z') || (*c >= 'A' && *c <= 'Z') || (*c >= '0' && *c <= '9') || *c == '_')) return 0;
+    memcpy(out, v + 1, n);
+    out[n] = 0;
+    return 1;
 }
 
 const char *hlib_json_arr(const char *obj, const char *e, const char *key, const char **end) {

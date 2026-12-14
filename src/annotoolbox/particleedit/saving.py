@@ -30,7 +30,7 @@ TITLES = {
 class SWay:
     way: str
     path: str
-    allowed: bool
+    is_allowed: bool
     why: str
 
 
@@ -76,7 +76,7 @@ def _config_way(effect: CEffectDoc) -> tuple[str, str]:
     found = {
         way.way: way for way in cfgpatch.ways(effect.m_game, model.asked, model.read, effect.m_files.m_base.exists)
     }
-    if found[cfgpatch.PATCH].allowed:
+    if found[cfgpatch.PATCH].is_allowed:
         return cfgpatch.PATCH, tr("particles.modops_patch_path", path=found[cfgpatch.PATCH].path)
     return cfgpatch.REPLACE, tr("particles.whole_config_path", path=model.read)
 

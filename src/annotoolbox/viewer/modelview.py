@@ -43,9 +43,9 @@ class _CControls:
         self._m_pending: CScene | None = None
         self.m_camera = CModelCamera((0, 0, 0), 5.0)
         self.m_state = SViewState()
-        self.m_playing = False
+        self.m_is_playing = False
         self.m_speed = 1.0
-        self._m_framed = False
+        self._m_is_framed = False
         self._m_press: QPoint | None = None
         self._m_button = None
         self._m_moved = 0
@@ -54,11 +54,11 @@ class _CControls:
         self._m_timer = QTimer(self, interval=TICK_MS, timeout=self._tick)
         self._m_timer.start()
 
-    def show_scene(self, scene: CScene, files: CModelFiles, frame: bool = True) -> None:
+    def show_scene(self, scene: CScene, files: CModelFiles, should_frame: bool = True) -> None:
         """Draw ``scene`` (its files read through ``files``) and frame it once it is in (``frame``; a scene redrawn
         after an edit keeps the camera)."""
         self.m_files, self.m_scene, self._m_pending = files, scene, scene
-        self._m_framed = not frame
+        self._m_is_framed = not should_frame
         self.update()
 
     def clear(self) -> None:
@@ -71,7 +71,7 @@ class _CControls:
     def frame_model(self) -> None:
         if self.m_renderer is not None and self.m_renderer.m_box is not None:
             self.m_camera.frame(*self.m_renderer.m_box)
-            self._m_framed = True
+            self._m_is_framed = True
             self.update()
 
     def set_time(self, seconds: float) -> None:
@@ -80,7 +80,7 @@ class _CControls:
 
     def _tick(self) -> None:
         now = time.monotonic()
-        if self.m_playing:
+        if self.m_is_playing:
             self.m_state.time += (now - self._m_clock) * self.m_speed
             self.update()
         self._m_clock = now
@@ -89,10 +89,10 @@ class _CControls:
             self.update()
         elif renderer is not None and (
             self.m_state.fading(renderer.m_longest_fade)
-            or (renderer.m_clock_parts and _local_clock() != self.m_state.clock)
+            or (renderer.m_has_clock_parts and _local_clock() != self.m_state.clock)
         ):
             self.update()  # a time slice fading after View > Night, a clock hand's next tick
-        if renderer is not None and not self._m_framed and renderer.m_box is not None and not renderer.busy():
+        if renderer is not None and not self._m_is_framed and renderer.m_box is not None and not renderer.busy():
             self.frame_model()
 
     def _frame(self, ctx, fbo, size_px: tuple[int, int]) -> None:

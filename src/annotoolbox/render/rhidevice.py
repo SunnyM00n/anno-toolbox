@@ -181,19 +181,19 @@ class CTexture:
     dtype: str = "f1"
     m_kind: str = "2d"  # 2d | array | 3d | depth
     samples: int = 0
-    m_srgb: bool = False
+    m_is_srgb: bool = False
     filter: tuple[int, int] = (LINEAR, LINEAR)
     repeat_x: bool = True
     repeat_y: bool = True
     repeat_z: bool = True
     compare_func: str = ""
     anisotropy: float = 1.0
-    m_mipmapped: bool = False
+    m_is_mipmapped: bool = False
     native: object = None
     m_serial: int = 0
-    m_target: bool = True  # can be drawn into (a framebuffer's attachment)
+    m_is_target: bool = True  # can be drawn into (a framebuffer's attachment)
     m_qformat: object = None  # a QRhi format of its own (a G-buffer's), written only by drawing
-    m_storage: bool = False  # written by a compute pass (an image store)
+    m_is_storage: bool = False  # written by a compute pass (an image store)
     m_native_id: int = 0  # a view's own image: its resource id, to see when the view made a new one
     _m_levels: dict = field(default_factory=dict)  # the data uploaded at level 0, kept for a later mip build
 
@@ -216,14 +216,14 @@ class CTexture:
     def create(self) -> None:
         rhi, texture_format = self.ctx.m_rhi, self._format()[0]
         # an image read from a file is never drawn into (QRhi's OpenGL backend keeps sRGB only without the flag)
-        flags = QRhiTexture.Flag.RenderTarget if self.m_target else QRhiTexture.Flag(0)
+        flags = QRhiTexture.Flag.RenderTarget if self.m_is_target else QRhiTexture.Flag(0)
         if self.samples <= 1:
             flags |= QRhiTexture.Flag.UsedAsTransferSource
-        if self.m_srgb:
+        if self.m_is_srgb:
             flags |= QRhiTexture.Flag.sRGB
-        if self.m_storage:
+        if self.m_is_storage:
             flags |= QRhiTexture.Flag.UsedWithLoadStore
-        if self.m_mipmapped:
+        if self.m_is_mipmapped:
             flags |= QRhiTexture.Flag.MipMapped | QRhiTexture.Flag.UsedWithGenerateMips
         width_px, height_px = self.size[0], self.size[1]
         if self.m_kind == "3d":
@@ -296,13 +296,13 @@ class CTexture:
 
     def _build_mipmaps(self) -> None:
         base_data = self._m_levels.get(0)
-        if not self.m_mipmapped:
-            self.m_mipmapped = True
+        if not self.m_is_mipmapped:
+            self.m_is_mipmapped = True
             self.ctx.later(self.native)
             self.create()
         self._m_levels = {}
         self.filter = (LINEAR_MIPMAP_LINEAR, LINEAR)
-        if self.m_srgb and self.ctx.m_cpu_srgb_mips and base_data is not None and self.m_kind == "2d":
+        if self.m_is_srgb and self.ctx.m_cpu_srgb_mips and base_data is not None and self.m_kind == "2d":
             # Direct3D 12 loses the device generating the levels of an sRGB texture (section 21): our compute pass
             # builds them (srgbmips), the CPU where it cannot
             builder = self.ctx.srgb_mips()
@@ -340,7 +340,7 @@ class CFramebuffer:
     ctx: CRhiContext
     color_attachments: list
     depth_attachment: CTexture | None = None
-    m_display: bool = False
+    m_is_display: bool = False
     m_targets: dict = field(default_factory=dict)  # (preserve, resolve texture id) -> QRhi render target
     _m_depth_mask: bool = True
 
@@ -468,7 +468,7 @@ class CRhiContext(rhipass.CRecorder):
 
     def _texture(self, size_px, components, data, dtype="f1", kind="2d", samples=0, srgb=False) -> CTexture:
         texture = CTexture(self, tuple(size_px), components, dtype, kind, samples, srgb)
-        texture.m_target = data is None or kind == "depth"
+        texture.m_is_target = data is None or kind == "depth"
         texture.create()
         if data is not None:
             texture.write(data)
@@ -499,7 +499,7 @@ class CRhiContext(rhipass.CRecorder):
         """A render target in a QRhi format of its own (``QRhiTexture.Format``), for passes that are not ours;
         ``has_storage``: a compute pass writes it (``native_pass``)."""
         texture = CTexture(
-            self, tuple(size_px), 4, samples=samples, m_srgb=is_srgb, m_qformat=qformat, m_storage=has_storage
+            self, tuple(size_px), 4, samples=samples, m_is_srgb=is_srgb, m_qformat=qformat, m_is_storage=has_storage
         )
         texture.create()
         return texture
@@ -544,7 +544,7 @@ class CRhiContext(rhipass.CRecorder):
             )
             color.m_native_id = ident
             self.screen = CFramebuffer(
-                self, [color], self._texture((width_px, height_px), 1, None, "f4", "depth"), m_display=True
+                self, [color], self._texture((width_px, height_px), 1, None, "f4", "depth"), m_is_display=True
             )
         self._m_fbo, self.viewport = self.screen, self.screen.viewport
         return self.screen

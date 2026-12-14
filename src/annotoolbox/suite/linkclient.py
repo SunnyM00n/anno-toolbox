@@ -19,6 +19,8 @@ from pathlib import Path
 from typing import Protocol
 
 from ..infra.i18n import tr
+from ..modloader import loadlog
+from ..sources import gametree
 from . import features, linkscenes, livelink
 from . import linkprotocol as proto
 from .livelink import SLinkStatus, SReply, SSent
@@ -127,7 +129,7 @@ class CPipeChannel:
         self._m_calls = calls or CWin32Pipe()
         self._m_write_lock = threading.Lock()
         self._m_read_lock = threading.Lock()  # held for a look and the read after it, never while waiting
-        self._m_closed = False
+        self._m_is_closed = False
 
     @classmethod
     def connect(cls, name: str) -> CPipeChannel:
@@ -148,7 +150,7 @@ class CPipeChannel:
     def _read_ready(self) -> bytes:
         """The bytes that are there now (``b""`` for none); ``CChannelClosed`` once closed, here or by the game."""
         with self._m_read_lock:
-            if self._m_closed:
+            if self._m_is_closed:
                 raise CChannelClosed("the pipe is closed")
             ready = self._m_calls.available(self._m_handle)
             if ready is None:
@@ -162,15 +164,15 @@ class CPipeChannel:
 
     def write(self, data: bytes) -> None:
         with self._m_write_lock:
-            if self._m_closed:
+            if self._m_is_closed:
                 raise CChannelClosed("the pipe is closed")
             if not self._m_calls.write(self._m_handle, data):
                 raise CChannelClosed("the pipe broke while writing")
 
     def close(self) -> None:
         with self._m_write_lock, self._m_read_lock:
-            if not self._m_closed:
-                self._m_closed = True
+            if not self._m_is_closed:
+                self._m_is_closed = True
                 self._m_calls.close(self._m_handle)
 
 
@@ -192,6 +194,7 @@ class CPipeLink(livelink.CLiveLink):
         self._m_lock = threading.Lock()
         self._m_reader: threading.Thread | None = None
         self.m_mods: list[dict] = []  # the enabled mods the game named: {"id", "folder"}
+        self.m_mods_dir: Path | None = None  # where the game's mod loader writes its log (Anno 117)
         self.m_welcome: dict = {}
         self._m_last_rx = time.monotonic()
         self._m_early: list[dict] = []  # frames read past the one the handshake wanted
@@ -257,8 +260,19 @@ class CPipeLink(livelink.CLiveLink):
                 proto.MAX_PATHS
             )  # a first install names thousands of files: the game takes a request's worth at a time
             parts = [{**request.args, "paths": paths[i : i + step]} for i in range(0, len(paths), step)]
-            return _merge([self._exchange(SSent(request.name, part)) for part in parts])
-        return self._exchange(request)
+            return self._say_no_mod(request.name, _merge([self._exchange(SSent(request.name, part)) for part in parts]))
+        return self._say_no_mod(request.name, self._exchange(request))
+
+    def _say_no_mod(self, name: str, reply: SReply) -> SReply:
+        """A reload the game did not take, said plainly when its loader's log says no mod is enabled: the loader then
+        writes no end line, and the game's reason would be that it did not run the pass."""
+        is_mod_reload = name.startswith("reload.") and name != "reload.session"
+        if not is_mod_reload or reply.status not in (livelink.SKIPPED, livelink.REFUSED) or self.m_mods_dir is None:
+            return reply
+        found = loadlog.read_log(self.m_mods_dir)
+        if found is None or found.enabled != 0:
+            return reply
+        return SReply(reply.status, tr("common.no_mod_enabled_nothing_reload"), reply.data)
 
     def _exchange(self, request: SSent) -> SReply:
         why = proto.check_request(request.name, request.args)
@@ -361,7 +375,7 @@ class CPipeLink(livelink.CLiveLink):
     def _note(self, text: str) -> None:
         """Put the game's warning after the connection in the status (empty: take it away)."""
         status = self.status()
-        if status.connected and status.note != text:
+        if status.is_connected and status.note != text:
             self.set_status(replace(status, note=text))
 
     def _forget(self, request_id: int) -> None:
@@ -443,6 +457,8 @@ def _connect_one(
     except OSError:
         return None  # a session file left by a game that crashed: no pipe behind it
     link = CPipeLink(channel)
+    if game == proto.DEFAULT_GAME:
+        link.m_mods_dir = (user_dir or gametree.user_dir(game)) / "mods"
     return link if link.open(session) else None
 
 

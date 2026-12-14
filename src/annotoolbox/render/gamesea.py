@@ -17,9 +17,9 @@ import numpy as np
 from PySide6.QtCore import QSize
 from PySide6.QtGui import QRhiTexture, QRhiTextureCopyDescription
 
+from ..formats.ambientread import block, block_number, block_vector
 from . import gamedraw, renderstates
 from .gamecompute import CComputeChain, CComputeStage, groups, record
-from .gamesky import block, block_number, block_vector
 from .nativepass import compute_pass
 
 EFFECT = "data/shaders/fx/water_ocean.fx"

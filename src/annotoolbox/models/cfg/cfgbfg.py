@@ -33,7 +33,7 @@ class SReindexed:
     done (``problems``: then ``data`` is empty)."""
 
     data: bytes = b""
-    changed: bool = False
+    is_changed: bool = False
     problems: list[str] = field(default_factory=list)
 
 

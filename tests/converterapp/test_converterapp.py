@@ -54,7 +54,7 @@ def test_the_form_is_the_commands_own_options_and_the_line_is_what_a_person_type
     parser = commandform.parser_of(change)
     shown = {f.dest: f for f in commandform.fields(change, parser)}
     assert "inputs" not in shown and "out" not in shown  # the sources and the target have boxes of their own
-    assert shown["lods"].kind == "flag" and shown["form"].choices[0] == "glb" and shown["anims"].is_folder
+    assert shown["lods"].kind == "flag" and shown["form"].choices[0] == "glb" and shown["anims"].is_folder_path
     assert shown["anim"].allow_many and shown["anim"].kind == "path"
     line = commandform.argv(change, parser, ["a.rdm"], "out", {"lods": True, "form": "glb", "anim": "x.rdm;y.rdm"})
     assert line == ["rdm", "export", "a.rdm", "--out", "out", "--anim", "x.rdm", "--anim", "y.rdm", "--lods"]

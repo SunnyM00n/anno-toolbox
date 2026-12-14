@@ -2,7 +2,8 @@
 rem The link helper (README.md): version.dll with the live link, built with MSVC for x64.
 rem   build.cmd [folder]   version.dll and version.map into the folder (default: out\ beside this file)
 rem   build.cmd 1800 [folder] / build.cmd 2205 [folder]   the same for Anno 1800 or Anno 2205 (default: out\anno1800)
-rem   build.cmd test       the host tests (no game needed; link\pipe_run.py needs Python 3.12 or later)
+rem   build.cmd test       the host tests (no game needed; link\pipe_run.py needs Python 3.12 or later; with LIVELINK_NO_PIPE set the
+rem                        runs over a real pipe are left out, for a checkout without the Toolbox's client)
 setlocal
 cd /d "%~dp0"
 where cl >nul 2>nul
@@ -37,7 +38,7 @@ call "%~dp0srclist.cmd" "%LOUT%\obj\sources.rsp" "%LOUT%\obj" framework link
 if errorlevel 1 (rmdir /s /q "%LOUT%\obj" 2>nul & echo the link helper build failed: a source list & exit /b 1)
 >>"%LOUT%\obj\sources.rsp" echo link\linkonly.c
 rem /Brepro and a fixed stamp: the same sources and compiler give the same bytes (no time stamp, no __DATE__)
-cl /nologo /MP /I. /Iframework /Ilink /O2 /W3 /LD /Brepro %GAMEDEF% /DHLIB_BUILD_STAMP=\"link\" /Fo"%LOUT%\obj\\" @"%LOUT%\obj\sources.rsp" /Fe:"%LOUT%\version.dll" /link /Brepro /DEF:version.def /MAP:"%LOUT%\version.map" /IMPLIB:"%LOUT%\obj\version.lib" user32.lib kernel32.lib advapi32.lib
+cl /nologo /MP /I. /Iframework /Ilink /O2 /W3 /LD /Brepro %GAMEDEF% /DHLIB_RELEASE=\"0.5.0\" /DHLIB_BUILD_STAMP=\"link-0.5.0\" /Fo"%LOUT%\obj\\" @"%LOUT%\obj\sources.rsp" /Fe:"%LOUT%\version.dll" /link /Brepro /DEF:version.def /MAP:"%LOUT%\version.map" /IMPLIB:"%LOUT%\obj\version.lib" user32.lib kernel32.lib advapi32.lib
 set RC=%errorlevel%
 rmdir /s /q "%LOUT%\obj" 2>nul
 if not %RC%==0 (echo the link helper build failed with %RC% & exit /b 1)
@@ -46,25 +47,28 @@ exit /b 0
 
 :test
 rem util.h's parts: what a test that needs one of them builds
-set "UTIL=framework\util.c framework\sessrec.c framework\savebuf.c framework\pathtext.c framework\textscan.c framework\detmath.c framework\modprofiles.c"
-call :host scriptsets_test "framework\scriptsets_test.c framework\script_api.c" "" || exit /b 1
-call :host hooks_test "framework\hooks_test.c" "/O2" || exit /b 1
-call :host framework_test "framework\framework_test.c framework\features_logic.c framework\health_logic.c %UTIL%" "" || exit /b 1
-call :host lifecycle_test "framework\lifecycle_test.c framework\lifecycle_logic.c" "" || exit /b 1
-call :host persist_test "framework\persist_test.c framework\persist_logic.c" "" || exit /b 1
-call :host hookpoints_test "framework\hookpoints_test.c" "" || exit /b 1
-call :host unitwalk_test "framework\unitwalk_test.c framework\unitwalk_logic.c" "" || exit /b 1
-call :host relay_test "framework\relay_test.c %UTIL%" "" || exit /b 1
-call :host compwalk_test "framework\compwalk_test.c framework\compwalk_logic.c" "" || exit /b 1
-call :host gamesetup_test "framework\gamesetup_test.c framework\gamesetup_logic.c %UTIL%" "" || exit /b 1
-call :host logging_test "framework\logging_test.c framework\logging.c %UTIL%" "" || exit /b 1
-call :host window_test "framework\window_test.c framework\window_logic.c" "" || exit /b 1
-call :host enginestr_test "framework\enginestr_test.c framework\enginestr_logic.c" "" || exit /b 1
-call :host filewrite_test "framework\filewrite_test.c framework\filewrite.c" "" || exit /b 1
+set "UTIL=framework\util.c framework\sessrec.c framework\savebuf.c framework\pathtext.c framework\textscan.c framework\shim.c framework\detmath.c framework\modprofiles.c"
+call :host scriptsets_test "framework\scriptsets_test.c framework\script_api.c" "/Ilink" || exit /b 1
+call :host hooks_test "framework\hooks_test.c" "/Ilink /O2" || exit /b 1
+call :host framework_test "framework\framework_test.c framework\features_logic.c framework\health_logic.c %UTIL%" "/Ilink" || exit /b 1
+call :host textscan_test "framework\textscan_test.c %UTIL%" "/Ilink" || exit /b 1
+call :host shim_test "framework\shim_test.c %UTIL%" "/Ilink" || exit /b 1
+call :host hookpoints_test "framework\hookpoints_test.c" "/Ilink" || exit /b 1
+call :host unitwalk_test "framework\unitwalk_test.c framework\unitwalk_logic.c" "/Ilink" || exit /b 1
+call :host relay_test "framework\relay_test.c %UTIL%" "/Ilink" || exit /b 1
+call :host compwalk_test "framework\compwalk_test.c framework\compwalk_logic.c" "/Ilink" || exit /b 1
+call :host account_test "framework\account_test.c framework\account_logic.c %UTIL%" "/Ilink" || exit /b 1
+call :host gamesetup_test "framework\gamesetup_test.c framework\gamesetup_logic.c %UTIL%" "/Ilink" || exit /b 1
+call :host logging_test "framework\logging_test.c framework\logging.c %UTIL%" "/Ilink" || exit /b 1
+call :host window_test "framework\window_test.c framework\window_logic.c" "/Ilink" || exit /b 1
+call :host enginestr_test "framework\enginestr_test.c framework\enginestr_logic.c" "/Ilink" || exit /b 1
+call :host filewrite_test "framework\filewrite_test.c framework\filewrite.c" "/Ilink" || exit /b 1
 call :host uiframe_test "framework\uiframe_test.c framework\locks.c %UTIL%" "/Ilink" || exit /b 1
 call :host locks_test "framework\locks_test.c %UTIL%" "/Ilink" || exit /b 1
-call :host mods_test "framework\mods_test.c framework\mods.c framework\mods_logic.c %UTIL%" "" || exit /b 1
-call :host config_test "framework\config_test.c framework\config_logic.c %UTIL%" "" || exit /b 1
+call :host lifecycle_test "framework\lifecycle_test.c framework\lifecycle_logic.c" "/Ilink" || exit /b 1
+call :host persist_test "framework\persist_test.c framework\persist_logic.c" "/Ilink" || exit /b 1
+call :host mods_test "framework\mods_test.c framework\mods.c framework\mods_logic.c %UTIL%" "/Ilink" || exit /b 1
+call :host config_test "framework\config_test.c framework\config_logic.c %UTIL%" "/Ilink" || exit /b 1
 call :host reload_test "link\reload_test.c link\reload_logic.c link\reload_files.c %UTIL%" "/Ilink" || exit /b 1
 call :host livelink_test "link\livelink_test.c link\livelink_logic.c link\livelink_log_logic.c link\livelink_wire_logic.c link\livelink_lua_logic.c %UTIL%" "/Ilink" || exit /b 1
 call :host stability_test "link\stability_test.c link\stability_logic.c" "/Ilink" || exit /b 1
@@ -78,8 +82,7 @@ if errorlevel 1 exit /b 1
 rem the link's engine side with the engine stubbed, against the Toolbox's client over a real pipe
 cl /nologo /I. /Iframework /Ilink /W3 /DRELOAD_START_WAIT_MS=1500 /DRELOAD_END_WAIT_MS=4000 /DLL_STALL_MIN_MS=200 /Fe:livelink_pipe_test.exe link\livelink_pipe_test.c link\livelink_logic.c link\livelink_log_logic.c link\livelink_session.c link\livelink_wire_logic.c link\livelink_lua_logic.c link\livevalues_logic.c link\widgetread_logic.c link\stability_logic.c link\debug_logic.c link\modules_logic.c framework\features_logic.c %UTIL% framework\filewrite.c framework\window.c framework\window_logic.c user32.lib advapi32.lib
 if errorlevel 1 exit /b 1
-python link\pipe_run.py "%CD%\livelink_pipe_test.exe"
-set RC=%errorlevel%
+if defined LIVELINK_NO_PIPE (set RC=0) else (python link\pipe_run.py "%CD%\livelink_pipe_test.exe" & call set RC=%%errorlevel%%)
 del /q *.obj livelink_pipe_test.exe 2>nul
 if not %RC%==0 (echo pipe_run failed with %RC% & exit /b 1)
 call :game_tests "" anno117 || exit /b 1
@@ -100,8 +103,7 @@ if not %RC%==0 (echo game_test failed with %RC% & exit /b 1)
 if "%~1"=="" exit /b 0
 cl /nologo /I. /Iframework /Ilink /W3 %~1 /DRELOAD_START_WAIT_MS=1500 /DRELOAD_END_WAIT_MS=4000 /DLL_STALL_MIN_MS=200 /Fe:livelink_pipe_%~2.exe link\livelink_pipe_test.c link\livelink_logic.c link\livelink_log_logic.c link\livelink_session.c link\livelink_wire_logic.c link\livelink_lua_logic.c link\livevalues_logic.c link\widgetread_logic.c link\stability_logic.c link\debug_logic.c link\modules_logic.c framework\features_logic.c %UTIL% framework\filewrite.c framework\window.c framework\window_logic.c user32.lib advapi32.lib
 if errorlevel 1 exit /b 1
-python link\pipe_run.py "%CD%\livelink_pipe_%~2.exe" %~2
-set RC=%errorlevel%
+if defined LIVELINK_NO_PIPE (set RC=0) else (python link\pipe_run.py "%CD%\livelink_pipe_%~2.exe" %~2 & call set RC=%%errorlevel%%)
 del /q *.obj livelink_pipe_%~2.exe 2>nul
 if not %RC%==0 (echo pipe_run %~2 failed with %RC% & exit /b 1)
 exit /b 0

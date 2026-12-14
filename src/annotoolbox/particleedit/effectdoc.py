@@ -45,7 +45,7 @@ def read_document(path: str, data: bytes) -> tuple[SDoc | CBraceDoc, bool]:
             raise ValueError(f"{path}: {exc}") from exc
         return doc, doc.to_bytes() == data
     doc = SDoc.read(data, path)
-    return doc, doc.exact
+    return doc, doc.is_exact
 
 
 def config_read_path(files, game: str, cfg: str) -> str:
@@ -234,7 +234,7 @@ def _model(files, game: str, effect: str, cfg: str, held: Callable[[str], bytes 
     if whole is not None:
         doc = SDoc.read(whole, read)
         doc.data = base
-    elif patch is not None and doc.exact:
+    elif patch is not None and doc.is_exact:
         doc, _warnings = cfgpatch.apply_patch(doc, patch)
     blocks = []
     for leaf in naming_leaves(doc, effect):

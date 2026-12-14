@@ -1,3 +1,4 @@
+import json
 import math
 import struct
 from pathlib import Path
@@ -9,7 +10,7 @@ from tests.othergames.othergamesfakes import isd1701_bytes as isd_bytes
 
 from annotoolbox.editor.formats.isc import edit as isc_edit
 from annotoolbox.formats import isd2070, rda
-from annotoolbox.othergames import isd1701
+from annotoolbox.othergames import installs, isd1701
 
 W = H = 2  # a 2 x 2 tile island
 
@@ -147,6 +148,26 @@ def test_the_history_editions_archive_is_read_too(tmp_path: Path):
     assert tree.read_bytes("data/texts.xml") == b"<Texts/>"
     assert tree.read_bytes("data/a.txt") == b"base"  # stamped 0: it never replaces a file of the game's
     assert [p.name for p in isd1701.archives(tmp_path)] == ["data0.rda"]  # what the island build mounts after
+
+
+def test_the_1701_list_is_kept_under_its_game_and_serves_the_same_winners(tmp_path: Path, monkeypatch):
+    write(tmp_path / "data0.rda", {"data/a.txt": b"new", "data/only0.txt": b"x"}, 200)
+    write(tmp_path / "data1.rda", {"data/a.txt": b"old", "data/only1.txt": b"y"}, 100)
+    game = installs.GAMES["anno1701"]
+    first = game.index(tmp_path, tmp_path / "cache")
+    parsed: list[str] = []
+    original = rda.CRdaArchive._parse_index
+    monkeypatch.setattr(
+        rda.CRdaArchive, "_parse_index", lambda self: (parsed.append(self.m_path.name), original(self))[1]
+    )
+    second = game.index(tmp_path, tmp_path / "cache")
+    assert parsed == []  # the second tree opened no archive: its list was kept
+    assert second._m_index == first._m_index and second.read_bytes("data/a.txt") == b"new"
+    place = game.place(tmp_path)
+    assert place is not None
+    (stored,) = place.build_folder.glob("overlay-index-1701/*.kept")
+    header = json.loads(stored.read_bytes().split(b"\n", 1)[0])
+    assert (header["game"], header["install"], header["build"]) == ("anno1701", place.install, place.build)
 
 
 def test_same_timestamp_keeps_the_earlier_archive(tmp_path: Path):

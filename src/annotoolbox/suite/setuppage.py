@@ -62,14 +62,14 @@ def carry_out(
         if remove(old) != "removed"
     ]
     if launcher is not None and where is not None:
-        problems += shortcuts.sync(choices.start_menu, choices.desktop, launcher, where)
+        problems += shortcuts.sync(choices.should_have_start_menu, choices.should_have_desktop, launcher, where)
         made()
     return problems
 
 
 def repair_shortcuts(
-    is_start_menu: bool,
-    is_desktop: bool,
+    should_have_start_menu: bool,
+    should_have_desktop: bool,
     launcher: Path | None,
     where: shortcuts.SPlaces | None,
     folder: Path | None = None,
@@ -79,7 +79,11 @@ def repair_shortcuts(
     is never brought back. Returns what went wrong, None when there was nothing to repair."""
     if launcher is None or where is None or installevents.shortcuts_made(folder):
         return None
-    problems = shortcuts.sync(is_start_menu, is_desktop, launcher, where) if is_start_menu or is_desktop else []
+    problems = (
+        shortcuts.sync(should_have_start_menu, should_have_desktop, launcher, where)
+        if should_have_start_menu or should_have_desktop
+        else []
+    )
     installevents.mark_shortcuts_made(folder)
     return problems
 
@@ -131,12 +135,12 @@ class CSetupDialog(QDialog):
             where.setWordWrap(True)
             layout.addWidget(where)
         menu_label = tr("common.start_menu_entry") if sys.platform == "win32" else tr("common.applications_menu_entry")
-        self.m_start_menu = QCheckBox(menu_label, checked=start.start_menu)
-        self.m_desktop = QCheckBox(tr("common.desktop_shortcut"), checked=start.desktop)
+        self.m_start_menu = QCheckBox(menu_label, checked=start.should_have_start_menu)
+        self.m_desktop = QCheckBox(tr("common.desktop_shortcut"), checked=start.should_have_desktop)
         if can_shortcut:
             layout.addWidget(self.m_start_menu)
             layout.addWidget(self.m_desktop)
-        self.m_check = QCheckBox(tr("common.check_updates_start"), checked=start.check_updates)
+        self.m_check = QCheckBox(tr("common.check_updates_start"), checked=start.should_check_updates)
         layout.addWidget(self.m_check)
         self.m_remove_old = QCheckBox(tr("common.remove_older_installation_your_settings"), checked=True)
         self.m_remove_old.setVisible(bool(self.m_old))

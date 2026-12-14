@@ -70,7 +70,7 @@ def _look(loader_result, layers=None):
     from annotoolbox.editor.desktop import desktopgame2205
 
     look = object.__new__(desktopgame2205.CGameIsland2205)
-    look.m_sea, look.m_sea_error, look.m_sea_waiting = None, False, False
+    look.m_sea, look.m_has_sea_error, look.m_is_sea_waiting = None, False, False
     look.m_renderer = mock.MagicMock()
     look.m_renderer.m_loader.get.return_value = loader_result
     look.m_renderer.m_session = SimpleNamespace(m_island={}, m_size_tiles=64.0)
@@ -96,9 +96,9 @@ def test_the_waves_start_from_still_water_their_first_frame_reads_a_cleared_targ
 def test_the_look_draws_no_sea_while_it_compiles_and_says_once_when_it_fails():
     f = SimpleNamespace(lt={})
     look, opts = _look(None)
-    assert look._water(f, opts, (0, 0, 0), {}) == [] and look.m_sea_waiting
+    assert look._water(f, opts, (0, 0, 0), {}) == [] and look.m_is_sea_waiting
     look, opts = _look(RuntimeError("no water"))
-    assert look._water(f, opts, (0, 0, 0), {}) == [] and look.m_sea_error
+    assert look._water(f, opts, (0, 0, 0), {}) == [] and look.m_has_sea_error
     assert look._water(f, opts, (0, 0, 0), {}) == []
     assert look.m_renderer._message.call_count == 1 and look.m_renderer.m_loader.get.call_count == 1
     look, opts = _look(None, {"water": False})

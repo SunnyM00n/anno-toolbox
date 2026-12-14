@@ -153,6 +153,14 @@ A path that leaves the mod (`..`, a drive) stops the build with the app's name.
 A part that raises (in `has_work` or `render`) stops the build with the app's name too.
 The build does not skip the part, since a silently incomplete mod is worse than a visible failure.
 
+An app that does not load (or is refused) stops the build too, when the project holds its work. The message names the
+app and the error. The project holds its work in two cases:
+
+- an earlier build had files of the app (the Toolbox notes this in the project's `addon-parts.json`), or
+- the project's folder `<key>` or `<key>-edits` holds a file. Keep your app's work in one of them.
+
+An app that is switched off in Manage apps is left out of the build.
+
 ## Closing
 
 The Toolbox closes in two steps, so that no page lets go of its work before every page agreed.

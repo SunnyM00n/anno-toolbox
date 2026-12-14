@@ -47,7 +47,7 @@ def test_2070s_sea_draws_on_2070_islands_on_direct3d_with_the_water_on():
               _renderer({"game": "anno2070"}, tree=None), _renderer({"game": "anno2070", "sea": False})):  # fmt: skip
         assert not desktopsea2070.CGameSea2070(r).wanted(_opts())
     assert not sea.wanted(_opts(layers={"water": False})) and not sea.wanted(_opts(underwater=True))
-    sea.m_error = True  # it failed once: the view's own sea from then on
+    sea.m_has_error = True  # it failed once: the view's own sea from then on
     assert not sea.wanted(_opts())
 
 

@@ -171,12 +171,19 @@ def value_definition(name: str, kind: str, extra: str = "", items: str = "") -> 
 class FakeIconTable:
     """``CIconTable.export`` for a context's ``m_icons``: an icon for the GUIDs it has, every call recorded."""
 
-    def __init__(self, guids: Iterable[int]) -> None:
-        self.guids, self.calls = set(guids), []
+    def __init__(self, guids: Iterable[int], pictures: dict[int, bytes] | None = None) -> None:
+        self.guids, self.calls, self.pictures = set(guids), [], pictures or {}
 
     def export(self, guid: int, destination: Path) -> Path | None:
         self.calls.append(guid)
         return destination if guid in self.guids else None
+
+    def tile(self, guid: int):
+        """The icon as an image of its own bytes (``pictures``, else one per GUID); None where there is none."""
+        if guid not in self.guids:
+            return None
+        picture = self.pictures.get(guid, str(guid).encode())
+        return type("Tile", (), {"tobytes": lambda tile: picture})()
 
 
 def icon_install(folder: Path, guids: Iterable[int]) -> CSourceTree:

@@ -136,7 +136,7 @@ class CNativePart:
         structured = shaders.structured()
         read = {member.name for cbuffer in structured for variable in cbuffer.variables for member in variable.members}
         slots, self.m_maps = objects.m_maps.slots(got.material, read)  # the files it gives back on release
-        self.m_filled = False
+        self.m_is_filled = False
         self.m_group, self.m_index = objects.m_tables.add(structured, got.material.fields, slots)
         self.m_push = struct.pack("<4I", self.m_index, 0, 0, 0)
         self.m_levels = SPartLevel.of(got)
@@ -157,11 +157,11 @@ class CNativePart:
     def fill_maps(self) -> bool:
         """Upload its maps with its first draws, within a frame's budget (``CBindlessMaps.fill``); whether all are on
         the device (``m_filled``): it draws once they are."""
-        if not self.m_filled:
-            self.m_filled = self.m_objects.m_maps.fill(self.m_maps)
-        return self.m_filled
+        if not self.m_is_filled:
+            self.m_is_filled = self.m_objects.m_maps.fill(self.m_maps)
+        return self.m_is_filled
 
-    def models(self, level: int, drawn: SDrawnSet, shadows: bool, mask=None) -> tuple:
+    def models(self, level: int, drawn: SDrawnSet, has_shadows: bool, mask=None) -> tuple:
         """This frame's draws of the instances ``drawn`` at ``level`` (the prepass first where there is one) and
         their casters into the cascades ``mask`` marks (None: all): one ``CNativeGroup`` each, of the level's draws
         made once (``level_draws``); a transparent part's one run per draw (the transparent pass orders them)."""
@@ -174,7 +174,7 @@ class CNativePart:
                    for (role, mesh), joints in zip(main.m_pairs, main.m_joints, strict=True)]  # fmt: skip
         else:
             out = [CNativeGroup(self, main, main.slots(slots), drawn.count)]
-        if not (shadows and shadow.m_pairs):
+        if not (has_shadows and shadow.m_pairs):
             return out, []
         culled = CCulledGroup.of(self, shadow, drawn, self.m_frame) if self.m_objects.m_cull is not None else None
         if culled is not None:  # the GPU culls them into the cascades (``shadowcullnative``)
@@ -294,7 +294,7 @@ class CNativeCutOut(CNativePart):
                                                       "shadow", k)  # fmt: skip
         return out
 
-    def models(self, level: int, drawn: SDrawnSet, shadows: bool, mask=None) -> tuple:
+    def models(self, level: int, drawn: SDrawnSet, has_shadows: bool, mask=None) -> tuple:
         """This frame's count and clear of the instances ``drawn`` and their casters per cascade ``mask`` marks (None:
         all)."""
         out, cast = [], []
@@ -307,7 +307,7 @@ class CNativeCutOut(CNativePart):
             out += [
                 CNativeRun(self, role, mesh, slot, drawn) for role in ("main", "clear") if role in self.m_techniques
             ]
-            if not (shadows and "shadow_mark0" in self.m_techniques):
+            if not (has_shadows and "shadow_mark0" in self.m_techniques):
                 continue
             for k, caster_slot, words in self.m_frame.place_each_cascade(drawn.places, drawn.local, joints, reach):
                 cast += [CNativeRun(self, f"{role}{k}", mesh, caster_slot, drawn, words, gameshadow.DIVISIONS[k])
@@ -379,7 +379,7 @@ class CNativeObjects(CTold):
     # what parts share: layouts, shaders, pipelines, static buffers
 
     def layout(self, spec: nativelayout.SLayoutSpec):
-        key = (spec.space, spec.bindless, tuple(spec.tuples()))
+        key = (spec.space, spec.is_bindless, tuple(spec.tuples()))
         if key not in self._m_layouts:
             self._m_layouts[key] = nativegpu.layout(self.m_device, spec)
         return self._m_layouts[key]
@@ -525,7 +525,7 @@ class CNativeObjects(CTold):
         """A layout's set for the frame's ``named`` resources, made when what it binds changed (``KEPT_SET_COUNT``
         kept; its key into ``keys``, the QRhi resources it wraps into ``bridged``)."""
         spec = technique.plan.layouts[index]
-        if spec.bindless:
+        if spec.is_bindless:
             item = spec.items[0]
             return self.m_maps.m_table if item.name == BINDLESS else self._open(technique, index)
         held = tuple(

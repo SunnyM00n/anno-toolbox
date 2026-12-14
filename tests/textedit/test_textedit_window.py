@@ -72,6 +72,21 @@ def test_an_applied_edit_changes_the_row_shows_its_problems_and_is_kept_in_the_p
     assert window.m_model.m_ids == ["-13"]
 
 
+def test_a_line_another_app_writes_shows_in_its_row_at_once_and_is_in_the_projects_file(window):
+    from annotoolbox.textedit import linelink
+
+    window.m_table.selectRow(3)
+    assert linelink.write(window, window.project(), "anno117", "german", "-13", "Holzstamm") is None
+    assert window.m_model.index(3, 3).data() == "Holzstamm" and window.m_model.index(3, 1).data() == "changed"
+    assert window.m_detail.m_target_box.toPlainText() == "Holzstamm"  # the picked row's detail too
+    assert not window.doc.m_is_dirty  # written already: nothing of it waits for Save
+    saved = CEditFile.load(projectpart.edits_path(window.project(), "anno117"))
+    assert saved.get("german", "-13").text == "Holzstamm"
+    assert linelink.lines(window, window.project(), "anno117") == {"german": {"-13": "Holzstamm"}}
+    assert linelink.write(window, window.project(), "anno117", "german", "-13", None) == "Holzstamm"
+    assert window.m_model.index(3, 3).data() == "Holz" and window.m_model.index(3, 1).data() == "translated"
+
+
 def test_a_save_that_fails_in_the_close_prompt_keeps_the_window_open(qt, window, monkeypatch):
     from PySide6.QtWidgets import QMessageBox
 
@@ -228,3 +243,27 @@ def test_the_panel_shows_the_speaker_the_twins_and_fills_them_and_a_voice_that_c
     win._play("target", is_waiting=True)
     settle(qt, win)
     assert win.statusBar().currentMessage().startswith("cannot play")
+
+
+def test_the_tool_bar_holds_the_panels_actions_and_the_counter_warns_of_a_longer_translation(window):
+    from annotoolbox.textedit.detailpanel import SRowView
+
+    bar, edit = window.m_tool_bar, window.menuBar().actions()[1].menu()
+    shown = [action.text().replace("&", "") for action in bar.actions()]
+    assert shown == ["Apply (Ctrl+Enter)", "Revert to the game's text", "Copy the source", "Next untranslated"]
+    assert set(bar.actions()) <= set(edit.actions()) and bar.objectName() == "textsBar"  # each one is in Edit too
+    panel, taken = window.m_detail, []
+    panel.m_actions.apply = taken.append
+    panel.show_row(SRowView(key="1", title="A line", source="Short", target="Short"))
+    assert not panel.is_longer("Short") and panel.m_counter.styleSheet() == "" and panel.m_counter.toolTip() == ""
+    bar.actions()[2].trigger()  # Copy the source
+    panel.m_target_box.setPlainText("Much longer than it")
+    assert (
+        panel.is_longer("Much longer than it") and "color" in panel.m_counter.styleSheet() and panel.m_counter.toolTip()
+    )
+    bar.actions()[0].trigger()  # Apply
+    assert taken == ["Much longer than it"]
+    panel.show_row(SRowView())  # no line shown: nothing to apply, nothing to warn of
+    bar.actions()[0].trigger()
+    bar.actions()[2].trigger()
+    assert taken == ["Much longer than it"] and panel.m_counter.styleSheet() == ""

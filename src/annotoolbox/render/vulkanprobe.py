@@ -20,7 +20,7 @@ STRUCTURE_INSTANCE_INFO = 1  # VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO
 
 @dataclass(frozen=True)
 class SProbe:
-    ok: bool
+    is_ok: bool
     devices: int = 0
     why: str = ""
 

@@ -94,12 +94,15 @@ def contains(hit: SHit, x: float, y: float) -> bool:
     """Whether a point reaches the hit: inside its box and inside every mask over it, as rectangles (an exclusive
     soft mask lets the outside pass). [I] Every mask intersects: the hit test's union of modes 3 and 5 is not
     modelled, since a clip does not carry its mode (clipping-and-masks.md "Combining masks")."""
-    if not _inside(hit.matrix, hit.size, x, y):
-        return False
+    return _inside(hit.matrix, hit.size, x, y) and in_clips(hit.clips, x, y)
+
+
+def in_clips(clips: tuple, x: float, y: float) -> bool:
+    """Whether a point lies inside every mask of ``clips`` (``contains``'s rule; the design view's pick asks it too)."""
     return all(
         (clip.soft or {}).get("ExclusiveMask")
         or any(_inside(piece.matrix, piece.size, x, y) for piece in clip.pieces or (clip,))
-        for clip in hit.clips
+        for clip in clips
     )
 
 
@@ -114,7 +117,8 @@ def under(frame, x: float, y: float, ctx=None) -> list[SHit]:
     """The hits under a point, the last drawn last, one per trail. With ``ctx``, the topmost click blocker under
     the point (an enabled ``Blocker``, a button that ``IsClickBlocker``) keeps what lies under it from the point,
     its own ancestors left [I] (components.md "Blocker")."""
-    found = list({hit.trail: hit for hit in (frame.hits if frame is not None else ()) if contains(hit, x, y)}.values())
+    hits = [hit for hit in (frame.hits if frame is not None else ()) if is_reached(hit, x, y)]
+    found = list({hit.trail: hit for hit in _with_a_child_hit(frame, hits, x, y)}.values())
     if ctx is None:
         return found
     found = [hit for hit in found if _in_shape(ctx, hit, x, y)]
@@ -123,6 +127,28 @@ def under(frame, x: float, y: float, ctx=None) -> list[SHit]:
         return found
     top = found[blocker].trail
     return [hit for i, hit in enumerate(found) if i >= blocker or _below(top, hit.trail)]
+
+
+def is_reached(hit: SHit, x: float, y: float) -> bool:
+    """Whether a point reaches the widget: inside its box and masks, and inside the box of everything above it [E]
+    (input.md "The hit test"); the widget's alpha is never asked."""
+    return contains(hit, x, y) and all(_inside(matrix, size, x, y) for matrix, size in hit.reach)
+
+
+def _with_a_child_hit(frame, hits: list[SHit], x: float, y: float) -> list[SHit]:
+    """``hits`` without the containers no child was hit under: a container joins the result only after one of the
+    widgets it places was hit [E]; a plain widget (a label, a picture) of ``frame.picks`` counts as a child."""
+    if not any(_is_container(hit) for hit in hits):
+        return hits
+    touched = set()
+    for pick in frame.picks:
+        if not pick.is_cut and is_reached(pick, x, y):
+            touched.update(pick.trail[:length] for length in range(1, len(pick.trail)))
+    return [hit for hit in hits if not _is_container(hit) or hit.trail in touched]
+
+
+def _is_container(hit: SHit) -> bool:
+    return getattr(hit.element, "kind", "") == "container"
 
 
 def _in_shape(ctx, hit: SHit, x: float, y: float) -> bool:

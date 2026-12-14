@@ -143,7 +143,7 @@ class CAtmosphere(CComputeChain):
         self.m_rhi, self.m_atmosphere = rhi, atmosphere
         keys = ("clouds", "end", "fog", "blur.h", "blur.v", *(key for key in TEMPORAL_STAGES if key in stages))
         self.m_stages = {key: CComputeStage(rhi, stages[key], stand_in=self._white) for key in keys}
-        self.m_down = CPostPass(rhi, CProgram(stages["quad"], stages["down"]), is_depth_always=True)
+        self.m_down = CPostPass(rhi, CProgram(stages["quad"], stages["down"]), does_depth_always_pass=True)
         self.m_up = CPostPass(rhi, CProgram(stages["quad"], stages["up"]), pass_state(stages["up"].state))
         self.m_half = self.m_target = self.m_half_fbo = self.m_blurred = None
         self.m_size_px: tuple[int, int] | None = None
@@ -154,7 +154,7 @@ class CAtmosphere(CComputeChain):
         self._m_fog_layers: np.ndarray | None = None  # the map's texels to upload
         self.m_accumulation = CAccumulation()
         self.m_history = self.m_rays = None  # the last result at half size, the quads' marched pixels
-        self._m_history_blank = False  # the history was just made: zeroed with the next pass
+        self._m_is_history_blank = False  # the history was just made: zeroed with the next pass
         # a buffer of the passes that read the frame counter -> the key of the fill it holds besides the counter
         self._m_filled: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
 
@@ -332,16 +332,16 @@ class CAtmosphere(CComputeChain):
         self.m_history = ctx.native_texture(half, QRhiTexture.Format.RGBA16F, has_storage=True)
         quads = (groups(half[0], QUAD), groups(half[1], QUAD))
         self.m_rays = ctx.native_texture(quads, QRhiTexture.Format.R8UI, has_storage=True)
-        self._m_history_blank = True
+        self._m_is_history_blank = True
         self.m_accumulation.restart()
 
     def _blank(self, batch) -> None:
         """The history just made, zeroed (RGBA16F) by an upload with the frame's first pass."""
-        if not self._m_history_blank or self.m_history is None:
+        if not self._m_is_history_blank or self.m_history is None:
             return
         width, height = self.m_history.size[:2]
         upload_level(batch, self.m_history.native, bytes(width * height * 8))
-        self._m_history_blank = False
+        self._m_is_history_blank = False
 
     def _drop_history(self) -> None:
         for resource in (self.m_history, self.m_rays):

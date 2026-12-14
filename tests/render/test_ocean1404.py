@@ -133,7 +133,7 @@ def test_the_installed_sea_effects_compile():
     except Exception as e:  # no compiler on this machine
         pytest.skip(str(e))
     tree = gametree.open_game("anno1404", Path(root))
-    shaders = shader2070.CSource2070(tree, compiler, shader2070.GLOBALS_1404, missing_empty=True)
+    shaders = shader2070.CSource2070(tree, compiler, shader2070.GLOBALS_1404, is_missing_empty=True)
     grid = shaders.effect_pass(*ocean1404.STAGES["grid"])
     water = shaders.effect_pass(*ocean1404.STAGES["water"])
     assert {b.name for b in grid.pixel_stage.reflection.bindings} >= {"cTexture0", "cTexture1"}

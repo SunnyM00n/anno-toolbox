@@ -40,6 +40,8 @@ class CMapView(QWidget):
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
+        self.setAccessibleName(tr("maps.map"))
+        self.setAccessibleDescription(tr("maps.a11y_map_keys"))
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setMouseTracking(True)
         self.setMinimumSize(320, 320)

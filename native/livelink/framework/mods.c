@@ -106,7 +106,7 @@ static void rebuild(int keep_texts, const char *why) {
     int tables = fresh.n;
     for (int i = 0; i < place.folder_count; i++)
         if (hlib_user_path(dir, place.folders[i])) walk(&fresh, dir, 0, keep_texts);
-    if (tables) hlib_logf("mods: %d table(s) of the branch's archives indexed (%s), read through the game", tables, g_tables->label);
+    if (tables) hlib_logf("mods: %d table(s) of the data set's archives indexed (%s), read through the game", tables, g_tables->label);
     write_begin();
     old = g_index;
     g_index = fresh;
@@ -120,7 +120,7 @@ static void rebuild(int keep_texts, const char *why) {
     }
     mds_place_text(&place, where, sizeof(where));
     if (gen == 1)
-        hlib_logf("mods: %d file(s) indexed in %u ms from the branch's data place (%s)", fresh.n, ms, where);
+        hlib_logf("mods: %d file(s) indexed in %u ms from the data place (%s)", fresh.n, ms, where);
     else
         hlib_logf("mods: index built again (generation %d, after %s): %d file(s) in %u ms from %s", (int)gen, why, fresh.n,
                   ms, where);

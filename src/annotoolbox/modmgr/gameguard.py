@@ -45,7 +45,7 @@ def state(game: str, lister: Callable[[], set[str]] | None = None) -> SGameState
     exe = EXES.get(game, "").rsplit("/", 1)[-1].lower()
     link = livelink.current().status()
     names_it = not link.game or GAMES.get(game, game).lower() in link.game.lower()  # a link to another game: no
-    return SGameState(game, bool(exe) and exe in lister(), link.connected and names_it)
+    return SGameState(game, bool(exe) and exe in lister(), link.is_connected and names_it)
 
 
 def change_warning(now: SGameState, editing: str, active: str) -> str:

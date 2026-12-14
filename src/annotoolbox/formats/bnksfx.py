@@ -86,6 +86,40 @@ def _positioning(node_base: CNodeBase) -> int:
     return node_base.m_tail[0] if node_base.m_tail else 0
 
 
+# A node base written from defaults (docs/sounds.md "Node bases from defaults"): the positioning and the aux sends
+# unset, the advanced settings as the shipped plain Sounds carry them (virtual queue "from elapsed time", no limit),
+# no states and no game parameter curves. Only the output bus comes from a bank.
+_DEFAULT_ADVANCED = bytes([0, 1, 0, 0, 0, 0])
+_DEFAULT_STATES, _DEFAULT_CURVES = b"\0\0", b"\0\0"
+POSITIONING_3D = bytes(
+    [0x03, 0x0A]
+)  # overrides the parent, 3D with an emitter: one of the 3D bytes the shipped banks use
+
+
+def default_base(bus: int = 0, is_3d: bool = False) -> CNodeBase:
+    """The node base of a Sound, container or mixer built from nothing: ``bus`` its output bus (0: the parent's),
+    ``is_3d`` a 3D positioning that takes an attenuation (``PROP_ATTENUATION``) from its properties."""
+    positioning = POSITIONING_3D if is_3d else b"\0"
+    tail = positioning + b"\0" + bytes(4) + _DEFAULT_ADVANCED + _DEFAULT_STATES + _DEFAULT_CURVES
+    return CNodeBase(bytes(4), bus, 0, 0, {}, {}, tail)
+
+
+ATTENUATION_HEAD = bytes([1, 0])  # the height-spread byte (always 1 in the shipped banks) and the cone flag (off)
+ATTENUATION_SLOTS, NO_CURVE = 24, 255  # the curve-to-use bytes of version 172; 255: none
+ATTENUATION_SCALING_DB = 2  # a volume curve in dB, as the shipped ones
+DEFAULT_REACH_M = 100.0  # [I] the reach of a default attenuation; the callers set their own with ``shaped_attenuation``
+
+
+def default_attenuation(far: float = DEFAULT_REACH_M) -> bytes:
+    """An Attenuation of one volume curve (a straight gain fall to ``far``) and no game parameters."""
+    slots = bytes([0]) + bytes([NO_CURVE]) * (ATTENUATION_SLOTS - 1)
+    points = ((0.0, 0.0), (far, SILENT))
+    curve = struct.pack("<BH", ATTENUATION_SCALING_DB, len(points)) + b"".join(
+        struct.pack("<ffI", x, y, LINEAR) for x, y in points
+    )
+    return ATTENUATION_HEAD + slots + b"\1" + curve + b"\0\0"
+
+
 @dataclass(frozen=True)
 class SLimit:
     """How many instances an Actor-Mixer lets play at once (all emitters together) and what a sound does
@@ -279,6 +313,11 @@ class SDonors:
         if attenuation_object is None or attenuation_object.type != ATTENUATION:
             raise CDonorError(f"the donor mixer's attenuation {attenuation_id} is not in the bank")
         return cls(sound_base, mixer_base, ranseq_base, attenuation_object.payload, attenuation_id)
+
+    @classmethod
+    def own(cls) -> SDonors:
+        """The same objects written from defaults (``default_base``, ``default_attenuation``): no bank is read."""
+        return cls(default_base(), default_base(is_3d=True), default_base(), default_attenuation(), 0)
 
 
 def _donor(bank: bnk.SSoundBank, wanted: int, type_id: int, shape) -> bnk.SHircObject:

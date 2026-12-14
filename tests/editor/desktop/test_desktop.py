@@ -44,7 +44,7 @@ def test_the_window_lists_every_game_and_setup_only_without_a_workspace(tmp_path
     assert "Setup" not in names and len(names) > 1  # no games in tmp_path: each tab says what it lacks
     dialog = settingsdialog.CSettingsDialog(window.m_app.m_settings, window)
     assert set(dialog.values()) == {key for key, _ in settingsdialog.FOLDERS} | {
-        "theme", "language", "check_updates", "renderer", "hardware", "native_shaders"
+        "theme", "language", "interface_size", "check_updates", "renderer", "hardware", "native_shaders"
     }  # fmt: skip
     assert dialog.values()["anno117"] == str(tmp_path) and dialog.values()["theme"] == "system"
     window.close()
@@ -327,7 +327,7 @@ def test_the_editor_ground_of_a_117_island_is_each_materials_flat_color():
 
     from annotoolbox.editor.desktop import desktopground
 
-    def png(is_normal=False, **kw):
+    def png(is_normal_map=False, **kw):
         img = Image.new("RGB", (8, 8), (200, 100, 0))
         img.putpixel((0, 0), (0, 100, 0))
         out = io.BytesIO()
@@ -427,7 +427,7 @@ def test_the_library_loads_coarser_levels_after_the_finest_and_maps_when_asked()
             asked.append((path, material))
             return tri
 
-        def texture_png(self, path, is_normal=False):
+        def texture_png(self, path, is_normal_map=False):
             out = io.BytesIO()
             Image.new("RGBA", (4, 2), (255, 0, 0, 255)).save(out, "PNG")
             return out.getvalue()
@@ -531,7 +531,7 @@ def _two_part_editor(gates: dict):
             held(path)
             return tri
 
-        def texture_png(self, path, is_normal=False):
+        def texture_png(self, path, is_normal_map=False):
             held(path)
             out = io.BytesIO()
             Image.new("RGBA", (4, 4), (0, 0, 0, 0)).save(out, "PNG")  # see-through: a leaf's corner
@@ -600,7 +600,7 @@ def test_a_model_the_games_look_draws_is_picked_by_its_boxes_without_its_map():
     )
     opts = desktoprender.SViewOptions()
     _wait(lambda: (r.render(fbo, (w, h), cam, opts), r.m_batches[rock.batch].m_parts)[1])
-    assert r.m_batches[rock.batch].m_lean
+    assert r.m_batches[rock.batch].m_is_lean
     assert r.pick(cam, (w, h), w / 2, h / 2, opts) is not None
     assert not any(k.startswith("d:") for k in r.m_library._m_textures)  # its map was never read
     r.release()
@@ -792,7 +792,7 @@ def test_opening_an_island_loads_it_into_the_one_window(tmp_path, monkeypatch):
 
     # another island replaces it, in the same window and view
     main.open("built", "other")
-    assert main.m_doc is not doc and not doc.m_alive and main.m_view is view and main.m_doc.m_title == "other"
+    assert main.m_doc is not doc and not doc.m_is_alive and main.m_view is view and main.m_doc.m_title == "other"
     assert (
         view.m_session is main.m_doc.m_session and view.m_tool == "select" and view.m_fov_deg == 60
     )  # the camera's FOV stays
@@ -1023,7 +1023,7 @@ def test_a_minimap_paint_that_fails_is_said_and_the_last_picture_stays(tmp_path,
     main.m_background.join()
     qt.processEvents()
     assert len(said) == 1 and "ZeroDivisionError" in said[0]
-    assert (doc.m_minimap.m_picture == before).all() and not doc.m_minimap._m_painting
+    assert (doc.m_minimap.m_picture == before).all() and not doc.m_minimap._m_is_painting
     panel = minimappanel.CMinimapPanel(doc.m_session, None, said.append)  # painted on the window's thread: the same
     assert len(said) == 2 and panel.m_picture is None
     main.close()
@@ -1058,7 +1058,7 @@ def test_closing_the_window_waits_for_the_job_and_the_island_being_read(tmp_path
     assert main.m_loading is not None and main.busy_with() == "a build"
     assert main.close()
     assert sorted(ended) == ["job", "read"] and main.m_app.m_job.m_state == "done"
-    assert main.m_loading is None and main.m_doc is None and not main.m_closing
+    assert main.m_loading is None and main.m_doc is None and not main.m_is_closing
     qt.processEvents()
     assert main.m_doc is None and main.m_loading is None  # the ended build opened nothing either
     assert not [t for t in threading.enumerate() if t in main.m_background._m_threads and t.is_alive()]

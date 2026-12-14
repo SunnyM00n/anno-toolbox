@@ -23,7 +23,7 @@ Treat a new mod as untried until you have started the game with it and read `mod
 | Anno 1701 | `property.ini` (an asset per object), `balancingtabelle.txt` (its columns as a block of the asset), `gamevalues.xml` (one asset); texts as 2070's; [Anno 1701](#anno-1701) | the touched files whole, in a new archive the game loads over its own |
 
 The first time you open a game, the editor scans its asset files (117: about 16 s, 1800: about 11 s).
-It keeps the scan, the schema and a copy of the asset file under `asset-cache/` in the workspace.
+It keeps the scan and a copy of the asset file in the game build's folder of the cache root.
 Later openings therefore take under a second.
 
 ## The window
@@ -269,7 +269,7 @@ Note: not tried in a game.
 |---|---|
 | `asset-edits/<game>.json` (in the project, else the workspace) | the change set of one game; an imported mod is `<game>-<ModID>.json` |
 | `asset-views/<game>.json` (the same) | the saved balancing views of one game |
-| `asset-cache/` (workspace) | the scan, the schema and a copy of the asset file per game build (1701: of the files made from its data) |
+| `<cache root>/toolbox/<game>/<install>/<build>/` | the scan and a copy of the asset file per game build (1701: of the files made from its data); earlier the workspace's `asset-cache/` |
 | `imported-archives/<name>/` (workspace) | the members of an imported archive mod the change set carries |
 | `build/<mod id>/` (project) | the built mod |
 

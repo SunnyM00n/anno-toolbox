@@ -151,7 +151,7 @@ class SDoc:
     path: str
     root: SNode
     data: bytes
-    exact: bool = True
+    is_exact: bool = True
     newline: bytes = b"\r\n"
 
     @classmethod

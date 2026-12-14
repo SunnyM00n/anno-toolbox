@@ -23,8 +23,8 @@ def code(path: Path) -> str:
 def target_ids() -> set[str]:
     """The ids of targets.h's enum (its other T_ names are numbers, not targets)."""
     text = code(CORE / "targets.h")
-    body = text[text.index("T_CREATE_MAP_INTERNAL") : text.index("};", text.index("T_CREATE_MAP_INTERNAL"))]
-    return set(re.findall(r"\bT_[A-Z0-9_]+\b", body))
+    body = re.search(r"(?s)\benum \{(.*?)\bT_COUNT\b", text)
+    return set(re.findall(r"\bT_[A-Z0-9_]+\b", body[1])) if body else set()
 
 
 def function_body(text: str, name: str) -> str:

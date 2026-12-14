@@ -81,7 +81,7 @@ class CEditorWindow(QMainWindow):
         super().__init__()
         self.m_background = CBackground(self)
         self._m_asked = 0  # the folder asked for last: an older index is dropped
-        self._m_job_running = False  # a build, install or uninstall is under way
+        self._m_is_job_running = False  # a build, install or uninstall is under way
         self.progress_text.connect(self.statusBar().showMessage)
         self.m_movie_paths: list[str] = []
         self.setWindowTitle(tr("ui.title.flash_ui_editor_anno_2205"))
@@ -514,7 +514,7 @@ class CEditorWindow(QMainWindow):
 
     def can_close(self) -> bool:
         """The Toolbox's first step of closing: no for a running install, else the question about unsaved edits."""
-        if self._m_job_running:  # an install cut off half way would leave the game's archives in between
+        if self._m_is_job_running:  # an install cut off half way would leave the game's archives in between
             self.statusBar().showMessage(tr("ui.job_running"))
             return False
         return self.may_leave()
@@ -566,13 +566,13 @@ class CEditorWindow(QMainWindow):
     def _start_job(self, title: str, work, done=None) -> None:
         """``work()`` off the window's thread (its progress lines reach the status bar through ``progress_text``),
         then ``done(result)`` here; a failure is shown. One job at a time: a build and an install share the folders."""
-        if self._m_job_running:
+        if self._m_is_job_running:
             self.statusBar().showMessage(tr("ui.job_running"))
             return
-        self._m_job_running = True
+        self._m_is_job_running = True
 
         def finished(result) -> None:
-            self._m_job_running = False
+            self._m_is_job_running = False
             if isinstance(result, Exception):
                 QMessageBox.warning(self, tr(title), str(result))
             elif done is not None:

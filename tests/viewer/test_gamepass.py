@@ -29,9 +29,9 @@ def test_the_view_draws_on_while_the_clouds_and_fog_settle(monkeypatch):
 
     monkeypatch.setattr(ownpass.COwnPass, "busy", lambda self: 0)
     gate = object.__new__(CGamePass)
-    gate.m_settling = True
+    gate.m_is_settling = True
     assert gate.busy() == 1
-    gate.m_settling = False
+    gate.m_is_settling = False
     assert gate.busy() == 0
 
 

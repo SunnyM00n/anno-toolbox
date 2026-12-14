@@ -22,7 +22,7 @@ def _mesh(points) -> gamedraw.CMesh:
 def _part(levels: list, roles=("prepass", "main", "shadow")) -> CNativePart:
     """A native part without a device: its levels' meshes and joints, a technique per role, its maps up."""
     part = object.__new__(CNativePart)
-    part.m_filled, part.m_is_transparent, part.m_group = True, False, 0
+    part.m_is_filled, part.m_is_transparent, part.m_group = True, False, 0
     part.m_objects = SimpleNamespace(m_cull=object())  # the casters culled on the GPU
     part.m_techniques = {role: SimpleNamespace(role=role) for role in roles}
     part.m_levels = [SPartLevel(meshes, joints) for meshes, joints in levels]
@@ -160,7 +160,7 @@ def test_a_part_of_the_current_path_or_still_uploading_its_maps_draws_on_its_own
     store = CFrameInstances(None).m_store
     block = nativeblocks.CLevelBlock.make(batches[0], [*built["a"], ({}, own)], 0, lambda v: places[id(v)], store)
     assert block.m_rest == [({}, own)] and len(block.m_draws) == 4 + 2
-    built["a"][1][1].m_filled = False
+    built["a"][1][1].m_is_filled = False
     assert nativeblocks.CLevelBlock.make(batches[0], built["a"], 0, lambda v: places[id(v)], store) is None
 
 

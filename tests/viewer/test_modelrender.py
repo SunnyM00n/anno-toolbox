@@ -52,7 +52,7 @@ def renderer(*, look: str = SHADERS, stand_in: bool = False) -> tuple[CModelRend
     r.m_textures, r.m_failed, r.m_state = {}, {}, SViewState(look=look)
     r.m_loader, r.m_ctx = N(m_futures={}, pending=lambda: 0), N()
     r._ask = lambda key, work: asked.append(key)
-    r._m_stand_in = stand_in
+    r._m_is_standing_in = stand_in
     r._m_dummy = N(use=lambda unit: None)
     r._m_lights = (0, b"", b"", b"")
     r._bind_joints = lambda prog, item: None
@@ -86,8 +86,8 @@ def test_a_lazy_texture_is_used_when_it_is_in_and_never_asked_for():
     r, asked = renderer()
     held = object()
     r.m_textures[r._texture_key("maps/in.dds", True)] = held
-    assert r._texture("maps/in.dds", True, lazy=True) is held
-    assert r._texture("maps/out.dds", True, lazy=True) is None and asked == []
+    assert r._texture("maps/in.dds", True, is_lazy=True) is held
+    assert r._texture("maps/out.dds", True, is_lazy=True) is None and asked == []
     assert r._texture("maps/out.dds", True) is None and len(asked) == 1  # a plain ask still goes to the loader
 
 
@@ -104,7 +104,7 @@ def test_a_device_that_refuses_a_block_map_gets_decoded_maps_from_then_on(monkey
     r._ask = lambda key, work: jobs.append(key)
     r._texture("maps/a.dds", True)
     assert jobs[-1] == "tex:0:maps/a.dds"
-    r._m_blocks = True
+    r._m_can_use_blocks = True
     r.m_ctx = N(m_rhi=object(), m_decode_srgb=True)  # QRhi's OpenGL: sRGB maps are decoded from the start
     r._texture("maps/b.dds", True)
     assert jobs[-1] == "tex:0:maps/b.dds"
@@ -167,8 +167,8 @@ def test_a_frame_of_the_plain_look_asks_for_maps_after_a_stand_in_frame():
     look asked for no map any more."""
     r, asked = renderer(stand_in=True)
     r.m_game_pass = N(why_not=lambda: "")
-    assert r._begin_maps(SViewState(look=SHADERS)) is True and r._m_stand_in is False
-    r._m_stand_in = True  # the game's look drew its stand-in
+    assert r._begin_maps(SViewState(look=SHADERS)) is True and r._m_is_standing_in is False
+    r._m_is_standing_in = True  # the game's look drew its stand-in
     assert r._begin_maps(SViewState(look="own")) is False
     lit_draw(r)
     assert len(asked) == 2

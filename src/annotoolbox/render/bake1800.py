@@ -563,7 +563,7 @@ class CBake:
             self._decal_pass(ctx, job, lane)
             for name, (source, _fs) in recipe.encodes.items():
                 self.m_passes[name].draw(
-                    lane.m_encodes[name], {source: lane.m_textures[source]}, {}, is_depth_test=False
+                    lane.m_encodes[name], {source: lane.m_textures[source]}, {}, should_depth_test=False
                 )
             self._mips(ctx, lane)
             self._store(ctx, lane, layer)

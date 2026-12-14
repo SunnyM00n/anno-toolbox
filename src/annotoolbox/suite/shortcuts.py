@@ -199,8 +199,8 @@ def link_target(path: Path) -> Path | None:
 
 
 def sync(
-    is_start_menu: bool,
-    is_desktop: bool,
+    should_have_start_menu: bool,
+    should_have_desktop: bool,
     target: Path,
     where: SPlaces,
     make: Callable[[Path, Path, str], None] = lambda path, target, description: create_link(path, target, description),
@@ -208,7 +208,7 @@ def sync(
     """Make the shortcuts that are chosen, remove the ones that are not (only ours: named ``TITLE``). Returns what
     went wrong, one text per shortcut that could not be made or removed."""
     problems = []
-    for wanted, folder in ((is_start_menu, where.start_menu), (is_desktop, where.desktop)):
+    for wanted, folder in ((should_have_start_menu, where.start_menu), (should_have_desktop, where.desktop)):
         path = link_path(folder)
         try:
             if wanted:

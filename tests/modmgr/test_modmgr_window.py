@@ -97,6 +97,7 @@ def test_the_enable_new_mods_box_and_the_profile_buttons(win, monkeypatch):
     win.make_active()
     assert win.m_manager.active() == "third" and "(active)" in win.m_profile_box.currentText()
     monkeypatch.setattr(mw.QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.Yes)
+    monkeypatch.setattr(mw.dialogs, "confirm", lambda *a, **k: True)
     win.deactivate()
     assert win.m_manager.active() == ""
     win.m_profile_box.setCurrentIndex(win.m_profile_box.findData("second"))
@@ -125,6 +126,7 @@ def test_while_the_game_runs_the_banner_shows_and_a_change_asks_first(win, monke
     assert asked and (win.mods / "profiles" / "default.txt").read_text() == before  # refused: nothing written
     assert rows(win)["gamma"].checkState(0) == Qt.CheckState.Unchecked  # and the box is back
     monkeypatch.setattr(mw.QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.Yes)
+    monkeypatch.setattr(mw.dialogs, "confirm", lambda *a, **k: True)
     rows(win)["gamma"].setCheckState(0, Qt.CheckState.Checked)
     settle(qt)
     assert (win.mods / "profiles" / "default.txt").read_text().splitlines()[-1] == "gamma"
@@ -153,11 +155,12 @@ def test_install_and_remove_go_through_the_manager(win, tmp_path, monkeypatch, q
     src = make_mod(tmp_path / "src", "fresh")
     win._install(src)
     deadline = time.time() + 10
-    while win.checking and time.time() < deadline:
+    while win.is_checking and time.time() < deadline:
         qt.processEvents()
         time.sleep(0.01)
     assert "fresh" in rows(win) and (win.mods / "fresh").is_dir()
     monkeypatch.setattr(mw.QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.Yes)
+    monkeypatch.setattr(mw.dialogs, "confirm", lambda *a, **k: True)
     win.m_tree.setCurrentItem(rows(win)["fresh"])
     win.remove_selected()
     assert "fresh" not in rows(win) and not (win.mods / "fresh").exists()
@@ -169,10 +172,10 @@ def test_install_and_remove_go_through_the_manager(win, tmp_path, monkeypatch, q
 def test_the_deep_check_runs_in_the_background_and_fills_the_problems(win, qt):
     win.deep_check()
     deadline = time.time() + 20
-    while win.checking and time.time() < deadline:
+    while win.is_checking and time.time() < deadline:
         qt.processEvents()
         time.sleep(0.01)
-    assert not win.checking and win.m_check_action.isEnabled() and win.m_stop_button.isHidden()
+    assert not win.is_checking and win.m_check_action.isEnabled() and win.m_stop_button.isHidden()
 
 
 def test_the_deep_check_says_where_it_is_and_stop_ends_it_before_the_next_mod(win, qt, monkeypatch):
@@ -199,7 +202,7 @@ def test_the_deep_check_says_where_it_is_and_stop_ends_it_before_the_next_mod(wi
     win.m_stop_button.click()
     assert win.statusBar().currentMessage() == tr("mods.stopping") and not win.m_stop_button.isEnabled()
     release.set()
-    wait_for(win, qt, "checking")
+    wait_for(win, qt, "is_checking")
     assert not reached and win.m_deep == [] and win.m_stop_button.isHidden() and win.m_check_action.isEnabled()
     assert win.statusBar().currentMessage() == tr("mods.check_stopped")
 
@@ -252,7 +255,7 @@ def test_an_install_says_its_steps_and_stop_keeps_what_is_in(win, qt, tmp_path, 
     assert win.statusBar().currentMessage() == tr("mods.installing_name", name="one") and copied.wait(30)
     win.stop_job()
     release.set()
-    wait_for(win, qt, "checking")
+    wait_for(win, qt, "is_checking")
     assert "one" in rows(win) and "two" not in rows(win) and win.m_stop_button.isHidden()
     assert win.statusBar().currentMessage() == tr("mods.install_stopped_installed", names="one")
     assert sorted(p.name for p in win.mods.iterdir() if p.name.startswith(".")) == []  # no staging folder left
@@ -281,13 +284,13 @@ def test_the_guard_and_the_reload_never_wait_on_the_window_thread(win, monkeypat
     win.m_manager.m_lister = lambda: seen.append(threading.get_ident()) or {"anno117.exe"}
     win.update_guard()
     deadline = time.time() + 10
-    while win._m_guarding and time.time() < deadline:
+    while win._m_is_guarding and time.time() < deadline:
         qt.processEvents()
         time.sleep(0.01)
     assert seen and threading.get_ident() not in seen and not win.m_guard.isHidden()
     win.update_guard()
     win.update_guard()  # a look already on its way is not doubled
-    assert win._m_guarding
+    assert win._m_is_guarding
     win.m_background.join()
     qt.processEvents()
     ran, shown = [], []
@@ -329,12 +332,12 @@ def test_the_projects_build_is_installed_off_the_window_thread(win, tmp_path, qt
     monkeypatch.setattr(mw.project, "install", lambda *a, **k: seen.append(threading.get_ident()) or real(*a, **k))
     win.m_is_synchronous = False
     win.install_project()
-    assert win.checking  # the window is back at once, the job is on its way
-    wait_for(win, qt, "checking")
+    assert win.is_checking  # the window is back at once, the job is on its way
+    wait_for(win, qt, "is_checking")
     win.m_background.join()
     qt.processEvents()
     assert not said, said
-    assert seen and threading.get_ident() not in seen and not win.checking
+    assert seen and threading.get_ident() not in seen and not win.is_checking
     assert (win.mods / "built" / "modinfo.json").is_file() and "built" in rows(win)
     assert "installed the project's build" in win.statusBar().currentMessage()
 
@@ -346,7 +349,7 @@ def test_a_failed_project_install_is_said_and_frees_the_window(win, tmp_path, qt
     monkeypatch.setattr(mw.QMessageBox, "warning", lambda _w, _t, text: said.append(text))
     win.install_project()
     qt.processEvents()
-    assert said and "another mod" in said[0] and not win.checking
+    assert said and "another mod" in said[0] and not win.is_checking
 
 
 def test_a_project_for_another_game_is_refused_before_any_work(win, tmp_path, monkeypatch):
@@ -356,7 +359,7 @@ def test_a_project_for_another_game_is_refused_before_any_work(win, tmp_path, mo
     said = []
     monkeypatch.setattr(mw.QMessageBox, "warning", lambda _w, _t, text: said.append(text))
     win.install_project()
-    assert said and "anno1800" in said[0] and not win.checking and not (win.mods / "built").exists()
+    assert said and "anno1800" in said[0] and not win.is_checking and not (win.mods / "built").exists()
 
 
 def test_removing_a_mod_moves_it_off_the_window_thread(win, qt, monkeypatch):
@@ -365,14 +368,15 @@ def test_removing_a_mod_moves_it_off_the_window_thread(win, qt, monkeypatch):
     seen = []
     win.m_manager.m_trash = lambda path: seen.append(threading.get_ident()) or bin_(path)
     monkeypatch.setattr(mw.QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.Yes)
+    monkeypatch.setattr(mw.dialogs, "confirm", lambda *a, **k: True)
     win.m_is_synchronous = False
     win.m_tree.setCurrentItem(rows(win)["gamma"])
     win.remove_selected()
-    assert win.checking
-    wait_for(win, qt, "checking")
+    assert win.is_checking
+    wait_for(win, qt, "is_checking")
     win.m_background.join()
     qt.processEvents()
-    assert seen and threading.get_ident() not in seen and "gamma" not in rows(win) and not win.checking
+    assert seen and threading.get_ident() not in seen and "gamma" not in rows(win) and not win.is_checking
 
 
 def test_a_profile_that_cannot_be_made_active_is_not_reported_as_active(win, monkeypatch):
@@ -415,7 +419,7 @@ def test_the_selected_mod_is_imported_as_a_project_and_the_mod_stays(win, tmp_pa
     win.import_selected(tmp_path / "alpha-project")
     settle(qt)
     assert project.CProject.open(tmp_path / "alpha-project").mod_id == "alpha" and "alpha" in shown[0]
-    assert win.m_settings.project == str(tmp_path / "alpha-project") and not win.checking
+    assert win.m_settings.project == str(tmp_path / "alpha-project") and not win.is_checking
     assert before == sorted((p.relative_to(mod).as_posix(), p.read_bytes()) for p in mod.rglob("*") if p.is_file())
 
 
@@ -431,3 +435,19 @@ def test_a_profile_file_that_cannot_be_written_is_said_not_raised(win, qt, monke
     settle(qt)
     assert said == ["default.txt is held open"]
     assert rows(win)["gamma"].checkState(0) == Qt.CheckState.Unchecked  # the tree shows the file as it is
+
+
+def test_removing_a_mod_and_deleting_a_profile_ask_with_their_verb_and_the_game_box_is_the_apps_own(win, monkeypatch):
+    asked = []
+    monkeypatch.setattr(
+        mw.dialogs,
+        "confirm",
+        lambda _w, _t, text, verb, is_destructive=False: asked.append((verb, is_destructive)) and False,
+    )
+    win.m_tree.setCurrentItem(rows(win)["alpha"])
+    win.remove_selected()
+    win.delete_profile()
+    assert [is_destructive for _verb, is_destructive in asked] == [False, True]  # the recycle bin gives a mod back
+    assert all(verb and verb not in ("OK", "Yes") for verb, _ in asked) and "alpha" in asked[0][0]
+    assert (win.mods / "alpha").is_dir() and (win.mods / "profiles" / "default.txt").is_file()  # refused: nothing done
+    assert win.isWindow() and len(win.m_game_choice.m_parts) == 2  # alone: its own game box is offered (the kit's rule)

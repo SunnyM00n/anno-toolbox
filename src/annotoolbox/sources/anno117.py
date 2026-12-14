@@ -13,7 +13,8 @@ from pathlib import Path
 
 from ..formats import filedb
 from ..formats.rda import CRdaArchive
-from ..infra import buildcache, listcache
+from ..infra import keptplace, keptstore, listcache
+from ..othergames import installs
 from .overlay import normalize
 
 ASSETS_XML_PATH = "data/base/config/export/assets.xml"
@@ -76,7 +77,10 @@ class CAnno117Assets:
 
 ARCHIVE_INDEX_SUBDIR = "index117"
 ARCHIVE_MAP = "file_h.db"
-LIST_NAME, HOLDERS_NAME = "anno117-index", "anno117-holders"  # what ``listcache`` keeps of an install
+# What ``listcache`` keeps of an install. Raise a format number when the code that builds its list changes
+# (docs/build-cache.md, "Format numbers"; tests/sources/test_listformats.py fails until then).
+INDEX_KIND = keptstore.register(keptstore.SKind("anno117-index", 1, "install", False, "indexes", is_pickled=True))
+HOLDERS_KIND = keptstore.register(keptstore.SKind("anno117-holders", 1, "install", False, "indexes", is_pickled=True))
 FLAG_DELETED = 8  # a path the game does not have any more (the entry stays in the map)
 
 
@@ -147,30 +151,52 @@ class CAnno117Files:
     def __init__(self, install_root: str | Path, cache_dir: str | Path | None = None) -> None:
         root = Path(install_root)
         maindata = root / "maindata" if (root / "maindata").is_dir() else root
-        self.m_archives = [
-            CRdaArchive(archive_path, cache_dir=Path(cache_dir) / ARCHIVE_INDEX_SUBDIR if cache_dir else None)
-            for archive_path in sorted(maindata.glob("*.rda"))
-        ]
+        self.m_archives = self._archives_in(maindata, Path(cache_dir) / ARCHIVE_INDEX_SUBDIR if cache_dir else None)
         self._m_holders: dict[str, list[str]] | None = None  # path -> every archive carrying it, made when asked
         self._m_db = maindata / ARCHIVE_MAP
         self._m_map: dict[str, SMapEntry] | None = None
         self._m_scope = str(maindata)
-        self._m_signature = listcache.files_signature(
-            [*(member.m_path for member in self.m_archives), self._m_db], buildcache.code_version("sources.anno117")
+        stamp = listcache.files_signature([*(member.m_path for member in self.m_archives), self._m_db])
+        self._m_place = installs.GAMES["anno117"].place(root)  # None for a folder that is no install: lists/ then
+        self._m_key = (
+            self._m_place.key(stamp)
+            if self._m_place is not None
+            else keptstore.SKey(stamp, "anno117", keptstore.install_id(maindata), stamp)
         )
         self._m_index: dict[str, tuple[CRdaArchive, str]] = {}
         self._m_deleted: list[str] = []
-        if self._load_kept():  # the same archives as when the list was made: no archive is opened
-            return
-        # by name: the patches are zz_patchfiles_<3 digits>, so they sort last and in order (engine-notes
-        # "Anno 117 archives"); a later archive overrides the earlier ones
-        for archive in self.m_archives:
+        self._load_index()
+
+    @staticmethod
+    def _archives_in(maindata: Path, cache_dir: Path | None) -> list[CRdaArchive]:
+        """By name: the patches are ``zz_patchfiles_<3 digits>``, so they sort last and in order (engine-notes
+        "Anno 117 archives")."""
+        return [CRdaArchive(path, cache_dir=cache_dir) for path in sorted(maindata.glob("*.rda"))]
+
+    def _load_index(self) -> None:
+        """The index and the deleted paths: the kept list while the archives are the same (none is opened then), else
+        read from them and kept."""
+        did_build = False
+        if self._m_place is not None:
+            keptplace.remember(self._m_place)
+
+        def build() -> dict:
+            nonlocal did_build
+            did_build = True
+            self._build_index()
+            return self._kept()
+
+        kept = listcache.cached(INDEX_KIND, self._m_scope, self._m_key, build)
+        if not did_build and not self._take_kept(kept):
+            listcache.store(INDEX_KIND, self._m_scope, self._m_key, build())
+
+    def _build_index(self) -> None:
+        for archive in self.m_archives:  # a later archive overrides the earlier ones
             for entry in archive:
                 self._m_index[normalize(entry.path)] = (archive, entry.path)
         if self.archive_map is not None:
             self._apply_archive_map()
         self._m_deleted = self._find_deleted()
-        listcache.store(LIST_NAME, self._m_scope, self._m_signature, self._kept())
 
     @property
     def archive_map(self) -> dict[str, SMapEntry] | None:
@@ -194,15 +220,14 @@ class CAnno117Files:
                 if key in table:
                     self._m_index[key] = (archive, table[key])
 
-    def _load_kept(self) -> bool:
-        kept = listcache.load(LIST_NAME, self._m_scope, self._m_signature)
+    def _take_kept(self, kept) -> bool:
         try:
             index = {
                 key: (self.m_archives[archive_index], key if stored == 0 else stored)
                 for key, (archive_index, stored) in kept["index"].items()
             }
             deleted = list(kept["deleted"])
-        except (TypeError, KeyError, IndexError, ValueError):  # not what ``_kept`` writes: made again
+        except (AttributeError, TypeError, KeyError, IndexError, ValueError):  # not what ``_kept`` writes: made again
             return False
         self._m_index, self._m_deleted = index, deleted
         return True
@@ -228,7 +253,7 @@ class CAnno117Files:
         """Every archive that carries ``path``, in the order they are read (the name rule's: the last would win); the
         archive map may choose another or mark the path deleted (``archive_of``, ``deleted``)."""
         if self._m_holders is None:
-            self._m_holders = listcache.cached(HOLDERS_NAME, self._m_scope, self._m_signature, self._all_holders)
+            self._m_holders = listcache.cached(HOLDERS_KIND, self._m_scope, self._m_key, self._all_holders)
         return list(self._m_holders.get(normalize(path), []))
 
     def _all_holders(self) -> dict[str, list[str]]:

@@ -53,7 +53,7 @@ FC = (
 
 def _doc() -> cfgdoc.SDoc:
     doc = cfgdoc.SDoc.read(FC.encode(), "data/x/x.fc")
-    assert doc.exact
+    assert doc.is_exact
     return doc
 
 
@@ -95,7 +95,7 @@ def test_lengths_places_new_and_removed_elements_are_edits():
     assert walk.parent.findall("i")[1] is new
     assert feedbackedit.new_element(doc, 6).value("FadingMode") == "1"  # none in the file: the template
     feedbackedit.removed(feedbackedit.bars(doc, item, 1, 1)[0]).do()
-    assert len(walk.parent.findall("i")) == 3 and cfgdoc.SDoc.read(doc.to_bytes()).exact
+    assert len(walk.parent.findall("i")) == 3 and cfgdoc.SDoc.read(doc.to_bytes()).is_exact
 
 
 def test_an_edited_feedback_file_saves_as_a_patch_the_loader_applies():

@@ -124,7 +124,7 @@ class CGameIsland(CGameEnd, CGameShadow, CIslandBake):
     # how the view's final pass takes ``finish``'s picture (``CFramePasses._finish``, the final shader's modes): 3 linear
     # light, encoded by sRGB there; 4 encoded already (a look whose chain ends encoded skips its decode)
     FINISH_MODE = 3
-    m_settling = False  # the last frame still bakes, builds pages or waits for the cascades (not only moving water)
+    m_is_settling = False  # the last frame still bakes, builds pages or waits for the cascades (not only moving water)
 
     def __new__(cls, renderer):
         """The look of the island's game where it has one of its own (``LOOKS``)."""
@@ -159,26 +159,24 @@ class CGameIsland(CGameEnd, CGameShadow, CIslandBake):
         self._m_heights = None  # (game heights or not) the terrain was last made from
         self._m_ranges = None  # the heights' range per block of the finest nodes (``_block_ranges``)
         self._m_pending = SChange()
-        self._m_coarse = False  # the coarse heights were handed to the pages
+        self._m_has_coarse_heights = False  # the coarse heights were handed to the pages
         self._m_cascades = None  # gameshadow.SCascades read back from the game's analysis (casters culled by them)
-        self._m_cascades_for = self._m_asked_for = (
-            None  # the camera they were fitted for, the one of the read in flight
-        )
-        self._m_late = False  # this frame's camera is not the one ``_cascades`` were fitted for
-        self._m_cull_failed = False  # the GPU's caster culling failed once: the CPU culls (``desktopgameshadow``)
+        self._m_cascades_for = self._m_asked_for = None  # the camera they were fitted for, the one being read
+        self._m_is_late = False  # this frame's camera is not the one ``_cascades`` were fitted for
+        self._m_did_cull_fail = False  # the GPU's caster culling failed once: the CPU culls (``desktopgameshadow``)
         self.m_nodes: tuple | None = None  # (what they were picked for, the nodes) of the last frame (``nodes_of``)
         self.m_edits = 0  # edits seen: the kept opaque frame ends with one (``desktopgamestill``)
-        self.m_animated = False  # the frame moves with the view's clock or still settles: the view draws on
+        self.m_is_animated = False  # the frame moves with the view's clock or still settles: the view draws on
         self.m_error = ""
         self.m_source = None  # render.shaderview.CShaderSource: the install's shaders, once read (the objects compile)
         self.m_quality = None  # render.quality.SQuality the frame was made for (None: the best)
         # whether the shaders were not in the build cache (a first start; None: not known yet): the view's own look
         # draws while they compile (island-117-view.md "Speed", part 6)
-        self.m_cold: bool | None = None
+        self.m_is_cold: bool | None = None
         self.m_extras = None  # render.gameextras.CFrameExtras: the water's copies, the visible sky, the post chain
-        self.m_sea_waiting = False  # the game's sea compiles or its maps load (``_sea``)
+        self.m_is_sea_waiting = False  # the game's sea compiles or its maps load (``_sea``)
         self._m_coast_edited, self._m_coast_at = False, 0.0  # heights edited since the sea's coast was made, and when
-        self.m_inland_waiting = False  # the game's rivers and lakes compile or the file's flow and look load
+        self.m_is_inland_waiting = False  # the game's rivers and lakes compile or the file's flow and look load
         self.m_native = None  # render.terrainnative.CNativeTerrain: the shipped shaders' terrain (None: ours)
         self.m_native_objects = None  # render.objectsnative.CNativeObjects: the objects by them (None: the rewrite)
         self.m_native_water = None  # render.waternative.CNativeWater: the water by them (None: the rewrite)
@@ -242,9 +240,9 @@ class CGameIsland(CGameEnd, CGameShadow, CIslandBake):
         compiler = dxc.CDxc.find(anno117=install_folder(game))
         source = self.m_source = shaderview.shared(game, compiler, is_frame_instances=True)  # (gameinstances)
         try:
-            self.m_cold = not source.cached(terraindraw.STAGES)  # a first start: the view's look draws meanwhile
+            self.m_is_cold = not source.cached(terraindraw.STAGES)  # a first start: the view's look draws meanwhile
         except Exception:  # the sources do not read: the compile below says why
-            self.m_cold = True
+            self.m_is_cold = True
         flip = (terrainbake.FLIP_HLSL, terrainbake.FLIP_ENTRY)
         makes = (source.sky_passes, lambda: source.stage_set(terraindraw.DETAILED),
                  lambda: source.stage_set(terrainpages.STAGES),
@@ -279,7 +277,8 @@ class CGameIsland(CGameEnd, CGameShadow, CIslandBake):
             return 1  # the island's ground for the game's bake
         if self.m_objects.m_waiting or self.m_objects.m_ahead_left or self.m_decals.m_waiting:
             return 1  # the objects' or decals' materials still compiling, or parts within reach to be made ahead
-        if self.m_sea_waiting or self.m_inland_waiting or (self._m_coast_edited and self.m_renderer.m_game_sea):
+        coast = self._m_coast_edited and self.m_renderer.m_did_draw_game_sea
+        if self.m_is_sea_waiting or self.m_is_inland_waiting or coast:
             return 1  # the sea's or the rivers' shaders, the island's water maps or an edited coast
         if self.m_native_shading is not None and self.m_native_shading.m_sky.is_running:
             return 1  # the sky's chain, run over frames
@@ -317,7 +316,7 @@ class CGameIsland(CGameEnd, CGameShadow, CIslandBake):
         decals = (
             self.m_decals.frame(options, ChainMap(self.m_objects.m_neutral or {}, terrain.m_textures)) if ground else []
         )
-        self.m_renderer.m_game_decals = bool(decals)  # the view's own decals while the game's compile (or failed)
+        self.m_renderer.m_did_draw_game_decals = bool(decals)  # else the view's own (compiling or failed)
         ctx.native_pass(
             lambda queue, batch: carry(queue, batch, lambda job: (terrain.uploads(job), self.m_objects.upload(job)))
         )
@@ -352,7 +351,7 @@ class CGameIsland(CGameEnd, CGameShadow, CIslandBake):
         drawn = (models if native is None else []) + objects.cutouts + decals + objects.gbuffer
         self.m_frame.render(
             target, size_px, drawn, cam, light, should_finish=False, shading=shading, passes=passes,
-            reuse=reuse_of(
+            should_reuse=reuse_of(
                 self, view_frame, size_px, options, models, decals, objects, passes.shading is not None, shadows
             ),
         )  # fmt: skip
@@ -372,9 +371,9 @@ class CGameIsland(CGameEnd, CGameShadow, CIslandBake):
         moving = not options.is_clock_held and any(  # the water and the clouds move with the view's clock
             render_pass is not None for render_pass in (passes.sea, passes.inland, passes.clouds)
         )
-        fitted = shadows and self._m_late and self.m_frame.m_cascades is not None and self.m_frame.m_cascades.is_gpu
+        fitted = shadows and self._m_is_late and self.m_frame.m_cascades is not None and self.m_frame.m_cascades.is_gpu
         settling = self._m_unbaked or (self.m_pages is not None and self.m_pages.busy()) or fitted  # fitted: read back
-        self.m_animated, self.m_settling = (
+        self.m_is_animated, self.m_is_settling = (
             bool(moving or settling or (self.m_native_shading and self.m_native_shading.settling())),
             bool(settling),
         )
@@ -489,17 +488,17 @@ class CGameIsland(CGameEnd, CGameShadow, CIslandBake):
         where it draws; None while it compiles or its maps load (``sea_waiting``: the view is busy), when it does
         not, and without the sea layer."""
         session, extras = self.m_renderer.m_session, self.m_extras
-        self.m_sea_waiting = False
+        self.m_is_sea_waiting = False
         if not (opts.layers.get("water", True) and session.m_island.get("sea", True)) or extras is None:
             return None
         sea, water = extras.sea(), extras.water()  # it reads the scene's copies
         if sea is None or water is None:
-            self.m_sea_waiting = all(extras.m_made.get(k) is not False for k in ("sea", "water"))
+            self.m_is_sea_waiting = all(extras.m_made.get(k) is not False for k in ("sea", "water"))
             return None
         if not sea.m_size_tiles:
             maps = self.m_renderer.m_loader.get(SEA_JOB, lambda: sea_maps(self.m_renderer.m_editor))
             if maps is None:
-                self.m_sea_waiting = True
+                self.m_is_sea_waiting = True
                 return None
             if isinstance(maps, Exception):  # the maps do not read: the sea as open sea
                 maps = (b"", b"")
@@ -508,7 +507,7 @@ class CGameIsland(CGameEnd, CGameShadow, CIslandBake):
                 COAST_JOB, lambda: coast_for(maps[0], session.m_heights.copy(), size_tiles)
             )
             if coast is None:  # the distance pass runs off the window's thread
-                self.m_sea_waiting = True
+                self.m_is_sea_waiting = True
                 return None
             sea.set_island(
                 maps[0], session.m_heights, size_tiles, maps[1], coast if not isinstance(coast, Exception) else None
@@ -521,7 +520,7 @@ class CGameIsland(CGameEnd, CGameShadow, CIslandBake):
             self.m_renderer._message(tr("islands.games_coast_waves", reason=sea.m_waves_error[:300]))
             sea.m_waves_error = ""
         sea.m_seconds = seconds
-        self.m_renderer.m_game_sea = not sea.m_error
+        self.m_renderer.m_did_draw_game_sea = not sea.m_error
         return sea if not sea.m_error else None
 
     def _fog(self, atmosphere) -> None:
@@ -541,7 +540,7 @@ class CGameIsland(CGameEnd, CGameShadow, CIslandBake):
         view's own left out where they draw; None without any, while it compiles or the file's flow and look load
         (``inland_waiting``: the view is busy), when it does not, and without the water layer."""
         session, extras = self.m_renderer.m_session, self.m_extras
-        self.m_inland_waiting = False
+        self.m_is_inland_waiting = False
         # every river and lake line, the short ones too: the file's flow and look are matched to them by place
         lines, stamp = river_lines(session.m_island)
         if not opts.layers.get("water", True) or extras is None or all(len(spline["points"]) < 2 for spline in lines):
@@ -549,7 +548,7 @@ class CGameIsland(CGameEnd, CGameShadow, CIslandBake):
         inland = extras.inland("egypt" in str(getattr(self.m_renderer.m_editor, "m_a7m_path", "")).lower())
         found = self.m_renderer.m_loader.get(INLAND_JOB, lambda: self.m_renderer.m_editor.m_view.inland_waters())
         if inland is None or found is None:
-            self.m_inland_waiting = extras.m_made.get("inland") is not False
+            self.m_is_inland_waiting = extras.m_made.get("inland") is not False
             return None
         coarse = self.m_pages.m_coarse if self.m_pages is not None else None
         key = (stamp, id(coarse))  # the lines edited, the session's heights come in: the flow again
@@ -560,7 +559,7 @@ class CGameIsland(CGameEnd, CGameShadow, CIslandBake):
         inland.m_session_ms = getattr(opts, "season_ms", None)  # Egypt's season cycle (``gameinland.SSeasonCycle``)
         inland.m_native = self.m_native_inland
         inland.run(self.m_renderer.m_ctx, seconds, coarse)
-        self.m_renderer.m_game_inland = not inland.m_error
+        self.m_renderer.m_did_draw_game_inland = not inland.m_error
         return inland if not inland.m_error else None
 
     def _sync_files(self, future) -> None:
@@ -575,15 +574,15 @@ class CGameIsland(CGameEnd, CGameShadow, CIslandBake):
         if source is not None and terrain.m_source is None and terrain.m_heights is not None:
             terrain.set_heights(terrain.m_heights, None)  # the nodes made before it came read its tint pages now
         terrain.m_source = source
-        terrain.m_files_shown = future.game_heights is not None
+        terrain.m_are_files_shown = future.game_heights is not None
         if (
             self.m_pages is not None
             and terrain.m_source is not None
             and self.m_pages.m_coarse is None
-            and not self._m_coarse
+            and not self._m_has_coarse_heights
         ):
             self.m_pages.set_coarse(session.m_base_heights, session.m_step_tiles)
-            self._m_coarse = True
+            self._m_has_coarse_heights = True
 
     def _visible(self, planes):
         """Whether a node's box (its heights' range) is in view, one node or many at once (None: cull off, all are)."""
@@ -660,7 +659,7 @@ class CGameIsland(CGameEnd, CGameShadow, CIslandBake):
             if native and getattr(self.m_bake, "m_native", False):  # it reads the native pages: the current path's too
                 self._drop_native_bake(tr("islands.games_native_pages", reason=self.m_pages.m_error[:300]))
             self.m_pages = terrain.m_pages = self._new_pages(self._m_page_stages, is_native=False) if native else None
-            self._m_coarse = False
+            self._m_has_coarse_heights = False
             terrain.set_heights(terrain.m_heights, None)
         mine = [x for x in mine if all(x is not y for y in patches)]
         shadows = [x for x in mine if terrain.m_shadow is not None and x[0].m_program in terrain.m_shadow]
@@ -907,7 +906,7 @@ class CGameIsland(CGameEnd, CGameShadow, CIslandBake):
         self._m_own_rects.clear()
         self._m_painted = None
         self._m_bake_key = self._m_heights = self._m_ranges = self._m_cascades = None
-        self._m_coarse = False
+        self._m_has_coarse_heights = False
 
 
 def block_ranges(heights: np.ndarray, step_tiles: float, tiles: float) -> tuple[np.ndarray, np.ndarray]:

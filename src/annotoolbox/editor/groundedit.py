@@ -20,7 +20,14 @@ from ..formats import a7mread, filedb
 from ..infra.i18n import tr
 from ..islands import islandedits, islandinfo, mappictures, tintpages
 from ..islands.gameterrain import PAGE_TILES
-from ..islands.islandgrid import HEIGHT_UNITS, ground_at, read_bits, turned_normals, write_bits
+from ..islands.islandgrid import (
+    HEIGHT_UNITS,
+    ground_at,
+    is_land_the_build_area,
+    read_bits,
+    turned_normals,
+    write_bits,
+)
 from ..islands.islandground import (
     CGroundMixin,
     paint_strokes,
@@ -246,9 +253,10 @@ def tile_heights(heights):
 
 def follow_land(island_file, old, new) -> int:
     """Tiles the edit lifts out of the sea or sinks into it change in the land grid (``WorldManager/Water``); a
-    tile that stays on its side keeps the island's own bit."""
+    tile that stays on its side keeps the island's own bit. An underwater island keeps its ``Water`` empty by rule (its
+    land is the build area), so it is left alone."""
     water = island_file.game_session_manager.path("WorldManager/Water")
-    if water is None:
+    if water is None or is_land_the_build_area(island_file.game_session_manager):
         return 0
     land = np.asarray(read_bits(water), np.int64)
     before, after = tile_heights(old) > LAND_ABOVE, tile_heights(new) > LAND_ABOVE

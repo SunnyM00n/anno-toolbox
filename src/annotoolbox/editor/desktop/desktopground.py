@@ -86,7 +86,7 @@ class CGroundDraw:
         diffuse_image, alpha_image, normal_image = (
             open_image(material.get("diffuse"), is_opaque=True),
             open_image(material.get("diffuse"), use_alpha=True),
-            open_image(material.get("normal"), is_normal=True),
+            open_image(material.get("normal"), is_normal_map=True),
         )
         rgb = (
             diffuse_image.convert("RGB").resize((size_px, size_px))

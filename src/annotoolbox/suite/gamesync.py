@@ -79,7 +79,7 @@ class CGameSync:
 
     def __init__(self, shell) -> None:
         self.m_shell = shell
-        self.m_switching = False  # the apps are being sent to the selected game: none of them asks or picks
+        self.m_is_switching = False  # the apps are being sent to the selected game: none of them asks or picks
         self._m_leader = ""  # the app whose own pick is being followed (it opens the game itself)
         shell.game_changed.connect(self.follow)
 
@@ -114,7 +114,7 @@ class CGameSync:
     def picked(self, app: str, key: str, ask: Callable[[], bool]) -> bool:
         """The app ``app`` is about to open ``key`` (its own leave question: ``ask``). False cancels the whole
         switch: nothing was closed anywhere."""
-        if self.m_switching:
+        if self.m_is_switching:
             return True
         side = self.side(app)
         if side is None or self.cannot(side, key):  # the app says itself why it does not open: nobody follows
@@ -145,7 +145,7 @@ class CGameSync:
 
     def follow(self, key: str) -> None:
         """The window's ``game_changed``: every started app opens ``key``, or says why it stays as it is."""
-        self.m_switching = True
+        self.m_is_switching = True
         try:
             for app, page in self.m_shell.app_pages():
                 side = self.side(app)
@@ -157,4 +157,4 @@ class CGameSync:
                 elif side.current(page) != key:
                     side.open(page, key)
         finally:
-            self.m_switching = False
+            self.m_is_switching = False

@@ -4,15 +4,22 @@ file is added, removed or changed, and a damaged file is a rebuild, never truste
 from __future__ import annotations
 
 import os
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 from tests.formats.formatfakes import write_rda
 
 from annotoolbox.formats import rda
-from annotoolbox.infra import buildcache, listcache
+from annotoolbox.infra import buildcache, keptplace, keptstore, listcache
 from annotoolbox.sources import anno117
 from annotoolbox.sources.overlay import CSourceTree
+
+KIND = keptstore.SKind("t", 1, "install", False, "indexes")
+
+
+def key(signature: str) -> keptstore.SKey:
+    return keptstore.SKey(signature)
 
 
 @pytest.fixture(autouse=True)
@@ -31,9 +38,9 @@ def test_a_list_is_built_once_while_its_signature_stands(tmp_path: Path):
         built.append(1)
         return {"names": ["x", "y"]}
 
-    sig = listcache.files_signature([source], "v1")
-    assert listcache.cached("t", "scope", sig, build) == {"names": ["x", "y"]}
-    assert listcache.cached("t", "scope", sig, build) == {"names": ["x", "y"]}
+    sig = key(listcache.files_signature([source], "v1"))
+    assert listcache.cached(KIND, "scope", sig, build) == {"names": ["x", "y"]}
+    assert listcache.cached(KIND, "scope", sig, build) == {"names": ["x", "y"]}
     assert len(built) == 1
 
 
@@ -42,7 +49,7 @@ def test_a_changed_size_or_time_or_a_new_or_removed_file_changes_the_signature(t
     a.write_bytes(b"1234")
     base = listcache.files_signature([a], "v")
     assert listcache.files_signature([a], "v") == base
-    assert listcache.files_signature([a], "w") != base  # the reader's version
+    assert listcache.files_signature([a], "w") != base  # what else the list depends on
     os.utime(a, ns=(1, 1))
     touched = listcache.files_signature([a], "v")
     assert touched != base
@@ -67,38 +74,48 @@ def test_a_folder_signature_sees_a_new_file_in_a_subfolder(tmp_path: Path):
 
 
 def test_a_damaged_file_is_rebuilt(cache: Path):
-    sig = listcache.files_signature([], "v")
-    listcache.store("t", "scope", sig, [1, 2, 3])
+    sig = key("v")
+    listcache.store(KIND, "scope", sig, [1, 2, 3])
     (stored,) = (cache / listcache.LISTS_DIR).glob("t-*.pkl")
-    for damaged in (b"", b"not a list file", stored.read_bytes()[:40], listcache.MAGIC + b"\xff\n" + b"junk"):
+    for damaged in (b"", b"not a list file", stored.read_bytes()[:40]):
         stored.write_bytes(damaged)
-        assert listcache.load("t", "scope", sig) is None
-    assert listcache.cached("t", "scope", sig, lambda: [4]) == [4]
-    assert listcache.load("t", "scope", sig) == [4]
+        assert listcache.load(KIND, "scope", sig) is None
+    assert listcache.cached(KIND, "scope", sig, lambda: [4]) == [4]
+    assert listcache.load(KIND, "scope", sig) == [4]
 
 
 def test_another_signature_is_a_miss_and_the_new_list_replaces_the_old(cache: Path):
-    listcache.store("t", "scope", "one", [1])
-    assert listcache.load("t", "scope", "two") is None
-    listcache.store("t", "scope", "two", [2])
-    assert listcache.load("t", "scope", "one") is None and listcache.load("t", "scope", "two") == [2]
+    listcache.store(KIND, "scope", key("one"), [1])
+    assert listcache.load(KIND, "scope", key("two")) is None
+    listcache.store(KIND, "scope", key("two"), [2])
+    assert listcache.load(KIND, "scope", key("two")) == [2]
     assert len(list((cache / listcache.LISTS_DIR).glob("t-*.pkl"))) == 1
 
 
 def test_a_bypassed_cache_neither_reads_nor_writes(cache: Path, monkeypatch):
-    listcache.store("t", "scope", "one", [1])
+    listcache.store(KIND, "scope", key("one"), [1])
     monkeypatch.setenv("ANNO2070_NO_CACHE", "1")
-    assert listcache.load("t", "scope", "one") is None
-    listcache.store("t", "other", "one", [2])
+    assert listcache.load(KIND, "scope", key("one")) is None
+    listcache.store(KIND, "other", key("one"), [2])
     monkeypatch.delenv("ANNO2070_NO_CACHE")
-    assert listcache.load("t", "other", "one") is None and listcache.load("t", "scope", "one") == [1]
+    assert listcache.load(KIND, "other", key("one")) is None and listcache.load(KIND, "scope", key("one")) == [1]
 
 
 def test_clearing_the_lists_group_removes_them(cache: Path):
-    listcache.store("t", "scope", "one", [1])
+    listcache.store(KIND, "scope", key("one"), [1])
     assert buildcache.folder_sizes()["lists"][0] == 1
     buildcache.clear(["lists"])
-    assert listcache.load("t", "scope", "one") is None
+    assert listcache.load(KIND, "scope", key("one")) is None
+
+
+def test_clearing_the_toolbox_group_removes_what_a_game_build_kept(cache: Path, tmp_path: Path):
+    place = keptplace.place_of("anno117", tmp_path / "game", "b1")
+    full = keptstore.SKey("sig", "anno117", place.install, "b1")
+    listcache.store(KIND, "scope", full, [1])
+    assert buildcache.folder_sizes()["toolbox"][0] == 1
+    assert (cache / "lists").exists() is False  # a key with a place is not kept in the folder of lists
+    buildcache.clear(["toolbox"])
+    assert listcache.load(KIND, "scope", full) is None
 
 
 # The 117 install
@@ -158,13 +175,54 @@ def test_a_new_changed_or_removed_117_archive_makes_the_list_again(install: Path
     assert not anno117.CAnno117Files(install).exists("data/new.txt")
 
 
+def test_the_117_list_lies_in_the_place_of_its_game_install_and_build(install: Path, cache: Path):
+    files = anno117.CAnno117Files(install)
+    place = keptplace.place_of("anno117", install, files._m_key.build)
+    assert place.build == keptplace.stamp_of(
+        file for file in [*(install / "maindata").glob("*.rda"), *(install / "maindata").glob("*.db")]
+    )
+    assert place.entry(anno117.INDEX_KIND, buildcache.digest(files._m_scope)[:16]).is_file()
+    assert place.entry(anno117.INDEX_KIND, buildcache.digest(files._m_scope)[:16]).is_relative_to(cache / "toolbox")
+    assert keptplace.source_of(place.install_folder) == {
+        "game": "anno117",
+        "install": place.install,
+        "folder": str(install.absolute()),
+    }
+    assert not (cache / listcache.LISTS_DIR).exists()
+
+
 def test_a_damaged_117_list_is_made_again(install: Path, cache: Path, parsed: list[str]):
     anno117.CAnno117Files(install)
-    for stored in (cache / listcache.LISTS_DIR).glob("anno117-index-*.pkl"):
+    for stored in (cache / "toolbox").glob("**/anno117-index/*.kept"):
         stored.write_bytes(stored.read_bytes()[:30])
     parsed.clear()
     files = anno117.CAnno117Files(install)
     assert parsed and files.read("data/c.txt") == b"patch"
+
+
+def test_a_raised_format_number_makes_the_117_list_again(install: Path, parsed: list[str], monkeypatch):
+    anno117.CAnno117Files(install)
+    parsed.clear()
+    monkeypatch.setattr(anno117, "INDEX_KIND", replace(anno117.INDEX_KIND, format=anno117.INDEX_KIND.format + 1))
+    assert anno117.CAnno117Files(install).exists("data/c.txt") and parsed
+
+
+def test_the_lists_do_not_depend_on_a_hash_of_the_code(install: Path, source_root: Path, monkeypatch):
+    def hashed(*modules):
+        raise AssertionError(f"the code was hashed: {modules}")
+
+    monkeypatch.setattr(buildcache, "code_version", hashed)
+    assert anno117.CAnno117Files(install).holders("data/c.txt") == ["zz_patchfiles_200.rda"]
+    assert len(CSourceTree(source_root))
+
+
+def test_a_stored_117_list_of_another_shape_is_made_again(install: Path, parsed: list[str]):
+    files = anno117.CAnno117Files(install)
+    listcache.store(anno117.INDEX_KIND, files._m_scope, files._m_key, {"index": 5})
+    parsed.clear()
+    assert anno117.CAnno117Files(install).read("data/c.txt") == b"patch" and parsed
+    parsed.clear()
+    assert anno117.CAnno117Files(install).exists("data/c.txt") and parsed == []
 
 
 # The 2070 overlay

@@ -43,10 +43,10 @@ ERRORS_KEPT = 20  # the newest error reports (``write_error_log``) that stay
 _g_log_handler: logging.Handler | None = None
 
 
-def prog_name(frozen: bool | None = None) -> str:
+def prog_name(is_frozen: bool | None = None) -> str:
     """The name the help prints: the installed program's own (``AnnoToolbox``, what a terminal runs), else ``PROG``."""
-    frozen = bool(getattr(sys, "frozen", False)) if frozen is None else frozen
-    return WINDOW_PROGRAM if frozen else PROG
+    is_frozen = bool(getattr(sys, "frozen", False)) if is_frozen is None else is_frozen
+    return WINDOW_PROGRAM if is_frozen else PROG
 
 
 def gui_missing() -> str:
@@ -320,13 +320,13 @@ def start_window(args: argparse.Namespace) -> int:
     )
 
 
-def console_program(executable: str | None = None, frozen: bool | None = None) -> bool:
+def console_program(executable: str | None = None, is_frozen: bool | None = None) -> bool:
     """Whether this is the installed console program: started bare it prints its help, the window program (and a
     source checkout's command) opens the window. On Windows the installed program is two files of one name,
     ``AnnoToolbox.exe`` (the window) and ``AnnoToolbox.com`` (the console build), told apart by the suffix; on Linux
     there is one program, which opens the window."""
-    frozen = bool(getattr(sys, "frozen", False)) if frozen is None else frozen
-    return frozen and Path(executable or sys.executable).suffix.lower() == ".com"
+    is_frozen = bool(getattr(sys, "frozen", False)) if is_frozen is None else is_frozen
+    return is_frozen and Path(executable or sys.executable).suffix.lower() == ".com"
 
 
 def main(argv: list[str] | None = None) -> int:

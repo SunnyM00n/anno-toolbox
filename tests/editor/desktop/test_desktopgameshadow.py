@@ -11,10 +11,10 @@ from annotoolbox.render import shadowcullnative
 
 class FakeCull:
     def __init__(self, device, natives) -> None:
-        self.m_error, self.m_released = "", False
+        self.m_error, self.m_is_released = "", False
 
     def release(self) -> None:
-        self.m_released = True
+        self.m_is_released = True
 
 
 class FakeIsland(CGameShadow):
@@ -23,7 +23,7 @@ class FakeIsland(CGameShadow):
         self.m_said: list[str] = []
         self.m_renderer = SimpleNamespace(_message=self.m_said.append)
         self._m_device = self._m_natives = None
-        self._m_cull_failed = False
+        self._m_did_cull_fail = False
 
 
 def test_the_switch_culls_the_casters_on_the_gpu_and_a_failure_sends_them_back_to_the_cpu(monkeypatch):
@@ -32,7 +32,7 @@ def test_the_switch_culls_the_casters_on_the_gpu_and_a_failure_sends_them_back_t
     assert island._cull_on_gpu(SimpleNamespace(gpu_culling=True))
     made = island.m_native_objects.m_cull
     assert island._cull_on_gpu(SimpleNamespace(gpu_culling=True)) and island.m_native_objects.m_cull is made  # kept
-    assert not island._cull_on_gpu(SimpleNamespace(gpu_culling=False)) and made.m_released
+    assert not island._cull_on_gpu(SimpleNamespace(gpu_culling=False)) and made.m_is_released
     assert island._cull_on_gpu(SimpleNamespace(gpu_culling=True))
     island.m_native_objects.m_cull.m_error = "RuntimeError: the culling did not bind"
     assert not island._cull_on_gpu(SimpleNamespace(gpu_culling=True)) and len(island.m_said) == 1  # said once

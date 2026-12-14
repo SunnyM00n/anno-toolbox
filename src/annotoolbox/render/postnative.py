@@ -116,7 +116,7 @@ class CNativePost(nativecompute.CTold):
         self.m_merged = device.buffer(eyeadapt.BINS * 4, "structured,uav", stride=4, name="merged histogram")
         size = eyeadapt.EXPOSURE_FLOATS * 4
         self.m_exposure_buffer = device.buffer(size, "structured,uav", stride=4, name="exposure")
-        self.m_read_back = False  # the next frame copies the exposure out (``read_exposure``)
+        self.m_should_read_back = False  # the next frame copies the exposure out (``read_exposure``)
         self.m_readback: QRhiReadbackResult | None = None
         self.m_copy = None  # QRhi's buffer the exposure is copied into for its read-back, made on first use
         self.m_tiles, self.m_tile_count = None, 0
@@ -124,7 +124,7 @@ class CNativePost(nativecompute.CTold):
         self.m_fbos: list = []
         self.m_size_px = None
         self.m_ui, self.m_ui_size = None, None  # the composite's UI: transparent at the view's size (it sizes the uv)
-        self._m_started = False
+        self._m_has_started = False
         self.m_eye_clock = eyeadapt.CFrameClock()
         self.m_error = ""
         self.m_messages, self.m_foreign = [], []
@@ -178,7 +178,7 @@ class CNativePost(nativecompute.CTold):
         """The eye adaptation's time since the last frame (None: the exposure settles at once: the first frame, a
         view drawn after a pause), as ``CFrameExtras._exposure`` takes it."""
         step = self.m_eye_clock.elapsed()
-        if step is None or step > eyeadapt.SETTLE or not self._m_started:
+        if step is None or step > eyeadapt.SETTLE or not self._m_has_started:
             return None
         return step
 
@@ -188,7 +188,7 @@ class CNativePost(nativecompute.CTold):
 
     def read_exposure(self) -> None:
         """The next frame reads its exposure back (``exposure``)."""
-        self.m_read_back = True
+        self.m_should_read_back = True
 
     def exposure(self) -> float | None:
         """The exposure read back by the frame ``read_exposure`` asked (None: not asked or not in yet)."""
@@ -201,8 +201,8 @@ class CNativePost(nativecompute.CTold):
         self._targets(ctx, size_px)
         color, depth = target_format(framebuffer)
         step = self._step()
-        lut, first = maps.lut is not None, not self._m_started  # the passes run when the frame is recorded: now
-        read, self.m_read_back = self.m_read_back, False
+        lut, first = maps.lut is not None, not self._m_has_started  # the passes run when the frame is recorded: now
+        read, self.m_should_read_back = self.m_should_read_back, False
         if read and self.m_copy is None:
             self.m_copy = storage_buffer(ctx.m_rhi, READ_BYTES)
 
@@ -235,9 +235,9 @@ class CNativePost(nativecompute.CTold):
                 nativecompute.guarded(self, self._post, command_buffer, *arguments)
 
             draw_pass(ctx, destination, nothing, nothing, should_clear=key != "composite", external=record)
-        self._m_started = True
+        self._m_has_started = True
 
-    def _eye(self, command_buffer, image, size_px, step, is_first: bool, is_read: bool) -> None:
+    def _eye(self, command_buffer, image, size_px, step, is_first: bool, should_read_back: bool) -> None:
         """The per-tile histograms, their merge and the exposure (``eyeadapt.CEyeAdaptation.run``'s passes)."""
         grid = (groups(size_px[0], eyeadapt.TILE), groups(size_px[1], eyeadapt.TILE))
         tiles = self._tile_buffer(grid[0] * grid[1])
@@ -262,19 +262,19 @@ class CNativePost(nativecompute.CTold):
             where = {"tiles": (*grid, 1), "merge": (groups(grid[0] * grid[1], eyeadapt.MERGE_GROUP), 1, 1)}
             for key, kernel in self.m_kernels.items():
                 kernel.record(recording, 0, named, buffers[key], where.get(key, (1, 1, 1)))
-            if is_read:
+            if should_read_back:
                 copy = recording.qrhi_buffer(self.m_copy, 4, nativeforeign.COPY_DEST)
                 recording.copy_buffer(copy, self.m_exposure_buffer, READ_BYTES)
         self._told_after()
 
-    def _post(self, command_buffer, key, source, size_px, color, depth, maps: SMaps, is_lut: bool, triangle) -> None:
+    def _post(self, command_buffer, key, source, size_px, color, depth, maps: SMaps, has_lut: bool, triangle) -> None:
         """One of ``DRAWS`` reading ``src`` (QRhi's), into the target QRhi has bound, by ``triangle``."""
         kernel = self._draw(key, color, depth)
 
         def fill(buffer: gs.CConstants) -> None:
             for name, value in gamepost.CONSTANTS.items():
                 buffer.set(name, value)
-            if not is_lut:  # no cube read yet: ungraded, as the view's own finish
+            if not has_lut:  # no cube read yet: ungraded, as the view's own finish
                 buffer.set("cUsedLUTTextures", 0)
                 buffer.set("cLUTWeights", (0.0, 0.0, 0.0))
             buffer.set("cGlobalFlags", eyeadapt.GCF_EYE_ADAPT)
@@ -290,7 +290,7 @@ class CNativePost(nativecompute.CTold):
         self._told_before()
         with nativeforeign.CRecording(self.m_device, command_buffer, self.m_bridge) as recording:
             named["cSceneTexture" if key == "composite" else "cTexture0"] = recording.qrhi(source)
-            if is_lut and key == "grade":
+            if has_lut and key == "grade":
                 named["cLUTTexture0"] = recording.qrhi(maps.lut)
             noise = maps.noise
             if noise is not None:
@@ -300,7 +300,7 @@ class CNativePost(nativecompute.CTold):
 
     def restart(self) -> None:
         """The next frame starts at the target at once (a new island, a view drawn after a pause)."""
-        self._m_started = False
+        self._m_has_started = False
 
     def end_frame(self) -> None:
         self.m_bridge.end_frame()

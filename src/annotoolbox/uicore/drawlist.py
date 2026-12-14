@@ -113,3 +113,6 @@ class SFrame:
     notes: list[str] = field(default_factory=list)
     hits: list = field(default_factory=list)  # the areas Play mode's input reaches, drawn order (the engine's records)
     spans: list = field(default_factory=list)  # where each placed file's items and hits are (the engine's records)
+    picks: list = field(
+        default_factory=list
+    )  # every area a design view can pick, drawn order: the hits and the plain ones

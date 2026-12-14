@@ -41,7 +41,7 @@ from PySide6.QtWidgets import (
 
 from ..infra.i18n import N_, tr
 from ..sources import gametree
-from ..suite import gamesync, links, widgets
+from ..suite import gamesync, links, widgets, windowkit
 from ..suite.background import CBackground, CJobTalk, CStopped
 from . import container, edits, locations, names, needed, nodes, summary
 from .records import CSummary, SSection, shown
@@ -78,7 +78,7 @@ class CSavesWindow(QMainWindow):
         self.m_inputs: dict[str, QLineEdit | QComboBox] = {}
         self.m_form_labels: dict[str, QLabel] = {}
         self.m_needs: list[needed.SNeed] = []
-        self.m_busy = False
+        self.m_is_busy = False
         self.m_reading: Path | None = None  # the save being read; ``busy`` without it is a write
         self.m_talk: CJobTalk | None = None  # that read's stop
         self._build()
@@ -100,8 +100,8 @@ class CSavesWindow(QMainWindow):
         self.m_game_box = QComboBox()
         for key in locations.LOCATIONS:
             self.m_game_box.addItem(gametree.GAMES.get(key, key), key)
-        bar.addWidget(QLabel(tr("common.game") + " "))
-        bar.addWidget(self.m_game_box)
+        game_parts = [bar.addWidget(QLabel(tr("common.game") + " ")), bar.addWidget(self.m_game_box)]
+        self.m_game_choice = windowkit.CCentralChoice(self, game_parts)  # in the Toolbox: File > Open game
         refresh = QPushButton(tr("saves.look_again"))
         refresh.clicked.connect(lambda _checked=False: self.open_game(self.m_game_box.currentData()))
         opener = QPushButton(tr("saves.open_file"))
@@ -255,14 +255,14 @@ class CSavesWindow(QMainWindow):
     def open_path(self, path: Path, game: str) -> None:
         """Read the save once (the copy the app works on) and show it; off the window's thread. A save picked
         while another is read takes its place (said); one picked while a file is written waits for the person."""
-        if self.m_busy and self.m_reading is None:
+        if self.m_is_busy and self.m_reading is None:
             self.statusBar().showMessage(tr("saves.wait_for_write", name=path.name))
             return
         before = self.m_reading
         if self.m_talk is not None:
             self.m_talk.stop()  # the read before ends at its next step; its answer is dropped
         talk = self.m_talk = CJobTalk(self)
-        self.m_busy, self.m_reading = True, path
+        self.m_is_busy, self.m_reading = True, path
         self._write_state()
         self.m_stop_button.show()
         self.statusBar().showMessage(
@@ -293,7 +293,7 @@ class CSavesWindow(QMainWindow):
         self.statusBar().showMessage(tr("saves.read_stopped", name=name))
 
     def _read_ended(self) -> None:
-        self.m_busy, self.m_reading, self.m_talk = False, None, None
+        self.m_is_busy, self.m_reading, self.m_talk = False, None, None
         self.m_stop_button.hide()
 
     def _opened(self, result) -> None:
@@ -431,7 +431,7 @@ class CSavesWindow(QMainWindow):
 
     def _write_state(self) -> None:
         """The Write button is on for a save of a game whose layout is known and says why it is not otherwise."""
-        if self.m_busy:
+        if self.m_is_busy:
             why = tr("saves.tip.write_busy")
         elif self.m_fields:
             why = ""
@@ -469,7 +469,7 @@ class CSavesWindow(QMainWindow):
         return edits.changed_values(self.m_fields, typed)
 
     def write_new(self) -> None:
-        if self.m_save is None or self.m_busy:
+        if self.m_save is None or self.m_is_busy:
             return
         try:
             change = self.changes()
@@ -484,16 +484,16 @@ class CSavesWindow(QMainWindow):
         """Write a new file off the window's thread (``work`` returns its path), the window busy until it is done;
         the result is said and the saves are listed again. Refused (said) while a save is read or written: a ship's
         delete is asked for after its plan, and another job may have started in the meantime."""
-        if self.m_busy:
+        if self.m_is_busy:
             self.statusBar().showMessage(tr("saves.tip.write_busy"))
             return
-        self.m_busy = True
+        self.m_is_busy = True
         self._write_state()
         self.statusBar().showMessage(tr("saves.writing"))
         self.m_background.run(work, self._written, self.m_is_synchronous)
 
     def _written(self, result) -> None:
-        self.m_busy = False
+        self.m_is_busy = False
         self._write_state()
         if isinstance(result, Exception):
             self.statusBar().showMessage(str(result))

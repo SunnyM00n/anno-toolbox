@@ -11,7 +11,7 @@ from annotoolbox.render import gamestill
 def _island(is_sky_running: bool) -> SimpleNamespace:
     sky = SimpleNamespace(is_running=is_sky_running)
     return SimpleNamespace(m_frame=SimpleNamespace(m_still=gamestill.CStill()), m_pages=None, _m_unbaked=False,
-                           _m_late=False, m_edits=0, m_native_shading=SimpleNamespace(m_sky=sky))  # fmt: skip
+                           _m_is_late=False, m_edits=0, m_native_shading=SimpleNamespace(m_sky=sky))  # fmt: skip
 
 
 def _decisions(island, count: int) -> list:

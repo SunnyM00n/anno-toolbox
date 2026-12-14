@@ -102,7 +102,7 @@ class CReferenceTools(QObject):
         tree = self.m_window.m_tree
         if tree is None or not tree.m_game:
             return None
-        return refgraph.cache_file(self.m_window.m_settings.index_dir(tree.m_game), tree.m_game)
+        return refgraph.cache_file(tree)
 
     def tree_changed(self) -> None:
         """A game was opened: take its kept graph when it fits (no scan), else wait for ``find``."""

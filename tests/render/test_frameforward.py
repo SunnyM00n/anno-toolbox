@@ -185,7 +185,7 @@ def test_2205s_sea_lies_round_the_model_as_the_open_sea_and_only_with_ocean_wave
             ]
 
     p = fp.CForwardPass.__new__(fp.CForwardPass)
-    p.m_switches, p.m_sea, p.m_sea_broken, p.m_renderer = {}, FakeSea(), False, N(m_ctx=None)
+    p.m_switches, p.m_sea, p.m_is_sea_broken, p.m_renderer = {}, FakeSea(), False, N(m_ctx=None)
     ground = np.diag([20.0, 1.0, 20.0, 1.0])
     ground[:3, 3] = (-5.0, 0.0, 7.0)  # a part place in Anno's axes: the view's x mirrored
     cam = N(eye=(5.0, 30.0, 7.0))
@@ -301,9 +301,9 @@ def test_2205s_water_refracts_copies_of_the_opaque_scene_and_a_frame_without_wat
     monkeypatch.setattr(ff, "CSceneCopies", lambda ctx: N(take=lambda c, d, s: taken.append((c, d)) or ("C", "D")))
     place = np.identity(4)
     cam = gs.direct_camera((64, 32), (3.0, 4.0, 5.0), (0.0, 0.0, 0.0), 0.8, 0.1, 100.0)
-    wall = N(name="wall", m_blended=False, m_water=False, m_world=place)
-    sheet = N(name="sheet", m_blended=True, m_water=True, m_world=place)
-    glass = N(name="glass", m_blended=True, m_water=False, m_world=place)
+    wall = N(name="wall", m_is_blended=False, m_is_water=False, m_world=place)
+    sheet = N(name="sheet", m_is_blended=True, m_is_water=True, m_world=place)
+    glass = N(name="glass", m_is_blended=True, m_is_water=False, m_world=place)
     frame.render(None, (8, 8), [sheet, wall, glass], cam, {}, {"cSkyBox": 1})
     assert passes[:2] == [(["wall"], {"cSkyBox"}, True), (["sheet", "glass"], {"cSkyBox", *ff.WATER_COPIES}, False)]
     assert taken == [("colour", "depth")]

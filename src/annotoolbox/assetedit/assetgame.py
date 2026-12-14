@@ -13,7 +13,7 @@ from dataclasses import dataclass, field, replace
 from functools import cached_property
 from pathlib import Path
 
-from ..infra import i18n
+from ..infra import i18n, keptplace, keptservice
 from ..infra.i18n import tr
 from ..sources import icons2070, loca2070
 from . import descriptions, game1701
@@ -230,6 +230,18 @@ def open_installed(
     donor_key = LAYOUTS[key].donor
     donor = installed_folder(settings, donor_key) if should_borrow and donor_key else None
     return open_game(key, folder, cache_dir(workspace), donor, progress)
+
+
+def _build_ahead(game: str, folder: Path) -> None:
+    """The asset index of the game, scanned and kept (a build ahead after an update)."""
+    layout = LAYOUTS.get(game)
+    if layout is None or layout.is_virtual:
+        return
+    files = open_files(game, folder, keptplace.install_folder_of(game, folder))
+    build_index(files, asset_files(layout, files), None, layout.should_follow_links)
+
+
+keptservice.register_ahead(keptservice.SAheadJob("asset-index", tuple(LAYOUTS), _build_ahead))
 
 
 def installed_index(settings, key: str, workspace: str | Path) -> CAssetIndex | None:

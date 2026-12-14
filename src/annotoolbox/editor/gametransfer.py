@@ -757,7 +757,7 @@ def transfer(source_side, target_side, request, target, color=None, log=lambda _
     report["ground"] = carry_ground(ground, donor, donor_gamedata, out)
     log(tr("islands.carrying_objects_props"))
     reskinned = portreskin.SReskinned()
-    if request.reskin:
+    if request.should_reskin:
         reskinned = portreskin.for_port(
             source_side, target_side, source.rd3d, tables, own, target, target_material_set, ledger
         )

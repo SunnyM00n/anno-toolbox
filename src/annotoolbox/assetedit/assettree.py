@@ -14,6 +14,8 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QToolButton,
+    QToolTip,
     QTreeWidget,
     QTreeWidgetItem,
     QVBoxLayout,
@@ -73,7 +75,15 @@ class CAssetTree(QWidget):
         self.m_tree.setColumnWidth(0, 260)
         self.m_tree.setSelectionMode(QTreeWidget.SelectionMode.ExtendedSelection)  # several assets to cut or copy
         self.m_count = QLabel()
-        for widget in (self.m_search, row, self.m_value_filter, self.m_tree, self.m_count):
+        self.m_filter_help = QToolButton()
+        self.m_filter_help.setText("?")  # i18n: ok (a sign)
+        self.m_filter_help.setAccessibleName(tr("assets.value_filter_help_name"))
+        self.m_filter_help.setToolTip(tr("assets.value_filter_help", ops=", ".join(filters.OPS)))
+        self.m_filter_help.clicked.connect(self.show_filter_help)
+        filter_row = QHBoxLayout()
+        filter_row.addWidget(self.m_value_filter, 1)
+        filter_row.addWidget(self.m_filter_help)
+        for widget in (self.m_search, row, filter_row, self.m_tree, self.m_count):
             (layout.addLayout if isinstance(widget, QHBoxLayout) else layout.addWidget)(widget)
         self.m_search.returnPressed.connect(self.find_next)
         self._m_typing.timeout.connect(self.fill)
@@ -262,6 +272,11 @@ class CAssetTree(QWidget):
         guid = item.data(0, GUID_ROLE) if item is not None else None
         if guid is not None:
             self.picked.emit(guid)
+
+    def show_filter_help(self) -> None:
+        """The value filter's form and operators, shown at its help button (its tool tip says the same)."""
+        button = self.m_filter_help
+        QToolTip.showText(button.mapToGlobal(button.rect().bottomLeft()), button.toolTip(), button)
 
     def find_next(self) -> None:
         """The next row below the current one (the search lists its hits flat)."""

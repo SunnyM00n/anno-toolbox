@@ -223,7 +223,7 @@ def _view_class():
             self.frame_tex.write(data)
             screen.use()
             screen.clear(0.0, 0.0, 0.0, 1.0)  # the view's own target: its first pass must clear it (debug layer)
-            self.copy.draw(screen, {"frame": self.frame_tex}, {}, is_depth_test=False)
+            self.copy.draw(screen, {"frame": self.frame_tex}, {}, should_depth_test=False)
 
     return ProbeView
 

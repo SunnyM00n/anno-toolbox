@@ -46,7 +46,7 @@ class CInstallsPage(QWidget):
             say,
             is_synchronous,
         )
-        self.m_busy = False
+        self.m_is_busy = False
         self.m_loose_why = self.m_switch_why = ""  # why the loose-file buttons are off (show_loose)
         self.m_installs = QTreeWidget()
         self.m_installs.setHeaderLabels(
@@ -127,7 +127,7 @@ class CInstallsPage(QWidget):
 
     def _buttons(self) -> None:
         """Each button is on only when it can act, and its tool tip says why it is not."""
-        busy = tr("common.another_change_still_running") if self.m_busy else ""
+        busy = tr("common.another_change_still_running") if self.m_is_busy else ""
         row = self.m_rows.get(self._chosen())
         if row is None:
             restore = tr("mods.tip.installs_pick_game")
@@ -144,15 +144,15 @@ class CInstallsPage(QWidget):
         widgets.enable_unless(self.m_remove_button, busy or self.m_loose_why or picked)
 
     def _run(self, work, done_text: str) -> None:
-        if self.m_busy:
+        if self.m_is_busy:
             self.m_say(tr("common.another_change_still_running"))
             return
-        self.m_busy = True
+        self.m_is_busy = True
         self._buttons()
         self.m_background.run(work, lambda result: self._done(result, done_text), is_waiting=self.m_is_synchronous)
 
     def _done(self, result, done_text: str) -> None:
-        self.m_busy = False
+        self.m_is_busy = False
         if isinstance(result, Exception):
             QMessageBox.warning(self, tr("common.installs"), str(result))
             self.m_say(str(result))

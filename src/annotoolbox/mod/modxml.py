@@ -97,14 +97,16 @@ SHORTCUT_CONFIG = 2001271  # the ShortcutConfig asset: the game's key bindings
 KEY_SESSIONS = "Menu;Session;WorldMap"  # where a binding is active
 
 
-def shortcut_binding(command: str, key: str, active: str = KEY_SESSIONS) -> str:
+def shortcut_binding(
+    command: str, key: str, active: str = KEY_SESSIONS, presets: tuple[str, ...] = ("Modern", "Legacy")
+) -> str:
     """A key binding that runs the script ``command`` when ``key`` (``Shift;F3``: modifiers, then the key) is pressed
-    in the game states ``active``; an ``Add`` of it to ``ShortcutConfig/InputBindings`` at ``SHORTCUT_CONFIG`` puts it
-    in the game (engine-modloader, "Reloading while the game runs")."""
+    in the game states ``active``, in the key ``presets``; an ``Add`` of it to ``ShortcutConfig/InputBindings`` at
+    ``SHORTCUT_CONFIG`` puts it in the game (engine-modloader, "Reloading while the game runs")."""
+    keys = "".join(f"<{preset}><KeyType>{key}</KeyType></{preset}>" for preset in presets)
     return (
         f"<Item><Command>{command}</Command><Configurable>0</Configurable><Active>{active}</Active>"
-        f"<AvailableOnPlatforms>PC</AvailableOnPlatforms><InputTypes><Modern><KeyType>{key}</KeyType></Modern>"
-        f"<Legacy><KeyType>{key}</KeyType></Legacy></InputTypes></Item>"
+        f"<AvailableOnPlatforms>PC</AvailableOnPlatforms><InputTypes>{keys}</InputTypes></Item>"
     )
 
 

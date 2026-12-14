@@ -42,7 +42,7 @@ def unresolved(session: CEditSession) -> list[Row]:
     groups: dict[tuple[str, str], list[SEntry]] = defaultdict(list)
     for entry in session.m_entries:
         why = entry.base.get("unresolved")
-        if why and entry.alive and entry.visible:
+        if why and entry.is_alive and entry.is_visible:
             groups[(why, label_of(entry.base) or entry.cfg)].append(entry)
     rows = []
     for (why, name), found in sorted(groups.items()):

@@ -122,13 +122,15 @@ def read_sun(text: str, name: str = SETTING) -> SSun1404:
     body = profile_block(text, name)
     base = SSun1404((0.0, 1.0, 0.0))
 
-    def color(tag: str, fallback: tuple, within: str = body, power: str | None = None, alpha: bool = False) -> tuple:
+    def color(
+        tag: str, fallback: tuple, within: str = body, power: str | None = None, has_alpha: bool = False
+    ) -> tuple:
         found = color_in(within, tag)
         if found is None:
             return fallback
         k = number_in(body, power or tag + "Power", 1.0)
         rgb = tuple(channel * k for channel in found[:3])
-        return (*rgb, found[3] if len(found) > 3 else 0.0) if alpha else rgb
+        return (*rgb, found[3] if len(found) > 3 else 0.0) if has_alpha else rgb
 
     air = profile_block(body, "Atmosphere")
     return replace(base, diffuse=color("DiffuseColor", base.diffuse), ambient=color("AmbientColor", base.ambient),
@@ -138,7 +140,7 @@ def read_sun(text: str, name: str = SETTING) -> SSun1404:
                    sun_color=color("SunColor", base.sun_color, air, "SunColorPower"),
                    fog_horizon=color("FogHorizonColor", base.fog_horizon),
                    fog_zenith=color("FogZenithColor", base.fog_zenith),
-                   mood=color("MoodColor", base.mood, alpha=True),
+                   mood=color("MoodColor", base.mood, has_alpha=True),
                    ocean=color("OceanWaterColor", base.ocean))  # fmt: skip
 
 
@@ -231,7 +233,7 @@ class CModel1404(CMeshModel):
         self.m_shadowed, self.m_shadow = shadowed, shadow
         self.m_paths: dict[str, str] = {}  # the shader's texture name -> the material's file
         self.m_color, self.m_alpha = (1.0, 1.0, 1.0), 1.0
-        self.m_water = False  # a model's water sheet: View > Rendering > Water takes it out
+        self.m_is_water = False  # a model's water sheet: View > Rendering > Water takes it out
         # drawn in the game's axes, the mirror in the camera's projection: the camera's passes swap their faces, the
         # sun's own view keeps them (shader-compile.md 11 "The game's own axes")
         for call, mirrored in ((draw, True), (shadowed, True), (shadow, False)):
@@ -288,7 +290,7 @@ class CWater1404(CModel1404):
 
     def __init__(self, *draws) -> None:
         super().__init__(*draws)
-        self.m_water, self.m_screen = True, {}
+        self.m_is_water, self.m_screen = True, {}
 
     def textures(self) -> dict:
         return {**super().textures(), **self.m_screen}

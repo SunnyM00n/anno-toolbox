@@ -14,6 +14,7 @@ from dataclasses import dataclass, field, replace
 
 from ..formats import phoenixedit
 from . import animationrun, arrange, fields, gamedata, listlayout, operators
+from .components import hitarea
 from .scopevalues import ANIMATION, PASSES, inputs_of
 
 PLAY_UID = 0x0FFFFFF1  # what a placing instance passes for Play mode: below every id the files use
@@ -22,6 +23,7 @@ ENUM_EVENT, TOGGLE = "5e3ef09a", "599c5545"  # EnumToEvent, EventToBoolChange
 TOKEN = "play"  # what a read of a choice notes in the kept results (``chosen``)
 STEP = 1 / 30  # the step of an animation played over time (seconds; ``CPlayState.ages``)
 ELEMENT = gamedata.ELEMENT
+PLAIN = ("label", "image", "video", "shape", "group")  # the kinds a design view picks though no input reaches them
 _g_baseline = threading.local()  # set while a placing's design state is evaluated: it takes no Play mode value
 
 Trail = tuple[tuple[str | None, int | None], ...]  # (instance GUID, the list index of its file's copy) per placing
@@ -73,6 +75,8 @@ class SHit:
     element: object
     values: dict
     clips: tuple = ()
+    reach: tuple = ()  # the boxes (matrix, size) of everything above it: a point must lie in all of them
+    is_cut: bool = False  # something above it, or it, has a ``Scale`` axis of 0 or a ``HitArea`` of none: no input
 
 
 @dataclass(frozen=True, eq=False)
@@ -261,17 +265,53 @@ class CPlayState:
 # the layout's calls
 
 
-def record(placer, kid, scope, world, clips: tuple = ()) -> None:
+SCALE, SIZE = phoenixedit.BUILTIN["Scale"], phoenixedit.BUILTIN["Size"]
+ZERO_SCALE = 1e-7  # a ``Scale`` axis this close to 0 takes no input, nor does what lies under it [E] (input.md)
+
+
+def is_scale_zero(kid) -> bool:
+    """Whether a ``Scale`` axis the widget is laid out with is within ``ZERO_SCALE`` of 0: the one a binding wrote that
+    the layout kept (``kid.overrides``: the design view drops a zero the game feeds at run time unless a flag chose
+    it, ``layout._child``), else the stored one; a written ``Size`` sets both axes, so its axes stand for them
+    (layout.md "Scale is the size")."""
+    written = kid.overrides.get((SCALE,))
+    value = written if written is not None else fields.get(kid.element.node, "Scale")
+    axes = list(value) if isinstance(value, (tuple, list)) else []
+    size = kid.overrides.get((SIZE,))
+    if isinstance(size, (tuple, list)) and len(size) >= 2 and written is None:
+        axes[:2] = size[:2]
+    return any(isinstance(axis, (int, float)) and abs(axis) < ZERO_SCALE for axis in axes)
+
+
+def record(placer, kid, scope, world, clips: tuple = (), paint=None) -> bool:
     """Leave the area of a placed instance in the frame (``layout.Frame.hits``): a container (it places a file the
     input may reach), a list's item or an instance with components (a mouse handler, a tab, an info tip), with the
-    masks that cover it (``clips``)."""
+    masks that cover it (``clips``). The design view's pick takes these and the plain labels, pictures, videos,
+    shapes and groups too (``layout.Frame.picks``, in draw order; Play mode's input never reads them).
+
+    ``paint`` carries what lies above (``SPaint.reach``, ``is_cut``). Returns whether what lies under the instance
+    gets no input: its ``Scale`` has an axis of 0, or its ``HitArea`` is of shape none [E] (input.md "The hit test");
+    such an instance and all it holds stay out of the hits. The alpha never matters."""
     element = kid.element
     item = scope.m_slot is not None and scope.m_slot.item == element.guid
-    if element.kind != "container" and not item and not arrange.components(element.node):
-        return
+    is_reached = element.kind == "container" or item or bool(arrange.components(element.node))
+    cuts = is_scale_zero(kid) or (is_reached and _area_is_none(kid))
+    if not is_reached and element.kind not in PLAIN:
+        return cuts
     index = scope.m_slot.index if scope.m_slot is not None else None
-    trail = (*getattr(placer, "m_trail", ()), (element.guid, index))
-    placer.m_frame.hits.append(SHit(world, kid.slot.size, trail, scope, element, kid.overrides, tuple(clips)))
+    trail = (*(getattr(placer, "m_trail", None) or ()), (element.guid, index))
+    above, is_cut = (paint.reach, paint.is_cut) if paint is not None else ((), False)
+    found = SHit(world, kid.slot.size, trail, scope, element, kid.overrides, tuple(clips), above, is_cut or cuts)
+    placer.m_frame.picks.append(found)
+    if is_reached and not found.is_cut:
+        placer.m_frame.hits.append(found)
+    return cuts
+
+
+def _area_is_none(kid) -> bool:
+    """Whether the instance's ``HitArea`` takes no pointer (shape none)."""
+    uid = arrange.components(kid.element.node).get(hitarea.GUID)
+    return uid is not None and hitarea.shape_of(kid.overrides, uid) == hitarea.NONE
 
 
 def span(frame, placing: tuple, items: list, hits: list, spans: list) -> None:

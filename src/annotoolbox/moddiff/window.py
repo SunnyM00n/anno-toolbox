@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (
     QPlainTextEdit,
     QPushButton,
     QSplitter,
+    QStackedWidget,
     QTabWidget,
     QToolBar,
     QToolButton,
@@ -33,7 +34,7 @@ from PySide6.QtWidgets import (
 from ..assetedit import assetgame
 from ..infra.i18n import N_, tr
 from ..sources import gametree
-from ..suite import gamesync, widgets
+from ..suite import emptystate, gamesync, widgets, windowkit
 from ..suite.background import CBackground
 from . import export, jobs
 from .difftree import CDiffTree
@@ -73,10 +74,10 @@ class CModDiffWindow(QMainWindow):
         self.m_opening = threading.Lock()  # one thread opens a game at a time (the look-ahead and a comparison)
         self.m_managers: dict[str, object] = {}  # key -> its mod manager (None: the game has no mod loader)
         self.m_report: SReport | None = None
-        self.m_running = False
-        self.m_warmed = False  # the look-ahead at the first game has started
+        self.m_is_running = False
+        self.m_has_warmed = False  # the look-ahead at the first game has started
         self.m_trouble = ""  # why the last game's mods could not be read: shown once the look-ahead is done
-        self._m_building = False
+        self._m_is_building = False
         self._build()
         self._menus()
         self.progress_text.connect(self.statusBar().showMessage)
@@ -109,8 +110,8 @@ class CModDiffWindow(QMainWindow):
         self.m_fields: dict[str, tuple[QLabel, QComboBox, QToolButton]] = {}
         self.m_zip_actions: list[QAction] = []
         bar.addWidget(self.m_mode_box)
-        bar.addWidget(QLabel("  " + tr("common.game") + " "))
-        bar.addWidget(self.m_game_box)
+        game_parts = [bar.addWidget(QLabel("  " + tr("common.game") + " ")), bar.addWidget(self.m_game_box)]
+        self.m_game_choice = windowkit.CCentralChoice(self, game_parts)  # in the Toolbox: File > Open game
         self.m_profile_label = QLabel("  " + tr("mods.profile") + " ")
         self.m_profile_label_action = bar.addWidget(self.m_profile_label)
         self.m_profile_action = bar.addWidget(self.m_profile_box)
@@ -164,7 +165,13 @@ class CModDiffWindow(QMainWindow):
         box = QVBoxLayout(body)
         box.addWidget(self.m_summary)
         box.addWidget(self.m_tabs)
-        self.setCentralWidget(body)
+        self.m_card = emptystate.CCard(tr("moddiff.card_title"), tr("moddiff.card_text"))
+        for mode, name in MODE_NAMES.items():  # a question's button puts it into the tool bar
+            self.m_card.add_button(tr(name), lambda chosen=mode: self.ask(chosen))
+        self.m_pages = QStackedWidget()  # the card until a comparison is shown, then the report
+        self.m_pages.addWidget(self.m_card)
+        self.m_pages.addWidget(body)
+        self.setCentralWidget(self.m_pages)
 
     def _menus(self) -> None:
         menu = self.menuBar().addMenu(tr("moddiff.menu.report"))
@@ -184,16 +191,23 @@ class CModDiffWindow(QMainWindow):
     def mode(self) -> str:
         return self.m_mode_box.currentData()
 
+    def ask(self, mode: str) -> None:
+        """Choose a question (the card's buttons): it stands in the tool bar, its first field has the focus."""
+        self.m_mode_box.setCurrentIndex(max(0, self.m_mode_box.findData(mode)))
+        first = self.m_fields["a"][1] if CAPTIONS[mode][0] else self.m_run_button
+        first.setFocus()
+        self.statusBar().showMessage(tr("moddiff.choose_question_press_compare"))
+
     def _mode_chosen(self) -> None:
         mode = self.mode()
-        self._m_building = True
+        self._m_is_building = True
         games = jobs.GAMES[mode]
         keep = self.m_game_box.currentData() or self.m_settings.apps.get(APP, {}).get("game")
         self.m_game_box.clear()
         for key in games:
             self.m_game_box.addItem(gametree.GAMES.get(key, key), key)
         self.m_game_box.setCurrentIndex(max(0, self.m_game_box.findData(keep)))
-        self._m_building = False
+        self._m_is_building = False
         for slot, caption in zip("ab", CAPTIONS[mode], strict=True):
             label, box, browse = self.m_fields[slot]
             label.setText(f"  {tr(caption)} " if caption else "")
@@ -208,13 +222,13 @@ class CModDiffWindow(QMainWindow):
         self._game_chosen()
 
     def _game_chosen(self) -> None:
-        if self._m_building or not self.m_game_box.currentData():
+        if self._m_is_building or not self.m_game_box.currentData():
             return
         key = self.m_game_box.currentData()
         if not gamesync.may_switch(self, key):  # another app's question was cancelled: the box goes back
-            self._m_building = True
+            self._m_is_building = True
             self.m_game_box.setCurrentIndex(self.m_game_box.findData(self.m_settings.apps.get(APP, {}).get("game")))
-            self._m_building = False
+            self._m_is_building = False
             return
         self.m_settings.apps.setdefault(APP, {}).update({"mode": self.mode(), "game": key})
         zips = key in jobs.ZIP_GAMES and self.mode() not in WHOLE_FILES
@@ -242,8 +256,10 @@ class CModDiffWindow(QMainWindow):
         self.m_managers[key] = None if failed else manager
         if self.m_game_box.currentData() == key:
             self._fill_lists(key)
-        if not self.m_warmed and key not in self.m_games:  # the game of the last session opens now: its file tree takes
-            self.m_warmed = True  # half a minute to make; the games chosen after it open when a question needs them
+        if (
+            not self.m_has_warmed and key not in self.m_games
+        ):  # the game of the last session opens now: its file tree takes
+            self.m_has_warmed = True  # half a minute to make; the games chosen after it open when a question needs them
             self.m_background.run(
                 lambda: self._game(key, self.progress_text.emit), self._warmed, is_waiting=self.m_is_synchronous
             )
@@ -251,7 +267,7 @@ class CModDiffWindow(QMainWindow):
     def _warmed(self, result) -> None:
         if isinstance(result, Exception):
             self.statusBar().showMessage(str(result))
-        elif not self.m_running:
+        elif not self.m_is_running:
             self.statusBar().showMessage(self.m_trouble)
 
     def _game(self, key: str, say):
@@ -314,9 +330,9 @@ class CModDiffWindow(QMainWindow):
     def run(self, job: jobs.SJob | None = None) -> None:
         """Run the question (the one in the tool bar unless ``job`` is given) off the window's thread."""
         job = job or self.job()
-        if job is None or self.m_running:
+        if job is None or self.m_is_running:
             return
-        self.m_running = True
+        self.m_is_running = True
         self.m_run_button.setEnabled(False)
         self.statusBar().showMessage(tr("moddiff.comparing"))
         say = self.progress_text.emit
@@ -333,7 +349,7 @@ class CModDiffWindow(QMainWindow):
         self.m_background.run(work, self._done, is_waiting=self.m_is_synchronous)
 
     def _done(self, result) -> None:
-        self.m_running = False
+        self.m_is_running = False
         self.m_run_button.setEnabled(True)
         if isinstance(result, Exception):
             self.statusBar().showMessage(str(result))
@@ -343,6 +359,7 @@ class CModDiffWindow(QMainWindow):
 
     def show_report(self, report: SReport) -> None:
         self.m_report = report
+        self.m_pages.setCurrentIndex(1)  # the report in place of the card
         counts = report.counts()
         self.m_summary.setText(
             tr(

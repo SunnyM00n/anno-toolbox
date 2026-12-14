@@ -218,7 +218,7 @@ class CModelLibrary:
             str, object
         ] = {}  # key -> (width, height, components, bytes); None loading, False failed
         self.m_changed = threading.Event()
-        self._m_closed = False
+        self._m_is_closed = False
 
     def request(self, cfgs) -> None:
         for cfg in cfgs:
@@ -378,13 +378,13 @@ class CModelLibrary:
         return is_ready
 
     def close(self) -> None:
-        self._m_closed = True
+        self._m_is_closed = True
         self.m_pool.shutdown(wait=False, cancel_futures=True)
 
     def _submit(self, work, *arguments) -> bool:
         """``work(*args)`` on a worker; nothing once the library is closed (a worker still running, or a view's last
         frame, asks for more: what it asked for stays loading)."""
-        if self._m_closed:
+        if self._m_is_closed:
             return False
         try:
             self.m_pool.submit(work, *arguments)
@@ -578,29 +578,29 @@ class CModelLibrary:
                 for index in range(len(effect.materials)):
                     texture = effect.texture_of(index)
                     if texture:
-                        self._load_texture("fx:" + texture, texture, is_normal=False, is_effect=True)
+                        self._load_texture("fx:" + texture, texture, is_normal_map=False, is_effect=True)
         except Exception:  # pattern: ok (loader thread: an effect that names no maps, the file is not left loading)
             pass
         with self._m_lock:
             self._m_effects[path] = found
         self.m_changed.set()
 
-    def _load_texture(self, key: str, path: str, is_normal: bool, is_effect: bool = False) -> None:
+    def _load_texture(self, key: str, path: str, is_normal_map: bool, is_effect: bool = False) -> None:
         with self._m_lock:
             if key in self._m_textures:
                 return
             self._m_textures[key] = None
-        self._decode_texture(key, path, is_normal, is_effect)
+        self._decode_texture(key, path, is_normal_map, is_effect)
 
-    def _decode_texture(self, key: str, path: str, is_normal: bool, is_effect: bool = False) -> None:
+    def _decode_texture(self, key: str, path: str, is_normal_map: bool, is_effect: bool = False) -> None:
         try:
             from PIL import Image
 
-            mode = "RGB" if is_normal else "RGBA"
+            mode = "RGB" if is_normal_map else "RGBA"
             png = (
                 self.m_editor.effect_texture_png(path)
                 if is_effect
-                else self.m_editor.texture_png(path, is_normal=is_normal)
+                else self.m_editor.texture_png(path, is_normal_map=is_normal_map)
             )
             image = Image.open(io.BytesIO(png)).convert(mode)
             got = (image.width, image.height, len(mode), image.tobytes())

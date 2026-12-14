@@ -5,7 +5,7 @@ Start at ``view.COldGuiPage`` (a page of the UI editor's window); the parts, eac
 - ``gui2070``: the readers of the old interface's files (dialogs, templates, backgrounds, sequences, support files)
 - ``files``: the game's old interface files (dialogs, templates, backgrounds, texts, icon atlases) parsed on demand
 - ``scene``: a dialog's widgets with their effective properties, texts and backgrounds
-- ``placing``, ``placed``: the layout pass, and what a painter draws of it
+- ``placing``, ``placed`` (``tilt2070``): the layout pass, and what a painter draws of it, an effect panel's tilt
 - ``designplacing``: the design-size placing a caller's builders and checks read
 - ``view``: the page (Qt): the file list, the dialog drawn with its pictures, the inspector
 - ``pictures2070``, ``backgrounds``, ``color2070``: a widget's quads in its state, the tiles, the shader's colour rule
@@ -15,7 +15,7 @@ Start at ``view.COldGuiPage`` (a page of the UI editor's window); the parts, eac
 - ``values``, ``valuesdata``, ``valuesstate``, ``valuesapply``: a dialog's values: the records, the data, the state, the writing
 - ``fillplans``: what the game's code shows, hides and fills in each dialog (one plan per dialog; ``fillplans.registry``)
 - ``play2070`` (``playview``), ``input2070``, ``motion2070``, ``effects2070``, ``eventscripts2070``, ``sequences2070``,
-  ``curves2070``, ``cards2070``, ``tooltips2070``: Play mode: input, motion, card pages and tooltips
+  ``curves2070``, ``cards2070``, ``tooltips2070``, ``scroll2070`` (``scrollbars2070``): Play mode and its parts
 - ``guiwrite2070`` (``guiedit2070``, ``guicheck2070``, ``guiverify2070``, ``xmlspans``, ``poolgroups2070``,
   ``guifolder2070``): the dialog writer, sources only; the compiled pools are not written (docs/ui/old-gui-writer.md)
 """

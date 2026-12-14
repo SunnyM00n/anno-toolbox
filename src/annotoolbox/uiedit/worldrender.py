@@ -15,7 +15,7 @@ import re
 import time
 import xml.etree.ElementTree as ET
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from PySide6.QtCore import QObject, QTimer
 
@@ -169,7 +169,8 @@ class CIsland:
         editor, session, camera = opened
         view.load(session, editor)
         native = not session.m_island.get("game") and not session.m_anno2070_editing  # 117's rules for 117's islands
-        view.m_opts = SViewOptions(scheme=view.m_opts.scheme, **(self.m_look if native else {}))
+        options = SViewOptions(scheme=view.m_opts.scheme)
+        view.m_opts = replace(options, **self.m_look) if native else options  # the look: switches by their names
         view.m_opts.layers["markers"] = False  # the editor's markers are no part of the game's picture
         if camera is not None:
             camera.place(view, session)

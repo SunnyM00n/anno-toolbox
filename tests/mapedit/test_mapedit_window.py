@@ -245,3 +245,25 @@ def test_what_a_save_made_is_remembered_per_game_and_project(window):
     settle(window)
     assert window.m_kept[("anno117", str(window.project()), MAP)] == first and len(window.m_kept) == 2
     window.m_doc.m_game = "anno117"
+
+
+def test_f_fits_the_map_as_home_does_and_the_form_shows_only_with_a_selection(window):
+    from PySide6.QtCore import Qt
+
+    keys = [key.toString() for key in window.m_fit_action.shortcuts()]
+    assert keys == ["F", "Home"]
+    assert (
+        window.m_fit_action.shortcutContext() == Qt.ShortcutContext.WidgetWithChildrenShortcut
+    )  # a letter: in the view only
+    assert window.m_view in window.m_fit_action.associatedObjects()
+    window.m_view.setFixedSize(600, 600)
+    window.m_view.m_scale = 3.0
+    window.m_fit_action.trigger()
+    assert window.m_view.m_scale != 3.0
+    panel = window.m_panel
+    window.m_view.select([])
+    assert panel.m_selection_box.isHidden() and not panel.m_nothing.isHidden() and panel.m_nothing.text()
+    window.m_view.select([1])
+    assert not panel.m_selection_box.isHidden() and panel.m_nothing.isHidden()
+    window.m_view.select([0, 1])  # several: no one element's values to show
+    assert panel.m_selection_box.isHidden()

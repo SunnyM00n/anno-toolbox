@@ -183,8 +183,8 @@ class _CPatchLint:
         self.findings: list[SFinding] = []
         self.ops = 0
         self.op: _SOp | None = None
-        self.group_ready = False
-        self.dead = False  # the root is wrong: nothing below counts
+        self.is_group_ready = False
+        self.is_dead = False  # the root is wrong: nothing below counts
         self.data = _CDataLint(self, slot_types)
 
     def at(self) -> str:
@@ -202,8 +202,8 @@ class _CPatchLint:
             name = spelled(name, (ROOT,))
             if name != "ModOps":
                 self.add("X02", f"the root is <{name}>, not <ModOps>: the whole file is skipped")
-                self.dead = True
-        elif self.dead:
+                self.is_dead = True
+        elif self.is_dead:
             pass
         elif self.ops_level():
             name = spelled(name, OPS_CHILDREN)
@@ -212,13 +212,13 @@ class _CPatchLint:
             self.operation(name, attributes)
         elif self.op and len(self.stack) == self.op.depth + 1:
             self.op.content.append(name)
-        if self.stack and not self.dead:
+        if self.stack and not self.is_dead:
             self.data.start(name, attributes)
         self.stack.append(name)
 
     def end(self, name: str) -> None:
         self.stack.pop()
-        if self.stack and not self.dead:
+        if self.stack and not self.is_dead:
             self.data.end(name)
         if self.op and len(self.stack) == self.op.depth:
             self.finish_op(self.op)
@@ -226,7 +226,7 @@ class _CPatchLint:
 
     def text(self, data: str) -> None:
         self.data.text(data)
-        if not self.dead and data.strip() and self.ops_level():
+        if not self.is_dead and data.strip() and self.ops_level():
             self.add("X04", "text between operations is ignored")
 
     def operation(self, name: str, attributes: dict[str, str]) -> None:
@@ -297,7 +297,7 @@ class _CPatchLint:
         kind = attributes.get("Type", "").lower() or None
         target = attributes.get("Path", "") or attributes.get("Add", "")
         if "Group" in operation.content and GROUP_PATH in target and (kind == "add" or "Add" in attributes):
-            self.group_ready = True
+            self.is_group_ready = True
         elif kind == "assets" or (kind == "add" and not any(k in attributes for k in TARGET_ATTRS)):
             self.default_route("an add with no path", operation.line)
         if self.is_cut is not None and not (kind == "replace" and ROOT_PATH.match(target)) and self.is_cut():
@@ -305,7 +305,7 @@ class _CPatchLint:
 
     def default_route(self, what: str, line: int | None = None) -> None:
         """Assets go to the last <Assets> of the vanilla file, which the game drops until a new group exists (G01)."""
-        if self.rel.lower().endswith("assets.xml") and not self.group_ready:
+        if self.rel.lower().endswith("assets.xml") and not self.is_group_ready:
             where = f"{self.rel}:{line or self.parser.CurrentLineNumber}"
             message = (
                 f"{what} adds assets to the vanilla quest-object group before any new empty group was added "
@@ -496,6 +496,10 @@ def lint_mod(
     from .modlintdeps import lint_dependencies
 
     result = _lint_tree(mod, has_base, slot_types, has_short_close=has_short_close)
+    from ..suite import features
+
+    for check in features.extensions(features.MOD_LINTS).values():  # the source checkout's checks of its own mods
+        result.findings += check(mod)
     found, notes = lint_dependencies(mod, folders, profile)
     result.findings += found
     result.notes += notes

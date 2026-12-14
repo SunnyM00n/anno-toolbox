@@ -9,18 +9,14 @@ the scan reads tags with one regular expression and never builds a tree (``docs/
 
 from __future__ import annotations
 
-import gzip
-import hashlib
-import json
 import mmap
 import re
 import xml.etree.ElementTree as ET
-import zlib
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from ..infra.buildcache import write_atomic
+from ..infra import buildcache, keptplace, keptservice, keptstore
 from ..sources.overlay import normalize
 from .gamefiles import CGameFiles
 from .xmltree import parse
@@ -277,25 +273,31 @@ def mounts(paths: list[str], local: list[Path], limit: int = 8_000_000) -> dict[
     return out
 
 
-def _cache_path(cache: Path, files: CGameFiles, paths: list[str]) -> Path:
-    digest = hashlib.sha1(f"{VERSION}|{files.m_stamp}|{'|'.join(paths)}".encode()).hexdigest()[:16]
-    return cache / "asset-index" / f"{digest}.json.gz"
+INDEX_KIND = keptstore.register(keptstore.SKind("asset-index", VERSION, "install", False, "indexes"))
 
 
-def _load(path: Path, files: list[str], local: list[Path]) -> CAssetIndex | None:
+def _entry_of(files: CGameFiles, paths: list[str]) -> tuple[Path, keptstore.SKey]:
+    """The file the index of ``paths`` is kept in and its key: in the game build's place for an installed game, else
+    (a loose folder, a game with a mod laid over it) in the files' own cache folder."""
+    inputs = buildcache.digest(files.m_stamp, "|".join(paths))
+    if files.m_place is not None:
+        return files.m_place.entry(INDEX_KIND, inputs[:16]), files.m_place.key(inputs)
+    return files.m_cache / "asset-index" / f"{inputs[:16]}{keptplace.ENTRY_SUFFIX}", keptstore.SKey(inputs)
+
+
+def _from_data(data: dict, files: list[str], local: list[Path]) -> CAssetIndex | None:
     try:
-        data = json.loads(gzip.decompress(path.read_bytes()))
         entries = [SEntry(*row) for row in data["entries"]]
         refs = {int(k): targets for k, targets in data["refs"].items()}
         ranges = {tuple(group): (min_guid, max_guid) for group, min_guid, max_guid in data.get("group_ranges", [])}
         groups = [tuple(group) for group in data["groups"]]
         return CAssetIndex(files, local, groups, entries, refs, data.get("problems", []), ranges)
-    except (OSError, ValueError, EOFError, zlib.error, KeyError, TypeError, AttributeError):
-        return None  # a damaged cache file: the game is scanned again
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return None  # a stored index of another shape: the game is scanned again
 
 
-def _save(path: Path, index: CAssetIndex) -> None:
-    data = {
+def _data_of(index: CAssetIndex) -> dict:
+    return {
         "entries": [
             [entry.guid, entry.name, entry.template, entry.base, entry.group, entry.file, entry.start, entry.end]
             for entry in index.m_entries
@@ -307,7 +309,6 @@ def _save(path: Path, index: CAssetIndex) -> None:
             [list(group), min_guid, max_guid] for group, (min_guid, max_guid) in index.m_group_ranges.items()
         ],
     }
-    write_atomic(path, gzip.compress(json.dumps(data, separators=(",", ":")).encode("utf-8"), 3))
 
 
 def build_index(
@@ -316,15 +317,28 @@ def build_index(
     progress: Callable[[str], None] | None = None,
     should_follow_links: bool = False,
 ) -> CAssetIndex:
-    """The index of the asset files ``paths`` of ``files``: the cached scan when the game is unchanged, else a new
-    scan (and the cache written). ``should_follow_links``: the groups' ``FileName`` links join the files into one tree."""
+    """The index of the asset files ``paths`` of ``files``: the stored scan when the game is unchanged, else a new
+    scan (and the entry written). ``should_follow_links``: the groups' ``FileName`` links join the files into one tree."""
     say = progress or (lambda _text: None)
-    cache = _cache_path(files.m_cache, files, paths)
+    path, key = _entry_of(files, paths)
     local = [files.local(file_path) for file_path in paths]
-    if cache.is_file():
-        found = _load(cache, paths, local)
-        if found is not None:
-            return found
+    scanned: list[CAssetIndex] = []
+
+    def scan() -> dict:
+        scanned.append(_scan(paths, local, say, should_follow_links))
+        return _data_of(scanned[0])
+
+    data = keptservice.fetch(path, INDEX_KIND, key, scan)
+    if scanned:
+        return scanned[0]
+    found = _from_data(data, paths, local)
+    if found is None:
+        found = _scan(paths, local, say, should_follow_links)
+        keptstore.write(path, INDEX_KIND, key, _data_of(found))
+    return found
+
+
+def _scan(paths: list[str], local: list[Path], say: Callable[[str], None], should_follow_links: bool) -> CAssetIndex:
     groups: list[tuple[str, ...]] = []
     group_ids: dict = {}
     entries: list[SEntry] = []
@@ -349,6 +363,5 @@ def build_index(
             if not users or users[-1] != entries[i].guid:
                 users.append(entries[i].guid)
     index.m_refs = seen
-    _save(cache, index)
     say(f"{len(entries)} assets in {len(paths)} files")
     return index

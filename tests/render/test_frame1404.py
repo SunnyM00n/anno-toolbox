@@ -94,7 +94,9 @@ def test_1404s_water_sheets_measure_their_depth_in_a_left_handed_view_and_find_t
     cam = gs.direct_camera((100, 100), (3.0, 4.0, 10.0), (3.0, 0.0, 0.0), 0.8, 1.0, 100.0)
     sheet = frame1404.CWater1404(N(fallbacks={}, is_mirrored=False))
     assert (
-        sheet.m_refracts and sheet.m_water and not frame1404.CModel1404(N(fallbacks={}, is_mirrored=False)).m_refracts
+        sheet.m_refracts
+        and sheet.m_is_water
+        and not frame1404.CModel1404(N(fallbacks={}, is_mirrored=False)).m_refracts
     )
     values = sheet.frame_values(cam, frame1404.SSun1404((0.0, 1.0, 0.0), seconds=7.0))
     assert values["cTimer"] == [7.0, 0.0, 7.0, 7.0]

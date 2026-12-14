@@ -113,7 +113,7 @@ class SSent:
 class SLinkStatus:
     """What the suite's window shows: whether a game is connected, which one, its build and the reload kinds it takes."""
 
-    connected: bool = False
+    is_connected: bool = False
     game: str = ""
     build: str = ""
     kinds: frozenset[str] = frozenset()
@@ -121,7 +121,7 @@ class SLinkStatus:
 
     @property
     def text(self) -> str:
-        if not self.connected:
+        if not self.is_connected:
             return tr("common.game_link_not_connected")
         name = game_name(self.game)
         text = (
@@ -160,14 +160,14 @@ class CLiveLink:
 
     @property
     def connected(self) -> bool:
-        return self._m_status.connected
+        return self._m_status.is_connected
 
     def supports(self, kind: str) -> bool:
         """Whether the connected game takes ``reload(kind)``; False when not connected."""
-        return self._m_status.connected and kind in self._m_status.kinds
+        return self._m_status.is_connected and kind in self._m_status.kinds
 
     def capabilities(self) -> frozenset[str]:
-        return self._m_status.kinds if self._m_status.connected else frozenset()
+        return self._m_status.kinds if self._m_status.is_connected else frozenset()
 
     def set_status(self, status: SLinkStatus) -> None:
         """For a transport: the connection changed (connected, lost, a new game build)."""
@@ -360,7 +360,7 @@ def set_target_game(game: str) -> None:
 def target_game() -> str:
     """The linked game, else the one the suite works on (``set_target_game``), else "" (Anno 117's words)."""
     status = current().status()
-    return status.game if status.connected else _g_state.get("game", "")
+    return status.game if status.is_connected else _g_state.get("game", "")
 
 
 def reset() -> CLiveLink:

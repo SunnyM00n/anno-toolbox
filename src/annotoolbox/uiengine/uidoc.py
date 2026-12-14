@@ -30,6 +30,21 @@ def _restore(node: dict, snap: tuple) -> None:
     node["fields"] = [{**entry, "objs": list(entry["objs"])} for entry in snap[2]]
 
 
+def prototype_key(files, kind: str) -> str:
+    """The widget file of the game whose first instance of ``kind`` a new instance is a copy of (the first file by
+    key that has one; looked for once, it decodes files until it finds one), "" where no file has such an instance."""
+    key = files.m_prototypes.get(kind)
+    if key is None:
+        key = ""
+        for entry in files.of_kind("WI"):
+            root = files.root(entry.key)
+            if root is not None and any(element.kind == kind for element in elements.tree(root).walk()):
+                key = entry.key
+                break
+        files.m_prototypes[kind] = key
+    return key
+
+
 class CUiDoc:
     """One Phoenix file being edited; ``key`` is its name in the generated folder (a GUID or a scene's name)."""
 
@@ -42,6 +57,7 @@ class CUiDoc:
         self.m_exact = phoenixwrite.save(self.m_decoder) == data  # whether an edit leaves the rest byte for byte
         self.m_undo = CUndoStack()
         self.m_counter = 0  # makes the GUIDs of new instances distinct and stable
+        self.m_copied_from = ""  # the file ``new_instance`` copied its last instance from
         self.m_listeners: list[Callable[[], None]] = []
         self.m_undo.m_listeners.append(self._changed)
 
@@ -204,7 +220,8 @@ class CUiDoc:
     def new_instance(self, kind: str, name: str) -> dict:
         """A new instance of a kind: a copy of one the game ships (a label keeps its text style that way), else one
         with the values most shipped instances carry (``phoenixedit.new_object``)."""
-        for decoder in self._prototype_files(kind):
+        self.m_copied_from = ""  # the file the last new instance is a copy from ("": built, no file has one)
+        for key, decoder in self._prototype_files(kind):
             prototype = next(
                 (element.node for element in elements.tree(decoder.m_root).walk() if element.kind == kind), None
             )
@@ -218,20 +235,20 @@ class CUiDoc:
                 continue
             phoenixedit.set_objects(copy, "PropertyValues", [])
             fields.set_value(copy, "Position", (0.0, 0.0, 0.0))
+            self.m_copied_from = key
             return copy
         return self.new(INSTANCE_TYPES[kind], guid=self.fresh_guid(name))
 
     def _prototype_files(self, kind: str):
-        yield self.m_decoder
-        key = self.m_files.m_prototypes.get(kind)
-        if key is None:
-            for entry in self.m_files.of_kind("WI"):
-                root = self.m_files.root(entry.key)
-                if root is not None and any(element.kind == kind for element in elements.tree(root).walk()):
-                    key = self.m_files.m_prototypes[kind] = entry.key
-                    break
-        if key is not None:
-            yield self.m_files.load(key)
+        """The files a new instance is copied from, the first that has one: this file, then the game's."""
+        yield self.m_key, self.m_decoder
+        key = prototype_key(self.m_files, kind)
+        if key:
+            yield key, self.m_files.load(key)
+
+    def rename(self, node: dict, name: str) -> None:
+        """Give an instance another name (its name and its ``NameCrc``, each where the layout has it)."""
+        self.change(f"rename {name}", [node], lambda: phoenixedit.set_name(node, name))
 
     def duplicate(self, element: elements.SElement) -> dict:
         holder = self._holder_node(element)

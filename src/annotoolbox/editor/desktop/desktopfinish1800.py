@@ -178,7 +178,7 @@ class CIslandFinish:
             said(tr("islands.games_eye_adaptation", reason=eye[:300]))
         self.m_eye = eyeforward.CEyeAdaptation1800(ctx.m_rhi, eye) if isinstance(eye, dict) and self.m_post else None
         self.m_eye_time: float | None = None  # when it last ran (its easing's time step)
-        self.m_again = False  # the exposure read back changed: the view draws once more
+        self.m_should_redraw = False  # the exposure read back changed: the view draws once more
         made = self.m_post is not None
         self.m_decode = CComposite(ctx, DECODE_FS) if made else None
         self.m_saturate = CComposite(ctx, SATURATE_FS) if made and LDR_TARGET[game] else None
@@ -253,22 +253,24 @@ class CIslandFinish:
             extra["cLUTTexture0"] = self.m_lut.native
         if self.m_saturate is not None:
             scene, framebuffer = self._target("scene", size_px)
-            self.m_saturate.draw(framebuffer, {"picture": image}, {}, is_depth_test=False)
+            self.m_saturate.draw(framebuffer, {"picture": image}, {}, should_depth_test=False)
             image = scene
         values.update(self._exposure(image, size_px, eye_enabled))
         graded = self.m_post.render(image, size_px, values, extra)
         picture, framebuffer = self._target("picture", size_px)
-        self.m_decode.draw(framebuffer, {"picture": graded}, {}, is_depth_test=False)
+        self.m_decode.draw(framebuffer, {"picture": graded}, {}, should_depth_test=False)
         return picture
 
     def _exposure(self, image, size_px: tuple[int, int], is_enabled: bool) -> dict:
         """The eye adaptation over the scene (the viewer's ``CForwardPass._exposure``): the chain's values for the
         exposure read back last frame, none while it is off or did not compile."""
         if self.m_eye is None or self.m_eye.m_error or not is_enabled:
-            self.m_eye_time, self.m_again = None, False
+            self.m_eye_time, self.m_should_redraw = None, False
             return {}
         before = self.m_eye.m_value
-        self.m_again = settling(self.m_eye.take(), self.m_eye.m_readback is not None, before, self.m_eye.m_value)
+        self.m_should_redraw = settling(
+            self.m_eye.take(), self.m_eye.m_readback is not None, before, self.m_eye.m_value
+        )
         now = time.monotonic()
         step = None if self.m_eye_time is None else now - self.m_eye_time
         if step is None or step > eyeadapt.SETTLE:

@@ -144,6 +144,18 @@ def test_the_restart_after_an_update_leaves_the_version_for_the_start_up_screen_
     assert installevents.take_updated(tmp_path) == installevents.__version__
 
 
+def test_a_fresh_mark_whose_time_runs_a_moment_ahead_is_still_read(tmp_path):
+    mark = tmp_path / installevents.UPDATED
+    mark.write_text("0.3.0", encoding="utf-8")
+    ahead = time.time() + installevents.CLOCK_SLACK / 2
+    os.utime(mark, (ahead, ahead))  # the file system's clock a hair ahead of time.time(), as on Windows
+    assert installevents.take_updated(tmp_path) == "0.3.0"
+    mark.write_text("0.3.0", encoding="utf-8")
+    future = time.time() + installevents.CLOCK_SLACK * 10
+    os.utime(mark, (future, future))
+    assert installevents.take_updated(tmp_path) == ""  # a mark from the future is no restart of now
+
+
 def test_an_old_or_unreadable_updated_mark_announces_nothing(tmp_path):
     old = tmp_path / installevents.UPDATED
     old.write_text("0.2.0", encoding="utf-8")
@@ -390,19 +402,26 @@ def isolated(tmp_path, monkeypatch):
 
 def test_the_page_opens_after_the_installers_first_start_and_for_a_person_without_settings():
     s = CSettings()
-    assert setupchoices.pending(s, mark=True, settings_existed=True)  # an installer's first start, even a migrated one
-    assert setupchoices.pending(s, mark=False, settings_existed=False)  # a source run, first time
-    assert not setupchoices.pending(s, mark=False, settings_existed=True)  # an existing person after an update
+    assert setupchoices.pending(
+        s, has_mark=True, did_settings_exist=True
+    )  # an installer's first start, even a migrated one
+    assert setupchoices.pending(s, has_mark=False, did_settings_exist=False)  # a source run, first time
+    assert not setupchoices.pending(s, has_mark=False, did_settings_exist=True)  # an existing person after an update
     s.setup_done = True
-    assert not setupchoices.pending(s, mark=True, settings_existed=False)  # answered once: never again by itself
+    assert not setupchoices.pending(s, has_mark=True, did_settings_exist=False)  # answered once: never again by itself
 
 
 def test_the_defaults_are_the_found_games_and_both_shortcuts_ticked(isolated):
     s = CSettings(anno117="X:/game", language="de")
     start = setupchoices.defaults(s)
-    assert start.start_menu and start.desktop and start.check_updates and start.language == "de"
+    assert (
+        start.should_have_start_menu
+        and start.should_have_desktop
+        and start.should_check_updates
+        and start.language == "de"
+    )
     assert start.folders["anno117"] == "X:/game"
-    assert not setupchoices.defaults(s, (True, False)).desktop  # the old install's choice wins
+    assert not setupchoices.defaults(s, (True, False)).should_have_desktop  # the old install's choice wins
 
 
 def test_a_game_folder_is_taken_only_when_it_is_that_games_install(isolated, tmp_path):
@@ -516,7 +535,7 @@ def test_the_setup_page_shows_the_choices_and_hides_the_shortcuts_where_none_can
     without = setuppage.CSetupDialog(window, s, can_shortcut=False)
     assert with_links.m_start_menu.parent() is with_links  # in the page
     assert without.m_start_menu.parent() is None  # kept as a value, not shown
-    assert with_links.choices().start_menu and with_links.choices().desktop
+    assert with_links.choices().should_have_start_menu and with_links.choices().should_have_desktop
     assert set(with_links.choices().folders) == set(setupchoices.game_keys())
     assert without.layout().indexOf(without.m_start_menu) == -1
 

@@ -58,7 +58,7 @@ class CSelection:
     @property
     def entries(self) -> list[SEntry]:
         """What is selected and still on the island (an undone placement drops out)."""
-        self._m_entries = [entry for entry in self._m_entries if entry.alive and entry.visible]
+        self._m_entries = [entry for entry in self._m_entries if entry.is_alive and entry.is_visible]
         return list(self._m_entries)
 
     @property
@@ -198,7 +198,7 @@ def _item_of(entry: SEntry) -> dict:
 def copy(entries: Iterable[SEntry]) -> dict:
     """A clipboard of ``entries`` (no forest trees): each item with its model, its offset from their centre, its
     turn and scale."""
-    rows = [entry for entry in entries if entry.kind != "tree" and entry.alive and entry.visible]
+    rows = [entry for entry in entries if entry.kind != "tree" and entry.is_alive and entry.is_visible]
     if not rows:
         return {"version": CLIPBOARD_VERSION, "items": []}
     centre = np.mean([entry.position for entry in rows], axis=0)

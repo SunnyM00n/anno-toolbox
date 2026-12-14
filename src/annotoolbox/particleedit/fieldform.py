@@ -25,7 +25,7 @@ class CFieldForm(QTreeWidget):
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
-        self.m_read_only = False
+        self.m_is_read_only = False
         self.setColumnCount(2)
         self.setHeaderLabels([tr("common.field"), tr("common.value_lower")])
         self.setRootIsDecorated(False)
@@ -36,7 +36,7 @@ class CFieldForm(QTreeWidget):
         self.itemDoubleClicked.connect(self._double)
 
     def show_rows(self, rows: list, is_read_only: bool = False) -> None:
-        self.m_read_only = is_read_only
+        self.m_is_read_only = is_read_only
         self.blockSignals(True)
         self.clear()
         for row in rows:
@@ -59,7 +59,7 @@ class CFieldForm(QTreeWidget):
             flags |= Qt.ItemFlag.ItemIsEditable
         elif kind not in (FIXED, CHOICE):
             flags |= Qt.ItemFlag.ItemIsEditable
-        if self.m_read_only or kind == FIXED:
+        if self.m_is_read_only or kind == FIXED:
             flags &= ~(Qt.ItemFlag.ItemIsEditable | Qt.ItemFlag.ItemIsUserCheckable)
         if kind == FIXED:
             item.setForeground(1, QColor("#888888"))
@@ -81,7 +81,7 @@ class CFieldForm(QTreeWidget):
             combo.addItem(tr("objects.value_not_list", value=row.value), row.value)
             index = combo.count() - 1
         combo.setCurrentIndex(index)
-        combo.setEnabled(not self.m_read_only)
+        combo.setEnabled(not self.m_is_read_only)
         combo.activated.connect(
             lambda k, combo_box=combo, chosen_row=row: self._chosen(chosen_row, combo_box.itemData(k))
         )

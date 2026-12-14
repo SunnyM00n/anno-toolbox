@@ -162,7 +162,9 @@ class CSoundView(QWidget):
         self.m_choice_note = QLabel(wordWrap=True)
         layout.addWidget(self.m_choice_note)
         layout.addLayout(self.m_choice_form)
-        self.m_tables["Events"].currentCellChanged.connect(lambda row, *_rest: self._show_choices(row, reset=True))
+        self.m_tables["Events"].currentCellChanged.connect(
+            lambda row, *_rest: self._show_choices(row, should_reset=True)
+        )
         self.m_play.clicked.connect(self._play_selected)
         self.m_stop.clicked.connect(self._stop)
         self._m_player = CClipPlayer(self)
@@ -244,10 +246,10 @@ class CSoundView(QWidget):
                 clips.append(clip)
         return clips, exact
 
-    def _show_choices(self, row: int, reset: bool = False) -> None:
+    def _show_choices(self, row: int, should_reset: bool = False) -> None:
         """The selected event's switch and state groups as drop-downs (``every value`` plays every branch), and the
         switches and states the event sets itself."""
-        if reset:
+        if should_reset:
             self.m_choices = {}
         while self.m_choice_form.rowCount():  # taken, not removed: this runs inside a drop-down's own signal
             taken = self.m_choice_form.takeRow(0)

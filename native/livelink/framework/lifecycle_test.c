@@ -73,7 +73,7 @@ static const MlcNode k_nodes[] = {
     {"ark", k_meta, k_ark_uses},    /* 1 */
     {"diplomacy", 0, k_dip_uses},   /* 2 */
     {"metaprovider", 0, 0},         /* 3 */
-    {"electricity", k_balance, 0},  /* 4 */
+    {"energy", k_balance, 0},  /* 4 */
     {"balance", 0, 0},              /* 5 */
     {"trees", 0, k_uses_unknown},   /* 6: an unknown soft key is ignored */
 };

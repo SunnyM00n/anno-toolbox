@@ -44,12 +44,12 @@ def slice_on(time_slice: int, day_time: float, offset: float = 0.0) -> bool:
     return tests.get(time_slice, True)
 
 
-def slice_fade(time_slice: int, fade_time: float, night: bool, since: float) -> float:
+def slice_fade(time_slice: int, fade_time: float, is_night: bool, since: float) -> float:
     """The fade (0..1) of a time slice ``since`` seconds after View > Night switched to ``night``: towards on or off
     over ``fade_time`` seconds where the switch changed it, else at its end (the engine's fade, played from a full
     one: engine-animation "The slices, the fade and the offset")."""
-    is_on = slice_on(time_slice, MIDNIGHT if night else NOON)
-    if is_on == slice_on(time_slice, NOON if night else MIDNIGHT) or fade_time <= 0:
+    is_on = slice_on(time_slice, MIDNIGHT if is_night else NOON)
+    if is_on == slice_on(time_slice, NOON if is_night else MIDNIGHT) or fade_time <= 0:
         return 1.0 if is_on else 0.0
     k = _clamp(since / fade_time)
     return k if is_on else 1.0 - k
@@ -121,12 +121,12 @@ class SStates:
                          for track in sequence.tracks for element in track if element.kind == 2 and element.condition)  # fmt: skip
         effects = tuple((element.start_ms / 1000 / speed, max(element.end_ms, element.start_ms + 1) / 1000 / speed, element.effect)
                         for track in sequence.tracks for element in track if element.kind == 1)  # fmt: skip
-        local = seconds - int(seconds // length) * length if sequence.looped else seconds
+        local = seconds - int(seconds // length) * length if sequence.is_looped else seconds
         now = held
         for start, end, bits in elements:
             if start <= local < end:
                 now |= bits
-        return cls(now, elements, seconds, held, length if sequence.looped else 0.0, effects, local)
+        return cls(now, elements, seconds, held, length if sequence.is_looped else 0.0, effects, local)
 
     def effect_age(self, slot: int) -> float | None:
         """The seconds the effect in ``slot`` has played, by the latest of the sequence's type 1 elements that runs it
@@ -138,13 +138,13 @@ class SStates:
         """Whether a part shows: each of its masks (its own, its nested files') has a bit on."""
         return all(mask & self.bits for mask in when)
 
-    def day_night(self, times: tuple[tuple[int, int, float], ...], night: bool, since: float = math.inf) -> float:
+    def day_night(self, times: tuple[tuple[int, int, float], ...], is_night: bool, since: float = math.inf) -> float:
         """How far a part's ``DAYNIGHT_TRANSFORM``s (its own, its nested files': time slice, condition bits, fade
         time) let it show by night (``night``) or by day, ``since`` seconds after View > Night switched: the product
         of their fades (0 hidden, 1 in full), each 0 while its bits (if any) are all off [I]."""
         out = 1.0
         for time_slice, bits, fade_time in times:
-            out *= slice_fade(time_slice, fade_time, night, since) if not bits or bits & self.bits else 0.0
+            out *= slice_fade(time_slice, fade_time, is_night, since) if not bits or bits & self.bits else 0.0
         return out
 
     def on_seconds(self, mask: int) -> float:

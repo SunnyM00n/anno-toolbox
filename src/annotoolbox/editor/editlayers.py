@@ -37,7 +37,7 @@ class CEditLayers:
         return next((layer_name for layer_name, row in self.table.items() if entry.key in row["members"]), None)
 
     def members(self, name: str) -> list[SEntry]:
-        return [entry for entry in self.m_session.m_entries if entry.alive and self.layer_of(entry) == name]
+        return [entry for entry in self.m_session.m_entries if entry.is_alive and self.layer_of(entry) == name]
 
     def hides(self, entry: SEntry) -> bool:
         name = self.layer_of(entry)

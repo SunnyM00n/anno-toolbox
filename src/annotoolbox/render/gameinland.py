@@ -17,19 +17,20 @@ import numpy as np
 from PySide6.QtCore import QSize
 from PySide6.QtGui import QRhiTexture
 
+from ..formats.ambientread import block, block_number, block_vector
 from ..models.textures import ddsdecode
 from ..sources.anno117 import ASSETS_XML_PATH
 from . import gamedraw, gameshader, measured, renderstates
 from .clothsim import unit_bytes
 from .gamecompute import CComputeChain, CComputeStage, copy_into, groups, record
 from .gamesea import CSeaModel, read_water
-from .gamesky import block, block_number, block_vector
 from .nativepass import draw_models
 
 EFFECT = "data/shaders/fx/water_inland_water.fx"
 FLOW_EFFECT = "data/shaders/fx/water_cluster_flow.fx"
 STAGES = {"river.vs": (EFFECT, "RiverDefault", "vsRiver"), "river.ps": (EFFECT, "RiverDefault", "psRiver"),
           "lake.vs": (EFFECT, "LakeDefault", "vsLake"), "lake.ps": (EFFECT, "LakeDefault", "psLake"),
+          "lava.hs": (EFFECT, "LavaRiverDefault", "hsRiverLava"), "lava.ds": (EFFECT, "LavaRiverDefault", "dsRiverLava"),
           "lava.ps": (EFFECT, "LavaRiverDefault", "psRiverLava")}  # fmt: skip
 GRADIENTS = (EFFECT, "ComputeRiverGradients", "csComputeRiverGradients")
 # RiverPreventOcean: the rivers mark the sea's cut-out bit before it draws, past their faded ends (Egypt only)
@@ -329,6 +330,17 @@ def river_mesh(body: SBody, size_tiles: float) -> gamedraw.CMesh | None:
     return gamedraw.CMesh(vertices.tobytes(), VERTEX.itemsize, ELEMENTS, indices, len(vertices))
 
 
+def lava_mesh(body: SBody, size_tiles: float) -> gamedraw.CMesh | None:
+    """A lava river's ribbon as ``LavaRiverDefault``'s quad patches: a patch a segment, its corners around the quad
+    (this cross-section's left and right shore, then the next one's right and left; water.md 1.9a)."""
+    ribbon = river_mesh(body, size_tiles)
+    if ribbon is None:
+        return None
+    base = np.arange(ribbon.m_count // 2 - 1) * 2
+    patches = np.stack([base, base + 1, base + 3, base + 2], -1).astype(np.uint32).ravel()
+    return replace(ribbon, m_indices=patches)
+
+
 def lake_mesh(body: SBody, size_tiles: float) -> gamedraw.CMesh | None:
     """A lake's outline triangulated (``body.triangles``) flat at its first point's height, in the view's axes; None
     without triangles."""
@@ -403,7 +415,8 @@ class CInlandWater(CComputeChain):
         self.m_seasons = seasons  # Egypt's season looks (``read_seasons``; None: not an Egypt session)
         self.m_river = gamedraw.CProgram(stages["river.vs"], stages["river.ps"])
         self.m_lake = gamedraw.CProgram(stages["lake.vs"], stages["lake.ps"])
-        self.m_lava = gamedraw.CProgram(stages["river.vs"], stages["lava.ps"])  # not tessellated (water.md 1.9a)
+        self.m_lava = gamedraw.CProgram(stages["river.vs"], stages["lava.ps"], hull_stage=stages["lava.hs"],
+                                        domain_stage=stages["lava.ds"])  # fmt: skip
         self.m_raster = gamedraw.CProgram(flow["vs"], flow["ps"])
         self.m_states = {"river": renderstates.pass_state(stages["river.ps"].state),
                        "lake": renderstates.pass_state(stages["lake.ps"].state),
@@ -428,8 +441,8 @@ class CInlandWater(CComputeChain):
         self._m_made: list = []  # the textures of ``own`` made here (the targets release themselves)
         self._m_raster: list = []  # the flow map's draws, one a river
         self._m_models: list = []
-        self._m_flow_due = False
-        self._m_flow_native = False  # the last flow map was made natively (made again if they failed)
+        self._m_is_flow_due = False
+        self._m_is_flow_native = False  # the last flow map was made natively (made again if they failed)
         self._m_error = ""
         self.m_native = None  # inlandnative.CNativeInland: the compute passes by the shipped shaders (None: ours)
 
@@ -446,7 +459,7 @@ class CInlandWater(CComputeChain):
 
     def set_bodies(self, bodies: list[SBody], size_tiles: float) -> None:
         """The island's rivers and lakes (drawn and their flow map made from the next frame)."""
-        self.m_bodies, self.m_size_tiles, self._m_flow_due = list(bodies), float(size_tiles), True
+        self.m_bodies, self.m_size_tiles, self._m_is_flow_due = list(bodies), float(size_tiles), True
         self._drop_models()
 
     def _maps(self, ctx) -> None:
@@ -496,10 +509,12 @@ class CInlandWater(CComputeChain):
         if not self.m_own:
             self._maps(ctx)
         side = flow_side(self.m_size_tiles)
-        if self._m_flow_native and self.m_native is not None and self.m_native.m_error:  # it failed: ours, made again
-            self._m_flow_due, self._m_flow_native = True, False
-        if self._m_flow_due:
-            self._m_flow_due = False
+        if (
+            self._m_is_flow_native and self.m_native is not None and self.m_native.m_error
+        ):  # it failed: ours, made again
+            self._m_is_flow_due, self._m_is_flow_native = True, False
+        if self._m_is_flow_due:
+            self._m_is_flow_due = False
             self._make_flow(ctx, side, heights)
         if self._native() is not None:
             self.m_native.gradients(ctx, self.m_own, seconds)
@@ -529,11 +544,11 @@ class CInlandWater(CComputeChain):
             np.zeros(3), np.identity(4), np.identity(4), 0.1, 1.0, (side, side)
         )  # placed by itself
         if self._native() is not None:  # the shipped ClusterFlow's
-            self._m_flow_native = True
+            self._m_is_flow_native = True
             self.m_native.raster(ctx, framebuffer, self._m_raster, named, camera, side)
             self.m_native.flow(ctx, raster, expanded, flow, side)
             return
-        self._m_flow_native = False
+        self._m_is_flow_native = False
         draw_models(
             ctx,
             framebuffer,
@@ -585,10 +600,11 @@ class CInlandWater(CComputeChain):
         )
         for body in [*rivers, *(candidate for candidate in self.m_bodies if candidate.kind != "River")]:
             is_river = body.kind == "River"
-            mesh = river_mesh(body, self.m_size_tiles) if is_river else lake_mesh(body, self.m_size_tiles)
+            is_lava = is_lava_river(body)
+            make_mesh = lava_mesh if is_lava else river_mesh if is_river else lake_mesh
+            mesh = make_mesh(body, self.m_size_tiles)
             if mesh is None:
                 continue
-            is_lava = is_lava_river(body)
             state = self.m_states["river" if is_river else "lake"]
             program = self.m_lava if is_lava else self.m_river if is_river else self.m_lake
             model = self._model(program, mesh, state)

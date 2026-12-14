@@ -180,7 +180,7 @@ def _atmosphere(monkeypatch, temporal_stages: bool):
     air.m_target, air.m_blurred, air.m_half = FakeTexture("target"), FakeTexture("blurred"), FakeTexture("half")
     air.m_history = air.m_rays = air.m_half_fbo = None
     air.m_fog, air.m_fog_size, air.m_heights, air._m_fog_layers = None, 0.0, None, None
-    air.m_accumulation, air._m_history_blank = ga.CAccumulation(), False
+    air.m_accumulation, air._m_is_history_blank = ga.CAccumulation(), False
     air._m_filled = __import__("weakref").WeakKeyDictionary()
     monkeypatch.setattr(air, "targets", lambda ctx, size: None, raising=False)
     monkeypatch.setattr(air, "fill", lambda constants, *args: worked.append(constants), raising=False)

@@ -76,6 +76,18 @@ class FakeHandover:
 
 ROOT = REPO_ROOT
 
+OFF_SCREEN_PX = -20000  # left and top of a test's window: outside every monitor
+
+
+def keep_off_screen(window) -> None:
+    """Call before ``window.show()`` in a GPU test's child: the window is a real one (its swap chains present and it
+    gets window messages) but outside every screen, without a taskbar entry and without taking the focus."""
+    from PySide6.QtCore import Qt
+
+    window.setWindowFlag(Qt.WindowType.Tool)
+    window.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
+    window.move(OFF_SCREEN_PX, OFF_SCREEN_PX)
+
 
 def run_child(code: str, timeout: float = 300) -> dict:
     """Run ``code`` in a child and return its last JSON line. The child ends itself when this process is gone or

@@ -204,7 +204,7 @@ class SAnimSpec:
     conditions: int = 0
     offset: tuple[float, float, float] = (0.0, 0.0, 0.0)
     position_speed: float = 1.0
-    position_rotate: bool = False
+    does_rotate_position: bool = False
     alignment: int = 0
 
 
@@ -309,7 +309,7 @@ class STrackElement:
 class SSequence:
     node: str
     sequence_id: int
-    looped: bool
+    is_looped: bool
     speed: float
     tracks: list[list[STrackElement]] = field(default_factory=list)
 

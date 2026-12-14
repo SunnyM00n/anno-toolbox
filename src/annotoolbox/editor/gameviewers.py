@@ -14,12 +14,11 @@ from pathlib import Path
 
 import numpy as np
 
-from ..infra import buildcache
+from ..infra import buildcache, keptplace
 from ..islands import islandedits
 from ..islands.islandview import CFiles
 from ..models import info1701, modelread
 from ..othergames import grannymodels, grid1701
-from ..sources import gametree
 from ..sources.overlay import normalize
 from . import footprints
 from .a7mviewer import NO_LIBRARY
@@ -220,7 +219,7 @@ class CIsd1701Viewer(CIsdViewer):
 
     def _shapes_file(self) -> tuple[Path, str]:
         """The kept table's file and the stamp of the archives it was read from."""
-        return self.m_cache / "shapes1701.json", gametree.stamp_of(
+        return self.m_cache / "shapes1701.json", keptplace.stamp_of(
             [archive.path for archive in self.m_tree2070.m_archives], "shapes1701"
         )
 

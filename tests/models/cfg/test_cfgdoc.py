@@ -19,7 +19,7 @@ FEEDBACK = b"<DummyRoot><hasValue>1</hasValue>\r\n<Name></Name>\r\n</DummyRoot>\
 @pytest.mark.parametrize("data", [NEW, OLD, MCF, INFO, FEEDBACK])
 def test_every_family_reads_back_byte_for_byte(data):
     doc = SDoc.read(data, "x.cfg")
-    assert doc.exact and doc.to_bytes() == data and not doc.changed
+    assert doc.is_exact and doc.to_bytes() == data and not doc.changed
 
 
 def test_the_parts_are_named_as_the_viewer_names_them():
@@ -99,7 +99,7 @@ def test_new_parts_come_in_the_files_style():
 def test_a_file_that_does_not_read_back_is_marked():
     mixed = b"<a><b>1</b>\x01\r\n<c>2</c>\r\n</a>\r\n"  # text after a child: the tree keeps it before the children
     doc = SDoc.read(mixed, "x.fc")
-    assert not doc.exact
+    assert not doc.is_exact
 
 
 def test_a_number_is_written_with_four_decimals_at_most_and_no_negative_zero():

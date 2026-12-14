@@ -159,9 +159,9 @@ def pick_from_list(
     return dialog.m_chosen if dialog.exec() and dialog.m_chosen is not None else None
 
 
-def pick_qcolor(parent, start: QColor, is_alpha: bool = False) -> QColor | None:
+def pick_qcolor(parent, start: QColor, has_alpha_slider: bool = False) -> QColor | None:
     """The colour chosen in the system's dialog (with an alpha slider when ``is_alpha``), None when cancelled."""
-    options = QColorDialog.ColorDialogOption.ShowAlphaChannel if is_alpha else QColorDialog.ColorDialogOption(0)
+    options = QColorDialog.ColorDialogOption.ShowAlphaChannel if has_alpha_slider else QColorDialog.ColorDialogOption(0)
     chosen = QColorDialog.getColor(start, parent, tr("assets.pick_colour"), options)
     return chosen if chosen.isValid() else None
 
@@ -323,6 +323,7 @@ def run_alone(window_class, app: str, size_px: tuple[int, int], game: str | None
     settings = CSettings.load(settings_path)  # the window keeps this one: read here, so any window class fits
     window = window_class(settings, settings_path)
     theme.apply(window, settings.theme)
+    theme.apply_size(settings.interface_size)
     window.resize(*size_px)
     window.show()
     game = game or settings.apps.get(app, {}).get("game")

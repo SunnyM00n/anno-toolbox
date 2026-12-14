@@ -280,7 +280,7 @@ class CShaderSource:
         stage_records = []
         for call in calls:
             hlsl, entry = program.entry_source(call, (*pass_technique.passthrough, *PASSTHROUGH))
-            adapted = gameadapt.adapt(hlsl, entry, is_vertex=call.stage == "vs", is_frame=frame)
+            adapted = gameadapt.adapt(hlsl, entry, is_vertex=call.stage == "vs", is_frame_instances=frame)
             key = self._compiled(adapted.hlsl, shaderdefines.compile_args(entry, call.profile), path, call.function)
             inputs = [
                 [shader_input.name, shader_input.type, shader_input.semantic, shader_input.location]

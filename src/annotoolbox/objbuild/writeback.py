@@ -67,7 +67,7 @@ def plan(object_doc: CObjectDoc, way: str, new_path: str = "", saved: Iterable[s
     their own paths, whole or as patches (an ``.ifo`` is always whole). ``saved``: what the project holds of the
     object (``held``): a file in the other way is removed by the save, so the mod never carries both."""
     out = SPlan(way)
-    if any(not opened.document.exact for opened in object_doc.m_opened.values()):
+    if any(not opened.document.is_exact for opened in object_doc.m_opened.values()):
         out.problems.append(tr("objects.file_not_read_back_byte"))
     elif way == NEW:
         _plan_new(object_doc, new_path, out)
@@ -93,7 +93,7 @@ def _plan_changed(object_doc: CObjectDoc, way: str, out: SPlan) -> bool:
     """The changed files whole (a replacement, or a file that cannot be patched) or as patches; False when the way is
     not open."""
     open_ways = {item.way: item for item in ways(object_doc)}
-    if not open_ways[way].allowed:
+    if not open_ways[way].is_allowed:
         out.problems.append(open_ways[way].why)
         return False
     for role in object_doc.dirty():
@@ -150,7 +150,7 @@ def _follow_bfg(object_doc: CObjectDoc, out: SPlan) -> None:
                 problem=follow.problems[0],
             )
         )
-    elif follow.changed:
+    elif follow.is_changed:
         out.files[path] = follow.data
         out.notes.append(tr("objects.baked_data_follows_changed_parts", path=path))
 
@@ -189,10 +189,10 @@ class CWaysDialog(QDialog):
         lay = QVBoxLayout(self)
         lay.addWidget(QLabel(header))
         for k, item in enumerate(ways):
-            button = QRadioButton(tr(titles[item.way]), enabled=item.allowed)
+            button = QRadioButton(tr(titles[item.way]), enabled=item.is_allowed)
             self.m_group.addButton(button, k)
             lay.addWidget(button)
-            why = QLabel(item.why if item.allowed else tr("objects.not_open_why", why=item.why), wordWrap=True)
+            why = QLabel(item.why if item.is_allowed else tr("objects.not_open_why", why=item.why), wordWrap=True)
             why.setIndent(24)
             lay.addWidget(why)
             if item.way == NEW:
@@ -236,7 +236,7 @@ class CSaveDialog(CWaysDialog):
         found = ways(object_doc)
         stem, extension = object_doc.main.asked.rsplit(".", 1)[0], object_doc.main.asked.rsplit(".", 1)[-1]
         changed = ", ".join(object_doc.dirty()) or tr("objects.nothing")
-        first = next((k for k, way in enumerate(found) if way.allowed and way.way != NEW), 0)
+        first = next((k for k, way in enumerate(found) if way.is_allowed and way.way != NEW), 0)
         super().__init__(tr("objects.title_changed_what", title=object_doc.title, what=changed), found, TITLES,
                          f"{stem}_mod.{extension}", (720, 560), parent, first)  # fmt: skip
 

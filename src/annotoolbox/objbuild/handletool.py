@@ -82,7 +82,7 @@ class CHandleTool(QObject):
         document = (
             object_doc.document(row.role) if object_doc is not None and row is not None and row.kind == "part" else None
         )
-        if document is not None and document.exact:
+        if document is not None and document.is_exact:
             if row.role == "ifo":
                 self.m_area = areaedit.area_at(document, row.path, object_doc.m_game in OLD_GAMES)
             elif row.role == "cfg":

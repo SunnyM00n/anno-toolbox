@@ -26,7 +26,7 @@ class FakeMouse:
 def _controls(ray) -> CGizmoControls:
     c = CGizmoControls()
     c.ray = lambda _pos: ray
-    c.m_gizmo = SimpleNamespace(m_tilt=False, m_mode="translate")
+    c.m_gizmo = SimpleNamespace(m_can_tilt=False, m_mode="translate")
     return c
 
 
@@ -111,7 +111,7 @@ def test_the_views_key_table_follows_the_camera_mode_the_tool_and_the_selection(
         m_camera_mode="orbit",
         m_tool="select",
         m_selected=None,
-        m_gizmo=SimpleNamespace(m_mode="translate", m_tilt=False),
+        m_gizmo=SimpleNamespace(m_mode="translate", m_can_tilt=False),
         status=SimpleNamespace(emit=said.append),
         m_camera=SimpleNamespace(
             pan=lambda dx, dy: seen.append(("pan", dx, dy)), lift=lambda n: seen.append(("lift", n))
@@ -133,9 +133,9 @@ def test_the_views_key_table_follows_the_camera_mode_the_tool_and_the_selection(
     assert seen == [("pan", 40, 0), ("tool", "select")]
     table = CIslandControls._key_table(view)
     table[keys.Key_E]()  # the turn handle first, then the tilt handle
-    assert (view.m_gizmo.m_mode, view.m_gizmo.m_tilt) == ("rotate", False)
+    assert (view.m_gizmo.m_mode, view.m_gizmo.m_can_tilt) == ("rotate", False)
     table[keys.Key_E]()
-    assert view.m_gizmo.m_tilt and "tilt" in said[-1]
+    assert view.m_gizmo.m_can_tilt and "tilt" in said[-1]
     view.m_camera_mode, view.m_tool, view.m_selected = "fly", "place", "entry"
     table = CIslandControls._key_table(view)
     assert {keys.Key_PageUp, keys.Key_PageDown, keys.Key_BracketLeft, keys.Key_BracketRight, keys.Key_F} <= set(table)

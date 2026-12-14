@@ -21,7 +21,7 @@ from . import modelscene
 @dataclass(frozen=True)
 class SCheckOptions:
     sample: int = 0  # configs checked, picked evenly over the sorted list (0: all)
-    decode: bool = True  # check every texture found for decoding
+    should_decode: bool = True  # check every texture found for decoding
     examples: int = 4  # names listed per kind and reason
     placed: tuple[str, ...] = ()  # configs an island sample places (checked as well, counted apart)
 
@@ -124,7 +124,7 @@ def check(tree, options: SCheckOptions | None = None, progress: Callable[[int, i
     report.m_replaced = sum(
         1 for config in configs if configtree.shared_config(config) and tree.exists(configtree.shared_config(config))
     )
-    if options.decode:
+    if options.should_decode:
         check_textures(tree, sorted(found), report, options.examples)
     return report
 

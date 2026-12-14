@@ -15,6 +15,9 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
+from typing import cast
+
+from ..infra import keptplace
 
 
 def _numbered(folder: Path, stem: str = "data") -> list[Path]:
@@ -69,7 +72,7 @@ def _index_117(folder: Path, cache: Path | None, replace=None):
 def _index_2070(folder: Path, cache: Path | None, replace=None):
     from ..sources.overlay import CSourceTree
 
-    return CSourceTree(folder, cache_dir=cache)
+    return CSourceTree(folder, cache_dir=cache, place=GAMES["anno2070"].place(folder))
 
 
 OLD, NEW = "old", "new"  # engine families: tagged-text islands / FileDB level data
@@ -135,13 +138,25 @@ class SGame:
         if self.key == "anno1701":  # its own rule: the newer of two copies wins (isd1701)
             from .isd1701 import source_tree
 
-            return source_tree(folder, replace=replace)
+            return source_tree(folder, replace=replace, place=self.place(folder))
         from ..sources.overlay import CSourceTree
 
         files = self.archives(folder)
         return CSourceTree.from_archives(
-            [replaced for file in files if (replaced := replace(file) if replace else file) is not None], cache
+            [replaced for file in files if (replaced := replace(file) if replace else file) is not None],
+            cache,
+            place=self.place(folder),
         )
+
+    def archive_files(self, folder: Path) -> list[Path]:
+        """The archive files of the install at ``folder`` that are there, in the game's order."""
+        return [file for file in cast("Callable[[Path], list[Path]]", self.archives)(Path(folder)) if file.is_file()]
+
+    def place(self, folder: Path) -> keptplace.SPlace | None:
+        """Where the Toolbox keeps what it builds of this install's current build: the build is the archives' names,
+        sizes and times (the same as ``sources.gametree.game_stamp``); None where the folder holds no archives."""
+        files = self.archive_files(folder)
+        return keptplace.place_of(self.key, folder, keptplace.stamp_of(files)) if files else None
 
     def tree(self, folder: Path, replace=None):
         """``index`` without a cache folder, as the island editor and its tests ask for it."""

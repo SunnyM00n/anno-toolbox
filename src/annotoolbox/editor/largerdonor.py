@@ -17,7 +17,7 @@ import numpy as np
 from ..formats import filedb
 from ..infra.i18n import tr
 from ..islands import objectpath, tintpages
-from ..islands.islandgrid import bits_array, write_bits
+from ..islands.islandgrid import bits_array, land_tiles, write_bits
 from . import groundedit, regionconvert
 
 ALIGN = 32  # tiles: the source's offset is a multiple, so every page, node and map block of it stays whole
@@ -229,8 +229,8 @@ def shift_props(rd: filedb.STag, place: SPlace) -> int:
 
 
 def source_land(source) -> np.ndarray:
-    """The source's land tiles (``WorldManager/Water`` bits, rows z)."""
-    return bits_array(source.game_session_manager.path("WorldManager/Water"))
+    """The source's land tiles (rows z): ``WorldManager/Water``, an underwater island's area (``land_tiles``)."""
+    return land_tiles(source.game_session_manager)
 
 
 def active_cells(island) -> np.ndarray:

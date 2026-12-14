@@ -114,7 +114,7 @@ class CLargeWaves1800(CComputeChain):
                                  texture_flags.MipMapped | texture_flags.UsedWithGenerateMips | texture_flags.UsedWithLoadStore)  # fmt: skip
             texture.create()
             self.m_maps.append(texture)
-        self._m_started = False
+        self._m_has_started = False
 
     def _mips(self, texture):
         batch = self.m_rhi.nextResourceUpdateBatch()
@@ -137,9 +137,9 @@ class CLargeWaves1800(CComputeChain):
 
         named = {"cDstData": self.m_h0, "cDstOmega": self.m_omega}
         group_count = groups(SIDE, GROUP)
-        if not self._m_started:
+        if not self._m_has_started:
             record(ctx, self.m_stages["init"], named, fill(), (group_count, group_count, 1), before=self._start)
-            self._m_started = True
+            self._m_has_started = True
         named = {"cSrcData": self.m_h0, "cSrcOmega": self.m_omega, "cDstData": self.m_ht}
         record(ctx, self.m_stages["update"], named, fill(), (group_count, group_count, 1))
         source_buffer, target_buffer = self.m_ht, self.m_temp

@@ -130,7 +130,7 @@ def show(document: CIslandDoc) -> None:
     used = Counter(
         entry.base.get("guid")
         for entry in document.m_session.m_entries
-        if entry.kind == "object" and entry.alive and entry.visible
+        if entry.kind == "object" and entry.is_alive and entry.is_visible
     )
     document.say(tr("islands.slot_links_reading"))
 

@@ -71,19 +71,21 @@ class CIslandAssets:
         except CRdmReadError as error:
             raise FileNotFoundError(f"cannot read the mesh {rdm}: {error}") from error
 
-    def texture_png(self, psd: str, is_normal: bool = False, is_opaque: bool = False, use_alpha: bool = False) -> bytes:
-        """A texture as PNG; ``is_normal``: as a plain normal map (``full_normal``); ``is_opaque``: without
+    def texture_png(
+        self, psd: str, is_normal_map: bool = False, is_opaque: bool = False, use_alpha: bool = False
+    ) -> bytes:
+        """A texture as PNG; ``is_normal_map``: as a plain normal map (``full_normal``); ``is_opaque``: without
         its alpha (a ground texture's alpha is a blend weight, not transparency); ``use_alpha``: only that
         alpha, as grey (the game's blend mask, rendering/terrain-materials 1.3)."""
         out = self._cached(
-            psd + ("|normal" if is_normal else "|opaque" if is_opaque else "|alpha" if use_alpha else ""), ".png"
+            psd + ("|normal" if is_normal_map else "|opaque" if is_opaque else "|alpha" if use_alpha else ""), ".png"
         )
         with self._lock(out):
             if not out.is_file():
                 try:
                     with whole_file(out) as scratch:
                         self._convert_texture(psd, scratch)
-                        finish_png(scratch, is_normal, is_opaque, use_alpha)
+                        finish_png(scratch, is_normal_map, is_opaque, use_alpha)
                 except (OSError, KeyError, ValueError) as error:  # listed in the Checks tab, drawn as missing
                     self.texture_failure(psd, error)
                     raise
@@ -148,18 +150,18 @@ class CIslandAssets:
             dds_to_png(source, Path(temp_dir)).replace(out)
 
 
-def finish_png(png: Path, is_normal: bool, is_opaque: bool, should_use_alpha: bool = False) -> None:
+def finish_png(png: Path, is_normal_map: bool, is_opaque: bool, should_use_alpha: bool = False) -> None:
     from PIL import Image
 
-    if is_normal or is_opaque or should_use_alpha:
+    if is_normal_map or is_opaque or should_use_alpha:
         with Image.open(png) as image:
-            done = finish_image(image, is_normal, is_opaque, should_use_alpha)
+            done = finish_image(image, is_normal_map, is_opaque, should_use_alpha)
         done.save(png, "PNG")
 
 
-def finish_image(image, is_normal: bool, is_opaque: bool, should_use_alpha: bool = False):
+def finish_image(image, is_normal_map: bool, is_opaque: bool, should_use_alpha: bool = False):
     """``finish_png`` on a PIL image in memory: a plain normal map (``full_normal``), opaque RGB or the alpha as RGB."""
-    if is_normal:
+    if is_normal_map:
         return full_normal(image)
     if is_opaque:
         return image.convert("RGB")

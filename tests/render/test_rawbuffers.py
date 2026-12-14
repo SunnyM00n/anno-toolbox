@@ -87,7 +87,8 @@ def test_the_frames_instance_buffers_are_read_raw_a_matrix_by_its_columns_a_para
     assert "cbuffer cb_cCurrBoneMatrixBuffer { float4x3 cCurrBoneMatrixBuffer[256]; };" in plain
     assert (
         "rb_float4x3" not in plain
-        and "RWByteAddressBuffer cModelPerFrameDataBuffer;" in gameadapt.adapt(SKIN, "Word", is_frame=True).hlsl
+        and "RWByteAddressBuffer cModelPerFrameDataBuffer;"
+        in gameadapt.adapt(SKIN, "Word", is_frame_instances=True).hlsl
     )
 
 

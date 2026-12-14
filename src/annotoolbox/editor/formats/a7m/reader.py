@@ -19,7 +19,7 @@ import numpy as np
 from ....formats import a7mread, filedb
 from ....formats.rda import CRdaArchive, write_v22
 from ....islands import islandedits
-from ....islands.islandgrid import HEIGHT_UNITS, read_bits
+from ....islands.islandgrid import HEIGHT_UNITS, land_tiles
 from ....islands.islandview import CIslandView
 from . import edit117 as a7m_edit117
 
@@ -75,7 +75,7 @@ class CIsland1800(CIslandView):
         self.height_map = np.frombuffer(steps, np.int16).reshape(width, width).astype(np.float32) / a7mread.HEIGHT_STEPS
         self.size = (width - 1) // 2
         self.texels = terrain.find("MaterialMapWidth").u32() // self.size
-        self.land = np.asarray(read_bits(self.game_session_manager.path("WorldManager/Water")), dtype=bool)
+        self.land = land_tiles(self.game_session_manager)
         material_set_tag = terrain.find("MaterialSetFileName")
         self.material_set = (
             material_set_tag.data.decode("utf-16-le").replace("\\", "/")

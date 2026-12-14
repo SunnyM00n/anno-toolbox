@@ -71,7 +71,7 @@ class CGameDecals:
             settled is None
             or settled[0] is not renderer.m_library
             or settled[1] != shown_key
-            or any(batch.m_dirty for batch in shown)
+            or any(batch.m_is_dirty for batch in shown)
         ):
             self._place(shown, shown_key)
         else:

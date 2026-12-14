@@ -174,8 +174,8 @@ class CGameSea1701(CIslandSea):
                "range": ocean1701.DEPTH_RANGE, "floorY": seabed(self.m_renderer.m_session.m_heights),
                "seabed": tuple(float(component) for component in ocean1701.deep_color(self.m_light, self.m_color))}  # fmt: skip
         inputs, copy = {"gLit": targets["color"], "gDepth": targets["depth"]}, self._pass("refraction", REFRACTION_FS)
-        copy.draw(own["refraction_fbo"], inputs, {**bed, "depthMap": False}, is_depth_test=False)
-        copy.draw(own["read_fbo"], inputs, {**bed, "depthMap": True}, is_depth_test=False)
+        copy.draw(own["refraction_fbo"], inputs, {**bed, "depthMap": False}, should_depth_test=False)
+        copy.draw(own["read_fbo"], inputs, {**bed, "depthMap": True}, should_depth_test=False)
         seconds = float(frame.lt.get("uwTime", 0.0))
         light = replace(self.m_light, direction=sun_direction(frame), seconds=seconds)
         cam = self._flipped(game)

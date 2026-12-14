@@ -80,7 +80,7 @@ class SGameState:
     can_upgrade: bool | None = None  # the selected building has a next level
     totals: dict[str, int] | None = None  # a city centre's island totals: tax, houses
     strip: dict[str, int] | None = None  # the info strip: maintenance, energy, eco, storage, carts, (max_)hitpoints
-    output: int | None = None  # a special building's number: electricity, eco effect, shield or share covered
+    output: int | None = None  # a special building's number: energy, eco effect, shield or share covered
     object_name: str = ""  # the own name of a ship or a trader's harbor
     deposits: list[str] | None = None  # the resources of a free slot
     game_time: str = ""  # the time played, as the game writes it

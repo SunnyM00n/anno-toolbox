@@ -128,27 +128,3 @@ def compare_trees(
                     diff.different.append(pair[0])
             say("")
     return diff
-
-
-def build_parts() -> list[projects.SPart]:
-    """The parts a project's build merges: every app's (the files an import gave an app are built from its folder),
-    the carried part alone where the apps cannot be imported (no Qt)."""
-    try:
-        from . import apps
-
-        return apps.parts()
-    except ImportError:
-        return [PART]
-
-
-def round_trip(mod: Path, folder: Path, say: Callable[[str], None] = lambda _t: None) -> STreeDiff:
-    """The import's round trip over a built mod (``mod build --verify``): ``mod`` imported as a new project in
-    ``folder`` (hard links, nothing of ``mod`` changed, no settings touched), built back with ``build_parts``, and the
-    build compared with ``mod``. An identical result means the Toolbox opens the mod and loses no file."""
-    from .projectimport import import_mod
-    from .settings import CSettings
-
-    import_mod(Path(mod), Path(folder), None, say, should_use_links=True, is_hashed=False)
-    project = projects.CProject.open(Path(folder))
-    projects.build(project, build_parts(), CSettings(), say)
-    return compare_trees(Path(mod), project.build_dir, say)

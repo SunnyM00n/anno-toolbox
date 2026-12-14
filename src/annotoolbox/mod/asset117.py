@@ -11,6 +11,8 @@ from __future__ import annotations
 import re
 import xml.etree.ElementTree as ET
 
+from ..suite import features
+
 Value = str | ET.Element | None
 
 
@@ -91,12 +93,32 @@ def _fields(node: ET.Element, prefix: str = ""):
             yield path, child.text or ""
 
 
+_ASSET_TAG = re.compile(r"<(/?)Asset>")
+
+
+def _top_level_assets(assets_xml: str, template: str) -> list[str]:
+    """The text of each top-level ``<Asset>`` of ``template``; an asset nested in another (a participant's own
+    sub-asset) is part of the outer one, not an asset of its own."""
+    found, depth, start = [], 0, 0
+    head = re.compile(rf"<Asset>\s*<Template>{re.escape(template)}</Template>")
+    for tag in _ASSET_TAG.finditer(assets_xml):
+        if tag.group(1):
+            depth -= 1
+            if depth == 0 and head.match(assets_xml, start):
+                found.append(assets_xml[start : tag.end()])
+        else:
+            if depth == 0:
+                start = tag.start()
+            depth += 1
+    return found
+
+
 def consensus(assets_xml: str, template: str, names: str = "") -> dict[str, Value]:
     """The fields every vanilla asset of ``template`` (whose name matches the ``names`` pattern) sets to
     the same value: the engine wiring a template's assets share in practice, which its defaults in
     ``templates.xml`` leave out. Unlike a copied donor, nothing of one asset in particular."""
     shared: dict[str, tuple[str, Value]] | None = None
-    for block in re.findall(rf"<Asset>\s*<Template>{re.escape(template)}</Template>.*?</Asset>", assets_xml, re.S):
+    for block in _top_level_assets(assets_xml, template):
         values = ET.fromstring(block).find("Values")
         if values is None:
             continue
@@ -193,37 +215,13 @@ def name(kind: str, faction: str | None = None, *subject: str) -> str:
     return " ".join(part for part in (kind, culture(faction), *subject) if part)
 
 
-# What 117's own buildings carry and 2070's never had: water, Romanization, the Roman population
-# link, skins, quest objects, Roman sounds (2070's come with the sound system, systems.md)
-NOT_2070 = (
-    "AqueductConsumer",
-    "Romanization",
-    "AttributeProvider",
-    "Object/Skins",
-    "QuestObject",
-    "SoundEmitter",
-    "AmbientMoodProvider/Murmur",  # the Latin crowd voices around a building (sounds.md "Every slot of the emitter")
-    "Selection/ParticipantMessageArcheType",  # the Roman resident who speaks in the info panel
-    "BuildingUnique",
-    "Building/FunctionalEffects",  # 117's buffs; 2070's effects come with their systems
-)
-
-
-def _consensus(source, template: str, names: str) -> dict[str, Value]:
-    """:func:`consensus` over ``source.text`` (an ``Anno117Assets``), remembered on the source: one scan of
-    the asset list per kind, not one per asset written."""
-    cache = source.__dict__.setdefault("_consensus", {})
-    if (template, names) not in cache:
-        cache[template, names] = consensus(source.m_text, template, names)
-    return cache[template, names]
-
-
 def ground_up(source, template: str, names: str, *layers: dict, donor: str | None = None) -> str:
-    """A 117 asset from the ground up (systems.md, "Written from the ground up"): what every vanilla
-    asset of its kind sets alike (``names`` picks them), less what 2070 has none of, then each layer
-    over the last - the 117 wiring of the kind, then the 2070 asset's own values. ``donor``: the template
-    whose vanilla assets give that consensus, for a template no vanilla asset uses (the guild house)."""
-    values = compose(_consensus(source, donor or template, names), dict.fromkeys(NOT_2070))
+    """A 117 asset from the ground up: a base of values, then each layer over the last. The base is what the extension
+    ``features.ASSET_BASE`` gives for ``template`` and ``names`` (less the paths it names; ``donor`` is the template
+    whose set serves, for one no vanilla asset uses); without that extension the layers are the whole asset
+    (systems.md, "Written from the ground up")."""
+    base = features.extension(features.ASSET_BASE, "contracts")
+    values = compose(base.values(source, donor or template, names), dict.fromkeys(base.left_out)) if base else {}
     for layer in layers:
         values = compose(values, layer)
     first = [value_path for value_path in values if value_path.startswith(IDENTITY)]

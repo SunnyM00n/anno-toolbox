@@ -73,7 +73,7 @@ class CForeignKernel:
         self.m_device, self.m_name, self.m_stand_ins = device, shader.name, stand_ins
         reflections = [stage_reflection for _s, stage_reflection in stages.values()] if stages else [reflection]
         self.m_plan = nativelayout.SBindingPlan.of(reflections)
-        if any(spec.bindless for spec in self.m_plan.layouts):
+        if any(spec.is_bindless for spec in self.m_plan.layouts):
             raise CNativeError(f"{shader.name}: an unbounded array")
         self.m_layouts = nativegpu.layouts(device, self.m_plan)
         self.m_samplers = nativegpu.samplers(device, self.m_plan)

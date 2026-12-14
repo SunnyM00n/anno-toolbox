@@ -111,6 +111,31 @@ def river_grid_node(grid) -> isd2070.SNode:
     return isd2070.SNode("RiverGrid", children=children)
 
 
+def land_tiles(session_manager: filedb.STag):
+    """The island's land as a boolean array (rows z): the ``Water`` bits, and for an underwater island, whose ``Water``
+    is empty by rule (engine-movement "Underwater islands"), its build area (``AreaIDs`` other than none)."""
+    import numpy as np
+
+    water = session_manager.path("WorldManager/Water")
+    if water is None:
+        return np.zeros((0, 0), bool)
+    land = bits_array(water)
+    areas = session_manager.path("AreaIDs")
+    if land.any() or areas is None:
+        return land
+    ids = np.asarray(read_sparse(areas))
+    return ids > AREA_NONE if ids.shape == land.shape else land
+
+
+def is_land_the_build_area(session_manager: filedb.STag) -> bool:
+    """Whether ``land_tiles`` falls back to the build area: the ``Water`` bits are empty and the area grid has tiles
+    (an underwater island), so a check of land against sea tiles has no sea to read."""
+    water = session_manager.path("WorldManager/Water")
+    if water is None or bits_array(water).any():
+        return False
+    return bool(land_tiles(session_manager).any())
+
+
 def read_sparse(tag: filedb.STag, value_format: str = "H") -> list[list[int]]:
     width, height = tag.find("x").u32(), tag.find("y").u32()
     blocks = tag.findall("block")

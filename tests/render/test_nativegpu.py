@@ -26,7 +26,7 @@ def test_the_plan_lays_a_pass_out_by_space_with_its_bindless_ranges_and_root_con
             FakeBinding("cTextureAtlas", "texture", 0, space=1), FakeBinding("cTextureFeedback", "uav_rwbyteaddress", 2, space=1),
             FakeBinding("cBindlessTextures", "texture", 3, count=0, space=1)])  # fmt: skip
     plan = nativelayout.SBindingPlan.of([vs, ps])
-    assert [(s.space, s.bindless) for s in plan.layouts] == [(0, False), (1, False), (1, True), (1024, False)]
+    assert [(s.space, s.is_bindless) for s in plan.layouts] == [(0, False), (1, False), (1, True), (1024, False)]
     assert plan.layouts[0].tuples() == [
         ("cbuffer", 0, 1),
         ("sampler", 11, 1),

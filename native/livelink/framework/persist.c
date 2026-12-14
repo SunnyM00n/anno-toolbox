@@ -2,8 +2,8 @@
    through the engine's serializer (no side file). The engine looks fields up by name, so a vanilla game never asks
    for the block: an old save loads with defaults, a vanilla game drops the block on its next save. (The carrier, the
    block format and the meta part's marker.) With the switch `lifecycle` on, a chunk whose module is not active keeps
-   its block as read (over persist_logic.c); off, every chunk is its module's, as before. Start at
-   hlib_persist_register, then hlib_persist_install. */
+   its block as read (persist_logic.c); off, every chunk is its module's, as before. Start at hlib_persist_register,
+   then hlib_persist_install. */
 #include "core_int.h"
 #include "framework.h"
 #include "persist_logic.h"
@@ -56,7 +56,7 @@ static void owner_check(const char *chunk, int module) {
                   row->owners[0]);
 }
 
-#define MAX_ISLAND_FNS 4 /* trees and the harbor reach on 2026-11-14 */
+#define MAX_ISLAND_FNS 8 /* trees and the harbor reach on 2026-11-14; the dive mask makes five registrars (2026-12-14) */
 static HlibIslandFn s_island_fn[MAX_ISLAND_FNS];
 static int s_island_module[MAX_ISLAND_FNS]; /* the installing module (the lifecycle's gate), -1 the framework's */
 static volatile LONG s_island_fns;
@@ -153,7 +153,7 @@ typedef unsigned long long (*NameFn)(void *table, NameKey *key);
 typedef long long (*WriteFn)(void *stream, short id, int size, const void *data);
 typedef unsigned int *(*FindFn)(void *stream, short id);
 
-/* the branch's save prefix, "" the edition's (it is written into saves) */
+/* the save prefix of the data set in use, "" the edition's (it is written into saves) */
 static char s_save_prefix[MDS_SAVE_PREFIX_CAP];
 
 void hlib_persist_prefix(const char *prefix) { lstrcpynA(s_save_prefix, prefix ? prefix : "", sizeof(s_save_prefix)); }

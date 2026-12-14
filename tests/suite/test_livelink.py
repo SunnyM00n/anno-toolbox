@@ -49,7 +49,7 @@ def test_a_link_that_is_not_connected_records_and_gives_the_manual_route():
     livelink.reset()
     mine = livelink.current()
     assert not mine.connected and mine.capabilities() == frozenset() and not mine.supports(livelink.MODELS)
-    assert mine.status().text == "game link: not connected"
+    assert mine.status().text == "Game not connected"
     reply = mine.reload(livelink.TEXTS, mod="m")
     assert reply.status == livelink.NOT_CONNECTED and "Shift+F3" in reply.message and not reply.sent
     assert mine.reload(livelink.SCENES).message == "restart the game"
@@ -88,7 +88,7 @@ def test_the_registry_gives_every_app_one_link_and_tells_the_window_when_it_chan
     livelink.use(FakeLink(game="anno1800", build="9"))
     assert seen[-1].text == "linked to Anno 1800 (build 9)"
     livelink.reset()
-    assert seen[-1].connected is False
+    assert seen[-1].is_connected is False
     remove()
     livelink.register_connector(lambda: None)  # the transport's extension point: nobody answers, nothing changes
     assert not livelink.connect().connected
@@ -135,25 +135,27 @@ def test_a_changed_file_is_sorted_into_the_reload_it_needs(path, kind):
 def test_an_app_announces_a_change_and_gets_a_sentence_for_its_status_line(link):
     notice = linkannounce.announce((livelink.ASSETS, livelink.TEXTS), mod_id="m")
     assert (
-        notice.sent
+        notice.was_sent
         and notice.text == "game reloaded: assets, texts"
         and link.names == ["reload.assets", "reload.texts"]
     )
     link.m_sent.clear()
     notice = linkannounce.announce_files("m", ["a/b.rdm", "a/b.cfg", "a/t.dds", "readme.txt"])
-    assert link.names == ["files.changed", "reload.models", "reload.assets"] and notice.sent
+    assert link.names == ["files.changed", "reload.models", "reload.assets"] and notice.was_sent
     assert link.m_sent[1].args == {"mod": "m", "paths": ["a/b.rdm", "a/b.cfg"]} and "texture" in notice.text
     link.m_sent.clear()
     pending = linkannounce.announce((livelink.SCENES,), "m", ["data/ui/x.phx"], is_deployed=False)
-    assert not pending.sent and link.names == [] and pending.text.startswith("saved in the project: build and install")
+    assert (
+        not pending.was_sent and link.names == [] and pending.text.startswith("saved in the project: build and install")
+    )
 
 
 def test_without_a_game_the_notice_is_the_manual_route():
     livelink.reset()
     notice = linkannounce.announce((livelink.ASSETS, livelink.TEXTS), mod_id="m")
-    assert not notice.sent and notice.text == tr(livelink.MANUAL[livelink.ASSETS])
+    assert not notice.was_sent and notice.text == tr(livelink.MANUAL[livelink.ASSETS])
     notice = linkannounce.announce_files("m", ["a.rdm", "b.fx"])
-    assert "Ctrl+Shift+R" in notice.text and not notice.sent
+    assert "Ctrl+Shift+R" in notice.text and not notice.was_sent
     assert linkannounce.announce_files("m", ["readme.txt"]).text == "no file the game reloads changed"
 
 
@@ -253,9 +255,7 @@ def test_the_suite_window_shows_the_link_and_routes_an_edit_request_to_the_asset
     s.save(path)
     livelink.reset()
     window = shell.CSuiteWindow(list(apps.BUILTIN), s, path)
-    assert window.m_link_label.text() == (
-        "game link: not connected" if linkclient.supported() else "Live link: Windows only"
-    )
+    assert window.m_link_label.text() == ("Game not connected" if linkclient.supported() else "Live link: Windows only")
     fake = livelink.use(FakeLink(game="anno117", build="3.0"))
     assert window.m_link_label.text() == "linked to Anno 117 (build 3.0)"
     release = threading.Event()
@@ -322,7 +322,7 @@ def test_one_odd_file_name_is_left_out_alone_and_a_refusal_is_not_called_a_reloa
     livelink.use(FakeLink(kinds=[livelink.ASSETS, livelink.MODELS]))
     notice = linkannounce.announce_files("m", ["a b.rdm", "x.xml"])
     assert "game reloaded: assets" in notice.text and "models" not in notice.text.split("not sent")[0]
-    assert "a b.rdm" in notice.text and notice.sent
+    assert "a b.rdm" in notice.text and notice.was_sent
     only = linkannounce.announce_files("m", ["a b.rdm"])
     assert "a b.rdm" in only.text and "game reloaded" not in only.text
     livelink.reset()
@@ -397,7 +397,7 @@ def test_the_game_link_panel_says_what_the_status_bar_cannot(link, tmp_path, mon
     monkeypatch.setenv("APPDATA", str(tmp_path))
     monkeypatch.setattr(linkpanel.gametree, "user_dir", lambda _key: tmp_path)  # never the real Documents' session file
     text = dict(linkpanel.rows(link))
-    assert text["Connection"].startswith("linked to ") and "not there" in text["The game's session file"]
+    assert text["Connection Status"].startswith("linked to ") and "not there" in text["Game session file"]
     assert text["The game takes"] != "none"
     dialog = linkpanel.CLinkDialog()
     link.player(livelink.LOG, {"lines": ["Patching completed in 2s"]})

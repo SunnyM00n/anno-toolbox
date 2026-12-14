@@ -1,5 +1,5 @@
 """Models only the source game or region has (rocks, cliffs, ground decorations), kept and drawn with the target's own
-ground textures, so they fit the new ground: the option of an island port (``Request.reskin``, ``island port
+ground textures, so they fit the new ground: the option of an island port (``Request.should_reskin``, ``island port
 --reskin``, the Converter's "Reskin to match the target game"). Rules: docs/island-regions.md "Reskinning".
 
 ``plan`` is the entry: it writes, for each prop file a port would remove or keep as it is, a model file of the target

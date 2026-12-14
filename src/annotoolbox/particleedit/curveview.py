@@ -33,16 +33,16 @@ class CCurveView(QWidget):
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
         self.m_model = None
-        self.m_read_only = False
+        self.m_is_read_only = False
         self.m_points: list[tuple[float, float]] = []
         self.m_stops: list[tuple[float, tuple]] = []
         self._m_drag: int | None = None
-        self._m_moved = False  # the dragged point left where it was pressed: a plain click edits nothing
+        self._m_did_move = False  # the dragged point left where it was pressed: a plain click edits nothing
         self.setMinimumHeight(160)
         self.setMouseTracking(False)
 
     def set_curve(self, model, is_read_only: bool = False) -> None:
-        self.m_model, self.m_read_only, self._m_drag = model, is_read_only, None
+        self.m_model, self.m_is_read_only, self._m_drag = model, is_read_only, None
         self.m_points = list(model.points()) if model is not None and model.kind != COLORS else []
         self.m_stops = list(model.stops()) if model is not None and model.kind == COLORS else []
         self.update()
@@ -142,34 +142,34 @@ class CCurveView(QWidget):
 
     # the mouse
     def mousePressEvent(self, event) -> None:
-        if self.m_model is None or self.m_read_only:
+        if self.m_model is None or self.m_is_read_only:
             return
         k = self._hit(event.position())
         if event.button() == Qt.MouseButton.RightButton and k is not None:
             self._remove(k)
         elif event.button() == Qt.MouseButton.LeftButton:
-            self._m_drag, self._m_moved = k, False
+            self._m_drag, self._m_did_move = k, False
 
     def mouseMoveEvent(self, event) -> None:
         if self._m_drag is None:
             return
         x, y = self._from_screen(event.position())
         if self.m_model.kind == COLORS:
-            self._m_moved |= self.m_stops[self._m_drag][0] != x
+            self._m_did_move |= self.m_stops[self._m_drag][0] != x
             self.m_stops[self._m_drag] = (x, self.m_stops[self._m_drag][1])
         else:
-            self._m_moved |= self.m_points[self._m_drag] != (x, y)
+            self._m_did_move |= self.m_points[self._m_drag] != (x, y)
             self.m_points[self._m_drag] = (x, y)
         self.update()
 
     def mouseReleaseEvent(self, _event) -> None:
         if self._m_drag is not None:
             self._m_drag = None
-            if self._m_moved:
+            if self._m_did_move:
                 self._emit()
 
     def mouseDoubleClickEvent(self, event) -> None:
-        if self.m_model is None or self.m_read_only:
+        if self.m_model is None or self.m_is_read_only:
             return
         k = self._hit(event.position())
         x, y = self._from_screen(event.position())

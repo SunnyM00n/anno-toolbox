@@ -237,7 +237,7 @@ class COceanDraw:
     ``water``): a draw of the ocean's ``objects1800.CDraws``, its own values its slot of the frame's rows, the ocean's
     values in the frame's buffers (written by the frame's first patch)."""
 
-    m_blended, m_water, m_shadow, m_prepass, m_ssr = True, True, None, None, None
+    m_is_blended, m_is_water, m_shadow, m_prepass, m_ssr = True, True, None, None, None
 
     def __init__(self, ocean: COcean1800) -> None:
         self.m_ocean, self.m_later = ocean, []

@@ -110,11 +110,11 @@ static void f_unlock(void *ctx, int exclusive) {
 }
 
 /* 0 trees: registered, its module (0) not active; 1 fleet: registered, active (1); 2 godmode: in the owner table only,
-   its module (2) never installed; 3 electricityeco: table only, one owner active; 4 licences: table only, its owner
+   its module (2) never installed; 3 energyeco: table only, one owner active; 4 licences: table only, its owner
    unknown to the build; 5 Config: the framework's */
 static const PslChunk k_chunks[6] = {
     {"trees", {0, PSL_NO_MODULE}, 1},          {"fleet", {1, PSL_NO_MODULE}, 1},
-    {"godmode", {2, PSL_NO_MODULE}, 0},        {"electricityeco", {3, 1}, 0},
+    {"godmode", {2, PSL_NO_MODULE}, 0},        {"energyeco", {3, 1}, 0},
     {"licences", {PSL_NO_MODULE, PSL_NO_MODULE}, 0}, {"Config", {-1, PSL_NO_MODULE}, 1},
 };
 
@@ -126,7 +126,7 @@ static void save_in(FakeStream *in) {
     fs_put(in, "trees", trees, sizeof(trees));
     fs_put(in, "fleet", fleet, sizeof(fleet));
     fs_put(in, "godmode", god, sizeof(god));
-    fs_put(in, "electricityeco", joined, sizeof(joined));
+    fs_put(in, "energyeco", joined, sizeof(joined));
     fs_put(in, "Config", config, sizeof(config));
 }
 
@@ -150,14 +150,14 @@ static void test_round_trip(void) {
     CHECK(f.loads[0] == 0 && f.loads[2] == 0 && f.loads[3] == 0 && f.loads[4] == 0);
     CHECK(k.module_calls == 2 && k.kept == 2 && k.refused == 0 && k.bytes == 23 && !strcmp(k.first, "trees"));
     CHECK(psl_kept(&s, "trees", &session) && psl_kept(&s, "godmode", &session));
-    /* electricityeco: an owner is active, so no reader (as before); licences: the save has none */
-    CHECK(!psl_kept(&s, "electricityeco", &session) && !psl_kept(&s, "licences", &session));
+    /* energyeco: an owner is active, so no reader (as before); licences: the save has none */
+    CHECK(!psl_kept(&s, "energyeco", &session) && !psl_kept(&s, "licences", &session));
     psl_save_pass(&s, &ops, k_chunks, 6, &session, &k);
     CHECK(same_block(&in, &out, "trees") && same_block(&in, &out, "godmode")); /* byte for byte */
     CHECK(f.saves[1] == 1 && f.saves[5] == 1 && f.saves[0] == 0 && f.saves[2] == 0);
     int fleet = fs_at(&out, "fleet");
     CHECK(fleet >= 0 && out.size[fleet] == 2 && out.bytes[fleet][0] == 0x5a); /* its own state, not the old block */
-    CHECK(fs_at(&out, "electricityeco") < 0 && fs_at(&out, "licences") < 0); /* as before */
+    CHECK(fs_at(&out, "energyeco") < 0 && fs_at(&out, "licences") < 0); /* as before */
     CHECK(k.written == 2 && k.module_calls == 2 && out.n == 4);
     CHECK(f.locks == f.unlocks && f.locks == 5); /* two keeps, three write-back looks (licences finds none) */
     /* a second save of the same session writes the same blocks again */
@@ -183,10 +183,10 @@ static void test_fault_in_load(void) {
     memset(&out, 0, sizeof(out));
     psl_load_pass(&s, &ops, k_chunks, 6, &session, &k);
     CHECK(f.loads[1] == 1 && !f.open[1] && psl_kept(&s, "fleet", &session));
-    /* electricityeco's one active owner is that module: none of its owners is active now, so it is kept too */
-    CHECK(psl_kept(&s, "electricityeco", &session) && k.kept == 4 && k.module_calls == 2);
+    /* energyeco's one active owner is that module: none of its owners is active now, so it is kept too */
+    CHECK(psl_kept(&s, "energyeco", &session) && k.kept == 4 && k.module_calls == 2);
     psl_save_pass(&s, &ops, k_chunks, 6, &session, &k);
-    CHECK(same_block(&in, &out, "fleet") && same_block(&in, &out, "electricityeco") && f.saves[1] == 0);
+    CHECK(same_block(&in, &out, "fleet") && same_block(&in, &out, "energyeco") && f.saves[1] == 0);
     CHECK(k.written == 4 && k.module_calls == 1);
     psl_clear(&s);
 }

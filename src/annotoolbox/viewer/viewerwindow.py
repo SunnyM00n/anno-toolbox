@@ -23,7 +23,7 @@ from ..models.cfg import configtree
 from ..render import nativelook, rhiview
 from ..sources import gametree
 from ..sources.overlay import normalize
-from ..suite import centralmenu, gamesync, links, widgets
+from ..suite import centralmenu, docklayout, gamesync, links, widgets, windowkit
 from ..suite.background import CBackground, CLatest, long_lived, release_long_lived
 from ..suite.gameopen import open_installed
 from . import modelscene, states
@@ -134,10 +134,10 @@ class CViewerWindow(QMainWindow):
             dock.setWidget(widget)
             self.addDockWidget(area, dock)
             self.m_docks[key] = dock
-        self.resizeDocks([self.m_docks["Files"], self.m_docks["Properties"]], [340, 320], Qt.Orientation.Horizontal)
         self.tabifyDockWidget(self.m_docks["Used by"], self.m_docks["Checks"])
         self.m_exports = CExportTools(self)  # before the menus: it adds its dock and its File entries
         self.m_references = CReferenceTools(self)
+        self.m_layout = docklayout.for_app(self, settings, APP, self._dock_sizes)  # kept between starts
         self._menus()
         self._wire()
         self.setWindowTitle(tr(TITLE))
@@ -166,7 +166,8 @@ class CViewerWindow(QMainWindow):
         self.m_references.add_actions(file)
         self.m_exports.add_actions(file)
         view = self.menuBar().addMenu(tr("common.menu.view"))
-        self.m_rendering = CRenderingMenu(self, view.addMenu(tr("common.menu.rendering")))
+        rendering = view.addMenu(tr("common.menu.rendering"))
+        self.m_rendering = CRenderingMenu(self, rendering)
         view.addSeparator()
         self.m_toggles = {}
         for key, text, is_on in (
@@ -195,9 +196,13 @@ class CViewerWindow(QMainWindow):
         self.m_shared_action = toggle_action(
             view, tr("common.read_baked_shared_copy_game"), True, lambda is_on: self._reload_model(shared=is_on)
         )
-        view.addAction(tr("common.frame_model"), lambda: self.m_model.frame_model(), QKeySequence("F"))
+        frame = view.addAction(tr("common.frame_model"), lambda: self.m_model.frame_model(), QKeySequence("F"))
+        self.m_view_bar = windowkit.view_bar(
+            self, "viewerViewBar", tr("common.menu.view").replace("&", ""), (frame, lods, rendering)
+        )
         windows = self.menuBar().addMenu(tr("common.menu.window"))
         widgets.add_docks(windows, self.m_docks.values())
+        widgets.assign_access_keys([docklayout.add_reset(windows, self.m_layout)], widgets.menu_groups(windows))
 
     def _wire(self) -> None:
         widgets.find_key(self, self.m_browser.m_search)
@@ -243,7 +248,7 @@ class CViewerWindow(QMainWindow):
         old, shown = self.m_model, self.m_pages.currentWidget() is self.m_model
         self.m_model = make_view(backend)
         self.m_model.m_camera, self.m_model.m_state = old.m_camera, old.m_state
-        self.m_model.m_playing, self.m_model.m_speed = old.m_playing, old.m_speed
+        self.m_model.m_is_playing, self.m_model.m_speed = old.m_is_playing, old.m_speed
         self._wire_model()
         self.m_pages.insertWidget(self.m_pages.indexOf(old), self.m_model)
         if self.m_scene is not None and self.m_files is not None:
@@ -378,7 +383,7 @@ class CViewerWindow(QMainWindow):
             return bool(paths)
         return self.m_exports.export_paths([game_file(self.m_tree, path) for path in paths], tr("common.export"))
 
-    def open_path(self, path: str, remember: bool = True) -> None:
+    def open_path(self, path: str, should_remember: bool = True) -> None:
         """Show a game file in the view its kind needs; the browser selects it."""
         if self.m_tree is None:
             return
@@ -386,7 +391,7 @@ class CViewerWindow(QMainWindow):
         if not self.m_tree.exists(path):
             self.statusBar().showMessage(tr("viewer.path_not_files", path=path), 8000)
             return
-        if remember and self.m_current and self.m_current != path:
+        if should_remember and self.m_current and self.m_current != path:
             self.m_history = [*self.m_history, self.m_current][-HISTORY:]
         self.m_current = path
         self.m_browser.reveal(path)
@@ -511,7 +516,7 @@ class CViewerWindow(QMainWindow):
     def back(self) -> None:
         if self.m_history:
             path, self.m_history = self.m_history[-1], self.m_history[:-1]
-            self.open_path(path, remember=False)
+            self.open_path(path, should_remember=False)
 
     # the panels
     def _file_facts(self, path: str) -> None:
@@ -585,7 +590,7 @@ class CViewerWindow(QMainWindow):
         self.m_model.set_time(seconds)
 
     def _play(self, is_on: bool) -> None:
-        self.m_model.m_playing = is_on
+        self.m_model.m_is_playing = is_on
 
     def _follow_clock(self) -> None:
         if self.m_scene is None:
@@ -595,7 +600,7 @@ class CViewerWindow(QMainWindow):
             self.m_checks.show_checks(self.m_scene, renderer.m_failed)
         seconds = self.m_model.m_state.time
         self.m_sequences.tick(seconds)
-        if self.m_model.m_playing:
+        if self.m_model.m_is_playing:
             self.m_model.m_state.animation = self.m_sequences.animations(seconds)
             self.m_model.m_state.states = self.m_sequences.states(seconds, self.m_held)
 
@@ -604,7 +609,13 @@ class CViewerWindow(QMainWindow):
             return
         save_picture(self, self.m_model.image)
 
+    def _dock_sizes(self) -> None:
+        """The side docks' widths at the first start, once the window has its size (the Toolbox's standard)."""
+        sides = [self.m_docks["Files"], self.m_docks["Properties"]]
+        self.resizeDocks(sides, [docklayout.LEFT_PX, docklayout.RIGHT_PX], Qt.Orientation.Horizontal)
+
     def closeEvent(self, event) -> None:
+        self.m_layout.remember()
         self.m_sound._stop()
         self.m_sounddb._stop()
         self.m_model.release()

@@ -81,7 +81,7 @@ class CEyeAdaptation1800(eyeadapt.CEyeAdaptation):
         tiles = self._tile_buffer(grid[0] * grid[1])
         inputs = {"cImageTex": image.native, "cPerTileHistogramsOut": tiles, "cPerTileHistogramsIn": tiles,
                   "cMergedHistogramOut": self.m_merged, "cMergedHistogramIn": self.m_merged, "cExposureOut": self.m_exposure}  # fmt: skip
-        first = not self._m_started
+        first = not self._m_has_started
         frame_seconds = None if first else seconds
 
         def start(batch) -> None:  # the engine's first exposure: 1, then zeros
@@ -96,4 +96,4 @@ class CEyeAdaptation1800(eyeadapt.CEyeAdaptation):
         record(ctx, self.m_stages["tiles"], inputs, setup, (*grid, 1), before=start)
         record(ctx, self.m_stages["merge"], inputs, setup, (groups(grid[0] * grid[1], MERGE_GROUP), 1, 1))
         record(ctx, self.m_stages["exposure"], inputs, setup, (1, 1, 1), self._after)
-        self._m_started = True
+        self._m_has_started = True

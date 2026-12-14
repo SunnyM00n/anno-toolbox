@@ -368,9 +368,11 @@ def build(
     settings,
     log: Callable[[str], None] = print,
     deliveries: dict[str, SDelivery] | None = None,
+    notes: list[str] | None = None,
 ) -> SBuildResult:
     """Every part with work into ``project.build_dir`` (made to hold exactly the build: ``buildout.sync``), the
-    ``modinfo`` and the checks; for an older game the archives its ``SDelivery`` makes of the parts' files."""
+    ``modinfo`` and the checks; for an older game the archives its ``SDelivery`` makes of the parts' files. ``notes``
+    (parts left out, from ``buildparts.build_parts``) come first among the result's problems."""
     project.validate()
     delivery = None
     if project.game in ARCHIVE_GAMES:
@@ -399,10 +401,10 @@ def build(
         merged[name] = data
     counts = buildout.sync(out, merged, lambda text: text and log(text))
     if delivery is not None:  # archives in the install's layout; no mod folder to describe or lint
-        return SBuildResult(out, [title for title, _ in outputs], len(merged))
+        return SBuildResult(out, [title for title, _ in outputs], len(merged), list(notes or []))
     log(", ".join(f"{count} {kind}" for kind, count in sorted(counts.items())))
     mods_folder = mods_folder_of(project.game, settings)
-    problems = projectdeps.copy_bundle(project.folder, project.bundle, out)
+    problems = [*(notes or []), *projectdeps.copy_bundle(project.folder, project.bundle, out)]
     problems += projectdeps.bundle_problems(project.mod_id, out, mods_folder, project.game)
     lint = modlint.lint_mod(out, folders=[mods_folder] if mods_folder else None)
     problems += modcheck.check(out) + [finding.line() for finding in lint.findings]

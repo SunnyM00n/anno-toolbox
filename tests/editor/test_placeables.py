@@ -80,7 +80,7 @@ def test_the_list_holds_what_draws_a_model_grouped_by_the_build_menu_else_the_te
     assert not rows[4000].building and rows[4000].terrain == ()
     assert [r.guid for r in placeables.search(list(rows.values()), "house")] == [3000, 3001]
     assert [r.guid for r in placeables.search(list(rows.values()), "4000")] == [4000]
-    assert [r.guid for r in placeables.search(list(rows.values()), "", buildings_only=True)] == [2955, 3000, 3001]
+    assert [r.guid for r in placeables.search(list(rows.values()), "", is_buildings_only=True)] == [2955, 3000, 3001]
     assert list(placeables.grouped(list(rows.values()))) == ["Build menu / Roman / Production", "Templates / Decoration",
                                                              "Templates / Residence"]  # fmt: skip
     assert placeables.from_json(placeables.to_json([fish])) == [fish]

@@ -48,8 +48,8 @@ class CCompilerMissing(RuntimeError):
         """The sentence of the string id ``ident`` with the sentence ``where`` (an id) that says where the compiler is
         from, and why each copy ``failed`` to load."""
 
-        def said(text, in_english: bool) -> str:
-            whys = "".join(f"; {getattr(error, 'english', error) if in_english else error}" for error in failed)
+        def said(text, is_in_english: bool) -> str:
+            whys = "".join(f"; {getattr(error, 'english', error) if is_in_english else error}" for error in failed)
             return text(ident, where=text(where), failed=whys, **fields)
 
         return cls(said(tr, False), said(english, True))

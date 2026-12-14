@@ -82,8 +82,9 @@ def skip_node_base(reader: CReader) -> bytes:
     return reader.m_data[start : reader.m_pos]
 
 
-def skip_head(reader: CReader) -> int:
-    """Read a 117 node base's effects, metadata and bus; returns the direct parent's id."""
+def read_head(reader: CReader) -> tuple[int, int]:
+    """Read a 117 node base's effects, metadata and bus; returns the output bus id (0: the parent's) and the direct
+    parent's id."""
     reader.u8()  # bIsOverrideParentFX
     num_fx = reader.u8()
     if num_fx:
@@ -91,8 +92,13 @@ def skip_head(reader: CReader) -> int:
         reader.take(7 * num_fx)
     reader.u8()  # bOverrideParentMetadata
     reader.take(6 * reader.u8())
-    reader.u32()  # OverrideBusId
-    return reader.u32()  # DirectParentID
+    bus = reader.u32()  # OverrideBusId
+    return bus, reader.u32()  # DirectParentID
+
+
+def skip_head(reader: CReader) -> int:
+    """Read a 117 node base's effects, metadata and bus; returns the direct parent's id."""
+    return read_head(reader)[1]
 
 
 def skip_before_rtpc(reader: CReader) -> None:
@@ -210,11 +216,11 @@ def _with_parent(base: bytes, parent: int) -> bytes:
     return base[:offset] + struct.pack("<I", parent) + base[offset + 4 :]
 
 
-def _read_meter(reader: CReader) -> SMeterInfo:
+def read_meter(reader: CReader) -> SMeterInfo:
     return SMeterInfo(reader.f64(), reader.f64(), reader.f32(), reader.u8(), reader.u8(), reader.u8())
 
 
-def _write_meter(meter: SMeterInfo) -> bytes:
+def write_meter(meter: SMeterInfo) -> bytes:
     return struct.pack(
         "<ddfBBB", meter.grid_period, meter.grid_offset, meter.tempo, meter.beats_per_bar, meter.beat_value, meter.flag
     )
@@ -227,7 +233,7 @@ def parse_segment(hirc_object: SHircObject) -> CMusicSegment:
     flags = reader.u8()
     base = skip_node_base(reader)
     children = [reader.u32() for _ in range(reader.u32())]
-    meter = _read_meter(reader)
+    meter = read_meter(reader)
     n_stingers = reader.u32()
     stingers = struct.pack("<I", n_stingers) + reader.take(24 * n_stingers)
     duration = reader.f64()
@@ -242,7 +248,7 @@ def render_segment(segment: CMusicSegment) -> SHircObject:
     out += struct.pack("<I", len(segment.m_children)) + b"".join(
         struct.pack("<I", child) for child in segment.m_children
     )
-    out += _write_meter(segment.m_meter) + segment.m_stingers + struct.pack("<d", segment.m_duration)
+    out += write_meter(segment.m_meter) + segment.m_stingers + struct.pack("<d", segment.m_duration)
     out += struct.pack("<I", len(segment.m_markers))
     for marker in segment.m_markers:
         out += struct.pack("<Id", marker.id, marker.position) + marker.name + b"\0"
@@ -496,7 +502,7 @@ def _skip_container_head(reader: CReader) -> None:
     reader.u8()
     skip_node_base(reader)
     reader.take(4 * reader.u32())
-    _read_meter(reader)
+    read_meter(reader)
     reader.take(24 * reader.u32())
 
 
@@ -526,7 +532,7 @@ def parse_playlist(hirc_object: SHircObject) -> SMusicPlaylist:
     flags = reader.u8()
     base = skip_node_base(reader)
     children = [reader.u32() for _ in range(reader.u32())]
-    meter = _read_meter(reader)
+    meter = read_meter(reader)
     n_stingers = reader.u32()
     stingers = struct.pack("<I", n_stingers) + reader.take(24 * n_stingers)
     rules_at = reader.m_pos
@@ -557,7 +563,7 @@ def parse_playlist(hirc_object: SHircObject) -> SMusicPlaylist:
 def render_playlist(playlist: SMusicPlaylist) -> SHircObject:
     out = struct.pack("<B", playlist.flags) + playlist.base_params
     out += struct.pack("<I", len(playlist.children)) + b"".join(struct.pack("<I", child) for child in playlist.children)
-    out += _write_meter(playlist.meter) + playlist.stingers + playlist.rules
+    out += write_meter(playlist.meter) + playlist.stingers + playlist.rules
     out += struct.pack("<I", len(playlist.nodes))
     for node in playlist.nodes:
         out += struct.pack(

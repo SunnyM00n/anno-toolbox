@@ -17,9 +17,10 @@ def tab_names(dialog) -> list[str]:
     return [dialog.m_tabs.tabText(k) for k in range(dialog.m_tabs.count())]
 
 
-def test_the_pages_are_general_games_and_rendering(qt, tmp_path):
+def test_the_pages_are_general_games_rendering_and_storage(qt, tmp_path):
     dialog = make(tmp_path)
-    assert tab_names(dialog) == [tr("settings.page.general"), tr("settings.page.games"), tr("settings.page.rendering")]
+    pages = ("settings.page.general", "settings.page.games", "settings.page.rendering", "settings.page.storage")
+    assert tab_names(dialog) == [tr(page) for page in pages]
 
 
 def test_values_round_trip_the_general_and_rendering_settings(qt, tmp_path):
@@ -52,7 +53,7 @@ def test_the_apps_rows_make_a_page_and_keep_the_other_switches(qt, tmp_path):
     )
     settings = CSettings(workspace=str(tmp_path), view_switches={"waves": False, "shadows": True})
     dialog = settingsdialog.CSettingsDialog(settings, rows=(rows,))
-    assert tab_names(dialog)[-1] == tr("settings.page.island_editor")
+    assert tab_names(dialog)[-2:] == [tr("settings.page.island_editor"), tr("settings.page.storage")]
     dialog.m_switches["view_switches"]["shadows"].setChecked(False)
     values = dialog.values()
     assert values["view_switches"] == {"waves": False, "shadows": False} and values["snap_places"] == "off"

@@ -92,7 +92,7 @@ class CInlandDraw:
     """A river or lake as a model of the forward frame's blended pass (it refracts the scene's copies: ``water``): its
     ``CFxcDraw``, the sea's maps and values and its own look written each frame."""
 
-    m_blended, m_water, m_shadow, m_prepass, m_ssr = True, True, None, None, None
+    m_is_blended, m_is_water, m_shadow, m_prepass, m_ssr = True, True, None, None, None
 
     def __init__(self, draw: CFxcDraw, look: dict, box: tuple) -> None:
         self.m_draw_call, self.m_look, self.m_later = draw, look, []
@@ -149,17 +149,17 @@ class CInland(CComputeChain):
         self._m_targets: list = []  # the flow raster's target, its expansion, the map, the raster's framebuffer
         self._m_raster: list = []
         self._m_models: list[CInlandDraw] = []
-        self._m_flow_due = False
-        self._m_ready = False  # the maps and the flow targets made
+        self._m_is_flow_due = False
+        self._m_is_ready = False  # the maps and the flow targets made
 
     def set_bodies(self, bodies: list, size_tiles: float) -> None:
         """The island's rivers and lakes (drawn, their flow map made, from the next frame)."""
-        self.m_bodies, self.m_size_tiles, self._m_flow_due = list(bodies), float(size_tiles), True
+        self.m_bodies, self.m_size_tiles, self._m_is_flow_due = list(bodies), float(size_tiles), True
         self._drop_models()
 
     def _maps(self, ctx) -> None:
         """The engine's files onto the device and 1800's flow targets, once."""
-        files, self.m_files, self._m_ready = self.m_files, {}, True
+        files, self.m_files, self._m_is_ready = self.m_files, {}, True
 
         def upload(command_buffer, batch) -> None:  # an empty compute pass hands the batch on
             for name, dds in files.items():
@@ -182,11 +182,11 @@ class CInland(CComputeChain):
         island's coarse height texture; None: none, every ribbon read as water)."""
         if not self.m_size_tiles or self.m_error:
             return
-        if not self._m_ready:
+        if not self._m_is_ready:
             self._maps(ctx)
-        if self._m_flow_due and self._m_targets:
+        if self._m_is_flow_due and self._m_targets:
             self._make_flow(ctx, heights)
-        self._m_flow_due = False
+        self._m_is_flow_due = False
 
     def _make_flow(self, ctx, heights) -> None:
         """The rivers drawn from above into the raster by ``ClusterFlow``, expanded, copied into the flow map and
@@ -272,4 +272,4 @@ class CInland(CComputeChain):
             self.m_ctx.later(texture)
         for target in self._m_targets:
             target.release()
-        self.m_own, self._m_made, self._m_targets, self._m_raster, self._m_ready = {}, [], [], [], False
+        self.m_own, self._m_made, self._m_targets, self._m_raster, self._m_is_ready = {}, [], [], [], False

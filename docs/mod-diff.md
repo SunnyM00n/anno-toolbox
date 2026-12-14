@@ -169,7 +169,7 @@ The Mods app passes a mod by its ModID, and a profile by its name (1800: `activa
 ## Where the data comes from
 
 - The game: `assetedit.assetgame.open_game`.
-  It builds the asset index with the byte range of every asset, cached in the workspace's `asset-cache` and shared
+  It builds the asset index with the byte range of every asset, kept in the game build's folder of the cache root and shared
   with the Assets app.
   A patched asset file is read lazily from the index, so a mod that touches a hundred assets parses a hundred.
 - The mods: `modmgr` (the folders the loader searches, a profile's mods, the order, `resolve`).

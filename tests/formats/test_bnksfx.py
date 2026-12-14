@@ -201,6 +201,56 @@ def test_sound_in_bank_names_the_codec_and_holds_the_whole_clip():
     assert struct.unpack_from("<IBQIB", voice.payload, 0)[4] == 1  # language-specific, as the shipped voices
 
 
+def test_a_node_base_from_defaults_reads_with_every_reader_and_has_the_shape_of_a_plain_one():
+    for is_3d in (False, True):
+        base = bnksfx.default_base(1234, is_3d)
+        payload = base.render()
+        reader = bm.CReader(payload)
+        assert bm.skip_node_base(reader) == payload and reader.done()
+        parsed, end = bnksfx.parse_node_base(payload)
+        assert (parsed.m_bus, parsed.m_parent, parsed.m_props, parsed.m_ranged, end) == (1234, 0, {}, {}, len(payload))
+        assert (
+            bnksfx.get_limit(parsed) == bnksfx.SLimit(0, 0, False, 1)
+            and bnksfx._rtpc_offset(parsed.m_tail) == len(parsed.m_tail) - 2
+        )
+    assert bnksfx.default_base().m_tail == donor_base_tail_of_plain_sound()
+    assert bnksfx.default_base(is_3d=True).m_tail[:2] == bnksfx.POSITIONING_3D
+
+
+def donor_base_tail_of_plain_sound() -> bytes:
+    """The tail of the shipped plain Sound's node base as the stand-in bank holds it (positioning off, aux off, the
+    virtual queue 1, no states, no curves)."""
+    nb, _ = bnksfx.parse_node_base(donor_bank().find(300).payload, 18)
+    return nb.m_tail
+
+
+def test_an_attenuation_from_defaults_is_one_dB_volume_curve_the_readers_find():
+    payload = bnksfx.default_attenuation()
+    assert payload[:2] == bnksfx.ATTENUATION_HEAD and len(payload) == 2 + 24 + 1 + 3 + 2 * 12 + 2
+    assert bnksfx.attenuation_radius(payload) == bnksfx.DEFAULT_REACH_M
+    assert bnksfx.attenuation_gains(payload) == [(0.0, 1.0), (bnksfx.DEFAULT_REACH_M, 0.0)]
+    shaped = bnksfx.shaped_attenuation(payload, 30.0, ((0.0, 1.0), (4.0, 0.5), (30.0, 0.0)))
+    assert bnksfx.attenuation_gains(shaped) == [(0.0, 1.0), (4.0, 0.5), (30.0, 0.0)]
+    assert bnksfx.attenuation_radius(bnksfx.default_attenuation(40.0)) == 40.0
+
+
+def test_the_objects_of_a_bank_built_on_own_donors_read_back_as_the_donor_built_ones_do():
+    own, shipped = bnksfx.SDonors.own(), bnksfx.SDonors.find(donor_bank())
+    for builder in (
+        lambda d: bnksfx.mixer(d, 13, 11, [12], bnksfx.SLimit(30, 2), bus=99),
+        lambda d: bnksfx.container(d, 13, 11, [(12, 50000)], bnksfx.SContainer(1)),
+        lambda d: bnksfx.sound(d.sound, 12, 13, bnksfx.SSoundSpec(1, 10, volume_db=-3.0, is_looped=True)),
+    ):
+        mine, theirs = builder(own), builder(shipped)
+        mine_base = bnksfx.parse_node_base(mine.payload, 18 if mine.type == bnksfx.SOUND else 0)[0]
+        theirs_base = bnksfx.parse_node_base(theirs.payload, 18 if theirs.type == bnksfx.SOUND else 0)[0]
+        assert mine_base.m_parent == theirs_base.m_parent
+        assert set(mine_base.m_props) - set(theirs_base.m_props) <= {bnksfx.PROP_ATTENUATION}
+    mixer_base = bnksfx.parse_node_base(bnksfx.mixer(own, 13, 11, [12]).payload)[0]
+    assert struct.unpack("<I", mixer_base.m_props[bnksfx.PROP_ATTENUATION])[0] == 11 and mixer_base.m_tail[0] == 3
+    assert own.attenuation == bnksfx.default_attenuation() and own.mixer_attenuation_id == 0
+
+
 def test_new_bank_with_media_aligns_the_files_and_round_trips():
     donor = donor_bank()
     d = bnksfx.SDonors.find(donor)

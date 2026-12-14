@@ -147,7 +147,7 @@ class CKernel:
         changed; the last ``SETS`` kept)."""
         out = []
         for index, spec in enumerate(self.m_plan.layouts):
-            if spec.bindless:
+            if spec.is_bindless:
                 out.append(named[spec.items[0].name])
                 continue
             held = tuple(named.get(i.name) for i in spec.items)

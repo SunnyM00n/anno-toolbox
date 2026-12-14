@@ -143,7 +143,7 @@ class CModelFiles:
         return self._once("mesh", path, make)
 
     def texture(
-        self, path: str, dropped_levels: int = 0, blocks: bool = False
+        self, path: str, dropped_levels: int = 0, should_read_blocks: bool = False
     ) -> tuple[int, int, int, bytes] | SBlockMap:
         """(width, height, 4, RGBA bytes) of a texture, its first level at most ``max_texture_px`` texels a side and
         without the ``dropped_levels`` top levels of the rendering quality. With ``blocks``, a DDS whose blocks a GPU
@@ -153,12 +153,12 @@ class CModelFiles:
         def make():
             data = self.m_files.read(path)
             side_px = _dropped_side(data, limit, dropped_levels)
-            if blocks and (stored := stored_blocks(data, side_px)) is not None:
+            if should_read_blocks and (stored := stored_blocks(data, side_px)) is not None:
                 return stored
             pixels = fileresolve.decode(data, side_px)
             return pixels.shape[1], pixels.shape[0], 4, np.ascontiguousarray(pixels).tobytes()
 
-        return self._once("blocks" if blocks else "texture", f"{limit}:{dropped_levels}:{path}", make)
+        return self._once("blocks" if should_read_blocks else "texture", f"{limit}:{dropped_levels}:{path}", make)
 
     def effect(self, path: str) -> list:
         """The effects of a particle file: a 117 ``.rdp``, a 2070 ``.efc`` (its sprite emitters) or a 1701 one (its

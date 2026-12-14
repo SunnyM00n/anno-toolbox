@@ -143,7 +143,7 @@ class CJobRunner:
         install behind. The window keeps painting and takes no input; the status line says what it waits for
         (island-editor "Closing the window")."""
         self._m_open_after = None  # a build that ends now opens nothing into the closing window
-        self.m_closing, said = True, None
+        self.m_is_closing, said = True, None
         try:
             while (name := self.busy_with()) is not None:
                 if name != said:
@@ -152,7 +152,7 @@ class CJobRunner:
                 QApplication.processEvents(QEventLoop.ProcessEventsFlag.ExcludeUserInputEvents)
                 time.sleep(WAIT_STEP)
         finally:
-            self.m_closing = False
+            self.m_is_closing = False
         self.m_background.join(CLOSE_WAIT)  # reads of the island just closed: cut off, they write nothing but caches
 
     def poll(self) -> None:

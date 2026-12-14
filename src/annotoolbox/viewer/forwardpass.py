@@ -62,11 +62,11 @@ OPEN_SEA = (0, 0, 255, 255)
 OPEN_SEA_1800 = bytes((255, 0, 0, 0))
 
 
-def frame_values(setting: ambientforward.SLight, sun, night: bool, eye_height_m: float, near: float, far: float,
+def frame_values(setting: ambientforward.SLight, sun, is_night: bool, eye_height_m: float, near: float, far: float,
                  is_on=lambda _part: True) -> dict:  # fmt: skip
     """The frame's light and haze constants by name for the setting, the sun direction of the view and the camera;
     ``on(part)``: View > Rendering's switches (``atmosphere`` the haze, ``clouds`` the cloud shadows)."""
-    values = ambientforward.light_values(setting, sun, night)
+    values = ambientforward.light_values(setting, sun, is_night)
     values.update(ambientforward.scattering_values(setting, eye_height_m, near, far))
     if not is_on("atmosphere"):
         values["cScatteringIntensity"] = 0.0  # the haze's depth is saturate(depth x intensity): none
@@ -138,23 +138,23 @@ class CForwardPass(COwnPass):
         self.m_tables: dict = {}  # 1800's colour grade tables by picture (None: it did not read)
         self.m_quality = None  # the rendering quality the renderer hands over (render.quality.SQuality; None: the best)
         self.m_sky: skyforward.CSkyForward | None = None  # the game's visible sky, once it compiled
-        self.m_sky_broken = False
+        self.m_is_sky_broken = False
         self.m_eye: eyeforward.CEyeAdaptation1800 | None = None  # the eye adaptation, made once it compiled
         self.m_eye_time: float | None = None  # when it last ran (its easing's time step)
-        self.m_again = False  # the exposure read back changed: the view draws once more
+        self.m_should_redraw = False  # the exposure read back changed: the view draws once more
         self.m_ssao: ssaoforward.CSsao1800 | None = None  # the ambient occlusion, made once it compiled
         self.m_waves: waves1800.CSmallWaves1800 | None = None  # 1800's small-wave map, made once compiled and read
         self.m_ssr: ssrforward.CSsr1800 | None = None  # 1800's water reflections, made once compiled
         self.m_sea: sea2205.CSea2205 | None = None  # 2205's sea, made once compiled
-        self.m_sea_broken = False
+        self.m_is_sea_broken = False
         self.m_ground = False  # the sea drew last frame: it stands for the view's ground (modelrender)
 
     def busy(self) -> int:
-        reflecting = self.m_ssr is not None and self.m_ssr.m_pending  # its trace reads the last frame: once more
-        return super().busy() + int(self.m_again) + int(reflecting)
+        reflecting = self.m_ssr is not None and self.m_ssr.m_is_pending  # its trace reads the last frame: once more
+        return super().busy() + int(self.m_should_redraw) + int(reflecting)
 
     def again(self) -> bool:
-        return self.m_again or bool(self.m_ssr is not None and self.m_ssr.m_pending)
+        return self.m_should_redraw or bool(self.m_ssr is not None and self.m_ssr.m_is_pending)
 
     def _make_source(self, tree) -> _CSource:
         return _CSource(tree, self.GAME)
@@ -212,7 +212,7 @@ class CForwardPass(COwnPass):
         draw = fxcdraw.CFxcDraw(self.m_renderer.m_ctx, CProgram(*stages), mesh, state, self._dummies())
         draw.m_is_mirrored = True  # the view's x mirror turns the winding over
         model = kind(self.m_renderer.m_ctx, draw)
-        model.m_fields, model.m_blended = values, state.blend
+        model.m_fields, model.m_is_blended = values, state.blend
         model.m_bones = number(values.get("NumBonesPerVertex"), 0)
         return model
 
@@ -261,7 +261,7 @@ class CForwardPass(COwnPass):
             return
         for name, path in (("cModelDiffTex", material.diffuse), ("cModelNormalTex", material.normal),
                            ("cModelMetallicTex", material.metal)):  # fmt: skip
-            model.m_maps[name] = self._map(path, missing=name == "cModelDiffTex")
+            model.m_maps[name] = self._map(path, has_checker=name == "cModelDiffTex")
         environment_map = str(model.m_fields.get("cModelEnvTex", "")).replace(chr(92), "/")
         model.m_maps["cModelEnvTex"] = self._cube(environment_map) if environment_map else None
         # the effect's own maps (interior mapping's room atlases, arctic's surface and ice): a 2D map the shaders
@@ -302,7 +302,7 @@ class CForwardPass(COwnPass):
         for lamp in renderer.m_scene.m_lights if renderer.m_scene is not None else []:
             place = renderer.place(lamp, renderer.m_state) if renderer.m_state.shows(lamp) else None
             kind = lightclusters.CONFIG_KINDS.get(int(lamp.kind), ("",))[0]
-            if place is None or not lamp.clustered or kind not in ("point", "spot"):
+            if place is None or not lamp.is_clustered or kind not in ("point", "spot"):
                 continue
             matrix = MIRROR @ np.asarray(place, float)
             color = renderer.m_state.light_color(lamp)
@@ -369,10 +369,10 @@ class CForwardPass(COwnPass):
         )
         draw.m_is_mirrored = True
         model = self.m_models[key] = decalforward.CDecalModel(self.m_renderer.m_ctx, draw)
-        model.m_fields, model.m_blended = values, True
+        model.m_fields, model.m_is_blended = values, True
         return model
 
-    def _effect_work(self, source: _CSource, effect, shadows: bool) -> tuple[list, particleforward.STracks]:
+    def _effect_work(self, source: _CSource, effect, has_shadows: bool) -> tuple[list, particleforward.STracks]:
         """In the background: the track textures of an emitter and the pass and states of each of its runs
         (``shadows``: the placing node's ``ReceiveShadows``)."""
         why = particleforward.not_drawn(effect)
@@ -382,7 +382,7 @@ class CForwardPass(COwnPass):
         passes = []
         for additive, _first, _rows in tracks.runs:
             effect_file, tech = particleforward.FX, particleforward.TECHNIQUE
-            defines = particleforward.defines(effect, additive, shadows)
+            defines = particleforward.defines(effect, additive, has_shadows)
             slot = particleforward.ADDITIVE_SLOT if additive else particleforward.ALPHA_SLOT
             passes.append(
                 (
@@ -396,7 +396,7 @@ class CForwardPass(COwnPass):
         """The game's draw of the ``k``-th emitter of the effect file of ``placed`` (``modelscene.SPlacedEffect``): a
         ``CForwardEffect`` (one per placement: each draws with constants of its own), an exception (our drawer keeps
         it) or None while it compiles (once per file and shadow variant)."""
-        path, shadows = placed.file, placed.shadows
+        path, shadows = placed.file, placed.has_shadows
         key = ("fx", placed.node, path, k)
         if key in self.m_models:
             return self.m_models[key]
@@ -445,8 +445,8 @@ class CForwardPass(COwnPass):
                     state.effect_seconds(scene_effect),
                     1.0,
                     eye,
-                    scene_effect.soft,
-                    scene_effect.depth_bias,
+                    scene_effect.is_soft,
+                    scene_effect.has_depth_bias,
                 )
             out += models
             self.m_drawn_effects.add(scene_effect.file)
@@ -469,10 +469,10 @@ class CForwardPass(COwnPass):
         if waiting:
             return None
         is_on = self._on
-        found = [variant for variant in found if is_on("transparent") or not variant.m_blended]
+        found = [variant for variant in found if is_on("transparent") or not variant.m_is_blended]
         for variant in found:  # the model water refracts the opaque scene's copies (frameforward.CSceneCopies)
-            variant.m_water = number(variant.m_fields.get("ShaderID"), -1) == WATER_SHADER
-        found = [variant for variant in found if is_on("water") or not variant.m_water]
+            variant.m_is_water = number(variant.m_fields.get("ShaderID"), -1) == WATER_SHADER
+        found = [variant for variant in found if is_on("water") or not variant.m_is_water]
         found += self._decals()
         effects = self._effects(np.asarray(camera.eye(), float))
         if found or effects:
@@ -512,7 +512,7 @@ class CForwardPass(COwnPass):
         none without a ground or while it compiles (shader-compile.md 11 "2205's sea in a model viewer")."""
         is_on = self.SEA and ground is not None and self._on("waves")
         self.m_ground = False
-        sea = fxcdraw.switched(self, "m_sea", is_on, None if self.m_sea_broken else self._make_sea)
+        sea = fxcdraw.switched(self, "m_sea", is_on, None if self.m_is_sea_broken else self._make_sea)
         if sea is None:
             return []
         place = self._world(ground)
@@ -547,7 +547,7 @@ class CForwardPass(COwnPass):
             return sea2205.compile_stages(ready.m_shaders), water, sea2205.read_maps(files)
 
         return self._part("sea2205", parts, lambda got: sea2205.CSea2205(self.m_renderer.m_ctx, *got, self._dummies()),
-                          N_("viewer.games_sea"), N_("viewer.views_ground"), lambda: setattr(self, "m_sea_broken", True))  # fmt: skip
+                          N_("viewer.games_sea"), N_("viewer.views_ground"), lambda: setattr(self, "m_is_sea_broken", True))  # fmt: skip
 
     def _draw_sky(self, target, size_px: tuple[int, int], camera, values: dict) -> None:
         """The game's visible sky into ``target`` before the models (``skyforward``): made once it compiled, its boxes
@@ -555,9 +555,9 @@ class CForwardPass(COwnPass):
 
         def make():  # None while it compiles (asked again next frame)
             return self._part("sky", sky_work, lambda got: skyforward.CSkyForward(self.m_renderer.m_ctx, *got, self._dummies()),
-                              N_("viewer.games_sky"), N_("viewer.views_sky"), lambda: setattr(self, "m_sky_broken", True))  # fmt: skip
+                              N_("viewer.games_sky"), N_("viewer.views_sky"), lambda: setattr(self, "m_is_sky_broken", True))  # fmt: skip
 
-        if fxcdraw.switched(self, "m_sky", self._on("atmosphere"), None if self.m_sky_broken else make) is not None:
+        if fxcdraw.switched(self, "m_sky", self._on("atmosphere"), None if self.m_is_sky_broken else make) is not None:
             boxes = {
                 name: self._cube(path) for name, path in skyforward.box_maps(self._ready().m_light, self.GAME).items()
             }
@@ -573,7 +573,7 @@ class CForwardPass(COwnPass):
     def _is_night(self) -> bool:
         return bool(getattr(self.m_renderer.m_state, "night", False))
 
-    def view_light(self, light_values: dict, night: bool) -> dict:
+    def view_light(self, light_values: dict, is_night: bool) -> dict:
         """The light the view draws its own ground and sky with while the game's post chain finishes the frame: the
         setting's sun and ambient in the game's units and formula (ambient x albedo + (sun - ambient) x N.L x albedo,
         2205's ``functions_lighting_base.fxh``) and its sky colours, so the chain tones them as it tones the models
@@ -586,7 +586,7 @@ class CForwardPass(COwnPass):
         source = self._ready()  # after why_not, which starts reading the install
         if source is None:
             return light_values
-        setting, stored = setting_at(source, night), postforward.STORED.get(self.GAME, 1.0)
+        setting, stored = setting_at(source, is_night), postforward.STORED.get(self.GAME, 1.0)
         ambient = tuple(channel * stored for channel in setting.ambient)
         sun = tuple(
             max(0.0, diffuse_channel - ambient_channel) * stored
@@ -627,7 +627,7 @@ class CForwardPass(COwnPass):
         """The game's eye adaptation over ``source`` (``eyeforward``; shader-compile.md 11 "1800's eye adaptation"):
         the post chain's values for the exposure read back last frame, none while it is off or compiles."""
         if not self.EYE or not self._on("eye"):
-            self.m_eye_time, self.m_again = None, False
+            self.m_eye_time, self.m_should_redraw = None, False
             return {}
         if self.m_eye is None:
             self.m_eye = self._part("eye", lambda ready: eyeforward.compile_stages(ready.m_shaders),
@@ -635,7 +635,7 @@ class CForwardPass(COwnPass):
                                   N_("viewer.games_eye_adaptation"), N_("viewer.post_chain_without_it"))  # fmt: skip
         if self.m_eye is None or self.m_eye.m_error:
             return {}
-        self.m_again = self.m_eye.take()
+        self.m_should_redraw = self.m_eye.take()
         now = time.monotonic()
         step = None if self.m_eye_time is None else now - self.m_eye_time
         if step is None or step > eyeforward.eyeadapt.SETTLE:
@@ -672,7 +672,7 @@ class CForwardPass(COwnPass):
         waves") while Ocean waves is on and a drawn water material asks for it; else None (its flat stand-in), and the
         volumes are released."""
         wanted = any(
-            found_model.m_water and shaderforward.switched_on(found_model.m_fields.get(waves1800.SWITCH))
+            found_model.m_is_water and shaderforward.switched_on(found_model.m_fields.get(waves1800.SWITCH))
             for found_model in found
         )
         is_on = self.WAVES and wanted and self._on("waves")
@@ -710,7 +710,7 @@ class CForwardPass(COwnPass):
         self.m_post = None
         if self.m_eye is not None:
             self.m_eye.release()
-        self.m_eye, self.m_eye_time, self.m_again = None, None, False
+        self.m_eye, self.m_eye_time, self.m_should_redraw = None, None, False
         for name in ("m_ssao", "m_waves", "m_ssr", "m_sea"):
             fxcdraw.switched(self, name, False)
         if self.m_clusters is not None:
@@ -757,4 +757,4 @@ class CForwardPass1800(CForwardPass):
             return sea
 
         return self._part("ocean1800", parts, make, N_("viewer.games_sea"), N_("viewer.views_ground"),
-                          lambda: setattr(self, "m_sea_broken", True))  # fmt: skip
+                          lambda: setattr(self, "m_is_sea_broken", True))  # fmt: skip

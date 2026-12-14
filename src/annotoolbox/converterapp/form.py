@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ..infra import i18n
 from ..infra.i18n import N_, tr
 from . import commandform
 
@@ -121,11 +122,22 @@ class COptionsForm(QObject):
             (widget if isinstance(widget, QLineEdit) else widget.findChild(QLineEdit)).setText(str(value))
 
 
+def words_of(name: str) -> str:
+    """An option's name in words: the words of its flag ("--no-textures": "No textures"), nothing added."""
+    words = name.lstrip("-").replace("-", " ").replace("_", " ").strip()
+    return words[:1].upper() + words[1:]
+
+
 def _label(field: commandform.SField) -> QLabel:
-    if field.dest in REMEMBERED:
-        return QLabel(tr(REMEMBERED[field.dest][0]))
+    """The row's label in words (a required one starred) with the command line's flag as its tool tip."""
     name = field.flag or field.dest
-    return QLabel(f"{name} *" if field.is_required else name)
+    if field.dest in REMEMBERED:
+        label = QLabel(tr(REMEMBERED[field.dest][0]))
+    else:  # the flag's words are English: in another interface language the flag itself stays the label
+        shown = words_of(name) if i18n.current() == "en" else name
+        label = QLabel(f"{shown} *" if field.is_required else shown)
+    label.setToolTip(tr("convert.option_flag", flag=name) if field.flag else tr("convert.option_argument", name=name))
+    return label
 
 
 def _with_help(widget: QWidget, text: str) -> QWidget:
@@ -151,7 +163,7 @@ def _with_picker(line: QLineEdit, field: commandform.SField) -> QWidget:
     button = QPushButton(tr("convert.pick"))
 
     def pick() -> None:
-        if field.is_folder:
+        if field.is_folder_path:
             name = QFileDialog.getExistingDirectory(holder, field.flag or field.dest, line.text())
         else:
             name = QFileDialog.getOpenFileName(holder, field.flag or field.dest, line.text())[0]

@@ -62,7 +62,9 @@ class CPicking:
             program["view"].write(gl(view))
         program["part"].write(gl(part["matrix"]))
         program["base"].value = base
-        texture = self._gpu_texture("d:" + part["diffuse"], True) if part.get("diffuse") and not batch.m_lean else None
+        texture = (
+            self._gpu_texture("d:" + part["diffuse"], True) if part.get("diffuse") and not batch.m_is_lean else None
+        )
         program["textured"].value = texture is not None
         (texture or self._m_dummy).use(0)
         program["diffuseTex"].value = 0

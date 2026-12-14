@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 
 Vec3 = tuple[float, float, float]
 Vec4 = tuple[float, float, float, float]
+ColorKey = tuple[float, float, float, float, float]  # a colour graph's key: time 0..1, r, g, b, a
 
 TEXTURE_FIELDS = {
     "diffuse": "m_DiffuseTexture",
@@ -191,21 +192,21 @@ class SColorTransform:
     the object's own colour (the owner's participant colour; 2070: player colour) or replaces it."""
 
     color: Vec3 = (1.0, 1.0, 1.0)
-    multiply: bool = False
-    override: bool = False
-    apply_always: bool = False
+    does_multiply: bool = False
+    does_override: bool = False
+    should_apply_always: bool = False
     alpha: float = 1.0  # m_Color.a: below 1 the object is drawn blended (materials-2070 6)
 
     def applies(self, is_shown: bool = False) -> bool:
         """Whether 2070 runs it: always on an object without ShowPlayerColor, else only with m_ApplyAlways."""
-        return self.apply_always or not is_shown
+        return self.should_apply_always or not is_shown
 
     def takes_participant_color(self, is_shown: bool = False) -> bool:
         """Whether the node ends up in the owner's colour; ``is_shown``: the object's Mesh/ShowPlayerColor
         (engine-rendering "Player colour")."""
         if not self.applies(is_shown):
             return True
-        return not self.override and (is_shown or self.multiply)
+        return not self.does_override and (is_shown or self.does_multiply)
 
 
 def object_color(
@@ -236,12 +237,12 @@ def _color_transform_of(parent: ET.Element) -> SColorTransform | None:
         _text(transform_element, "m_ApplyAlways") == "1",
     )
     if state is None:
-        return SColorTransform(override=override, apply_always=always)
+        return SColorTransform(does_override=override, should_apply_always=always)
     return SColorTransform(
         color=_rgb(state),
-        multiply=_text(state, "m_Multiply") == "1",
-        override=override,
-        apply_always=always,
+        does_multiply=_text(state, "m_Multiply") == "1",
+        does_override=override,
+        should_apply_always=always,
         alpha=child_float(state, "m_Color.a", 1.0),
     )
 
@@ -315,6 +316,17 @@ class SModel:
     visible_when: int = 0  # its VISIBILITY_TRANSFORM: the condition bits that show it; 0: always shown
     bone: tuple[int, int, int] | None = None  # (model, skeleton, bone) of its BONELINK_TRANSFORM: it hangs on a joint
     spins: list[SSpin] = field(default_factory=list)  # its ANIMATION_TRANSFORMs
+    hidden_when: int = 0  # the condition bits at which its colour transform has alpha 0 (``_hidden_when``)
+
+
+def _hidden_when(parent: ET.Element) -> int:
+    """The condition bits at which the first COLOR_TRANSFORM draws the node with alpha 0: 2070 draws no pass for it
+    (the cloak hides the host this way; distortion-effects 1.4)."""
+    return functools.reduce(
+        operator.or_,
+        (condition for condition, rgba in _color_states(parent) if condition and rgba[3] == 0),
+        0,
+    )
 
 
 def _model_of(model_element: ET.Element) -> SModel:
@@ -336,6 +348,7 @@ def _model_of(model_element: ET.Element) -> SModel:
         visible_when=_visibility_of(model_element),
         bone=_bone_of(model_element),
         spins=_spins_of(model_element),
+        hidden_when=_hidden_when(model_element),
     )
 
 
@@ -364,12 +377,12 @@ class SCloth:
     filename: str
     materials: list[SMaterial]
     transform: STransform | None
-    unique_simulation: bool = False
+    has_unique_simulation: bool = False
     gravity: float = 0.1
     local_wind_direction: float = 0.0
     line_size: float = 1.0
     color_transform: SColorTransform | None = None
-    double_sided: bool = False  # m_IsDoubleSided: cloth.fx's two-pass technique
+    is_double_sided: bool = False  # m_IsDoubleSided: cloth.fx's two-pass technique
     ripple: Vec3 = (1.0, 0.0, 0.0)  # m_RippleSize, m_RippleNormalIntensity, m_RippleParallaxIntensity (cClothRipple)
 
 
@@ -378,12 +391,12 @@ def _cloth_of(cloth_element: ET.Element) -> SCloth:
         _text(cloth_element, "m_FileName"),
         _materials_of(cloth_element, "CLOTH"),
         _transform_of(cloth_element),
-        unique_simulation=_text(cloth_element, "m_UniqueSimulation") == "1",
+        has_unique_simulation=_text(cloth_element, "m_UniqueSimulation") == "1",
         gravity=child_float(cloth_element, "m_Gravity") or 0.1,
         local_wind_direction=child_float(cloth_element, "m_LocalWindDirection"),
         line_size=child_float(cloth_element, "m_LineSize") or 1.0,
         color_transform=_color_transform_of(cloth_element),
-        double_sided=_text(cloth_element, "m_IsDoubleSided") == "1",
+        is_double_sided=_text(cloth_element, "m_IsDoubleSided") == "1",
         ripple=tuple(
             child_float(cloth_element, f"m_Ripple{suffix}")
             for suffix in ("Size", "NormalIntensity", "ParallaxIntensity")
@@ -403,9 +416,35 @@ class SEffect:
     index: int = 0
     bone: tuple[int, int, int] | None = None
     visible_when: int = 0
-    damage: bool = False
+    is_damage: bool = False
     color: Vec3 | None = None
     spins: list[SSpin] = field(default_factory=list)
+    alpha_gate: int = 0  # the condition bits its colour transform raises the alpha from 0 for (``_alpha_gate``)
+    shown_color: Vec4 = (1.0, 1.0, 1.0, 1.0)  # the colour transform's rgba while the effect shows
+
+
+def _color_states(parent: ET.Element) -> list[tuple[int, Vec4]]:
+    """The first COLOR_TRANSFORM's states: (condition, rgba), a missing channel 1."""
+    found = _transforms(parent, "COLOR_TRANSFORM")
+    states = found[0].findall("m_State") if found else []
+    return [
+        (_int(state, "m_Condition"), (*_rgb(state), child_float(state, "m_Color.a", 1.0)))  # type: ignore[misc]
+        for state in states
+    ]
+
+
+def _alpha_gate(states: list[tuple[int, Vec4]]) -> int:
+    """The condition bits an effect shows for when its colour transform is see-through without them; else 0."""
+    resting = [rgba[3] for condition, rgba in states if condition == 0]
+    raised = [condition for condition, rgba in states if condition and rgba[3] > 0]
+    return functools.reduce(operator.or_, raised, 0) if resting and not any(resting) else 0
+
+
+def _shown_color(states: list[tuple[int, Vec4]], mask: int) -> Vec4:
+    """The rgba of the state that holds while the effect shows under ``mask``, else the unconditional one."""
+    holding = [rgba for condition, rgba in states if condition & mask]
+    resting = [rgba for condition, rgba in states if condition == 0]
+    return (holding or resting or [(1.0, 1.0, 1.0, 1.0)])[0]
 
 
 def _effect_of(element: ET.Element, index: int) -> SEffect:
@@ -415,15 +454,19 @@ def _effect_of(element: ET.Element, index: int) -> SEffect:
             if _int(state, "m_Condition") == 0:
                 color = _rgb(state)
                 break
+    states, visible_when = _color_states(element), _visibility_of(element)
+    gate = _alpha_gate(states)
     return SEffect(
         _text(element, "m_FileName"),
         _transform_of(element),
         index=index,
         bone=_bone_of(element),
-        visible_when=_visibility_of(element),
-        damage=_damage_only(element),
+        visible_when=visible_when,
+        is_damage=_damage_only(element),
         color=color,
         spins=_spins_of(element),
+        alpha_gate=gate,
+        shown_color=_shown_color(states, visible_when or gate),
     )
 
 
@@ -437,7 +480,7 @@ class SSubFile:
     visible_when: int = 0
     bone: tuple[int, int, int] | None = None
     spins: list[SSpin] = field(default_factory=list)
-    damage: bool = False
+    is_damage: bool = False
 
 
 def _subfile_of(file_element: ET.Element) -> SSubFile:
@@ -447,7 +490,7 @@ def _subfile_of(file_element: ET.Element) -> SSubFile:
         visible_when=_visibility_of(file_element),
         bone=_bone_of(file_element),
         spins=_spins_of(file_element),
-        damage=_damage_only(file_element),
+        is_damage=_damage_only(file_element),
     )
 
 
@@ -520,6 +563,7 @@ class SDecal:
     texcoords: Vec4
     materials: list[SMaterial]
     transform: STransform | None = None
+    visible_when: int = 0  # as a ``SModel``'s
 
 
 def _decal_of(decal_element: ET.Element) -> SDecal:
@@ -528,6 +572,7 @@ def _decal_of(decal_element: ET.Element) -> SDecal:
         texcoords=_vec4(decal_element, "m_TexCoords"),
         materials=_materials_of(decal_element, "TERRAINDECAL"),
         transform=_transform_of(decal_element),
+        visible_when=_visibility_of(decal_element),
     )
 
 
@@ -540,12 +585,28 @@ class SLight:
 
     values: dict[str, float]
     transform: STransform | None
-    switched: bool
+    is_switched: bool
     bone: tuple[int, int, int] | None = None
     visible_when: int = 0
     lit_when: int = 0
     spins: list[SSpin] = field(default_factory=list)
-    damage: bool = False  # a DAMAGE_TRANSFORM hides it on an intact object (_damage_only)
+    is_damage: bool = False  # a DAMAGE_TRANSFORM hides it on an intact object (_damage_only)
+    color_graph: tuple[ColorKey, ...] = ()  # m_ColorGraph over m_GraphDuration; (): the colour stands still
+
+
+def color_graph_of(light_element: ET.Element) -> tuple[ColorKey, ...]:
+    """The keys of a LIGHT's ``m_ColorGraph`` as (time 0..1, r, g, b, a); () where it has none."""
+    graph = light_element.find("m_ColorGraph")
+    return tuple(
+        (
+            child_float(key, "t", 0.0),
+            child_float(key, "c.r", 1.0),
+            child_float(key, "c.g", 1.0),
+            child_float(key, "c.b", 1.0),
+            child_float(key, "c.a", 1.0),
+        )
+        for key in (graph.findall("i") if graph is not None else ())
+    )
 
 
 def _light_of(light_element: ET.Element) -> SLight:
@@ -562,7 +623,8 @@ def _light_of(light_element: ET.Element) -> SLight:
         visible_when=_visibility_of(light_element),
         lit_when=_lit_when(light_element),
         spins=_spins_of(light_element),
-        damage=_damage_only(light_element),
+        is_damage=_damage_only(light_element),
+        color_graph=color_graph_of(light_element),
     )
 
 
@@ -579,7 +641,7 @@ class STrackElement:
 @dataclass
 class SSequence:
     sequence_id: int
-    looped: bool
+    is_looped: bool
     speed: float
     tracks: list[list[STrackElement]] = field(default_factory=list)
     conditions: list[tuple[int, int, int]] = field(default_factory=list)  # condition tracks: (start ms, end ms, bits)

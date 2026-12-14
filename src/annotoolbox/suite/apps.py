@@ -14,8 +14,7 @@ from pathlib import Path
 from ..infra.i18n import N_, tr
 from ..render import glformat, rhiview
 from ..sources import gametree
-from . import appplugins, features, links, project
-from . import carriedpart as carried
+from . import appplugins, buildparts, features, links, project
 from .extspecs import SAppSpec
 from .gamesync import SAppGame
 from .shell import CSuiteWindow
@@ -274,6 +273,20 @@ def _texts(shell: CSuiteWindow):
     return window
 
 
+def _text_lines(page, project, game: str) -> dict:
+    """The project's own text lines of ``game`` (``suite.textlines``); ``page``: the Texts window when it is made."""
+    from ..textedit import linelink
+
+    return linelink.lines(page, project, game)
+
+
+def _write_text_line(page, project, game: str, language: str, key: str, text: str | None) -> str | None:
+    """One text line written into the project (``suite.textlines``); the project's text before."""
+    from ..textedit import linelink
+
+    return linelink.write(page, project, game, language, key, text)
+
+
 def _maps(shell: CSuiteWindow):
     """The map editor on the game last open in it."""
     from ..mapedit.mapwindow import APP, CMapWindow
@@ -423,7 +436,8 @@ BUILTIN = (
     SAppSpec("sound", N_("sound.sound"), "app_sound", N_("common.sound_editor_wwise_banks_anno"),
             _sound),
     SAppSpec("texts", N_("ui.texts"), "app_texts", N_("common.text_editor_games_texts_two"),
-            _texts),
+            _texts, links={links.TEXT_LINES: _text_lines, links.WRITE_TEXT_LINE: _write_text_line},
+            quiet_links=frozenset({links.TEXT_LINES, links.WRITE_TEXT_LINE})),  # answered without the page too
     SAppSpec("moddiff", N_("common.mod_diff"), "app_moddiff", N_("common.mod_diff_what_changes_two"),
             _moddiff, links={links.DIFF_MODS: _moddiff_open}),
     SAppSpec("maps", N_("maps.maps"), "app_maps", N_("maps.map_editor_games_sessions_maps"),
@@ -450,39 +464,16 @@ def available() -> list[SAppSpec]:
 
 
 def parts() -> list[project.SPart]:
-    """Each app's share of a project's mod, in the order the build merges them (the imported mod's carried files,
-    islands, assets, the UI, sound, the imported models, the object builder's configs, the effects, the texts, the
-    maps)."""
+    """Each app's share of a project's mod (``buildparts.every_part``), with the window's way of handing an imported
+    mod's patch files to the Assets app."""
     from ..assetedit import handoverdialog
-    from ..assetedit import projectpart as assets
-    from ..editor import projectpart as islands
-    from ..mapedit import projectpart as maps
-    from ..objbuild import projectpart as objects
-    from ..particleedit import projectpart as particles
-    from ..soundedit import projectpart as sound
-    from ..textedit import projectpart as texts
-    from ..uiengine import projectpart as ui
-    from ..viewer import projectpart as models
 
     return [
-        carried.PART,
-        islands.PART,
-        replace(assets.PART, handover=handoverdialog.HANDOVER),
-        ui.UI_PART,
-        sound.PART,
-        models.PART,
-        objects.PART,
-        particles.PART,
-        texts.PART,
-        maps.PART,
-        *appplugins.parts(appplugins.loaded(_taken())),
+        replace(part, handover=handoverdialog.HANDOVER) if part.key == "assets" else part
+        for part in buildparts.every_part(_taken())
     ]
 
 
 def deliveries() -> dict[str, project.SDelivery]:
-    """How the games that load archives take a project (``suite.project.SDelivery``): the islands' delivery, with the
-    imported archive mods in front (``archivemodbuild``)."""
-    from ..editor.archivedelivery import DELIVERIES
-    from . import archivemodbuild
-
-    return archivemodbuild.deliveries(DELIVERIES)
+    """How the games that load archives take a project (``buildparts.deliveries``)."""
+    return buildparts.deliveries()

@@ -24,10 +24,12 @@ from PySide6.QtWidgets import (
 )
 
 from ..infra.i18n import tr
+from ..sources import gametree
 from ..suite import gamesync
 
 APP = "ui"  # the key of the UI app's remembered state in the settings
 PHOENIX, FLASH, OLD = "phoenix", "flash", "old"  # the kinds' keys (``suite.extspecs`` names them in its specs)
+GAMES = {key: gametree.GAMES[key] for key in ("anno117", "anno1800", "anno1404", "anno1701")}  # the editor page's
 
 
 @dataclass(frozen=True)

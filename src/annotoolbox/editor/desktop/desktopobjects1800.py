@@ -229,7 +229,7 @@ class CPart1800(_CPart):
             got = self.m_draws[id(mesh)] = (color, cast, prez)
         return got
 
-    def models(self, level: int, worlds: np.ndarray, shadows: bool, spheres: tuple,
+    def models(self, level: int, worlds: np.ndarray, has_shadows: bool, spheres: tuple,
                colors: np.ndarray | None = None) -> tuple[list, list]:  # fmt: skip
         """This frame's runs of ``worlds`` at ``level`` (with their casters when ``shadows``), at most
         ``objects1800.chunk_size`` instances each, a prop run with its props' ``colours`` (their words); (runs,
@@ -241,7 +241,7 @@ class CPart1800(_CPart):
             color, cast, prez = self._draws(mesh)
             run_instances = self.PROP_CHUNK if self.m_got.is_prop else self.chunk(bones)
             for start in range(0, len(worlds), run_instances):
-                caster = cast.take() if shadows and cast is not None else None
+                caster = cast.take() if has_shadows and cast is not None else None
                 end = start + run_instances
                 run = kind(color.take(), caster, self, worlds[start:end], (centres[start:end], radii[start:end]), bones)
                 run.with_prepass(prez.take() if prez is not None else None)
@@ -251,7 +251,7 @@ class CPart1800(_CPart):
         self.m_runs += out
         return out, []
 
-    def ahead(self, shadows: bool) -> tuple[list, list, list]:
+    def ahead(self, has_shadows: bool) -> tuple[list, list, list]:
         return [], [], []
 
     def all(self) -> list:
@@ -331,7 +331,7 @@ class CObjects1800(CGameObjects):
         quality = getattr(self.m_island, "m_quality", None)
         return self.m_tables[min(quality.level, len(self.m_tables) - 1) if quality is not None else -1]
 
-    def _draws(self, out: SDrawn, drawing: list, view_frame, camera: tuple, shadows: bool, cascades) -> None:
+    def _draws(self, out: SDrawn, drawing: list, view_frame, camera: tuple, has_shadows: bool, cascades) -> None:
         """117's ``_draws`` with 1800's level of detail (``objects1800.distance_levels``) and its runs: each part's
         instances in view by level into ``out``, the opaque into ``gbuffer``, the blended into ``transparent``."""
         table = self._table([batch for batch, _built in drawing])
@@ -352,7 +352,7 @@ class CObjects1800(CGameObjects):
                 for level, start, end in runs.get(k, ()):
                     worlds = part_worlds(matrices[start:end], spec["matrix"])
                     draws, _cast = part.models(
-                        level, worlds, shadows, (centres[start:end], radii[start:end]), colors[start:end]
+                        level, worlds, has_shadows, (centres[start:end], radii[start:end]), colors[start:end]
                     )
                     (out.transparent if part.m_is_transparent else out.gbuffer).extend(draws)
 

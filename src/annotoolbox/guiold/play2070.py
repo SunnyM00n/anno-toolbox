@@ -291,14 +291,14 @@ class CPlaySession:
             self.fire(found, "MouseEnter", now_ms)
         self.m_tip.hover(self._tip_owner(found), now_ms)
 
-    def press(self, now_ms: float, is_right: bool = False) -> None:
+    def press(self, now_ms: float, is_right_button: bool = False) -> None:
         """The left (``is_right`` False) or the right button goes down on the widget under the pointer."""
         if self._close_list(now_ms):  # an open list takes the press, whether it picks a row or not [I]
             return
         node = self.m_hover
         if node is None:
             return
-        if is_right:
+        if is_right_button:
             self._m_right = node
             self._refresh(now_ms)
             return
@@ -314,8 +314,8 @@ class CPlaySession:
                 self._click(node, now_ms)
         self._refresh(now_ms)
 
-    def release(self, now_ms: float, is_right: bool = False) -> None:
-        if is_right:
+    def release(self, now_ms: float, is_right_button: bool = False) -> None:
+        if is_right_button:
             node, self._m_right = self._m_right, None
             if node is not None and node is self.m_hover and not self.is_disabled(node):
                 self.sound(node, "right_click", now_ms)
@@ -418,13 +418,13 @@ class CPlaySession:
         )
         self.set_focus(found if found is not None and self._is_usable(found) else None, now_ms)
 
-    def key(self, name: str, now_ms: float, is_shift: bool = False) -> None:
+    def key(self, name: str, now_ms: float, is_shift_held: bool = False) -> None:
         """A key went down: Tab walks the focus, the arrows move a focused slider or combo box, Space clicks the focused
         button, Return and Escape press the button the frame names. Names are ``focus2070``'s (``Tab``, ``Return``,
         ``Escape``, ``Space``) and ``Left`` ``Right`` ``Up`` ``Down`` ``PageUp`` ``PageDown``."""
         if name == focus2070.TAB:
             order = focus2070.tab_order(self.m_root, self._is_shown)
-            self.set_focus(focus2070.step(order, self.m_focus, is_shift), now_ms)
+            self.set_focus(focus2070.step(order, self.m_focus, is_shift_held), now_ms)
             return
         self.fire(self.m_focus or self.m_root, "KeyPressed", now_ms)
         if self._key_control(name, now_ms):

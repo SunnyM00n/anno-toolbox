@@ -10,7 +10,6 @@ on the GPU, into a ``LightData`` buffer and a cube the deferred shading and the 
 from __future__ import annotations
 
 import math
-import re
 from functools import partial
 from typing import NamedTuple
 
@@ -18,6 +17,7 @@ import numpy as np
 from PySide6.QtCore import QSize
 from PySide6.QtGui import QRhiReadbackResult, QRhiTexture
 
+from ..formats.ambientread import block, block_number, block_vector
 from . import gameshader as gs
 from .gamecompute import CComputeChain, CComputeStage, copy_into, groups, record, storage_buffer
 
@@ -44,39 +44,6 @@ ENGINE = {"cAtmosphereRadiusBottom": 6360000.0, "cAtmosphereRadiusTop": 6460000.
           "cAtmosphereMieAbsorption": 0.11, "cAtmosphereOzoneAbsorption": (0.650, 1.881, 0.085),
           "cAtmosphereOzonePeak": 25000.0, "cAtmosphereOzoneWidth": 15000.0}  # fmt: skip
 SKY_GEN = {"cSkyStrength": 1.0, "cSkyNumBaseSamples": 64, "cSkyNumRoughBasedSamples": 64, "cMinimumSkyLight": 0.07}
-
-
-_TAG = re.compile(r"<(/?)(\w*)>")
-
-
-def block(text: str, name: str) -> str:
-    """The text inside the first ``<name>`` of an ambient file (whose values close with ``</>``), "" without one."""
-    match = re.search(rf"<{name}>", text)
-    if match is None:
-        return ""
-    depth, i = 1, match.end()
-    while depth and (tag := _TAG.search(text, i)) is not None:
-        depth += -1 if tag.group(1) else 1
-        i = tag.end()
-        if depth == 0:
-            return text[match.end() : tag.start()]
-    return ""
-
-
-def block_number(text: str, name: str, default: float = 0.0) -> float:
-    """The number inside the first ``<name>`` of an ambient text (``block``), ``default`` without one."""
-    found = block(text, name).strip()
-    return float(found) if found else default
-
-
-def block_vector(text: str, name: str, default=(0.0, 0.0, 0.0)) -> tuple[float, float, float]:
-    """The ``x``, ``y``, ``z`` inside the first ``<name>`` of an ambient text, ``default`` for what it lacks."""
-    found = block(text, name)
-    return (
-        tuple(block_number(found, k, default_value) for k, default_value in zip("xyz", default, strict=True))
-        if found
-        else tuple(default)
-    )
 
 
 def read_atmosphere(text: str) -> dict:
@@ -141,7 +108,7 @@ class CSkyPasses(CComputeChain):
         self.m_reflection = self._texture((CUBE, CUBE), cube)
         self._m_done: tuple = ()
         self._m_clouds = None  # the clouds the last run added to the cloudy sky (gameclouds.CClouds)
-        self.m_read_back = False  # the next run reads the light buffer back (the tests): ``readback``
+        self.m_should_read_back = False  # the next run reads the light buffer back (the tests): ``readback``
         self.m_readback = None
 
     def _texture(self, size_px, flags):
@@ -189,7 +156,7 @@ class CSkyPasses(CComputeChain):
             elif clear:
                 self._sky_cube(ctx, tables, sky)
             for face in range(6):
-                after = self._read_light if self.m_read_back and not clear and face == 5 else None
+                after = self._read_light if self.m_should_read_back and not clear and face == 5 else None
                 self._pass(
                     ctx, SSlot("sh", face, 0, clear), {**tables, "cSkyTexture": self.m_sky}, sky, (1, 1, 1), after
                 )
@@ -229,7 +196,7 @@ class CSkyPasses(CComputeChain):
     def _read_light(self):
         """The light buffer read back once (the batch a pass ends with)."""
         after = self.m_rhi.nextResourceUpdateBatch()
-        self.m_readback, self.m_read_back = QRhiReadbackResult(), False
+        self.m_readback, self.m_should_read_back = QRhiReadbackResult(), False
         after.readBackBuffer(self.m_light, 0, LIGHT_BYTES, self.m_readback)
         return after
 

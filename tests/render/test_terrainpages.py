@@ -103,7 +103,7 @@ def test_each_node_draws_tessellated_stored_or_from_the_views_heights():
     pages = {(0, 0, 0): "parts", (2, 0, 0): "parts"}
     terrain.m_source = terraindraw.SIslandSource(pages, {4: {(0, 0): (b"", np.zeros(0))}, 2: {(5, 5): (b"", None)}})
     terrain.m_pages = FakePages({(0, 0, 0): ("height", "normal")})
-    terrain.m_files_shown = True
+    terrain.m_are_files_shown = True
     assert terrain._kind(SNode(2, 0.0, 0.0))[:2] == ("detailed", (0, 0, 0))
     assert terrain._kind(SNode(3, 16.0, 16.0))[:2] == ("grid", None)  # its page (2, 0, 0) is not built yet: asked
     assert terrain.m_pages.asked[-1] == (2, 0, 0)
@@ -112,7 +112,7 @@ def test_each_node_draws_tessellated_stored_or_from_the_views_heights():
     terrain.m_edited = np.zeros((16, 16), bool)
     terrain.m_edited[0, 0] = True  # an edit in the first block: those nodes draw from the view's heights
     assert terrain._kind(SNode(2, 0.0, 0.0))[0] == "grid" and terrain._kind(SNode(4, 0.0, 0.0))[0] == "grid"
-    terrain.m_files_shown = False
+    terrain.m_are_files_shown = False
     assert terrain._kind(SNode(2, 20.0, 20.0))[0] == "grid"
     values = terraindraw.node_values(3, 5, terrainpages.page_params((1, 1, 0), 64.0), 1)
     assert values["cTrnPackedLevels"] == 3 | 1 << 8 and values["cTrnNormalPageParams"] == [1.0, 0.0, 2.0]

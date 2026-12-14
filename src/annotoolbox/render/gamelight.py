@@ -126,7 +126,7 @@ class CDeferredShading(CComputeStage):
         self._m_sh: tuple = ()
         self.m_cube_log2 = math.log2(CUBE_SIZE)
         self._m_clusters = None
-        self._m_emptied = False  # the cells hold no light (``_lights``): not sent again every frame
+        self._m_is_emptied = False  # the cells hold no light (``_lights``): not sent again every frame
         self._m_replaced: list = []  # the texture ``_replace`` last took out, destroyed with the next
         super().__init__(rhi, stage, stand_in=self._stand, raw=Binding.bufferLoad, address="CLAMP")
 
@@ -206,7 +206,7 @@ class CDeferredShading(CComputeStage):
 
     def _lights(self, batch, clusters) -> None:
         """The clustered lights uploaded when they change (none: every cell empty, sent once)."""
-        if clusters is self._m_clusters and (clusters is not None or self._m_emptied):
+        if clusters is self._m_clusters and (clusters is not None or self._m_is_emptied):
             return
         cells = clusters.cells if clusters is not None else np.zeros(CLUSTER_BYTES // 4, np.uint32)
         batch.uploadStaticBuffer(self._raw("cLightClusterBuffer"), cells.tobytes().ljust(CLUSTER_BYTES, bytes(1)))
@@ -221,7 +221,7 @@ class CDeferredShading(CComputeStage):
                 self.m_res.invalidate()  # rebinds with the new table
             batch.uploadTexture(index, QRhiTextureUploadDescription(QRhiTextureUploadEntry(
                 0, 0, QRhiTextureSubresourceUploadDescription(clusters.indices.tobytes()))))  # fmt: skip
-        self._m_clusters, self._m_emptied = clusters, clusters is None
+        self._m_clusters, self._m_is_emptied = clusters, clusters is None
 
     def prepare(self, batch, inputs: dict, camera: gs.SCamera, sky: SSky, extras: SExtras | None = None) -> None:
         """Bind ``inputs`` (name -> ``QRhiTexture``: the G-buffer, ``cDepth``, ``cDstColor``, ``cDstAlpha``, the
@@ -289,4 +289,4 @@ class CDeferredShading(CComputeStage):
         for old in self._m_replaced:
             old.destroy()
         self.m_fixed, self._m_replaced = {}, []
-        self._m_sh, self._m_clusters, self._m_emptied = (), None, False
+        self._m_sh, self._m_clusters, self._m_is_emptied = (), None, False

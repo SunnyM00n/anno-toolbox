@@ -270,7 +270,7 @@ def test_a_stopped_model_part_leaves_its_build_unmarked(monkeypatch):
     later.start(None, lambda result: done.set())
     later.stop()
     assert done.wait(5)
-    assert later.m_result.stopped and later.m_result.done == 0
+    assert later.m_result.is_stopped and later.m_result.done == 0
     assert buildcache.get(shaderstart.NAMESPACE, "quick-stopped") is None  # the next start runs it again
 
 

@@ -34,7 +34,7 @@ from ..infra.i18n import N_, tr
 from ..modloader.activations import ACTIVATIONS
 from ..modloader.loadlog import SLoadLog
 from ..modloader.profilefile import CProfileText
-from ..suite import features, gamesync, importdialog, links, project, widgets
+from ..suite import dialogs, features, gamesync, importdialog, links, project, widgets, windowkit
 from ..suite.background import CBackground, CJobTalk, CStopped
 from . import catalog, details, gameguard, install
 from .checks import PROBLEM, SIssue, SPlan
@@ -66,12 +66,12 @@ class CModManagerWindow(QMainWindow):
         self.m_is_synchronous = (
             is_synchronous  # run the background jobs here and now (a test that wants the result at once)
         )
-        self.checking = False  # a slow job (check, install) is running
+        self.is_checking = False  # a slow job (check, install) is running
         self.m_plan: SPlan | None = None
         self.m_text: CProfileText | None = None  # the open profile and the last start's log as the last refresh read
         self.m_log: SLoadLog | None = None  # them: a click on a mod shows from these, it reads no file
-        self._m_building = False
-        self._m_guarding = False  # a look for the game is on its way (it takes half a second)
+        self._m_is_building = False
+        self._m_is_guarding = False  # a look for the game is on its way (it takes half a second)
         self._m_warned = ""  # what the last look said
         self._build()
         self._menus()
@@ -95,12 +95,10 @@ class CModManagerWindow(QMainWindow):
         self.m_profile_box.setMinimumWidth(200)
         self.m_new_mods = QCheckBox("EnableNewMods")  # i18n: ok (the loader's setting name)
         self.m_new_mods.setToolTip(tr("mods.tip.mods_profile_not_list_start"))
-        for before, label, widget in (
-            ("", N_("common.game"), self.m_game_box),
-            (" ", N_("mods.profile"), self.m_profile_box),
-        ):
-            bar.addWidget(QLabel(f"{before}{tr(label)} "))
-            bar.addWidget(widget)
+        game_parts = [bar.addWidget(QLabel(tr("common.game") + " ")), bar.addWidget(self.m_game_box)]
+        self.m_game_choice = windowkit.CCentralChoice(self, game_parts)  # in the Toolbox: File > Open game
+        bar.addWidget(QLabel(" " + tr("mods.profile") + " "))
+        bar.addWidget(self.m_profile_box)
         bar.addWidget(QLabel("  "))
         bar.addWidget(self.m_new_mods)
         self.m_guard = QLabel(objectName="guard", wordWrap=True)
@@ -242,9 +240,9 @@ class CModManagerWindow(QMainWindow):
     def open_game(self, key: str, profile: str = "") -> None:
         """Show the mods of ``key`` (a new manager from the settings), the profile ``profile`` if it exists."""
         if not gamesync.may_switch(self, key):  # another app's question was cancelled: the box goes back
-            self._m_building = True
+            self._m_is_building = True
             self.m_game_box.setCurrentIndex(self.m_game_box.findData(self.m_manager.m_game))
-            self._m_building = False
+            self._m_is_building = False
             return
         self._drop_deep()
         self.m_manager = for_settings(self.m_settings, key, **self.m_manager_args)
@@ -252,21 +250,21 @@ class CModManagerWindow(QMainWindow):
             self.m_background,
             self.statusBar().showMessage,
         )  # the game's answer takes its time
-        self._m_building = True
+        self._m_is_building = True
         self.m_game_box.setCurrentIndex(self.m_game_box.findData(key))
-        self._m_building = False
+        self._m_is_building = False
         self.m_manager.scan()
         self._fill_profiles(profile)
         self.refresh()
 
     def _game_chosen(self) -> None:
-        if not self._m_building:
+        if not self._m_is_building:
             self.open_game(self.m_game_box.currentData())
 
     def _fill_profiles(self, want: str = "") -> None:
         manager = self.m_manager
         names, active = manager.profile_names(), manager.active()
-        self._m_building = True
+        self._m_is_building = True
         self.m_profile_box.clear()
         for name in names:
             self.m_profile_box.addItem(
@@ -288,10 +286,10 @@ class CModManagerWindow(QMainWindow):
         self.m_profile = pick
         if pick:
             self.m_profile_box.setCurrentIndex(self.m_profile_box.findData(pick))
-        self._m_building = False
+        self._m_is_building = False
 
     def _profile_chosen(self) -> None:
-        if not self._m_building:
+        if not self._m_is_building:
             self.m_profile = self.m_profile_box.currentData() or ""
             self._drop_deep()
             self.refresh()
@@ -316,10 +314,10 @@ class CModManagerWindow(QMainWindow):
         problems = len(plan.problems)
         self.m_tabs.setTabText(1, tr("mods.problems_n", n=problems) if problems else tr("mods.problems"))
         self.m_log_summary.setText(self.m_logview.set_log(log))
-        self._m_building = True
+        self._m_is_building = True
         self.m_new_mods.setChecked(bool(text and text.enable_new))
         self.m_new_mods.setEnabled(text is not None)
-        self._m_building = False
+        self._m_is_building = False
         is_active = self.m_profile.lower() == manager.active().lower()
         self.m_activate_action.setEnabled(bool(self.m_profile) and not is_active)
         self.statusBar().showMessage(self._summary(plan, is_active))
@@ -344,12 +342,12 @@ class CModManagerWindow(QMainWindow):
         )
 
     @property
-    def checking(self) -> bool:
+    def is_checking(self) -> bool:
         """A slow job (check, install, remove) is running; the actions that would start another say so."""
         return self._m_checking
 
-    @checking.setter
-    def checking(self, is_running: bool) -> None:
+    @is_checking.setter
+    def is_checking(self, is_running: bool) -> None:
         self._m_checking = is_running
         self._actions_state()
 
@@ -385,9 +383,9 @@ class CModManagerWindow(QMainWindow):
     def update_guard(self) -> None:
         """The banner that says the game is running (and what a profile change then does). The look (the process
         list, the live link) runs off the window's thread; one at a time."""
-        if self.m_manager is None or self._m_guarding:
+        if self.m_manager is None or self._m_is_guarding:
             return
-        self._m_guarding = True
+        self._m_is_guarding = True
         manager, profile = self.m_manager, self.m_profile
         self.m_background.run(
             lambda: manager.warning(profile),
@@ -396,7 +394,7 @@ class CModManagerWindow(QMainWindow):
         )
 
     def _guard_found(self, manager: CModManager, text) -> None:
-        self._m_guarding = False
+        self._m_is_guarding = False
         if manager is not self.m_manager or isinstance(text, Exception):  # another game is open now: the next look
             return
         self._m_warned = text
@@ -429,7 +427,7 @@ class CModManagerWindow(QMainWindow):
     def _change_profile(self, change) -> None:
         """Run ``change(profile)`` (a manager call that writes the open profile) after the game-is-running question,
         show the result and the game link's sentence."""
-        if self._m_building or not self.m_profile:
+        if self._m_is_building or not self.m_profile:
             return
         if not self._allowed():
             self.refresh()
@@ -494,8 +492,8 @@ class CModManagerWindow(QMainWindow):
     def delete_profile(self) -> None:
         if not self.m_profile:
             return
-        ask = QMessageBox.question(self, tr(TITLE), tr("mods.delete_profile_cannot_undone", name=self.m_profile))
-        if ask == QMessageBox.StandardButton.Yes:
+        text, verb = tr("mods.delete_profile_cannot_undone", name=self.m_profile), tr("mods.delete_profile_verb")
+        if dialogs.confirm(self, tr(TITLE), text, verb, is_destructive=True):  # it cannot be taken back
             self._profile_job(lambda: self.m_manager.m_store.delete(self.m_profile), "")
 
     def make_active(self) -> None:
@@ -543,7 +541,7 @@ class CModManagerWindow(QMainWindow):
     def _install(self, source: Path) -> None:
         """Copy off the window's thread: a large mod is many files. The status line says each step, Stop ends it
         between two of them."""
-        if self.checking:
+        if self.is_checking:
             return
         manager, placed = self.m_manager, []
         talk = self._job_started(tr("mods.installing_name", name=source.name))
@@ -567,7 +565,7 @@ class CModManagerWindow(QMainWindow):
 
     def _job_started(self, text: str) -> CJobTalk:
         """A slow job begins: its progress goes to the status line, and the Stop button is there for it."""
-        self.checking = True
+        self.is_checking = True
         self.m_talk = CJobTalk(self)
         self.m_talk.said.connect(self.statusBar().showMessage)
         self.m_stop_button.setEnabled(True)
@@ -576,7 +574,7 @@ class CModManagerWindow(QMainWindow):
         return self.m_talk
 
     def _job_ended(self) -> None:
-        self.checking = False
+        self.is_checking = False
         self.m_stop_button.hide()
         if self.m_talk is not None:
             self.m_talk.said.disconnect()  # a report still on its way must not write over the result
@@ -603,9 +601,9 @@ class CModManagerWindow(QMainWindow):
                 )
             )
             return
-        if self.checking:
+        if self.is_checking:
             return
-        self.checking = True
+        self.is_checking = True
         mods_dir = self.m_manager.m_mods_dir
         self.statusBar().showMessage(tr("mods.installing_projects_build"))
         # hashing and copying the mod, then the game's answer to the announcement, all off the window's thread
@@ -616,7 +614,7 @@ class CModManagerWindow(QMainWindow):
         )
 
     def _project_installed(self, where) -> None:
-        self.checking = False
+        self.is_checking = False
         if isinstance(where, Exception):
             self._failed(where)
             return
@@ -627,7 +625,7 @@ class CModManagerWindow(QMainWindow):
         """Import the selected mod as a new project (a copy: the mod stays as it is), off the window's thread; Stop
         ends it. ``target``: the project's folder, else asked for."""
         card = self.m_tree.current_card()
-        if card is None or self.checking:
+        if card is None or self.is_checking:
             return
         target = target or importdialog.ask_target(self, card.folder)
         if target is None:
@@ -656,16 +654,12 @@ class CModManagerWindow(QMainWindow):
             return
         while card.mod is not None and card.mod.m_parent is not None:  # a nested mod goes with its whole mod
             card = next(candidate for candidate in self.m_manager.m_catalog.cards if candidate.mod is card.mod.top)
-        ask = QMessageBox.question(
-            self,
-            tr(TITLE),
-            tr("mods.move_recycle_bin", name=card.folder.name) + f"\n{card.folder}",
-        )
-        if ask != QMessageBox.StandardButton.Yes:
+        text = tr("mods.move_recycle_bin", name=card.folder.name) + f"\n{card.folder}"
+        if not dialogs.confirm(self, tr(TITLE), text, tr("mods.remove_verb", name=card.folder.name)):
             return
-        if self.checking:
+        if self.is_checking:
             return
-        self.checking = True
+        self.is_checking = True
         manager = self.m_manager
         self.statusBar().showMessage(tr("common.moving_recycle_bin", name=card.folder.name))
         # the move can take a while for a big mod; the announcement to the game is made back here, off no thread of ours
@@ -677,7 +671,7 @@ class CModManagerWindow(QMainWindow):
 
     def _removed(self, manager: CModManager, card: catalog.SModCard, where: str | Exception) -> None:
         """``manager``: the one the mod was removed from (another game may be open by now)."""
-        self.checking = False
+        self.is_checking = False
         if isinstance(where, Exception):
             self._failed(where)
             return
@@ -695,7 +689,7 @@ class CModManagerWindow(QMainWindow):
     def deep_check(self) -> None:
         """The slow checks of the profile shown, off the window's thread: the status line names the mod it is at,
         Stop ends it before the next one."""
-        if self.checking or not self.m_profile:
+        if self.is_checking or not self.m_profile:
             return
         self.m_check_action.setEnabled(False)
         manager, profile, stamp = self.m_manager, self.m_profile, self.m_deep_stamp

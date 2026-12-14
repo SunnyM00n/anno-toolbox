@@ -39,7 +39,7 @@ class SWay:
 
     way: str
     path: str
-    allowed: bool
+    is_allowed: bool
     why: str
 
 
@@ -93,7 +93,7 @@ class _CRun:
 
 def render_patch(base: bytes, doc: SDoc) -> SPatch:
     """The ModOps that turn ``base`` (the game's file) into ``doc``; empty when nothing changed."""
-    if not doc.exact:
+    if not doc.is_exact:
         return SPatch(problems=[f"{doc.path} does not read back byte for byte: write the whole file"])
     run = _CRun()
     _children(isd2070.parse(base), doc.root, "", run)

@@ -7,6 +7,7 @@ It previews them with sample values in place of the game's.
 It shows their bindings as a node graph, and it edits them with undo.
 It keeps the changed and new files in the open project, whose build puts them into the mod.
 The design and its status are
+The planned rework (a widget constructor, the contract view, the goal meters) is.
 The file format is described.
 The UI's own rules (layout, widget types, components, masks) are in the UI reference.
 Anno 2205's Flash interface is the app's other page: [The Anno 2205 page](#the-anno-2205-page).
@@ -24,8 +25,9 @@ Note: the codec's output was loaded in the game; the editor's status is.
   The switcher on top of the app changes the page, and the app opens on the page it had last.
 - File > Open game takes the game's folder from the suite's settings (the island editor's File > Settings).
   The first opening indexes the game's UI files (117: about 6 seconds).
-  The index is kept in the workspace's `game-index/<game>/ui/`, the one index folder that every app of the suite uses
-  per game.
+  The index is kept in the game build's folder of the cache root; the one install folder `Settings.index_dir` names is
+  used by every app of the suite per game.
+  The workspace's `game-index/<game>/ui/field-names.json` is still where a newer table of field names is read from.
   The editor then reads in the background which instance names each widget file, so the file list can show widget
   files by those names.
 - File > Open a folder of loose files reads an unpacked game or a mod folder instead.
@@ -45,20 +47,64 @@ own guide.
 
 ## The window
 
+Eight docks stand in three regions round the canvas; an edition with the comparison has its dock as a ninth, below.
+
 | Where | What |
 |---|---|
 | Left, **Files** | the scenes by their name (a scene is named after the UI state that shows it), the widget files by the names their instances give them (or their GUID), the other kinds (images, text styles, components ...) when the filter finds them; a `*` marks a file the project holds |
-| Left, **Elements** | the open file's instances and groups (a group's instances under it); a container names the widget file it places; a hidden element is greyed |
-| Left, **Palette** | the Phoenix Widget Library the game ships (`data/ui/pwl/`): new images, labels, containers and videos, then the components, widget types, effects, enums and game objects by folder, each with its description; a double-click adds one |
-| Middle, **preview** | the file drawn at its reference size (1920 x 1080 for every scene) by the backend of View > Drawing, in the window of View > Window shape ([The preview](#the-preview)); wheel zoom, middle drag (or Alt drag) pans, F fits |
-| Right, **Properties** | the selected element's fields (every stored field by its name, or by its hash where the format has no name; absent fields greyed), its values of its widget file's properties, its components with their properties, its effects, and the built-in properties a binding can reach; a value is edited in place |
-| Right, **View models** | what the file can bind to (below) |
-| Right, **Sample values** | the values the preview read where the game would give one (below) |
+| Left, **Gallery** (a tab beside Files) | every widget file of the game and the project as a thumbnail, the four basic kinds, and the Phoenix Widget Library the game ships (`data/ui/pwl/`): the components, widget types, effects, enums and game objects, each with its description; by group and search; a tile is dragged into the preview or added by a double-click ([The Gallery](#the-gallery)) |
+| Left, **Outline** (under Files) | the open file's instances and groups (a group's instances under it); a container names the widget file it places; a hidden element is greyed; the elements of a placed widget file are listed under its container once the selection goes there, greyed until the file is entered ([Selecting in the preview](#selecting-in-the-preview)) |
+| Middle, **the tabs** | one tab for every open file, the ones opened from Files and the widget files entered from them; a dot before the name marks unkept edits; a click shows the file, a middle click or the cross closes it (unkept edits are asked about first) |
+| Middle, **the canvas toolbar** | Select and Pan, the zoom (a menu of steps) and Fit, Design and Play, the language of the texts, the window shape, the scene behind, the outlines, the click areas and the hidden widgets ([Visibility and input](#visibility-and-input)); every entry is in View too (the tools, the zoom steps and the outlines under View > Zoom and tools) |
+| Middle, **preview** | the file drawn at its reference size (1920 x 1080 for every scene) by the backend of View > Drawing, in the window of View > Window shape ([The preview](#the-preview)); wheel zoom, middle drag (or Alt drag, or a drag with Pan) pans, F fits; above it the breadcrumb from the open file to the entered widget file |
+| Right, **Inspector** | the selected element in sections (name and kind, layout, appearance, text, its widget file's properties, components, effects, the bindings that name it), then every stored field by its name (or by its hash where the format has no name; absent fields greyed) and the built-in properties a binding can reach; a filter over the rows; a value is edited in place by an editor of its type, and one that is not the game's is marked ([The Inspector](#the-inspector)); for an element of a placed widget file a note above the rows names that file and how many places use it |
+| Right, **Preview data** | two panels under their headings: the Preview settings (what the preview assumes of the player's game) and the Sample values (the values the preview read where the game would give one, below) |
+| Right, **Data sources** | the view models: what the file can bind to (below) |
 | Bottom, **Bindings** | the bindings as a node graph (below) |
-| Bottom, **States and events** | the timeline of the file's animations (and of its tweens), the design view switch, the events and actions |
-| Bottom, **Sequence** | the sequence editor: the open animation's keys on a timeline, the file's tweens (below) |
-| Bottom, **Checks** | what the preview could not resolve: a widget file or picture the game does not have; how many values are placeholders |
-| Bottom, **Layout checks** | the layout checks on the open file: texts past their box, pictures past the frame, pieces over each other, with the preview's picture ([Layout checks](#layout-checks)) |
+| Bottom, **Animation** | two panels side by side: States and events (the timeline of the file's animations and of its tweens, the design view switch, the events and actions) and the Sequence editor (the open animation's keys on a timeline, the file's tweens, below) |
+| Bottom, **Problems (n)** | two panels side by side: References (what the preview could not resolve: a widget file or picture the game does not have, fonts that did not load, how many values are placeholders) and the Layout checks (texts past their box, pictures past the frame, pieces over each other, with the preview's picture; [Layout checks](#layout-checks)); the title counts both |
+
+The docks before the merge map like this: Elements is the Outline, Properties the Inspector, View models the Data
+sources; Sample values and Preview settings are the Preview data; States and events and Sequence are the Animation;
+Checks and Layout checks are the Problems.
+The older names still stand in this guide where a section describes one panel.
+
+- **Sizes.** At the first start the left region is 300 pixels wide, the right one 360 and the bottom one is closed to
+  its title and tab strip [I]; the sizes are applied when the window is first shown, with its real size.
+  A panel that cannot be as narrow as its region is asked to be widens the region.
+- **The bottom group folds.** A click on one of its tabs opens it (260 pixels high [I], or as high as it was left);
+  a click on the tab in front closes it to the strip again. Anything that shows one of its docks opens it.
+- **The layout is kept.** Where the docks stand, which are hidden and whether the bottom group is open is kept in
+  the settings when the window closes and laid out again at the next start. **Window > Reset layout** brings the
+  first start's arrangement back and forgets the kept one. A kept layout of another version of the docks is left alone.
+- **Files of the session.** Window > Back and Forward (Alt+Left, Alt+Right) walk the files visited, as a browser
+  does; Window > Next and Previous open file (Ctrl+Tab, Ctrl+Shift+Tab) go round the tabs; File > Close file is
+  Ctrl+W.
+- **Outlines.** View > Zoom and tools > Outlines (kept) hides the selection's and the pointer's outlines and the
+  outlines of empty places, to see the picture alone. With Pan chosen a drag moves the view and a click picks
+  nothing.
+  The previous and next object of an object menu moved to Alt+PgUp and Alt+PgDown.
+- **No game open.** The docks are closed and the window shows one card, "Open a game's interface files", with a
+  button for each game whose folder is set; with none set, one button that opens the folder settings.
+- **A game open, no file.** In place of the canvas: the files opened last for that game (six at most [I]), the
+  game's scenes as thumbnails (drawn as the Gallery's are, each when it comes into view; a click opens the scene)
+  and three lines on how the canvas is used. Each dock that shows a file's content says what fills it.
+- **Screen readers.** The preview, the binding graph, the key canvas and the tabs carry accessible names; the
+  preview's description says its keys.
+- **Status bar.** At its right end a count of the open file's problems; a click shows the Problems dock.
+- **Undo and Redo** in Edit name the step they would take ("Undo rename Headline").
+- **Errors.** An edit that could not be made and a file that does not open are said in a box with what failed,
+  why and what to do; the technical text is behind "Details".
+- **A long layout.** While a layout runs longer than a second, the picture shown stays, dimmed, under "Laying
+  out..." and the seconds it has taken.
+
+The code is `uiedit/uidocks.py` (the docks, their sizes, the hints), `uiedit/doctabs.py` (the tabs, the visits,
+closing a file), `uiedit/canvasbar.py` (the toolbar), `uiedit/startpage.py` (the two start pages), `uiedit/problems.py`
+(the Problems dock's notes and count) and the core's `suite/docklayout.py` and `suite/emptystate.py`
+
+Note: built and tried offscreen only, in the tests. Not seen on a real screen: the widths there, the
+folded group's look, the dimmed picture. The test platform's font draws the Preview settings' footer wider than 360
+pixels, so the right region is 450 pixels wide in the tests; on a screen this was not measured.
 
 ## The preview
 
@@ -321,7 +367,7 @@ A part is at most 4,096 pixels on a side and 12 million pixels [I].
 It is made off the window's thread; the last picture of the whole frame, enlarged, shows round it until the part arrives.
 A short pan inside the margin keeps the part drawn.
 With a 3D scene behind the UI the whole frame is still drawn, because the scene's effects read places in it.
-Text at a deep zoom is computed from its glyph curves at the full size, a whole line also where part of it is outside the view: a part full of large text takes some seconds.
+Text at a deep zoom is computed from its glyph curves at the full size, a whole line also where part of it is outside the view: a part full of large text takes some seconds. The GPU path used to cost most of that in the text pictures: each text was drawn into a picture padded by its own box on every side and uploaded whole. Only the part that holds ink is converted and uploaded (`gpucanvas.ink_of`; the pixels drawn are the same): 40 labels on a 1920 x 1080 frame took 2.1 s at that size and 4.2 s at 4096 x 2304 before, 0.09 s and 0.35 s after (measured, one machine, synthetic labels).
 
 A soft mask with a threshold of 1 passes only the fully opaque texels of its picture, so a stretched mask with a curved edge shows steps (the object menus' body mask); whether the game shows them is not checked.
 
@@ -423,7 +469,7 @@ The clock runs up to 30 s after a change [I].
 
 ## Layout checks
 
-The Layout checks dock (a tab beside Checks) runs the UI engine's layout checks on the open file as the preview placed
+The Layout checks panel (in the Problems dock, beside References) runs the UI engine's layout checks on the open file as the preview placed
 it, in the window shape the View menu sets:
 
 - **text**: a one-line text wider than its box (a wrapping or cutting label is not judged);
@@ -773,9 +819,16 @@ Left out on purpose:
 - visibilities from a recording of a scene that was loaded but not shown (under 5 % [I] of its widgets shown), or below
   a hidden widget.
 
-A widget's own property values are not kept: the label or image inside the placed file holds the value the placing file
-hands it.
-The counts of the shipped file are 1,986 widget files, 11,494 widgets with 16,043 values, and 709 context entries.
+**Own values of a widget file** (the section `own` of the file): per widget file and own property, an
+enum entry's id (kept at 50 % [I]) or a plain number whose property name says nothing of the player (80 % [I]; names
+with money, amount, count, price, time, index, id and the like are left out). The preview starts the file's own
+property with it where the placing file gives nothing, and a binding that read only a value the preview made up
+(a sample) no longer writes over it. One rule of precedence: **what the placing file gives > what the recordings held >
+what the preview makes up**; a value any other binding computes from known values still wins over the recorded one.
+A text, a colour, a vector and an object are never kept, and a flag is not either: measured, a file's flag hides what
+another placement of the file shows (the religion scene lost 161 of the 284 elements the game shows with them on).
+The counts of the shipped file are 1,986 widget files, 11,494 widgets with 16,043 values, and 708 context entries,
+and 6,479 own values of 1,355 files (790 enum entries, 5,689 numbers).
 The values are 10,060 visibilities, 5,255 pictures, 302 texts, 268 item counts, 141 plain texts and 17 characters.
 
 **How the preview uses it.**
@@ -1060,7 +1113,7 @@ Note: corrected: the `language` field used to be read from nowhere.
 
 ## Play mode
 
-The **Design** / **Play** switch sits in the toolbar and the View menu (F5 plays, Shift+F5 goes back to Design).
+The **Design** / **Play** switch sits in the canvas toolbar and the View menu (F5 plays, Shift+F5 goes back to Design).
 In Play mode the preview behaves as the game would, and nothing selects, moves or edits the file:
 
 - **Pointing** at a widget gives it the hover the game gives it (a mouse handler's `IsHover` and `OnMouseEnter`, a
@@ -1320,7 +1373,7 @@ The tabs are:
   game's selection types), picked from the install's objects of that kind with their icons.
   A search line filters them by name or GUID.
   The kind follows the object menu open in the editor.
-  The buttons beside the list, and View > Previous object (Alt+Left) and Next object (Alt+Right), step through the
+  The buttons beside the list, and View > Previous object (Alt+PgUp) and Next object (Alt+PgDown), step through the
   objects of the open menu's kind, so a menu can be checked building after building.
 - **Values**: season, island, money, the stock of each good, and the game's language.
 
@@ -1331,35 +1384,406 @@ The code is `uiedit/previewpanel.py` (the panel), `previewsections.py`, `preview
 tabs) and `previewwidgets.py` (the picture grids).
 `Store.set_many` keeps several values and tells once (a preset that sets a node each).
 
+## Selecting in the preview
+
+A scene holds one to three elements of its own; everything else it shows lies inside the widget files its containers
+place, several files deep.
+The preview therefore selects through those files.
+What the pointer is over is outlined with its name before any click.
+
+| Gesture | Result |
+|---|---|
+| Hover | the outline and the name of what a click would select |
+| Click | the topmost element of the current level: of the open file, or of the widget file that is entered |
+| Double-click a container | its widget file is entered and the element under the pointer in it is selected; the breadcrumb grows by one step |
+| Double-click a label | its text is edited in place ([Editing a text in place](#editing-a-text-in-place)) |
+| Ctrl+click | the deepest element under the pointer, its file entered |
+| Ctrl+double-click | the deepest element under the pointer; a label's text is edited at once |
+| Alt+click, or a second click on the same spot | the next element below, round to the topmost |
+| Right-click > Select | everything under the pointer, the topmost first, indented by its depth |
+| Enter | the selected container's widget file is entered; a selected label's text is edited |
+| F2 | the selected label's text is edited |
+| Esc | up one level, the container left selected; at the top, no selection |
+| A click on an element outside the entered file | that element, the levels below left |
+| A click on nothing | no selection; the level stays |
+
+- **What can be picked.** The open file's own elements are picked by their boxes.
+  Inside a placed widget file the pick reads the areas the layout records while it places the file: every container,
+  every item of a list, every instance with a component (a mouse handler, a tab, an info tip), and every plain label,
+  picture, video, shape and group.
+  The plain ones are recorded for the design view only, in the same pass and in draw order; the areas Play mode's
+  input reads are the same as before.
+  A mask takes no click, a hidden element takes none, and a point outside the masks over an element does not reach it.
+  A group is drawn under what it holds, so a click reaches it where none of its instances lies.
+- **The selection's key** is the path of the placing instances' GUIDs with the element's own GUID (a list's copy with
+  its index).
+  It names the same element after every new layout, so a selection survives an edit, an undo and a view switch.
+- **No layout runs** for a hover, a click, entering or leaving: they read the last frame.
+- **The followers.** Elements makes the selected row current, expands to it and scrolls to it without building its
+  rows again.
+  Properties shows the element, or the entered file itself while nothing in it is selected.
+  Bindings shows the bindings of the file the selection stands in, those that name the element.
+- **Whose file an edit changes.** An element inside a placed widget file belongs to that file.
+  The note above Properties says "In the widget file X, used in N places" (N from the index of who places which file;
+  no count before that index is read).
+  The edit, its undo and redo go to that file's document.
+  The breadcrumb's step and the window's title show `*` while it holds edits the project does not, and Save keeps it
+  with the open file.
+  Every place that uses the file changes with it.
+- **Move and size by dragging** stay with the open file's own elements; an element of a placed file is edited in
+  Properties.
+- An element dragged in from the Gallery, or added there by a double-click, goes into the file that is entered (the
+  open file at the top), or into a group of that file under the pointer ([The Gallery](#the-gallery)).
+- A file's animations, view models and new bindings (Edit > New binding) are the open file's, whatever is entered.
+
+The outline colours (orange for the selection, light blue for the hover, grey for the entered file's box), the
+3 pixels within which a second click counts as the same spot and the handle's size are the editor's own choices [I]: no
+game draws a selection.
+The code is `uiengine/designpick.py` (the pick, the path and the gestures), `uiedit/previewpick.py` (the pointer in
+the preview) and `uiedit/designselect.py` (the window's side).
+
+Note: with the plain labels and pictures recorded, four scenes of Anno 117 (`achievementsscene`, `maintitlescene`,
+`loadingscreenscene`, `optionsscene`) hold 110 to 621 areas, where the input's areas alone were 62 to 387.
+The hit test under the pointer took 0.02 to 0.11 ms per pointer move on them (0.01 to 0.07 ms before), and the areas of
+a new frame are read once, in 2 to 10 ms.
+A layout from nothing took 0.35 to 2.69 s with the record and 0.32 to 2.64 s without it, the least of three runs each:
+between 6 % faster and 9 % slower per scene, which is within what the runs differ by.
+The layout after an edit took the same with and without it (0.001 to 0.02 s).
+On a made-up frame of 1,186 areas the hit test took 0.11 ms.
+Measured, on one machine.
+Not tried by a person on a real screen yet.
+
+## The Gallery
+
+The Gallery is the dock beside Elements.
+It offers only what the game's files and the project's hold; no entry and no category is made by hand.
+
+| Group | What it holds | Where it comes from |
+|---|---|---|
+| Widget files by name | every widget file of the game and the project, by the name its instances give it (its GUID where none names it) | the generated UI files |
+| Widget files by use | the same files, the ones most scenes show first | the index of who places which file: a scene counts when it shows the file through any chain of files that place it |
+| In this project | the widget files the project holds a copy of or added | the project's `ui-edits/<game>/` |
+| Recently used | the widget files added last from the Gallery, the newest first (20 at most [I]) | a tool feature, kept in the settings |
+| Basic elements | image, label, container, video | each is added as a copy of an instance the game ships: the first one of that kind in the file it is added to, else in the first widget file (by GUID) that has one; the tile's tool tip names that file of the game once it is looked up, and the status bar names the file used after the add |
+| Components, Widget types, Effects, Enums, Game objects | the Widget Library's items with their descriptions | `data/ui/pwl/` |
+
+A group that would be empty is not offered.
+The widget-type grouping waits for the type reference to be read from the files; until then a file's widget type is
+searched, not grouped by.
+
+- **Thumbnails.** A widget file's tile is the file drawn by the preview's own engine with sample values, cut to what it
+  draws and made no larger than the tile (144 x 96 pixels [I]; a smaller picture is not blown up).
+  A tile whose picture holds a made-up value carries the word "sample" in its corner.
+  Basic kinds and library items have no picture: none is made up for them.
+- **When they are made.** Only the tiles in view, one after another, off the window's thread, after the view has
+  rested for 80 ms [I]; scrolling on or changing the group asks for the new ones, and a picture that comes late for
+  tiles no longer shown is dropped.
+  The pictures are drawn on files of their own (the game's tree with the project's kept files over it), so they run
+  beside the window's layout and never read a file while it is being edited.
+  They show the kept state: an edit shows in a thumbnail once it is saved into the project.
+- **The cache.** A picture is kept beside the game's index (`ui/thumbs/`) under the file's key, the language of the
+  texts and the tile's size.
+  Its record names every file it was drawn from (the file and the files it places) with a digest of each one's
+  content, and a kept picture is used only while every one of them still has that content.
+  So a change of a placed file redraws the files that place it, and nothing else.
+- **Search** reads a file's name, its GUID, the widget type it declares and the scenes that use it; every word must
+  be found.
+- **Drag a tile into the preview.** Its picture follows the pointer, and what the drop lands in is outlined: a
+  group of the entered file under the pointer, else the entered file's container, else the whole open file.
+  The drop makes a container that places the file, at the pointer, in the units of what it lands in (its anchor is
+  the top left corner and its pivot is zero, so its `Position` is that point).
+  Nothing is asked: its name is the one most instances of the game that place the file carry (`NewContainer` where
+  none does), and it is selected, so F2 renames it.
+- **Double-click or Enter** on a tile adds it at the centre of the preview's view, by the same rules.
+  A component or an effect goes onto the selected element instead; the other library items are shown for their
+  descriptions.
+- **A tile's menu** (widget files): Open; Show the scenes that use it (a list to open one from); Copy GUID.
+
+The Gallery's own numbers are tool choices [I], since no game file gives one: the tile's size, the 80 ms of rest, the
+20 files of "Recently used", the 12 scenes a tool tip names before it counts the rest, the 60 % at which a dragged
+picture is seen through, and the 4,096 units past which a thumbnail shows the file's own size instead of what it draws.
+
+The code is `uiengine/galleryentries.py` (the entries, the groups, the search), `uiedit/gallerythumbs.py` (the
+pictures and what keeps them), `uiedit/gallery.py` (the dock and the adding) and the core's `suite/thumbgrid.py` (the
+grid and the cache, for any app).
+
+Note: on Anno 117's 3,182 widget files (one run on one machine) the entries were made in 0.03 s and the
+3,182 tiles shown in 0.03 s; a search took under 1 ms.
+The first screen of 18 tiles (a dock of 640 x 700 pixels) was drawn in 4.2 s by name (a median of 88 ms a tile, the
+longest 1.4 s) and in 0.2 s by use (the most used files are small parts that share their work); the same screens came
+from the cache in 0.13 to 0.17 s.
+Not tried by a person on a real screen, and nothing added this way has been loaded by a game yet.
+
+## Editing a text in place
+
+A double click on a label, or F2 or Enter with a label selected, opens an editor over its box.
+Ctrl and a double click does it from anywhere: the deepest element under the pointer is selected first, so a text seen
+in a scene is edited with one gesture although its label lies several widget files down.
+What the edit writes follows what the label shows, in the order the preview decides a label's text
+([What the preview fills](#what-the-preview-fills-and-what-stays-a-sample)):
+
+| The label shows | The edit writes | Undo |
+|---|---|---|
+| a line its `LocalizationId` names | that line, for the preview's language, into the project's text edits (`text-edits/<game>.json`, the Texts app's file); a chip under the editor says "Text <id>, <language>, shown in every place that uses it" | one step of the file the label is in; it puts the project's line back as it was |
+| its stored `Text` | the `Text` field of the file that owns the label (the open file, or the entered widget file) | that file's undo |
+| a text a binding writes, or one held from the running game | nothing: a note says "This text comes from the game's data", with **Change the sample value** (it shows Sample values) and **Show the binding** (it shows Bindings, filtered to the label) | - |
+
+- **Keys.** Enter commits a one-line label, Ctrl+Enter a wrapping one (Enter breaks the line there).
+  Esc cancels, and a click outside commits.
+  An unchanged text writes nothing and makes no undo step.
+- **As written.** The editor shows the line or the text as the file writes it: expressions `{...}` and markup are not
+  filled in.
+- **A line is global.** Every label that names the line shows the new words, in this scene and in every other.
+  Other languages keep their texts: only the preview's language is written (View > Preview settings picks it).
+  A text shown in another language is edited by switching the preview's language first; the chip names the language.
+- **The line is the Texts app's.** The UI editor asks the core for it and never reads the Texts app's file itself
+  ([`text-editor.md`](text-editor.md), "Lines other apps write").
+  The line is in the project's file at once, and the Texts app shows the changed row at once when it has the game open.
+  A line typed back to the game's own words takes the project's line away.
+- **No file of the mod changes for a line**, so the label's file stays "saved": its undo stack holds the step, but
+  the step does not count as an unsaved edit.
+- **One layout per commit**, none per key: the preview takes the project's lines again and places again only what
+  read that line.
+  Undo and redo of a line lay out once each.
+- **Alone in a window of its own** (`uiedit` without the Toolbox's window) no app answers for the project's lines: a
+  line is not edited then, and the status bar says why.
+  A stored text is edited there as everywhere.
+- A label whose `LocalizationId` names no line of the game in the preview's language shows its stored text, and that
+  is what the edit writes.
+
+The preview shows the project's lines over the game's from the moment a game is opened, also the ones the Texts app
+wrote.
+A line another app writes while the UI editor is open is shown after one layout.
+The editor's least size (160 x 26 pixels) is the editor's own choice [I].
+The code is `uiengine/labeledit.py` (the decision), `uiedit/textoverlay.py` (the editor and the note),
+`uiedit/textinplace.py` (the window's side) and `suite/textlines.py` (the lines).
+
+Note: tried offscreen on synthetic files (`tests/uiedit/test_textinplace.py`); not tried by a person on a
+real screen, and no game has loaded a line or a text written this way yet.
+
+## The Inspector
+
+The Inspector shows the selected element (with nothing selected, the file itself) in sections, top to bottom:
+
+| Section | What stands in it |
+|---|---|
+| Where the values come from | with the game's data on: the origin of each value the element is given |
+| Name and kind | the element's name (typed over, it renames the element), its kind, its GUID as text |
+| Layout | `Position`, `Size`, `RotationAngle`, the anchor fields, `PivotPoint`, `ConsiderSize`, `ZIndex` |
+| Visibility and input | `Visible`, `IsHidden`, `AlphaTint`, `Scale`, the HitArea's shape, "Takes clicks?" and the flags that show the widget ([Visibility and input](#visibility-and-input)) |
+| Appearance | the picture, shape or video it shows, `ColorTint`, `BlendingMode`, the mask and texture fields |
+| Text | `LocalizationId`, `Text`, `TextStyle`, the alignment, spacing, overflow and sizing fields |
+| Its widget file's properties | a container's values of the properties its widget file declares |
+| Components, Effects | as before, each with its properties |
+| Bindings of this element | every binding that names the element: its operator, its sources, its targets |
+| Fields | every field of the object as the file stores it, closed until it is opened |
+| Built-in properties | the ends a binding can reach |
+
+- **Which section.** A field stands in a section by its name in the game's schema
+  (`formats/phoenix-schema.json`); which names a section holds and in which order is
+  this tool's choice [I]. A field the table does not name is in "Fields" only, and every field is there too. A
+  section none of whose fields the element has is left out.
+- **Editors by type.** A number opens a number box, a whole number a box with its type's range, a vector one box
+  for each number, a yes-or-no and an enum whose values are named a list, a text a line. A colour and a reference
+  the editor can list files for open a line with a button beside it: the colour dialog, or the list of files.
+- **A wrong value** is not written: a line over the rows says what was typed, for which kind of value and why it
+  was not taken, and the editor opens again on what was typed. Esc keeps the old value.
+- **The filter** over the rows shows only the rows whose name or value holds every word typed, with their
+  headings; a heading that matches keeps all its rows. It stays while the selection changes.
+- **Changed values.** A stored value that is not the one the game's own copy of the file holds has its name in
+  bold; its tool tip names the game's value, and "Revert" at the end of the row (or in the row's menu) writes it
+  back as one undo step. The mark compares with the game's file, not with the project's copy; a file only the
+  project has is not marked. Where the game's copy does not store the field there is no "Revert" (writing a value
+  would not make the field absent again).
+
+The code is `uiedit/inspector.py` (the rows and the edits), `uiedit/inspectorsections.py` (the section table, the
+editor of each type, the game's copies) and the core's `suite/inspectorkit.py`.
+
+Note: built and tried offscreen only, in the tests. Not seen on a real screen: the editors' look
+inside the rows, the swatch, the width of the "Revert" column.
+
+## Visibility and input
+
+Whether a widget shows and whether it takes a click are two things in Anno 117, and the game's files say neither in
+one place. The Inspector answers both for the selected widget, and the preview can show them.
+
+Built and tried offscreen only.
+
+### The marks
+
+A line that states a rule or a value carries a mark in the Inspector's third column, with a tool tip that says
+what it means (the marks are the project's evidence rule):
+
+| Mark | Meaning |
+|---|---|
+| `[F]` | read from a file of the game |
+| `[E]` | how the game's program behaves, read in the program; not yet seen in a run where the line says so |
+| `[I]` | this tool's reading or choice: no source says it |
+
+The section headings Layout, Appearance, Text and Visibility and input carry `[I]`: which field stands under which
+heading is this tool's choice. A field's own value has no mark: it is the file's.
+
+### The Inspector's section
+
+| Row | What it is | Edited as |
+|---|---|---|
+| `Visible` | the widget's own bit | a field (list of false / true); changed mark and Revert as every field |
+| `IsHidden` | the layer the author hid in the editor | a field |
+| `AlphaTint` | the widget's alpha | a field (number) |
+| `Scale` | the multiplier of its natural size | a field (one box for each axis) |
+| HitArea shape | the shape of its `HitArea` component: Rect, RoundedRect, Circle, None | a list; written as the component's property value, with the changed mark and Revert against the game's copy. A widget without the component says so (the whole rectangle takes the pointer) and how to add one (Gallery, Components) |
+| Takes clicks? | a verdict with its reason (below) | read only |
+| Shown in game when | one row for each flag that writes its `Visible` or `Scale` (below) | read only, with "Toggle in preview" |
+
+`Visible`, `IsHidden`, `AlphaTint` and `Scale` moved here from Layout and Appearance; each field stands in one
+section.
+
+### Takes clicks?
+
+The verdict follows the game's hit test, in its order; the
+first rule that decides gives the reason. The rules themselves are the UI engine's (`playstate`, `playinput`,
+`components/hitarea`): the line asks them, it holds no second copy.
+
+| Order | Rule | The line says | Mark |
+|---|---|---|---|
+| 1 | nothing of it was laid out and its own stored `Visible` is off; or it was laid out with a `Visible` a binding wrote off | No: it is hidden | [E] |
+| 2 | nothing of it was laid out and a widget above it stores `Visible` off (in its file, or a container that places its file) | No: a parent is hidden, with the parent's name | [E] |
+| 3 | the preview laid nothing of it out although no stored `Visible` is off | Not in this preview: a binding hides it or something above it | [I] |
+| 4 | a `Scale` axis of its own within 1e-7 of 0 | No: a Scale axis is 0 | [E] |
+| 5 | its own `HitArea` is None | No: its HitArea is None | [E] |
+| 6 | a widget above it has a `Scale` axis of 0, or is a container whose `HitArea` is None | No: a parent has a Scale of 0 / a parent's HitArea is None, with its name | [E] |
+| 7 | its box does not touch the box of a widget above it; or a part of it reaches past one | No: it lies outside a parent's box; or Yes, only where it lies inside that box. The parent is named where the layout left a record of it | [E] |
+| 8 | it is a container | Yes, where something it places is hit | [I]: the game's callers ask for no containers; the preview keeps a container that had a child hit, for its mouse handlers |
+| 9 | masks cover it | Yes, only inside the masks over it | [I]: every mask is taken to intersect |
+| 10 | its alpha is 0 | Yes: alpha is ignored by the game | [E] |
+| 11 | none of these | Yes, inside the box of every parent | [E] |
+
+A widget the preview laid out is judged by what it was laid out with: one the file hides and a binding shows in
+the current sample values is shown, as the preview draws it. The stored `Visible` decides only where nothing of the
+widget was laid out.
+
+Whether a click then does anything is another question (a mouse handler, a button): the line says what the hit
+test reaches, not what reacts.
+
+### Shown in game when
+
+A widget's `Visible` (or `Scale`) is often written by a binding whose operator is one of `IfTrueAssign`,
+`IfFalseAssign`, `IfTrueFalseAssign`: a flag of the game's data picks what is written (`ConnectionIsVisible` is
+such a flag). For each such binding of the selected widget's file the section has a row:
+
+- "Shown in game when <flag> is on" (or off) where what the binding writes is a constant, so that the line can be
+  read off the file [F]; else "Visible follows <flag>" with the operator's name.
+- **Toggle in preview** (in the row's last column) turns the flag over for the preview: it writes a sample value
+  ([Sample values and placeholders](#sample-values-and-placeholders)), never the UI file. The row shows the value
+  the preview has now. Where the last layout read no value for the flag (it is an own property, or the binding
+  was not reached), there is no toggle and the row says so.
+- Which input of the operator is the flag (the second, the third of `IfTrueFalseAssign`) is the UI engine's
+  table; which sample the flag reads is found among the values the last layout read, by the flag's path [I].
+
+### In the preview
+
+Two switches, in the canvas toolbar and in View > Zoom and tools, both kept:
+
+- **Click areas.** While it is on, the widgets the game's hit test reaches under the pointer are outlined and
+  numbered: 1 is the one the test meets first (the last drawn), as Play mode's input finds them
+  (`playinput.under`). It works in Design and in Play.
+- **Hidden widgets.** While it is on, the widgets of the open file that are hidden and the widgets that take no
+  input for a `Scale` of 0 or a `HitArea` of None are drawn as dim dashed outlines with their names. A click on one
+  selects it, so its `Visible` can be put back in the Inspector. A hidden widget is outlined with the box the
+  layout kept for it; where that has no size, with its stored `Size`, else as a square of 48 units [I], and a
+  widget a `Scale` of 0 squeezed away as such a square at its place [I]. Hidden widgets inside a placed file
+  are not outlined: the layout leaves no record of them.
+
+### 2070's old interface
+
+The old interface's Inspector gets a group of rows for the pieces built (the scroll bars, the card
+flips and the tilt of the old interface's engine); each row shows its mark.
+
+| Widget | Rows |
+|---|---|
+| an effect panel | the tilt: `XROT`, `YROT`, `ZROT` (radians [I]), the rotation centre `XROTCENTER`, `YROTCENTER` (an offset from the panel's centre [I]), `ZVALUE`, `VANISHINGPOINTWINDOW` (a window's `UNIQUEID`; 0: the panel itself [I]) |
+| a scroll box, a box layout | for each bar its mode (`SCROLLBAR_VERT` / `_HORZ`: 0 never, 1 always, 2 when needed [F]) and its step (`SCROLLBAR_*_STEP_SIZE`, 100 where the widget names none [F]; that it counts pixels is [I]) |
+| a card layout | the transition (`TRANSITIONTYPE` with its meaning [E]) and its time (`TRANSITIONDURATION` in ms [F]) |
+
+The rows are read only, as the old interface's Inspector is.
+
+The code is `uiedit/clickrules.py` (the verdict, the flags; no Qt), `uiedit/inputsection.py` (the section's rows
+and the preview's toggle), `uiedit/clickview.py` (the two overlays of the preview) and `guiold/inspectrows2070.py`.
+
+Note: built and tried offscreen only, in the tests. Not seen on a real screen: the marks' column,
+the overlays' look and their numbers, the dim outlines. The hit test's rules follow the game's rules and were
+not seen in a run of the game.
+
+## Keys
+
+| Key | What it does | Where |
+|---|---|---|
+| Arrow keys, Shift+arrow keys | move the selected element by 1 unit, by 10 units [I], in its parent's units | the canvas |
+| Tab, Shift+Tab | select the next, the previous element beside the selected one, round the ends | the canvas |
+| Enter, Esc | enter the selected container's widget file or edit the selected label's text; leave a level | the canvas |
+| F2 | rename the selected element in the Outline; on a label, edit its text | the canvas, the Outline |
+| Del, Ctrl+D | remove, duplicate the selected element | the canvas, the Outline |
+| Ctrl+C, Ctrl+X, Ctrl+V | copy, cut, paste elements | the canvas, the Outline |
+| F | fit the file into the view | the window |
+| Wheel, Space+drag, middle drag, Alt+drag | zoom; move the view | the canvas |
+| F5, Shift+F5 | Play, Design | the window |
+| Ctrl+P | go to a scene or a widget file by its name (a list with a search) | the window |
+| Ctrl+S, Ctrl+Shift+S | save the open file into the project; save every file with edits | the window |
+| Ctrl+W, Ctrl+Tab, Ctrl+Shift+Tab, Alt+Left, Alt+Right | close the file; the next and previous tab; back and forward | the window |
+| Alt+PgUp, Alt+PgDown | an object menu's previous and next object | the window |
+
+- **Where a key acts.** Del, Ctrl+D and the three clipboard keys act only while the canvas or the Outline has the
+  focus, so a text field, the Inspector and the file filter keep their own Del and Ctrl+C; the Edit menu's entries
+  work from anywhere.
+- **Copy and paste.** Copy holds the selected element as it is then (inside the editor, not on the system's
+  clipboard). Paste adds a copy with new GUIDs into the file the selection stands in, beside the selected element
+  (in its group) or at the file's top, 10 units right and down of the original [I], and selects it. A copy can be
+  pasted into another file; where that file stores one of its types in another layout version the paste is
+  refused and the status bar says so. Cut is Copy and Remove: the bindings that name the element go with it and do
+  not come back with a paste.
+- **Not bound.** The design's Ctrl+0 (fit) and Ctrl+1 (100 %) are the Toolbox's keys for switching apps, so they
+  stay those; fit is F, and the zoom steps are in the canvas toolbar and View > Zoom and tools.
+- "Save preview picture" has no key any more: Ctrl+Shift+S saves all.
+
+The code is `uiedit/editkeys.py`; the canvas' own keys are in `uiedit/previewpick.py` and `uiedit/preview.py`.
+
+Note: built and tried offscreen only, by sending key events in the tests. Not tried by a person at
+a keyboard: whether the focus is where one expects it after a click, and Space+drag with a real mouse.
+
 ## Editing
 
-Every edit goes on the undo stack (Edit > Undo, Ctrl+Z; Redo, Ctrl+Y).
-The window's title shows `*` while the file has edits the project does not hold.
+Every edit goes on the undo stack (Edit > Undo, Ctrl+Z; Redo, Ctrl+Y) of the file it changes: the open file, or the
+widget file that is entered ([Selecting in the preview](#selecting-in-the-preview)).
+The window's title shows `*` while the open file or an entered one has edits the project does not hold.
 
-- **Fields**: double-click a value in Properties and type.
-  Numbers, `x, y, z` vectors, `true` / `false`, an enum value's name or number, a GUID for a reference (empty: none)
-  and `r, g, b` for a colour are accepted.
+- **Fields**: double-click a value in the Inspector ([The Inspector](#the-inspector)); the editor that opens fits
+  the value's type.
+  Where a line of text is typed, numbers, `x, y, z` vectors, `true` / `false`, an enum value's name or number, a
+  GUID for a reference (empty: none) and `r, g, b` for a colour are accepted.
 - **Values of a widget file's or a component's properties**: the same, under "Its widget file's properties" and
   "Components".
   A value the instance does not set yet is added.
-- **Colours**: type `r, g, b` (each 0 to 255), or right-click the row > **Pick a colour** for the system's colour
-  dialog.
+- **Colours**: type `r, g, b` (each 0 to 255), or press the button beside the line (or right-click the row >
+  **Pick a colour**) for the system's colour dialog. A colour's row shows its colour as a small square.
   This works for a colour field, a colour property's value, a custom property's default and, with the file's own
   element selected, a binding's colour constant ("Colour constants of the bindings").
   A boxed colour is written back as the files store it.
   An edit writes a plain colour: a palette entry the colour named is cleared, as it would otherwise stand over it.
-- **Move and size** in the preview: drag the selected element to move it (its `Position`, in its parent's units), and
-  drag the square handle at its corner to size it (its `Scale`).
-- **Add**: from the palette, an image, a label, a container or a video, as a copy of one the game ships (a label keeps
-  its text style that way).
-  A container asks for the widget file it places, from a list of the game's and the project's widget files.
+- **Move and size** in the preview: drag the selected element of the open file to move it (its `Position`, in its
+  parent's units), and drag the square handle at its corner to size it (its `Scale`).
+  An element of a placed widget file has no handle: its values are edited in the Inspector.
+- **Add**: from the Gallery ([The Gallery](#the-gallery)), a widget file of the game or the project as a container
+  that places it, or an image, a label, a container or a video as a copy of one the game ships (a label keeps its
+  text style that way).
+  Nothing is asked: the name comes from the file, and F2 renames.
   A component or an effect goes onto the selected element.
-  **Drag** an entry from the palette into the preview to place it where it is dropped.
-- **References**: right-click a reference field in Properties (`Image`, `TextStyle`, `Template`, `LocalizedFont`, a
-  palette, an effect, a component or a widget type) > Choose.
+  **Drag** a tile into the preview to place it where it is dropped.
+- **Rename**: F2 with an element selected edits its name in the Outline (a label's F2 edits its text instead).
+- **References**: press the button beside a reference field's line in the Inspector, or right-click the field
+  (`Image`, `TextStyle`, `Template`, `LocalizedFont`, a palette, an effect, a component or a widget type) > Choose.
   This lists the files of that kind by name, with a filter, instead of typing a GUID (the first match is selected, and
   Enter takes it).
-- **Duplicate** (Ctrl+D) copies the element.
+- **Duplicate** (Ctrl+D) copies the element; Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste ([Keys](#keys)).
   **Remove** (Del) deletes it, and the bindings that name the element go with it.
 - Edit > **New custom property** adds a custom property.
 - **New widget file** (File, Ctrl+N): an empty widget file whose GUID follows from the project's id and the name given.
@@ -1507,7 +1931,7 @@ They are read and written there, so its 515 bindings of an own property run in t
 1800 ships no Lua type files, so the view models are empty there.
 1800's scenes are drawn in 1800's own font files.
 Its text styles' font chain does not always decode, and the first font file of the game stands in then.
-1800 ships no Widget Library (`data/ui/pwl/` is empty), so its palette lists only the new widgets, and its components
+1800 ships no Widget Library (`data/ui/pwl/` is empty), so its Gallery lists only the widget files and the basic kinds, and its components
 are named from the files.
 
 Seen offscreen: 1800's scenes open and are drawn (its achievement scene with its designers' placeholder texts).
@@ -1641,7 +2065,7 @@ A sample value set by hand places again only what read it, and a changed view sw
    the mod.
    The text must show (and `mods/mod-loader.log` stay clean).
 3. Move an element with the mouse, Ctrl+Z, Ctrl+Y.
-   Add an image from the palette and point its `Image` at another image asset's GUID.
+   Add an image from the Gallery and point its `Image` at another image asset's GUID.
 4. In Bindings, change an operator of a binding that feeds a visible value and watch the preview.
    Add a New binding from a constant to an element's `AlphaTint`.
 5. Name an id in View models and see it in the graph.
@@ -1650,7 +2074,7 @@ A sample value set by hand places again only what read it, and a changed view sw
    In Sequence move a key, add one by a double-click, change its interpolator, and Ctrl+Z.
    Play "the file's tweens" of a file with an Animator and change a tween's end value.
 7. Open Anno 1800 and a scene of it.
-8. Drag an image from the palette into the preview.
+8. Drag an image from the Gallery into the preview.
    Right-click its `Image` field > Choose and pick a picture.
    Set a label's `TextStyle` the same way.
 9. View > Scene behind the UI > Show the 3D scene, then Draw it from a model of the game... and pick

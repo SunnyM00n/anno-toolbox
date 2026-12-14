@@ -142,7 +142,7 @@ class CNativeBake(CGroundPaint, CTold):
         self.m_splat_maps: list = []
         self._m_painted: list = []
         self.m_camera = gs.SCamera(np.zeros(3), np.identity(4), np.identity(4), 0.1, 100.0, (size_texels, size_texels))
-        self._m_recorded = True  # the white map's upload
+        self._m_has_recorded = True  # the white map's upload
         self.m_error = ""
         self.m_messages, self.m_foreign = [], []
 
@@ -195,7 +195,7 @@ class CNativeBake(CGroundPaint, CTold):
                 command_list.write_texture(part, np.ascontiguousarray(words, "<u4").tobytes(), width_px * 4)
                 command_list.copy_region(self.m_maps[name], 0, 0, x, z, part, 0, 0, width_px, height_px)
                 part.release()  # late: the list still reads it
-            self._m_recorded = True
+            self._m_has_recorded = True
         self._m_painted.clear()
 
     def run(self, ctx, jobs: list) -> None:
@@ -207,7 +207,7 @@ class CNativeBake(CGroundPaint, CTold):
             self._told_before()
             if self.m_table is None:
                 self._ground_textures()
-                self._m_recorded = True
+                self._m_has_recorded = True
             self._write_paint()
             jobs = jobs[:PER_FRAME]
             if jobs:  # what QRhi read since: its states taken back
@@ -215,10 +215,10 @@ class CNativeBake(CGroundPaint, CTold):
                 self.m_handover.take_back(self.m_list, [*self.m_arrays.values(), *pages])
             for job, layer in jobs:
                 self._bake(job, layer)
-            if self._m_recorded or jobs:
+            if self._m_has_recorded or jobs:
                 self.m_list.execute()
                 self.m_handover.handed_back()
-                self._m_recorded = False
+                self._m_has_recorded = False
             self._told_after()
         except Exception as exc:  # said once by its owner, which bakes by the current path from then on
             self.m_error = f"{type(exc).__name__}: {exc}"

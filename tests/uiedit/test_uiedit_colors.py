@@ -12,7 +12,7 @@ from PySide6.QtWidgets import QApplication
 
 from annotoolbox.formats import phoenix, phoenixedit, phoenixread, phoenixwrite
 from annotoolbox.suite import widgets
-from annotoolbox.uiedit import panels
+from annotoolbox.uiedit import inspector, panels
 from annotoolbox.uiengine import bindings, fields, uidoc
 
 SCHEMA = phoenix.load_schema()
@@ -42,7 +42,7 @@ def document() -> uidoc.CUiDoc:
     return uidoc.CUiDoc(SimpleNamespace(m_schema=SCHEMA, m_versions=VERSIONS), "colours", data)
 
 
-def rows(panel: panels.CPropertyPanel) -> dict:
+def rows(panel: inspector.CPropertyPanel) -> dict:
     """The panel's colour rows by what they edit: (id path or None, text) -> item."""
     found = {}
     pending = [panel.topLevelItem(i) for i in range(panel.topLevelItemCount())]
@@ -58,7 +58,7 @@ def rows(panel: panels.CPropertyPanel) -> dict:
 def test_a_default_and_a_constant_color_are_rows_the_panel_edits():
     QApplication.instance() or QApplication([])
     root = widget_root()
-    panel = panels.CPropertyPanel()
+    panel = inspector.CPropertyPanel()
     panel.show_node(root, "template", SimpleNamespace())
     found = rows(panel)
     assert sorted(found) == ["1, 2, 3", "4, 5, 6"]
@@ -73,7 +73,7 @@ def test_a_default_and_a_constant_color_are_rows_the_panel_edits():
 def test_the_color_dialog_writes_the_chosen_color(monkeypatch):
     QApplication.instance() or QApplication([])
     root = widget_root()
-    panel = panels.CPropertyPanel()
+    panel = inspector.CPropertyPanel()
     panel.show_node(root, "template", SimpleNamespace())
     started: list = []
     monkeypatch.setattr(widgets, "pick_qcolor", lambda parent, start: started.append(start.name()) or QColor(7, 8, 9))

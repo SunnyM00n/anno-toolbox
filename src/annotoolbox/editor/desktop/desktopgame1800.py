@@ -116,15 +116,15 @@ class CGameIsland1800(CGameIsland):
     def __init__(self, renderer) -> None:
         super().__init__(renderer)
         self.m_objects = self._objects()
-        self.m_cold = True  # the view's look draws everything in full while the shaders compile
+        self.m_is_cold = True  # the view's look draws everything in full while the shaders compile
         self.m_light: ambientforward.SLight | None = None
         self.m_shared: tuple | None = None  # the frame's buffers of the colour pass and the casters', for every draw
         self.m_ending: desktopfinish1800.CIslandFinish | None = None  # the sky, the cloud noise, the post chain
         self.m_ssao = None  # 1800's ambient occlusion over the frame's pre-pass (``ssaoforward.CSsao1800``), once made
         self.m_sea = None  # the sea by the game's shaders (1800: ``render.ocean1800``, 2205: ``sea2205``), once made
-        self.m_sea_error = False  # it did not compile or read (said once): the view's own sea
+        self.m_has_sea_error = False  # it did not compile or read (said once): the view's own sea
         self.m_inland = None  # the rivers and lakes by the game's shaders (``render.inland1800``), once made
-        self.m_inland_error = False  # they did not compile or draw (said once): the view's own
+        self.m_has_inland_error = False  # they did not compile or draw (said once): the view's own
         self._m_inland_key: tuple | None = None  # the lines their bodies were made from
         self._m_inland_found: list = []  # the island file's rivers (``islandview.inland_water``)
         self._m_decal_key: tuple | None = None  # the shown objects the bake's decals were gathered from
@@ -232,8 +232,8 @@ class CGameIsland1800(CGameIsland):
             and self.m_renderer.m_loader.get(GROUND_JOB, self._ground) is None
         ):
             return 1  # the island's ground for the game's bake
-        settling = self.m_ending is not None and self.m_ending.m_again  # the exposure still moving: once more
-        settling = settling or self.m_sea_waiting  # the sea or the rivers compile
+        settling = self.m_ending is not None and self.m_ending.m_should_redraw  # the exposure still moving: once more
+        settling = settling or self.m_is_sea_waiting  # the sea or the rivers compile
         return int((self.m_pages is not None and self.m_pages.busy()) or bool(self._m_unbaked) or settling)
 
     def _ground(self) -> tuple:
@@ -451,9 +451,9 @@ class CGameIsland1800(CGameIsland):
         self.m_renderer.m_stats["game_object_levels"] = objects.levels
         self.m_renderer.m_stats["terrain_stored"] = sum(model.m_kind[0] == "stored" for model in models)
         self.m_renderer.m_stats["terrain_detailed"] = sum(model.m_kind[0] == "detailed" for model in models)
-        self.m_animated = self._moving(options)
-        self.m_settling = bool(
-            self.m_animated and (self.m_pages is not None and self.m_pages.busy() or self._m_unbaked)
+        self.m_is_animated = self._moving(options)
+        self.m_is_settling = bool(
+            self.m_is_animated and (self.m_pages is not None and self.m_pages.busy() or self._m_unbaked)
         )
         return True
 
@@ -462,30 +462,32 @@ class CGameIsland1800(CGameIsland):
         clock, or the frame still settles (nodes to bake, pages to build, the exposure moving). The cascades are
         fitted in the frame itself (``_cull_casters``): none read back late."""
         clock = not options.is_clock_held
-        moving = clock and (self.m_ending is not None or self.m_renderer.m_game_sea or self.m_renderer.m_game_inland)
+        moving = clock and (
+            self.m_ending is not None or self.m_renderer.m_did_draw_game_sea or self.m_renderer.m_did_draw_game_inland
+        )
         settling = (self.m_pages is not None and self.m_pages.busy()) or self._m_unbaked
-        return bool(moving or settling or (self.m_ending is not None and self.m_ending.m_again))
+        return bool(moving or settling or (self.m_ending is not None and self.m_ending.m_should_redraw))
 
     def _water(self, view_frame, options, eye, values: dict) -> list:
         """The sea by the game's own shaders where the water layer is shown (the view's own sea left out while it
         draws); none while it compiles or where it failed (said once)."""
-        self.m_sea_waiting = False
+        self.m_is_sea_waiting = False
         session = self.m_renderer.m_session
-        if self.m_sea_error or not (options.layers.get("water", True) and session.m_island.get("sea", True)):
+        if self.m_has_sea_error or not (options.layers.get("water", True) and session.m_island.get("sea", True)):
             return []
         if self.m_sea is None:
             got = self.m_renderer.m_loader.get(self.SEA_JOB, self._sea_parts)
             if got is None:
-                self.m_sea_waiting = True
+                self.m_is_sea_waiting = True
                 return []
             if isinstance(got, Exception):
-                self.m_sea_error = True
+                self.m_has_sea_error = True
                 self.m_renderer._message(tr("islands.games_sea_reason", reason=f"{type(got).__name__}: {got}"[:300]))
                 return []
             self.m_sea = self._new_sea(got)
             self.m_sea.set_session(*got[-1], float(session.m_size_tiles))
         self.m_sea.run(self.m_renderer.m_ctx, float(view_frame.lt.get("uwTime", 0.0)))
-        self.m_renderer.m_game_sea = True
+        self.m_renderer.m_did_draw_game_sea = True
         values.update(self.m_sea.frame_values())  # the setting's water in the frame's constants
         return self.m_sea.models(eye, values.get("cLgtDirection"))
 
@@ -496,12 +498,12 @@ class CGameIsland1800(CGameIsland):
         from .desktopgeometry import river_lines, triangulate
 
         lines, stamp = river_lines(self.m_renderer.m_session.m_island)
-        if self.m_inland_error or self.m_sea is None or not lines or not options.layers.get("water", True):
+        if self.m_has_inland_error or self.m_sea is None or not lines or not options.layers.get("water", True):
             return []
         if self.m_inland is None:
             got = self.m_renderer.m_loader.get(self.INLAND_JOB, self._inland_parts)
             if got is None:
-                self.m_sea_waiting = True
+                self.m_is_sea_waiting = True
                 return []
             if isinstance(got, Exception):
                 self._inland_failed(f"{type(got).__name__}: {got}")
@@ -515,7 +517,7 @@ class CGameIsland1800(CGameIsland):
             self.m_inland.set_bodies(bodies, float(self.m_renderer.m_session.m_size_tiles))
             self._m_inland_key = stamp
         self.m_inland.run(self.m_renderer.m_ctx, self.m_pages.m_coarse if self.m_pages is not None else None)
-        self.m_renderer.m_game_inland = True
+        self.m_renderer.m_did_draw_game_inland = True
         return self.m_inland.models(self.m_sea)
 
     def _inland_parts(self) -> tuple:
@@ -530,7 +532,7 @@ class CGameIsland1800(CGameIsland):
 
     def _inland_failed(self, why: str) -> None:
         """The rivers and lakes left to the view's own from now on, said once."""
-        self.m_inland_error = True
+        self.m_has_inland_error = True
         self.m_renderer._message(tr("common.games_rivers_lakes", reason=why[:300]))
         if self.m_inland is not None:
             self.m_inland.release()
@@ -648,7 +650,7 @@ class CGameIsland1800(CGameIsland):
                 self.m_pages.set_coarse(
                     self.m_renderer.m_session.m_base_heights, self.m_renderer.m_session.m_step_tiles
                 )
-        terrain.m_files_shown = self._files_shown(view_frame)
+        terrain.m_are_files_shown = self._files_shown(view_frame)
 
     def _use_pages(self, pages: dict) -> None:
         """The session's normal pages for the terrain (2205's look; 1800's are height pages, read with phase 2)."""

@@ -247,7 +247,7 @@ class CGameFrame:
 
     def render(self, target, size_px: tuple[int, int], models: list, camera: gs.SCamera, light: SLight | None = None,
                should_finish: bool = True, shading: tuple[CDeferredShading, SSky] | None = None,
-               passes: SPasses | None = None, reuse: bool | None = None) -> None:  # fmt: skip
+               passes: SPasses | None = None, should_reuse: bool | None = None) -> None:  # fmt: skip
         """The G-buffer pass with ``models`` (``gamedraw.CGameModel``), the sun's shadow map when ``passes`` has
         casters, the game's deferred shading when ``shading`` is given, then the composite into ``target`` (a
         framebuffer of the device; ``should_finish``: the whole picture, else the lit models over what it holds).
@@ -271,12 +271,12 @@ class CGameFrame:
         after = (
             (lambda command_buffer: objects.gbuffer(command_buffer, camera, size_px)) if objects is not None else None
         )
-        if reuse:
+        if should_reuse:
             self.m_still.restore(self)  # the cascades stay those of the kept frame
         else:
             self._record(self.m_fbo, models, size_px, camera, len(GBUFFER), ground and ground.fill(), ground and ground.maps,
                          external=external, after=after)  # fmt: skip
-            if reuse is False:
+            if should_reuse is False:
                 self.m_still.save_depth(self)
             self.m_cascades = None
             casters = passes.casters or any(
@@ -284,7 +284,7 @@ class CGameFrame:
             )
             if shading is not None and casters and passes.box is not None:
                 self._shadow(size_px, camera, shading[1].sun, passes)
-        sky_drawn = self._lit(size_px, camera, shading, passes, reuse) if shading is not None else False
+        sky_drawn = self._lit(size_px, camera, shading, passes, should_reuse) if shading is not None else False
         textures = dict(zip(("gNormal", "gAlbedo", "gMaterial", "gDepth", "gLit"),
                             (*self.m_targets[:3], self.m_depth, self.m_lit[0]), strict=True))  # fmt: skip
         sun_direction = np.asarray(light.sun, float)
@@ -295,7 +295,7 @@ class CGameFrame:
             "finish": should_finish, "exposure": light.exposure, "planes": self.m_planes,
         }  # fmt: skip
         # the game's sky at the far plane meets the cleared depth (<=); the whole picture is drawn untested
-        self.m_composite.draw(target, textures, uniforms, is_depth_test=not should_finish, depth_func="<=")
+        self.m_composite.draw(target, textures, uniforms, should_depth_test=not should_finish, depth_func="<=")
 
     def _record(self, framebuffer, models: list, size_px, camera: gs.SCamera, targets: int, fill=None, shared=None,
                 should_clear: bool = True, external=None, after=None, **native) -> None:  # fmt: skip
@@ -318,7 +318,9 @@ class CGameFrame:
             **native,
         )
 
-    def _lit(self, size_px, camera: gs.SCamera, shading: tuple, passes: SPasses, reuse: bool | None = None) -> bool:
+    def _lit(
+        self, size_px, camera: gs.SCamera, shading: tuple, passes: SPasses, should_reuse: bool | None = None
+    ) -> bool:
         """The deferred shading, the copies and the transparent pass, then the visible sky and haze over the lit
         colour (``passes.atmosphere``, with the sky passes' tables); True when the sky was drawn so."""
         clusters = (
@@ -328,9 +330,9 @@ class CGameFrame:
         native = passes.shading if passes.shading is not None and not passes.shading.m_error else None
         if native is not None:
             inputs, extras = native.shade(
-                self.m_ctx, self, size_px, camera, *shading, clusters, clouds, is_held=bool(reuse)
+                self.m_ctx, self, size_px, camera, *shading, clusters, clouds, is_held=bool(should_reuse)
             )
-            if reuse is False:
+            if should_reuse is False:
                 self.m_still.save_lit(self)
             if passes.native_water is not None:
                 passes.native_water.overlay = native.overlay(self)
@@ -374,7 +376,7 @@ class CGameFrame:
         side, used = self.m_shadow.m_size_px, self.m_shadow_cascades
         read = False  # the analysis copies its result out this frame: the buffer is left as a copy's source
         if fit is not None:
-            read = fit.m_read_back or getattr(fit, "m_pinned", False)  # the native fit leaves it a copy's source
+            read = fit.m_should_read_back or getattr(fit, "m_pinned", False)  # the native fit leaves it a copy's source
             fit.run(self.m_ctx, self.m_depth, size_px, camera, sun, self.m_info)
             self.m_cascades = gameshadow.SCascades((), gs.light_travel(sun), camera.shadow_distance, True, side, used)
         else:
@@ -416,7 +418,7 @@ class CGameFrame:
             passes.run(self.m_ctx, sky, clouds)  # only when the light or the clouds changed: the results stay
             inputs["cLightBuffer"], inputs["cPrefilteredSpecularCube"] = passes.m_light, passes.m_reflection
         if clouds is not None:
-            clouds.m_shadowed = False
+            clouds.m_is_shadowed = False
             if self.m_cascades is not None:  # the clouds' transmittance along the sun, in the cascades' parts
                 shared = {**shading.shared(inputs), **inputs}
                 clouds.shadow(self.m_ctx, camera, sky, self.m_cascades, shared, scene)

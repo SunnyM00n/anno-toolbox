@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import math
 import threading
+from collections.abc import Mapping
 
 import numpy as np
 from PySide6.QtCore import QPointF, QRectF, Qt, Signal
@@ -39,7 +40,22 @@ from ..models.textures import ddsdecode
 from ..suite import gamefonts
 from ..suite.background import CBackground
 from ..uicore.drawlist import SDrawItem
-from . import backgrounds, color2070, labeltext, pages2070, pictures2070, placed, placing, richbox, richtext, scene
+from . import (
+    backgrounds,
+    color2070,
+    inspectrows2070,
+    labeltext,
+    pages2070,
+    pictures2070,
+    placed,
+    placing,
+    richbox,
+    richtext,
+    scene,
+    scroll2070,
+    scrollbars2070,
+    tilt2070,
+)
 from . import files as oldfiles
 from .fontfaces import COldMetrics
 from .gui2070 import REFERENCE_SIZE
@@ -68,6 +84,14 @@ def snapped_top(transform: QTransform, top: float) -> float:
     if not is_invertible:
         return top
     return inverse.map(QPointF(0.0, float(math.floor(device + 0.5)))).y()
+
+
+def entry_transform(entry: placed.SPlaced) -> QTransform:
+    """A placed widget's own and ancestors' scale and rotation, then its effect panels' tilt (``tilt2070``)."""
+    affine = QTransform(*entry.matrix)
+    if entry.projection is None:
+        return affine
+    return affine * QTransform(*tilt2070.qt_order(entry.projection))
 
 
 def cut(image: QImage, tile: oldfiles.STile, original_px: tuple[int, int]) -> QRectF | None:
@@ -172,11 +196,13 @@ class CStage(QWidget):
         self._m_text: labeltext.CLabelText | None = None  # the text layout of ``m_files`` (``text_layout``)
         self._m_is_bare = False  # the draw in progress leaves the outlines out (``draw_into``)
         self.m_play = None  # the Play mode driving the dialog (``playview.CPlayDriver``), None: the design view
+        self._m_bar_looks: dict[str, Mapping[str, oldfiles.SLook]] = {}  # a bar template's background states
         self.setMinimumSize(320, 256)
 
     def set_root(self, root: scene.SNode | None) -> None:
         """Draw a placed dialog."""
         self.m_root = root
+        self._m_bar_looks = {}
 
     @property
     def text_layout(self) -> labeltext.CLabelText:
@@ -300,7 +326,10 @@ class CStage(QWidget):
     def _draw(self, painter: QPainter, root: scene.SNode) -> None:
         """The placed dialog's widgets in draw order, each with its clip, matrix and alpha (``placed.frame_of``)."""
         disabled: set[scene.SNode] = set()  # the widgets below a disabled one
-        for entry in placed.frame_of(root):
+        entries = placed.frame_of(root)
+        bars = {} if self.m_is_layout_only else scrollbars2070.due_after(entries, self._bars_of)
+        for position, entry in enumerate(entries):
+            self._draw_bars(painter, bars.get(position, []))
             node = entry.node
             by_ancestor = node in disabled
             if pictures2070.is_disabled(node.props, by_ancestor):
@@ -309,7 +338,7 @@ class CStage(QWidget):
             painter.save()
             if entry.clip is not None:  # in the screen's space: before the widget's matrix
                 painter.setClipRect(QRectF(*entry.clip), Qt.ClipOperation.IntersectClip)
-            painter.setTransform(QTransform(*entry.matrix), True)
+            painter.setTransform(entry_transform(entry), True)
             painter.setOpacity(entry.alpha)
             pictures = self.pictures_of(node, by_ancestor, entry.scale)
             self.draw_items(painter, pictures.frame if self.m_is_layout_only else pictures.under)
@@ -320,9 +349,36 @@ class CStage(QWidget):
             painter.restore()
             if not self._m_is_bare and self.m_play is None:
                 painter.save()
-                painter.setTransform(QTransform(*entry.matrix), True)
+                painter.setTransform(entry_transform(entry), True)
                 self._outline(painter, node, box)
                 painter.restore()
+        self._draw_bars(painter, bars.get(len(entries), []))
+
+    def _bars_of(self, node: scene.SNode) -> list[scrollbars2070.SBar]:
+        """The bars a scroll box shows now: at its played position, else at 0."""
+        if self.m_files is None or not scroll2070.is_scrolling(node):
+            return []
+        scroll = self.m_play.scroll(node) if self.m_play is not None else None
+        looks = {bar: self._bar_looks(node, bar) for bar in scroll2070.AXES}
+        return scrollbars2070.bars_of(
+            scroll or scroll2070.CScroll(node), looks, not pictures2070.is_disabled(node.props)
+        )
+
+    def _bar_looks(self, node: scene.SNode, bar: str):
+        name = scrollbars2070.template_name(node, bar)
+        if name not in self._m_bar_looks:
+            self._m_bar_looks[name] = scrollbars2070.looks_of(self.m_files, name)  # type: ignore[arg-type]
+        return self._m_bar_looks[name]
+
+    def _draw_bars(self, painter: QPainter, due: list[tuple[placed.SPlaced, scrollbars2070.SBar]]) -> None:
+        for entry, bar in due:
+            painter.save()
+            if entry.clip is not None:
+                painter.setClipRect(QRectF(*entry.clip), Qt.ClipOperation.IntersectClip)
+            painter.setTransform(entry_transform(entry), True)
+            painter.setOpacity(entry.alpha)
+            self.draw_items(painter, scrollbars2070.items(bar))
+            painter.restore()
 
     def _outline(self, painter: QPainter, node: scene.SNode, box: QRectF) -> None:
         """Every widget's outline, the picked one's stronger."""
@@ -668,7 +724,7 @@ class COldGuiPage(QWidget):
             (tr("ui.visible"), tr("mods.yes") if node.is_visible else tr("mods.no")),
         ]
         events = [(tr("ui.event_type", type=event.type), event.slot) for event in widget.events]
-        return [*head, *events, *node.props.items()]
+        return [*head, *events, *inspectrows2070.rows(node), *node.props.items()]  # the tilt, bars, transition
 
     def _template_rows(self, path: str) -> list[tuple[str, object]]:
         widget = self.m_files.dialog(path)

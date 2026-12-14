@@ -44,7 +44,7 @@ class CModTree(QTreeWidget):
         self.setSelectionBehavior(QTreeWidget.SelectionBehavior.SelectRows)
         self.itemChanged.connect(self._changed)
         self.currentItemChanged.connect(lambda item, _old: self.selected.emit(item.data(0, CARD) if item else None))
-        self._m_filling = False
+        self._m_is_filling = False
 
     def set_data(
         self,
@@ -57,7 +57,7 @@ class CModTree(QTreeWidget):
         """Show ``cat`` with the state ``text`` gives each mod; ``is_editable`` False (no profile open) shows the boxes
         without letting them change."""
         keep = self.current_card()
-        self._m_filling = True
+        self._m_is_filling = True
         blocker = QSignalBlocker(self)
         try:
             self.clear()
@@ -66,7 +66,7 @@ class CModTree(QTreeWidget):
             self.expandAll()
         finally:
             blocker.unblock()
-            self._m_filling = False
+            self._m_is_filling = False
         if keep is not None:
             self.select_folder(keep.folder)
 
@@ -138,7 +138,7 @@ class CModTree(QTreeWidget):
 
     def _changed(self, item: QTreeWidgetItem, column: int) -> None:
         card = item.data(0, CARD)
-        if self._m_filling or column != 0 or card is None or not card.usable or item.parent() is not None:
+        if self._m_is_filling or column != 0 or card is None or not card.usable or item.parent() is not None:
             return
         self.toggled.emit(card.mod_id, item.checkState(0) == Qt.CheckState.Checked)
 

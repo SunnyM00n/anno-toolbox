@@ -137,7 +137,7 @@ class CMovie:
             name = str(self.m_path).encode(PATH_ENCODING)
         except UnicodeEncodeError:
             raise CBinkError(f"{self.m_path}: the Bink library takes a path in the system's code page only") from None
-        self._m_h = self._m_dll.BinkOpen(name, ALPHA_FLAG if self.m_info.is_alpha else 0)
+        self._m_h = self._m_dll.BinkOpen(name, ALPHA_FLAG if self.m_info.has_alpha else 0)
         if not self._m_h:
             raise CBinkError(f"{self.m_dll_path.name} cannot open {self.m_path.name}: {self._last_error()}")
         self._m_tracks = (
@@ -195,12 +195,12 @@ class CMovie:
             sound = bytes(audio[: self._m_dll.BinkGetTrackData(track, audio)]) if track else b""
             data = None
             if has_pixels and (frame_number in only if only is not None else frame_number % max(every, 1) == 0):
-                surface = SURFACE_BGRA if movie_info.is_alpha else SURFACE_BGRX
+                surface = SURFACE_BGRA if movie_info.has_alpha else SURFACE_BGRX
                 self._m_dll.BinkCopyToBuffer(
                     self._m_h, buffer, movie_info.width * 4, movie_info.height, 0, 0, surface | COPY_ALL
                 )
                 data = bytes(buffer)
-                if not movie_info.is_alpha:
+                if not movie_info.has_alpha:
                     data = _opaque(data)
             yield SFrame(frame_number, data, sound)
             if frame_number + 1 < movie_info.frames:
@@ -257,7 +257,7 @@ def write_png_frames(
         if size_px and size_px != (movie_info.width, movie_info.height):
             image = image.resize(size_px, Image.LANCZOS)
         target = folder / f"{stem}{frame.number:05d}.png"
-        image.convert("RGB" if not movie_info.is_alpha else "RGBA").save(target, compress_level=1)
+        image.convert("RGB" if not movie_info.has_alpha else "RGBA").save(target, compress_level=1)
         out.append(target)
     return out
 

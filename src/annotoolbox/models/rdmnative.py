@@ -250,9 +250,9 @@ class _SLayout:
     base: int = 0
     skeleton: int | None = None
     bones: int = 0
-    static: bool = False
+    is_static: bool = False
     matrix: meshxform.Matrix | None = None
-    rigid: bool = False
+    is_rigid: bool = False
 
 
 def _mesh_data(rdm: SRdmFile, mesh: SMesh, layout: _SLayout, notes: CNotes) -> rdmwrite.SRdmMeshData:
@@ -284,13 +284,13 @@ def _mesh_data(rdm: SRdmFile, mesh: SMesh, layout: _SLayout, notes: CNotes) -> r
     for attribute in attributes:
         source = (
             None
-            if layout.rigid and attribute.usage in (6, 7)
+            if layout.is_rigid and attribute.usage in (6, 7)
             else _nth(mesh_elements, attribute.usage, seen[attribute.usage])
         )  # rigid: whole to ``base``
         plan.append(_column(attribute, source, base, notes, who, _nth(mesh_elements, 6, 0), frames))
         seen[attribute.usage] += 1
     _dropped(
-        mesh, attributes, notes, who, layout.bones > 0 or layout.static
+        mesh, attributes, notes, who, layout.bones > 0 or layout.is_static
     )  # a static use has no bones, which is not a loss
     indices = mesh.indices
     if matrix is not None:
@@ -348,7 +348,7 @@ def convert_static(
     notes = CNotes()
     out = [
         _mesh_data(
-            rdm, mesh, _SLayout(_FORMATS.get(format_name) or parse(format_name), static=True, matrix=matrix), notes
+            rdm, mesh, _SLayout(_FORMATS.get(format_name) or parse(format_name), is_static=True, matrix=matrix), notes
         )
         for k, mesh in enumerate(rdm.meshes)
         if only in (None, k)
@@ -436,7 +436,7 @@ def convert_skinned(data: bytes | SRdmFile, layout: str = SKINNED_FORMAT, bones:
                 _mesh_data(
                     rdm,
                     mesh,
-                    _SLayout(attributes, base=static_index or 0, skeleton=0, bones=bones, rigid=True),
+                    _SLayout(attributes, base=static_index or 0, skeleton=0, bones=bones, is_rigid=True),
                     notes,
                 )
             )

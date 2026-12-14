@@ -95,9 +95,9 @@ def paused() -> bool:
     return _g_pause.is_set()
 
 
-def pause(is_flag: bool = True) -> None:
+def pause(should_pause: bool = True) -> None:
     """Hold back (or let go of) the jobs not yet started; a running one ends, a view's own compile is not held."""
-    if is_flag:
+    if should_pause:
         _g_pause.set()
     else:
         _g_pause.clear()

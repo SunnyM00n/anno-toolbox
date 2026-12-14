@@ -38,8 +38,8 @@ def cmd_unreferenced(args: argparse.Namespace) -> int:
         print(f"unreferenced: no install folder for {args.game} (--folder, or set it in the suite)", file=sys.stderr)
         return 2
     tree = gametree.open_game(args.game, folder, settings.index_dir(args.game))
-    cache = graph.cache_file(settings.index_dir(args.game), args.game)
-    if args.rebuild and cache.exists():
+    cache = graph.cache_file(tree)
+    if args.rebuild and cache is not None and cache.exists():
         cache.unlink()
     found = graph.build(tree, cache, lambda done, total: print(f"  {done} of {total} files", file=sys.stderr))
     if args.who:

@@ -122,7 +122,7 @@ def test_a_copied_building_keeps_its_asset_and_variation_and_is_written_back():
     dup = session.duplicate(slot)
     assert dup.added["variation"] == 1 and dup.added["guid"] == 2882
     session.m_undo.undo()
-    assert not dup.alive
+    assert not dup.is_alive
     # the edit file as the build reads it: one object moved, one deleted, the paste written as a copy
     (kontor,) = [e for e in session.m_entries if e.cfg == KONTOR]
     session.transform(kontor, position=[9.0, 0.5, 8.5], rotation=[0.0, 0.7071068, 0.0, 0.7071068])

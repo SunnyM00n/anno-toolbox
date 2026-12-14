@@ -52,7 +52,7 @@ class CMapPanel(QWidget):
     ) -> None:
         super().__init__()
         self._m_apply_element, self._m_apply_map = apply_element, apply_map
-        self.m_random = False  # the map is an older game's random-map template (its slots have edges and climates)
+        self.m_is_random = False  # the map is an older game's random-map template (its slots have edges and climates)
         self.m_game = ""
         self.m_kind = QLabel(tr("islands.nothing_selected"))
         self.m_x, self.m_z = _spin(), _spin()
@@ -91,7 +91,10 @@ class CMapPanel(QWidget):
 
     def _build(self) -> None:
         lay = QVBoxLayout(self)
-        sel = QGroupBox(tr("islands.selection"))
+        self.m_nothing = QLabel(tr("maps.select_hint"))  # in place of the form while nothing is selected
+        self.m_nothing.setWordWrap(True)
+        lay.addWidget(self.m_nothing)
+        sel = self.m_selection_box = QGroupBox(tr("islands.selection"))
         form = QFormLayout(sel)
         form.addRow(self.m_kind)
         form.addRow(tr("maps.x_east"), self.m_x)
@@ -157,6 +160,8 @@ class CMapPanel(QWidget):
             *self.m_bits.values(),
         ):
             widget.setEnabled(element is not None)
+        self.m_selection_box.setVisible(element is not None)  # no form of zeros for nothing
+        self.m_nothing.setVisible(element is None)
         if element is None:
             self.m_kind.setText(tr("islands.nothing_selected"))
             return
@@ -167,7 +172,7 @@ class CMapPanel(QWidget):
         self.m_clime.setValue(element.clime)
         for name, box in self.m_bits.items():
             box.setValue(getattr(element, name))
-            box.setEnabled(element.kind == KIND_SLOT and self.m_random and self.m_game == "anno1701")
+            box.setEnabled(element.kind == KIND_SLOT and self.m_is_random and self.m_game == "anno1701")
         self._show_type(element.type)
         self.m_rotation90.setCurrentIndex(element.Rotation90 % 4)
         self.m_map_file_path.setText(element.MapFilePath)
@@ -175,7 +180,7 @@ class CMapPanel(QWidget):
         self.m_fertility_guids.setText(", ".join(str(guid) for guid in element.FertilityGuids))
         self.m_randomize_fertilities.setChecked(element.RandomizeFertilities)
         self.m_size.setEnabled(element.kind == KIND_SLOT)
-        self.m_clime.setEnabled(element.kind == KIND_SLOT and self.m_random)
+        self.m_clime.setEnabled(element.kind == KIND_SLOT and self.m_is_random)
         self.m_type.setEnabled(element.kind != KIND_START)
         fixed = (
             self.m_rotation90,
@@ -204,7 +209,7 @@ class CMapPanel(QWidget):
     def show_map(self, doc) -> None:
         if doc is None:
             return
-        self.m_random = not doc.is_template and doc.m_record.is_random
+        self.m_is_random = not doc.is_template and doc.m_record.is_random
         self.m_game, self.m_fertility_names = doc.m_game, doc.m_maps.m_fertilities
         names = doc.size_names()
         if [self.m_size.itemText(i) for i in range(self.m_size.count())] != names:

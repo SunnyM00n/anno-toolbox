@@ -35,7 +35,7 @@ class CGameShadow:
         GPU culls the native casters by this frame's own (nothing read back, no frames drawn to wait for them)."""
         if has_shadows and not self._cull_on_gpu(options):
             return self._seen_cascades(frame, size_px)
-        self._m_late = False
+        self._m_is_late = False
         return None
 
     def _cull_on_gpu(self, options) -> bool:
@@ -49,8 +49,8 @@ class CGameShadow:
         cull = objects.m_cull
         if cull is not None and cull.m_error:
             self.m_renderer._message(tr("islands.games_native_objects", reason=f"culling: {cull.m_error}"[:300]))
-            self._m_cull_failed = True
-        wanted = getattr(options, "gpu_culling", True) and not self._m_cull_failed
+            self._m_did_cull_fail = True
+        wanted = getattr(options, "gpu_culling", True) and not self._m_did_cull_fail
         if cull is not None and (cull.m_error or not wanted):
             cull.release()
             objects.m_cull = cull = None
@@ -59,7 +59,7 @@ class CGameShadow:
                 objects.m_cull = shadowcullnative.CShadowCull(self._m_device, self._m_natives)
             except Exception as exc:  # pattern: ok (a boundary: the shaders do not bind; the CPU culls, said once)
                 self.m_renderer._message(tr("islands.games_native_objects", reason=f"culling: {exc}"[:300]))
-                self._m_cull_failed = True
+                self._m_did_cull_fail = True
         return objects.m_cull is not None
 
     def _seen_cascades(self, frame, size_px: tuple[int, int]):
@@ -67,7 +67,7 @@ class CGameShadow:
         from the game's analysis a frame or two ago (one read in flight at a time); None before the first.
         ``_late``: they were fitted for another camera than this frame's (the view draws on until they are not)."""
         fit = self._fit()
-        self._m_late = False
+        self._m_is_late = False
         if fit is None:
             cascades = self.m_frame.m_cascades if self.m_frame is not None else None
             return cascades if cascades is not None and not cascades.is_gpu else None
@@ -76,8 +76,8 @@ class CGameShadow:
             self._m_cascades = gameshadow.read_info(bytes(fit.m_readbacks[1].data.data()), np.zeros(3), 0.0)
             self._m_cascades_for, fit.m_readbacks = self._m_asked_for, []
         if not fit.m_readbacks:
-            fit.m_read_back, self._m_asked_for = True, seen
-        self._m_late = self._m_cascades_for != seen
+            fit.m_should_read_back, self._m_asked_for = True, seen
+        self._m_is_late = self._m_cascades_for != seen
         return self._m_cascades
 
     def _fit(self):

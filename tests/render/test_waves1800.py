@@ -57,7 +57,7 @@ def test_switched_off_or_unasked_the_volumes_are_released():
     p.m_waves = type("Part", (), {"error": "", "release": lambda self: released.append(1)})()
     p.m_renderer = type("R", (), {"m_files": type("F", (), {"m_files": None})()})()
     p._on = lambda key: True
-    plain = type("M", (), {"m_water": True, "m_fields": {}})()
+    plain = type("M", (), {"m_is_water": True, "m_fields": {}})()
     assert p._small_waves([plain], 1.0) is None and p.m_waves is None and released == [1]
 
 

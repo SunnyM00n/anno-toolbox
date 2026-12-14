@@ -756,7 +756,7 @@ int hlib_live_link_install(void) {
     if (G_HAS_ENGINE && (!hlib_target_ok(T_DATA_SES_TRANSITIONS) || !hlib_target_ok(T_DATA_PAUSE_MANAGER) || !hlib_target_ok(T_DATA_SESSION_TABLE)))
         hlib_logf("live link: guards not located on this build: %s%s%s", hlib_target_ok(T_DATA_SES_TRANSITIONS) ? "" : "session switch ",
                    hlib_target_ok(T_DATA_PAUSE_MANAGER) ? "" : "pause ", hlib_target_ok(T_DATA_SESSION_TABLE) ? "" : "session (no pause) ");
-    hlib_logf("live link: ready on %s (reloads: %s%s%s%s%s%s%s%s; one client of this user, the token in %%LOCALAPPDATA%%/%s); unverified in game", s_pipe_name,
+    hlib_logf("live link: ready on %s (reloads: %s%s%s%s%s%s%s%s; one client of this user, the token in %%LOCALAPPDATA%%/%s)", s_pipe_name,
                s_kinds & LL_KIND_ASSETS ? "assets texts ambient " : "", s_kinds & LL_KIND_SCENES ? "scenes " : "",
                s_kinds & LL_KIND_MODELS ? "models effects " : "",
                s_kinds & LL_KIND_BANKS ? "banks " : "", s_kinds & LL_KIND_SESSION ? "session " : "",

@@ -76,6 +76,7 @@ def install(window, view_menu) -> None:
     window.preview.set_backend(chosen)
     window.preview.drawn_by.connect(lambda used: _say_drawn(window, used))
     shape_menu = view_menu.addMenu(tr("ui.window_shape"))  # the cancel and aspect modes show off 16:9 and 1080
+    window.shape_menu = shape_menu  # the canvas toolbar opens it too
     shapes = QActionGroup(shape_menu)
     current = kept_shape(window)
     for i, shape in enumerate(windowshapes.SHAPES):

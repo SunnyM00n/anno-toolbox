@@ -4,6 +4,7 @@
 #define HLIB_HOSTTEST_H
 
 #include <stdio.h>
+#include <string.h>
 
 static int fails; /* failed checks so far */
 
@@ -14,6 +15,16 @@ static int fails; /* failed checks so far */
             fails++;                                            \
         }                                                       \
     } while (0)
+
+/* an asset text without its ModOps (a pre-merged document): every <ModOp ...> and </ModOp> overwritten with blanks,
+   in place */
+static inline void hosttest_blank_modops(char *text) {
+    for (char *p = text; (p = strstr(p, "<ModOp")) != NULL;) {
+        char *close = strchr(p, '>');
+        memset(p, ' ', close ? (size_t)(close - p) + 1 : strlen(p)); /* an unterminated tag: to the end */
+    }
+    for (char *p = text; (p = strstr(p, "</ModOp>")) != NULL;) memset(p, ' ', 8);
+}
 
 #define HOSTTEST_END(name)                                    \
     do {                                                      \

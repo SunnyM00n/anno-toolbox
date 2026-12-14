@@ -37,7 +37,7 @@ class SStep:
     state: str
     percent: int = -1  # the download's, -1 while it is not known
     error: str = ""  # FAILED: what the updater said
-    applying: bool = False  # FAILED: it was the install that failed, not the check or the download
+    is_applying: bool = False  # FAILED: it was the install that failed, not the check or the download
     log: str = ""  # FAILED: the log file's path, "" when none could be written
 
 
@@ -50,7 +50,7 @@ def lines(step: SStep, version: str) -> tuple[str, str, str]:
         return text if step.percent >= 0 else tr("common.downloading_version", version=version), "", ""
     if step.state == APPLY:
         return tr("common.update_applying", version=version), tr("common.update_applying_restart"), ""
-    if step.applying:
+    if step.is_applying:
         failure = tr("common.update_could_not_started", error=step.error)
     else:
         failure = tr("common.download_failed_error", error=step.error)
@@ -145,7 +145,7 @@ class CUpdateRun(QObject):
         except Exception as exc:  # the launcher window always hears back
             log.exception("the update failed")
             error = str(exc) or type(exc).__name__
-            self._tell(SStep(FAILED, error=error, applying=applying, log=self.m_keep(exc)))
+            self._tell(SStep(FAILED, error=error, is_applying=applying, log=self.m_keep(exc)))
 
     def _leave(self) -> None:
         self.m_leave()  # the launcher window stays up until the program is gone

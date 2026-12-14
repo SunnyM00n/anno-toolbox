@@ -1,4 +1,4 @@
-# The sources of the library that live in this folder, one per line, relative to it. The builds read it (README "Building").
+# The sources of the library that live in this folder, one per line, relative to it. The builds read it.
 debug_logic.c
 livelink_log_logic.c
 livelink_logic.c

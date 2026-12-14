@@ -161,7 +161,7 @@ def resume(folder: Path | str, settings=None, say: Say = lambda _t: None, contex
         is_resumable,
         context,
         is_resuming=True,
-        folder_existed=journal.folder_existed,
+        did_folder_exist=journal.folder_existed,
     )
     started = time.monotonic()
     report = pi.run(source, folder, settings, say, options)

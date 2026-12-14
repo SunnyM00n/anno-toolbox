@@ -64,7 +64,9 @@ class CObjectTree(QTreeWidget):
             top = QTreeWidgetItem(
                 [f"{tr(ROLE_TITLES[role]) if role in ROLE_TITLES else role}  {opened.read.rsplit('/', 1)[-1]}"]
             )
-            top.setToolTip(0, opened.read + ("" if opened.document.exact else tr("objects.not_read_back_exactly_only")))
+            top.setToolTip(
+                0, opened.read + ("" if opened.document.is_exact else tr("objects.not_read_back_exactly_only"))
+            )
             self.addTopLevelItem(top)
             root = opened.document.parts()
             top.setData(0, ROW, SRow(role, "part", root.path))

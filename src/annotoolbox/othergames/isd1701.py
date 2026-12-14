@@ -18,8 +18,14 @@ from pathlib import Path
 
 from ..formats import isd2070
 from ..formats.isd2070 import SIslandObject, SNode
+from ..infra import keptplace, keptstore
 from ..sources.overlay import CSourceTree, normalize
 
+# The kept list of a 1701 tree: its own kind, because the newer entry wins here (docs/build-cache.md, "Format
+# numbers"; tests/sources/test_listformats.py fails until the number is raised after a change to ``_read_index``).
+LIST_KIND_1701 = keptstore.register(
+    keptstore.SKind("overlay-index-1701", 1, "install", False, "indexes", is_pickled=True)
+)
 TILE = 32.0  # world units per tile
 FIXED = 4096.0  # logic positions (int32): units per tile
 ISLAND_PREFIX = "data/levels/islands/"  # the shipped islands; data/levels/testlevel holds developer ones
@@ -291,9 +297,11 @@ def archives(install: str | Path, language: str = "eng") -> list[Path]:
 class CTree1701(CSourceTree):
     """``CSourceTree`` with 1701's rule: of two archives holding a path, the entry with the newer
     timestamp wins (a tie keeps the earlier archive), whatever their order. Build it with
-    ``source_tree`` or ``CTree1701.from_archives(archives(install))``."""
+    ``source_tree`` or ``CTree1701.from_archives(archives(install))``. Its list is kept as a kind of its own."""
 
-    def _build_index(self) -> None:
+    LIST_KIND = LIST_KIND_1701
+
+    def _read_index(self) -> None:
         stamps: dict[str, int] = {}
         for i, archive in enumerate(self.m_archives):
             for entry in archive.rda:
@@ -304,15 +312,22 @@ class CTree1701(CSourceTree):
 
 
 def source_tree(
-    install: str | Path, language: str = "eng", cache_dir: str | Path | None = None, replace=None
+    install: str | Path,
+    language: str = "eng",
+    cache_dir: str | Path | None = None,
+    replace=None,
+    place: keptplace.SPlace | None = None,
 ) -> CTree1701:
     """The files of a 1701 install as the game sees them, the History Edition's ``ahe/a3he0.rda`` (its menus and
     texts, no path of the others) included. ``replace``: archive file -> the file to read instead, or None to leave
-    it out (an archive of the island editor's: ``editor/oldenginebuild``)."""
+    it out (an archive of the island editor's: ``editor/oldenginebuild``). ``place``: where its list is kept
+    (``installs.SGame.place``)."""
     files = archives(install, language)
     files += [file for file in [Path(install) / "ahe" / "a3he0.rda"] if file.is_file()]
     return CTree1701.from_archives(
-        [replaced for file in files if (replaced := replace(file) if replace else file) is not None], cache_dir
+        [replaced for file in files if (replaced := replace(file) if replace else file) is not None],
+        cache_dir,
+        place=place,
     )
 
 

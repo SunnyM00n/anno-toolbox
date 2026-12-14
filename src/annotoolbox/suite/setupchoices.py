@@ -19,17 +19,17 @@ from .settings import CSettings
 @dataclass
 class SChoices:
     language: str
-    check_updates: bool
-    start_menu: bool
-    desktop: bool
+    should_check_updates: bool
+    should_have_start_menu: bool
+    should_have_desktop: bool
     folders: dict[str, str] = field(default_factory=dict)  # game key -> its install folder ("" for none)
     remove_old: tuple[str, ...] = ()  # product codes of old installs to uninstall
 
 
-def pending(settings: CSettings, mark: bool, settings_existed: bool) -> bool:
+def pending(settings: CSettings, has_mark: bool, did_settings_exist: bool) -> bool:
     """Whether the setup page opens at this start: never once it was answered; yes after the installer's first start
     (``mark``) and for a person who never had a settings file."""
-    return not settings.setup_done and (mark or not settings_existed)
+    return not settings.setup_done and (has_mark or not did_settings_exist)
 
 
 def game_keys() -> tuple[str, ...]:
@@ -69,7 +69,10 @@ def apply(settings: CSettings, choices: SChoices) -> list[str]:
         else:
             setattr(settings, key, folder.strip())
     settings.language = i18n.use(choices.language) if choices.language in i18n.languages() else settings.language
-    settings.check_updates = choices.check_updates
-    settings.shortcut_start_menu, settings.shortcut_desktop = choices.start_menu, choices.desktop
+    settings.check_updates = choices.should_check_updates
+    settings.shortcut_start_menu, settings.shortcut_desktop = (
+        choices.should_have_start_menu,
+        choices.should_have_desktop,
+    )
     settings.setup_done = True
     return problems

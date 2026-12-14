@@ -96,7 +96,7 @@ def test_a_node_that_receives_shadows_takes_the_shadow_variant_on_its_blended_ru
     assert pf.SHADOWED in pf.defines(fx, False, has_shadows=True) and pf.SHADOWED not in pf.defines(fx, False)
     assert pf.SHADOWED not in pf.defines(fx, True, has_shadows=True)  # the additive path has no diffuse term to darken
     tr = pf.tracks(fx)
-    soft = pf.SPlacement(np.identity(4), is_soft=True, is_depth_bias=True)
+    soft = pf.SPlacement(np.identity(4), is_soft=True, has_depth_bias=True)
     flags = pf.effect_values(fx, tr, soft, tr.runs[0])["cParticleFlags"]
     assert flags == pf.EMITTER_BOUND | pf.SOFT | pf.DEPTH_BIAS and pf.SOFT == 16 and pf.DEPTH_BIAS == 8
     assert pf.effect_values(fx, tr, pf.SPlacement(np.identity(4)), tr.runs[0])["cParticleFlags"] == pf.EMITTER_BOUND

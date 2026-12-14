@@ -225,7 +225,7 @@ class SArg:
 
     name: str
     kind: str
-    required: bool = False
+    is_required: bool = False
 
 
 REQUESTS: dict[str, tuple[SArg, ...]] = {
@@ -272,7 +272,7 @@ def check_request(name: str, args: dict) -> str:
             return f"{name}: unexpected argument {key!r}"
     for arg in spec:
         if arg.name not in args:
-            if arg.required:
+            if arg.is_required:
                 return f"{name}: {arg.name} is missing"
             continue
         why = _check_value(arg.kind, args[arg.name])

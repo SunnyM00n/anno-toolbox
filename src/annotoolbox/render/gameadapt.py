@@ -210,14 +210,14 @@ def vertex_inputs(hlsl: str, entry: str) -> tuple[str, list[SInput]]:
     return hlsl, inputs
 
 
-def adapt(hlsl: str, entry: str, is_vertex: bool = False, is_frame: bool = False) -> SAdapted:
+def adapt(hlsl: str, entry: str, is_vertex: bool = False, is_frame_instances: bool = False) -> SAdapted:
     """One pass shader's text bound the way QRhi binds: every register in space 0 and placed by the compiler (the
     reflection says where), root constants as constant buffers, structured buffers as constant-buffer arrays (with
     ``is_frame`` the instance data as the frame's raw buffers), the bindless table as texture arrays, unbounded arrays
     sized, and (``is_vertex``) the entry's input structure under the semantics QRhi feeds."""
     hlsl = re.sub(r":\s*register\s*\(\s*[btu]\d+\s*,\s*space\d+\s*\)", "", hlsl)
     hlsl = re.sub(r":\s*register\s*\(\s*b\d+\s*\)", "", hlsl)
-    hlsl = _structured(hlsl, is_frame)
+    hlsl = _structured(hlsl, is_frame_instances)
     hlsl = _bindless(hlsl)
     hlsl = re.sub(r"(?m)^(\s*\w+(?:<[^>;]*>)?\s+\w+)\s*\[\s*\]\s*;", r"\1[1];", hlsl)
     inputs: list[SInput] = []

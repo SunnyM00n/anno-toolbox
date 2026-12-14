@@ -134,7 +134,7 @@ class CNativeShading(nativecompute.CTold):
             "cLightClusterBuffer": gpu.buffer(CLUSTER_BYTES, "structured", stride=CLUSTER_STRIDE, name="light cells"),
             "cPointLights": gpu.buffer(POINT_BYTES, "structured", stride=POINT_STRIDE, name="point lights")}  # fmt: skip
         self._m_clusters = False  # the clusters last written (None: none; False: nothing written yet)
-        self.m_shadowed = False  # this frame's clouds' shadow is made (the haze reads it then)
+        self.m_is_shadowed = False  # this frame's clouds' shadow is made (the haze reads it then)
         self.m_qrhi_light = storage_buffer(rhi, gamesky.LIGHT_BYTES)  # the sky's light as QRhi's passes read it
         self.m_info = None  # the cascades' information when the CPU fits them (the module's copy)
         whole = gameshadow.INFO_BYTES * gameshadow.COUNT  # the analysis's, copied for the native transparent draws
@@ -252,7 +252,7 @@ class CNativeShading(nativecompute.CTold):
                   "cLightBuffer": self.m_qrhi_light, "cPrefilteredSpecularCube": self.m_sky.m_qrhi_cube}  # fmt: skip
         if cascades is not None:
             inputs["cShadowMap"], inputs["cShadowInformation"] = frame.m_shadow.m_texture.native, frame.m_info
-        shadowed = self.m_shadowed = clouds is not None and cascades is not None
+        shadowed = self.m_is_shadowed = clouds is not None and cascades is not None
         if seen is not None:
             seen.is_shadowed = shadowed
 

@@ -76,8 +76,8 @@ def block_texture(ctx, blocks: SBlockMap, is_srgb: bool) -> CTexture | None:
         native.destroy()
         return None
     texture = CTexture(
-        ctx, (blocks.width_px, blocks.height_px), 4, m_srgb=is_srgb, m_mipmapped=True, native=native,
-        m_serial=CRecorder.next_serial(), m_target=False,
+        ctx, (blocks.width_px, blocks.height_px), 4, m_is_srgb=is_srgb, m_is_mipmapped=True, native=native,
+        m_serial=CRecorder.next_serial(), m_is_target=False,
     )  # fmt: skip
     texture.filter = (LINEAR_MIPMAP_LINEAR, LINEAR)
     upload = QRhiTextureUploadDescription()

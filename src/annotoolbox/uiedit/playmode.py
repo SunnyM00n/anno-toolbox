@@ -774,7 +774,7 @@ def install(window, view_menu) -> CPlayController:
     play = window.play = CPlayController(window)
     window.preview.m_play = play
     view_menu.addSeparator()
-    playswitch.switch_actions(window, play.set_active, view_menu)
+    playswitch.switch_actions(window, play.set_active, view_menu, has_bar=False)  # the canvas toolbar shows them
     window.reset_play_action = view_menu.addAction(tr("ui.preview_reset_played"), play.reset_choices)
     pad = widgets.kept_switch(window, view_menu, tr("ui.play_arrows_as_dpad"), lambda: None, ("ui", "arrows_as_dpad"),
                               is_checked_by_default=False)  # fmt: skip

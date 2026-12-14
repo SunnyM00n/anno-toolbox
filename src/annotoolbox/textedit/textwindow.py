@@ -131,8 +131,15 @@ class CTextWindow(QMainWindow):
         menu.addAction(tr("texts.new_text_dots"), self.new_text)
         edit, _undo, _redo = widgets.edit_menu(self, self.undo, self.redo)
         edit.addSeparator()
-        edit.addAction(tr("texts.revert_games_text_accel"), self._revert)
-        edit.addAction(tr("texts.next_untranslated"), self.next_untranslated, QKeySequence("F3"))
+        apply = edit.addAction(tr("texts.apply_ctrl_plus_enter"), self.m_detail.apply)
+        revert = edit.addAction(tr("texts.revert_games_text_accel"), self.m_detail.revert)
+        copy = edit.addAction(tr("texts.copy_source"), self.m_detail.copy_source)
+        following = edit.addAction(tr("texts.next_untranslated"), self.next_untranslated, QKeySequence("F3"))
+        widgets.assign_access_keys([apply, copy], widgets.menu_groups(edit))
+        bar = widgets.fixed_tool_bar(tr("texts.toolbar"), self, "textsBar")  # one row; each entry is in Edit too
+        bar.addActions([action for action in (apply, revert, copy, following) if action is not None])
+        self.addToolBar(bar)
+        self.m_tool_bar = bar
         edit.addAction(tr("texts.glossary"), self.edit_glossary)
         edit.addAction(tr("texts.glyphs_target_language"), self.audit_glyphs)
 
@@ -322,6 +329,12 @@ class CTextWindow(QMainWindow):
 
     def current_key(self) -> str:
         return self.m_model.key_at(self.m_table.currentIndex().row())
+
+    def show_line(self, key: str) -> None:
+        """A line of the open game was written by another app (``linelink``): its row and, when picked, its detail."""
+        self.m_model.refresh(key)
+        if key == self.current_key():
+            self._show(key)
 
     def next_untranslated(self) -> None:
         """Select the next row whose text is untranslated, looking from the picked row on (off the window's thread)."""

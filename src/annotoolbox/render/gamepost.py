@@ -49,8 +49,10 @@ class CPostPass:
     four vertices from their ids. ``state``: the technique's blends per target and depth (None: one target, no
     blend, no depth), ``depth_always``: the depth written whatever it was (``ZFunc ALWAYS``)."""
 
-    def __init__(self, rhi, program: CProgram, state: SPassState | None = None, is_depth_always: bool = False) -> None:
-        self.m_rhi, self.m_program, self.m_state, self.m_depth_always = rhi, program, state, is_depth_always
+    def __init__(
+        self, rhi, program: CProgram, state: SPassState | None = None, does_depth_always_pass: bool = False
+    ) -> None:
+        self.m_rhi, self.m_program, self.m_state, self.m_depth_always = rhi, program, state, does_depth_always_pass
         self.m_constants = {name: gs.CConstants(cbuffer) for name, cbuffer in program.m_cbuffers.items()}
         self.m_res = CResources(rhi, program.m_numbers, program.m_stages.__getitem__, self.m_constants,
                              lambda name: program.m_vertex_stage.types.get(name) or program.m_pixel_stage.types.get(name) or "")  # fmt: skip

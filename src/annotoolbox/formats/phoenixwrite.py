@@ -78,8 +78,8 @@ def shape_tokens(root: dict, types: list[str]) -> list[tuple]:
         for code in codes:
             walk(next(objs), True) if code in TYPED_OBJECTS else tokens.append((code >> 8, 1))
 
-    def walk(node: dict, token: bool) -> None:
-        if token:
+    def walk(node: dict, is_token: bool) -> None:
+        if is_token:
             tokens.append((0x40, 1, types.index(f"{node['type']:08x}")))
         late = []
         for field in node["fields"]:

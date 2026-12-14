@@ -80,7 +80,7 @@ def test_the_slot_assets_are_read_by_template_with_their_slot_type():
 
 
 def entry(guid, x, kind="object", alive=True):
-    return SimpleNamespace(kind=kind, base={"guid": guid}, position=[x, 0.0, 2.0], alive=alive, visible=True)
+    return SimpleNamespace(kind=kind, base={"guid": guid}, position=[x, 0.0, 2.0], is_alive=alive, is_visible=True)
 
 
 def test_the_tab_lists_the_standing_slot_objects_and_filters_them():

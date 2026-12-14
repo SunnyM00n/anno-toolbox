@@ -133,7 +133,7 @@ def test_2205s_stored_levels_are_keyed_by_our_node_levels():
 def test_2205s_stored_node_asks_for_its_page_and_draws_with_it_once_in():
     t = object.__new__(terrain2205.CTerrain2205)
     t.m_source = terraindraw.SIslandSource({}, {3: {(1, 2): (b"", np.zeros(0))}})
-    t.m_files_shown, t.m_edited, t.m_pages, t.m_detailed = True, None, None, None
+    t.m_are_files_shown, t.m_edited, t.m_pages, t.m_detailed = True, None, None, None
     t.m_normal_pages, t.m_ready, t.m_wanted, t.m_failed = {(0, 0, 1): "p0", (1, 0, 0): "p1"}, {}, {}, set()
     from collections import OrderedDict
 
@@ -181,7 +181,7 @@ def test_1800s_look_keeps_the_view_drawing_while_its_water_and_clouds_move_or_it
 
     look = object.__new__(CGameIsland1800)
     look.m_renderer = SimpleNamespace(game_sea=False, game_inland=False)
-    look.m_ending, look.m_pages, look._m_unbaked = SimpleNamespace(m_again=False), None, 0
+    look.m_ending, look.m_pages, look._m_unbaked = SimpleNamespace(m_should_redraw=False), None, 0
     assert look._moving(SViewOptions())  # the clouds drift by the clock
     assert not look._moving(SViewOptions(waves=False))  # the water motion switched off holds the clock
     still = SViewOptions(particle_time=1.0)
@@ -190,7 +190,7 @@ def test_1800s_look_keeps_the_view_drawing_while_its_water_and_clouds_move_or_it
     assert look._moving(still)
     look._m_unbaked, look.m_pages = 0, SimpleNamespace(busy=lambda: True)
     assert look._moving(still)
-    look.m_pages, look.m_ending.m_again = None, True  # the exposure still moving
+    look.m_pages, look.m_ending.m_should_redraw = None, True  # the exposure still moving
     assert look._moving(still)
 
 

@@ -514,10 +514,12 @@ def test_the_look_is_busy_while_parts_within_reach_are_still_to_be_made_ahead():
     from annotoolbox.editor.desktop import desktopgame
 
     game = object.__new__(desktopgame.CGameIsland)
-    game.m_renderer = SimpleNamespace(m_loader=SimpleNamespace(get=lambda key, job: ("compiled",)), m_game_sea=False)
+    game.m_renderer = SimpleNamespace(
+        m_loader=SimpleNamespace(get=lambda key, job: ("compiled",)), m_did_draw_game_sea=False
+    )
     game.why_not = lambda: ""
     game._m_bake_stages, game.m_pages, game._m_unbaked = None, None, 0
-    game.m_sea_waiting = game.m_inland_waiting = game._m_coast_edited = False
+    game.m_is_sea_waiting = game.m_is_inland_waiting = game._m_coast_edited = False
     game.m_objects = SimpleNamespace(m_waiting=0, m_ahead_left=3)
     game.m_decals = SimpleNamespace(m_waiting=0)
     game.m_native_shading = SimpleNamespace(m_sky=SimpleNamespace(is_running=False))
@@ -568,13 +570,13 @@ def test_cascades_fitted_for_another_camera_keep_the_view_drawing():
     game._m_cascades = game._m_cascades_for = game._m_asked_for = None
     near, far = SimpleNamespace(view_proj=np.eye(4)), SimpleNamespace(view_proj=np.eye(4) * 2)
     game._seen_cascades(near, (8, 8))
-    assert game._m_late and game.m_fit.m_read_back  # nothing read yet: asked for this camera
+    assert game._m_is_late and game.m_fit.m_should_read_back  # nothing read yet: asked for this camera
     raw = bytes(gameshadow.INFO_BYTES * gameshadow.COUNT)
     game.m_fit.m_readbacks = [None, SimpleNamespace(data=QByteArray(raw))]  # the read arrives after that frame
     game._seen_cascades(near, (8, 8))
-    assert not game._m_late and game._m_cascades is not None
+    assert not game._m_is_late and game._m_cascades is not None
     game._seen_cascades(far, (8, 8))  # zoomed: fitted for the camera before
-    assert game._m_late
+    assert game._m_is_late
 
 
 INSTALL_ISLAND = """

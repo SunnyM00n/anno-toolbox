@@ -1,5 +1,5 @@
-"""The preview of the UI editor (Qt): the placed frame drawn by the chosen backend, zoom and pan, the selected
-element's outline with a size handle, a click selects, a drag moves, the handle sizes.
+"""The preview of the UI editor (Qt): the placed frame drawn by the chosen backend, zoom and pan, and the pointer
+handed to the design view's picker (``previewpick``) or to Play mode.
 
 ``CPreview`` is the widget; it shows ``layout.Frame`` as a picture the GPU or the reference backend makes off the
 window's thread (``previewdraw``), Qt's painter drawing it until then, and reports what the user did as signals in
@@ -8,6 +8,7 @@ the reference space (the window turns them into edits). docs/ui-editor.md, "The 
 
 from __future__ import annotations
 
+import math
 from dataclasses import replace
 from time import monotonic
 from typing import TYPE_CHECKING
@@ -18,33 +19,43 @@ from PySide6.QtGui import QColor, QImage, QPainter, QPen
 from PySide6.QtWidgets import QWidget
 
 from ..infra.i18n import tr
-from ..suite import theme
+from ..suite import canvasview, theme
 from ..suite.background import CBackground
 from ..uiengine import backdrop, effects
-from ..uiengine.layout import SBox, SFrame, apply, invert
-from . import canvas, linearcanvas, phoenixdraw, pickers, previewdraw, regiondraw, worldscene
+from ..uiengine.designpick import SSelection
+from ..uiengine.layout import SFrame, apply, invert
+from . import canvas, clickview, linearcanvas, phoenixdraw, pickers, previewdraw, previewpick, regiondraw, worldscene
 from .previewdraw import EBackend
 
 if TYPE_CHECKING:
     from .playmode import CPlayController
 
-SELECTED, HOVER, HANDLE = (255, 170, 40), (120, 200, 255), 7.0
 GHOST = (190, 140, 255)  # an empty list's outline: shown in the design view only, the game draws nothing there
 CHECKER = (38, 38, 44)
+BUSY_AFTER_S = 1.0  # a layout that runs longer is said in the canvas (the Toolbox's standard: progress over a second)
+BUSY_DIM = 0.55  # how dark the old picture goes under the notice [I]
+ZOOM_MIN, ZOOM_MAX = canvasview.ZOOM_MIN, canvasview.ZOOM_MAX
 
 
 class CPreview(QWidget):
-    """``selected(node id)``: a click; ``moved(node id, dx, dy)``: a drag in the parent's units; ``sized(node id,
-    fx, fy)``: the handle dragged, as factors of the element's scale."""
+    """``selected(SSelection)``: the pointer or a key chose; ``moved(path, dx, dy)``: a drag in the parent's units;
+    ``sized(path, fx, fy)``: the handle dragged, as factors of the element's scale (``designpick.Path``)."""
 
-    selected = Signal(object)  # node ids are Python ids: 64 bits, beyond a Qt int
+    selected = Signal(object)
+    edit_text = Signal(object)  # the selected label's text is to be edited in place (its path)
+    rename_asked = Signal()  # F2 on a selected element that is no label: its name is edited in the Outline
     moved = Signal(object, float, float)
     sized = Signal(object, float, float)
     dropped = Signal(str, str, float, float)  # a palette entry (what, which) dropped at a point of the reference space
     drawn_by = Signal(str)  # the backend that drew the shown picture changed (``EBackend`` value)
+    view_changed = Signal()  # the zoom or what is shown changed (the canvas toolbar follows)
+    nudged = Signal(float, float)  # an arrow key: the selected element is to move by these units
+    sibling_asked = Signal(int)  # Tab (1) or Shift+Tab (-1): the element beside the selected one
 
     def __init__(self) -> None:
         super().__init__()
+        self.setAccessibleName(tr("ui.a11y_preview"))
+        self.setAccessibleDescription(tr("ui.a11y_preview_keys"))
         self.setAcceptDrops(True)
         self.m_frame: SFrame | None = None
         self.m_backdrop = backdrop.CBackdrop()  # the blur and darken scenes a scene asks for
@@ -65,14 +76,21 @@ class CPreview(QWidget):
         self._m_drawer = CBackground(self)
         self._m_kept = linearcanvas.CKept()  # the reference backend's pictures, kept between pictures of one game
         self.m_zoom, self.m_offset, self.m_is_fit = 0.5, QPointF(20, 20), True
-        self.m_current: int | None = None
-        self.m_should_show_outlines = True
+        self.m_pick = previewpick.CPicker(self)  # the design view's selection, hover and drags
+        self.m_ctx = None  # the layout context of the shown frame (the click overlay's hit test asks it)
+        self.m_clicks = clickview.CClickView(self)  # what takes a click; the hidden widgets' outlines
+        self.m_text_overlay: QWidget | None = None  # the editor or note last laid over a label (``textinplace``)
+        self.m_should_show_outlines = True  # View > Outlines: the selection, the hover, the empty places
+        self.m_is_pan_tool = False  # the toolbar's Pan: a left drag moves the view
+        self._m_is_space_held = False  # Space held: a left drag moves the view, whatever the tool
+        self._m_busy_since: float | None = None  # a layout runs since then
+        self._m_busy_clock = QTimer(self, interval=500)
+        self._m_busy_clock.timeout.connect(self.update)
         self.m_overlay: list[
             tuple[tuple[float, float, float, float], tuple[int, int, int]]
         ] = []  # boxes of a comparison
-        self._m_drag: tuple[str, QPointF] | None = None
         self._m_pan: QPointF | None = None
-        self._m_delta = QPointF()
+        self._m_did_pan = False  # the pan moved: Alt and a click that did not is a pick
         self.m_play: CPlayController | None = None  # Play mode: it takes the pointer and the keys while it is on
         self.m_should_play_effects = True  # View > Play the effects over time; off shows time zero
         self.m_effect_seconds = 0.0  # what the moving effects (a scroll, a blink) are drawn at
@@ -93,7 +111,7 @@ class CPreview(QWidget):
         if pictures is not self.m_pictures and pictures is not None:  # another game: its pictures may share keys
             self._m_kept = linearcanvas.CKept()
             previewdraw.forget_pictures()
-        self.m_frame, self.m_pictures = frame, pictures
+        self.m_frame, self.m_pictures, self.m_ctx = frame, pictures, ctx
         self.m_under = list(under) if under is not None else list(self.m_backdrop.items(ctx, frame))
         self._m_serials[0] += 1
         self._m_is_moving = frame is not None and canvas.moves(self._with_backdrop(frame), phoenixdraw.DRAWING.effects)
@@ -101,6 +119,7 @@ class CPreview(QWidget):
         if self.m_is_fit:
             self.fit_view()
         self.update()
+        self.view_changed.emit()
         if (player := self._player()) is not None:
             player.frame_shown()  # Play mode: the events the frame holds act
 
@@ -141,23 +160,57 @@ class CPreview(QWidget):
             self.m_effect_seconds = monotonic() - self._m_began
             self.update()
 
-    def select(self, node_id: int | None) -> None:
-        self.m_current = node_id
+    def select(self, selection: SSelection) -> None:
+        """Show ``selection`` as the selected element and the entered level (the window decides; no signal)."""
+        self.m_pick.select(selection)
         if self.m_on_select is not None:
             self.m_on_select()
         self.update()
 
+    def set_busy(self, is_busy: bool) -> None:
+        """A layout runs (or is done): past a second the picture shown stays, dimmed, under the time it has taken."""
+        if is_busy and self._m_busy_since is None:
+            self._m_busy_since = monotonic()
+            self._m_busy_clock.start()
+        elif not is_busy and self._m_busy_since is not None:
+            self._m_busy_since = None
+            self._m_busy_clock.stop()
+            self.update()
+
+    def busy_seconds(self) -> float | None:
+        """How long the running layout has taken, once that is worth saying (None before, and with none running)."""
+        taken = monotonic() - self._m_busy_since if self._m_busy_since is not None else 0.0
+        return taken if taken >= BUSY_AFTER_S else None
+
+    def _paint_busy(self, painter: QPainter) -> bool:
+        taken = self.busy_seconds()
+        if taken is None:
+            return False
+        painter.resetTransform()
+        painter.fillRect(self.rect(), QColor(0, 0, 0, round(255 * BUSY_DIM)))
+        painter.setPen(QColor(255, 255, 255))
+        painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, tr("ui.laying_out_seconds", n=int(taken)))
+        return True
+
+    def _take(self, view: canvasview.SView, is_fit: bool = False) -> None:
+        """Show the frame as ``view`` says (the core's rules for every canvas, ``suite.canvasview``)."""
+        self.m_zoom, self.m_offset, self.m_is_fit = view.zoom, QPointF(view.x, view.y), is_fit
+        self.update()
+        self.view_changed.emit()
+
+    def _view(self) -> canvasview.SView:
+        return canvasview.SView(self.m_zoom, self.m_offset.x(), self.m_offset.y())
+
+    def set_zoom(self, zoom: float) -> None:
+        """Show the frame at ``zoom`` (1.0: a unit of the file is a pixel), the middle of the view staying put."""
+        middle = (self.width() / 2, self.height() / 2)
+        self._take(canvasview.zoom_about(self._view(), middle, zoom, ZOOM_MIN, ZOOM_MAX))
+
     def fit_view(self) -> None:
         if self.m_frame is None:
             return
-        frame_width, frame_height = self.m_frame.size
-        self.m_zoom = max(
-            0.05, min((self.width() - 40) / max(frame_width, 1), (self.height() - 40) / max(frame_height, 1))
-        )
-        self.m_offset = QPointF(
-            (self.width() - frame_width * self.m_zoom) / 2, (self.height() - frame_height * self.m_zoom) / 2
-        )
-        self.update()
+        size = (float(self.width()), float(self.height()))
+        self._take(canvasview.fit(self.m_frame.size, size, canvasview.MARGIN_PX, ZOOM_MIN, math.inf), self.m_is_fit)
 
     def to_ref(self, point: QPointF) -> QPointF:
         return QPointF((point.x() - self.m_offset.x()) / self.m_zoom, (point.y() - self.m_offset.y()) / self.m_zoom)
@@ -168,7 +221,8 @@ class CPreview(QWidget):
         painter = QPainter(self)
         painter.fillRect(self.rect(), QColor(theme.canvas()["bg"]))
         if self.m_frame is None:
-            painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, tr("ui.open_scene_widget_file_left"))
+            if not self._paint_busy(painter):
+                painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, tr("ui.open_scene_widget_file_left"))
             painter.end()
             return
         painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
@@ -181,23 +235,15 @@ class CPreview(QWidget):
         else:
             painter.fillRect(QRectF(0, 0, frame_width, frame_height), QColor(*CHECKER))
         self._draw_frame(painter, self._with_backdrop(self.m_frame))
-        self._draw_ghosts(painter)
+        if self.m_should_show_outlines:
+            self._draw_ghosts(painter)
         for (x0, y0, x1, y1), rgb in self.m_overlay:
             painter.setPen(QPen(QColor(*rgb), 0, Qt.PenStyle.DashLine))
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.drawRect(QRectF(x0, y0, x1 - x0, y1 - y0))
-        box = self.m_frame.boxes.get(self.m_current) if self.m_current is not None else None
-        if box is not None:
-            matrix = box.matrix
-            if self._m_drag is not None and self._m_drag[0] == "move":
-                matrix = (*matrix[:4], matrix[4] + self._m_delta.x(), matrix[5] + self._m_delta.y())
-            painter_canvas = canvas.CPainterCanvas(painter, phoenixdraw.DRAWING)
-            painter_canvas.outline(matrix, self._shown_size(box), SELECTED, 2.0)
-            x, y = apply(matrix, *self._shown_size(box))
-            painter.setPen(QPen(QColor(*SELECTED)))
-            painter.setBrush(QColor(*SELECTED))
-            handle_radius = HANDLE / self.m_zoom
-            painter.drawRect(QRectF(x - handle_radius / 2, y - handle_radius / 2, handle_radius, handle_radius))
+        if self.m_should_show_outlines:
+            self.m_pick.paint(painter)
+        self.m_clicks.paint(painter)
         painter.setPen(QPen(QColor(90, 90, 100), 0))
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.drawRect(QRectF(0, 0, frame_width, frame_height))
@@ -206,6 +252,7 @@ class CPreview(QWidget):
         if self.m_design_tip is not None and not self._playing():
             painter.resetTransform()
             self.m_design_tip.paint(painter, self)  # View > Show the info tip of the selected element
+        self._paint_busy(painter)
         painter.end()
 
     def ghosts(self) -> list:
@@ -351,13 +398,6 @@ class CPreview(QWidget):
         """Play mode's controller while it is on, else None."""
         return self.m_play if self.m_play is not None and self.m_play.m_active else None
 
-    def _shown_size(self, box: SBox) -> tuple[float, float]:
-        width, height = box.size
-        if self._m_drag is not None and self._m_drag[0] == "size":
-            factor_x, factor_y = self._factors(box)
-            return width * factor_x, height * factor_y
-        return width, height
-
     # input
 
     def ghost_at(self, point: QPointF):
@@ -377,106 +417,70 @@ class CPreview(QWidget):
                 return ghost
         return None
 
-    def pick(self, point: QPointF) -> int | None:
-        """The element under a point of the reference space: an empty list's outlined template (drawn over the
-        picture), else the last drawn (children over parents)."""
-        if self.m_frame is None:
-            return None
-        if (ghost := self.ghost_at(point)) is not None and ghost.owner in self.m_frame.boxes:
-            return ghost.owner
-        for node_id, box in reversed(list(self.m_frame.boxes.items())):
-            if not box.is_visible or box.is_mask or box.size[0] <= 0 or box.size[1] <= 0:  # masks take no input
-                continue
-            x, y = apply(invert(box.matrix), point.x(), point.y())
-            if 0 <= x <= box.size[0] and 0 <= y <= box.size[1]:
-                return node_id
-        return None
-
-    def _on_handle(self, position: QPointF) -> bool:
-        box = self.m_frame.boxes.get(self.m_current) if self.m_frame and self.m_current is not None else None
-        if box is None:
-            return False
-        x, y = apply(box.matrix, *box.size)
-        handle_radius = HANDLE / self.m_zoom
-        reference_point = self.to_ref(position)
-        return abs(reference_point.x() - x) <= handle_radius and abs(reference_point.y() - y) <= handle_radius
-
-    def _factors(self, box: SBox) -> tuple[float, float]:
-        inverse = invert(box.matrix)
-        x, y = apply(box.matrix, *box.size)
-        local_x, local_y = apply(inverse, x + self._m_delta.x(), y + self._m_delta.y())
-        return max(0.01, local_x / box.size[0]) if box.size[0] else 1.0, max(0.01, local_y / box.size[1]) if box.size[
-            1
-        ] else 1.0
-
     def mousePressEvent(self, event) -> None:
         position = event.position()
-        if event.button() == Qt.MouseButton.MiddleButton or event.modifiers() & Qt.KeyboardModifier.AltModifier:
-            self._m_pan = position
+        is_tool = (self.m_is_pan_tool or self._m_is_space_held) and event.button() == Qt.MouseButton.LeftButton
+        is_tool = is_tool and not self._playing()
+        if (
+            event.button() == Qt.MouseButton.MiddleButton
+            or event.modifiers() & Qt.KeyboardModifier.AltModifier
+            or is_tool
+        ):
+            self._m_pan, self._m_did_pan = position, False
             return
-        if event.button() == Qt.MouseButton.RightButton and (player := self._player()) is not None:
-            player.context_menu(self.to_ref(position))  # Play mode: the widget's context menu
+        if event.button() == Qt.MouseButton.RightButton:
+            if (player := self._player()) is not None:
+                player.context_menu(self.to_ref(position))  # Play mode: the widget's context menu
+            elif self.m_frame is not None:
+                self.m_pick.context_menu(position, event.globalPosition().toPoint())
             return
         if event.button() != Qt.MouseButton.LeftButton:
             return
         if (player := self._player()) is not None:  # Play mode: a press of the widget, no selection and no edit
             player.mouse("press", self.to_ref(position), position)
-            return
-        if self._on_handle(position):
-            self._m_drag, self._m_delta = ("size", self.to_ref(position)), QPointF()
-            return
-        hit = self.pick(self.to_ref(position))
-        if hit is not None and hit != self.m_current:
-            self.m_current = hit
-            self.selected.emit(hit)
-        if hit is not None:
-            self._m_drag, self._m_delta = ("move", self.to_ref(position)), QPointF()
-        self.update()
+        elif self.m_frame is not None:
+            marker = self.m_clicks.marker_at(self.to_ref(position))
+            if marker is not None:  # a hidden widget's outline: selected, to be put right in the Inspector
+                self.selected.emit(SSelection(marker.path[:-1], marker.path))
+                return
+            self.m_pick.press(position, event.modifiers())
+
+    def mouseDoubleClickEvent(self, event) -> None:
+        if event.button() != Qt.MouseButton.LeftButton or self.m_frame is None or self._playing():
+            super().mouseDoubleClickEvent(event)  # Play mode: a second press
+        else:
+            self.m_pick.double_click(event.position(), event.modifiers())
 
     def mouseMoveEvent(self, event) -> None:
         position = event.position()
         if self._m_pan is not None:
             self.m_offset += position - self._m_pan
-            self._m_pan, self.m_is_fit = position, False
+            self._m_pan, self.m_is_fit, self._m_did_pan = position, False, True
             self.update()
             return
+        self.m_clicks.move(self.to_ref(position))
         if (player := self._player()) is not None:
             player.mouse("move", self.to_ref(position), position)
-            return
-        if self._m_drag is None:
+        elif self.m_frame is not None and not self.m_pick.drag_to(position):
             ghost = self.ghost_at(self.to_ref(position))
             self.setToolTip(self.ghost_text(ghost) if ghost is not None else "")
-        if self._m_drag is not None:
-            self._m_delta = self.to_ref(position) - self._m_drag[1]
-            self.update()
+            self.m_pick.hover(position, event.modifiers())
 
     def mouseReleaseEvent(self, event) -> None:
         if self._m_pan is not None:
             self._m_pan = None
+            is_alt = bool(event.modifiers() & Qt.KeyboardModifier.AltModifier)  # the Pan tool's click picks nothing
+            is_pick = not self._m_did_pan and event.button() == Qt.MouseButton.LeftButton and is_alt
+            if is_pick and self.m_frame is not None and not self._playing():
+                self.m_pick.cycle(event.position())  # Alt and a click that panned nothing
             return
         if (player := self._player()) is not None:
             if event.button() == Qt.MouseButton.LeftButton:
                 player.mouse("release", self.to_ref(event.position()), event.position())
             elif event.button() == Qt.MouseButton.RightButton:
                 player.context_release()
-            return
-        drag, self._m_drag = self._m_drag, None
-        if drag is None or self.m_current is None or self.m_frame is None:
-            return
-        box = self.m_frame.boxes.get(self.m_current)
-        moved = abs(self._m_delta.x()) + abs(self._m_delta.y()) > 0.5
-        if box is None or not moved:
-            self.update()
-            return
-        if drag[0] == "size":
-            factor_x, factor_y = self._factors(box)
-            self.sized.emit(self.m_current, factor_x, factor_y)
-        else:  # the world move in the parent's units
-            parent_inverse = invert(box.parent)
-            x0, y0 = apply(parent_inverse, 0.0, 0.0)
-            x1, y1 = apply(parent_inverse, self._m_delta.x(), self._m_delta.y())
-            self.moved.emit(self.m_current, x1 - x0, y1 - y0)
-        self._m_delta = QPointF()
+        elif event.button() == Qt.MouseButton.LeftButton:
+            self.m_pick.release()
 
     def dragEnterEvent(self, event) -> None:
         if pickers.read_mime(event.mimeData()) is not None and not self._playing():  # Play mode edits nothing
@@ -484,10 +488,17 @@ class CPreview(QWidget):
 
     def dragMoveEvent(self, event) -> None:
         if pickers.read_mime(event.mimeData()) is not None:
+            picture = event.mimeData().imageData() if event.mimeData().hasImage() else None
+            self.m_pick.drag_over(event.position(), picture if isinstance(picture, QImage) else None)
             event.acceptProposedAction()
+
+    def dragLeaveEvent(self, event) -> None:
+        self.m_pick.drag_over(None)
+        super().dragLeaveEvent(event)
 
     def dropEvent(self, event) -> None:
         found = pickers.read_mime(event.mimeData())
+        self.m_pick.drag_over(None)
         if found is not None:
             point = self.to_ref(event.position())
             self.dropped.emit(found[0], found[1], point.x(), point.y())
@@ -500,12 +511,8 @@ class CPreview(QWidget):
         ):  # Ctrl zooms in Play mode
             player.wheel(self.to_ref(event.position()), -1 if event.angleDelta().y() > 0 else 1)
             return
-        before = self.to_ref(event.position())
-        self.m_zoom = max(0.05, min(8.0, self.m_zoom * (1.15 if event.angleDelta().y() > 0 else 1 / 1.15)))
-        after = self.to_ref(event.position())
-        self.m_offset += QPointF((after.x() - before.x()) * self.m_zoom, (after.y() - before.y()) * self.m_zoom)
-        self.m_is_fit = False
-        self.update()
+        at = (event.position().x(), event.position().y())
+        self._take(canvasview.wheel(self._view(), at, event.angleDelta().y() > 0, ZOOM_MIN, ZOOM_MAX))
 
     def resizeEvent(self, event) -> None:
         if self.m_is_fit:
@@ -515,16 +522,35 @@ class CPreview(QWidget):
     def leaveEvent(self, event) -> None:
         if (player := self._player()) is not None:
             player.leave()
+        self.m_pick.leave()
+        self.m_clicks.move(None)
         super().leaveEvent(event)
 
     def keyPressEvent(self, event) -> None:
         player = self._player()
         if player is not None and player.key(event):  # Enter or Space presses the focused widget
             return
+        if player is None and event.key() == Qt.Key.Key_Space and not event.isAutoRepeat():
+            self._m_is_space_held = True  # until it is let go: a drag pans
+            return
+        if player is None and self.m_frame is not None and self.m_pick.key(event):  # Esc leaves, Enter enters
+            return
         super().keyPressEvent(event)
+
+    def keyReleaseEvent(self, event) -> None:
+        if event.key() == Qt.Key.Key_Space and not event.isAutoRepeat():
+            self._m_is_space_held = False
+        super().keyReleaseEvent(event)
+
+    def focusOutEvent(self, event) -> None:
+        self._m_is_space_held = False  # its release may go elsewhere
+        super().focusOutEvent(event)
 
     def focusNextPrevChild(self, forward: bool) -> bool:
         if (player := self._player()) is not None:  # Tab walks the scene's widgets by the focus rules
             player.route_key("Tab" if forward else "Shift+Tab")
+            return True
+        if self.m_frame is not None:  # the design view: the element beside the selected one
+            self.sibling_asked.emit(1 if forward else -1)
             return True
         return super().focusNextPrevChild(forward)

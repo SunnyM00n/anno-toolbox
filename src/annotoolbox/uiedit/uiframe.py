@@ -9,7 +9,6 @@ from __future__ import annotations
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QKeySequence
 from PySide6.QtWidgets import (
-    QDockWidget,
     QLineEdit,
     QListWidget,
     QStackedWidget,
@@ -20,17 +19,34 @@ from PySide6.QtWidgets import (
 )
 
 from ..infra.i18n import N_, tr
-from ..sources import gametree
-from ..suite import centralmenu, features, widgets
+from ..suite import centralmenu, dialogs, features, widgets, windowkit
 from ..uiengine import backdrop, layout, tweens, uifiles
-from . import checkdock, gamedataview, livevalues, playmode, previewmenus, previewpanel, tipcard, uihost
+from . import (
+    canvasbar,
+    checkdock,
+    designselect,
+    doctabs,
+    editkeys,
+    gallery,
+    gamedataview,
+    livevalues,
+    playmode,
+    previewmenus,
+    previewpanel,
+    problems,
+    startpage,
+    textinplace,
+    tipcard,
+    uidocks,
+    uihost,
+)
 from .graphview import CBindingGraph
-from .panels import CPalettePanel, CPropertyPanel, CSamplePanel, CStatesPanel, CViewModelPanel
+from .inspector import CPropertyPanel
+from .panels import CSamplePanel, CStatesPanel, CViewModelPanel
 from .preview import CPreview
 from .timeline import CSequenceEditor
-from .uihost import APP
+from .uihost import APP, GAMES
 
-GAMES = {key: gametree.GAMES[key] for key in ("anno117", "anno1800", "anno1404", "anno1701")}
 ROLE = Qt.ItemDataRole.UserRole
 
 
@@ -64,11 +80,28 @@ def layout_job(window, doc, ctx):
     return lambda: backdrop.with_items(shown, ctx, layout.place(doc.m_key, doc.m_root, ctx))
 
 
+def say_not_opened(window, name: str, error: Exception) -> None:
+    """A file did not decode: what, why and what to do, the exception behind "Details"."""
+    dialogs.show_error(window, tr("ui.ui_editor"), tr("ui.file_not_opened", name=name), tr("ui.file_not_opened_why"),
+                       tr("ui.file_not_opened_do"), dialogs.error_details(error))  # fmt: skip
+
+
+def say_not_made(window, error: Exception) -> None:
+    """An edit raised: the file is as it was; the reason as the edit gave it, the exception behind "Details"."""
+    dialogs.show_error(window, tr("ui.ui_editor"), tr("ui.edit_not_made_what"), str(error), tr("ui.edit_not_made_do"),
+                       dialogs.error_details(error))  # fmt: skip
+
+
 def build(window) -> None:
     """The window's widgets: the preview in the centre, the panels as docks around it; then ``wire``."""
     window.preview = CPreview()
-    window.centre = QStackedWidget()  # the preview, or (a game's old interface) its page
-    window.centre.addWidget(window.preview)
+    window.props = CPropertyPanel()
+    designselect.install(window)  # the breadcrumb over the preview, the note over the Inspector's rows
+    doctabs.install(window)  # a tab for every open file, above the canvas toolbar (``canvasbar``, after the menus)
+    window.canvas_page.layout().insertWidget(0, window.doc_tabs)
+    window.centre = QStackedWidget()  # the canvas page, or the start page while no file is open
+    window.centre.addWidget(window.canvas_page)
+    startpage.install(window)
     window.setCentralWidget(window.centre)
     files = QWidget()
     window.file_filter = QLineEdit(placeholderText=tr("ui.find_file_scene_name_guid"))
@@ -81,7 +114,8 @@ def build(window) -> None:
     lay.addWidget(window.file_list)
     window.element_tree = QTreeWidget()
     window.element_tree.setHeaderLabels([tr("ui.element"), tr("ui.kind")])
-    window.props, window.palette_panel = CPropertyPanel(), CPalettePanel()
+    window.element_tree.setEditTriggers(QTreeWidget.EditTrigger.EditKeyPressed)  # F2 renames, a click only selects
+    gallery.install(window)  # the widget files as thumbnails, the basic kinds, the Widget Library
     window.vm, window.sample_panel, window.states = CViewModelPanel(), CSamplePanel(), CStatesPanel()
     window.graph = CBindingGraph()
     window.checks = QListWidget()
@@ -92,43 +126,8 @@ def build(window) -> None:
     previewpanel.install(window)  # what the preview assumes of the player's game
     checkdock.install(window)  # the layout checks on the open file
     window.m_tween_list: list[tweens.STween] = []
-    window.docks: dict[str, QDockWidget] = {}
-    left, right, bottom = (Qt.DockWidgetArea.LeftDockWidgetArea, Qt.DockWidgetArea.RightDockWidgetArea,
-                           Qt.DockWidgetArea.BottomDockWidgetArea)  # fmt: skip
-    for key, name, widget, area in (("Files", N_("common.files"), files, left), ("Elements", N_("ui.elements"), window.element_tree, left),
-                               ("Palette", N_("ui.palette"), window.palette_panel, left), ("Properties", N_("common.properties"), window.props, right),
-                               ("View models", N_("ui.view_models"), window.vm, right), ("Sample values", N_("ui.sample_values"), window.sample_panel, right),
-                               ("Preview settings", previewpanel.TITLE, window.preview_panel, right),
-                               ("Bindings", N_("ui.bindings"), window.graph, bottom), ("States and events", N_("ui.states_events"), window.states, bottom),
-                               ("Sequence", N_("common.sequence"), window.sequence, None), ("Checks", N_("common.checks"), window.checks, None),
-                               ("Layout checks", checkdock.TITLE, window.layout_checks, None),
-                               *((("Comparison", window.compare.title, window.compare_panel, None),) if window.compare else ())):  # fmt: skip
-        dock = QDockWidget(tr(name), window, objectName=f"ui{key.replace(' ', '')}")
-        dock.setWidget(widget)
-        if area is not None:  # the others join a tab group below
-            window.addDockWidget(area, dock)
-        window.docks[key] = dock
-    window.tabifyDockWidget(window.docks["Elements"], window.docks["Palette"])
-    window.docks["Elements"].raise_()
-    window.tabifyDockWidget(window.docks["Properties"], window.docks["View models"])
-    window.tabifyDockWidget(window.docks["View models"], window.docks["Sample values"])
-    window.tabifyDockWidget(window.docks["Sample values"], window.docks["Preview settings"])
-    window.docks["Properties"].raise_()
-    window.splitDockWidget(window.docks["Bindings"], window.docks["States and events"], Qt.Orientation.Horizontal)
-    window.tabifyDockWidget(
-        window.docks["Bindings"], window.docks["Sequence"]
-    )  # one tab each: a third leaves a stray bar
-    window.tabifyDockWidget(window.docks["States and events"], window.docks["Checks"])
-    window.tabifyDockWidget(window.docks["Checks"], window.docks["Layout checks"])
-    if "Comparison" in window.docks:
-        window.tabifyDockWidget(window.docks["Checks"], window.docks["Comparison"])
-    window.docks["States and events"].raise_()
-    window.docks["Bindings"].raise_()
-    window.resizeDocks([window.docks["Files"], window.docks["Properties"]], [360, 420], Qt.Orientation.Horizontal)
-    window.resizeDocks([window.docks["Bindings"]], [260], Qt.Orientation.Vertical)
-    window.resizeDocks(
-        [window.docks["Bindings"], window.docks["States and events"]], [1100, 500], Qt.Orientation.Horizontal
-    )
+    uidocks.build(window, files)  # eight docks in three regions, closed until a game is open
+    startpage.show(window)  # no game yet: the card that opens one
     wire(window)
 
 
@@ -138,8 +137,10 @@ def wire(window) -> None:
     window.file_list.itemDoubleClicked.connect(
         lambda it, _c: window.open_file(it.data(0, ROLE)) if it.data(0, ROLE) else None
     )
-    window.element_tree.currentItemChanged.connect(lambda it, _old: window._pick(it.data(0, ROLE) if it else None))
-    window.preview.selected.connect(window._picked_in_preview)
+    window.element_tree.currentItemChanged.connect(lambda it, _old: designselect.pick_item(window, it))
+    window.preview.selected.connect(lambda selection: designselect.apply(window, selection))
+    textinplace.install(window)  # a label's text edited over its box
+    editkeys.install(window)  # the arrows move the selection, Tab goes to the element beside it
     window.preview.moved.connect(window._moved)
     window.preview.sized.connect(window._sized)
     window.props.edit_field.connect(lambda node, f, v: window._edit(lambda document: document.set_field(node, f, v)))
@@ -161,7 +162,6 @@ def wire(window) -> None:
     window.props.remove_object.connect(
         lambda node, f, o: window._edit(lambda document: document.remove_object(node, f, o))
     )
-    window.palette_panel.add.connect(window._add_from_palette)
     window.graph.picked.connect(window._binding_picked)
     window.graph.change.connect(lambda b, op: window._edit(lambda document: document.set_operator(b, op)))
     window.graph.remove.connect(lambda b: window._edit(lambda document: document.remove_binding(b)))
@@ -172,23 +172,31 @@ def wire(window) -> None:
     window.sample_panel.changed.connect(window._sample_changed)
     window.sample_panel.reset.connect(lambda key: window._sample_changed(key, None))
     window.props.pick_reference.connect(window._pick_reference)
+    window.props.rename.connect(lambda node, name: window._edit(lambda document: document.rename(node, name)))
+    window.props.said.connect(lambda why: designselect.say_inspector(window, why))
+    window.props_filter.textChanged.connect(window.props.set_filter)
     if window.compare_panel is not None:
         window.compare_panel.changed.connect(window._redraw)  # its texts and rectangles
         window.compare_panel.cleared.connect(
             lambda: (setattr(window.preview, "m_overlay", []), window.preview.update(), window._redraw())
         )
-        window.compare_panel.picked.connect(window._picked_in_preview)
-    window.preview.dropped.connect(lambda what, which, x, y: window._add_from_palette(what, which, (x, y)))
+        window.compare_panel.picked.connect(lambda node_id: designselect.pick_node(window, node_id))
+    window.preview.dropped.connect(lambda what, which, x, y: gallery.add_entry(window, what, which, (x, y)))
+    window.preview.rename_asked.connect(lambda: designselect.rename_selected(window))
+    window.element_tree.itemChanged.connect(lambda item, column: designselect.renamed(window, item, column))
+    window.layout_checks.counted.connect(lambda: problems.retitle(window))
+    window.status_parts = windowkit.CStatusParts(window)
+    window.status_parts.problems_asked.connect(lambda: window.show_dock("Problems"))
     window.states.animation.connect(window._animation)
     window.states.m_stage = window.preview
     window.states.design.connect(window._design)
-    window.sequence.add_key.connect(lambda trk, t, v: window._edit(lambda document: document.add_key(trk, t, v)))
+    window.sequence.add_key.connect(lambda trk, t, v: window._edit_open(lambda document: document.add_key(trk, t, v)))
     window.sequence.set_key.connect(
-        lambda trk, k, t, v, i: window._edit(lambda document: document.set_key(trk, k, t, v, i))
+        lambda trk, k, t, v, i: window._edit_open(lambda document: document.set_key(trk, k, t, v, i))
     )
-    window.sequence.remove_key.connect(lambda trk, k: window._edit(lambda document: document.remove_key(trk, k)))
+    window.sequence.remove_key.connect(lambda trk, k: window._edit_open(lambda document: document.remove_key(trk, k)))
     window.sequence.edit_tween.connect(
-        lambda node, p, c, v: window._edit(lambda document: document.set_property_value(node, p, c, v))
+        lambda node, p, c, v: window._edit_open(lambda document: document.set_property_value(node, p, c, v))
     )
 
 
@@ -211,24 +219,31 @@ def menus(window) -> None:
         file.addAction(tr("ui.save_project"), window.save, QKeySequence.StandardKey.Save), centralmenu.SAVE
     )
     file.addAction(tr("ui.revert_file_games"), window.revert)
+    close = file.addAction(tr("ui.close_file"), lambda: doctabs.close_file(window), QKeySequence("Ctrl+W"))
     file.addAction(tr("ui.check_projects_references"), window.check_references)
-    file.addAction(tr("ui.save_preview_picture"), window._save_picture, QKeySequence("Ctrl+Shift+S"))
+    file.addAction(tr("ui.save_preview_picture"), window._save_picture)  # Ctrl+Shift+S is Save all
     file.addSeparator()
     livevalues.add_file_actions(window, file)
     if window.compare:
         window.compare.add_file_actions(window, file)
+    widgets.assign_access_keys([close], widgets.menu_groups(file))
     edit, window.undo_action, window.redo_action = widgets.edit_menu(window, window.undo, window.redo)
     edit.addSeparator()
-    edit.addAction(tr("ui.duplicate_element"), window.duplicate, QKeySequence("Ctrl+D"))
-    edit.addAction(tr("ui.remove_element"), window.remove, QKeySequence.StandardKey.Delete)
+    window.duplicate_action = edit.addAction(tr("ui.duplicate_element"), window.duplicate, QKeySequence("Ctrl+D"))
+    window.remove_action = edit.addAction(tr("ui.remove_element"), window.remove, QKeySequence.StandardKey.Delete)
     edit.addAction(tr("ui.new_binding"), window.new_binding, QKeySequence("Ctrl+B"))
     edit.addAction(tr("ui.new_custom_property"), window.new_property)
+    edit.addSeparator()
+    keyed = editkeys.add_actions(window, edit, file)  # copy, cut, paste; go to a file; save all
+    widgets.assign_access_keys(keyed, [*widgets.menu_groups(edit), *widgets.menu_groups(file)])
     view = window.menuBar().addMenu(tr("common.menu.view"))
-    view.addAction(
+    window.fit_action = view.addAction(
         tr("ui.fit_preview"),
         lambda: (setattr(window.preview, "m_is_fit", True), window.preview.fit_view()),
         QKeySequence("F"),
     )
+    tools = canvasbar.add_view_actions(window, view)  # Select and Pan, the zoom steps, the outlines
+    view.addSeparator()
     window.all_bindings = view.addAction(tr("ui.show_all_bindings_not_only"), window._show_graph)
     window.all_bindings.setCheckable(True)
     fill = tr("ui.fill_unbound_data_placeholders")
@@ -238,13 +253,11 @@ def menus(window) -> None:
     )
     window.game_data_action = gamedataview.add_view_action(window, view, APP)
     window.values_action = livevalues.add_view_action(window, view, APP)
-    window.settings_action = view.addAction(
-        tr("ui.preview_settings_open"), lambda: window.show_dock("Preview settings")
-    )
+    window.settings_action = view.addAction(tr("ui.preview_settings_open"), lambda: window.show_dock("Preview data"))
     window.step_actions = [
         view.addAction(tr(text), lambda step=by: window.step_object(step), QKeySequence(key))
-        for text, by, key in ((N_("ui.preview_objects_previous"), -1, "Alt+Left"),
-                              (N_("ui.preview_objects_next"), 1, "Alt+Right"))
+        for text, by, key in ((N_("ui.preview_objects_previous"), -1, "Alt+PgUp"),
+                              (N_("ui.preview_objects_next"), 1, "Alt+PgDown"))
     ]  # fmt: skip
     window.live_action = window.compare.add_view_action(window, view, APP) if window.compare else None
     window.hidden_action = view.addAction(tr("ui.show_layers_hidden_editor_designer"), window._hidden_toggled)
@@ -257,6 +270,7 @@ def menus(window) -> None:
     view.addSeparator()
     world = window.m_world_menu
     scene = view.addMenu(tr("ui.scene_behind_ui_menu"))  # its entries say "the scene" once the title has said where
+    window.backdrop_menu = scene
     window.world_action = widgets.kept_switch(
         window,
         scene,
@@ -274,7 +288,22 @@ def menus(window) -> None:
     window.mirror_action = view.addAction(tr("ui.mirror_open"), lambda: _open_mirror(window))
     playmode.install(window, view)  # the Design / Play switch
     keyed = [window.settings_action, window.mirror_action, window.design_mode_action, window.play_mode_action,
-             window.reset_play_action, *window.step_actions, scene.menuAction()]  # fmt: skip
+             window.reset_play_action, *window.step_actions, scene.menuAction(), tools]  # fmt: skip
     widgets.assign_access_keys(keyed, widgets.menu_groups(view))  # a key no other entry has
+    _window_menu(window)
+    canvasbar.install(window)  # the row above the canvas, from the entries made here
+
+
+def _window_menu(window) -> None:
+    """Window: the docks, Reset layout, and the open files (back and forward, the tabs in order)."""
     windows = window.menuBar().addMenu(tr("common.menu.window"))
     widgets.add_docks(windows, window.docks.values())
+    windows.addSeparator()
+    added = [windows.addAction(tr("islands.reset_layout"), lambda: uidocks.reset(window))]
+    windows.addSeparator()  # the open files: back and forward through the ones visited, the tabs in order
+    for text, slot, key in ((N_("ui.file_back"), lambda: doctabs.go(window, -1), "Alt+Left"),
+                            (N_("ui.file_forward"), lambda: doctabs.go(window, 1), "Alt+Right"),
+                            (N_("ui.file_next"), lambda: doctabs.step(window, 1), "Ctrl+Tab"),
+                            (N_("ui.file_previous"), lambda: doctabs.step(window, -1), "Ctrl+Shift+Tab")):  # fmt: skip
+        added.append(windows.addAction(tr(text), slot, QKeySequence(key)))
+    widgets.assign_access_keys(added, widgets.menu_groups(windows))

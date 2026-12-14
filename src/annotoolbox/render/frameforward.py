@@ -150,8 +150,10 @@ class CForwardModel:
         self.m_world, self.m_palette, self.m_bones = np.identity(4), None, 0
         draw.m_fallbacks = dict(FALLBACKS)
         self.m_shadow: CFxcDraw | None = None  # the material's Obj2Shadow pass (a caster), None for none
-        self.m_blended = False  # drawn in the blended pass, after the opaque ones
-        self.m_water = False  # 2205's model water: the blended pass reads the copies of the opaque scene (SceneCopies)
+        self.m_is_blended = False  # drawn in the blended pass, after the opaque ones
+        self.m_is_water = (
+            False  # 2205's model water: the blended pass reads the copies of the opaque scene (SceneCopies)
+        )
         self.m_later: list[CForwardModel] = []  # the technique's further passes, drawn after this one (the planet)
         self.m_prepass: CFxcDraw | None = None  # 1800's depth and face normals pass (its ambient occlusion reads them)
         self.m_ssr: CFxcDraw | None = None  # 1800's model water: its screen-space reflection's trace (ssrforward)
@@ -254,8 +256,8 @@ class CSceneCopies:
             self.m_depth_fbo = self.m_ctx.framebuffer([self.m_depth])
             self.m_size_px = size_px
         self.m_passes = self.m_passes or (CComposite(self.m_ctx, DEPTH_COPY_FS), CComposite(self.m_ctx, LIT_COPY_FS))
-        self.m_passes[0].draw(self.m_depth_fbo, {"gDepth": depth}, {}, is_depth_test=False)
-        self.m_passes[1].draw(self.m_color_fbo, {"gLit": color}, {}, is_depth_test=False)
+        self.m_passes[0].draw(self.m_depth_fbo, {"gDepth": depth}, {}, should_depth_test=False)
+        self.m_passes[1].draw(self.m_color_fbo, {"gLit": color}, {}, should_depth_test=False)
         return self.m_color.native, self.m_depth.native
 
     def _drop(self) -> None:
@@ -324,7 +326,7 @@ class CForwardFrame:
     def _copy_depth(self) -> dict:
         """The opaque models' depth into the particles' read-only copy; the copy by the name the shaders read."""
         self.m_depth_copy = self.m_depth_copy or CComposite(self.m_ctx, DEPTH_COPY_FS)
-        self.m_depth_copy.draw(self.m_read_fbo, {"gDepth": self.m_depth}, {}, is_depth_test=False)
+        self.m_depth_copy.draw(self.m_read_fbo, {"gDepth": self.m_depth}, {}, should_depth_test=False)
         return {READ_DEPTH: self.m_read_depth.native}
 
     def _shadow(self, models: list, light: dict, camera: gs.SCamera, is_enabled: bool = True) -> tuple[dict, dict]:
@@ -347,7 +349,7 @@ class CForwardFrame:
             self.m_shadow.render(casters, {**light, **values}, lambda model, constants: model.fill_caster(constants))
             return values, {"cShadowMap": self.m_shadow.m_native}
         # water that casts nothing (2205's sea, a sheet) reads lit past the casters: the depth reaches over it too
-        sheets = [model.corners() for model in models if model.m_shadow is None and getattr(model, "m_water", False)]
+        sheets = [model.corners() for model in models if model.m_shadow is None and getattr(model, "m_is_water", False)]
         found = shadowforward.fit(light["cLgtDirection"], boxes, np.concatenate(sheets) if sheets else None)
         self.m_shadow = self.m_shadow or shadowforward.CShadowMap(self.m_ctx, is_shared=True)
         self.m_shadow.render(casters, {**light, **found.values}, lambda model, constants: model.fill_model(constants))
@@ -376,12 +378,12 @@ class CForwardFrame:
         if reflected is not None:  # shader-compile.md 11 "1800's screen-space reflections"
             values, frame_maps = {**values, **reflected[0]}, {**frame_maps, **reflected[1]}
         eye = np.asarray(camera.eye, float)
-        order = [model for model in models if not model.m_blended]
+        order = [model for model in models if not model.m_is_blended]
         blended = sorted(
-            (model for model in models if model.m_blended),
+            (model for model in models if model.m_is_blended),
             key=lambda model: -float(np.linalg.norm(model.m_world[:3, 3] - eye)),
         )
-        if any(model.m_water for model in blended):  # the water refracts the opaque scene (shader-compile.md 11)
+        if any(model.m_is_water for model in blended):  # the water refracts the opaque scene (shader-compile.md 11)
             self._draw(order, size_px, camera, values, frame_maps, should_clear=True)
             self.m_copies = self.m_copies or CSceneCopies(ctx)
             copies = dict(zip(WATER_COPIES, self.m_copies.take(self.m_color, self.m_depth, size_px), strict=True))
@@ -402,7 +404,7 @@ class CForwardFrame:
         """1800's pre-pass of the opaque models (their depth and face normals) and the ambient occlusion over it: the
         texture the colour pass reads, None without ``ssao`` or a model to draw."""
         drawn = (
-            [model for model in models if not model.m_blended and model.m_prepass is not None]
+            [model for model in models if not model.m_is_blended and model.m_prepass is not None]
             if ssao is not None
             else []
         )

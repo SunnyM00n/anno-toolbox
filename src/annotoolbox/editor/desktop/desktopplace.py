@@ -244,7 +244,7 @@ class CPlaceablesPanel(QWidget):
             self.m_count.setText(tr("islands.island_takes_no_new_objects"))
 
     def _loaded(self, result) -> None:
-        if not self.m_doc.m_alive:
+        if not self.m_doc.m_is_alive:
             return
         if isinstance(result, Exception):
             self.m_count.setText(tr("islands.no_asset_list", error=f"{type(result).__name__}: {result}"))
@@ -271,7 +271,7 @@ class CPlaceablesPanel(QWidget):
         return icons2070.load_icon_data(read, exists)
 
     def _icon_data(self, result) -> None:
-        if not self.m_doc.m_alive or isinstance(result, Exception) or self._m_icons is None or not result[0]:
+        if not self.m_doc.m_is_alive or isinstance(result, Exception) or self._m_icons is None or not result[0]:
             return
         self._m_icons.use_atlases(*result)
         self.fill()
@@ -357,7 +357,7 @@ class CPlaceablesPanel(QWidget):
         doc.say(tr("islands.preparing_name", name=row.name))
 
         def done(result):
-            if not doc.m_alive:
+            if not doc.m_is_alive:
                 return
             if isinstance(result, Exception):
                 doc.say(tr("islands.cannot_place_name_error", name=row.name, error=result))

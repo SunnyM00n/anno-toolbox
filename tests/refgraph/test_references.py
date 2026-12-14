@@ -9,8 +9,10 @@ import os
 from pathlib import Path
 
 import pytest
+from tests.formats.formatfakes import write_rda
 
 from annotoolbox.exporting import banks
+from annotoolbox.infra import keptplace
 from annotoolbox.refgraph import graph, rules, scan
 from annotoolbox.sources import gametree
 
@@ -93,7 +95,50 @@ def test_the_graph_is_kept_by_the_stamp_and_read_again_when_the_files_change(tmp
     assert cache.exists() and graph.cached(tree, cache).m_forward == first.m_forward
     tree.m_stamp = "another"
     assert graph.cached(tree, cache) is None
-    assert graph.cache_file(tmp_path, "anno117").name == "anno117-references.json"
+    tree.m_stamp = "s1"
+    assert (
+        graph.cache_file(tree) == keptplace.toolbox_root() / "anno117" / "loose" / "s1" / "refgraph" / "references.kept"
+    )
+
+
+def _install(tmp_path):
+    maindata = tmp_path / "game" / "maindata"
+    maindata.mkdir(parents=True)
+    write_rda(maindata / "config.rda", [(0, {rel: text.encode() for rel, text in FILES.items()})])
+    return tmp_path / "game"
+
+
+def test_an_installed_games_graph_is_kept_in_its_place_and_the_one_before_is_served(tmp_path, monkeypatch):
+    install = _install(tmp_path)
+    tree = gametree.open_game("anno117", install)
+    cache = graph.cache_file(tree)
+    assert cache is not None and cache.is_relative_to(keptplace.toolbox_root())
+    scans = []
+    real = graph.scan_tree
+    monkeypatch.setattr(graph, "scan_tree", lambda t, progress=None: (scans.append(1), real(t, progress))[1])
+    first = graph.build(tree, cache)
+    again = graph.build(tree, cache)
+    assert len(scans) == 1 and again.m_forward == first.m_forward
+    assert graph.previous(tree, cache) is None  # no build before this one
+    write_rda(install / "maindata" / "zz_patchfiles_200.rda", [(0, {"data/new.txt": b""})])  # the game is updated
+    updated = gametree.open_game("anno117", install)
+    assert graph.cached(updated, graph.cache_file(updated)) is None  # the new build has no graph yet
+    before = graph.previous(updated, graph.cache_file(updated))
+    assert before is not None and before[0].m_forward == first.m_forward and before[1] == tree.m_stamp
+
+
+def test_a_damaged_graph_is_scanned_again_and_never_served_as_the_one_before(tmp_path, monkeypatch):
+    install = _install(tmp_path)
+    tree = gametree.open_game("anno117", install)
+    cache = graph.cache_file(tree)
+    graph.build(tree, cache)
+    cache.write_bytes(cache.read_bytes()[:-5])
+    assert graph.cached(tree, cache) is None and not cache.exists()
+    assert graph.build(tree, cache).m_forward  # scanned again
+    cache.write_bytes(b"")
+    write_rda(install / "maindata" / "zz_patchfiles_200.rda", [(0, {"data/new.txt": b""})])
+    updated = gametree.open_game("anno117", install)
+    assert graph.previous(updated, graph.cache_file(updated)) is None
 
 
 def test_the_list_is_csv_with_path_suffix_archive_and_class(tmp_path):

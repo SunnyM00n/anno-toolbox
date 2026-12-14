@@ -67,6 +67,8 @@ from .scopevalues import (
 from .viewmodels import CSamples
 
 PORTRAIT_SLOT = "Model2D"  # a portrait's field in every portrait data
+ENUM_TYPE = 17  # PropertyType of an own property that holds an enum entry
+FLAG_OPERATORS = frozenset({"IfTrueAssign", "IfFalseAssign", "IfTrueFalseAssign"})  # a flag picks what is written
 
 
 class IHost(Protocol):
@@ -113,9 +115,14 @@ class CScope:
                     self.m_shared.setdefault((None, ref.key), {}).update({STORED: stored, GIVEN: written})
                 given = given.base
             self.m_own[property_info["uid"]] = default if given is None else given
+        self.m_recorded: dict[int, object] = {}  # own uid -> what the game's dumps held (given > recorded > made up)
+        self.m_tainted: set[int] = set()  # the own uids last written from a value the preview made up
+        self.m_made_up = False  # the binding being read took a value the preview made up (``_follow``)
+        self._record_own(shared, inputs)
         self.m_writes: dict[str | None, dict[tuple[int, ...], object]] = {}
         positions.seed(self.m_writes, inputs, slot)  # converted where it was placed last (``positions``)
         self.m_once: set[tuple[int, ...]] = set()  # the ``OneTimeAssign`` bindings that wrote, by their target ends
+        self.m_by_flag: set[tuple[str | None, tuple[int, ...]]] = set()  # (target, path) last written by an If*Assign
         self.m_unsized: dict[str | None, set[int]] = {}  # instance -> the axes of its ``Size`` nobody wrote or stores
         # built-in of the placing widget -> the parts written (instancevalues)
         self.m_self_axes: dict[int, set[int]] = {}
@@ -392,7 +399,39 @@ class CScope:
             return (("child", target), ALL)
         return (("child", target), *componentlookup.reads(self, target, tuple(end.ids)))
 
+    def _record_own(self, shared, inputs: dict[int, object]) -> None:
+        """Start the own properties the placing file gives nothing for with what the game's dumps held (the baseline's
+        ``own``): an enum entry or a number (the file holds no flags: they measured worse). Bindings that read only
+        values the preview made up leave them be
+        (``write``)."""
+        base = getattr(self.m_ctx, "m_baseline", None)
+        top = shared.top
+        if base is None or not top.guid:
+            return
+        kinds = {1: int, 2: int, 3: float}  # PropertyType: integers, float; 17 is an enum entry
+        for property_info in shared.props:
+            uid = property_info["uid"]
+            held = base.own(top.guid).get(uid)
+            if held is None or inputs.get(uid) is not None or uid in self.m_pinned:
+                continue
+            kind = kinds.get(property_info["type"])
+            if held.is_enum != (property_info["type"] == ENUM_TYPE) or (not held.is_enum and kind is None):
+                continue
+            if not held.is_enum and isinstance(held.value, bool):
+                continue  # a flag is no number
+            value = held.value if held.is_enum or kind is None else kind(held.value)
+            self.m_own[uid] = self.m_recorded[uid] = value
+
     def _follow(self, value, rest: list[int]):
+        """``_sampled`` with a note that the value was made up by the preview (``m_made_up``)."""
+        found = self._sampled(value, rest)
+        if rest and isinstance(value, SGameObjectRef):
+            key = "/".join([value.key, *(f"{i:08x}" for i in rest)])
+            if key in self.m_ctx.m_samples.m_generated:
+                self.m_made_up = True
+        return found
+
+    def _sampled(self, value, rest: list[int]):
         """The game value ``rest`` names under a game object: a sample value, else (placeholders on) the placeholder
         of the binding source being read, its own whichever binding asked for the key first."""
         if not rest:
@@ -618,14 +657,20 @@ class CScope:
         key = CSamples.key(self.m_key, binding.sources[0].ids)
         return samples.placeholder(key, first_entry(self.m_ctx, fields.get(instances[0], "EnumAsset")))
 
-    def write(self, end: bindings.SEnd, value) -> None:
+    def write(self, end: bindings.SEnd, value, is_made_up: bool = False) -> None:
+        """Write ``value`` to what ``end`` names; ``is_made_up``: it came from a value the preview made up, which never
+        replaces what the game's dumps held of an own property (``m_recorded``)."""
         if value is None:
+            return
+        uid = self.own_end(end)
+        if uid is not None and is_made_up and uid in self.m_recorded:
             return
         if self.m_unknown:  # a known value written over what an unknown one had left open
             self._set_unknown(end, False)
-        uid = self.own_end(end)
         if uid is not None and uid in self.m_pinned:
             return
+        if uid is not None:
+            self.m_tainted.add(uid) if is_made_up else self.m_tainted.discard(uid)
         if uid is not None:
             new = with_axis(self.m_own.get(uid), end.field, value)
             if new != self.m_own.get(uid):
@@ -774,10 +819,13 @@ class CScope:
     def _read_sources(self, binding: bindings.SBinding) -> list:
         """Every source's current value, as the evaluation reads them."""
         values = []
+        self.m_made_up = False
         for i, source_end in enumerate(binding.sources):
             self.m_asking = (binding, i)
             value = self.m_ctx.resolved(self.read(source_end))  # a colour: its drawn RGB, to compute with
             values.append(UNKNOWN if self._unknown_key(source_end) in self.m_unknown else value)
+            if source_end.kind == "own" and source_end.ids and source_end.ids[0] in self.m_tainted:
+                self.m_made_up = True  # what a made-up value wrote stays made up
         self.m_asking = None
         if self.m_ctx.m_is_design_view and binding.operator in EVENT_FLAGS and binding.sources:
             source_end = binding.sources[0]  # the open scene was added to it (layout.md "A list opens ...")
@@ -794,8 +842,10 @@ class CScope:
         ):
             self.write(binding.sources[0], game)  # what the game's data holds drives the widget (a tab's selection)
             return
+        is_made_up = self.m_made_up  # read with the sources, before a write starts another binding
         if binding.operator in ENUM_CONVERTERS and values and values[0] is None:
             stand_in = self._enum_stand_in(binding)
+            is_made_up = is_made_up or stand_in is not None
             values = [UNKNOWN if stand_in is None else stand_in, *values[1:]]
         if UNKNOWN in values:  # nothing is decided here: the targets keep what the file stores
             for end in binding.targets:
@@ -813,5 +863,9 @@ class CScope:
         )
         if outs is None:
             outs = operators.evaluate(binding.operator, values)
+        is_flag = binding.op_name in FLAG_OPERATORS
         for end, value in zip(binding.targets, outs or [], strict=False):
-            self.write(end, value)
+            self.write(end, value, is_made_up)
+            if value is not None and end.kind == "path" and end.ids:
+                marked = (self.target_of(end), tuple(end.ids))
+                self.m_by_flag.add(marked) if is_flag else self.m_by_flag.discard(marked)

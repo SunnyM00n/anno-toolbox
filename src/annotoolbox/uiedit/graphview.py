@@ -58,6 +58,7 @@ class CBindingGraph(QGraphicsView):
 
     def __init__(self) -> None:
         super().__init__()
+        self.setAccessibleName(tr("ui.a11y_bindings"))
         self.setScene(QGraphicsScene(self))
         self.setRenderHint(QPainter.RenderHint.Antialiasing)
         self.setDragMode(QGraphicsView.DragMode.ScrollHandDrag)

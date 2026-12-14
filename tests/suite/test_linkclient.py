@@ -122,7 +122,7 @@ def test_what_a_changed_file_needs_and_which_effects_include_a_header(tmp_path):
 
 def test_a_handshake_gives_a_connected_link_that_knows_the_game(link):
     status = link.status()
-    assert status.connected and status.game == "anno117" and status.build == "3.0"
+    assert status.is_connected and status.game == "anno117" and status.build == "3.0"
     assert link.supports(livelink.MODELS) and link.m_mods == link.game.mods
     assert link.game.names() == ["subscribe"] and link.game.topics == {"selection", "reload", "session"}
 
@@ -241,7 +241,7 @@ def test_a_lost_connection_answers_the_waiting_and_marks_the_link_not_connected(
     link.game.drop()
     waiter.join(3)
     assert result and result[0].status == livelink.NOT_CONNECTED
-    assert wait_for(lambda: not link.connected) and states[-1].connected is False
+    assert wait_for(lambda: not link.connected) and states[-1].is_connected is False
     assert (
         link.reload(livelink.TEXTS).status == livelink.NOT_CONNECTED
         and "Shift+F3" in link.reload(livelink.TEXTS).message
@@ -557,7 +557,7 @@ def test_the_stall_warning_shows_in_the_status_until_the_game_answers_again(curr
 def test_the_notice_of_an_asset_reload_says_what_the_game_answered(current_link, answer, said, unsaid):
     current_link.game.answers["reload.assets"] = answer
     notice = linkannounce.announce((livelink.ASSETS,), mod_id="m")
-    assert notice.sent and all(text in notice.text for text in said)
+    assert notice.was_sent and all(text in notice.text for text in said)
     assert not any(text in notice.text for text in unsaid)
     if answer[0] == livelink.DONE:
         assert notice.text.startswith("game reloaded: assets")
@@ -574,3 +574,25 @@ def test_off_windows_the_link_is_unsupported_and_never_looks_for_a_game(monkeypa
     monkeypatch.setattr(linkclient, "os", type("Os", (), {"name": "posix", "environ": {}})())  # not the global os.name
     assert not linkclient.supported()
     assert linkclient.autoconnect() is None and linkclient.connect_game() is None
+
+
+@pytest.mark.parametrize(("enabled", "says_no_mod"), [(0, True), (2, False)])
+def test_a_reload_the_game_skips_with_no_mod_enabled_says_so_once(current_link, tmp_path, enabled, says_no_mod):
+    line = f"[2026-12-11 10:00:00.000] [info] Enabled mods: {enabled} (plus 0 nested)\n"
+    (tmp_path / "mod-loader.log").write_text(line, encoding="utf-8", newline="\n")
+    current_link.m_mods_dir = tmp_path
+    skipped = (livelink.SKIPPED, "the loader's log shows no finished pass: the game did not run it", {})
+    current_link.game.answers.update({"reload.assets": skipped, "reload.texts": skipped})
+    notice = linkannounce.announce((livelink.ASSETS, livelink.TEXTS))
+    assert notice.text == ("no mod is enabled - nothing to reload" if says_no_mod else skipped[1])
+
+
+def test_a_connected_game_of_117_is_asked_for_its_loaders_log_in_its_user_folder(tmp_path):
+    channel, game = fakegame.pair()
+    fakegame.write_session(tmp_path, fakegame.session_for(game))
+    found = linkclient.connect_game(tmp_path, opener=lambda _name: channel)
+    try:
+        assert found.m_mods_dir == tmp_path / "mods"
+    finally:
+        found.close()
+        game.drop()

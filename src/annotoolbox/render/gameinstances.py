@@ -264,7 +264,7 @@ class CFrameInstances:
         self._m_locals: dict[tuple, tuple] = {}  # (``_local``) the store's slabs asked this frame
         self.m_cull_outputs = 0  # the culled words those draws may write, ``cascades`` an instance
         self.m_cull_draws = 0  # those draws: the next one's arguments' index
-        self._m_sent = False
+        self._m_was_sent = False
         self._m_gathered: dict | None = None
         self.m_serial = getattr(self, "m_serial", -1) + 1  # which frame's instances these are (the native copy's key)
 
@@ -463,9 +463,9 @@ class CFrameInstances:
     def upload(self, batch) -> None:
         """The frame's words and slots, and the records and bones that changed, into their buffers (once a frame;
         grown first where needed: a buffer made anew takes every row)."""
-        if self._m_sent:
+        if self._m_was_sent:
             return
-        self._m_sent = True
+        self._m_was_sent = True
         got = self.gathered()
         for kind in ("words", "culled"):
             data = got[kind]

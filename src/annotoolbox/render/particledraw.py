@@ -183,20 +183,20 @@ class CParticleLayer:
     def __init__(self, ctx, library, batches, texture) -> None:
         self.m_library, self._m_ctx, self._m_batches, self._m_texture = library, ctx, batches, texture
         self.m_drawer: CParticleDrawer | None = None
-        self.m_wanted = False  # the view has asked for effects at least once
+        self.m_was_wanted = False  # the view has asked for effects at least once
         self.m_clock = 0.0  # the live clock of the last frame: what "freeze" holds
         self.m_quads = 0
 
     def pending(self) -> int:
         """Effect files and textures still loading (zero until the view asks for effects)."""
-        return self.m_library.effects_pending() if self.m_wanted and self.m_library is not None else 0
+        return self.m_library.effects_pending() if self.m_was_wanted and self.m_library is not None else 0
 
     def draw(self, options, camera, view_proj: np.ndarray, planes, now: float) -> bool:
         """Draw the effects of the models ``options`` shows, at ``options.particle_time`` or the live clock ``now``;
         True while the picture keeps moving."""
         if not options.particles or self.m_library is None:
             return False
-        self.m_wanted, self.m_clock = True, now
+        self.m_was_wanted, self.m_clock = True, now
         eye = camera.eye()
         items = []
         for batch in self._m_batches():

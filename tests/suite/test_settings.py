@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from annotoolbox.infra import keptplace
 from annotoolbox.paths import local_data_dir
 from annotoolbox.suite import settings as st
 
@@ -32,6 +33,16 @@ def test_the_two_main_games_are_checked_by_their_install_records(tmp_path):
 
 def test_the_settings_folder_is_the_tools_data_folder():
     assert st.appdata() == local_data_dir()
+
+
+def test_the_index_folder_of_a_game_is_its_install_in_the_cache_root_and_without_a_folder_the_workspaces(tmp_path):
+    settings = st.CSettings(workspace=str(tmp_path / "ws"), anno117=str(tmp_path / "game"))
+    assert settings.index_dir("anno117") == keptplace.install_folder_of("anno117", tmp_path / "game")
+    assert keptplace.toolbox_root() in settings.index_dir("anno117").parents
+    assert settings.index_dir("anno1800") == tmp_path / "ws" / "game-index" / "anno1800"
+    assert settings.old_index_dir("anno117") == tmp_path / "ws" / "game-index" / "anno117"
+    other = st.CSettings(workspace=str(tmp_path / "ws"), anno117=str(tmp_path / "other"))
+    assert other.index_dir("anno117") != settings.index_dir("anno117")  # one folder per install
 
 
 def test_a_cut_short_settings_file_is_set_aside_and_a_bom_reads(tmp_path, monkeypatch):

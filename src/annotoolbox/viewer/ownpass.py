@@ -253,10 +253,10 @@ class COwnPass:
         """A direction of the view's (the sun's) in the pass's axes."""
         return tuple(MIRROR[:3, :3] @ np.asarray(vector, float)) if self.GAME_AXES else tuple(vector)
 
-    def _map(self, path: str, missing: bool = False):
+    def _map(self, path: str, has_checker: bool = False):
         """The device texture of a map file as stored (the shaders turn colours into linear light themselves), None
         without a path or while it loads; ``missing``: a colour map that does not read shows the checker."""
-        texture = self.m_renderer._texture(path, False, missing=missing) if path else None
+        texture = self.m_renderer._texture(path, False, has_checker=has_checker) if path else None
         return texture.native if texture is not None else None
 
     def _dummies(self) -> fxcdraw.CDummies:

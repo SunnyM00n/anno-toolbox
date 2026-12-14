@@ -119,7 +119,7 @@ class CGameIsland2205(CGameIsland1800):
 
     def busy(self) -> int:
         reading = bool(self.m_reading) or (self.m_terrain is not None and bool(self.m_terrain.m_wanted))
-        return super().busy() or int(reading or self.m_sea_waiting)
+        return super().busy() or int(reading or self.m_is_sea_waiting)
 
     def _sea_parts(self) -> tuple:
         """In the background: the sea's shaders, the setting's ``SWater`` block, the water maps and the session's

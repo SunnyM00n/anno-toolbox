@@ -82,7 +82,7 @@ class CSsr1800:
         self.m_counter = 0  # cScreenReflectFrameCounter
         self.m_last: gs.SCamera | None = None  # the camera of the copies (None: none yet)
         self.m_results = 0  # the results the blur wrote since the targets were made
-        self.m_pending = False
+        self.m_is_pending = False
 
     @property
     def m_error(self) -> str:
@@ -127,7 +127,7 @@ class CSsr1800:
         none)."""
         size = (int(camera.size_px[0]), int(camera.size_px[1]))
         target_set, last = self._targets(size), self.m_last
-        self.m_pending = last is None or not same_camera(last, camera)
+        self.m_is_pending = last is None or not same_camera(last, camera)
         if last is None:
             return None
         small = replace(camera, size_px=half(size))

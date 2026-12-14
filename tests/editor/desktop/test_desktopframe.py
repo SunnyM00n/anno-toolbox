@@ -63,10 +63,10 @@ def test_a_laying_of_the_decals_begun_before_the_games_decals_draw_is_given_up(m
     session = SimpleNamespace(m_heights=np.zeros((3, 3)), m_step_tiles=1.0, m_width_samples=3)
     view = SimpleNamespace(m_library=SimpleNamespace(decals=lambda cfg: [decal]), _all_batches=lambda: [batch],
                            _street_cells=lambda: [], _layer_on=lambda b, opts: True, _m_ground_version=0,
-                           m_decals=layer, m_prog={"model": 0}, m_session=session, m_game_decals=False)  # fmt: skip
+                           m_decals=layer, m_prog={"model": 0}, m_session=session, m_did_draw_game_decals=False)  # fmt: skip
     frame = SimpleNamespace(game_heights=None)
     CFramePasses._lay_decals(view, frame, None)
     assert layer.is_laying()  # three objects: more frames to come
-    view.m_game_decals = True  # the game's decals compiled: the view's own are neither laid nor drawn
+    view.m_did_draw_game_decals = True  # the game's decals compiled: the view's own are neither laid nor drawn
     CFramePasses._lay_decals(view, frame, None)
     assert not layer.is_laying()

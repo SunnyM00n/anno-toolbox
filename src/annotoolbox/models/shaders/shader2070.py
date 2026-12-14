@@ -75,7 +75,7 @@ def material_values(material, texture, color_transform=None, cloth=None) -> tupl
         ("ObjectPlayer", takes_participant_color),
     ]
     if cloth is not None:
-        values += [("ClothRipple", tuple(cloth.ripple)), ("DoubleSided", int(cloth.double_sided))]
+        values += [("ClothRipple", tuple(cloth.ripple)), ("DoubleSided", int(cloth.is_double_sided))]
     return tuple(values)
 
 
@@ -144,12 +144,12 @@ class CSource2070(fxstage.CFxcSource):
     """The install's effects, compiled one pass at a time; thread-safe."""
 
     def __init__(self, files, compiler: CFxc, defines: tuple = GLOBALS, game: fxstage.SFxcGame = GAME,
-                 missing_empty: bool = False) -> None:  # fmt: skip
+                 is_missing_empty: bool = False) -> None:  # fmt: skip
         super().__init__(files, compiler, game)
         self.m_globals = defines  # 1404's: ``GLOBALS_1404``; 1701's source passes its own and its game
         # 1404's sea and disaster clouds include a noise.fxh no install ships and read nothing of it: its engine
         # serves the include folder from a table it loads first, a missing one as empty **[I]** (shader-compile.md 12)
-        self.m_missing_empty = missing_empty
+        self.m_missing_empty = is_missing_empty
 
     def _include(self, resolved: dict[str, str], base: str):
         def read(name: str, parent: str) -> bytes | None:

@@ -74,7 +74,7 @@ def install_path(
     if source.resolve() in mods_dir.resolve().parents:
         raise CInstallError(tr("mods.mods_folder_inside_pick_own"))
     plans = _plan_all([(folder, folder.name, True) for folder in _folders(source)], mods_dir, anno)
-    return _place_all(plans, mods_dir, job, is_move=False)
+    return _place_all(plans, mods_dir, job, should_move=False)
 
 
 def _folders(source: Path) -> list[Path]:
@@ -94,7 +94,7 @@ def _install_zip(path: Path, mods_dir: Path, anno: int | None, job: _SJob) -> li
         plans = _plan_all(
             [(folder, path.stem if folder == root else folder.name, folder != root) for folder in found], mods_dir, anno
         )
-        return _place_all(plans, mods_dir, job, is_move=True)
+        return _place_all(plans, mods_dir, job, should_move=True)
 
 
 def _extract(path: Path, into: Path, progress: Progress = lambda _text: None) -> None:
@@ -221,13 +221,13 @@ def _plan_all(items: list[tuple[Path, str, bool]], mods_dir: Path, anno: int | N
     return plans
 
 
-def _place_all(plans: list[_SPlan], mods_dir: Path, job: _SJob, is_move: bool) -> list[SInstalled]:
+def _place_all(plans: list[_SPlan], mods_dir: Path, job: _SJob, should_move: bool) -> list[SInstalled]:
     mods_dir.mkdir(parents=True, exist_ok=True)
     done = job.placed
     for plan in plans:
         job.progress(tr("mods.installing_name", name=plan.mod.m_mod_id))
         try:
-            done.append(_place(plan, mods_dir, job, is_move))
+            done.append(_place(plan, mods_dir, job, should_move))
         except CInstallError as error:
             if done:
                 raise CInstallError(
@@ -241,7 +241,7 @@ def _place_all(plans: list[_SPlan], mods_dir: Path, job: _SJob, is_move: bool) -
     return done
 
 
-def _place(plan: _SPlan, mods_dir: Path, job: _SJob, is_move: bool) -> SInstalled:
+def _place(plan: _SPlan, mods_dir: Path, job: _SJob, should_move: bool) -> SInstalled:
     """Copy (or move) the folder into place through a staging folder in ``mods_dir`` (``modswap.place_folder``)."""
 
     def look(_folder: str, _names: list[str]) -> tuple[()]:
@@ -249,7 +249,7 @@ def _place(plan: _SPlan, mods_dir: Path, job: _SJob, is_move: bool) -> SInstalle
         return ()
 
     result = SInstalled(plan.mod.m_mod_id, plan.dest, plan.is_replaced, list(plan.notes))
-    result.notes += place_folder(plan.folder, plan.dest, job.trash, is_move=is_move, ignore=look)
+    result.notes += place_folder(plan.folder, plan.dest, job.trash, should_move=should_move, ignore=look)
     return result
 
 

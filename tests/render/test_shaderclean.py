@@ -101,7 +101,7 @@ def test_the_help_menu_offers_the_cleanup(monkeypatch):
     cleanup = shadercleanup.attach(window, "", should_ask=True)  # no install: nothing searched at start
     menu = next(a.menu() for a in window.menuBar().actions() if a.text() == tr("islands.help"))
     assert tr("common.shader_cleanup_menu") in [a.text() for a in menu.actions()]
-    assert not cleanup.m_busy and "looked" not in window.m_settings.apps[shadercleanup.SETTING]
+    assert not cleanup.m_is_busy and "looked" not in window.m_settings.apps[shadercleanup.SETTING]
     window.deleteLater()
     app.processEvents()
 

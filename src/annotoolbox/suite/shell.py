@@ -29,6 +29,7 @@ from PySide6.QtWidgets import (
 
 from ..infra.i18n import english, tr
 from . import (
+    cachestatus,
     centralmenu,
     gamesync,
     icons,
@@ -47,6 +48,7 @@ from . import (
     theme,
     updatenotice,
     widgets,
+    windowkit,
 )
 from .extspecs import SAppSpec, SIslandStart
 from .settings import CSettings, settings_file
@@ -170,6 +172,7 @@ class CSuiteWindow(QMainWindow):
 
     def _attach_game_link(self) -> None:
         """The status indicator of the live link and the game to editor routing (``livelink``, ``linkroute``)."""
+        windowkit.progress_place(self)  # running jobs stand left of the shaders and the link: made first
         self.m_shader_bar = shaderbar.attach(self)  # the game look's shader compiles, left of the link
         self.m_link_label = QPushButton(flat=True)  # the status; a click opens the game link panel
         self.m_link_label.clicked.connect(lambda _c=False: self.open_link_panel())
@@ -231,6 +234,7 @@ class CSuiteWindow(QMainWindow):
 
     def apply_theme(self) -> None:
         theme.apply(self, self.m_settings.theme)
+        theme.apply_size(self.m_settings.interface_size)
         icons.set_foreground(theme.colors()["icon"])
         for key, act in self.m_switch_actions.items():
             act.setIcon(icons.icon(self.m_apps[key].icon))
@@ -479,7 +483,17 @@ def run(
         later.start()  # its progress is the shader bar's (``shaderbar``)
         application.aboutToQuit.connect(later.stop)
     window.shader_cleanup = shadercleanup.attach(window, settings.anno117)  # compiles a native phase left unused
+    attach_cache(window, settings)  # the kept data: its status line, "Remove unused" (the window owns the object)
     return application.exec()
+
+
+def attach_cache(window, settings, should_start: bool = True):
+    """The kept data's part of the window (``cachestatus``): Settings > Remove unused, and its progress line on
+    the status bar's right in its place for running jobs, before the shaders and the game link (the Toolbox's
+    order). ``should_start`` False: no start-up work (a test's)."""
+    status = cachestatus.attach(window, settings, should_start)
+    windowkit.to_progress_place(window, status.m_label)
+    return status
 
 
 def smoke_test(application: QApplication, window: CSuiteWindow) -> int:

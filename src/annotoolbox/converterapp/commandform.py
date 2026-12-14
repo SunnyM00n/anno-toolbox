@@ -29,7 +29,7 @@ class SField:
     choices: tuple[str, ...]
     help: str
     is_required: bool
-    is_folder: bool  # a path that names a folder
+    is_folder_path: bool  # a path that names a folder
     allow_many: bool  # several values: nargs or an option given more than once
     is_forced: bool = False  # always given: the entry narrowed the option to its own choices
 

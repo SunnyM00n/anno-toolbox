@@ -40,7 +40,7 @@ def test_removing_a_layer_keeps_its_objects():
     tower = s.place({"cfg": "tower.cfg"}, [8.0, 0.7, 8.0])
     layers.assign([tower], "town")
     layers.remove("town")
-    assert tower.alive and "layer" not in tower.added and not layers.names()
+    assert tower.is_alive and "layer" not in tower.added and not layers.names()
     s.m_undo.undo()
     assert tower.added["layer"] == "town"
     with pytest.raises(ValueError):

@@ -11,7 +11,16 @@ from pathlib import Path
 
 import pytest
 
-from annotoolbox.suite import buildout, carriedpart, importmeta, modclassify, modinfokeep, project, projectimport
+from annotoolbox.suite import (
+    buildout,
+    buildparts,
+    carriedpart,
+    importmeta,
+    modclassify,
+    modinfokeep,
+    project,
+    projectimport,
+)
 from annotoolbox.suite.settings import CSettings
 
 ASSETS = "data/base/config/export/assets.xml"
@@ -410,11 +419,11 @@ def test_the_round_trip_of_a_built_mod_is_identical_and_leaves_the_mod_alone(tmp
     pytest.importorskip("PySide6")  # without the apps the build holds the carried files only
     mod = make_mod(tmp_path / "src")
     before = {p: p.read_bytes() for p in mod.rglob("*") if p.is_file()}
-    diff = carriedpart.round_trip(mod, tmp_path / "verify")
+    diff = buildparts.round_trip(mod, tmp_path / "verify")
     assert diff.identical, diff.lines()
     assert diff.same == 19 and before == {p: p.read_bytes() for p in mod.rglob("*") if p.is_file()}
     (mod / "data/graphics/x.cfg").write_bytes(b"changed")  # a file hard-linked in the project would change there too
-    assert carriedpart.round_trip(mod, tmp_path / "verify2").identical
+    assert buildparts.round_trip(mod, tmp_path / "verify2").identical
 
 
 def test_an_import_can_leave_the_hashes_out(tmp_path):

@@ -247,6 +247,16 @@ class SConverterPage:
 
 
 @dataclass(frozen=True)
+class SAssetBase:
+    """The base of an asset written from the ground up (``features.ASSET_BASE``): ``values(source, template, names)``
+    gives the starting values of the set that ``names`` picks for ``template``, ``left_out`` the value paths removed
+    from them. With none registered an asset is its layers alone."""
+
+    values: Callable[[Any, str, str], dict[str, Any]]
+    left_out: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
 class SModPage:
     """A page of the Mods app beside its own (``features.MOD_PAGES``): ``make(settings, background, say,
     is_synchronous)`` returns its widget, made with the window; ``title`` is its tab's text id."""

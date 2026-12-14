@@ -85,7 +85,7 @@ def test_a_hidden_layer_hides_in_the_view_and_a_locked_one_takes_no_click():
     v.m_group.m_layers.set_flag("cliffs", "hidden", True)
     v.m_group.m_layers.set_flag("cliffs", "locked", True)
     v.m_group.apply_layers()
-    assert a.hidden and not b.hidden
+    assert a.is_hidden and not b.is_hidden
     v.m_group.click(a, False)
     assert v.m_selected is None and "locked" in v.status.sent[-1]
 

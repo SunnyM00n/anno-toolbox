@@ -342,6 +342,8 @@ def bool_for(name: str, defaults: SDefaults) -> bool | None:
         return defaults.input != "mouse"
     if any(word in low for word in ("multiplayer", "coop", "online", "ismp", "mponly")):
         return defaults.session == "multi"
+    if low == "connectionisvisible":  # [M] the governors bar's connection ring: off in 204 of 204 single-player dumps
+        return defaults.session == "multi"
     if "dlc" in low and any(word in low for word in ("owned", "active", "available")):
         return True
     return None

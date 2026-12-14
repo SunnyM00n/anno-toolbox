@@ -1,0 +1,179 @@
+"""The Gallery's entries: what can be added to a UI file, taken only from the game's files and the project's - the
+four basic kinds, every widget file, and the Widget Library's items - grouped by name and by use, and searched.
+
+``entries(files, library)`` lists them, ``groups(found, recent)`` orders them into the groups a person picks from,
+``search(found, text)`` filters; ``scenes_using`` is the use count's source, the index of who places which file
+(``uifiles.CUiFiles.m_users``). No category is made by hand. docs/ui-editor.md, "The Gallery".
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from ..infra.i18n import N_
+from . import library as widget_library
+
+INSTANCE, FILE = "instance", "file"  # an entry's ``what``; a library item's is its kind ("Component", "Effect" ...)
+BASIC_KINDS = (  # the four basic kinds an instance can be, and what each is
+    ("image", N_("ui.a_picture")),
+    ("label", N_("ui.a_text")),
+    ("container", N_("ui.widget_file_placed_here")),
+    ("video", N_("ui.a_video")),
+)
+ATTACHED = ("Component", "Effect")  # the library kinds a double click attaches to the selected element
+FILES, BY_USE, PROJECT, RECENT, BASIC = "files", "use", "project", "recent", "basic"  # the groups' keys
+GROUP_TITLES = {
+    FILES: N_("ui.gallery_group_files"),
+    BY_USE: N_("ui.gallery_group_use"),
+    PROJECT: N_("ui.gallery_group_project"),
+    RECENT: N_("ui.gallery_group_recent"),
+    BASIC: N_("ui.gallery_group_basic"),
+    "Component": N_("ui.components_n"),
+    "Widget type": N_("ui.widget_types_n"),
+    "Effect": N_("ui.effects_n"),
+    "Enum": N_("ui.enums_n"),
+    "Game object": N_("ui.game_objects_n"),
+}
+
+
+@dataclass(frozen=True)
+class SEntry:
+    """One thing of the Gallery: ``what`` and ``which`` say what adding it adds (a basic kind, a widget file's key,
+    a library item's GUID); ``scenes`` are the scenes that show a widget file, ``words`` what the search reads."""
+
+    what: str
+    which: str
+    title: str
+    note: str = ""
+    scenes: tuple[str, ...] = ()
+    is_project: bool = False
+    words: str = ""
+
+    @property
+    def is_file(self) -> bool:
+        return self.what == FILE
+
+
+@dataclass(frozen=True)
+class SGroup:
+    """A group a person picks: its key (``GROUP_TITLES`` names it) and its entries in the order they are shown."""
+
+    key: str
+    entries: tuple[SEntry, ...]
+
+
+def scenes_using(files) -> dict[str, tuple[str, ...]]:
+    """The scenes that show each file, through the files that place it (``m_users``; empty before that index is
+    read): by file key, the scenes' keys sorted."""
+    found: dict[str, frozenset] = {}
+
+    def of(key: str, above: tuple[str, ...]) -> tuple[frozenset, bool]:
+        """The scenes above ``key`` and whether a cycle cut the walk short (such a result is the asked file's only)."""
+        if key in found:
+            return found[key], False
+        scenes: set[str] = set()
+        was_cut = False
+        for user, _name in files.m_users.get(key, ()):
+            entry = files.m_entries.get(user)
+            if entry is None:
+                continue
+            if user == key or user in above:  # a file that places itself, at any depth
+                was_cut = True
+            elif entry.is_scene:
+                scenes.add(user)
+            else:
+                more, cut = of(user, (*above, key))
+                scenes |= more
+                was_cut = was_cut or cut
+        if not was_cut or not above:
+            found[key] = frozenset(scenes)
+        return frozenset(scenes), was_cut
+
+    return {key: tuple(sorted(of(key, ())[0])) for key in files.m_entries}
+
+
+def widget_types(files) -> dict[str, str]:
+    """The widget type each file declares, by file key (from the same index: a type's users carry no instance name)."""
+    out = {}
+    for key, users in files.m_users.items():
+        if key in files.m_entries:
+            continue
+        for user, name in users:
+            if not name:
+                out[user] = key
+    return out
+
+
+def file_entries(files, library: widget_library.CLibrary | None) -> list[SEntry]:
+    """Every widget file of the game and the project, by title."""
+    scenes, types = scenes_using(files), widget_types(files)
+    out = []
+    for entry in files.of_kind("WI"):
+        title, shown = files.title(entry.key), scenes.get(entry.key, ())
+        kind = types.get(entry.key, "")
+        item = library.m_items.get(kind) if library is not None and kind else None
+        type_name = item.name if item is not None else kind
+        words = " ".join((title, entry.key, type_name, *shown)).lower()
+        out.append(SEntry(FILE, entry.key, title, type_name, shown, entry.key in files.m_extra, words))
+    return sorted(out, key=lambda found: (found.title.lower(), found.which))
+
+
+def basic_entries() -> list[SEntry]:
+    """The four basic kinds; each is added as a copy of an instance the game ships (``uidoc.prototype_key``)."""
+    return [SEntry(INSTANCE, kind, kind.title(), words=kind) for kind, _what in BASIC_KINDS]
+
+
+def library_entries(library: widget_library.CLibrary | None) -> list[SEntry]:
+    """The Widget Library's items by kind, folder and name, each with its description and its properties'."""
+    out = []
+    for kind in widget_library.KINDS.values():
+        for item in library.of_kind(kind) if library is not None else ():
+            lines = [f"  {entry.name}: {entry.description.splitlines()[0] if entry.description else ''}"
+                     for entry in item.properties]  # fmt: skip
+            note = "\n".join(part for part in (item.folder, item.description, *lines) if part)
+            out.append(SEntry(kind, item.guid, item.name, note, words=f"{item.name} {item.guid} {item.folder}".lower()))
+    return out
+
+
+def entries(files, library: widget_library.CLibrary | None) -> list[SEntry]:
+    """Everything the Gallery offers for a game: the basic kinds, the widget files, the library's items."""
+    return [*basic_entries(), *file_entries(files, library), *library_entries(library)]
+
+
+def groups(found: list[SEntry], recent: list[str]) -> list[SGroup]:
+    """The groups in the order they are offered: the widget files by name, by the number of scenes that show them
+    (the most first), the project's own, the ones used last (``recent``: file keys, the newest first), the basic
+    kinds, then the library's kinds. An empty group is left out, the widget files never."""
+    widget_files = [entry for entry in found if entry.is_file]
+    by_key = {entry.which: entry for entry in widget_files}
+    out = [
+        SGroup(FILES, tuple(widget_files)),
+        SGroup(BY_USE, tuple(sorted(widget_files, key=lambda entry: (-len(entry.scenes), entry.title.lower())))),
+        SGroup(PROJECT, tuple(entry for entry in widget_files if entry.is_project)),
+        SGroup(RECENT, tuple(by_key[key] for key in recent if key in by_key)),
+        SGroup(BASIC, tuple(entry for entry in found if entry.what == INSTANCE)),
+    ]
+    out += [SGroup(kind, tuple(entry for entry in found if entry.what == kind))
+            for kind in widget_library.KINDS.values()]  # fmt: skip
+    return [group for group in out if group.entries or group.key == FILES]
+
+
+def search(found, text: str) -> list[SEntry]:
+    """The entries whose name, GUID, widget type or using scenes hold every word of ``text``."""
+    words = text.lower().split()
+    return [entry for entry in found if all(word in (entry.words or entry.title.lower()) for word in words)]
+
+
+def used_last(recent: list[str], key: str, limit: int) -> list[str]:
+    """``recent`` with ``key`` as its newest, at most ``limit`` long."""
+    return [key, *(other for other in recent if other != key)][:limit]
+
+
+def instance_name(files, key: str) -> str:
+    """The name a new container that places the file ``key`` gets: the name most instances of the game that place
+    it carry (the first by the alphabet among equals), "" where no instance names it."""
+    counts: dict[str, int] = {}
+    for _user, name in files.m_users.get(key, ()):
+        if name:
+            counts[name] = counts.get(name, 0) + 1
+    return min(counts, key=lambda name: (-counts[name], name)) if counts else ""

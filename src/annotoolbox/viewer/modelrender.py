@@ -127,7 +127,7 @@ class CModelRenderer(CModelLights, CModelPoses):
         self.m_loader = CLoader()
         self.m_game_loader = CLoader(VIEW_WORKERS)  # the game's shader work, apart from the files above (ownpass._job)
         self.m_scene: CScene | None = None
-        self.m_clock_parts = False
+        self.m_has_clock_parts = False
         self.m_longest_fade = 0.0  # the scene's longest time slice fade (seconds): the view draws again while it runs
         self.m_by_node: dict[str, tuple[int, SPart]] = {}
         self._m_rigs: dict[str, skinning.CRig | None] = {}
@@ -152,30 +152,30 @@ class CModelRenderer(CModelLights, CModelPoses):
         self._m_shadow = None
         self._m_ground = None
         self._m_decals: dict[int, dict] = {}
-        self.m_gpu_skin = True
+        self.m_can_gpu_skin = True
         self._m_rest_joints = ctx.texture((4, 1), 4, np.identity(4, "f4").tobytes(), dtype="f4")  # a skin not posed yet
         self.m_state = SViewState()
         self._m_lights = (0, b"", b"", b"")
-        self._m_game_drew = False  # the game's pass drew the frame before (its ground, effects and decals stand)
+        self._m_did_game_draw = False  # the game's pass drew the frame before (its ground, effects and decals stand)
         self.m_game_pass = make_pass(self)
         self.m_cloths = CClothPlayer()
 
     # a frame of the game's look asks for no plain-look map while it compiles (the stand-in draws untextured) and
     # none for a group the game draws (viewer-performance.md section 4, item 2); ``render`` sets both
     _m_lazy_maps = False
-    _m_stand_in = False
-    _m_blocks = True  # maps upload as stored blocks (``blocktexture``) until a device refuses a format
+    _m_is_standing_in = False
+    _m_can_use_blocks = True  # maps upload as stored blocks (``blocktexture``) until a device refuses a format
 
     # loading
     def show(self, scene: CScene) -> None:
         """Draw this scene from now on; its files start loading."""
         self.release_scene()
-        self.m_scene, self.m_box, self._m_game_drew = scene, None, False
+        self.m_scene, self.m_box, self._m_did_game_draw = scene, None, False
         self._m_shadow_taken = None
         self.m_failed = {}  # what this scene fails to load: the textures that failed before are tried again
         self.m_textures = {k: v for k, v in self.m_textures.items() if v is not None}
         self.m_by_node = {part.node: (k, part) for k, part in enumerate(scene.m_parts)}
-        self.m_clock_parts = any(motion.on_the_clock(part.motion) for part in scene.m_parts)  # the view ticks with them
+        self.m_has_clock_parts = any(motion.on_the_clock(part.motion) for part in scene.m_parts)  # they tick
         self.m_longest_fade = max((t[2] for thing in (*scene.m_parts, *scene.m_effects, *scene.m_lights, *scene.m_decals)
                                  for t in thing.times), default=0.0)  # fmt: skip
         self._m_rigs = {}
@@ -236,24 +236,24 @@ class CModelRenderer(CModelLights, CModelPoses):
             return True
         return arrived or game_arrived or getattr(self.m_ctx, "m_make_left", 0) > 0
 
-    def _texture_key(self, path: str, srgb: bool) -> str:
+    def _texture_key(self, path: str, is_srgb: bool) -> str:
         dropped = getattr(self.m_state.quality, "dropped_levels", 0)  # of each map, by the rendering quality
-        return ("s:" if srgb else "l:") + (f"{dropped}:" if dropped else "") + path
+        return ("s:" if is_srgb else "l:") + (f"{dropped}:" if dropped else "") + path
 
-    def _texture(self, path: str, srgb: bool, missing: bool = False, lazy: bool = False):
+    def _texture(self, path: str, is_srgb: bool, has_checker: bool = False, is_lazy: bool = False):
         """The GPU texture of a file; None while it loads. One that cannot be read (not there, a format the decoders
-        do not take) is kept in ``failed`` and, with ``missing`` (a colour map), drawn as the missing-file checker.
-        ``lazy``: only one that is in already, no file is asked for."""
+        do not take) is kept in ``failed`` and, with ``has_checker`` (a colour map), drawn as the missing-file checker.
+        ``is_lazy``: only one that is in already, no file is asked for."""
         if not path:
             return None
-        key = self._texture_key(path, srgb)
+        key = self._texture_key(path, is_srgb)
         if key in self.m_textures:
-            return self.m_textures[key] if self.m_textures[key] is not None or not missing else self._missing_texture()
-        if lazy:
+            return self._missing_texture() if has_checker and self.m_textures[key] is None else self.m_textures[key]
+        if is_lazy:
             return None
         dropped = getattr(self.m_state.quality, "dropped_levels", 0)
-        blocks = self._m_blocks and getattr(self.m_ctx, "m_rhi", None) is not None
-        blocks = blocks and not (srgb and self.m_ctx.m_decode_srgb)  # QRhi's OpenGL samples sRGB blocks undecoded
+        blocks = self._m_can_use_blocks and getattr(self.m_ctx, "m_rhi", None) is not None
+        blocks = blocks and not (is_srgb and self.m_ctx.m_decode_srgb)  # QRhi's OpenGL samples sRGB blocks undecoded
         job = f"{'blk' if blocks else 'tex'}:{dropped}:{path}"
         got = self._ask(job, lambda: self.m_files.texture(path, dropped, blocks))
         if got is None:
@@ -264,19 +264,19 @@ class CModelRenderer(CModelLights, CModelPoses):
                 self.m_failed[path] = (
                     f"{type(error).__name__}: {error}" if isinstance(error, Exception) else "does not read"
                 )
-                return self._missing_texture() if missing else None
+                return self._missing_texture() if has_checker else None
             return None
         if isinstance(got, SBlockMap):
-            texture = block_texture(self.m_ctx, got, srgb)
+            texture = block_texture(self.m_ctx, got, is_srgb)
             if texture is None:  # this device takes no such blocks: every map is decoded from now on
-                self._m_blocks = False
+                self._m_can_use_blocks = False
                 self.m_loader.forget(job)
                 self.m_loader.m_changed.set()  # the window draws again, which asks for the decoded map
                 return None
         else:
             width, height, comps, raw = got
             texture = self.m_ctx.texture(
-                (width, height), comps, raw, internal_format=0x8C43 if srgb else None
+                (width, height), comps, raw, internal_format=0x8C43 if is_srgb else None
             )  # SRGB8_ALPHA8
             texture.build_mipmaps()
         texture.anisotropy = 8.0
@@ -300,7 +300,7 @@ class CModelRenderer(CModelLights, CModelPoses):
         else:
             for i, mesh_part in enumerate(mesh.meshes):
                 for key, indices in mesh_part.groups.items():
-                    if len(indices) and not part.material(key).hidden:
+                    if len(indices) and not part.material(key).is_hidden:
                         skin = (mesh_part, mesh) if mesh_part.skinned else (None, None)
                         out.append(self._item(key, mesh_part.vertices, indices, False, *skin))
                         out[-1]["data"], out[-1]["mesh"] = mesh_part, i
@@ -308,11 +308,11 @@ class CModelRenderer(CModelLights, CModelPoses):
         self._grow_box(part, mesh)
         return out
 
-    def _item(self, key, verts: np.ndarray, indices: np.ndarray, banner: bool, skinned=None, file=None) -> dict:
+    def _item(self, key, verts: np.ndarray, indices: np.ndarray, is_banner: bool, skinned=None, file=None) -> dict:
         """One mesh group on the GPU: its buffers and a VAO for the main and the shadow pass; a skinned one keeps its
         mesh and file so ``_pose`` can move it."""
         ctx = self.m_ctx
-        is_gpu_skinned = skinned is not None and self.m_gpu_skin
+        is_gpu_skinned = skinned is not None and self.m_can_gpu_skin
         if is_gpu_skinned:  # the joints and weights ride along, the shader poses
             verts = np.concatenate([verts, skinned.joints.astype("f4"), skinned.weights.astype("f4")], axis=1)
         vertex_buffer = ctx.buffer(
@@ -320,10 +320,10 @@ class CModelRenderer(CModelLights, CModelPoses):
         )
         index_buffer = ctx.buffer(np.ascontiguousarray(indices, "u4").tobytes())
         buffer_format = (
-            ("3f 3f 2f 2f", "pos", "normal", "uv", "corner") if banner else ("3f 3f 2f", "pos", "normal", "uv")
+            ("3f 3f 2f 2f", "pos", "normal", "uv", "corner") if is_banner else ("3f 3f 2f", "pos", "normal", "uv")
         )
-        kind = "banner" if banner else "model"
-        programs = (("main", kind), ("depth", "depth_" + kind)) + ((("lit", "lit"),) if not banner else ())
+        kind = "banner" if is_banner else "model"
+        programs = (("main", kind), ("depth", "depth_" + kind)) + ((("lit", "lit"),) if not is_banner else ())
         if is_gpu_skinned:
             buffer_format = ("3f 3f 2f 4f 4f", "pos", "normal", "uv", "joints", "weights")
             programs = (("main", "skin_model"), ("depth", "skin_depth"), ("lit", "skin_lit"))
@@ -334,9 +334,9 @@ class CModelRenderer(CModelLights, CModelPoses):
             )
             for name, prog in programs
         }  # fmt: skip
-        tris = None if banner else np.asarray(indices, np.int64)[: len(indices) // 3 * 3].reshape(-1, 3)
+        tris = None if is_banner else np.asarray(indices, np.int64)[: len(indices) // 3 * 3].reshape(-1, 3)
         return {"key": key, "vbo": vertex_buffer, "ibo": index_buffer, "vaos": vaos, "skinned": skinned, "file": file, "pose": UNPOSED, "idx": indices,
-                "verts": None if banner else verts[:, :8], "tris": tris, "posed": None, "gpu": is_gpu_skinned,
+                "verts": None if is_banner else verts[:, :8], "tris": tris, "posed": None, "gpu": is_gpu_skinned,
                 "joints": None, "matrices": None}  # fmt: skip
 
     def _grow_box(self, part: SPart, mesh) -> None:
@@ -372,7 +372,7 @@ class CModelRenderer(CModelLights, CModelPoses):
     def _begin_maps(self, state: SViewState) -> bool:
         """Whether the game's pass draws this frame (so the plain look asks for no map). The stand-in flag starts
         every frame off: only ``_game_shaders`` sets it, and a frame of the plain look never runs that."""
-        self._m_stand_in = False
+        self._m_is_standing_in = False
         self._m_lazy_maps = state.look == SHADERS and not self.m_game_pass.why_not()
         return self._m_lazy_maps
 
@@ -435,7 +435,7 @@ class CModelRenderer(CModelLights, CModelPoses):
     def _game_shaders(self, opaque: list, target, size_px, camera, light_values: dict) -> list:
         """The groups the game's own shaders draw, drawn (``gamepass``); what is left for our plain look: all of them
         while the shaders compile or when the pass cannot draw, a group that failed, a kind the pass leaves."""
-        self._m_game_drew = self._m_stand_in = False
+        self._m_did_game_draw = self._m_is_standing_in = False
         why = self.m_game_pass.why_not()
         if why:
             self.say(why)
@@ -467,15 +467,15 @@ class CModelRenderer(CModelLights, CModelPoses):
         rest = self.m_game_pass.draw(opaque, target, size_px, camera, light, sky, ground)
         if rest is None:
             self.say(tr("viewer.compiling_games_shaders_once_they"))
-            self._m_stand_in = True
+            self._m_is_standing_in = True
             return opaque
-        self._m_game_drew = True
+        self._m_did_game_draw = True
         return rest
 
     def _by_game(self, name: str, default):
         """What the game's pass says it drew itself (its ``ground``, ``drawn_effects``, ``drawn_decals``): only of a
         frame it drew. A pass that failed or waits keeps what it said last, and the view's own would stay away."""
-        return getattr(self.m_game_pass, name, default) if self._m_game_drew else default
+        return getattr(self.m_game_pass, name, default) if self._m_did_game_draw else default
 
     @staticmethod
     def _is_water(drawn) -> bool:
@@ -509,7 +509,7 @@ class CModelRenderer(CModelLights, CModelPoses):
         self._m_frame = {}
         best: tuple[float, str] | None = None
         for part, item, place in self._drawn(state):
-            if item.get("verts") is None or part.material(item["key"]).hidden:
+            if item.get("verts") is None or part.material(item["key"]).is_hidden:
                 continue
             world = MIRROR @ place
             verts = self._posed(item)
@@ -529,7 +529,7 @@ class CModelRenderer(CModelLights, CModelPoses):
         ctx.blend_func = ctx.SRC_ALPHA, ctx.ONE_MINUS_SRC_ALPHA
         target.depth_mask = False
         for k, decal in enumerate(self.m_scene.m_decals):
-            if decalmesh.pass_of(decal.kind, decal.on_streets) != kind:
+            if decalmesh.pass_of(decal.kind, decal.is_on_streets) != kind:
                 continue
             place = self.place(decal, state)
             if place is None or not state.shows(decal) or decal.node in by_game:
@@ -537,11 +537,11 @@ class CModelRenderer(CModelLights, CModelPoses):
             if k not in self._m_decals:
                 self._m_decals[k] = self._item("decal", *plainshading.decal_quad(decal.extents), False)
             part = SPart(decal.node, "", place, default=decal.material)
-            self._draw(part, self._m_decals[k], place, frame, decal=True)
+            self._draw(part, self._m_decals[k], place, frame, is_decal=True)
         target.depth_mask = True
         ctx.disable(ctx.BLEND)
 
-    def _draw(self, part: SPart, item: dict, place, frame: _SFrame, decal: bool = False) -> None:
+    def _draw(self, part: SPart, item: dict, place, frame: _SFrame, is_decal: bool = False) -> None:
         material = part.material(item["key"])
         banner = material.shader == BANNER_SHADER
         water = material.shader == WATER_SHADER
@@ -551,7 +551,7 @@ class CModelRenderer(CModelLights, CModelPoses):
         if (
             self.m_state.look == SHADERS and not banner and not water and not foam
         ):  # in the frame's light (plainshading)
-            return self._draw_lit(material, item, place, frame, decal or material.shader == DECAL_SHADER)
+            return self._draw_lit(material, item, place, frame, is_decal or material.shader == DECAL_SHADER)
         prog = self.m_prog["skin_model" if item.get("gpu") else "banner" if banner else "model"]
         self._bind_joints(prog, item)
         prog["viewProj"].write(gl(frame.view_proj))
@@ -559,7 +559,7 @@ class CModelRenderer(CModelLights, CModelPoses):
             prog["view"].write(gl(frame.view))
         prog["part"].write(gl(place))
         self._put_light(prog, frame.lt, frame.eye, None if water or foam else frame.shadow)
-        texture = self._texture(material.diffuse, not foam, missing=True)
+        texture = self._texture(material.diffuse, not foam, has_checker=True)
         normal = self._texture(material.normal, False) if not banner else None
         prog["textured"].value = texture is not None
         (texture or self._m_dummy).use(0)
@@ -571,19 +571,19 @@ class CModelRenderer(CModelLights, CModelPoses):
         color = material.color if texture is not None or banner or water else (0.6, 0.6, 0.6)
         prog["tint"].value = tuple(float(min(c, 1.5)) for c in color)
         prog["emissive"].value = 0.0
-        prog["kind"].value = 4 if foam else 1 if water or decal else 2 if banner else 0
+        prog["kind"].value = 4 if foam else 1 if water or is_decal else 2 if banner else 0
         if foam:
             prog["foam"].value = tuple(float(v) for v in foam)
             prog["foamTime"].value = time.monotonic() % 3600.0
         if "opacity" in self._uniform_names(prog):
-            prog["opacity"].value = material.opacity if decal else 0.8
+            prog["opacity"].value = material.opacity if is_decal else 0.8
         if "flip" in self._uniform_names(prog):
             prog["flip"].value = (0, 0, 0, 0)
         if "uvOffset" in self._uniform_names(prog):
             prog["uvOffset"].value = (0.0, 0.0)
         item["vaos"]["main"].render()
 
-    def _draw_lit(self, material: SMaterial, item: dict, place, frame: _SFrame, blended: bool) -> None:
+    def _draw_lit(self, material: SMaterial, item: dict, place, frame: _SFrame, is_blended: bool) -> None:
         """One group by our plain shading in the frame's light: its colour and normal maps, the sun, the sky and the
         config's lights."""
         prog = self.m_prog["skin_lit" if item.get("gpu") else "lit"]
@@ -593,7 +593,7 @@ class CModelRenderer(CModelLights, CModelPoses):
         self._put_light(prog, frame.lt, frame.eye, frame.shadow)
         maps = (("diffuseTex", "textured", material.diffuse, True), ("normalTex", "hasNormal", material.normal, False))
         for unit, (sampler, flag, path, srgb) in enumerate(maps):
-            texture = self._texture(path, srgb, missing=sampler == "diffuseTex", lazy=self._m_stand_in)
+            texture = self._texture(path, srgb, has_checker=sampler == "diffuseTex", is_lazy=self._m_is_standing_in)
             (texture or self._m_dummy).use(unit)
             prog[sampler].value = unit
             prog[flag].value = texture is not None
@@ -603,7 +603,7 @@ class CModelRenderer(CModelLights, CModelPoses):
         prog["opacity"].value = material.opacity
         # a pass that lit the view at its own night says 1: nothing more is dimmed
         prog["dayLight"].value = frame.lt.get("dayLight", NIGHT if self.m_state.night else 1.0)
-        prog["kind"].value = 3 if blended else 0
+        prog["kind"].value = 3 if is_blended else 0
         prog["uvOffset"].value = (0.0, 0.0)
         count, pos, col, reach = self._m_lights
         prog["lightCount"].value = count
@@ -651,7 +651,7 @@ class CModelRenderer(CModelLights, CModelPoses):
             if "view" in self._uniform_names(prog):
                 prog["view"].write(gl(lview))
             prog["part"].write(gl(place))
-            diffuse = self._texture(material.diffuse, True, lazy=self._m_lazy_maps)
+            diffuse = self._texture(material.diffuse, True, is_lazy=self._m_lazy_maps)
             if "textured" in self._uniform_names(prog):
                 prog["textured"].value = diffuse is not None
             (diffuse or self._m_dummy).use(0)
@@ -766,7 +766,7 @@ class CModelRenderer(CModelLights, CModelPoses):
         if not items:
             return
         groups = collect(items, state.time, eye)
-        self.m_particles.draw(groups, lambda name: self._texture(name, False, missing=True), view, view_proj, eye)
+        self.m_particles.draw(groups, lambda name: self._texture(name, False, has_checker=True), view, view_proj, eye)
 
     def _draw_selection(self, state: SViewState, view_proj, fbo, size_px) -> None:
         """The box around the selected node's parts, over the finished frame."""

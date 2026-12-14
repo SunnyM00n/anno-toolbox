@@ -95,8 +95,8 @@ def _saved(document: SDoc, read: str, held: Held, notes: list[str]) -> tuple[SDo
         except ValueError as exc:
             notes.append(tr("objects.project_not_open", path=read, error=exc))
             return document, ""
-        return replace(document, root=saved.root, exact=saved.exact, newline=saved.newline), WHOLE
-    if patch is not None and read.endswith(cfgpatch.PATCHED) and document.exact:
+        return replace(document, root=saved.root, is_exact=saved.is_exact, newline=saved.newline), WHOLE
+    if patch is not None and read.endswith(cfgpatch.PATCHED) and document.is_exact:
         patched, warnings = cfgpatch.apply_patch(document, patch)
         notes += [tr("objects.path_xml_warning", path=read, warning=warning) for warning in warnings]
         return patched, PATCH

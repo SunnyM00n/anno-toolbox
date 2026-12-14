@@ -64,7 +64,7 @@ class SRequest:
     pool_region: str = ""
     fit: str = ""
     slot_links: tuple[tuple[int, int | None], ...] = ()  # the person's slot links between the games (``slotlinks``)
-    reskin: bool = False  # models only the source has are kept, drawn with the target's ground (``portreskin``)
+    should_reskin: bool = False  # models only the source has are kept, drawn with the target's ground (``portreskin``)
 
 
 @dataclass
@@ -289,7 +289,7 @@ def convert(
             (set_text, sides[1].set_text),
             regiontables.with_unlisted(tables.materials, sides[1].set_text),
         )
-        if request.reskin:
+        if request.should_reskin:
             reskinned = portreskin.for_port(
                 source_side, target_side, island_file.rd3d, tables, own, target, sides[1].set_text, ledger
             )

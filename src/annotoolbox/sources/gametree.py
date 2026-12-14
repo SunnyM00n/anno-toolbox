@@ -10,13 +10,13 @@ archive map takes away. Paths are keys: lower case, forward slashes (``overlay.n
 
 from __future__ import annotations
 
-import hashlib
 import os
 from collections.abc import Callable, Iterable
 from pathlib import Path
 
 from ..formats.packedmod import CPackedMod, CPackError, packed_folders
 from ..formats.rda import CRdaError
+from ..infra import keptplace, keptservice
 from ..models.textures.imagehead import CImageHeadError
 from ..othergames import installs, linuxfinder
 from ..paths import documents_dir
@@ -106,7 +106,7 @@ class CGameTree:
             self.m_game,
             lambda key: [*self.origins(key)[::-1], *top.origins(key)],
             self.m_deleted,
-            stamp_of([], f"{self.m_stamp}|{top.m_stamp}"),
+            keptplace.stamp_of([], f"{self.m_stamp}|{top.m_stamp}"),
         )
         merged.m_local_of = lambda key: top.local(key) if top.exists(key) else None
         merged.m_original_size_of = lambda key: None if top.exists(key) else self.original_size(key)
@@ -124,7 +124,7 @@ def loose_tree(folder: Path, label: str = "") -> CGameTree:
     def read(key: str) -> bytes:
         return files[key].read_bytes() if key in files else archived[key].read(key)
 
-    tree = CGameTree(name, read, [*files, *archived], lambda key: name, stamp=stamp_of(files.values()))
+    tree = CGameTree(name, read, [*files, *archived], lambda key: name, stamp=keptplace.stamp_of(files.values()))
     tree.m_local_of = files.get
     return tree
 
@@ -142,18 +142,6 @@ def _archived_members(root: Path, loose: dict[str, Path]) -> dict[str, CPackedMo
             if (key := normalize(member)) not in loose:
                 found.setdefault(key, view)
     return found
-
-
-def stamp_of(files: Iterable[Path], extra: str = "") -> str:
-    """What changes when any of ``files`` does (their names, sizes and times), for an index kept beside a game."""
-    parts = [extra] if extra else []
-    for file in sorted(files):
-        try:
-            stat_result = file.stat()
-        except OSError:
-            continue
-        parts.append(f"{file.name}:{stat_result.st_size}:{stat_result.st_mtime_ns}")
-    return hashlib.sha1("|".join(parts).encode()).hexdigest()[:16]
 
 
 def _record(key: str) -> installs.SGame:
@@ -178,7 +166,11 @@ def game_stamp(key: str, folder: Path) -> str:
     folder = Path(folder)
     game = _record(key)
     archives = game.archives(folder) if game.present(folder) else []
-    return stamp_of(archive for archive in archives if archive.is_file()) if archives else stamp_of(_some_files(folder))
+    return (
+        keptplace.stamp_of(archive for archive in archives if archive.is_file())
+        if archives
+        else keptplace.stamp_of(_some_files(folder))
+    )
 
 
 LOOSE_OPEN_FILES = 200_000  # the most a folder that is no install may hold to be read as loose files
@@ -217,7 +209,7 @@ def open_game(key: str, folder: Path, cache: Path | None = None, texture_intake:
     intake = textureintake2070.intake(texture_intake) if texture_intake and key == "anno2070" else None
     if intake is not None:
         index.m_intake = intake  # 2070's overlay: set before anything is read
-        stamp = stamp_of([], f"{stamp}|{intake.fingerprint()}")
+        stamp = keptplace.stamp_of([], f"{stamp}|{intake.fingerprint()}")
     if hasattr(index, "holders"):  # 117's archive map
         found = CGameTree(
             GAMES[key], index.read, index.iter_paths(""), index.archive_of, key, index.holders, index.deleted(), stamp
@@ -230,6 +222,14 @@ def open_game(key: str, folder: Path, cache: Path | None = None, texture_intake:
     if intake is not None:
         found.m_original_size_of = _original_sizes(index)
     return found
+
+
+def _build_lists(game: str, folder: Path) -> None:
+    """Open the game so its archive list is built and kept (a build ahead after an update)."""
+    open_game(game, folder, keptplace.install_folder_of(game, folder))
+
+
+keptservice.register_ahead(keptservice.SAheadJob("archive-lists", tuple(GAMES), _build_lists, rank=0))
 
 
 def _original_sizes(overlay) -> Callable[[str], tuple[int, int] | None]:

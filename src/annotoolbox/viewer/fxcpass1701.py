@@ -118,7 +118,7 @@ class CFxcPass1701(CFxcPass1404):
         if sky is not None:
             sky.m_sky_map = self._map(sky1701.SKY_TEXTURE)
             sky.m_cloud_map = self._map(sky1701.CLOUD_TEXTURE)
-            sky.m_clouds = self._on("clouds")
+            sky.m_has_clouds = self._on("clouds")
 
     def finish(self, source, size_px: tuple[int, int], lut=None):
         """No post effects: the default sequence is a copy, glow and heat take only effects' input (the picture as

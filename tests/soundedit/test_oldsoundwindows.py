@@ -157,11 +157,11 @@ def test_a_clip_is_prepared_off_the_window_thread_and_put_when_done(qt, tmp_path
     panel.m_table.selectRow(0)
     panel._pick = lambda: (wav(0.2), ".wav")
     panel.replace_clip()
-    assert panel.m_busy
+    assert panel.m_is_busy
     panel.replace_clip()  # a second one while the first runs is said, not started
     panel.m_background.join()
     qt.processEvents()
-    assert not panel.m_busy and panel.m_doc.files()["data/sound/a.wav"] == wav(0.2)
+    assert not panel.m_is_busy and panel.m_doc.files()["data/sound/a.wav"] == wav(0.2)
 
 
 def test_a_clip_for_a_sound_that_was_undone_meanwhile_is_said_not_raised(qt, tmp_path):
@@ -254,3 +254,54 @@ def test_no_row_clears_the_facts_of_the_sound_before_and_a_clip_that_does_not_re
     panel.m_doc.m_tree.read = lambda path: (_ for _ in ()).throw(OSError("archive cut"))
     panel.play()
     assert said[-1] == "archive cut"
+
+
+def test_the_thread_that_converts_a_spoken_line_never_reads_the_document(qt, tmp_path, monkeypatch):
+    import threading
+
+    from PySide6.QtWidgets import QInputDialog
+
+    touched = []
+
+    class CWatched(olddoc.COldSoundDoc):
+        def __getattribute__(self, name):
+            if threading.current_thread() is not threading.main_thread():
+                touched.append(name)
+            return super().__getattribute__(name)
+
+    panel = _panel(qt, tmp_path)
+    panel.m_doc.__class__ = CWatched
+    said = []
+    panel.m_say = said.append
+    panel._pick = lambda: (wav(0.2), ".wav")
+    monkeypatch.setattr(QInputDialog, "getItem", lambda *_a, **_k: ("data/loca/eng/speech/x/1.mp3", True))
+    monkeypatch.setattr(olddoc.export, "mono_samples", lambda *_a: ([0] * 100, 22050))
+    monkeypatch.setattr(olddoc.export, "to_mp3", lambda *_a: b"ID3new")
+    panel.replace_speech()
+    panel.m_background.join()
+    qt.processEvents()
+    assert touched == []
+    assert panel.m_doc.files().get("data/loca/eng/speech/x/1.mp3") == b"ID3new", said
+
+
+@pytest.mark.parametrize("action", ["replace_clip", "add_sound"])
+def test_the_thread_that_converts_a_clip_never_reads_the_document(qt, tmp_path, monkeypatch, action):
+    import threading
+
+    touched = []
+
+    class CWatched(olddoc.COldSoundDoc):
+        def __getattribute__(self, name):
+            if threading.current_thread() is not threading.main_thread():
+                touched.append(name)
+            return super().__getattribute__(name)
+
+    panel = _panel(qt, tmp_path)
+    panel.m_doc.__class__ = CWatched
+    panel.m_table.selectRow(0)
+    panel._pick = lambda: (wav(0.2), ".ogg")  # not the target's form: the thread converts
+    monkeypatch.setattr(olddoc.export, "to_wav", lambda clip, suffix: wav(0.2))
+    getattr(panel, action)()
+    panel.m_background.join()
+    qt.processEvents()
+    assert touched == []

@@ -121,7 +121,7 @@ def test_the_form_leaves_out_values_whose_conditions_fail_and_the_templates_seco
     doc.set_value(2001, "Building/Upkeep", "7")
     form.show_asset(doc, 2001)
     assert "Kinds" in labels(form)
-    form.m_secondary = form.m_conditional = True
+    form.m_is_secondary_shown = form.m_is_conditional_shown = True
     form.show_asset(doc, 2001)
     assert {"Workers", "Upkeep", "Kinds"} <= set(labels(form))
     assert not any("not shown" in t for t in labels(form))
@@ -131,7 +131,7 @@ def test_the_original_value_stands_beside_an_edited_one(qt, doc):
     from annotoolbox.assetedit.assetform import CAssetForm
 
     form = CAssetForm()
-    form.m_original = form.m_conditional = True
+    form.m_is_original_shown = form.m_is_conditional_shown = True
     doc.set_value(2002, "Building/Upkeep", "12")  # 2002 sets 9 itself
     doc.set_value(2001, "Building/Level", "High")  # 2001 gets the template's Low from the game
     form.show_asset(doc, 2002)

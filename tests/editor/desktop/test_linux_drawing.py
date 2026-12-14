@@ -44,7 +44,7 @@ def test_wayland_gets_qts_opengl_by_default_because_moderngl_cannot_attach(linux
 def test_the_probe_reports_a_missing_loader_and_a_machine_without_devices(monkeypatch):
     vulkanprobe.probe.cache_clear()
     monkeypatch.setattr(vulkanprobe, "_load", lambda: None)
-    assert not vulkanprobe.probe().ok and vulkanprobe.probe().why
+    assert not vulkanprobe.probe().is_ok and vulkanprobe.probe().why
     vulkanprobe.probe.cache_clear()
     monkeypatch.setattr(vulkanprobe, "_load", lambda: object())
     monkeypatch.setattr(vulkanprobe, "_count_devices", lambda lib: (0, "could not start"))

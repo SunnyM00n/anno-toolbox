@@ -280,7 +280,7 @@ class CFrameRows:
         self._m_parts: dict[str, list] = {}
         self._m_ends: dict[str, int] = {}
         self._m_reach: dict[str, int] = {}
-        self._m_sent = False
+        self._m_was_sent = False
 
     def place(self, name: str, raw: np.ndarray, reach: int) -> int:
         """A draw's bytes (uint8) into the buffer ``name``, its binding ``reach`` bytes long: the byte offset."""
@@ -324,9 +324,9 @@ class CFrameRows:
 
     def upload(self, batch) -> None:
         """The frame's rows into their buffers (once a frame; grown first where needed)."""
-        if self._m_sent:
+        if self._m_was_sent:
             return
-        self._m_sent = True
+        self._m_was_sent = True
         for name, parts in self._m_parts.items():
             data = np.zeros(self._m_ends[name], np.uint8)
             for offset_bytes, raw in parts:
@@ -588,14 +588,14 @@ class CRun:
     shape): its draw, its caster (``CCast``, None for none), its ``part`` (``fields``, ``transparent``,
     ``textures(batch)``), the instances' ``worlds``, their spheres and the matrices each takes (``bones``)."""
 
-    m_water = False
+    m_is_water = False
 
     def __init__(self, draw: CFxcDraw, cast: CFxcDraw | None, part, worlds: np.ndarray, spheres: tuple,
                  bones: int = 1) -> None:  # fmt: skip
         self.m_draw_call, self.m_part, self.m_worlds, self.m_bones = draw, part, worlds, max(1, bones)
         self.m_draw_call.m_instances = len(worlds)
         self.m_shadow = CCast(cast, self) if cast is not None else None
-        self.m_blended, self.m_later = part.m_is_transparent, []
+        self.m_is_blended, self.m_later = part.m_is_transparent, []
         self.m_world = np.asarray(worlds[0], float) if len(worlds) else np.identity(4)
         self.m_centres, self.m_radii = spheres
         self.m_prepass: CFxcDraw | None = None  # its draw in the frame's normals-and-depth pre-pass (``with_prepass``)

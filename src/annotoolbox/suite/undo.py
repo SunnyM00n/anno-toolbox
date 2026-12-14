@@ -17,6 +17,7 @@ class SCommand:
     label: str
     undo: object  # callables
     redo: object
+    is_neutral: bool = False  # it changes nothing the document saves (a line of another file): no "unsaved" from it
 
 
 class CUndoStack:
@@ -32,27 +33,36 @@ class CUndoStack:
         if self.m_clean > self.m_index:
             self.m_clean = -1  # the saved state can no longer be reached
         self.m_commands.append(command)
+        self._step(len(self.m_commands), command)
         if len(self.m_commands) > self.m_limit:
             self.m_commands.pop(0)
             self.m_clean -= 1
-        self.m_index = len(self.m_commands)
+            self.m_index -= 1
         self._changed()
+
+    def _step(self, index: int, command: SCommand) -> None:
+        """Move to ``index`` over ``command``; the saved point moves along over a neutral one it stands at."""
+        if command.is_neutral and self.m_clean == self.m_index:
+            self.m_clean = index
+        self.m_index = index
 
     def undo(self) -> str | None:
         if not self.m_index:
             return None
-        self.m_index -= 1
-        self.m_commands[self.m_index].undo()
+        command = self.m_commands[self.m_index - 1]
+        self._step(self.m_index - 1, command)
+        command.undo()
         self._changed()
-        return self.m_commands[self.m_index].label
+        return command.label
 
     def redo(self) -> str | None:
         if self.m_index >= len(self.m_commands):
             return None
-        self.m_commands[self.m_index].redo()
-        self.m_index += 1
+        command = self.m_commands[self.m_index]
+        command.redo()
+        self._step(self.m_index + 1, command)
         self._changed()
-        return self.m_commands[self.m_index - 1].label
+        return command.label
 
     @property
     def dirty(self) -> bool:

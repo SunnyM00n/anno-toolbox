@@ -76,6 +76,48 @@ def test_a_text_is_drawn_by_the_painter_where_its_box_is(gpu, qt, monkeypatch):
     assert ui[16, 16, 3] == 0.0 and ui[2, 64, 3] == 0.0 and ui[16, 110, 3] == 0.0
 
 
+def test_the_ink_of_a_text_picture_is_cropped_and_keeps_its_place():
+    texels = np.zeros((10, 20, 4), np.float32)
+    texels[3:5, 6:9, 3] = 1.0
+    cropped, left, top = gpucanvas.ink_of(texels, 100, 50)
+    assert cropped.shape == (2, 3, 4) and (left, top) == (106, 53)
+    assert cropped.base is not None  # a view: no copy of the padding or of the ink
+
+
+def test_a_text_picture_without_ink_draws_nothing():
+    assert gpucanvas.ink_of(np.zeros((6, 6, 4), np.float32), 0, 0)[0] is None
+
+
+def test_a_text_is_uploaded_without_its_padding(gpu, qt, monkeypatch):
+    def fill(painter_canvas, item):
+        painter_canvas.m_p.setTransform(gpucanvas.canvas.qtransform(item.matrix) * painter_canvas.m_base)
+        painter_canvas.m_p.fillRect(qt_core.QRectF(0.0, 0.0, *item.size), qt_gui.QColor(255, 255, 255))
+
+    monkeypatch.setattr(gpucanvas.canvas.CPainterCanvas, "text", fill)
+    sizes: list[tuple[int, int]] = []
+    texture_of = gpu.m_ctx.texture
+
+    class Spy:
+        def __getattr__(self, name):
+            return getattr(gpu.m_ctx, name)
+
+        def texture(self, size, *arguments, **keywords):
+            sizes.append(tuple(size))
+            return texture_of(size, *arguments, **keywords)
+
+    spy = Spy()
+    style = STextStyle(size=24.0, color=(255, 255, 255))
+    frame = SFrame((256.0, 64.0), items=[SDrawItem("text", (1.0, 0.0, 0.0, 1.0, 64.0, 16.0), (64.0, 16.0), text="HH",
+                                                   style=style)])  # fmt: skip
+    canvas_on_spy = gpucanvas.CGpuCanvas(spy)
+    try:
+        ui = canvas_on_spy.render(frame, None, (256, 64), phoenixdraw.DRAWING)
+    finally:
+        canvas_on_spy.release()
+    assert (64, 16) in sizes  # the text's own box, not the padded picture (192 x 48 at most here)
+    assert ui[24, 96] == pytest.approx((1.0, 1.0, 1.0, 1.0), abs=2e-3) and ui[4, 96, 3] == 0.0
+
+
 def test_a_soft_mask_clamps_at_its_edge_though_its_picture_was_drawn_tiled_before(gpu):
     edge = np.zeros((1, 2, 4), np.uint8)
     edge[0, 1] = 255  # clear on the left, solid on the right

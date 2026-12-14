@@ -127,13 +127,15 @@ def test_the_ways_follow_the_shared_rule():
     game = {"shared/base/x.cfg", "data/base/x.cfg", "data/base/y.cfg"}
     exists = game.__contains__
     hidden = {w.way: w for w in cfgpatch.ways("anno117", "data/base/x.cfg", "data/base/x.cfg", exists)}
-    assert hidden["new"].allowed and not hidden["replace"].allowed and "shared/base/x.cfg" in hidden["patch"].why
+    assert hidden["new"].is_allowed and not hidden["replace"].is_allowed and "shared/base/x.cfg" in hidden["patch"].why
     shared = {w.way: w for w in cfgpatch.ways("anno117", "data/base/x.cfg", "shared/base/x.cfg", exists)}
-    assert shared["patch"].allowed and shared["patch"].path == "shared/base/x.cfg.xml" and ".bfg" in shared["patch"].why
+    assert (
+        shared["patch"].is_allowed and shared["patch"].path == "shared/base/x.cfg.xml" and ".bfg" in shared["patch"].why
+    )
     plain = {w.way: w for w in cfgpatch.ways("anno117", "data/base/y.cfg", "data/base/y.cfg", exists)}
-    assert plain["replace"].allowed and plain["patch"].allowed and ".bfg" not in plain["patch"].why
+    assert plain["replace"].is_allowed and plain["patch"].is_allowed and ".bfg" not in plain["patch"].why
     info = {w.way: w for w in cfgpatch.ways("anno117", "data/base/y.ifo", "data/base/y.ifo", exists)}
-    assert not info["patch"].allowed and "replaced whole" in info["patch"].why
+    assert not info["patch"].is_allowed and "replaced whole" in info["patch"].why
     old = {w.way: w for w in cfgpatch.ways("anno2070", "data/a.cfg", "data/a.cfg", exists)}
-    assert old["replace"].allowed and not old["patch"].allowed
+    assert old["replace"].is_allowed and not old["patch"].is_allowed
     assert "not checked" in {w.way: w for w in cfgpatch.ways("anno1800", "d/y.cfg", "d/y.cfg", exists)}["patch"].why

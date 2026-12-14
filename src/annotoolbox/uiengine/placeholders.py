@@ -18,16 +18,20 @@ from . import fields, operators, previewdefaults, scrollpanel, textnumbers
 from .measured import listrules
 
 PICTURE = SLOT  # a DynamicImageId the canvas draws as a named stand-in
+# [I] sample texts of our own, plainly marked as samples (no game text exists for what the game writes at run time), in
+# three lengths to suit a header, a line and a description
 TEXTS = {
-    "short": "Lorem ipsum",
-    "medium": "Lorem ipsum dolor sit amet",
-    "long": "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore.",
+    "short": "Sample text",
+    "medium": "Sample text of a label line",
+    "long": "Sample text of a longer description that wraps over several lines in a wide label of the panel.",
 }
+TIME_WORDS = ("timer", "time", "duration", "countdown", "remaining")  # a text that shows a time
+SAMPLE_TIME = "12:30"
 # [I] sample values of our own, by the words of a property's name: no game value exists for them
 NUMBERS = (("percent", 75.0), ("progress", 0.6), ("ratio", 0.6), ("factor", 1.0), ("count", 12),
            ("amount", 250), ("money", 1500), ("cost", 1500), ("price", 1500), ("index", 0), ("level", 3),
            ("tier", 3))  # fmt: skip
-FILLERS = frozenset(TEXTS.values())  # the texts the preview makes up
+FILLERS = frozenset((*TEXTS.values(), SAMPLE_TIME))  # the texts the preview makes up
 COUNT_WORDS = ("amount", "count", "money", "cost", "price", "percent", "level", "tier", "quantity", "population")
 ID_NAMES = ("id", "guid", "assetguid", "refguid")
 # a text slot's picture
@@ -179,6 +183,8 @@ def flag_for(binding, index: int, describe: Callable[[object], tuple[str, str]],
 def text_for(name: str) -> str:
     """A filler text whose length suits a property of this name (a header short, a description long)."""
     low = name.lower()
+    if any(word in low for word in TIME_WORDS):
+        return SAMPLE_TIME
     if any(word in low for word in ("header", "title", "name", "caption", "button", "label")):
         return TEXTS["short"]
     if any(word in low for word in ("desc", "info", "tooltip", "hint", "body", "paragraph")):  # a bare "Text": medium
@@ -219,6 +225,50 @@ def target_kind(uid: int) -> tuple[str, str]:
     return (builtin.vtype, builtin.name) if builtin is not None else ("value", "")
 
 
+CONDITION_INPUT = {"IfTrueAssign": 1, "IfFalseAssign": 1, "IfTrueFalseAssign": 2}  # the one input that is the flag
+
+
+def condition_input(op_name: str) -> int | None:
+    """Which input of the operator ``op_name`` is the flag it chooses by (``IfTrueAssign`` and ``IfFalseAssign``: the
+    second, ``IfTrueFalseAssign``: the third); None for an operator with no such single input. The logical operators
+    take every input as a flag (``condition_inputs``)."""
+    return CONDITION_INPUT.get(op_name)
+
+
+def condition_inputs(op_name: str, count: int) -> tuple[int, ...]:
+    """The inputs of the operator ``op_name`` (with ``count`` inputs) that are flags."""
+    found = condition_input(op_name)
+    if found is not None:
+        return (found,) if found < count else ()
+    op = next((op for op in operators.OPERATORS.values() if op.name == op_name), None)
+    return tuple(range(count)) if op is not None and op.family in BOOL_FAMILIES else ()
+
+
+def _is_condition(op, index: int) -> bool:
+    """Whether input ``index`` of the operator is a flag it chooses by."""
+    return condition_input(op.name) == index or op.family in BOOL_FAMILIES
+
+
+def _compared(binding, index: int, describe: Callable[[object], tuple[str, str]], name: str):
+    """A placeholder for source ``index`` of an equality, typed by the text or picture it is held against (a constant's
+    type, an own property's type), not by the flag the comparison writes. None for any other: a number or a flag
+    compared stays as the target's flag makes it - typed as numbers, two equal samples (a scroll's content and
+    visible size) compare equal and the elements they decide went 45 wrong in 10 scenes against the dumps."""
+    op = operators.OPERATORS.get(binding.operator)
+    if op is None or op.name not in ("Equal", "NotEqual"):
+        return None
+    for other in (end for i, end in enumerate(binding.sources) if i != index):
+        if other.kind == "constant" and isinstance(other.value, tuple):
+            vtype = "string" if isinstance(other.value[1], str) else "value"
+        else:
+            vtype = describe(other)[0]
+        if vtype == "picture":
+            return PICTURE + (name or "picture")
+        if vtype == "string":
+            return _by_type(vtype, name)
+    return None
+
+
 def guess(binding, index: int, describe: Callable[[object], tuple[str, str]], is_locked: bool = False, defaults=None,
           stored: Callable[[object], object] | None = None, readers: tuple = ()):  # fmt: skip
     """A placeholder for source ``index`` of ``binding``: what the preview's ``defaults`` give its name (``named``),
@@ -233,6 +283,12 @@ def guess(binding, index: int, describe: Callable[[object], tuple[str, str]], is
     op = operators.OPERATORS.get(binding.operator)
     family = op.family if op is not None else ""
     source_name = describe(binding.sources[index])[1]
+    if defaults is not None and op is not None and _is_condition(op, index):
+        # a condition is a flag whatever its target's type is (``named`` types a source by the target)
+        if (flag := previewdefaults.bool_for(source_name, defaults)) is not None:
+            return flag
+    if family == "Comparison" and (compared := _compared(binding, index, describe, source_name)) is not None:
+        return compared  # typed by what it is compared with, not by the flag the comparison writes
     if op is not None and op.name == "IfTrueFalseAssign" and index == 2:  # the condition: names only
         state = state_for(source_name, is_locked)
         others = (_named_state(reader, i, describe, is_locked) for reader, i in readers)

@@ -33,7 +33,7 @@ from ..models.cfg.cfgdoc import SDoc
 from ..render import rhiview
 from ..sources import gametree
 from ..sources.overlay import normalize
-from ..suite import appfolders, centralmenu, gameopen, gamesync, links, project, widgets
+from ..suite import appfolders, centralmenu, docklayout, gameopen, gamesync, links, project, widgets, windowkit
 from ..suite.background import CBackground
 from ..viewer import modelscene
 from ..viewer.browser import CFileBrowser
@@ -123,7 +123,12 @@ class CParticleWindow(QMainWindow):
             dock.setWidget(widget)
             self.addDockWidget(area, dock)
             self.m_docks[key] = dock
-        self.resizeDocks([self.m_docks["Files"], self.m_docks["Fields"]], [320, 400], Qt.Orientation.Horizontal)
+        self.m_layout = docklayout.for_app(self, self.m_settings, APP, self._dock_sizes)  # kept between starts
+
+    def _dock_sizes(self) -> None:
+        """The side docks' widths at the first start, once the window has its size (the Toolbox's standard)."""
+        sides = [self.m_docks["Files"], self.m_docks["Fields"]]
+        self.resizeDocks(sides, [docklayout.LEFT_PX, docklayout.RIGHT_PX], Qt.Orientation.Horizontal)
 
     def _menus(self) -> None:
         file = self.menuBar().addMenu(tr("common.menu.file"))
@@ -150,10 +155,15 @@ class CParticleWindow(QMainWindow):
         self.m_with_model = toggle_action(view, tr("particles.show_model"), True, lambda _is_on: self._redraw())
         toggle_action(view, tr("particles.ground"), True, lambda is_on: self._set_state(ground=is_on))
         toggle_action(view, tr("common.shadows"), True, lambda is_on: self._set_state(shadows=is_on))
-        view.addAction(tr("particles.frame_effect"), lambda: self.m_view.frame_model(), QKeySequence("F"))
-        self.m_rendering = CRenderingMenu(self, view.addMenu(tr("common.menu.rendering")))
+        frame = view.addAction(tr("particles.frame_effect"), lambda: self.m_view.frame_model(), QKeySequence("F"))
+        rendering = view.addMenu(tr("common.menu.rendering"))
+        self.m_rendering = CRenderingMenu(self, rendering)
+        self.m_view_bar = windowkit.view_bar(
+            self, "particlesViewBar", tr("common.menu.view").replace("&", ""), (frame, rendering)
+        )
         windows = self.menuBar().addMenu(tr("common.menu.window"))
         widgets.add_docks(windows, self.m_docks.values())
+        widgets.assign_access_keys([docklayout.add_reset(windows, self.m_layout)], widgets.menu_groups(windows))
 
     def _wire(self) -> None:
         widgets.find_key(self, self.m_browser.m_search)
@@ -279,7 +289,7 @@ class CParticleWindow(QMainWindow):
         self.m_settings.apps.setdefault(APP, {})["file"] = effect.m_path
         self._fill_tree()
         self.m_play.set_length(effect.seconds())
-        self._redraw(is_frame=True)
+        self._redraw(should_frame=True)
         self._title()
         said = list(effect.m_notes)
         if not effect.m_exact:
@@ -484,7 +494,7 @@ class CParticleWindow(QMainWindow):
         if self.m_effect is None or self.m_effect.m_syntax != RDP or self.m_effect.m_doc is None:
             return
         if rgba is None:
-            picked = widgets.pick_qcolor(self, QColor("white"), is_alpha=True)
+            picked = widgets.pick_qcolor(self, QColor("white"), has_alpha_slider=True)
             if picked is None:
                 return
             rgba = (picked.redF(), picked.greenF(), picked.blueF(), picked.alphaF())
@@ -539,11 +549,11 @@ class CParticleWindow(QMainWindow):
             return replace(self.m_model_scene, m_effects=effects)
         return CScene(shown, effect.m_game, shown, m_effects=[SPlacedEffect("", shown, np.identity(4))])
 
-    def _redraw(self, is_frame: bool = False) -> None:
+    def _redraw(self, should_frame: bool = False) -> None:
         if self.m_effect is None or self.m_files is None:
             return
         self.m_scene = self.preview_scene()
-        self.m_view.show_scene(self.m_scene, self.m_files, frame=is_frame)
+        self.m_view.show_scene(self.m_scene, self.m_files, should_frame=should_frame)
 
     # saving
     def save(self) -> None:
@@ -579,6 +589,7 @@ class CParticleWindow(QMainWindow):
         if not widgets.may_close(self):
             event.ignore()
             return
+        self.m_layout.remember()
         self.m_view.release()
         super().closeEvent(event)
 

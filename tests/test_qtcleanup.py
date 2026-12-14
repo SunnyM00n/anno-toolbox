@@ -22,11 +22,42 @@ print(qtcleanup.release_windows(), len(QApplication.topLevelWidgets()), qtcleanu
 """
 
 
-def test_every_open_top_level_widget_is_deleted_and_counted():
+OVERFLOW_SCRIPT = """
+from PySide6.QtWidgets import QApplication, QMainWindow, QToolBar
+from tests import qtcleanup
+
+app = QApplication([])
+windows = []
+for _ in range(20):
+    window = QMainWindow()
+    bar = QToolBar("bar", window)
+    for number in range(12):
+        bar.addAction(f"entry {number}")
+    window.addToolBar(bar)
+    window.resize(120, 120)
+    window.show()
+    app.processEvents()
+    windows.append(window)
+print(qtcleanup.release_windows(), len(QApplication.topLevelWidgets()))
+"""
+
+
+def _run(script: str) -> subprocess.CompletedProcess:
     root = Path(__file__).resolve().parents[1]
     env = {**os.environ, "QT_QPA_PLATFORM": "offscreen", "PYTHONPATH": str(root)}
-    done = subprocess.run(
-        [sys.executable, "-c", SCRIPT], capture_output=True, text=True, env=env, cwd=root, timeout=120
+    return subprocess.run(
+        [sys.executable, "-c", script], capture_output=True, text=True, env=env, cwd=root, timeout=120
     )
+
+
+def test_every_open_top_level_widget_is_deleted_and_counted():
+    done = _run(SCRIPT)
     assert done.returncode == 0, done.stderr
     assert done.stdout.split() == ["3", "0", "0"]  # three were open, none is left, a second call finds nothing
+
+
+def test_a_popup_a_widget_owns_is_left_to_its_owner():
+    """A tool bar that overflows keeps a menu (a top-level popup) it points to; deleting that menu first crashes."""
+    done = _run(OVERFLOW_SCRIPT)
+    assert done.returncode == 0, done.stderr
+    assert done.stdout.split() == ["20", "0"]  # only the windows count, the popups went with them

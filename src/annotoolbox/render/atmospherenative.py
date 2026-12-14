@@ -94,7 +94,7 @@ class CNativeFit:
         self.m_last = device.buffer(size, "structured", stride=gameshadow.INFO_BYTES, name="last splits")  # no blend
         common.m_list.write_buffer(self.m_last, bytes(size))
         self.m_half = None
-        self.m_read_back = False
+        self.m_should_read_back = False
         self.m_readbacks: list = []
 
     @property
@@ -108,7 +108,7 @@ class CNativeFit:
             if self.m_half is not None:
                 self.m_half.release()
             self.m_half = self.m_owner.m_device.texture(*half, "R32_FLOAT", usage="uav", name="half depth")
-        read, self.m_read_back = self.m_read_back, False
+        read, self.m_should_read_back = self.m_should_read_back, False
         whole = gameshadow.INFO_BYTES * gameshadow.COUNT
 
         def before(batch) -> None:
@@ -316,7 +316,7 @@ class CNativeAtmosphere:
                     named["cTerrainHeightTex"] = rec.qrhi(heights)
             if clouds is not None:
                 seen = owner.clouds_named(rec)
-                if not owner.m_shadowed:
+                if not owner.m_is_shadowed:
                     seen.pop("cTransmittanceMap", None)
                 named.update(seen)
             small = (groups(half[0], gameatmosphere.BLUR_GROUP), groups(half[1], gameatmosphere.BLUR_GROUP), 1)

@@ -51,7 +51,7 @@ class CFrameExtras:
         self.m_eye_clock = eyeadapt.CFrameClock()
         self.m_native_ocean = None  # oceannative.CNativeOcean the island look made (its owner releases it)
         self.m_native_copies = None  # copiesnative.CNativeCopies, likewise
-        self.m_clouds_drawn = False  # the last frame's cloud pass was made (``passes``)
+        self.m_did_draw_clouds = False  # the last frame's cloud pass was made (``passes``)
         self._m_ocean_at: tuple | None = None  # (the ocean, the seconds) it was last stepped to
 
     def _part(self, key: str, compile_: Callable, make: Callable, said: str):
@@ -131,7 +131,7 @@ class CFrameExtras:
         haze (and the clouds on it) or the clouds out: their passes are not made nor drawn. ``is_held``: the water motion
         is switched off, so the ocean is not stepped again at the seconds it stands at."""
         parts = parts or SSkyParts()
-        self.m_clouds_drawn = False
+        self.m_did_draw_clouds = False
         if is_transparent or passes.sea is not None:
             got = self.water()
             if got is not None:
@@ -164,7 +164,7 @@ class CFrameExtras:
             clouds.m_seconds = seconds  # the weather and the noise drift with the wind over the view's time
             clouds.m_is_cache_kept = parts.is_cache_kept
             passes.clouds = clouds
-            self.m_clouds_drawn = True
+            self.m_did_draw_clouds = True
 
     def _ocean_is_current(self, ocean, seconds: float) -> bool:
         """Whether ``ocean`` was stepped to ``seconds`` last frame already (a held clock: its FFT passes are not
@@ -187,7 +187,7 @@ class CFrameExtras:
 
     def far(self) -> float:
         """The far plane the clouds' rays reach (0: none drawn, the view's own)."""
-        clouds = self._ok(self.m_made.get("clouds") or None) if self.m_clouds_drawn else None
+        clouds = self._ok(self.m_made.get("clouds") or None) if self.m_did_draw_clouds else None
         return clouds.m_maps.far if clouds is not None else 0.0
 
     def finish(self, ctx, image, size_px: tuple[int, int], lut, noise):
@@ -222,7 +222,7 @@ class CFrameExtras:
         """The next frame reads its exposure back (``exposure``)."""
         eye = self._ok(self.m_made.get("eye") or None)
         if eye is not None:
-            eye.m_read_back = True
+            eye.m_should_read_back = True
 
     def exposure(self) -> float | None:
         """The exposure read back by the frame ``read_exposure`` asked (None: not asked, not in yet, no eye)."""

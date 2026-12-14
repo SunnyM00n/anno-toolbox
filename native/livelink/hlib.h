@@ -8,6 +8,13 @@
 #include "game.h"
 
 #define HLIB_VERSION "helper-library 0.1"
+/* A public build names its release (HLIB_RELEASE, the build script's /D): the start log says it, and the build stamp
+   carries it, so two releases never share a build number. */
+#ifdef HLIB_RELEASE
+#define HLIB_RELEASE_TEXT " release " HLIB_RELEASE
+#else
+#define HLIB_RELEASE_TEXT ""
+#endif
 /* The save format of the mod's saves, carried in the meta part's marker: raised when a release breaks a rule of save
    compatibility on purpose. The guard refuses a save of a higher format (a newer build) before any module reads it;
    a lower one is migrated by the modules' chunk versions. */

@@ -88,7 +88,7 @@ def test_a_conditioned_motion_runs_only_while_its_bits_are_on():
 def _listed_on_seconds(seq: SSequence, seconds: float, mask: int) -> float:
     """The time ``mask`` was on, from every window of every pass since the start: the slow way, to compare with."""
     length = seq.duration_ms / 1000 / seq.speed
-    passes = int(seconds // length) if seq.looped else 0
+    passes = int(seconds // length) if seq.is_looped else 0
     spans = sorted(
         (e.start_ms / 1000 / seq.speed + k * length, min(e.end_ms / 1000 / seq.speed + k * length, seconds))
         for k in range(passes + 1)

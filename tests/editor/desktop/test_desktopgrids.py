@@ -101,7 +101,7 @@ def test_go_to_takes_numbers_and_leaves_nan_and_inf_alone():
 def _panel_doc():
     """What ``CObjectsPanel`` reaches of its doc: the view's hidden set and the doc's own layer switch."""
     calls = []
-    hidden = SimpleNamespace(clear=lambda: calls.append("clear"), m_foliage=False)
+    hidden = SimpleNamespace(clear=lambda: calls.append("clear"), m_is_foliage_hidden=False)
     view = SimpleNamespace(m_hidden=hidden, apply_hidden=lambda: calls.append("apply"))
     doc = SimpleNamespace(
         m_view=view,
@@ -119,7 +119,7 @@ def test_show_hidden_and_hide_foliage_switch_the_layers_through_the_doc():
     assert ("forest", True) in calls and ("grass", True) in calls
     panel, calls = _panel_doc()
     CObjectsPanel.set_foliage(panel, True)
-    assert ("forest", False) in calls and ("grass", False) in calls and panel.m_doc.m_view.m_hidden.m_foliage
+    assert ("forest", False) in calls and ("grass", False) in calls and panel.m_doc.m_view.m_hidden.m_is_foliage_hidden
 
 
 def test_a_river_point_an_undo_took_away_shows_as_no_selection():

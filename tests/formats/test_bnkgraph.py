@@ -138,7 +138,7 @@ def test_the_sound_view_offers_the_switch_of_an_event_and_plays_the_chosen_branc
     view.show_bank("data/sound/generatedsoundbanks/windows/9.bnk", bank(NEW), FakeFiles(), is_waiting=True)
     row = view.m_event_rows.index(1)
     view.m_tables["Events"].selectRow(row)
-    view._show_choices(row, reset=True)
+    view._show_choices(row, should_reset=True)
     assert view.m_choice_form.rowCount() == 1
     box = view.m_choice_form.itemAt(0, widgets.QFormLayout.ItemRole.FieldRole).widget()
     assert [box.itemText(i) for i in range(box.count())] == ["(every value)", "1 (start)", "2"]

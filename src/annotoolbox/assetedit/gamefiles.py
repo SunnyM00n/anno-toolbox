@@ -15,8 +15,11 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
+from ..infra import keptplace
 from ..infra.buildcache import write_atomic
-from ..sources.gametree import CGameTree, game_stamp, loose_tree, open_game, stamp_of
+from ..infra.keptplace import stamp_of
+from ..othergames import installs
+from ..sources.gametree import CGameTree, game_stamp, loose_tree, open_game
 from ..sources.overlay import normalize
 
 
@@ -123,9 +126,12 @@ class CGameFiles:
     core's ``sources/gametree`` (``tree``). The game's archives are opened on the first ``read``, ``glob`` or ``tree``:
     a ``local`` copy made before needs none of them."""
 
-    def __init__(self, opener: Callable[[], CGameTree], stamp: str, cache: Path) -> None:
-        """``opener()``: the game's ``CGameTree``, called once when a file is first needed."""
-        self._m_opener, self.m_stamp, self.m_cache = opener, stamp, cache
+    def __init__(
+        self, opener: Callable[[], CGameTree], stamp: str, cache: Path, place: keptplace.SPlace | None = None
+    ) -> None:
+        """``opener()``: the game's ``CGameTree``, called once when a file is first needed. ``place``: the installed
+        game build the files belong to, where its index and copies are kept (``infra/keptplace``); none: ``cache``."""
+        self._m_opener, self.m_stamp, self.m_cache, self.m_place = opener, stamp, cache, place
         self._m_tree: CGameTree | None = None
         self._m_opening = threading.Lock()  # the window and its background jobs may both be the first to ask
 
@@ -157,7 +163,8 @@ class CGameFiles:
         the game has no such file."""
         key = normalize(path)
         digest = hashlib.sha1(f"{self.m_stamp}|{key}".encode()).hexdigest()[:16]
-        destination = self.m_cache / "files" / f"{digest}-{Path(path).name}"
+        home = self.m_place.build_folder if self.m_place is not None else self.m_cache
+        destination = home / "files" / f"{digest}-{Path(path).name}"
         if destination.is_file():
             return destination
         if not self.exists(key):
@@ -178,7 +185,12 @@ def open_files(key: str, folder: Path, cache: Path) -> CGameFiles:
     """The installed game ``key`` (``anno117``, ``anno1800``, ...) at ``folder``; a folder without the game's
     archives is read as loose files."""
     folder = Path(folder)
-    return CGameFiles(lambda: open_game(key, folder, cache), game_stamp(key, folder), cache)
+    record = installs.GAMES.get(key)
+    place = record.place(folder) if record is not None else None
+    if place is not None:
+        keptplace.remember(place)
+        cache = place.install_folder  # the per-archive indexes are shared with every app that opens the game
+    return CGameFiles(lambda: open_game(key, folder, cache), game_stamp(key, folder), cache, place)
 
 
 def asset_files(layout: SLayout, files: CGameFiles) -> list[str]:

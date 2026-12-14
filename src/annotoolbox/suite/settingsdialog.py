@@ -28,6 +28,7 @@ from PySide6.QtWidgets import (
 from ..infra.i18n import N_, languages, tr
 from ..othergames import installs
 from ..render import nativelook, rhiview
+from . import storagepage, theme
 from .extspecs import SSettingsRows
 from .settings import THEMES, CSettings, found_text
 
@@ -64,6 +65,8 @@ def folders_for(games: tuple[str, ...] | None) -> tuple:
 def applied(values: dict) -> None:
     """Let the running program follow saved ``values``: the game's own shaders are read by each view as it is made
     (the device and the hardware setting are read at the start)."""
+    if "interface_size" in values:
+        theme.apply_size(int(values["interface_size"]))  # at once, in every window
     if "native_shaders" in values:
         from ..render import nativegpu  # the native GPU module: Windows only
 
@@ -106,6 +109,8 @@ class CSettingsDialog(QDialog):
         self.m_tabs.addTab(self._rendering_page(), tr("settings.page.rendering"))
         if any(row.choices or row.switches for row in rows):
             self.m_tabs.addTab(self._island_editor_page(rows), tr("settings.page.island_editor"))
+        self.m_storage = storagepage.page(self.m_settings)  # the kept data: what it takes, its cap, clearing it
+        self.m_tabs.addTab(self.m_storage, tr(storagepage.TAB_TITLE))  # last: it is no setting of an app
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
         buttons.button(QDialogButtonBox.StandardButton.Save).setText(tr("common.save"))
         buttons.button(QDialogButtonBox.StandardButton.Cancel).setText(tr("common.cancel"))
@@ -130,6 +135,11 @@ class CSettingsDialog(QDialog):
         _add_hinted(
             form, tr("common.language"), self.m_language, tr("islands.tip.language_apps_windows_change_applies")
         )
+        self.m_size = QComboBox()
+        for percent in theme.SIZES:
+            self.m_size.addItem(f"{percent} %", percent)  # i18n: ok (a number)
+        self.m_size.setCurrentIndex(max(0, self.m_size.findData(self.m_settings.interface_size)))
+        _add_hinted(form, tr("settings.interface_size"), self.m_size, tr("settings.interface_size_hint"))
         self.m_check_updates = QCheckBox(tr("common.check_updates_start"))
         self.m_check_updates.setChecked(self.m_settings.check_updates)
         _add_hinted(form, "", self.m_check_updates, tr("settings.check_updates_hint"))
@@ -214,6 +224,7 @@ class CSettingsDialog(QDialog):
             **{k: e.text().strip() for k, e in self.m_edits.items()},
             "theme": self.m_theme.currentData(),
             "language": self.m_language.currentData(),
+            "interface_size": self.m_size.currentData(),
             "check_updates": self.m_check_updates.isChecked(),
             "renderer": self.m_renderer.currentData(),
             "hardware": self.m_hardware.isChecked(),

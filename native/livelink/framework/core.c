@@ -437,7 +437,7 @@ static void settle_modules(int final) {
             continue;
         }
         if ((by = hlib_branch_retires(m->name)) != NULL) { /* the branch's drops cover its job */
-            hlib_logf("module %s: off (retired in this branch: covered by %s; class %s)", m->name, by,
+            hlib_logf("module %s: off (retired by the data set in use: covered by %s; class %s)", m->name, by,
                       fc_class_name(s_module_class[i]));
             s_module_settled[i] = 1;
             core_lc_settled(i);
@@ -518,6 +518,7 @@ static void resolve_and_bring_up(void) {
     }
     int ok = 0, miss = 0, planned = 0;
     for (int id = 0; id < T_COUNT; id++) {
+        if (hlib_target_is_open(id)) continue; /* a trimmed table: only the targets it carries are counted */
         if (s_target_ok[id]) {
             ok++;
         } else if (g_target_meta[id].stability == TS_PLANNED && !g_targets[id].rva) {
@@ -545,6 +546,7 @@ void hlib_targets_report(void) {
     char hand[700];
     hand[0] = 0;
     for (int id = 0; id < T_COUNT; id++) {
+        if (hlib_target_is_open(id)) continue;
         const HlibTargetMeta *m = &g_target_meta[id];
         by_kind[m->kind < 8 ? m->kind : 0]++;
         by_class[m->stability < 5 ? m->stability : 0]++;

@@ -495,6 +495,9 @@ A request over 96 KB, a frame over 1 MB, an unknown name or an argument outside 
 | `debug.cheat` | one of the cheats the game itself registers, by `name`, which must be on the game's list at that moment | `done`, `refused`, `busy`, `unavailable` |
 | `subscribe`, `unsubscribe`, `ping`, `bye` | as section 4 | `ok`, `ok` with `pong`, the link closes |
 
+With no mod enabled, the mod loader writes no "Patching completed" line, so the game answers `skipped`. The Toolbox
+reads the loader's log, and when it says `Enabled mods: 0` it shows "no mod is enabled - nothing to reload".
+
 Every request but `ping`, `hello`, `subscribe`, `unsubscribe` and `files.changed` is refused in a multiplayer game.
 One request runs at a time (`busy`), and more than about ten a second are `busy`.
 The events:
@@ -920,7 +923,11 @@ The build is reproducible, so a copy built from the same tag with the same compi
 
 Note: built. Moved to update 3.0.2. Seen in the game on update 3.0.2 the same day: the
 link connected, the in-game pick sent the picked object, a texts and an assets reload of a test mod finished, and
-nothing went wrong; reading values was not tried.
+nothing went wrong; reading values was not tried. Seen again with the helper of the next release (its
+target table cut to what the link uses): it started as the link build, its start log listed no unresolved target,
+and three rounds of a texts and an assets reload of a test mod answered done with no warning or error. The open title
+scene kept its old text until it was built again by hand (into a menu and back); the new text then showed each time.
+The link does not yet rebuild the open scene itself after a reload.
 
 ## 16. Anno 1800 and Anno 2205 (the helper's core and the Toolbox's client are built; nothing tried in a game)
 

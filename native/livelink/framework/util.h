@@ -7,6 +7,7 @@
 #include <stdarg.h>
 #include <stdint.h>
 #include <stddef.h>
+#include "shim.h" /* the factions and session kinds: shim.c */
 
 /* Bounded formatting with the C library's rules (floats, %lld / %llu, %p): always NUL-terminated, returns the
    length written, cut at cap - 1. Every log line goes through it. */
@@ -132,9 +133,42 @@ typedef struct {
 int hlib_note_changed(HlibNotes *t, int area, const int *v, int nv);
 
 /* Text scanning shared by the readers of the mods' files */
+/* 1 when a trimmed line [a, b) of a text file says nothing: it is empty or a # comment */
+static inline int hlib_line_skipped(const char *a, const char *b) { return a == b || *a == '#'; }
 const char *hlib_find(const char *p, const char *end, const char *s); /* the first s in [p, end), 0 none */
+/* where the asset that starts at p ends (the next top-level asset, its ModOp's end or end): a ModOp holds one asset or
+   many, and an unlock list's <Asset> items have no Template */
+const char *hlib_asset_end(const char *p, const char *end);
 /* the text of <tag>..</tag> in [p, end): its start and end, 0 when absent */
 int hlib_xml_span(const char *p, const char *end, const char *tag, const char **b, const char **e);
+/* AssetPools of an assets text (<Template>AssetPool</Template>, its <AssetList> of <Asset>GUID</Asset> items): an unlock
+   list may name a pool where it once named the buildings. scan appends the pools of one text (any ModOp layout); find
+   gives a pool by its GUID; expand gives what a GUID stands for: a pool's members (a pool inside a pool is opened one
+   level, a deeper one stays a name), else the GUID itself. pools_seen (may be NULL) gets the pool GUIDs met on the way. */
+typedef struct {
+    uint32_t guid;
+    int n;
+    uint32_t *member;
+} HlibPool;
+typedef struct {
+    HlibPool *pool;
+    int n, cap;
+} HlibPools;
+int hlib_pools_scan(HlibPools *ps, const char *xml, size_t len); /* pools added */
+const HlibPool *hlib_pool_find(const HlibPools *ps, uint32_t guid);
+int hlib_pool_expand(const HlibPools *ps, uint32_t guid, uint32_t *out, int max, uint32_t *pools_seen, int max_seen, int *nseen);
+void hlib_pools_free(HlibPools *ps);
+/* 1 when the byte at p of an assets text lies inside an <AssetList> (a pool's member list), else 0 */
+int hlib_in_asset_list(const char *xml, const char *p);
+/* The same answer for many bytes of one text: scan collects the <AssetList> spans once (O(text)), in asks by binary search.
+   A span runs from an opening tag's end to the next closing tag's end. */
+typedef struct {
+    const char **b, **e;
+    int n, cap;
+} HlibListSpans;
+int hlib_list_spans_scan(HlibListSpans *s, const char *xml, size_t len); /* spans found, -1 when out of memory */
+int hlib_list_spans_in(const HlibListSpans *s, const char *p);
+void hlib_list_spans_free(HlibListSpans *s);
 /* the text of the element a path of names names ("Values/Ark/MoveTool"), each one a top-level child of the one before
    (the first of [p, end) at its top level): a tag of the same name inside another block is not taken. 0 when absent */
 int hlib_xml_path(const char *p, const char *end, const char *path, const char **b, const char **e);
@@ -166,6 +200,9 @@ const char *hlib_json_elem(const char *p, const char *e, const char **v);
 long long hlib_json_num(const char *obj, const char *e, const char *key, long long dflt);
 void hlib_json_str(const char *obj, const char *e, const char *key, char *out, int cap);
 const char *hlib_json_arr(const char *obj, const char *e, const char *key, const char **end);
+/* A name that goes into a command string (an ambient): letters, digits and _, 1 to cap - 1 of them. Anything else, or one
+   that does not fit (never cut: a cut name is another name), gives "" and 0. */
+int hlib_json_name(const char *obj, const char *e, const char *key, char *out, int cap);
 int hlib_json_ints(const char *v, const char *e, int *out, int max);
 
 enum { HLIB_WORLD_UNKNOWN = 0, HLIB_WORLD_OURS = 1, HLIB_WORLD_VANILLA = 2 };

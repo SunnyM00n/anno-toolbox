@@ -63,8 +63,8 @@ class SEdit:
 def rules(is_search: bool, held) -> SRules:
     """The rules of a field from its values (``held(property id, default)``)."""
 
-    def flag(property_id: int, default: bool = False) -> bool:
-        return bool(held(property_id, default))
+    def flag(property_id: int, is_on_by_default: bool = False) -> bool:
+        return bool(held(property_id, is_on_by_default))
 
     count = held(MAX_COUNT, 0)
     return SRules(

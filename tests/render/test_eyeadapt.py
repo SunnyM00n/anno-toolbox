@@ -106,7 +106,7 @@ for night in (False, True):
             break
         time.sleep(0.03)
     eye = view.m_renderer.m_game_pass.m_eye
-    eye.m_read_back = True
+    eye.m_should_read_back = True
     view.picture(160, 120)
     view.picture(160, 120)
     out["night" if night else "day"] = np.frombuffer(bytes(eye.m_readback.data), np.float32).tolist()

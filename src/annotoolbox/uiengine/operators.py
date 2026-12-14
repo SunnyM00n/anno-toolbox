@@ -31,7 +31,7 @@ class SOperator:
     description: str
     run: Callable[[list], list | None] | None = None
     is_tested: bool = True  # False: described from the stored fields, not run in the game
-    is_dumped: bool = False  # the game's layout dumps confirm its results (``operatorfit``); never run with test values
+    is_dumped: bool = False  # the game's own values confirm its results; never run with test values
 
 
 def _num(value):
@@ -296,7 +296,7 @@ OPERATORS: dict[str, SOperator] = {
 
 
 def untested() -> list[SOperator]:
-    """The operators never run in the game with test values (the probe of ``ui/checks/operatorprobe`` runs them)."""
+    """The operators never run in the game with test values."""
     return [operator for operator in OPERATORS.values() if not operator.is_tested]
 
 

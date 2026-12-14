@@ -372,3 +372,40 @@ def test_say_without_a_window_goes_to_the_log(settings, caplog):
     caplog.set_level("INFO")
     appapi.CAppContext("demo", s, path).say("hello")
     assert "demo: hello" in caplog.text
+
+
+def _parts(tmp_path, point):
+    return appplugins.parts(appplugins.discover(folder=tmp_path / "n", entry_points=lambda: [point]))
+
+
+def test_an_app_that_does_not_import_stops_the_build_only_when_the_project_holds_its_work(settings, tmp_path):
+    s, _path = settings
+    (part,) = _parts(tmp_path, FakePoint("gone", ImportError("no module named thing")))
+    mod = project.CProject(tmp_path / "ws", "my-mod", "My mod")
+    assert not part.has_work(mod)
+    project.build(mod, [part], s, lambda _t: None)  # nothing of it: built without a word
+    write(mod.folder / "gone-edits" / "x.txt", "work")
+    assert part.has_work(mod)
+    with pytest.raises(ValueError, match="gone.*did not load.*ImportError: no module named thing"):
+        project.build(mod, [part], s, lambda _t: None)
+
+
+def test_an_app_that_built_before_and_no_longer_imports_stops_the_build(settings, tmp_path):
+    s, _path = settings
+    kept_elsewhere = appapi.SAppPart(lambda _p: True, lambda _p, _c, _log: {"data/demo/x.txt": b"1"})
+    (working,) = _parts(tmp_path, FakePoint("demo", lambda: declared("demo", part=kept_elsewhere)))
+    mod = project.CProject(tmp_path / "ws", "my-mod", "My mod")
+    project.build(mod, [working], s, lambda _t: None)
+    (broken,) = _parts(tmp_path, FakePoint("demo", ImportError("no module named thing")))
+    assert broken.has_work(mod)
+    assert not broken.has_work(project.CProject(tmp_path / "other"))
+    appplugins.set_disabled("entry:demo", True, tmp_path / "n")
+    assert _parts(tmp_path, FakePoint("demo", ImportError("still"))) == []  # switched off: the person's choice
+
+
+def test_an_app_refused_for_a_taken_key_does_not_claim_that_keys_folder(tmp_path):
+    points = [FakePoint("taken", lambda: declared("ui"))]
+    found = appplugins.discover(taken={"ui"}, folder=tmp_path / "n", entry_points=lambda: points)
+    (part,) = appplugins.parts(found)
+    write(tmp_path / "ws" / "ui-edits" / "x.txt", "the UI editor's work")
+    assert not part.has_work(project.CProject(tmp_path / "ws"))

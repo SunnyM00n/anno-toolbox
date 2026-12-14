@@ -220,7 +220,7 @@ class CRecorder:
         self._m_pipelines: dict = {}
         self._m_srbs: dict = {}
         self._m_srb_users: dict[int, set] = {}  # a texture's serial -> the keys of the resource sets that bind it
-        self.m_released = False  # ``release`` ran: what is let go from now on is destroyed at once
+        self.m_is_released = False  # ``release`` ran: what is let go from now on is destroyed at once
         self._m_samplers: dict = {}
         self._m_dummies: dict = {}
         self.m_errors: list[str] = []
@@ -255,7 +255,7 @@ class CRecorder:
         follows that would)."""
         if native is None:
             return
-        if self.m_released:
+        if self.m_is_released:
             native.destroy()
         else:
             self._m_doomed.append(native)
@@ -264,7 +264,7 @@ class CRecorder:
         """Destroy what the device made for its view and what waits to be destroyed, now: the view's QRhi goes away
         (the widget moved to another window, its window closes), and with it no frame is in flight. A renderer
         releases its own resources before or after: after, each is destroyed as it is let go."""
-        self.m_released = True
+        self.m_is_released = True
         self._m_passes, self._m_pending, self._m_pass, self._m_reads = [], [], None, []
         pipelines = [pipeline for pipeline in self._m_pipelines.values() if pipeline is not None]
         for native in (*self._m_dying, *self._m_doomed, *self._m_srbs.values(), *pipelines, *self._m_samplers.values()):
@@ -301,7 +301,7 @@ class CRecorder:
 
     def _draw(self, vertex_array, mode: int, count: int, first: int, instances: int) -> None:
         current_pass, program = self._open(), vertex_array.program
-        flip = self.m_flip_display if current_pass.target.m_display else self.m_flip_offscreen
+        flip = self.m_flip_display if current_pass.target.m_is_display else self.m_flip_offscreen
         data = bytearray(program.m_data)
         clip = program.m_baked.members.get(glslport.CLIP)
         if clip is not None:
@@ -542,14 +542,14 @@ class CRecorder:
 
     def _sampler(self, texture, glsl_type: str):
         integer = glsl_type.startswith(("usampler", "isampler"))
-        key = (texture.sampler_key(), texture.m_mipmapped, integer, glsl_type.endswith("Shadow"))
+        key = (texture.sampler_key(), texture.m_is_mipmapped, integer, glsl_type.endswith("Shadow"))
         if key not in self._m_samplers:
             min_filter_code, mag_filter_code = texture.filter
             near = QRhiSampler.Filter.Nearest
             mag_filter = near if mag_filter_code == 0x2600 or integer else QRhiSampler.Filter.Linear
             min_filter = near if min_filter_code in (0x2600, 0x2700, 0x2702) or integer else QRhiSampler.Filter.Linear
             mip_filter = QRhiSampler.Filter.None_
-            if texture.m_mipmapped and min_filter_code >= 0x2700:
+            if texture.m_is_mipmapped and min_filter_code >= 0x2700:
                 mip_filter = near if min_filter_code in (0x2700, 0x2701) else QRhiSampler.Filter.Linear
             wrap = [QRhiSampler.AddressMode.Repeat if is_repeated else QRhiSampler.AddressMode.ClampToEdge
                     for is_repeated in (texture.repeat_x, texture.repeat_y, texture.repeat_z)]  # fmt: skip

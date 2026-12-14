@@ -38,6 +38,9 @@ LINK_KINDS = "link_kinds"  # more kinds a game's welcome may list for the live l
 DEBUG_COMMANDS = "debug_commands"  # more commands of the debug palette for a game (``extspecs.SDebugCommands``)
 HELP_ENTRIES = "help_entries"  # more entries of the Help menu (``extspecs.SHelpEntry``)
 MOD_PAGES = "mod_pages"  # a page of the Mods app beside its own (``extspecs.SModPage``)
+MOD_LINTS = "mod_lints"  # a check of a whole mod folder run by every ``mod lint``: ``folder -> list of SFinding``
+ASSET_BASE = "asset_base"  # the base values of an asset written from the ground up (``extspecs.SAssetBase``)
+UI_CAPTURE = "ui_capture"  # a test round's record of the game's interface: ``(link, states) -> SReply``, files named
 
 EXTENSIONS = ""
 

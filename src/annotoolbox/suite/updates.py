@@ -260,8 +260,8 @@ def apply(update_info, update_manager=None) -> None:
 @dataclass(frozen=True)
 class SHelperCheck:
     sha256: str  # the release's helper
-    changed: bool  # differs from the reference: the installed helper of ours, else the last release's
-    installed: bool  # an installed helper of ours was the reference
+    is_changed: bool  # differs from the reference: the installed helper of ours, else the last release's
+    is_installed: bool  # an installed helper of ours was the reference
 
 
 def helper_path(game_dir: str) -> Path:

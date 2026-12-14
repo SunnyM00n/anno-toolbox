@@ -131,7 +131,7 @@ def test_the_asset_window_opens_a_game_edits_undoes_checks_and_builds(qt, settin
     page.m_tree.select(2002)
     assert page.m_guid == 2002
     blocks = page.m_form.m_blocks
-    assert list(blocks)[:2] == ["Standard", "Building"] and blocks["Building"].m_built
+    assert list(blocks)[:2] == ["Standard", "Building"] and blocks["Building"].m_is_built
     page.m_doc.set_value(2002, "Building/Upkeep", "11")
     page._changed_now()
     assert page.windowTitle().startswith("Anno 117 *") and "*" in page.m_tree.m_tree.currentItem().text(0)

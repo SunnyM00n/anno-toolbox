@@ -55,7 +55,9 @@ def cloth_part2070(cloth) -> SClothPart:
     """A 2070 ``cfg2070.SCloth``: its gravity, local wind and sharing; the wind strength is the default."""
     return SClothPart(
         clothsim.SClothParams(
-            gravity=cloth.gravity, local_wind_direction=cloth.local_wind_direction, is_unique=cloth.unique_simulation
+            gravity=cloth.gravity,
+            local_wind_direction=cloth.local_wind_direction,
+            is_unique=cloth.has_unique_simulation,
         )
     )
 
@@ -97,7 +99,7 @@ class _CRunning:
         self.m_idle = 0  # frames since it was last stepped
         self.m_poses = 0  # how often its vertices changed: a group holding the latest has nothing to write
 
-    def advance(self, seconds: float, place: np.ndarray, wind, torn: bool) -> None:
+    def advance(self, seconds: float, place: np.ndarray, wind, is_torn: bool) -> None:
         if self.m_time is None or seconds < self.m_time:
             self.m_sim.reset()
             self.m_time = seconds
@@ -111,7 +113,7 @@ class _CRunning:
         axes = clothsim.inverse(place[:3, :3])  # world vectors into the cloth's axes
         if axes is None:
             return  # a part scaled to nothing (a hidden figure): nothing to move
-        self.m_sim.step(dt, forces, axes, self.m_colliders, torn)
+        self.m_sim.step(dt, forces, axes, self.m_colliders, is_torn)
 
     def aim(self, place: np.ndarray, camera) -> None:
         """The level this cloth aims at from the camera (eye in model space, field of view); none: level 0."""

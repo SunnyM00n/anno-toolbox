@@ -95,7 +95,7 @@ def test_a_listed_material_names_its_textures_where_the_build_puts_them_and_the_
 
 def test_an_editor_with_the_mixin_reads_another_games_texture_through_that_game():
     class FakeOwn:
-        def texture_png(self, psd, is_normal=False, is_opaque=False, use_alpha=False):
+        def texture_png(self, psd, is_normal_map=False, is_opaque=False, use_alpha=False):
             return b"own " + psd.encode()
 
     class FakeEditor(othermaterials.COtherMaterials, FakeOwn):

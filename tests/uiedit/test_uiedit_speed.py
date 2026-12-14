@@ -7,7 +7,7 @@ import threading
 
 from tests.uiedit.uieditfakes import INNER, open_scene, settle_window, title_element
 
-from annotoolbox.uiengine import elements, fields, layout, uidoc
+from annotoolbox.uiengine import designpick, elements, fields, layout, uidoc
 
 
 def _matrices(frame: layout.SFrame) -> list[tuple]:
@@ -67,11 +67,11 @@ def test_an_edit_asked_for_while_an_open_waits_is_made_in_the_file_shown_then(wi
 def test_moves_waiting_for_a_layout_add_up(window):
     open_scene(window, "composed")
     settle_window(window)
-    title = title_element(window).node
+    title, path = title_element(window).node, designpick.own_path(title_element(window))
     x, y, _z = layout.vector(fields.get(title, "Position"), (0.0, 0.0, 0.0))
     window._redraw()  # a layout runs
-    window._moved(id(title), 5.0, 1.0)
-    window._moved(id(title), 5.0, 1.0)  # each reads the position when it is made, not when it was asked for
+    window._moved(path, 5.0, 1.0)
+    window._moved(path, 5.0, 1.0)  # each reads the position when it is made, not when it was asked for
     settle_window(window)
     assert tuple(fields.get(title, "Position"))[:2] == (x + 10.0, y + 2.0)
 

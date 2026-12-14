@@ -28,7 +28,15 @@ def play(tmp_path):
         + window("BUTTON", "TOG", 0, 80, 80, 30, "<TOGGLEBUTTON>1</TOGGLEBUTTON>" + SOUNDS)
         + window("BUTTON", "OFF", 0, 120, 80, 30, "<DISABLE>1</DISABLE>" + SOUNDS)
         + window("PANEL", "LOUD", 0, 160, 10, 10, "<SOUNDGUIDSHOW>98872</SOUNDGUIDSHOW>")
-        + window("SCROLLBOX", "LIST", 100, 0, 100, 100, window("PANEL", "TALL", 0, 0, 100, 300))
+        + window(
+            "SCROLLBOX",
+            "LIST",
+            100,
+            0,
+            100,
+            100,
+            "<SCROLLBAR_VERT>2</SCROLLBAR_VERT>" + window("PANEL", "TALL", 0, 0, 100, 300),
+        )  # fmt: skip
         + window(
             "SLIDER",
             "VOL",
@@ -76,7 +84,7 @@ def test_tab_walks_the_focus_and_the_look_says_which_widget_has_it(tmp_path):
     assert session.m_focus is ok
     session.key("Tab", 30)
     assert session.m_focus is back  # round the ring
-    session.key("Tab", 40, is_shift=True)
+    session.key("Tab", 40, is_shift_held=True)
     assert session.m_focus is ok
 
 
@@ -124,14 +132,14 @@ def test_the_right_button_shows_its_state_and_plays_its_sound_and_event(tmp_path
     session, root = play(tmp_path)
     ok = node_of(root, "OK")
     session.move(*middle_of(root, "OK"), 100)
-    session.press(110, is_right=True)
+    session.press(110, is_right_button=True)
     assert session.look(ok, 110).state == "Rightclick" and session.m_pressed is None
-    session.release(120, is_right=True)
+    session.release(120, is_right_button=True)
     assert session.look(ok, 120).state == "Normal+MouseOver"
     assert guids(session) == [(98850, "right_click")]
-    session.press(130, is_right=True)  # moving off before the release gives no click
+    session.press(130, is_right_button=True)  # moving off before the release gives no click
     session.move(399, 299, 140)
-    session.release(150, is_right=True)
+    session.release(150, is_right_button=True)
     assert guids(session) == [(98850, "right_click")]
 
 
@@ -176,10 +184,10 @@ def test_the_wheel_scrolls_the_box_under_it_and_moves_its_content(tmp_path):
     top = tall.rect[1]
     session.wheel(150, 50, -1, 100)
     session.advance(110)
-    assert tall.rect[1] == top - 20  # the fallback step
+    assert tall.rect[1] == top - 100  # the fallback step (``DEFAULT_TEMPLATE``'s)
     session.wheel(350, 250, -1, 120)  # over nothing that scrolls
     session.advance(130)
-    assert tall.rect[1] == top - 20
+    assert tall.rect[1] == top - 100
     session.wheel(150, 50, 5, 140)
     session.advance(150)
     assert tall.rect[1] == top

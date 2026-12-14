@@ -21,9 +21,8 @@ static HlibIniPair s_overlay[2][CFO_MAX];
 static int s_noverlay[2];
 static volatile LONG s_overlay_at;
 
-/* The player's ini line first, then the branch's. A key of the licenses module (licenses, licenses_cap...) was
-   spelled "licences" in the released ini: an old file is read once more under that spelling, the new key wins when
-   both are there. */
+/* The player's ini line first, then the branch's. Some keys were spelled differently in the released ini (the
+   "licences" spelling): an old file is read once more under the old spelling, the new key wins when both are there. */
 HlibIniPair *cfg_pair(const char *key) {
     char old[64];
     const char *old_key = NULL;
@@ -87,7 +86,7 @@ void cfg_report_unused(void) {
         if (!s_ini[i].used) hlib_logf("config: %s is not read by this start (unknown key, or its module is off)", s_ini[i].key);
     for (int i = 0; i < s_noverlay[at]; i++)
         if (!s_overlay[at][i].used)
-            hlib_logf("config: %s of the branch's settings is not read by this start (unknown key, its module is off, or "
+            hlib_logf("config: %s of the data set's settings is not read by this start (unknown key, its module is off, or "
                       "the ini sets it)",
                       s_overlay[at][i].key);
 }

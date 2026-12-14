@@ -255,6 +255,30 @@ ignores them). The asset editor's own preview and the "write the mod" of its win
 and the build's log names the id and the language ("the Texts app and the asset editor changed it differently"). The
 same words in both are no conflict.
 
+## Lines other apps write
+
+Another app of the Toolbox can read the project's lines and write one without importing the Texts app.
+It asks the core (`suite/textlines.py`), and the Texts app answers through two links (`suite/links.py`,
+`text_lines` and `write_text_line`; `textedit/linelink.py`).
+The UI editor writes a label's line this way when its text is edited in place
+([`ui-editor.md`](ui-editor.md), "Editing a text in place").
+
+- **Read:** the lines a project holds over a game's, by language and text id.
+  With the Texts window open on that game these are its lines, the ones not kept yet too; else the project's file.
+- **Write:** one line goes into `text-edits/<game>.json` at once, and only that line.
+  Edits of the Texts window that are not kept yet stay not kept.
+  The Texts window, when it has the game open, takes the line too and shows its row and, where that row is picked, its
+  detail at once.
+  A line written as no text takes the project's line away, so the game's own shows again.
+- **The edit has no source text** (`SEdit.source` is none: it was not written as a translation), so its row is
+  "changed" and never "outdated".
+- **Undo** of such a line is the writing app's: the Texts window's own undo does not hold the step.
+- The answer is given with or without the Texts page: the Toolbox's window answers the two links for it.
+  An app alone in a window of its own finds no one to answer, and says so instead of writing.
+- A file that is no text edit file is refused and left as it is.
+
+The two links stand for a shared service of the Toolbox's core until the apps talk through one message bus.
+
 ## Text styles of a text
 
 117 and 1800 draw a text with the text style of the label that shows it. Most labels get their text from code. But
@@ -333,6 +357,7 @@ The modules of `textedit/`:
 - `exchange.py`: CSV, XLIFF and PO;
 - `render.py`: what a project's texts become as files;
 - `projectpart.py`: the part of the project;
+- `linelink.py`: the project's lines read and one written for another app ("Lines other apps write");
 - `rowsmodel.py`, `detailpanel.py` and `textwindow.py`: the window.
 
 The tests:

@@ -15,12 +15,15 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from ..infra import buildcache
+from ..infra import keptplace, keptservice, keptstore
 from ..models.fileusers import SAssetUse
+from ..sources import gameplace, gametree
 from . import rules, scan
 from .wwise import CWwiseIndex
 
 VERSION = 2  # of the kept graph: bump when what is kept changes
+# read-only browsing: the graph of the build before may be shown while the new one is scanned (285 s for 117)
+KIND = keptstore.register(keptstore.SKind("refgraph", VERSION, "install", True, "indexes"))
 Progress = Callable[[int, int], None]
 READ_ERRORS = (OSError, ValueError, KeyError)  # a file the archives cannot give: skipped, the scan goes on
 
@@ -144,17 +147,29 @@ def scan_tree(tree, progress: Progress | None = None) -> CRefGraph:
     return graph
 
 
-def cache_file(folder: Path, game: str) -> Path:
-    """Where a game's kept graph lies: beside its archive index (``folder``)."""
-    return Path(folder) / f"{game}-references.json"
+def _key(tree) -> keptstore.SKey:
+    folder = getattr(tree, "m_folder", None)
+    install = keptstore.install_id(folder) if folder is not None else ""
+    return keptstore.SKey(tree.m_stamp, tree.m_game, install, tree.m_stamp)
+
+
+def cache_file(tree) -> Path | None:
+    """Where ``tree``'s kept graph lies: in the place of its game build (``infra/keptplace``, ``loose`` for a tree that
+    is no install); None for a tree without a stamp."""
+    place = gameplace.place_of_tree(tree)
+    return place.entry(KIND, "references") if place is not None else None
 
 
 def cached(tree, cache: Path | None) -> CRefGraph | None:
-    """The kept graph of ``tree`` when ``cache`` (a JSON file) was made for the same stamp, else None."""
+    """The kept graph of ``tree`` when ``cache`` (a kept entry) was made for the same stamp, else None."""
     if cache is None or not tree.m_stamp:
         return None
-    data = buildcache.read_kept(cache, {"version": VERSION, "stamp": tree.m_stamp, "game": tree.m_game})
-    if data is None:
+    data = keptstore.read(cache, KIND, _key(tree))
+    return _graph_of(data)
+
+
+def _graph_of(data: object) -> CRefGraph | None:
+    if not isinstance(data, dict):
         return None
     try:
         return CRefGraph.from_json(data)
@@ -162,15 +177,38 @@ def cached(tree, cache: Path | None) -> CRefGraph | None:
         return None
 
 
+def previous(tree, cache: Path | None) -> tuple[CRefGraph, str] | None:
+    """The graph of an earlier build of the game and that build's name, to browse while the new one is scanned (it may
+    be wrong for files the update changed); None where there is none."""
+    place = gameplace.place_of_tree(tree)
+    if place is None or cache is None:
+        return None
+    found = keptservice.previous(KIND, place, _key(tree), "references")
+    graph = _graph_of(found[0]) if found is not None else None
+    return (graph, found[1]) if graph is not None and found is not None else None
+
+
 def build(tree, cache: Path | None = None, progress: Progress | None = None) -> CRefGraph:
-    """The graph of ``tree``, from ``cache`` (a JSON file) when it was made for the same stamp, else scanned and kept."""
-    kept = cached(tree, cache)
-    if kept is not None:
-        return kept
-    graph = scan_tree(tree, progress)
-    if cache is not None and tree.m_stamp:
-        buildcache.write_kept(cache, graph.to_json())
-    return graph
+    """The graph of ``tree``, from ``cache`` (a kept entry) when it was made for the same stamp, else scanned and kept."""
+    if cache is None or not tree.m_stamp:
+        return scan_tree(tree, progress)
+    scanned: list[CRefGraph] = []
+
+    def scan() -> dict:
+        scanned.append(scan_tree(tree, progress))
+        return scanned[0].to_json()
+
+    data = keptservice.fetch(cache, KIND, _key(tree), scan)
+    return scanned[0] if scanned else _graph_of(data) or scan_tree(tree, progress)
+
+
+def _build_ahead(game: str, folder: Path) -> None:
+    """The game's graph, scanned and kept (a build ahead after an update; 117 takes minutes)."""
+    tree = gametree.open_game(game, folder, keptplace.install_folder_of(game, folder))
+    build(tree, cache_file(tree))
+
+
+keptservice.register_ahead(keptservice.SAheadJob("reference-graph", tuple(gametree.GAMES), _build_ahead, rank=9))
 
 
 def unreferenced(graph: CRefGraph, paths: Iterable[str]) -> list[str]:

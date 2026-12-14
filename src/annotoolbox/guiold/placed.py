@@ -9,12 +9,12 @@ order; its children follow as entries of their own.
 from __future__ import annotations
 
 import math
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 
 from ..sources.assetdb import decimal
 from ..uicore.matrices import IDENTITY, Matrix, Rect, bounds, mul, translate
-from . import placing
+from . import placing, tilt2070
 from .gui2070 import is_on
 from .placing import SNode
 
@@ -33,11 +33,15 @@ class SPlaced:
     scale: tuple[float, float]  # likewise
     rotation: float  # degrees, summed down the tree
     order: int  # its draw position among the frame's entries
+    projection: tilt2070.Homography | None = None  # the tilts of its effect panels, applied after ``matrix``
 
     @property
     def drawn(self) -> Rect:
         """The bounds of ``rect`` as it appears on the screen."""
-        return transformed(self.matrix, self.rect)
+        if self.projection is None:
+            return transformed(self.matrix, self.rect)
+        whole = tilt2070.compose(self.projection, tilt2070.from_affine(self.matrix))
+        return tilt2070.outline(whole, self.rect) or (0.0, 0.0, 0.0, 0.0)
 
 
 def transformed(matrix: Matrix, rect: Rect) -> Rect:
@@ -88,27 +92,70 @@ class _SInherited:
     scale: tuple[float, float] = (1.0, 1.0)
     rotation: float = 0.0
     is_stencilled: bool = False  # inside an effect panel: no further cuts
+    projection: tilt2070.Homography | None = None
+
+
+def screen_rects(root: SNode) -> dict[int, Rect]:
+    """Each window with a ``UNIQUEID``: its rectangle on the screen, after its own and its ancestors' scale and rotation
+    (``tilt2070`` finds a vanishing window by it)."""
+    out: dict[int, Rect] = {}
+
+    def walk(node: SNode, above: Matrix) -> None:
+        matrix = mul(above, _own_matrix(node)[0])
+        if node.widget.uid:
+            out[node.widget.uid] = transformed(matrix, node.rect)
+        for child in node.children:
+            walk(child, matrix)
+
+    walk(root, IDENTITY)
+    return out
+
+
+def _tilted(
+    node: SNode, matrix: Matrix, above: tilt2070.Homography | None, find: Callable[[int], Rect | None]
+) -> tuple[bool, tilt2070.Homography | None]:
+    """(whether the widget is drawn, the projection it and its subtree take): an effect panel's tilt after its
+    ancestors' [I]; a panel with a corner behind the camera is not drawn."""
+    tilt = tilt2070.tilt_of(node)
+    if tilt is None:
+        return True, above
+    screen = transformed(matrix, node.rect)
+    own = tilt2070.homography(tilt, screen, tilt2070.vanishing_of(tilt, find))
+    if tilt2070.outline(own, screen) is None:
+        return False, above
+    return True, own if above is None else tilt2070.compose(above, own)
 
 
 def frame_of(root: SNode) -> list[SPlaced]:
     """The shown widgets of a placed dialog in draw order: each before its children, the children in ``ZORDER``."""
     out: list[SPlaced] = []
+    screen: dict[int, Rect] | None = None  # built when a tilt names a vanishing window
+
+    def find(uid: int) -> Rect | None:
+        nonlocal screen
+        screen = screen_rects(root) if screen is None else screen
+        return screen.get(uid)
 
     def walk(node: SNode, above: _SInherited) -> None:
         if not node.is_visible:
             return
         own, scale, degrees = _own_matrix(node)
+        matrix = mul(above.matrix, own)
+        is_drawn, projection = _tilted(node, matrix, above.projection, find)
+        if not is_drawn:
+            return
         alpha = max(0.0, min(1.0, decimal(node.props.get("ALPHA"), 1.0)))  # [I] the product down the tree
         here = _SInherited(
-            mul(above.matrix, own),
+            matrix,
             above.clip,
             above.alpha * alpha,
             (above.scale[0] * scale[0], above.scale[1] * scale[1]),
             above.rotation + degrees,
             above.is_stencilled,
+            projection,
         )
         entry = SPlaced(node, node.rect, placing.client(node), here.matrix, here.clip, here.alpha, here.scale,
-                        here.rotation, len(out))  # fmt: skip
+                        here.rotation, len(out), projection)  # fmt: skip
         out.append(entry)
         for child in node.children:
             walk(child, _passed_on(entry, child, here))
@@ -125,7 +172,7 @@ def _passed_on(parent: SPlaced, child: SNode, here: _SInherited) -> _SInherited:
     if not stencilled and not is_on(child.props, "CLIPPINGDISABLED"):
         within = intersect(transformed(here.matrix, parent.client), parent.drawn)
         clip = intersect(clip, within)
-    return _SInherited(here.matrix, clip, here.alpha, here.scale, here.rotation, stencilled)
+    return _SInherited(here.matrix, clip, here.alpha, here.scale, here.rotation, stencilled, here.projection)
 
 
 def stack(roots: Iterable[SNode]) -> list[SNode]:

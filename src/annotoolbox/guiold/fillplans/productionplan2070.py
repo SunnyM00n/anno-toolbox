@@ -100,19 +100,19 @@ def _product(plan: SPlanInput, recipe: _SRecipe) -> list[SFill]:
     return out
 
 
-def _state_flag(plan: SPlanInput, window: str, flag: bool | None, note: str) -> SFill:
+def _state_flag(plan: SPlanInput, window: str, is_shown: bool | None, note: str) -> SFill:
     """A button the code shows by a flag of the state; the dialog's own value where the state does not say [I]."""
-    if flag is None:
+    if is_shown is None:
         return placeholder(window, "VISIBLE", note)
-    return SFill(window, "VISIBLE", flag, plan.state.source, INFERRED, note)
+    return SFill(window, "VISIBLE", is_shown, plan.state.source, INFERRED, note)
 
 
-def _usable(plan: SPlanInput, window: str, flag: bool | None, note: str) -> SFill:
+def _usable(plan: SPlanInput, window: str, is_usable: bool | None, note: str) -> SFill:
     """An ability button the code greys while it cannot be used [M] (a screenshot of the game shows both greyed); the
     dialog's own state where the state does not say."""
-    if flag is None or not measured.value("unusable_ability_greyed"):
+    if is_usable is None or not measured.value("unusable_ability_greyed"):
         return placeholder(window, "STATE", note)
-    look = "Normal" if flag else "Normal+Disabled"
+    look = "Normal" if is_usable else "Normal+Disabled"
     return measured_fill(window, "STATE", look, plan.state.source, "unusable_ability_greyed", note)
 
 

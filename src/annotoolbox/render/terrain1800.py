@@ -235,7 +235,7 @@ class CTerrainNode:
         self.m_world = np.identity(4)
         self.m_shadow: CCaster | None = None
         self.m_prepass: CFxcDraw | None = None  # its normals and depth for 1800's occlusion (the frame's pre-pass)
-        self.m_blended = False
+        self.m_is_blended = False
         self.m_later: list = []
         self.m_node: SNode | None = None
         self.m_kind: tuple = ("grid", None, 0)

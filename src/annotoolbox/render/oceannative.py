@@ -76,7 +76,7 @@ class CNativeOcean(nativecompute.CTold):
         self._rows(params)
         self.m_params = device.buffer(len(params.m_data), "structured", stride=element.size, name="cSpectrumParams")
         self.m_list.write_buffer(self.m_params, bytes(params.m_data))
-        self._m_started = False
+        self._m_has_started = False
 
     def _give(self, texture, texture_format: str):
         size = (gameocean.SIZE, gameocean.SIZE)
@@ -115,9 +115,9 @@ class CNativeOcean(nativecompute.CTold):
             "cOmega": self.m_omega,
             **{f"cHt{constants}": self.m_ht[constants] for constants in gameocean.COMPONENTS},
         }
-        if not self._m_started:
+        if not self._m_has_started:
             self._dispatch("init", spectra, seconds, grid)
-            self._m_started = True
+            self._m_has_started = True
         self._dispatch("update", spectra, seconds, grid)
         for component in gameocean.COMPONENTS:
             named = {"cIFFTInput": self.m_ht[component], "cIFFTTemp": self.m_temp, "cIFFTOutput": self.m_waves[component],

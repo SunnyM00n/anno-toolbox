@@ -32,7 +32,7 @@ class SField:
     hi: float = 0
     choices: tuple[str, ...] = ()  # choice: one of them ("" allowed); choices: several, joined with ";"
     tip: str = ""
-    optional: bool = False  # an angle the island may leave unset
+    is_optional: bool = False  # an angle the island may leave unset
 
 
 @dataclass
@@ -58,7 +58,7 @@ def info_fields() -> tuple[SField, ...]:
         SField("grid", tr("islands.grid_tiles"), "readonly", tip=tr("islands.tip.islands_grid_fixed_files")),
         SField(
             "start_coast", tr("islands.start_coast_faces_degrees"), "angle", 0, 360,
-            tip=tr("islands.tip.where_start_coast_lies"), optional=True,
+            tip=tr("islands.tip.where_start_coast_lies"), is_optional=True,
         ),
         SField(
             "active_rect", tr("islands.active_rectangle_tiles"), "rect",
@@ -67,9 +67,9 @@ def info_fields() -> tuple[SField, ...]:
     )  # fmt: skip
 
 
-def property_fields(north_south: bool = False) -> tuple[SField, ...]:
+def property_fields(is_north_south: bool = False) -> tuple[SField, ...]:
     """The 2070-format island's property fields; ``north_south``: 1701's header (clime north or south, difficulty 0-2)."""
-    if north_south:
+    if is_north_south:
         return (
             SField("clime", tr("islands.clime"), "int", 0, 1, tip=tr("islands.tip.0_north_1_south")),
             SField("difficulty", tr("common.difficulty"), "int", 0, 2, tip=tr("islands.tip.0_to_2")),

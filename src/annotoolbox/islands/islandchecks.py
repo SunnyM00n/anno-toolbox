@@ -8,20 +8,30 @@ from __future__ import annotations
 import re
 import struct
 import zlib
+from collections.abc import Mapping
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
 from ..formats import filedb
 from ..formats.rda import FLAG_COMPRESSED
 from . import gameterrain
+from .bridgelength import BANK_TILES, count_crossings, read_bridge_length
 from .donor117 import area_keys
-from .islandgrid import AREA_ISLAND, BUILD_FLOOR, HEIGHT_UNITS, border_connected, read_bits, read_sparse
+from .islandgrid import (
+    AREA_ISLAND,
+    BUILD_FLOOR,
+    HEIGHT_UNITS,
+    border_connected,
+    is_land_the_build_area,
+    read_bits,
+    read_sparse,
+)
 from .islandterrain import node_tiles
 
 PAGE_AGREE = 0.05  # world units: the drawn ground may stand this far off the coarse heightmap on buildable ground
 # (99.9% of its points; vanilla's islands: 0.02-0.03, island-terrain "Pages and the coarse heightmap")
-BRIDGE_MAX = 16  # 117's MeshGraphBalancing/BridgeLengthMax: the longest bridge a street can span
 
 
 def _in_game(files, path: str) -> bool:
@@ -34,6 +44,10 @@ def _in_game(files, path: str) -> bool:
 
 class CIslandChecks:
     """The checks; ``CIslandView`` brings the island's files and readers they use."""
+
+    files: Any  # ``islandview.CFiles``
+    game_session_manager: Any  # the island's ``GameSessionManager`` tag
+    m_branch_bridge: Mapping[str, object] | None = None  # a mod's bridge lengths (``min``/``max``); None: the game's
 
     # Checks: one method per trap found in game so far; each returns its report lines (OK, WARN, FAIL, INFO)
     def check(self) -> list[str]:
@@ -364,7 +378,10 @@ class CIslandChecks:
         return np.asarray(read_sparse(self.game_session_manager.path("AreaIDs")))
 
     def check_coast_area(self) -> list[str]:
-        """Docks need the water in front of a coast line inside the island area."""
+        """Docks need the water in front of a coast line inside the island area; an underwater island has no sea tiles
+        (its land is its build area), so it is not judged."""
+        if is_land_the_build_area(self.game_session_manager):
+            return ["INFO coast area not judged: an underwater island's land is its build area, it has no sea tiles"]
         water_area = int(((~self.land) & (self.island_area() == AREA_ISLAND)).sum())
         coasts = sum(1 for k, *_ in self.splines() if k == "CoastLine")
         return [
@@ -409,50 +426,45 @@ class CIslandChecks:
             f"vanilla 27-29%), their cell counts {'match' if counts == sizes else 'do NOT match'} the grid"
         ]
 
+    def _crossings_line(self, river: np.ndarray, ford: np.ndarray, build: np.ndarray) -> str:
+        """The share of the ford crossings a street bridge can span, with the game's bridge lengths or the
+        branch's (``m_branch_bridge``)."""
+        length = read_bridge_length(self.files.m_game)
+        if length is None:
+            return "INFO river crossings not judged: the game's bridge lengths cannot be read"
+        length = length.with_values(self.m_branch_bridge or {})
+        found = count_crossings(river, ford, build, length)
+        if not found.total:
+            return "WARN river crossings: no ford, so no street bridge can cross the river"
+        share = 100 / found.total
+        shortest, longest = max(1, length.BridgeLengthMin - BANK_TILES), length.BridgeLengthMax - BANK_TILES
+        return (
+            ("OK" if share * found.bridgeable >= 70 else "WARN")
+            + f" river crossings: {found.total}, {share * found.bridgeable:.0f}% bridgeable (fords of {shortest} to "
+            f"{longest} tiles), {share * found.outside:.0f}% with a bank outside the area, "
+            f"{share * found.too_long:.0f}% too wide, {share * found.too_short:.0f}% too narrow"
+        )
+
     def check_rivers(self) -> list[str]:
-        """River banks against what a bridge needs: the island's build area on both sides of a
-        crossing of at most ``BRIDGE_MAX`` tiles (117's ``MeshGraphBalancing/BridgeLengthMax``).
-        Vanilla river islands keep 85-90% of their bank tiles in the area and 73-75% of their
-        crossings bridgeable."""
+        """River banks against what a bridge needs: the island's build area on both sides of a ford, whose tiles and
+        two banks are a length the game builds (``bridgelength``). Vanilla river islands keep 85-90% of their bank
+        tiles in the area."""
         from scipy import ndimage
 
         world = self.game_session_manager.path("WorldManager")
         river = np.asarray(read_bits(world.find("RiverGrid")), bool)
         if not river.any():
             return ["INFO no river on this island"]
+        ford_tag = world.find("FordGrid")
+        ford = np.asarray(read_bits(ford_tag), bool) if ford_tag is not None else np.zeros_like(river)
         build = self.island_area()[: river.shape[0], : river.shape[1]] == AREA_ISLAND
-        bridgeable_count = outside_count = too_long_count = 0
-        for axis in (0, 1):
-            river_axis, build_axis = (river, build) if axis == 0 else (river.T, build.T)
-            for z in range(river_axis.shape[0]):
-                x = 0
-                while x < river_axis.shape[1]:
-                    if river_axis[z, x]:
-                        start_x = x
-                        while x < river_axis.shape[1] and river_axis[z, x]:
-                            x += 1
-                        if 0 < start_x < x < river_axis.shape[1]:
-                            if x - start_x > BRIDGE_MAX:
-                                too_long_count += 1
-                            elif build_axis[z, start_x - 1] and build_axis[z, x]:
-                                bridgeable_count += 1
-                            else:
-                                outside_count += 1
-                    else:
-                        x += 1
-        total = bridgeable_count + outside_count + too_long_count or 1
         bank = ndimage.binary_dilation(river) & ~river & self.land[: river.shape[0], : river.shape[1]]
         banks = 100 * build[bank].mean() if bank.any() else 0.0
         report = [
             ("OK" if banks >= 80 else "WARN")
             + f" river banks: {int(bank.sum())} tiles, {banks:.0f}% in the island area (vanilla 85-90%)"
         ]
-        report.append(
-            ("OK" if 100 * bridgeable_count / total >= 70 else "WARN")
-            + f" river crossings: {total}, {100 * bridgeable_count / total:.0f}% bridgeable, "
-            f"{100 * outside_count / total:.0f}% with a bank outside the area, "
-            f"{100 * too_long_count / total:.0f}% wider than {BRIDGE_MAX} tiles (vanilla 73-75%)"
-        )
+        report.append(self._crossings_line(river, ford, build))
         open_sea = border_connected((~self.land[: river.shape[0], : river.shape[1]]) & ~river)
         if open_sea.any():
             distance = ndimage.distance_transform_edt(~open_sea)

@@ -83,20 +83,20 @@ def test_delete_marks_the_islands_own_and_removes_an_added_one():
     s = CEditSession(island())
     rock = entry(s, "rock.cfg", 5.5)
     s.delete(rock)
-    assert s.m_edits["objects"][rock.key] == {"deleted": True} and not rock.visible
+    assert s.m_edits["objects"][rock.key] == {"deleted": True} and not rock.is_visible
     s.m_undo.undo()
-    assert rock.key not in s.m_edits["objects"] and rock.visible
+    assert rock.key not in s.m_edits["objects"] and rock.is_visible
     added = s.place({"cfg": "crate.cfg", "source": "data/graphics/crate.cfg"}, [3.0, 0.7, 3.0], math.pi / 2)
     assert s.m_edits["added_objects"] == [
         {"cfg": "crate.cfg", "position": [3.0, 0.7, 3.0], "rotation": pytest.approx(editsession.yaw_quat(math.pi / 2)),
          "scale": 1, "source": "data/graphics/crate.cfg"}
     ]  # fmt: skip
     s.delete(added)
-    assert s.m_edits["added_objects"] == [] and not added.alive
+    assert s.m_edits["added_objects"] == [] and not added.is_alive
     s.m_undo.undo()
-    assert len(s.m_edits["added_objects"]) == 1 and added.alive
+    assert len(s.m_edits["added_objects"]) == 1 and added.is_alive
     s.m_undo.undo()  # the placing itself
-    assert s.m_edits["added_objects"] == [] and not added.alive
+    assert s.m_edits["added_objects"] == [] and not added.is_alive
 
 
 def test_editor_only_assets_and_duplicates_are_recorded_as_the_page_did():
@@ -186,7 +186,7 @@ def test_a_saved_stroke_of_a_material_the_palette_has_not_registered_yet_is_stil
     seen = []
     s.m_listeners.append(seen.append)
     s.set_own_materials([{"id": 3, "name": "grass", "order": 0}])  # the palette arrives: the view is told
-    assert seen and seen[-1].materials
+    assert seen and seen[-1].did_change_materials
 
 
 def test_a_117_material_takes_a_free_id_of_the_islands_set():
@@ -215,17 +215,17 @@ def test_a_117_material_is_drawn_where_its_family_stands_in_the_islands_set():
 
 def test_the_forest_brush_plants_and_clears_tiles_against_the_islands_own():
     s = CEditSession(island())
-    assert sum(e.visible for e in s.m_trees.values()) == 3
+    assert sum(e.is_visible for e in s.m_trees.values()) == 3
     s.begin_forest(True, 1.5, 10.5, 10.5)
     s.end_forest()
     planted = {k for k, v in s.m_edits["forest"].items() if v == 1}
-    assert planted and all(s.m_trees[k].visible for k in planted)
+    assert planted and all(s.m_trees[k].is_visible for k in planted)
     assert s.m_trees["10,10"].cfg in ("tree_a.cfg", "tree_b.cfg")
     s.begin_forest(False, 1.0, 6.5, 5.5)  # clearing the island's own trees writes 0
     s.end_forest()
-    assert s.m_edits["forest"]["6,5"] == 0 and not s.m_trees["6,5"].visible
+    assert s.m_edits["forest"]["6,5"] == 0 and not s.m_trees["6,5"].is_visible
     s.m_undo.undo()
-    assert "6,5" not in s.m_edits["forest"] and s.m_trees["6,5"].visible
+    assert "6,5" not in s.m_edits["forest"] and s.m_trees["6,5"].is_visible
     s.begin_forest(True, 1.0, 1.5, 1.5)  # the sea: no tree
     s.end_forest()
     assert "1,1" not in s.m_edits["forest"]
@@ -239,9 +239,9 @@ def test_clearing_forest_on_a_2070_island_deletes_its_tree_objects():
     palm = s.m_entries[0]
     s.begin_forest(False, 2.0, 5.5, 5.5)
     s.end_forest()
-    assert s.m_edits["objects"]["2070:12"] == {"deleted": True} and not palm.visible
+    assert s.m_edits["objects"]["2070:12"] == {"deleted": True} and not palm.is_visible
     s.m_undo.undo()
-    assert "2070:12" not in s.m_edits["objects"] and palm.visible
+    assert "2070:12" not in s.m_edits["objects"] and palm.is_visible
 
 
 def test_rivers_and_lakes_edit_whole_rivers_and_levels():
@@ -286,7 +286,7 @@ def test_the_edit_file_round_trips_through_a_save(tmp_path):
     assert json.loads(path.read_text(encoding="utf-8")) == json.loads(json.dumps(saved, sort_keys=True))
     again = CEditSession(island(), saved)  # opened again: the edits are where they were left
     assert entry(again, "rock.cfg", 6.0).position == [6.0, 0.7, 6.5]
-    assert not entry(again, "grass.cfg", 11.0).visible
+    assert not entry(again, "grass.cfg", 11.0).is_visible
     assert any(e.cfg == "crate.cfg" and e.added is not None for e in again.m_entries)
     assert np.allclose(again.m_heights, s.m_heights, atol=1e-3)  # saved to 1 mm
     assert again.forest_tiles() == s.forest_tiles()
@@ -324,8 +324,8 @@ def test_hiding_groups_and_the_libraries_listing():
     hidden = editlists.CHidden()
     hidden.m_groups.add("rock.cfg")
     changed = hidden.apply(s.m_entries)
-    assert {e.cfg for e in changed} == {"rock.cfg"} and all(e.hidden for e in changed)
-    hidden.m_foliage = True
+    assert {e.cfg for e in changed} == {"rock.cfg"} and all(e.is_hidden for e in changed)
+    hidden.m_is_foliage_hidden = True
     assert any(e.kind == "tree" for e in hidden.apply(s.m_entries))
     groups = editlists.object_groups(s.m_entries)
     assert sum(len(es) for models in groups.values() for es in models.values()) == len(s.m_entries)

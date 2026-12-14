@@ -21,7 +21,7 @@ from pathlib import Path
 import numpy as np
 
 from ..formats import a7mread, filedb
-from ..infra import piecejson
+from ..infra import keptclean, piecejson
 from ..infra.buildcache import write_atomic
 from ..infra.i18n import tr
 from ..islands import editorassets, herdareas, islandedits, sessionsettings, slotlist, surfmap
@@ -687,7 +687,9 @@ class CIslandEditor(CIslandAssets):
 
     # models: meshes and textures (render.modellibrary loads them in the background)
     def _cached(self, key: str, suffix: str) -> Path:
-        return self.m_cache / (hashlib.sha1(key.encode("utf-8")).hexdigest()[:16] + suffix)
+        path = self.m_cache / (hashlib.sha1(key.encode("utf-8")).hexdigest()[:16] + suffix)
+        keptclean.touch(path)  # its time says when it was last used: the cap drops the oldest first
+        return path
 
     def _lock(self, path: Path) -> threading.Lock:
         """One job per cached file at a time: the view asks for many in parallel."""

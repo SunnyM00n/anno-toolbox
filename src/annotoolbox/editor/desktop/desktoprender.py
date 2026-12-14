@@ -141,7 +141,7 @@ class CRenderer(CUploads, CGroundDraw, CFramePasses, CPicking):
         # the last frame: draw calls, instances and terrain indices drawn / in all (counts; the objects' levels a list)
         self.m_stats: dict[str, Any] = {}
         self._m_pending = SChange(
-            structure=True, heights=(0, 0, session.m_size_tiles, session.m_size_tiles), water=True
+            did_change_structure=True, heights=(0, 0, session.m_size_tiles, session.m_size_tiles), did_change_water=True
         )
         self._m_lock = threading.Lock()
         self.m_messages: list[str] = []
@@ -153,8 +153,8 @@ class CRenderer(CUploads, CGroundDraw, CFramePasses, CPicking):
         self.m_clock_step_s = CLOCK_STEP_S  # the most a step may move it; the view widens it while it redraws slowly
         self._m_held_s: float | None = None  # the water's clock while the water motion is off (``_water_clock``)
         self._m_water_now = 0.0  # this frame's water clock
-        self._m_waves = True  # this frame's water motion switch
-        self.m_animated = False  # flowing water or a flipbook is on screen: the view keeps ticking
+        self._m_has_waves = True  # this frame's water motion switch
+        self.m_is_animated = False  # flowing water or a flipbook is on screen: the view keeps ticking
         session.m_listeners.append(self.on_change)
         self._upload_terrain()
         self._m_dummy = ctx.texture((1, 1), 4, bytes([128, 128, 128, 255]))
@@ -171,13 +171,15 @@ class CRenderer(CUploads, CGroundDraw, CFramePasses, CPicking):
         self._m_dots, self._m_dot_rows = None, {}  # the dots' vertex array, and per batch its dots (``dot_positions``)
         self._m_sync_left = 0  # the batches the last ``_sync_batches`` left for the next frame (``desktopuploads``)
         self.m_game = None  # desktopgame.CGameIsland, made when the look first asks for it
-        self.m_remake = False  # the game look made anew at the next frame (``remake_game``)
+        self.m_should_remake = False  # the game look made anew at the next frame (``remake_game``)
         self.m_seas: list = []  # desktopsea.CIslandSea: the old games' seas by their own shaders (2070, 1404, 1701), on QRhi
         self.m_game_parts: set[tuple] = set()  # (batch key, part index) the game's shaders drew this frame
-        self.m_game_sea = False  # the game's sea drew this frame (the view's own sea is left out)
+        self.m_did_draw_game_sea = False  # the game's sea drew this frame (the view's own sea is left out)
         self.m_drawn_opaque: list = []  # this frame's opaque (batch, part, VAOs) in view
-        self.m_game_inland = False  # the game's rivers and lakes drew this frame (the view's own are left out)
-        self.m_game_decals = False  # the game's decal shader drew the config decals (the view's own are left out)
+        self.m_did_draw_game_inland = False  # the game's rivers and lakes drew this frame (the view's own are left out)
+        self.m_did_draw_game_decals = (
+            False  # the game's decal shader drew the config decals (the view's own are left out)
+        )
         # which decals the game's ground bake drew this frame (1800's; the view's leaves them)
         self.m_baked_decal: Callable[[dict], bool] | None = None
         self._m_members: dict = {}  # program -> its uniform names (``_set_light``)
@@ -202,9 +204,9 @@ class CRenderer(CUploads, CGroundDraw, CFramePasses, CPicking):
         with self._m_lock:
             pending = self._m_pending
             pending.entries |= change.entries
-            pending.structure |= change.structure
-            pending.water |= change.water
-            pending.materials |= change.materials
+            pending.did_change_structure |= change.did_change_structure
+            pending.did_change_water |= change.did_change_water
+            pending.did_change_materials |= change.did_change_materials
             for name in ("heights", "weights"):
                 box = getattr(change, name)
                 if box is not None:
@@ -242,7 +244,7 @@ class CRenderer(CUploads, CGroundDraw, CFramePasses, CPicking):
         """Whether parts, nodes or pages still come in (the view keeps its full rate then, ``desktopview``)."""
         game = self.m_game
         return self._m_sync_left > 0 or (
-            game is not None and bool(game.m_objects.m_ahead_left or self.m_ctx.m_make_left or game.m_settling)
+            game is not None and bool(game.m_objects.m_ahead_left or self.m_ctx.m_make_left or game.m_is_settling)
         )
 
     def changed(self) -> bool:
@@ -451,7 +453,7 @@ class CRenderer(CUploads, CGroundDraw, CFramePasses, CPicking):
                 or batch.m_key[0] in ("grass", "markers")
                 or not batch.m_parts
                 or not batch.m_count
-                or batch.m_lean
+                or batch.m_is_lean
             ):
                 continue
             if batch.m_radius_m * batch.m_cells.m_scale < texel or not self._sort(batch, "depth", planes, lod):
@@ -479,7 +481,7 @@ class CRenderer(CUploads, CGroundDraw, CFramePasses, CPicking):
         """The seconds the water, the clouds and the flowing parts are drawn at: a still picture's moment, the moment
         the water motion was switched off (held until it is on again), or the live clock. It also notes the frame's
         switch and clock for the parts that draw them (``_draw_part``)."""
-        self._m_waves = options.waves
+        self._m_has_waves = options.waves
         now = time.monotonic()
         step_s = 0.0 if self._m_clock_at is None else min(now - self._m_clock_at, self.m_clock_step_s)
         self._m_clock_s, self._m_clock_at = self._m_clock_s + step_s, now
@@ -544,41 +546,48 @@ class CRenderer(CUploads, CGroundDraw, CFramePasses, CPicking):
         ctx.disable(ctx.CULL_FACE)
         frame = SFrame(view, view_proj, eye, planes, camera.m_distance_m, lighting, shadow, scale_factor, game_heights)
         frame.lod = lod
-        self.m_game_parts, self.m_game_sea, self.m_game_inland, self.m_game_decals = set(), False, False, False
+        self.m_game_parts, self.m_did_draw_game_sea, self.m_did_draw_game_inland, self.m_did_draw_game_decals = (
+            set(),
+            False,
+            False,
+            False,
+        )
         self.m_baked_decal = None
         drew = game and self._draw_game(frame, options, targets["msaa"], (width_px, height_px), camera)
         if not drew:
             self._draw_ground(frame, options)
         # the view keeps drawing while the game's look makes parts ahead of their first draw
         # and while its water and clouds move with the clock or it settles (bake, pages, cascades: ``CGameIsland``)
-        game_moves = drew and (self.m_game.m_objects.m_ahead_left or self.m_game.m_animated or self.m_ctx.m_make_left)
-        self.m_animated = (
+        game_moves = drew and (
+            self.m_game.m_objects.m_ahead_left or self.m_game.m_is_animated or self.m_ctx.m_make_left
+        )
+        self.m_is_animated = (
             bool(options.underwater and options.caustics and options.waves) or bool(game_moves) or self._m_sync_left > 0
         )
         frame.now = self._m_clock_s
         streets, models, translucent = self._visible_parts(frame, options)
         self.m_drawn_opaque = streets + models  # the game's sea mirrors them (``desktopsea``)
         self._lay_decals(frame, options)
-        if not self.m_game_decals:  # the game's decal shader drew them into its G-buffer
+        if not self.m_did_draw_game_decals:  # the game's decal shader drew them into its G-buffer
             # the game's ground stage (render.decalmesh); 2070's stored streets, laid as decals, after the decals
             self.m_decals.draw(self, frame, decalmesh.BEFORE_STREETS, decalmesh.STREET_CELLS)
         self._draw_parts(streets, frame)
-        if not self.m_game_decals:
+        if not self.m_did_draw_game_decals:
             self.m_decals.draw(self, frame, decalmesh.AFTER_STREETS)
         self._draw_parts(models, frame)
         if (
-            not self.m_game_decals
+            not self.m_did_draw_game_decals
         ):  # the game lays vehicle tracks only behind moving vehicles (island-117-view)
             self.m_decals.draw(self, frame, decalmesh.VEHICLE)
         self._draw_dots(frame)
         if game_sea is not None:
-            self.m_game_sea = game_sea.draw(frame, options, targets, camera, (width_px, height_px))
+            self.m_did_draw_game_sea = game_sea.draw(frame, options, targets, camera, (width_px, height_px))
         self._draw_sea(frame, options)
         ctx.enable(ctx.BLEND)
         ctx.blend_func = ctx.SRC_ALPHA, ctx.ONE_MINUS_SRC_ALPHA
         targets["msaa"].depth_mask = False
         self._draw_parts(translucent, frame)
-        self.m_animated |= self.m_particles.draw(options, camera, view_proj, planes, frame.now)
+        self.m_is_animated |= self.m_particles.draw(options, camera, view_proj, planes, frame.now)
         targets["msaa"].depth_mask = True
         ctx.disable(ctx.BLEND)
         self._finish(targets, fbo, size_px, lighting, drew)
@@ -605,16 +614,16 @@ class CRenderer(CUploads, CGroundDraw, CFramePasses, CPicking):
         if not options.native:
             return False
         fallback = set()
-        again = self.m_remake or (self.m_game is not None and self.m_game.m_terrain is not None
+        again = self.m_should_remake or (self.m_game is not None and self.m_game.m_terrain is not None
                                 and remakes(self.m_game.m_quality, options.quality))  # fmt: skip
         if self.m_game is not None and again:
             self.m_game.release()  # built for another quality or way: its shadow map, maps and terrain programs anew
             fallback, self.m_game = self.m_game.m_objects.m_fallback, None  # the view's look keeps drawing what it drew
-        if self.m_remake:  # its shaders read again: the native ones or none (``desktopgame.native_shaders``)
+        if self.m_should_remake:  # its shaders read again: the native ones or none (``desktopgame.native_shaders``)
             from .desktopgame import JOB
 
             self.m_loader.forget(JOB)
-            self.m_remake = False
+            self.m_should_remake = False
         if self.m_game is None:
             from .desktopgame import CGameIsland  # Qt's QRhi: only for this look
 
@@ -629,7 +638,7 @@ class CRenderer(CUploads, CGroundDraw, CFramePasses, CPicking):
     def remake_game(self) -> None:
         """The game look made again from the next frame (View > Rendering's switch of the shipped shaders changed:
         ``render.nativegpu.want``); the view's own look draws while it loads."""
-        self.m_remake = True
+        self.m_should_remake = True
 
     def _game_sea(self, options: SViewOptions):
         """The island's sea by its game's own shaders where it draws (2070's ``desktopsea2070``, 1404's
@@ -693,7 +702,7 @@ class CRenderer(CUploads, CGroundDraw, CFramePasses, CPicking):
         if foam:
             memory.put(program, "foam", tuple(float(component) for component in foam))
             memory.put(program, "foamTime", float(now))
-            self.m_animated |= self._m_waves
+            self.m_is_animated |= self._m_has_waves
         flip = part.get("flipbook") if water else None
         if "flip" in names:
             if flip:
@@ -706,7 +715,7 @@ class CRenderer(CUploads, CGroundDraw, CFramePasses, CPicking):
             flow_per_s = max(0.05, part.get("flow") or 0.25) if water and not flip and texture is not None else 0.0
             memory.put(program, "uvOffset", (0.0, (flow_per_s * now) % 1.0))
         if water:
-            self.m_animated |= self._m_waves
+            self.m_is_animated |= self._m_has_waves
         self.m_stats["calls"] += self._render_levels(vaos["model"], batch.m_sets["model"].m_counts)
 
     @staticmethod
@@ -757,7 +766,7 @@ class CRenderer(CUploads, CGroundDraw, CFramePasses, CPicking):
             self.m_ghost = CBatch(key, [entry])
             if cfg and self.m_library is not None:
                 self.m_library.request([cfg])
-        self.m_ghost.m_entries, self.m_ghost.m_dirty = [entry], True
+        self.m_ghost.m_entries, self.m_ghost.m_is_dirty = [entry], True
 
     def batch_of(self, entry) -> CBatch | None:
         return self.m_batches.get(entry.batch)

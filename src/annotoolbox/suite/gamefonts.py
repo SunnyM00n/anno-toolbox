@@ -31,6 +31,13 @@ def load(data: bytes) -> str | None:
     return _g_by_content[key]
 
 
+def reset() -> None:
+    """Take every font registered here out of Qt again and forget them (the next ``load`` registers anew). Tests: a
+    stand-in face left registered becomes the interface's own font where the platform has no other."""
+    QFontDatabase.removeAllApplicationFonts()
+    _g_by_content.clear()
+
+
 @dataclass(frozen=True)
 class SFace:
     """What a font file draws as: ``family`` is the game's own face (None where it could not be read) and ``reason`` why not."""

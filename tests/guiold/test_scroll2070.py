@@ -4,8 +4,10 @@ from annotoolbox.guiold import scroll2070
 
 
 def box(tmp_path, props="", content=300):
+    """A scroll box as ``SCROLLBOX_TEMPLATE`` makes it (bar mode 2) unless the test names the mode itself."""
     inner = window("PANEL", "CONTENT", 0, 0, 100, content)
-    body = window("SCROLLBOX", "BOX", 0, 0, 100, 100, props + inner)
+    mode = "" if "<SCROLLBAR_VERT>" in props else "<SCROLLBAR_VERT>2</SCROLLBAR_VERT>"
+    body = window("SCROLLBOX", "BOX", 0, 0, 100, 100, mode + props + inner)
     root = played_dialog(tmp_path, body)[1]
     return root, scroll2070.CScroll(node_of(root, "BOX"))
 
@@ -33,13 +35,21 @@ def test_a_box_naming_no_step_moves_the_fallback_step(tmp_path):
 
 def test_bars_show_by_their_mode(tmp_path):
     _, short = box(tmp_path, content=60)
-    assert not short.is_shown("vert")  # 2 (the default) shows a bar only when the content is longer
+    assert not short.is_shown("vert")  # 2 shows a bar only when the content is longer
     _, never = box(tmp_path, "<SCROLLBAR_VERT>0</SCROLLBAR_VERT>")
     assert not never.is_shown("vert") and not never.can_scroll("vert") and not never.wheel(-1)
     _, always = box(tmp_path, "<SCROLLBAR_VERT>1</SCROLLBAR_VERT>", content=60)
     assert always.is_shown("vert") and not always.can_scroll("vert")  # shown, nothing to move
     _, needed = box(tmp_path)
     assert needed.is_shown("vert") and not needed.is_shown("horz")
+
+
+def test_a_box_naming_no_bar_mode_shows_none(tmp_path):
+    """``DEFAULT_TEMPLATE`` sets ``SCROLLBAR_VERT`` and ``_HORZ`` to 0 [F]."""
+    body = window("SCROLLBOX", "BOX", 0, 0, 100, 100, window("PANEL", "CONTENT", 0, 0, 100, 300))
+    scroll = scroll2070.CScroll(node_of(played_dialog(tmp_path, body)[1], "BOX"))
+    assert scroll2070.bar_mode(scroll.m_node, "vert") == scroll2070.NEVER
+    assert not scroll.is_shown("vert") and not scroll.can_scroll("vert")
 
 
 def test_a_scrolled_box_shifts_its_children_not_itself(tmp_path):

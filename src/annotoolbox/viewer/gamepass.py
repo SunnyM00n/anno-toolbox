@@ -83,10 +83,10 @@ class CGamePass(COwnPass):
         self.m_eye_clock = eyeadapt.CFrameClock()  # when the eye adaptation last ran (its easing's time step)
         self.m_transparent: set[tuple] = set()  # the keys of groups drawn by their effect's Transparent technique
         self._m_bound: tuple = ()  # the view size and copies the transparent draws were bound with
-        self.m_settling = False  # the last frame's clouds and fog still fill in over frames: one more frame
+        self.m_is_settling = False  # the last frame's clouds and fog still fill in over frames: one more frame
 
     def busy(self) -> int:
-        return super().busy() + int(self.m_settling)
+        return super().busy() + int(self.m_is_settling)
 
     def _make_source(self, tree) -> shaderview.CShaderSource:
         return shaderview.CShaderSource(tree, dxc.CDxc.find(anno117=getattr(tree, "m_folder", None)))
@@ -238,7 +238,7 @@ class CGamePass(COwnPass):
         colour (``switches``); the rest of ``drawn`` is returned for the renderer, or None while a shader still
         compiles. ``ground``: the view's ground plane (a part matrix), drawn into the G-buffer by the game's model
         shader (``render.gameground``)."""
-        self.m_settling = False
+        self.m_is_settling = False
         ready, rest, waiting = self._split(drawn)
         found, casters, see_through, scene = [], [], [], []
         transparent_on = self.m_switches.get("transparent", True)
@@ -288,7 +288,7 @@ class CGamePass(COwnPass):
                         water, atmosphere, look, clouds,
                         scene=_scene_key(self.m_renderer.m_state.time, scene))  # fmt: skip
         self.m_frame.render(target, size_px, found, cam, light, should_finish=False, shading=both, passes=passes)
-        self.m_settling = atmosphere is not None and atmosphere.settling()
+        self.m_is_settling = atmosphere is not None and atmosphere.settling()
         for part in (shading, fit, sky_passes, water, atmosphere, clouds):
             if part is not None and part.m_error:
                 self.m_renderer.say(part.m_error)
@@ -406,7 +406,7 @@ class CGamePass(COwnPass):
         state = renderer.m_state
         for lamp in renderer.m_scene.m_lights if renderer.m_scene is not None else []:
             place = renderer.place(lamp, state) if state.shows(lamp) else None
-            if place is None or not lamp.clustered:
+            if place is None or not lamp.is_clustered:
                 continue
             light = lightclusters.from_config(lamp, MIRROR @ np.asarray(place, float), state.light_color(lamp))
             if light is not None:

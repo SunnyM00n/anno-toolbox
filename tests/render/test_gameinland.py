@@ -3,6 +3,7 @@
 game only)."""
 
 from dataclasses import replace
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -247,3 +248,26 @@ def test_a_river_with_the_lava_flag_draws_by_the_lava_technique_and_a_normal_one
     assert gameinland.STAGES["lava.ps"][1:] == ("LavaRiverDefault", "psRiverLava")
     assert gameinland.look_values(lava15)["cIWLavaFlowOffset"] == -10000.0  # permanent lava
     assert gameinland.look_values(water)["cIWFlags"] == 3 and measured.value("lava")["cLavaTimer"] > 0
+
+
+def test_a_lava_river_is_fed_to_its_hull_shader_as_a_quad_patch_a_segment():
+    """``LavaRiverDefault`` tessellates quad patches (``Patch4``): four corners around each segment of the ribbon, each
+    cross-section's pair side by side so the patches beside each other share an edge; a water river keeps triangles."""
+    assert [gameinland.STAGES[key][2] for key in ("lava.hs", "lava.ds")] == ["hsRiverLava", "dsRiverLava"]
+    points = [[10.0, 2.0, 8.0], [10.0, 2.0, 16.0], [10.0, 1.0, 24.0]]
+    lava = gameinland.SBody("River", points, flags=15)
+    mesh = gameinland.lava_mesh(lava, 32.0)
+    assert mesh.m_data == gameinland.river_mesh(lava, 32.0).m_data  # the same vertices
+    assert mesh.m_indices.reshape(-1, 4).tolist() == [[0, 1, 3, 2], [2, 3, 5, 4]]
+    assert gameinland.lava_mesh(gameinland.SBody("River", points[:1], flags=15), 32.0) is None
+
+    water = object.__new__(gameinland.CInlandWater)
+    water.m_bodies, water.m_size_tiles = [lava, gameinland.SBody("River", points)], 32.0
+    water.m_seasons, water._m_season, water.m_prevent = None, (0.0, 0.0), None
+    water.m_states = {"river": gameinland.renderstates.SPassState(), "lake": gameinland.renderstates.SPassState()}
+    water.m_river, water.m_lake, water.m_lava = "river", "lake", "lava"
+    water._model = lambda program, mesh, state, share=None: SimpleNamespace(
+        program=program, indices=len(mesh.m_indices)
+    )
+    drawn = [(model.program, model.indices) for model in water._make_models()]
+    assert drawn == [("lava", 8), ("river", 12), ("river", 12)]  # the water river: its colour, then its depth

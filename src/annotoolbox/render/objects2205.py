@@ -80,7 +80,7 @@ class CFrameMatrices:
 
     def begin(self) -> None:
         self._m_parts: list[np.ndarray] = []
-        self.m_count, self._m_sent = 0, False
+        self.m_count, self._m_was_sent = 0, False
 
     def add(self, worlds: np.ndarray, bones: int = 1) -> int:
         """A draw's matrices (each world ``bones`` times: a skin at rest): the index of its first."""
@@ -101,14 +101,14 @@ class CFrameMatrices:
                 texture = self.m_rhi.newTexture(QRhiTexture.Format.RGBA32F, QSize(WIDTH, need))
                 texture.create()
                 self.m_textures.append(texture)
-            self.m_rows, self._m_sent = need, False
+            self.m_rows, self._m_was_sent = need, False
         return dict(zip(MATRIX_NAMES, self.m_textures, strict=True))
 
     def upload(self, batch) -> None:
         """The frame's matrices into the textures (once a frame)."""
-        if self._m_sent or not self._m_parts:
+        if self._m_was_sent or not self._m_parts:
             return
-        self._m_sent = True
+        self._m_was_sent = True
         self.named()
         every = np.concatenate(self._m_parts, axis=1)
         for row, texture in enumerate(self.m_textures):

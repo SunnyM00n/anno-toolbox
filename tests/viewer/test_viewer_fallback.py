@@ -117,7 +117,7 @@ def test_a_pass_that_does_not_draw_leaves_the_ground_the_effects_and_the_decals_
     from annotoolbox.viewer.modelrender import CModelRenderer, SViewState
 
     r = CModelRenderer.__new__(CModelRenderer)
-    r.m_game_pass, r.m_state, r.m_box, r.m_messages, r._m_game_drew = (
+    r.m_game_pass, r.m_state, r.m_box, r.m_messages, r._m_did_game_draw = (
         FakePass(),
         SViewState(look=SHADERS),
         None,

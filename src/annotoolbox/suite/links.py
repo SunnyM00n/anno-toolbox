@@ -22,6 +22,8 @@ ASSET_FILES = "asset_files"  # (game) -> the asset files' name patterns, in load
 DIFF_MODS = "diff_mods"  # (mode, game, a, b, profile): ask the Mod diff a question about mods (``moddiff.jobs.SJob``)
 SHOW_MODS = "show_mods"  # (game, [mod ids]): show a game's installed mods in the Mods app, the first one selected
 EDIT_EFFECT = "edit_effect"  # (game, path, model config or ""): open an effect file in the particle editor
+TEXT_LINES = "text_lines"  # (project, game) -> {language: {text id: text}}: the project's own text lines
+WRITE_TEXT_LINE = "write_text_line"  # (project, game, language, text id, text or None) -> the project's text before
 MODE_MOD, MODE_PROFILE = (
     "mod",
     "profile",

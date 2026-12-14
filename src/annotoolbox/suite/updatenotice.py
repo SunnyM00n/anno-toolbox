@@ -50,7 +50,7 @@ class CUpdateDialog(QDialog):
         notes = QPlainTextEdit(release.notes or tr("common.no_release_notes"), readOnly=True)
         layout.addWidget(notes)
         self.m_install = updates.can_self_update()
-        self.m_page = False
+        self.m_should_open_page = False
         if self.m_install:
             buttons = QDialogButtonBox()
             go = buttons.addButton(tr("common.download_install"), QDialogButtonBox.ButtonRole.AcceptRole)
@@ -65,7 +65,7 @@ class CUpdateDialog(QDialog):
             buttons = QDialogButtonBox()
             buttons.addButton(tr("common.open_release_page"), QDialogButtonBox.ButtonRole.AcceptRole)
             buttons.addButton(tr("common.close"), QDialogButtonBox.ButtonRole.RejectRole)
-            self.m_page = True
+            self.m_should_open_page = True
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
@@ -81,7 +81,7 @@ class CUpdateChecker(QObject):
         super().__init__(window)
         self.m_window, self.m_net, self.m_today = window, net, today
         self.m_release: SRelease | None = None
-        self.m_busy = False
+        self.m_is_busy = False
         self.m_run = None  # the update in the launcher window, once started
         self._m_thread: threading.Thread | None = None  # the check or download that runs (a test waits for it)
         self.m_notice = QPushButton(flat=True)
@@ -108,9 +108,9 @@ class CUpdateChecker(QObject):
         return True
 
     def start(self, is_by_hand: bool) -> None:
-        if self.m_busy:
+        if self.m_is_busy:
             return
-        self.m_busy = True
+        self.m_is_busy = True
         settings = self.m_window.m_settings
         game, seen = getattr(settings, "anno117", ""), getattr(settings, "helper_seen", "")
 
@@ -141,7 +141,7 @@ class CUpdateChecker(QObject):
             log.info("the update check ended after its window closed")
 
     def _checked(self, release, is_by_hand: bool, error: str) -> None:
-        self.m_busy = False
+        self.m_is_busy = False
         if error:
             log.info("update check failed: %s", error)
             if is_by_hand:
@@ -169,7 +169,7 @@ class CUpdateChecker(QObject):
         if found is None:
             return
         self.m_window.m_settings.helper_seen = found.sha256
-        if not found.changed:
+        if not found.is_changed:
             return
         self.m_page_url = release.page_url
         self.m_helper_notice.setText(tr("common.new_link_helper_available"))
@@ -188,7 +188,7 @@ class CUpdateChecker(QObject):
             return
         if dialog.m_install:
             self.fetch(self.m_release)
-        elif dialog.m_page:
+        elif dialog.m_should_open_page:
             self.m_page_url = self.m_release.page_url
             self.open_release_page()
 
@@ -196,7 +196,7 @@ class CUpdateChecker(QObject):
         """Hand the update to the launcher window (``updaterun``): the window closes the usual way first (its own
         questions about unsaved work run), then the launcher window checks, downloads and installs, and the installer's
         updater restarts the program. False, and nothing started, when the person cancels one of the questions."""
-        if self.m_busy:
+        if self.m_is_busy:
             return False
         qt = QApplication.instance()
         if qt is not None:
@@ -205,12 +205,12 @@ class CUpdateChecker(QObject):
             if qt is not None:
                 qt.setQuitOnLastWindowClosed(True)
             return False
-        self.m_busy = True
+        self.m_is_busy = True
         try:
             self.m_run = updaterun.begin(release, self.m_net)
         except Exception:  # the window is closed already: end the program rather than leave it running unseen
             log.exception("the update could not be started")
-            self.m_busy = False
+            self.m_is_busy = False
             if qt is not None:
                 qt.quit()
             return False
@@ -229,8 +229,8 @@ def attach(window) -> CUpdateChecker | None:
     auto = QAction(tr("common.check_updates_start"), window, checkable=True)
     auto.setChecked(window.m_settings.check_updates)
 
-    def toggled(on: bool) -> None:
-        window.m_settings.check_updates = on
+    def toggled(is_on: bool) -> None:
+        window.m_settings.check_updates = is_on
         window.save_settings()
 
     auto.toggled.connect(toggled)

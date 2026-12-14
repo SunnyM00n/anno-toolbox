@@ -10,6 +10,7 @@ import pytest
 from tests.ui.uifakes import SCHEMA
 from tests.uiedit.uieditfakes import IMAGE, image_file, image_node, root_node, template_container, ui_file_bytes
 from tests.uiedit.uieditfakes import UIEDIT_VERSIONS as VERSIONS
+from tests.uiengine.components.interactionfakes import frame_of
 
 from annotoolbox.formats import phoenix, phoenixedit
 from annotoolbox.sources import gametree
@@ -76,19 +77,17 @@ def test_a_click_blocker_keeps_what_lies_under_it(table):
     table("World", kinds={"button"})
     table("Close", kinds={"button"})
     panel = _hit("Panel", 0.0)
-    frame = layout.SFrame((1920.0, 1080.0), hits=[_hit("World", 0.0), panel, _hit("Close", 0.0, parent=panel.trail)])
+    frame = frame_of(_hit("World", 0.0), panel, _hit("Close", 0.0, parent=panel.trail))
     assert [hit.element.name for hit in playinput.under(frame, 50.0, 50.0)] == ["World", "Panel", "Close"]
     assert [hit.element.name for hit in playinput.under(frame, 50.0, 50.0, ctx=True)] == ["Panel", "Close"]
-    off = layout.SFrame(frame.size, hits=[frame.hits[0], _hit("Panel", 0.0, {(BLOCK, playinput.BLOCKER_ENABLED): 0})])
+    off = frame_of(frame.hits[0], _hit("Panel", 0.0, {(BLOCK, playinput.BLOCKER_ENABLED): 0}))
     assert len(playinput.under(off, 50.0, 50.0, ctx=True)) == 2
 
 
 def test_a_button_that_is_a_click_blocker_blocks_too(table):
     table("World", kinds={"button"})
     table("Shield", kinds={"button"})
-    frame = layout.SFrame(
-        (1920.0, 1080.0), hits=[_hit("World", 0.0), _hit("Shield", 0.0, {(playinput.CLICK_BLOCKER,): True})]
-    )
+    frame = frame_of(_hit("World", 0.0), _hit("Shield", 0.0, {(playinput.CLICK_BLOCKER,): True}))
     assert [hit.element.name for hit in playinput.under(frame, 50.0, 50.0, ctx=True)] == ["Shield"]
 
 

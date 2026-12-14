@@ -190,17 +190,17 @@ def test_the_look_draws_no_sea_while_it_compiles_and_puts_the_settings_water_int
     from annotoolbox.editor.desktop import desktopgame1800
 
     look = object.__new__(desktopgame1800.CGameIsland1800)
-    look.m_sea, look.m_sea_error, look.m_sea_waiting = None, False, False
+    look.m_sea, look.m_has_sea_error, look.m_is_sea_waiting = None, False, False
     look.m_renderer = mock.MagicMock()
     look.m_renderer.m_loader.get.return_value = None
     look.m_renderer.m_session = SimpleNamespace(m_island={}, m_size_tiles=64.0)
     f, opts = SimpleNamespace(lt={}), SimpleNamespace(layers={})
-    assert look._water(f, opts, (0, 0, 0), {}) == [] and look.m_sea_waiting
+    assert look._water(f, opts, (0, 0, 0), {}) == [] and look.m_is_sea_waiting
     look.m_sea = mock.MagicMock()
     look.m_sea.frame_values.return_value = {"cAbsorption": 3.5}
     values: dict = {}
     look._water(f, opts, (0, 0, 0), values)
-    assert values == {"cAbsorption": 3.5} and look.m_renderer.m_game_sea and look.m_sea.run.called
+    assert values == {"cAbsorption": 3.5} and look.m_renderer.m_did_draw_game_sea and look.m_sea.run.called
 
 
 def test_the_oceans_surface_compiles_with_its_small_waves_and_the_maps_read():

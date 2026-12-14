@@ -122,7 +122,11 @@ class CMapWindow(QMainWindow):
         mapm.addAction(tr("maps.grow_map"), self._grow)
         mapm.addAction(tr("maps.show_last_growths_report"), self._show_report)
         mapm.addAction(tr("maps.mirrored_copies"), self._mirror)
-        mapm.addAction(tr("maps.fit_map"), self.m_view.fit, QKeySequence("Home"))
+        fit = mapm.addAction(tr("maps.fit_map"), self.m_view.fit)
+        fit.setShortcuts([QKeySequence("F"), QKeySequence("Home")])  # F as in every app; Home as it was
+        fit.setShortcutContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)  # a letter: only in the map view
+        self.m_view.addAction(fit)
+        self.m_fit_action = fit
         mapm.addAction(tr("maps.open_island_islands_app"), self._open_in_islands)
 
     # games and maps

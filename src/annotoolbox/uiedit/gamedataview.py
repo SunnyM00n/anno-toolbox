@@ -46,7 +46,7 @@ def build(settings, game) -> gamedata.CGameData | None:
     from ..othergames import installs
 
     executable = installs.GAMES[game.m_key].exes[0] if game.m_key in installs.GAMES else ""
-    table = gamedata.CFieldTable.load(settings.index_dir(game.m_key) / "ui", game=game.m_key,
+    table = gamedata.CFieldTable.load(settings.old_index_dir(game.m_key) / "ui", game=game.m_key,
                                      build=gamedata.installed_build(folder, executable) if executable else None)  # fmt: skip
     found = gamedata.CGameData(assets, table, gamedata.stub_kinds(game.m_models))
     found.m_groups = gamedata.stub_groups(game.m_models)

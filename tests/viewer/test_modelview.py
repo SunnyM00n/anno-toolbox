@@ -13,7 +13,7 @@ class FakeRenderer:
 
     def __init__(self) -> None:
         self.m_busy, self.m_arrived = 3, False
-        self.m_box, self.m_longest_fade, self.m_clock_parts = None, 0.0, []
+        self.m_box, self.m_longest_fade, self.m_has_clock_parts = None, 0.0, []
 
     def busy(self) -> int:
         return self.m_busy
@@ -40,7 +40,7 @@ def test_the_tick_draws_while_loading_only_when_something_arrived(qt):
     assert _ticks(view, 10) == 0  # ten ticks of loading, nothing arrived: no frame
     view.m_renderer.m_arrived = True
     assert _ticks(view, 3) == 1  # one arrival, one frame
-    view.m_playing = True
+    view.m_is_playing = True
     assert _ticks(view, 3) == 3  # a playing model still moves on every tick
     view.m_renderer = None
     view.deleteLater()

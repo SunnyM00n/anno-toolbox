@@ -97,7 +97,7 @@ class CLevelBlock:
             if not getattr(part, "m_native", False) or part.m_is_transparent or part.m_cutout:
                 block.m_rest.append((view_part, part))
                 continue
-            if not part.m_filled:
+            if not part.m_is_filled:
                 return None
             places = places_of(view_part)
             main, shadow = part.level_draws(level)

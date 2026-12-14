@@ -66,8 +66,8 @@ class CShadowFit(CComputeChain):
         self.m_bounds = storage_buffer(rhi, BOUNDS_BYTES)
         self.m_last = storage_buffer(rhi, gameshadow.INFO_BYTES * gameshadow.COUNT)  # last frame's splits: no blend
         self.m_half = None
-        self._m_zeroed = False
-        self.m_read_back = False
+        self._m_is_zeroed = False
+        self.m_should_read_back = False
         self.m_readbacks: list[QRhiReadbackResult] = []
 
     def _half(self, ctx, size_px: tuple[int, int]):
@@ -92,18 +92,22 @@ class CShadowFit(CComputeChain):
         key = ("fit", gs.camera_key(camera), gs.value_key(sun), tuple(size_px))
         fitted = keyed(lambda constants: fill(constants, camera, sun, size_px), key)
         for name in FUNCTIONS:
-            after = partial(self._readback, shadow_information) if name == FUNCTIONS[-1] and self.m_read_back else None
+            after = (
+                partial(self._readback, shadow_information)
+                if name == FUNCTIONS[-1] and self.m_should_read_back
+                else None
+            )
             record(ctx, self.m_stages[name], inputs, fitted, where.get(name, (1, 1, 1)), after, self._zero_last)
 
     def _zero_last(self, batch) -> None:
         """Last frame's splits start as zeros (no blend), uploaded once with the first pass."""
-        if not self._m_zeroed:
+        if not self._m_is_zeroed:
             batch.uploadStaticBuffer(self.m_last, bytes(gameshadow.INFO_BYTES * gameshadow.COUNT))
-            self._m_zeroed = True
+            self._m_is_zeroed = True
 
     def _readback(self, shadow_information):
         """The bounds and the information as the analysis left them, read once (they arrive after the frame)."""
-        self.m_read_back = False
+        self.m_should_read_back = False
         batch = self.m_rhi.nextResourceUpdateBatch()
         self.m_readbacks = [QRhiReadbackResult(), QRhiReadbackResult()]
         batch.readBackBuffer(self.m_bounds, 0, BOUNDS_BYTES, self.m_readbacks[0])

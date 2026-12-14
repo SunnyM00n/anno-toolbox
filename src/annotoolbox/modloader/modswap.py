@@ -132,7 +132,9 @@ def swap_in(staged: Path, dest: Path, trash: Trash = recycle) -> list[str]:
         return [f"the old copy could not go to the recycle bin ({exc.strerror or exc}): it is kept as {parked.name}"]
 
 
-def place_folder(source: Path, dest: Path, trash: Trash = recycle, *, is_move: bool = False, ignore=None) -> list[str]:
+def place_folder(
+    source: Path, dest: Path, trash: Trash = recycle, *, should_move: bool = False, ignore=None
+) -> list[str]:
     """Copy (``is_move``: move) the folder ``source`` to ``dest`` through a staging folder beside it, so a copy that fails
     half way leaves ``dest`` as it was; then ``swap_in``. ``ignore``: as ``shutil.copytree`` takes it. Returns its
     notes."""
@@ -141,7 +143,7 @@ def place_folder(source: Path, dest: Path, trash: Trash = recycle, *, is_move: b
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True, prefix=STAGING, dir=dest.parent) as stage:
         staged = Path(stage) / dest.name
         try:
-            if is_move:
+            if should_move:
                 shutil.move(str(source), str(staged))
             else:
                 shutil.copytree(source, staged, ignore=ignore)

@@ -13,7 +13,7 @@ import numpy as np
 
 from ..formats import filedb
 from ..infra.i18n import tr
-from .islandgrid import bits_array, cell_key, write_bits
+from .islandgrid import bits_array, cell_key, land_tiles, write_bits
 
 HERD_AREA_MIN = 40  # tiles: a smaller patch is not worth an area of its own
 
@@ -49,8 +49,9 @@ def _bits(session_manager: filedb.STag, name: str, shape: tuple) -> np.ndarray:
 
 def free_tiles(session_manager: filedb.STag, shape: tuple) -> np.ndarray:
     """The tiles a herd may roam on: land that is no river (none when the island lacks either grid)."""
-    land, river = (_bits(session_manager, name, shape) for name in ("Water", "RiverGrid"))
-    return land & ~river
+    land = land_tiles(session_manager)
+    land = land if land.shape == shape else np.zeros(shape, bool)
+    return land & ~_bits(session_manager, "RiverGrid", shape)
 
 
 def read(session_manager: filedb.STag) -> np.ndarray | None:

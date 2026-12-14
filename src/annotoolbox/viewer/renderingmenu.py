@@ -17,12 +17,12 @@ from ..render import nativelook, quality, rhiview
 from ..suite import qualitydialog
 
 
-def toggle_action(menu, text: str, checked: bool, on_toggled) -> QAction:
+def toggle_action(menu, text: str, is_checked: bool, on_toggled) -> QAction:
     """A checkable menu entry that tells ``on_toggled`` its new state (``addAction(text, slot)`` calls the slot
     without it)."""
     action = menu.addAction(text)
     action.setCheckable(True)
-    action.setChecked(checked)
+    action.setChecked(is_checked)
     action.toggled.connect(on_toggled)
     return action
 
@@ -50,10 +50,10 @@ class CRenderingMenu:
             self._m_builds[game] = nativelook.exe_version(folder)  # first: ``options`` reads it after ``_m_found``
             self._m_found[game] = nativelook.find_compiler(game, folder)
 
-    def backends(self, with_opengl: bool = True) -> set[str]:
+    def backends(self, should_include_opengl: bool = True) -> set[str]:
         """The backends this window can draw with (probed once a process). ``with_opengl`` False leaves QRhi's OpenGL
         out, whose probe takes 0.1 s on the window's thread: a game's open needs it only for a remembered choice."""
-        if not with_opengl:
+        if not should_include_opengl:
             return {rhiview.composable(name, self.m_window.m_is_gl_host) for name in rhiview.offered(False)}
         if self._m_backends is None:
             self._m_backends = {rhiview.composable(name, self.m_window.m_is_gl_host) for name in rhiview.offered()}
@@ -65,7 +65,7 @@ class CRenderingMenu:
         self.prefetch(game, folder)
         choice = nativelook.SChoice.of(self.m_window.m_settings.rendering, game)
         default = rhiview.chosen(self.m_window.m_settings.renderer)
-        backends = self.backends(with_opengl=choice.backend == "opengl")
+        backends = self.backends(should_include_opengl=choice.backend == "opengl")
         return nativelook.options(game, self._m_found[game], backends, choice, default, self._m_builds[game])
 
     # acting on it
@@ -73,7 +73,7 @@ class CRenderingMenu:
         """The open game's look, switches and backend into the view (after a game opened)."""
         opts = self.options()
         self.m_window.set_state_quietly(
-            look=opts.look, switches={feature.key: feature.on for feature in opts.features}, quality=self.quality()
+            look=opts.look, switches={feature.key: feature.is_on for feature in opts.features}, quality=self.quality()
         )
         if opts.backend != self.m_window.m_model.m_backend:
             # another API than the window's is kept for the next start (a window keeps the API it opened with)
@@ -165,7 +165,7 @@ class CRenderingMenu:
             action = toggle_action(
                 root_menu,
                 text,
-                feature.enabled and feature.on,
+                feature.enabled and feature.is_on,
                 lambda is_on, k=feature.key: self._choose(feature=(k, is_on)),
             )
             action.setEnabled(feature.enabled)

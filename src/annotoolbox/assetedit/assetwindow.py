@@ -32,7 +32,18 @@ from PySide6.QtWidgets import (
 
 from ..infra.i18n import N_, number, tr
 from ..othergames import installs
-from ..suite import centralmenu, gamesync, guidrangedialog, linkannounce, links, livelink, project, theme, widgets
+from ..suite import (
+    centralmenu,
+    docklayout,
+    gamesync,
+    guidrangedialog,
+    linkannounce,
+    links,
+    livelink,
+    project,
+    theme,
+    widgets,
+)
 from ..suite.background import CBackground
 from ..suite.settings import CSettings, settings_file
 from . import assetgame, checks, compare, handover, layered, modops, native
@@ -130,7 +141,7 @@ class CAssetWindow(CExchangeActions, QMainWindow):
             self.m_docks[key] = dock
         self.tabifyDockWidget(self.m_docks["Checks"], self.m_docks["History"])
         self.m_docks["Checks"].raise_()
-        QTimer.singleShot(0, self, self._dock_sizes)  # after the window has its size; dropped if it closes first
+        self.m_layout = docklayout.for_app(self, self.m_settings, "assets", self._dock_sizes)  # kept between starts
 
     def _dock_sizes(self) -> None:
         self.resizeDocks([self.m_docks["Assets"]], [420], Qt.Orientation.Horizontal)
@@ -176,7 +187,7 @@ class CAssetWindow(CExchangeActions, QMainWindow):
         add(file, "texts_in", tr("assets.import_texts_csv"), self.import_texts)
         file.addSeparator()
         add(file, "print", tr("assets.print_asset"), lambda: self.print_asset(), "Ctrl+P")
-        add(file, "print_pdf", tr("assets.print_asset_pdf_file"), lambda: self.print_asset(is_pdf=True))
+        add(file, "print_pdf", tr("assets.print_asset_pdf_file"), lambda: self.print_asset(should_write_pdf=True))
         add(file, "print_table", tr("assets.print_balancing_table"), lambda: self.print_table())
 
     def _edit_menu(self) -> None:
@@ -220,6 +231,7 @@ class CAssetWindow(CExchangeActions, QMainWindow):
             action.toggled.connect(lambda is_on, flag=flag: self._form_flag(flag, is_on))
         for dock in self.m_docks.values():
             view.addAction(dock.toggleViewAction())
+        widgets.assign_access_keys([docklayout.add_reset(view, self.m_layout)], widgets.menu_groups(view))
 
     def clip(self, is_cut: bool) -> None:
         """Remember the selected assets (several: select a group's rows) for Paste; a cut asset of the change set moves
@@ -460,8 +472,8 @@ class CAssetWindow(CExchangeActions, QMainWindow):
         self._form_flag("expert", is_expert)
 
     def _form_flag(self, flag: str, is_enabled: bool) -> None:
-        """A switch of the View menu that changes what the form shows (``CAssetForm.m_expert`` and its kin)."""
-        setattr(self.m_form, f"m_{flag}", is_enabled)
+        """A switch of the View menu that changes what the form shows (``CAssetForm.m_is_expert_shown`` and its kin)."""
+        setattr(self.m_form, f"m_is_{flag}_shown", is_enabled)
         self.m_form.refresh()
 
     # editing
@@ -741,6 +753,7 @@ class CAssetWindow(CExchangeActions, QMainWindow):
         if not widgets.may_close(self):
             event.ignore()
             return
+        self.m_layout.remember()
         if self.m_game is not None:
             self.m_game.m_index.close()
         super().closeEvent(event)

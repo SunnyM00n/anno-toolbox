@@ -531,8 +531,10 @@ class CPlacer(CListPlacing):
         counts: a stack gives it its room and a measure keeps it (layout.md "Layout components", "ConsiderSize and
         the size of a container")."""
         overrides = self.own(element, scope)
-        if self.m_ctx.m_is_design_view:  # a scale the game feeds at run time (an animation's start) stays as stored
-            value = overrides.get((SCALE,))  # a written size of 0 is a state (layout.md "Scale is the size")
+        if self.m_ctx.m_is_design_view and (element.guid, (SCALE,)) not in scope.m_by_flag:
+            # a scale the game feeds at run time (an animation's start) stays as stored; a zero a flag chose is a state
+            # of the game's data and stays (layout.md "Scale is the size")
+            value = overrides.get((SCALE,))
             if isinstance(value, (tuple, list)) and any(
                 isinstance(component, (int, float)) and abs(component) < 1e-6 for component in value[:2]
             ):
@@ -660,6 +662,7 @@ class CPlacer(CListPlacing):
         effect_values = read_effects(self.m_ctx, element.node, overrides) if element.kind in EFFECTED else {}
         below = replace(paint, color=tinted_color, alpha=paint.alpha * own_alpha, clips=tuple(clips),
                         effects={**paint.effects, **effects.drawn(effect_values)} if element.kind != "image" else paint.effects)  # fmt: skip
+        cuts = False
         if not measure_only:
             self._emit(
                 element,
@@ -672,7 +675,8 @@ class CPlacer(CListPlacing):
                 effect_values if element.kind == "image" else {},
             )
             if not is_mask:  # a mask takes no input (input.md "Masks and the hit test")
-                playstate.record(self, kid, scope, world, below.clips)  # where Play mode's input finds it
+                cuts = playstate.record(self, kid, scope, world, below.clips, paint)  # where Play mode's input finds it
+            below = replace(below, reach=(*paint.reach, (world, size_px)), is_cut=paint.is_cut or cuts)
             if element.kind == "image":  # a nine-slice off under a scaled ancestor
                 unslice(self.m_ctx, self.m_frame.items[-1], element.node, overrides, own_scale(matrix))
                 key = (*(self.m_trail or ()), scope.m_key, element.guid, scope.m_slot.index if scope.m_slot else None)
@@ -727,9 +731,10 @@ class CPlacer(CListPlacing):
                 sub_placer = CPlacer(self.m_ctx, sub_frame)
                 sub_placer._template(element.template, root, world, kid.inputs, run)
                 drawn = sub_frame.items, sub_frame.notes, sub_frame.hits, sub_frame.spans, sub_frame.ghosts
-                return (*drawn, sub_placer.m_found)
+                return (*drawn, sub_placer.m_found, sub_frame.picks)
 
-            items, notes, hits, spans, ghosts, found = self._kept(cache_key, root, make)  # the same placing
+            items, notes, hits, spans, ghosts, found, picks = self._kept(cache_key, root, make)  # the same placing
+            self.m_frame.picks.extend(picks)
             self.m_found.update(found)
             self.m_frame.ghosts.extend(outline for outline in ghosts if outline not in self.m_frame.ghosts)
             playstate.span(self.m_frame, (run.trail, element.template, world, kid.inputs, run), items, hits, spans)

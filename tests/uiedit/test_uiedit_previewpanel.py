@@ -317,9 +317,9 @@ def test_pictures_are_read_off_the_windows_thread_and_fill_the_grids(qt, tmp_pat
 def test_the_panel_is_the_windows_dock_and_follows_its_store(window, qt, tmp_path):
     """In the window: the dock exists, a game's store is shown, a change lays the preview out again."""
     panel = window.preview_panel
-    assert "Preview settings" in window.docks and window.docks["Preview settings"].widget() is panel
+    assert window.docks["Preview data"].isAncestorOf(panel)  # merged with the sample values into one dock
     assert panel.m_store is window.preview_store and panel.m_tabs.count() == len(previewpanel.TABS)
-    window.show_dock("Preview settings")
+    window.show_dock("Preview settings")  # the panel's old name still finds the dock that holds it
     open_scene(window, next(iter(window.game.m_files.m_entries)))
     settle_window(window)
     section(panel, previewpanel.CPlatformSection).m_inputs.button(1).setChecked(True)

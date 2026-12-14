@@ -11,7 +11,7 @@ registered at ``features.UI_CHECKS``. docs/ui-editor.md, "Layout checks".
 from __future__ import annotations
 
 import shiboken6
-from PySide6.QtCore import QRectF, Qt
+from PySide6.QtCore import QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -56,6 +56,8 @@ def run_checks(ctx, files, key: str, root: dict, frame, settings) -> list[SFrame
 class CLayoutChecks(QWidget):
     """The dock's widget over the UI window ``window``: a run button, the "after each change" switch, the findings
     and the picture."""
+
+    counted = Signal()  # the findings were listed anew (the Problems dock counts them in its title)
 
     def __init__(self, window) -> None:
         super().__init__()
@@ -148,6 +150,7 @@ class CLayoutChecks(QWidget):
         self.m_list.resizeColumnToContents(0)
         self.m_state.setText(trn("ui.layout_checks_n", len(shown)) if shown else tr("ui.layout_checks_clean"))
         self._show_picture(None)
+        self.counted.emit()
 
     def _picked(self, item: QTreeWidgetItem | None) -> None:
         """A finding picked: its rectangles outlined on the dock's picture and in the preview."""

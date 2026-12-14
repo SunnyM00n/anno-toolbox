@@ -126,7 +126,7 @@ class CTimeline:
         self.m_segments = segments or [_SSegment(0.0, HORIZON, ((0.0, 0.0, 0.0),), 0.0, 0, 1.0)]
         self.m_length_s = max(self.m_segments[-1].end, MIN_STEP)
         self.m_fades = sorted(fades or [(0.0, False, 0)], key=lambda fade: fade[0])
-        self.m_held = False  # stopped at a barrier that never opens
+        self.m_is_held = False  # stopped at a barrier that never opens
 
     def alpha(self, seconds: float) -> float:
         """How far the actor has faded in at ``t`` (within the horizon): the last switch before it, a fade running
@@ -493,7 +493,7 @@ def play_all(feedback: SFeedback, built: list[SBuilt], state: int,
         barrier,
         _arrival,
     ) in waiting.items():  # held: fewer actors can wait there than it needs (else the horizon)
-        out[actor_index].m_held = reachable[barrier] < required[barrier]
+        out[actor_index].m_is_held = reachable[barrier] < required[barrier]
     return out
 
 
@@ -514,5 +514,5 @@ def play(feedback: SFeedback, actor: SActor, state: int, seed: int = 0, cycle=No
         send, held = (arrival, held) if opens else (HORIZON, True)  # alone, a barrier not opened by it never opens
         arrived[barrier] = 0 if opens else arrived[barrier]
     out = CTimeline(player.m_out, player.m_fades)
-    out.m_held = held
+    out.m_is_held = held
     return out

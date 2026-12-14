@@ -23,7 +23,7 @@ def test_the_small_waves_read_the_forward_models_water_and_fields():
         WAVES=False, m_waves=None, m_renderer=SimpleNamespace(m_files=SimpleNamespace(m_files=None))
     )
     found = [
-        SimpleNamespace(m_water=True, m_fields={}),
-        SimpleNamespace(m_water=False, m_fields={}),
+        SimpleNamespace(m_is_water=True, m_fields={}),
+        SimpleNamespace(m_is_water=False, m_fields={}),
     ]  # as CForwardModel
     assert CForwardPass._small_waves(holder, found, 1.0) is None  # Ocean waves off: the flat stand-in

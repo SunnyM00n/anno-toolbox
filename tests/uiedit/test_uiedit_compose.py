@@ -26,6 +26,7 @@ from tests.uiedit.uieditfakes import UIEDIT_VERSIONS as VERSIONS
 from tests.uiedit.uieditfakes import ui_file_bytes as _write
 
 from annotoolbox.formats import phoenix, phoenixedit
+from annotoolbox.infra import keptplace
 from annotoolbox.sources import gametree
 from annotoolbox.uicore.textstyle import STextStyle
 from annotoolbox.uiengine import effects, layout, listlayout, placeholders, uifiles, viewmodels
@@ -74,7 +75,10 @@ def test_placeholders_follow_the_target_kind():
     assert placeholders.guess(binding, 0, describe) is None  # no name, nothing stored: no flag is made up
     binding.targets = [picture]
     assert placeholders.guess(binding, 0, describe).startswith(placeholders.PICTURE)
-    assert placeholders.number_for("UpkeepPercent") == 75.0 and placeholders.text_for("Header") == "Lorem ipsum"
+    assert (
+        placeholders.number_for("UpkeepPercent") == 75.0
+        and placeholders.text_for("Header") == placeholders.TEXTS["short"]
+    )
 
 
 def _two_readers(is_label_first: bool) -> bytes:
@@ -185,14 +189,19 @@ def test_the_reference_picker_lists_files_of_a_kind(composed):
     assert pickers.read_mime(pickers.palette_mime("instance", "image")) == ("instance", "image")
 
 
-def test_the_index_cache_is_kept_whole_and_read_only_for_its_stamp(composed, tmp_path):
+def test_the_users_are_kept_whole_for_their_stamp_and_the_build_before_is_served(composed, tmp_path, monkeypatch):
     composed.m_cache, composed.m_tree.m_stamp = tmp_path / "cache", "s1"
-    assert composed._read_cache("x.json") is None
-    composed._write_cache("x.json", {"a": 1})
-    assert composed._read_cache("x.json")["a"] == 1
-    assert [p.name for p in (tmp_path / "cache").iterdir()] == ["x.json"]  # written atomically: no part file left
-    composed.m_tree.m_stamp = "s2"
-    assert composed._read_cache("x.json") is None  # made for another tree
+    scans, real = [], composed._scan_users
+    monkeypatch.setattr(composed, "_scan_users", lambda: (scans.append(1), real())[1])
+    assert composed.previous_users() is None  # nothing was kept yet
+    users = composed.scan_users()
+    assert composed.scan_users() == users and len(scans) == 1  # the second read took the kept entry
+    kept = list(keptplace.toolbox_root().rglob("ui-users/*.kept"))
+    assert len(kept) == 1 and not list(keptplace.toolbox_root().rglob("*.part"))  # written whole: no part file left
+    composed.m_tree.m_stamp = "s2"  # the game was updated
+    assert composed.previous_users() == users  # the build before is browsed while the new one is scanned
+    composed.scan_users()
+    assert len(scans) == 2  # made for another tree: scanned again
 
 
 def _nested(tmp_path, depth: int) -> uifiles.CUiFiles:

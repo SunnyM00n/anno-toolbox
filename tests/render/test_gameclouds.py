@@ -120,7 +120,7 @@ for key, switches in (("off", {"clouds": False}), ("on", {})):
     out.setdefault("errors", []).extend(list(view.m_ctx.m_errors))
     sky = r.m_game_pass.m_sky if r is not None and r.m_game_pass is not None else None
     if sky is not None:  # the sky light's buffer read back with the next run of the sky passes
-        sky.m_read_back, sky._m_done = True, ()
+        sky.m_should_read_back, sky._m_done = True, ()
         for _ in range(3):
             view.picture(160, 120)
         raw = bytes(sky.m_readback.data) if sky.m_readback is not None else b""
@@ -182,7 +182,7 @@ def _clouds(monkeypatch):
     clouds = gc.CClouds.__new__(gc.CClouds)
     clouds.m_stages = {key: SimpleNamespace(key=key) for key in ("cache", "shadow0", "shadow1", "shadow2")}
     clouds.m_textures, clouds.m_cache, clouds.m_transmittance = {}, "cache", "transmittance"
-    clouds.m_ambient, clouds._m_pending, clouds.m_shadowed = gc.read_ambient(AMBIENT), False, False
+    clouds.m_ambient, clouds._m_is_pending, clouds.m_is_shadowed = gc.read_ambient(AMBIENT), False, False
     clouds.m_seconds, clouds.m_wind = 0.0, gc.CALM
     clouds._m_ambient_key = gs.value_key(tuple(sorted(clouds.m_ambient.items())))
     clouds._m_cache_made = clouds._m_shadow_made = None
@@ -208,9 +208,9 @@ def test_the_clouds_shadow_is_made_again_only_when_what_it_reads_changed(monkeyp
 
     def made(camera=None, scene=("model", 1), cascades=cascades) -> int:
         log.clear()
-        clouds.m_shadowed = False
+        clouds.m_is_shadowed = False
         clouds.shadow(None, camera or _view(), sky, cascades, {}, scene)
-        assert clouds.m_shadowed  # the map holds this frame's cascades either way
+        assert clouds.m_is_shadowed  # the map holds this frame's cascades either way
         return len(log)
 
     assert made() == 3  # one dispatch per used cascade
@@ -232,6 +232,6 @@ def test_the_self_shadow_cache_is_made_again_only_for_another_camera_sun_or_mome
         clouds.update(None, camera, day, {})
     assert log == ["cache", "cache"]
     clouds.update(None, _view(2.0), night, {})
-    clouds._m_pending = True  # the maps go up again with the next pass (a released view)
+    clouds._m_is_pending = True  # the maps go up again with the next pass (a released view)
     clouds.update(None, _view(2.0), night, {})
     assert log == ["cache", "cache", "cache", "cache"]

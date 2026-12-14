@@ -295,3 +295,16 @@ def test_a_mod_installed_after_the_window_opened_is_found_by_its_id(win, setup):
     win.m_fields["a"][1].setEditText("c-mod")
     win.run()
     assert win.m_report is not None and win.m_report.title == "c-mod against the game"
+
+
+def test_the_window_starts_on_a_card_with_the_questions_as_buttons_until_a_comparison_is_shown(win):
+    card = win.m_card
+    assert win.m_pages.currentWidget() is card and len(card.m_buttons) == len(jobs.MODES)
+    assert [button.text() for button in card.m_buttons] == [win.m_mode_box.itemText(i) for i in range(len(jobs.MODES))]
+    card.m_buttons[list(jobs.MODES).index(jobs.TWO)].click()  # a question's button: it stands in the tool bar
+    assert win.mode() == jobs.TWO and win.m_pages.currentWidget() is card and win.statusBar().currentMessage()
+    card.m_buttons[0].click()
+    assert win.mode() == jobs.MOD
+    win.m_fields["a"][1].setEditText("b-mod")
+    win.run()
+    assert win.m_pages.currentWidget() is not card and win.m_tabs.isVisibleTo(win)  # the report in its place

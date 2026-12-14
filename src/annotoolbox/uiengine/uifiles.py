@@ -14,13 +14,14 @@ import re
 import threading
 import uuid
 from collections import OrderedDict
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from ..formats import phoenix, phoenixread
-from ..infra import buildcache
+from ..infra import keptplace, keptservice, keptstore
 from ..infra.i18n import N_
+from ..sources import gameplace, gametree
 from ..suite import linkscenes
 from . import elements, fields
 
@@ -33,7 +34,10 @@ EDITABLE = {"WI", "SC"}  # the kinds the element tree and the preview work on; t
 GAMEDATA = "data/ui/studio/gamedata/"  # the History Editions keep their UI files here, scenes with a ``.scene`` suffix
 STUDIO = "data/ui/studio/"  # ... and the editor's JSON documents of them, ``<folder>/<name>_<file guid>.json``
 TEXTS = ("data/base/config/gui/texts_{language}.xml", "data/config/gui/texts_{language}.xml")
-CACHE_FORMAT = 2
+CACHE_FORMAT = 3  # of the kept index and users: raise it when what ``_scan_index`` or ``_scan_users`` finds changes
+# the users index may be shown from the build before while the new one is scanned (30 s for 117), the files' index not
+INDEX_KIND = keptstore.register(keptstore.SKind("ui-index", CACHE_FORMAT, "install", False, "indexes"))
+USERS_KIND = keptstore.register(keptstore.SKind("ui-users", CACHE_FORMAT, "install", True, "indexes"))
 LINE_ID_DIGITS = 16  # 117's line ids are 16 hex digits; 1800's are decimal numbers (its texts are ``<GUID>``)
 LOADED = 600  # decoded files kept: one scene places a few hundred, and a smaller set re-decodes them all per frame
 
@@ -48,6 +52,19 @@ class SEntry:
     @property
     def is_scene(self) -> bool:
         return self.kind == "SC"
+
+
+def _build_ahead(game: str, folder: Path) -> None:
+    """The files' index and the users index of the game, built and kept (a build ahead after an update)."""
+    tree = gametree.open_game(game, folder, keptplace.install_folder_of(game, folder))
+    CUiFiles(tree, keptplace.install_folder_of(game, folder) / "ui").scan_users()
+
+
+keptservice.register_ahead(keptservice.SAheadJob("ui-index", ("anno117", "anno1800"), _build_ahead))
+
+
+def _users_of(data: dict) -> dict[str, list[tuple[str, str]]]:
+    return {key: [tuple(pair) for pair in pairs] for key, pairs in data.items()}
 
 
 def key_of(path: str) -> str:
@@ -90,45 +107,53 @@ class CUiFiles:
         self._m_loaded: OrderedDict[str, phoenixread.CDecoder] = OrderedDict()
         self._m_lock = threading.Lock()
         self._m_texts: dict[str, dict[int, str]] = {}
+        self.m_line_edits: dict[str, dict[int, str]] = {}  # a project's lines over the game's: language -> id -> text
+        self._m_shown_texts: dict[str, dict[int, str]] = {}  # the two together, made on demand
         self._m_documents: dict[str, str] | None = None  # file GUID -> its editor document (the History Editions)
         self._m_names: dict[str, dict[str, str]] = {}
         self._index()
 
-    def _cache_file(self, name: str) -> Path | None:
-        return self.m_cache / name if self.m_cache else None
+    def _kept(self, kind: keptstore.SKind, build: Callable[[], dict]) -> dict:
+        """``build()``'s result, kept in the place of the tree's game build (``infra/keptplace``) while the game stands;
+        built every time for a cache-less ``CUiFiles`` or a tree without a stamp."""
+        place = gameplace.place_of_tree(self.m_tree) if self.m_cache is not None else None
+        if place is None:
+            return build()
+        found = keptservice.fetch(place.entry(kind), kind, place.key(self.m_tree.m_stamp), build)
+        return found if isinstance(found, dict) else build()
 
-    def _read_cache(self, name: str) -> dict | None:
-        path = self._cache_file(name)
-        if path is None:
-            return None
-        return buildcache.read_kept(path, {"format": CACHE_FORMAT, "stamp": self.m_tree.m_stamp})
-
-    def _write_cache(self, name: str, data: dict) -> None:
-        path = self._cache_file(name)
-        if path is None or not self.m_tree.m_stamp:
-            return
-        buildcache.write_kept(path, {"format": CACHE_FORMAT, "stamp": self.m_tree.m_stamp, **data})
+    def previous_users(self) -> dict[str, list[tuple[str, str]]] | None:
+        """Who names each file as the build before this one knew it, to browse while ``scan_users`` runs (the update may
+        have changed some); None where no such build was kept. Nothing is stored."""
+        place = gameplace.place_of_tree(self.m_tree) if self.m_cache is not None else None
+        found = keptservice.previous(USERS_KIND, place, place.key(self.m_tree.m_stamp)) if place is not None else None
+        data = found[0] if found is not None else None
+        return _users_of(data["users"]) if isinstance(data, dict) and isinstance(data.get("users"), dict) else None
 
     def _index(self) -> None:
-        cached = self._read_cache("ui-index.json")
-        if cached is not None:
+        cached = self._kept(INDEX_KIND, self._scan_index)
+        try:
             self.m_entries = {entry["key"]: SEntry(**entry) for entry in cached["entries"]}
             self.m_versions = cached["versions"]
-            return
+        except (KeyError, TypeError, ValueError):  # kept in another shape: read again from the game
+            cached = self._scan_index()
+            self.m_entries = {entry["key"]: SEntry(**entry) for entry in cached["entries"]}
+            self.m_versions = cached["versions"]
+
+    def _scan_index(self) -> dict:
+        entries: dict[str, SEntry] = {}
         tables = []
         for path in self.m_tree.under(self.m_prefix):
             data = self.m_tree.read(path)
             if not data.startswith(b"PHX"):
                 continue
             key = key_of(path)
-            self.m_entries[key] = SEntry(path, key, data[3:5].decode("latin1"), len(data))
+            entries[key] = SEntry(path, key, data[3:5].decode("latin1"), len(data))
             try:
                 tables.append(phoenixread.type_table(data))
             except (ValueError, EOFError, IndexError):
                 continue
-        self.m_versions = phoenix.layout_versions(tables)
-        self._write_cache("ui-index.json", {"entries": [asdict(entry) for entry in self.m_entries.values()],
-                                            "versions": self.m_versions})  # fmt: skip
+        return {"entries": [asdict(entry) for entry in entries.values()], "versions": phoenix.layout_versions(tables)}
 
     def of_kind(self, *kinds: str) -> list[SEntry]:
         return sorted((entry for entry in self.m_entries.values() if entry.kind in kinds), key=lambda entry: entry.key)
@@ -220,10 +245,12 @@ class CUiFiles:
 
     def scan_users(self) -> dict[str, list[tuple[str, str]]]:
         """Who names each file: (file, instance name) for every container that places it; read once, kept."""
-        cached = self._read_cache("ui-users.json")
-        if cached is not None:
-            self.m_users = {k: [tuple(pair) for pair in pairs] for k, pairs in cached["users"].items()}
-            return self.m_users
+        found = self._kept(USERS_KIND, lambda: {"users": self._scan_users()})
+        kept = found.get("users")
+        self.m_users = _users_of(kept if isinstance(kept, dict) else self._scan_users())
+        return self.m_users
+
+    def _scan_users(self) -> dict[str, list[tuple[str, str]]]:
         users: dict[str, list[tuple[str, str]]] = {}
         for entry in self.of_kind(*EDITABLE):
             try:
@@ -237,8 +264,6 @@ class CUiFiles:
             widget_type = fields.get(root, "WidgetType")
             if widget_type:
                 users.setdefault(widget_type, []).append((entry.key, ""))
-        self.m_users = users
-        self._write_cache("ui-users.json", {"users": users})
         return users
 
     def scene_states(self, paths: Iterable[str]) -> list[str]:
@@ -257,8 +282,31 @@ class CUiFiles:
         return list(dict.fromkeys(state for state in states if state))
 
     def texts(self, language: str = "english") -> dict[int, str]:
-        """The game's texts by line id (a label's ``LocalizationId`` is the id's 16 hex digits; 1800's a decimal
-        number)."""
+        """The texts by line id as the preview shows them: the game's with the project's lines over them
+        (``set_line_edits``; a label's ``LocalizationId`` is the id's 16 hex digits; 1800's a decimal number)."""
+        edits = self.m_line_edits.get(language)
+        if not edits:
+            return self.game_texts(language)
+        if language not in self._m_shown_texts:
+            self._m_shown_texts[language] = {**self.game_texts(language), **edits}
+        return self._m_shown_texts[language]
+
+    def set_line_edits(self, edits: dict[str, dict[int, str]]) -> None:
+        """A project's lines (language -> id -> text) over the game's, in place of the ones set before."""
+        self.m_line_edits = {language: dict(lines) for language, lines in edits.items() if lines}
+        self._m_shown_texts.clear()
+
+    def set_line_edit(self, language: str, line: int, text: str | None) -> None:
+        """One line of a project over the game's; None gives the game's own back."""
+        lines = self.m_line_edits.setdefault(language, {})
+        if text is None:
+            lines.pop(line, None)
+        else:
+            lines[line] = text
+        self._m_shown_texts.pop(language, None)
+
+    def game_texts(self, language: str = "english") -> dict[int, str]:
+        """The game's own texts by line id, without a project's lines."""
         if language not in self._m_texts:
             out: dict[int, str] = {}
             for pattern in TEXTS:
@@ -275,16 +323,21 @@ class CUiFiles:
 
     def text_of(self, loca_id: str, language: str = "english") -> str | None:
         """The text of a ``LocalizationId`` ("A010 D068 1398 4305"), None when the game has none."""
-        if not isinstance(loca_id, str):
-            return None
-        digits = loca_id.replace(" ", "")
-        try:
-            value = int(digits) if digits.isdigit() and len(digits) < LINE_ID_DIGITS else int(digits, 16)
-        except ValueError:
-            return None
-        if value >= 1 << 63:
-            value -= 1 << 64
-        return self.texts(language).get(value)
+        value = line_id(loca_id)
+        return self.texts(language).get(value) if value is not None else None
+
+
+def line_id(loca_id) -> int | None:
+    """The line id a ``LocalizationId`` names ("A010 D068 1398 4305": 16 hex digits, signed; 1800's: a decimal
+    number), None where it is none."""
+    if not isinstance(loca_id, str):
+        return None
+    digits = loca_id.replace(" ", "")
+    try:
+        value = int(digits) if digits.isdigit() and len(digits) < LINE_ID_DIGITS else int(digits, 16)
+    except ValueError:
+        return None
+    return value - (1 << 64) if value >= 1 << 63 else value
 
 
 def _document_names(data) -> dict[str, str]:

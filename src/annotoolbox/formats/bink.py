@@ -39,7 +39,7 @@ class SHeader:
     width: int
     height: int
     fps: float
-    is_alpha: bool
+    has_alpha: bool
     tracks: tuple[SAudioTrack, ...]
 
 

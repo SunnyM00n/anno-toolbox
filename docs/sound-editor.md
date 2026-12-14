@@ -215,7 +215,9 @@ them shows a page instead of the bank tree:
   sound...** places a sound id on the picked sequence, and **Remove** takes the picked placement away
   (`formats/sndtimeline`: `set_length`, `place`, `unplace`, `move`; the file is written in the shipped layout).
 - A clip is made ready on a thread (ffmpeg may run for an Ogg, FLAC or MP3 input), with a line in the status bar.
-  The document changes when it is done (`COldSoundDoc.prepare_clip` / `put_clip`, `prepare_speech` / `put_files`).
+  The document changes when it is done (`COldSoundDoc.put_clip`, `put_files`).
+  The thread gets only values taken on the window's thread when the conversion starts (`olddoc.convert_clip`,
+  `olddoc.convert_speech`), never the document.
   A second clip while the first runs is announced, not started.
   Picking a row never reads its clip: it only asks whether the file exists.
 - A path that an edit would write to must lie inside the game: `..`, a leading slash or a drive refuses the edit.

@@ -42,7 +42,7 @@ class CPlayBar(QWidget):
     def set_playing(self, is_on: bool) -> None:
         if is_on and not self.m_loop.isChecked() and self.m_view.m_state.time >= self.m_length_s:
             self.m_view.set_time(0.0)
-        self.m_view.m_playing = is_on
+        self.m_view.m_is_playing = is_on
         self.m_play.blockSignals(True)
         self.m_play.setChecked(is_on)
         self.m_play.setText(tr("ui.pause") if is_on else tr("common.play"))
@@ -55,7 +55,7 @@ class CPlayBar(QWidget):
     def follow(self) -> None:
         """After a frame: the slider at the view's time; with loop off the pass ends and holds."""
         seconds = self.m_view.m_state.time
-        if not self.m_loop.isChecked() and self.m_view.m_playing and seconds >= self.m_length_s:
+        if not self.m_loop.isChecked() and self.m_view.m_is_playing and seconds >= self.m_length_s:
             self.set_playing(False)
             self.m_view.set_time(self.m_length_s)
             seconds = self.m_length_s

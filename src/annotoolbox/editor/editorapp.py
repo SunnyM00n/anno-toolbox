@@ -558,7 +558,7 @@ class CApp(CIslandCatalogue):
             target_side = source_side if game == key else self.port_side(game)
             links = slotlinks.load(slotlinks.path_for(self.workspace, key, game))
             request = islandconvert.SRequest(
-                key, path, target, fit=fit, reskin=reskin_enabled, slot_links=tuple(links.items())
+                key, path, target, fit=fit, should_reskin=reskin_enabled, slot_links=tuple(links.items())
             )
             done = islandconvert.convert(source_side, target_side, request, log=job.log)
             job.log(islandconvert.summary(done))

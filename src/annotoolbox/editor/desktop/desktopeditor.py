@@ -246,7 +246,7 @@ class CIslandDoc(QObject):
         super().__init__(shell)
         self.m_shell, self.m_info, self.m_title, self.m_opened = shell, island_info, title, opened
         self.m_view, self.m_background = shell.m_view, shell.m_background
-        self.m_alive = True
+        self.m_is_alive = True
         self.m_editor, island, self.m_session = prepared or open_session(shell.m_app.m_editor, island_info)
         self.m_modes = modes(island_info, island)
         self.m_own_materials: list[dict] = []
@@ -283,14 +283,16 @@ class CIslandDoc(QObject):
                 tiles=len(counts[2]),
             )
         )
-        self.m_side_loading = True  # the materials and the model list are read in the background (``_load_side_data``)
+        self.m_is_side_loading = (
+            True  # the materials and the model list are read in the background (``_load_side_data``)
+        )
         self._load_side_data()
         self.report_notes()
 
     def loading_text(self) -> str:
         """What the island still loads in the background, for the status bar ("" when nothing): the ground materials
         and the model list, then the models and textures the view draws."""
-        parts = [tr("islands.loading_materials_models_list")] if self.m_side_loading else []
+        parts = [tr("islands.loading_materials_models_list")] if self.m_is_side_loading else []
         renderer = getattr(self.m_view, "m_renderer", None)
         left = renderer.busy() if renderer is not None else 0
         if left:
@@ -318,7 +320,7 @@ class CIslandDoc(QObject):
             "undo": session.m_undo.m_index > 0,
             "redo": session.m_undo.m_index < len(session.m_undo.m_commands),
             "buildable": self.m_modes["buildable"] and editable,
-            "selection": editable and view.m_selected is not None and view.m_selected.alive,
+            "selection": editable and view.m_selected is not None and view.m_selected.is_alive,
             "river_point": editable and view.river_selected(),
             "slots": not (session.m_island.get("mode") == "2070" or session.m_island.get("game")),
             "brush": editable and bool(self.m_modes["tools"] & set(BRUSHES)),
@@ -539,7 +541,7 @@ class CIslandDoc(QObject):
     def undo(self) -> None:
         label = self.m_session.m_undo.undo()
         self.say(tr("common.undone_label", label=label) if label else tr("islands.nothing_to_undo"))
-        if self.m_view.m_selected is not None and not self.m_view.m_selected.alive:
+        if self.m_view.m_selected is not None and not self.m_view.m_selected.is_alive:
             self.m_view.select(None)
 
     def redo(self) -> None:
@@ -573,7 +575,7 @@ class CIslandDoc(QObject):
             self.say(tr(check.saying))
 
         def done(result):
-            if not self.m_alive:
+            if not self.m_is_alive:
                 return
             if isinstance(result, Exception):
                 self.say(tr("islands.failure_error", failure=tr(check.failure), error=result))
@@ -617,7 +619,7 @@ class CIslandDoc(QObject):
     def close(self) -> None:
         """Let go of the view and of the window (which kept every closed island's session alive as its child); the
         panels are the workbench's to drop."""
-        self.m_alive = False
+        self.m_is_alive = False
         for signal, slot in self._m_links:
             signal.disconnect(slot)
         self._m_links = []
@@ -644,9 +646,9 @@ class CIslandDoc(QObject):
 
     def _structure(self, change) -> None:
         if (
-            change.structure
-            or change.forest
-            or any(not entry.visible or entry.added is not None for entry in change.entries)
+            change.did_change_structure
+            or change.did_change_forest
+            or any(not entry.is_visible or entry.added is not None for entry in change.entries)
         ):
             self.m_objects.refresh()
         self.m_view.update()
@@ -672,8 +674,8 @@ class CIslandDoc(QObject):
             return own, vanilla, library, problems
 
         def done(result):
-            self.m_side_loading = False
-            if not self.m_alive:
+            self.m_is_side_loading = False
+            if not self.m_is_alive:
                 return
             if isinstance(result, Exception):
                 self.say(tr("islands.no_ground_materials", error=result))
@@ -717,7 +719,7 @@ class CIslandDoc(QObject):
             return out
 
         def show(result):
-            if not self.m_alive or isinstance(result, Exception):
+            if not self.m_is_alive or isinstance(result, Exception):
                 return
             for item in self.m_gallery.items():
                 raw = result.get(item.data(Qt.ItemDataRole.UserRole)[1].get("diffuse"))

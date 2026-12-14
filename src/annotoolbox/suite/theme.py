@@ -1,6 +1,9 @@
 """The island editor's look: after Anno 1800's internal editor, with an orange accent - a dark palette and a light
 one, the window following the system's (live) unless the setting says otherwise - and the status bar's colour per
 editing mode. Plan: ``docs/island-editor.md`` ("Layout").
+
+``apply(window, setting)`` is the entry: the palette (the application's and the window's) and the style sheet. Text
+stands at 4.5 : 1 or more against its background in both schemes (``tests/suite/test_theme.py`` measures grabs).
 """
 
 from __future__ import annotations
@@ -22,6 +25,7 @@ SCHEMES = {
         "text": "#d6d6d6",
         "dim": "#8d8d8d",
         "accent": "#f28c28",
+        "accent_text": "#f28c28",
         "accent_dim": "#6f4318",
         "checked_text": "#ffffff",
         "danger": "#e0523c",
@@ -36,6 +40,7 @@ SCHEMES = {
         "text": "#1f1f1f",
         "dim": "#666666",
         "accent": "#d46a0a",
+        "accent_text": "#9c4c00",  # the accent as a text colour: 4.5 : 1 on the light backgrounds, which the accent is not
         "accent_dim": "#f5cfa6",
         "checked_text": "#1f1f1f",
         "danger": "#c23a24",
@@ -43,9 +48,10 @@ SCHEMES = {
     },
 }
 # The status bar's colour says which mode the editor is in (1800: purple in object mode, red-orange in terrain mode).
+# Each is dark enough for ``MODE_TEXT`` to stand at 4.5 : 1 on it.
 MODE_COLORS = {
     "dark": {"none": "#383838", "view": "#4a4a4a", "object": "#6a2c9e", "terrain": "#b8431a", "path": "#1f6a8a"},
-    "light": {"none": "#8a8a8a", "view": "#6e6e6e", "object": "#8a4cc0", "terrain": "#d9622f", "path": "#3b8db0"},
+    "light": {"none": "#757575", "view": "#5e5e5e", "object": "#8a4cc0", "terrain": "#bd4f1f", "path": "#2f7797"},
 }
 MODE_TEXT = {"dark": "#ececec", "light": "#ffffff"}
 # The road piece editor's canvas (roadcanvas.PieceCanvas): background, grid by line weight, outlines, picks
@@ -89,11 +95,11 @@ QMenuBar::item:selected, QMenu::item:selected { background: $accent_dim; }
 QMenu { background: $panel; color: $text; border: 1px solid $edge; }
 QMenu::item:disabled { color: $dim; }
 QToolBar { border: 0; spacing: 0; padding: 0; }
-QDockWidget::title { background: $raised; padding: 3px 6px; color: $dim; }
-QDockWidget { color: $dim; }
+QDockWidget::title { background: $raised; padding: 3px 6px; color: $text; }
+QDockWidget { color: $text; }
 QTabBar::tab { background: transparent; color: $dim; padding: 3px 10px; border: 0; border-bottom: 2px solid transparent; }
 QTabBar::tab:hover { color: $text; }
-QTabBar::tab:selected { color: $accent; border-bottom: 2px solid $accent; }
+QTabBar::tab:selected { color: $accent_text; border-bottom: 2px solid $accent; }
 QTabWidget::pane { border: 1px solid $edge; top: -1px; }
 QToolButton { color: $text; background: transparent; border: 1px solid transparent; border-radius: 2px; padding: 2px 4px; }
 QToolButton:hover { background: $raised; border-color: $edge; }
@@ -103,13 +109,21 @@ QPushButton { background: $raised; color: $text; border: 1px solid $edge; border
 QPushButton:hover { border-color: $accent; }
 QPushButton:checked { background: $accent_dim; border-color: $accent; }
 QPushButton:disabled { color: $dim; }
-QLineEdit, QSpinBox, QDoubleSpinBox, QComboBox, QPlainTextEdit, QListWidget, QTreeWidget, QTreeView, QTableWidget {
+QLineEdit, QSpinBox, QDoubleSpinBox, QComboBox, QPlainTextEdit, QTextEdit, QListWidget, QListView, QTreeWidget, QTreeView,
+QTableWidget, QTableView {
     background: $field; color: $text; border: 1px solid $edge; }
+QLineEdit, QPlainTextEdit, QTextEdit { placeholder-text-color: $dim; }
+QAbstractItemView { alternate-background-color: $panel; }
+QTableView { gridline-color: $edge; }
+QTableCornerButton::section { background: $raised; border: 0; }
+QScrollArea { background: $bg; }
+QScrollArea > QWidget > QWidget { background: $bg; color: $text; }
 QComboBox QAbstractItemView { background: $panel; color: $text; selection-background-color: $accent_dim; selection-color: $text; }
 QLineEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus { border-color: $accent; }
-QListWidget::item:selected, QTreeWidget::item:selected, QTreeView::item:selected, QTableWidget::item:selected { background: $accent_dim; color: $text; }
+QListWidget::item:selected, QListView::item:selected, QTreeWidget::item:selected, QTreeView::item:selected,
+QTableWidget::item:selected, QTableView::item:selected { background: $accent_dim; color: $text; }
 QListWidget#gallery::item:selected { background: transparent; border: 2px solid $accent; }
-QHeaderView::section { background: $raised; border: 0; padding: 2px 4px; color: $dim; }
+QHeaderView::section { background: $raised; border: 0; padding: 2px 4px; color: $text; }
 QScrollBar:vertical { width: 10px; background: $bg; }
 QScrollBar:horizontal { height: 10px; background: $bg; }
 QScrollBar::handle { background: $raised; border-radius: 4px; min-height: 24px; min-width: 24px; }
@@ -127,12 +141,18 @@ QLabel { color: $text; }
 QLabel#groupLabel { color: $dim; font-size: 8pt; }
 QLabel#note { color: $dim; }
 QFrame#groupSeparator { background: $edge; }
-QLabel#hud { background: rgba(0, 0, 0, 120); color: #ececec; padding: 1px 6px; border-radius: 2px; }
+QLabel#hud { background: rgba(0, 0, 0, 170); color: #ececec; padding: 1px 6px; border-radius: 2px; }
 QLabel#modeLabel { padding: 0 10px; font-weight: bold; }
-QStatusBar { background: $edge; }
+QStatusBar { background: $edge; color: $text; }
 QStatusBar::item { border: 0; }
+QStatusBar QLabel { color: $text; }
+QStatusBar[mode] { color: $mode_text; }
 QStatusBar[mode] QLabel { color: $mode_text; }
 """)
+
+
+SIZES = (90, 100, 115, 130, 150)  # the interface sizes Settings offers, in percent of the system's [I]
+_g_base_pt: float | None = None  # the application font's size at the start: what a percent is of
 
 
 def scheme() -> str:
@@ -182,7 +202,7 @@ def palette() -> QPalette:
         (QPalette.ColorRole.ToolTipBase, by_role["panel"]),
         (QPalette.ColorRole.ToolTipText, by_role["text"]),
         (QPalette.ColorRole.PlaceholderText, by_role["dim"]),
-        (QPalette.ColorRole.Link, by_role["accent"]),
+        (QPalette.ColorRole.Link, by_role["accent_text"]),
     ):
         qt_palette.setColor(role, color)
     for role in (QPalette.ColorRole.Text, QPalette.ColorRole.WindowText, QPalette.ColorRole.ButtonText):
@@ -190,11 +210,39 @@ def palette() -> QPalette:
     return qt_palette
 
 
+def apply_size(percent: int) -> float | None:
+    """Set the application's text size to ``percent`` of the size it started with (the system's); every widget
+    that sets no font of its own follows. The point size now in use; None without an application. A value that
+    is no size offered (``SIZES``) counts as 100."""
+    global _g_base_pt
+    app = QGuiApplication.instance()
+    if not isinstance(app, QGuiApplication):
+        return None
+    font = QGuiApplication.font()
+    if _g_base_pt is None:
+        _g_base_pt = font.pointSizeF()
+    if _g_base_pt <= 0:  # a font sized in pixels: left as the system gives it
+        return None
+    font.setPointSizeF(_g_base_pt * (percent if percent in SIZES else 100) / 100.0)
+    QGuiApplication.setFont(font)
+    return font.pointSizeF()
+
+
 def apply(widget, setting: str = "system") -> str:
-    """Give a top-level window (and everything it parents) the theme the setting means; returns its scheme."""
+    """Give a top-level window (and everything it parents) the theme the setting means; returns its scheme. The
+    application takes the palette too: a widget made later, a dialog or a popup then starts from the theme's
+    colours instead of the system's."""
     global _g_scheme
     _g_scheme = resolve(setting)
     qtlang.install()  # Qt's own texts follow the interface language
-    widget.setPalette(palette())
+    # The old sheet goes first, from a polished window: a styled window puts back the palette it had under its
+    # first sheet when a sheet is applied again, and one not shown yet keeps its old sheet's rules for its children.
+    # A live switch would otherwise leave colours of the scheme before.
+    widget.ensurePolished()
+    widget.setStyleSheet("")
+    colors = palette()
+    if QGuiApplication.instance() is not None:
+        QGuiApplication.setPalette(colors)
+    widget.setPalette(colors)
     widget.setStyleSheet(stylesheet())
     return _g_scheme

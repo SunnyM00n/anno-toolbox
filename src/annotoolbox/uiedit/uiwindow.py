@@ -1,6 +1,6 @@
-"""The UI editor's window (Qt): a game's UI files on the left with the open file's elements, the preview in the
-middle, the selected element's properties, the palette, the view models and the sample values around it, the states
-and the bindings as a node graph below; edits go on the undo stack and are kept in the open project.
+"""The UI editor's window (Qt): a game's UI files and the Gallery on the left with the open file's Outline, the
+preview in the middle under the open files' tabs, the Inspector, the Preview data and the Data sources on the right,
+the bindings, the animation and the problems below; edits go on the undo stack and are kept in the open project.
 
 ``CUiWindow(settings, settings_path)`` is the suite's UI app; ``run`` starts it alone. ``open_game`` and
 ``open_file`` are the entry points other code calls. docs/ui-editor.md is the user's guide.
@@ -12,13 +12,7 @@ import struct
 import uuid
 from pathlib import Path
 
-from PySide6.QtWidgets import (
-    QFileDialog,
-    QInputDialog,
-    QMainWindow,
-    QMessageBox,
-    QTreeWidgetItem,
-)
+from PySide6.QtWidgets import QFileDialog, QInputDialog, QMainWindow, QMessageBox
 
 from ..infra.i18n import N_, tr, trn
 from ..sources import gametree
@@ -43,17 +37,23 @@ from ..uiengine import (
 from ..uiengine.pictures import CPictures
 from . import (
     bindingdialogs,
+    designselect,
+    doctabs,
     fonts,
+    gallery,
     gamedataview,
     livevalues,
     pickers,
     previewattach,
     previewdraw,
     previewmenus,
+    problems,
+    textinplace,
+    uidocks,
     uiframe,
     worldmenu,
 )
-from .uiframe import APP, GAMES, ROLE
+from .uiframe import APP, GAMES
 
 TITLE = N_("ui.ui_editor")
 
@@ -141,25 +141,17 @@ class CUiWindow(QMainWindow):
         if isinstance(game, Exception):
             self.statusBar().showMessage(tr("common.game_not_open_error", game=GAMES.get(key, key), error=game))
             return
-        self.game, self.m_docs, self.doc, self._m_opening = game, {}, None, None
+        self.game, self.m_docs, self.m_thumbs = game, {}, None
         self._m_queued, self._m_view = [], {}  # what waited was for the game before
-        self.m_top = self.m_selected = self.m_frame = None  # nothing of the game before stays to be picked or saved
-        self.element_tree.clear()
-        self.preview.show_frame(None, None)
-        self.setWindowTitle(tr(TITLE))
-        self.centre.setCurrentWidget(self.preview)
-        for name in ("Files", "Properties"):
-            self.docks[name].show()
+        uidocks.set_open(self, True)
+        doctabs.show_none(self)  # nothing of the game before stays to be picked or saved
         self._m_forget_states()
         self._m_forget_states = linkscenes.register(game.m_files.scene_states)  # the live link's scene reload
         self.m_pictures = CPictures(game.m_files)
         current_project = self.project()
-        game.m_files.lay_over(
-            {
-                path: saved_file.read_bytes()
-                for path, saved_file in projectpart.EDITS.saved_files(current_project, key).items()
-            }
-        )
+        saved_files = projectpart.EDITS.saved_files(current_project, key)
+        game.m_files.lay_over({path: saved.read_bytes() for path, saved in saved_files.items()})
+        textinplace.load_lines(self)  # the project's text lines over the game's
         self.m_samples = viewmodels.CSamples(projectpart.sidecar(current_project, key, "samples"))
         self.m_samples.m_should_fill = self.fill_action.isChecked()
         self.m_names = viewmodels.CFieldNames(projectpart.sidecar(current_project, key, "names"))
@@ -171,7 +163,7 @@ class CUiWindow(QMainWindow):
         previewattach.attach(self, key)  # what the preview assumes of the player's game (``preview_store``)
         gamedataview.game_opened(self, game)  # its languages; the game's data, built in the background
         self.m_namer = library.CNamer(game.m_library, game.m_files.root, self.m_names.short())
-        self.palette_panel.show_library(game.m_library)
+        gallery.game_opened(self)  # its entries now, its thumbnails as its tiles come into view
         self.settings.apps.setdefault(APP, {})["game"] = key
         self._fill_files()
         file_count = len(game.m_files.of_kind(*uifiles.EDITABLE))
@@ -181,6 +173,7 @@ class CUiWindow(QMainWindow):
         def scanned(_result) -> None:
             if game is self.game:  # another game may be open by now
                 self._fill_files()
+                gallery.refill(self)  # the scenes that show each widget file are known now
                 self.statusBar().showMessage(tr("ui.scenes_widget_files", game=name, n=file_count))
 
         self.m_background.run(game.m_files.scan_users, scanned)
@@ -211,7 +204,14 @@ class CUiWindow(QMainWindow):
         if key in self.m_docs:
             self._show_open(key)
             return
-        files, game = self.game.m_files, self.game
+        game = self.game
+        self.statusBar().showMessage(tr("ui.opening_name", name=game.m_files.title(key)))
+        job = self._decode_job(key)
+        self.m_background.run(job, lambda doc: self._decoded(game, key, doc), self.m_is_layout_synchronous)
+
+    def _decode_job(self, key: str):
+        """The job that decodes the file ``key`` as a document, for a thread of its own."""
+        files = self.game.m_files
         origin = "project" if key in files.m_extra else "game"
 
         def decode():
@@ -219,8 +219,7 @@ class CUiWindow(QMainWindow):
             files.names_of(doc.m_root)  # the History Editions' names: an editor document read once
             return doc
 
-        self.statusBar().showMessage(tr("ui.opening_name", name=files.title(key)))
-        self.m_background.run(decode, lambda doc: self._decoded(game, key, doc), self.m_is_layout_synchronous)
+        return decode
 
     def _decoded(self, game: _CGame, key: str, doc) -> None:
         """A file decoded off the window's thread: shown unless another file or game was asked for meanwhile. It goes
@@ -228,25 +227,30 @@ class CUiWindow(QMainWindow):
         if game is not self.game or self._m_opening != key:
             return
         if isinstance(doc, Exception):
-            QMessageBox.warning(self, tr(TITLE), tr("ui.key_not_decode_error", key=key, error=doc))
+            uiframe.say_not_opened(self, game.m_files.title(key), doc)
             return
         self._when_idle(lambda: self._went_live(game, key, doc))
 
     def _went_live(self, game: _CGame, key: str, doc: uidoc.CUiDoc) -> None:
         if game is not self.game or self._m_opening != key:
             return
+        self._adopt(key, doc)
+        self._show_open(key)
+
+    def _adopt(self, key: str, doc: uidoc.CUiDoc) -> None:
+        """Make a decoded document the file's tree for every layout (unless it has one), its edits listened to."""
         if key not in self.m_docs:
             doc.m_listeners.append(lambda changed=doc: self._doc_changed(changed))
             self.m_docs[key] = doc
-            game.m_files.m_live[key] = doc.m_root  # the preview of other files places this tree, edits and all
+            self.game.m_files.m_live[key] = doc.m_root  # the preview of other files places this tree, edits and all
             if self.m_ctx is not None:
                 self.m_ctx.forget_file(key)  # what they placed of the game's tree must follow the edits too
-        self._show_open(key)
 
     def _show_open(self, key: str) -> None:
         """Show an open file in every panel."""
         self.doc = self.m_docs[key]
-        self.m_selected = None
+        doctabs.shown(self, key)  # the canvas in front, the visits, the recent files
+        designselect.reset(self)
         self.preview.m_is_fit = True
         self.preview_panel.follow_scene(key)  # an object menu: its kind of object in the Preview settings
         self._show_doc()
@@ -266,60 +270,21 @@ class CUiWindow(QMainWindow):
             self._show_doc()
         else:
             self._redraw()  # the open file may place it
+            designselect.refresh(self)  # an entered file: its elements as they are now
 
     def _show_doc(self) -> None:
         """The open file in every panel, and its preview laid out again."""
         if self.doc is None:
             return
-        selected_node = self.m_selected.node if self.m_selected else None
         names = self.game.m_files.names_of(
             self.doc.m_root
         )  # the History Editions' names live in the editor's documents
         self.m_top, self._m_own = elements.tree(self.doc.m_root, names), library.CNamer.own(self.doc.m_root)
-        self.m_selected = elements.find(self.m_top, selected_node) if selected_node is not None else None
-        self._fill_elements()
+        designselect.fill_outline(self)
         self._redraw()
-        self.props.show_node(
-            self.m_selected.node if self.m_selected else self.doc.m_root,
-            self.m_selected.kind if self.m_selected else "template",
-            self.m_namer,
-        )
-        self._show_graph()
+        designselect.refresh(self)  # the selection by its path: the Outline, the Inspector, the bindings, the title
         self._show_states()
         self._show_view_models()
-        self.undo_action.setEnabled(bool(self.doc.m_undo.m_index))
-        self.redo_action.setEnabled(self.doc.m_undo.m_index < len(self.doc.m_undo.m_commands))
-        mark = " *" if self.doc.dirty else ""
-        self.setWindowTitle(f"{self.game.m_files.title(self.doc.m_key)}{mark} - {tr(TITLE)}")
-
-    def _fill_elements(self) -> None:
-        self.element_tree.blockSignals(True)
-        self.element_tree.clear()
-
-        def add(parent, element: elements.SElement) -> None:
-            item = QTreeWidgetItem(
-                parent,
-                [
-                    element.name,
-                    element.kind
-                    + (
-                        f" -> {self.game.m_files.title(element.template)}"
-                        if element.kind == "container" and element.template
-                        else ""
-                    ),
-                ],
-            )
-            item.setData(0, ROLE, element)
-            if not fields.get(element.node, "Visible", True):
-                item.setForeground(0, self.palette().placeholderText())
-            if element is self.m_selected:
-                self.element_tree.setCurrentItem(item)
-            for child in element.children:
-                add(item, child)
-
-        add(self.element_tree, self.m_top)
-        self.element_tree.expandToDepth(1)
-        self.element_tree.blockSignals(False)
 
     def _redraw(self) -> None:
         """Place the open file again (off the window's thread; one layout runs at a time, the newest request wins)."""
@@ -335,6 +300,7 @@ class CUiWindow(QMainWindow):
             setattr(ctx, f"m_{name}", value)  # the context fields
         self._m_view.clear()
         self._m_is_placing, self._m_should_place_again = True, False
+        self.preview.set_busy(True)  # past a second the canvas says so
         self.statusBar().showMessage(tr("ui.laying_out_preview"))
         self.m_background.run(
             uiframe.layout_job(self, doc, ctx),
@@ -346,6 +312,7 @@ class CUiWindow(QMainWindow):
         """The layout of ``doc`` is done: show it unless the window moved on; run what was asked meanwhile, in order
         (an action that lays out again makes the ones after it wait for that layout)."""
         self._m_is_placing = False
+        self.preview.set_busy(False)
         queued, self._m_queued = self._m_queued, []
         if doc is self.doc:
             self._show_result(result)
@@ -383,16 +350,15 @@ class CUiWindow(QMainWindow):
         self._redraw()
 
     def show_dock(self, key: str) -> None:
-        """Show a dock and bring it to the front of its tab group."""
-        self.docks[key].show()
-        self.docks[key].raise_()
+        """Show a dock and bring it to the front of its tab group (``uidocks.show``)."""
+        uidocks.show(self, key)
 
     def _show_frame(self, under: list | None = None) -> None:
         self.preview.show_frame(self.m_frame, self.m_pictures, self.m_ctx, under)
         self.preview_panel.refresh_note()  # live values win over the preview settings
-        self.preview.select(id(self.m_selected.node) if self.m_selected else None)
+        designselect.frame_shown(self)
         self.sample_panel.show_samples(self.m_samples, self._describe_key)
-        self._show_checks()
+        problems.show_notes(self)  # what the frame left open, counted in the Problems dock's title
         self.layout_checks.frame_shown()
         if self.compare:
             self.compare.show(self)
@@ -403,19 +369,8 @@ class CUiWindow(QMainWindow):
         return {**livevalues.texts(self), **(self.compare.texts(self) if self.compare else {})}
 
     def _pick(self, element: elements.SElement | None) -> None:
-        self.m_selected = element if element is not None and element.kind != "template" else None
-        self.preview.select(id(element.node) if self.m_selected else None)
-        node = element.node if element is not None else (self.doc.m_root if self.doc else None)
-        self.props.show_node(node, element.kind if element is not None else "template", self.m_namer)
-        self.props.show_origins(gamedataview.origin_rows(self, self.m_selected))  # live, recorded, game, placeholder
-        self._show_graph()
-
-    def _picked_in_preview(self, node_id: int) -> None:
-        element = elements.by_node_id(self.m_top, node_id)
-        if element is not None:
-            self.m_selected = element
-            self._fill_elements()
-            self._pick(element)
+        """Select an element of the open file (None: nothing); every panel follows."""
+        designselect.pick_element(self, element)
 
     # names
 
@@ -428,16 +383,7 @@ class CUiWindow(QMainWindow):
     # the graph and the view models
 
     def _show_graph(self) -> None:
-        if self.doc is None:
-            return
-        graph = bindings.read(self.doc.m_root)
-        guid = None if self.all_bindings.isChecked() or self.m_selected is None else self.m_selected.guid
-        shown = graph.touching(guid)
-        self.graph.m_empty_text = tr("ui.no_binding_names_element") if guid else tr("ui.file_no_bindings")
-        self.graph.show_graph(shown, self._describe_end)
-        self.docks["Bindings"].setWindowTitle(
-            tr("ui.title.bindings_shown_of_total", shown=len(shown), total=len(graph.bindings))
-        )
+        designselect.show_graph(self)
 
     def _show_view_models(self) -> None:
         if self.game is None or self.doc is None:
@@ -471,7 +417,7 @@ class CUiWindow(QMainWindow):
     def _add_readout(self, readout: viewmodels.SReadout) -> None:
         kind = (readout.returns or ("number",))[0]
         property_type, code = {"boolean": (0, fields.BOOL), "string": (4, fields.STRING)}.get(kind, (3, fields.FLOAT))
-        self._edit(
+        self._edit_open(
             lambda doc: doc.add_property(
                 readout.name, property_type, code, {fields.BOOL: False, fields.STRING: ""}.get(code, 0.0)
             )
@@ -512,24 +458,6 @@ class CUiWindow(QMainWindow):
             key = pickers.pick(self, self.game.m_files, kinds, tr("ui.choose_the_field", field=field))
             if key:
                 self._edit(lambda doc: doc.set_field(node, field, key))
-
-    def _show_checks(self) -> None:
-        """What the preview could not resolve: widget files and pictures the game does not have, placeholders."""
-        self.checks.clear()
-        notes = list(self.m_frame.notes) if self.m_frame is not None else []
-        missing = sorted(self.m_pictures.m_missing) if self.m_pictures is not None else []
-        notes += [tr("ui.picture_not_game", name=name) for name in missing]
-        notes += (
-            [tr("ui.picture_slot_no_icon", name=name) for name in sorted(self.m_pictures.m_standins)]
-            if self.m_pictures
-            else []
-        )
-        notes += self.m_fonts.notes() if self.m_frame is not None else []  # the game's fonts that did not load, and why
-        made = sum(1 for key in self.m_samples.m_seen if key in self.m_samples.m_generated)
-        if made:
-            notes.append(tr("ui.values_placeholders_sample_grey", n=made))
-        self.checks.addItems(notes or [tr("ui.every_reference_open_file_resolves")])
-        self.docks["Checks"].setWindowTitle(tr("ui.title.checks_n", n=len(notes)))
 
     def _sample_changed(self, key: str, value) -> None:
         def change() -> None:
@@ -585,15 +513,17 @@ class CUiWindow(QMainWindow):
             self._set_view(is_design_view=is_on)
 
     def _binding_picked(self, binding: bindings.SBinding) -> None:
-        self.statusBar().showMessage(f"{binding.op_name}: {', '.join(self._describe_end(end) for end in binding.sources)} -> "
-                                     f"{', '.join(self._describe_end(end) for end in binding.targets)}")  # fmt: skip
+        describe = designselect.graph_of(self)[1]  # the ends of the file the graph shows
+        self.statusBar().showMessage(f"{binding.op_name}: {', '.join(describe(end) for end in binding.sources)} -> "
+                                     f"{', '.join(describe(end) for end in binding.targets)}")  # fmt: skip
 
     # edits
 
-    def _edit(self, edit) -> None:
-        """Make ``edit(file)`` in the open file, now or when the running layout is done (it reads the file); it reads
-        what it changes when it is made, so edits that waited add up."""
-        doc = self.doc
+    def _edit(self, edit, doc: uidoc.CUiDoc | None = None) -> None:
+        """Make ``edit(file)`` in ``doc`` (None: the file the selection stands in, the open one or an entered widget
+        file), now or when the running layout is done (it reads the file); it reads what it changes when it is made,
+        so edits that waited add up."""
+        doc = doc or designselect.edited_doc(self)
         if doc is None:
             return
         if self._m_is_placing:
@@ -603,8 +533,8 @@ class CUiWindow(QMainWindow):
     def _make(self, edit, doc: uidoc.CUiDoc) -> None:
         try:
             edit(doc)
-        except (KeyError, ValueError, TypeError, IndexError, OverflowError, struct.error) as exc:  # the last two: a
-            QMessageBox.warning(self, tr(TITLE), tr("ui.edit_not_made", error=exc))  # number its type does not hold
+        except (KeyError, ValueError, TypeError, IndexError, OverflowError, struct.error) as exc:
+            uiframe.say_not_made(self, exc)  # the last two: a number its type does not hold
 
     def undo(self) -> None:
         self._edit(lambda doc: doc.m_undo.undo() is not None and self.statusBar().showMessage(tr("ui.undone")))
@@ -612,17 +542,21 @@ class CUiWindow(QMainWindow):
     def redo(self) -> None:
         self._edit(lambda doc: doc.m_undo.redo() is not None and self.statusBar().showMessage(tr("ui.redone")))
 
-    def _moved(self, node_id: int, delta_x: float, delta_y: float) -> None:
-        element = elements.by_node_id(self.m_top, node_id)
-        if element is not None:
-            self._edit(
+    def _edit_open(self, edit) -> None:
+        """Make ``edit(file)`` in the open file, whatever is entered (its animations, view models and drops)."""
+        self._edit(edit, self.doc)
+
+    def _moved(self, path, delta_x: float, delta_y: float) -> None:
+        element = designselect.own_element(self, path)
+        if element is not None:  # read when it is made: moves that waited add up
+            self._edit_open(
                 lambda doc: doc.move(element.node, _moved_by(fields.get(element.node, "Position"), delta_x, delta_y))
             )
 
-    def _sized(self, node_id: int, factor_x: float, factor_y: float) -> None:
-        element = elements.by_node_id(self.m_top, node_id)
+    def _sized(self, path, factor_x: float, factor_y: float) -> None:
+        element = designselect.own_element(self, path)
         if element is not None:
-            self._edit(
+            self._edit_open(
                 lambda doc: doc.set_field(
                     element.node, "Scale", _scaled_by(fields.get(element.node, "Scale"), factor_x, factor_y)
                 )
@@ -643,38 +577,6 @@ class CUiWindow(QMainWindow):
             )
         )
 
-    def _add_from_palette(self, what: str, which: str, drop_point: tuple[float, float] | None = None) -> None:
-        """A palette entry added: a new instance (at a point of the preview when dropped there), or a component or
-        an effect onto the selected element."""
-        if self.doc is None or self.m_top is None or self.doc.kind not in uifiles.EDITABLE:
-            return
-        parent = self.m_selected if self.m_selected is not None and self.m_selected.kind == "group" else self.m_top
-        if drop_point is not None:
-            parent = self.m_top  # a drop places in the file's own space
-        if what == "instance":
-            name, ok = QInputDialog.getText(
-                self, tr(TITLE), tr("ui.new_kinds_name", kind=which), text=f"New{which.title()}"
-            )  # i18n: ok (the default name is a datum: the game's element kind)
-            if not ok or not name:
-                return
-            node = self.doc.new_instance(which, name)
-            if which == "container":
-                template = pickers.pick(self, self.game.m_files, ("WI",), tr("ui.widget_file_places"))
-                if template:
-                    fields.set_value(node, "Template", template)
-            if drop_point is not None:
-                fields.set_value(node, "Position", (float(drop_point[0]), float(drop_point[1]), 0.0))
-            self._edit(lambda doc: doc.add_instance(parent, node, name))
-        elif what in ("Component", "Effect") and self.m_selected is not None:
-            item = self.game.m_library.m_items.get(which)
-            name = item.name if item else which[:8]
-            selected_node = self.m_selected.node
-            self._edit(
-                lambda doc: (doc.add_component if what == "Component" else doc.add_effect)(selected_node, which, name)
-            )
-        else:
-            self.statusBar().showMessage(tr("ui.select_element_first_widget_types"))
-
     def new_property(self) -> None:
         asked = bindingdialogs.ask_property(self) if self.doc is not None else None
         if asked is not None:
@@ -686,43 +588,52 @@ class CUiWindow(QMainWindow):
         asked = bindingdialogs.ask_binding(self, self._m_own, self.m_top) if self.doc is not None else None
         if asked is not None:
             source, op_hash, target = asked
-            self._edit(lambda doc: doc.add_binding([source], [target], op_hash))
+            self._edit_open(lambda doc: doc.add_binding([source], [target], op_hash))
 
     def _bind_read(self, path: list[int]) -> None:
         """A field the file reads already, bound to a built-in property of the selected element."""
-        if self.m_selected is None or not self.m_selected.guid:
+        is_own = designselect.edited_doc(self) is self.doc  # the fields read are the open file's
+        if self.m_selected is None or not self.m_selected.guid or not is_own:
             self.statusBar().showMessage(tr("ui.select_element_preview_list_first"))
             return
         target = bindingdialogs.ask_bind_read(self, self.m_selected)
         if target is not None:
             source_end = bindings.SEndSpec("path", None, tuple(path))
             target_end = bindings.SEndSpec("path", self.m_selected.guid, (target.uid,))
-            self._edit(lambda doc: doc.add_binding([source_end], [target_end], operators.ASSIGN))
+            self._edit_open(lambda doc: doc.add_binding([source_end], [target_end], operators.ASSIGN))
 
     # files of the project
 
     def save(self) -> bool:
-        """Keep the open file in the project (``ui-edits/<game>/``), as the mod's build takes it. False (and the
-        reason shown) when it could not be written."""
+        """Keep the open file, and the widget files entered from it that hold edits, in the project
+        (``ui-edits/<game>/``), as the mod's build takes them. False (and the reason shown) when one could not be
+        written."""
         if self.doc is None or self.game is None:
             return True
-        entry = self.game.m_files.m_entries.get(self.doc.m_key)
-        path = entry.path if entry else f"{self.game.m_files.m_prefix}{self.doc.m_key}"
+        is_kept = all(self._keep(doc) for doc in designselect.docs_in_view(self))
+        designselect.show_marks(self)
+        gallery.game_opened(self)  # the Gallery's pictures are drawn from the kept files
+        return is_kept
+
+    def _keep(self, doc: uidoc.CUiDoc) -> bool:
+        """Write one document into the project; False (and the reason shown) when it could not be written."""
+        entry = self.game.m_files.m_entries.get(doc.m_key)
+        path = entry.path if entry else f"{self.game.m_files.m_prefix}{doc.m_key}"
         try:
-            data = self.doc.to_bytes()
+            data = doc.to_bytes()
             destination = projectpart.save_file(self.project(), self.game.m_key, path, data)
         except (OSError, ValueError) as exc:
             QMessageBox.warning(self, tr(TITLE), tr("islands.could_not_save", error=exc))
             return False
-        self.game.m_files.m_extra[self.doc.m_key] = data
-        self.doc.m_undo.mark_clean()
-        self.doc.m_origin = "project"
+        self.game.m_files.m_extra[doc.m_key] = data
+        doc.m_undo.mark_clean()
+        doc.m_origin = "project"
         self._fill_files()
         # deployed=False sends nothing, so there is no answer to wait for
         notice = linkannounce.announce((livelink.SCENES,), self.project().mod_id, [path], is_deployed=False)
         self.statusBar().showMessage(tr("ui.kept_project_path_notice", path=destination, notice=notice.text))
         if self.m_mirror is not None:
-            self.m_mirror.kept(self.doc, path, data)  # with Push edits on: into the installed mod, the game reloads
+            self.m_mirror.kept(doc, path, data)  # with Push edits on: into the installed mod, the game reloads
         return True
 
     def revert(self) -> None:
@@ -758,8 +669,11 @@ class CUiWindow(QMainWindow):
         self._fill_files()
         if shown and key in self.game.m_files.m_entries:
             self.open_file(key)
-        elif not shown:
+        elif shown:
+            doctabs.show_none(self)  # a file of the project only: nothing is open now
+        else:
             self._redraw()
+            doctabs.refresh(self)
 
     def new_widget_file(self) -> None:
         """An empty widget file of the project (its GUID from the project's id and the name given)."""
@@ -803,15 +717,7 @@ class CUiWindow(QMainWindow):
             return True
 
         def keep_all() -> bool:
-            shown = self.doc  # ``save`` keeps the open file: the panels must go on showing the one they show
-            try:
-                for key in dirty:
-                    self.doc = self.m_docs[key]
-                    if not self.save():
-                        return False
-                return True
-            finally:
-                self.doc = shown
+            return all(self._keep(self.m_docs[key]) for key in dirty)
 
         return widgets.ask_keep(self, tr(TITLE), trn("ui.file_edits_not_kept_project", len(dirty)), keep_all)
 
@@ -823,7 +729,9 @@ class CUiWindow(QMainWindow):
         if not widgets.may_close(self):
             event.ignore()
             return
+        uidocks.remember(self)  # the docks as they stand, for the next start
         self._m_forget_states()
+        textinplace.close(self)
         self.m_world_menu.close()
         if self.m_mirror is not None:
             self.m_mirror.close()

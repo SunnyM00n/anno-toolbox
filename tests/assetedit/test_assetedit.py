@@ -59,7 +59,7 @@ def test_the_index_finds_every_asset_its_group_and_the_references_and_is_cached(
     assert [e.guid for e in ix.search("hut")] == [2001, 2002] and ix.search("1002")[0].guid == 1002
     again = open_game("anno117", tmp_path / "117", tmp_path / "cache").m_index
     assert [(e.guid, e.start, e.end) for e in again.m_entries] == [(e.guid, e.start, e.end) for e in ix.m_entries]
-    assert list((tmp_path / "cache" / "asset-index").glob("*.json.gz"))
+    assert list((tmp_path / "cache" / "asset-index").glob("*.kept"))
 
 
 def test_the_scan_takes_the_shorthand_close_and_skips_comments():
@@ -295,7 +295,7 @@ def test_a_folder_or_locked_file_among_the_mods_is_no_clash_and_no_crash(doc, tm
 
 
 def test_a_damaged_index_cache_is_scanned_again_not_a_crash(game, tmp_path):
-    cached = next((tmp_path / "cache" / "asset-index").glob("*.json.gz"))
+    cached = next((tmp_path / "cache" / "asset-index").glob("*.kept"))
     for damaged in (b"\x1f\x8b\x08\x00garbage that is no gzip stream", b"", b"plain text"):
         cached.write_bytes(damaged)
         again = open_game("anno117", tmp_path / "117", tmp_path / "cache").m_index

@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from ..formats.rda import CRdaArchive
-from ..infra import buildcache, listcache
+from ..infra import buildcache, keptplace, keptstore, listcache
 from ..models.textures.imagehead import kind_of, read_head
 
 if TYPE_CHECKING:  # the intake imports ``normalize`` from here
@@ -45,6 +45,9 @@ TEXTURE_EXTENSIONS = (".dds", ".png", ".jpg")
 HELD_TRIES = 6  # [I] opens of an extracted file another process holds (wait_readable): 1.5 s of waits in all
 HELD_WAIT_S = 0.1  # [I] the first wait; each further one is longer by as much
 _g_held_said = False  # a held file was said in this process (wait_readable)
+# What ``listcache`` keeps of an overlay. Raise the format number when the code that builds the list changes
+# (docs/build-cache.md, "Format numbers"; tests/sources/test_listformats.py fails until then).
+LIST_KIND = keptstore.register(keptstore.SKind("overlay-index", 1, "install", False, "indexes", is_pickled=True))
 STUDIO_PATH = re.compile(
     r"^[a-z]:/(?:[^/]+/)*?(?=(data|shared)/)", re.IGNORECASE
 )  # a drive's path up to the game's folders
@@ -205,6 +208,8 @@ def default_cache_dir(root: Path) -> Path:
 class CSourceTree:
     """Index of a 2070 installation honouring the archive order."""
 
+    LIST_KIND = LIST_KIND  # the kind of its kept list; a tree with another rule for the index has its own
+
     def __init__(
         self,
         root: str | Path,
@@ -214,11 +219,15 @@ class CSourceTree:
         archives: list[SArchive] | None = None,
         skip: tuple[str, ...] = (),
         intake: CTextureIntake | None = None,
+        place: keptplace.SPlace | None = None,
     ) -> None:
         """Index the 2070 install at ``root``; with ``archives`` given, index just those (``from_archives``);
         ``skip``: archive names (``patch9``) to leave out, such as the one the island editor wrote; ``intake``: a set
-        of higher-resolution textures read in place of the game's (docs/texture-intake.md; None, the default: off)."""
+        of higher-resolution textures read in place of the game's (docs/texture-intake.md; None, the default: off).
+        ``place`` (``installs.SGame.place``) says where the kept list lies; without it, it lies in the folder of
+        lists."""
         self.m_root = Path(root)
+        self.m_place = place
         self.m_intake = intake
         self.m_language = language.lower()
         self.m_skip = {name.lower() for name in skip}
@@ -238,9 +247,12 @@ class CSourceTree:
         self._build_index()
 
     @classmethod
-    def from_archives(cls, files, cache_dir: str | Path | None = None) -> CSourceTree:
+    def from_archives(
+        cls, files, cache_dir: str | Path | None = None, *, place: keptplace.SPlace | None = None
+    ) -> CSourceTree:
         """The same lookups over archives given in their override order (later wins): the other games'
-        installs (``othergames.installs``), whose archive names and order 2070's rules do not know."""
+        installs (``othergames.installs``), whose archive names and order 2070's rules do not know. ``place``:
+        where the kept list lies (``__init__``)."""
         files = [Path(file) for file in files if Path(file).is_file()]
         if not files:
             raise FileNotFoundError("no archives to read")
@@ -255,7 +267,7 @@ class CSourceTree:
             seen.add(uid)
             rda = CRdaArchive(file, cache_dir=cache / "index" / uid)
             archives.append(SArchive(file.stem, file, rank, None, rda, uid))
-        return cls(root, "", cache, archives=archives)
+        return cls(root, "", cache, archives=archives, place=place)
 
     # Construction
 
@@ -292,21 +304,42 @@ class CSourceTree:
             archives.append(SArchive(name, child, rank, language, rda))
         return sorted(archives, key=lambda archive: archive.rank)
 
-    LIST_NAME = "overlay-index"
-
-    def _build_index(self) -> None:
+    def _list_key(self) -> keptstore.SKey:
+        """What the kept list was made from: the archives (an extracted folder by its listing), their order, the
+        language and the skipped ones."""
         folders = [member.path for member in self.m_archives if member.rda is None]
         files = [member.path for member in self.m_archives if member.rda is not None]
-        self._m_signature = buildcache.digest(
-            listcache.files_signature(files, buildcache.code_version("sources.overlay")),
-            *(listcache.folder_signature(folder) for folder in folders),
-            *(f"{member.name}:{member.rank}:{member.path}" for member in self.m_archives),
+        stamp = buildcache.digest(
+            listcache.files_signature(files), *(listcache.folder_signature(folder) for folder in folders)
         )
-        self._m_scope = "|".join(
+        inputs = buildcache.digest(stamp, *(f"{m.name}:{m.rank}:{m.path}" for m in self.m_archives))
+        settings = (("language", self.m_language), ("skip", ",".join(sorted(self.m_skip))))
+        if self.m_place is not None:  # the game's own stamp names the folder; the listing above is the input signature
+            return self.m_place.key(inputs, settings)
+        return keptstore.SKey(inputs, install=keptstore.install_id(self.m_root), build=stamp, settings=settings)
+
+    def _build_index(self) -> None:
+        """The index: the kept list while the archives are the same, else read from them and kept (``LIST_KIND``,
+        1701's tree has its own)."""
+        key = self._list_key()
+        scope = "|".join(
             [str(self.m_root), self.m_language, *sorted(self.m_skip), *(str(member.path) for member in self.m_archives)]
         )
-        if self._load_list(listcache.load(self.LIST_NAME, self._m_scope, self._m_signature)):
-            return
+        did_build = False
+
+        def build() -> dict:
+            nonlocal did_build
+            did_build = True
+            self._read_index()
+            return self._list()
+
+        if self.m_place is not None:
+            keptplace.remember(self.m_place)
+        kept = listcache.cached(self.LIST_KIND, scope, key, build)
+        if not did_build and not self._take_list(kept):
+            listcache.store(self.LIST_KIND, scope, key, build())
+
+    def _read_index(self) -> None:
         for i, archive in enumerate(self.m_archives):  # ascending rank: later writes win
             if archive.rda is not None:
                 for entry in archive.rda:
@@ -317,7 +350,6 @@ class CSourceTree:
                     if path.is_file():
                         key = normalize(path.relative_to(base).as_posix())
                         self._m_index[key] = (archive.rank, i, str(path))
-        listcache.store(self.LIST_NAME, self._m_scope, self._m_signature, self._list())
 
     def _list(self) -> dict[str, tuple[int, str | int]]:
         """The index as plain data for ``listcache``: the archive's place, and the stored path (0: the key itself)."""
@@ -326,7 +358,7 @@ class CSourceTree:
             for key, (_rank, archive_index, stored) in self._m_index.items()
         }
 
-    def _load_list(self, kept) -> bool:
+    def _take_list(self, kept) -> bool:
         try:
             index = {
                 key: (self.m_archives[archive_index].rank, archive_index, key if stored == 0 else stored)

@@ -46,16 +46,16 @@ class CGizmo:
 
     def __init__(self) -> None:
         self.m_mode = "translate"
-        self.m_tilt = False
+        self.m_can_tilt = False
         self.m_axes_only: tuple | None = None  # the water tool's lake: only up and down
 
     def handles(self, center, view_quaternion, length_m: float) -> list[dict]:
         axes = [np.eye(3)[k] for k in range(3)]
-        if self.m_mode == "rotate" and self.m_tilt or self.m_mode == "scale":
+        if self.m_mode == "rotate" and self.m_can_tilt or self.m_mode == "scale":
             axes = [np.array(meshxform.qrotate(tuple(view_quaternion), tuple(axis))) for axis in axes]
         out = []
         if self.m_mode == "rotate":
-            for k in (0, 2) if self.m_tilt else (1,):
+            for k in (0, 2) if self.m_can_tilt else (1,):
                 axis = axes[k]
                 tangent = np.cross(axis, [0, 1, 0] if abs(axis[1]) < 0.9 else [1, 0, 0])
                 tangent /= np.linalg.norm(tangent)
@@ -141,7 +141,7 @@ class CGizmoControls:
         return best
 
     def set_gizmo(self, mode: str, is_tilt: bool = False) -> None:
-        self.m_gizmo.m_mode, self.m_gizmo.m_tilt = mode, is_tilt
+        self.m_gizmo.m_mode, self.m_gizmo.m_can_tilt = mode, is_tilt
         self.update()
 
     # the gizmo
@@ -150,7 +150,10 @@ class CGizmoControls:
         origin, direction = self.ray(cursor)
         start = {"handle": handle, "center": center, "quat": quaternion, "kind": kind, "pos": cursor}
         # the drag stays what its handle is for: W, E and R change the gizmo for the next one
-        start["mode"], start["tilt"] = (self.m_gizmo.m_mode if kind == "entry" else "translate"), self.m_gizmo.m_tilt
+        start["mode"], start["tilt"] = (
+            (self.m_gizmo.m_mode if kind == "entry" else "translate"),
+            self.m_gizmo.m_can_tilt,
+        )
         if kind == "entry":
             entry = self.m_selected
             start["entry"], start["undo"] = entry, self.m_session.begin_transform(self.m_group.moving(entry))

@@ -107,7 +107,7 @@ def test_the_frames_parts_are_switches_where_the_path_draws_them(monkeypatch):
     _post_not_yet(monkeypatch)
     o = nl.options("anno117", DXC, ALL, nl.SChoice(features={"lights": False}))
     shadows = next(f for f in o.features if f.key == "shadows")
-    assert shadows.enabled and shadows.on and o.on("shadows")
+    assert shadows.enabled and shadows.is_on and o.on("shadows")
     assert not o.on("lights")  # switched off by the user
     post = next(f for f in o.features if f.key == "post")
     assert not post.enabled and post.status == nl.NOT_YET  # greyed out: not reproduced yet

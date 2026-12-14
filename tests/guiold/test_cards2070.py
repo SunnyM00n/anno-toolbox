@@ -1,3 +1,5 @@
+import math
+
 import pytest
 
 from annotoolbox.guiold import cards2070
@@ -33,9 +35,15 @@ def test_a_slide_moves_both_cards_by_the_layouts_size(kind, way):
     assert abs(sum(cards2070.card_looks(kind, 0.7, SIZE)[0].offset)) > abs(sum((way[0] * 200, way[1] * 100)))  # back
 
 
-def test_a_flip_squeezes_the_card_that_faces_the_screen_and_only_effect_panels_flip():
+def test_a_flip_tilts_the_card_that_faces_the_screen_and_only_effect_panels_flip():
     old, new = cards2070.card_looks(1, 0.25, SIZE)
-    assert old.is_visible and not new.is_visible and 0 < old.scale[0] < 1 and old.scale[1] == 1
+    assert old.is_visible and not new.is_visible and 0 < old.tilt[1] < math.pi / 2 and old.tilt[0] == 0
+    assert old.scale == (1.0, 1.0)
     old, new = cards2070.card_looks(2, 0.75, SIZE)
-    assert new.is_visible and not old.is_visible and new.scale[0] == 1 and 0 < new.scale[1] < 1
+    assert new.is_visible and not old.is_visible and new.tilt[1] == 0 and -math.pi / 2 < new.tilt[0] < 0
     assert cards2070.card_looks(1, 0.25, SIZE, is_flipping=False) == (cards2070.HIDDEN, cards2070.PLAIN)
+
+
+def test_a_flip_ends_with_the_new_card_facing_the_screen():
+    _, new = cards2070.card_looks(1, 0.999999, SIZE)
+    assert new.tilt == pytest.approx((0.0, 0.0), abs=1e-3)

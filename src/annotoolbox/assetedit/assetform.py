@@ -72,7 +72,7 @@ class CBlock(QWidget):
 
     def __init__(self, form: CAssetForm, name: str) -> None:
         super().__init__()
-        self.m_form, self.m_name, self.m_built = form, name, False
+        self.m_form, self.m_name, self.m_is_built = form, name, False
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         property_spec = form.m_doc.m_schema.properties.get(name)
@@ -90,8 +90,8 @@ class CBlock(QWidget):
     def set_open(self, is_open: bool) -> None:
         self.m_head.setChecked(is_open)
         self.m_head.setArrowType(Qt.ArrowType.DownArrow if is_open else Qt.ArrowType.RightArrow)
-        if is_open and not self.m_built:
-            self.m_built = True
+        if is_open and not self.m_is_built:
+            self.m_is_built = True
             self.m_form.fill_block(self)
         self.m_body.setVisible(is_open)
         (self.m_form.m_opened.add if is_open else self.m_form.m_opened.discard)(self.m_name)
@@ -107,10 +107,10 @@ class CAssetForm(QScrollArea):
         self.m_doc: CAssetDocument | None = None
         self.m_guid: int | None = None
         self.m_layers: CLayers | None = None
-        self.m_expert = False
-        self.m_secondary = False  # also the values the template calls secondary
-        self.m_conditional = False  # also the values whose visibility conditions fail
-        self.m_original = False  # beside an edited value, the game's own
+        self.m_is_expert_shown = False
+        self.m_is_secondary_shown = False  # also the values the template calls secondary
+        self.m_is_conditional_shown = False  # also the values whose visibility conditions fail
+        self.m_is_original_shown = False  # beside an edited value, the game's own
         self.m_hidden: set[str] = set()  # the open asset's template's secondary values
         self.m_original_layers: CLayers | None = None
         self.m_opened: set[str] = set()
@@ -132,7 +132,7 @@ class CAssetForm(QScrollArea):
             self._show(QLabel(tr("assets.pick_asset_tree"), alignment=Qt.AlignmentFlag.AlignCenter))
             return
         self.m_layers = doc.layers(guid)
-        self.m_original_layers = doc.layers(guid, is_original=True) if self.m_original else None
+        self.m_original_layers = doc.layers(guid, is_original=True) if self.m_is_original_shown else None
         template = doc.m_schema.templates.get(doc.template(guid))
         self.m_hidden = set(template.hidden) if template is not None else set()
         box = QWidget()
@@ -179,7 +179,7 @@ class CAssetForm(QScrollArea):
         specs = node.values if isinstance(node, SPropertySpec) else node.items
         left_out = {"secondary": 0, "condition": 0}
         for spec in specs:
-            if spec.is_expert and not self.m_expert:
+            if spec.is_expert and not self.m_is_expert_shown:
                 continue
             here = path + (spec.name,)
             reason = self._left_out(here)
@@ -207,9 +207,9 @@ class CAssetForm(QScrollArea):
         conditions fail), else empty; the View menu's switches bring both back."""
         if len(path) != 2:
             return ""
-        if path[1] in self.m_hidden and not self.m_secondary:
+        if path[1] in self.m_hidden and not self.m_is_secondary_shown:
             return "secondary"
-        if not self.m_conditional and not visibility.is_shown(self.m_doc.m_schema, self.m_layers, *path):
+        if not self.m_is_conditional_shown and not visibility.is_shown(self.m_doc.m_schema, self.m_layers, *path):
             return "condition"
         return ""
 

@@ -190,19 +190,19 @@ static void test_layers(void) {
     static const unsigned char nop = 0x90;
     HlibPatch p = {T_AREA_TICK, 0, &nop, 1};
     CHECK(!hlib_site_bytes("p", &p, 1, HLIB_REPLACES, "test"));
-    CHECK(hlib_site_jump("j", T_UPRIGHT_SITE, HLIB_SKIPS, (void *)layer_a, NULL, "test"));
-    CHECK(!hlib_site_jump("j", T_UPRIGHT_SITE, HLIB_SKIPS, (void *)layer_b, NULL, "test"));
-    HlibLayer z = {T_UPRIGHT_SITE, HLIB_AFTER, (void *)layer_b, (void **)&n_b, 0};
+    CHECK(hlib_site_jump("j", T_SESSION_GSM, HLIB_SKIPS, (void *)layer_a, NULL, "test"));
+    CHECK(!hlib_site_jump("j", T_SESSION_GSM, HLIB_SKIPS, (void *)layer_b, NULL, "test"));
+    HlibLayer z = {T_SESSION_GSM, HLIB_AFTER, (void *)layer_b, (void **)&n_b, 0};
     CHECK(!hlib_layers("z", &z, 1));
     /* a thunk layer: the first re-points the thunk, a second is spliced in behind it, a patch stays refused */
-    HlibLayer t1 = {T_DISC_TILES_THUNK, HLIB_BEFORE, (void *)layer_t1, (void **)&n_t1, 0};
-    HlibLayer t2 = {T_DISC_TILES_THUNK, HLIB_AFTER, (void *)layer_t2, (void **)&n_t2, 0};
+    HlibLayer t1 = {T_SESSION_REGROW, HLIB_BEFORE, (void *)layer_t1, (void **)&n_t1, 0};
+    HlibLayer t2 = {T_SESSION_REGROW, HLIB_AFTER, (void *)layer_t2, (void **)&n_t2, 0};
     CHECK(hlib_thunk_layer("t", &t1) && g_thunks == 1);
     CHECK(hlib_thunk_layer("t", &t2) && g_thunks == 1);
     g_orig_calls = 0;
     CHECK(g_thunk(3) == 70 && g_orig_calls == 1 && n_t1 == layer_t2); /* t1(3) -> t2(6) -> orig = 7, *10 */
     CHECK(!hlib_thunk_layer("t", &t2));
-    HlibPatch tp = {T_DISC_TILES_THUNK, 0, &nop, 1};
+    HlibPatch tp = {T_SESSION_REGROW, 0, &nop, 1};
     CHECK(!hlib_site_bytes("tp", &tp, 1, HLIB_REPLACES, "test"));
     int logs = g_logs;
     hlib_layers_report();
@@ -301,15 +301,6 @@ static void test_ledger(void) {
 
 /* the stability table against the build's rows: every target classed, planned ones without an address, patched
    ones low, data never hooked */
-static int target_is_open(int id) {
-#ifdef T_OPEN_TARGETS
-    static const int open[] = {T_OPEN_TARGETS};
-    for (size_t i = 0; i < sizeof open / sizeof open[0]; i++)
-        if (open[i] == id) return 1;
-#endif
-    (void)id;
-    return 0;
-}
 
 static void test_target_meta(void) {
     int planned = 0, hand = 0;
@@ -320,7 +311,7 @@ static void test_target_meta(void) {
         if (m->stability == TS_PLANNED) {
             planned++;
             CHECK(g_targets[id].rva == 0);
-        } else if (target_is_open(id)) {
+        } else if (hlib_target_is_open(id)) {
             CHECK(g_targets[id].rva == 0); /* open on purpose: it stays unplaced until someone places it */
         } else {
             CHECK(g_targets[id].rva != 0);
@@ -330,7 +321,7 @@ static void test_target_meta(void) {
             CHECK(m->stability == TS_LOW);
         }
         if (m->kind == TK_DATA) CHECK(!g_targets[id].is_entry_hook); /* a pinned read-only value may carry bytes */
-        if (m->kind == TK_ENTRY && m->stability != TS_PLANNED) CHECK(g_targets[id].is_entry_hook);
+        if (m->kind == TK_ENTRY && m->stability != TS_PLANNED && !hlib_target_is_open(id)) CHECK(g_targets[id].is_entry_hook);
     }
     CHECK(planned == 1 && hand >= 10); /* T_META_TICKABLE_ADD; the steps and the bus got their rows 2026-11-14 */
 }

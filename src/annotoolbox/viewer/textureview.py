@@ -93,7 +93,7 @@ class SLevelRequest:
 
     dds: CDdsFile
     face: int
-    is_cross: bool
+    is_cross_layout: bool
     exposure_ev: float | None  # None: not an HDR texture
 
 
@@ -102,7 +102,7 @@ def level_pixels(request: SLevelRequest, mip: int) -> np.ndarray:
     texture at its exposure."""
     faces = (
         range(request.face - request.face % 6, request.face - request.face % 6 + 6)
-        if request.is_cross
+        if request.is_cross_layout
         else (request.face,)
     )
     if request.exposure_ev is not None:

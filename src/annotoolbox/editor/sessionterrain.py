@@ -179,7 +179,7 @@ class CTerrainEdits:
         for material in own:
             self.m_paint_materials.setdefault(material["id"], material)
         self.reorder_materials()
-        self._notify(SChange(materials=True))  # the view loads the look of layers it drew plain until now
+        self._notify(SChange(did_change_materials=True))  # the view loads the look of layers it drew plain until now
 
     def reorder_materials(self) -> None:
         """Every material's place in the draw order (``order``): the island's set as it is, the 117 materials
@@ -226,11 +226,11 @@ class CTerrainEdits:
         def put(entry):
             self.m_edits["materials"] = copy_json(entry)
             self.reorder_materials()
-            self._notify(SChange(materials=True))
+            self._notify(SChange(did_change_materials=True))
 
         self.reorder_materials()
         self._push(tr("islands.material"), lambda: put(before), lambda: put(after))
-        self._notify(SChange(materials=True))
+        self._notify(SChange(did_change_materials=True))
         return free
 
     def _add_layer(self, material: dict) -> None:
@@ -239,7 +239,7 @@ class CTerrainEdits:
         resolution = self.m_weights.shape[1]
         self.m_weights = np.concatenate([self.m_weights, np.zeros((1, resolution, resolution), np.uint8)])
         self.m_ground_ids.append(material["id"])
-        self._notify(SChange(weights=(0, 0, resolution - 1, resolution - 1), materials=True))
+        self._notify(SChange(weights=(0, 0, resolution - 1, resolution - 1), did_change_materials=True))
 
     def _stamp(self, stroke: dict, x: float, z: float, cover: np.ndarray | None) -> np.ndarray | None:
         if self.m_weights is None or stroke["material"] not in self.m_ground_ids:
@@ -374,7 +374,7 @@ class CTerrainEdits:
             entry.tile = tile
             self.m_trees[tile] = entry
         if entry is not None:
-            entry.visible = is_planted
+            entry.is_visible = is_planted
 
     def _forest_value(self, tile: str, value) -> None:
         if value is None:
@@ -410,22 +410,29 @@ class CTerrainEdits:
         if self.m_anno2070_editing and not brush["plant"]:  # 2070's trees are objects: clearing deletes them
             self._delete_trees(brush, center_x, center_z, changed)
         self._brush_tiles(brush, center_x, center_z, changed)
-        self._notify(SChange(entries=changed, forest=True, structure=brush.pop("structure", False)))
+        self._notify(
+            SChange(entries=changed, did_change_forest=True, did_change_structure=brush.pop("structure", False))
+        )
 
     def _delete_trees(self, brush: dict, center_x: float, center_z: float, changed: set) -> None:
         """The brush's clearing in a 2070 island: each tree object within the radius is deleted (kept in ``b`` for undo)."""
         for entry in self.m_entries:
-            if entry.kind != "object" or entry.base.get("template") != "Tree" or not entry.visible or not entry.alive:
+            if (
+                entry.kind != "object"
+                or entry.base.get("template") != "Tree"
+                or not entry.is_visible
+                or not entry.is_alive
+            ):
                 continue
             if math.hypot(entry.position[0] - center_x, entry.position[2] - center_z) > brush["radius"]:
                 continue
             brush["cleared"].append((entry, self._state(entry), entry.added is not None))
             if entry.added is not None:
                 self.m_edits["added_objects"].remove(entry.added)
-                entry.alive = False
+                entry.is_alive = False
             else:
                 self.m_edits["objects"][entry.key] = {"deleted": True}
-                entry.visible = False
+                entry.is_visible = False
             changed.add(entry)
 
     def _brush_tiles(self, brush: dict, center_x: float, center_z: float, changed: set) -> None:
@@ -462,12 +469,14 @@ class CTerrainEdits:
         def sync():
             want = self.forest_tiles()
             for tile, entry in self.m_trees.items():
-                entry.visible = tile in want
+                entry.is_visible = tile in want
             for tile in want - set(self.m_trees):
                 self._set_tree(tile, True)
             self._notify(
                 SChange(
-                    entries=set(self.m_trees.values()) | {entry for entry, *_ in cleared}, forest=True, structure=True
+                    entries=set(self.m_trees.values()) | {entry for entry, *_ in cleared},
+                    did_change_forest=True,
+                    did_change_structure=True,
                 )
             )
 
@@ -476,7 +485,7 @@ class CTerrainEdits:
             for entry, state, was_added in reversed(cleared):
                 if was_added:
                     self.m_edits["added_objects"].append(entry.added)
-                    entry.alive = True
+                    entry.is_alive = True
                 self._restore(entry, state)
             sync()
 
@@ -485,7 +494,7 @@ class CTerrainEdits:
             for (entry, state), (_, _, was_added) in zip(cleared_after, cleared, strict=True):
                 if was_added:
                     self.m_edits["added_objects"].remove(entry.added)
-                    entry.alive = False
+                    entry.is_alive = False
                 else:
                     self._restore(entry, state)
             sync()

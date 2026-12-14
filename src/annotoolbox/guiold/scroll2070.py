@@ -2,8 +2,8 @@
 
 Start at ``CScroll(node)``: ``wheel`` moves the content, ``shifts`` says how far each child is moved for the painter. A
 box clips to its client area and shows its bars by ``SCROLLBAR_VERT`` / ``SCROLLBAR_HORZ`` (0 never, 1 always, 2 when
-needed) [F]; the bars' own size and place are not read, so no bar is drawn and none is dragged
-(docs/ui/old-gui-engine.md, "O6: what is built").
+needed) [F]; ``scrollbars2070`` places and draws the bars, none is dragged
+(docs/ui/old-gui-engine.md, "O6: what is built" and "O2: scroll bars, card flips and the tilt").
 """
 
 from __future__ import annotations
@@ -14,12 +14,19 @@ from .placing import SNode
 
 NEVER, ALWAYS, WHEN_NEEDED = 0, 1, 2
 WHEEL_NOTCH = 120.0  # one notch of a wheel as the system reports it
-FALLBACK_STEP = 20.0  # [I] a notch's pixels when the box names no ``SCROLLBAR_*_STEP_SIZE``
+FALLBACK_STEP = 100.0  # [F] ``DEFAULT_TEMPLATE``'s ``SCROLLBAR_*_STEP_SIZE``; [I] that it counts pixels
+SCROLLING = ("SCROLLBOX", "BOXLAYOUT")  # the kinds that scroll
 AXES = {"vert": 1, "horz": 0}  # the bar's name -> its index in a size (width, height) and in ``m_offset``
 
 
 def bar_mode(node: SNode, bar: str) -> int:
-    return int(decimal(node.props.get(f"SCROLLBAR_{bar.upper()}"), WHEN_NEEDED))
+    return int(decimal(node.props.get(f"SCROLLBAR_{bar.upper()}"), NEVER))  # [F] ``DEFAULT_TEMPLATE``: 0
+
+
+def is_scrolling(node: SNode) -> bool:
+    """Whether a widget scrolls: a scroll box, or a box layout (a drop zone is a scroll box, 1.2) [I], that names a bar
+    [F: ``DEFAULT_TEMPLATE`` names none]."""
+    return node.kind in SCROLLING and any(bar_mode(node, bar) != NEVER for bar in AXES)
 
 
 def step_of(node: SNode, bar: str) -> float:

@@ -30,4 +30,4 @@ def test_a_random_map_templates_slots_get_their_climate_box(qt):
     panel = CMapPanel(lambda _v: None, lambda _v: None, lambda: None)
     panel.show_map(doc)
     panel.show_element(doc.elements[0], doc.size_index(doc.elements[0]))
-    assert panel.m_random and panel.m_clime.isEnabled()
+    assert panel.m_is_random and panel.m_clime.isEnabled()

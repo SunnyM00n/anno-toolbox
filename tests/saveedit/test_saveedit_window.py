@@ -135,7 +135,7 @@ def test_a_file_that_is_no_save_is_said(window, warnings, tmp_path):
 def test_a_file_that_does_not_open_leaves_the_open_save_writable(opened, warnings, tmp_path):
     opened.open_path(no_save(tmp_path), "anno117")
     assert warnings and opened.m_save.path.name == "Autosave 0.a8s"
-    assert opened.m_write_button.isEnabled() and not opened.m_busy
+    assert opened.m_write_button.isEnabled() and not opened.m_is_busy
     opened.m_inputs["money:41"].setText("7")
     opened.write_new()
     assert savegame117.read_money(savegame117.read(opened.m_save.path.with_name("Autosave 0 (edited).a8s"))) == 7
@@ -166,28 +166,28 @@ def test_a_second_pick_replaces_the_read_under_way_and_stop_keeps_the_open_save(
     other.write_bytes(first.path.read_bytes())
     opened.m_is_synchronous = False
     opened.open_path(first.path, "anno117")
-    assert opened.m_busy and not opened.m_stop_button.isHidden() and not opened.m_write_button.isEnabled()
+    assert opened.m_is_busy and not opened.m_stop_button.isHidden() and not opened.m_write_button.isEnabled()
     opened.open_path(other, "anno117")  # picked while the first is read: said, and the one shown in the end
     assert opened.statusBar().currentMessage() == tr("saves.reading_instead", name="Other.a8s", before=first.path.name)
     settle()
     assert [name for name, _thread in reads] == [first.path.name, "Other.a8s"]
     assert all(thread is not threading.main_thread() for _name, thread in reads)
-    assert opened.m_save.path == other and not opened.m_busy and opened.m_stop_button.isHidden()
+    assert opened.m_save.path == other and not opened.m_is_busy and opened.m_stop_button.isHidden()
 
     shown = opened.m_save
     opened.open_path(first.path, "anno117")
     opened.m_stop_button.click()  # a long read given up: the save shown stays, and stays writable
     assert opened.statusBar().currentMessage() == tr("saves.read_stopped", name=first.path.name)
-    assert not opened.m_busy and opened.m_stop_button.isHidden() and opened.m_write_button.isEnabled()
+    assert not opened.m_is_busy and opened.m_stop_button.isHidden() and opened.m_write_button.isEnabled()
     settle()
     assert opened.m_save is shown and opened.statusBar().currentMessage() == tr(
         "saves.read_stopped", name=first.path.name
     )
 
-    opened.m_busy = True  # a write under way
+    opened.m_is_busy = True  # a write under way
     opened.open_path(first.path, "anno117")
     assert opened.statusBar().currentMessage() == tr("saves.wait_for_write", name=first.path.name) and len(reads) == 3
-    opened.m_busy = False
+    opened.m_is_busy = False
 
 
 def test_the_mods_of_a_save_left_meanwhile_are_not_shown_for_the_next(window):
@@ -279,9 +279,9 @@ def test_a_delete_confirmed_while_another_job_runs_writes_nothing_and_says_so(wi
     panel.read_ships()
     panel.m_table.selectRow(0)
     monkeypatch.setattr(panel, "confirm", lambda _ship, _planned: True)
-    window.m_busy = True  # a write or a read that started while the delete was planned
+    window.m_is_busy = True  # a write or a read that started while the delete was planned
     panel._planned(window.m_save, panel.chosen(), shipdelete117.plan(window.m_save, panel.chosen()))
-    assert not path.with_name("s (edited).a8s").exists() and window.m_busy
+    assert not path.with_name("s (edited).a8s").exists() and window.m_is_busy
     assert "wait for it to finish" in window.statusBar().currentMessage()
 
 

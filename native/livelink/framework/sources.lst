@@ -1,4 +1,5 @@
-# The sources of the library that live in this folder, one per line, relative to it. The builds read it (README "Building").
+# The sources of the library that live in this folder, one per line, relative to it. The builds read it.
+account_logic.c
 bus.c
 compwalk_logic.c
 config.c
@@ -42,6 +43,7 @@ savebuf.c
 script_api.c
 session.c
 sessrec.c
+shim.c
 textscan.c
 tick.c
 uiframe.c

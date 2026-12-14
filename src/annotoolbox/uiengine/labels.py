@@ -28,6 +28,7 @@ from . import (
     textmarkup,
     textmetrics,
     textnumbers,
+    uifiles,
 )
 from .components import textsizing
 from .measured import textrules
@@ -55,6 +56,7 @@ MODE_IDS = {  # the built-ins a binding writes a label's layout modes through
 }
 OUTLINE_SIZE = 0.04  # the fonts' OutlineSize in font sizes (all shipped fonts)
 NARROW = 2.0  # [I] a wrap width below this many font sizes is a run-time width the preview lacks (ours)
+LINE = "line"  # the token of what read a text line: ``(LINE, line id)`` (``memo.CMemo.forget`` after a line changed)
 
 
 class IPlaces(Protocol):
@@ -243,6 +245,7 @@ def label_text(ctx, node: dict, overrides: dict) -> str:
         return live
     loca = overrides[(LOCALIZATION_ID,)] if (LOCALIZATION_ID,) in overrides else fields.get(node, "LocalizationId")
     loca = loca if isinstance(loca, str) else ""
+    _note_line(ctx, uifiles.line_id(loca))
     line = ctx.m_files.text_of(loca, ctx.m_language) if loca else None
     if line:  # the id wins over a text a binding or the file holds (the dumps: every label with both shows the line)
         return expressions(ctx, line)
@@ -255,6 +258,13 @@ def label_text(ctx, node: dict, overrides: dict) -> str:
     return expressions(ctx, str(text)) if isinstance(text, (str, int, float)) else ""
 
 
+def _note_line(ctx, line: int | None) -> None:
+    """What is being placed depends on the text line ``line``: a change of that line places it again (``LINE``)."""
+    memo = getattr(ctx, "m_memo", None)
+    if memo is not None and line is not None:
+        memo.note((LINE, line))
+
+
 def expressions(ctx, text: str, depth: int = 2) -> str:
     """``text`` with its expressions ``{...}`` filled as the game fills them when it draws the text: another line of
     the game's texts (``depth`` lines deep). Any other, by ``ctx.m_variables``: ``written`` stays as the text writes
@@ -264,6 +274,7 @@ def expressions(ctx, text: str, depth: int = 2) -> str:
 
     def resolve(expression: str, number_format: str) -> str | None:
         match = TEXT_REFERENCE.fullmatch(expression)
+        _note_line(ctx, int(match.group(1)) if match and depth else None)
         line = ctx.m_files.texts(ctx.m_language).get(int(match.group(1))) if match and depth else None
         if line is not None:
             return expressions(ctx, line, depth - 1)

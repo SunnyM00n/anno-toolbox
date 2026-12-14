@@ -297,6 +297,7 @@ from PySide6.QtCore import QEvent, QObject, QPoint, Qt
 from PySide6.QtGui import QRhiSwapChain
 from PySide6.QtWidgets import QApplication, QDockWidget, QMainWindow, QTextEdit
 from tests.editor.editorfakes import edit_island as island
+from tests.render.renderfakes import keep_off_screen
 from annotoolbox.editor.desktop.desktoprhiview import CWindowIslandView3D, make_island_view
 from annotoolbox.editor.editsession import CEditSession
 from annotoolbox.render import camera
@@ -308,6 +309,7 @@ dock = QDockWidget("dock")
 dock.setWidget(QTextEdit())
 window.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, dock)
 window.resize(700, 400)
+keep_off_screen(window)
 window.show()
 s = CEditSession(island())
 s.finish_loading()

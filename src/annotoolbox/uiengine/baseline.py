@@ -71,6 +71,16 @@ class CRecordedCount(int):
         )  # fmt: skip
 
 
+@dataclass(frozen=True)
+class SOwn:
+    """What the game held of one own property of a widget file: a flag (``value`` a bool), an enum entry's id
+    (``is_enum``) or a number, and the share of the dumps that held it, in percent."""
+
+    value: object
+    share: int
+    is_enum: bool = False
+
+
 class CBaseline:
     """The shipped values; ``for_install`` binds them to an install (which texts and pictures it has)."""
 
@@ -79,6 +89,7 @@ class CBaseline:
         self.m_entries: dict[str, dict] = data.get("files", {})
         self.m_contexts: dict[str, dict] = data.get("contexts", {})
         self.m_exists: dict[str, bool] = {}  # picture path -> whether the install has it
+        self.m_own_cache: dict[str, dict[int, SOwn]] = {}
 
     @property
     def build(self) -> int:
@@ -90,6 +101,18 @@ class CBaseline:
     def for_install(self, files) -> CBaseline:
         """The same values over the files of an install."""
         return CBaseline(self.m_data, files)
+
+    def own(self, file: str) -> dict[int, SOwn]:
+        """The own properties of the widget file ``file`` the game held in most of the dumps, by UniqueId: a flag, an
+        enum entry's id or a number that is no player's. A preview that has no value given by the placing file reads
+        these before it makes one up (precedence: given > recorded > made up)."""
+        found = self.m_own_cache.get(file)
+        if found is None:
+            held = self.m_data.get("own", {}).get(file, {})
+            found = self.m_own_cache[file] = {
+                int(uid, 16): SOwn(entry[0], entry[1], len(entry) > 2) for uid, entry in held.items()
+            }
+        return found
 
     def entry(self, file: str, crc: str, context: str = "") -> dict:
         """What the game held for the widget ``crc`` of the widget file ``file``, as the placing ``context`` changes

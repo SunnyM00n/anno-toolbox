@@ -14,7 +14,7 @@ from dataclasses import asdict, dataclass, field
 from datetime import date, datetime
 from pathlib import Path
 
-from ..infra import i18n
+from ..infra import i18n, keptplace
 from ..infra.buildcache import write_atomic
 from ..infra.i18n import N_, tr
 from ..othergames import installs, linuxfinder
@@ -164,6 +164,7 @@ class CSettings:
     texture_intake: str = ""
     theme: str = "system"  # system | light | dark (``theme``)
     language: str = "en"  # the interface language, a language of ``i18n.languages()``; read at the start of an app
+    interface_size: int = 100  # the interface's text size in percent of the system's (``theme.apply_size``)
     renderer: str = ""  # the 3D views' device (``render.rhiview.BACKENDS``); empty: the default
     rendering: dict = field(default_factory=dict)  # per game: its look, backend and frame switches (render.nativelook)
     # per game (render.quality.GAMES): a preset or a Custom record; none: 117 follows the player's engine.ini
@@ -178,6 +179,7 @@ class CSettings:
     setup_done: bool = False  # the first-run setup page was answered (``suite.setupchoices``)
     shortcut_start_menu: bool = True  # the Start menu entry the setup page keeps (``suite.shortcuts``)
     shortcut_desktop: bool = True  # the desktop shortcut the setup page keeps
+    cache_cap_gb: int = 10  # the most the kept pictures and the island editor's models may take (``infra.keptclean``)
     workspace: str = field(default_factory=lambda: str(appdata() / "workspace"))
     project: str = ""  # the open project's folder (``suite.project``); empty: the workspace is the project
     own_reserve: list = field(default_factory=list)  # the user's own GUID reserve (``suite.guidranges``), made once
@@ -222,7 +224,15 @@ class CSettings:
         self.last_game_scan = (today or date.today()).isoformat()
 
     def index_dir(self, key: str) -> Path:
-        """Where the apps keep the index of one installed game's archives (one for every app of the suite)."""
+        """Where the apps keep the index of one installed game's archives (one for every app of the suite): the
+        install's folder in the cache root (``infra/keptplace``), so the workspace holds the user's data only. A game
+        without a folder has no install to key by: its index folder stays the workspace's."""
+        folder = getattr(self, key, "")
+        return keptplace.install_folder_of(key, folder) if folder else self.old_index_dir(key)
+
+    def old_index_dir(self, key: str) -> Path:
+        """Where the index of a game's archives lay before 2026-12-14 (the workspace's ``game-index``): the
+        migration moves it (``keptmigrate``) and the user's own ``ui/field-names.json`` is read from it still."""
         return Path(self.workspace or appdata()) / "game-index" / key
 
     def save(self, path: Path) -> None:

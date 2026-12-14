@@ -77,7 +77,7 @@ class COldSoundPanel(QWidget):
         self.m_doc: olddoc.COldSoundDoc | None = None
         self.m_player = CClipPlayer(self)
         self.m_background = CBackground(self)
-        self.m_busy = False  # a clip is being prepared off the window's thread
+        self.m_is_busy = False  # a clip is being prepared off the window's thread
         self.m_databases = QComboBox()
         self.m_filter = QLineEdit(placeholderText=tr("sound.filter_id_file_type"))
         self.m_table = read_only_table(COLUMNS)
@@ -349,12 +349,12 @@ class COldSoundPanel(QWidget):
 
     def _convert(self, work: Callable[[], object], done: Callable[[object], None]) -> None:
         """``work`` (preparing a clip: ffmpeg may run) off the window's thread, then ``done(result)`` on it."""
-        if self.m_busy:
+        if self.m_is_busy:
             self.m_say(tr("sound.clip_still_converted"))
             return
 
         def finish(result: object) -> None:
-            self.m_busy = False
+            self.m_is_busy = False
             if isinstance(result, olddoc.COldEditError):
                 self.m_say(tr("sound.cannot_error", error=result))
             elif isinstance(result, Exception):
@@ -362,7 +362,7 @@ class COldSoundPanel(QWidget):
             else:
                 done(result)
 
-        self.m_busy = True
+        self.m_is_busy = True
         self.m_say(tr("sound.converting_clip"))
         self.m_background.run(work, finish)
 
@@ -402,7 +402,7 @@ class COldSoundPanel(QWidget):
             if doc is self.m_doc:
                 self._do(lambda: doc.put_files("replace_speech", files), tr("sound.says_new_clip", path=line))
 
-        self._convert(lambda: doc.prepare_speech(line, clip, suffix), done)
+        self._convert(lambda: olddoc.convert_speech(line, clip, suffix), done)  # values only: the window edits ``doc``
 
     def add_sound(self) -> None:
         picked = self._pick() if self.m_doc is not None else None

@@ -63,7 +63,7 @@ def test_placement_nests_the_orientation_transforms_and_states_leave_a_part_out(
 
 def test_sequences_list_their_tracks_elements():
     (seq,) = ct.sequences(ct.read_tree(CFG117))
-    assert seq.looped and seq.duration_ms == 900 and seq.label == "100691457 (6 / 110 / 1)"
+    assert seq.is_looped and seq.duration_ms == 900 and seq.label == "100691457 (6 / 110 / 1)"
     assert [[e.kind for e in t] for t in seq.tracks] == [[0], [2]]
     assert seq.tracks[0][0].end_ms == 900 and seq.tracks[0][0].animation == 0
 

@@ -15,7 +15,7 @@ import sys
 import time
 from pathlib import Path
 
-from PySide6.QtCore import QByteArray, Qt, QTimer
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QAction, QGuiApplication, QKeySequence
 from PySide6.QtWidgets import (
     QApplication,
@@ -39,7 +39,7 @@ from PySide6.QtWidgets import (
 from ...infra.i18n import N_, tr
 from ...islands.donor117 import GRID_SIZES
 from ...render import quality, rhiview
-from ...suite import centralmenu, features, gamesync, icons, qualitydialog, theme, widgets
+from ...suite import centralmenu, docklayout, features, gamesync, icons, qualitydialog, theme, widgets
 from ...suite.background import CBackground, long_lived, release_long_lived
 from ...suite.extspecs import SIslandStart
 from ...suite.settingsdialog import CSettingsDialog, applied
@@ -129,7 +129,7 @@ def request_name(request: tuple) -> str:
 def gizmo_action(gizmo) -> str:
     """The ribbon button of the view's gizmo mode."""
     if gizmo.m_mode == "rotate":
-        return "gizmo_tilt" if gizmo.m_tilt else "gizmo_turn"
+        return "gizmo_tilt" if gizmo.m_can_tilt else "gizmo_turn"
     return "gizmo_scale" if gizmo.m_mode == "scale" else "gizmo_move"
 
 
@@ -174,7 +174,7 @@ class CMainWindow(CJobRunner, QMainWindow):
         self.m_doc: CIslandDoc | None = None
         self.m_loading: tuple | None = None  # the request being read off the window's thread
         self.m_job_answer = WAIT  # what the person said about a running job when closing (``can_close``)
-        self.m_closing = False  # the window waits for its workers before it closes (``finish_work``)
+        self.m_is_closing = False  # the window waits for its workers before it closes (``finish_work``)
         self.m_background = CBackground(self)
         self.setWindowTitle(self.m_title)
         tabs = tabs_for(self.m_app.m_games, game_tools(self.m_app.m_games))
@@ -205,7 +205,7 @@ class CMainWindow(CJobRunner, QMainWindow):
         self._status()
         self.m_progress = COpenProgress(self)
         self._m_default_layout = self.saveState(LAYOUT_VERSION)
-        self.m_persist_layout = True  # False: this window neither reads nor writes the remembered layout
+        self.m_should_persist_layout = True  # False: this window neither reads nor writes the remembered layout
         self.restore_layout()
         self._m_log_next, self._m_job_state, self._m_open_after = 0, None, None
         self.m_timer = QTimer(self, interval=700, timeout=self.poll)
@@ -238,26 +238,19 @@ class CMainWindow(CJobRunner, QMainWindow):
         """The window size, place and docks of the last run (settings ``layout``); a state this window cannot
         take (docks that are gone) leaves the default."""
         layout = self.m_app.m_settings.layout
-        if not self.m_persist_layout or not layout:
-            return
-        if layout.get("geometry"):
-            self.restoreGeometry(QByteArray.fromBase64(layout["geometry"].encode("ascii")))
-        if layout.get("state"):
-            self.restoreState(QByteArray.fromBase64(layout["state"].encode("ascii")), LAYOUT_VERSION)
+        if self.m_should_persist_layout and layout:
+            docklayout.restore(self, layout, LAYOUT_VERSION)
 
     def remember_layout(self) -> None:
         """The docks, and the window's place unless it is a page of another window (the suite's shell)."""
-        if self.m_persist_layout:
+        if self.m_should_persist_layout:
             geometry = self.m_app.m_settings.layout.get("geometry", "")
-            if self.isWindow():
-                geometry = bytes(self.saveGeometry().toBase64()).decode("ascii")
-            state = bytes(self.saveState(LAYOUT_VERSION).toBase64()).decode("ascii")
-            self.m_app.save_layout({"geometry": geometry, "state": state} if geometry else {"state": state})
+            self.m_app.save_layout(docklayout.encode(self, LAYOUT_VERSION, geometry))
 
     def reset_layout(self) -> None:
         """Every dock back where it started, and the remembered layout forgotten."""
         self.restoreState(self._m_default_layout, LAYOUT_VERSION)
-        if self.m_persist_layout:
+        if self.m_should_persist_layout:
             self.m_app.save_layout({})
 
     def _toolbars(self) -> None:
@@ -540,7 +533,7 @@ class CMainWindow(CJobRunner, QMainWindow):
                 action.setChecked(not doc or view.m_opts.layers.get(id[6:], True))
             elif id.startswith("perf_"):
                 action.setChecked(not doc or getattr(view.m_opts, id[5:], True))
-        self.m_actions["foliage"].setChecked(bool(doc) and view.m_hidden.m_foliage)
+        self.m_actions["foliage"].setChecked(bool(doc) and view.m_hidden.m_is_foliage_hidden)
         looks = doc.look_state() if doc else {}
         offers_2070 = bool(doc) and doc.offers_2070_looks()
         for key, action in self.m_look_actions.items():
@@ -750,7 +743,7 @@ class CMainWindow(CJobRunner, QMainWindow):
     def _loaded(self, request: tuple, got) -> None:
         """The island read (``got``: (info, prepared) or the exception): its document attached, or the reason."""
         self.m_loading = None
-        if self.m_closing:  # read for a window that is closing: let go of unseen
+        if self.m_is_closing:  # read for a window that is closing: let go of unseen
             return
         try:
             if isinstance(got, Exception):
@@ -832,7 +825,7 @@ class CMainWindow(CJobRunner, QMainWindow):
         return True
 
     def closeEvent(self, event) -> None:
-        if self.m_closing:  # asked again while it waits: the first close goes on
+        if self.m_is_closing:  # asked again while it waits: the first close goes on
             event.ignore()
             return
         if not widgets.may_close(self):

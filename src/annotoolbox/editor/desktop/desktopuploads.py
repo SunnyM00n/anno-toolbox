@@ -192,15 +192,15 @@ class CUploads:
         parts = self.m_library.parts(name) or []  # a ready model has its parts
         meshes, out = {}, []
         batch.m_lods, batch.m_levels, batch.m_lods_waiting = {}, 1, []
-        batch.m_lean = not self.m_library.full(name)  # the game's look draws it: its parts' boxes alone (picking)
+        batch.m_is_lean = not self.m_library.full(name)  # the game's look draws it: its parts' boxes alone (picking)
         for model_part in parts:
             prims: Any = (
                 self.m_library.box(model_part["mesh_key"])
-                if batch.m_lean
+                if batch.m_is_lean
                 else self.m_library.mesh(model_part["mesh_key"])
             ) or []
             meshes[model_part["mesh_key"]] = prims
-            kind = "box" if batch.m_lean else "mesh"
+            kind = "box" if batch.m_is_lean else "mesh"
             for k, (vertices, indices) in enumerate(prims):
                 out.append(
                     (
@@ -210,7 +210,7 @@ class CUploads:
                         ),
                     )
                 )
-            if batch.m_lean:
+            if batch.m_is_lean:
                 continue
             levels = self.m_library.lods(model_part)
             if levels is None:
@@ -229,7 +229,7 @@ class CUploads:
 
     def _sync_batches(self, change: SChange) -> None:
         session = self.m_session
-        if change.structure:
+        if change.did_change_structure:
             self._m_scene_serial += 1
             self._request_models()
             for key in [batch_key for batch_key in self.m_batches if batch_key not in session.m_batches]:
@@ -239,20 +239,20 @@ class CUploads:
                 if batch is None:
                     self.m_batches[key] = CBatch(key, rows)
                 elif batch.m_entries is not rows or len(rows) != batch.m_count:  # the change's own come below
-                    batch.m_entries, batch.m_dirty = rows, True  # every batch made again took 0.14 s a placement
+                    batch.m_entries, batch.m_is_dirty = rows, True  # every batch made again took 0.14 s a placement
             self._m_dots = None
         for entry in change.entries:
             batch = self.m_batches.get(entry.batch)
             if batch is not None:
-                batch.m_dirty = True
+                batch.m_is_dirty = True
                 if batch.m_parts is None:
                     self._m_dots = None
         start, self._m_sync_left = time.perf_counter(), 0
         for batch in self._all_batches():
-            if (batch.m_dirty or batch.m_inst is None) and time.perf_counter() - start > FRAME_BUDGET_S:
+            if (batch.m_is_dirty or batch.m_inst is None) and time.perf_counter() - start > FRAME_BUDGET_S:
                 self._m_sync_left += 1  # a continental island's thousands of batches took seconds in one frame
                 continue
-            if batch.m_dirty or batch.m_inst is None:
+            if batch.m_is_dirty or batch.m_inst is None:
                 self._write_instances(batch)
                 if batch.m_parts is None:
                     self._m_dots = None  # its dots (``_dots_vao``) come from the matrices just written
@@ -301,4 +301,4 @@ class CUploads:
             batch.m_inst.write(data)
         for sets in batch.m_sets.values():
             sets.m_key = None  # the instances moved: written again
-        batch.m_dirty = False
+        batch.m_is_dirty = False

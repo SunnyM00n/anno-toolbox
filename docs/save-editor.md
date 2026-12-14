@@ -171,7 +171,7 @@ Where the save has a number (a GUID, a `Setup...` option's value, a city's text 
 open.
 
 The labels come from what the asset editor already reads (`assetedit.assetgame`: the asset index, the schema and the
-texts). The index is the asset editor's own cache, `<workspace>/asset-cache` (`assetgame.open_installed`), so a game
+texts). The index is the asset editor's own, kept in the game build's folder of the cache root (`assetgame.open_installed`), so a game
 that was indexed there opens at once here. The first time it takes about 15 s for 117, off the window's thread.
 
 The table shows the reading with the author's 117 install:

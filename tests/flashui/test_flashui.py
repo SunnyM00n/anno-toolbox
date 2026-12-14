@@ -371,7 +371,7 @@ def test_an_install_runs_off_the_window_thread_with_its_progress_and_blocks_a_se
     release.set()
     window.m_background.join()
     QApplication.processEvents()
-    assert shown == ["disk full"] and not window._m_job_running
+    assert shown == ["disk full"] and not window._m_is_job_running
 
 
 def test_a_build_of_an_edit_file_that_changes_nothing_says_so(tmp_path, monkeypatch, editor):
@@ -380,4 +380,4 @@ def test_a_build_of_an_edit_file_that_changes_nothing_says_so(tmp_path, monkeypa
     window = editor(str(make_game(tmp_path, ui_files())))
     monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda *_a, **_k: str(tmp_path / "build"))
     window.build()
-    assert window.statusBar().currentMessage() == "the edit file changes nothing" and not window._m_job_running
+    assert window.statusBar().currentMessage() == "the edit file changes nothing" and not window._m_is_job_running

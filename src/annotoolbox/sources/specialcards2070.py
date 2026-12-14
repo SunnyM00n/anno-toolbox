@@ -16,7 +16,7 @@ class SCard:
     index: int
     group: str  # the node of ``BUILDING_CARDS`` the card is in; a card with several pictures names one of them
     picture: str  # the .bkg of the picture, below ``objectmenu_frames/special_buildings_menus/``
-    value: str | None = None  # "electricity" (produced), "eco" (the effect) or None
+    value: str | None = None  # "energy" (produced), "eco" (the effect) or None
 
 
 CARDS = (
@@ -37,20 +37,20 @@ CARDS = (
     SCard("deacidification_station", 15, "ECO_BUILDING", "special_deadification_img.bkg", "eco"),
     SCard("former_balance_ecos", 16, "ECO_BUILDING", "special_former_ecos_img.bkg", "eco"),
     SCard("former_balance_techs", 17, "ECO_BUILDING", "special_former_techs_img.bkg", "eco"),
-    SCard("hydroelectric", 18, "POWER_PLANT", "special_hydroelectric_power_plant_img.bkg", "electricity"),
-    SCard("wind_park", 19, "POWER_PLANT", "special_wind_park_img.bkg", "electricity"),
-    SCard("cogeneration", 20, "POWER_PLANT", "special_cogeneration_power_plant_img.bkg", "electricity"),
-    SCard("solar_tower", 21, "POWER_PLANT", "special_solar_tower_img.bkg", "electricity"),
-    SCard("sea_current_turbine", 22, "POWER_PLANT", "special_sea_current_turbine_img.bkg", "electricity"),
-    SCard("offshore_wind_park", 23, "POWER_PLANT", "special_offshore_wind_park_img.bkg", "electricity"),
-    SCard("geothermic", 24, "POWER_PLANT", "geothermic_plant.bkg", "electricity"),
+    SCard("hydroelectric", 18, "POWER_PLANT", "special_hydroelectric_power_plant_img.bkg", "energy"),
+    SCard("wind_park", 19, "POWER_PLANT", "special_wind_park_img.bkg", "energy"),
+    SCard("cogeneration", 20, "POWER_PLANT", "special_cogeneration_power_plant_img.bkg", "energy"),
+    SCard("solar_tower", 21, "POWER_PLANT", "special_solar_tower_img.bkg", "energy"),
+    SCard("sea_current_turbine", 22, "POWER_PLANT", "special_sea_current_turbine_img.bkg", "energy"),
+    SCard("offshore_wind_park", 23, "POWER_PLANT", "special_offshore_wind_park_img.bkg", "energy"),
+    SCard("geothermic", 24, "POWER_PLANT", "geothermic_plant.bkg", "energy"),
     SCard("repair_dock", 25, "REPAIR_DOCK", "special_repair_crane_img.bkg"),
     SCard("shield_generator", 26, "SHIELD_GENERATOR", "special_shield_generator_img.bkg"),
 )
 CARD_BY_KEY = {card.key: card for card in CARDS}
 
 # 2070's GUID of each building a card stands for (the names are in the key); the coal and nuclear plants have the
-# production menu with the electricity in place of a product (class POWER), the three stations the channel menu
+# production menu with the energy in place of a product (class POWER), the three stations the channel menu
 CARD_OF = {
     10061: "ozone_maker",  # ozone_maker_base
     10205: "ozone_maker",  # ozone_maker_green_offensive

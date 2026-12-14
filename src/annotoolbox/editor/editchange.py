@@ -16,12 +16,12 @@ class SChange:
     """What one operation changed, for the view to redraw."""
 
     entries: set = field(default_factory=set)
-    structure: bool = False  # entries added or taken out: batches change
+    did_change_structure: bool = False  # entries added or taken out: batches change
     heights: tuple | None = None  # corner box x0, z0, x1, z1
     weights: tuple | None = None  # weight texel box x0, z0, x1, z1 (layers may have grown)
-    water: bool = False
-    forest: bool = False
-    materials: bool = False
+    did_change_water: bool = False
+    did_change_forest: bool = False
+    did_change_materials: bool = False
 
 
 REPORT_LABELS = {  # a report's keys -> the words shown for them

@@ -351,7 +351,7 @@ def test_a_texture_lets_its_base_pixels_go_once_its_levels_are_built():
     tex.write(np.zeros((4, 4, 4), np.uint8).tobytes())
     assert 0 in tex._m_levels
     tex.build_mipmaps()
-    assert tex._m_levels == {} and tex.m_mipmapped and len(uploads) == 3  # the base again, then the levels
+    assert tex._m_levels == {} and tex.m_is_mipmapped and len(uploads) == 3  # the base again, then the levels
 
 
 def test_a_released_device_destroys_what_it_holds_now_and_what_is_let_go_after():
@@ -514,7 +514,7 @@ def test_a_closed_model_library_takes_no_more_work_and_says_nothing():
     assert library.texture("d:wall.psd") is None and library.parts("house.cfg") is None
     assert library.set_full({"house.cfg"}) and not library._submit(print)
     library.m_pool = None  # closed between the check and the call
-    library._m_closed = False
+    library._m_is_closed = False
 
     class FakeShut:
         def submit(self, *a):
@@ -637,7 +637,7 @@ def test_the_shading_sends_empty_light_cells_once_not_every_frame():
     from annotoolbox.render import gamelight
 
     shading = gamelight.CDeferredShading.__new__(gamelight.CDeferredShading)
-    shading._m_clusters, shading._m_emptied, shading._raw = None, False, lambda name: name
+    shading._m_clusters, shading._m_is_emptied, shading._raw = None, False, lambda name: name
     sent = []
     batch = SimpleNamespace(uploadStaticBuffer=lambda buf, data: sent.append(buf))
     for _frame in range(3):
@@ -686,7 +686,7 @@ def test_a_steady_eye_adaptation_starts_at_its_target_and_eases_by_fixed_steps()
     assert runs == ["restart", None, 0.25, 0.25]
     assert extras.exposure() is None
     extras.read_exposure()
-    assert eye.m_read_back
+    assert eye.m_should_read_back
     eye.m_readback = SimpleNamespace(data=struct.pack("<2f", 1.5, 0.0))
     assert extras.exposure() == 1.5
 

@@ -16,7 +16,7 @@ from annotoolbox.render import eyeadapt, postnative
 
 def _post() -> postnative.CNativePost:
     post = object.__new__(postnative.CNativePost)
-    post._m_started, post.m_eye_clock = False, eyeadapt.CFrameClock()
+    post._m_has_started, post.m_eye_clock = False, eyeadapt.CFrameClock()
     return post
 
 
@@ -25,7 +25,7 @@ def test_the_exposure_settles_on_a_first_frame_and_after_a_pause_and_a_bench_ste
     post = _post()
     post.m_eye_clock.m_clock = lambda: next(clock)
     assert post._step() is None  # the first frame: at the target at once
-    post._m_started = True
+    post._m_has_started = True
     assert post._step() == pytest.approx(0.05)  # eased by the time since the last frame
     assert post._step() is None  # more than ``SETTLE`` after the last frame
     assert eyeadapt.SETTLE < 1.9

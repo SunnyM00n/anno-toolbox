@@ -20,7 +20,7 @@ from ....formats import a7mread, filedb
 from ....formats.rda import write_v22
 from ....infra.i18n import tr
 from ....islands import donor117, editorassets, islandedits, islandinfo, materialorder, surfmap, terrain2070
-from ....islands.islandgrid import read_bits
+from ....islands.islandgrid import land_tiles
 from ....mod.modxml import modinfo
 from ....modloader import modswap
 from ....suite import features, modcheck
@@ -91,7 +91,7 @@ class CIslandFile:
         return a7mread.area_objects(areas[min(1, len(areas) - 1)][1], group)
 
     def land_mask(self) -> list[list[int]]:
-        return read_bits(self.game_session_manager.path("WorldManager/Water"))
+        return land_tiles(self.game_session_manager).astype(int).tolist()
 
     def write_info(self) -> bytes:
         """The island's ``.a7minfo`` as it is now, in the layout it was read in."""

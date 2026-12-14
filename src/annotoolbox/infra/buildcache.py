@@ -35,7 +35,8 @@ BLOBS_DIR = "blobs"
 GROUPS = {
     "bc7": ("bc7",),
     "steps": (STEPS_DIR, BLOBS_DIR),
-    "lists": ("lists",),  # infra/listcache.py: the lists the apps keep between starts
+    "lists": ("lists",),  # infra/listcache.py: the lists a tree without a game place keeps
+    "toolbox": ("toolbox",),  # infra/keptplace.py: everything the Toolbox keeps per game, install and build
     "pipelines": ("pipelines",),  # render/nativegpu.py: the island view's pipeline library per adapter
     "sources": ("files", "index", "index117"),
 }
@@ -446,6 +447,14 @@ def claim(namespace: str, key: str, stale_s: float) -> bool:
             except OSError:  # released while we looked
                 continue
     return False
+
+
+def refresh_claim(namespace: str, key: str) -> None:
+    """Say a held ``claim``'s process still works: its age starts again."""
+    try:
+        os.utime(_entry(namespace, key).with_suffix(".claim"))
+    except OSError:  # released or taken over meanwhile
+        pass
 
 
 def release(namespace: str, key: str) -> None:

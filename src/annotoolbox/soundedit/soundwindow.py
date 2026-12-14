@@ -12,7 +12,7 @@ import struct
 from pathlib import Path
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QKeySequence
+from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import (
     QComboBox,
     QDoubleSpinBox,
@@ -127,23 +127,6 @@ class CSoundWindow(QMainWindow):
         form.addRow(tr("sound.random_pitch_to"), self.m_rand_hi)
         form.addRow(tr("sound.playlist"), self.m_playlist)
         form.addRow(tr("sound.encode_clip"), self.m_codec)
-        buttons = QWidget()
-        blay = QVBoxLayout(buttons)
-        made = formrows.add_buttons(
-            blay,
-            (
-                (N_("sound.apply_settings"), self._apply),
-                (N_("sound.apply_playlist"), self._apply_playlist),
-                (N_("sound.play_clip"), self._play),
-                (N_("sound.replace_audio_dots"), self._replace),
-                (N_("sound.add_sound_here"), self._add_sound),
-                (N_("sound.add_event_plays"), self._add_event),
-                (N_("sound.new_state_switch_group"), self._new_group),
-            ),
-        )
-        self.m_play_button = made[2]
-        self.m_play_button.setShortcut(QKeySequence("Ctrl+Space"))
-        self.m_play_button.setToolTip(tr("sound.tip.play_clip"))
         right = QWidget()
         rlay = QVBoxLayout(right)
         rlay.addWidget(self.m_wave)
@@ -151,7 +134,6 @@ class CSoundWindow(QMainWindow):
         rlay.addWidget(self.m_music)
         rlay.addWidget(self.m_curves)
         rlay.addWidget(form_box)
-        rlay.addWidget(buttons)
         split = QSplitter()
         for widget in (left, self.m_outline, right):
             split.addWidget(widget)
@@ -167,12 +149,38 @@ class CSoundWindow(QMainWindow):
             menu.addAction(tr("sound.save_to_project"), self.save, QKeySequence.StandardKey.Save), centralmenu.SAVE
         )
         widgets.edit_menu(self, self.undo, self.redo)
+        self._actions()
         widgets.find_key(self, self.m_filter)
         self.m_filter.textChanged.connect(self._fill_banks)
         self.m_banks.itemActivated.connect(lambda item: self.open_bank(item.data(ROLE)))
         self.m_outline.currentItemChanged.connect(
             lambda item, _old: self._select(item.data(0, ROLE) or 0 if item else 0)
         )
+
+    def _actions(self) -> None:
+        """The selected sound's actions as one tool bar, Play first, and as the Sound menu (each entry in both)."""
+        menu = self.menuBar().addMenu(tr("sound.menu.sound"))
+        bar = widgets.fixed_tool_bar(tr("sound.menu.sound").replace("&", ""), self, "soundBar")
+        self.m_actions: list[QAction] = []
+        for text, slot in ((N_("sound.play_clip"), self._play), (N_("sound.apply_settings"), self._apply),
+                           (N_("sound.apply_playlist"), self._apply_playlist),
+                           (N_("sound.replace_audio_dots"), self._replace),
+                           (N_("sound.add_sound_here"), self._add_sound),
+                           (N_("sound.add_event_plays"), self._add_event),
+                           (N_("sound.new_state_switch_group"), self._new_group)):  # fmt: skip
+            action = menu.addAction(tr(text), slot)
+            bar.addAction(action)
+            self.m_actions.append(action)
+        play = self.m_play_action = self.m_actions[0]
+        play.setShortcut(QKeySequence("Ctrl+Space"))
+        play.setToolTip(tr("sound.tip.play_clip"))
+        font = play.font()
+        font.setBold(True)  # the primary action stands out of the row
+        play.setFont(font)
+        bar.insertSeparator(self.m_actions[1])
+        widgets.assign_access_keys(self.m_actions, widgets.menu_groups(menu))
+        self.addToolBar(bar)
+        self.m_tool_bar = bar
 
     # games and banks
     def project(self) -> suite_project.CProject:

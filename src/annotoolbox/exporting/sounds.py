@@ -167,7 +167,7 @@ class _CBank:
         self.root = job.folder()
         self.cache: dict[tuple[int, str], bytes | None] = {}
         self.problems: dict[str, int] = {}
-        self.missing_tool = False
+        self.is_tool_missing = False
         self._media_names: dict[int, str] = {}
         self._taken: dict[str, int] = {}
 
@@ -201,7 +201,7 @@ class _CBank:
             else:
                 out = _convert(media, ".wem", key)
         except CToolMissing as exc:
-            self.missing_tool = True
+            self.is_tool_missing = True
             self.problem(str(exc))
         except (banks.CUnplayable, ValueError, OSError) as exc:
             self.problem(str(exc))
@@ -219,7 +219,7 @@ def export_bank(job: SJob) -> SMade:
         made.files[f"{bank.root}.json"] = _listing_json(bank)
     if bank.problems:
         made.notes += [f"{count} sound(s): {why}" for why, count in bank.problems.items()]
-        made.status = "tool-missing" if bank.missing_tool else "failed"
+        made.status = "tool-missing" if bank.is_tool_missing else "failed"
     return made
 
 

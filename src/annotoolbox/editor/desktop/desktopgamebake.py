@@ -201,7 +201,7 @@ class CIslandBake:
     ARRAYS = True  # into arrays of a slice a node; False: a node's own textures (``terrain.slot_textures``)
     ARRAY_FORMATS = {"cBakedDiffTexArray": QRhiTexture.Format.RGBA16F}  # the rest RGBA8
     LANES = 0  # nodes baked a frame, each into targets of its own; 0: all of them into the same targets
-    _m_native_bake_off = False  # the native bake failed once: the current path's bake from then on
+    _m_is_native_bake_off = False  # the native bake failed once: the current path's bake from then on
 
     def _bake_state(self, options) -> tuple:
         """What the view's own ground depends on: its layers, which of them have their looks, the weights texture,
@@ -255,14 +255,14 @@ class CIslandBake:
         dropped = quality.dropped_levels if quality is not None else 0
         handover = getattr(self, "_m_handover", None)
         pages_ok = self.m_pages is None or getattr(self.m_pages, "m_native", False)
-        if handover is not None and pages_ok and bakenative.is_enabled() and not self._m_native_bake_off:
+        if handover is not None and pages_ok and bakenative.is_enabled() and not self._m_is_native_bake_off:
             try:
                 return bakenative.CNativeBake(self._m_device, self._m_natives, handover, ground, self._m_bake_stages["flip"],
                                              size_texels=size_texels, dropped_levels=dropped)  # fmt: skip
             except (
                 Exception
             ) as exc:  # pattern: ok (a call into the native module; said once, the current path's from now on)
-                self._m_native_bake_off = True
+                self._m_is_native_bake_off = True
                 self.m_renderer._message(tr("islands.games_native_bake", reason=f"{type(exc).__name__}: {exc}"[:300]))
         return terrainbake.CBake(self.m_renderer.m_ctx, self._m_bake_stages, ground, size_texels=size_texels, alike=self.m_terrain.m_island,
                                 dropped_levels=dropped)  # fmt: skip
@@ -275,7 +275,7 @@ class CIslandBake:
             self.m_terrain.m_textures.pop(name, None)
         self.m_bake.release()
         self.m_bake, self._m_painted, self._m_bake_key, self._m_unbaked = None, None, None, 0
-        self._m_native_bake_off = True
+        self._m_is_native_bake_off = True
         self._m_baked_with.clear()
         self.m_terrain.set_heights(self.m_terrain.m_heights, None)
 
@@ -404,7 +404,7 @@ class CIslandBake:
                 program["bakeOut"].value = out
                 self.m_renderer.m_terrain_vao.render()
             for target, (source, _shader) in self.ENCODES.items():
-                self.m_composites[target].draw(lane[target][0], {source: lane[source][1]}, {}, is_depth_test=False)
+                self.m_composites[target].draw(lane[target][0], {source: lane[source][1]}, {}, should_depth_test=False)
             self._store(lane, terrain.m_cache.m_slices[node])
             terrain.m_cache.baked(node)
         program["bakeOut"].value = 0

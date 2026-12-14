@@ -71,8 +71,8 @@ def params_of(values: Mapping[str, str], collisions: tuple[int, ...] = ()) -> SC
     def number(name: str, default: float) -> float:
         return field_number(values, name, default)
 
-    def switch(name: str, default: bool) -> bool:
-        return str(values.get(name, "1" if default else "0")).strip() == "1"
+    def switch(name: str, is_on_by_default: bool) -> bool:
+        return str(values.get(name, "1" if is_on_by_default else "0")).strip() == "1"
 
     return SClothParams(
         number("WindStrength", 0.1), number("Gravity", 0.1), switch("AllowLocalWind", True),

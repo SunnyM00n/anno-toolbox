@@ -75,10 +75,10 @@ def test_the_maps_go_up_once_and_2205_makes_no_flow_map():
     ctx = SimpleNamespace(native_pass=passes.append)
     inland.m_game, inland.m_files, inland.m_programs, inland.m_stages = "anno2205", {}, {}, {}
     inland.m_own, inland._m_made, inland._m_targets, inland._m_raster, inland._m_models = {}, [], [], [], []
-    inland.m_size_tiles, inland._m_flow_due, inland._m_ready = 64.0, True, False
+    inland.m_size_tiles, inland._m_is_flow_due, inland._m_is_ready = 64.0, True, False
     inland.run(ctx)
     inland.run(ctx)
-    assert len(passes) == 1 and inland._m_targets == [] and not inland._m_flow_due
+    assert len(passes) == 1 and inland._m_targets == [] and not inland._m_is_flow_due
 
 
 def test_a_rivers_lava_offset_is_read_as_an_integer_and_its_flags_as_the_editors_lines_have_them():

@@ -8,7 +8,7 @@ from PySide6.QtWidgets import QApplication
 from tests.fakes import FakeFiles
 
 from annotoolbox.uicore.picturedecode import SPicture
-from annotoolbox.uiedit import canvas, panels
+from annotoolbox.uiedit import canvas, inspector, panels
 from annotoolbox.uiengine import effects, fields, playinput
 from annotoolbox.uiengine.measured import listrules
 
@@ -17,7 +17,7 @@ def _field(name: str, code: int, value) -> fields.SField:
     return fields.SField("Rec", {"name": name, "hash": "00000000", "code": f"{code:x}"}, True, value)
 
 
-def _edit(panel: panels.CPropertyPanel, f: fields.SField, text: str) -> list:
+def _edit(panel: inspector.CPropertyPanel, f: fields.SField, text: str) -> list:
     got: list = []
     panel._m_is_filling = True  # as ``show_node`` builds its rows
     item = panels._item(panel, [f.name, "", ""], ("field", {}, f), is_editable=True)
@@ -29,14 +29,14 @@ def _edit(panel: panels.CPropertyPanel, f: fields.SField, text: str) -> list:
 
 def test_string_field_keeps_text_after_a_double_space():
     QApplication.instance() or QApplication([])
-    panel = panels.CPropertyPanel()
+    panel = inspector.CPropertyPanel()
     got = _edit(panel, _field("Text", fields.STRING, "x"), "two  spaces  kept")
     assert got == ["two  spaces  kept"]
 
 
 def test_enum_field_still_drops_its_name_suffix():
     QApplication.instance() or QApplication([])
-    panel = panels.CPropertyPanel()
+    panel = inspector.CPropertyPanel()
     got = _edit(panel, _field("AnchorPoint", fields.ENUM, 4), "4  Center")
     assert got == [4]
 
@@ -145,7 +145,7 @@ def test_keeping_all_files_leaves_the_shown_file_shown(monkeypatch):
     other = SimpleNamespace(dirty=True)
     saved = []
     stub = SimpleNamespace(m_docs={"a": shown, "b": other}, doc=shown)
-    stub.save = lambda: saved.append(stub.doc) or False  # the second file could not be kept
+    stub._keep = lambda doc: saved.append(doc) or False  # the second file could not be kept
     assert CUiWindow.may_leave(stub) is False
     assert saved == [other] and stub.doc is shown
 

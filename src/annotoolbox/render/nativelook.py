@@ -207,7 +207,7 @@ class SFeatureOption:
     key: str
     label: str
     status: str  # YES, or the key of why it is not drawn (NOT_YET, ...)
-    on: bool
+    is_on: bool
 
     @property
     def enabled(self) -> bool:
@@ -239,7 +239,7 @@ class SOptions:
 
     def on(self, feature: str) -> bool:
         found = next((option for option in self.features if option.key == feature), None)
-        return found is not None and found.enabled and found.on
+        return found is not None and found.enabled and found.is_on
 
 
 def direct3d_here() -> bool:

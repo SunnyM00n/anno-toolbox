@@ -329,8 +329,8 @@ class CModel2070(CMeshModel):
         self.m_color = (1.0, 1.0, 1.0)  # the object colour: the player's on a dye material, rgba on water
         self.m_world, self.m_palette = np.identity(4), None
         self.m_shadow = shadow
-        self.m_water, self.m_diffuse = False, (1.0, 1.0, 1.0, 1.0)
-        self.m_blended = False  # drawn by DefaultBlend in the blended pass, after the sky
+        self.m_is_water, self.m_diffuse = False, (1.0, 1.0, 1.0, 1.0)
+        self.m_is_blended = False  # drawn by DefaultBlend in the blended pass, after the sky
         # drawn in the game's axes, the mirror in the camera's projection: the colour pass's faces swap, the sun's
         # own view keeps them (shader-compile.md 11 "The game's own axes")
         for part, mirrored in ((draw, True), (shadow, False)):
@@ -361,7 +361,7 @@ class CModel2070(CMeshModel):
             fill_camera(constants, camera, sun.seconds)
             fill_light(constants, sun, camera)
             self.fill_model(constants)
-            if self.m_water:
+            if self.m_is_water:
                 gameshader.set_values(constants.values(), water_values(camera, self.m_diffuse))
             if frame_values:
                 gameshader.set_values(constants.values(), frame_values)
@@ -447,9 +447,9 @@ class CFrame2070:
         water step does."""
         self._targets(size_px)
         sea = sea if self.m_parts.ocean is not None else None
-        water = [model for model in models if model.m_water]
-        blended = [model for model in models if model.m_blended and not model.m_water]
-        models = [model for model in models if not model.m_water and not model.m_blended]
+        water = [model for model in models if model.m_is_water]
+        blended = [model for model in models if model.m_is_blended and not model.m_is_water]
+        models = [model for model in models if not model.m_is_water and not model.m_is_blended]
         draw_models(self.m_ctx, self.m_fbo, models, lambda model, render_pass, signature, batch: model.prepare(render_pass, signature, batch, camera, sun),
                     lambda model, command_buffer: model.draw(command_buffer, size_px), targets=len(G_BUFFER))  # fmt: skip
         shadow = self._shadow(models, sun, sea)
@@ -475,7 +475,7 @@ class CFrame2070:
                             depth_func="<=" if self.m_parts.sky is not None else None)  # fmt: skip
         if blended:
             ctx = self.m_ctx
-            self.m_blend_copy.draw(target, {"gBlend": self.m_blend}, {"flip": bool(ctx.m_flip_offscreen)}, is_depth_test=False,
+            self.m_blend_copy.draw(target, {"gBlend": self.m_blend}, {"flip": bool(ctx.m_flip_offscreen)}, should_depth_test=False,
                                  blend=(ctx.ONE, ctx.ONE_MINUS_SRC_ALPHA))  # fmt: skip
 
     def _unshadowed(self) -> tuple[dict, dict]:
@@ -490,7 +490,7 @@ class CFrame2070:
         self.m_blend_clear = self.m_blend_clear or CComposite(self.m_ctx, CLEAR_FS)
         self.m_blend_copy = self.m_blend_copy or CComposite(self.m_ctx, BLEND_FS)
         self.m_blend_clear.draw(
-            self.m_blend_fbo, {}, {}, is_depth_test=False
+            self.m_blend_fbo, {}, {}, should_depth_test=False
         )  # the colour only: the depth is the G-buffer's
         eye = np.asarray(camera.eye, float)
         order = sorted(models, key=lambda model: -float(np.linalg.norm(np.asarray(model.m_world, float)[:3, 3] - eye)))
@@ -505,8 +505,8 @@ class CFrame2070:
         """The water step over the lit scene: the scene and the depth copied once, which every water surface refracts
         and measures its depth against, then the sea (with ``shadow``: its values and maps) and model water
         (``model_water.fx``), drawn tested and written against the G-buffer's depth."""
-        self.m_depth_copy.draw(self.m_read_fbo, {"gDepth": self.m_depth}, {}, is_depth_test=False)
-        self.m_lit_copy.draw(self.m_refraction_fbo, {"gLit": self.m_lit}, {}, is_depth_test=False)
+        self.m_depth_copy.draw(self.m_read_fbo, {"gDepth": self.m_depth}, {}, should_depth_test=False)
+        self.m_lit_copy.draw(self.m_refraction_fbo, {"gLit": self.m_lit}, {}, should_depth_test=False)
         if sea is not None:
             copies = {"cTexture5": self.m_refraction.native, "cTexture6": self.m_read_depth.native}
             inputs = SSeaInputs(copies, shadow)
@@ -530,9 +530,9 @@ class CFrame2070:
         if sky is None and not draws:
             return
         for light_draw in draws:  # the light volumes through the camera's mirrored projection: their faces swap
-            light_draw.m_is_mirrored = camera.mirror
+            light_draw.m_is_mirrored = camera.is_mirrored
         if draws:
-            self.m_depth_copy.draw(self.m_read_fbo, {"gDepth": self.m_depth}, {}, is_depth_test=False)
+            self.m_depth_copy.draw(self.m_read_fbo, {"gDepth": self.m_depth}, {}, should_depth_test=False)
         light_maps = {**maps, "cTexture2": self.m_read_depth.native}
         sprites = lights.m_sprites if lights is not None else []
 

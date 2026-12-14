@@ -31,6 +31,7 @@ log = logging.getLogger(__name__)
 FIRST_RUN = "first-run"  # in the data folder: the installer's first start has not been answered by the setup page yet
 UNINSTALL_REQUEST = "uninstall-request.json"  # in the data folder: "delete my settings and caches", left by the dialog
 REQUEST_LIFETIME = 600.0  # seconds a request is honoured: a cancelled uninstall must not delete data months later
+CLOCK_SLACK = 2.0  # [I] seconds a fresh file's time may run ahead of time.time() (seen on Windows CI)
 OLD_DOWNLOADS = "updates"  # the old updater's download folder, in the data folder
 UPDATED = "updated"  # in the data folder: the updater restarted the program after an update (holds the new version)
 SHORTCUTS_MADE = "shortcuts-made"  # in the data folder: the program has made its shortcuts once (0.2.0 never could)
@@ -68,7 +69,7 @@ def take_updated(folder: Path | None = None) -> str:
     except (OSError, ValueError):  # a mark that cannot be read is no mark; it must not stop the start-up
         return ""
     path.unlink(missing_ok=True)
-    return version if 0 <= age <= REQUEST_LIFETIME else ""
+    return version if -CLOCK_SLACK <= age <= REQUEST_LIFETIME else ""
 
 
 def shortcuts_made(folder: Path | None = None) -> bool:

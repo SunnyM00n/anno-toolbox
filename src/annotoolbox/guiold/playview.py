@@ -89,7 +89,7 @@ class CPlayDriver(QObject):
         else:
             self.m_timer.stop()
 
-    def pointer(self, kind: str, point: tuple[float, float] | None = None, is_right: bool = False) -> None:
+    def pointer(self, kind: str, point: tuple[float, float] | None = None, is_right_button: bool = False) -> None:
         """``move``, ``press``, ``release`` or ``leave`` at a point of the virtual screen; ``is_right`` for the right
         button."""
         session = self.m_session
@@ -99,9 +99,9 @@ class CPlayDriver(QObject):
         if point is not None and kind in ("move", "press", "release"):
             session.move(*point, now_ms)
         if kind == "press":
-            session.press(now_ms, is_right)
+            session.press(now_ms, is_right_button)
         elif kind == "release":
-            session.release(now_ms, is_right)
+            session.release(now_ms, is_right_button)
         elif kind == "leave":
             session.leave(now_ms)
         self._done()
@@ -112,12 +112,12 @@ class CPlayDriver(QObject):
             self.m_session.wheel(*point, delta / scroll2070.WHEEL_NOTCH, self.m_now_ms(), is_horizontal)
             self._done()
 
-    def key(self, qt_key: int, is_shift: bool = False) -> bool:
+    def key(self, qt_key: int, is_shift_held: bool = False) -> bool:
         """A key of the keyboard; True when the dialog's keys include it (the stage then accepts the event)."""
         name = KEY_NAMES.get(int(qt_key))
         if self.m_session is None or name is None:
             return False
-        self.m_session.key(name, self.m_now_ms(), is_shift or qt_key == int(Qt.Key.Key_Backtab))
+        self.m_session.key(name, self.m_now_ms(), is_shift_held or qt_key == int(Qt.Key.Key_Backtab))
         self._done()
         return True
 
@@ -128,6 +128,10 @@ class CPlayDriver(QObject):
         while session is not None and session.m_requests:
             self.page_requested.emit(session.m_requests.pop(0))
             session = self.m_session  # the page may have stopped the play
+
+    def scroll(self, node):
+        """The played state of a scroll box (its position), None without a session or for a widget that does not scroll."""
+        return self.m_session.m_controls.m_scrolls.get(node) if self.m_session is not None else None
 
     def look(self, node):
         return self.m_session.look(node, self.m_now_ms()) if self.m_session is not None else None

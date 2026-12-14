@@ -12,7 +12,17 @@ from pathlib import Path
 
 from ..infra.i18n import tr
 from ..modloader.mods import MODINFO_NAMES
-from . import archivemod, archivemodbuild, carriedpart, importchecks, importmeta, importresume, projectimport, reimport
+from . import (
+    archivemod,
+    archivemodbuild,
+    buildparts,
+    carriedpart,
+    importchecks,
+    importmeta,
+    importresume,
+    projectimport,
+    reimport,
+)
 from . import project as projects
 from .settings import CSettings, settings_file
 
@@ -88,7 +98,13 @@ def cmd_import(args: argparse.Namespace) -> int:
         return 0
     proj = projects.CProject.open(args.folder)
     started = time.monotonic()
-    result = projects.build(proj, _parts(), settings, _say)
+    left_out: list[str] = []
+    try:
+        parts = buildparts.build_parts(proj, left_out)
+    except buildparts.CMissingExtra as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    result = projects.build(proj, parts, settings, _say, notes=left_out)
     print("\n".join(result.lines()))
     print(tr("common.import_built_in", seconds=f"{time.monotonic() - started:.1f}"))
     if not args.verify:
@@ -117,7 +133,13 @@ def _import_archive(args: argparse.Namespace, settings: CSettings, path: Path) -
     if not (args.build or args.verify):
         return 0
     proj = projects.CProject.open(args.folder)
-    result = projects.build(proj, _parts(), settings, _say, _deliveries())
+    left_out: list[str] = []
+    try:
+        parts = buildparts.build_parts(proj, left_out)
+    except buildparts.CMissingExtra as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    result = projects.build(proj, parts, settings, _say, buildparts.deliveries(), left_out)
     print("\n".join(result.lines()))
     if not args.verify:
         return 0
@@ -131,22 +153,6 @@ def _import_archive(args: argparse.Namespace, settings: CSettings, path: Path) -
         else:
             print(tr("common.archive_mod_bytes_differ"))
     return 0 if diff.identical else 1
-
-
-def _deliveries() -> dict[str, projects.SDelivery]:
-    """How the older games take a project: with the island deliveries where the apps can be imported, else the
-    archive mods alone."""
-    try:
-        from . import apps
-
-        return apps.deliveries()
-    except ImportError:
-        return archivemodbuild.deliveries()
-
-
-def _parts() -> list[projects.SPart]:
-    """The parts the build merges (``carriedpart.build_parts``)."""
-    return carriedpart.build_parts()
 
 
 def _source_folder(source: Path, proj: projects.CProject) -> tuple[Path, tuple[str, ...]]:

@@ -187,7 +187,7 @@ class SPlacement:
     speed: float = 1.0
     eye: np.ndarray | None = None
     is_soft: bool = False
-    is_depth_bias: bool = False
+    has_depth_bias: bool = False
 
 
 def sorted_rows(effect: SEffect, track_set: STracks, place: SPlacement, run: tuple) -> list:
@@ -214,7 +214,7 @@ def effect_values(effect: SEffect, track_set: STracks, place: SPlacement, run: t
     frames = effect.frame_count
     age = (place.seconds * 1000.0 * place.speed / effect.frame_ms / frames) % 1.0
     materials = effect.materials
-    flags = EMITTER_BOUND | (SOFT if place.is_soft else 0) | (DEPTH_BIAS if place.is_depth_bias else 0)
+    flags = EMITTER_BOUND | (SOFT if place.is_soft else 0) | (DEPTH_BIAS if place.has_depth_bias else 0)
     values = {
         "cParticleEmitterMtxWorld": unscaled.T, "cParticleScale": 1.0, "cParticleColor": [*place.tint, place.alpha],
         "cParticleWindImpactPerFrame": 0.0, "cParticlePerInstanceScaleMax": track_set.max_scale,
@@ -242,7 +242,7 @@ class CForwardEffect:
     """One effect file's emitter as the game draws it: ``draws`` (``fxcdraw.CFxcDraw`` per run of ``tracks.runs``),
     the track textures made once; ``m_place`` and ``m_atlas`` (the material texture) are set per frame."""
 
-    m_blended = True
+    m_is_blended = True
 
     def __init__(self, ctx, effect: SEffect, track_set: STracks, draws: list) -> None:
         self.m_ctx, self.m_effect, self.m_tracks, self.m_draws = ctx, effect, track_set, draws

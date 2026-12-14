@@ -15,5 +15,12 @@ def hit(name: str, values: dict | None = None, at: tuple[float, float] = (0.0, 0
     return SHit((1.0, 0.0, 0.0, 1.0, *at), size, (*parent, (name, None)), None, element, values or {}, clips)
 
 
+def child_of(parent: SHit) -> SHit:
+    """A picture over the whole of ``parent``: what a placed widget file holds, so that a hit under it is a child's."""
+    element = SimpleNamespace(kind="image", template=None, node={"fields": []}, name="Picture")
+    return SHit(parent.matrix, parent.size, (*parent.trail, ("Picture", None)), None, element, {}, parent.clips)
+
+
 def frame_of(*hits: SHit) -> layout.SFrame:
-    return layout.SFrame((1920.0, 1080.0), hits=list(hits))
+    """A frame of ``hits``, each with a picture over it (a container takes input where one of its children is hit)."""
+    return layout.SFrame((1920.0, 1080.0), hits=list(hits), picks=[child_of(h) for h in hits])
