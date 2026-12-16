@@ -9,6 +9,8 @@ own bake (its ground drawn from above into the slices) while the game's has not 
 
 from __future__ import annotations
 
+import os
+
 import numpy as np
 from PySide6.QtCore import QSize
 from PySide6.QtGui import QRhiTexture
@@ -72,6 +74,24 @@ def baked_with(how: str, page, ready: dict) -> tuple:
     return (how == "stored", page, ready[page] if page is not None else None)
 
 
+PAINT_BY_SEGMENT = "ANNO_PAINT_BY_SEGMENT"  # "1": a stroke in progress paints only its newest points' blocks (off: all)
+
+
+def is_paint_by_segment() -> bool:
+    """Whether a growing paint stroke is painted by its newest segment (``PAINT_BY_SEGMENT``)."""
+    return os.environ.get(PAINT_BY_SEGMENT) == "1"
+
+
+def _brush(stroke: dict) -> tuple:
+    """A stroke's brush: everything about it but its points, as one comparable value."""
+    return tuple(sorted((name, repr(value)) for name, value in stroke.items() if name != "points"))
+
+
+def _live(stroke: dict) -> tuple:
+    """A stroke's brush and a copy of its points (the session appends to the stroke's own list)."""
+    return _brush(stroke), list(map(tuple, stroke["points"]))
+
+
 class CPaintedMaps:
     """The game's bake's material maps (``ground``: a ``render.terrainbake.SGroundSource``, its words changed in place)
     with the session's paint strokes in them as the island build paints them (``groundedit.paint_map``): the
@@ -86,6 +106,7 @@ class CPaintedMaps:
         self.m_strokes: list = []  # the committed strokes painted into ``committed``
         self.m_before: list = []  # per committed stroke its box and the words there before it (``_commit``)
         self.m_shown: tuple | None = None  # the box (alpha texels) the stroke in progress was painted into
+        self.m_live: tuple | None = None  # the stroke in progress as painted: its brush and a copy of its points
 
     def base(self) -> tuple:
         """A copy of the island file's (ids, alphas)."""
@@ -119,12 +140,37 @@ class CPaintedMaps:
         ]
         return low[0], low[1], high[0], high[1]
 
-    def _paint(self, maps: tuple, strokes: list) -> None:
+    def _paint(self, maps: tuple, strokes: list, clip: tuple | None = None) -> None:
         from ..groundedit import paint_map
 
         per = self.m_ground.alphas.shape[0] // max(1, round(self.m_ground.size))
         for stroke in strokes:
-            paint_map(maps[0], maps[1], [stroke], per, self.m_order)
+            paint_map(maps[0], maps[1], [stroke], per, self.m_order, clip)
+
+    def _grown(self, current: dict | None) -> int:
+        """How many points of the stroke in progress are already painted in the shown maps, when ``current`` is that
+        stroke with more points (the same brush, the same first points; the session appends in place, so the points
+        are compared with the copy ``update`` kept); 0 when it must be painted whole."""
+        live = self.m_live
+        if current is None or live is None or not is_paint_by_segment():
+            return 0
+        key, points = live
+        grown = len(points) <= len(current["points"]) and list(map(tuple, current["points"][: len(points)])) == points
+        return len(points) if grown and key == _brush(current) else 0
+
+    def _paint_segment(self, current: dict, first: int, committed: tuple) -> list[tuple[int, int, int, int]]:
+        """The newest points' blocks painted again (``first``: how many points were painted before): their words
+        back from the ``committed`` maps, then the whole stroke's cover over them. Returns the box."""
+        block = self.m_ground.block
+        box = self._box([{**current, "points": current["points"][max(first - 1, 0) :]}])
+        min_x, min_z, max_x, max_z = box
+        self.m_ground.ids[min_z // block : max_z // block, min_x // block : max_x // block] = committed[0][
+            min_z // block : max_z // block, min_x // block : max_x // block
+        ]
+        self.m_ground.alphas[min_z:max_z, min_x:max_x] = committed[1][min_z:max_z, min_x:max_x]
+        self._paint((self.m_ground.ids, self.m_ground.alphas), [current], box)
+        self.m_shown = union_box(self.m_shown, box)
+        return [box]
 
     def _commit(self, committed_maps: tuple, strokes: list) -> list[tuple[int, int, int, int]]:
         """``strokes`` painted into the committed maps one by one, the words of each one's box kept from before it:
@@ -149,7 +195,7 @@ class CPaintedMaps:
         may have changed."""
         from ..groundedit import painted_strokes
 
-        committed, changed = painted_strokes(committed, self.m_order), []
+        committed, changed, restored = painted_strokes(committed, self.m_order), [], False
         current = (painted_strokes([current], self.m_order) or [None])[0] if current is not None else None
         committed_maps = self.m_committed
         if committed_maps is None:
@@ -158,9 +204,16 @@ class CPaintedMaps:
             committed_maps = self._start()
         elif not self.m_ground.has_maps():  # strokes went in before the bake let the maps go: the committed ones back
             self.m_ground.ids, self.m_ground.alphas = committed_maps[0].copy(), committed_maps[1].copy()
+            restored = True
         texels, block = self.m_ground.alphas.shape[0], self.m_ground.block
         old = self.m_strokes
         kept = all(old_stroke is stroke for old_stroke, stroke in zip(old, committed, strict=False))
+        painted = self._grown(current) if kept and len(committed) == len(old) and not restored else 0
+        if painted and current is not None:  # the same stroke with newer points: only their blocks (PAINT_BY_SEGMENT)
+            self.m_live = _live(current)
+            if len(current["points"]) == painted:
+                return []
+            return self._paint_segment(current, painted, committed_maps)
         if kept and len(committed) >= len(old):
             changed += self._commit(committed_maps, committed[len(old) :])
         elif kept:  # the last strokes undone: the words under each put back, the newest first
@@ -185,6 +238,7 @@ class CPaintedMaps:
                 min_z // block : max_z // block, min_x // block : max_x // block
             ]
             self.m_ground.alphas[min_z:max_z, min_x:max_x] = committed_maps[1][min_z:max_z, min_x:max_x]
+        self.m_live = _live(current) if current is not None else None
         if current is not None:
             self._paint((self.m_ground.ids, self.m_ground.alphas), [current])
         return boxes

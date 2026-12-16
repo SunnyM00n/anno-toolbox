@@ -8,6 +8,7 @@ docs/rendering/performance.md.
 
 from __future__ import annotations
 
+import os
 import time
 
 import numpy as np
@@ -41,6 +42,20 @@ def reuse_of(island, view_frame, size_px: tuple[int, int], options, models: list
         has_shadows,
     )
     return still.decide(key, time.monotonic())
+
+
+SCENE_KEY_ENV = (
+    "ANNO_ISLAND_SCENE_KEY"  # "1": the clouds' shadow is made only when its inputs change (off: every frame)
+)
+
+
+def scene_of(island, models: list, decals: list, objects, seconds: float) -> tuple | None:
+    """``SPasses.scene``: what the depth the cascades are fitted to is made of besides the camera (the nodes, decals
+    and objects drawn, the edits, the view's clock), held by value so a new object is never taken for an old one;
+    None unless ``SCENE_KEY_ENV`` is on."""
+    if os.environ.get(SCENE_KEY_ENV) != "1":
+        return None
+    return float(seconds), island.m_edits, tuple(models), tuple(decals), objects
 
 
 def nodes_of(island, view_frame, eye, options) -> list:

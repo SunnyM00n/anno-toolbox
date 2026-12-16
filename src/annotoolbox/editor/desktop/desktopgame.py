@@ -29,8 +29,9 @@ from .desktopgamebake import GROUND_JOB, CIslandBake, CPaintedMaps
 from .desktopgameend import CGameEnd
 from .desktopgameparts import shadow_stages
 from .desktopgameshadow import CGameShadow
-from .desktopgamestill import nodes_of, reuse_of
+from .desktopgamestill import nodes_of, reuse_of, scene_of
 from .desktopgeometry import river_lines, triangulate
+from .desktopranges import CBlockRanges
 
 BACKEND = "D3D12"
 JOB = "game-island-shaders"
@@ -107,13 +108,6 @@ def island_source(editor) -> terraindraw.SIslandSource | None:
     return terraindraw.SIslandSource(pages, meshes, tints, view.files.read)
 
 
-def edited_blocks(heights: np.ndarray, base: np.ndarray, step_tiles: float) -> np.ndarray:
-    """Per block of the finest nodes whether its heights differ from the island file's (those draw from the view's
-    heights: the file's pages and meshes do not hold the edit)."""
-    _low, high = block_ranges(np.abs(heights - base), step_tiles, 2.0**terrainnodes.MIN_LEVEL)
-    return high > 1e-4
-
-
 def frame_planes(camera) -> tuple[float, float]:
     """The near and far plane of ``render.camera.COrbitCamera.proj``: the composite writes the view's depth by them."""
     return max(0.1, camera.m_distance_m / 500), max(4000.0, camera.m_distance_m * 8)
@@ -158,7 +152,10 @@ class CGameIsland(CGameEnd, CGameShadow, CIslandBake):
         self._m_unbaked = 0  # shown nodes the game's bake has still to do or did this frame
         self._m_painted: CPaintedMaps | None = None  # the session's strokes in the bake's material maps
         self._m_heights = None  # (game heights or not) the terrain was last made from
-        self._m_ranges = None  # the heights' range per block of the finest nodes (``_block_ranges``)
+        self._m_ranges = (
+            None  # the nodes' boxes from the heights' range per block of the finest nodes (``_block_ranges``)
+        )
+        self._m_blocks: CBlockRanges | None = None  # those ranges and the edited blocks, kept between edits
         self._m_pending = SChange()
         self._m_has_coarse_heights = False  # the coarse heights were handed to the pages
         self._m_cascades = None  # gameshadow.SCascades read back from the game's analysis (casters culled by them)
@@ -335,8 +332,8 @@ class CGameIsland(CGameEnd, CGameShadow, CIslandBake):
         sky = SSky(sun, sun_color, ambient, lighting.get("shFactor", 1.0))
         shading = (self.m_shading, sky) if not self.m_shading.m_error else None
         passes = SPasses(sky=self.m_sky if self.m_sky is not None and not self.m_sky.m_error else None, ground=ground)
-        passes.transparent = objects.transparent
         seconds = float(lighting.get("uwTime", 0.0))
+        passes.transparent, passes.scene = objects.transparent, scene_of(self, models, decals, objects, seconds)
         passes.sea = self._sea(options, seconds) if shading is not None else None
         passes.inland = self._inland(options, seconds) if shading is not None else None
         self._water_passes(passes)
@@ -598,9 +595,8 @@ class CGameIsland(CGameEnd, CGameShadow, CIslandBake):
     def _block_ranges(self) -> terrainnodes.CNodeBoxes:
         """The nodes' boxes from the heights' range per block of the finest nodes, made once per height change."""
         if self._m_ranges is None:
-            session = self.m_renderer.m_session
-            low, high = block_ranges(self.m_terrain.m_heights, session.m_step_tiles, 2.0**terrainnodes.MIN_LEVEL)
-            self._m_ranges = terrainnodes.CNodeBoxes(low, high, session.m_size_tiles)
+            blocks, session = self._m_blocks, self.m_renderer.m_session
+            self._m_ranges = terrainnodes.CNodeBoxes(blocks.m_low.copy(), blocks.m_high.copy(), session.m_size_tiles)
         return self._m_ranges
 
     def _take_failures(self) -> None:
@@ -877,12 +873,16 @@ class CGameIsland(CGameEnd, CGameShadow, CIslandBake):
         if self._m_heights != game:
             self._m_heights = game
             self.m_terrain.set_heights(heights, None)
+            box = None  # the ranges of all blocks too
         elif box is not None:
             self.m_terrain.set_heights(heights, box)
         else:
             return
         self._m_ranges = None
-        self.m_terrain.m_edited = edited_blocks(session.m_heights, session.m_base_heights, session.m_step_tiles)
+        if self._m_blocks is None:
+            self._m_blocks = CBlockRanges(session.m_step_tiles)
+        self._m_blocks.set(heights, session.m_heights, session.m_base_heights, box)
+        self.m_terrain.m_edited = self._m_blocks.m_edited
 
     def release(self) -> None:
         if self.on_change in self.m_renderer.m_session.m_listeners:
@@ -906,24 +906,5 @@ class CGameIsland(CGameEnd, CGameShadow, CIslandBake):
         self._m_baked_with.clear()
         self._m_own_rects.clear()
         self._m_painted = None
-        self._m_bake_key = self._m_heights = self._m_ranges = self._m_cascades = None
+        self._m_bake_key = self._m_heights = self._m_ranges = self._m_blocks = self._m_cascades = None
         self._m_has_coarse_heights = False
-
-
-def block_ranges(heights: np.ndarray, step_tiles: float, tiles: float) -> tuple[np.ndarray, np.ndarray]:
-    """The lowest and highest height per block of ``tiles`` x ``tiles`` (its far edge included), [rows, columns]."""
-    per = max(1, round(tiles / step_tiles))
-    blocks = (heights.shape[0] - 1 + per - 1) // per
-    side = blocks * per + 1  # the samples the blocks reach, the far edge's repeated past the grid (a slice clips there)
-    padded = np.pad(heights, ((0, max(0, side - heights.shape[0])), (0, max(0, side - heights.shape[1]))), mode="edge")
-    padded = padded[:side, :side]
-
-    def reduce(array: np.ndarray, reducer, axis: int) -> np.ndarray:
-        """Per block along ``axis``: ``reducer`` over its ``per`` samples and the next block's first (its far edge)."""
-        array = np.moveaxis(array, axis, 0)
-        inner = reducer(array[: blocks * per].reshape(blocks, per, *array.shape[1:]), axis=1)
-        return np.moveaxis(reducer(np.stack([inner, array[per::per][:blocks]]), axis=0), 0, axis)
-
-    low = reduce(reduce(padded, np.min, 0), np.min, 1)
-    high = reduce(reduce(padded, np.max, 0), np.max, 1)
-    return low.astype(float), high.astype(float)

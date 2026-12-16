@@ -66,7 +66,7 @@ class _SRegion:
     parent: int = -1  # the region of the next level that holds it
 
 
-@dataclass
+@dataclass(eq=False)  # compared by identity: the scene key holds it (``desktopgamestill.scene_of``), arrays have no ==
 class SClusterFrame:
     """One frame's clusters: the G-buffer's and the cascades' runs, the regions that replace their objects, counts."""
 

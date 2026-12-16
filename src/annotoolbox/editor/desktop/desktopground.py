@@ -15,8 +15,10 @@ from ...models.textures.texturelayer import CTextureConversionError
 from ...render.camera import gl
 from ...render.gameinland import LAVA_FLAG
 from ...render.light import srgb_hex
+from ...render.openkept import is_on
 from ..editchange import SChange
 from ..editsession import game_of
+from ..islandassets import mean_color
 from .desktopgeometry import ribbon, triangulate
 
 if TYPE_CHECKING:
@@ -29,6 +31,7 @@ GROUND_TEXTURE_MAX = 512  # 2070's own size (117's are 1024; archived 1024 in is
 # island-editor-view "Looks")
 PLAIN_GROUND = ("anno117", "anno1800", "anno2205")
 PLAIN_SIZE = 4  # a plain layer's side: one colour
+PLAIN_COLORS_ENV = "ANNO_OPEN_GROUND_COLORS"  # =1: a material's mean colour comes from the editor's kept one
 LAVA_CRUST = (0.05, 0.02, 0.012)  # a lava river's plain colour, linear: the editor look's own [O]
 LAVA_GLOW = (0.5, 0.09, 0.0)  # and what it emits, linear: a stand-in for the game's lava shader (water.md 1.9a) [O]
 DEEP = (0.004, 0.018, 0.03)  # the sea bed beyond the island's grid, linear
@@ -129,20 +132,22 @@ class CGroundDraw:
         size = self._texture_size(materials)
         return size, [self._layer_pixels(m, size) for m in materials]
 
+    def _mean_color(self, diffuse: str) -> tuple[int, int, int]:
+        """The mean colour of a diffuse map (``mean_color`` of its opaque PNG)."""
+        return mean_color(self.m_editor.texture_png(diffuse, is_opaque=True))
+
     def _plain_pixels(self, material: dict):
         """One ground material as its flat colour: the mean of its diffuse map (grey without one), no blend mask, a
         flat normal."""
-        from PIL import Image
-
         color = (128, 128, 128)
         try:
-            image = (
-                Image.open(io.BytesIO(self.m_editor.texture_png(material["diffuse"], is_opaque=True)))
-                if material.get("diffuse")
-                else None
-            )
-            if image is not None:
-                color = image.convert("RGB").resize((1, 1), Image.Resampling.BOX).getpixel((0, 0))
+            if material.get("diffuse"):
+                kept = getattr(self.m_editor, "plain_color", None)
+                color = (
+                    kept(material["diffuse"])
+                    if kept is not None and is_on(PLAIN_COLORS_ENV)
+                    else self._mean_color(material["diffuse"])
+                )
         except Exception:  # a map that does not read: grey, as a layer without one
             pass
         pixel_count = PLAIN_SIZE * PLAIN_SIZE

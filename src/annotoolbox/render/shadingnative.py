@@ -138,6 +138,7 @@ class CNativeShading(nativecompute.CTold):
             "cPointLights": gpu.buffer(POINT_BYTES, "structured", stride=POINT_STRIDE, name="point lights")}  # fmt: skip
         self._m_clusters = False  # the clusters last written (None: none; False: nothing written yet)
         self.m_is_shadowed = False  # this frame's clouds' shadow is made (the haze reads it then)
+        self._m_shadow_made: tuple | None = None  # the inputs the clouds' map was made from (``scene`` given)
         self.m_qrhi_light = storage_buffer(rhi, gamesky.LIGHT_BYTES)  # the sky's light as QRhi's passes read it
         self.m_info = None  # the cascades' information when the CPU fits them (the module's copy)
         whole = gameshadow.INFO_BYTES * gameshadow.COUNT  # the analysis's, copied for the native transparent draws
@@ -235,12 +236,13 @@ class CNativeShading(nativecompute.CTold):
             self.m_info = self.m_device.buffer(len(data), "structured", stride=gameshadow.INFO_BYTES, name="info")
         self.m_common.m_list.write_buffer(self.m_info, data)
 
-    def shade(self, ctx, frame, size_px, camera, lighting, sky, clusters, clouds, is_held: bool = False):
+    def shade(self, ctx, frame, size_px, camera, lighting, sky, clusters, clouds, is_held: bool = False, scene=None):
         """The sky's chain, the clouds' shadow in the cascades' parts and the deferred shading into ``frame``'s lit
         colour (``gameframe.CGameFrame._shading``'s work); returns (the inputs, the extras) as the passes still on
         QRhi read them (the transparent pass, the post chain's noise): QRhi's resources, the module's handed over,
         and ``lighting``'s (the current path's shading) tables and lights, bound without a dispatch. ``is_held``: the lit
-        colour is the kept frame's (``gamestill``), nothing is dispatched."""
+        colour is the kept frame's (``gamestill``), nothing is dispatched. ``scene``: what the cascades' depth is made of
+        besides the camera (``SPasses.scene``); with it the clouds' shadow is made only when its inputs changed."""
         cascades = frame.m_cascades
         seen = SCloudsSeen(clouds, dict(self.m_sky.m_qrhi_clouds)) if clouds is not None else None
         extras = SExtras(cascades, clusters, seen)
@@ -272,13 +274,15 @@ class CNativeShading(nativecompute.CTold):
                 clouds,
                 extras,
                 shadowed,
+                scene,
             )
 
         if not is_held:
             compute_pass(ctx, record, before)
         return inputs, extras
 
-    def _shade(self, command_buffer, frame, size_px, camera, lighting, sky, clusters, clouds, extras, shadowed) -> None:
+    def _shade(self, command_buffer, frame, size_px, camera, lighting, sky, clusters, clouds, extras, shadowed,
+               scene=None) -> None:  # fmt: skip
         common, cascades = self.m_common, frame.m_cascades
         noise = {"cBlueNoiseTex": self.m_tables["cBlueNoiseTex"]} if "cBlueNoiseTex" in self.m_tables else {}
         self.m_sky.run(sky, clouds, camera,
@@ -288,6 +292,7 @@ class CNativeShading(nativecompute.CTold):
         shadow, shading = self.m_kernels["cloud_shadow"], self.m_kernels["shading"]
         used = min(gameshadow.COUNT, cascades.used) if shadowed else 0
         buffers = []
+        is_kept = bool(used) and scene is not None and self._is_shadow_kept(camera, sky, clouds, cascades, scene)
         if used:  # the clouds' shadow reads the same values for every cascade but its index (``gameclouds.shadow``)
             shadow_rest = ("shadow", gs.value_key(sky.sun), bool(sky.is_night), clouds.moment(),
                            gameshadow.fill_key(cascades))  # fmt: skip
@@ -297,7 +302,7 @@ class CNativeShading(nativecompute.CTold):
                 gs.fill_frame(buffer, camera)
                 clouds.fill_view(buffer, camera)
 
-        for k in range(used):
+        for k in range(0 if is_kept else used):
 
             def fill(buffer: gs.CConstants, k=k) -> None:
                 gs.fill_frame(buffer, camera)
@@ -325,7 +330,7 @@ class CNativeShading(nativecompute.CTold):
             if clouds is not None:
                 named.update(self.clouds_named(recording))
             part = groups(gameclouds.SHADOW_SIZE // 2, gameclouds.SHADOW_GROUP)  # a cascade a quarter of the map
-            for k in range(used):
+            for k in range(0 if is_kept else used):
                 shadow.record(recording, k, {**named, "cVolumetricShadowTarget": named["cTransmittanceMap"]}, buffers[k],
                               (part, part, 1))  # fmt: skip
             if not shadowed:
@@ -338,6 +343,18 @@ class CNativeShading(nativecompute.CTold):
             light = recording.qrhi_buffer(self.m_qrhi_light, gamesky.LIGHT_BYTES, nativeforeign.COPY_DEST)
             recording.copy_buffer(light, self.m_sky.m_light, gamesky.LIGHT_BYTES)
         self._told_after()
+
+    def _is_shadow_kept(self, camera, sky, clouds, cascades, scene: tuple) -> bool:
+        """Whether the clouds' transmittance in the map is what this frame's inputs make: the camera, the sun, the
+        clouds' moment, the cascades, ``scene`` and the map's own texture are those of the frame that made it (else
+        this frame's inputs are kept as the ones it was made from, and False is returned)."""
+        cascade_key = gameshadow.fill_key(cascades)
+        if not cascades.is_gpu:  # fitted on the CPU: their matrices are known here
+            cascade_key += (gameshadow.info_bytes(cascades),)
+        key = (gs.camera_key(camera), gs.value_key(sky.sun), bool(sky.is_night), clouds.moment(), cascade_key, scene,
+               clouds.maps_ready(), tuple(self.m_sky.m_clouds.values()))  # fmt: skip
+        was_made, self._m_shadow_made = key == self._m_shadow_made, key
+        return was_made
 
     def atmosphere(self, ctx, frame, size_px, camera, sky, passes, clouds) -> bool:
         """The visible sky and haze over the lit colour by the shipped environment passes (``Atmosphere.run``'s

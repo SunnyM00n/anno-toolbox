@@ -38,7 +38,7 @@ call "%~dp0srclist.cmd" "%LOUT%\obj\sources.rsp" "%LOUT%\obj" framework link
 if errorlevel 1 (rmdir /s /q "%LOUT%\obj" 2>nul & echo the link helper build failed: a source list & exit /b 1)
 >>"%LOUT%\obj\sources.rsp" echo link\linkonly.c
 rem /Brepro and a fixed stamp: the same sources and compiler give the same bytes (no time stamp, no __DATE__)
-cl /nologo /MP /I. /Iframework /Ilink /O2 /W3 /LD /Brepro %GAMEDEF% /DHLIB_RELEASE=\"0.5.1\" /DHLIB_BUILD_STAMP=\"link-0.5.1\" /Fo"%LOUT%\obj\\" @"%LOUT%\obj\sources.rsp" /Fe:"%LOUT%\version.dll" /link /Brepro /DEF:version.def /MAP:"%LOUT%\version.map" /IMPLIB:"%LOUT%\obj\version.lib" user32.lib kernel32.lib advapi32.lib
+cl /nologo /MP /I. /Iframework /Ilink /O2 /W3 /LD /Brepro %GAMEDEF% /DHLIB_RELEASE=\"0.5.2\" /DHLIB_BUILD_STAMP=\"link-0.5.2\" /Fo"%LOUT%\obj\\" @"%LOUT%\obj\sources.rsp" /Fe:"%LOUT%\version.dll" /link /Brepro /DEF:version.def /MAP:"%LOUT%\version.map" /IMPLIB:"%LOUT%\obj\version.lib" user32.lib kernel32.lib advapi32.lib
 set RC=%errorlevel%
 rmdir /s /q "%LOUT%\obj" 2>nul
 if not %RC%==0 (echo the link helper build failed with %RC% & exit /b 1)

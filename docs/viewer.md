@@ -232,8 +232,9 @@ shows, for the game that is open:
 
 On Direct3D 12 the 3D view can be drawn in a window of its own, so the next frame is prepared while the graphics card
 draws the last (`viewer/modelview.CWindowModelView`). It is the island editor's switch **View in its own window** (Settings, the island editor's page, Performance),
-off by default; it takes effect when the viewer opens next. The widget draws on Direct3D 11, on OpenGL and when the
-switch is off.
+on by default: it is one setting for the island view and the viewer's 3D
+view, not two, so turning it off turns both off. It takes effect when the viewer opens next. The widget draws
+on Direct3D 11, on OpenGL and when the switch is off.
 
 What each frame switch turns off, per game (a test reads the passes for it):
 

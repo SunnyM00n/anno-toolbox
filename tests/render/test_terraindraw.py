@@ -218,13 +218,13 @@ def test_the_island_matrix_turns_x_over_into_the_views_axes():
 
 def test_the_bake_sees_a_node_from_above_its_first_row_at_the_bottom():
     pytest.importorskip("PySide6")
-    from annotoolbox.editor.desktop import desktopgame, desktopgamebake
+    from annotoolbox.editor.desktop import desktopgamebake, desktopranges
 
     m = desktopgamebake.bake_matrix(64.0, 8.0, 16.0, 4.0)
     corner = m @ np.array([64.0 - 8.0, 5.0, 16.0, 1.0])  # the node's corner (x 8, z 16) in the mirrored view
     far = m @ np.array([64.0 - 12.0, 5.0, 20.0, 1.0])
     assert np.allclose(corner[:2], [-1, -1]) and np.allclose(far[:2], [1, 1])
-    lo, hi = desktopgame.block_ranges(np.arange(81, dtype=float).reshape(9, 9), 0.5, 2.0)
+    lo, hi = desktopranges.block_ranges(np.arange(81, dtype=float).reshape(9, 9), 0.5, 2.0)
     assert lo.shape == (2, 2) and lo[0, 0] == 0 and hi[1, 1] == 80
 
 
@@ -249,12 +249,12 @@ def test_the_blocks_height_ranges_are_those_of_their_samples_far_edges_included(
     """``block_ranges`` ran a Python loop over every block on the window's thread per height change (0.14 s a
     stroke on a continental island); the array form gives each block's samples as the loop took them."""
     pytest.importorskip("PySide6")
-    from annotoolbox.editor.desktop import desktopgame
+    from annotoolbox.editor.desktop import desktopranges
 
     rng = np.random.default_rng(3)
     for shape, tiles in (((33, 33), 4.0), ((30, 30), 4.0), ((65, 70), 16.0), ((2, 2), 4.0)):
         heights = rng.random(shape)
-        lo, hi = desktopgame.block_ranges(heights, 0.5, tiles)
+        lo, hi = desktopranges.block_ranges(heights, 0.5, tiles)
         per = round(tiles / 0.5)
         for j, i in np.ndindex(lo.shape):
             block = heights[j * per : j * per + per + 1, i * per : i * per + per + 1]
@@ -496,12 +496,12 @@ def test_an_edit_box_past_the_heights_changes_nothing(cells):
 
 def test_a_height_edit_marks_the_blocks_it_touches():
     pytest.importorskip("PySide6")
-    from annotoolbox.editor.desktop import desktopgame
+    from annotoolbox.editor.desktop import desktopranges
 
     base = np.zeros((33, 33), np.float32)  # 16 tiles, 4 blocks of 4 tiles a side
     heights = base.copy()
     heights[20, 3] += 0.5  # z 10, x 1.5: the third block row, the first column
-    edited = desktopgame.edited_blocks(heights, base, 0.5)
+    edited = desktopranges.edited_blocks(heights, base, 0.5)
     assert edited.shape == (4, 4) and edited.sum() == 1 and edited[2, 0]
 
 

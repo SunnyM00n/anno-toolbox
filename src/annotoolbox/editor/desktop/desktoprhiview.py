@@ -88,6 +88,11 @@ class CWindowIslandView3D(CRhiIslandControls, rhiwindow.CRhiWindowView):
     def __init__(self, parent=None, backend: str = "d3d12") -> None:
         rhiwindow.CRhiWindowView.__init__(self, backend, parent)
         self._setup_rhi()
+        self.fellBack.connect(self._said_fallback)
+
+    def _said_fallback(self, why: str) -> None:
+        """The own window did not start: said in the status bar (the view draws as a widget from here on)."""
+        self.status.emit(tr("common.own_window_failed", reason=why))
 
     def pacing_note(self) -> str:
         """ ", GPU-bound (waits N ms)" while most recent frames waited for the graphics card in ``beginFrame``

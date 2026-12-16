@@ -10,6 +10,7 @@ The rules: docs/tool-suite.md section 21, "The game-shader path".
 
 from __future__ import annotations
 
+import os
 import re
 from dataclasses import dataclass, field
 
@@ -38,6 +39,7 @@ from .gamepool import stand_in
 from .gametextures import BLOCK_FORMATS, CTextureTable, stored_levels
 from .renderstates import GBUFFER_STATE, SPassState
 
+BOX_ENV = "ANNO_OPEN_MESH_BOX"  # =1: a mesh's box is read from its stored positions in place (``CMesh.box``)
 Binding = QRhiShaderResourceBinding
 TextureFormat = QRhiTexture.Format
 # an effect's address mode words -> QRhi's (the engine's fixed samplers make the same record: ``sampler_named``)
@@ -273,9 +275,20 @@ class CMesh:
     def box(self) -> tuple[np.ndarray, np.ndarray]:
         """The corners (min, max) of the box the positions span (worked out once while the vertices are here)."""
         if self.m_box is None:
-            positions = self.positions()
-            self.m_box = (positions.min(axis=0), positions.max(axis=0))
+            if os.environ.get(BOX_ENV, "") == "1":
+                self.m_box = self._strided_box()
+            else:
+                positions = self.positions()
+                self.m_box = (positions.min(axis=0), positions.max(axis=0))
         return self.m_box
+
+    def _strided_box(self) -> tuple[np.ndarray, np.ndarray]:
+        """``box`` from a view of the stored positions in place (no copy, no float32 pass): the same corners, since
+        a half float's order and its float32's are the same."""
+        _usage, kind, _count, offset_bytes = next(element for element in self.m_elements if element[0] == 0)
+        dtype, width = ("<f2", 2) if kind == 6 else ("<f4", 4)
+        view = np.ndarray((self.m_count, 3), dtype, self.m_data, offset_bytes, (self.m_stride, width))
+        return view.min(axis=0).astype(np.float32), view.max(axis=0).astype(np.float32)
 
     def draw(self, command_buffer, pipeline, resource_bindings, area: tuple, buffers: tuple, instances: int = 1,
              dynamic_offset: tuple[int, int] | None = None, state: SPassState | None = None) -> None:  # fmt: skip

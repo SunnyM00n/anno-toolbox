@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import struct
 import threading
 from concurrent.futures import ThreadPoolExecutor
@@ -21,6 +22,7 @@ from .particledraw import SPlaced
 
 BANNER_SHADER, WATER_SHADER, FOAM_SHADER = 28, 7, 31  # drawn by shaders of their own (shaders); 31: the foam sheet's
 BANNER_ALBEDO = 1.0  # as the game's shader (shader117.BANNER_ALBEDO, plain 1.0; archived 0.55)
+BOX_TABLE_ENV = "ANNO_OPEN_BOX_TABLE"  # =1: the parts' boxes come from the editor's table (``CModelLibrary._kept_box``)
 MAX_DEPTH = 4  # nested configs followed this deep (a config that nests itself would never end)
 _COMPONENTS = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
 _TYPES = {5120: "i1", 5121: "u1", 5122: "<i2", 5123: "<u2", 5125: "<u4", 5126: "<f4"}
@@ -167,18 +169,31 @@ def bounds(parts: list[dict], meshes: dict) -> tuple[np.ndarray, np.ndarray] | N
     return (low, high) if np.isfinite(low).all() else None
 
 
-def box_mesh(primitives: list) -> list[tuple[np.ndarray, np.ndarray]]:
-    """The box of a mesh's primitives as one primitive of the same vertex layout (8 corners, 12 triangles; banner
-    cards widened by their size): what a part keeps while the game's look draws it (picking, the model's bounds)."""
+_BOX = struct.Struct("<I6f")  # a kept box: the vertex's column count, the low corner, the high corner
+
+
+def mesh_bounds(primitives: list) -> tuple[int, np.ndarray, np.ndarray] | None:
+    """A mesh's vertex column count and box corners (banner cards widened by their size); None without a vertex."""
     found = [vertex_array for vertex_array, _i in primitives if len(vertex_array)]
     if not found:
-        return []
-    column_count = found[0].shape[1]
+        return None
     pad = max(
         float(np.abs(vertex_array[:, 8:10]).max()) if vertex_array.shape[1] >= 10 else 0.0 for vertex_array in found
     )
     low = np.min([vertex_array[:, :3].min(axis=0) for vertex_array in found], axis=0) - pad
     high = np.max([vertex_array[:, :3].max(axis=0) for vertex_array in found], axis=0) + pad
+    return found[0].shape[1], low.astype("f4"), high.astype("f4")
+
+
+def box_mesh(primitives: list) -> list[tuple[np.ndarray, np.ndarray]]:
+    """The box of a mesh's primitives as one primitive of the same vertex layout (8 corners, 12 triangles; banner
+    cards widened by their size): what a part keeps while the game's look draws it (picking, the model's bounds)."""
+    bounds_found = mesh_bounds(primitives)
+    return box_of_bounds(*bounds_found) if bounds_found else []
+
+
+def box_of_bounds(column_count: int, low: np.ndarray, high: np.ndarray) -> list[tuple[np.ndarray, np.ndarray]]:
+    """The box primitive of ``mesh_bounds``."""
     corners = np.array(
         [[x, y, z] for x in (low[0], high[0]) for y in (low[1], high[1]) for z in (low[2], high[2])], "f4"
     )
@@ -566,7 +581,28 @@ class CModelLibrary:
             if key in self._m_boxes or key in self._m_meshes:
                 return
             self._m_boxes[key] = None
-        self._m_boxes[key] = box_mesh(self._read_mesh(key, path))
+        self._m_boxes[key] = (
+            self._kept_box(key, path)
+            if os.environ.get(BOX_TABLE_ENV, "") == "1"
+            else box_mesh(self._read_mesh(key, path))
+        )
+
+    def _kept_box(self, key: str, path: str) -> list:
+        """A part's box from the editor's table of boxes, else made from the mesh and put in the table: the table
+        spares a warm open the read of every whole mesh. A mesh the mod replaces is read each time."""
+        kept, keep = getattr(self.m_editor, "kept_box", None), getattr(self.m_editor, "keep_box", None)
+        if kept is None or keep is None or key.startswith("banner:"):  # a banner's cards are not a mesh's file
+            return box_mesh(self._read_mesh(key, path))
+        raw = kept(key, path)
+        if raw is not None and len(raw) == _BOX.size:
+            column_count, *corners = _BOX.unpack(raw)
+            return box_of_bounds(column_count, np.array(corners[:3], "f4"), np.array(corners[3:], "f4"))
+        found = mesh_bounds(self._read_mesh(key, path))
+        if found is None:  # unreadable or empty: not kept, so a mesh that read late is tried again next time
+            return []
+        column_count, low, high = found
+        keep(key, path, _BOX.pack(column_count, *low, *high))
+        return box_of_bounds(column_count, low, high)
 
     def _load_effect(self, path: str) -> None:
         try:

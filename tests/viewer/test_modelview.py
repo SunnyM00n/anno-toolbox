@@ -98,10 +98,14 @@ def test_the_viewer_makes_its_view_from_the_settings_switches(qt, monkeypatch):
     monkeypatch.setattr(
         viewerwindow, "make_view", lambda backend, is_own_window=False: made.append(is_own_window) or None
     )
-    for switches, expected in (({}, False), ({rhiwindow.OWN_WINDOW: True}, True)):
+    for switches, expected in (
+        ({}, True),
+        ({rhiwindow.OWN_WINDOW: False}, False),
+        ({rhiwindow.OWN_WINDOW: True}, True),
+    ):
         host = SimpleNamespace(m_settings=SimpleNamespace(view_switches=switches))
         viewerwindow.CViewerWindow._new_view(host, "d3d12")
-        assert made[-1] is expected  # off by default
+        assert made[-1] is expected  # on by default
 
     pacing = []
     view = viewerwindow.CWindowModelView("d3d12")

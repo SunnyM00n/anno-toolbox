@@ -18,7 +18,7 @@ import time
 import traceback
 from collections import deque
 
-from PySide6.QtCore import QEvent, QPoint, QPointF, QSize, Qt, QTimer
+from PySide6.QtCore import QEvent, QPoint, QPointF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import (
     QGuiApplication,
     QImage,
@@ -36,7 +36,7 @@ from PySide6.QtWidgets import QWidget
 from . import rhipass
 from .nativepass import CComposite
 from .rhidevice import CFramebuffer, CRhiContext, CTexture
-from .rhiview import DEBUG_ENV
+from .rhiview import DEBUG_ENV, CRhiView
 
 OWN_WINDOW = "own_window"  # the key of the settings switch in ``Settings.view_switches``
 VSYNC_OFF = "vsync_off"  # settings-only switches for a bench: VSync off, and the frame cap (``FRAME_CAP_FPS``)
@@ -68,9 +68,9 @@ void main() {
 
 
 def is_switched_on(settings) -> bool:
-    """Whether the settings turned the view in a window of its own on (``OWN_WINDOW`` of ``view_switches``; off unless
-    turned on; the island view and the viewer's 3D view read the one switch)."""
-    return bool(getattr(settings, "view_switches", {}).get(OWN_WINDOW, False))
+    """Whether the view draws in a window of its own (``OWN_WINDOW`` of ``view_switches``; on unless turned off, since
+    2026-12-16; the island view and the viewer's 3D view read the one switch)."""
+    return bool(getattr(settings, "view_switches", {}).get(OWN_WINDOW, True))
 
 
 def pacing_of(settings) -> tuple[bool, float]:
@@ -277,13 +277,44 @@ class CRhiSurface(QWindow):
         return super().event(event)
 
 
+class _CFallbackWidget(CRhiView):
+    """The view as a ``QRhiWidget`` inside a window view whose own window could not start: its frames, device and
+    errors are the window view's (``CRhiWindowView._fall_back``)."""
+
+    def __init__(self, owner: CRhiWindowView) -> None:
+        super().__init__(owner.m_backend, owner)
+        self.m_owner = owner
+
+    def ready(self, ctx: CRhiContext) -> None:
+        self.m_owner.m_ctx = ctx
+        self.m_owner.ready(ctx)
+
+    def released(self, ctx: CRhiContext) -> None:
+        self.m_owner.released(ctx)
+        self.m_owner.m_ctx = None
+
+    def draw(self, ctx: CRhiContext, screen, size_px: tuple[int, int]) -> None:
+        self.m_owner.draw(ctx, screen, size_px)
+
+    def render(self, command_buffer) -> None:
+        super().render(command_buffer)
+        if self.m_failed and not self.m_owner.m_failed:
+            self.m_owner.m_failed = self.m_failed
+
+
 class CRhiWindowView(QWidget):
     """A 3D view drawn into a window of its own (module docstring); ``draw`` is the subclass's frame, ``failed`` the
-    first error a frame raised."""
+    first error a frame raised. A device or swap chain that cannot start (a remote desktop, a driver, a hybrid
+    graphics card) before the first frame is presented makes the view a ``QRhiWidget`` instead, said by ``fellBack``."""
+
+    fellBack = Signal(str)  # the own window did not start: why; the view draws as a widget from here on
 
     def __init__(self, backend: str = "d3d12", parent=None) -> None:
         super().__init__(parent)
         self.m_backend = backend
+        self.m_widget: _CFallbackWidget | None = None  # the QRhiWidget that took over (``_fall_back``)
+        self._m_has_presented = False  # a frame reached the swap chain: past it a failure is not a start failure
+        self._m_is_falling_back = False
         self.m_ctx: CRhiContext | None = None
         self.m_failed = ""
         self._m_rhi: QRhi | None = None
@@ -311,7 +342,7 @@ class CRhiWindowView(QWidget):
             application.aboutToQuit.connect(self.release_device)
 
     def rhi(self):
-        return self._m_rhi
+        return self.m_widget.rhi() if self.m_widget is not None else self._m_rhi
 
     def ready(self, ctx: CRhiContext) -> None:
         """The device is made (again, after the window was made anew): the subclass makes its renderer."""
@@ -327,6 +358,9 @@ class CRhiWindowView(QWidget):
         """A frame when the events queued now are handled: not at the display's next refresh, as Qt's update request
         would, which left the thread idle for half a refresh a frame (``beginFrame`` paces it by the frames in
         flight)."""
+        if self.m_widget is not None:
+            self.m_widget.update()
+            return
         if self._m_is_due:
             return
         self._m_is_due = True
@@ -354,6 +388,8 @@ class CRhiWindowView(QWidget):
     def resizeEvent(self, event) -> None:  # Qt's name
         super().resizeEvent(event)
         self.m_container.setGeometry(self.rect())
+        if self.m_widget is not None:
+            self.m_widget.setGeometry(self.rect())
 
     def event(self, event) -> bool:  # Qt's name: the cursor over the view is the native window's
         if event.type() == QEvent.Type.CursorChange:
@@ -424,6 +460,8 @@ class CRhiWindowView(QWidget):
     def release_device(self) -> None:
         """Everything of the device let go, the renderer's first (the application quits, the device was lost, or the
         owner is done with the view; a later frame makes it all again and tells ``ready``)."""
+        if self.m_widget is not None:  # the widget's device: Qt releases it with the widget
+            return
         ctx, self.m_ctx = self.m_ctx, None
         if ctx is None:
             return
@@ -454,6 +492,9 @@ class CRhiWindowView(QWidget):
     def frame_now(self) -> None:
         """One frame into the swap chain (Qt's update request): the view's frame into its texture, the present pass,
         and the present; nothing while the window is not exposed. The cap's next start is set when it ends."""
+        if self.m_widget is not None:
+            self.m_widget.update()
+            return
         start = time.perf_counter()
         self._swap_frame(None)
         end = time.perf_counter()
@@ -462,7 +503,7 @@ class CRhiWindowView(QWidget):
     def _swap_frame(self, grab_size: tuple[int, int] | None):
         """A swap chain frame; ``grab_size``: the view's frame drawn at that size and read back (the present shows the
         last picture again when that is not the window's size). Returns the read-back, or None."""
-        if not self.m_surface.isExposed():
+        if self.m_widget is not None or self._m_is_falling_back or not self.m_surface.isExposed():
             return None
         try:
             self._make_device()
@@ -470,19 +511,22 @@ class CRhiWindowView(QWidget):
                 return None
         except RuntimeError as exc:
             self.m_failed = self.m_failed or str(exc)
+            self._fall_back_if_unstarted(str(exc))
             return None
         rhi, chain = self._device_rhi(), self._swap_chain()
         wait_start = time.perf_counter()
         result = rhi.beginFrame(chain)
         self.m_pacing.note_wait((time.perf_counter() - wait_start) * 1000.0)
         if result == QRhi.FrameOpResult.FrameOpSwapChainOutOfDate:
-            chain.createOrResize()
+            if not chain.createOrResize():
+                self._fall_back_if_unstarted("the view's swap chain was not made again")
             self.m_surface.requestUpdate()
             return None
         if result == QRhi.FrameOpResult.FrameOpDeviceLost:
             self._lose_device()
             return None
         if result != QRhi.FrameOpResult.FrameOpSuccess:
+            self._fall_back_if_unstarted("the view's first frame could not begin")
             return None
         try:
             read = self._record(chain.currentFrameCommandBuffer(), grab_size)
@@ -491,7 +535,34 @@ class CRhiWindowView(QWidget):
         if ended == QRhi.FrameOpResult.FrameOpDeviceLost:
             self._lose_device()
             return None
+        if ended == QRhi.FrameOpResult.FrameOpSuccess:
+            self._m_has_presented = True
         return read
+
+    def _fall_back_if_unstarted(self, why: str) -> None:
+        """A failure before the first presented frame (a device or swap chain the system refuses): the view becomes a
+        ``QRhiWidget`` once the event that found it is done (it cannot change its own window inside it)."""
+        if self._m_has_presented or self._m_is_falling_back:
+            return
+        self._m_is_falling_back = True
+        QTimer.singleShot(0, self, lambda: self._fall_back(why))
+
+    def _fall_back(self, why: str) -> None:
+        """Let the window's device and native window go and draw as a ``QRhiWidget`` from here on: the renderer's
+        ``ready`` and ``released`` are the widget's, and ``fellBack`` says why (the owner puts it in its status bar)."""
+        if self.m_widget is not None:
+            return
+        if self.m_ctx is not None:
+            self.release_device()
+        elif self._m_swap_chain is not None:
+            self.drop_swap_chain()
+        self.m_failed = ""
+        self.m_container.hide()
+        self.m_mirror.release()
+        self.m_widget = _CFallbackWidget(self)
+        self.m_widget.setGeometry(self.rect())
+        self.m_widget.show()
+        self.fellBack.emit(why)
 
     def _lose_device(self) -> None:
         """The device was lost (a driver reset, a GPU hang): as QRhi asks, everything of it goes, and the next frame
@@ -508,6 +579,7 @@ class CRhiWindowView(QWidget):
                 self._m_grab = texture = self._make_color(self._m_grab, grab_size)
         except RuntimeError as exc:  # a texture the device refused: an empty frame, the reason kept
             self.m_failed = self.m_failed or str(exc)
+            self._fall_back_if_unstarted(str(exc))
             return None
         screen = ctx.begin(command_buffer, texture)
         size_px = texture.pixelSize().toTuple()
@@ -575,12 +647,16 @@ class CRhiWindowView(QWidget):
 
     def grabFramebuffer(self) -> QImage | None:  # QRhiWidget's name
         """The view's frame drawn now and read back once the GPU ran it (None while the window is not exposed)."""
+        if self.m_widget is not None:
+            return self.m_widget.grabFramebuffer()
         size = self.m_surface.size() * self.m_surface.devicePixelRatio()
         return self._grab((size.width(), size.height()))
 
     def picture(self, width_px: int, height_px: int) -> QImage | None:
         """One frame at ``width_px`` x ``height_px`` as a ``QImage`` (None while the window is not exposed: a hidden
         view keeps its place and size, as ``rhiview.CRhiView.picture``)."""
+        if self.m_widget is not None:
+            return self.m_widget.picture(width_px, height_px)
         return self._grab((width_px, height_px))
 
     def _grab(self, size_px: tuple[int, int]) -> QImage | None:

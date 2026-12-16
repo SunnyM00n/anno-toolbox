@@ -9,6 +9,7 @@ import pytest
 
 Image = pytest.importorskip("PIL.Image")
 
+from annotoolbox.editor import islandassets  # noqa: E402
 from annotoolbox.editor.desktop import desktopground  # noqa: E402
 from annotoolbox.models.textures.texturelayer import CTextureConversionError  # noqa: E402
 
@@ -49,6 +50,31 @@ def test_a_texture_that_cannot_be_had_is_drawn_in_its_stand_in_color():
     assert ground._texture_size([{"diffuse": "big.psd"}]) == 384
     rgba, normal = ground._layer_pixels({"diffuse": "gone.psd", "normal": "junk.psd"}, 2)
     assert rgba == bytes((128, 128, 128, 255)) * 4 and normal == bytes((128, 128, 255)) * 4
+
+
+class FakeKeptEditor(FakeEditor):
+    """An editor that keeps a mean colour (``plain_color``); it counts the asks."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.m_asks = 0
+
+    def plain_color(self, path: str) -> tuple[int, int, int]:
+        self.m_asks += 1
+        return islandassets.mean_color(self.texture_png(path))
+
+
+def test_a_plain_layer_takes_the_kept_mean_color_only_with_the_switch(monkeypatch):
+    material = {"diffuse": "big.psd"}
+    editor = FakeKeptEditor()
+    monkeypatch.delenv(desktopground.PLAIN_COLORS_ENV, raising=False)
+    plain = FakeGround(editor)._plain_pixels(material)
+    assert editor.m_asks == 0 and plain[0] == bytes((200, 10, 10, 255)) * 16
+    monkeypatch.setenv(desktopground.PLAIN_COLORS_ENV, "1")
+    assert FakeGround(editor)._plain_pixels(material) == plain and editor.m_asks == 1
+    assert FakeGround(FakeEditor())._plain_pixels(material) == plain  # an editor that keeps none: the map is read
+    gone = FakeGround(editor)._plain_pixels({"diffuse": "gone.psd"})
+    assert gone[0] == bytes((128, 128, 128, 255)) * 16  # a map that does not read: grey, as before
 
 
 def test_a_fault_of_the_reader_surfaces():

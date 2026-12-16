@@ -232,3 +232,31 @@ def test_an_island_is_lit_natively_in_the_island_view():
     got = run_child(DRAW)
     assert not got["failed"] and not got["said"], got
     assert got["nodes"]["close"]["shading_native"] == 1, got
+
+
+def test_the_clouds_shadow_is_kept_while_its_inputs_and_the_scene_stand():
+    import numpy as np
+
+    from annotoolbox.render import gameshader
+
+    native = object.__new__(shadingnative.CNativeShading)
+    native._m_shadow_made = None
+    native.m_sky = SimpleNamespace(m_clouds={"cSelfShadowCacheRO": object()})
+    clouds = SimpleNamespace(moment=lambda: ("ambient", 1.0, (0.0, 0.0)), maps_ready=lambda: True)
+    cascades = SimpleNamespace(used=3, size=2048, max_distance_m=500.0, is_gpu=True)
+    sky = SimpleNamespace(sun=(0.0, 1.0, 0.0), is_night=False)
+
+    def camera(x: float):
+        return gameshader.SCamera(np.array([x, 0.0, 0.0]), np.identity(4), np.identity(4), 0.1, 10.0, (4, 4))
+
+    def kept(scene, cam=0.0, moment=("ambient", 1.0, (0.0, 0.0))) -> bool:
+        clouds.moment = lambda: moment
+        return native._is_shadow_kept(camera(cam), sky, clouds, cascades, scene)
+
+    assert not kept(("a",))  # the first frame makes it
+    assert kept(("a",)) and kept(("a",))
+    assert not kept(("b",)) and kept(("b",))  # the scene changed
+    assert not kept(("b",), cam=1.0) and kept(("b",), cam=1.0)  # the camera
+    assert not kept(("b",), cam=1.0, moment=("ambient", 2.0, (0.0, 0.0)))  # the clouds' clock
+    native.m_sky.m_clouds = {"cSelfShadowCacheRO": object()}  # the map made anew
+    assert not kept(("b",), cam=1.0, moment=("ambient", 2.0, (0.0, 0.0)))

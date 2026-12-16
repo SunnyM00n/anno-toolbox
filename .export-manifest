@@ -160,6 +160,7 @@ src/annotoolbox/editor/desktop/desktoppanels.py
 src/annotoolbox/editor/desktop/desktoppick.py
 src/annotoolbox/editor/desktop/desktopplace.py
 src/annotoolbox/editor/desktop/desktopprogress.py
+src/annotoolbox/editor/desktop/desktopranges.py
 src/annotoolbox/editor/desktop/desktoprender.py
 src/annotoolbox/editor/desktop/desktoprhiview.py
 src/annotoolbox/editor/desktop/desktopribbon.py
@@ -753,6 +754,7 @@ src/annotoolbox/render/ocean1800.py
 src/annotoolbox/render/ocean2070.py
 src/annotoolbox/render/oceanfft1800.py
 src/annotoolbox/render/oceannative.py
+src/annotoolbox/render/openkept.py
 src/annotoolbox/render/pages1800.py
 src/annotoolbox/render/pagesnative.py
 src/annotoolbox/render/particledraw.py
@@ -1251,6 +1253,7 @@ tests/editor/desktop/test_desktopgrids.py
 tests/editor/desktop/test_desktopground.py
 tests/editor/desktop/test_desktopgroup.py
 tests/editor/desktop/test_desktopperformance.py
+tests/editor/desktop/test_desktopranges.py
 tests/editor/desktop/test_desktoprender.py
 tests/editor/desktop/test_desktopsea.py
 tests/editor/desktop/test_desktopstreets.py
@@ -1280,6 +1283,7 @@ tests/editor/test_editorapp_archives.py
 tests/editor/test_editsession.py
 tests/editor/test_gametransfer.py
 tests/editor/test_granny.py
+tests/editor/test_islandassets.py
 tests/editor/test_islandcatalogue.py
 tests/editor/test_islandeditor.py
 tests/editor/test_islandfiles.py
@@ -1586,6 +1590,7 @@ tests/render/test_ocean1701.py
 tests/render/test_ocean1800.py
 tests/render/test_oceanfft1800.py
 tests/render/test_oceannative.py
+tests/render/test_openkept.py
 tests/render/test_pagesnative.py
 tests/render/test_particleforward.py
 tests/render/test_particlefx.py

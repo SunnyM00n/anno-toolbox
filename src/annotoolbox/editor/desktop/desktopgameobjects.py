@@ -46,7 +46,9 @@ AHEAD = 2  # parts made on the device ahead of their first draw, a frame (a part
 AHEAD_REACH, KEEP_REACH, KEEP_SECONDS = 1.25, 1.6, 20.0
 
 
-@dataclass
+@dataclass(
+    eq=False
+)  # compared by identity: the scene key holds it (``desktopgamestill.scene_of``), its lists hold arrays
 class SDrawn:
     """One frame's object draws: into the G-buffer, into the cascades, in the transparent pass."""
 

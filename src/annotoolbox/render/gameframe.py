@@ -170,6 +170,25 @@ class SGround:
         return fill
 
 
+def fill_key(lighting, camera: gs.SCamera, sky, extras, water, ground_fill) -> tuple:
+    """What a transparent pass's fill writes, for the native water's kept buffers (``waternative``): (its key without
+    the camera's, which is the water's own, and without the clouds' time; the clouds' time, None without clouds; the
+    function that writes the members the time decides, or None)."""
+    light = lighting.fill_key(camera, sky, extras)  # [1] is the camera's key: everything else is the rest
+    clouds = extras.clouds
+    moment = None if clouds is None else clouds.moment()  # the ambient's key, the time, the wind
+    rest = tuple(item for item in (light[0], *light[2:]) if moment is None or item != moment)
+    constants = getattr(water, "m_constants", None)
+    water_key = (
+        None if constants is None else tuple((name, gs.value_key(value)) for name, value in sorted(constants.items()))
+    )
+    ambient, seconds, wind = moment if moment is not None else (None, None, None)
+    key = (rest, None if moment is None else (ambient, wind), water_key, getattr(ground_fill, "key", None))
+    if clouds is None:
+        return key, None, None
+    return key, seconds, lambda constants: clouds.fill(constants, camera)
+
+
 class CGameFrame:
     """The G-buffer of one view and the passes over it (module docstring)."""
 
@@ -342,7 +361,15 @@ class CGameFrame:
         native = passes.shading if passes.shading is not None and not passes.shading.m_error else None
         if native is not None:
             inputs, extras = native.shade(
-                self.m_ctx, self, size_px, camera, *shading, clusters, clouds, is_held=bool(should_reuse)
+                self.m_ctx,
+                self,
+                size_px,
+                camera,
+                *shading,
+                clusters,
+                clouds,
+                is_held=bool(should_reuse),
+                scene=passes.scene,
             )
             if should_reuse is False:
                 self.m_still.save_lit(self)
@@ -480,6 +507,11 @@ class CGameFrame:
         native = {}
         if passes.native_water is not None:
             frame = passes.native_water
+            if getattr(getattr(frame, "water", None), "m_is_keyed", False):  # the water keeps what this fill wrote
+                names = ("frame_key", "frame_clock", "frame_move")
+                fill.__dict__.update(
+                    zip(names, fill_key(lighting, camera, sky, extras, water, ground_fill), strict=True)
+                )
             native = {"native": lambda command_buffer, run: frame.record(command_buffer, run, camera, [fill], shared, size_px),
                       "before": lambda batch: frame.upload(batch, ordered)}  # fmt: skip
         self._record(

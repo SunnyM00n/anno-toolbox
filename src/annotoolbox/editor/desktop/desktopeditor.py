@@ -43,7 +43,7 @@ PERFORMANCE = (
     "still_frame", "idle_rate", "gpu_culling", "background_pipelines", "distance_clusters",
 )  # fmt: skip
 # A switch of the settings alone, no view option: the view in a window of its own, chosen when the island editor's
-# window is made (``desktoprhiview.make_island_view``; performance.md section 6.7); off until seen in the real app
+# window is made (``desktoprhiview.make_island_view``; performance.md section 6.7); on by default since 2026-12-16
 OWN_WINDOW = rhiwindow.OWN_WINDOW
 # Two more settings-only switches, for the window of its own and live (``apply_performance``): VSync off, for
 # benchmarking, and a frame cap (``rhiwindow.FRAME_CAP_FPS``); both off by default (performance.md section 6.7)
@@ -63,7 +63,7 @@ PERFORMANCE_TEXTS = {  # (label id, hint id) of each switch, for the settings wi
     "gpu_culling": (N_("islands.perf_gpu_culling"), N_("islands.tip.perf_gpu_culling")),
     "background_pipelines": (N_("islands.perf_background_pipelines"), N_("islands.tip.perf_background_pipelines")),
     "distance_clusters": (N_("islands.perf_distance_clusters"), N_("islands.tip.perf_distance_clusters"), False),
-    OWN_WINDOW: (N_("islands.perf_own_window"), N_("islands.tip.perf_own_window"), False),
+    OWN_WINDOW: (N_("islands.perf_own_window"), N_("islands.tip.perf_own_window"), True),
     VSYNC_OFF: (N_("islands.perf_vsync_off"), N_("islands.tip.perf_vsync_off"), False),
     FRAME_CAP: (N_("islands.perf_frame_cap"), N_("islands.tip.perf_frame_cap"), False),
 }
@@ -93,7 +93,7 @@ OTHER_NO_TOOLS = {"water", "forest", "place", "blocker", "spray", "active", "sur
 
 
 def is_own_window(settings) -> bool:
-    """Whether the island view draws in a window of its own (the switch ``OWN_WINDOW``, off unless turned on)."""
+    """Whether the island view draws in a window of its own (the switch ``OWN_WINDOW``, on unless turned off)."""
     return rhiwindow.is_switched_on(settings)
 
 

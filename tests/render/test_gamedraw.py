@@ -393,3 +393,24 @@ class _OwnFrame(gamedraw.CGameModel):
 def test_a_model_that_does_not_share_keeps_its_own_frame_buffer(monkeypatch):
     first, second = _frame_models(FakeRhi(), monkeypatch, cls=_OwnFrame)
     assert first.m_buffers["cbFrame"] is not second.m_buffers["cbFrame"] and not first._m_frames
+
+
+def _mesh(kind: int, stride: int, offset: int, count: int = 40) -> gamedraw.CMesh:
+    rng = np.random.default_rng(kind + stride)
+    dtype = "<f2" if kind == 6 else "<f4"
+    raw = bytearray(rng.integers(0, 256, count * stride, dtype=np.uint8).tobytes())
+    values = rng.normal(0, 30, (count, 3)).astype(dtype)
+    for i in range(count):
+        raw[i * stride + offset : i * stride + offset + values[i].nbytes] = values[i].tobytes()
+    elements = ((1, 7, 3, 0), (0, kind, 3, offset))  # a normal first, then the position element
+    return gamedraw.CMesh(bytes(raw), stride, elements, np.zeros(3, np.uint32), count)
+
+
+@pytest.mark.parametrize(("kind", "stride", "offset"), [(7, 32, 12), (7, 24, 0), (6, 16, 2), (6, 20, 6)])
+def test_a_box_read_in_place_equals_the_one_made_from_the_float_positions(monkeypatch, kind, stride, offset):
+    monkeypatch.delenv(gamedraw.BOX_ENV, raising=False)
+    old = _mesh(kind, stride, offset).box()
+    monkeypatch.setenv(gamedraw.BOX_ENV, "1")
+    new = _mesh(kind, stride, offset).box()
+    for a, b in zip(old, new, strict=True):
+        assert a.dtype == b.dtype == np.float32 and a.tobytes() == b.tobytes()

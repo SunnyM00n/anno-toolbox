@@ -70,3 +70,58 @@ def test_a_laying_of_the_decals_begun_before_the_games_decals_draw_is_given_up(m
     view.m_did_draw_game_decals = True  # the game's decals compiled: the view's own are neither laid nor drawn
     CFramePasses._lay_decals(view, frame, None)
     assert not layer.is_laying()
+
+
+class FakeResource:
+    """A device resource that counts its releases."""
+
+    def __init__(self) -> None:
+        self.released = 0
+
+    def release(self) -> None:
+        self.released += 1
+
+
+def test_a_renderer_lets_go_of_what_it_made_on_the_device_once_each():
+    """Its programs kept their pipelines and resource sets on the view's device, island after island (20 pipelines and
+    some 100 resource sets each), and the batches' buffers waited for the garbage collector."""
+    shared, mesh_buffer, texture = FakeResource(), FakeResource(), FakeResource()
+    batch, ghost = SimpleNamespace(m_inst=FakeResource(), released=0), SimpleNamespace(m_inst=None, released=0)
+    for each in (batch, ghost):
+        each.release_draws = lambda each=each: setattr(each, "released", each.released + 1)
+    programs = [FakeResource(), FakeResource()]
+    view = SimpleNamespace(
+        m_batches={("objects", "a"): batch}, m_ghost=ghost,
+        m_meshes={"a": {0: (shared, shared, 1), 1: (shared, mesh_buffer, 2)}},
+        m_textures={"d:x": texture, "missing": texture, "n:y": None}, m_prog=dict(zip("ab", programs, strict=True)),
+    )  # fmt: skip
+    CFramePasses.release_device(view)
+    assert batch.released == ghost.released == 1 and batch.m_inst.released == 1
+    assert shared.released == mesh_buffer.released == 1  # shared by two meshes: once
+    assert texture.released == 1  # shared by two keys: once
+    assert [program.released for program in programs] == [1, 1]
+    assert view.m_batches == {} and view.m_ghost is None and view.m_meshes == {} and view.m_textures == {}
+
+
+def test_a_renderer_also_lets_go_of_its_terrain_targets_ground_dummies_and_water_once_each():
+    """Past the batches and models, what it made at its start stayed on the device island after island: the terrain's
+    buffers, the frame's, shadow and pick targets, the ground's textures, the dummies, the sky and final arrays and the
+    water's meshes. One shared by two names (a texture used as two dummies) goes once; a plain value in the ground's
+    record is not a resource."""
+    names = ("m_terrain_vbo", "m_terrain_ibo", "m_terrain_vao", "_m_weights_tex", "_m_dummy", "_m_dummy_array",
+             "_m_dummy_u", "_m_dummy_3d", "_m_dummy_shadow")  # fmt: skip
+    made = {name: FakeResource() for name in names}
+    shadow, pick = (FakeResource(), FakeResource()), (FakeResource(), FakeResource())
+    targets = {"size": (8, 8), "samples": 1, **{name: FakeResource() for name in ("color", "depth", "msaa")}}
+    ground = {"ids": (1, 2), "size": 4, "diffuse": FakeResource(), "alpha2070": None}
+    fullscreen = {"sky": FakeResource(), "final": FakeResource()}
+    sea, bed, inner = FakeResource(), FakeResource(), (FakeResource(), FakeResource())
+    water = {"sea": sea, "bed": bed, "inner": [("river", *inner)], "vaos": {1: inner[0], 2: FakeResource()}}
+    view = SimpleNamespace(m_batches={}, m_ghost=None, m_meshes={}, m_textures={}, m_prog={}, **made, _m_shadow=shadow,
+                           _m_pick=pick, m_targets=targets, m_ground=ground, m_fullscreen=fullscreen,
+                           _m_water_meshes=water)  # fmt: skip
+    view._m_dummy_3d = view._m_dummy  # shared by two names
+    CFramePasses.release_device(view)
+    resources = [*(v for k, v in made.items() if k != "_m_dummy_3d"), *shadow, *pick, *(v for k, v in targets.items() if k not in ("size", "samples")),
+                 ground["diffuse"], *fullscreen.values(), sea, bed, *inner, water["vaos"][2]]  # fmt: skip
+    assert all(resource.released == 1 for resource in resources), [r.released for r in resources]

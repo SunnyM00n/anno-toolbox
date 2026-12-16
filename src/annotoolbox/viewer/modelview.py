@@ -273,7 +273,7 @@ class CRhiModelView(_CRhiControls, rhiview.CRhiView):
 
 class CWindowModelView(_CRhiControls, rhiwindow.CRhiWindowView):
     """The same view in a window of its own (Direct3D 12): a frame's recording overlaps the GPU's work on the frame
-    before it (performance.md section 6.7). Off unless the settings turn it on (``rhiwindow.is_switched_on``)."""
+    before it (performance.md section 6.7). On unless the settings turn it off (``rhiwindow.is_switched_on``)."""
 
     status = Signal(str)
     picked = Signal(str)
@@ -282,6 +282,11 @@ class CWindowModelView(_CRhiControls, rhiwindow.CRhiWindowView):
     def __init__(self, backend: str = "d3d12", parent=None) -> None:
         super().__init__(backend, parent)
         self._setup()
+        self.fellBack.connect(self._said_fallback)
+
+    def _said_fallback(self, why: str) -> None:
+        """The own window did not start: said in the status bar (the view draws as a widget from here on)."""
+        self.status.emit(tr("common.own_window_failed", reason=why))
 
     def frame_now(self) -> None:
         """A frame as the widget's, then ``frameSwapped`` (a window's frames are no paint events)."""

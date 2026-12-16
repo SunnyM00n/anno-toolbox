@@ -265,6 +265,61 @@ def test_a_frame_texture_the_device_refuses_is_kept_as_the_reason_not_raised():
         view.deleteLater()
 
 
+def _refusing_device(view, why: str) -> None:
+    view.m_surface = FakeSurface()
+
+    def refuse():
+        raise RuntimeError(why)
+
+    view._make_device = refuse
+
+
+def test_a_device_that_cannot_start_makes_the_view_a_widget_before_its_first_frame_and_says_why():
+    """A remote desktop, a driver or a hybrid card can refuse the window's device or swap chain: the view then stayed
+    empty for good. It becomes a ``QRhiWidget`` (the event that found the failure is done first) and tells the owner."""
+    app = QApplication.instance() or QApplication([])
+    view = desktoprhiview.CWindowIslandView3D(None)
+    said = []
+    view.status.connect(said.append)
+    _refusing_device(view, "no Direct3D 12 device for the view's window")
+    try:
+        view.frame_now()
+        assert view.m_widget is None and view.m_failed  # not inside the event
+        app.processEvents()
+        assert isinstance(view.m_widget, rhiwindow.CRhiView) and view.m_failed == ""
+        assert len(said) == 1 and "no Direct3D 12 device" in said[0] and "Performance" in said[0]
+        view.frame_now()
+        view.update()  # a frame is the widget's from here on, and nothing raises
+        view.release_device()  # the aboutToQuit slot: the widget's device is Qt's
+    finally:
+        view.deleteLater()
+
+
+def test_a_swap_chain_that_cannot_be_made_again_is_a_start_failure_but_not_after_a_frame_was_shown():
+    app = QApplication.instance() or QApplication([])
+    refused = QRhi.FrameOpResult.FrameOpError
+    view = rhiwindow.CRhiWindowView()
+    reasons = []
+    view.fellBack.connect(reasons.append)
+    _fake_device(view, FakeRhi(begun=refused))
+    try:
+        view.frame_now()
+        app.processEvents()
+        assert reasons == ["the view's first frame could not begin"] and view.m_widget is not None
+    finally:
+        view.deleteLater()
+    shown = rhiwindow.CRhiWindowView()
+    shown.fellBack.connect(reasons.append)
+    _fake_device(shown, FakeRhi(begun=refused))
+    shown._m_has_presented = True
+    try:
+        shown.frame_now()
+        app.processEvents()
+        assert shown.m_widget is None and len(reasons) == 1  # a failure after the first frame is not a start failure
+    finally:
+        shown.deleteLater()
+
+
 def test_the_island_views_window_frames_count_for_its_rest_after_a_slow_frame(monkeypatch):
     """Its frames are no paint events: a slow one was never followed by the rest the widget takes (performance.md
     6, item 2), so an island that loads in the window kept the thread busy."""

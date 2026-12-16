@@ -18,7 +18,7 @@ from tests.fakes import FakeFiles
 from annotoolbox.infra import buildcache, dxc
 
 pytest.importorskip("PySide6")
-from annotoolbox.render import shaderview
+from annotoolbox.render import openkept, shaderview
 
 FX = "data/shaders/fx/demo.fx"
 EFFECT = b"""
@@ -85,6 +85,21 @@ def test_the_keys_hold_what_decides_the_compile_and_nothing_of_the_machine_or_th
     assert _source(FakeDxc("1.8.2502.8"))._key(FX, (("TINT", "2"),), "gbuffer") != key  # the compiler
     assert _source(FakeDxc(), EFFECT + b"\n// changed\n")._key(FX, (("TINT", "2"),), "gbuffer") != key  # the text
     assert re.fullmatch(r"[0-9a-f]{64}", key) and str(tmp_path) not in key
+
+
+def test_a_kept_digest_is_the_made_one_and_the_text_is_not_expanded_again(monkeypatch):
+    made = _source(FakeDxc())
+    made._m_header = None
+    made_digest = made._digest(FX)
+    monkeypatch.setenv(openkept.DIGEST_ENV, "1")
+    first, later = _source(FakeDxc()), _source(FakeDxc())
+    first._m_header = later._m_header = None
+    assert first._digest(FX) == made_digest and first._m_bodies  # made, and kept
+    assert later._digest(FX) == made_digest and not later._m_bodies  # kept: no include was expanded
+    monkeypatch.setenv(openkept.VERIFY_ENV, "1")
+    again = _source(FakeDxc())
+    again._m_header = None
+    assert again._digest(FX) == made_digest  # verified against the made one
 
 
 def test_a_shader_two_variants_share_compiles_once_and_a_later_start_compiles_nothing():

@@ -57,6 +57,30 @@ def heights_with_edits(game: np.ndarray, session) -> np.ndarray:
     return game + (session.m_heights - session.m_base_heights)
 
 
+_OWN_ATTRIBUTES = ("m_terrain_vbo", "m_terrain_ibo", "m_terrain_vao", "_m_weights_tex", "_m_dummy", "_m_dummy_array",
+                   "_m_dummy_u", "_m_dummy_3d", "_m_dummy_shadow")  # fmt: skip
+
+
+def _own_resources(view) -> list:
+    """What the renderer made on the device besides its batches and models: the terrain's buffers, the frame's targets,
+    the shadow map's and the pick's, the ground's textures, the dummies, the sky's and final pass's arrays and the sea
+    and rivers' meshes (a part of the view that never ran has none)."""
+    found = [getattr(view, name, None) for name in _OWN_ATTRIBUTES]
+    found += [getattr(view, name, None) or () for name in ("_m_shadow", "_m_pick")]  # (texture, framebuffer) pairs
+    found += [
+        value for key, value in (getattr(view, "m_targets", None) or {}).items() if key not in ("size", "samples")
+    ]
+    found += list((getattr(view, "m_ground", None) or {}).values())
+    found += list((getattr(view, "m_fullscreen", None) or {}).values())
+    water = getattr(view, "_m_water_meshes", None) or {}
+    found += [water.get("sea"), water.get("bed"), *water.get("vaos", {}).values()]
+    found += [buffer for _kind, *buffers in water.get("inner", ()) for buffer in buffers]
+    flat = []
+    for item in found:
+        flat += list(item) if isinstance(item, tuple) else [item]
+    return [item for item in flat if callable(getattr(item, "release", None))]
+
+
 class CFramePasses:
     """The layer passes of ``Renderer.render``."""
 
@@ -147,6 +171,27 @@ class CFramePasses:
             texture = self.m_textures.pop(key)
             if texture is not None and texture is not missing:
                 texture.release()
+
+    def release_device(self) -> None:
+        """What this renderer made on the view's device, let go with it: the batches' draws and instance buffers, the
+        meshes' buffers, the textures and the programs (``CProgram.release``: its pipelines and resource sets go from
+        the device, which outlives the island: they and the buffers they bind stayed, island after island)."""
+        batches = [*self.m_batches.values(), *([self.m_ghost] if self.m_ghost is not None else [])]
+        for batch in batches:
+            batch.release_draws()
+        gone: dict[int, object] = {}  # what is shared (a part's buffers, the missing-map checker) is released once
+        everything = [batch.m_inst for batch in batches]
+        for meshes in self.m_meshes.values():
+            everything += [buffer for vbo, ibo, *_ in meshes.values() for buffer in (vbo, ibo)]
+        everything += [*self.m_textures.values(), *_own_resources(self)]
+        for resource in everything:
+            resource_id = id(resource)  # pattern: ok (``gone`` holds the resource: its id stays its own)
+            if resource is not None and resource_id not in gone:  # pattern: ok (as above)
+                gone[resource_id] = resource  # pattern: ok (as above)
+                resource.release()
+        self.m_batches, self.m_ghost, self.m_meshes, self.m_textures = {}, None, {}, {}
+        for program in self.m_prog.values():
+            program.release()
 
     def _draw_ground(self, frame: SFrame, opts: SViewOptions) -> None:
         prog = self.m_prog["terrain"]

@@ -11,6 +11,7 @@ sections 1 and 11.
 from __future__ import annotations
 
 import itertools
+import os
 import time
 from dataclasses import dataclass, field
 
@@ -26,6 +27,10 @@ KEEP_FRAMES = 4  # frames a slot let go stays unused (QRhi's frames in flight ma
 # a frame's map uploads stop past this (one always goes up): a first visit's maps came in one frame, up to 80 ms on
 # the medium island (performance.md section 4, "What is left") [O]
 MAPS_BUDGET_S = 0.004
+# with ``ANNO_OPEN_UPLOAD_BUDGET=1`` a frame's uploads stop past this instead: a map takes about 0.9 ms, so one or two
+# a frame, not up to six [I: no engine value; the frame budget the view keeps for its own work]
+SPREAD_BUDGET_S = 0.0015
+UPLOAD_BUDGET_ENV = "ANNO_OPEN_UPLOAD_BUDGET"
 INDEX_TABLE = "cMaterialComponentIndices"
 NO_COMPONENT = 0xFFFFFFFF  # a component the material lacks
 # D3D_SRV_DIMENSION -> the module's texture kind of a zeroed stand-in (a plain float 2D texture stands in white)
@@ -55,6 +60,7 @@ class CBindlessMaps:
         self.m_cooling: list[tuple[int, int]] = []  # (frame let go, slot)
         self.m_frame = 0
         self.m_spent_s = 0.0  # this frame's time in ``fill``
+        self.m_budget_s = SPREAD_BUDGET_S if os.environ.get(UPLOAD_BUDGET_ENV, "") == "1" else MAPS_BUDGET_S
         self.m_next = 1
         for slot in range(CAPACITY):  # every descriptor valid: the shaders index the whole range
             device.write_table(self.m_table, ("texture", slot, self.m_white))
@@ -84,7 +90,7 @@ class CBindlessMaps:
             held = self.m_held.get(path)
             if held is None or held[1] is not None:
                 continue
-            if self.m_spent_s >= MAPS_BUDGET_S:
+            if self.m_spent_s >= self.m_budget_s:
                 return False
             started_s = time.perf_counter()
             texture = CStored(held[3]).upload(self.m_device, self.m_list, path)

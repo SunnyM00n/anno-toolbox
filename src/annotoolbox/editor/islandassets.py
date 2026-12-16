@@ -62,6 +62,26 @@ class CIslandAssets:
                 self._convert_mesh(rdm, out, material)
         return out.read_bytes()
 
+    def kept_box(self, key: str, rdm: str) -> bytes | None:
+        """The box kept for a part's mesh (``key``: its mesh key), or None: not made yet, or the mod holds the mesh
+        (a mod's mesh can change under its name, so its box is not kept)."""
+        if self.m_files.where(rdm) == "mod":
+            return None
+        out = self._cached(f"{key}|box1", ".box")
+        try:
+            return out.read_bytes()
+        except OSError:
+            return None
+
+    def keep_box(self, key: str, rdm: str, data: bytes) -> None:
+        """Keep a part's box (``kept_box``); a table that cannot be written (a full disk, a folder gone) keeps nothing
+        and the model is made ready all the same."""
+        if self.m_files.where(rdm) != "mod":
+            try:
+                write_atomic(self._cached(f"{key}|box1", ".box"), data)
+            except OSError:
+                pass
+
     def _convert_mesh(self, rdm: str, out: Path, material: int | None = None) -> None:
         from ..formats.rdmglb import rdm_to_glb
         from ..formats.rdmread import CRdmReadError
@@ -107,6 +127,19 @@ class CIslandAssets:
             write_atomic(out, raw)
         return raw
 
+    def plain_color(self, psd: str) -> tuple[int, int, int]:
+        """A texture's mean colour (``mean_color`` of its opaque PNG), kept: the plain ground of the game's islands
+        decoded every material's whole map at each open."""
+        out = self._cached(f"{psd}|meancolor1", ".rgb")
+        with self._lock(out):
+            if out.is_file():
+                raw = out.read_bytes()
+                if len(raw) == 3:
+                    return raw[0], raw[1], raw[2]
+            color = mean_color(self.texture_png(psd, is_opaque=True))
+            write_atomic(out, bytes(color))
+        return color
+
     def texture_failure(self, name: str, error: Exception) -> None:
         """Keep why a texture did not load (``file_problems``)."""
         self.__dict__.setdefault("m_texture_failures", {})[name] = f"{type(error).__name__}: {error}"
@@ -148,6 +181,15 @@ class CIslandAssets:
             source = Path(temp_dir) / Path(dds).name
             source.write_bytes(data)
             dds_to_png(source, Path(temp_dir)).replace(out)
+
+
+def mean_color(png: bytes) -> tuple[int, int, int]:
+    """The mean colour of a PNG's picture: its RGB averaged over the whole by a box filter, as 8-bit values."""
+    from PIL import Image
+
+    with Image.open(io.BytesIO(png)) as image:
+        red, green, blue = image.convert("RGB").resize((1, 1), Image.Resampling.BOX).tobytes()
+    return red, green, blue
 
 
 def finish_png(png: Path, is_normal_map: bool, is_opaque: bool, should_use_alpha: bool = False) -> None:

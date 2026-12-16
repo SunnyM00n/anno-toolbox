@@ -26,7 +26,7 @@ from ..models.cfg import configtree
 from ..models.shaders import shadercache, shaderdefines
 from ..models.textures import ddsdecode
 from ..sources.assetdb import decimal, number
-from . import gameadapt, gamedraw, gamelight, gamemaps, gamepost, gamesky, shadowfit
+from . import gameadapt, gamedraw, gamelight, gamemaps, gamepost, gamesky, openkept, shadowfit
 
 NAMESPACE = "game-shaders"
 VERSION = 19  # bump when what a cached variant record holds changes (or the rewrite of gameadapt.adapt)
@@ -180,6 +180,7 @@ class CShaderSource:
         self._m_bodies: dict[str, str] = {}
         self._m_digests: dict[str, tuple[str, bool]] = {}  # path -> its text's digest, whether it reads the frame's
         self.m_descriptions = shadercache.material_fields(None, self.m_files)
+        self._m_header: str | None = None  # the digest of the prelude and the descriptions (``_header_digest``)
         self._m_lock = threading.Lock()  # the tables below
         self._m_serial = threading.Lock()  # a compiler without instances per thread (a test's): one call at a time
         self._m_memo: dict = {}  # a variant's or shader's key -> the Future of what it compiles to (``_once``)
@@ -255,8 +256,30 @@ class CShaderSource:
                 text = self.source(path, [])
                 return buildcache.digest(text), self._frame(text)
 
-            found = self._m_digests.setdefault(path, self._once(("digest", path), make))
+            def kept() -> tuple[str, bool]:
+                if not openkept.is_on(openkept.DIGEST_ENV):
+                    return make()
+                digest, is_marked = openkept.kept_digest(
+                    self._read,
+                    path,
+                    self._header_digest(),
+                    gameadapt.FRAME_INSTANCES[0],
+                    lambda: (buildcache.digest(self.source(path, [])), self._is_marked(path)),
+                )
+                return digest, self.m_frame_instances and is_marked
+
+            found = self._m_digests.setdefault(path, self._once(("digest", path), kept))
         return found
+
+    def _is_marked(self, path: str) -> bool:
+        """Whether the effect's text holds the frame's instance buffers' marker (``_frame`` without the draw's kind)."""
+        return gameadapt.FRAME_INSTANCES[0] in self.source(path, [])
+
+    def _header_digest(self) -> str:
+        """The digest of what every effect's text starts with (the prelude, the material descriptions), made once."""
+        if self._m_header is None:
+            self._m_header = buildcache.digest(fxeffect.prelude(), fxeffect.material_header(self.m_descriptions))
+        return self._m_header
 
     def _compile_all(self, path: str, source: str, what: str) -> dict[str, bytes]:
         """Preprocess, pick the pass shaders ``what`` names (``gbuffer``, or ``<technique>/<function>``), adapt
@@ -490,7 +513,11 @@ class CShaderSource:
 
     def float_maps(self, paths: dict[str, str]) -> dict:
         """Level 0 of each named DDS file (name -> path), as float RGBA arrays (the engine's global maps)."""
-        return {name: ddsdecode.CDdsFile(self.m_files.read(path)).level_float(0) for name, path in paths.items()}
+        out = {}
+        for name, path in paths.items():
+            data = self.m_files.read(path)
+            out[name] = openkept.kept_float_level(path, data, lambda data=data: ddsdecode.CDdsFile(data).level_float(0))
+        return out
 
     def post_stages(self) -> dict[str, gamedraw.SStage]:
         """The vertex and pixel shader of each post effect (``gamepost.STAGES``)."""

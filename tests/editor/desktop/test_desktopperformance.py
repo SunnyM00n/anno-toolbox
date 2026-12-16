@@ -205,10 +205,12 @@ def test_a_switch_is_greyed_where_the_island_has_nothing_to_skip(tmp_path):
     main.close()
 
 
-def test_the_view_in_its_own_window_is_a_settings_switch_off_by_default_and_no_view_option():
-    assert not desktopeditor.is_own_window(SimpleNamespace(view_switches={}))
+def test_the_view_in_its_own_window_is_a_settings_switch_on_by_default_and_no_view_option():
+    assert desktopeditor.is_own_window(SimpleNamespace(view_switches={}))
     assert desktopeditor.is_own_window(SimpleNamespace(view_switches={desktopeditor.OWN_WINDOW: True}))
+    assert not desktopeditor.is_own_window(SimpleNamespace(view_switches={desktopeditor.OWN_WINDOW: False}))
     assert desktopeditor.OWN_WINDOW in desktopeditor.PERFORMANCE_TEXTS  # the settings window lists it
+    assert desktopeditor.PERFORMANCE_TEXTS[desktopeditor.OWN_WINDOW][2] is True  # and shows it on until turned off
     assert desktopeditor.OWN_WINDOW not in SWITCHES and not hasattr(SViewOptions(), desktopeditor.OWN_WINDOW)
 
 

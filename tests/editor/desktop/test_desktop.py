@@ -1144,7 +1144,9 @@ def test_a_closed_islands_gpu_objects_are_freed_on_opengl():
     r.release()
     del r
     gc.collect()
-    assert desktopview.free_dropped(ctx) > 20  # the terrain, the programs, the targets, the batches' buffers
+    # the terrain, the programs, the targets and the batches' buffers are released with the renderer (`release_device`);
+    # what is dropped is freed by `free_dropped` (a few arrays the renderer does not hold)
+    desktopview.free_dropped(ctx)
     assert not ctx.objects
     assert not s.m_listeners
 

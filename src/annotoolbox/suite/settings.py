@@ -130,6 +130,9 @@ def installed(game: str, given: str = "") -> tuple[CSettings, Path | None]:
     return settings, Path(folder) if folder and Path(folder).is_dir() else None
 
 
+VIEW_SWITCHES_VERSION = 1  # 1: "View in its own window" is on by default (2026-12-16); older files are migrated once
+
+
 def _read(path: Path) -> dict:
     """The settings file's record ({} when there is none); one that does not read is renamed to
     ``<name>.unreadable-<time>`` (kept for the person to look at) and {} returned."""
@@ -170,6 +173,8 @@ class CSettings:
     # per game (render.quality.GAMES): a preset or a Custom record; none: 117 follows the player's engine.ini
     quality: dict = field(default_factory=dict)
     view_switches: dict = field(default_factory=dict)  # the island editor's Performance switches turned off or on
+    # the version of the switches' defaults this file was last saved under (``VIEW_SWITCHES_VERSION``)
+    view_switches_version: int = 0
     hardware: bool = True  # hardware acceleration; off: a software adapter from the next start (render.nativelook)
     native_shaders: bool = True  # 117's game look binds the game's shipped shaders; off: the earlier way (nativegpu)
     check_updates: bool = True  # look for a newer release at the start, once a day (``suite.updates``)
@@ -202,11 +207,22 @@ class CSettings:
             # a value of another kind (a file edited by hand: "apps": null) would stop an app much later
             if key in cls.__dataclass_fields__ and type(value) is type(getattr(settings, key)):
                 setattr(settings, key, value)
+        settings.migrate_view_switches()
         settings.find_games(today or date.today())
         settings.language = i18n.use(
             settings.language
         )  # every app loads its settings first: that is where the language is chosen
         return settings
+
+    def migrate_view_switches(self) -> None:
+        """Once per file: the first start under ``VIEW_SWITCHES_VERSION`` 1 turns "View in its own window" on (it became
+        the default on 2026-12-16, but the Settings window stored every switch, so a file saved before holds the old
+        default as a choice). Later choices are kept: the version is saved with them."""
+        if self.view_switches_version >= VIEW_SWITCHES_VERSION:
+            return
+        if self.view_switches.get("own_window") is False:
+            self.view_switches = {**self.view_switches, "own_window": True}
+        self.view_switches_version = VIEW_SWITCHES_VERSION
 
     def find_games(self, today: date | None = None) -> None:
         """Fill the unset game folders from ``detect``. Few people have every game, and the look over the registry

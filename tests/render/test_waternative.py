@@ -162,3 +162,182 @@ def test_an_islands_sea_draws_natively_in_the_island_view():
     got = run_child(DRAW)
     assert not got["failed"] and not got["said"], got
     assert got["nodes"]["whole"]["water_native"] > 0, got  # the sea by the shipped ocean shader
+
+
+def _keyed_water(is_verified: bool = True):
+    """A water backend with only what ``_bytes`` reads (no device): the keyed buffers on."""
+    water = object.__new__(waternative.CNativeWater)
+    water.m_is_keyed, water.m_is_verified, water.m_frame = True, is_verified, 0
+    water._m_held, water._m_layouts = {}, {}
+    return water
+
+
+def _water_buffer():
+    from annotoolbox.infra.dxc import SConstantBuffer, SVariable
+
+    members = [
+        SVariable("cTimer", 0, 16, "float4", 1, 4),
+        SVariable("cWaveTime", 16, 4, "float", 1, 1),
+        SVariable("cLightDir", 32, 12, "float3", 1, 3),
+        SVariable("cSea", 48, 12, "float3", 1, 3),
+    ]
+    return SConstantBuffer("cbWater", 64, members)
+
+
+def _frame_fill(light: list, key: tuple | None = ("light",)):
+    def fill(constants) -> None:
+        constants.set("cLightDir", light)
+
+    if key is not None:
+        fill.frame_key = key
+    return fill
+
+
+def _water_camera(x: float):
+    import numpy as np
+
+    from annotoolbox.render import gameshader
+
+    return gameshader.SCamera(np.array([x, 0.0, 0.0]), np.identity(4), np.identity(4), 0.1, 10.0, (4, 4))
+
+
+def test_a_kept_water_buffer_is_written_only_where_its_values_changed(monkeypatch):
+    from annotoolbox.render import gameshader
+
+    water, buffer, camera = _keyed_water(is_verified=False), _water_buffer(), _water_camera(0.0)
+    fill, sea = _frame_fill([0.5, 0.5, 0.5]), [4.0, 5.0, 6.0]
+
+    def values(seconds: float) -> dict:
+        return {"cTimer": [seconds, 0.0, seconds, seconds], "cWaveTime": seconds, "cSea": sea}
+
+    first = water._bytes((1, "cbWater"), buffer, (camera, None, None), [fill], values(1.0))
+    written, real = [], gameshader.CConstants.set
+    monkeypatch.setattr(
+        gameshader.CConstants, "set", lambda self, path, value: written.append(path) or real(self, path, value)
+    )
+    second = water._bytes((1, "cbWater"), buffer, (camera, None, None), [fill], values(2.0))
+    assert written == ["cTimer", "cWaveTime"]  # the light, the camera and the sea's value stood
+    assert second != first and second == water._built(buffer, camera, [fill], values(2.0), None)
+    written.clear()
+    assert water._bytes((1, "cbWater"), buffer, (camera, None, None), [fill], values(2.0)) == second and written == []
+
+
+def test_a_kept_water_buffer_is_made_again_when_its_camera_fill_or_values_change():
+    water, buffer = _keyed_water(), _water_buffer()
+    values, slot = {"cTimer": [1.0, 0.0, 1.0, 1.0], "cWaveTime": 1.0}, (1, "cbWater")
+    water._bytes(slot, buffer, (_water_camera(0.0), None, None), [_frame_fill([1.0] * 3)], values)
+    held = water._m_held[slot]
+    water._bytes(slot, buffer, (_water_camera(5.0), None, None), [_frame_fill([1.0] * 3)], values)
+    assert (
+        water._m_held[slot] is not held
+    )  # the camera moved: the light's fill reads it, whatever members the buffer holds
+    held = water._m_held[slot]
+    water._bytes(slot, buffer, (_water_camera(5.0), None, None), [_frame_fill([2.0] * 3, ("light", 2))], values)
+    assert water._m_held[slot] is not held  # another fill key
+    held = water._m_held[slot]
+    water._bytes(
+        slot, buffer, (_water_camera(5.0), None, None), [_frame_fill([2.0] * 3, ("light", 2))], {"cWaveTime": 1.0}
+    )
+    assert water._m_held[slot] is not held and set(water._m_held[slot].values) == {"cWaveTime"}  # other values
+    assert "cSea" not in water._m_held[slot].values
+
+
+def test_a_fill_without_a_key_keeps_nothing_and_a_wrong_key_is_caught_by_the_verify_switch():
+    water, buffer, camera = _keyed_water(), _water_buffer(), _water_camera(0.0)
+    values = {"cWaveTime": 1.0}
+    water._bytes((1, "cbWater"), buffer, (camera, None, None), [_frame_fill([1.0] * 3, None)], values)
+    assert water._m_held == {}  # no key: made afresh every frame, as before
+    water._bytes((2, "cbWater"), buffer, (camera, None, None), [_frame_fill([1.0] * 3)], values)
+    with pytest.raises(AssertionError, match="cbWater"):  # the light changed, its key did not
+        water._bytes((2, "cbWater"), buffer, (camera, None, None), [_frame_fill([9.0] * 3)], values)
+    off = _keyed_water(is_verified=False)
+    kept = off._bytes((2, "cbWater"), buffer, (camera, None, None), [_frame_fill([1.0] * 3)], values)
+    assert (
+        off._bytes((2, "cbWater"), buffer, (camera, None, None), [_frame_fill([9.0] * 3)], values) == kept
+    )  # as keyed
+
+
+def test_the_kept_water_buffers_go_after_the_frames_in_flight():
+    water, buffer, camera = _keyed_water(), _water_buffer(), _water_camera(0.0)
+    water._bytes((1, "cbWater"), buffer, (camera, None, None), [_frame_fill([1.0] * 3)], {"cWaveTime": 1.0})
+    water._m_meshes, water.m_drawn = {}, 0
+    water._m_buffers = SimpleNamespace(let_go=lambda frame: [])
+    water.m_bridge = SimpleNamespace(end_frame=lambda: [])
+    water._m_sets = SimpleNamespace(let_go=lambda gone: None)
+    for _ in range(waternative.KEEP_FRAMES):
+        water.end_frame()
+    assert (1, "cbWater") in water._m_held
+    water.end_frame()
+    water.end_frame()
+    assert water._m_held == {}
+
+
+def test_the_keyed_water_is_off_unless_asked_for(monkeypatch):
+    monkeypatch.delenv(waternative.KEYED_ENV, raising=False)
+    assert not waternative._is_keyed()
+    monkeypatch.setenv(waternative.KEYED_ENV, "1")
+    assert waternative._is_keyed()
+
+
+def test_a_kept_water_buffer_follows_the_fills_clock_with_the_members_it_moves():
+    water, buffer, camera = _keyed_water(), _water_buffer(), _water_camera(0.0)
+    seconds = {"now": 1.0}
+
+    def fill(constants) -> None:
+        constants.set("cLightDir", [0.5, 0.5, 0.5])
+        constants.set("cSea", [seconds["now"]] * 3)  # the member the clock decides
+
+    fill.frame_key, fill.frame_clock, fill.frame_move = ("light",), 1.0, lambda c: c.set("cSea", [seconds["now"]] * 3)
+    slot, values = (1, "cbWater"), {"cWaveTime": 1.0}
+    water._bytes(slot, buffer, (camera, None, None), [fill], values)
+    held = water._m_held[slot]
+    for step in (2.0, 3.0):
+        seconds["now"], fill.frame_clock = step, step
+        data = water._bytes(slot, buffer, (camera, None, None), [fill], values)  # verified: equal to a fresh build
+        assert water._m_held[slot] is held and held.clock == (step,)
+    assert data == water._built(buffer, camera, [fill], values, None)
+
+
+def test_a_kept_water_buffer_equals_a_fresh_one_with_the_real_lights_and_clouds_fills(monkeypatch):
+    """The keyed buffers rest on the keys the light's and the clouds' fills give (``gameframe.fill_key``): the real
+    ``CDeferredShading.fill`` and ``CClouds.fill`` write a buffer over several frames of a moving clock and camera
+    with the verify switch on, which makes every kept buffer afresh as well and raises on a difference."""
+    import numpy as np
+
+    from annotoolbox.infra.dxc import SConstantBuffer, SVariable
+    from annotoolbox.render import gameclouds, gameframe, gamelight, gameshader, gameshadow
+
+    def variable(name: str, offset: int, size: int, kind: str, columns: int) -> SVariable:
+        return SVariable(name, offset, size, kind, 1, columns)
+
+    members = [variable("cSunDirection", 0, 12, "float3", 3), variable("cDayNight", 16, 16, "float4", 4),
+               variable("cTimeOfDay", 32, 16, "float4", 4), variable("cFrustumPos", 48, 8, "float2", 2),
+               variable("cWeatherScroll", 56, 8, "float2", 2), variable("cCloudNoiseScroll", 64, 12, "float3", 3),
+               variable("cCloudCurlScroll", 80, 12, "float3", 3), variable("cGlobalFlags", 96, 4, "uint", 1),
+               variable("cAmbientLightFactor", 100, 4, "float", 1), variable("cViewport", 112, 16, "int4", 4),
+               variable("cCloudLayerHeight", 128, 4, "float", 1)]  # fmt: skip
+    buffer = SConstantBuffer("cbShading", 144, members)
+    lighting = gamelight.CDeferredShading.__new__(gamelight.CDeferredShading)
+    lighting.m_cube_log2 = 5.0
+    clouds = gameclouds.CClouds.__new__(gameclouds.CClouds)
+    clouds.m_ambient, clouds.m_wind, clouds.m_seconds = {"cCloudAlbedo": [1.0, 1.0, 1.0]}, gameclouds.CALM, 0.0
+    clouds._m_ambient_key, clouds._m_scroll = gameshader.value_key((("cCloudAlbedo", (1.0, 1.0, 1.0)),)), (None, {})
+    sky = gamelight.SSky((0.0, 1.0, 0.0), (1.0, 1.0, 1.0), ((0.0, 0.0, 0.0),) * 9)
+    extras = gamelight.SExtras(gameshadow.SCascades((), np.zeros(3), 100.0, is_gpu=True, used=3), None, clouds)
+    water, slot = _keyed_water(is_verified=True), (1, "cbShading")
+    held, seen = None, []
+    for seconds, x in ((1.0, 0.0), (2.0, 0.0), (3.0, 0.0), (3.0, 5.0), (4.0, 5.0)):
+        camera, clouds.m_seconds = _water_camera(x), seconds
+
+        def fill(constants, camera=camera) -> None:
+            lighting.fill(constants, camera, sky, extras)
+
+        names = ("frame_key", "frame_clock", "frame_move")
+        fill.__dict__.update(zip(names, gameframe.fill_key(lighting, camera, sky, extras, None, None), strict=True))
+        data = water._bytes(slot, buffer, (camera, None, None), [fill], {"cViewport": [0, 0, 8, 8]})
+        assert data == water._built(buffer, camera, [fill], {"cViewport": [0, 0, 8, 8]}, None)
+        seen.append(data)
+        if (seconds, x) in ((2.0, 0.0), (3.0, 0.0), (4.0, 5.0)):
+            assert water._m_held[slot] is held  # kept: only the clock's members were written
+        held = water._m_held[slot]
+    assert len({bytes(data) for data in seen}) == 5  # the clock and the camera really moved its members

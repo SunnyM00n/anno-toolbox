@@ -13,6 +13,8 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass, field
 
+import numpy as np
+
 from . import gameshader as gs
 from . import nativegpu, nativelayout
 from .nativecompute import CTold, guarded
@@ -22,6 +24,8 @@ from .objectsnative import pass_state
 from .terrainnative import CONSTANT_SLOT, LIT_FORMATS, UNORDERED, CBridge, camera_buffer
 
 ENV = WATER_ENV  # "0": the water and the transparent parts by the current path, to hold the two against each other
+KEYED_ENV = "ANNO_WATER_KEYED"  # "1": a draw's constant buffers kept while their inputs stand, only changes written
+VERIFY_ENV = "ANNO_WATER_VERIFY"  # "1": a kept buffer is made afresh too and the two compared (raises on a difference)
 SEA, INLAND, WAVES, FLOW = "water_ocean", "water_inland_water", "water_physical_waves", "water_cluster_flow"
 WAVES_ENTRY = "csPhysicalWaves"
 # a water draw's pass shaders (the current path's entries) -> the effect and the technique the engine draws them by
@@ -36,6 +40,12 @@ VARIANTS = {"PatchInner": ((), PHYSICAL), "RiverDefault": ((), EGYPT), "LakeDefa
 KEEP_FRAMES = 4  # frames a mesh's or a draw's buffers outlive their last use (QRhi's frames in flight) [O]
 SETS = 256  # binding sets kept for the resources they were made with [O]
 SKIPPED = ("sampler", "push")
+_NONE = object()  # a path no value was written to
+
+
+def _is_keyed() -> bool:
+    """Whether a draw's constant buffers are kept while their inputs stand (``KEYED_ENV``)."""
+    return os.environ.get(KEYED_ENV) == "1"
 
 
 def is_enabled() -> bool:
@@ -106,6 +116,19 @@ class STechnique:
     pipelines: dict = field(default_factory=dict)
 
 
+@dataclass
+class _SHeld:
+    """A constant buffer's bytes as last made (``CNativeWater._bytes``): its layout, its stamp, the values written by
+    path, the fills' clock they were made at, and the frame it was last used in."""
+
+    buffer: object
+    stamp: tuple
+    values: dict
+    data: bytes
+    clock: tuple
+    frame: int = 0
+
+
 class CWaterRun:
     """A water draw of the current path's (``gamesea.CSeaModel``, ``gameinland.CInlandModel``) recorded by the backend
     in its place of the transparent pass (``nativepass.draw_models``' ``native``)."""
@@ -140,6 +163,8 @@ class CNativeWater(CTold):
         self._m_buffers = nativegpu.CKeptBuffers(device, CONSTANT_SLOT)  # the draws' constant buffers
         self._m_sets = nativegpu.CSetCache(SETS)
         self._m_coast: STechnique | None = None
+        self.m_is_keyed, self.m_is_verified = _is_keyed(), os.environ.get(VERIFY_ENV) == "1"
+        self._m_held: dict[tuple, _SHeld] = {}  # (draw, buffer name) -> its bytes as last made (``_bytes``)
         self.m_frame = 0
         self.m_error = ""
         self.m_drawn = 0  # the native water draws of the last frame
@@ -202,26 +227,94 @@ class CNativeWater(CTold):
         """The buffer of ``key`` holding ``data`` (written on the module's list when it changed)."""
         return self._m_buffers.get(self.m_list, key, data, usage, stride, str(key[-1]), self.m_frame)
 
+    def _built(self, constant_buffer, camera, fills: list, values: dict | None, model) -> bytes:
+        """One constant buffer's bytes made afresh: the frame's values, the model's place, the pass's ``fills``, then
+        the draw's own ``values`` (as ``CGameModel._write`` writes them)."""
+        constants = gs.CConstants(constant_buffer)
+        gs.fill_frame(constants, camera)
+        if model is not None:
+            gs.fill_instance(constants, model.m_world, model.m_palette)
+        for fill in fills:
+            fill(constants)
+        for path, value in (values or {}).items():
+            constants.set(path, value)
+        return bytes(constants.m_data)
+
+    @staticmethod
+    def _stamp(camera, fills: list, place: tuple | None) -> tuple | None:
+        """What a buffer's bytes are made of besides the draw's ``values``: the camera (the light's fill reads it
+        for members of its own, whatever frame members the buffer holds), the draw's place and the fills' keys (None:
+        a fill has none, so it is made afresh)."""
+        fill_keys = tuple(getattr(fill, "frame_key", None) for fill in fills)
+        return None if any(fill_key is None for fill_key in fill_keys) else (gs.camera_key(camera), place, fill_keys)
+
+    def _patched(self, held: _SHeld, constant_buffer, values: dict | None, fills: list, clock: tuple) -> bytes | None:
+        """The bytes of ``held`` with what moved written into them: the fills' clock members (``frame_move``, when
+        ``clock`` changed) and the members of the draw's ``values`` that changed (its time and place move, its look
+        and the water's constants stand); None when the set of values changed."""
+        values = values or {}
+        if len(values) != len(held.values):
+            return None
+        changed = []
+        for path, value in values.items():
+            old = held.values.get(path, _NONE)
+            if old is _NONE:
+                return None
+            if old is value and not isinstance(value, np.ndarray):  # a value is never changed in place
+                continue
+            if gs.value_key(old) != gs.value_key(value):  # a value of no known kind is new each time: changed
+                changed.append((path, value))
+        if changed or clock != held.clock:
+            constants = gs.CConstants(constant_buffer)
+            constants.m_data[:] = held.data
+            if clock != held.clock:
+                for fill in fills:
+                    move = getattr(fill, "frame_move", None)
+                    if move is not None:
+                        move(constants)
+                held.clock = clock
+            for path, value in changed:
+                constants.set(path, value)
+                held.values[path] = value
+            held.data = bytes(constants.m_data)
+        return held.data
+
+    def _bytes(self, slot: tuple, constant_buffer, draw: tuple, fills: list, values: dict | None) -> bytes:
+        """One constant buffer's bytes: the ones kept while its stamp stands with the changed values written into
+        them (``ANNO_WATER_KEYED``), else made afresh. ``ANNO_WATER_VERIFY`` makes a kept one afresh too and raises
+        where they differ."""
+        camera, model, place = draw  # the draw's camera, model and place (`_constants`)
+        stamp = self._stamp(camera, fills, place) if self.m_is_keyed else None
+        clock = tuple(getattr(fill, "frame_clock", None) for fill in fills)
+        held = self._m_held.get(slot)
+        if stamp is not None and held is not None and held.buffer is constant_buffer and held.stamp == stamp:
+            data = self._patched(held, constant_buffer, values, fills, clock)
+            if data is not None:
+                held.frame = self.m_frame
+                if self.m_is_verified and data != self._built(constant_buffer, camera, fills, values, model):
+                    raise AssertionError(f"water: the stamp of {slot[1]} stood for bytes that differ")
+                return data
+        data = self._built(constant_buffer, camera, fills, values, model)
+        if stamp is not None:
+            self._m_held[slot] = _SHeld(constant_buffer, stamp, dict(values or {}), data, clock, self.m_frame)
+        return data
+
     def _constants(
         self, key, technique: STechnique, camera, fills: list, values: dict | None = None, model=None
     ) -> dict:
-        """The constant buffers and the camera records a draw's technique reads, by name: the frame's values, the
-        model's place, the pass's ``fills``, then the draw's own ``values`` (as ``CGameModel._write`` writes them)."""
-        out = {}
+        """The constant buffers and the camera records a draw's technique reads, by name (``_bytes``)."""
+        out, place = {}, None
+        if model is not None and self.m_is_keyed:  # the draw's place, once for its buffers (``_stamp``)
+            palette = None if model.m_palette is None else gs.value_key(np.asarray(model.m_palette))
+            place = (gs.value_key(np.asarray(model.m_world)), palette)
+        draw = (camera, model, place)
         for name, constant_buffer in technique.cbuffers.items():
             binding = technique.bindings.get(name)
             if binding is None:
                 continue
             if binding.kind == "cbuffer":
-                constants = gs.CConstants(constant_buffer)
-                gs.fill_frame(constants, camera)
-                if model is not None:
-                    gs.fill_instance(constants, model.m_world, model.m_palette)
-                for fill in fills:
-                    fill(constants)
-                for path, value in (values or {}).items():
-                    constants.set(path, value)
-                out[name] = self._buffer((key, name), bytes(constants.m_data))
+                data = self._bytes((key, name), constant_buffer, draw, fills, values)
+                out[name] = self._buffer((key, name), data)
             elif name == "cCameraBuffer":
                 raw = gs.CConstants(camera_buffer(constant_buffer))
                 gs.fill_frame(raw, camera)
@@ -320,6 +413,8 @@ class CNativeWater(CTold):
             _mesh, vertices, indices, _last = self._m_meshes.pop(key)
             vertices.release()
             indices.release()
+        for slot in [k for k, held in self._m_held.items() if self.m_frame - held.frame > KEEP_FRAMES]:
+            del self._m_held[slot]
         gone = self._m_buffers.let_go(self.m_frame - KEEP_FRAMES) + self.m_bridge.end_frame()
         self._m_sets.let_go(gone)  # a set kept past its buffer or wrap is never hit again
         self.m_drawn = 0
@@ -338,6 +433,7 @@ class CNativeWater(CTold):
             part.release()
         self.m_list.close()
         self._m_techniques, self._m_meshes, self._m_coast = {}, {}, None
+        self._m_held = {}
 
 
 @dataclass

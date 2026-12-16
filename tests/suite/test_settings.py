@@ -65,6 +65,25 @@ def test_a_value_of_another_kind_in_the_file_is_left_at_its_default(tmp_path, mo
     assert (s.apps, s.layout, s.hardware, s.theme) == ({}, {}, True, "dark")
 
 
+def test_a_file_saved_before_the_own_window_became_the_default_is_migrated_once(tmp_path, monkeypatch):
+    """The Settings window stored every switch, so a file saved before 2026-12-16 holds ``own_window`` False as a
+    choice. The first load turns it on and marks the file's version; a later choice, saved with the mark, is kept."""
+    monkeypatch.setattr(st, "detect", dict)
+    path = tmp_path / st.SETTINGS_FILE
+    path.write_text(
+        '{"view_switches": {"own_window": false, "vsync_off": true, "still_frame": false}}', encoding="utf-8"
+    )
+    migrated = st.CSettings.load(path)
+    assert migrated.view_switches == {"own_window": True, "vsync_off": True, "still_frame": False}
+    assert migrated.view_switches_version == st.VIEW_SWITCHES_VERSION
+    migrated.view_switches = {**migrated.view_switches, "own_window": False}  # the person turns it off again
+    migrated.save(path)
+    assert st.CSettings.load(path).view_switches["own_window"] is False
+    path.write_text('{"theme": "dark"}', encoding="utf-8")  # no switches stored: the default stands, the mark is set
+    fresh = st.CSettings.load(path)
+    assert fresh.view_switches == {} and fresh.view_switches_version == st.VIEW_SWITCHES_VERSION
+
+
 def test_a_folder_that_cannot_be_listed_is_no_candidate(tmp_path, monkeypatch):
     """A games folder of another user (or a drive without a disc) raised out of the search, and the window with it."""
     (tmp_path / "Anno 1404").mkdir()

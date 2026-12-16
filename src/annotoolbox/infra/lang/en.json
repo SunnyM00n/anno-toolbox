@@ -1023,6 +1023,7 @@
     "common.own_shaders_draw_anno1800": "forward renderer, shader model 5.0 as shipped (its 5.1 set is for Direct3D 12): model_pbr's materials, its shadow cascades, its ambient occlusion, prefiltered sky cubes, the visible sky with its cloud box, haze, local lights, blended pass, model water with the engine's small waves and screen-space reflections, bloom, tone map and colour grade; its eye adaptation, which the game leaves off; its sea with the small and large waves in place of the view's ground",
     "common.own_shaders_draw_anno2070": "its Direct3D 11 path (shader model 5), deferred: its shadow, sky, lights, blended pass, bloom, model water and cloth; its sea with the ocean's waves in place of the view's ground, off until turned on",
     "common.own_shaders_draw_anno2205": "forward renderer: model_pbr's materials, sun and fill lights of its ambient setting, its shadow map, sky cubes, the visible sky with its sky box, haze, cloud shadows, model water, particles, bloom and tone map; its sea with the ordinary waves in place of the view's ground, off until turned on",
+    "common.own_window_failed": "The view could not start in a window of its own ({reason}); it draws as before. Turn \"View in its own window\" off under Settings > Island editor > Performance to stop trying.",
     "common.packed_another_zlib_level_fastest": "{file}: packed at another zlib level than the fastest: the game fails to load it",
     "common.part": "part",
     "common.part_not_read_error": "{part}: does not read ({error})",

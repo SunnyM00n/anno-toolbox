@@ -783,3 +783,4 @@ class CRenderer(CUploads, CGroundDraw, CFramePasses, CPicking):
         self.m_loader.close()
         if self.on_change in self.m_session.m_listeners:
             self.m_session.m_listeners.remove(self.on_change)
+        self.release_device()
