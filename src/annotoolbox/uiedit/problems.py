@@ -7,7 +7,13 @@ the game does not have, fonts that did not load, values that are placeholders) b
 
 from __future__ import annotations
 
+import weakref
+
+from PySide6.QtWidgets import QMessageBox
+
 from ..infra.i18n import tr
+from ..suite import dialogs
+from ..uiengine import innerrefs, projectpart
 
 
 def notes(window) -> list[str]:
@@ -38,3 +44,47 @@ def retitle(window) -> None:
     count = getattr(window, "m_note_count", 0) + len(findings)
     window.docks["Problems"].setWindowTitle(tr("ui.title.problems_n", n=count))
     window.status_parts.set_problems(count)  # the status bar's count: a click shows the dock
+
+
+def refuse_save(window, doc) -> bool:
+    """Whether ``doc`` must not be written: an edit of this session broke its references to itself (``innerrefs``).
+    Says what, each finding behind Details, in the error box; nothing is written, never silently. What the file
+    brought when it was opened (a shipped file's, or one an older Toolbox wrote) does not refuse: it is said once as a
+    warning, and the file is kept as it is."""
+    now = innerrefs.check(doc.m_root, doc.once_held)
+    new = innerrefs.introduced(now, doc.opened_issues)
+    old = innerrefs.errors(now)
+    if new:
+        dialogs.show_error(
+            window,
+            tr("ui.ui_editor"),
+            tr("ui.save_refused", name=doc.m_key),
+            tr("ui.save_refused_why"),
+            tr("ui.save_refused_to_do"),
+            "\n".join(issue.text() for issue in new),
+        )
+    elif old and doc not in _g_warned:
+        _g_warned.add(doc)
+        dialogs.show_error(
+            window,
+            tr("ui.ui_editor"),
+            tr("ui.save_kept_with_problems", name=doc.m_key),
+            tr("ui.save_kept_with_problems_why"),
+            tr("ui.save_kept_with_problems_to_do"),
+            "\n".join(issue.text() for issue in old),
+        )
+    return bool(new)
+
+
+_g_warned: weakref.WeakSet = weakref.WeakSet()  # the documents whose problems from before were said already
+
+
+def show_reference_check(window) -> None:
+    """Say which files the project's UI files reference that neither the project nor the game has (the loader lint's U01),
+    or that every one is there."""
+    if window.game is None:
+        return
+    game = window.game
+    found = projectpart.check(window.project(), game.m_key, game.m_tree.exists, game.m_files.m_schema)
+    shown = "\n".join(found[:40]) if found else tr("ui.every_file_projects_ui_files")
+    QMessageBox.information(window, tr("ui.ui_editor"), shown)

@@ -18,6 +18,7 @@ import numpy as np
 
 from . import gameclouds, gameshadow, gamesky, mipchain, nativecompute, nativeforeign, nativegpu, skynative
 from . import gameshader as gs
+from .gamebind import moving
 from .gamecompute import groups, storage_buffer
 from .gamelight import CLUSTER_BYTES, POINT_BYTES, TILE, WHITE, SExtras
 from .nativepass import compute_pass
@@ -55,7 +56,7 @@ class SCloudsSeen:
     """The clouds as the passes still on QRhi read them (``gameclouds.CClouds``' interface): QRhi's wrappers of the
     module's maps, cache and (``is_shadowed``) the cascades' transmittance; the constants of the view's clouds."""
 
-    clouds: object  # gameclouds.CClouds: the maps, the time and the wind
+    clouds: gameclouds.CClouds  # the maps, the time and the wind
     textures: dict = field(default_factory=dict)
     is_shadowed: bool = False
 
@@ -67,13 +68,16 @@ class SCloudsSeen:
     def fill(self, buffer: gs.CConstants, camera) -> None:
         self.clouds.fill(buffer, camera)
 
+    def fill_view(self, buffer: gs.CConstants, camera) -> None:
+        self.clouds.fill_view(buffer, camera)
+
     def moment(self) -> tuple:
         return self.clouds.moment()
 
 
 class CCommon:
     """What the native parts of step 5 share: the module's list for their constants and uploads, the bridge to
-    QRhi's resources, the stand-ins, the read-back pins and the frame's camera records."""
+    QRhi's resources, the stand-ins and the frame's camera records."""
 
     def __init__(self, device, natives) -> None:
         self.m_device, self.m_natives = device, natives
@@ -81,7 +85,6 @@ class CCommon:
         self.m_list.open()
         self.m_bridge = CBridge(device)
         self.m_stand_ins = nativeforeign.CStandIns(device, self.m_list, WHITE)
-        self.m_pins = nativeforeign.CPins()
         self.m_cameras = None  # cCameraBuffer
         self._m_sent = b""
 
@@ -192,7 +195,7 @@ class CNativeShading(nativecompute.CTold):
     def shared(self, recording: nativeforeign.CRecording, frame, cascades) -> dict:
         """What the shading, the clouds and the haze read by name (as the module's, for ``rec``): the tables, the
         lights, the camera records, the sky's light, cube and tables, the shadow map and the cascades' information
-        (QRhi's, made known by a pin: a copy's source; the module's copy when the CPU fitted them)."""
+        (the module's own: the analysis's copy, or the CPU's fit)."""
         sky = self.m_sky
         out = {**self.m_tables, **self.m_clusters, "cCameraBuffer": self.m_common.m_cameras, "cLightBuffer": sky.m_light,
                "cPrefilteredSpecularCube": recording.handed(sky.m_qrhi_cube, sky.m_cube),
@@ -200,9 +203,7 @@ class CNativeShading(nativecompute.CTold):
         if cascades is not None:
             out["cShadowMap"] = recording.qrhi(frame.m_shadow.m_texture)
             if cascades.is_gpu:
-                out["cShadowInformation"] = recording.qrhi_buffer(
-                    frame.m_info, gameshadow.INFO_BYTES, nativeforeign.COPY_SOURCE
-                )
+                out["cShadowInformation"] = self.m_info_copy  # the analysis's, copied at its end (``CNativeFit``)
             else:
                 out["cShadowInformation"] = self.m_info
         return out
@@ -226,12 +227,8 @@ class CNativeShading(nativecompute.CTold):
         }
 
     def pin_info(self, batch, frame, cascades) -> None:
-        """The cascades' information found as a copy's source (QRhi's, by a read-back in ``batch``), or the
-        module's own copy of the CPU's fit."""
-        if cascades is None:
-            return
-        if cascades.is_gpu:
-            self.m_common.m_pins.copy_source(batch, frame.m_info, gameshadow.INFO_BYTES * gameshadow.COUNT)
+        """The module's own copy of the CPU's fit (the analysis on the GPU leaves its own, ``m_info_copy``)."""
+        if cascades is None or cascades.is_gpu:
             return
         data = gameshadow.info_bytes(cascades)
         if self.m_info is None:
@@ -291,6 +288,15 @@ class CNativeShading(nativecompute.CTold):
         shadow, shading = self.m_kernels["cloud_shadow"], self.m_kernels["shading"]
         used = min(gameshadow.COUNT, cascades.used) if shadowed else 0
         buffers = []
+        if used:  # the clouds' shadow reads the same values for every cascade but its index (``gameclouds.shadow``)
+            shadow_rest = ("shadow", gs.value_key(sky.sun), bool(sky.is_night), clouds.moment(),
+                           gameshadow.fill_key(cascades))  # fmt: skip
+            shadow_key = (shadow_rest[0], gs.camera_key(camera), *shadow_rest[1:])
+
+            def shadow_move(buffer: gs.CConstants) -> None:  # what the camera decides of ``fill``
+                gs.fill_frame(buffer, camera)
+                clouds.fill_view(buffer, camera)
+
         for k in range(used):
 
             def fill(buffer: gs.CConstants, k=k) -> None:
@@ -300,8 +306,18 @@ class CNativeShading(nativecompute.CTold):
                 gameshadow.fill(buffer, cascades)
                 buffer.set("cCurrentCascade", k)
 
-            buffers.append(shadow.write(common.m_list, k, fill))
-        main = shading.write(common.m_list, 0, lambda buffer: lighting.fill(buffer, camera, sky, extras))
+            buffers.append(
+                shadow.write(common.m_list, k, moving(fill, (*shadow_key, k), (*shadow_rest, k), shadow_move))
+            )
+        light_key = lighting.fill_key(camera, sky, extras)  # [1] is the camera's key: everything else is the rest
+
+        def main_move(buffer: gs.CConstants) -> None:
+            gs.fill_frame(buffer, camera)
+            if extras.clouds is not None:
+                extras.clouds.fill_view(buffer, camera)
+
+        main = shading.write(common.m_list, 0, moving(lambda buffer: lighting.fill(buffer, camera, sky, extras), light_key,
+                                                      (light_key[0], *light_key[2:], tuple(camera.size_px)), main_move))  # fmt: skip
         common.m_list.execute()
         self._told_before()
         with nativeforeign.CRecording(self.m_device, command_buffer, common.m_bridge) as recording:
@@ -321,8 +337,6 @@ class CNativeShading(nativecompute.CTold):
             shading.record(recording, 0, named, main, (groups(size_px[0], TILE), groups(size_px[1], TILE), 1))
             light = recording.qrhi_buffer(self.m_qrhi_light, gamesky.LIGHT_BYTES, nativeforeign.COPY_DEST)
             recording.copy_buffer(light, self.m_sky.m_light, gamesky.LIGHT_BYTES)
-            if cascades is not None and cascades.is_gpu:
-                recording.copy_buffer(self.m_info_copy, named["cShadowInformation"], self.m_info_copy.size)
         self._told_after()
 
     def atmosphere(self, ctx, frame, size_px, camera, sky, passes, clouds) -> bool:

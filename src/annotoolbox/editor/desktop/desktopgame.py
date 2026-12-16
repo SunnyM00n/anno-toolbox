@@ -23,10 +23,11 @@ from ...render.gamecompute import carry
 from ...render.gameframe import CGameFrame, SLight, SPasses
 from ...render.gamelight import CDeferredShading, SSky
 from ...render.gamesea import coast_for
+from ...render.nativeparts import native_shaders
 from ..editchange import SChange, union_box
 from .desktopgamebake import GROUND_JOB, CIslandBake, CPaintedMaps
 from .desktopgameend import CGameEnd
-from .desktopgameparts import native_shaders, shadow_stages
+from .desktopgameparts import shadow_stages
 from .desktopgameshadow import CGameShadow
 from .desktopgamestill import nodes_of, reuse_of
 from .desktopgeometry import river_lines, triangulate

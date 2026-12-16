@@ -450,6 +450,16 @@ BUILTIN = (
 )  # fmt: skip
 
 
+def _ui_references(folder: Path) -> list:
+    """Lint rule U07 of the UI app: the interface files of a mod that refer to what they lack (``mod lint``'s check)."""
+    from ..uiengine import projectpart
+
+    return projectpart.lint_references(folder)
+
+
+features.register(features.MOD_LINTS, "ui references", _ui_references)  # the baseline's own, in every edition
+
+
 def _taken() -> set[str]:
     """The keys the built-in apps and the extensions use: an external app (``appplugins``) cannot have one."""
     return {app.key for app in BUILTIN} | {app.key for app in features.extensions(features.APPS).values()}

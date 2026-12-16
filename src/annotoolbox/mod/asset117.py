@@ -12,6 +12,7 @@ import re
 import xml.etree.ElementTree as ET
 
 from ..suite import features
+from . import lockscope
 
 Value = str | ET.Element | None
 
@@ -36,24 +37,33 @@ def set_value(values: ET.Element, path: str, value: Value) -> None:
 
 def build(template: str, values: dict[str, Value]) -> str:
     """An ``<Asset>`` of ``template`` with ``values`` at their ``Values``-relative paths (:func:`set_value`;
-    ``None`` is left out)."""
+    ``None`` is left out). An asset that would be locked account-wide gets the scope Participant (``lockscope``)."""
     asset = ET.Element("Asset")
     ET.SubElement(asset, "Template").text = template
     root = ET.SubElement(asset, "Values")
-    for path, value in values.items():
+    scope = values.get(lockscope.SCOPE_PATH)
+    scope = lockscope.participant_scope(template, scope if isinstance(scope, str) else None)
+    for path, value in {**values, **({lockscope.SCOPE_PATH: scope} if scope else {})}.items():
         if value is not None:
             set_value(root, path, value)
     return ET.tostring(asset, encoding="unicode")
 
 
 def clone_asset(asset_xml: str, overrides: dict[str, Value]) -> str:
-    """A copy of a vanilla asset with ``overrides`` at their ``Values``-relative paths (:func:`set_value`)."""
+    """A copy of a vanilla asset with ``overrides`` at their ``Values``-relative paths (:func:`set_value`); an asset
+    that would be locked account-wide gets the scope Participant (``lockscope``)."""
     asset = ET.fromstring(asset_xml)
     values = asset.find("Values")
     if values is None:
         raise ValueError("asset without Values")
     for path, value in overrides.items():
         set_value(values, path, value)
+    if lockscope.SCOPE_PATH not in overrides:
+        scope = lockscope.participant_scope(
+            asset.findtext("Template") or "", values.findtext(lockscope.SCOPE_PATH) or None
+        )
+        if scope:
+            set_value(values, lockscope.SCOPE_PATH, scope)
     return ET.tostring(asset, encoding="unicode")
 
 

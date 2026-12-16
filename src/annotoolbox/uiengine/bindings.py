@@ -10,6 +10,7 @@ then the constants (docs/formats/phoenix-scene-format.md, "Bindings"). ``read(ro
 from __future__ import annotations
 
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from functools import cached_property
 
@@ -19,13 +20,23 @@ from . import fields, operators
 CUSTOM_PROPERTIES, BINDINGS, DATA_OBJECTS = "18b0dff0", "a4336119", "8fda299c"
 CONTAINERS, CONSTANTS, OWN = "PropertyContainers", "ConstantPropertyContainers", "CustomPropertyContainers"
 SOURCES, TARGETS = "SourcePropertyIndices", "DestinationPropertyIndices"
+TRACK_INDEX = "AnimatedPropertyIndex"  # an animation track's end, by its place in the one index space
 DATA_PATH, DATA_REF, DATA_INDEX = "15a30137", "b25f63de", "a86f2815"
-SELF, CHILD, ITEM, ELEMENT = 1, 0, 3, 4
+SELF, CHILD, ITEM, ELEMENT, GROUP = 1, 0, 3, 4, 5
 AXES = {1: "", 2: ".x", 3: ".y", 4: ".z"}
 # a list by its 117 name, and the field older layouts keep it in: 1800's and the History Editions' custom properties,
 # the History Editions' ends and data objects (phoenix-scene-format.md "The History Editions' files")
 LISTS = {CUSTOM_PROPERTIES: (CUSTOM_PROPERTIES, "CustomProperties"), CONTAINERS: (CONTAINERS, "ca35751c"),
          DATA_OBJECTS: (DATA_OBJECTS, "6ab6e607")}  # fmt: skip
+
+
+def track_nodes(root: dict) -> list[dict]:
+    """Every animation track of the template (each names an end by ``AnimatedPropertyIndex``)."""
+    return [
+        track
+        for animation in phoenixedit.objects(root, "AnimationInstances")
+        for track in phoenixedit.objects(animation, "Tracks")
+    ]
 
 
 def list_name(root: dict, name: str) -> str:
@@ -65,6 +76,16 @@ class SEnd:
         return next((guid for step_mode, guid in reversed(self.steps) if step_mode == CHILD and guid), None)
 
 
+def passes(guids: set[str]) -> Callable[[SEnd], bool]:
+    """Which ends have a path through one of the instances ``guids`` (a path through a group counts)."""
+    return lambda end: any(guid in guids for _mode, guid in end.steps)
+
+
+def on_component(guid: str, unique_id: int) -> Callable[[SEnd], bool]:
+    """Which ends are a property of the component or effect ``unique_id`` of the instance ``guid``."""
+    return lambda end: end.kind == "path" and end.instance == guid and end.ids[:1] == [unique_id]
+
+
 @dataclass
 class SBinding:
     node: dict
@@ -92,6 +113,15 @@ class SGraph:
             for binding in self.bindings
             if any(end.instance == guid for end in (*binding.sources, *binding.targets))
         ]
+
+    def where(self, is_dead: Callable[[SEnd], bool]) -> list[SBinding]:
+        """The bindings with an end for which ``is_dead`` holds (``passes``, ``on_component``)."""
+        return [b for b in self.bindings if any(is_dead(end) for end in (*b.sources, *b.targets))]
+
+    def reaching(self, guids: set[str]) -> list[SBinding]:
+        """The bindings with an end whose path passes any instance of ``guids`` (a group on the way down to a child
+        counts, which ``touching`` does not see)."""
+        return self.where(passes(guids))
 
 
 def _steps(dobj: dict) -> list[tuple[int, str | None]]:
@@ -159,7 +189,8 @@ def property_info(prop: dict) -> dict:
 @dataclass(frozen=True)
 class SEndSpec:
     """What an end of a new binding is: ``kind`` "path" (``instance``: a child's GUID, None for the widget itself;
-    ``ids``: the UniqueIds), "constant" (``value``: (type code, value)) or "own" (``name``: a custom property)."""
+    ``ids``: the UniqueIds; ``via``: the group instances the child stands under, outermost first, as the game reaches
+    it), "constant" (``value``: (type code, value)) or "own" (``name``: a custom property)."""
 
     kind: str
     instance: str | None = None
@@ -168,6 +199,12 @@ class SEndSpec:
     value: tuple | None = None
     name: str = ""
     ptype: int = 0
+    via: tuple[str, ...] = ()
+
+    @classmethod
+    def on(cls, element, ids: tuple[int, ...]) -> SEndSpec:
+        """A path end on ``element`` (an ``elements.SElement``), reached through the groups it stands under."""
+        return cls("path", element.guid, ids, via=element.groups_above)
 
 
 def _stored(node: dict, field: str, value) -> None:
@@ -191,28 +228,35 @@ class CEditor:
         phoenixedit.set_objects(self.m_root, list_name(self.m_root, name), objs)
 
     def _shift(self, start: int, by: int) -> None:
-        """Every binding index at or after ``start`` moved by ``by`` (a container inserted before them)."""
+        """Every binding index and every animation track's at or after ``start`` moved by ``by`` (a container inserted
+        or taken out before them; a track names its end in the same index space)."""
         for binding in self._list(BINDINGS):
             for key in (SOURCES, TARGETS):
                 indices = fields.get(binding, key, []) or []
                 fields.set_value(binding, key, [i + by if i >= start else i for i in indices])
+        for track in track_nodes(self.m_root):
+            index = int(fields.get(track, TRACK_INDEX, 0) or 0)
+            if index >= start:
+                phoenixedit.set_field(track, TRACK_INDEX, index + by)
         self.m_pending[:] = [i + by if i >= start else i for i in self.m_pending]  # the ends of the binding being made
 
-    def data_object(self, instance: str | None) -> int:
-        """The data object of the widget itself (None) or of a child instance, made when the file has none."""
+    def data_object(self, instance: str | None, via: tuple[str, ...] = ()) -> int:
+        """The data object of the widget itself (None) or of a child instance reached through the groups ``via`` (the
+        game's own path: a group step, mode 5, for each), made when the file has none."""
         objs = self._list(DATA_OBJECTS)
-        want = [(SELF, None)] if instance is None else [(CHILD, instance)]
+        want = [(SELF, None)] if instance is None else [*((GROUP, group) for group in via), (CHILD, instance)]
         for i, candidate in enumerate(objs):
             if _steps(candidate) == want:
                 return i
-        item = self.m_new("7e4fae85")
-        if instance is None:
-            phoenixedit.set_field(item, "DataMode", SELF)
-        else:
-            phoenixedit.set_field(item, "DataMode", CHILD)
-            phoenixedit.set_raw(item, DATA_REF, phoenix.ref_bytes(phoenixedit.INSTANCE_REF, instance))
+        items = []
+        for mode, guid in want:
+            item = self.m_new("7e4fae85")
+            phoenixedit.set_field(item, "DataMode", mode)
+            if guid is not None:
+                phoenixedit.set_raw(item, DATA_REF, phoenix.ref_bytes(phoenixedit.INSTANCE_REF, guid))
+            items.append(item)
         dobj = self.m_new("b0dd1389")
-        phoenixedit.set_objects(dobj, DATA_PATH, [item])
+        phoenixedit.set_objects(dobj, DATA_PATH, items)
         self._set_list(DATA_OBJECTS, [*objs, dobj])
         return len(objs)
 
@@ -229,7 +273,7 @@ class CEditor:
                     phoenixedit.set_field(pid, "PropertyField", spec.field)
                 ids.append(pid)
             phoenixedit.set_objects(pc, "PropertyPath", ids)
-            phoenixedit.set_field(pc, DATA_INDEX, self.data_object(spec.instance))
+            phoenixedit.set_field(pc, DATA_INDEX, self.data_object(spec.instance, spec.via))
             _stored(pc, "UseCount", 0)
             self._shift(len(pcs), 1)
             self._set_list(CONTAINERS, [*pcs, pc])
@@ -305,8 +349,49 @@ class CEditor:
         for i in mine:
             self._use(i, -1)
         used = {i for other in rest for key in (SOURCES, TARGETS) for i in fields.get(other, key, []) or []}
+        used |= {
+            int(fields.get(track, TRACK_INDEX, 0) or 0) for track in track_nodes(self.m_root)
+        }  # an animated end stays
         for i in sorted(mine - used, reverse=True):
             self._drop_end(i)
+
+    def drop_tracks(self, is_dead: Callable[[SEnd], bool]) -> int:
+        """Take out the animation tracks whose end ``is_dead`` holds for (``passes``: an instance that went;
+        ``on_component``: a component or effect that went); the animation stays, with its other tracks, and an end no
+        binding or track uses any more goes with them. Returns how many tracks went."""
+        ends = read(self.m_root).ends
+        gone = []
+        for animation in phoenixedit.objects(self.m_root, "AnimationInstances"):
+            tracks = list(phoenixedit.objects(animation, "Tracks"))
+            dead = [
+                t for t in tracks if (i := int(fields.get(t, TRACK_INDEX, 0) or 0)) < len(ends) and is_dead(ends[i])
+            ]
+            if dead:
+                phoenixedit.set_objects(animation, "Tracks", [t for t in tracks if not any(t is d for d in dead)])
+                gone += [int(fields.get(t, TRACK_INDEX, 0) or 0) for t in dead]
+        for i in set(gone):
+            self._use(i, -gone.count(i))
+        used = {i for b in self._list(BINDINGS) for key in (SOURCES, TARGETS) for i in fields.get(b, key, []) or []}
+        used |= {int(fields.get(track, TRACK_INDEX, 0) or 0) for track in track_nodes(self.m_root)}
+        for i in sorted(set(gone) - used, reverse=True):
+            self._drop_end(i)
+        return len(gone)
+
+    def drop_data_objects(self, guids: set[str]) -> None:
+        """Take out the data objects whose path names an instance of ``guids`` and that no end uses any more (the
+        instances are gone from the file), and move the ends' data indices down past them."""
+        pcs = self._list(CONTAINERS)
+        used = {int(fields.get(pc, DATA_INDEX, 0) or 0) for pc in pcs}
+        objs = self._list(DATA_OBJECTS)
+        drop = [i for i, obj in enumerate(objs) if i not in used and any(g in guids for _m, g in _steps(obj))]
+        for i in reversed(drop):
+            for pc in pcs:
+                index = int(fields.get(pc, DATA_INDEX, 0) or 0)
+                if index > i:
+                    phoenixedit.set_field(pc, DATA_INDEX, index - 1)
+            objs.pop(i)
+        if drop:
+            self._set_list(DATA_OBJECTS, objs)
 
     def _drop_end(self, index: int) -> None:
         pcs, consts, own = self._list(CONTAINERS), self._list(CONSTANTS), self._list(OWN)

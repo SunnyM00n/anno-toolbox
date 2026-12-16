@@ -44,6 +44,7 @@ WIDGET_CLASSES = {
 LAYOUT_H = {0: "None", 1: "Fill", 2: "Left", 3: "Center", 4: "Right"}
 LAYOUT_V = {0: "None", 1: "Fill", 2: "Top", 3: "Center", 4: "Bottom"}
 TILE_STRETCH_X, TILE_STRETCH_Y = 4 | 1, 64 | 2  # tile flags: stretched (4, 64) or repeated (1, 2), drawn stretched
+TILE_REPEAT_X, TILE_REPEAT_Y = 1, 2  # tile flags that repeat the picture at the tile's size instead of stretching it
 TILE_FLIP_Y, TILE_MIRROR_X = 8, 16  # tile flags: upside down, left to right (docs/ui/old-gui-engine.md)
 REFERENCE_SIZE = (1280, 1024)  # the space EXTENT is given in
 TOOLTIP_TEXT_OFFSET = {"TOOLTIP": 10_000_000, "TOOLTIP_DISABLED": 20_000_000, "TOOLTIP_PRESSED": 30_000_000}

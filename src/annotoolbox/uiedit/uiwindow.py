@@ -599,7 +599,7 @@ class CUiWindow(QMainWindow):
         target = bindingdialogs.ask_bind_read(self, self.m_selected)
         if target is not None:
             source_end = bindings.SEndSpec("path", None, tuple(path))
-            target_end = bindings.SEndSpec("path", self.m_selected.guid, (target.uid,))
+            target_end = bindings.SEndSpec.on(self.m_selected, (target.uid,))
             self._edit_open(lambda doc: doc.add_binding([source_end], [target_end], operators.ASSIGN))
 
     # files of the project
@@ -619,6 +619,8 @@ class CUiWindow(QMainWindow):
         """Write one document into the project; False (and the reason shown) when it could not be written."""
         entry = self.game.m_files.m_entries.get(doc.m_key)
         path = entry.path if entry else f"{self.game.m_files.m_prefix}{doc.m_key}"
+        if problems.refuse_save(self, doc):  # never written: the game would load it wrongly
+            return False
         try:
             data = doc.to_bytes()
             destination = projectpart.save_file(self.project(), self.game.m_key, path, data)
@@ -696,11 +698,7 @@ class CUiWindow(QMainWindow):
         self.open_file(guid)
 
     def check_references(self) -> None:
-        if self.game is None:
-            return
-        found = projectpart.check(self.project(), self.game.m_key, self.game.m_tree.exists, self.game.m_files.m_schema)
-        shown = "\n".join(found[:40]) if found else tr("ui.every_file_projects_ui_files")
-        QMessageBox.information(self, tr(TITLE), shown)
+        problems.show_reference_check(self)
 
     def _save_picture(self) -> None:
         if self.m_frame is None:

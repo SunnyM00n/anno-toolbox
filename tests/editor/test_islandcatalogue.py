@@ -1,6 +1,5 @@
-"""Reads the attribute renames (``m_`` on classes, plain fields on records) had left on the old spelling, in the island
-catalogue and the editor's asset lookups: each test drives the reader with the real class, or a stand-in carrying
-the real class's names."""
+"""The island catalogue and the editor's asset lookups: each test drives the reader with the real class, or a
+stand-in carrying the real class's names."""
 
 from __future__ import annotations
 

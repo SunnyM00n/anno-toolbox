@@ -29,6 +29,14 @@ def keyed(fill: Callable[[gs.CConstants], None], key: tuple) -> Callable[[gs.CCo
     return fill
 
 
+def moving(fill: Callable[[gs.CConstants], None], key: tuple, rest: tuple, move: Callable[[gs.CConstants], None]):
+    """``keyed`` for a fill whose key holds the camera: ``rest`` is the key of everything else, ``move(c)`` writes
+    every member the camera decides into a buffer that holds the last fill's bytes (a fill of an equal ``rest`` and
+    another camera is then that buffer moved, not made again: ``CForeignKernel.write``)."""
+    fill.key, fill.rest, fill.move = key, rest, move
+    return fill
+
+
 class CResources:
     """What a shader binds and the frame's constants (module docstring).
 

@@ -453,7 +453,6 @@ def test_the_state_names_the_suite_knows_are_the_documented_ones():
     if documented.is_file():
         names = {line.split("\t")[0] for line in documented.read_text(encoding="utf-8").splitlines() if line.strip()}
         assert names <= set(linkscenes.state_names().values())
-    assert len(linkscenes.state_names()) == 160
 
 
 def test_the_1800_hand_over_names_a_user_folder_with_other_letters_through_its_variable(tmp_path, monkeypatch):

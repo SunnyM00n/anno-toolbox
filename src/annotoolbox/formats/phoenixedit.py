@@ -33,6 +33,7 @@ IMAGE_ASSET = "232cec0d"
 RECEIVES_MASK = "c90bf7fc"  # the widget bool that lets the masks before it cover the widget
 # a binding's operator (phoenix-scene-format "Bindings"): the value itself, or an event when a bool turns on / off
 ASSIGN, FALSE_TO_TRUE_CHANGE, TRUE_TO_FALSE_CHANGE = "c346a1bd", "f8fa428f", "5b0e8ff5"
+VALUE_CHANGE = "4c9ce34d"  # fires its event at each change of the value, whatever it turns to (248 shipped bindings)
 
 # Reading the tree
 
@@ -493,15 +494,17 @@ class CWidgetFile:
         self.m_constants: list[dict] = []  # ConstantPropertyContainer
         self.m_bindings: list[tuple[tuple | list, tuple[str, int], str]] = []  # source (one end or several), target, op
         self.m_unique_ids: dict[str, int] = {}
+        self.m_operator_fields: dict[int, dict] = {}  # binding index -> the stored fields its operator takes
 
     def _new(self, type_hash: str) -> dict:
         return new_object(self.m_schema, type_hash, versions=self.m_versions)
 
-    def add_property(self, name: str, kind: str, default=None) -> int:
-        """A public custom property of the widget (``kind`` of PROPERTY_TYPES); returns its UniqueId."""
+    def add_property(self, name: str, kind: str, default=None, uid: int | None = None) -> int:
+        """A public custom property of the widget (``kind`` of PROPERTY_TYPES); returns its UniqueId, ``uid`` or the one
+        the name gives (a file that a shipped file binds into by the ids of its own properties states them)."""
         if name in self.m_unique_ids:
             raise ValueError(f"custom property {name} twice")
-        identifier = unique_id(0x10000000, name)
+        identifier = unique_id(0x10000000, name) if uid is None else uid
         if identifier in self.m_unique_ids.values():
             raise ValueError(f"UniqueId of {name} collides")
         custom_property = self._new("1294a820")
@@ -582,9 +585,14 @@ class CWidgetFile:
         self.m_constants.append(container)
         return ("const", len(self.m_constants) - 1)
 
-    def bind(self, source_end: tuple | list, target_end: tuple[str, int], operator: str = ASSIGN) -> None:
+    def bind(
+        self, source_end: tuple | list, target_end: tuple[str, int], operator: str = ASSIGN, fields: dict | None = None
+    ) -> None:
         """Bind a source to one target through an operator (``ASSIGN``, ``FALSE_TO_TRUE_CHANGE`` ...); ``source_end``
-        is one end, or a list of ends for an operator of several inputs (a field and a ``constant``)."""
+        is one end, or a list of ends for an operator of several inputs (a field and a ``constant``). ``fields``: the
+        operator's own stored fields, name -> raw bytes (the enum operator's ``EnumAsset``) or number (``RuleId``)."""
+        if fields:
+            self.m_operator_fields[len(self.m_bindings)] = fields
         self.m_bindings.append((source_end, target_end, operator))
 
     def _operator(self, operator: str, inputs: int) -> dict:
@@ -605,7 +613,13 @@ class CWidgetFile:
         for k, (source, target_end, operator) in enumerate(self.m_bindings):
             sources = source if isinstance(source, list) else [source]
             binding = self._new("edcf0433")
-            set_objects(binding, "ConverterInstance", [self._operator(operator, len(sources))])
+            operator_node = self._operator(operator, len(sources))
+            for name, value in self.m_operator_fields.get(k, {}).items():
+                if isinstance(value, bytes):
+                    set_raw(operator_node, name, value)
+                else:
+                    set_field(operator_node, name, value)
+            set_objects(binding, "ConverterInstance", [operator_node])
             set_field(binding, "28c38074", [index_offset[end[0]] + end[1] for end in sources])
             set_field(binding, "cec4084b", [index_offset[target_end[0]] + target_end[1]])
             set_field(

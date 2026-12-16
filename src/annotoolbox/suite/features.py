@@ -39,6 +39,9 @@ DEBUG_COMMANDS = "debug_commands"  # more commands of the debug palette for a ga
 HELP_ENTRIES = "help_entries"  # more entries of the Help menu (``extspecs.SHelpEntry``)
 MOD_PAGES = "mod_pages"  # a page of the Mods app beside its own (``extspecs.SModPage``)
 MOD_LINTS = "mod_lints"  # a check of a whole mod folder run by every ``mod lint``: ``folder -> list of SFinding``
+GUID_RANGES = (
+    "guid_ranges"  # a GUID range whose assets count as a mod's own for rule S01 in any operation: ``(first, last)``
+)
 ASSET_BASE = "asset_base"  # the base values of an asset written from the ground up (``extspecs.SAssetBase``)
 UI_CAPTURE = "ui_capture"  # a test round's record of the game's interface: ``(link, states) -> SReply``, files named
 

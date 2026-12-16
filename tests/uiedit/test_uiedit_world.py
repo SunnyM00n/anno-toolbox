@@ -494,6 +494,10 @@ print(json.dumps({"std": float(scene.m_srgb.std()), "blurred": float(np.abs(scen
 """
 
 
+@pytest.mark.slow
+@pytest.mark.gpu
+@pytest.mark.xdist_group(name="gpu-child")
+@pytest.mark.time_limit(1300)  # a child that renders in the game's look: minutes under load
 def test_a_model_of_the_installed_game_is_drawn_as_the_scene_behind_the_ui():
     import sys
 
@@ -535,6 +539,10 @@ print(json.dumps({"islands": len(names), "key": scene.m_key, "std": float(scene.
 """
 
 
+@pytest.mark.slow
+@pytest.mark.gpu
+@pytest.mark.xdist_group(name="gpu-child")
+@pytest.mark.time_limit(1300)  # a child that renders in the game's look: minutes under load
 def test_an_island_of_the_installed_game_is_drawn_as_the_scene_behind_the_ui(tmp_path):
     import sys
 

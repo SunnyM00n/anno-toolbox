@@ -52,6 +52,18 @@ writes a set past that through an invalid index, and the driver crashes the proc
     keeps the one command signature. Arguments past the buffer's end, a buffer made without `indirect` and a draw
     without indices raise;
   - a compute dispatch (`record_dispatch`, inside a compute pass of QRhi's);
+  - submits kept for one call (`Device.defer_submits`): a frame's native parts each submit a list ahead of QRhi's
+    frame (13 a frame in the viewer, 0.1 to 0.3 ms each). While it is on, an `execute` of the thread that turned it on
+    closes the list and keeps it, the list goes on recording into another (a spare one that was submitted, or a new
+    one), and the kept ones go to the queue in one call, in order, when it is turned off, at `flush_submits`, and before
+    anything waits for the GPU (`read`, `wait_idle`, the device's end). The queue's order is the one the submits
+    would have had; other threads' submits go at once. `render/nativegpu.deferred` brackets the replay of a frame's
+    passes with it (`ANNO_NATIVE_DEFER=0` keeps it off);
+  - a stretch of work with its states carried here (`Recording`): each resource is found in its `home` (the state its
+    owner tracks it in; a shader read where none was said), moved to the states a kept dispatch (`Step`: pipeline,
+    sets and the states its resources need, made once) asks for, a dispatch that writes what an earlier one wrote
+    waits for it, and `finish` puts everything back. A frame replays a step with one call; `plan` and `unwind` say
+    what would be recorded, without recording it (the tests);
 - a barrier between unordered accesses (`uav_barrier`, also on the module's own lists, where NVRHI places none between
   dispatches of an unchanged set);
 - a copy between buffers (`copy_buffer`, refused past either buffer's end);
@@ -101,8 +113,10 @@ for `ID3D12Resource`. A Qt update that reorders those virtual functions breaks i
 The wrapped resources never go into a command list of NVRHI's. NVRHI tracks no state of theirs, so a draw on QRhi's
 list moves them into shader reads and back to the state QRhi tracks. Work that writes on QRhi's list (the shading, the
 haze, the cascades' fit, the post chain and the composite into the view's own target: `render/nativeforeign.py`) moves
-every resource it touches by hand and puts it back. A QRhi buffer's state is not readable, so a read-back or an upload
-in the pass's opening batch makes QRhi move it into a known one first.
+every resource it touches by hand and puts it back. A QRhi buffer's state is not readable (`nativeBuffer()` gives the
+resource and nothing else), so an upload in the pass's opening batch makes QRhi move it into a known one first. A
+read-back would too, but costs QRhi a staging resource a call (0.5 ms): a buffer whose bytes must stay is copied into
+one of the module's own, which every pass after reads.
 
 Every command list is made with NVRHI's `enableImmediateExecution` off. A scene keeps its own list open between its
 submits, and NVRHI's validation allows only one open immediate list.
@@ -124,6 +138,10 @@ compiler itself), CMake and Ninja (both come with the build tools) and git. The 
 headers by commit into `build/native/deps/` once, configures `build/native/cp3XX/` and copies the module into the
 package. It is built for Python's stable ABI, so one `.pyd` serves Python 3.12 and later. The C++ runtime is linked
 in, so nothing has to be installed beside it. The module is about 1 MB.
+
+The module's version is `deps.json`'s `version` (`version()` reports it); raise it with the module's API, together
+with `MODULE_VERSION` of `render/nativegpu.py`. `nativegpu.load()` refuses a module of another version ("rebuild the
+native module"), so a checkout with an older `.pyd` draws the current path instead of raising in every native pass.
 
 Note: the module was built on Python 3.14 and loaded by 3.15 on 2026-11-17.
 

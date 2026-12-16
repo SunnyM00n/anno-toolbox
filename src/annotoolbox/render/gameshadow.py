@@ -92,12 +92,25 @@ def _slice(camera: gs.SCamera, z0: float, z1: float) -> np.ndarray:
 
 
 def light_basis(sun) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """(right, up, travel) of the sun's light: ``sun`` points towards the sun."""
-    travel = gs.light_travel(sun)
-    up = np.array([0.0, 1.0, 0.0]) if abs(travel[1]) < 0.99 else np.array([0.0, 0.0, 1.0])
-    right = np.cross(up, travel)
-    right /= np.linalg.norm(right)
-    return right, np.cross(travel, right), travel
+    """(right, up, travel, all read-only) of the sun's light: ``sun`` points towards the sun; worked out once per sun
+    (the fit and the light's view ask every frame)."""
+    key = np.asarray(sun, float).tobytes()
+    found = _g_bases.get(key)
+    if found is None:
+        travel = gs.light_travel(sun)
+        up = np.array([0.0, 1.0, 0.0]) if abs(travel[1]) < 0.99 else np.array([0.0, 0.0, 1.0])
+        right = np.cross(up, travel)
+        right /= np.linalg.norm(right)
+        found = right, np.cross(travel, right), travel
+        right.setflags(write=False)
+        found[1].setflags(write=False)
+        if len(_g_bases) >= gs.KEPT_SUNS:
+            del _g_bases[next(iter(_g_bases))]
+        _g_bases[key] = found
+    return found
+
+
+_g_bases: dict[bytes, tuple] = {}  # a sun's bytes -> its light's basis
 
 
 def fit(camera: gs.SCamera, box: tuple, sun, count: int = COUNT) -> SCascades:

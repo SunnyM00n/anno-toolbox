@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from . import gameshader as gs
 from . import gameshadow, nativecompute, nativeforeign, nativegpu
+from .gamebind import keyed
 from .gamecompute import groups
 from .terrainnative import CBridge, camera_buffer
 
@@ -125,6 +126,9 @@ class CShadowCull(nativecompute.CTold):
                                 ("cModelCullingEnabled", 1)):  # fmt: skip
                 constants.set(name, value)
 
+        keyed(
+            fill, ("cull", gs.camera_key(camera), gameshadow.fill_key(cascades), tuple(light), object_count, draw_count)
+        )
         memo: dict = {}
         buffers = {key: kernel.write(self.m_list, 0, fill, memo) for key, kernel in self.m_kernels.items()}
         named = {**objects.m_instances.cull_named(), "cCameraBuffer": self._camera(camera), "cDrawArgs": self.m_args,

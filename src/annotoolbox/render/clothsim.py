@@ -4,15 +4,15 @@ normals, then the pins, the collisions and the normals; finer levels of the mesh
 edge) by the camera's distance, within the frame's budget.
 
 ``prepare(positions, indices, colours)`` makes a ``SClothMesh``; ``CClothSim(mesh, params).step(delta_s, forces)`` moves
-it, ``set_level`` subdivides it (``refine``, ``target_level``); ``world_forces`` and ``local_forces`` are the game's
-wind and gravity, ``params_of`` reads a CLOTH config's fields. Rules and chosen values: docs/engine-cloth.md.
+it, ``CClothBatch.step`` moves all the cloths of a frame as one solve, ``set_level`` subdivides it (``refine``,
+``target_level``); ``world_forces`` and ``local_forces`` are the game's wind and gravity. Rules: docs/engine-cloth.md.
 """
 
 from __future__ import annotations
 
 import heapq
 import math
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -368,70 +368,194 @@ class CClothSim:
 
     def step(self, delta_s: float, forces: SForces, axes=None, colliders=(), is_torn: bool = False) -> None:
         """One frame of ``delta_s`` seconds (capped at 66 ms); ``axes`` turns world vectors into the cloth's (rows). A
-        cloth whose positions are not finite (a vertex inside a box) starts again at rest, as the game's does."""
-        delta_s = min(float(delta_s), MAX_FRAME_S)
-        if delta_s <= 0.0 or not len(self.m_positions):
-            return
-        if not np.all(np.isfinite(self.m_positions)):
-            self.reset()
-        level_mesh = self.fine
-        axes = np.identity(3) if axes is None else np.asarray(axes, float)[:3, :3]
-        if self.m_cloth_params.is_tearing:
-            self._tear(is_torn)
-        self._integrate(delta_s, _turned(axes, forces.accel) * delta_s, _turned(axes, forces.wind) * delta_s)
-        self._tethers()
-        relax = 0.5 ** (30.0 * delta_s)
-        for _ in range(passes(self.m_level)):
-            self.m_positions += relax * self._corrections()
-        self.m_positions += (level_mesh.rest - self.m_positions) * self.m_weights[:, None]
-        reach = thickness(level_mesh, self.m_level)
-        with np.errstate(divide="ignore", invalid="ignore"):
-            for collider in colliders:
-                collider.push(
-                    self.m_positions, self.m_previous_positions, 0.0 if getattr(collider, "thin", False) else reach
-                )
-        self.m_normals = vertex_normals(self.m_positions, level_mesh.triangles)
+        cloth whose positions are not finite (a vertex inside a box) starts again at rest, as the game's does. Many
+        cloths of a frame are stepped together by ``CClothBatch``."""
+        CClothBatch().step([SStepJob(self, delta_s, forces, axes, tuple(colliders), is_torn)])
 
-    def _tear(self, is_torn: bool) -> None:
+    def tear(self, is_torn: bool) -> None:
+        """A torn cloth lets go of its white pins; an untorn one takes them back, growing toward their weight."""
         level_mesh = self.fine
         loose = level_mesh.pinned & is_torn & ~level_mesh.holds
         self.m_weights[loose] = 0.0
         back = level_mesh.pinned & ~loose
         self.m_weights[back] = np.minimum(level_mesh.weight[back], 1.01 * self.m_weights[back] + 0.001)
 
-    def _integrate(self, delta_s: float, accel: np.ndarray, wind: np.ndarray) -> None:
-        free = (1.0 - self.m_weights)[:, None]
-        push = self.m_normals @ wind
-        moved = self.m_positions - self.m_previous_positions
-        self.m_previous_positions = self.m_positions.copy()
-        self.m_positions = self.m_positions + moved + free * accel + free * self.m_normals * push[:, None]
-
-    def _tethers(self) -> None:
-        level_mesh = self.fine
-        held = np.isfinite(level_mesh.tether) & ~level_mesh.pinned
-        if not held.any():
-            return
-        to_anchor = self.m_positions[level_mesh.anchor] - self.m_positions
-        distance_to_anchor = np.linalg.norm(to_anchor, axis=1)
-        over = distance_to_anchor - TETHER_SLACK * np.where(held, level_mesh.tether, 0.0)
-        pull = held & (over > 0) & (distance_to_anchor > 1e-12)
-        self.m_positions[pull] += to_anchor[pull] * (over[pull] / distance_to_anchor[pull])[:, None]
-
-    def _corrections(self) -> np.ndarray:
-        """The summed edge corrections of one pass: ``0.5 (0.5 - L^2 / (d^2 + L^2))`` of each edge's vector."""
-        level_mesh = self.fine
-        edges = level_mesh.edges
-        delta = self.m_positions[edges[:, 1]] - self.m_positions[edges[:, 0]]
-        squared_distance = np.sum(delta * delta, axis=1)
-        strength = 0.5 * (0.5 - level_mesh.rest2 / np.maximum(squared_distance + level_mesh.rest2, 1e-20))
-        corr = strength[:, None] * delta
-        vertex_count = len(self.m_positions)
-        return np.stack([np.bincount(edges[:, 0], corr[:, k], vertex_count) - np.bincount(edges[:, 1], corr[:, k], vertex_count) for k in range(3)],
-                        axis=1)  # fmt: skip
-
     def drawn(self) -> tuple[np.ndarray, np.ndarray]:
         """(positions, normals) of the stored vertices, in their order (a finer level's first vertices are theirs)."""
         return self.m_positions[self.m_mesh.index], self.m_normals[self.m_mesh.index]
+
+
+@dataclass(frozen=True)
+class SStepJob:
+    """One cloth's frame for ``CClothBatch.step``: the arguments of ``CClothSim.step``."""
+
+    sim: CClothSim
+    delta_s: float
+    forces: SForces
+    axes: np.ndarray | None = None
+    colliders: tuple = ()
+    is_torn: bool = False
+
+
+@dataclass(frozen=True)
+class _SPlan:
+    """What a set of cloth meshes shares from frame to frame: their arrays joined (a cloth's edges and triangles
+    shifted to its place), the places and, per pass, how far the cloths that still have a pass reach."""
+
+    meshes: tuple[SClothMesh, ...]
+    starts: np.ndarray  # each cloth's first vertex, and the total
+    first: np.ndarray  # the edges' ends, joined
+    second: np.ndarray
+    rest2: np.ndarray
+    rest: np.ndarray
+    triangles: np.ndarray
+    anchor: np.ndarray
+    held: np.ndarray  # a vertex a tether pulls (one that is not pinned, with a pinned vertex in reach)
+    limit: np.ndarray  # how far a held vertex may stray from its anchor
+    reach: tuple[float, ...]  # each cloth's collision thickness
+    cuts: tuple[tuple[int, int], ...]  # per pass: the vertices and edges of the cloths that still have it
+
+
+def _join_meshes(meshes: tuple[SClothMesh, ...], levels: tuple[int, ...]) -> _SPlan:
+    """The plan of ``meshes`` at their ``levels``, ordered by their passes (most first: a pass is a prefix)."""
+    sizes = np.array([len(mesh.rest) for mesh in meshes], np.int64)
+    starts = np.concatenate([[0], np.cumsum(sizes)])
+    edge_starts = np.concatenate([[0], np.cumsum([len(mesh.edges) for mesh in meshes])]).astype(np.int64)
+    edges = np.concatenate([mesh.edges + shift for mesh, shift in zip(meshes, starts, strict=False)])
+    held = np.concatenate([np.isfinite(mesh.tether) & ~mesh.pinned for mesh in meshes])
+    tether = np.concatenate([mesh.tether for mesh in meshes])
+    counts = [passes(level) for level in levels]
+    cuts = tuple(
+        (int(starts[done]), int(edge_starts[done]))
+        for done in (sum(1 for count in counts if count > k) for k in range(max(counts)))
+    )
+    return _SPlan(
+        meshes,
+        starts,
+        np.ascontiguousarray(edges[:, 0]),
+        np.ascontiguousarray(edges[:, 1]),
+        np.concatenate([mesh.rest2 for mesh in meshes]),
+        np.concatenate([mesh.rest for mesh in meshes]),
+        np.concatenate([mesh.triangles + shift for mesh, shift in zip(meshes, starts, strict=False)]),
+        np.concatenate([mesh.anchor + shift for mesh, shift in zip(meshes, starts, strict=False)]),
+        held,
+        TETHER_SLACK * np.where(held, tether, 0.0),
+        tuple(thickness(mesh, level) for mesh, level in zip(meshes, levels, strict=True)),
+        cuts,
+    )
+
+
+def _edge_corrections(positions: np.ndarray, plan: _SPlan, vertex_count: int, edge_count: int) -> np.ndarray:
+    """The summed edge corrections of one pass over the first ``edge_count`` edges: ``0.5 (0.5 - L^2 / (d^2 + L^2))``
+    of each edge's vector."""
+    first, second, rest2 = plan.first[:edge_count], plan.second[:edge_count], plan.rest2[:edge_count]
+    axes = [np.ascontiguousarray(positions[:vertex_count, k]) for k in range(3)]  # a column at a time: fewer passes
+    delta = [np.take(axis, second) - np.take(axis, first) for axis in axes]
+    squared_distance = delta[0] * delta[0] + delta[1] * delta[1] + delta[2] * delta[2]
+    strength = 0.5 * (0.5 - rest2 / np.maximum(squared_distance + rest2, 1e-20))
+    out = np.empty((vertex_count, 3))
+    for k in range(3):
+        push = strength * delta[k]
+        out[:, k] = np.bincount(first, push, vertex_count) - np.bincount(second, push, vertex_count)
+    return out
+
+
+class CClothBatch:
+    """The cloths of a frame stepped as one solve (the game steps all its cloths in one job): their vertices and
+    edges joined, each pass one numpy step over every cloth that still has it, the collisions one cloth at a time.
+    The joined meshes are kept while the same meshes come again. Each cloth ends as ``CClothSim`` would have it."""
+
+    def __init__(self) -> None:
+        self.m_plan: _SPlan | None = None
+
+    def step(self, jobs: Sequence[SStepJob]) -> None:
+        """Every job's cloth one frame on."""
+        live = self._live(jobs)
+        if not live:
+            return
+        sims = [job.sim for job, _delta_s in live]
+        plan = self._plan_of(sims)
+        starts = plan.starts
+        sizes = np.diff(starts)
+        positions = np.concatenate([sim.m_positions for sim in sims])
+        previous = np.concatenate([sim.m_previous_positions for sim in sims])
+        weights = np.concatenate([sim.m_weights for sim in sims])
+        normals = np.concatenate([sim.m_normals for sim in sims])
+        accel_rows, wind_rows = self._pushes(live)
+        accel = np.repeat(accel_rows, sizes, axis=0)
+        relax = np.repeat([0.5 ** (30.0 * delta_s) for _job, delta_s in live], sizes)[:, None]
+        free = (1.0 - weights)[:, None]
+        # a product per cloth: the same rounding as one cloth alone (a joined einsum differs in the last bit, and a
+        # cloth near a flip amplifies it)
+        push = np.concatenate([normals[starts[k] : starts[k + 1]] @ wind_rows[k] for k in range(len(sims))])
+        moved = positions - previous
+        previous = positions.copy()
+        positions = positions + moved + free * accel + free * normals * push[:, None]
+        self._tether(positions, plan)
+        for vertex_count, edge_count in plan.cuts:
+            positions[:vertex_count] += relax[:vertex_count] * _edge_corrections(
+                positions, plan, vertex_count, edge_count
+            )
+        positions += (plan.rest - positions) * weights[:, None]
+        with np.errstate(divide="ignore", invalid="ignore"):
+            for k, (job, _delta_s) in enumerate(live):
+                part = slice(starts[k], starts[k + 1])
+                for collider in job.colliders:
+                    thin = getattr(collider, "thin", False)
+                    collider.push(positions[part], previous[part], 0.0 if thin else plan.reach[k])
+        normals = vertex_normals(positions, plan.triangles)
+        for k, sim in enumerate(sims):
+            part = slice(starts[k], starts[k + 1])
+            sim.m_positions, sim.m_previous_positions = positions[part], previous[part]
+            sim.m_weights, sim.m_normals = weights[part], normals[part]
+
+    @staticmethod
+    def _live(jobs: Sequence[SStepJob]) -> list[tuple[SStepJob, float]]:
+        """The jobs that move a cloth, with their step's length, the cloths that start again at rest reset and the
+        tearing ones' pins let go or taken back, ordered by their passes (most first, the order kept otherwise)."""
+        live = []
+        for job in jobs:
+            sim, delta_s = job.sim, min(float(job.delta_s), MAX_FRAME_S)
+            if delta_s <= 0.0 or not len(sim.m_positions):
+                continue
+            if not np.all(np.isfinite(sim.m_positions)):
+                sim.reset()
+            if sim.m_cloth_params.is_tearing:
+                sim.tear(job.is_torn)
+            live.append((job, delta_s))
+        return sorted(live, key=lambda entry: -passes(entry[0].sim.m_level))
+
+    @staticmethod
+    def _pushes(live: list[tuple[SStepJob, float]]) -> tuple[np.ndarray, np.ndarray]:
+        """Per cloth the acceleration and the wind of its step, in its own axes: two arrays [cloths, 3]."""
+        rows = []
+        for job, delta_s in live:
+            axes = np.identity(3) if job.axes is None else np.asarray(job.axes, float)[:3, :3]
+            rows.append((_turned(axes, job.forces.accel) * delta_s, _turned(axes, job.forces.wind) * delta_s))
+        return np.stack([row[0] for row in rows]), np.stack([row[1] for row in rows])
+
+    def _plan_of(self, sims: list[CClothSim]) -> _SPlan:
+        """The plan of the sims' meshes: the kept one while they are the same meshes."""
+        meshes = tuple(sim.fine for sim in sims)
+        kept = self.m_plan
+        if (
+            kept is None
+            or len(kept.meshes) != len(meshes)
+            or any(a is not b for a, b in zip(kept.meshes, meshes, strict=True))
+        ):
+            kept = self.m_plan = _join_meshes(meshes, tuple(sim.m_level for sim in sims))
+        return kept
+
+    @staticmethod
+    def _tether(positions: np.ndarray, plan: _SPlan) -> None:
+        """A held vertex farther from its anchor than its tether allows is pulled back to the limit."""
+        if not plan.held.any():
+            return
+        to_anchor = positions[plan.anchor] - positions
+        distance_to_anchor = np.linalg.norm(to_anchor, axis=1)
+        over = distance_to_anchor - plan.limit
+        pull = plan.held & (over > 0) & (distance_to_anchor > 1e-12)
+        positions[pull] += to_anchor[pull] * (over[pull] / distance_to_anchor[pull])[:, None]
 
 
 def on_surface(tangents: np.ndarray, normals: np.ndarray) -> np.ndarray:
@@ -450,7 +574,10 @@ def vertex_normals(positions: np.ndarray, triangles: np.ndarray) -> np.ndarray:
         face = np.cross(second - first, third - first)
         vector_lengths = np.linalg.norm(face, axis=1, keepdims=True)
         face = np.where(vector_lengths > 1e-20, face / np.maximum(vector_lengths, 1e-20), 0.0)
+        # a bincount over all first corners, then all second, then all third adds in the order ``np.add.at`` does
+        # (its rounding), several times faster
+        corners = np.asarray(triangles).T.reshape(-1)
         for k in range(3):
-            np.add.at(out, triangles[:, k], face)
+            out[:, k] = np.bincount(corners, np.tile(face[:, k], 3), len(out))
     vector_lengths = np.linalg.norm(out, axis=1, keepdims=True)
     return np.where(vector_lengths > 1e-9, out / np.maximum(vector_lengths, 1e-9), np.array([0.0, 1.0, 0.0]))

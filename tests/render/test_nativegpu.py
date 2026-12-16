@@ -9,6 +9,7 @@ import struct
 import sys
 import threading
 import time
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -83,6 +84,37 @@ def test_the_vertex_input_is_read_from_the_shaders_signature_and_laid_over_the_m
     assert stride == 36 and floats[1] == ("TEXCOORD", 1, "RG32_FLOAT", 0, 12, 36, False)
 
 
+def _fake_module(monkeypatch, version):
+    fake = SimpleNamespace(version=lambda: version) if version is not None else SimpleNamespace()
+    monkeypatch.setattr(nativegpu, "_g_state", {})
+    monkeypatch.delenv(nativegpu.ENV, raising=False)
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setitem(sys.modules, "annotoolbox.render._nativegpu", fake)
+    monkeypatch.setattr(nativegpu.__package__ and sys.modules[nativegpu.__package__], "_nativegpu", fake, raising=False)
+    return fake
+
+
+def test_a_module_of_the_version_this_code_calls_loads(monkeypatch):
+    fake = _fake_module(monkeypatch, nativegpu.MODULE_VERSION)
+    assert nativegpu.load() is fake and nativegpu.reason() == ""
+
+
+@pytest.mark.parametrize("built", ["0.2.0", None])
+def test_an_older_module_is_refused_with_the_rebuild_as_the_reason(monkeypatch, built):
+    """A source checkout with an old ``.pyd`` lacks what the native parts call: the view falls back as on any load failure."""
+    _fake_module(monkeypatch, built)
+    assert nativegpu.load() is None
+    assert "rebuild the native module (scripts/build_native.py)" in nativegpu.reason()
+    assert nativegpu.MODULE_VERSION in nativegpu.reason()
+
+
+def test_the_version_the_code_expects_is_the_one_the_module_is_built_with():
+    import json
+
+    deps = Path(__file__).resolve().parents[2] / "native" / "d3d12" / "deps.json"
+    assert json.loads(deps.read_text(encoding="utf-8"))["version"] == nativegpu.MODULE_VERSION
+
+
 def test_without_the_module_the_view_keeps_its_own_look(monkeypatch):
     monkeypatch.setattr(nativegpu, "_g_state", {})
     monkeypatch.setenv(nativegpu.ENV, "0")
@@ -136,6 +168,40 @@ def test_the_layer_runs_on_the_software_rasteriser():
     with pytest.raises(RuntimeError, match="unknown format"):
         gpu.texture(4, 4, "NOT_A_FORMAT")
     assert "BC7_UNORM_SRGB" in module.formats()
+
+
+def test_submits_kept_by_defer_go_to_the_queue_together_in_the_order_they_were_made():
+    """``Device.defer_submits``: a list's ``execute`` keeps it and goes on recording into another; the kept ones are
+    submitted together when something waits for the GPU (a read-back) or the deferral ends, in the order of the
+    executes, however many lists made them."""
+    native_module()
+    gpu = nativegpu.own_device(adapter=-2)
+    if not hasattr(gpu, "defer_submits"):
+        pytest.skip("a module built before deferred submits")
+    target = gpu.texture(8, 4, "RGBA8_UNORM", usage="target")
+    shots = [gpu.staging(8, 4, "RGBA8_UNORM") for _ in range(4)]
+    first, second = gpu.command_list(), gpu.command_list()
+    first.open()
+    second.open()
+    gpu.defer_submits(True)
+    for lst, shot, colour in ((first, 0, (1.0, 0.0, 0.0)), (second, 1, (0.0, 0.0, 1.0)), (first, 2, (0.0, 1.0, 0.0))):
+        lst.clear_color(target, *colour, 1.0)
+        lst.copy_to_staging(shots[shot], target)
+        lst.execute()
+    assert [gpu.read(shots[k])[:4] for k in range(3)] == [
+        bytes([255, 0, 0, 255]),
+        bytes([0, 0, 255, 255]),
+        bytes([0, 255, 0, 255]),
+    ]
+    first.clear_color(target, 1.0, 1.0, 1.0, 1.0)
+    first.copy_to_staging(shots[3], target)
+    first.execute()
+    gpu.defer_submits(False)  # off: kept ones go now
+    assert gpu.read(shots[3])[:4] == bytes([255, 255, 255, 255]) and gpu.errors == 0, gpu.messages()
+    second.clear_color(target, 0.0, 0.0, 0.0, 1.0)
+    second.copy_to_staging(shots[0], target)
+    second.execute()  # immediate again
+    assert gpu.read(shots[0])[:4] == bytes([0, 0, 0, 255])
 
 
 def test_a_foreign_list_refuses_a_released_pipeline_and_a_copy_past_a_buffers_end():
@@ -317,6 +383,43 @@ def test_released_resources_and_bad_arguments_raise_instead_of_crashing_the_proc
         module.Device.create(False, 99)
 
 
+def test_a_recording_carries_the_states_moves_resources_for_each_step_and_gives_them_back():
+    """``Recording``: a resource is found in its home (QRhi's state, or a shader read), moved when a step asks another,
+    a step that writes what an earlier one wrote waits for it, and everything goes back in its home."""
+    module = native_module()
+    if not hasattr(module, "Recording"):
+        pytest.skip("a module built before the recording")
+    gpu = nativegpu.own_device(adapter=-2)
+    rec = module.Recording(gpu, 1)  # no list is recorded into: ``plan`` and ``unwind`` only say what would be
+    read, write, target = 0xC0, 0x8, 0x4
+    rec.home(1, target)  # QRhi's render target
+    rec.home(1, 0x1)  # the first state said stands
+    assert rec.plan([(1, read), (2, write)]) == ([(1, target, read), (2, read, write)], False)
+    items, barrier = rec.plan([(2, write), (3, write)])  # writes what the last one wrote
+    assert (items, barrier) == ([(3, read, write)], True)
+    assert rec.plan([(2, read)]) == ([(2, write, read)], False)
+    items, barrier = rec.unwind()
+    assert sorted(items) == [(1, read, target), (3, write, read)] and not barrier
+    assert rec.unwind() == ([], False)  # given back: nothing more to give
+
+
+def test_a_recording_that_wrote_in_place_ends_with_a_barrier_and_a_copy_moves_into_the_copy_states():
+    module = native_module()
+    if not hasattr(module, "Recording"):
+        pytest.skip("a module built before the recording")
+    gpu = nativegpu.own_device(adapter=-2)
+    rec = module.Recording(gpu, 1)
+    read, write, copy_dest, copy_source = 0xC0, 0x8, 0x400, 0x800
+    rec.home(6, write)  # an unordered resource QRhi tracks as such: the step finds it so
+    assert rec.plan([(6, write)]) == ([], False)
+    assert rec.unwind() == ([], True)  # written, never moved: the work after it waits
+    rec = module.Recording(gpu, 1)
+    rec.plan([(6, write)])
+    assert rec.plan([(5, copy_dest), (6, copy_source)]) == ([(5, read, copy_dest), (6, write, copy_source)], False)
+    items, _barrier = rec.unwind()
+    assert sorted(items) == [(5, copy_dest, read), (6, copy_source, read)]
+
+
 def test_a_binding_set_the_full_sampler_heap_cannot_hold_raises_and_one_fits_again_once_sets_are_let_go():
     """The shader-visible sampler heap holds 2048 descriptors at most: a set past them is refused (NVRHI wrote its
     samplers through an invalid index and the driver crashed the island view), and the descriptors of sets let go
@@ -453,6 +556,26 @@ def test_the_pipeline_library_is_kept_per_adapter_and_written_once_the_workers_r
     later = FakeLibraryDevice(changed=False)
     assert nativegpu.open_pipelines(later) and later.opened == [b"NGPL library"]
     assert not nativegpu.save_pipelines(later)  # nothing stored since: the file stays as it is
+
+
+def test_a_devices_adapter_id_is_asked_of_the_module_once(monkeypatch):
+    """Each ask of ``adapter_id`` goes through DXGI: ``keep_pipelines``, called twice a frame, asks once per device."""
+    monkeypatch.setattr(nativegpu, "_g_state", {})
+    asked = []
+
+    class Counted(FakeLibraryDevice):
+        @property
+        def adapter_id(self):
+            asked.append(1)
+            return "10de-2702-00000000-a1"
+
+    device, other = Counted(changed=False), Counted(changed=False)
+    for step in range(3):
+        nativegpu.keep_pipelines(device, 100.0 + step)
+        nativegpu.library_path(device)
+    assert len(asked) == 1
+    nativegpu.library_path(other)  # another device is asked for itself
+    assert len(asked) == 2
 
 
 def test_a_pipeline_made_in_the_background_is_drawn_once_in_and_a_later_start_loads_it_from_the_library():

@@ -230,6 +230,11 @@ shows, for the game that is open:
 | Compiler, Game build, Adapter | which compiler is in use and where it came from (the game's own, Windows', `tools/`), the game's executable version, the adapter (name, hardware or software, API) with its Direct3D 12 feature level and ray-tracing tier |
 | Hardware acceleration | on by default; off asks Qt for a software adapter (WARP on Direct3D 12 and 11) from the next start, for machines without a usable GPU or for comparing; the moderngl device keeps the driver's OpenGL |
 
+On Direct3D 12 the 3D view can be drawn in a window of its own, so the next frame is prepared while the graphics card
+draws the last (`viewer/modelview.CWindowModelView`). It is the island editor's switch **View in its own window** (Settings, the island editor's page, Performance),
+off by default; it takes effect when the viewer opens next. The widget draws on Direct3D 11, on OpenGL and when the
+switch is off.
+
 What each frame switch turns off, per game (a test reads the passes for it):
 
 - **2205**: shadows, sky cubes, the visible sky and haze, clouds (the sky box and the cloud shadows), lights, blended
@@ -403,6 +408,43 @@ ground, effects and decals (`CModelRenderer._by_game`).
 
 Note: the failure was seen with 1800's shadow caster.
 
+### The look through the native module (117, in development)
+
+View > Rendering has a switch for 117's look through the same native Direct3D 12 module the island view uses (the
+game's shipped shaders as they are, no rewrite and no compile). It is **off by default** and read when a model's
+renderer is made, so it takes effect from the next model. `ANNO_NATIVE_VIEWER=0|1` overrides it for benches. It applies
+only to 117's look on Direct3D 12 with the module loaded, and not when the settings' "the game's shipped shaders" is
+off. The device side is `viewer/nativeholder.py`, held by `CGamePass` and made on the first frame where the switch is
+on and the install's shaders are read. A device the module refuses turns off the native path of that viewer only, said
+once; it never switches off the island editor's (`nativegpu.failed` is not called). The shipped shaders of an install
+are found once per session (`render/nativeparts.shared`) and shared with the island view.
+
+With the switch on, the rigid opaque groups of a model are drawn by the module (`viewer/nativemodel.py`). Each group is
+one instance of a part of the island view's kind (`render/objectsnative.CNativePart`) at the one level the viewer shows.
+Its shipped shader variant is found in the background, its mesh and material are read as the earlier path reads them,
+and the module draws it into the G-buffer and the cascades after the earlier path's models. `ownpass` asks the module
+before it compiles a group, so nothing of the rewrite compiles for a group the module draws.
+
+A group stays on the earlier path when it is skinned, a cloth, a banner or transparent (water included), when its
+shipped shaders are not found, and when its draw or its making fails (said once, for that group alone). The module's
+objects failing turns every group back to the earlier path. The maps drop the preset's top levels, as the earlier game
+look's do (`gamemaps.levels_dropped`).
+
+With the switch on, the frame's own parts go through the module as well (`viewer/nativeshading.py`), built as the island
+view builds them: the deferred shading, the sky's light, the clouds' shadow, the visible sky and haze and the cascades'
+fit, and the post chain (eye adaptation, grade, tone map, composite into the view's target). What a viewer has no session
+for (the island's fog map and height maps) is read from the module's stand-ins. Each part falls back alone: a part whose
+shaders do not bind, or that fails while the frame is recorded, is drawn the earlier way from then on, said once; so is a
+view target the module has no format for (the post). With the fit on the module, the casters of the module's objects are
+culled on the GPU by its cascades. A bench pins the clouds' and fog's accumulation and the eye adaptation through
+`CNativeLook.pin(step)`.
+
+Note: checked on the four models `residence_tier01_04`, `siege_workshop_01`, `cavalry_auxilia_01` and
+`flag_reward_01` (1280 x 720, Medium, objects only on the module). Still and turned pictures differ from the earlier
+path by a mean of at most 0.5 of 255. The module filters with the game's own anisotropic samplers and QRhi has none; with
+them at level 1 the pictures of three models are within 0.1 % of the pixels over 8. The three `model_plant` groups
+(bushes) of `siege_workshop_01` still differ in their leaves (open: the cause is not established).
+
 ### Rendering quality
 
 **View > Rendering > Rendering quality** (117 and 1800 only; `viewer/renderingmenu`) offers the entries of
@@ -420,8 +462,13 @@ The preset goes into the view's state (`SViewState.quality`) and from there to t
   (`forwardpass.drawn_size`, `shadow_quality`).
 - 117's frame takes its render scale, shadow map and cascades the same way.
 - Every 2D map the view loads drops the preset's top levels (`dropped_levels`: two at Texture 0, one at Texture 1),
-  under the viewer's own cap of 1024 texels a side (`ModelFiles.texture`). The cubes and 1800's grade table are read as
+  under the viewer's own cap of 1024 texels a side (`ModelFiles.texture`). The maps of 117's game look, the earlier path
+  and the module's alike, drop the same levels by the game's rule (`gamemaps.levels_dropped`, read once when a group's
+  material is made: a changed preset takes effect with the next model). The cubes and 1800's grade table are read as
   stored.
+
+Note: formerly 117's game look kept every level of its maps. On `siege_workshop_01` at Medium the change takes
+the video memory from 1,312 to 775 MB on the earlier path and from 1,012 to 752 MB through the module.
 
 Not applied, with the reason:
 

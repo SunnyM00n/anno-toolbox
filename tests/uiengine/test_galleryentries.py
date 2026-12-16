@@ -51,6 +51,18 @@ def test_the_scenes_that_show_a_file_come_through_the_files_that_place_it():
     }  # the index not read yet: no use is known
 
 
+def test_a_file_cannot_be_placed_in_itself_or_in_a_file_it_is_placed_by_at_any_depth():
+    files = _files()
+    assert gallery.would_cycle(files, PANEL, PANEL)  # itself
+    assert gallery.would_cycle(files, PANEL, "menu")  # a scene that places the panel
+    assert gallery.would_cycle(files, BUTTON, "menu")  # through the panel
+    assert gallery.would_cycle(files, BUTTON, PANEL.upper())  # a key in another case is the same file
+    assert not gallery.would_cycle(files, PANEL, BUTTON)  # the panel places the button, not the reverse
+    assert not gallery.would_cycle(files, LOOSE, PANEL)
+    assert gallery.would_cycle(files, SELF, BUTTON)  # a file that places itself does not walk for ever
+    assert not gallery.would_cycle(SimpleNamespace(m_users={}), BUTTON, PANEL)  # the index not read: only itself
+
+
 def test_the_entries_are_the_basic_kinds_the_widget_files_and_the_librarys_items():
     found = gallery.entries(_files(extra=(LOOSE,)), _library())
     assert [entry.which for entry in found if entry.what == gallery.INSTANCE] == [

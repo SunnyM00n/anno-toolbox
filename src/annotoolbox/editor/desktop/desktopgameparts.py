@@ -8,31 +8,21 @@ docs/rendering/island-117-view.md "Phase 5", docs/rendering/native-backend.md se
 
 from __future__ import annotations
 
-import os
 import threading
 from dataclasses import dataclass
 
 import numpy as np
 
-from ...render import cull, gamedraw, renderstates, terraindraw, terrainnative
-from ...render.nativepartshaders import SNativeStages, SPartShaders
+from ...render import cull, gamedraw, nativeparts, renderstates, terraindraw
+from ...render.nativeparts import CUT_OUT_FILE, SHADOW_CUT_OUT_PS
+from ...render.nativepartshaders import SPartShaders
 
-DEPTH_ONLY = renderstates.SPassState(color=False)  # a depth prepass: depth tested and written, no colour
-SHADOW = renderstates.GBUFFER_STATE
 # the cut-out volume's ShaderID: it draws no colour, it clears the terrain's depth inside it and marks the stencil the
 # water tests (model_volume_cutout.fx; island-117-view.md)
 CUT_OUT_VOLUME = 4
-CUT_OUT_FILE = "model_volume_cutout"
 # the stencil bits it sets: the sea's and the rivers' cut-out bits with CUT_OUT_WATER, else the water's own (defines.fxh)
 CUT_OUT_WATER_BITS, CUT_OUT_TERRAIN_BITS = 0x01 | 0x02, 0x08
 SHADOW_CUT_OUT_BIT = 0x01  # the shadow map's stencil holds only the cut-outs' count [O]
-# CutOutShadow's pixel shaders flip and test the bit in the game's own array; with the bit in the stencil they draw
-# nothing: this one stands in for both [O]
-SHADOW_CUT_OUT_PS = (
-    "void psCutOutShadowStencil(float4 position : SV_Position) {}\n",
-    "psCutOutShadowStencil",
-    "ps_6_2",
-)
 
 
 @dataclass
@@ -193,17 +183,17 @@ def compile_part(source, files, part: dict, natives=None) -> SPartDraws:
     shader_id = number(values.get("ShaderID"), -1)
     native = None
     if shader_id == CUT_OUT_VOLUME:  # its hole in the terrain, drawn after the terrain (``Drawn.cutouts``)
-        native = _native_cutout(natives, source, values)
+        native = nativeparts.found_cutout(natives, source, values)
         stages = native.flags if isinstance(native, SPartShaders) else cutout_stages(source, values)
     else:
         stem = (shaderview.effect_of(shader_id) or shaderview.NATURE_FILES.get(shader_id)) if values else None
         if stem is None:
             raise shaderview.CNoGBufferPass("not a model of the game's shaders")
-        native = _native_shaders(natives, stem, values)
+        native = nativeparts.found_part(natives, stem, values)
         # a part drawn natively compiles nothing of the current path (native-backend.md 11.4)
         stages = native.flags if isinstance(native, SPartShaders) else source.draw_stages(stem, values)
         if natives is not None and stages.is_transparent and not isinstance(native, SPartShaders):  # from that compile
-            native = _native_shaders(natives, stem, values, stages)
+            native = nativeparts.found_part(natives, stem, values, stages)
     levels: list = []
     for path in configtree.lod_files(part["mesh"], files.exists):
         numbers = cull.level_numbers(part.get("lod_materials") or [], part.get("material"), len(levels))
@@ -217,48 +207,6 @@ def compile_part(source, files, part: dict, natives=None) -> SPartDraws:
     return SPartDraws(stages, source.material(stages.refs, values, files), levels, sphere, native)
 
 
-def _native_shaders(natives, stem: str, values: dict, transparent=None):
-    """A part's shipped shaders (``nativepartshaders.part_shaders``; a transparent part's with its compiled stages,
-    ``transparent_shaders``), why not (an exception: the current path draws it) or None when not asked."""
-    if natives is None:
-        return None
-    from ...render import nativepartshaders
-
-    try:
-        if transparent is not None:
-            return nativepartshaders.transparent_shaders(natives, stem, values, transparent)
-        return nativepartshaders.part_shaders(natives, stem, values)
-    except Exception as exc:  # the current path draws it
-        return exc
-
-
-def _native_cutout(natives, source, values: dict):
-    """A cut-out volume's shipped shaders (``nativepartshaders.cutout_shaders``, with our shadow pixel shader), why not
-    or None, as ``_native_shaders``."""
-    from ...models.shaders import shadercache
-    from ...render import nativepartshaders
-
-    if natives is None or os.environ.get(nativepartshaders.CUTOUT_ENV, "") == "0":
-        return None
-    try:
-        own = source.own_stage(*SHADOW_CUT_OUT_PS)
-        ps = shadercache.SCachedShader(own.entry, (), own.blob)
-        water = values.get("CUT_OUT_WATER", "1") not in ("0", "false", "False")  # as ``cutout_stages`` reads it
-        return nativepartshaders.cutout_shaders(natives, CUT_OUT_FILE, values, ps, water)
-    except Exception as exc:  # the current path draws it
-        return exc
-
-
-def main_state(state) -> renderstates.SPassState:
-    """A part's main pass state: its own technique's in the transparent pass, else the G-buffer's, testing for the
-    depth its prepass laid where it has one (the cut-outs)."""
-    if state.is_transparent:  # a native part's from its variant's technique (``nativepartshaders.SNativeStages.state``)
-        return renderstates.pass_state(state.state if isinstance(state, SNativeStages) else state.pixel_stage.state)
-    if state.prepass:  # its stages, or for a native part whether it has one
-        return renderstates.SPassState(depth_write=False, depth_equal=True)
-    return renderstates.GBUFFER_STATE
-
-
 def shadow_stages(source) -> dict:
     """The terrain's shadow techniques and the cascades' analysis; the tessellated technique and the analysis None
     when they do not compile (the nodes then cast untessellated, the CPU fits the cascades)."""
@@ -269,36 +217,3 @@ def shadow_stages(source) -> dict:
         except Exception:  # said by its absence: no tessellated shadow, the CPU's fit
             out[key] = None
     return out
-
-
-def native_shaders(game, compiler, mod=None):
-    """The shipped shaders of the native backend's terrain parts (``render.terrainnative``, ``pagesnative``,
-    ``bakenative``) read and reflected, in the ``CNativeShaders`` that keep them; None where none draws natively
-    (switched off, no module). A part whose shaders do not read raises again when it is made, which says why.
-    ``mod``: the island's files with its mod folder, whose precompiled variants count as shipped."""
-    from ...render import (
-        bakenative,
-        copiesnative,
-        inlandnative,
-        objectsnative,
-        oceannative,
-        pagesnative,
-        postnative,
-        shadingnative,  # fmt: skip
-        waternative,
-    )
-
-    parts = [terrainnative, pagesnative, bakenative, waternative, oceannative, copiesnative, inlandnative, shadingnative,
-             postnative]  # fmt: skip
-    parts = [candidate for candidate in parts if candidate.is_enabled()]
-    if not parts and not objectsnative.is_enabled():  # the objects' shaders are found part by part (``compile_part``)
-        return None
-    from ...models.shaders import shadernative
-
-    natives = shadernative.CNativeShaders(game, compiler, caches=(mod,) if mod is not None and mod is not game else ())
-    for part in parts:
-        try:
-            part.shaders(natives)
-        except Exception:  # that part alone draws the earlier way (``CGameIsland._make``)
-            continue
-    return natives

@@ -26,7 +26,7 @@ from ..models.cfg import configtree
 from ..models.shaders import shadercache, shaderdefines
 from ..models.textures import ddsdecode
 from ..sources.assetdb import decimal, number
-from . import gameadapt, gamedraw, gamelight, gamepost, gamesky, shadowfit
+from . import gameadapt, gamedraw, gamelight, gamemaps, gamepost, gamesky, shadowfit
 
 NAMESPACE = "game-shaders"
 VERSION = 19  # bump when what a cached variant record holds changes (or the rewrite of gameadapt.adapt)
@@ -421,9 +421,10 @@ class CShaderSource:
                 prepass = None  # drawn as a plain G-buffer pass: its cut-outs fill
         return SDrawStages(vs, ps, refs, shadow, transparent, prepass)
 
-    def material(self, refs, values: dict[str, str], files=None) -> gamedraw.SMaterial:
+    def material(self, refs, values: dict[str, str], files=None, dropped_levels: int = 0) -> gamedraw.SMaterial:
         """The structures of the descriptions the shader reads (defaults with the config over them) and the maps,
-        read from ``files`` (a mod's over the game's) when given, else from the install."""
+        read from ``files`` (a mod's over the game's) when given, else from the install, each without its top
+        ``dropped_levels`` levels (``gamemaps.smaller``)."""
         fields, maps, paths = {}, {}, {}
         maps_from = files if files is not None else self.m_files
         for ref, _opts in refs:
@@ -442,7 +443,7 @@ class CShaderSource:
                 texture = fileresolve.texture_file(written, maps_from.exists) if written else ""
                 if texture:
                     try:
-                        maps[name] = ddsdecode.CDdsFile(maps_from.read(texture))
+                        maps[name] = gamemaps.smaller(ddsdecode.CDdsFile(maps_from.read(texture)), dropped_levels)
                     except ddsdecode.CUnsupportedDds:
                         continue
                     paths[name] = texture

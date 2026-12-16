@@ -188,6 +188,9 @@ class CGameFrame:
         self.m_info = None  # cShadowInformation: the cascades as the casters and the shading read them
         self.m_ray = np.identity(4)  # our camera's inverse view-projection: which way a pixel looks (the composite)
         self.m_planes = (0.1, 100.0, 100.0)  # near, the view's far plane, the G-buffer's (the composite's depth)
+        self._m_camera: tuple | None = (
+            None  # (``camera``'s arguments, its camera, planes and ray): kept while they stand
+        )
         self.m_composite = CComposite(ctx, LIGHT_FS)
         self.m_still = CStill()  # the opaque frame kept while the view stands (``render``'s ``reuse``)
 
@@ -233,17 +236,26 @@ class CGameFrame:
         OpenGL, so the G-buffer reads as our own targets do (rhipass, "the right way up"). ``game_far``: the
         engine's far plane when it lies beyond the view's ``far`` (the clouds' rays end there; the cascades still
         end at ``far``, the composite writes the view's own depth)."""
+        eye_values, target_values = np.asarray(eye, float), np.asarray(target, float)
+        key = (tuple(size_px), eye_values.tobytes(), target_values.tobytes(), fov_rad, near, far, game_far,
+               self.m_ctx.m_flip_offscreen)  # fmt: skip
+        kept = self._m_camera
+        if kept is not None and kept[0] == key:  # a still view: the one camera, so its kept key and values stand
+            self.m_planes, self.m_ray = kept[2], kept[3]
+            return kept[1]
         self.m_planes = (near, far, max(far, game_far))
         proj = LEFT_HANDED @ gs.perspective(
             fov_rad, size_px[0] / max(1, size_px[1]), near, self.m_planes[2], is_reversed=True
         )
         if self.m_ctx.m_flip_offscreen:
             proj = proj @ np.diag([1.0, -1.0, 1.0, 1.0])
-        view = gs.look_at(np.asarray(eye, float), np.asarray(target, float)) @ LEFT_HANDED
+        view = gs.look_at(eye_values, target_values) @ LEFT_HANDED
         self.m_ray = np.linalg.inv(
             perspective(fov_rad, size_px[0] / max(1, size_px[1]), near, far) @ look_at(eye, target)
         )
-        return gs.SCamera(np.asarray(eye, float), view, proj, near, self.m_planes[2], size_px, far)
+        made = gs.SCamera(eye_values, view, proj, near, self.m_planes[2], size_px, far)
+        self._m_camera = (key, made, self.m_planes, self.m_ray)
+        return made
 
     def render(self, target, size_px: tuple[int, int], models: list, camera: gs.SCamera, light: SLight | None = None,
                should_finish: bool = True, shading: tuple[CDeferredShading, SSky] | None = None,
@@ -375,13 +387,16 @@ class CGameFrame:
         fit = passes.fit if passes.fit is not None and not passes.fit.m_error else None
         side, used = self.m_shadow.m_size_px, self.m_shadow_cascades
         read = False  # the analysis copies its result out this frame: the buffer is left as a copy's source
+        info = self.m_info
         if fit is not None:
-            read = fit.m_should_read_back or getattr(fit, "m_pinned", False)  # the native fit leaves it a copy's source
+            read = fit.m_should_read_back
             fit.run(self.m_ctx, self.m_depth, size_px, camera, sun, self.m_info)
+            snapshot = getattr(fit, "m_snapshot", None)  # the native fit's own copy: no state of QRhi's to know
+            info = info if snapshot is None else snapshot
             self.m_cascades = gameshadow.SCascades((), gs.light_travel(sun), camera.shadow_distance, True, side, used)
         else:
             self.m_cascades = replace(gameshadow.fit(camera, passes.box, sun), size=side, used=used)
-        native, objects, cascades, info_target = passes.native, passes.objects, self.m_cascades, (self.m_info, read)
+        native, objects, cascades, info_target = passes.native, passes.objects, self.m_cascades, (info, read)
         external = after = None
         if native is not None:  # every native caster before QRhi's: the information's state is the analysis's
 
@@ -395,7 +410,7 @@ class CGameFrame:
 
         elif objects is not None:  # after QRhi's terrain and cut-outs, which bind the information as a storage buffer
             # and leave it in unordered access (a draw only made ahead binds nothing: ``desktopgameobjects.CAheadRun``)
-            late = (self.m_info, read and not any(not getattr(caster, "ahead", False) for caster in passes.casters))
+            late = (info, read and not any(not getattr(caster, "ahead", False) for caster in passes.casters))
 
             def after(command_buffer) -> None:
                 objects.shadow(command_buffer, camera, cascades, late, side)

@@ -28,7 +28,7 @@ from PySide6.QtGui import (
 )
 
 from ..models.textures import mipchain
-from . import glslport, rhipass, shaderbake
+from . import glslport, nativegpu, rhipass, shaderbake
 
 # moderngl's constants, so a renderer written for one device runs on the other
 BLEND, DEPTH_TEST, CULL_FACE, PROGRAM_POINT_SIZE = 1, 2, 4, 16
@@ -552,7 +552,8 @@ class CRhiContext(rhipass.CRecorder):
     def end(self) -> None:
         """Run what the frame recorded (the passes in order) into the command buffer ``begin`` was given."""
         self.m_make_spent, self.m_make_left = 0.0, 0  # (``nativepass.prepared`` counts them while the frame runs)
-        self._run(self._m_command_buffer)
+        with nativegpu.deferred(self.m_rhi):  # the native parts' submits go to the queue together, ahead of QRhi's
+            self._run(self._m_command_buffer)
         self._m_command_buffer = None
 
     # state

@@ -61,9 +61,9 @@ def renderer(*, look: str = SHADERS, stand_in: bool = False) -> tuple[CModelRend
     return r, asked
 
 
-def lit_draw(r: CModelRenderer) -> FakeLitProgram:
+def lit_draw(r: CModelRenderer, item: dict | None = None) -> FakeLitProgram:
     material = N(diffuse="maps/wall_diff.dds", normal="maps/wall_norm.dds", color=(0.2, 0.4, 0.8), opacity=1.0)
-    item = {"gpu": False, "vaos": {"main": N(render=lambda: None)}}
+    item = item if item is not None else {"gpu": False, "vaos": {"main": N(render=lambda: None)}}
     frame = N(view_proj=np.identity(4), lt={}, eye=None, shadow=None)
     r._draw_lit(material, item, np.identity(4), frame, False)
     return r.m_prog["lit"]
@@ -108,22 +108,6 @@ def test_a_device_that_refuses_a_block_map_gets_decoded_maps_from_then_on(monkey
     r.m_ctx = N(m_rhi=object(), m_decode_srgb=True)  # QRhi's OpenGL: sRGB maps are decoded from the start
     r._texture("maps/b.dds", True)
     assert jobs[-1] == "tex:0:maps/b.dds"
-
-
-def test_the_shadow_map_is_drawn_again_only_for_the_maps_of_its_groups():
-    """The key held the count of every texture loaded, so a map no shadow caster uses redrew it."""
-    r, _asked = renderer()
-
-    def group(path: str):
-        material = N(shader=0, diffuse=path)
-        return N(node=path, cloth=None, material=lambda key: material), {"key": 0, "pose": None}, np.identity(4)
-
-    drawn = [group("maps/a.dds")]
-    before = r._shadow_key(drawn, np.identity(4))
-    r.m_textures[r._texture_key("maps/elsewhere.dds", True)] = object()
-    assert r._shadow_key(drawn, np.identity(4)) == before
-    r.m_textures[r._texture_key("maps/a.dds", True)] = object()
-    assert r._shadow_key(drawn, np.identity(4)) != before
 
 
 def test_the_game_jobs_run_on_workers_of_their_own_and_count_as_busy():
@@ -172,3 +156,22 @@ def test_a_frame_of_the_plain_look_asks_for_maps_after_a_stand_in_frame():
     assert r._begin_maps(SViewState(look="own")) is False
     lit_draw(r)
     assert len(asked) == 2
+
+
+def test_the_cloths_of_a_frame_are_posed_together_and_a_buffer_is_written_when_the_plain_look_draws_it():
+    r, _asked = renderer()
+    cloth_a, cloth_b = N(node="a", cloth=object()), N(node="b", cloth=object())
+    items = {0: [{"skinned": None}, {"skinned": None}], 1: [{"skinned": None}]}
+    r.m_scene = N(m_parts=[cloth_a, cloth_b])
+    r._items = lambda k, part: items[k]
+    r.place = lambda part, state: np.identity(4)
+    posed = []
+    r.m_cloths = N(pose_all=lambda groups, state, motion: posed.append([part.node for part, _i, _p in groups]))
+    state = N(shows=lambda part: True)
+    assert len(r._drawn(state)) == 3 and posed == [["a", "a", "b"]]
+    written = []
+    item = {"gpu": False, "is_stale": True, "posed": None, "verts": np.zeros((2, 8), np.float32),
+            "vbo": N(write=written.append), "vaos": {"main": N(render=lambda: None)}}  # fmt: skip
+    lit_draw(r, item)
+    lit_draw(r, item)
+    assert len(written) == 1 and item["is_stale"] is False

@@ -184,6 +184,7 @@ def test_a_skipped_cloth_keeps_its_pose_and_is_not_written_again(monkeypatch):
         player.next_frame((0.0, 0.0, 5.0), 0.75)
         for part, item in cloths:
             player.pose(part, item, state, np.identity(4), None)
+            clothplay.flush(item)  # the plain look draws the group: its buffer is written
 
     frame(0)
     frame(1)  # every cloth fits: stepped and written each frame

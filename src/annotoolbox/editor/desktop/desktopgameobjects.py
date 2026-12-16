@@ -26,21 +26,12 @@ from ...render.gameinstances import NO_INSTANCES, CFrameInstances, CInstanceRun,
 from ...render.gamemaps import CMapPool, CPooledTable
 from ...render.instancestore import SPlaces
 from ...render.nativeblocks import CLevelBlocks
+from ...render.nativeparts import DEPTH_ONLY, SHADOW, main_state
 from ...render.nativepartshaders import SNativeStages, SPartShaders
 from ...render.objectsnative import CNativePart, SPartLevel
 from ...render.quality import SETTINGS_FILE, lod_rules
 from .desktopgameclusters import CGameClusters, SClusterFrame
-from .desktopgameparts import (
-    DEPTH_ONLY,
-    SHADOW,
-    CSharedMaps,
-    SCutOutStages,
-    SPartDraws,
-    compile_part,
-    cutout_states,
-    main_state,
-    part_key,
-)
+from .desktopgameparts import CSharedMaps, SCutOutStages, SPartDraws, compile_part, cutout_states, part_key
 from .desktopgametables import CFrameTable, CReach, part_worlds
 
 JOB = "game-object:{}"

@@ -16,7 +16,7 @@ from typing import NamedTuple
 import numpy as np
 from PySide6.QtGui import QRhiTexture
 
-from . import gameshader, ocean2070, shadowforward
+from . import fxcdraw, gameshader, ocean2070, shadowforward
 from .frameforward import DEPTH_COPY_FS, LIT_COPY_FS, NO_SHADOW, TEXTURE
 from .fxcdraw import CDummies, CFxcDraw
 from .gamedraw import CProgram, screen_triangle
@@ -133,18 +133,65 @@ class SParts2070:
                 part.release()
 
 
-def fill_camera(constants: dict, camera: gameshader.SCamera, seconds: float = 0.0) -> None:
-    """The camera buffers by name (every buffer the shader reads of them; the rest is left alone); ``cTimer`` the
-    view's time as the engine's timers (in-game, wind and real time alike; no delta: a still frame)."""
+def camera_fill_values(camera: gameshader.SCamera, seconds: float = 0.0) -> dict:
+    """The members ``fill_camera`` writes, by name."""
     values = gameshader.camera_values(camera, gameshader.as_columns)
     values.update({"cMtxViewProjInvOrigin": values["cMtxViewProjInv"], "cVecViewPort": [0, 0, *camera.size_px],
                    "cFOV": [0.75, 1 / 0.75, 0.38, 0], "cTimer": [seconds, 0.0, seconds, seconds],
                    "cMtxViewProjTex": gameshader.as_columns(camera.view @ camera.projection @ TEXTURE)})  # fmt: skip
-    gameshader.set_values(constants.values(), values)
+    return values
+
+
+def fill_camera(constants: dict, camera: gameshader.SCamera, seconds: float = 0.0) -> None:
+    """The camera buffers by name (every buffer the shader reads of them; the rest is left alone); ``cTimer`` the
+    view's time as the engine's timers (in-game, wind and real time alike; no delta: a still frame)."""
+    gameshader.set_values(constants.values(), camera_fill_values(camera, seconds))
 
 
 def fill_light(constants: dict, sun: SSun2070, camera: gameshader.SCamera) -> None:
     """The light and scattering buffers: the sun and ambient colours, the haze from the set's atmosphere."""
+    gameshader.set_values(constants.values(), light_fill_values(sun, camera))
+
+
+# the buffers of a colour pass that hold the frame's values alone, the same for every model of the pass: one each
+# (``fxcdraw.CSharedBuffers``); a model's own (``cbMeshConstants``, ``cbUser``, ``cbMtxWorld``) stay its own
+FRAME_BUFFERS = fxcdraw.FRAME_BUFFERS | frozenset({"cbCommon", "cbLight", "cbMtxProj", "cbMtxView"})
+MODEL_NAMES = frozenset({"cMtxMeshWorld", "cUserConstant0"})  # what ``CModel2070.fill_model`` writes
+FRAMES_KEPT = 4  # (camera, sun, values) of frames whose values are kept: the passes of a frame alternate between a few
+_g_framed: list[tuple] = []
+
+
+def reset_frames() -> None:
+    """Forget the kept frame values."""
+    _g_framed.clear()
+
+
+def frame_values(camera: gameshader.SCamera, sun: SSun2070) -> dict:
+    """The camera's and the light's members of one frame, worked out once for the same camera and sun (a frame makes
+    them once, whatever its draws); not to be changed."""
+    values = next((known[2] for known in _g_framed if known[0] is camera and known[1] is sun), None)
+    if values is None:
+        values = {**camera_fill_values(camera, sun.seconds), **light_fill_values(sun, camera)}
+        _g_framed.append((camera, sun, values))
+        del _g_framed[:-FRAMES_KEPT]
+    return values
+
+
+def frame_part(camera: gameshader.SCamera, sun: SSun2070) -> fxcdraw.SPart:
+    """``fill_camera`` and ``fill_light`` as a part of a stamped fill: its inputs are the camera and the sun."""
+    values = frame_values(camera, sun)
+    names, key = fxcdraw.values_key(values, camera)
+    return fxcdraw.SPart("frame", names, key, lambda constants: fxcdraw.set_present(constants.values(), values))
+
+
+def values_part(tag: str, values: dict) -> fxcdraw.SPart:
+    """A frame's own ``values`` (a dictionary not changed after) as a part of a stamped fill."""
+    names, key = fxcdraw.values_key(values)
+    return fxcdraw.SPart(tag, names, key, lambda constants: fxcdraw.set_present(constants.values(), values))
+
+
+def light_fill_values(sun: SSun2070, camera: gameshader.SCamera) -> dict:
+    """The members ``fill_light`` writes, by name."""
     toward = np.asarray(sun.direction, float)
     values = {
         "cLgtAmbient": [*sun.ambient, 1], "cLgtDiffuse": [*sun.diffuse, 1], "cLgtDirection": [*-toward, 0],
@@ -154,7 +201,7 @@ def fill_light(constants: dict, sun: SSun2070, camera: gameshader.SCamera) -> No
         "cAtmosphericData0": [-0.2, 1.25, 0.665, 1 / 0.335],
         "cAtmosphericData1": [sun.scatter_start * camera.far, camera.far, 1 / (camera.far * (1 - sun.scatter_start)), 0.08],
     }  # fmt: skip
-    gameshader.set_values(constants.values(), values)
+    return values
 
 
 def fitted(down, corners: np.ndarray, beyond=None, bias: float = SHADOW_BIAS) -> tuple:
@@ -344,6 +391,25 @@ class CModel2070(CMeshModel):
             constants["cbMeshConstants"].set_rows("cMtxMeshWorld", rows[:256])
         gameshader.set_values(constants.values(), {"cUserConstant0": [per_object, 0, 0, 0]})
 
+    def model_part(self, is_caster: bool = False) -> fxcdraw.SPart | None:
+        """``fill_model`` as a part of a stamped fill: its inputs are the place, the pose and the colour; None for a
+        subclass that writes more (a cloth's own members)."""
+        if type(self).fill_model is not CModel2070.fill_model:
+            return None
+        palette = None if self.m_palette is None else gameshader.value_key(np.asarray(self.m_palette))
+        key = (gameshader.value_key(np.asarray(self.m_world)), palette, self.m_bones, tuple(self.m_color))
+        return fxcdraw.SPart("model", MODEL_NAMES, key, self.fill_model)
+
+    def water_part(self, camera: gameshader.SCamera) -> fxcdraw.SPart:
+        """``water_values`` as a part of a stamped fill: its inputs are the camera and the material's colour."""
+        names = fxcdraw.root_names(("cMtxView", "cMtxProjInv", "cMatDiffuse"))
+        diffuse = tuple(self.m_diffuse)
+
+        def write(constants: dict) -> None:
+            gameshader.set_values(constants.values(), water_values(camera, diffuse))
+
+        return fxcdraw.SPart("water", names, (gameshader.camera_key(camera), diffuse), write)
+
     def prepare(
         self,
         render_pass,
@@ -355,16 +421,26 @@ class CModel2070(CMeshModel):
         frame_values=None,
     ) -> None:
         """The draw's resources and constants; ``frame_maps`` / ``frame_values``: the frame's textures and constants
-        it reads besides its own (the water's copies of the lit scene and the depth, the blended pass's shadow)."""
-
-        def fill(constants: dict) -> None:
-            fill_camera(constants, camera, sun.seconds)
-            fill_light(constants, sun, camera)
-            self.fill_model(constants)
+        it reads besides its own (the water's copies of the lit scene and the depth, the blended pass's shadow).
+        A buffer is filled again only where the camera, the sun, the model or those values changed."""
+        model = self.model_part()
+        if model is not None:
+            parts = [frame_part(camera, sun), model]
             if self.m_is_water:
-                gameshader.set_values(constants.values(), water_values(camera, self.m_diffuse))
+                parts.append(self.water_part(camera))
             if frame_values:
-                gameshader.set_values(constants.values(), frame_values)
+                parts.append(values_part("frame values", frame_values))
+            fill = fxcdraw.CStampedFill(parts)
+        else:
+
+            def fill(constants: dict) -> None:
+                fill_camera(constants, camera, sun.seconds)
+                fill_light(constants, sun, camera)
+                self.fill_model(constants)
+                if self.m_is_water:
+                    gameshader.set_values(constants.values(), water_values(camera, self.m_diffuse))
+                if frame_values:
+                    gameshader.set_values(constants.values(), frame_values)
 
         self.m_draw_call.prepare(render_pass, signature, batch, {**self.textures(), **(frame_maps or {})}, fill)
 
@@ -402,6 +478,9 @@ class CFrame2070:
         self.m_depth_copy = CComposite(ctx, DEPTH_COPY_FS)
         self.m_lit_copy = CComposite(ctx, LIT_COPY_FS)
         self.m_shadow_map: shadowforward.CShadowMap | None = None
+        # the frame buffers of the opaque models' pass and of the blended pass (its shadow values): each pass's own
+        self.m_shared_opaque = fxcdraw.CSharedBuffers(ctx, FRAME_BUFFERS)
+        self.m_shared_blended = fxcdraw.CSharedBuffers(ctx, FRAME_BUFFERS)
 
     def _targets(self, size_px: tuple[int, int]) -> None:
         if self.m_size_px == size_px:
@@ -450,6 +529,10 @@ class CFrame2070:
         water = [model for model in models if model.m_is_water]
         blended = [model for model in models if model.m_is_blended and not model.m_is_water]
         models = [model for model in models if not model.m_is_water and not model.m_is_blended]
+        self.m_shared_opaque.begin()
+        self.m_shared_blended.begin()
+        for model in models:
+            model.m_draw_call.m_shared = self.m_shared_opaque
         draw_models(self.m_ctx, self.m_fbo, models, lambda model, render_pass, signature, batch: model.prepare(render_pass, signature, batch, camera, sun),
                     lambda model, command_buffer: model.draw(command_buffer, size_px), targets=len(G_BUFFER))  # fmt: skip
         shadow = self._shadow(models, sun, sea)
@@ -495,6 +578,8 @@ class CFrame2070:
         eye = np.asarray(camera.eye, float)
         order = sorted(models, key=lambda model: -float(np.linalg.norm(np.asarray(model.m_world, float)[:3, 3] - eye)))
         values, maps = shadow
+        for model in order:
+            model.m_draw_call.m_shared = self.m_shared_blended
         draw_models(self.m_ctx, self.m_blend_depth_fbo, order,
                     lambda model, render_pass, signature, batch: model.prepare(render_pass, signature, batch, camera, sun, maps, values),
                     lambda model, command_buffer: model.draw(command_buffer, size_px), should_clear=False)  # fmt: skip
@@ -583,6 +668,8 @@ class CFrame2070:
         self.m_blend_copy = self.m_blend_clear = None
         self.m_shading.release()
         self.m_parts.release()
+        self.m_shared_opaque.release()
+        self.m_shared_blended.release()
         if self.m_shadow_map is not None:
             self.m_shadow_map.release()
             self.m_shadow_map = None

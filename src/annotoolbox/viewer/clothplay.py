@@ -3,7 +3,8 @@ view's clock at the level its distance from the camera asks for, its vertices wr
 looks) and handed to the games' own shaders (``render.clothmesh``).
 
 ``cloth_part`` (a newer game's CLOTH node) and ``cloth_part2070`` give a part its ``SClothPart``; the renderer owns
-one ``CClothPlayer`` and calls ``pose`` for each cloth group it draws. docs/engine-cloth.md "The cloth in the view".
+one ``CClothPlayer`` and calls ``pose_all`` for the cloth groups of a frame (``flush`` writes a group's buffer for the
+plain look). docs/engine-cloth.md "The cloth in the view".
 """
 
 from __future__ import annotations
@@ -79,6 +80,16 @@ def _indices(data) -> np.ndarray:
     )
 
 
+def flush(item: dict) -> None:
+    """Write a cloth group's vertices into its buffer when they changed since the last write: the plain look draws
+    from the buffer, the game's shaders from ``posed`` (``render.clothmesh``), so a frame the game's shaders draw
+    uploads nothing."""
+    if item.get("is_stale"):
+        vertices = item["posed"] if item.get("posed") is not None else item["verts"]
+        item["vbo"].write(np.ascontiguousarray(vertices, "f4").tobytes())
+        item["is_stale"] = False
+
+
 class _CRunning:
     """One mesh's simulation, the view time it was last stepped at, its colliders in the cloth's space and the level
     it aims at (by the camera's distance)."""
@@ -99,21 +110,23 @@ class _CRunning:
         self.m_idle = 0  # frames since it was last stepped
         self.m_poses = 0  # how often its vertices changed: a group holding the latest has nothing to write
 
-    def advance(self, seconds: float, place: np.ndarray, wind, is_torn: bool) -> None:
+    def advance(self, seconds: float, place: np.ndarray, wind, is_torn: bool) -> clothsim.SStepJob | None:
+        """The cloth brought to view time ``seconds``: reset when its time starts or runs back; else the step it
+        takes, for the frame's batch to run (None: it stands or has nothing to move)."""
         if self.m_time is None or seconds < self.m_time:
             self.m_sim.reset()
             self.m_time = seconds
             self.m_poses += 1
-            return
+            return None
         dt, self.m_time = seconds - self.m_time, seconds
         if dt <= 0:
-            return
+            return None
         self.m_poses += 1
         forces = clothsim.world_forces(self.m_sim.m_cloth_params, place[:3, 3], wind, CALM.strength, seconds, dt)
         axes = clothsim.inverse(place[:3, :3])  # world vectors into the cloth's axes
         if axes is None:
-            return  # a part scaled to nothing (a hidden figure): nothing to move
-        self.m_sim.step(dt, forces, axes, self.m_colliders, is_torn)
+            return None  # a part scaled to nothing (a hidden figure): nothing to move
+        return clothsim.SStepJob(self.m_sim, dt, forces, axes, tuple(self.m_colliders), is_torn)
 
     def aim(self, place: np.ndarray, camera) -> None:
         """The level this cloth aims at from the camera (eye in model space, field of view); none: level 0."""
@@ -136,9 +149,11 @@ class CClothPlayer:
         self.m_frame = 0
         self.m_allowed: set[int] | None = None  # ids of the runs stepped this frame (None: all)
         self.m_camera: tuple[np.ndarray, float] | None = None
+        self.m_batch = clothsim.CClothBatch()
 
     def clear(self) -> None:
         self.m_running.clear()
+        self.m_batch = clothsim.CClothBatch()
 
     def next_frame(self, eye=None, fov_rad: float = clothsim.LEVEL_FOV_RAD) -> None:
         """A new frame of the view, its camera's eye in model space (None: no levels this frame)."""
@@ -182,37 +197,62 @@ class CClothPlayer:
         return chosen
 
     def pose(self, part, item: dict, state, place: np.ndarray, environment) -> None:
-        """Write the cloth group's vertices of this frame (its rest pose with the simulation off); ``posed`` and its
-        ``cloth_version`` are what the own-shader passes follow (``render.clothmesh``)."""
+        """One cloth group posed (``pose_all`` of one)."""
+        self.pose_all([(part, item, place)], state, environment)
+
+    def pose_all(self, groups: list, state, environment) -> None:
+        """The cloth groups (part, item, place) of a frame posed: every cloth steps once, all of them as one solve
+        (``clothsim.CClothBatch``), then each group gets its vertices of this frame (its rest pose with the simulation
+        off); ``posed`` and its ``cloth_version`` are what the own-shader passes follow (``render.clothmesh``), and the
+        plain look's buffer is written when it draws (``flush``)."""
         if not getattr(state, "cloth", False):
-            if item.get("cloth"):
-                item["vbo"].write(np.ascontiguousarray(item["verts"], "f4").tobytes())
-                item["cloth"], item["posed"], item["cloth_pose"] = False, None, None
-                item["cloth_version"] = item.get("cloth_version", 0) + 1
+            for _part, item, _place in groups:
+                self._rest(item)
             return
-        data = item.get("data")
-        if data is None or item.get("verts") is None:
-            return
-        key = (part.node, int(item.get("mesh", 0)))
-        run = self.m_running.get(key)
-        if run is None:
-            run = self.m_running[key] = _CRunning(data, part.cloth, part.matrix)
-        if run.m_frame != self.m_frame:
-            run.m_frame = self.m_frame
-            run.aim(place, self.m_camera)
-            if self.m_allowed is None or id(run) in self.m_allowed or run.m_time is None:
-                wind = (
-                    environment.wind
-                    if environment is not None
-                    else (math.cos(CALM.angle_rad), math.sin(CALM.angle_rad))
-                )
-                run.advance(float(state.time), np.asarray(place, float), wind, bool(getattr(state, "torn", False)))
+        posed, jobs = [], []
+        for part, item, place in groups:
+            data = item.get("data")
+            if data is None or item.get("verts") is None:
+                continue
+            key = (part.node, int(item.get("mesh", 0)))
+            run = self.m_running.get(key)
+            if run is None:
+                run = self.m_running[key] = _CRunning(data, part.cloth, part.matrix)
+            if run.m_frame != self.m_frame:
+                run.m_frame = self.m_frame
+                run.aim(place, self.m_camera)
+                if self.m_allowed is None or id(run) in self.m_allowed or run.m_time is None:
+                    job = run.advance(float(state.time), np.asarray(place, float), self._wind(environment),
+                                      bool(getattr(state, "torn", False)))  # fmt: skip
+                    if job is not None:
+                        jobs.append(job)
+            posed.append((item, run))
+        self.m_batch.step(jobs)
+        for item, run in posed:
+            self._write(item, run)
+
+    @staticmethod
+    def _wind(environment) -> tuple[float, float]:
+        """The world's wind direction: the scene's, else the calm one."""
+        if environment is not None:
+            return environment.wind
+        return math.cos(CALM.angle_rad), math.sin(CALM.angle_rad)
+
+    @staticmethod
+    def _rest(item: dict) -> None:
+        """The group back at its rest vertices (the simulation went off)."""
+        if item.get("cloth"):
+            item["cloth"], item["posed"], item["cloth_pose"], item["is_stale"] = False, None, None, True
+            item["cloth_version"] = item.get("cloth_version", 0) + 1
+
+    @staticmethod
+    def _write(item: dict, run: _CRunning) -> None:
+        """The group's vertices of this frame from its cloth, unless the cloth did not step since it got them."""
         stamp = (id(run), run.m_poses, run.m_sim.m_level)
         if item.get("cloth") and item.get("cloth_pose") == stamp:
             return  # a cloth not stepped keeps the vertices the group holds
         positions, normals = run.m_sim.drawn()
         verts = np.array(item["verts"], np.float32)
         verts[:, :3], verts[:, 3:6] = positions, normals
-        item["vbo"].write(np.ascontiguousarray(verts, "f4").tobytes())
-        item["cloth"], item["posed"], item["cloth_pose"] = True, verts, stamp
+        item["cloth"], item["posed"], item["cloth_pose"], item["is_stale"] = True, verts, stamp, True
         item["cloth_version"] = item.get("cloth_version", 0) + 1

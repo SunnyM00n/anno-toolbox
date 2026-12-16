@@ -29,7 +29,12 @@ void CommandList::execute() {
     // a scene submits its list before each pass it records on QRhi's; most passes leave it empty (performance.md 4)
     if (!recorded_ && open_) return;
     close();
-    device_.nv->executeCommandList(list_);
+    if (device_.defers()) {  // the lists go to the queue together (``Device::defer_submits``)
+        device_.keep_list(list_);
+        list_ = device_.take_list();
+    } else {
+        device_.nv->executeCommandList(list_);
+    }
     recorded_ = false;
     open();
 }
@@ -168,6 +173,7 @@ void CommandList::set_state(Texture& t, const std::string& state) {
 }
 
 std::string read_staging(Device& device, Staging& s) {
+    device.flush_submits();
     device.nv->waitForIdle();
     size_t pitch = 0;
     auto* p = static_cast<const uint8_t*>(
@@ -460,5 +466,70 @@ void copy_texture(uintptr_t list_ptr, uintptr_t dst, uintptr_t src) {
         throw Error("copy_texture between unlike textures");
     foreign(list_ptr)->CopyResource(to, from);
 }
+
+namespace {
+// D3D12_RESOURCE_STATES the recording knows by name: NVRHI's resting state of the module's resources (a read in any
+// shader stage), unordered access, and the two copy states
+constexpr int SHADER_READ = 0x40 | 0x80, UNORDERED = 0x8, COPY_DEST = 0x400, COPY_SOURCE = 0x800;
+}  // namespace
+
+Recording::Recording(Device& device, uintptr_t list) : device_(device), list_(list) { foreign(list); }
+
+void Recording::home(uintptr_t resource, int state) { home_.emplace(resource, state); }
+
+Recording::Moves Recording::plan(const std::vector<std::pair<uintptr_t, int>>& uses) {
+    Moves moves;
+    for (const auto& [resource, state] : uses) {
+        int home = home_.emplace(resource, SHADER_READ).first->second;
+        auto at = now_.find(resource);
+        int now = at != now_.end() ? at->second : home;
+        if (now != state) {
+            moves.items.emplace_back(resource, now, state);
+            now_[resource] = state;
+        } else if (state == UNORDERED && dirty_.count(resource)) {
+            moves.barrier = true;
+        }
+    }
+    if (moves.barrier) dirty_.clear();
+    for (const auto& [resource, state] : uses)
+        if (state == UNORDERED) dirty_.insert(resource);
+    return moves;
+}
+
+void Recording::record(const Moves& moves) {
+    if (moves.barrier) uav_barrier(list_);
+    if (!moves.items.empty()) transitions(list_, moves.items);
+}
+
+void Recording::move(const std::vector<std::pair<uintptr_t, int>>& uses) { record(plan(uses)); }
+
+void Recording::dispatch(const Step& step, uint32_t x, uint32_t y, uint32_t z) {
+    move(step.uses);
+    record_dispatch(device_, list_, step.draw, x, y, z);
+}
+
+void Recording::copy_buffer(uintptr_t dst, uintptr_t src, uint64_t size) {
+    move({{dst, COPY_DEST}, {src, COPY_SOURCE}});
+    gpu::copy_buffer(list_, dst, 0, src, 0, size);
+}
+
+void Recording::copy_texture(uintptr_t dst, uintptr_t src) {
+    move({{dst, COPY_DEST}, {src, COPY_SOURCE}});
+    gpu::copy_texture(list_, dst, src);
+}
+
+Recording::Moves Recording::unwind() {
+    Moves moves;
+    for (const auto& [resource, now] : now_) {
+        int home = home_.at(resource);
+        if (now != home) moves.items.emplace_back(resource, now, home);
+    }
+    moves.barrier = !dirty_.empty() && moves.items.empty();  // a barrier already comes with the transitions
+    now_.clear();
+    dirty_.clear();
+    return moves;
+}
+
+void Recording::finish() { record(unwind()); }
 
 }  // namespace gpu

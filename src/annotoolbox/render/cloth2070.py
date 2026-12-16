@@ -13,6 +13,7 @@ from __future__ import annotations
 import numpy as np
 
 from ..models.tangents import frames
+from . import fxcdraw
 from . import gameshader as gs
 from .clothsim import on_surface, unit_bytes
 from .frame2070 import CModel2070
@@ -26,6 +27,9 @@ INTACT = [0.0, 0.0, 0.0, 0.0]  # cObjectDamage: w 0 keeps the colour and the alp
 # tangent and bitangent as four unsigned integers each; (usage, type, count, offset), rdm.md's type codes
 ELEMENTS = ((0, 7, 3, 0), (5, 5, 1, 12), (4, 7, 2, 16), (7, 4, 4, 24), (7, 4, 4, 40))
 STRIDE = 56
+CLOTH_NAMES = frozenset(
+    {"cMtxWorld", "cMtxWorldViewProj", "cObjectColor", "cObjectDamage", "cClothRipple"}
+)  # fill_model
 
 
 def techniques(values: dict) -> tuple[str, str]:
@@ -108,6 +112,13 @@ class CClothModel2070(CModel2070):
         gs.set_values(constants.values(), {"cMtxWorld": gs.as_columns(world_matrix), "cMtxWorldViewProj": gs.as_columns(world_matrix @ self.m_view_proj),
                                    "cObjectColor": [*self.m_color, 1.0][:4], "cObjectDamage": INTACT,
                                    "cClothRipple": [*self.m_ripple, 0.0]})  # fmt: skip
+
+    def model_part(self, is_caster: bool = False) -> fxcdraw.SPart:
+        """``fill_model`` as a part of a stamped fill: its inputs are the place, the camera's product, the colour and
+        the ripple."""
+        key = (gs.value_key(np.asarray(self.m_world)), gs.value_key(np.asarray(self.m_view_proj)),
+               tuple(self.m_color), tuple(self.m_ripple))  # fmt: skip
+        return fxcdraw.SPart("cloth", CLOTH_NAMES, key, self.fill_model)
 
     def prepare(self, render_pass, signature, batch, camera: gs.SCamera, sun, frame_maps=None) -> None:
         self.m_view_proj = camera.view @ camera.projection

@@ -8,11 +8,12 @@ import shutil
 from pathlib import Path
 
 import pytest
-from tests import childguard, hangguard, installdirs, memorygate, modalguard, qtcleanup
+from tests import childguard, hangguard, installdirs, memorygate, modalguard, qtcleanup, stallguard
 from tests.ddsfiles import make_bc7_dds
 from tests.models.feedbackfakes import BUILDING_CFG, DUMMIES, PLAY, UNIT_CFG, WALK, fc2070, item
 from tests.models.modelfakes import BAKERY_CFG, TREE_CFG
 
+from annotoolbox.infra import buildcache
 from annotoolbox.sources import gametree
 from annotoolbox.sources.overlay import CSourceTree
 from annotoolbox.suite import settings as suite_settings
@@ -31,16 +32,8 @@ def _children_die_with_the_run():
 
 
 _INSTALL_LINES = pytest.StashKey[list[str]]()
-# the build switches the in-game checklist tells the owner to set in his shell
-_SWITCHES = (
-    "ANNO_OWN_VANILLA",
-    "ANNO_OWN_CONTENT",
-    "ANNO_OWN_MAP_FRAME",
-    "ANNO_OWN_NODE_BASES",
-    "ANNO_FLAT_PAMSY",
-    "ANNO_OWN_WIDGETS",
-    "ANNO_UI_BLEND_COMPENSATION",
-)
+# the build switches the in-game checklist tells the owner to set in his shell: the cache's own list
+_SWITCHES = tuple(buildcache.CONTENT_SWITCHES)
 
 
 def pytest_addoption(parser):
@@ -70,11 +63,20 @@ def pytest_configure(config):
     config.addinivalue_line(
         "markers", "time_limit(seconds): the hang guard's limit for a slow test (tests/hangguard.py)"
     )
+    stallguard.install(config)  # a parallel run that goes silent ends with a diagnosis
     if getattr(config.option, "dist", "no") == "load":
         config.option.dist = "loadgroup"
     # a worker reads the mode from the command line, which says "load": without this it names no group
     if getattr(config, "workerinput", {}).get("loadgroup"):
         config.option.loadgroup = True
+
+
+def pytest_collection_modifyitems(items):
+    """A test that skips for want of an installed game carries the ``installs`` marker, so ``-m 'not installs'``
+    deselects it instead of listing a skip (the reason names the install)."""
+    for test in items:
+        if installdirs.is_install_test(test):
+            test.add_marker(pytest.mark.installs)
 
 
 @pytest.hookimpl(optionalhook=True)
@@ -141,6 +143,18 @@ def _no_real_game_link(monkeypatch):
     )
 
 
+@pytest.fixture
+def _private_folder(tmp_path_factory) -> Path:
+    """The one folder of a test that holds the folders below (a numbered folder of its own costs a millisecond or
+    two, six times a test)."""
+    return tmp_path_factory.mktemp("isolated")
+
+
+def _subfolder(parent: Path, name: str) -> str:
+    (parent / name).mkdir()
+    return str(parent / name)
+
+
 @pytest.fixture(autouse=True)
 def _no_repo_edits(monkeypatch):
     """No test writes an edit file into the checkout's own island-edits/ folder."""
@@ -178,18 +192,19 @@ def _no_process_list(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def _private_build_cache(tmp_path_factory, monkeypatch):
+def _private_build_cache(_private_folder, monkeypatch):
     """A test never reads or fills the user's build cache (buildcache.py), and starts with an empty one."""
-    monkeypatch.setenv("ANNO2070_CACHE", str(tmp_path_factory.mktemp("build-cache")))
+    monkeypatch.setenv("ANNO2070_CACHE", _subfolder(_private_folder, "build-cache"))
     monkeypatch.delenv("ANNO2070_NO_CACHE", raising=False)
 
 
 @pytest.fixture(autouse=True)
-def _private_user_folders(tmp_path_factory, monkeypatch):
+def _private_user_folders(_private_folder, monkeypatch):
     """On Linux the tool's data, settings and cache folders are the XDG ones (paths.py): a test never reads or writes
-    the user's own. (Windows tests that need the folders set ``LOCALAPPDATA`` themselves.)"""
+    the user's own. (Windows tests that need the folders set ``LOCALAPPDATA`` themselves; the variables are set on
+    Windows too, as a test that makes ``os.name`` posix takes the XDG branch there.)"""
     for variable in ("XDG_DATA_HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME"):
-        monkeypatch.setenv(variable, str(tmp_path_factory.mktemp(variable.lower())))
+        monkeypatch.setenv(variable, _subfolder(_private_folder, variable.lower()))
 
 
 @pytest.fixture(autouse=True)
@@ -205,15 +220,15 @@ def _no_gpu_encoder(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def _private_game_backups(tmp_path_factory, monkeypatch):
+def _private_game_backups(_private_folder, monkeypatch):
     """The copies of a game's own files an install keeps (othergames/gamebackups.py) go to a folder of the test's."""
-    monkeypatch.setenv("ANNO_GAME_BACKUPS", str(tmp_path_factory.mktemp("game-backups")))
+    monkeypatch.setenv("ANNO_GAME_BACKUPS", _subfolder(_private_folder, "game-backups"))
 
 
 @pytest.fixture(autouse=True)
-def _no_language_override(tmp_path_factory, monkeypatch):
+def _no_language_override(_private_folder, monkeypatch):
     """The user's own language files (``i18n.override_dir``) are not read: a test sees the shipped languages only."""
-    monkeypatch.setenv("ANNO_TOOLBOX_LANG_DIR", str(tmp_path_factory.mktemp("lang-override")))
+    monkeypatch.setenv("ANNO_TOOLBOX_LANG_DIR", _subfolder(_private_folder, "lang-override"))
 
 
 @pytest.fixture(autouse=True)

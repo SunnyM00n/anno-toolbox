@@ -19,6 +19,9 @@
 #include <mutex>
 #include <stdexcept>
 #include <string>
+#include <thread>
+#include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -168,6 +171,10 @@ struct Device {
     uint32_t keep_frames = 3;  // QRhi's frames in flight and one more [ours]
     ComPtr<ID3D12CommandSignature> indexed_signature;  // ExecuteIndirect's: one DrawIndexedInstanced (record_indirect)
     std::shared_ptr<PipelineWorks> works;  // made with the first pipeline; stopped before the device goes
+    std::mutex defer_lock;
+    bool defer = false;
+    std::thread::id defer_thread;
+    std::vector<nvrhi::CommandListHandle> kept, spare;  // closed lists waiting to go to the queue; submitted ones
 
     static Device* attach(uintptr_t device, uintptr_t queue);
     static constexpr int WARP = -2;  // create's adapter: Windows' software rasteriser
@@ -176,6 +183,15 @@ struct Device {
 
     void end_frame();        // one frame done: what was released three frames ago goes
     void wait_idle();
+    // Submits kept for one call: while on, an ``execute`` of the thread that turned it on closes its list and keeps
+    // it (the command list goes on recording into another), and the lists go to the queue together, in order, when it
+    // is turned off or ``flush_submits`` is called, and before anything waits for the GPU. The queue's order is the
+    // one the submits would have had, ahead of whatever is submitted after the flush (QRhi's frame).
+    void defer_submits(bool on);
+    void flush_submits();
+    bool defers();  // whether this thread's submits are kept
+    nvrhi::CommandListHandle take_list();   // a list to record into: a spare one that was submitted, or a new one
+    void keep_list(nvrhi::CommandListHandle list);
     void release_late(nvrhi::IResource* handle);
     std::vector<std::string> messages();  // NVRHI's and the debug layer's since the last call
     std::string adapter_name() const;
@@ -272,6 +288,13 @@ struct Draw {
     std::vector<nvrhi::ResourceHandle> held;  // a kept draw's sets and tables: alive while it is (``bindings``)
 };
 
+// A compute dispatch made once for ``Recording::dispatch``: its pipeline and sets (alive while it is) and the states
+// its resources must be in, as (ID3D12Resource*, D3D12_RESOURCE_STATES)
+struct Step {
+    Draw draw;
+    std::vector<std::pair<uintptr_t, int>> uses;
+};
+
 class CommandList {
 public:
     CommandList(Device& device);
@@ -350,5 +373,36 @@ uintptr_t qrhi_buffer(uintptr_t buffer, int slot);
 bool qrhi_create_from(uintptr_t texture, uintptr_t resource, int state);
 // transitions on a list: (resource, state before, state after), D3D12_RESOURCE_STATES
 void transitions(uintptr_t list, const std::vector<std::tuple<uintptr_t, int, int>>& items);
+
+// One stretch of work on a list someone else owns (QRhi's), the states of the resources it touches carried here: each
+// is found in its ``home`` (the state its owner tracks it in; a module resource's resting state when none was said),
+// moved to the state a step asks, and put back by ``finish``; a dispatch that writes what an earlier one wrote waits
+// for it. What Python did per dispatch (render/nativeforeign.py) is one call.
+class Recording {
+public:
+    // what moving to a set of states records: the transitions (resource, before, after), and a barrier for unordered
+    // writes an earlier step made
+    struct Moves {
+        std::vector<std::tuple<uintptr_t, int, int>> items;
+        bool barrier = false;
+    };
+
+    Recording(Device& device, uintptr_t list);
+    void home(uintptr_t resource, int state);  // the first state said for a resource stands
+    Moves plan(const std::vector<std::pair<uintptr_t, int>>& uses);  // the states carried on, nothing recorded
+    Moves unwind();                                                 // the same for the way back to the homes
+    void move(const std::vector<std::pair<uintptr_t, int>>& uses);
+    void dispatch(const Step& step, uint32_t x, uint32_t y, uint32_t z);
+    void copy_buffer(uintptr_t dst, uintptr_t src, uint64_t size);  // from byte 0 into byte 0
+    void copy_texture(uintptr_t dst, uintptr_t src);
+    void finish();  // every resource back in its home, a last barrier for unordered writes still open
+
+private:
+    void record(const Moves& moves);
+    Device& device_;
+    uintptr_t list_;
+    std::unordered_map<uintptr_t, int> home_, now_;
+    std::unordered_set<uintptr_t> dirty_;  // written as unordered access since the last barrier
+};
 
 }  // namespace gpu

@@ -16,6 +16,7 @@ from PySide6.QtGui import QRhiReadbackResult
 
 from . import gameatmosphere, gameshadow, nativecompute, nativeforeign, nativegpu, shadowfit
 from . import gameshader as gs
+from .gamebind import moving
 from .gamecompute import groups
 from .nativecompute import guarded
 from .nativepass import compute_pass, draw_pass
@@ -76,10 +77,10 @@ def blends(states: dict, targets: int) -> list:
 
 
 class CNativeFit:
-    """The cascades' analysis (``shadowfit.CShadowFit``'s interface): its passes on QRhi's list, QRhi's information
-    buffer found and left a copy's source (``pinned``: a read-back in the pass's opening batch)."""
-
-    m_pinned = True
+    """The cascades' analysis (``shadowfit.CShadowFit``'s interface): its passes on QRhi's list, writing QRhi's
+    information buffer (pinned a copy's destination: an upload in the pass's opening batch, the analysis writes all of
+    it) and copying it into the module's own (``m_snapshot``), which every native pass after reads, so that none of
+    them needs QRhi's buffer in a state it has to be told."""
 
     def __init__(self, owner, found: dict, rhi) -> None:
         self.m_owner, self.m_rhi = owner, rhi
@@ -101,6 +102,11 @@ class CNativeFit:
     def m_error(self) -> str:
         return self.m_owner.m_error
 
+    @property
+    def m_snapshot(self):
+        """The module's copy of this frame's information (the shading's ``m_info_copy``)."""
+        return self.m_owner.m_info_copy
+
     def run(self, ctx, depth, size_px: tuple[int, int], camera, sun, shadow_information) -> None:
         """The copy of the depth to half size, then the analysis into ``shadow_information`` (QRhi's), recorded on QRhi's list."""
         half = (groups(size_px[0], 2), groups(size_px[1], 2))
@@ -112,7 +118,7 @@ class CNativeFit:
         whole = gameshadow.INFO_BYTES * gameshadow.COUNT
 
         def before(batch) -> None:
-            self.m_owner.m_common.m_pins.copy_source(batch, shadow_information, whole)
+            nativeforeign.CPins.copy_dest(batch, shadow_information, bytes(whole))
 
         def after():
             batch = self.m_rhi.nextResourceUpdateBatch()
@@ -128,13 +134,16 @@ class CNativeFit:
     def _record(self, command_buffer, depth, size_px, camera, sun, shadow_information) -> None:
         common = self.m_owner.m_common
         memo: dict = {}  # one fill for every pass: each buffer worked out once
-        buffers = {function_name: k.write(common.m_list, 0, lambda constants: shadowfit.fill(constants, camera, sun, size_px), memo)
-                   for function_name, k in self.m_kernels.items()}  # fmt: skip
+        rest = ("fit", camera.shadow_distance, gs.value_key(sun), tuple(size_px))
+        fill = moving(lambda constants: shadowfit.fill(constants, camera, sun, size_px),
+                      (rest[0], gs.camera_key(camera), *rest[1:]), rest,
+                      lambda constants: gs.fill_frame(constants, camera))  # fmt: skip
+        buffers = {function_name: k.write(common.m_list, 0, fill, memo) for function_name, k in self.m_kernels.items()}
         cameras = common.camera(self.m_owner.m_element, camera)
         common.m_list.execute()
         with nativeforeign.CRecording(self.m_owner.m_device, command_buffer, common.m_bridge) as rec:
             depth_texture = rec.qrhi(depth)
-            stored = rec.qrhi_buffer(shadow_information, gameshadow.INFO_BYTES, nativeforeign.COPY_SOURCE)
+            stored = rec.qrhi_buffer(shadow_information, gameshadow.INFO_BYTES, nativeforeign.COPY_DEST)
             named = {"cDepthCopySrc": depth_texture, "cDepthCopyDst": self.m_half, "cDepthTexture": depth_texture,
                      "cDepthTexAfterTransparent": self.m_half, "cZBoundsOut": self.m_bounds, "cShadowInformationUAV": stored,
                      "cShadowInfoLastFrame": self.m_last, "cCameraBuffer": cameras}  # fmt: skip
@@ -147,6 +156,7 @@ class CNativeFit:
             where = {shadowfit.COPY: copy, "csReduceZ": tiles, "csReduceLightBounds": tiles}
             for function_name, kernel in self.m_kernels.items():
                 kernel.record(rec, 0, named, buffers[function_name], where.get(function_name, (1, 1, 1)))
+            rec.copy_buffer(self.m_snapshot, stored, self.m_snapshot.size)
 
     def release(self) -> None:
         for kernel in self.m_kernels.values():
@@ -271,6 +281,15 @@ class CNativeAtmosphere:
         def nothing(*_args) -> None:
             return None
 
+        full = atmosphere.fill_key(camera, sky, look, clouds)  # [1] is the camera's key
+        counter = history.m_frame_counter if look.is_temporal else None
+
+        def move(constants) -> None:  # what the camera decides of ``fill``
+            gs.fill_frame(constants, camera)
+            if clouds is not None:
+                clouds.fill_view(constants, camera)
+
+        moving(fill, (*full, counter), (full[0], *full[2:], counter), move)
         fill.memo = {}  # the passes share one fill: each buffer worked out once a frame
         down = lambda command_buffer: guarded(  # noqa: E731
             owner, self._draw, command_buffer, self.m_down, {"cDepthBuffer": frame.m_depth}, fill, camera, half

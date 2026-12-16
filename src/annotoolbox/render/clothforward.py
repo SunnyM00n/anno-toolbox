@@ -34,6 +34,8 @@ def defines(values: dict) -> tuple:
 class CClothModel(CForwardModel):
     """A cloth in the forward frame: its place and colour in ``cbCloth`` (row vectors, as ``MUL(v, M)`` takes them)."""
 
+    EXTRA_NAMES = frozenset({"cClothWorldMtx", "cClothConstant"})
+
     def fill_model(self, constants: dict) -> None:
         super().fill_model(constants)
         if "cbCloth" in constants:

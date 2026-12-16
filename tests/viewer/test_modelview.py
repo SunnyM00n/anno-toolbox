@@ -46,6 +46,74 @@ def test_the_tick_draws_while_loading_only_when_something_arrived(qt):
     view.deleteLater()
 
 
+def test_the_view_is_a_window_of_its_own_only_where_one_can_be_made(qt, monkeypatch):
+    from annotoolbox.render import rhiwindow
+    from annotoolbox.viewer import modelview
+
+    plain = modelview.make_view("d3d12", is_own_window=True)  # the tests' offscreen platform makes no native windows
+    assert type(plain) is modelview.CRhiModelView
+    plain.deleteLater()
+    monkeypatch.setattr(rhiwindow, "is_possible", lambda backend: backend == "d3d12")
+    own = modelview.make_view("d3d12", is_own_window=True)
+    assert type(own) is modelview.CWindowModelView
+    own.deleteLater()
+    off = modelview.make_view("d3d12")  # the switch is off by default
+    assert type(off) is modelview.CRhiModelView
+    off.deleteLater()
+
+
+def test_a_window_view_says_frame_swapped_after_each_frame_and_draws_when_asked(qt, monkeypatch):
+    from annotoolbox.render import rhiwindow
+    from annotoolbox.viewer.modelview import CWindowModelView
+
+    view = CWindowModelView("d3d12")
+    view._m_timer.stop()
+    swapped, frames = [], []
+    monkeypatch.setattr(rhiwindow.CRhiWindowView, "frame_now", lambda self: frames.append(1))
+    view.frameSwapped.connect(lambda: swapped.append(len(frames)))
+    view.frame_now()
+    assert frames == [1] and swapped == [1]  # the signal follows the frame
+    view.m_renderer = FakeRenderer()
+    assert _ticks(view, 3) == 0  # the tick asks as the widget's does: nothing arrived, no frame
+    view.deleteLater()
+
+
+def test_the_window_view_forgets_its_renderer_with_the_device_and_shows_the_scene_again(qt):
+    from annotoolbox.viewer.modelview import CWindowModelView
+
+    view = CWindowModelView("d3d12")
+    view._m_timer.stop()
+    released, scene = [], object()
+    view.m_scene, view.m_renderer = scene, SimpleNamespace(release=lambda: released.append(1))
+    view.released(None)
+    assert released == [1] and view.m_renderer is None and view._m_pending is scene
+    view.deleteLater()
+
+
+def test_the_viewer_makes_its_view_from_the_settings_switches(qt, monkeypatch):
+    from annotoolbox.render import rhiwindow
+    from annotoolbox.viewer import viewerwindow
+
+    made = []
+    monkeypatch.setattr(
+        viewerwindow, "make_view", lambda backend, is_own_window=False: made.append(is_own_window) or None
+    )
+    for switches, expected in (({}, False), ({rhiwindow.OWN_WINDOW: True}, True)):
+        host = SimpleNamespace(m_settings=SimpleNamespace(view_switches=switches))
+        viewerwindow.CViewerWindow._new_view(host, "d3d12")
+        assert made[-1] is expected  # off by default
+
+    pacing = []
+    view = viewerwindow.CWindowModelView("d3d12")
+    view._m_timer.stop()
+    monkeypatch.setattr(view, "set_pacing", lambda *args: pacing.append(args))
+    monkeypatch.setattr(viewerwindow, "make_view", lambda backend, is_own_window=False: view)
+    switches = {rhiwindow.VSYNC_OFF: True, rhiwindow.FRAME_CAP: True}
+    viewerwindow.CViewerWindow._new_view(SimpleNamespace(m_settings=SimpleNamespace(view_switches=switches)), "d3d12")
+    assert pacing == [(True, rhiwindow.FRAME_CAP_FPS)]  # the bench's switches reach a window view
+    view.deleteLater()
+
+
 def _renderer(*, arrived: bool = False, game_arrived: bool = False, again: bool = False, left: int = 0):
     game = SimpleNamespace(changed=lambda: game_arrived, again=lambda: again)
     return SimpleNamespace(

@@ -127,6 +127,7 @@ print(json.dumps({"failed": v.m_failed, "made": getattr(v, "made", None), "dxil"
 """
 
 
+@pytest.mark.slow
 def test_a_dxbc_shader_draws_on_direct3d_11_as_it_is():
     require_fxc()
     from tests.render.renderfakes import render_backends, run_child

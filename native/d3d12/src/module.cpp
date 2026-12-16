@@ -198,6 +198,10 @@ NB_MODULE(_nativegpu, m) {
         .def_rw("keep_frames", &Device::keep_frames)
         .def("messages", &Device::messages)
         .def("end_frame", &Device::end_frame)
+        .def("defer_submits", &Device::defer_submits, "on"_a,
+             "while on, this thread's command list submits are kept and go to the queue together (off, "
+             "flush_submits, a wait for the GPU): one submit for a frame's lists")
+        .def("flush_submits", &Device::flush_submits, "the kept submits to the queue now")
         .def("wait_idle", &Device::wait_idle, nb::call_guard<nb::gil_scoped_release>())
         .def("buffer", &Device::buffer, "size"_a, "usage"_a = "", "stride"_a = 0, "format"_a = "", "name"_a = "",
              nb::keep_alive<0, 1>(), nb::rv_policy::take_ownership)
@@ -457,6 +461,50 @@ NB_MODULE(_nativegpu, m) {
         },
         "device"_a, "list"_a, "pipeline"_a, "bindings"_a, "groups"_a,
         "a compute dispatch recorded into a command list someone else owns (QRhi's, inside beginExternal)");
+    nb::class_<Step>(m, "Step");
+    m.def(
+        "step",
+        [](Pipeline& p, const nb::list& bindings, const std::vector<std::pair<uintptr_t, int>>& uses) {
+            auto* s = new Step();
+            s->draw = draw_of(p, bindings, 0, 1, 0, 0, 0, nb::list(), nb::none(), true, 0, nb::bytes(""));
+            // its sets' objects held, as a kept draw's are
+            for (nb::handle h : bindings)
+                s->draw.held.push_back(nb::isinstance<Set>(h) ? nb::cast<Set*>(h)->handle : nb::cast<Table*>(h)->handle);
+            s->uses = uses;
+            return s;
+        },
+        "pipeline"_a, "bindings"_a, "uses"_a, nb::keep_alive<0, 1>(), nb::rv_policy::take_ownership,
+        "a compute dispatch made once for Recording.dispatch: the pipeline and sets it keeps alive, and the states "
+        "its resources (ID3D12Resource*, D3D12_RESOURCE_STATES) must be in");
+    nb::class_<Recording>(m, "Recording")
+        .def(nb::init<Device&, uintptr_t>(), "device"_a, "list"_a, nb::keep_alive<1, 2>())
+        .def("home", &Recording::home, "resource"_a, "state"_a,
+             "the state a resource goes back to (the first one said stands; one never said: a shader read)")
+        .def("move", &Recording::move, "uses"_a, "(resource, state) moved to the states, with a barrier where needed")
+        .def(
+            "plan",
+            [](Recording& r, const std::vector<std::pair<uintptr_t, int>>& uses) {
+                auto moves = r.plan(uses);
+                return std::make_pair(moves.items, moves.barrier);
+            },
+            "uses"_a, "(the transitions, whether a barrier first) that move would record, recorded nowhere")
+        .def(
+            "unwind",
+            [](Recording& r) {
+                auto moves = r.unwind();
+                return std::make_pair(moves.items, moves.barrier);
+            },
+            "(the transitions, whether a barrier) that finish would record, recorded nowhere")
+        .def(
+            "dispatch",
+            [](Recording& r, const Step& s, std::tuple<uint32_t, uint32_t, uint32_t> groups) {
+                auto [x, y, z] = groups;
+                r.dispatch(s, x, y, z);
+            },
+            "step"_a, "groups"_a, "a kept dispatch with its resources moved first, waiting for unordered writes")
+        .def("copy_buffer", &Recording::copy_buffer, "dst"_a, "src"_a, "size"_a)
+        .def("copy_texture", &Recording::copy_texture, "dst"_a, "src"_a)
+        .def("finish", &Recording::finish, "every resource back in its home");
     m.def("uav_barrier", &uav_barrier, "list"_a, "a barrier between every unordered access before and after it");
     m.def("copy_buffer", &copy_buffer, "list"_a, "dst"_a, "dst_offset"_a, "src"_a, "src_offset"_a, "size"_a,
           "bytes between two buffers (ID3D12Resource*) on a foreign list, both in their copy states");

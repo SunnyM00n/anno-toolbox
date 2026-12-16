@@ -10,12 +10,13 @@ from __future__ import annotations
 
 import uuid
 import zlib
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
+from functools import cached_property
 
 from ..formats import phoenix, phoenixedit, phoenixread, phoenixwrite
 from ..infra.i18n import tr
 from ..suite.undo import CUndoStack, SCommand
-from . import animations, bindings, elements, fields
+from . import animations, bindings, docnames, elements, fields, galleryentries, groupcopy, innerrefs, valuerefs
 
 INSTANCE_TYPES = {"container": "0f561333", "image": "c19f99dd", "label": "41a404e5", "video": "8eeb57e6"}
 _LISTS = (bindings.BINDINGS, bindings.CONTAINERS, bindings.OWN, bindings.CONSTANTS, bindings.DATA_OBJECTS)
@@ -103,10 +104,41 @@ class CUiDoc:
         return node
 
     def fresh_guid(self, salt: str = "") -> bytes:
-        self.m_counter += 1
-        return uuid.uuid5(
-            uuid.NAMESPACE_OID, f"{self.m_key}/{salt}/{self.m_counter}/{len(self.m_undo.m_commands)}"
-        ).bytes_le
+        """A GUID the file does not hold (stable for the same edits: derived from the key, the salt and the counter)."""
+        taken = docnames.used_guids(self.m_root)
+        while True:
+            self.m_counter += 1
+            guid = uuid.uuid5(
+                uuid.NAMESPACE_OID, f"{self.m_key}/{salt}/{self.m_counter}/{len(self.m_undo.m_commands)}"
+            ).bytes_le
+            if guid not in taken:
+                return guid
+
+    def clone_fresh(self, source: dict, label: str) -> dict:
+        """A copy of ``source`` whose instances and animations have GUIDs the file does not hold (a counter that
+        restarts on each open would repeat the last session's)."""
+        taken = docnames.used_guids(self.m_root)
+        while True:
+            self.m_counter += 1
+            copy = phoenixedit.clone_object(source, is_fresh=True, salt=f"{self.m_key}/{label}/{self.m_counter}")
+            made = {new["guid"] for old, new in zip(phoenixedit.walk(source), phoenixedit.walk(copy), strict=True)
+                    if new.get("guid") and new["guid"] != old.get("guid")}  # fmt: skip
+            if made.isdisjoint(taken):
+                return copy
+
+    def _refuse_cycles_of(self, key: str) -> None:
+        """Raise when placing the file ``key`` here would place this file in itself, directly or through the files
+        it places."""
+        if galleryentries.would_cycle(self.m_files, self.m_key, key):
+            raise ValueError(tr("ui.place_cycle", name=self.m_files.title(key), file=self.m_files.title(self.m_key)))
+
+    def refuse_cycles(self, *nodes: dict) -> None:
+        """``_refuse_cycles_of`` for the file every container under ``nodes`` places."""
+        for node in nodes:
+            for item in phoenixedit.walk(node):
+                target = fields.get(item, "Template") if elements.kind_of(item) == "container" else None
+                if target:
+                    self._refuse_cycles_of(target)
 
     # the one way an edit is made
 
@@ -125,13 +157,34 @@ class CUiDoc:
         return result
 
     def binding_nodes(self) -> list[dict]:
-        """The root and every object a binding edit may touch (the lists of ends, their objects)."""
-        return [self.m_root, *(item for name in _LISTS for item in phoenixedit.objects(self.m_root, name))]
+        """The root and every object a binding edit may touch (the lists of ends, their objects, the animation tracks
+        that name an end)."""
+        return [
+            self.m_root,
+            *(item for name in _LISTS for item in bindings.objects(self.m_root, name)),
+            *phoenixedit.objects(self.m_root, "AnimationInstances"),
+            *bindings.track_nodes(self.m_root),
+        ]
 
     # fields
 
     def set_field(self, node: dict, field: str, value) -> None:
+        if field == "Template" and value and elements.kind_of(node) == "container":
+            self.set_template(node, value)
+            return
         self.change(f"set {field}", [node], lambda: fields.set_value(node, field, value))
+
+    def set_template(self, node: dict, key: str) -> None:
+        """Place another widget file in a container: refused where that would place this file in itself; the values
+        the container gave the old file's properties go (they name properties of the old file)."""
+        self._refuse_cycles_of(key)
+
+        def place() -> None:
+            if key != fields.get(node, "Template") and phoenixedit.objects(node, "PropertyValues"):
+                phoenixedit.set_objects(node, "PropertyValues", [])
+            fields.set_value(node, "Template", key)
+
+        self.change("set Template", [node], place)
 
     def set_color(self, node: dict, field: str, rgb, palette: str | None = None, entry: int = 0) -> None:
         objs = phoenixedit.objects(node, field)
@@ -203,19 +256,49 @@ class CUiDoc:
         at = next((i + 1 for i, item in enumerate(objs) if item is after), len(objs))
         phoenixedit.set_objects(holder, "WidgetInstances", [*objs[:at], node, *objs[at:]])
 
-    def add_instance(self, parent: elements.SElement, node: dict, name: str) -> dict:
-        """Put a new instance (built or cloned elsewhere) under ``parent`` with a fresh GUID and ``name``."""
+    def add_instance(self, parent: elements.SElement, node: dict, name: str, templates: Sequence[dict] = ()) -> dict:
+        """Put a new instance (built or cloned elsewhere) under ``parent`` with a fresh GUID and ``name`` (made unique
+        in the file); ``templates`` are the group templates of the group instances in it, put into the file's own
+        ``Groups`` (``groupcopy.renew``). Refused where it would place this file in itself."""
         holder = self.holder_of(parent)
+        self.refuse_cycles(node, *templates)
         node["guid"] = node.get("guid") or self.fresh_guid(name)
         node["flags"] = 2
-        self.register(node)
+        for item in (node, *templates):
+            self.register(item)
+        name = docnames.unique_name(self.m_root, name)
 
         def add() -> None:
             phoenixedit.set_name(node, name)
             self._insert(holder, node)
+            self._add_templates(templates)
 
-        self.change(f"add {name}", [holder], add)
+        self.change(f"add {name}", [holder, self.m_root], add)
         return node
+
+    @cached_property
+    def once_held(self) -> frozenset[str]:
+        """The GUID of every object the file held when it was opened (what a value that names an instance may have
+        named, and what the save's check knows an instance by)."""
+        return frozenset(valuerefs.held(phoenixread.load(self.m_original, self.m_schema).m_root))
+
+    @cached_property
+    def opened_issues(self) -> list[innerrefs.SIssue]:
+        """What ``innerrefs`` found in the file as opened: problems it brought along, which no edit of this session made
+        (a shipped file's, or one an older Toolbox wrote)."""
+        return innerrefs.check(phoenixread.load(self.m_original, self.m_schema).m_root)
+
+    def drop_foreign_refs(self, nodes: list[dict], source_root: dict) -> int:
+        """Take off the copies (``nodes``, not yet in the file) the property values that name an instance of the file
+        they were copied from, which this file does not hold; returns how many went."""
+        known = valuerefs.held(source_root) | self.once_held
+        stale = valuerefs.foreign(nodes, known, valuerefs.held(self.m_root))
+        valuerefs.drop(stale)
+        return len(stale)
+
+    def _add_templates(self, templates: Sequence[dict]) -> None:
+        if templates:
+            phoenixedit.set_objects(self.m_root, "Groups", [*phoenixedit.objects(self.m_root, "Groups"), *templates])
 
     def new_instance(self, kind: str, name: str) -> dict:
         """A new instance of a kind: a copy of one the game ships (a label keeps its text style that way), else one
@@ -227,17 +310,26 @@ class CUiDoc:
             )
             if prototype is None:
                 continue
-            self.m_counter += 1
-            copy = phoenixedit.clone_object(prototype, is_fresh=True, salt=f"{self.m_key}/new/{self.m_counter}")
+            copy = self.clone_fresh(prototype, "new")
             try:
                 phoenixedit.adopt(self.m_decoder, decoder, copy)
             except ValueError:  # stored in another layout version than this file's: build it instead
                 continue
-            phoenixedit.set_objects(copy, "PropertyValues", [])
+            self._plain(copy, kind)
             fields.set_value(copy, "Position", (0.0, 0.0, 0.0))
             self.m_copied_from = key
             return copy
         return self.new(INSTANCE_TYPES[kind], guid=self.fresh_guid(name))
+
+    @staticmethod
+    def _plain(copy: dict, kind: str) -> None:
+        """Take off a shipped instance what is its own: the values it gave a placed file's properties, its components
+        and, for a container, the file it places (the Gallery's plain kind places nothing)."""
+        phoenixedit.set_objects(copy, "PropertyValues", [])
+        if phoenixedit.has_field(copy, "Components"):
+            phoenixedit.set_objects(copy, "Components", [])
+        if kind == "container" and phoenixedit.has_field(copy, "Template"):
+            phoenixedit.set_raw(copy, "Template", b"\x00")  # an unset reference
 
     def _prototype_files(self, kind: str):
         """The files a new instance is copied from, the first that has one: this file, then the game's."""
@@ -248,19 +340,24 @@ class CUiDoc:
 
     def rename(self, node: dict, name: str) -> None:
         """Give an instance another name (its name and its ``NameCrc``, each where the layout has it)."""
+        name = docnames.unique_name(self.m_root, name, node)
         self.change(f"rename {name}", [node], lambda: phoenixedit.set_name(node, name))
 
     def duplicate(self, element: elements.SElement) -> dict:
+        """A copy beside ``element`` with GUIDs and a name of its own; a group's copy shows a copy of its template."""
         holder = self._holder_node(element)
-        self.m_counter += 1
-        copy = phoenixedit.clone_object(element.node, is_fresh=True, salt=f"{self.m_key}/copy/{self.m_counter}")
-        self.register(copy)
+        copy = self.clone_fresh(element.node, "copy")
+        templates = groupcopy.renew(self, copy, groupcopy.templates_of(self.m_root, element.node))
+        for item in (copy, *templates):
+            self.register(item)
+        name = docnames.unique_name(self.m_root, f"{element.name}_copy")
 
         def add() -> None:
-            phoenixedit.set_name(copy, f"{element.name}_copy")
+            phoenixedit.set_name(copy, name)
             self._insert(holder, copy, after=element.node)
+            self._add_templates(templates)
 
-        self.change(f"duplicate {element.name}", [holder], add)
+        self.change(f"duplicate {element.name}", [holder, self.m_root], add)
         return copy
 
     def _holder_node(self, element: elements.SElement) -> dict:
@@ -271,19 +368,27 @@ class CUiDoc:
         raise KeyError(tr("ui.not_files_instance_lists", name=element.name))
 
     def remove(self, element: elements.SElement) -> int:
-        """Take an instance out, with the bindings that name it; returns how many bindings went."""
+        """Take an instance out, with the bindings that name it or reach through it (a group's children); returns how
+        many bindings went."""
         holder = self._holder_node(element)
         graph = bindings.read(self.m_root)
-        gone = [binding.node for binding in graph.touching(element.guid)] if element.guid else []
+        guids = {inner.guid for inner in element.walk() if inner.guid}
+        gone = [binding.node for binding in graph.reaching(guids)]
+        pointing = valuerefs.naming(
+            self.m_root, guids, [inner.node for inner in element.walk()]
+        )  # other instances' values that name what goes
 
         def cut() -> None:
             editor = bindings.CEditor(self.m_root, self.new)
             for binding in gone:
                 editor.remove(binding)
+            editor.drop_tracks(bindings.passes(guids))
+            editor.drop_data_objects(guids)
+            valuerefs.drop(pointing)
             phoenixedit.set_objects(holder, "WidgetInstances",
                                     [item for item in phoenixedit.objects(holder, "WidgetInstances") if item is not element.node])  # fmt: skip
 
-        self.change(f"remove {element.name}", [holder, *self.binding_nodes()], cut)
+        self.change(f"remove {element.name}", [holder, *self.binding_nodes(), *valuerefs.owners(pointing)], cut)
         return len(gone)
 
     def move(self, node: dict, position: tuple[float, float, float]) -> None:
@@ -293,7 +398,9 @@ class CUiDoc:
 
     def add_component(self, node: dict, template: str, name: str) -> dict:
         self.m_counter += 1
-        unique_id = phoenixedit.unique_id(0x70000000, self.m_key, template, name, str(self.m_counter))
+        unique_id = docnames.unused_id(
+            0x70000000, docnames.used_unique_ids(self.m_root), self.m_key, template, name, str(self.m_counter)
+        )
         component = phoenixedit.component(self.m_schema, template, name, unique_id, self.versions())
         self.register(component)
         self.change(f"add {name}", [node],
@@ -303,9 +410,10 @@ class CUiDoc:
     def add_effect(self, node: dict, template: str, name: str) -> dict:
         self.m_counter += 1
         effect = self.new("15a03701")
-        phoenixedit.set_field(
-            effect, "UniqueId", phoenixedit.unique_id(0x70000000, self.m_key, "fx", template, str(self.m_counter))
+        unique_id = docnames.unused_id(
+            0x70000000, docnames.used_unique_ids(self.m_root), self.m_key, "fx", template, str(self.m_counter)
         )
+        phoenixedit.set_field(effect, "UniqueId", unique_id)
         phoenixedit.set_raw(effect, "EffectTemplate", phoenix.ref_bytes("c0f0995c", template))
         phoenixedit.set_field(effect, phoenixedit.NAME_FIELD, name)
         self.change(f"add {name}", [node],
@@ -313,14 +421,24 @@ class CUiDoc:
         return effect
 
     def remove_object(self, node: dict, field: str, item: dict) -> None:
-        """Take a component or an effect off an instance."""
-        self.change(
-            f"remove from {field}",
-            [node],
-            lambda: phoenixedit.set_objects(
+        """Take a component or an effect off an instance, with the bindings, animation tracks and property values on
+        its properties (a path that starts with its UniqueId)."""
+        guid, unique_id = valuerefs.guid_text(node), int(fields.get(item, "UniqueId", 0) or 0)
+        is_dead = bindings.on_component(guid or "", unique_id)
+        gone = [b.node for b in bindings.read(self.m_root).where(is_dead)] if guid and unique_id else []
+        pointing = valuerefs.of_component(node, unique_id) if unique_id else []
+
+        def cut() -> None:
+            editor = bindings.CEditor(self.m_root, self.new)
+            for binding in gone:
+                editor.remove(binding)
+            editor.drop_tracks(is_dead)
+            valuerefs.drop(pointing)
+            phoenixedit.set_objects(
                 node, field, [other for other in phoenixedit.objects(node, field) if other is not item]
-            ),
-        )
+            )
+
+        self.change(f"remove from {field}", [node, *self.binding_nodes()], cut)
 
     # animation keys (the sequence editor)
 
@@ -380,8 +498,11 @@ class CUiDoc:
                     lambda: bindings.CEditor(self.m_root, self.new).set_operator(binding, op))  # fmt: skip
 
     def add_property(self, name: str, property_type: int, code: int = 0, default=None) -> int:
-        """A public custom property of the template (``ptype`` the files' number, ``code`` its value's type code)."""
-        unique_id = phoenixedit.unique_id(0x10000000, self.m_key, name)
+        """A public custom property of the template (``ptype`` the files' number, ``code`` its value's type code);
+        refused where the file has one of that name (two would share a UniqueId and the bindings read the first)."""
+        if any(bindings.property_info(held)["name"] == name for held in bindings.custom_properties(self.m_root)):
+            raise ValueError(tr("ui.property_exists", name=name))
+        unique_id = docnames.unused_id(0x10000000, docnames.used_unique_ids(self.m_root), self.m_key, name)
 
         def add() -> None:
             property_node = self.new("1294a820")

@@ -22,53 +22,43 @@ class FakeResource:
         self.native = native
 
 
-class FakeModule:
+class FakeNative:
+    """The module's ``Recording``: what Python told it, in order (its states are tested in test_nativegpu)."""
+
     def __init__(self) -> None:
         self.calls: list = []
 
-    def transitions(self, _list, items) -> None:
-        self.calls.append(("transitions", list(items)))
-
-    def uav_barrier(self, _list) -> None:
-        self.calls.append(("barrier",))
-
-    def record_dispatch(self, *_args) -> None:
-        self.calls.append(("dispatch",))
+    def __getattr__(self, name: str):
+        return lambda *args: self.calls.append((name, *args))
 
 
 def _recording() -> nativeforeign.CRecording:
     rec = object.__new__(nativeforeign.CRecording)
-    rec.m_module, rec.m_device, rec.m_list, rec.m_bridge = FakeModule(), None, 0, type("B", (), {"reads": {}})()
-    rec.m_home, rec.m_now, rec.m_dirty = {}, {}, set()
+    rec.m_native, rec.m_bridge = FakeNative(), SimpleNamespace(m_reads={7: 0x4})
     return rec
 
 
-def test_a_stretch_on_qrhis_list_leaves_every_resource_as_it_found_it():
+def test_a_stretch_on_qrhis_list_hands_the_module_its_homes_steps_and_copies_and_gives_back():
     rec = _recording()
-    rec.m_home[1] = 0x4  # QRhi's: a render target
-    depth, lit, mine = FakeResource(1), FakeResource(2), FakeResource(3)
-    read, write = nativeforeign.SHADER_READ, nativeforeign.UNORDERED
-    rec.dispatch(None, [], [(depth, read), (lit, write)], (1, 1, 1))
-    rec.dispatch(None, [], [(lit, write), (mine, write)], (1, 1, 1))  # writes what the last one wrote: a barrier
-    rec.dispatch(None, [], [(lit, read)], (1, 1, 1))
+    rec.m_bridge.texture = lambda _texture: ("wrapped", 7)
+    assert rec.qrhi(object()) == "wrapped"  # found in the state the bridge read from QRhi
+    rec.dispatch("step", [3, 2, 1])
+    rec.copy_buffer(FakeResource(5), FakeResource(6), 64)
+    rec.copy_texture(FakeResource(8), FakeResource(9))
     rec.finish()
-    calls = rec.m_module.calls
-    assert calls[0] == ("transitions", [(1, 0x4, read), (2, read, write)])
-    assert calls[2] == ("barrier",) and calls[3] == ("transitions", [(3, read, write)])
-    assert calls[5] == ("transitions", [(2, write, read)])
-    assert calls[-1] == ("transitions", [(1, read, 0x4), (3, write, read)])
-    assert rec.m_now == {} and rec.m_dirty == set()
+    assert rec.m_native.calls == [("home", 7, 0x4), ("dispatch", "step", (3, 2, 1)), ("copy_buffer", 5, 6, 64),
+                                  ("copy_texture", 8, 9), ("finish",)]  # fmt: skip
+    assert rec.m_bridge.m_reads == {}
 
 
 def test_a_stretch_that_raises_still_gives_every_resource_back():
     """QRhi records the rest of its frame from the states it tracks: a stretch cut short by a raise moves back what
     it moved before the raise (``with Recording``)."""
     rec = _recording()
-    rec.m_home[1] = 0x4
     with pytest.raises(RuntimeError), rec:
-        rec.dispatch(None, [], [(FakeResource(1), nativeforeign.SHADER_READ)], (1, 1, 1))
+        rec.dispatch("step", (1, 1, 1))
         raise RuntimeError("a dispatch that did not bind")
-    assert rec.m_module.calls[-1] == ("transitions", [(1, nativeforeign.SHADER_READ, 0x4)]) and rec.m_now == {}
+    assert rec.m_native.calls[-1] == ("finish",) and rec.m_bridge.m_reads == {}
 
 
 def test_the_upsample_blends_as_its_technique_says():
@@ -80,24 +70,6 @@ def test_the_upsample_blends_as_its_technique_says():
     assert first == (True, "one", "src_alpha", "add", "zero", "one", "add", 7)
     assert second == (True, "zero", "one", "add", "zero", "one", "add", 0)
     assert atmospherenative.blends({}, 1) == [(False, "one", "zero", "add", "one", "zero", "add", 15)]
-
-
-def test_a_whole_texture_is_copied_from_and_into_the_copy_states_and_given_back():
-    rec = _recording()
-    copied = []
-    rec.m_module.copy_texture = lambda _list, destination, source: copied.append((destination, source))
-    history, target = FakeResource(5), FakeResource(6)
-    rec.dispatch(None, [], [(target, nativeforeign.UNORDERED)], (1, 1, 1))
-    rec.copy_texture(history, target)
-    rec.finish()
-    read = nativeforeign.SHADER_READ
-    assert copied == [(5, 6)]
-    assert rec.m_module.calls[2] == (
-        "transitions", [(5, read, nativeforeign.COPY_DEST), (6, nativeforeign.UNORDERED, nativeforeign.COPY_SOURCE)]
-    )  # fmt: skip
-    assert rec.m_module.calls[-1] == (
-        "transitions", [(6, nativeforeign.COPY_SOURCE, read), (5, nativeforeign.COPY_DEST, read)]
-    )  # fmt: skip
 
 
 class FakeHistoryOwner:

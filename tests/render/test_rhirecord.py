@@ -161,6 +161,7 @@ def test_a_deferred_frame_releases_every_target_it_made_when_the_size_changes():
     assert all(o.released for o in first if o not in (frame.m_composite, frame.m_depth_copy, frame.m_lit_copy))
     frame.release_shading = None
     frame.m_shading = FakeReleasable(ctx.made)
+    frame.m_shared_opaque, frame.m_shared_blended = FakeReleasable(ctx.made), FakeReleasable(ctx.made)
     frame.release()
     assert all(o.released for o in ctx.made)
 

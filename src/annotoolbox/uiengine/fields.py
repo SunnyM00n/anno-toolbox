@@ -358,7 +358,7 @@ _TYPES = {
     "ReferenceSize": "vec2", "Text": "string", "Html": "bool", "LocalizationId": "string", "LineSpacing": "float",
     "LetterSpacing": "float", "TextPlane": "vec2", "DisplayedText": "string", "DisplayedSize": "vec2",
     "DisplayedOffset": "vec3", "BaseColor": "color", "OutlineColor": "color", "ShadowColor": "color",
-    "DynamicImageId": "string", "UVOffset": "vec2", "UVScale": "vec2", "UVRotation": "float",
+    "DynamicImageId": "string", "UVOffset": "vec2", "UVScale": "vec2", "UVRotation": "float", "UVApplyRotationAfterScale": "bool",
     "TextureAddressingMode": "int",
     "DynamicVideoId": "string", "AutoStart": "bool", "Volume": "float", "Mute": "bool", "Repeat": "int",
     "IsOutlineEnabled": "bool", "IsShadowEnabled": "bool", "Italic": "bool", "Bold": "bool", "Underline": "bool",

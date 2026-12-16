@@ -12,6 +12,7 @@ from PySide6.QtCore import QEvent, QPointF, Qt
 from PySide6.QtGui import QKeyEvent, QMouseEvent
 from PySide6.QtWidgets import QApplication, QDialog
 from tests.uiedit.uieditfakes import INNER, OUTER, SCENE, open_scene, settle_window, title_element
+from tests.uiengine.docfakes import add_group
 
 from annotoolbox.suite import widgets
 from annotoolbox.uiedit import editkeys, previewpick
@@ -82,18 +83,19 @@ def test_an_element_is_copied_and_pasted_with_a_new_guid_beside_its_original(win
     editkeys.paste(window)
     settle_window(window)
     pasted = window.m_selected
-    assert _names(window).count("Title") == 2 and pasted.guid != original.guid  # the copy is selected
+    assert _names(window).count("Title") == 1 and pasted.name == "Title_2"  # a name of its own (the link finds by name)
+    assert pasted.guid != original.guid  # the copy is selected
     assert pasted.parent.node is title_element(window).parent.node
     assert fields.get(pasted.node, "Position") == (position[0] + 10.0, position[1] + 10.0, position[2])
     assert fields.get(pasted.node, "Text") == fields.get(original.node, "Text")
     editkeys.paste(window)  # again: a third, with a GUID of its own
     settle_window(window)
-    guids = [element.guid for element in elements.tree(window.doc.m_root).walk() if element.name == "Title"]
-    assert len(guids) == len(set(guids)) == 3
+    titles = [element for element in elements.tree(window.doc.m_root).walk() if element.name.startswith("Title")]
+    assert len({e.guid for e in titles}) == len({e.name for e in titles}) == 3  # distinct GUIDs and names
     window.undo()
     window.undo()
     settle_window(window)
-    assert _names(window).count("Title") == 1
+    assert _names(window).count("Title") == 1 and "Title_2" not in _names(window)
     window._pick(None)
     assert not editkeys.copy(window)  # nothing selected: said, the held element stays
     assert window.m_clip.name == "Title"
@@ -111,6 +113,26 @@ def test_cut_removes_the_element_and_paste_brings_it_into_another_file(window):
     settle_window(window)
     assert len(_names(window)) == count + 1 and "Title" in _names(window) and window.doc.m_key == INNER
     assert window.doc.to_bytes()  # the pasted object's types are known to this file: it encodes
+
+
+def test_a_pasted_group_brings_a_template_of_its_own_into_the_other_file(window):
+    _opened(window)
+    window._edit(lambda doc: add_group(doc))
+    settle_window(window)
+    box = next(e for e in elements.tree(window.doc.m_root).walk() if e.name == "Box")
+    window._pick(box)
+    assert editkeys.copy(window) and set(window.m_clip.groups) == set(elements.groups_of(window.doc.m_root))
+    _opened(window, INNER)
+    editkeys.paste(window)
+    settle_window(window)
+    root = window.doc.m_root
+    pasted = next(e for e in elements.tree(root).walk() if e.name == "Box")
+    assert [child.name for child in pasted.children] == ["InGroup"]  # not an empty group
+    assert list(elements.groups_of(root)) == [pasted.template]
+    assert window.doc.to_bytes()  # the template's types are known to this file: it encodes
+    editkeys.paste(window)  # again: a template of its own each time
+    settle_window(window)
+    assert len(elements.groups_of(root)) == 2 and window.m_selected.name == "Box_2"
 
 
 def test_the_element_keys_act_only_in_the_canvas_and_the_outline(window):

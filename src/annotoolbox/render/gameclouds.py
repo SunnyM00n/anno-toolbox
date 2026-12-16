@@ -278,12 +278,17 @@ class CClouds(CComputeChain):
         # the still part packed once per layout and copied; the time's scroll worked out once a frame: a frame fills
         # some 30 buffers (performance.md section 4, "What is left")
         gs.replay(buffer, "clouds", (self._m_ambient_key,), self._fill_still)
-        eye = camera.eye if camera is not None else (0.0, 0.0, 0.0)
-        buffer.set("cFrustumPos", [eye[0], eye[2]])
+        self.fill_view(buffer, camera)
         if self._m_scroll[0] != (float(self.m_seconds), self.m_wind):
             self._m_scroll = ((float(self.m_seconds), self.m_wind), scroll(self.m_seconds, self.m_wind))
         for key, value in self._m_scroll[1].items():
             buffer.set(key, value)
+
+    @staticmethod
+    def fill_view(buffer: gs.CConstants, camera: gs.SCamera | None) -> None:
+        """The one member of ``fill`` the camera decides: where the clouds are seen from."""
+        eye = camera.eye if camera is not None else (0.0, 0.0, 0.0)
+        buffer.set("cFrustumPos", [eye[0], eye[2]])
 
     def _fill_still(self, buffer: gs.CConstants) -> None:
         buffer.set("cGlobalFlags", GCF_CLOUDS)

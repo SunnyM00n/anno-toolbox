@@ -13,6 +13,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import NamedTuple
 
 import numpy as np
 from PySide6.QtCore import QSize
@@ -265,12 +266,130 @@ def switched(holder, name: str, is_on: bool, make: Callable[[], object] | None =
 
 
 Fill = Callable[[dict], None]  # writes this frame's values into the draw's constant buffers by name
+_NEVER = object()  # a part no buffer was filled by yet
+
+
+class SPart(NamedTuple):
+    """One input of a stamped fill: ``tag`` names it, ``names`` the top-level members it can write, ``key`` what it
+    writes is made of (compared by content), ``write(buffers)`` writes it into ``buffers`` (name -> ``CConstants``)."""
+
+    tag: str
+    names: frozenset
+    key: tuple
+    write: Callable[[dict], None]
+
+
+class CStampedFill:
+    """A fill of ``parts`` in order (``SPart``): ``CFxcDraw.prepare`` fills a buffer again only from the first part of
+    those that write members of it whose key changed, and sends it then alone (a plain fill writes every frame)."""
+
+    def __init__(self, parts: list[SPart]) -> None:
+        self.parts = tuple(parts)
+
+    def __call__(self, constants: dict) -> None:
+        for part in self.parts:
+            part.write(constants)
+
+
+def root_names(paths) -> frozenset:
+    """The top-level member names of member ``paths`` (``cShadowInformation[0].MinLS`` is ``cShadowInformation``)."""
+    return frozenset(path.partition(".")[0].partition("[")[0] for path in paths)
+
+
+_LONG = 16  # a list this long is keyed once per object (the light cells: thousands of rows)
+_g_long: dict[int, tuple] = {}  # a long list's id -> (the list, its key): not changed in place, as the fills' tokens
+
+
+def content_key(value):
+    """``gameshader.value_key`` of ``value``, a long list's kept for the object (a frame's lights give the same one)."""
+    if not isinstance(value, list | tuple) or len(value) <= _LONG:
+        return gameshader.value_key(value)
+    try:
+        if value.count(value[0]) == len(value):  # the light cells: one row repeated thousands of times
+            return "repeated", len(value), content_key(value[0])
+    except ValueError:  # items that do not compare to one truth value (arrays)
+        pass
+    kept = _g_long.get(id(value))  # pattern: ok (the entry holds the list: its id stays its own)
+    if kept is None or kept[0] is not value:
+        kept = (value, tuple(content_key(item) for item in value))
+        if len(_g_long) >= _LONG:
+            del _g_long[next(iter(_g_long))]
+        _g_long[id(value)] = kept  # pattern: ok (the entry holds the list: its id stays its own)
+    return kept[1]
+
+
+_KNOWN_VALUES = 8  # value dictionaries whose keys are kept: the frame's passes alternate between a few
+_g_known: list[tuple] = []  # (the values, the camera, the base names, the names, the key), newest last
+
+
+def values_key(values: dict, camera=None, base: frozenset = frozenset()) -> tuple[frozenset, tuple]:
+    """(``base`` and the root names of ``values``, a key of their content and of ``camera``'s
+    ``gameshader.camera_key``): worked out once for the same dictionary (a frame's, not changed after) and handed
+    back as the same object while equal, so that comparing the stamps of its draws is a pointer test."""
+    for known in _g_known:
+        if known[0] is values and known[1] is camera and known[2] is base:
+            return known[3], known[4]
+    key = (
+        None if camera is None else gameshader.camera_key(camera),
+        tuple((path, content_key(value)) for path, value in values.items()),
+    )
+    names = base | root_names(values)
+    for known in _g_known:
+        if known[4] == key and known[3] == names:
+            key, names = known[4], known[3]
+            break
+    _g_known.append((values, camera, base, names, key))
+    del _g_known[:-_KNOWN_VALUES]
+    return names, key
+
+
+def reset_keys() -> None:
+    """Forget the kept value keys and member tables."""
+    _g_known.clear()
+    _g_long.clear()
+    _g_members.clear()
+    _g_by_root.clear()
+
+
+_g_members: dict[int, tuple] = {}  # a layout's id -> (its reflection, its top-level member names)
+_g_by_root: list[tuple] = []  # (values, {root name: [(path, value)]}), newest last
+
+
+def member_names(reflection) -> frozenset:
+    """The top-level member names of a buffer layout, worked out once per layout."""
+    kept = _g_members.get(id(reflection))  # pattern: ok (the entry holds the reflection: its id stays its own)
+    if kept is None or kept[0] is not reflection:
+        if len(_g_members) >= gameshader.KEPT_LAYOUTS:
+            _g_members.clear()
+        kept = (reflection, frozenset(variable.name for variable in reflection.variables))
+        _g_members[id(reflection)] = kept  # pattern: ok (the entry holds the reflection: its id stays its own)
+    return kept[1]
+
+
+def set_present(buffers, values: dict, rows=()) -> None:
+    """``gameshader.set_values`` that visits only the members each buffer has (a frame's values are a hundred names,
+    a buffer holds a few): the same bytes. ``values`` is a frame's, not changed after."""
+    grouped = next((known[1] for known in _g_by_root if known[0] is values), None)
+    if grouped is None:
+        grouped = {}
+        for path, value in values.items():
+            grouped.setdefault(path.partition(".")[0].partition("[")[0], []).append((path, value))
+        _g_by_root.append((values, grouped))
+        del _g_by_root[:-_KNOWN_VALUES]
+    for constants in buffers:
+        for root in grouped.keys() & member_names(constants.m_reflection):
+            for path, value in grouped[root]:
+                if path in rows:
+                    constants.set_rows(path, value)
+                else:
+                    constants.set(path, value)
 
 
 # the forward games' constant buffers that hold the frame's values alone (the camera, the sun, the shadow, the
 # lights), the same for every draw of a pass; the models' and materials' stay each draw's own
 FRAME_BUFFERS = frozenset({"cbPerFrame", "cbCamera", "cbScattering", "cbShadow", "cbShadowPartition", "cbPointLights",
-                           "cbSpotLights", "cbPerContext", "cbAmbientOcclusion", "cbPerRenderTarget"})  # fmt: skip
+                           "cbSpotLights", "cbPerContext", "cbAmbientOcclusion", "cbPerRenderTarget",
+                           "cb_cShadowInformation", "cb_cLightClusterBuffer"})  # fmt: skip  # 1800's: its cascades and light cells
 
 
 def layout_key(reflection) -> tuple:
@@ -295,30 +414,46 @@ class CSharedBuffers:
     once a frame (``begin``), by the first draw that binds it (each draw wrote the frame's values into its own copy:
     most of a frame's time with many draws)."""
 
-    def __init__(self, ctx) -> None:
+    def __init__(self, ctx, names: frozenset = FRAME_BUFFERS) -> None:
         self.m_ctx, self.m_frame, self.m_entries = ctx, 0, {}
+        self.m_names = (
+            names  # the buffers it stands in for: a game's frame buffers (2070's: ``frame2070.FRAME_BUFFERS``)
+        )
         self._m_keys: dict[int, tuple] = {}  # id of a reflection -> (it, its ``layout_key``), worked out once
+        self._m_filled: dict[tuple, tuple] = {}  # layout key -> (constants, keys, bytes) as ``CFxcDraw`` last filled it
 
     def begin(self) -> None:
         """Start a frame: the first draw that binds a buffer fills it."""
         self.m_frame += 1
 
-    def take(self, reflection) -> tuple:
-        """(its ``CConstants``, its buffer, whether this draw is the first to bind it this frame)."""
+    def _layout(self, reflection) -> tuple:
         kept = self._m_keys.get(id(reflection))  # pattern: ok (the entry holds the reflection: its id stays its own)
         if kept is None or kept[0] is not reflection:
             kept = self._m_keys[id(reflection)] = (reflection, layout_key(reflection))
-        entry = self.m_entries.get(kept[1])
+        return kept[1]
+
+    def take(self, reflection) -> tuple:
+        """(its ``CConstants``, its buffer, whether this draw is the first to bind it this frame)."""
+        layout = self._layout(reflection)
+        entry = self.m_entries.get(layout)
         if entry is None:
             constants = gameshader.CConstants(reflection)
-            entry = self.m_entries[kept[1]] = [constants, uniform_buffer(self.m_ctx.m_rhi, len(constants.m_data)), 0]
+            entry = self.m_entries[layout] = [constants, uniform_buffer(self.m_ctx.m_rhi, len(constants.m_data)), 0]
         due, entry[2] = entry[2] != self.m_frame, self.m_frame
         return entry[0], entry[1], due
+
+    def filled(self, reflection) -> tuple | None:
+        """What a stamped fill recorded for the buffer of this layout: (constants, keys, bytes), or None."""
+        return self._m_filled.get(self._layout(reflection))
+
+    def mark(self, reflection, record: tuple) -> None:
+        """Record what a stamped fill left in the buffer of this layout (``filled``)."""
+        self._m_filled[self._layout(reflection)] = record
 
     def release(self) -> None:
         for _constants, buffer, _frame in self.m_entries.values():
             self.m_ctx.later(buffer)
-        self.m_entries, self._m_keys = {}, {}
+        self.m_entries, self._m_keys, self._m_filled = {}, {}, {}
 
 
 class CFxcDraw:
@@ -341,6 +476,8 @@ class CFxcDraw:
         self._m_samplers: dict[str, object] = {}
         self.m_uploaded = 0  # the mesh version its vertex buffer holds
         self.m_error = ""
+        self._m_filled: dict[str, tuple] = {}  # buffer -> (constants, keys, bytes) as a stamped fill left it
+        self._m_names: dict[str, tuple] = {}  # buffer -> (reflection, its top-level member names)
 
     def _vertex_resources(self, batch) -> None:
         """Make the vertex and index buffers of the mesh and keep them."""
@@ -356,7 +493,7 @@ class CFxcDraw:
     def _constant_buffers(self) -> None:
         """Make a constant buffer for each of the program's buffers that no shared pass buffer stands in for."""
         for name, reflection in self.m_program.m_cbuffers.items():
-            if self.m_shared is not None and name in FRAME_BUFFERS:
+            if self.m_shared is not None and name in self.m_shared.m_names:
                 continue
             self.m_constants[name] = gameshader.CConstants(reflection)
             buffer = self.m_buffers[name] = uniform_buffer(self.m_rhi, len(self.m_constants[name].m_data))
@@ -462,9 +599,71 @@ class CFxcDraw:
         if self.m_pipeline is None and not self.m_error:
             self._make_pipeline(render_pass, signature)
         written = {**due, **self.m_constants}
-        fill(written)
+        parts = getattr(fill, "parts", None)
+        if parts is None:
+            fill(written)
+            sent = {name: bytes(constants.m_data) for name, constants in written.items()}
+        else:
+            sent = self._fill_parts(parts, written, due)
+        for name, data in sent.items():
+            batch.updateDynamicBuffer(self.m_buffers[name], 0, data)
+
+    def _fill_parts(self, parts: tuple, written: dict, due: dict) -> dict:
+        """Fill the buffers of ``written`` from a stamped fill's ``parts`` where an input they read changed since they
+        were last filled (``CStampedFill``); {name: bytes} of the buffers to send: those whose bytes changed (an input
+        changed that left the bytes as they were sends nothing)."""
+        todo: dict[int, dict] = {}
+        records: dict = {}
+        kept_bytes: dict[str, bytes] = {}  # the bytes a buffer holds on the device, while the record of them is good
         for name, constants in written.items():
-            batch.updateDynamicBuffer(self.m_buffers[name], 0, bytes(constants.m_data))
+            reads = self._reads(name, constants, parts)
+            keys = {parts[i].tag: parts[i].key for i in reads}
+            kept = self._recorded(name, constants, name in due)
+            before = None if kept is None else kept[1]
+            first = (
+                0
+                if before is None
+                else next((i for i in reads if before.get(parts[i].tag, _NEVER) != parts[i].key), None)
+            )
+            if first is None:
+                continue
+            for i in reads:
+                if i >= first:
+                    todo.setdefault(i, {})[name] = constants
+            records[name] = keys
+            if kept is not None:
+                kept_bytes[name] = kept[2]
+        for i in sorted(todo):
+            parts[i].write(todo[i])
+        filled = {name: bytes(written[name].m_data) for name in records}
+        for name, keys in records.items():
+            self._record(name, (written[name], keys, filled[name]), name in due)
+        return {name: data for name, data in filled.items() if kept_bytes.get(name) != data}
+
+    def _reads(self, name: str, constants, parts: tuple) -> list[int]:
+        """The indices of the ``parts`` that write members of the buffer ``name``."""
+        reflection = constants.m_reflection
+        kept = self._m_names.get(name)
+        if kept is None or kept[0] is not reflection:
+            kept = self._m_names[name] = (reflection, frozenset(variable.name for variable in reflection.variables))
+        return [i for i, part in enumerate(parts) if not part.names.isdisjoint(kept[1])]
+
+    def _recorded(self, name: str, constants, is_shared: bool) -> tuple | None:
+        """What a stamped fill left in the buffer ``name`` (``_record``: its constants, the keys it was filled with,
+        its bytes), None when none did or its bytes are no longer those it was filled to (another writer's)."""
+        kept = (
+            self.m_shared.filled(self.m_program.m_cbuffers[name])
+            if is_shared and self.m_shared is not None
+            else self._m_filled.get(name)
+        )
+        return kept if kept is not None and kept[0] is constants and kept[2] == constants.m_data else None
+
+    def _record(self, name: str, record: tuple, is_shared: bool) -> None:
+        """Keep what a stamped fill left in the buffer ``name`` (``_recorded``)."""
+        if is_shared and self.m_shared is not None:
+            self.m_shared.mark(self.m_program.m_cbuffers[name], record)
+        else:
+            self._m_filled[name] = record
 
     def _maps_changed(self, textures: dict) -> bool:
         """Whether a texture the binding set holds is no longer the caller's of that name."""
@@ -481,7 +680,7 @@ class CFxcDraw:
         for name, reflection in self.m_program.m_cbuffers.items():
             if name in self.m_constants:
                 continue
-            if self.m_shared is None or name not in FRAME_BUFFERS:
+            if self.m_shared is None or name not in self.m_shared.m_names:
                 self.m_constants[name] = gameshader.CConstants(reflection)
                 self.m_buffers[name] = uniform_buffer(self.m_rhi, len(self.m_constants[name].m_data))
                 self.m_keep.append(self.m_buffers[name])
@@ -505,7 +704,7 @@ class CFxcDraw:
             self.m_ctx.later(resource)
         self.m_keep, self.m_pipeline, self.m_srb = [], None, None
         self.m_constants, self.m_buffers, self._m_bound, self._m_samplers = {}, {}, {}, {}
-        self._m_bound_buffers = []
+        self._m_bound_buffers, self._m_filled = [], {}
 
     def box(self) -> tuple[np.ndarray, np.ndarray]:
         """The mesh's bounding box."""

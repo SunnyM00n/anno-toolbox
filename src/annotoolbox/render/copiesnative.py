@@ -12,6 +12,7 @@ import os
 
 from . import gameshader as gs
 from . import gamewater, nativecompute, nativeforeign, nativegpu, nativepass
+from .gamebind import keyed
 from .gamecompute import copy_into, groups
 from .terrainnative import CBridge
 
@@ -55,7 +56,8 @@ class CNativeCopies(nativecompute.CTold):
         """``SceneCopies.run``'s pass: the depth as view distance into its target natively, then QRhi's copy of
         the lit colour as the pass's last batch (and the maps' upload with its first)."""
         copies._targets(ctx, size_px)
-        buffers = self.m_kernel.write(self.m_list, 0, lambda constants: gs.fill_frame(constants, camera))
+        buffers = self.m_kernel.write(self.m_list, 0, keyed(lambda constants: gs.fill_frame(constants, camera),
+                                                            ("frame", gs.camera_key(camera))))  # fmt: skip
         cameras = self._cameras(camera)
         self.m_list.execute()
         grid = (groups(size_px[0], gamewater.GROUP), groups(size_px[1], gamewater.GROUP), 1)

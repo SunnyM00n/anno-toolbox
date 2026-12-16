@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import time
 import uuid
 from dataclasses import replace
@@ -12,7 +13,17 @@ from tests.ui.uifakes import SCHEMA
 from annotoolbox.formats import phoenix, phoenixedit, phoenixwrite
 from annotoolbox.sources import gametree
 from annotoolbox.suite import apps, livelink
-from annotoolbox.uiengine import elements, layout, listlayout, playinput, uifiles, viewmodels
+from annotoolbox.uiengine import (
+    bindings,
+    elements,
+    fields,
+    layout,
+    listlayout,
+    playinput,
+    uidoc,
+    uifiles,
+    viewmodels,
+)
 
 FULL = phoenix.full_schema(SCHEMA)
 
@@ -47,6 +58,7 @@ def scene_instance(type_hash: str, name: str, pos=(0.0, 0.0, 0.0)) -> dict:
     return node
 
 
+@functools.cache
 def widget_file() -> bytes:
     """A widget file: an image (64 x 32 picture), a label whose text an own property gives, anchored bottom right."""
     root = phoenixedit.new_object(
@@ -66,6 +78,7 @@ def widget_file() -> bytes:
     return ui_file_bytes("WI", root)
 
 
+@functools.cache
 def image_file() -> bytes:
     return ui_file_bytes(
         "IM", phoenixedit.image_asset(SCHEMA, IMAGE, "data/ui/2kimages/main/test.png", (64.0, 32.0), UIEDIT_VERSIONS)
@@ -124,6 +137,7 @@ def image_node(name: str, pos=(0.0, 0.0, 0.0)) -> dict:
     return node
 
 
+@functools.cache
 def inner_file() -> bytes:
     """A picture moved by an input (``Offset``), and an output (``Width`` = the picture's size x) for its placer."""
     root = root_node(INNER)
@@ -138,6 +152,7 @@ def inner_file() -> bytes:
     return ui_file_bytes("WI", root)
 
 
+@functools.cache
 def outer_file() -> bytes:
     """Places the inner file twice: once moved by its input, once at the first one's output width."""
     root = root_node(OUTER)
@@ -159,6 +174,7 @@ def outer_file() -> bytes:
     return ui_file_bytes("WI", root)
 
 
+@functools.cache
 def list_file() -> bytes:
     """A list widget file: its one child is the item, a picture."""
     root = root_node(LIST)
@@ -321,6 +337,7 @@ def _hidden(name: str, pos=(0.0, 0.0, 0.0)) -> dict:
     return node
 
 
+@functools.cache
 def checkbox_file() -> bytes:
     """A checkbox: its tick shows while ``IsChecked``."""
     root, box, tick = _typed(CHECK, "checkbox"), image_node("Box"), _hidden("Tick")
@@ -333,6 +350,7 @@ def checkbox_file() -> bytes:
     return ui_file_bytes("WI", root)
 
 
+@functools.cache
 def button_file() -> bytes:
     """A button: its glow shows while the pointer is over it (its ``OnMouseEnter``)."""
     root, face, glow = _typed(BUTTON, "button"), image_node("Face"), _hidden("Glow")
@@ -353,6 +371,7 @@ def _tab(name: str, uid: int, x: float) -> dict:
     return node
 
 
+@functools.cache
 def bar_file() -> bytes:
     """Two tabs, each showing its page while it is the selected one."""
     root = root_node(BAR)
@@ -367,6 +386,7 @@ def bar_file() -> bytes:
     return ui_file_bytes("WI", root)
 
 
+@functools.cache
 def rows_file() -> bytes:
     """A list: each item shows its element's icon."""
     root = _typed(ROWS, "list")
@@ -399,3 +419,94 @@ def page_kinds(makers: dict) -> tuple:
     """The UI app's page kinds as the suite registers them (``suite.apps._ui_kinds``), only those with a stand-in
     page in ``makers`` (kind key -> maker)."""
     return tuple(replace(kind, make=makers[kind.key]) for kind in apps._ui_kinds() if kind.key in makers)
+
+
+TEXT, ALPHA = phoenixedit.BUILTIN["Text"], phoenixedit.BUILTIN["AlphaTint"]
+
+
+@functools.cache
+def animated_file() -> bytes:
+    """A widget file: ``Panel`` (the instance to remove), ``Child`` (bound through ``Panel``, as a group's child is),
+    ``Other`` (bound and animated, to stay); a track on ``Panel`` and one on ``Other``."""
+    root = root_node(WIDGET)
+    panel, child, other = (scene_instance("0f561333", name) for name in ("Panel", "Child", "Other"))
+    wf = phoenixedit.CWidgetFile(SCHEMA, root, versions=UIEDIT_VERSIONS)
+    for node in (panel, child, other):
+        wf.add_instance(node)
+    wf.add_property("Title", "string", "Hello")
+    wf.bind(wf.own("Title"), wf.end(child, [TEXT]))
+    wf.bind(wf.own("Title"), wf.end(other, [TEXT]))
+    animated = [wf.end(panel, [ALPHA]), wf.end(other, [ALPHA])]
+    wf.finish("animated")
+    tracks = []
+    for _kind, index in animated:
+        track = phoenixedit.new_object(SCHEMA, "e613cfd0", versions=UIEDIT_VERSIONS)
+        phoenixedit.set_field(track, bindings.TRACK_INDEX, index)
+        pc = wf.m_containers[index]
+        phoenixedit.set_field(pc, "UseCount", 1)  # the track is the end's one use
+        tracks.append(track)
+    animation = phoenixedit.new_object(SCHEMA, "b03e911f", guid=bytes(range(16)), versions=UIEDIT_VERSIONS)
+    phoenixedit.set_objects(animation, "Tracks", tracks)
+    phoenixedit.set_objects(root, "AnimationInstances", [animation])
+    return ui_file_bytes("WI", root)
+
+
+def route_through(doc: uidoc.CUiDoc, panel: str) -> None:
+    """Make ``Child``'s data object a path through ``Panel`` (a group on the way down: mode 5)."""
+    graph = bindings.read(doc.m_root)
+    child = next(end for b in graph.bindings for end in b.targets if end.ids == [TEXT]).node
+    dobj = bindings.objects(doc.m_root, bindings.DATA_OBJECTS)[int(fields.get(child, bindings.DATA_INDEX))]
+    step = doc.new("7e4fae85")
+    phoenixedit.set_field(step, "DataMode", 5)
+    phoenixedit.set_raw(step, bindings.DATA_REF, phoenix.ref_bytes(phoenixedit.INSTANCE_REF, panel))
+    phoenixedit.set_objects(dobj, bindings.DATA_PATH, [step, *phoenixedit.objects(dobj, bindings.DATA_PATH)])
+
+
+COMPONENT, PROP, PROP2, OTHER_COMPONENT = 0x70000042, 0x70000043, 0x70000044, 0x70000051
+
+
+def set_value(owner: dict, path: list[int], value: tuple) -> dict:
+    """A property value on ``owner``: ``value`` (type code, value) at the id ``path``."""
+    item = phoenixedit.new_object(SCHEMA, "2df5f3e4", versions=UIEDIT_VERSIONS)
+    phoenixedit.set_field(item, "PropertyIdPath", list(path))
+    fields.set_value(item, "Value", value)
+    phoenixedit.set_objects(owner, "PropertyValues", [*phoenixedit.objects(owner, "PropertyValues"), item])
+    return item
+
+
+@functools.cache
+def component_file() -> bytes:
+    """A widget file: ``Panel`` with a component (a binding on its property, a track on another, a value), ``Button``
+    (bound, animated, to stay) and ``Info`` whose component has a value naming ``Button``, as an infotip's does."""
+    root = root_node(WIDGET)
+    panel, button, info = (scene_instance("0f561333", name) for name in ("Panel", "Button", "Info"))
+    for node, unique_id in ((panel, COMPONENT), (info, OTHER_COMPONENT)):
+        template = str(uuid.uuid5(uuid.NAMESPACE_URL, f"component/{unique_id}"))
+        phoenixedit.set_objects(
+            node, "Components", [phoenixedit.component(SCHEMA, template, "Comp", unique_id, UIEDIT_VERSIONS)]
+        )
+    wf = phoenixedit.CWidgetFile(SCHEMA, root, versions=UIEDIT_VERSIONS)
+    for node in (panel, button, info):
+        wf.add_instance(node)
+    wf.add_property("Title", "string", "Hello")
+    wf.bind(wf.own("Title"), wf.end(panel, [COMPONENT, PROP]))
+    wf.bind(wf.own("Title"), wf.end(button, [TEXT]))
+    animated = [wf.end(panel, [COMPONENT, PROP2]), wf.end(button, [ALPHA])]
+    wf.finish("component")
+    _animate(root, wf, animated)
+    set_value(panel, [COMPONENT, PROP], (fields.FLOAT, 1.0))
+    set_value(info, [OTHER_COMPONENT, PROP], (fields.ID, str(uuid.UUID(bytes_le=button["guid"]))))
+    return ui_file_bytes("WI", root)
+
+
+def _animate(root: dict, wf: phoenixedit.CWidgetFile, ends: list[tuple[str, int]]) -> None:
+    """One animation of ``root`` with a float track on each of the path ends (each end's one use)."""
+    tracks = []
+    for _kind, index in ends:
+        track = phoenixedit.new_object(SCHEMA, "e613cfd0", versions=UIEDIT_VERSIONS)
+        phoenixedit.set_field(track, bindings.TRACK_INDEX, index)
+        phoenixedit.set_field(wf.m_containers[index], "UseCount", 1)
+        tracks.append(track)
+    animation = phoenixedit.new_object(SCHEMA, "b03e911f", guid=bytes(range(16)), versions=UIEDIT_VERSIONS)
+    phoenixedit.set_objects(animation, "Tracks", tracks)
+    phoenixedit.set_objects(root, "AnimationInstances", [animation])

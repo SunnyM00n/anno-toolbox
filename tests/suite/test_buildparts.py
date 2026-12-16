@@ -69,6 +69,7 @@ def built(tmp_path: Path) -> Path:
     return tmp_path / "proj" / "build" / "light-mod"
 
 
+@pytest.mark.slow
 def test_without_qt_the_build_holds_every_file_the_import_gave_an_app(tmp_path):
     pytest.importorskip("numpy")  # the island part needs it: the light install builds without that part (below)
     mod = make_mod(tmp_path / "mod", {**APP_FILES, ISLAND: b"island bytes"})
@@ -77,6 +78,7 @@ def test_without_qt_the_build_holds_every_file_the_import_gave_an_app(tmp_path):
     assert carriedpart.compare_trees(mod, built(tmp_path)).identical
 
 
+@pytest.mark.slow
 def test_without_any_extra_the_parts_that_need_none_still_build(tmp_path):
     mod = make_mod(tmp_path / "mod", APP_FILES)
     done = run_light(tmp_path, LIGHT, mod)
@@ -85,6 +87,7 @@ def test_without_any_extra_the_parts_that_need_none_still_build(tmp_path):
     assert "was left out of the build" in done.stdout  # the summary names the parts that could not load
 
 
+@pytest.mark.slow
 def test_a_part_whose_library_is_missing_fails_the_build_and_is_named(tmp_path):
     mod = make_mod(tmp_path / "mod", {**APP_FILES, ISLAND: b"island bytes"})
     done = run_light(tmp_path, LIGHT, mod)

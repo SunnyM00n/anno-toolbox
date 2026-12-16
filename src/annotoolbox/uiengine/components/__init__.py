@@ -9,7 +9,7 @@
   know; ``backgroundhint``: the backdrop a scene asks for (read, not drawn).
 - ``randomvalue``, ``mousehandlerposition``, ``positioning``: values of the running game (a ``Generate``, the pointer,
   the placing: Play mode and ``uiengine/positions`` give them); the kind says what it waits for (``lookup.PENDING``).
-- ``inert``: the component GUIDs 117 has no behaviour for.
+- The component GUIDs 117 has no behaviour for have no module: they are in no kind (docs/ui/117/components.md).
 
 docs/ui/117/components.md "Computed components".
 """

@@ -172,6 +172,40 @@ def test_a_map_is_uploaded_without_the_top_levels_the_texture_level_drops():
     assert asked == list(range(2, 12)) and kept.m_info.width_px == 512 and len(kept.m_levels) == 10
 
 
+@pytest.mark.parametrize(
+    ("name", "dropped"), [("Low", 2), ("Medium", 1), ("High", 0), ("VeryHigh", 0), ("UltraHigh", 0)]
+)
+def test_each_preset_drops_the_levels_of_the_games_texture_rule_from_a_materials_maps(monkeypatch, name, dropped):
+    """The one rule both game looks share: the preset's Texture level drops 2, 1 or 0 top levels (``TEXTURE_DROP``)
+    from every map the material reads, a map that cannot lose them as far as it can."""
+    pytest.importorskip("PySide6")
+    from annotoolbox.models.textures.ddsdecode import SDdsInfo
+    from annotoolbox.render import gamemaps, shaderview
+
+    sizes = {"big.dds": (2048, 2048, 12), "odd.dds": (300, 300, 9), "one.dds": (1024, 1024, 1)}
+
+    class Dds:
+        def __init__(self, data) -> None:
+            self.m_info = SDdsInfo(*sizes[data.decode()], 1, "DXT1")
+
+    fxm = b"\nTexture2D cModelDiffTex {}\n"
+    files = SimpleNamespace(exists=lambda path: True, read=lambda path: fxm if path.endswith(".fxm") else path.encode())
+    source = object.__new__(shaderview.CShaderSource)
+    source.m_files = files
+    monkeypatch.setattr(shaderview.ddsdecode, "CDdsFile", Dds)
+    monkeypatch.setattr(shaderview.fileresolve, "texture_file", lambda written, exists: written)
+    monkeypatch.setattr(shaderview, "material_defaults", lambda text: {})
+    preset = quality.preset("anno117", name)
+    assert gamemaps.levels_dropped(preset) == dropped == quality.TEXTURE_DROP[quality.preset_levels(name)["Texture"]]
+    assert gamemaps.levels_dropped(None) == 0
+    for file, (width, height, mips) in sizes.items():
+        material = source.material([("Ref", ())], {"cModelDiffTex": file}, dropped_levels=dropped)
+        skip = gamemaps.droppable(width, height, mips, dropped)
+        got = material.maps["cModelDiffTex"].m_info
+        assert (got.width_px, got.mips) == (width >> skip, mips - skip)
+    assert source.material([("Ref", ())], {"cModelDiffTex": "big.dds"}).maps["cModelDiffTex"].m_info.width_px == 2048
+
+
 def test_the_levels_dropped_keep_both_sides_a_multiple_of_four_and_one_level():
     pytest.importorskip("PySide6")
     from annotoolbox.render.gamemaps import droppable

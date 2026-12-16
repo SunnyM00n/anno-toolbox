@@ -219,6 +219,8 @@ print(json.dumps({"failed": view.m_failed, "pixel": img.pixelColor(8, 8).getRgb(
 '''
 
 
+@pytest.mark.slow
+@pytest.mark.gpu
 def test_a_vertex_shader_reads_its_texture_on_direct_3d_11():
     """The matrix fetch of 2205's vertex shader: without the stand-in sampler the texture reads as zeros."""
     require_fxc()

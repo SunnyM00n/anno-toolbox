@@ -14,6 +14,7 @@ import hashlib
 import math
 import re
 import struct
+from collections.abc import Hashable
 from dataclasses import dataclass, replace
 
 import numpy as np
@@ -270,7 +271,7 @@ def _same(first: tuple, second: tuple) -> bool:
     )
 
 
-def replay(constants: CConstants, name: str, token: tuple, write) -> None:
+def replay(constants: CConstants, name: Hashable, token: tuple, write) -> None:
     """``write(c)`` worked out once per layout while ``token`` stays the same (its items compared by identity, plain
     values, bytes and tuples by value) and its bytes copied into every buffer of that layout: what many draws of a
     frame share, and what the frames share while it stands."""
@@ -296,8 +297,10 @@ def _captured(reflection, write) -> tuple:
     return places, low_bytes[places].copy()
 
 
-POSES = 1024  # skin packings kept: one per layout and pose (a frame meets dozens of layouts for each skin)
-_g_poses: dict[tuple, tuple] = {}  # (a layout's id, place, pose) -> (its reflection, where, the packed bone bytes)
+POSES = 64  # skin packings kept: one per place and pose (every layout of a frame copies the same one)
+_g_poses: dict[
+    tuple, tuple
+] = {}  # (place, pose) -> (the bones' rows, {member type -> the bones packed as it holds them})
 
 
 def reset_poses() -> None:
@@ -480,6 +483,18 @@ def _frame_layout(reflection) -> tuple:
     return kept[1]
 
 
+def is_frame_only(reflection) -> bool:
+    """Whether a constant buffer's members are all frame members (``cb_cCameraBuffer``): its bytes are the camera's
+    alone, whatever model reads it."""
+    names = {variable.name for variable in reflection.variables}
+    return bool(names) and names <= FRAME_NAMES
+
+
+def frame_buffer_key(reflection) -> tuple:
+    """What buffers alike in hold the same bytes for a camera: their size and frame layout (``is_frame_only``)."""
+    return reflection.size, _frame_layout(reflection)[1]
+
+
 def fill_frame(constants: CConstants, camera: SCamera) -> None:
     """The per-frame values and the three cameras (all one camera here): worked out once per frame layout and
     camera (by its values: a view makes a new camera each frame), copied into every buffer of that layout."""
@@ -496,12 +511,22 @@ def fill_frame(constants: CConstants, camera: SCamera) -> None:
         constants.m_data[start:end] = kept[1][start:end]
 
 
+def _derived(camera: SCamera) -> tuple:
+    """(fov, aspect, ahead, view_proj, projection inverse) of a camera, worked out once per camera object: every frame
+    layout's fill reads them (a camera is not changed after it is made, as ``camera_key`` takes it)."""
+    found = camera.__dict__.get("_derived")
+    if found is None:
+        fov = 2 * math.atan(1 / abs(camera.projection[1, 1]))
+        aspect = abs(camera.projection[1, 1] / camera.projection[0, 0])
+        ahead = np.linalg.inv(camera.view)[2, :3]  # the view's +z in the world
+        found = camera.__dict__["_derived"] = (fov, aspect, ahead, camera.view @ camera.projection,
+                                               np.linalg.inv(camera.projection))  # fmt: skip
+    return found
+
+
 def _fill_frame(constants: CConstants, camera: SCamera) -> None:
     identity = np.identity(4)
-    fov = 2 * math.atan(1 / abs(camera.projection[1, 1]))
-    aspect = abs(camera.projection[1, 1] / camera.projection[0, 0])
-    ahead = np.linalg.inv(camera.view)[2, :3]  # the view's +z in the world
-    view_proj = camera.view @ camera.projection
+    fov, aspect, ahead, view_proj, projection_inv = _derived(camera)
     for i in range(CAMERAS):
         buffer_path = f"cCameraBuffer[{i}]"
         constants.set(f"{buffer_path}.CamPosition", [*camera.eye, 1])
@@ -510,7 +535,7 @@ def _fill_frame(constants: CConstants, camera: SCamera) -> None:
         constants.set(f"{buffer_path}.ProjDesc", [camera.near, camera.far, fov, aspect])
         constants.set(f"{buffer_path}.FOV", [fov, 1 / fov, math.tan(fov / 2), 1])
         for key, matrix in (("MtxView", camera.view), ("MtxProj", camera.projection), ("MtxViewPrev", camera.view),
-                       ("MtxProjPrev", camera.projection), ("MtxProjInv", np.linalg.inv(camera.projection)),
+                       ("MtxProjPrev", camera.projection), ("MtxProjInv", projection_inv),
                        ("MtxViewUnmirrored", camera.view), ("MtxViewProjUnmirrored", view_proj),
                        ("MtxViewProjPrevMotionBlur", view_proj)):  # fmt: skip
             constants.set(f"{buffer_path}.{key}", matrix)
@@ -529,9 +554,22 @@ STILL_AIR = (("cCurrWindDirection", [1.0, 0.0]), ("cLastWindDirection", [1.0, 0.
 
 
 def light_travel(sun) -> np.ndarray:
-    """The way the light travels (unit): ``sun`` points towards the sun (``cLgtDirection``, ``cSunDirection``)."""
+    """The way the light travels (unit, read-only): ``sun`` points towards the sun (``cLgtDirection``,
+    ``cSunDirection``); worked out once per sun (every buffer that holds it asks)."""
     sun = np.asarray(sun, float)
-    return -sun / max(np.linalg.norm(sun), 1e-9)
+    key = sun.tobytes()
+    found = _g_travel.get(key)
+    if found is None:
+        found = -sun / max(np.linalg.norm(sun), 1e-9)
+        found.setflags(write=False)
+        if len(_g_travel) >= KEPT_SUNS:
+            del _g_travel[next(iter(_g_travel))]
+        _g_travel[key] = found
+    return found
+
+
+KEPT_SUNS = 8  # suns whose light's travel and basis are kept (a day's sun moves on, the oldest goes)
+_g_travel: dict[bytes, np.ndarray] = {}  # a sun's bytes -> the way its light travels
 
 
 def fill_sun(constants: CConstants, sun, is_night: bool) -> None:
@@ -554,20 +592,46 @@ def fill_instance(constants: CConstants, world=None, palette=None, color: int = 
     if palette is None:
         _set_bones(constants, world_matrix, None)
         return
-    # a skin's bones packed once per place and pose, then copied (viewer-performance.md section 4, item 4)
-    key = (id(constants.m_reflection), _array_key(world_matrix), _array_key(palette))
+    # a skin's bones worked out and packed once per place and pose, then copied into each buffer's bone range
+    key = (_array_key(world_matrix), _array_key(palette))
     kept = _g_poses.get(key)
-    if kept is None or kept[0] is not constants.m_reflection:
-        packed = _captured(constants.m_reflection, lambda scratch: _set_bones(scratch, world_matrix, palette))
-        kept = _keep(_g_poses, key, (constants.m_reflection, *packed), POSES)
-    if kept[2].size:
-        np.frombuffer(constants.m_data, np.uint8)[kept[1]] = kept[2]
+    if kept is None:
+        kept = _keep(_g_poses, key, (_bone_rows(world_matrix, palette), {}), POSES)
+    rows, packs = kept
+    for name in BONE_NAMES:
+        found = constants.find(name)
+        offset, variable = found or (0, None)
+        if variable is None:
+            continue
+        stride = _stride(variable)
+        count = min(len(rows), max(variable.elements, 1))
+        pack_key = (variable.type, getattr(variable, "row_major", False), stride, size_of(variable))
+        packed = packs.get(pack_key)
+        if packed is None:
+            packed = packs[pack_key] = _pack_rows(rows, *pack_key)
+        if offset + (count - 1) * stride + packed.shape[1] <= len(constants.m_data):
+            constants.set_elements(name, packed[:count])
+        else:  # the last element would be cut: the slow path
+            constants.set_rows(name, rows)
+
+
+BONE_NAMES = ("cCurrBoneMatrixBuffer", "cLastBoneMatrixBuffer")
+
+
+def _bone_rows(world_matrix: np.ndarray, palette) -> list:
+    bones = [world_matrix] if palette is None else [world_matrix @ skin_matrix for skin_matrix in palette]
+    return [bone.T[:, :3] for bone in bones]  # the engine's row vectors: v' = [v, 1] M
+
+
+def _pack_rows(rows: list, type_name: str, row_major: bool, stride: int, size: int) -> np.ndarray:
+    """Every bone as the bytes ``_pack`` gives it for a member of this type: an array [bone, bytes]."""
+    width = min(stride, size)
+    return np.stack([np.frombuffer(_pack(row, type_name, row_major)[:width], np.uint8) for row in rows])
 
 
 def _set_bones(constants: CConstants, world_matrix: np.ndarray, palette) -> None:
-    bones = [world_matrix] if palette is None else [world_matrix @ skin_matrix for skin_matrix in palette]
-    rows = [bone.T[:, :3] for bone in bones]  # the engine's row vectors: v' = [v, 1] M
-    for key in ("cCurrBoneMatrixBuffer", "cLastBoneMatrixBuffer"):
+    rows = _bone_rows(world_matrix, palette)
+    for key in BONE_NAMES:
         constants.set_rows(key, rows)
 
 

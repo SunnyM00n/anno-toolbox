@@ -230,7 +230,7 @@ class FakeBuffer:
 def test_the_view_steps_a_cloth_once_a_frame():
     from types import SimpleNamespace
 
-    from annotoolbox.viewer.clothplay import CClothPlayer, SClothPart
+    from annotoolbox.viewer.clothplay import CClothPlayer, SClothPart, flush
 
     pos, tris, colors = strip()
     verts = np.concatenate([pos, np.zeros((len(pos), 3)), np.zeros((len(pos), 2))], axis=1).astype(np.float32)
@@ -248,9 +248,14 @@ def test_the_view_steps_a_cloth_once_a_frame():
         player.pose(part, item, state, np.identity(4), None)  # a second group of the same mesh: no second step
     run = player.m_running[("Clothes/0", 0)]
     assert run.m_time == pytest.approx(9 / 30)
+    assert not item["vbo"].written  # the game's shaders draw from "posed": the buffer waits for the plain look
+    flush(item)
+    flush(item)  # unchanged since: no second write
+    assert len(item["vbo"].written) == 1
     assert item["vbo"].written[-1][:, 1].min() < pos[:, 1].min() - 1e-4  # it sags under gravity
     state.cloth = False
     player.pose(part, item, state, np.identity(4), None)
+    flush(item)
     assert np.allclose(item["vbo"].written[-1], verts) and item["posed"] is None
 
 
@@ -429,3 +434,158 @@ def test_the_views_budget_is_below_the_games_and_holds_a_busy_frame_down():
     run = player.m_running[("Clothes/0", 0)]
     assert 0 < run.m_sim.m_level < 7  # held down: the level whose work passes the view's budget is not kept
     assert clothsim.work(run.m_sim.fine, run.m_sim.m_level) <= clothplay.VIEW_BUDGET * 2.5
+
+
+def _alone(sim, delta_s, forces, axes, colliders, is_torn) -> None:
+    """One cloth stepped by itself, as ``CClothSim.step`` did before the cloths of a frame were solved together."""
+    delta_s = min(delta_s, clothsim.MAX_FRAME_S)
+    if not np.all(np.isfinite(sim.m_positions)):
+        sim.reset()
+    mesh = sim.fine
+    if sim.m_cloth_params.is_tearing:
+        sim.tear(is_torn)
+    accel = clothsim._turned(axes, forces.accel) * delta_s
+    wind = clothsim._turned(axes, forces.wind) * delta_s
+    free = (1.0 - sim.m_weights)[:, None]
+    push = sim.m_normals @ wind
+    moved = sim.m_positions - sim.m_previous_positions
+    sim.m_previous_positions = sim.m_positions.copy()
+    sim.m_positions = sim.m_positions + moved + free * accel + free * sim.m_normals * push[:, None]
+    held = np.isfinite(mesh.tether) & ~mesh.pinned
+    to_anchor = sim.m_positions[mesh.anchor] - sim.m_positions
+    distance = np.linalg.norm(to_anchor, axis=1)
+    over = distance - clothsim.TETHER_SLACK * np.where(held, mesh.tether, 0.0)
+    pull = held & (over > 0) & (distance > 1e-12)
+    sim.m_positions[pull] += to_anchor[pull] * (over[pull] / distance[pull])[:, None]
+    for _ in range(clothsim.passes(sim.m_level)):
+        delta = sim.m_positions[mesh.edges[:, 1]] - sim.m_positions[mesh.edges[:, 0]]
+        strength = 0.5 * (0.5 - mesh.rest2 / np.maximum(np.sum(delta * delta, axis=1) + mesh.rest2, 1e-20))
+        corr = strength[:, None] * delta
+        count = len(sim.m_positions)
+        sums = [np.bincount(mesh.edges[:, 0], corr[:, k], count) - np.bincount(mesh.edges[:, 1], corr[:, k], count)
+                for k in range(3)]  # fmt: skip
+        sim.m_positions += 0.5 ** (30.0 * delta_s) * np.stack(sums, axis=1)
+    sim.m_positions += (mesh.rest - sim.m_positions) * sim.m_weights[:, None]
+    reach = clothsim.thickness(mesh, sim.m_level)
+    for collider in colliders:
+        collider.push(sim.m_positions, sim.m_previous_positions, 0.0 if getattr(collider, "thin", False) else reach)
+    sim.m_normals = clothsim.vertex_normals(sim.m_positions, mesh.triangles)
+
+
+def test_cloths_stepped_together_move_as_each_alone_over_300_steps():
+    """Six cloths of other sizes, levels, colliders and tearing in one batch, a cloth missing from some frames and a
+    level change on the way: each stays within 1e-6 of the cloth stepped alone."""
+    shapes, levels = [(4, 6), (3, 3), (8, 5), (5, 9), (2, 7), (6, 6)], [0, 2, 0, 1, 3, 0]
+    ball = np.diag([0.15, 0.15, 0.15, 1.0])
+    ball[:3, 3] = (0.2, -0.3, 0.05)
+    colliders = {1: (clothcollide.collider("Sphere", ball, {}),), 5: (clothcollide.collider("Plane", np.eye(4), {}),)}
+    alone, together = [], []
+    for k, ((columns, rows), level) in enumerate(zip(shapes, levels, strict=True)):
+        pos, tris, colors = strip(columns, rows)
+        if k == 4:
+            colors[0] = (0, 255, 255, 255)  # a white pin: lets go when torn
+        params = clothsim.SClothParams(gravity=0.5, wind_strength=1.0, is_tearing=k == 4)
+        alone.append(clothsim.CClothSim(clothsim.prepare(pos, tris, colors), params, level))
+        together.append(clothsim.CClothSim(clothsim.prepare(pos, tris, colors), params, level))
+    batch = clothsim.CClothBatch()
+    for step in range(300):
+        jobs = []
+        for k, (one, many) in enumerate(zip(alone, together, strict=True)):
+            if step % 7 == 3 and k == 2:
+                continue  # not stepped this frame
+            dt, axes = (1 / 30 if step % 11 else 0.05), np.identity(3) * (1.0 + 0.1 * k)
+            forces = clothsim.SForces(wind=(0.1 * math.sin(step / 5 + k), 0.0, 0.2), accel=(0.0, -0.5, 0.0))
+            with np.errstate(divide="ignore", invalid="ignore"):
+                _alone(one, dt, forces, axes, colliders.get(k, ()), step > 100)
+            jobs.append(clothsim.SStepJob(many, dt, forces, axes, colliders.get(k, ()), step > 100))
+        batch.step(jobs)
+        if step == 150:
+            for sim in (*alone, *together):
+                sim.set_level(1)
+        for one, many in zip(alone, together, strict=True):
+            assert np.abs(one.m_positions - many.m_positions).max() < 1e-6
+            assert np.abs(one.m_normals - many.m_normals).max() < 1e-6
+
+
+def test_a_batch_keeps_its_joined_meshes_while_the_same_cloths_come_again():
+    sims = [clothsim.CClothSim(clothsim.prepare(*strip(3, rows)), clothsim.SClothParams()) for rows in (3, 4)]
+    batch = clothsim.CClothBatch()
+    forces = clothsim.SForces(accel=(0.0, -0.5, 0.0))
+    batch.step([clothsim.SStepJob(sim, 1 / 30, forces) for sim in sims])
+    plan = batch.m_plan
+    batch.step([clothsim.SStepJob(sim, 1 / 30, forces) for sim in sims])
+    assert batch.m_plan is plan
+    sims[0].set_level(1)  # another mesh: joined again
+    batch.step([clothsim.SStepJob(sim, 1 / 30, forces) for sim in sims])
+    assert batch.m_plan is not plan
+    batch.step([])
+    batch.step([clothsim.SStepJob(sims[0], 0.0, forces)])  # nothing to move: untouched
+    assert batch.m_plan is not None
+
+
+def test_the_view_steps_all_its_cloths_in_one_solve_and_each_cloth_once(monkeypatch):
+    from types import SimpleNamespace
+
+    from annotoolbox.viewer.clothplay import CClothPlayer
+
+    batches = []
+    real = clothsim.CClothBatch.step
+    monkeypatch.setattr(clothsim.CClothBatch, "step", lambda self, jobs: batches.append(len(jobs)) or real(self, jobs))
+    groups = []
+    for node in ("Clothes/0", "Clothes/1", "Clothes/2"):
+        part, item = _player_item(3, 3)
+        part.node = node
+        groups.append((part, item, np.identity(4)))
+    groups.append((groups[0][0], dict(groups[0][1]), np.identity(4)))  # a second group of the first mesh
+    player, state = CClothPlayer(), SimpleNamespace(cloth=True, time=0.0, torn=False)
+    for k in range(3):
+        state.time = k / 30
+        player.next_frame()
+        player.pose_all(groups, state, None)
+    assert batches == [0, 3, 3]  # the first frame only sets the cloths up; then one solve of three, not four
+    assert groups[0][1]["cloth_version"] == groups[3][1]["cloth_version"] == 3
+
+
+def test_a_cloths_packed_vertices_are_made_once_for_all_the_draws_that_use_its_mesh(monkeypatch):
+    pytest.importorskip("PySide6")
+    from types import SimpleNamespace
+
+    from annotoolbox.render import clothmesh
+
+    floats = ((0, 7, 3, 0), (1, 7, 3, 12), (2, 7, 3, 24), (5, 7, 3, 36))
+    mesh = _mesh(floats, np.zeros((3, 48), np.uint8), 48)
+    calls = []
+    real = clothmesh.sim_vertices
+    monkeypatch.setattr(clothmesh, "sim_vertices", lambda *a, **k: calls.append(k["tangents"]) or real(*a, **k))
+    pos, normal = np.arange(9.0).reshape(3, 3), np.array([[0.0, 1.0, 0.0]] * 3)
+    item = {"posed": np.concatenate([pos, normal, np.zeros((3, 2))], axis=1), "cloth_version": 1}
+    models = [SimpleNamespace(m_raw={}, m_mesh=mesh) for _ in range(2)]  # a model and its caster share the mesh
+    for model in models:
+        clothmesh._feed_buffer(item, model, mesh, 1, None, (1.0, 1.0, 1.0), None)
+    assert len(calls) == 1 and models[0].m_raw[clothmesh.SIM_BUFFER] is models[1].m_raw[clothmesh.SIM_BUFFER]
+    item["posed"] = item["posed"] + 1.0
+    item["cloth_version"] = 2  # the cloth moved: made again, the stored tangents not read again
+    clothmesh._feed_buffer(item, models[0], mesh, 2, None, (1.0, 1.0, 1.0), None)
+    assert len(calls) == 2 and calls[1] is calls[0]
+
+
+def test_a_117_cloth_draw_gets_its_buffer_and_its_vertex_stream_is_left_alone():
+    """``cloth.fx`` reads positions from ``cClothSimVertices`` and only the two UV sets from the stream: nothing is
+    written to the device mesh for it, a draw with no such buffer (1800, 2205) gets the moved stream."""
+    pytest.importorskip("PySide6")
+    from types import SimpleNamespace
+
+    from annotoolbox.render import clothmesh
+
+    floats = ((0, 7, 3, 0), (1, 7, 3, 12), (2, 7, 3, 24), (5, 7, 3, 36))
+    mesh = _mesh(floats, np.zeros((3, 48), np.uint8), 48)
+    pos, normal = np.arange(9.0).reshape(3, 3), np.array([[0.0, 1.0, 0.0]] * 3)
+    item = {"posed": np.concatenate([pos, normal, np.zeros((3, 2))], axis=1), "cloth_version": 3}
+    model = SimpleNamespace(
+        m_raw={}, m_mesh=mesh, m_values={}, m_program=SimpleNamespace(m_cbuffers={clothmesh.SIM_BUFFER: 1})
+    )
+    clothmesh.follow(item, model, np.identity(4))
+    assert mesh.m_version == 0 and not mesh.m_rest  # the stream is as it was made
+    assert len(model.m_raw[clothmesh.SIM_BUFFER]) == 3 * 32 and model.fed == 3
+    clothmesh.follow(item, _forward_model(mesh))  # a stream draw: the stream moves
+    assert mesh.m_version == 3 and mesh.m_rest

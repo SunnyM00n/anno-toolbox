@@ -46,6 +46,8 @@ print(json.dumps({"failed": v.m_failed, "errors": v.m_ctx.m_errors, "gpu": v.m_c
 """
 
 
+@pytest.mark.slow
+@pytest.mark.gpu
 def test_the_compute_pass_builds_the_levels_the_cpu_would():
     if sys.platform != "win32":
         pytest.skip("Direct3D 12 only")

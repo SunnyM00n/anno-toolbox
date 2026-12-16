@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 from tests import installdirs
 from tests.fakes import INSTALL_VARS
 
@@ -38,6 +40,16 @@ def test_the_toolbox_discovery_maps_each_folder_to_its_game(tmp_path, monkeypatc
     environ: dict[str, str] = {}
     installdirs.fill(environ, settings.detect)
     assert environ == {INSTALL_VARS[key]: str(folder) for key, folder in folders}
+
+
+def test_a_test_that_skips_for_want_of_an_install_is_one_that_needs_it():
+    def item(*reasons: str):
+        marks = [SimpleNamespace(kwargs={"reason": reason}) for reason in reasons]
+        return SimpleNamespace(iter_markers=lambda name: marks if name == "skipif" else [])
+
+    assert installdirs.is_install_test(item("needs an Anno 2070 install (ANNO2070_DIR)"))
+    assert installdirs.is_install_test(item("no texconv", "needs the Installed game"))
+    assert not installdirs.is_install_test(item("needs numpy")) and not installdirs.is_install_test(item())
 
 
 def test_the_option_is_off_unless_asked_for(request):

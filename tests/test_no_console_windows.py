@@ -7,6 +7,9 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
+import pytest
+from tests import packagesource
+
 PACKAGE = Path(__file__).resolve().parents[1] / "src" / "annotoolbox"
 CALLS = {"run", "Popen", "check_output", "call", "check_call"}
 QUIET = {"capture_output", "stdout", "stderr"}
@@ -27,10 +30,11 @@ def _unhidden(tree: ast.AST) -> list[int]:
     return lines
 
 
+@pytest.mark.xdist_group("package_scan")
 def test_every_captured_tool_call_starts_without_a_console_window():
     found = {}
-    for path in sorted(PACKAGE.rglob("*.py")):
-        if lines := _unhidden(ast.parse(path.read_text(encoding="utf-8"))):
+    for path in packagesource.files(PACKAGE):
+        if lines := _unhidden(packagesource.tree(path)):
             found[path.relative_to(PACKAGE).as_posix()] = lines
     assert found == {}, "pass **tools.NO_WINDOW (infra/tools.py) to these calls"
 

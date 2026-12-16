@@ -20,7 +20,7 @@ from ..exporting import banks
 from ..infra.i18n import N_, number, tr
 from ..models import fileresolve
 from ..models.cfg import configtree
-from ..render import nativelook, rhiview
+from ..render import nativelook, rhiview, rhiwindow
 from ..sources import gametree
 from ..sources.overlay import normalize
 from ..suite import centralmenu, docklayout, gamesync, links, widgets, windowkit
@@ -33,7 +33,7 @@ from .effectlink import effect_to_edit
 from .exporttools import CExportTools
 from .modelfiles import CModelFiles
 from .modelscene import CScene, SPlacedEffect
-from .modelview import make_view, save_picture
+from .modelview import CWindowModelView, make_view, save_picture
 from .panels import NODE_ROLE, CChecksPanel, CPartsPanel, CPropertiesPanel, CSequencePanel, CUsersPanel
 from .referencetools import CReferenceTools
 from .renderingmenu import CRenderingMenu, toggle_action
@@ -108,7 +108,7 @@ class CViewerWindow(QMainWindow):
         self.m_is_waiting = False  # a test: build the scene here, so the window shows it when the call returns
         self.m_cache = Path(settings.workspace) / "viewer-cache" if settings.workspace else None
         self.m_browser = CFileBrowser()
-        self.m_model = make_view(self._backend(rhiview.chosen(settings.renderer)))
+        self.m_model = self._new_view(self._backend(rhiview.chosen(settings.renderer)))
         self.m_texture = CTextureView()
         self.m_sound = CSoundView(cache=self.m_cache)
         self.m_sounddb = CSoundDbView(cache=self.m_cache)
@@ -224,6 +224,14 @@ class CViewerWindow(QMainWindow):
         self.m_model.picked.connect(self._part_clicked)
         self.m_model.frameSwapped.connect(self._follow_clock)
 
+    def _new_view(self, backend: str):
+        """The 3D view for ``backend``: in a window of its own when the settings turn that on and it can be made, with
+        the settings' VSync and frame cap (performance.md section 6.7)."""
+        view = make_view(backend, is_own_window=rhiwindow.is_switched_on(self.m_settings))
+        if isinstance(view, CWindowModelView):
+            view.set_pacing(*rhiwindow.pacing_of(self.m_settings))
+        return view
+
     def _backend(self, name: str) -> str:
         return rhiview.composable(name, self.m_is_gl_host)
 
@@ -246,7 +254,7 @@ class CViewerWindow(QMainWindow):
             )
             return
         old, shown = self.m_model, self.m_pages.currentWidget() is self.m_model
-        self.m_model = make_view(backend)
+        self.m_model = self._new_view(backend)
         self.m_model.m_camera, self.m_model.m_state = old.m_camera, old.m_state
         self.m_model.m_is_playing, self.m_model.m_speed = old.m_is_playing, old.m_speed
         self._wire_model()

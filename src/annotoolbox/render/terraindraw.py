@@ -310,6 +310,8 @@ class CTerrainModel(gamedraw.CGameModel):
     terrain's textures (``owner.textures``, shared by the nodes) and its own (``own``: its pages) bound by name;
     ``slot``: its ``cbTerrainNode``'s place in the owner's ``CNodeSlots``."""
 
+    SHARES_FRAME = False  # its owner's ``common`` buffers hold the frame values already
+
     def __init__(self, program, mesh, values: dict, owner: SOwner, own: dict | None = None, slot: int = 0,
                  state: renderstates.SPassState = renderstates.GBUFFER_STATE,
                  share: CTerrainModel | None = None) -> None:  # fmt: skip

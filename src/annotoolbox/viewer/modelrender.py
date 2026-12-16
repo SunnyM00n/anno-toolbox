@@ -21,22 +21,22 @@ from ..models import skinning
 from ..render import decalmesh, nativelook, picking, viewcolors
 from ..render import shaders as S
 from ..render.blocktexture import SBlockMap, block_texture
-from ..render.camera import MIRROR, COrbitCamera, gl, look_at, ortho, perspective
+from ..render.camera import MIRROR, COrbitCamera, gl, perspective
 from ..render.gameframe import SLight
 from ..render.gamelight import SSky
 from ..render.loader import VIEW_WORKERS, CLoader
 from ..render.modellibrary import banner_arrays
 from ..render.particledraw import CParticleDrawer, SPlaced, collect
-from . import motion, plainshading
-from .clothplay import CClothPlayer
+from . import modellut, motion, plainshading
+from .clothplay import CClothPlayer, flush
 from .gamepass import make_pass
 from .modelfiles import CModelFiles
 from .modellights import NIGHT, SHADERS, CModelLights, under
 from .modelposes import CModelPoses
 from .modelscene import BANNER_SHADER, FOAM_SHADER, WATER_SHADER, CScene, SMaterial, SPart
+from .modelshadow import CModelShadow
 from .viewstate import SViewState
 
-SHADOW_SIZE = 2048
 MULTISAMPLES = 4  # the samples of the view's target while our plain look draws
 DECAL_SHADER = 6  # a decal laid as a mesh: blended over what is below in the game's-shaders look
 STREET_SHADER = 19  # a street model: between the decals before and after the streets (decalmesh.pass_of)
@@ -103,7 +103,7 @@ class CModelCamera(COrbitCamera):
         self.m_yaw_rad, self.m_pitch_rad = math.radians(-145), math.radians(25)
 
 
-class CModelRenderer(CModelLights, CModelPoses):
+class CModelRenderer(CModelLights, CModelPoses, CModelShadow):
     """Draws one scene at a time; ``files`` is the ``CModelFiles`` its parts load from."""
 
     def __init__(self, ctx, files: CModelFiles) -> None:
@@ -390,7 +390,13 @@ class CModelRenderer(CModelLights, CModelPoses):
         self._m_motion = self._motion_env(state, view, light_values)
         drawn = self._drawn(state)
         self._m_lights = self._light_set(state)
-        shadow = self._shadow_pass(drawn, light_values) if state.shadows and self.m_box is not None else None
+        game_ground = state.look == SHADERS and bool(self._by_game("m_ground", None))  # as of the frame before
+        is_plain_ground = (
+            state.ground and self.m_box is not None and not game_ground
+        )  # else in the G-buffer (gameground)
+        is_shadow_late = self._is_shadow_late(is_plain_ground)
+        is_shadow_due = state.shadows and self.m_box is not None
+        shadow = self._shadow_pass(drawn, light_values) if is_shadow_due and not is_shadow_late else None
         frame = _SFrame(view_proj, view, light_values, eye, shadow)
         targets["msaa"].use()
         ctx.viewport = (0, 0, width, height)
@@ -398,8 +404,7 @@ class CModelRenderer(CModelLights, CModelPoses):
         self._sky(view_proj, light_values, eye)
         ctx.enable(ctx.DEPTH_TEST)
         ctx.wireframe = state.wireframe
-        game_ground = state.look == SHADERS and bool(self._by_game("m_ground", None))  # as of the frame before
-        if state.ground and self.m_box is not None and not game_ground:  # else in the game's G-buffer (gameground)
+        if is_plain_ground:
             self._draw_ground(frame)
         see_through = (WATER_SHADER, FOAM_SHADER) + ((DECAL_SHADER,) if state.look == SHADERS else ())
         blended = [d for d in drawn if d[0].material(d[1]["key"]).shader in see_through]
@@ -409,6 +414,8 @@ class CModelRenderer(CModelLights, CModelPoses):
             rest = self._game_shaders(opaque + water, targets["msaa"], (width, height), camera, light_values)
             opaque = [d for d in rest if not self._is_water(d)]
             blended = [d for d in blended if not any(d is x for x in water)] + [d for d in rest if self._is_water(d)]
+            if is_shadow_due and is_shadow_late and (opaque or self._has_decals()):
+                frame = replace(frame, shadow=self._late_shadow(drawn, light_values, targets["msaa"], (width, height)))
         streets = [d for d in opaque if d[0].material(d[1]["key"]).shader == STREET_SHADER]
         self._draw_decals(state, frame, decalmesh.BEFORE_STREETS)  # the ground stage's order (decalmesh)
         for part, item, place in streets:
@@ -485,7 +492,7 @@ class CModelRenderer(CModelLights, CModelPoses):
     def _drawn(self, state: SViewState) -> list:
         """(part, item, place) of every part shown, its pose applied when it plays an animation; a part on a joint
         whose model is not in yet waits."""
-        out = []
+        out, cloths = [], []
         for k, part in enumerate(self.m_scene.m_parts if self.m_scene else []):
             if not state.shows(part):
                 continue
@@ -497,8 +504,10 @@ class CModelRenderer(CModelLights, CModelPoses):
                 if item["skinned"] is not None:
                     self._pose(part, item, state)
                 elif part.cloth is not None:
-                    self.m_cloths.pose(part, item, state, place, getattr(self, "_m_motion", None))
+                    cloths.append((part, item, place))
                 out.append((part, item, place))
+        if cloths:  # all of a frame's cloths together: one solve
+            self.m_cloths.pose_all(cloths, state, getattr(self, "_m_motion", None))
         return out
 
     def pick(self, size_px: tuple[int, int], camera: COrbitCamera, state: SViewState, x: float, y: float) -> str | None:
@@ -581,6 +590,7 @@ class CModelRenderer(CModelLights, CModelPoses):
             prog["flip"].value = (0, 0, 0, 0)
         if "uvOffset" in self._uniform_names(prog):
             prog["uvOffset"].value = (0.0, 0.0)
+        flush(item)
         item["vaos"]["main"].render()
 
     def _draw_lit(self, material: SMaterial, item: dict, place, frame: _SFrame, is_blended: bool) -> None:
@@ -611,74 +621,8 @@ class CModelRenderer(CModelLights, CModelPoses):
             prog["lightPos"].write(pos)
             prog["lightColor"].write(col)
             prog["lightReach"].write(reach)
+        flush(item)
         item["vaos"].get("lit", item["vaos"]["main"]).render()
-
-    def _shadow_pass(self, drawn: list, light_values: dict):
-        ctx = self.m_ctx
-        if self._m_shadow is None:
-            depth_texture = ctx.depth_texture((SHADOW_SIZE, SHADOW_SIZE))
-            depth_texture.compare_func = "<="
-            depth_texture.repeat_x = depth_texture.repeat_y = False
-            self._m_shadow = (depth_texture, ctx.framebuffer(depth_attachment=depth_texture))
-        depth_texture, fbo = self._m_shadow
-        min_bounds, max_bounds = self.m_box
-        reach = max(float(np.linalg.norm(max_bounds - min_bounds)), 0.5)
-        target = (min_bounds + max_bounds) / 2
-        sun = np.asarray(light_values["sunDir"], "f4")
-        lview = look_at(target + sun * reach * 2, target)
-        m = ortho(reach, 0.01, reach * 4) @ lview
-        taken = self._shadow_key(drawn, m)
-        if taken is not None and taken == self._m_shadow_taken:
-            return depth_texture, m  # the same sun, parts and poses: the camera alone moved
-        fbo.use()
-        ctx.viewport = (0, 0, SHADOW_SIZE, SHADOW_SIZE)
-        fbo.clear(depth=1.0)
-        ctx.enable(ctx.DEPTH_TEST)
-        ctx.disable(ctx.BLEND)
-        for part, item, place in drawn:
-            material = part.material(item["key"])
-            if material.shader in (WATER_SHADER, FOAM_SHADER):
-                continue
-            prog = self.m_prog[
-                "skin_depth"
-                if item.get("gpu")
-                else "depth_banner"
-                if material.shader == BANNER_SHADER
-                else "depth_model"
-            ]
-            self._bind_joints(prog, item)
-            prog["viewProj"].write(gl(m))
-            if "view" in self._uniform_names(prog):
-                prog["view"].write(gl(lview))
-            prog["part"].write(gl(place))
-            diffuse = self._texture(material.diffuse, True, is_lazy=self._m_lazy_maps)
-            if "textured" in self._uniform_names(prog):
-                prog["textured"].value = diffuse is not None
-            (diffuse or self._m_dummy).use(0)
-            item["vaos"]["depth"].render()
-        self._m_shadow_taken = taken
-        return depth_texture, m
-
-    def _shadow_key(self, drawn: list, matrix: np.ndarray) -> tuple | None:
-        """What the shadow map is a picture of: the sun's matrix, each drawn group with its place, pose and material,
-        and how many of their maps are in (a cut-out map arriving changes it); None when a cloth is in the scene (it
-        moves every frame)."""
-        if any(part.cloth is not None for part, _item, _place in drawn):
-            return None
-        groups = tuple(
-            (
-                part.node,
-                item["key"],
-                place.tobytes(),
-                item["pose"],
-                part.material(item["key"]).shader,
-                part.material(item["key"]).diffuse,
-            )
-            for part, item, place in drawn
-        )
-        maps = {part.material(item["key"]).diffuse for part, item, _place in drawn}
-        arrived = sum(1 for path in maps if self._texture_key(path, True) in self.m_textures)
-        return matrix.tobytes(), arrived, groups
 
     def _draw_ground(self, frame: _SFrame) -> None:
         """A grey plane under the model at its lowest point, wide enough for its shadow."""
@@ -707,6 +651,12 @@ class CModelRenderer(CModelLights, CModelPoses):
         if targets["samples"] > 1:
             ctx.copy_framebuffer(targets["resolve"], targets["msaa"])
         source, finish = targets["resolved"] or targets["color"], light_values["finish"]
+        if (
+            self.m_state.look == SHADERS
+            and hasattr(self.m_game_pass, "post")
+            and self.m_game_pass.post(source, size_px, self._lut(), fbo)
+        ):
+            return  # the chain and the composite by the game's shipped shaders through the module, into ``fbo``
         if self.m_state.look == SHADERS and hasattr(self.m_game_pass, "finish"):  # the game's grade and tone map
             graded = self.m_game_pass.finish(source, size_px, self._lut())
             source, finish = (
@@ -732,23 +682,7 @@ class CModelRenderer(CModelLights, CModelPoses):
 
     def _lut(self):
         """The game's grade cube (117's ambient names it), when the files are 117's."""
-        if "lut" not in self.m_textures:
-            from ..render import gamelook
-
-            def read():
-                return gamelook.read_lut(self.m_files.m_files.read(gamelook.lut_path(self.m_files.m_files)))
-
-            got = self.m_loader.get("lut", read)
-            if got is None:
-                return None
-            if isinstance(got, Exception):
-                self.m_textures["lut"] = None
-                return None
-            size = got.shape[0]
-            texture = self.m_ctx.texture3d((size, size, size), 3, np.ascontiguousarray(got, "f4").tobytes(), dtype="f4")
-            texture.repeat_x = texture.repeat_y = texture.repeat_z = False
-            self.m_textures["lut"] = texture
-        return self.m_textures["lut"]
+        return modellut.grade_lut(self)
 
     def _draw_particles(self, state: SViewState, view, view_proj, eye) -> None:
         items = []

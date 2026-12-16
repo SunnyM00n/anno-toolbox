@@ -11,6 +11,7 @@ groups through ``_model`` (a cloth's mesh follows its simulation), which calls t
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import dataclass
 
 import numpy as np
 
@@ -21,9 +22,37 @@ from ..render import clothlogo, clothmesh, fxcdraw, nativelook
 from ..render import gameshader as gs
 from ..render.camera import MIRROR
 from ..render.loader import CLoader
+from . import nativemodel
 
 PARTICIPANT_COLOR = (0.13, 0.32, 0.72)  # the colour a dye material takes in the games' own shaders: a blue player
 COMPILERS = {nativelook.DXC: (dxc.CDxcMissing, dxc.WHERE_TO_GET), nativelook.FXC: (fxc.CFxcMissing, fxc.WHERE_TO_GET)}
+
+
+@dataclass(frozen=True)
+class _SSorted:
+    """A frame's groups looked up by ``COwnPass._sort``: the (part, item) of each, then per group (key, model,
+    is_ours); a model None still compiles. ``logo`` is the cloths' player logo."""
+
+    groups: tuple
+    entries: tuple
+    waiting: int
+    logo: object
+
+    def holds(self, drawn: list, models: dict) -> bool:
+        """Whether ``drawn`` is the same groups and each still has the model it was sorted with."""
+        if len(drawn) != len(self.groups):
+            return False
+        for (part, item, _place), (kept_part, kept_item), (key, model, _is_ours) in zip(
+            drawn, self.groups, self.entries, strict=True
+        ):
+            if part is not kept_part or item is not kept_item or (key is not None and models.get(key) is not model):
+                return False
+        return True
+
+
+def _same(first: tuple, second: tuple) -> bool:
+    """Whether two tuples hold the very same objects in the same order."""
+    return len(first) == len(second) and all(a is b for a, b in zip(first, second, strict=True))
 
 
 class COwnPass:
@@ -44,6 +73,7 @@ class COwnPass:
     # turns as stored (shader-compile.md 11 "The game's own axes")
     GAME_AXES = False
     WHERE = ""  # the string id of the sentence that says where the compiler is from
+    m_sorted: _SSorted | None = None  # the last frame's groups looked up, kept while nothing waits
 
     def __init_subclass__(cls, **kwargs) -> None:
         super().__init_subclass__(**kwargs)
@@ -115,6 +145,12 @@ class COwnPass:
         key = self._key(k, item)
         if key in self.m_models:
             return self.m_models[key]
+        claimed = nativemodel.claim(self, k, part, item)  # the native module's group: nothing of the rewrite compiles
+        if claimed is nativemodel.PENDING:
+            return None
+        if claimed is not None:
+            self.m_models[key] = claimed
+            return claimed
         source = self._ready()
         if source is None:
             return None
@@ -138,30 +174,54 @@ class COwnPass:
 
     def _split(self, drawn: list) -> tuple[list, list, int]:
         """A frame's groups (part, item, place) sorted: (key, part, item, place, model) of those the game's shaders
-        draw, the (part, item, place) left to our look, and how many still compile."""
+        draw, the (part, item, place) left to our look, and how many still compile. The sorting is kept while the
+        groups and their models stand (a new place, pose or cloth vertices do not sort again)."""
         self._take_failures()
-        index = {id(scene_part): k for k, scene_part in enumerate(self.m_renderer.m_scene.m_parts)}
-        ready, rest, waiting = [], [], 0
-        for part, item, place in drawn:
-            k = index.get(id(part), -1)
-            model = self._model(k, part, item) if k >= 0 and part.banner is None else ValueError("not a model")
-            if model is None:
-                waiting += 1
-            elif isinstance(model, Exception):
+        found = self.m_sorted
+        if found is None or not found.holds(drawn, self.m_models):
+            found = self._sort(drawn)
+            self.m_sorted = found if not found.waiting else None
+        ready, rest = [], []
+        for (part, item, place), (key, model, is_ours) in zip(drawn, found.entries, strict=True):
+            if is_ours:
                 rest.append((part, item, place))
-            else:
-                key = self._key(k, item)
-                if getattr(part, "cloth", None) is not None:  # the simulated vertices of this frame
-                    logo = self._logo()
-                    if logo is None:  # the player logo is still read: the cloth is drawn once it is there
-                        waiting += 1
-                        continue
-                    for piece in self._pieces(key, model):
-                        if piece is not None:
-                            clothmesh.follow(item, piece, place, PARTICIPANT_COLOR, logo)
+            elif model is not None:
+                if getattr(part, "cloth", None) is not None:
+                    self._follow(key, item, place, model, found.logo)
                 ready.append((key, part, item, place, model))
-        self.m_waiting = waiting
-        return ready, rest, waiting
+        self.m_waiting = found.waiting
+        return ready, rest, found.waiting
+
+    def _sort(self, drawn: list) -> _SSorted:
+        """The groups of ``drawn`` looked up: per group its (key, model, is_ours); a model None still compiles."""
+        index = {id(scene_part): k for k, scene_part in enumerate(self.m_renderer.m_scene.m_parts)}
+        entries, waiting, logo = [], 0, False
+        for part, item, _place in drawn:
+            k = index.get(id(part), -1)
+            if k < 0 or part.banner is not None:
+                entries.append((None, None, True))
+                continue
+            model = self._model(k, part, item)
+            if getattr(part, "cloth", None) is not None and model is not None and not isinstance(model, Exception):
+                logo = self._logo()
+                if logo is None:  # the player logo is still read: the cloth is drawn once it is there
+                    model = None
+            waiting += model is None
+            entries.append((self._key(k, item), model, isinstance(model, Exception)))
+        groups = tuple((part, item) for part, item, _place in drawn)
+        return _SSorted(groups, tuple(entries), waiting, logo)
+
+    def _follow(self, key: tuple, item: dict, place, model, logo) -> None:
+        """The cloth group's draws brought to the group's vertices of this frame (``clothmesh.follow``), unless they
+        are the draws, vertices, place and logo they were last brought to."""
+        pieces = tuple(piece for piece in self._pieces(key, model) if piece is not None)
+        stamp = (item.get("cloth_version", 0), np.asarray(place, float).tobytes(), logo)
+        done = item.get("followed")  # the group's own: a pass that draws it anew finds other draws
+        if done is not None and done[1] == stamp and _same(done[0], pieces):
+            return
+        for piece in pieces:
+            clothmesh.follow(item, piece, place, PARTICIPANT_COLOR, logo)
+        item["followed"] = (pieces, stamp)
 
     def _logo(self):
         """The player logo's texture for the cloths (``render.clothlogo``), read once in the background: None while it
@@ -176,6 +236,7 @@ class COwnPass:
         """What the device's last frame could not do: a group whose model did not prepare
         (``render.nativepass.prepared``) goes to our look, and a native pass that raised turns the look off for the
         scene (``why_not``), each said once. docs/viewer.md "When a pass fails"."""
+        nativemodel.take_failures(self)
         ctx = self.m_renderer.m_ctx
         failed = getattr(ctx, "m_failed_models", None)
         for model, error in failed or ():
@@ -313,6 +374,8 @@ class COwnPass:
             if not isinstance(model, Exception):
                 self._release_model(model)
         self.m_models, self.m_waiting, self.m_broken = {}, 0, ""
+        self.m_sorted = None
+        nativemodel.release_scene(self)
         for cube in self.m_cubes.values():  # made only on a QRhi device
             self.m_renderer.m_ctx.later(cube)
         self.m_cubes = {}

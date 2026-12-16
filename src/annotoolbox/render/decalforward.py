@@ -55,6 +55,8 @@ def instance_rows(world: np.ndarray, color=(1.0, 1.0, 1.0), alpha: float = 1.0, 
 class CDecalModel(CForwardModel):
     """A decal in the forward frame: a ``CForwardModel`` whose instance is in ``cbDecal`` (drawn in the blended pass)."""
 
+    EXTRA_NAMES = frozenset({"cDecalInstanceData"})
+
     def fill_model(self, constants: dict) -> None:
         super().fill_model(constants)
         if "cbDecal" in constants:

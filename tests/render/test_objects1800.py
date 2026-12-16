@@ -507,3 +507,25 @@ def test_a_tree_prop_compiles_by_1800s_plant_shader_with_its_caster():
     assert "cbProp" in names
     casters = next(cb for cb in got.shadow[0].reflection.cbuffers if cb.name == objects1800.PROP_CASTERS)
     assert [(v.name, v.elements) for v in casters.variables] == [("cPropGPUCulledInstanceData", 1024)]
+
+
+def test_1800s_objects_take_the_frames_shared_buffers_from_the_look():
+    """1800's object parts read the look's shared buffers by their old name (``shared``): every 1800 island showed
+    "The view cannot draw" instead of its objects."""
+    pytest.importorskip("PySide6")
+    from annotoolbox.editor.desktop import desktopobjects1800 as desktop_objects
+
+    view = object.__new__(desktop_objects.CObjects1800)
+    view.m_parts, view.m_jobs, view.m_keys, view.m_files, view.m_device = {}, {}, {}, "files", None
+    view.m_island = SimpleNamespace(m_shared=("colour", "casters"), m_quality=None)  # as CGameIsland1800
+    view.m_renderer = SimpleNamespace(
+        m_ctx=SimpleNamespace(m_rhi="rhi"), m_loader=SimpleNamespace(get=lambda job, make: "compiled")
+    )
+    with (
+        mock.patch.object(desktop_objects.objects1800, "CMaps2D", lambda rhi, size: "maps"),
+        mock.patch.object(desktop_objects, "CDummies", lambda rhi: "dummies"),
+        mock.patch.object(desktop_objects.objects1800, "CFrameRows", lambda ctx: "rows"),
+        mock.patch.object(desktop_objects.CObjects1800, "PART", staticmethod(lambda ctx, got, device: device)),
+    ):
+        device = view._part({"mesh": "a.rdm"}, None)
+    assert (device.color, device.cast) == ("colour", "casters")

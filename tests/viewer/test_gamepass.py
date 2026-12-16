@@ -1,5 +1,7 @@
 """The game's-shaders pass keeps what its parts failed to compile: a ground that did not compile stays False."""
 
+from types import SimpleNamespace
+
 import numpy as np
 
 from annotoolbox.viewer.gamepass import CGamePass
@@ -35,6 +37,39 @@ def test_the_view_draws_on_while_the_clouds_and_fog_settle(monkeypatch):
     assert gate.busy() == 0
 
 
+def test_the_native_path_is_not_made_with_the_switch_off_and_leaves_the_frame_as_it_is():
+    gate = object.__new__(CGamePass)
+    gate.m_is_native_wanted, gate.m_native = False, None
+    assert gate._native() is None and gate.m_native is None  # no holder made
+    ready = [("k", "part", {}, np.eye(4), object())]
+    assert gate._native_objects(None, ready) == (ready, None)  # N1's seam: nothing taken out
+    assert gate._native_shading(None, SimpleNamespace(), None, None, None) is None  # N2's seam
+
+
+def test_a_viewer_whose_native_path_failed_draws_by_qrhi_and_its_holder_is_let_go_with_the_frame(monkeypatch):
+    from annotoolbox.viewer import nativeholder
+
+    class Failed:
+        m_failed = "no tier 2"
+        released = False
+
+        def __init__(self, owner) -> None:
+            pass
+
+        def ready(self) -> bool:
+            return False
+
+        def release(self) -> None:
+            Failed.released = True
+
+    monkeypatch.setattr(nativeholder, "CNativeHolder", Failed)
+    gate = object.__new__(CGamePass)
+    gate.m_is_native_wanted, gate.m_native = True, None
+    assert gate._native() is None and isinstance(gate.m_native, Failed)  # kept: asked once, failed for good
+    gate.m_native.release()
+    assert Failed.released
+
+
 def test_the_scene_key_follows_the_clock_and_each_models_place_pose_values_and_raw_bytes():
     """``SPasses.scene``: the clouds' shadow is kept while every drawn model and the clock stand."""
     from types import SimpleNamespace
@@ -55,3 +90,11 @@ def test_the_scene_key_follows_the_clock_and_each_models_place_pose_values_and_r
         assert _scene_key(0.0, [("a", model(**changed)), ("b", plain)]) != still
     assert _scene_key(1.0, [("a", model()), ("b", plain)]) != still  # the view's clock moved
     assert _scene_key(0.0, [("a", model())]) != still and _scene_key(0.0, []) == (0.0, (), b"", ())
+
+
+def test_a_skins_bind_pose_reads_the_game_models_mesh():
+    from annotoolbox.viewer.gamepass import _palette
+
+    model = SimpleNamespace(m_mesh=SimpleNamespace(bone_count=lambda per_vertex: 3))  # as gamedraw.CGameModel
+    palette = _palette({"skinned": True}, model)
+    assert palette.shape == (3, 4, 4)

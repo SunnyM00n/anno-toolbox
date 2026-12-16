@@ -169,7 +169,8 @@ budget, not through a variant.
 
 **What it means for the island editor.** The views drop the same levels: 0, 1 and 2 at Texture 2, 1 and 0
 (`quality.TEXTURE_DROP`, `gamemaps.droppable`) **[E]**. Both sides stay a multiple of 4, one level stays, and 4 are
-dropped at most. The viewer keeps its own cap of 1,024 texels a side on top **[O]**.
+dropped at most. The viewer keeps its own cap of 1,024 texels a side on top of it for its plain look **[O]**; its 117 game look
+drops the same levels as the island view (`gamemaps.levels_dropped`) and has no cap.
 
 Two parts of the game's rule are not reproduced: the exception of the `_lod4_` maps, and a map without an entry in
 `imageinfos.dat`.

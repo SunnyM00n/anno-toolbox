@@ -1,7 +1,8 @@
 """The engine's way to the computed components: ``computed`` gives a component property the game works out,
 ``reads`` what it depends on. A new kind is added to ``KINDS``; what a list gives its items is
 ``indexexposer.item_values``. ``PENDING`` says, per kind, what keeps its declared default for want of the running
-game. ``inert.INERT`` lists the GUIDs 117 has no behaviour for.
+game. The GUIDs 117 has no behaviour for are in no kind: a property of theirs reads as written or stored
+(docs/ui/117/components.md).
 """
 
 from __future__ import annotations

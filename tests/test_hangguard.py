@@ -5,6 +5,7 @@ from __future__ import annotations
 import subprocess
 import sys
 import textwrap
+import threading
 from pathlib import Path
 
 import pytest
@@ -38,6 +39,18 @@ def test_a_test_that_hangs_ends_the_process_with_the_stacks(tmp_path):
     )
     assert run.returncode == hangguard.EXIT_CODE
     assert "HANG: a stuck test ran over 0.5 s" in run.stderr and "hang.py" in run.stderr
+
+
+def test_the_stacks_go_to_the_current_stderr_not_the_original_one(monkeypatch, tmp_path):
+    # an xdist worker on Windows points the original stderr at NUL and keeps the real one as sys.stderr
+    ended = threading.Event()
+    monkeypatch.setattr(hangguard.os, "_exit", lambda code: ended.set())
+    with open(tmp_path / "stderr.txt", "w", encoding="utf-8") as shown:
+        monkeypatch.setattr(sys, "stderr", shown)
+        disarm = hangguard.arm("a worker's test", 0.1)
+        assert ended.wait(30)
+        disarm()
+    assert "HANG: a worker's test ran over 0.1 s" in (tmp_path / "stderr.txt").read_text(encoding="utf-8")
 
 
 def test_a_disarmed_guard_leaves_the_process_alone():

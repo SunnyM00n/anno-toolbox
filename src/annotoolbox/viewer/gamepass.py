@@ -24,6 +24,7 @@ from ..render import (
     gamedraw,
     gameground,
     gamelight,
+    gamemaps,
     gameocean,
     gamepost,
     gameshader,
@@ -31,6 +32,7 @@ from ..render import (
     gamewater,
     lightclusters,
     nativelook,
+    nativeparts,
     renderstates,
     shaderview,
     shadowfit,
@@ -38,6 +40,7 @@ from ..render import (
 from ..render.camera import MIRROR
 from ..render.gameframe import CGameFrame, SLight, SPasses
 from ..sources.assetdb import number
+from . import nativeholder, nativemodel, nativeshading
 from .forwardpass import drawn_size
 from .ownpass import COwnPass
 
@@ -84,6 +87,10 @@ class CGamePass(COwnPass):
         self.m_transparent: set[tuple] = set()  # the keys of groups drawn by their effect's Transparent technique
         self._m_bound: tuple = ()  # the view size and copies the transparent draws were bound with
         self.m_is_settling = False  # the last frame's clouds and fog still fill in over frames: one more frame
+        # the native path (``nativeholder``): the switch as it stood when this renderer was made, the device side made
+        # on the first frame where it can draw (render.nativeparts, docs/viewer.md "The renderer")
+        self.m_is_native_wanted = nativeparts.is_viewer_wanted()
+        self.m_native: nativeholder.CNativeHolder | None = None
 
     def busy(self) -> int:
         return super().busy() + int(self.m_is_settling)
@@ -103,7 +110,7 @@ class CGamePass(COwnPass):
         return (
             got.vertex_stage,
             got.pixel_stage,
-            source.material(got.refs, values),
+            source.material(got.refs, values, dropped_levels=gamemaps.levels_dropped(getattr(self, "m_quality", None))),
             mesh,
             got.shadow,
             got.is_transparent,
@@ -240,6 +247,8 @@ class CGamePass(COwnPass):
         shader (``render.gameground``)."""
         self.m_is_settling = False
         ready, rest, waiting = self._split(drawn)
+        native = self._native()
+        ready, native_objects = self._native_objects(native, ready)  # the module's rigid groups leave the QRhi list
         found, casters, see_through, scene = [], [], [], []
         transparent_on = self.m_switches.get("transparent", True)
         for key, part, item, place, model in ready:
@@ -256,6 +265,8 @@ class CGamePass(COwnPass):
             if casts:
                 casters.append(caster)
             scene.append(((key, casts), model))  # a caster stands where its model stands
+        if native_objects is not None:
+            scene.extend(native_objects.scene)  # the module's groups stand in the clouds' shadow key like the others
         plane = self._ground(ground)
         if plane is not None:
             found.append(plane)
@@ -271,7 +282,7 @@ class CGamePass(COwnPass):
         both = (shading, sky) if shading is not None and not shading.m_error else None
         box = self.m_renderer.m_box
         lights = self._lights() if self.m_switches.get("lights", True) else []
-        fit = self._fit() if casters else None
+        fit = self._fit() if casters or (native_objects is not None and native_objects.casters) else None
         sky_passes = self._sky() if both is not None and self.m_switches.get("sky", True) else None
         water = self._water() if see_through else None
         waves = self._waves(water)
@@ -287,12 +298,77 @@ class CGamePass(COwnPass):
         passes = SPasses(casters, (box[0], box[1]) if box is not None else None, lights, fit, see_through, sky_passes,
                         water, atmosphere, look, clouds,
                         scene=_scene_key(self.m_renderer.m_state.time, scene))  # fmt: skip
+        passes.objects = native_objects
+        self._native_shading(native, passes, light, sky, cam)  # the module's shading, fit and haze
         self.m_frame.render(target, size_px, found, cam, light, should_finish=False, shading=both, passes=passes)
-        self.m_is_settling = atmosphere is not None and atmosphere.settling()
+        native_look = native.m_shading if native is not None else None
+        self.m_is_settling = atmosphere is not None and (
+            atmosphere.settling() or (native_look is not None and native_look.settling())
+        )
         for part in (shading, fit, sky_passes, water, atmosphere, clouds):
             if part is not None and part.m_error:
                 self.m_renderer.say(part.m_error)
         return rest
+
+    def _native(self) -> nativeholder.CNativeHolder | None:
+        """The native path's device side where the switch is on and it can draw this frame (the install's shaders
+        read, no failure), else None: the frame is then drawn as it is with the switch off."""
+        if not self.m_is_native_wanted:
+            return None
+        if self.m_native is None:
+            self.m_native = nativeholder.CNativeHolder(self)
+        return self.m_native if self.m_native.ready() else None
+
+    def _native_objects(self, native, ready: list) -> tuple[list, nativemodel.SModelDraws | None]:
+        """The rigid opaque groups the module draws (``nativemodel``) taken out of ``ready`` (key, part, item, place,
+        model); returns the groups QRhi still draws and the frame's ``SPasses.objects`` (None: none)."""
+        return nativemodel.frame(self, native, ready)
+
+    def _native_shading(self, native, passes: SPasses, light: SLight, sky, cam) -> None:
+        """The deferred shading, sky light, clouds' shadow, visible sky and haze and the cascades' fit by the
+        module into ``passes`` (``shading``, ``fit``) over this frame's QRhi parts (``viewer.nativeshading``); the
+        native objects' casters culled on the GPU once the fit runs. ``native`` is None where the path is off; a part
+        that fails is QRhi's alone, said once."""
+        look = self._native_look(native)
+        if look is None:
+            return
+        look.take_failures()
+        look.cull(native.m_objects, self.m_switches.get("gpu_culling", True))  # None until the module's objects exist
+        shading, source = self.m_shading, self._ready()
+        if sky is None or shading is None or shading.m_error or source is None or isinstance(source, Exception):
+            return
+        part = look.shading(shading.m_tables, source.ambient_text())
+        if part is not None:
+            passes.shading, passes.fit = part, part.m_fit
+
+    def _native_look(self, native) -> nativeshading.CNativeLook | None:
+        """The native frame parts of this pass (the holder's ``m_shading``), made once with the holder."""
+        if native is None:
+            return None
+        if native.m_shading is None:
+            native.m_shading = nativeshading.CNativeLook(self, native)
+        return native.m_shading
+
+    def post(self, source, size_px: tuple[int, int], lut, fbo) -> bool:
+        """The eye adaptation, grade, tone map and composite into the view's ``fbo`` by the shipped shaders (the
+        native path, ``viewer.nativeshading``) in place of ``finish`` and the view's final pass; False where they do
+        not draw (``finish`` then). Ends the native parts' frame."""
+        native = self.m_native
+        if native is None or native.m_shading is None:  # no parts made: ``nativemodel`` ends the device's frame
+            return False
+        look = native.m_shading
+        try:  # the device's frame ends here once, whichever way the post is drawn
+            if (
+                native.m_failed
+                or not self.m_switches.get("post", True)
+                or self.m_shading is None
+                or self.m_shading.m_error
+            ):
+                return False
+            noise = self.m_shading.m_fixed.get("cBlueNoiseTex")
+            return look.post_into(self.m_renderer.m_ctx, source, size_px, lut, fbo, noise)
+        finally:
+            look.end_frame()
 
     def _ground(self, place):
         """The ground's model in the G-buffer at ``place`` (None: no ground, or while it compiles)."""
@@ -418,9 +494,14 @@ class CGamePass(COwnPass):
             model.release()
         self.m_casters, self.m_transparent = {}, set()
         self.m_eye_clock.restart()  # a new model: the eye adaptation starts at its target
+        if self.m_native is not None and self.m_native.m_shading is not None:
+            self.m_native.m_shading.restart()
         super().release_scene()
 
     def _release_frame(self) -> None:
+        if self.m_native is not None:
+            self.m_native.release()
+            self.m_native = None
         if self.m_ocean is not None:
             self.m_ocean.release()
             self.m_ocean = None

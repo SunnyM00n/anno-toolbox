@@ -305,3 +305,91 @@ def test_a_range_sent_once_is_right_in_every_frame_slot():
     model.m_world = np.diag([2.0, 1.0, 1.0, 1.0])
     for number in range(len(eyes), len(eyes) + 4):
         draw(number, _camera(eyes[-1]))
+
+
+def _frame_models(rhi: FakeRhi, monkeypatch, count: int = 2, fill=None, cls=gamedraw.CGameModel) -> list:
+    """Models of one device whose constant buffers are made by ``_cbuffer`` (their programs alike in layout, none the
+    same object): a frame-only buffer, one of a frame and a non-frame member, and one that holds neither."""
+    monkeypatch.setattr(gamedraw, "Binding", SimpleNamespace(uniformBuffer=lambda *args: args))
+    models = []
+    for _ in range(count):
+        layouts = {
+            "cbFrame": SConstantBuffer("cbFrame", 240 + 8, [_camera_data(), SVariable("cRenderBufferSize", 240, 8, "float2", 1, 2)]),
+            "cbMixed": SConstantBuffer("cbMixed", 16 + 80 * gs.CAMERAS, [SVariable("cLook", 0, 16, "float4", 1, 4), _camera_data()]),
+            "cbMaterial": SConstantBuffer("cbMaterial", 16, [SVariable("cTint", 0, 16, "float4", 1, 4)]),
+        }  # fmt: skip
+        layouts["cbMixed"].variables[1].offset = 16
+        model = cls(rhi, SimpleNamespace(m_cbuffers=layouts, m_pipelines={}), None, gamedraw.SMaterial({}, {}))
+        model.m_keep, model.m_pipeline, model._m_uploaded, model._m_fill = [SlotBuffer(16)], object(), None, fill
+        for number, name in enumerate(layouts):
+            model._cbuffer(name, number, None)
+        model._m_fill = None
+        models.append(model)
+    return models
+
+
+def test_a_frame_only_buffer_is_one_buffer_of_the_device_bound_by_every_model(monkeypatch):
+    rhi = FakeRhi()
+    first, second = _frame_models(rhi, monkeypatch)
+    assert first.m_buffers["cbFrame"] is second.m_buffers["cbFrame"]
+    assert first.m_constants["cbFrame"] is second.m_constants["cbFrame"]
+    for name in ("cbMixed", "cbMaterial"):  # a mixed buffer and a material's keep today's rule: the model's own
+        assert first.m_buffers[name] is not second.m_buffers[name]
+        assert name not in first._m_frames
+    assert len(rhi.m_made) == 1 + 2  # the shared one and each model's pool
+    first.release()
+    assert len(rhi.__dict__[gamepool.TABLE]) == 1  # the other model still uses it
+    second.release()
+    assert rhi.__dict__[gamepool.TABLE] == {}
+
+
+def test_a_shared_frame_buffer_is_written_once_a_frame_and_right_in_every_frame_slot(monkeypatch):
+    rhi = FakeRhi()
+    models = _frame_models(rhi, monkeypatch, count=3)
+    shared, sent = models[0].m_buffers["cbFrame"], []
+
+    class CountingBatch(SlotBatch):
+        def updateDynamicBuffer(self, buffer, offset, data) -> None:
+            sent.append(buffer)
+            super().updateDynamicBuffer(buffer, offset, data)
+
+    batch = CountingBatch()
+    eyes = [(0.0, 5.0, 10.0)] * 3 + [(1.0, 5.0, 10.0)] * 4 + [(2.0, 5.0, 10.0)] * 2
+    for number, eye in enumerate(eyes):
+        camera, before = _camera(eye), sent.count(shared)
+        for model in models:  # every model of the frame prepares with the frame's camera
+            model.prepare(None, (1, 1), batch, camera)
+        expected = gs.CConstants(models[0].m_program.m_cbuffers["cbFrame"])
+        gs.fill_frame(expected, _camera(eye))
+        assert bytes(shared.frame(number))[: len(expected.m_data)] == bytes(expected.m_data), number
+        assert sent.count(shared) - before == (1 if number in (0, 3, 7) else 0), (
+            number
+        )  # a change: one write, not three
+    moved = _camera((3.0, 5.0, 10.0))
+    for model in models:
+        model.prepare(None, (1, 1), batch, moved)
+    assert sent.count(shared) == 4
+
+
+def test_a_buffer_a_fill_or_values_write_is_not_shared(monkeypatch):
+    rhi = FakeRhi()
+
+    def fill(constants) -> None:
+        constants.set("cRenderBufferSize", [1, 1])
+
+    fill.key, fill.names = ("p",), frozenset({"cRenderBufferSize"})
+    assert "cbFrame" not in _frame_models(rhi, monkeypatch, 1, fill)[0]._m_frames  # the fill writes a member of it
+    fill.names = frozenset({"cShadowMaxDistance"})
+    assert "cbFrame" in _frame_models(rhi, monkeypatch, 1, fill)[0]._m_frames  # one it does not
+    fill.names = None  # may write any member
+    assert "cbFrame" not in _frame_models(rhi, monkeypatch, 1, fill)[0]._m_frames
+    assert "cbFrame" not in _frame_models(rhi, monkeypatch, 1, lambda constants: None)[0]._m_frames  # no names, no key
+
+
+class _OwnFrame(gamedraw.CGameModel):
+    SHARES_FRAME = False
+
+
+def test_a_model_that_does_not_share_keeps_its_own_frame_buffer(monkeypatch):
+    first, second = _frame_models(FakeRhi(), monkeypatch, cls=_OwnFrame)
+    assert first.m_buffers["cbFrame"] is not second.m_buffers["cbFrame"] and not first._m_frames

@@ -494,8 +494,10 @@ def lint_mod(
     (the mods folders) and ``profile`` switch on the dependency checks (``modlintdeps``). ``has_short_close(path)``
     says whether the game's file has ``</>`` (P03: a patch below the root of such a file finds nothing)."""
     from .modlintdeps import lint_dependencies
+    from .modlintscope import lint_scope
 
     result = _lint_tree(mod, has_base, slot_types, has_short_close=has_short_close)
+    result.findings += lint_scope(mod)  # S01: an asset the mod adds must not be locked account-wide
     from ..suite import features
 
     for check in features.extensions(features.MOD_LINTS).values():  # the source checkout's checks of its own mods

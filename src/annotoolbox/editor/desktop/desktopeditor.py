@@ -44,11 +44,11 @@ PERFORMANCE = (
 )  # fmt: skip
 # A switch of the settings alone, no view option: the view in a window of its own, chosen when the island editor's
 # window is made (``desktoprhiview.make_island_view``; performance.md section 6.7); off until seen in the real app
-OWN_WINDOW = "own_window"
+OWN_WINDOW = rhiwindow.OWN_WINDOW
 # Two more settings-only switches, for the window of its own and live (``apply_performance``): VSync off, for
 # benchmarking, and a frame cap (``rhiwindow.FRAME_CAP_FPS``); both off by default (performance.md section 6.7)
-VSYNC_OFF = "vsync_off"
-FRAME_CAP = "frame_cap"
+VSYNC_OFF = rhiwindow.VSYNC_OFF
+FRAME_CAP = rhiwindow.FRAME_CAP
 PERFORMANCE_TEXTS = {  # (label id, hint id) of each switch, for the settings window
     "shadows": (N_("islands.perf_shadows"), N_("islands.tip.perf_shadows")),
     "waves": (N_("islands.perf_waves"), N_("islands.tip.perf_waves")),
@@ -94,7 +94,7 @@ OTHER_NO_TOOLS = {"water", "forest", "place", "blocker", "spray", "active", "sur
 
 def is_own_window(settings) -> bool:
     """Whether the island view draws in a window of its own (the switch ``OWN_WINDOW``, off unless turned on)."""
-    return bool(getattr(settings, "view_switches", {}).get(OWN_WINDOW, False))
+    return rhiwindow.is_switched_on(settings)
 
 
 def settings_rows() -> SSettingsRows:
@@ -375,9 +375,7 @@ class CIslandDoc(QObject):
         for key in PERFORMANCE:
             setattr(self.m_view.m_opts, key, bool(stored.get(key, key not in PERFORMANCE_OFF)))
         if hasattr(self.m_view, "set_pacing"):  # the view in a window of its own
-            self.m_view.set_pacing(
-                bool(stored.get(VSYNC_OFF, False)), rhiwindow.FRAME_CAP_FPS if stored.get(FRAME_CAP) else 0.0
-            )
+            self.m_view.set_pacing(*rhiwindow.pacing_of(self.m_shell.m_app.m_settings))
         self.m_view.update()
 
     def set_performance(self, key: str, is_on: bool) -> None:

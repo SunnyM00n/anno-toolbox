@@ -392,3 +392,143 @@ def test_the_installed_games_sky_compiles_with_the_boxes_its_setting_names(game,
     boxes = skyforward.box_maps(light, game)
     textures = {b.name for b in ps.reflection.bindings if b.name.startswith("c") and "Sampler" not in b.name}
     assert set(boxes) <= textures and all(tree.exists(p) for p in boxes.values())
+
+
+def _forward_model(**fields):
+    """A forward model that holds no device: its fields, its place, a draw that keeps the fill it is handed."""
+    from types import SimpleNamespace as N
+
+    from annotoolbox.render import frameforward
+
+    model = frameforward.CForwardModel.__new__(frameforward.CForwardModel)
+    model.m_fields, model.m_world, model.m_palette, model.m_bones, model._m_named = (
+        dict(fields),
+        np.identity(4),
+        None,
+        0,
+        None,
+    )
+    model._m_names = frozenset()
+    model.m_draw_call = N(prepare=lambda render_pass, signature, batch, textures, fill: setattr(model, "seen", fill))
+    model.textures = lambda: {}
+    return model
+
+
+def test_a_material_is_packed_once_per_layout_and_its_bytes_are_those_of_writing_each_field():
+    pytest.importorskip("PySide6")
+    from annotoolbox.infra.dxc import SConstantBuffer, SVariable
+    from annotoolbox.render import frameforward
+    from annotoolbox.render import gameshader as gs
+
+    layout = SConstantBuffer("cbMaterial", 48, [SVariable("cDiffuseColor", 0, 16, "float4", 1, 4),
+                                                SVariable("cParallaxScale", 16, 4, "float", 1, 1)])  # fmt: skip
+    fields = {
+        "cDiffuseColor.r": "0.5",
+        "cDiffuseColor.b": "2",
+        "cParallaxScale": "0.25",
+        "cModelDiffTex": "a.dds",
+        "cOther": "x",
+    }
+    reference = gs.CConstants(layout)
+    frameforward.fill_fields({"cbMaterial": reference}, fields)
+    by_hand = gs.CConstants(layout)
+    by_hand.set("cParallaxScale", 0.25)
+    by_hand.set("cDiffuseColor", [0.5, 1.0, 2.0, 1.0])  # a lane alone: the others one
+    assert bytes(reference.m_data) == bytes(by_hand.m_data)
+    writes = []
+    original = frameforward._write_fields
+    frameforward._write_fields = lambda buffer, material: (writes.append(1), original(buffer, material))
+    try:
+        for _ in range(3):  # three buffers of the layout, three frames: one packing
+            frameforward.fill_fields({"a": gs.CConstants(layout), "b": gs.CConstants(layout)}, dict(fields))
+        frameforward.fill_fields({"a": gs.CConstants(layout)}, {**fields, "cParallaxScale": "0.5"})  # another material
+    finally:
+        frameforward._write_fields = original
+    assert len(writes) <= 2 * 2  # the capture runs the writer twice (``gameshader.replay``); once per material
+
+
+def test_a_forward_models_part_changes_with_its_fields_place_and_pose_and_names_what_it_writes():
+    pytest.importorskip("PySide6")
+    from annotoolbox.render import frameforward
+
+    model = _forward_model(**{"cDiffuseColor.r": "1", "cParallaxScale": "0.5"})
+    first = model.model_part()
+    assert {"cDiffuseColor", "cParallaxScale", "cModelMatrixBuffer", "cModelInstanceData"} <= first.names
+    assert (
+        "cModelGPUCulledInstanceData" not in first.names and model.model_part(True).names >= frameforward.CASTER_NAMES
+    )
+    assert model.model_part().key == first.key  # nothing changed
+    model.m_world = np.diag([2.0, 1.0, 1.0, 1.0])
+    placed = model.model_part()
+    assert placed.key != first.key
+    model.m_palette = np.stack([np.identity(4), np.identity(4)])
+    posed = model.model_part()
+    assert posed.key != placed.key
+    model.m_palette[1, 0, 3] = 1.0  # the pose changed in place
+    assert model.model_part().key != posed.key
+    model.m_fields["cParallaxScale"] = "0.75"
+    assert model.model_part().key != posed.key and model.model_part().key != model.model_part(True).key
+    model.m_bones = 3
+    assert model.model_part().key[3] == 3
+
+
+def test_a_subclass_that_writes_more_names_them_and_one_that_does_not_is_filled_every_frame():
+    pytest.importorskip("PySide6")
+    from annotoolbox.render import clothforward, decalforward, frameforward
+
+    class Unnamed(frameforward.CForwardModel):
+        def fill_model(self, constants: dict) -> None:
+            super().fill_model(constants)
+
+    model = _forward_model()
+    unnamed = Unnamed.__new__(Unnamed)
+    unnamed.__dict__.update(model.__dict__)
+    assert unnamed.model_part() is None
+    cloth = clothforward.CClothModel.__new__(clothforward.CClothModel)
+    cloth.__dict__.update(model.__dict__)
+    assert {"cClothWorldMtx", "cClothConstant"} <= cloth.model_part().names
+    decal = decalforward.CDecalModel.__new__(decalforward.CDecalModel)
+    decal.__dict__.update(model.__dict__)
+    assert "cDecalInstanceData" in decal.model_part().names
+
+
+def test_a_forward_models_prepare_hands_the_draw_a_frame_part_shared_by_every_model_and_its_own():
+    pytest.importorskip("PySide6")
+    from annotoolbox.render import frameforward, fxcdraw
+    from annotoolbox.render import gameshader as gs
+
+    fxcdraw.reset_keys()
+    camera = gs.direct_camera((64, 32), (0.0, 5.0, 10.0), (0.0, 0.0, 0.0), 1.0, 0.5, 100.0)
+    light = {"cLgtDirection": [0.0, 1.0, 0.0, 0.0]}
+    first, second = _forward_model(cTint="1"), _forward_model(cTint="2")
+    first.prepare(None, None, None, camera, light)
+    second.prepare(None, None, None, camera, light)
+    one, other = first.seen.parts, second.seen.parts
+    assert [part.tag for part in one] == ["frame", "model"] and one[0].key is other[0].key
+    assert one[1].key != other[1].key and "cLgtDirection" in one[0].names and frameforward.FRAME_NAMES <= one[0].names
+    moved = gs.direct_camera((64, 32), (1.0, 5.0, 10.0), (0.0, 0.0, 0.0), 1.0, 0.5, 100.0)
+    first.prepare(None, None, None, moved, light)
+    assert first.seen.parts[0].key != one[0].key and first.seen.parts[1].key == one[1].key
+    fxcdraw.reset_keys()
+    frameforward.reset_frames()
+
+
+def test_the_frame_part_writes_what_fill_frame_does():
+    pytest.importorskip("PySide6")
+    from annotoolbox.infra.dxc import SConstantBuffer, SVariable
+    from annotoolbox.render import frameforward, fxcdraw
+    from annotoolbox.render import gameshader as gs
+
+    fxcdraw.reset_keys()
+    camera = gs.direct_camera((64, 32), (0.0, 5.0, 10.0), (0.0, 0.0, 0.0), 1.0, 0.5, 100.0)
+    light = {"cLgtDirection": [0.0, 1.0, 0.0, 0.0], "cPointLights": [[1.0, 2.0, 3.0, 4.0]] * 3}
+    layout = SConstantBuffer("cbPerFrame", 400, [SVariable("cMtxView", 0, 64, "float4x4", 4, 4),
+                                                 SVariable("cLgtDirection", 64, 16, "float4", 1, 4),
+                                                 SVariable("cPointLights", 80, 192, "float4", 1, 4, 12),
+                                                 SVariable("cBackBufferSize", 272, 8, "float2", 1, 2)])  # fmt: skip
+    reference, part = gs.CConstants(layout), gs.CConstants(layout)
+    frameforward.fill_frame({"cb": reference}, camera, light)
+    frameforward.frame_part(camera, light).write({"cb": part})
+    assert bytes(part.m_data) == bytes(reference.m_data) and any(part.m_data)
+    fxcdraw.reset_keys()
+    frameforward.reset_frames()

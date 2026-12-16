@@ -92,6 +92,23 @@ def scenes_using(files) -> dict[str, tuple[str, ...]]:
     return {key: tuple(sorted(of(key, ())[0])) for key in files.m_entries}
 
 
+def would_cycle(files, key: str, target: str) -> bool:
+    """Whether placing the file ``target`` in the file ``key`` would make a file place itself: ``target`` is ``key``,
+    or already places it at any depth (by ``m_users``; before that index is read only the file itself is known)."""
+    target = target.lower()
+    if target == key.lower():
+        return True
+    seen, todo = {key.lower()}, [key]
+    while todo:
+        for user, _name in files.m_users.get(todo.pop(), ()):
+            if user.lower() == target:
+                return True
+            if user.lower() not in seen:
+                seen.add(user.lower())
+                todo.append(user)
+    return False
+
+
 def widget_types(files) -> dict[str, str]:
     """The widget type each file declares, by file key (from the same index: a type's users carry no instance name)."""
     out = {}

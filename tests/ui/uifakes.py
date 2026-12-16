@@ -358,9 +358,18 @@ COLORS = """<Properties><Colors><Item><Color>-3482645</Color><ColorName>TooltipB
 <Item><Color>-327681</Color><ColorName>White</ColorName></Item></Colors></Properties>"""
 
 
-@pytest.fixture
-def ui_tree2070(tmp_path: Path) -> CSourceTree:
-    root = tmp_path / "src" / "Data1"
+_INSTALL2070: list[Path] = []  # the one folder of the session (the fixtures below are imported by name, so no fixture)
+
+
+def shared_install2070(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """The synthetic install folder, written once per session: read-only for every user (a writer takes a copy)."""
+    if not _INSTALL2070:
+        _INSTALL2070.append(_write_install2070(tmp_path_factory.mktemp("ui_install2070")))
+    return _INSTALL2070[0]
+
+
+def _write_install2070(base: Path) -> Path:
+    root = base / "src" / "Data1"
     files = {
         GUI + "menudefinitions/infobar.dlg": INFOBAR,
         GUI + "menudefinitions/objectmenu_buttons.dlg": BUTTONS,
@@ -409,6 +418,19 @@ def ui_tree2070(tmp_path: Path) -> CSourceTree:
     PIL = pytest.importorskip("PIL.Image")
     PIL.new("RGBA", (64, 4), (0, 128, 255, 255)).save(root / "data/graphics/ui/icons/atlas.png")
     PIL.new("RGBA", (16, 8), (20, 40, 60, 255)).save(root / "data/graphics/ui/textures/gui.png")
+    return base / "src"
+
+
+@pytest.fixture
+def ui_tree2070(tmp_path_factory: pytest.TempPathFactory) -> CSourceTree:
+    """The synthetic install, shared: a test that writes into it asks ``ui_tree2070_copy`` instead."""
+    return CSourceTree(shared_install2070(tmp_path_factory))
+
+
+@pytest.fixture
+def ui_tree2070_copy(tmp_path_factory: pytest.TempPathFactory, tmp_path: Path) -> CSourceTree:
+    """The synthetic install as the test's own copy at ``tmp_path / "src"``, for a test that adds files to it."""
+    shutil.copytree(shared_install2070(tmp_path_factory), tmp_path / "src", dirs_exist_ok=True)
     return CSourceTree(tmp_path / "src")
 
 

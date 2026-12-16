@@ -163,7 +163,7 @@ def text_of(ident: str) -> Entry | None:
 def use(code: str | None = None) -> str:
     """Select the interface language (``None``: the environment's, else the default); returns the code in effect."""
     code = (os.environ.get(ENV_VAR) or code or DEFAULT).strip().lower()
-    if code not in languages():
+    if code != DEFAULT and code not in languages():  # the default is always there: no need to read every catalog
         code = DEFAULT
     _load(code)
     return code

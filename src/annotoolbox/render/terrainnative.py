@@ -162,7 +162,10 @@ class CBridge:
 
     def buffer(self, qrhi_resource, stride: int, state: int = UNORDERED, usage: str = ""):
         """(wrapped buffer, its resource) of a QRhi storage buffer, in ``state`` when the pass reads it (``usage``:
-        "raw" for a raw view)."""
+        "raw" for a raw view). A buffer of the module's own (the analysis's copy) is itself: its state is NVRHI's."""
+        own = getattr(qrhi_resource, "native", None)  # QRhi's objects have none
+        if own is not None:
+            return qrhi_resource, own
         storage_buffer = qrhi_object(qrhi_resource)
         resource = self.m_module.qrhi_buffer(int(shiboken6.getCppPointer(storage_buffer)[0]))
         self.m_reads[resource] = state

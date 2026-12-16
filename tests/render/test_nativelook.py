@@ -258,6 +258,8 @@ print(json.dumps({"software": p.adapter.is_software, "name": p.adapter.name}))
 """
 
 
+@pytest.mark.slow
+@pytest.mark.gpu
 def test_a_software_adapter_draws_the_same_picture(tmp_path):
     import numpy as np
     from tests.render.renderfakes import ROOT, render_backends

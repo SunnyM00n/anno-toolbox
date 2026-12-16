@@ -85,6 +85,7 @@ def _programs() -> list[tuple[str, str]]:
     ]  # fmt: skip
 
 
+@pytest.mark.slow
 def test_every_shader_of_ours_bakes_for_every_backend():
     pytest.importorskip("PySide6")
     if shaderbake.find_qsb() is None:
@@ -198,6 +199,8 @@ print(json.dumps({"failed": v.m_failed, "errors": v.m_ctx.m_errors, "px": px, "s
 """
 
 
+@pytest.mark.slow
+@pytest.mark.gpu
 def test_the_device_draws_through_a_resolved_multisampled_target_the_right_way_up():
     checked, without = [], []
     for backend in render_backends():
@@ -274,6 +277,8 @@ print(json.dumps(out))
 """
 
 
+@pytest.mark.slow
+@pytest.mark.gpu
 def test_the_viewers_renderer_draws_on_qrhi_as_on_opengl():
     backends = render_backends()
     if "d3d12" not in backends:
@@ -317,6 +322,8 @@ print(json.dumps({"failed": view.m_failed, "errors": view.m_ctx.m_errors, "std":
 """
 
 
+@pytest.mark.slow
+@pytest.mark.gpu
 def test_the_island_view_draws_on_qrhi():
     backends = render_backends()
     if "d3d12" not in backends:
@@ -377,6 +384,8 @@ print(json.dumps({"shown": shown, "resized": resized, "screen": view.m_ctx.scree
 """
 
 
+@pytest.mark.slow
+@pytest.mark.gpu
 def test_the_view_follows_its_window_and_a_hidden_view_keeps_its_size():
     backends = render_backends()
     if not backends:
@@ -436,6 +445,8 @@ print(json.dumps({"made": view.made, "gone": view.gone, "held": held, "left": le
 """
 
 
+@pytest.mark.slow
+@pytest.mark.gpu
 def test_a_view_moved_to_another_window_releases_its_first_device_and_draws_on_the_new_one():
     backends = render_backends()
     if not backends:

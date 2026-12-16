@@ -4,6 +4,7 @@ island build reads."""
 from __future__ import annotations
 
 import fnmatch
+import functools
 import importlib.util
 import os
 import sys
@@ -156,6 +157,12 @@ def installed(game: str):
     folder = os.environ.get(INSTALL_VARS[game])
     if not folder or not Path(folder).is_dir():
         return None
+    return _installed_tree(game, folder)
+
+
+@functools.cache
+def _installed_tree(game: str, folder: str):
+    """One tree per game and folder for the whole run: its readers only read, and an index is built once."""
     if game == "anno2070":
         return CSourceTree(folder)
     if game == "anno117":

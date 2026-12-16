@@ -10,6 +10,7 @@ static buffers (``CBufferPool``).
 
 from __future__ import annotations
 
+import contextlib
 import ctypes
 import os
 import sys
@@ -23,8 +24,10 @@ from ..infra.buildcache import cache_base
 from . import nativelayout
 
 MODULE = "_nativegpu"
+MODULE_VERSION = "0.3.0"  # the module's API this code calls: native/d3d12/deps.json says the same (a test checks)
 ENV = "ANNO_NATIVE_GPU"  # "0": never use the module (the current path draws everything)
 DEBUG_ENV = "ANNO_D3D12_DEBUG"  # "1": the debug layer on an own device, where Windows' Graphics Tools are installed
+DEFER_ENV = "ANNO_NATIVE_DEFER"  # "0": every native part submits its own list (a bench's way to compare)
 # QRhiD3D12NativeHandles: dev (0), minimumFeatureLevel, adapterLuidLow, adapterLuidHigh, commandQueue (24)
 DEVICE_AT, QUEUE_AT = 0, 24
 PIPELINES_DIR = "pipelines"  # the cache's folder of the pipeline libraries, one file per adapter
@@ -48,6 +51,11 @@ def load():
             from . import _nativegpu as module  # type: ignore[attr-defined]  # built, not tracked
         except ImportError as exc:  # not built (a source checkout) or a broken install
             why = f"the module is not there ({exc}): scripts/build_native.py builds it"
+        else:
+            built = module.version() if hasattr(module, "version") else ""
+            if built != MODULE_VERSION:  # an older build lacks what the parts call: they would raise in every pass
+                why = f"the module is version {built or 'unknown'}, this program needs {MODULE_VERSION}: rebuild the native module (scripts/build_native.py)"
+                module = None
     _g_state["module"], _g_state["reason"] = module, why
     return module
 
@@ -169,10 +177,35 @@ def detach(rhi) -> None:
     found = held.pop(device, None)
     if found is not None:
         save_pipelines(found)
+        _g_state.get("adapter_ids", {}).pop(found, None)
         made = _g_state.get("samplers", {})
         for key in [k for k in made if k[0] == id(found)]:
             del made[key]
         found.wait_idle()
+
+
+@contextlib.contextmanager
+def deferred(rhi):
+    """While a frame's passes replay on QRhi's device, the module's command list submits are kept and go to the queue
+    together at the end, ahead of QRhi's own frame: one submit in place of one for each native part
+    (``Device.defer_submits``; nothing attached for ``rhi``: nothing changes; ``ANNO_NATIVE_DEFER=0``: not kept)."""
+    device = None
+    held = _g_state.get("attached")
+    if (
+        held and os.environ.get(DEFER_ENV, "") != "0" and rhi.backendName() == "D3D12"
+    ):  # another backend's handles are laid out otherwise
+        try:
+            device = held.get(qrhi_handles(rhi)[0])
+        except (RuntimeError, AttributeError):  # not Direct3D 12, or a device already gone
+            device = None
+    if device is None or not hasattr(device, "defer_submits"):
+        yield
+        return
+    device.defer_submits(True)
+    try:
+        yield
+    finally:
+        device.defer_submits(False)
 
 
 def own_device(adapter: int = -1):
@@ -226,9 +259,18 @@ def mesh_pipeline(device, command_list, shaders: tuple, bytecode: bytes, layouts
     return pipe, static_buffer(device, command_list, fill or bytes(16), "vertex", "constant vertex")
 
 
+def adapter_id(device) -> str:
+    """A device's adapter id, asked of the module once per device (each ask goes through DXGI: 0.24 ms; the memo holds
+    the device until ``detach``)."""
+    held = _g_state.setdefault("adapter_ids", {})
+    if device not in held:
+        held[device] = device.adapter_id
+    return held[device]
+
+
 def library_path(device) -> Path:
     """The file of a device's pipeline library: one per adapter, made again when its driver changes."""
-    return cache_base() / PIPELINES_DIR / f"{device.adapter_id}.bin"
+    return cache_base() / PIPELINES_DIR / f"{adapter_id(device)}.bin"
 
 
 def open_pipelines(device) -> bool:
@@ -269,12 +311,13 @@ def keep_pipelines(device, now_s: float) -> None:
     """Once a frame: the pipeline library written when it changed and no worker has been busy for ``SAVE_AFTER_S``,
     so a later start loads what this one made (the view's own frames: performance.md section 4, item 8)."""
     due = _g_state.setdefault("saved_at", {})
-    if now_s - due.get(device.adapter_id, 0.0) < SAVE_AFTER_S:
+    adapter = adapter_id(device)
+    if now_s - due.get(adapter, 0.0) < SAVE_AFTER_S:
         return
     stats = device.pipeline_stats
     if stats["pending"]:
         return
-    due[device.adapter_id] = now_s
+    due[adapter] = now_s
     if stats["changed"]:
         save_pipelines(device, is_background=True)
 

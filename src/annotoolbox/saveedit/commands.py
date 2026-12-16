@@ -51,6 +51,18 @@ def register(sub: argparse._SubParsersAction) -> None:
     _participant_options(save_parser)
     save_parser.set_defaults(func=cmd_save_new)
 
+    save_parser = save_sub.add_parser(
+        "account-diff",
+        help="two accountdata.a8s files: did the protected parts (unlocks, achievements ...) change, is a GUID of a range new",
+    )
+    save_parser.add_argument(
+        "--guid-range", help="FIRST-LAST: also list the GUIDs of this range found anywhere in the file (new ones fail)"
+    )
+    save_parser.add_argument("before", type=Path, help="the backup of accountdata.a8s")
+    save_parser.add_argument("after", type=Path, help="the file after the session")
+    save_parser.add_argument("--limit", type=int, default=10, help="differing values shown per part (default 10)")
+    save_parser.set_defaults(func=cmd_account_diff)
+
 
 def _participant_options(save_parser: argparse.ArgumentParser) -> None:
     save_parser.add_argument("--name", help="company name (also the profile name in the save unless --profile-name)")
@@ -92,6 +104,24 @@ def cmd_save_show(args: argparse.Namespace) -> int:
     except savegame117.CSaveError as e:
         print(f"  money: {e}")
     return 0
+
+
+def cmd_account_diff(args: argparse.Namespace) -> int:
+    """Exit 0 when nothing protected changed, 1 when it did (or a branch GUID is new), 2 for a file that does not read."""
+    from . import accountdiff
+
+    try:
+        guid_range = None
+        if args.guid_range:
+            first, _, last = args.guid_range.partition("-")
+            guid_range = (int(first.replace(",", "")), int(last.replace(",", "")))
+        result = accountdiff.compare(args.before.read_bytes(), args.after.read_bytes(), guid_range)
+    except (OSError, ValueError) as error:  # filedb.CFileDBError is a ValueError
+        print(f"account-diff: {error}")
+        return 2
+    print(f"before {args.before}\nafter  {args.after}")
+    print("\n".join(accountdiff.format_report(result, args.limit)))
+    return accountdiff.exit_code(result)
 
 
 def _with_money(save: SSave, args: argparse.Namespace) -> SSave:

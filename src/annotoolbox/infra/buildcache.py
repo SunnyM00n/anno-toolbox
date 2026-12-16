@@ -21,6 +21,7 @@ import tempfile
 import threading
 import time
 from collections import Counter
+from collections.abc import Iterable
 from pathlib import Path
 
 from ..paths import FORMAT_DATA_DIR, PACKAGE_DIR, REPO_ROOT, cache_dir
@@ -41,6 +42,21 @@ GROUPS = {
     "sources": ("files", "index", "index117"),
 }
 SOURCE_FOLDER = re.compile(r".+-[0-9a-f]{10}")
+# The content switches (docs/content-from-scratch.md) -> the module that reads each; a step whose code closure holds
+# the module carries the switch in ``code_version`` (tests/infra/test_buildcache.py ties each name to its module)
+CONTENT_SWITCHES = {
+    "ANNO_OWN_CONTENT": "mod.owncontent",
+    "ANNO_OWN_MAP_FRAME": "world.maptemplate.framebuild",
+    "ANNO_OWN_NODE_BASES": "sound.ownbases",
+    "ANNO_OWN_VANILLA": "mod.ownvanilla",
+    "ANNO_OWN_WIDGETS": "ui.ownwidgets",
+    "ANNO_FLAT_PAMSY": "sound.charvoice2070",
+    "ANNO_QUAY_POLYGON": "buildings.quay2070",
+    "ANNO_UI_BLEND_COMPENSATION": "ui.blendfit",
+    "ANNO_UI_DISPLAY_BLEND": "ui.displayblend",
+}
+# the value a switch has when it is unset: the key carries a switch only when its value differs from it
+_DEFAULT_VALUES = {"ANNO_UI_BLEND_COMPENSATION": "1"}  # on unless "0"; every other switch is off unless set
 
 
 class CCacheError(ValueError):
@@ -196,7 +212,22 @@ def code_version(*modules: str) -> str:
         for label, path in _data_files(kind, data_name):
             st = path.stat()
             hasher.update(b"\1" + label.encode() + b"\0" + _text_digest(str(path), st.st_size, st.st_mtime_ns).encode())
+    for switch in content_switches(sources):  # a switch changes what the same source writes; none on adds nothing
+        hasher.update(b"\2" + switch.encode())
     return hasher.hexdigest()[:20]
+
+
+def content_switches(modules: Iterable[str] | None = None) -> list[str]:
+    """The content switches that differ from their default as ``NAME=value``: only those whose module is among
+    ``modules`` (a step's code closure; all of them without). A "0" of an off-by-default switch is its default."""
+    found = []
+    for name, module in CONTENT_SWITCHES.items():
+        value = os.environ.get(name, "")
+        default = _DEFAULT_VALUES.get(name, "")
+        is_default = value in ("", "0") if default == "" else value in ("", default)
+        if not is_default and (modules is None or module in modules):
+            found.append(f"{name}={value}")
+    return sorted(found)
 
 
 @functools.lru_cache(maxsize=256)

@@ -67,9 +67,7 @@ def choose_end(parent: QWidget, what: str, own: dict[int, tuple[str, int]], top:
                 or (builtin.kind == "action" and has_targets)
                 or (builtin.kind == "event" and not has_targets)
             ):
-                choices.append(
-                    (f"{element.name}.{builtin.name}", bindings.SEndSpec("path", element.guid, (builtin.uid,)))
-                )
+                choices.append((f"{element.name}.{builtin.name}", bindings.SEndSpec.on(element, (builtin.uid,))))
     if not has_targets:
         choices.append((tr("ui.a_constant"), bindings.SEndSpec("constant")))
     text, accepted = QInputDialog.getItem(parent, tr(TITLE), what, [choice[0] for choice in choices], 0, True)

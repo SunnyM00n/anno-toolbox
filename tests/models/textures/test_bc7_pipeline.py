@@ -1,5 +1,5 @@
-"""The texture pipeline without texconv: numpy DDS decode, our mip chain, the in-process BC7 encoder, the shared
-metal map (docs/texture-pipeline.md). Synthetic images only."""
+"""The texture pipeline without texconv: our mip chain, the in-process BC7 encoder, the shared metal map (the DDS
+decode is in ``test_ddsdecode``; docs/texture-pipeline.md). Synthetic images only."""
 
 import struct
 
@@ -7,52 +7,13 @@ import pytest
 
 np = pytest.importorskip("numpy")
 
-from annotoolbox.models.textures import bc7encode, ddsdecode, mipchain, texturelayer  # noqa: E402
+from annotoolbox.models.textures import bc7encode, mipchain, texturelayer  # noqa: E402
 
 
 def legacy_dds(fourcc: bytes, width: int, height: int, payload: bytes) -> bytes:
     head = struct.pack("<4sIIIIIII", b"DDS ", 124, 0x1007, height, width, 0, 0, 1) + bytes(44)
     head += struct.pack("<II4s5I", 32, 0x4, fourcc, 0, 0, 0, 0, 0) + struct.pack("<5I", 0x1000, 0, 0, 0, 0)
     return head + payload
-
-
-def test_dxt1_decodes_the_four_color_and_the_punch_through_modes():
-    block = struct.pack("<HHI", 0xF800, 0x001F, 0b11_10_01_00)  # red, blue; texel 0..3 = red, blue, 2/3 mix, 1/3 mix
-    px = ddsdecode.read_dds(legacy_dds(b"DXT1", 4, 4, block))
-    assert px[0, 0].tolist() == [255, 0, 0, 255] and px[0, 1].tolist() == [0, 0, 255, 255]
-    assert px[0, 2].tolist() == [170, 0, 85, 255] and px[0, 3].tolist() == [85, 0, 170, 255]
-    block = struct.pack("<HHI", 0x001F, 0xF800, 0b11_10_01_00)  # c0 < c1: half mix and a transparent black
-    px = ddsdecode.read_dds(legacy_dds(b"DXT1", 4, 4, block))
-    assert px[0, 2].tolist() == [127, 0, 127, 255] and px[0, 3].tolist() == [0, 0, 0, 0]
-
-
-def test_dxt5_alpha_has_the_eight_and_the_six_value_ramps():
-    color = struct.pack("<HHI", 0xFFFF, 0xFFFF, 0)
-    bits = sum(i << (3 * i) for i in range(8))  # texels 0..7 use palette entries 0..7
-    ramp8 = bytes([200, 100]) + bits.to_bytes(6, "little") + color
-    a = ddsdecode.read_dds(legacy_dds(b"DXT5", 4, 4, ramp8))[..., 3].reshape(-1)[:8].tolist()
-    assert a == [200, 100, 185, 171, 157, 142, 128, 114]
-    ramp6 = bytes([40, 240]) + bits.to_bytes(6, "little") + color
-    a = ddsdecode.read_dds(legacy_dds(b"DXT5", 4, 4, ramp6))[..., 3].reshape(-1)[:8].tolist()
-    assert a == [40, 240, 80, 120, 160, 200, 0, 255]
-
-
-def test_bc5_gives_red_and_green_and_a_formats_it_cannot_read_are_named():
-    bc4 = bytes([255, 255]) + bytes(6)
-    px = ddsdecode.read_dds(legacy_dds(b"ATI2", 4, 4, bc4 + bytes([0, 0]) + bytes(6)))
-    assert px[0, 0].tolist() == [255, 0, 0, 255]
-    with pytest.raises(ddsdecode.CUnsupportedDds):
-        ddsdecode.read_dds(legacy_dds(b"DX10", 4, 4, bytes(32)))
-    with pytest.raises(ddsdecode.CUnsupportedDds):
-        ddsdecode.read_dds(legacy_dds(b"DXT1", 8, 8, bytes(8)))  # shorter than its header says
-
-
-def test_an_uncompressed_bgra_file_is_reordered_into_rgba():
-    head = struct.pack("<4sIIIIIII", b"DDS ", 124, 0x100F, 1, 2, 8, 0, 1) + bytes(44)
-    head += struct.pack("<IIIIIIII", 32, 0x41, 0, 32, 0xFF0000, 0xFF00, 0xFF, 0xFF000000)
-    head += struct.pack("<5I", 0x1000, 0, 0, 0, 0)
-    px = ddsdecode.read_dds(head + bytes([30, 20, 10, 255, 3, 2, 1, 7]))  # B G R A
-    assert px.tolist() == [[[10, 20, 30, 255], [1, 2, 3, 7]]]
 
 
 def test_the_alpha_does_not_darken_the_color_in_the_small_mips():

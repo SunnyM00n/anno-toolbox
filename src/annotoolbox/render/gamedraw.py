@@ -34,6 +34,7 @@ from PySide6.QtGui import (
 from ..models.shaders.fxstage import SSampler, sampler_named
 from . import gameadapt, gamepool, gameshader, mipchain
 from .gamepipeline import CPipelineUser
+from .gamepool import stand_in
 from .gametextures import BLOCK_FORMATS, CTextureTable, stored_levels
 from .renderstates import GBUFFER_STATE, SPassState
 
@@ -110,46 +111,6 @@ def uniform_buffer(rhi, size_bytes: int) -> QRhiBuffer:
     )
     buffer.create()
     return buffer
-
-
-def stand_in(rhi, kind: str, declared: str = "", batch=None, value: float = 0.0):
-    """A resource for a binding no pass of the frame makes: a raw buffer, a sampler, or a 1 x 1 texture of the
-    declared type (``Texture2D``, ``TextureCube``, ``Texture2DArray``, ``Texture3D``; ``<uint>`` integer; ``RW...`` a
-    storage texture). With ``batch`` a buffer is zeroed and a sampled texture filled with ``value`` (an integer
-    texture with 0); without it the contents are whatever the backend gives."""
-    if kind in ("byteaddress", "uav_rwbyteaddress"):
-        resource = rhi.newBuffer(QRhiBuffer.Type.Static, QRhiBuffer.UsageFlag.StorageBuffer, 4096)
-        layers, data = 0, bytes(4096)
-    elif kind == "sampler":
-        linear, clamp = QRhiSampler.Filter.Linear, QRhiSampler.AddressMode.ClampToEdge
-        resource = rhi.newSampler(linear, linear, linear, clamp, clamp)
-        layers, data = 0, b""
-    else:
-        flags = QRhiTexture.Flag.UsedWithLoadStore if kind != "texture" else QRhiTexture.Flag(0)
-        integer = "<uint" in declared or "<int" in declared
-        texture_format = TextureFormat.R32UI if integer else TextureFormat.RGBA16F
-        data = bytes(4) if integer else np.full(4, value, np.float16).tobytes()
-        bare = declared.removeprefix("RW")
-        layers = 1
-        if bare.startswith("TextureCube"):
-            resource, layers = rhi.newTexture(texture_format, QSize(1, 1), 1, flags | QRhiTexture.Flag.CubeMap), 6
-        elif bare.startswith("Texture2DArray"):
-            resource, layers = rhi.newTextureArray(texture_format, 2, QSize(1, 1), 1, flags), 2
-        elif bare.startswith("Texture3D"):
-            resource = rhi.newTexture(texture_format, 1, 1, 1, 1, flags | QRhiTexture.Flag.ThreeDimensional)
-        else:
-            resource = rhi.newTexture(texture_format, QSize(1, 1), 1, flags)
-        if kind != "texture":
-            layers = 0  # a storage texture is written by the shader
-    resource.create()
-    if batch is not None and kind in ("byteaddress", "uav_rwbyteaddress"):
-        batch.uploadStaticBuffer(resource, data)
-    elif batch is not None and layers:
-        subresource = QRhiTextureSubresourceUploadDescription(data)
-        upload = QRhiTextureUploadDescription()
-        upload.setEntries([QRhiTextureUploadEntry(k, 0, subresource) for k in range(layers)])
-        batch.uploadTexture(resource, upload)
-    return resource
 
 
 def _binding_key(binding, buffers: dict[str, str]) -> tuple[str, str]:
@@ -447,7 +408,10 @@ class CGameModel(CPipelineUser):
     """One mesh with its material drawn by ``program`` into targets of ``signature`` (``gameframe``); ``world`` is
     its place (4 x 4, column vectors) and ``palette`` a skin's matrices per joint (None: rigid), set per frame.
     ``share``: another pass's model of the same group, whose mesh and maps this one draws with (a shadow caster);
-    ``state`` the technique's states."""
+    ``state`` the technique's states. ``SHARES_FRAME``: its frame-only constant buffers are the device's one each
+    (``gamepool.CFrameBuffer``)."""
+
+    SHARES_FRAME = True
 
     def __init__(self, rhi, program: CProgram, mesh: CMesh, material: SMaterial, share: CGameModel | None = None,
                  state: SPassState = GBUFFER_STATE, table: CTextureTable | None = None) -> None:  # fmt: skip
@@ -471,6 +435,8 @@ class CGameModel(CPipelineUser):
         self._m_filled: dict[str, tuple] = {}  # a constant buffer -> (its constants, the stamp it was filled for)
         self._m_layouts: dict[str, tuple] = {}  # a constant buffer -> (its layout, which inputs it reads: ``_stamp``)
         self._m_inputs: tuple | None = None  # this prepare's inputs (``_inputs_of``; None: every buffer is filled)
+        self._m_fill = None  # the fill of the prepare that makes the resources: what it writes is not shared
+        self._m_frames: dict[str, gamepool.CFrameBuffer] = {}  # a constant buffer -> the device's shared frame buffer
         self._m_uploaded: int | None = None  # the mesh version its own vertex buffer holds (None: a shared one)
         self.m_values: dict[str, object] = {}  # member path -> value its owner sets each frame (a cloth's cbCloth)
         self.m_raw: dict[str, bytes] = {}  # constant buffer -> the bytes it starts with (a cloth's simulated vertices)
@@ -488,7 +454,7 @@ class CGameModel(CPipelineUser):
     def _resources(self, batch, shared: dict) -> None:
         rhi = self.m_rhi
         self._m_sent, self.m_constants, self.m_buffers, self._m_filled = {}, {}, {}, {}
-        self.m_ranges, self._m_pool = {}, None
+        self.m_ranges, self._m_pool, self._m_frames = {}, None, {}
         fill, self.m_attrs = vertex_input(self.m_mesh, self.m_program.m_vertex_stage.inputs)
         self.m_fill_stride = len(fill) // max(1, self.m_mesh.m_count)
         vertex = QRhiBuffer.UsageFlag.VertexBuffer
@@ -547,6 +513,19 @@ class CGameModel(CPipelineUser):
 
     def _cbuffer(self, name: str, number: int, stages):
         """The binding of the constant buffer ``name``: its values (the material's) and its uniform buffer, made once."""
+        reflection = self.m_program.m_cbuffers[name]
+        if (
+            name not in self.m_constants
+            and self.SHARES_FRAME
+            and gamepool.is_frame_only(reflection, self._m_fill, self.m_values, name in self.m_raw)
+        ):
+            frame = self._m_frames[name] = self._shared(
+                ("frame", gameshader.frame_buffer_key(reflection)),
+                lambda: gamepool.CFrameBuffer(self.m_rhi, reflection),
+            )
+            self.m_constants[name], self.m_buffers[name] = frame.m_constants, frame.m_buffer
+        if name in self._m_frames:
+            return Binding.uniformBuffer(number, stages, self._m_frames[name].m_buffer)
         if name not in self.m_constants:
             constants = self.m_constants[name] = gameshader.CConstants(self.m_program.m_cbuffers[name])
             gameshader.fill_material(constants, self.m_material.fields, self.m_table.m_slots)
@@ -625,7 +604,9 @@ class CGameModel(CPipelineUser):
         writes a pass's own constants into each buffer (the shadow's cascades, the lights); ``shared``: raw buffers
         the frame owns, by name (bound when the model's resources are made)."""
         if not self.m_keep:
+            self._m_fill = fill
             self._resources(batch, shared or {})
+            self._m_fill = None
         elif self._m_uploaded is not None and self._m_uploaded != self.m_mesh.m_version:  # a cloth moved
             batch.uploadStaticBuffer(self.m_mesh_buf, self.m_mesh.m_data)
             self._m_uploaded = self.m_mesh.m_version
@@ -671,7 +652,11 @@ class CGameModel(CPipelineUser):
 
     def _write(self, batch, name: str, constants: gameshader.CConstants, camera: gameshader.SCamera, fill) -> None:
         """This frame's values of the constant buffer ``name`` (the camera, the place, the pass's, the owner's), sent;
-        nothing when the inputs it reads stand as it was last filled (``_stamp``)."""
+        nothing when the inputs it reads stand as it was last filled (``_stamp``); a shared frame buffer is written by
+        the first model of the frame that finds the camera changed."""
+        if name in self._m_frames:
+            self._m_frames[name].write(batch, camera)
+            return
         stamp = self._stamp(name, constants)
         filled = self._m_filled.get(name)
         if stamp is not None and filled is not None and filled[0] is constants and filled[1] == stamp:
@@ -715,7 +700,7 @@ class CGameModel(CPipelineUser):
         for token in self._m_tokens.values():
             gamepool.give_back(token)
         self.m_keep, self.m_pipeline, self._m_pipeline_key = [], None, None
-        self.m_ranges, self._m_pool, self._m_tokens = {}, None, {}
+        self.m_ranges, self._m_pool, self._m_tokens, self._m_frames = {}, None, {}, {}
 
     def box(self) -> tuple[np.ndarray, np.ndarray]:
         return self.m_mesh.box()

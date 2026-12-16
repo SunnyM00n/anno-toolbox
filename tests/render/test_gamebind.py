@@ -12,7 +12,7 @@ pytest.importorskip("PySide6")
 from PySide6.QtGui import QRhi, QRhiNullInitParams, QRhiSampler, QRhiShaderResourceBinding
 
 from annotoolbox.infra.dxc import SConstantBuffer, SVariable
-from annotoolbox.render import gamebind, gamecompute, gamedraw
+from annotoolbox.render import gamebind, gamecompute, gamedraw, gamepool
 from annotoolbox.render import gameshader as gs
 
 Binding = QRhiShaderResourceBinding
@@ -54,9 +54,10 @@ class FakeUploadDescription:
 
 @pytest.fixture(autouse=True)
 def readable_uploads(monkeypatch):
-    monkeypatch.setattr(gamedraw, "QRhiTextureUploadDescription", FakeUploadDescription)
-    monkeypatch.setattr(gamedraw, "QRhiTextureUploadEntry", lambda layer, level, data: (layer, data))
-    monkeypatch.setattr(gamedraw, "QRhiTextureSubresourceUploadDescription", bytes)
+    for module in (gamedraw, gamepool):  # ``stand_in`` is the pool's, ``upload_level`` the draw's
+        monkeypatch.setattr(module, "QRhiTextureUploadDescription", FakeUploadDescription)
+        monkeypatch.setattr(module, "QRhiTextureUploadEntry", lambda layer, level, data: (layer, data))
+        monkeypatch.setattr(module, "QRhiTextureSubresourceUploadDescription", bytes)
 
 
 def constants() -> dict[str, gs.CConstants]:

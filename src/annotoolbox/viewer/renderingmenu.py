@@ -4,8 +4,8 @@ frame's parts as switches, the rendering quality (117 and 1800), and what draws 
 look or part that cannot draw is greyed out with the reason. The choice is kept per game in ``Settings.rendering``
 and ``Settings.quality``.
 
-``CRenderingMenu(window, menu)`` is the entry; ``apply()`` after a game opens. The logic is ``render.nativelook``.
-docs/viewer.md, "The renderer".
+``CRenderingMenu(window, menu)`` is the entry; ``apply()`` after a game opens. The logic is ``render.nativelook``;
+for 117 also the native-module switch (``render.nativeparts``). docs/viewer.md.
 """
 
 from __future__ import annotations
@@ -13,8 +13,9 @@ from __future__ import annotations
 from PySide6.QtGui import QAction, QActionGroup
 
 from ..infra.i18n import tr
-from ..render import nativelook, quality, rhiview
+from ..render import nativelook, nativeparts, quality, rhiview
 from ..suite import qualitydialog
+from .gamepass import GAME as GAME_117
 
 
 def toggle_action(menu, text: str, is_checked: bool, on_toggled) -> QAction:
@@ -72,6 +73,7 @@ class CRenderingMenu:
     def apply(self) -> None:
         """The open game's look, switches and backend into the view (after a game opened)."""
         opts = self.options()
+        nativeparts.set_viewer(nativeparts.is_viewer_switched_on(self.m_window.m_settings))  # read by the next renderer
         self.m_window.set_state_quietly(
             look=opts.look, switches={feature.key: feature.is_on for feature in opts.features}, quality=self.quality()
         )
@@ -170,6 +172,14 @@ class CRenderingMenu:
             )
             action.setEnabled(feature.enabled)
         root_menu.addSeparator()
+        if self.game() == GAME_117:
+            action = toggle_action(
+                root_menu,
+                tr("viewer.native_viewer"),
+                nativeparts.is_viewer_switched_on(self.m_window.m_settings),
+                self._native_viewer,
+            )
+            action.setToolTip(tr("viewer.native_viewer_tip"))
         for line in self.info(opts):
             root_menu.addAction(line).setEnabled(False)
         toggle_action(
@@ -196,6 +206,13 @@ class CRenderingMenu:
                 )
             )
         return lines
+
+    def _native_viewer(self, is_on: bool) -> None:
+        """The switch for 117's look through the module (``nativeparts.VIEWER_SWITCH``), read when the next model's
+        renderer is made; kept in the settings' ``view_switches``."""
+        settings = self.m_window.m_settings
+        settings.view_switches = {**getattr(settings, "view_switches", {}), nativeparts.VIEWER_SWITCH: is_on}
+        nativeparts.set_viewer(is_on)
 
     def _hardware(self, is_on: bool) -> None:
         self.m_window.m_settings.hardware = is_on

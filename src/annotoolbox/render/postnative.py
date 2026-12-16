@@ -20,6 +20,7 @@ from PySide6.QtGui import QRhiReadbackResult, QRhiTexture
 from . import eyeadapt, gamepost, nativecompute, nativeforeign, nativegpu, nativelayout
 from . import gameshader as gs
 from .atmospherenative import blends
+from .gamebind import keyed
 from .gamecompute import groups, storage_buffer
 from .nativepass import compute_pass, draw_pass
 from .terrainnative import FORMATS, CBridge
@@ -250,6 +251,7 @@ class CNativePost(nativecompute.CTold):
         def fill(buffer: gs.CConstants) -> None:
             eyeadapt.fill(buffer, size_px, step)
 
+        keyed(fill, ("eye", tuple(size_px), step))
         memo: dict = {}
         buffers = {
             kernel_key: kernel.write(self.m_list, 0, fill, memo) for kernel_key, kernel in self.m_kernels.items()
@@ -282,7 +284,7 @@ class CNativePost(nativecompute.CTold):
                 for name, value in COMPOSITE.items():
                     buffer.set(name, value)
 
-        buffers = kernel.write(self.m_list, 0, fill)
+        buffers = kernel.write(self.m_list, 0, keyed(fill, ("post", key, has_lut)))  # only constants: nothing else read
         named = {"cExposureBuffer": self.m_exposure_buffer}
         if key == "composite":
             named["cUITexture"] = self._ui(size_px)  # its clear goes on the list sent next

@@ -65,6 +65,7 @@ int hlib_config_int(const char *key, int dflt) {
     return dflt;
 }
 int hlib_feature_on(const char *name) { return strcmp(name, "probe") || !flag("nodump.txt"); }
+
 int hlib_guarded(const char *site, HlibThunk fn, void *ctx) {
     (void)site;
     __try {

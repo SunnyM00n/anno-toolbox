@@ -139,6 +139,7 @@ print(json.dumps({"failed": view.m_failed, "pixel": img.pixelColor(8, 8).getRgb(
 """
 
 
+@pytest.mark.slow
 def test_a_pass_draws_on_direct_3d_11_with_its_textures_and_constants_found_by_name():
     require_fxc("d3dcompiler_43")
     from tests.render.renderfakes import render_backends, run_child

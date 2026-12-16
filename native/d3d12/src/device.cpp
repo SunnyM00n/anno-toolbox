@@ -182,6 +182,9 @@ Device* Device::create(bool debug, int adapter) {
 
 Device::~Device() {
     works.reset();  // its workers stopped and joined: they make pipelines on this device
+    if (nv) flush_submits();
+    kept.clear();
+    spare.clear();
     if (nv) nv->waitForIdle();
     std::lock_guard<std::mutex> hold(late_lock);
     late.clear();
@@ -202,7 +205,55 @@ void Device::end_frame() {
     nv->runGarbageCollection();
 }
 
+void Device::defer_submits(bool on) {
+    if (!on) flush_submits();
+    std::lock_guard<std::mutex> hold(defer_lock);
+    defer = on;
+    defer_thread = on ? std::this_thread::get_id() : std::thread::id();
+}
+
+bool Device::defers() {
+    std::lock_guard<std::mutex> hold(defer_lock);
+    return defer && defer_thread == std::this_thread::get_id();
+}
+
+nvrhi::CommandListHandle Device::take_list() {
+    {
+        std::lock_guard<std::mutex> hold(defer_lock);
+        if (!spare.empty()) {
+            auto out = spare.back();
+            spare.pop_back();
+            return out;
+        }
+    }
+    auto out = nv->createCommandList(nvrhi::CommandListParameters().setEnableImmediateExecution(false));
+    if (!out) throw Error("NVRHI made no command list");
+    return out;
+}
+
+void Device::keep_list(nvrhi::CommandListHandle list) {
+    std::lock_guard<std::mutex> hold(defer_lock);
+    kept.push_back(std::move(list));
+}
+
+void Device::flush_submits() {
+    std::vector<nvrhi::CommandListHandle> go;
+    {
+        std::lock_guard<std::mutex> hold(defer_lock);
+        go.swap(kept);
+    }
+    if (go.empty()) return;
+    std::vector<nvrhi::ICommandList*> raw;
+    raw.reserve(go.size());
+    for (auto& list : go) raw.push_back(list.Get());
+    nv->executeCommandLists(raw.data(), raw.size());
+    std::lock_guard<std::mutex> hold(defer_lock);
+    for (auto& list : go)
+        if (spare.size() < 32) spare.push_back(std::move(list));  // submitted: it can be opened again
+}
+
 void Device::wait_idle() {
+    flush_submits();
     nv->waitForIdle();
     std::lock_guard<std::mutex> hold(late_lock);
     late.clear();

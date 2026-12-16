@@ -117,6 +117,16 @@ static const void *property_marker(const char *cls) {
     return seen[best];
 }
 
+const char *wr_class_name(char *rt) {
+    void *props = *(void **)(rt + T_OFF_RT_OBSERVABLE);
+    void **pvt = wr_readable(props) ? *(void ***)props : NULL;
+    if (!pvt || !hlib_in_image(pvt)) return "";
+    const char *cls = ((const char *(*)(void *))pvt[T_VT_PROPS_CLASS])(props);
+    if (!wr_readable(cls) || ((void *(*)(void *))pvt[T_VT_PROPS_WIDGET])(props) != rt) return "";
+    const char *name = *(const char *const *)(cls + T_OFF_CLASS_NAME);
+    return hlib_in_image(name) ? name : "";
+}
+
 void wr_each_property(WrProps *c, char *rt, WrEachProperty each, void *ctx, const char **class_name) {
     void *props = *(void **)(rt + T_OFF_RT_OBSERVABLE);
     void **pvt = wr_readable(props) ? *(void ***)props : NULL;

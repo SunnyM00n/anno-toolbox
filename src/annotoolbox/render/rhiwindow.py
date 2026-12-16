@@ -38,6 +38,9 @@ from .nativepass import CComposite
 from .rhidevice import CFramebuffer, CRhiContext, CTexture
 from .rhiview import DEBUG_ENV
 
+OWN_WINDOW = "own_window"  # the key of the settings switch in ``Settings.view_switches``
+VSYNC_OFF = "vsync_off"  # settings-only switches for a bench: VSync off, and the frame cap (``FRAME_CAP_FPS``)
+FRAME_CAP = "frame_cap"
 GPU_BOUND_MS = 0.5  # the game calls a frame GPU-bound when its wait for the last frame's fence is this long or longer
 FRAME_CAP_FPS = 60  # the optional frame cap (``set_pacing``) [I]
 CAP_WEIGHTS = (0.5, 0.25, 0.125, 0.125)  # the game's weights of the last four frames' work times, newest first
@@ -62,6 +65,18 @@ void main() {
     color = vec4(rgb, 1.0);
 }
 """
+
+
+def is_switched_on(settings) -> bool:
+    """Whether the settings turned the view in a window of its own on (``OWN_WINDOW`` of ``view_switches``; off unless
+    turned on; the island view and the viewer's 3D view read the one switch)."""
+    return bool(getattr(settings, "view_switches", {}).get(OWN_WINDOW, False))
+
+
+def pacing_of(settings) -> tuple[bool, float]:
+    """The settings' VSync-off switch and frame cap in frames a second (0: none), as ``set_pacing`` takes them."""
+    stored = getattr(settings, "view_switches", {})
+    return bool(stored.get(VSYNC_OFF, False)), FRAME_CAP_FPS if stored.get(FRAME_CAP) else 0.0
 
 
 def is_possible(backend: str) -> bool:

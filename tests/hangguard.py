@@ -39,10 +39,13 @@ def arm(name: str, limit: float, before_exit: Callable[[], None] | None = None) 
             return
         if before_exit is not None:
             before_exit()
-        out = sys.__stderr__
+        out = sys.stderr  # after before_exit: the real one; an xdist worker on Windows points fd 2 (__stderr__) at NUL
         out.write(f"\n\nHANG: {name} ran over {limit:g} s (ANNO_TEST_TIMEOUT); the stacks of every thread:\n")
         out.flush()
-        faulthandler.dump_traceback(file=out, all_threads=True)
+        try:
+            faulthandler.dump_traceback(file=out, all_threads=True)
+        except (OSError, ValueError, AttributeError):  # a stream without a file descriptor
+            faulthandler.dump_traceback(file=sys.__stderr__, all_threads=True)
         out.flush()
         os._exit(EXIT_CODE)
 

@@ -106,6 +106,8 @@ def test_a_qrhi_texture_is_wrapped_once_whichever_python_object_hands_it(monkeyp
     assert asked == [7, 8]
     assert bridge.texture(FakeQRhiTexture(1007, QRhiTexture.Format.R8))[0] is not first  # another view: its own
     assert bridge.buffer(FakeQRhiTexture(9), 16)[0] is not bridge.buffer(FakeQRhiTexture(9), 32)[0]
+    own = type("Own", (), {"native": 0x1234})()  # a buffer of the module's own: itself, its state not QRhi's to track
+    assert bridge.buffer(own, 16, 0x800) == (own, 0x1234) and 0x1234 not in bridge.m_reads
     assert len(wraps) == 5
     for _ in range(terrainnative.KEEP_FRAMES + 1):  # the wraps let go: their views with them
         bridge.m_is_used = True

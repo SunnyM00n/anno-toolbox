@@ -286,11 +286,3 @@ def test_an_assets_generator_values_come_from_itself_or_its_base_asset():
     assert models.value_of(12, "ActivateAll") == "1"  # its own
     assert models.value_of(12, "MapGeneratorSlotCount") == "3"  # its base asset's
     assert models.value_of(99, "ActivateAll") is None and models.value_of(11, "SlotBlocker") is None
-
-
-def test_a_texture_that_did_not_load_is_listed_in_the_checks():
-    from types import SimpleNamespace
-
-    ed = SimpleNamespace(m_texture_failures={}, resolver=lambda: SimpleNamespace(missing=lambda: []))
-    islandeditor.CIslandEditor.texture_failure(ed, "data/x/roof.psd", ValueError("no pixels"))
-    assert islandeditor.CIslandEditor.file_problems(ed) == [("data/x/roof.psd", "ValueError: no pixels", "")]

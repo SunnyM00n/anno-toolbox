@@ -91,23 +91,31 @@ def stored(mesh: CMesh, usage: int) -> np.ndarray | None:
     return got[:, :3] if got is not None else None
 
 
+def stored_frame(mesh: CMesh) -> tuple[np.ndarray | None, np.ndarray | None]:
+    """The stored tangent and bitangent of the mesh's vertices (None: it has none)."""
+    return stored(mesh, TANGENT), stored(mesh, BITANGENT)
+
+
 def _packed(vectors: np.ndarray) -> np.ndarray:
     """Unit vectors as 117's cloth shader unpacks them (``UnpackFloat3FromUint``): x | y << 8 | z << 16."""
     unit_values = unit_bytes(vectors).astype(np.uint32)
     return unit_values[:, 0] | (unit_values[:, 1] << 8) | (unit_values[:, 2] << 16)
 
 
-def sim_vertices(mesh: CMesh, positions: np.ndarray, normals: np.ndarray, moved: np.ndarray | None = None) -> bytes:
+def sim_vertices(mesh: CMesh, positions: np.ndarray, normals: np.ndarray, moved: np.ndarray | None = None,
+                 tangents: tuple | None = None) -> bytes:  # fmt: skip
     """117's ``ClothSimVertex`` per stored vertex (32 bytes: position, packed normal, tangent and bitangent, the
     motion since the last frame as halves), what its ``cloth.fx`` reads instead of a vertex stream; the tangent frame
-    is the stored one turned onto the normals."""
+    is the stored one turned onto the normals (``tangents``: the stored (tangent, bitangent) read once, else read
+    here)."""
     vertex_count = len(positions)
     normals = np.asarray(normals, float)
     out = np.zeros((vertex_count, 8), np.uint32)
     out[:, 0:3] = np.asarray(positions, "<f4").view(np.uint32)
     out[:, 3] = _packed(normals)
-    for k, usage in ((4, TANGENT), (5, BITANGENT)):
-        tangent = stored(mesh, usage)
+    if tangents is None:
+        tangents = stored_frame(mesh)
+    for k, tangent in ((4, tangents[0]), (5, tangents[1])):
         out[:, k] = _packed(on_surface(tangent, normals)) if tangent is not None else 0
     if moved is not None:
         halves = np.asarray(moved, "<f2").view(np.uint16).astype(np.uint32)
@@ -148,18 +156,36 @@ def attach_logo(model, logo) -> int:
     return clothlogo.LOGO_INDEX
 
 
-def _feed_buffer(item: dict, model, mesh: CMesh, place, dye, logo) -> None:
-    """117's cloth draws: the simulated vertices into ``cClothSimVertices`` (again when the mesh moved), the place
-    into ``cbCloth``."""
-    if model.m_raw.get(SIM_BUFFER) is None or getattr(model, "fed", None) != mesh.m_version:
-        posed = item.get("posed") if mesh.m_version else None
-        if posed is not None and len(posed) == mesh.m_count:
-            vertex_positions, normals = posed[:, :3], posed[:, 3:6]
-        else:
-            vertex_positions, normals = stored(mesh, POSITION), stored(mesh, NORMAL)
-        if vertex_positions is None or normals is None:
+def _sim_bytes(item: dict, mesh: CMesh, version: int) -> bytes | None:
+    """The simulated vertices of the group's mesh as ``sim_vertices`` packs them, made once for each ``version`` of
+    the group's vertices whichever of its draws asks (its model and its shadow caster share the mesh); None: it has
+    none."""
+    kept = item.get("sim_bytes")
+    if kept is not None and kept[0] is mesh and kept[1] == version:
+        return kept[2]
+    posed = item.get("posed") if version else None
+    if posed is not None and len(posed) == mesh.m_count:
+        vertex_positions, normals = posed[:, :3], posed[:, 3:6]
+    else:
+        vertex_positions, normals = stored(mesh, POSITION), stored(mesh, NORMAL)
+    if vertex_positions is None or normals is None:
+        return None
+    frames = item.get("sim_frames")  # the stored tangents do not move: read once for the group
+    if frames is None or frames[0] is not mesh:
+        frames = item["sim_frames"] = (mesh, stored_frame(mesh))
+    packed = sim_vertices(mesh, vertex_positions, normals, tangents=frames[1])
+    item["sim_bytes"] = (mesh, version, packed)
+    return packed
+
+
+def _feed_buffer(item: dict, model, mesh: CMesh, version: int, place, dye, logo) -> None:
+    """117's cloth draws: the simulated vertices of ``version`` into ``cClothSimVertices`` (again when they moved),
+    the place into ``cbCloth``."""
+    if model.m_raw.get(SIM_BUFFER) is None or getattr(model, "fed", None) != version:
+        packed = _sim_bytes(item, mesh, version)
+        if packed is None:
             return
-        model.m_raw[SIM_BUFFER], model.fed = sim_vertices(mesh, vertex_positions, normals), mesh.m_version
+        model.m_raw[SIM_BUFFER], model.fed = packed, version
     if place is not None:
         world = (MIRROR @ np.asarray(place, float)).T  # row vectors, as MUL(v, M) takes them
         model.m_values.update({"cCurrClothWorldMtx[0]": world, "cLastClothWorldMtx[0]": world,
@@ -168,18 +194,20 @@ def _feed_buffer(item: dict, model, mesh: CMesh, place, dye, logo) -> None:
 
 def follow(item: dict, model, placement=None, dye=(1.0, 1.0, 1.0), logo=None) -> None:
     """The model's mesh brought to the cloth group's vertices of this frame (``viewer.clothplay`` writes them into
-    ``item``: ``posed`` and its ``cloth_version``; no pose is the rest); a 117 cloth draw also gets its simulated
+    ``item``: ``posed`` and its ``cloth_version``; no pose is the rest); a 117 cloth draw gets its simulated
     vertices buffer and its place (``placement``: the part's this frame), dye colour (``dye``: linear rgb) and participant
-    logo (``logo``: its texture, ``render.clothlogo``)."""
+    logo (``logo``: its texture, ``render.clothlogo``) and leaves its vertex stream alone: that holds the two UV sets
+    only (docs/engine-cloth.md "The cloth in the view"), so nothing is written to the device for it."""
     mesh = mesh_of(model)
     if mesh is None:
         return
     version = int(item.get("cloth_version", 0))
+    if SIM_BUFFER in getattr(getattr(model, "m_program", None), "m_cbuffers", {}):
+        _feed_buffer(item, model, mesh, version, placement, dye, logo)
+        return
     if mesh.m_version != version:
         posed = item.get("posed")
         if posed is None:
             mesh.set_vertices(mesh.m_rest or mesh.m_data, version)
         elif len(posed) == mesh.m_count:
             mesh.set_vertices(reposed(mesh, posed[:, :3], posed[:, 3:6]), version)
-    if SIM_BUFFER in getattr(getattr(model, "m_program", None), "m_cbuffers", {}):
-        _feed_buffer(item, model, mesh, placement, dye, logo)

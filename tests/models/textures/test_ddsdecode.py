@@ -49,8 +49,39 @@ def test_a_legacy_dxt1_and_an_uncompressed_file_read_as_read_dds_reads_them():
     dds = CDdsFile(data)
     assert dds.m_info.mips == 2 and (dds.level(0) == read_dds(header(4, 4, 1, fourcc=b"DXT1") + block)).all()
     assert dds.level(1).shape == (2, 2, 4) and dds.level(1)[0, 0, :3].tolist() == [255, 0, 0]
-    rgb = CDdsFile(header(1, 1, 1, rgb_bits=32) + bytes([30, 20, 10, 255]))
-    assert rgb.level(0)[0, 0].tolist() == [10, 20, 30, 255]
+    rgb = CDdsFile(header(2, 1, 1, rgb_bits=32) + bytes([30, 20, 10, 255, 3, 2, 1, 7]))  # B G R A, twice
+    assert rgb.level(0).tolist() == [[[10, 20, 30, 255], [1, 2, 3, 7]]]
+
+
+def test_dxt1_decodes_the_four_color_and_the_punch_through_modes():
+    block = struct.pack("<HHI", 0xF800, 0x001F, 0b11_10_01_00)  # red, blue; texel 0..3 = red, blue, 2/3 mix, 1/3 mix
+    px = read_dds(header(4, 4, 1, fourcc=b"DXT1") + block)
+    assert px[0, 0].tolist() == [255, 0, 0, 255] and px[0, 1].tolist() == [0, 0, 255, 255]
+    assert px[0, 2].tolist() == [170, 0, 85, 255] and px[0, 3].tolist() == [85, 0, 170, 255]
+    block = struct.pack("<HHI", 0x001F, 0xF800, 0b11_10_01_00)  # c0 < c1: half mix and a transparent black
+    px = read_dds(header(4, 4, 1, fourcc=b"DXT1") + block)
+    assert px[0, 2].tolist() == [127, 0, 127, 255] and px[0, 3].tolist() == [0, 0, 0, 0]
+
+
+def test_dxt5_alpha_has_the_eight_and_the_six_value_ramps():
+    color = struct.pack("<HHI", 0xFFFF, 0xFFFF, 0)
+    bits = sum(i << (3 * i) for i in range(8))  # texels 0..7 use palette entries 0..7
+    ramp8 = bytes([200, 100]) + bits.to_bytes(6, "little") + color
+    a = read_dds(header(4, 4, 1, fourcc=b"DXT5") + ramp8)[..., 3].reshape(-1)[:8].tolist()
+    assert a == [200, 100, 185, 171, 157, 142, 128, 114]
+    ramp6 = bytes([40, 240]) + bits.to_bytes(6, "little") + color
+    a = read_dds(header(4, 4, 1, fourcc=b"DXT5") + ramp6)[..., 3].reshape(-1)[:8].tolist()
+    assert a == [40, 240, 80, 120, 160, 200, 0, 255]
+
+
+def test_bc5_gives_red_and_green_and_a_formats_it_cannot_read_are_named():
+    bc4 = bytes([255, 255]) + bytes(6)
+    px = read_dds(header(4, 4, 1, fourcc=b"ATI2") + bc4 + bytes([0, 0]) + bytes(6))
+    assert px[0, 0].tolist() == [255, 0, 0, 255]
+    with pytest.raises(CUnsupportedDds):
+        read_dds(header(4, 4, 1, fourcc=b"DX10") + bytes(32))
+    with pytest.raises(CUnsupportedDds):
+        read_dds(header(8, 8, 1, fourcc=b"DXT1") + bytes(8))  # shorter than its header says
 
 
 def test_a_short_file_and_an_unknown_format_are_refused():

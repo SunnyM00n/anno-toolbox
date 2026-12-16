@@ -15,8 +15,8 @@ from typing import NamedTuple
 import numpy as np
 from PySide6.QtGui import QRhiTexture
 
+from . import fxcdraw, gameshadow, shadowforward
 from . import gameshader as gs
-from . import gameshadow, shadowforward
 from .fxcdraw import CFxcDraw, CSharedBuffers
 from .nativepass import CComposite, draw_models
 
@@ -87,7 +87,21 @@ COMPONENTS = {"r": 0, "g": 1, "b": 2, "a": 3, "x": 0, "y": 1, "z": 2, "w": 3}
 
 
 def fill_fields(constants: dict, fields: dict) -> None:
-    """The material's fields into every buffer that has a member of that name (a vector's ``name.r`` one lane)."""
+    """The material's fields into every buffer that has a member of that name (a vector's ``name.r`` one lane): worked
+    out once per material and layout, then copied (``gameshader.replay``)."""
+    key = ("fields", tuple(fields.items()))
+    try:
+        hash(key)
+    except TypeError:  # a field that is no plain value: worked out for each buffer
+        key = None
+    for buffer in constants.values():
+        if key is None:
+            _write_fields(buffer, fields)
+        else:
+            gs.replay(buffer, key, (), lambda target: _write_fields(target, fields))
+
+
+def _write_fields(buffer: gs.CConstants, fields: dict) -> None:
     vectors: dict[str, list] = {}
     for key, raw in fields.items():
         name, _, lane = key.partition(".")
@@ -98,8 +112,9 @@ def fill_fields(constants: dict, fields: dict) -> None:
         if lane in COMPONENTS:
             vectors.setdefault(name, [1.0, 1.0, 1.0, 1.0])[COMPONENTS[lane]] = value
         else:
-            gs.set_values(constants.values(), {name: value})
-    gs.set_values(constants.values(), vectors)
+            buffer.set(name, value)
+    for name, value in vectors.items():
+        buffer.set(name, value)
 
 
 def fill_frame(constants: dict, camera: gs.SCamera, light: dict) -> None:
@@ -134,6 +149,39 @@ def frame_values(camera: gs.SCamera, light: dict) -> dict:
     }  # fmt: skip
 
 
+FRAME_NAMES = fxcdraw.root_names(
+    frame_values(gs.direct_camera((2, 2), (0.0, 1.0, 1.0), (0.0, 0.0, 0.0), 1.0, 0.1, 10.0), {})
+)  # the members ``fill_frame`` writes besides ``light``'s
+MODEL_NAMES = frozenset({"cModelMatrixBuffer", "cModelInstanceData"})  # what ``fill_model`` writes besides the fields
+CASTER_NAMES = frozenset({"cModelBatchDataOffset", "cModelGPUCulledInstanceData"})  # and ``fill_caster``
+
+
+FRAMES_KEPT = (
+    4  # (camera, light, values) of frames whose values are kept: the passes of a frame alternate between a few
+)
+_g_framed: list[tuple] = []
+
+
+def reset_frames() -> None:
+    """Forget the kept frame values."""
+    _g_framed.clear()
+
+
+def frame_part(camera: gs.SCamera, light: dict) -> fxcdraw.SPart:
+    """``fill_frame`` as a part of a stamped fill: its inputs are the camera and ``light`` (a frame's, not changed)."""
+    names, key = fxcdraw.values_key(light, camera, FRAME_NAMES)
+
+    def write(constants: dict) -> None:
+        values = next((known[2] for known in _g_framed if known[0] is camera and known[1] is light), None)
+        if values is None:
+            values = frame_values(camera, light)
+            _g_framed.append((camera, light, values))
+            del _g_framed[:-FRAMES_KEPT]
+        fxcdraw.set_present(constants.values(), values, ROW_ARRAYS)
+
+    return fxcdraw.SPart("frame", names, key, write)
+
+
 def matrix_rows(matrices: list) -> np.ndarray:
     """[3, n, 4] floats: row r of each matrix (column vectors), as 2205's three row textures hold them."""
     return np.array([[matrix[row] for matrix in matrices] for row in range(3)], "<f4")
@@ -143,8 +191,12 @@ class CForwardModel:
     """One mesh group: ``draw`` (a ``CFxcDraw``), ``fields`` (the material's values by name), ``maps`` (the shader's
     texture name -> a QRhi texture or None while it loads), ``world`` (column vectors), ``palette`` per frame."""
 
+    EXTRA_NAMES: frozenset = frozenset()  # the members a subclass's ``fill_model`` writes besides ``MODEL_NAMES``
+
     def __init__(self, ctx, draw: CFxcDraw) -> None:
         self.m_ctx, self.m_draw_call = ctx, draw
+        self._m_named: tuple | None = None  # the fields ``model_part`` last worked ``_m_names`` out of
+        self._m_names: frozenset = frozenset()  # the members its model part writes
         self.m_fields: dict = {}
         self.m_maps: dict = {}
         self.m_world, self.m_palette, self.m_bones = np.identity(4), None, 0
@@ -211,14 +263,36 @@ class CForwardModel:
         """The corners of the mesh's box where the model stands (the shadow's fit)."""
         return shadowforward.corners(self.m_draw_call.box(), self.m_world)
 
+    def model_part(self, is_caster: bool = False) -> fxcdraw.SPart | None:
+        """``fill_model`` (``fill_caster``) as a part of a stamped fill: its inputs are the material's fields, the place
+        and the pose; None for a model whose subclass writes more than ``EXTRA_NAMES`` says."""
+        if (
+            type(self).fill_model is not CForwardModel.fill_model
+            and type(self).EXTRA_NAMES is CForwardModel.EXTRA_NAMES
+        ):
+            return None
+        fields = tuple(self.m_fields.items())
+        if self._m_named != fields:
+            self._m_named = fields
+            self._m_names = fxcdraw.root_names(self.m_fields) | MODEL_NAMES | self.EXTRA_NAMES
+        palette = None if self.m_palette is None else gs.value_key(np.asarray(self.m_palette))
+        key = (fields, gs.value_key(np.asarray(self.m_world)), palette, self.m_bones, is_caster)
+        names = self._m_names | CASTER_NAMES if is_caster else self._m_names
+        write = self.fill_caster if is_caster else self.fill_model
+        return fxcdraw.SPart("caster" if is_caster else "model", names, key, write)
+
     def prepare(self, render_pass, signature, batch, camera: gs.SCamera, light: dict, extra: dict | None = None,
                 draw: CFxcDraw | None = None) -> None:  # fmt: skip
         """Make what is missing and write this frame's constants (``extra``: textures of the frame by name) for the
         colour pass, or ``draw`` (the pre-pass)."""
+        model = self.model_part()
+        if model is not None:  # a buffer is filled again only where the camera, the light or the model changed
+            fill = fxcdraw.CStampedFill([frame_part(camera, light), model])
+        else:
 
-        def fill(constants: dict) -> None:
-            fill_frame(constants, camera, light)
-            self.fill_model(constants)
+            def fill(constants: dict) -> None:
+                fill_frame(constants, camera, light)
+                self.fill_model(constants)
 
         (draw or self.m_draw_call).prepare(render_pass, signature, batch, {**self.textures(), **(extra or {})}, fill)
 
@@ -346,7 +420,9 @@ class CForwardFrame:
             self.m_shadow = self.m_shadow or shadowforward.CShadowMap(self.m_ctx, size_texels, is_shared=True)
             for model in casters:  # a copy per cascade read: the ones past them are not drawn
                 model.m_shadow.m_instances = values["cUsedShadowPartitions"]
-            self.m_shadow.render(casters, {**light, **values}, lambda model, constants: model.fill_caster(constants))
+            self.m_shadow.render(
+                casters, {**light, **values}, lambda model, constants: model.fill_caster(constants), True
+            )
             return values, {"cShadowMap": self.m_shadow.m_native}
         # water that casts nothing (2205's sea, a sheet) reads lit past the casters: the depth reaches over it too
         sheets = [model.corners() for model in models if model.m_shadow is None and getattr(model, "m_is_water", False)]

@@ -109,6 +109,25 @@ def test_the_suite_reads_the_pages_and_the_open_game_of_the_ui_host(host):
     assert page.opened == []  # the page is on the game: nothing to open
     apps._ui_open(host, "anno1800")
     assert page.opened == ["anno1800"]
+    said = []
+    page.statusBar().showMessage = said.append
+    apps.APP_GAMES["ui"].say(host, "hello")
+    assert said == ["hello"]
+
+
+def test_the_ui_host_tells_the_suite_the_game_of_its_phoenix_page(host):
+    from annotoolbox.uiedit import uiwindow
+
+    game = object.__new__(uiwindow._CGame)  # the Phoenix page's open game, as the window holds it
+    game.m_key = "anno117"
+    host.show_kind(uihost.PHOENIX).game = game
+    assert host.game() == "anno117"
+
+
+def test_the_suite_reads_the_text_apps_game_by_its_key():
+    from types import SimpleNamespace
+
+    assert apps.APP_GAMES["texts"].current(SimpleNamespace(m_key="anno1800")) == "anno1800"  # as textwindow's page
 
 
 def test_a_game_two_kinds_take_goes_to_the_first_and_stays_on_a_front_page_that_takes_it():

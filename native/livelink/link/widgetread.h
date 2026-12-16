@@ -55,6 +55,7 @@ void wr_identity(const char *rt, const char *file, WrIdentity *out);
    readers take and its name; it returns 0 to end the walk. *class_name (may be NULL) is the widget's class. Under
    the caller's guard. */
 typedef int (*WrEachProperty)(void *ctx, const void *rec, void *props, const char *name);
+const char *wr_class_name(char *rt);
 void wr_each_property(WrProps *c, char *rt, WrEachProperty each, void *ctx, const char **class_name);
 /* One built-in property through its own reader: `take` gets the variant before it is freed and returns what
    wr_read_property returns. A fault is contained, the client's lock given back to its depth and the readers ended for

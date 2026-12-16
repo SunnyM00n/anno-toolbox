@@ -69,6 +69,12 @@ class SElement:
             current = current.parent
         return out[::-1]
 
+    @property
+    def groups_above(self) -> tuple[str, ...]:
+        """The GUIDs of the group instances this element stands under, outermost first: the steps a binding to it
+        takes down through each group."""
+        return tuple(step.guid for step in self.path()[:-1] if step.kind == "group" and step.guid)
+
     def walk(self):
         yield self
         for child in self.children:

@@ -36,7 +36,11 @@ def test_a_file_that_needs_any_other_missing_module_still_fails(request):
 
 
 def _config(dist: str, workerinput: dict | None = None) -> SimpleNamespace:
-    config = SimpleNamespace(option=SimpleNamespace(dist=dist, loadgroup=False), addinivalue_line=lambda *_: None)
+    config = SimpleNamespace(
+        option=SimpleNamespace(dist=dist, loadgroup=False),
+        addinivalue_line=lambda *_: None,
+        pluginmanager=SimpleNamespace(register=lambda *_: None),
+    )
     config.getvalue = lambda name: getattr(config.option, name)
     if workerinput is not None:
         config.workerinput = workerinput

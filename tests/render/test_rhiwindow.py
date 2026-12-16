@@ -388,6 +388,8 @@ print(json.dumps({"own": type(view) is CWindowIslandView3D, "remade": remade, "f
 """
 
 
+@pytest.mark.slow
+@pytest.mark.gpu
 def test_the_island_view_draws_in_its_own_window_and_lets_input_through():
     if "d3d12" not in render_backends():
         pytest.skip("no Direct3D 12 device")

@@ -32,6 +32,12 @@ def files(tmp_path, monkeypatch):
     return tmp_path
 
 
+def test_the_default_language_is_selected_without_reading_every_catalog(files, monkeypatch):
+    monkeypatch.setattr(i18n, "languages", lambda: pytest.fail("every catalog was read to find the default"))
+    assert i18n.use("en") == "en" and i18n.use(None) == "en"
+    assert i18n.tr("a.open") == "Open"
+
+
 @pytest.fixture
 def german(files):
     i18n.use("de")

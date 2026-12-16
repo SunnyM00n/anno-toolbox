@@ -6,10 +6,16 @@ and widget files in `data/ui/studio/generated/`).
 It previews them with sample values in place of the game's.
 It shows their bindings as a node graph, and it edits them with undo.
 It keeps the changed and new files in the open project, whose build puts them into the mod.
-The design and its status are
-The planned rework (a widget constructor, the contract view, the goal meters) is.
-The file format is described.
-The UI's own rules (layout, widget types, components, masks) are in the UI reference.
+Before it writes a file it checks the file's references to itself (`uiengine/innerrefs`: a binding or data object through
+an instance the file no longer holds, an animation track on a moved or wrong end, a use count that does not add up) and
+refuses a file with an error that the edit made, naming each in the error box. Problems the file brought when it was
+opened (a shipped file's, or one an older Toolbox wrote) do not refuse: they are said once as a warning and the file is
+kept as it is. Removing an instance takes with it the bindings that reach
+through it (a group's children), the animation tracks on it, the ends and data objects only they used, and the values
+other instances hold that name it (an infotip's button), and keeps the other tracks on their ends. Taking a component or
+an effect off an instance takes the bindings, tracks and values on its properties the same way. A paste into another
+file leaves off the values that name instances of the file it came from. The Mods app's mod lint runs the same check as rule `U07`. An orphaned group template is only noted.
+The planned rework is a widget constructor, the contract view and the goal meters.
 Anno 2205's Flash interface is the app's other page: [The Anno 2205 page](#the-anno-2205-page).
 
 **Nothing the UI editor writes has been loaded by a game yet.**
@@ -1791,6 +1797,26 @@ The window's title shows `*` while the open file or an entered one has edits the
 
 New objects are written in the layout version the file already uses for their type, else the newest the game's files
 use.
+
+### Names and ids
+
+An edit never repeats what the file holds already, however often the file was saved and opened again.
+
+- **GUIDs and UniqueIds** of new instances, copies, components, effects and custom properties are checked against the
+  whole file and made new where they are taken.
+- **Names**: an instance keeps one name in the file (the live link finds widgets by name).
+  A paste, a duplicate, an added element or a rename that would repeat a name takes `<name>_2`, `<name>_3` and so on.
+  Only the copied element is renamed: the names of the elements inside it stay.
+- **Custom properties**: a name the file has is refused, as two of one name share a UniqueId and a binding reads the
+  first.
+- **Group instances**: a duplicate or a paste copies the group's template, with new GUIDs, into the file's `Groups`
+  (into another file too), as the game's files keep one template per instance.
+- **Bindings** to an element inside a group take the path the game takes: a group step for each group above it, then the
+  element.
+- **Templates**: a container is refused a widget file that is its own file or that places it, at any depth (by the index
+  of who places which file, so only saved files count), for the Template field, a drop from the Gallery and a paste.
+  Giving a container another widget file clears the values it gave the old one's properties.
+- **Plain container** (Gallery, "container"): places no widget file and carries no component.
 
 ## The sequence editor
 

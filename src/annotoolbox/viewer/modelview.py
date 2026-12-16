@@ -2,10 +2,10 @@
 mouse (left drag turns, right or middle drag pans, the wheel zooms, F frames the model), and a clock for animations
 and effects.
 
-``make_view(backend)`` is the entry: ``CModelView`` (a ``QOpenGLWidget`` on moderngl, the format of
-``render.glformat``) for ``gl``, ``CRhiModelView`` (a ``render.rhiview.CRhiView``) for a QRhi backend; both take
-``show_scene(scene)``, ``state`` (a ``modelrender.SViewState``) changed by the window, ``image()`` for a picture of
-the view. docs/viewer.md, "The renderer".
+``make_view(backend)`` is the entry: ``CModelView`` (a ``QOpenGLWidget`` on moderngl) for ``gl``, ``CRhiModelView``
+(a ``render.rhiview.CRhiView``) for a QRhi backend and ``CWindowModelView`` (``render.rhiwindow``, where the settings
+ask and Direct3D 12 draws in a window); all take ``show_scene(scene)``, ``state`` (a ``modelrender.SViewState``)
+changed by the window, ``image()`` for a picture of the view. docs/viewer.md, "The renderer".
 """
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ from PySide6.QtOpenGLWidgets import QOpenGLWidget
 from PySide6.QtWidgets import QFileDialog
 
 from ..infra.i18n import tr
-from ..render import rhiview
+from ..render import rhiview, rhiwindow
 from .modelfiles import CModelFiles
 from .modelrender import CModelCamera, CModelRenderer, SViewState
 from .modelscene import CScene
@@ -230,18 +230,8 @@ class CModelView(_CControls, QOpenGLWidget):
         self._frame(self.m_ctx, fbo, self._pixels())
 
 
-class CRhiModelView(_CControls, rhiview.CRhiView):
-    """One model at a time on a QRhi backend (``CModelView``'s signals; ``frameSwapped`` after each frame, as the
-    OpenGL widget's)."""
-
-    status = Signal(str)
-    picked = Signal(str)
-    frameSwapped = Signal()
-
-    def __init__(self, backend: str = "d3d12", parent=None) -> None:
-        super().__init__(backend, parent)
-        self._setup()
-        self.frameSubmitted.connect(self.frameSwapped.emit)
+class _CRhiControls(_CControls):
+    """What both QRhi views share: the renderer's coming and going with the device, and the frame."""
 
     def _current(self):
         return _CNoContext()
@@ -267,8 +257,43 @@ class CRhiModelView(_CControls, rhiview.CRhiView):
         self._frame(ctx, screen, size_px)
 
 
-def make_view(backend: str, parent=None) -> CModelView | CRhiModelView:
-    """The 3D view for ``backend`` (``render.rhiview.BACKENDS``)."""
+class CRhiModelView(_CRhiControls, rhiview.CRhiView):
+    """One model at a time on a QRhi backend as a ``QRhiWidget`` (``CModelView``'s signals; ``frameSwapped`` after each
+    frame, as the OpenGL widget's)."""
+
+    status = Signal(str)
+    picked = Signal(str)
+    frameSwapped = Signal()
+
+    def __init__(self, backend: str = "d3d12", parent=None) -> None:
+        super().__init__(backend, parent)
+        self._setup()
+        self.frameSubmitted.connect(self.frameSwapped.emit)
+
+
+class CWindowModelView(_CRhiControls, rhiwindow.CRhiWindowView):
+    """The same view in a window of its own (Direct3D 12): a frame's recording overlaps the GPU's work on the frame
+    before it (performance.md section 6.7). Off unless the settings turn it on (``rhiwindow.is_switched_on``)."""
+
+    status = Signal(str)
+    picked = Signal(str)
+    frameSwapped = Signal()
+
+    def __init__(self, backend: str = "d3d12", parent=None) -> None:
+        super().__init__(backend, parent)
+        self._setup()
+
+    def frame_now(self) -> None:
+        """A frame as the widget's, then ``frameSwapped`` (a window's frames are no paint events)."""
+        rhiwindow.CRhiWindowView.frame_now(self)
+        self.frameSwapped.emit()
+
+
+def make_view(backend: str, parent=None, is_own_window: bool = False) -> CModelView | CRhiModelView | CWindowModelView:
+    """The 3D view for ``backend`` (``render.rhiview.BACKENDS``); ``is_own_window``: in a window of its own where one
+    can be made (Direct3D 12 on Windows' own platform), else a widget."""
+    if is_own_window and rhiwindow.is_possible(backend):
+        return CWindowModelView(backend, parent)
     return CRhiModelView(backend, parent) if rhiview.is_rhi(backend) else CModelView(parent)
 
 

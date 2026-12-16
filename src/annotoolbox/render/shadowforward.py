@@ -13,8 +13,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from . import fxcdraw, gameshadow
 from . import gameshader as gs
-from . import gameshadow
 from .fxcdraw import CSharedBuffers
 from .nativepass import draw_models
 
@@ -119,19 +119,29 @@ class CShadowMap:
         # 2205's and 1800's casters: the frame's shadow values written once into buffers all of them bind
         self.m_shared = CSharedBuffers(ctx) if is_shared else None
 
-    def render(self, casters: list, values: dict, fill_model) -> None:
+    def render(self, casters: list, values: dict, fill_model, is_cascaded: bool = False) -> None:
         """The casters' shadow pass; ``fill_model(model, c)`` writes a model's own buffers (its instance, its matrices,
-        its material) beside ``values`` (with ``shared``: into the pass's frame buffers once)."""
+        its material) beside ``values`` (with ``shared``: into the pass's frame buffers once). A model with a
+        ``model_part`` (``is_cascaded``: its caster's) fills a buffer again only where an input of it changed."""
         if self.m_shared is not None:
             self.m_shared.begin()
+        names, key = fxcdraw.values_key(values)
+
+        def write(constants: dict) -> None:
+            fxcdraw.set_present(constants.values(), values, CASCADE_ROWS)
 
         def prepare(model, render_pass, signature, batch) -> None:
             if self.m_shared is not None:
                 model.m_shadow.m_shared = self.m_shared
+            part = getattr(model, "model_part", None)
+            part = part(is_cascaded) if part is not None else None
+            if part is not None:
+                fill = fxcdraw.CStampedFill([fxcdraw.SPart("values", names, key, write), part])
+            else:
 
-            def fill(constants: dict) -> None:
-                gs.set_values(constants.values(), values, CASCADE_ROWS)
-                fill_model(model, constants)
+                def fill(constants: dict) -> None:
+                    write(constants)
+                    fill_model(model, constants)
 
             model.m_shadow.prepare(render_pass, signature, batch, model.textures(), fill)
 

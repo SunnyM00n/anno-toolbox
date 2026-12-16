@@ -16,7 +16,7 @@ from PySide6.QtGui import QAction, QKeySequence
 from ..formats import phoenixedit
 from ..infra.i18n import tr, trn
 from ..suite import windowkit
-from ..uiengine import elements, fields, layout, uifiles
+from ..uiengine import elements, fields, groupcopy, layout, uifiles
 from ..uiengine.designpick import SSelection
 from . import designselect, pickers
 
@@ -25,12 +25,14 @@ PASTE_OFFSET = 10.0  # a pasted copy stands this far right and down of its origi
 
 @dataclass
 class SClip:
-    """What Copy holds: an element's object as it was, the decoder of the file it came from and its name."""
+    """What Copy holds: an element's object as it was, the decoder of the file it came from, its name and the group
+    templates its group instances show (by GUID, as they were)."""
 
     node: dict
     decoder: object
     name: str
     kind: str
+    groups: dict[str, dict]
 
 
 def install(window) -> None:
@@ -107,7 +109,7 @@ def copy(window) -> bool:
         window.statusBar().showMessage(tr("ui.select_element_preview_list_first"))
         return False
     held = phoenixedit.clone_object(element.node, is_fresh=False, salt="")
-    window.m_clip = SClip(held, doc.m_decoder, element.name, element.kind)
+    window.m_clip = SClip(held, doc.m_decoder, element.name, element.kind, groupcopy.held(doc.m_root, element.node))
     window.statusBar().showMessage(tr("ui.copied_element", name=element.name), 4000)
     return True
 
@@ -125,14 +127,16 @@ def paste(window) -> None:
     if clip is None or doc is None or top is None or doc.kind not in uifiles.EDITABLE:
         window.statusBar().showMessage(tr("ui.nothing_to_paste"))
         return
-    doc.m_counter += 1
-    node = phoenixedit.clone_object(clip.node, is_fresh=True, salt=f"{doc.m_key}/paste/{doc.m_counter}")
+    node = doc.clone_fresh(clip.node, "paste")
+    templates = groupcopy.renew(doc, node, clip.groups)  # a group instance gets a template of its own
     try:
         if clip.decoder is not doc.m_decoder:
-            phoenixedit.adopt(doc.m_decoder, clip.decoder, node)
+            for item in (node, *templates):
+                phoenixedit.adopt(doc.m_decoder, clip.decoder, item)
     except ValueError as error:  # stored in another layout version than this file's
         window.statusBar().showMessage(tr("ui.paste_not_made", name=clip.name, error=error))
         return
+    doc.drop_foreign_refs([node, *templates], clip.decoder.m_root)  # values naming the source file's instances
     selected = window.m_selected
     parent = selected.parent if selected is not None and selected.parent is not None else top
     if phoenixedit.has_field(node, "Position"):
@@ -141,8 +145,9 @@ def paste(window) -> None:
     guid, level = elements.SElement(node, clip.kind).guid, window.m_selection.level
 
     def add(edited) -> None:
+        edited.refuse_cycles(node, *templates)  # before the selection moves to a copy that is not made
         window.m_selection = SSelection(level, (*level, (guid, None)))  # the copy is the selection
-        edited.add_instance(parent, node, clip.name)
+        edited.add_instance(parent, node, clip.name, templates)
 
     window._edit(add, doc)
     window.statusBar().showMessage(tr("ui.pasted_element", name=clip.name), 4000)

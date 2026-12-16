@@ -246,6 +246,7 @@ def _add_instance(window, what: str, which: str, point: tuple[float, float] | No
     guid = elements.SElement(node, kind).guid
 
     def add(edited) -> None:
+        edited.refuse_cycles(node)  # before the selection moves to an element that is not made
         window.m_selection = SSelection(level, (*level, (guid, None)))  # the new element is the selection
         edited.add_instance(parent, node, name)
 

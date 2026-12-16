@@ -220,3 +220,12 @@ def _pipeline(gpu, layout):
     if not done.is_ok:
         pytest.skip(f"the compiler: {done.messages[:200]}")
     return gpu.compute_pipeline(gpu.shader("cs", done.object, "main"), [layout])
+
+
+def test_the_native_instance_buffers_read_the_frames_serial():
+    from annotoolbox.render.nativedraws import CInstanceBuffers
+
+    buffers = CInstanceBuffers(device=None)
+    buffers.m_serial, buffers.m_buffers = 7, {"instances": object()}
+    frame = SimpleNamespace(m_serial=7, gathered=lambda: pytest.fail("the same frame is sent once"))
+    buffers.send(None, frame)  # the frame's instances are on the device already: nothing to write

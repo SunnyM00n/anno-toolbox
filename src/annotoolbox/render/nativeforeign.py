@@ -4,17 +4,15 @@ tracks none on a foreign list; QRhi must find its resources as it left them).
 
 ``CForeignKernel(device, shader, reflection, stand_ins)`` is one compute shader so bound; ``with Recording(device, command_buffer,
 bridge)`` one stretch of work on QRhi's list (``nativepass.compute_pass`` runs one in a compute pass); ``CPins`` makes
-QRhi's state of one of its buffers known. docs/rendering/native-backend.md 12.
+QRhi's state of one of its buffers known (an upload). docs/rendering/native-backend.md 12.
 """
 
 from __future__ import annotations
 
-from collections import deque
-
-from PySide6.QtGui import QRhiReadbackResult
+from typing import Any
 
 from . import gameshader as gs
-from . import nativegpu, nativelayout, nativematerials
+from . import nativecompute, nativegpu, nativelayout, nativematerials
 
 SHADER_READ = 0x40 | 0x80  # NVRHI's resting state of the module's textures and buffers: QRhi's sampled one too
 UNORDERED = 0x8
@@ -23,7 +21,6 @@ CONSTANT_SLOT = 256
 READS = ("texture", "typed", "structured", "raw")
 WRITES = ("rwtexture", "rwtyped", "rwstructured", "rwraw")
 SETS = 8  # binding sets a kernel keeps per slot for what it was handed last [O]
-PINS = 24  # read-backs kept alive until QRhi has filled them (a few frames of three a frame) [O]
 
 
 class CNativeError(RuntimeError):
@@ -106,6 +103,11 @@ class CForeignKernel:
         }
         self.m_buffers = nativegpu.CKeptBuffers(device, CONSTANT_SLOT)  # (slot, name) -> its constant buffer
         self.m_made: dict[tuple, tuple] = {}  # (slot, layout) -> (key, held, set)
+        self.m_keyed: dict = {}  # slot -> (the key of the fill that last filled it, its buffers)
+        items = [item for spec in self.m_plan.layouts for item in spec.items]
+        self.m_names = tuple(item.name for item in items if item.kind not in ("sampler", "push", "cbuffer"))
+        self.m_tables = tuple(item.name for item in items if item.kind == "cbuffer")
+        self.m_steps: dict = {}  # slot -> (key, what the key names, the module's step) of its last dispatch
 
     @classmethod
     def draw(cls, device, stages: dict, state: dict, stand_ins: CStandIns, inputs=None) -> CForeignKernel:
@@ -115,20 +117,47 @@ class CForeignKernel:
 
     def write(self, command_list, slot, fill, memo: dict | None = None) -> dict:
         """The constant buffers of ``slot`` filled by ``fill(constants)``, written on the module's list ``command_list`` where their
-        bytes changed; by name. ``memo``: the bytes of buffers alike that kernels of one fill share (a frame's)."""
+        bytes changed; by name. ``memo``: the bytes of buffers alike that kernels of one fill share (a frame's).
+        A ``fill`` with a ``key`` (``gamebind.keyed``) that equals the key of the fill that last filled ``slot``
+        leaves the buffers as they are: no fill, no compare (``VERIFY_KEYS`` checks that it may)."""
+        key = getattr(fill, "key", None)
+        rest = getattr(fill, "rest", None)
+        kept = self.m_keyed.get(slot) if key is not None else None
+        if kept is not None and kept[0] == key:
+            if nativecompute.VERIFY_KEYS:
+                nativecompute.verify_keyed(self.m_name, self.m_cbuffers, fill, self._held(slot), kept[0][0])
+            return kept[1]
+        # only the camera moved (``gamebind.moving``): the bytes held stand, the camera's members written into them
+        move = getattr(fill, "move", None)
+        held = (
+            self._held(slot) if kept is not None and rest is not None and move is not None and kept[2] == rest else None
+        )
         out = {}
         for name, constant_buffer in self.m_cbuffers.items():
             shape = (name, constant_buffer.size, len(constant_buffer.variables))
             data = memo.get(shape) if memo is not None else None
             if data is None:
                 constants = gs.CConstants(constant_buffer)
-                if fill is not None:
+                if held is not None and move is not None:
+                    constants.m_data[: len(held[name])] = held[name]
+                    move(constants)
+                elif fill is not None:
                     fill(constants)
                 data = bytes(constants.m_data)
                 if memo is not None:
                     memo[shape] = data
             out[name] = self.m_buffers.get(command_list, (slot, name), data, name=name)
+        if held is not None and nativecompute.VERIFY_KEYS:
+            nativecompute.verify_keyed(self.m_name, self.m_cbuffers, fill, self._held(slot), (key or ("",))[0])
+        if key is not None:
+            self.m_keyed[slot] = (key, out, rest)
+        else:
+            self.m_keyed.pop(slot, None)
         return out
+
+    def _held(self, slot) -> dict:
+        """The bytes last written into each of ``slot``'s constant buffers, by name."""
+        return {name: self.m_buffers.m_held[(slot, name)][1] for name in self.m_cbuffers}
 
     def resolve(self, named: dict) -> dict:
         """Every item's resource by name: the frame's, else its stand-in."""
@@ -163,7 +192,7 @@ class CForeignKernel:
             out.append(found[2])
         return out
 
-    def uses(self, resolved: dict) -> list[tuple[object, int]]:
+    def uses(self, resolved: dict) -> list[tuple[Any, int]]:
         """(resource, the state the dispatch needs it in) of everything it reads or writes."""
         out = []
         for spec in self.m_plan.layouts:
@@ -174,10 +203,22 @@ class CForeignKernel:
                     out.append((resolved[item.name], UNORDERED))
         return out
 
+    def step(self, slot, named: dict, buffers: dict):
+        """The module's kept dispatch of ``slot`` for these resources (resolved, their sets and the states they need
+        made once): made again only when one of them is another object than the last call's."""
+        held = (*map(named.get, self.m_names), *map(buffers.get, self.m_tables))
+        key = tuple(map(id, held))
+        found = self.m_steps.get(slot)
+        if found is None or found[0] != key:
+            resolved = self.resolve(named)
+            uses = [(resource.native, state) for resource, state in self.uses(resolved)]
+            made = nativegpu.require().step(self.m_pipeline, self.sets(slot, resolved, buffers), uses)
+            found = self.m_steps[slot] = (key, held, made)  # ``held``: the objects whose ids are the key stay alive
+        return found[2]
+
     def record(self, recording: CRecording, slot, named: dict, buffers: dict, groups: tuple[int, int, int]) -> None:
         """One dispatch on ``recording``'s list with ``slot``'s constant buffers (``write``) and ``named`` resources."""
-        resolved = self.resolve(named)
-        recording.dispatch(self.m_pipeline, self.sets(slot, resolved, buffers), self.uses(resolved), groups)
+        recording.dispatch(self.step(slot, named, buffers), groups)
 
     def record_draw(self, recording: CRecording, slot, named: dict, buffers: dict, size_px: tuple[int, int],
                     vertices: list | None = None) -> None:  # fmt: skip
@@ -190,7 +231,9 @@ class CForeignKernel:
     def release(self) -> None:
         for _key, _held, made in self.m_made.values():
             made.release()
+        self.m_steps = {}
         self.m_buffers.release()
+        self.m_keyed = {}
         self.m_pipeline.release()
         for shader in self.m_shaders.values():
             shader.release()
@@ -209,20 +252,18 @@ class CRecording:
         self.m_device, self.m_bridge = device, bridge
         self.m_module = nativegpu.require()
         self.m_list = command_buffer if isinstance(command_buffer, int) else nativegpu.command_list(command_buffer)
-        self.m_home: dict[int, int] = {}  # resource -> the state it goes back to
-        self.m_now: dict[int, int] = {}
-        self.m_dirty: set[int] = set()  # written as unordered access since the last barrier
+        self.m_native = self.m_module.Recording(device, self.m_list)  # the states carried in C++ (module docstring)
 
     def qrhi(self, texture):
         """One of QRhi's textures as the module's, found and left in the state QRhi tracks."""
         wrapped, resource = self.m_bridge.texture(texture)
-        self.m_home.setdefault(resource, self.m_bridge.m_reads[resource])
+        self.m_native.home(resource, self.m_bridge.m_reads[resource])
         return wrapped
 
     def qrhi_buffer(self, buffer, stride: int, state: int):
         """One of QRhi's buffers as the module's, in ``state`` (``CPins`` made it known) and left so."""
         wrapped, resource = self.m_bridge.buffer(buffer, stride, state)
-        self.m_home.setdefault(resource, state)
+        self.m_native.home(resource, state)
         return wrapped
 
     def handed(self, qrhi_texture, texture):
@@ -230,56 +271,30 @@ class CRecording:
         import shiboken6
 
         _resource, state = self.m_module.qrhi_texture(int(shiboken6.getCppPointer(qrhi_texture)[0]))
-        self.m_home.setdefault(texture.native, state)
+        self.m_native.home(texture.native, state)
         return texture
 
-    def _move(self, uses) -> None:
-        items, wait = [], False
-        for resource, state in uses:
-            pointer = resource.native
-            now = self.m_now.get(pointer, self.m_home.setdefault(pointer, SHADER_READ))
-            if now != state:
-                items.append((pointer, now, state))
-                self.m_now[pointer] = state
-            elif state == UNORDERED and pointer in self.m_dirty:
-                wait = True
-        if wait:
-            self.m_module.uav_barrier(self.m_list)
-            self.m_dirty.clear()
-        if items:
-            self.m_module.transitions(self.m_list, items)
-        self.m_dirty.update(resource.native for resource, state in uses if state == UNORDERED)
-
-    def dispatch(self, pipeline, sets: list, uses: list, groups: tuple[int, int, int]) -> None:
-        self._move(uses)
-        self.m_module.record_dispatch(self.m_device, self.m_list, pipeline, sets, tuple(groups))
+    def dispatch(self, step, groups: tuple[int, int, int]) -> None:
+        """A kept dispatch (``CForeignKernel.step``) over ``groups``."""
+        self.m_native.dispatch(step, tuple(groups))
 
     def draw(self, pipeline, sets: list, uses: list, size_px: tuple[int, int], vertices: list, count: int = 3,
              push: bytes = b"") -> None:  # fmt: skip
         """A draw into the targets QRhi has bound (a render pass begun with ``ExternalContent``)."""
-        self._move(uses)
+        self.m_native.move([(resource.native, state) for resource, state in uses])
         viewport = (0.0, 0.0, float(size_px[0]), float(size_px[1]))
         self.m_module.record_external(self.m_device, self.m_list, pipeline, sets, count, viewport, vertices, push=push)
 
     def copy_buffer(self, destination, source, size_bytes: int) -> None:
-        self._move([(destination, COPY_DEST), (source, COPY_SOURCE)])
-        self.m_module.copy_buffer(self.m_list, destination.native, 0, source.native, 0, size_bytes)
+        self.m_native.copy_buffer(destination.native, source.native, size_bytes)
 
     def copy_texture(self, destination, source) -> None:
         """A whole texture into a like one (the module raises between unlike ones)."""
-        self._move([(destination, COPY_DEST), (source, COPY_SOURCE)])
-        self.m_module.copy_texture(self.m_list, destination.native, source.native)
+        self.m_native.copy_texture(destination.native, source.native)
 
     def finish(self) -> None:
         """Everything back in the state it was found in."""
-        items = [
-            (pointer, now, self.m_home[pointer]) for pointer, now in self.m_now.items() if now != self.m_home[pointer]
-        ]
-        if self.m_dirty and not items:
-            self.m_module.uav_barrier(self.m_list)
-        if items:
-            self.m_module.transitions(self.m_list, items)
-        self.m_now, self.m_dirty = {}, set()
+        self.m_native.finish()
         self.m_bridge.m_reads = {}
 
     def __enter__(self) -> CRecording:
@@ -290,18 +305,11 @@ class CRecording:
 
 
 class CPins:
-    """QRhi's state of one of its buffers made known before the module's work on QRhi's list: a read-back leaves it a
-    copy's source, an upload a copy's destination (each in a pass's opening batch, so QRhi records the barrier into
-    the state it believes, and the module finds the buffer there)."""
-
-    def __init__(self) -> None:
-        self.m_kept: deque = deque(maxlen=PINS)  # QRhi writes into a read-back's result after the frame
-
-    def copy_source(self, batch, buffer, size_bytes: int) -> int:
-        result = QRhiReadbackResult()
-        batch.readBackBuffer(buffer, 0, size_bytes, result)
-        self.m_kept.append(result)
-        return COPY_SOURCE
+    """QRhi's state of one of its buffers made known before the module's work on QRhi's list: an upload leaves it a
+    copy's destination (in a pass's opening batch, so QRhi records the barrier into the state it believes, and the
+    module finds the buffer there). A read-back would leave it a copy's source but costs QRhi a staging resource a
+    call (0.5 ms, whatever its size; native-backend.md 12): a buffer whose bytes must stay is not pinned, the module
+    keeps its own copy."""
 
     @staticmethod
     def copy_dest(batch, buffer, data: bytes) -> int:

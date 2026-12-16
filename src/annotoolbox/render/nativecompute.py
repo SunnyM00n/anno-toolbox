@@ -27,6 +27,17 @@ SHADER_READ = 0x40 | 0x80
 CONSTANT_SLOT = 256  # a constant buffer's bytes are rounded up to this (Direct3D 12's alignment)
 SETS = 64  # binding sets a kernel keeps for the resources it was handed last [O]
 COMPUTE_STAGE = "cs"
+VERIFY_KEYS = False  # a fill skipped by its key is made anyway and its bytes compared: the benches' and tests' check
+
+
+def verify_keyed(shader: str, cbuffers: dict, fill, held: dict, key) -> None:
+    """Every constant buffer of ``cbuffers`` (by name) filled afresh by ``fill`` and compared with the bytes ``held``
+    (by name) from the fill that ``key`` stood for: raises when the key let a fill pass that would change one."""
+    for name, constant_buffer in cbuffers.items():
+        constants = gs.CConstants(constant_buffer)
+        fill(constants)
+        if bytes(constants.m_data) != held[name]:
+            raise AssertionError(f"{shader}: the key {key[:1]} stands for a fill that would change {name}")
 
 
 def records(element: SConstantBuffer, count: int) -> SConstantBuffer:
@@ -80,6 +91,7 @@ class CKernel:
         self.m_vs_bytecode = b""
         self.m_state: dict = {}
         self._m_sets: OrderedDict[tuple, tuple] = OrderedDict()
+        self._m_sent: tuple = (None, {})  # (the key of the fill that made them, the bytes of each buffer) of ``write``
 
     @classmethod
     def compute(cls, device, shader, reflection) -> CKernel:
@@ -132,15 +144,31 @@ class CKernel:
 
     def write(self, command_list, fill, camera=None) -> dict:
         """Every constant buffer of the kernel written for the next dispatch or draw: the frame's values for
-        ``camera`` (None: none), then ``fill(constants)``; by name, for ``named``."""
-        for name, constant_buffer in self.m_cbuffers.items():
-            constants = gs.CConstants(constant_buffer)
-            if camera is not None:
-                gs.fill_frame(constants, camera)
-            if fill is not None:
-                fill(constants)
-            command_list.write_buffer(self.m_buffers[name], bytes(constants.m_data))
+        ``camera`` (None: none), then ``fill(constants)``; by name, for ``named``. The buffers are NVRHI's volatile
+        ones: each is written for every use, but a ``fill`` with a ``key`` (``gamebind.keyed``) equal to that of the
+        last one sends the bytes it made then, with no fill (``VERIFY_KEYS`` checks that it may)."""
+        fill_key = getattr(fill, "key", None)
+        key = None if fill_key is None else (fill_key, gs.camera_key(camera) if camera is not None else None)
+        sent = self._m_sent[1] if key is not None and key == self._m_sent[0] else None
+        if sent is not None and VERIFY_KEYS:
+            verify_keyed(self.m_name, self.m_cbuffers, lambda c: self._fill(c, fill, camera), sent, fill_key)
+        if sent is None:
+            sent = {}
+            for name, constant_buffer in self.m_cbuffers.items():
+                constants = gs.CConstants(constant_buffer)
+                self._fill(constants, fill, camera)
+                sent[name] = bytes(constants.m_data)
+            self._m_sent = (key, sent)
+        for name, data in sent.items():
+            command_list.write_buffer(self.m_buffers[name], data)
         return self.m_buffers
+
+    @staticmethod
+    def _fill(constants, fill, camera) -> None:
+        if camera is not None:
+            gs.fill_frame(constants, camera)
+        if fill is not None:
+            fill(constants)
 
     def sets(self, named: dict) -> list:
         """The sets and tables of the kernel's layouts in its pipeline's order (a set made when what it binds

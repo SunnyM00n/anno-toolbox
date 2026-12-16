@@ -66,6 +66,12 @@ def droppable(width_px: int, height_px: int, mips: int, dropped_levels: int) -> 
     return dropped
 
 
+def levels_dropped(quality) -> int:
+    """The top levels the rendering ``quality`` (``render.quality.SQuality``; None: the best) drops from each map: the
+    one reading of the game's Texture rule (``TEXTURE_DROP``) that the views' uploads share."""
+    return getattr(quality, "dropped_levels", 0)
+
+
 def smaller(dds, dropped_levels: int):
     """``dds`` without the top levels the quality drops (``droppable``; as it is when it loses none)."""
     if not dropped_levels or dds is None:
