@@ -141,6 +141,15 @@ def test_the_edit_menu_shows_the_open_islands_snap_and_falloff(qt):
     assert checked(tr("islands.menu.snap_places")) == [tr("islands.half_tiles")]
     assert checked(tr("islands.menu.brush_falloff")) == [tr("islands.sharp")]
 
+    ground = next(a for a in menu.actions() if a.text().replace("&", "") == tr("islands.snap_onto_ground"))
+    menu.aboutToShow.emit()  # read the island's snap: a misspelt field raised here (v0.5.2)
+    assert not ground.isChecked()
+    ground.setChecked(True)
+    assert session.m_snap.is_ground is True
+    session.m_snap.is_ground = False
+    menu.aboutToShow.emit()
+    assert not ground.isChecked()
+
 
 def test_the_settings_page_has_a_row_for_each_start_value_and_returns_it(qt, tmp_path):
     from annotoolbox.editor.desktop.desktopeditor import settings_rows

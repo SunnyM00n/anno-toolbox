@@ -264,8 +264,8 @@ def edit_menu(main, menu) -> None:
     )
     ground = menu.addAction(tr("islands.snap_onto_ground"))
     ground.setCheckable(True)
-    ground.toggled.connect(lambda on: _set_snap(group(), "ground", on))
-    menu.aboutToShow.connect(lambda: _show_checked(ground, snap_value("ground", False)))
+    ground.toggled.connect(lambda on: _set_snap(group(), "is_ground", on))
+    menu.aboutToShow.connect(lambda: _show_checked(ground, snap_value("is_ground", False)))
     _choice_menu(
         menu.addMenu(tr("islands.menu.brush_falloff")),
         curve_labels(),
@@ -302,6 +302,7 @@ def _show_checked(action: QAction, is_on: bool) -> None:
 
 def _set_snap(group_tools: CGroupTools | None, field: str, value) -> None:
     if group_tools is not None:
+        getattr(group_tools.m_snap, field)  # a misspelt field fails here instead of adding a new attribute
         setattr(group_tools.m_snap, field, value)
 
 
