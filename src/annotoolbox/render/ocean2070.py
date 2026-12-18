@@ -33,7 +33,7 @@ TECHNIQUE = "OceanSurfaceOverWaterStandardShadow"  # shadow method 0, as the fra
 DEFINES = (("WATER_DISPLACEMENT_MAP_ENABLED", ""), ("WATER_CAUSTICS_ENABLED", ""))
 STAGES = {"position": (GRID_FX, (), "WavePosition"), "normal": (GRID_FX, (), "WaveNormal"),
           "ocean": (FX, DEFINES, TECHNIQUE), "cube": (SKY_FX, (), CUBE_TECHNIQUE)}  # fmt: skip
-# an island's sea has a coast and the view a mirrored scene: the owner's whole water configuration
+# an island's sea has a coast and the view a mirrored scene: its owner's whole water configuration
 ISLAND_DEFINES = (*DEFINES, ("WATER_DYNAMIC_WAVES_ENABLED", ""), ("WATER_REFLECTION_ENABLED", ""))
 WATER = "data/graphics/effects/water/"
 WAVES = {"cTexture0": WATER + "waves01.dds", "cTexture1": WATER + "waves02.dds"}  # great and medium waves (A8)

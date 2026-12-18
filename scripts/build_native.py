@@ -79,7 +79,7 @@ def msvc_env() -> dict[str, str]:
 
 
 def package_render() -> Path:
-    """The package's render folder (``src/<package>/render``): the source checkout's or the public edition's."""
+    """The package's render folder (``src/<package>/render``): the source checkout's or the exported one's."""
     found = sorted(path.parent for path in (ROOT / "src").glob("*/render/nativegpu.py"))
     if not found:
         raise SystemExit("no src/<package>/render/nativegpu.py: is this the repository's root?")

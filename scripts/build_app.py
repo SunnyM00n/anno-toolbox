@@ -20,13 +20,15 @@ from pathlib import Path
 import installer_bundle as bundle
 import installer_linux as linux
 
-try:  # the public edition's rules need the source checkout's layers; an exported tree is the public edition already
+try:  # the edition's rules need the source checkout's layers; an exported tree needs none
     import installer_edition as rules
 except ImportError:
     rules = None
 
 ROOT = bundle.ROOT
-WINDOWS = sys.platform == "win32"  # the other system the program is built for is Linux (docs/installer.md, "Linux")
+WINDOWS = (
+    sys.platform == "win32"
+)  # the other system the program is built for is Linux (docs/installer.md, "Linux")
 LINUX = sys.platform.startswith("linux")
 TOOLBOX_EXCLUDES = ("tkinter", "pytest", "IPython", "matplotlib")  # in the build's environment, never used
 VPK_VERSION = "1.2.161"  # the packer and the velopack wheel are pinned to the same version (docs/installer.md)
@@ -43,7 +45,7 @@ or older than native/d3d12/; --no-native leaves it out). The games are not part 
 machine it runs on (suite.settings.detect).
 
 --source TREE builds from another tree: the exported public edition (src/annotoolbox) gives the public build, which is
-checked against the layers of the source checkout (installer_edition.py). --smoke starts every app once. --pack runs the
+checked against the source checkout's layers (installer_edition.py). --smoke starts every app once. --pack runs the
 installer's packer (vpk, tools/README.md) on the folder: Setup.exe, the full update package and, when an earlier
 release is in the output folder, the delta; upload-list.txt names the files a release attaches (their checksums are
 written over every system's files: release_sums.py). --delta-from REPO_URL first downloads the earlier release's
@@ -372,7 +374,7 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(
         description=__doc__.split("\n\n")[0], epilog=EPILOG, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    parser.add_argument("--source", metavar="TREE", help="the source tree (default: this repository, the source checkout)")
+    parser.add_argument("--source", metavar="TREE", help="the source tree (default: this repository)")
     parser.add_argument("--edition", choices=sorted(bundle.EDITIONS), help="assert the edition the tree must be")
     parser.add_argument("--out", type=Path, help="folder for the result (default out/installer/<edition>)")
     parser.add_argument("--smoke", action="store_true", help="start every app once")

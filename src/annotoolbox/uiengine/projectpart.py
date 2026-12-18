@@ -52,7 +52,7 @@ def save_file(project: CProject, game: str, path: str, data: bytes) -> Path:
 
 
 def lint_references(mod: Path) -> list:
-    """Lint rule U07 (registered at ``features.MOD_LINTS`` by the apps' composition and the source checkout's extensions):
+    """Lint rule U07 (registered at ``features.MOD_LINTS`` by the apps' composition and the extensions):
     what a widget file or a scene of the mod holds that points nowhere inside itself, as ``SFinding`` rows. Needs no
     117 install; an orphaned group template is not a finding (``innerrefs``)."""
     from ..mod.modlint import SFinding

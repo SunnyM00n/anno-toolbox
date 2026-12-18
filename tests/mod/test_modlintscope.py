@@ -16,7 +16,7 @@ ACCOUNT = "<Locked><Scope>Account</Scope></Locked>"
 
 @pytest.fixture(autouse=True)
 def ranges():
-    features.extensions(features.GUID_RANGES)  # the source checkout's own first
+    features.extensions(features.GUID_RANGES)  # an extension's own first
     features.register(features.GUID_RANGES, "probe a", (520_000_000, 520_999_999))
     features.register(features.GUID_RANGES, "probe b", (2_070_000_000, 2_070_999_999))
     yield

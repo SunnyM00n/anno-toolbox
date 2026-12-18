@@ -932,7 +932,7 @@
     "common.no_file_game_reloads_changed": "Es wurde keine Datei geändert, die das Spiel neu lädt",
     "common.no_folder_set": "kein Ordner gesetzt",
     "common.no_folder_set_islands_file": "Für {title} ist kein Ordner eingestellt: Trage ihn unter Inseln, Datei > „Spiele und Ordner“ ein.",
-    "common.no_game_answered_link_helper": "Kein Spiel hat geantwortet: liegt der Verbindungshelfer im Ordner des Spiels (die volle Hilfsbibliothek braucht live_link=1 in ihrer ini)?",
+    "common.no_game_answered_link_helper": "Kein Spiel hat geantwortet: liegt der Verbindungshelfer im Ordner des Spiels (eine aus dem Quelltext gebaute Hilfsbibliothek braucht live_link=1 in ihrer ini)?",
     "common.no_game_open": "Kein Spiel geöffnet",
     "common.no_letterboxing": "Keine Letterbox",
     "common.no_mod": "keine Mod",

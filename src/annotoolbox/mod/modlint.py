@@ -500,7 +500,7 @@ def lint_mod(
     result.findings += lint_scope(mod)  # S01: an asset the mod adds must not be locked account-wide
     from ..suite import features
 
-    for check in features.extensions(features.MOD_LINTS).values():  # the source checkout's checks of its own mods
+    for check in features.extensions(features.MOD_LINTS).values():  # the checks the extensions add for their own mods
         result.findings += check(mod)
     found, notes = lint_dependencies(mod, folders, profile)
     result.findings += found

@@ -385,7 +385,7 @@ def dds_texture(rhi, dds) -> tuple[QRhiTexture, QRhiTextureUploadDescription]:
     if dds_info.depth > 1:
         flags |= QRhiTexture.Flag.ThreeDimensional
         texture = rhi.newTexture(texture_format, dds_info.width_px, dds_info.height_px, dds_info.depth, 1, flags)
-    else:  # the flat call: made by the call with a depth, the clouds' weather map drew no cloud
+    else:  # the flat call: made by the call with a depth, the clouds' weather map drew no cloud (audit)
         texture = rhi.newTexture(texture_format, QSize(dds_info.width_px, dds_info.height_px), 1, flags)
     texture.create()
     if dds_info.depth > 1:

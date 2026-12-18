@@ -10,7 +10,7 @@ from tests.uiengine.components.componentfakes import view_of
 from annotoolbox.uiengine.components import buttonconverter as b
 from annotoolbox.uiengine.components import lookup
 
-ENUMS = Path(__file__).parents[3] / "docs" / "formats" / "enums-117.md"
+ENUMS = Path(__file__).parents[3] / "docs" / "toolbox" / "formats" / "enums-117.md"
 
 
 def _values(enum: str) -> list[int]:

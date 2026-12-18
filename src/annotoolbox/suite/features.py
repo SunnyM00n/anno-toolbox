@@ -80,8 +80,8 @@ def module(name: str):
         raise
 
 
-# A feature is a baseline that asks for what the source checkout adds (CONTRIBUTING, "Public editions"); the full
-# source registers it from ``EXTENSIONS``, a package the public edition does not carry.
+# A feature is a baseline that asks for what an extension adds (CONTRIBUTING, "Public editions"); an
+# extension registers it from ``EXTENSIONS``, a package the public edition does not carry.
 
 
 def register(point: str, name: str, value: object) -> None:

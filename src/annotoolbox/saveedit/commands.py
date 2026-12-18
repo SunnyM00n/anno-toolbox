@@ -14,7 +14,8 @@ if TYPE_CHECKING:
 
 def register(sub: argparse._SubParsersAction) -> None:
     command_parser = sub.add_parser(
-        "save", help="show or change the player, name and money of a 117 savegame (.a8s; docs/formats/save-format.md)"
+        "save",
+        help="show or change the player, name and money of a 117 savegame (.a8s; docs/formats/save-format.md)",
     )
     save_sub = command_parser.add_subparsers(dest="save_command", required=True)
 

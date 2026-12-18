@@ -158,8 +158,7 @@ def render_markdown(datasets: list[SDataset], lua_only: list[SLuaEnum], engine: 
         "- **Lua**: the item's value in the generated Lua stub (`datasets.<Name>.<Item>`), an index that often differs "
         "from the data id (`Region`: `Roman` is data id 7, Lua 1). Empty: the stub lacks the item.",
         "- **Not exported in**: the game versions whose data leaves the item out (DLC groundwork and test values).",
-        "- **Fixed by the engine**: enums the engine sizes its tables by and branches on; a mod cannot add values "
-        '([`../engine-notes.md`](../engine-notes.md) "Engine enums cannot grow").',
+        "- **Fixed by the engine**: enums the engine sizes its tables by and branches on; a mod cannot add values.",
         "- **Engine enums** (`halo.*`): C++ enums the game exports to Lua; their numbers are name hashes, not indexes.",
         "",
         "## Groups",

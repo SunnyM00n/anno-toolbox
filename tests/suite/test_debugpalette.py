@@ -105,7 +105,8 @@ def test_without_a_game_the_link_says_so():
 
     reply = linkpalette.send(livelink.CNotConnected(), dc.commands()["fps_view"], {})
     assert (
-        reply.status == livelink.NOT_CONNECTED  # the link has the debug requests since docs/live-link.md section 13
+        reply.status
+        == livelink.NOT_CONNECTED  # the link has the debug requests since docs/live-link.md section 13
         and linkpalette.fetch(livelink.CNotConnected()).status == livelink.NOT_CONNECTED
     )
 

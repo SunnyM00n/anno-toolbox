@@ -22,7 +22,9 @@ from . import project as projects
 from .settings import CSettings
 
 log = logging.getLogger(__name__)
-API_VERSION = 1  # the contract below; raised for a change an older app cannot ignore (docs/app-api.md, "Stability")
+API_VERSION = (
+    1  # the contract below; raised for a change an older app cannot ignore (docs/app-api.md, "Stability")
+)
 OLDEST_API = 1  # the oldest app contract this Toolbox still takes
 ENTRY_POINT_GROUP = "anno_toolbox.apps"
 KEY_PATTERN = re.compile(r"[a-z][a-z0-9_-]{1,31}")  # an app's key: its settings entry, its project part, its folder

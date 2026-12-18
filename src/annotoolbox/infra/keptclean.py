@@ -19,7 +19,7 @@ from pathlib import Path
 from . import buildcache, keptplace, keptstore
 
 PENDING_FILE = "pending-delete.txt"  # one path a line: what could not be deleted while it was in use
-PICTURES_CAP_BYTES = 10 * 1024**3  # 10 GB, decision 7 (toolbox-cache-design)
+PICTURES_CAP_BYTES = 10 * 1024**3  # 10 GB, decision 7 of toolbox-cache-design
 TEST_FOLDER_MAX_BYTES = 2 * 1024 * 1024  # [I] a per-install folder this small holds an index of a synthetic tree
 TEST_FOLDER_IDLE_S = 3600.0  # [I] and was not touched in the last hour (a run may be filling it)
 TOUCH_EVERY_S = 3600.0  # [I] a read picture's time is renewed at most this often

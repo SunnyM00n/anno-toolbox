@@ -24,7 +24,7 @@ from collections import Counter
 from collections.abc import Iterable
 from pathlib import Path
 
-from ..paths import FORMAT_DATA_DIR, PACKAGE_DIR, REPO_ROOT, cache_dir
+from ..paths import FORMAT_DATA_DIR, FORMAT_DATA_FOLDERS, PACKAGE_DIR, REPO_ROOT, cache_dir
 
 ENV_DISABLE = "ANNO2070_NO_CACHE"
 CACHE_ENV_VAR = "ANNO2070_CACHE"
@@ -163,7 +163,7 @@ def _data_files(kind: str, name: str) -> list[tuple[str, Path]]:
     a package's own data folder (every file under it)."""
     if kind == "format":
         shipped = _package_dir() / FORMAT_DATA_DIR / name
-        path = shipped if shipped.is_file() else _repo_dir() / "docs" / "formats" / name
+        path = shipped if shipped.is_file() else _repo_dir() / FORMAT_DATA_FOLDERS.get(name, "docs/formats") / name
         return [(f"format:{name}", path)] if path.is_file() else []
     base = _repo_dir() if kind == "repo" else _package_dir()
     if kind == "repo":
