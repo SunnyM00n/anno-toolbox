@@ -19,7 +19,11 @@ def test_every_widget_library_ease_is_a_library_curve_and_the_library_adds_the_r
 
 @pytest.mark.parametrize("name", list(PHOENIX))
 def test_the_library_gives_the_widget_librarys_old_samples_exactly(name):
-    assert [curves.ease(name, t) for t in POINTS] == PHOENIX[name]
+    got = [curves.ease(name, t) for t in POINTS]
+    if name.startswith("Sine"):  # sin and cos are the platform's: their last digit differs between systems
+        assert got == pytest.approx(PHOENIX[name], abs=1e-15, rel=0)
+    else:
+        assert got == PHOENIX[name]
 
 
 @pytest.mark.parametrize("number", range(len(OLD2070)))

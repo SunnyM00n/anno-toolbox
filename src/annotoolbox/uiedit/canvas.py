@@ -347,13 +347,26 @@ def _text_paths(style: STextStyle, laid, width: float, top: float, font: QFont,
     return paths, colors
 
 
+class _CImagePixels(np.ndarray):
+    """Pixels read from a ``QImage``'s bytes that keep the image alive: the bytes are the image's, so an array (or a slice
+    of it) that outlived the image would read freed memory."""
+
+    m_image: QImage | None = None
+
+    def __array_finalize__(self, obj) -> None:
+        self.m_image = getattr(obj, "m_image", None)
+
+
 def pixel_array(image: QImage) -> np.ndarray:
-    """A 32-bit or a float premultiplied picture's pixels as ``(h, w, 4)`` (a view of its rows, without the padding)."""
+    """A 32-bit or a float premultiplied picture's pixels as ``(h, w, 4)`` (a view of its rows, without the padding;
+    it keeps the image alive)."""
     if image.format() == QImage.Format.Format_RGBA32FPx4_Premultiplied:
         texels = np.frombuffer(image.constBits(), np.float32).reshape(image.height(), image.bytesPerLine() // 16, 4)
     else:
         texels = np.frombuffer(image.constBits(), np.uint8).reshape(image.height(), image.bytesPerLine() // 4, 4)
-    return texels[:, : image.width()]
+    shown = texels[:, : image.width()].view(_CImagePixels)
+    shown.m_image = image
+    return shown
 
 
 def _layer_mask(

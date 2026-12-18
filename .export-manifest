@@ -1820,6 +1820,7 @@ tests/uiedit/test_innerrefs.py
 tests/uiedit/test_inputsection.py
 tests/uiedit/test_inspector.py
 tests/uiedit/test_linearcanvas.py
+tests/uiedit/test_pixelarray.py
 tests/uiedit/test_placeholder_icons.py
 tests/uiedit/test_preview.py
 tests/uiedit/test_previewdraw.py
