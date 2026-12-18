@@ -14,6 +14,10 @@ on:
         description: pack against the previous release, which writes the delta (a release build)
         default: false
         type: boolean
+      ref:
+        description: the tag to build (a release run again); empty builds the ref that started the run
+        default: ""
+        type: string
 permissions:
   contents: read
 jobs:
@@ -23,6 +27,8 @@ jobs:
       QT_QPA_PLATFORM: offscreen
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
       - uses: ./.github/actions/setup
         with:
           extras: ${{ runner.os == 'Windows' && 'gui' || 'gui,music,convert' }}
