@@ -124,11 +124,22 @@ class FakeDb:
         return (a for a in self.assets.values() if a.template == template)
 
 
-def assets117(text: str) -> CAnno117Assets:
-    """117's asset list given as text, no install needed."""
+OWN_TEMPLATE_BASES = (
+    "<Templates><Group>"
+    "<Template><Name>Warehouse</Name><Properties><Standard /><Upgradable /><IncidentInfectable /></Properties></Template>"
+    "<Template><Name>Guildhouse</Name><Properties><Standard /><ItemContainer><SocketCount>3</SocketCount>"
+    "</ItemContainer></Properties></Template>"
+    "<Template><Name>OrnamentalBuilding</Name><Properties><Standard /><Ornament /></Properties></Template>"
+    "<Template><Name>PublicServiceBuilding</Name><Properties><Maintenance /></Properties></Template>"
+    "</Group></Templates>"
+)  # the vanilla templates our own ones (mod/owntemplates) are made of
+
+
+def assets117(text: str, templates: str | None = None) -> CAnno117Assets:
+    """117's asset list given as text, no install needed; ``templates``: its ``templates.xml`` where a test needs it."""
     source = CAnno117Assets.__new__(CAnno117Assets)
     source.m_text = text
-    source._m_templates = None
+    source._m_templates = templates
     return source
 
 

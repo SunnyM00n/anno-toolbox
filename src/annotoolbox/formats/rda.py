@@ -21,6 +21,7 @@ from typing import BinaryIO
 
 from ..infra import piecejson
 from ..infra.buildcache import write_atomic
+from .inflate import MAX_INFLATED_BYTES, inflate
 
 FILE_PATH_BYTES = 520
 
@@ -142,11 +143,7 @@ def _decode(data: bytes, flags: int, seed: int, expected_size: int | None = None
     if flags & FLAG_ENCRYPTED:
         data = decrypt(data, seed)
     if flags & FLAG_COMPRESSED:
-        decompressor = zlib.decompressobj()
-        try:
-            data = decompressor.decompress(data) + decompressor.flush()
-        except zlib.error as error:
-            raise CRdaError(f"corrupt compressed data: {error}") from None
+        data = inflate(data, MAX_INFLATED_BYTES if expected_size is None else expected_size, CRdaError)[0]
     if expected_size is not None and len(data) != expected_size:
         raise CRdaError(f"decoded {len(data)} bytes, expected {expected_size}")
     return data
@@ -369,7 +366,10 @@ class CRdaArchive:
             if len(head) != V1_HEADER:
                 raise CRdaError(f"{self.m_path}: truncated V1.1 header")
             (count,) = struct.unpack_from("<I", head, V1_HEADER - 4)
-            table = decrypt(file.read(min(count * V1_ENTRY.size, 1 << 31)), V1_1.seed)
+            if count * V1_ENTRY.size > file.seek(0, os.SEEK_END) - V1_HEADER:  # before a read of 4 billion entries
+                raise CRdaError(f"{self.m_path}: the V1.1 directory of {count} entries does not fit the file")
+            file.seek(V1_HEADER)
+            table = decrypt(file.read(count * V1_ENTRY.size), V1_1.seed)
         if len(table) != count * V1_ENTRY.size:
             raise CRdaError(f"{self.m_path}: truncated V1.1 directory")
         entries = {}

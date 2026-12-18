@@ -15,8 +15,8 @@ from PySide6.QtWidgets import QHBoxLayout, QLabel, QLineEdit, QToolButton, QTree
 
 from ..infra.i18n import tr, trn
 from ..suite import windowkit
+from ..uicore.framepick import SSelection
 from ..uiengine import bindings, designpick, elements, fields, library, uidoc
-from ..uiengine.designpick import SSelection
 from . import gamedataview, inputsection, inspectorsections
 
 ROLE = Qt.ItemDataRole.UserRole

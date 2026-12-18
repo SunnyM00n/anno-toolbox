@@ -30,6 +30,7 @@ from . import (
     gallery,
     gamedataview,
     livevalues,
+    phoenixsource,
     playmode,
     previewmenus,
     previewpanel,
@@ -38,7 +39,6 @@ from . import (
     textinplace,
     tipcard,
     uidocks,
-    uihost,
 )
 from .graphview import CBindingGraph
 from .inspector import CPropertyPanel
@@ -94,7 +94,8 @@ def say_not_made(window, error: Exception) -> None:
 
 def build(window) -> None:
     """The window's widgets: the preview in the centre, the panels as docks around it; then ``wire``."""
-    window.preview = CPreview()
+    window.m_source = phoenixsource.registered()  # what the shell takes of the files' engine
+    window.preview = CPreview(window.m_source)
     window.props = CPropertyPanel()
     designselect.install(window)  # the breadcrumb over the preview, the note over the Inspector's rows
     doctabs.install(window)  # a tab for every open file, above the canvas toolbar (``canvasbar``, after the menus)
@@ -120,7 +121,7 @@ def build(window) -> None:
     window.graph = CBindingGraph()
     window.checks = QListWidget()
     compare = features.extension(features.UI_COMPARE, "game")  # None in an edition without it
-    window.compare = compare if compare is not None and uihost.PHOENIX in compare.kinds else None
+    window.compare = compare if compare is not None and window.m_source.key in compare.kinds else None
     window.compare_panel = window.compare.make_panel() if window.compare else None
     window.sequence = CSequenceEditor()
     previewpanel.install(window)  # what the preview assumes of the player's game

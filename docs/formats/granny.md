@@ -329,3 +329,23 @@ Not done: `m_StartOffset` (0 in every shipped file, above) and 32-bit writing (a
 in either game.
 
 Note: the runtime checks of written files were made, and the state is of that date.
+
+## Limits on damaged files
+
+A Granny file that is damaged raises `CGrannyError` (a `ValueError`) from the first thing wrong, and reads nothing
+more:
+
+- a section table or a section that reaches past the end of the file, a section whose stated size is far beyond what
+  is stored, or an Oodle section that states a size but holds no data (an empty one, size 0, is read as empty);
+- a pointer into a section that does not exist, a fixup table past the end of the file, a stop outside its section;
+- an inline type that contains itself, or a record of another type than the reader expects;
+- a compression other than none and Oodle 1, and a file revision other than 7.
+
+The three numeric limits are **[M]**, measured over every `.gr2` of the installs (read-only; only 1404's 5,308
+files and 1701's 3,639 exist: 117, 1800, 2205 and 2070 ship none):
+
+| Limit | Cap | Largest in the files | Margin |
+|---|---|---|---|
+| `MAX_SECTION_BYTES`, one decompressed section | 256 MiB | 7.1 MB (1404), 2.5 MB (1701); 1.9 MB stored at most | 38 times |
+| `MAX_PADDING_BYTES`, zeros a stored section adds to its bytes | 1 MiB | 0 | none needed |
+| `MAX_INLINE_DEPTH`, inline types in inline types | 64 | 2, on the first 150 files of each game (a sample: Oodle1 in Python is slow) | 32 times |

@@ -70,6 +70,43 @@ def test_an_edited_coast_goes_into_the_seas_distance_map_once_it_has_its_island(
     assert sdf.shape == (8, 8) and sdf[4, 4] < 0 < sdf[1, 1]
 
 
+def test_hiding_the_foam_binds_a_black_moving_foam_and_infos_without_the_painted_foam():
+    sea = object.__new__(gamesea.CSea)  # no device
+    sea.m_size_tiles, sea._m_cells, sea._m_model, sea._m_pending = 0.0, 2, None, None
+    sea.m_is_foam_hidden = False
+    cells = np.zeros((6, 6, 4), np.uint8)
+    cells[2, 3] = (10, 20, 30, 40)
+    sea.set_island(cells.tobytes(), np.full((9, 9), -1.0), 6.0, b"", np.zeros((6, 6), np.float32))
+    _, plain = sea._m_pending["cWaterInfoMapBA"]
+    _, bare = sea._m_pending[gamesea.FOAMLESS["cWaterInfoMapBA"]]
+    assert plain[..., 1].max() == 40 and bare[..., 1].max() == 0  # the foam byte
+    assert (bare[..., 0] == plain[..., 0]).all()  # the beach byte stands: nothing else of the water changes
+    assert "cOceanFoamMap" in sea._m_pending  # the black stand-in the foam map is swapped for
+
+
+def test_the_seas_draw_binds_the_foamless_maps_only_while_the_foam_is_hidden_and_binds_again_on_a_change():
+    model = object.__new__(gamesea.CSeaModel)
+    model.m_lent, model.m_is_foam_hidden = {"cOceanFoamMap": "waves"}, False
+    model.m_own = {"cOceanFoamMap": "black", "cWaterInfoMapBA": "infos", gamesea.FOAMLESS["cWaterInfoMapBA"]: "bare",
+                   "cTerrainSDF": "sdf"}  # fmt: skip
+    names = ("cOceanFoamMap", "cWaterInfoMapBA", "cWaterInfoMapRG", "cTerrainSDF")
+    assert [model.lookup(n, {}) for n in names] == ["waves", "infos", None, "sdf"]
+    model.m_is_foam_hidden = True
+    assert [model.lookup(n, {}) for n in names] == ["black", "bare", None, "sdf"]  # only the two foam maps change
+    model.m_own.pop(gamesea.FOAMLESS["cWaterInfoMapBA"])  # not uploaded yet: its own, as before
+    assert model.lookup("cWaterInfoMapBA", {}) == "infos"
+    released = []
+    model.release = lambda: released.append(True)
+    sea = object.__new__(gamesea.CSea)
+    sea.m_is_foam_hidden, sea._m_model = False, model
+    sea.set_foam_hidden(False)
+    assert not released  # no change, nothing to bind again
+    sea.set_foam_hidden(True)
+    assert sea.m_is_foam_hidden and model.m_is_foam_hidden and released == [True]
+    sea.set_foam_hidden(False)
+    assert not model.m_is_foam_hidden and released == [True, True]
+
+
 def test_the_grid_is_placed_around_the_eye_on_its_snap():
     m = gamesea.place([100.0, 50.0, 23.0], 4000.0)
     assert m[0, 0] == 4000.0 and m[2, 2] == 4000.0 and m[1, 1] == 1.0

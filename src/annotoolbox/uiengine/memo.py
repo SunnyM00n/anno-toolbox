@@ -14,6 +14,9 @@ from collections.abc import Callable, Hashable
 
 MISS = object()
 LIMIT = 200_000  # entries: far more than any scene holds; a runaway key space starts over instead of growing
+WEIGHT_LIMIT = (
+    2_000_000  # [I] entries and the tokens they read together: results with huge token sets fill memory first
+)
 _STALE = object()  # in a running computation's tokens: one of them changed under it
 
 
@@ -26,11 +29,13 @@ class CMemo:
         self.m_running: list[object] = []  # their keys (None for ``gather``)
         self.m_owner_of: Callable[[object], object] = lambda key: None  # the file a key's result is the placing of
         self.m_dropped = 0  # results dropped by ``forget`` since the counter was last reset (``layout.place``)
+        self.m_weight = 0  # the kept results plus the tokens each read: what the memo costs, not only how many it holds
 
     def clear(self) -> None:
         self.m_items.clear()
         self.m_deps.clear()
         self.m_users.clear()
+        self.m_weight = 0
         for tokens in self.m_reading:
             tokens.add(_STALE)
 
@@ -54,7 +59,10 @@ class CMemo:
     def _drop(self, key: object) -> bool:
         """Remove a kept result and the entries of ``users`` that name it (else they would grow with every edit and
         drop a later result of the same key for a token it no longer reads). Whether there was one."""
-        for token in self.m_deps.pop(key, ()):
+        if key in self.m_deps:  # a stand-in has no weight yet
+            self.m_weight -= 1 + len(self.m_deps[key])
+        read = self.m_deps.pop(key, ())
+        for token in read:
             readers = self.m_users.get(token)
             if readers is not None:
                 readers.discard(key)
@@ -90,7 +98,7 @@ class CMemo:
                 context: Hashable = None) -> object:  # fmt: skip
         """The result of ``make()`` kept under ``key``, or under ``(key, context)`` when it holds a cut;
         ``provisional`` stands in for it while ``make`` runs (a file that reads its own result gets that)."""
-        if len(self.m_items) > LIMIT:
+        if len(self.m_items) > LIMIT or self.m_weight > WEIGHT_LIMIT:
             self.clear()
         if provisional is not MISS:
             self.m_items[key] = provisional
@@ -117,6 +125,7 @@ class CMemo:
             return value
         self.m_items[key] = value
         self.m_deps[key] = frozenset(used)
+        self.m_weight += 1 + len(used)
         for used_token in used:
             self.m_users.setdefault(used_token, set()).add(key)
         return value

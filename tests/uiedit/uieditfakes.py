@@ -10,7 +10,7 @@ from dataclasses import replace
 from tests.fakegame import FakeGame, connect, disconnect
 from tests.ui.uifakes import SCHEMA
 
-from annotoolbox.formats import phoenix, phoenixedit, phoenixwrite
+from annotoolbox.formats import phoenix, phoenixedit, phoenixread, phoenixwrite
 from annotoolbox.sources import gametree
 from annotoolbox.suite import apps, livelink
 from annotoolbox.uiengine import (
@@ -510,3 +510,31 @@ def _animate(root: dict, wf: phoenixedit.CWidgetFile, ends: list[tuple[str, int]
     animation = phoenixedit.new_object(SCHEMA, "b03e911f", guid=bytes(range(16)), versions=UIEDIT_VERSIONS)
     phoenixedit.set_objects(animation, "Tracks", tracks)
     phoenixedit.set_objects(root, "AnimationInstances", [animation])
+
+
+KEYED = str(uuid.uuid5(uuid.NAMESPACE_URL, "animated"))
+
+
+def _key(t: float, v: float, interpolator: int = 1) -> dict:
+    k = phoenixedit.new_object(SCHEMA, "32f7d270", versions=UIEDIT_VERSIONS)
+    phoenixedit.set_field(k, "Time", t)
+    phoenixedit.set_field(k, "Value", v)
+    phoenixedit.set_field(k, "InterpolatorType", interpolator)
+    return k
+
+
+def keyed_file(interpolator: int = 1) -> bytes:
+    """The widget file with one animation: a float track on end 0 from 0 to 1 in one second."""
+    root = phoenixread.load(widget_file(), SCHEMA).m_root
+    root["guid"] = uuid.UUID(KEYED).bytes_le
+    anim = phoenixedit.new_object(SCHEMA, "b03e911f", guid=uuid.uuid5(uuid.NAMESPACE_URL, "in").bytes_le,
+                                  versions=UIEDIT_VERSIONS)  # fmt: skip
+    phoenixedit.set_name(anim, "Anim_In")
+    phoenixedit.set_field(anim, "FrameRate", 60)
+    phoenixedit.set_field(anim, "Duration", 60)
+    track = phoenixedit.new_object(SCHEMA, "e613cfd0", versions=UIEDIT_VERSIONS)
+    phoenixedit.set_field(track, "AnimatedPropertyIndex", 0)
+    phoenixedit.set_objects(track, "Track", [_key(0.0, 0.0, interpolator), _key(1.0, 1.0)])
+    phoenixedit.set_objects(anim, "Tracks", [track])
+    phoenixedit.set_objects(root, "AnimationInstances", [anim])
+    return ui_file_bytes("WI", root)

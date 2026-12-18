@@ -277,19 +277,45 @@ def repo_name(repo_url: str) -> str:
 def earlier_sums(repo_url: str, sums_name: str, token: str = "", get=http_get) -> list[str]:
     """The text of ``sums_name`` of every published earlier release (newest first); a release without that file (the
     ones from before it existed, or a release of the other system) is skipped. ``get(url, token)`` is the network."""
-    repo, texts, page = repo_name(repo_url), [], 1
+    texts = []
+    for release in published_releases(repo_url, token, get):
+        for asset in release.get("assets", []):
+            if asset.get("name") == sums_name:
+                texts.append(get(asset["browser_download_url"], "").decode("utf-8", "replace"))
+    return texts
+
+
+def published_releases(repo_url: str, token: str = "", get=http_get):
+    """Every release of the repository that is not a draft, newest first, page after page of the API's listing."""
+    repo, page = repo_name(repo_url), 1
     while True:
         url = f"{API}/repos/{repo}/releases?per_page=100&page={page}"
         releases = read_releases(get(url, token), url)
-        for release in releases:
-            if release.get("draft"):
-                continue
-            for asset in release.get("assets", []):
-                if asset.get("name") == sums_name:
-                    texts.append(get(asset["browser_download_url"], "").decode("utf-8", "replace"))
+        yield from (release for release in releases if not release.get("draft"))
         if len(releases) < 100:
-            return texts
+            return
         page += 1
+
+
+def release_assets(repo_url: str, token: str = "", get=http_get) -> frozenset[str]:
+    """The file names of every asset of the published releases: what an earlier package's line can still point at."""
+    return frozenset(
+        asset["name"]
+        for release in published_releases(repo_url, token, get)
+        for asset in release.get("assets", [])
+        if isinstance(asset.get("name"), str)
+    )
+
+
+def keep_existing(text: str, existing: frozenset[str]) -> str:
+    """``text`` without the ``.nupkg`` lines of files that no release carries any more (a package taken down from its
+    release must not stay in the newest checksum list); every other line is kept."""
+    kept = [
+        line
+        for line in text.splitlines(keepends=True)
+        if not ((found := _NUPKG_LINE.fullmatch(line.strip())) and found.group(2) not in existing)
+    ]
+    return "".join(kept)
 
 
 def read_releases(raw: bytes, url: str) -> list[dict]:

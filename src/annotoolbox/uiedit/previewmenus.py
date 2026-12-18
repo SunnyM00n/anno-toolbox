@@ -13,8 +13,7 @@ from ..infra.i18n import N_, tr
 from ..suite import widgets
 from ..uicore import windows
 from ..uicore.windows import SWindowShape
-from ..uiengine import windowshapes
-from . import phoenixdraw, previewdraw
+from . import previewdraw
 from .previewdraw import EBackend
 
 APP = "ui"
@@ -42,7 +41,7 @@ def kept_backend(window) -> EBackend:
 
 
 def kept_shape(window) -> SWindowShape:
-    return windows.find(windowshapes.SHAPES, str(kept(window).get("window_shape", windows.REFERENCE)))
+    return windows.find(window.m_source.shapes, str(kept(window).get("window_shape", windows.REFERENCE)))
 
 
 def kept_variables(window) -> str:
@@ -52,7 +51,7 @@ def kept_variables(window) -> str:
 
 def apply_kept(window) -> None:
     """The kept View choices a new preview context takes: the window shape and how variables are shown."""
-    windowshapes.apply(window.m_ctx, kept_shape(window))
+    window.m_source.apply_shape(window.m_ctx, kept_shape(window))
     window.m_ctx.m_variables = kept_variables(window)
 
 
@@ -79,7 +78,7 @@ def install(window, view_menu) -> None:
     window.shape_menu = shape_menu  # the canvas toolbar opens it too
     shapes = QActionGroup(shape_menu)
     current = kept_shape(window)
-    for i, shape in enumerate(windowshapes.SHAPES):
+    for i, shape in enumerate(window.m_source.shapes):
         label = f"&{(i + 1) % 10} {shape_label(shape)}" if i < 10 else shape_label(shape)  # keyed 1 to 9, then 0
         action = shape_menu.addAction(label, lambda s=shape: set_shape(window, s))
         action.setCheckable(True)
@@ -111,7 +110,7 @@ def set_shape(window, shape: SWindowShape) -> None:
     """Place the open file in ``shape`` from now on (kept in the settings)."""
     kept(window)["window_shape"] = shape.name
     if window.m_ctx is not None:
-        window._set_view(**windows.view_values(shape))
+        window._set_view(**window.m_source.view_values(shape))
 
 
 def save_picture(window, path: str) -> None:
@@ -119,7 +118,7 @@ def save_picture(window, path: str) -> None:
     thread; the status bar says when it is written."""
     frame, size_px = window.m_frame, previewdraw.picture_size(window.m_frame.size, 1.0)
     request = previewdraw.SDrawRequest(
-        frame, window.m_pictures, size_px, phoenixdraw.DRAWING, world=window.preview.m_world
+        frame, window.m_pictures, size_px, window.m_source.drawing, world=window.preview.m_world
     )
     backend = window.preview.m_backend
 

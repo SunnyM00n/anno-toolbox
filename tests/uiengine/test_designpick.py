@@ -8,9 +8,10 @@ from time import perf_counter
 import pytest
 from tests.uiedit.uieditfakes import image_node, root_node, template_container
 
+from annotoolbox.uicore import framepick
 from annotoolbox.uicore.drawlist import SBox, SClip, SFrame
+from annotoolbox.uicore.framepick import SSelection
 from annotoolbox.uiengine import designpick, elements, layout, viewmodels
-from annotoolbox.uiengine.designpick import SSelection
 from annotoolbox.uiengine.playstate import SHit
 
 SCENE = "composed"
@@ -59,7 +60,7 @@ def test_plain_pictures_and_labels_of_placed_files_are_picked_and_play_modes_are
     (``hits``) hold the containers and list items alone, as before."""
     top, frame, areas = _placed(composed)
     picture = _path(composed, top, areas, "Outer", "First", "Picture")
-    assert designpick.under(areas, *_centre(areas, picture))[0] == picture  # the topmost under its own centre
+    assert framepick.under(areas, *_centre(areas, picture))[0] == picture  # the topmost under its own centre
     assert areas.by_path[picture].kind == "image" and areas.by_path[picture].values is not None
     title = areas.by_path[_path(composed, top, areas, "Title")]
     assert title.kind == "label" and title.values is not None  # the open file's own label: what it was placed with
@@ -73,26 +74,26 @@ def test_plain_pictures_and_labels_of_placed_files_are_picked_and_play_modes_are
 def test_a_click_takes_the_top_level_ctrl_the_deepest_and_a_second_click_what_is_below(composed):
     top, _frame, areas = _placed(composed)
     outer, first = _path(composed, top, areas, "Outer"), _path(composed, top, areas, "Outer", "First")
-    stack = [path for path in designpick.under(areas, *_centre(areas, first)) if len(path) < 3]  # no plain picture
+    stack = [path for path in framepick.under(areas, *_centre(areas, first)) if len(path) < 3]  # no plain picture
     assert stack[0] == first and outer in stack  # the topmost first
     nothing = SSelection()
-    assert designpick.click(stack, nothing) == SSelection((), outer)
-    assert designpick.deepest(stack, nothing) == SSelection(outer, first)
-    assert designpick.click([], SSelection((), outer)) == SSelection()  # a click on nothing selects nothing
-    entered = designpick.enter(areas, SSelection((), outer))
+    assert framepick.click(stack, nothing) == SSelection((), outer)
+    assert framepick.deepest(stack, nothing) == SSelection(outer, first)
+    assert framepick.click([], SSelection((), outer)) == SSelection()  # a click on nothing selects nothing
+    entered = framepick.enter(areas, SSelection((), outer))
     assert entered == SSelection(outer, None)  # the file the container places is entered
-    assert designpick.click(stack, entered) == SSelection(outer, first)
-    assert designpick.below(stack, SSelection(outer, first)).path in designpick.candidates(stack, outer)
+    assert framepick.click(stack, entered) == SSelection(outer, first)
+    assert framepick.below(stack, SSelection(outer, first)).path in framepick.candidates(stack, outer)
 
 
 def test_cycling_goes_down_the_stack_and_round_to_the_top():
     a, b, c = (("a", None),), (("b", None),), (("c", None),)
     stack = [c, (("b", None), ("inner", None)), b, a]  # what lies inside b counts for b at the top level
-    assert designpick.candidates(stack, ()) == [c, b, a]
-    chosen = designpick.click(stack, SSelection())
+    assert framepick.candidates(stack, ()) == [c, b, a]
+    chosen = framepick.click(stack, SSelection())
     seen = [chosen.path]
     for _turn in range(3):
-        chosen = designpick.below(stack, chosen)
+        chosen = framepick.below(stack, chosen)
         seen.append(chosen.path)
     assert seen == [c, b, a, c]
 
@@ -101,13 +102,13 @@ def test_entering_and_leaving_walk_the_levels(composed):
     top, _frame, areas = _placed(composed)
     outer, first = _path(composed, top, areas, "Outer"), _path(composed, top, areas, "Outer", "First")
     title = _path(composed, top, areas, "Title")
-    assert designpick.enter(areas, SSelection((), title)) == SSelection((), title)  # a label places no file
+    assert framepick.enter(areas, SSelection((), title)) == SSelection((), title)  # a label places no file
     inside = SSelection(outer, first)
-    assert designpick.leave(inside) == SSelection((), outer)  # up one level, the container left selected
-    assert designpick.leave(SSelection((), outer)) == SSelection()  # at the top: no selection
-    assert designpick.leave(SSelection()) == SSelection()
-    on_title = designpick.under(areas, *_centre(areas, title))
-    assert designpick.click(on_title, inside) == SSelection((), title)  # a click outside the entered file leaves it
+    assert framepick.leave(inside) == SSelection((), outer)  # up one level, the container left selected
+    assert framepick.leave(SSelection((), outer)) == SSelection()  # at the top: no selection
+    assert framepick.leave(SSelection()) == SSelection()
+    on_title = framepick.under(areas, *_centre(areas, title))
+    assert framepick.click(on_title, inside) == SSelection((), title)  # a click outside the entered file leaves it
 
 
 def test_a_path_names_its_element_and_its_files(composed):
@@ -163,9 +164,9 @@ def test_hidden_elements_masks_and_empty_boxes_take_no_click():
         }
     )
     areas = designpick.areas(frame, top)
-    assert designpick.under(areas, 60.0, 60.0) == [paths["Under"]]
+    assert framepick.under(areas, 60.0, 60.0) == [paths["Under"]]
     assert paths["Hidden"] in areas.by_path  # still there for its outline when the Outline selects it
-    assert designpick.under(areas, 300.0, 60.0) == []
+    assert framepick.under(areas, 300.0, 60.0) == []
 
 
 def test_a_point_outside_the_mask_over_an_element_does_not_reach_it():
@@ -176,22 +177,22 @@ def test_a_point_outside_the_mask_over_an_element_does_not_reach_it():
     frame.hits.append(SHit(frame.boxes[id(clipped.node)].matrix, (200.0, 200.0), paths["Clipped"], None, clipped, {},
                            (clip,)))  # fmt: skip
     areas = designpick.areas(frame, top)
-    assert designpick.under(areas, 50.0, 50.0) == [paths["Free"], paths["Clipped"]]
-    assert designpick.under(areas, 150.0, 150.0) == [paths["Free"]]
+    assert framepick.under(areas, 50.0, 50.0) == [paths["Free"], paths["Clipped"]]
+    assert framepick.under(areas, 150.0, 150.0) == [paths["Free"]]
 
 
 def test_a_rotated_box_is_tested_in_its_own_space():
     turned = SBox((0.0, 1.0, -1.0, 0.0, 200.0, 0.0), (100.0, 40.0))  # a quarter turn: 40 wide, 100 high on screen
     frame, top, paths = _synthetic({"Turned": turned})
     areas = designpick.areas(frame, top)
-    assert designpick.under(areas, 180.0, 90.0) == [paths["Turned"]]
-    assert designpick.under(areas, 120.0, 20.0) == []  # inside its unturned rectangle only
+    assert framepick.under(areas, 180.0, 90.0) == [paths["Turned"]]
+    assert framepick.under(areas, 120.0, 20.0) == []  # inside its unturned rectangle only
 
 
 def test_no_frame_or_no_file_gives_no_areas():
-    assert designpick.areas(None, None) is designpick.EMPTY
-    assert designpick.under(designpick.EMPTY, 0.0, 0.0) == []
-    assert designpick.deepest([], SSelection()) == SSelection() and designpick.below([], SSelection()) == SSelection()
+    assert designpick.areas(None, None) is framepick.EMPTY
+    assert framepick.under(framepick.EMPTY, 0.0, 0.0) == []
+    assert framepick.deepest([], SSelection()) == SSelection() and framepick.below([], SSelection()) == SSelection()
 
 
 def test_the_hit_test_of_a_large_scene_is_a_small_part_of_a_frame():
@@ -210,16 +211,16 @@ def test_the_hit_test_of_a_large_scene_is_a_small_part_of_a_frame():
     assert len(areas.order) == 1186
     points = [(float(x), float(y)) for x in range(5, 1900, 97) for y in range(5, 1060, 89)]
     began = perf_counter()
-    found = [designpick.under(areas, x, y) for x, y in points]
+    found = [framepick.under(areas, x, y) for x, y in points]
     each_ms = (perf_counter() - began) * 1000.0 / len(points)
     print(f"hit test over {len(areas.order)} areas: {each_ms:.3f} ms per pointer move")
     assert all(stack and stack[-1] == designpick.own_path(holder) for stack in found)
     assert each_ms < 16.0
 
 
-def _made(path, kind: str, matrix, size=(100.0, 100.0)) -> designpick.SArea:
+def _made(path, kind: str, matrix, size=(100.0, 100.0)) -> framepick.SArea:
     """An area as the layout's record gives it: its children are placed in its own matrix."""
-    return designpick.SArea(path, path[-1][0], kind, None, matrix, size, layout.invert(matrix),
+    return framepick.SArea(path, path[-1][0], kind, None, matrix, size, layout.invert(matrix),
                             layout.bounds(matrix, *size), space=matrix)  # fmt: skip
 
 
@@ -228,20 +229,20 @@ def test_a_drop_lands_in_the_topmost_group_of_the_entered_file_else_in_the_file_
     inner_group, picture = (*panel, ("inner", None)), (*panel, ("picture", None))
     made = [_made(panel, "container", (2.0, 0.0, 0.0, 2.0, 100.0, 100.0)), _made(inner_group, "group", (2.0, 0.0, 0.0, 2.0, 140.0, 120.0)),
             _made(picture, "image", (2.0, 0.0, 0.0, 2.0, 150.0, 130.0)), _made(group, "group", (1.0, 0.0, 0.0, 1.0, 400.0, 50.0))]  # fmt: skip
-    areas = designpick.SAreas(tuple(made), {area.path: area for area in made})
+    areas = framepick.SAreas(tuple(made), {area.path: area for area in made})
     over_inner = [picture, inner_group, panel]
-    assert designpick.drop_target(areas, over_inner, ()) is None  # at the top: the panel's group is not the open file's
-    assert designpick.drop_target(areas, over_inner, panel) == inner_group  # entered: its group takes the drop
-    assert designpick.drop_target(areas, [group], ()) == group and designpick.drop_target(areas, [group], panel) is None
-    assert designpick.drop_target(areas, [], ()) is None
+    assert framepick.drop_target(areas, over_inner, ()) is None  # at the top: the panel's group is not the open file's
+    assert framepick.drop_target(areas, over_inner, panel) == inner_group  # entered: its group takes the drop
+    assert framepick.drop_target(areas, [group], ()) == group and framepick.drop_target(areas, [group], panel) is None
+    assert framepick.drop_target(areas, [], ()) is None
     # the point in the units of what it lands in: the group's, the entered container's, the open file's
-    assert designpick.drop_point(areas, inner_group, 240.0, 220.0) == (50.0, 50.0)
-    assert designpick.drop_point(areas, panel, 240.0, 220.0) == (70.0, 60.0)
-    assert designpick.drop_point(areas, (), 240.0, 220.0) == (240.0, 220.0)
-    assert designpick.drop_point(areas, (), 240.0, 220.0, (2.0, 1.0)) == (120.0, 220.0)  # a stretched window
-    assert designpick.drop_point(areas, (("gone", None),), 8.0, 6.0) == (8.0, 6.0)  # no record: the file's own units
+    assert framepick.drop_point(areas, inner_group, 240.0, 220.0) == (50.0, 50.0)
+    assert framepick.drop_point(areas, panel, 240.0, 220.0) == (70.0, 60.0)
+    assert framepick.drop_point(areas, (), 240.0, 220.0) == (240.0, 220.0)
+    assert framepick.drop_point(areas, (), 240.0, 220.0, (2.0, 1.0)) == (120.0, 220.0)  # a stretched window
+    assert framepick.drop_point(areas, (("gone", None),), 8.0, 6.0) == (8.0, 6.0)  # no record: the file's own units
 
 
 @pytest.mark.parametrize("level", [(), (("a", None),)])
 def test_a_click_on_nothing_keeps_the_level(level):
-    assert designpick.click([], SSelection(level, None)) == SSelection(level, None)
+    assert framepick.click([], SSelection(level, None)) == SSelection(level, None)

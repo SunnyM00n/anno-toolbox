@@ -346,6 +346,15 @@ def test_the_window_adds_an_emitter_and_selects_it(qt, tree2070, tmp_path):
     window.close()
 
 
+def test_the_edit_menu_opens_with_no_effect_open(qt, tree2070, tmp_path):
+    window = window_on(tree2070, tmp_path)
+    assert window.m_effect is None
+    window._fill_other_kinds()
+    assert [a.text() for a in window.m_add_other_menu.actions()] == ["(open an effect first)"]
+    assert emitters.lacking(None, []) == []
+    window.close()
+
+
 def test_an_emitter_is_removed_and_the_later_ones_close_the_gap(tree2070, tree1701):
     effect = CEffectDoc.open(tree2070, "anno2070", EFC)
     assert isinstance(emitters.remove(effect, 0), str)  # an effect keeps one

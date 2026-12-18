@@ -29,8 +29,8 @@ from ..infra.i18n import N_, tr, trn
 from ..suite import features
 from ..suite.background import CBackground
 from ..uicore.framerules import SFrameFinding
-from ..uiengine import framecheck
-from . import phoenixdraw, previewdraw, uihost
+from ..uimodel.sources import SUiSource
+from . import previewdraw
 
 TITLE = N_("ui.layout_checks")
 PICTURE_WIDTH_PX = 960  # the dock's picture of the frame, made this wide at most
@@ -38,13 +38,12 @@ FOUND, PICKED = (230, 80, 60), (255, 200, 40)  # every finding's rectangles; the
 ROLE = Qt.ItemDataRole.UserRole
 
 
-def run_checks(ctx, files, key: str, root: dict, frame, settings) -> list[SFrameFinding]:
-    """Every check of a placed file: the layout's own (``framecheck``, with the recorded values the preview computed
-    otherwise), then each one ``features.UI_CHECKS`` holds; one of those that fails is a "failed" row."""
-    found = framecheck.frame_findings(ctx, frame) + framecheck.overlap_findings(files, key, frame)
-    found += framecheck.recorded_findings(ctx, files, key, frame)
+def run_checks(source: SUiSource, ctx, files, key: str, root: dict, frame, settings) -> list[SFrameFinding]:
+    """Every check of a placed file: the source's own (for Phoenix files the layout's: ``framecheck``), then each
+    one ``features.UI_CHECKS`` holds for the source; one of those that fails is a "failed" row."""
+    found = source.checks(ctx, files, key, frame, root) if source.checks else []
     for spec in features.extensions(features.UI_CHECKS).values():
-        if uihost.PHOENIX not in spec.kinds:
+        if source.key not in spec.kinds:
             continue
         try:
             found += spec.run(settings, key, root, frame)
@@ -117,12 +116,12 @@ class CLayoutChecks(QWidget):
         key, root, settings = window.doc.m_key, window.doc.m_root, window.settings
         size_px = previewdraw.picture_size(frame.size, min(1.0, PICTURE_WIDTH_PX / max(frame.size[0], 1.0)))
         request = previewdraw.SDrawRequest(
-            frame, window.m_pictures, size_px, phoenixdraw.DRAWING, world=window.preview.m_world
+            frame, window.m_pictures, size_px, window.m_source.drawing, world=window.preview.m_world
         )
         backend = window.preview.m_backend
 
         def work():
-            found = run_checks(ctx, files, key, root, frame, settings)
+            found = run_checks(window.m_source, ctx, files, key, root, frame, settings)
             return found, previewdraw.draw(request, backend)[0], frame.size
 
         window._when_idle(lambda: self._m_background.run(work, self._done, window.m_is_layout_synchronous))

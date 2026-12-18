@@ -123,6 +123,25 @@ def test_a_save_as_that_fails_keeps_the_change_sets_own_file(window, monkeypatch
     assert ok.is_file() and window.m_doc.m_path == ok and window.state["edits"]["anno117"] == str(ok)
 
 
+def test_a_save_of_a_change_set_without_a_file_asks_for_one_not_raises(window, monkeypatch, tmp_path):
+    from PySide6.QtWidgets import QFileDialog
+
+    window.m_doc.m_path = None
+    window.m_doc.set_value(2001, "Building/Upkeep", "7")
+    asked = []
+    target = tmp_path / "first.json"
+
+    def pick(*_a, **_k):
+        asked.append(1)
+        return (str(target), "")
+
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", pick)
+    assert window.save() and asked and target.is_file() and window.m_doc.m_path == target
+    window.m_doc.m_path = None
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *_a, **_k: ("", ""))  # cancelled
+    assert window.save() is False and window.m_doc.m_path is None
+
+
 def test_a_pasted_asset_that_is_gone_is_left_out(window):
     window.go_to(2001)
     made = window.m_doc.new_asset("", "Copy", copy_of=2001)

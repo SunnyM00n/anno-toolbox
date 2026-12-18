@@ -23,5 +23,5 @@ def test_the_programs_numbers_name_their_curves():
 
 def test_the_lua_names_are_numbers_of_the_curves_and_an_unknown_number_is_linear():
     assert curves2070.LUA_CURVES["Linear"] == 0 and curves2070.LUA_CURVES["EaseOutBack"] == 17
-    assert all(0 <= number < len(curves2070.CURVES) for number in curves2070.LUA_CURVES.values())
+    assert all(0 <= number < len(curves2070.CURVE_NAMES) for number in curves2070.LUA_CURVES.values())
     assert curves2070.ease(99, 0.4) == 0.4

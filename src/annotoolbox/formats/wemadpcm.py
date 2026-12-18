@@ -22,6 +22,7 @@ STEPS = (
 # fmt: on
 INDEX = (-1, -1, -1, -1, 2, 4, 6, 8)  # the step index's move per nibble (its low three bits)
 BLOCK_SAMPLES = 64  # the samples of a sub-block
+SUB_BLOCK_BYTES = 36  # a 4-byte header and 64 4-bit samples
 
 
 def read(data: bytes):
@@ -35,9 +36,11 @@ def read(data: bytes):
         raise ValueError("no format chunk")
     _tag, channels, rate, _per_second, align = struct.unpack_from("<HHIIH", format_chunk)
     sub = align // max(channels, 1)
-    if not channels or sub < 5:
+    if not channels or align != SUB_BLOCK_BYTES * channels:  # the format's one block size, as ``write`` sets it
         raise ValueError(f"ADPCM block of {align} bytes for {channels} channels")
     body = chunks.get(b"data", b"")
+    if len(body) < align:  # no whole block: nothing to decode
+        return np.empty(0, np.int16), rate, channels
     blocks = np.frombuffer(body, np.uint8, len(body) // align * align).reshape(-1, channels, sub)
     history = blocks[..., 0].astype(np.int64) | (blocks[..., 1].astype(np.int64) << 8)
     history = np.where(history >= 32768, history - 65536, history)
@@ -96,7 +99,7 @@ def write(samples: array.array, rate: int, channels: int) -> bytes:
         for channel in range(channels):
             blocks.append(_sub_block(samples, first * channels + channel, channels, states[channel]))
     data = b"".join(blocks)
-    align = 36 * channels
+    align = SUB_BLOCK_BYTES * channels
     average_bytes_per_second = round(rate * align / BLOCK_SAMPLES)
     mask = {1: 4, 2: 3}[channels]
     format_chunk = struct.pack("<HHIIHHHHI", 2, channels, rate, average_bytes_per_second, align, 4, 6, 0, mask)[:24]

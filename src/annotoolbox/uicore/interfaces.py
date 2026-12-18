@@ -95,9 +95,23 @@ class ITextLayout(Protocol):
         """Where the first line's top lies in a plane of ``height_px`` by the style's vertical alignment."""
         ...
 
-    def font(self, style: STextStyle) -> Any:
-        """The Qt font that draws the style where it has no glyph curves."""
+    def font(self, style: STextStyle) -> Any | None:
+        """The font a Qt backend draws the style with where it has no glyph curves; None: the backend's default."""
         ...
+
+
+class CNoLayout:
+    """The text layout of an engine that draws its text on the painter itself (``SDrawing.painter_text``): nothing asks
+    it to lay a text out."""
+
+    def lay_out(self, text: str, style: STextStyle, width_px: float, height_px: float = 0.0) -> SLines:
+        raise NotImplementedError("this engine draws its text itself")
+
+    def top(self, style: STextStyle, height_px: float, laid: SLines, ascent: float) -> float:
+        raise NotImplementedError("this engine draws its text itself")
+
+    def font(self, style: STextStyle) -> Any | None:
+        return None
 
 
 class IGlyphText(Protocol):
@@ -138,12 +152,16 @@ class IWorldShade(Protocol):
 @dataclass(frozen=True)
 class SDrawing:
     """What a drawing backend asks of the engine whose frame it draws; ``glyphs`` None: text from its Qt font only,
-    ``world`` None: no effects read a scene."""
+    ``world`` None: no effects read a scene; ``painter_text`` set: the painter backend lets it draw every text item
+    (the painter's transform is the item's) in place of the layout."""
 
     effects: IEffects
     text: ITextLayout
     glyphs: IGlyphText | None = None
     world: IWorldShade | None = None
+    painter_text: Callable[[Any, SDrawItem], None] | None = (
+        None  # draws a text item itself on a Qt painter (the old GUI)
+    )
 
 
 class ICanvas(Protocol):

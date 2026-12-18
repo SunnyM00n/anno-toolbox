@@ -366,7 +366,8 @@ Each release has one `SHA256SUMS`, in the format of `sha256sum`.
 
 - every file the release carries, of both systems: `Setup.exe`, the AppImage, the tarball, the full and delta packages,
   the update feeds' index files and the link helper `version.dll`;
-- the `.nupkg` lines of every earlier release's checksum files, for the names it does not list yet.
+- the `.nupkg` lines of every earlier release's checksum files, for the names it does not list yet and whose file is
+  still an asset of a published release (a package taken down from its release is not listed again).
 
 The release workflow's publish job writes it once, over the files of both builds (`scripts/release_sums.py`).
 

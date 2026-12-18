@@ -103,6 +103,32 @@ def test_the_byte_trimmed_and_many_to_one_subtables_map_their_code_points():
         ttfread.character_map(_cmap(struct.pack(">HHH", 0, 262, 0) + bytes(10)))  # format 0 cut short
 
 
+def test_a_group_count_that_does_not_fit_the_table_is_the_readers_error():
+    groups = struct.pack(">HHIII", 12, 0, 16, 0, 0xFFFFFFFF) + struct.pack(">III", 0x41, 0x41, 7)
+    with pytest.raises(ttfread.CTrueTypeError, match="past the end"):
+        ttfread.character_map(_cmap(groups))
+
+
+def test_overlapping_groups_that_map_far_more_than_unicode_has_are_refused_at_once():
+    many = 20  # each group covers every code point: 20 x 0x110000 loop turns without the budget
+    groups = struct.pack(">HHIII", 12, 0, 16 + 12 * many, 0, many) + struct.pack(">III", 0, 0x10FFFF, 1) * many
+    with pytest.raises(ttfread.CTrueTypeError, match="more codes"):
+        ttfread.character_map(_cmap(groups))
+    segments = 40  # format 4: every segment covers 0..0xFFFE, 40 x 65,535 turns
+    format4 = struct.pack(">HHHHHHH", 4, 0, 0, 2 * segments, 0, 0, 0) + struct.pack(">H", 0xFFFE) * segments + bytes(2)
+    format4 += bytes(2 * segments) * 3  # starts, deltas, ranges
+    with pytest.raises(ttfread.CTrueTypeError, match="more codes"):
+        ttfread.character_map(_cmap(format4))
+
+
+def test_a_subtable_that_several_records_share_is_read_and_charged_once():
+    whole = struct.pack(">HHIII", 13, 0, 28, 0, 1) + struct.pack(">III", 0, 0x10FFFF, 5)  # every code point -> glyph 5
+    records = b"".join(struct.pack(">HHI", platform, 1, 28) for platform in (0, 3, 0))  # three records, one subtable
+    shared = struct.pack(">HH", 0, 3) + records + whole
+    found = ttfread.character_map(shared)  # charged three times it would pass the budget of two full maps
+    assert len(found) == 0x110000 and found[0x41] == 5
+
+
 def test_a_table_is_found_in_a_lone_font_and_in_each_font_of_a_collection():
     data = fontfiles.truetype()
     assert ttfread.collection(data) == (0,)

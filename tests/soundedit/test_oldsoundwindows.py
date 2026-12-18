@@ -111,6 +111,29 @@ def test_the_editor_page_edits_replaces_a_clip_and_keeps_the_files_in_the_projec
     assert projectpart.EDITS.saved_files(window.project(), "anno2070") == {}
 
 
+def test_a_save_into_a_folder_that_takes_no_file_is_said_and_keeps_the_edit(qt, tmp_path, monkeypatch):
+    from PySide6.QtWidgets import QMessageBox
+
+    from annotoolbox.soundedit.soundwindow import CSoundWindow
+    from annotoolbox.suite import project as suite_project
+    from annotoolbox.suite.settings import CSettings
+
+    window = CSoundWindow(CSettings(workspace=str(tmp_path)))
+    window.project = lambda: suite_project.CProject(tmp_path / "proj", "m", "m", game="anno2070")
+    window.m_key, window.m_tree = "anno2070", tree_of(FILES)
+    window.m_pages.setCurrentIndex(1)
+    window.m_old.open_game(window.m_tree)
+    window.m_old.m_doc.replace_clip(1, wav(0.2), ".wav")
+
+    def refuse(*args):
+        raise PermissionError("read-only")
+
+    said = []
+    monkeypatch.setattr(projectpart, "save", refuse)
+    monkeypatch.setattr(QMessageBox, "warning", lambda *a, **k: said.append(a))
+    assert window.save() is False and len(said) == 1 and window.m_old.m_doc.changed
+
+
 def test_the_clip_player_says_why_a_clip_cannot_play(qt, tmp_path):
     from annotoolbox.suite.clipplayer import CClipPlayer
 

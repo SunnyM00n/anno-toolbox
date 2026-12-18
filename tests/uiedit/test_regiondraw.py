@@ -7,7 +7,7 @@ import numpy as np
 from PySide6.QtCore import QPointF
 from PySide6.QtWidgets import QApplication
 
-from annotoolbox.uiedit import phoenixdraw, preview, previewdraw, regiondraw
+from annotoolbox.uiedit import phoenixdraw, phoenixsource, preview, previewdraw, regiondraw
 from annotoolbox.uiedit.canvas import pixel_array
 from annotoolbox.uiengine.layout import SDrawItem, SFrame
 
@@ -54,7 +54,7 @@ def test_items_that_do_not_reach_the_part_are_left_out_and_the_others_moved():
 
 def test_the_preview_asks_for_a_sharp_part_past_the_cap_and_keeps_it_while_it_covers_the_view():
     _app()
-    widget = preview.CPreview()
+    widget = preview.CPreview(phoenixsource.registered())
     widget.resize(400, 300)
     widget.m_is_fit = False
     frame = SFrame((1920.0, 1080.0))

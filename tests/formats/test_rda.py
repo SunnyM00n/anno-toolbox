@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import zlib
 from pathlib import Path
 
 import pytest
@@ -88,6 +89,22 @@ def test_decrypt_matches_reference_vector():
 def test_corrupt_compressed_data_is_an_rda_error():
     with pytest.raises(CRdaError):
         rda._decode(bytes([0x78, 1]) + b"not zlib at all", rda.FLAG_COMPRESSED, V2_0.seed)
+
+
+def test_a_stream_that_inflates_to_more_than_it_states_is_refused_without_building_it():
+    bomb = zlib.compress(bytes(5_000_000), 9)  # 5 MB of zeros in about 5 KB
+    with pytest.raises(CRdaError, match="more than the 100 bytes"):
+        rda._decode(bomb, FLAG_COMPRESSED, V2_0.seed, 100)
+    assert rda._decode(zlib.compress(b"abc"), FLAG_COMPRESSED, V2_0.seed, 3) == b"abc"
+
+
+def test_a_v11_directory_larger_than_the_file_is_refused_before_it_is_read():
+    blob = bytearray(rda.write_v11(FILES_A))
+    head = bytearray(rda.decrypt(bytes(blob[: rda.V1_HEADER]), rda.V1_1.seed))
+    head[-4:] = (0xFFFFFFFF).to_bytes(4, "little")  # four billion entries
+    blob[: rda.V1_HEADER] = rda.decrypt(bytes(head), rda.V1_1.seed)
+    with pytest.raises(CRdaError, match="does not fit"):
+        len(CRdaArchive.from_bytes(bytes(blob)))
 
 
 def test_keystream_is_the_same_under_threads():

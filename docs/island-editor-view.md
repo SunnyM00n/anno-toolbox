@@ -73,6 +73,14 @@ The view's parts:
   tree, bush, grass and plant folders, and the forest and grass layers.
 - **Layers** (the Home tab's Layers group, one toggle each): objects, markers, effects (props), grass, forest and
   water, each on or off. The particle effects of a model follow its layer.
+  - **Wave foam** (the same group, Anno 117's game look only, greyed elsewhere; the editor's plain water draws no foam):
+    off, the sea binds a black moving foam map (the coast waves still step) and an infos map whose foam byte is zero
+    (`gamesea.FOAMLESS`), so the coast waves' foam and the painted foam go and nothing else of the water changes. The
+    cliffs' contact foam stays: the shader derives it from the coast distance and the beach byte, which the waves and
+    the shore fade read too, so it has no input of its own to take out. Kept in the settings
+    (`Settings.view_switches["foam"]`, listed in the settings window) and taken by the next island; no shortcut (none
+    was free that the other layers also had). Rivers and lakes keep their own foam. The 1800 and 2205 seas have their
+    own shaders and no switch yet (open).
 - **Theme**: the editor look's own colours follow the window's Light / Dark theme live (`viewcolors`, `render/light`).
   - The sky gradient and the fog it fades to follow it: a pale sky in Light, a slate one in Dark.
   - The empty view before an island is open follows it.
@@ -501,7 +509,7 @@ start-up stage date. The change from Medium to High used to take 24 s.
 
   These stay, because other parts read them:
   - `render/gamelook` (117's sky light, sun and grade tables: the light and grade of the game's shaders look until its
-    post chain, the viewer, 2070's grade in `world/grade2070`)
+    post chain, the viewer, and 2070's colour grade)
   - `render/gameground` (the viewer's ground)
   - the game light itself (`SViewOptions.game_light`, set by the game's look)
   - Game terrain (the heights that the view's picking and its fallback ground follow)

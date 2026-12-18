@@ -18,7 +18,7 @@ from ..formats import phoenix, phoenixedit, phoenixread
 from ..infra.i18n import N_, english, tr
 from . import bindings, elements, fields, valuerefs
 
-ERROR, INFO = "error", "info"
+ERROR, WARNING, INFO = "error", "warning", "info"
 KINDS = (b"PHXWI", b"PHXSC")  # a widget file, a scene: the files that hold instances, bindings and animations
 # a track type -> the value type of the property it animates (``fields.SBuiltin.vtype``)
 TRACK_VALUES = {"e613cfd0": "float", "7563a113": "vec3", "ab390ed2": "color", "7ab8a12e": "bool"}
@@ -48,6 +48,13 @@ TEXTS = {
     "guid_repeated": N_("ui.check_guid_repeated"),
     "uid_repeated": N_("ui.check_uid_repeated"),
     "unreadable": N_("ui.check_unreadable"),
+    # the findings of ``crossrefs`` (the files a file places, its widget types and the built-ins)
+    "self_component": N_("ui.check_self_component"),
+    "end_property": N_("ui.check_end_property"),
+    "end_placed_component": N_("ui.check_end_placed_component"),
+    "end_builtin": N_("ui.check_end_builtin"),
+    "default_type": N_("ui.check_default_type"),
+    "end_types": N_("ui.check_end_types"),
 }
 
 
@@ -76,7 +83,7 @@ def errors(issues: list[SIssue]) -> list[SIssue]:
     return [issue for issue in issues if issue.level == ERROR]
 
 
-def _held(root: dict) -> dict[str, dict]:
+def held_by_guid(root: dict) -> dict[str, dict]:
     """Every object the file holds that has a GUID (instances at any depth, group templates, animations), by GUID."""
     return {str(uuid.UUID(bytes_le=node["guid"])): node for node in phoenixedit.walk(root) if node.get("guid")}
 
@@ -205,7 +212,7 @@ def _orphans(root: dict) -> list[SIssue]:
     return [_issue(INFO, "orphan_group", guid=guid) for guid in elements.groups_of(root) if guid not in shown]
 
 
-def _is_plain(node: dict) -> bool:
+def is_plain(node: dict) -> bool:
     """An instance that places nothing (no file, no group template): the components and effects a path or a value
     names by UniqueId are its own; a placing instance's paths and values go on into what it places."""
     kind = elements.kind_of(node)
@@ -214,7 +221,7 @@ def _is_plain(node: dict) -> bool:
     return kind in elements.KINDS.values() and not (kind == "group" and fields.get(node, "GroupTemplate"))
 
 
-def _unique_ids(node: dict) -> list[int]:
+def unique_ids(node: dict) -> list[int]:
     """The UniqueIds of an instance's components and effects."""
     return [
         int(fields.get(item, "UniqueId", 0) or 0)
@@ -223,7 +230,7 @@ def _unique_ids(node: dict) -> list[int]:
     ]
 
 
-def _is_component_id(unique_id: int) -> bool:
+def is_component_id(unique_id: int) -> bool:
     return unique_id >> 28 == COMPONENT_RANGE
 
 
@@ -235,10 +242,10 @@ def _end_components(root: dict, held: dict[str, dict]) -> list[SIssue]:
         index = int(fields.get(pc, bindings.DATA_INDEX, 0) or 0)
         steps = bindings._steps(objs[index]) if index < len(objs) else []
         ids = [int(fields.get(step, "UniqueId", 0) or 0) for step in phoenixedit.objects(pc, "PropertyPath")]
-        if not ids or not _is_component_id(ids[0]) or any(mode in OTHER_FILE_MODES for mode, _ in steps):
+        if not ids or not is_component_id(ids[0]) or any(mode in OTHER_FILE_MODES for mode, _ in steps):
             continue
         node = held.get(steps[-1][1] or "") if steps else None
-        if node is not None and _is_plain(node) and ids[0] not in _unique_ids(node):
+        if node is not None and is_plain(node) and ids[0] not in unique_ids(node):
             out.append(_issue(ERROR, "end_component", n=i, uid=f"{ids[0]:08x}", guid=steps[-1][1]))
     return out
 
@@ -249,9 +256,9 @@ def _values(root: dict, held: dict[str, dict], was: set[str] | frozenset[str]) -
     out = []
     for owner, value in valuerefs.values_of(root):
         ids = [int(i) for i in fields.get(value, "PropertyIdPath") or []]
-        guid, plain = valuerefs.named(value), _is_plain(owner)
-        by_component = bool(ids) and _is_component_id(ids[0])
-        if plain and by_component and ids[0] not in _unique_ids(owner):
+        guid, plain = valuerefs.named(value), is_plain(owner)
+        by_component = bool(ids) and is_component_id(ids[0])
+        if plain and by_component and ids[0] not in unique_ids(owner):
             out.append(_issue(ERROR, "value_component", uid=f"{ids[0]:08x}", owner=valuerefs.guid_text(owner) or ""))
         elif guid and guid not in held and (guid in was or (plain and by_component)):
             out.append(_issue(ERROR, "value_missing", guid=guid, owner=valuerefs.guid_text(owner) or ""))
@@ -281,7 +288,7 @@ def _identity(root: dict) -> list[SIssue]:
         guid = valuerefs.guid_text(node)
         if guid:
             count[guid] = count.get(guid, 0) + 1
-        ids = _unique_ids(node)
+        ids = unique_ids(node)
         out += [
             _issue(ERROR, "uid_repeated", uid=f"{i:08x}", owner=guid or "")
             for i in sorted(set(ids))
@@ -302,7 +309,7 @@ def _identity(root: dict) -> list[SIssue]:
 def check(root: dict, was: set[str] | frozenset[str] = frozenset()) -> list[SIssue]:
     """Every issue of a widget file's or a scene's root: errors first, then infos. ``was`` are the GUIDs the file held
     before the edits: a value naming one that is gone is an error whatever its path."""
-    held = _held(root)
+    held = held_by_guid(root)
     found, path_used = _containers(root, len(bindings.objects(root, bindings.DATA_OBJECTS)))
     data, missing = _data_objects(root, held, path_used)
     issues = [*data, *found, *_bindings(root, missing), *_tracks(root, missing), *_uses(root)]

@@ -15,6 +15,7 @@ from pathlib import Path
 
 from ..infra import buildcache
 from . import bintree, rda
+from .inflate import inflate
 
 PACKED = b"ZZZZ"
 PREAMBLE_KEEP = slice(520, 544)  # a u32 20 and a 20-byte value not understood: copied from the original
@@ -36,10 +37,7 @@ def is_packed(raw: bytes) -> bool:
 def unpack(raw: bytes, name: str = "part") -> bytes:
     """A ``ZZZZ`` part inflated; the stream ends in a sync flush, so its end is not required."""
     (size,) = struct.unpack_from("<I", raw, 4)
-    try:
-        doc = zlib.decompressobj().decompress(raw[8:])
-    except zlib.error as e:
-        raise CSave2070Error(f"{name}: {e}") from None
+    doc = inflate(raw[8:], size, CSave2070Error, name)[0]
     if len(doc) != size:
         raise CSave2070Error(f"{name}: {len(doc)} bytes inflated, the header says {size}")
     return doc

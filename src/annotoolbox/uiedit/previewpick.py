@@ -2,7 +2,7 @@
 selection's outline with its size handle, and the drag that moves or sizes an element of the open file.
 
 ``CPicker(view)`` belongs to ``preview.CPreview``, which hands it the pointer while Play mode is off and emits what
-it decides (``selected``, ``moved``, ``sized``). It reads ``designpick`` and never lays out. docs/ui-editor.md,
+it decides (``selected``, ``moved``, ``sized``). It reads ``framepick`` and never lays out. docs/ui-editor.md,
 "Selecting in the preview".
 """
 
@@ -15,10 +15,10 @@ from PySide6.QtGui import QColor, QFontMetricsF, QImage, QPainter, QPen
 from PySide6.QtWidgets import QMenu
 
 from ..infra.i18n import tr
-from ..uiengine import designpick
-from ..uiengine.designpick import Path, SArea, SSelection
-from ..uiengine.layout import apply, invert
-from . import canvas, phoenixdraw
+from ..uicore import framepick
+from ..uicore.framepick import Path, SArea, SSelection
+from ..uicore.matrices import apply, invert
+from . import canvas
 
 # [I] The editor's own colours and sizes: no game draws a selection, so there is no value of a game to take.
 SELECTED, HOVER, LEVEL = (255, 170, 40), (120, 200, 255), (150, 150, 165)
@@ -36,7 +36,7 @@ class CPicker:
 
     def __init__(self, view) -> None:
         self.m_view = view
-        self.m_areas = designpick.EMPTY
+        self.m_areas = framepick.EMPTY
         self.m_selection = SSelection()
         self.m_hover: Path | None = None
         self.m_hit_ms = 0.0  # what the last hit test under the pointer cost
@@ -48,7 +48,7 @@ class CPicker:
             None  # a Gallery drag: where, its picture, its group
         )
 
-    def set_areas(self, areas: designpick.SAreas) -> None:
+    def set_areas(self, areas: framepick.SAreas) -> None:
         """Take the areas of a new frame; the selection's path stays, the hover goes where its element went."""
         self.m_areas = areas
         if self.m_hover not in areas.by_path:
@@ -65,7 +65,7 @@ class CPicker:
         """The paths under a point of the reference space, the topmost first; an empty list's outlined template
         (drawn over the picture) stands for the element that places it."""
         began = perf_counter()
-        found = designpick.under(self.m_areas, point.x(), point.y())
+        found = framepick.under(self.m_areas, point.x(), point.y())
         ghost = self.m_view.ghost_at(point)
         owner = None if ghost is None else next((a.path for a in self.m_areas.order if a.box_key == ghost.owner), None)
         if owner is not None:
@@ -92,11 +92,11 @@ class CPicker:
         is_same = self._m_last is not None and (position - self._m_last).manhattanLength() <= SAME_SPOT_PX
         self._m_last, self._m_again = QPointF(position), None
         if modifiers & Qt.KeyboardModifier.ControlModifier:
-            chosen = designpick.deepest(stack, self.m_selection)
-        elif is_same and self.m_selection.path in designpick.candidates(stack, self.m_selection.level):
+            chosen = framepick.deepest(stack, self.m_selection)
+        elif is_same and self.m_selection.path in framepick.candidates(stack, self.m_selection.level):
             chosen, self._m_again = self.m_selection, stack  # a drag still moves it; a release in place cycles
         else:
-            chosen = designpick.click(stack, self.m_selection)
+            chosen = framepick.click(stack, self.m_selection)
         self._choose(chosen)
         area = self.area()
         if area is not None and area.parent is not None and chosen.path in stack:
@@ -118,7 +118,7 @@ class CPicker:
         self._m_delta = QPointF()
         if abs(delta.x()) + abs(delta.y()) <= 0.5 or drag is None or area is None or area.parent is None:
             if again is not None:
-                self._choose(designpick.below(again, self.m_selection))
+                self._choose(framepick.below(again, self.m_selection))
             self.m_view.update()
             return
         if drag[0] == "size":
@@ -134,13 +134,13 @@ class CPicker:
         it (the first press of the double click selected the container; where none came, this does). On a label,
         which places no file, its text is edited; with Ctrl the deepest element is the one meant."""
         stack = self.stack(self.m_view.to_ref(position))
-        is_under = self.m_selection.path in designpick.candidates(stack, self.m_selection.level)
-        chosen = self.m_selection if is_under else designpick.click(stack, self.m_selection)
+        is_under = self.m_selection.path in framepick.candidates(stack, self.m_selection.level)
+        chosen = self.m_selection if is_under else framepick.click(stack, self.m_selection)
         if modifiers & Qt.KeyboardModifier.ControlModifier:  # the deepest element: a text seen in a scene, at once
-            chosen = designpick.deepest(stack, self.m_selection)
-        entered = designpick.enter(self.m_areas, chosen)
+            chosen = framepick.deepest(stack, self.m_selection)
+        entered = framepick.enter(self.m_areas, chosen)
         if entered != chosen:
-            entered = designpick.click(stack, entered)
+            entered = framepick.click(stack, entered)
         self._m_drag = self._m_again = None
         self._choose(entered)
         if entered == chosen:
@@ -156,12 +156,12 @@ class CPicker:
 
     def cycle(self, position: QPointF) -> None:
         """Alt and a click: the next element below the selected one."""
-        self._choose(designpick.below(self.stack(self.m_view.to_ref(position)), self.m_selection))
+        self._choose(framepick.below(self.stack(self.m_view.to_ref(position)), self.m_selection))
 
     def hover(self, position: QPointF, modifiers) -> None:
         """Note what a click here would select: it is outlined with its name."""
         is_deep = bool(modifiers & Qt.KeyboardModifier.ControlModifier)
-        pick = designpick.deepest if is_deep else designpick.click
+        pick = framepick.deepest if is_deep else framepick.click
         path = pick(self.stack(self.m_view.to_ref(position)), self.m_selection).path
         if path != self.m_hover:
             self.m_hover = path
@@ -179,7 +179,7 @@ class CPicker:
             self.m_drop = None
         else:
             stack = self.stack(self.m_view.to_ref(position))
-            target = designpick.drop_target(self.m_areas, stack, self.m_selection.level)
+            target = framepick.drop_target(self.m_areas, stack, self.m_selection.level)
             self.m_drop = (QPointF(position), picture, target)
         self.m_view.update()
 
@@ -203,9 +203,9 @@ class CPicker:
         """Esc leaves a level (at the top: no selection), Enter enters the selected container or edits the selected
         label's text, as F2 does; whether it was taken."""
         if event.key() == Qt.Key.Key_Escape:
-            chosen = designpick.leave(self.m_selection)
+            chosen = framepick.leave(self.m_selection)
         elif event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
-            chosen = designpick.enter(self.m_areas, self.m_selection)
+            chosen = framepick.enter(self.m_areas, self.m_selection)
         elif event.key() == Qt.Key.Key_F2:
             if not self._edit_label() and self.m_selection.path is not None:
                 self.m_view.rename_asked.emit()  # no label: its name, in the Outline
@@ -255,7 +255,7 @@ class CPicker:
     def paint(self, painter: QPainter) -> None:
         """The entered level's box, the hovered element with its name, the selection with its handle; in the
         reference space the preview has set on ``painter``."""
-        lines = canvas.CPainterCanvas(painter, phoenixdraw.DRAWING)
+        lines = canvas.CPainterCanvas(painter, self.m_view.m_source.drawing)
         if self.m_drop is not None:
             self._paint_drop(painter, lines, self.m_drop)
         level = self.m_areas.by_path.get(self.m_selection.level) if self.m_selection.level else None

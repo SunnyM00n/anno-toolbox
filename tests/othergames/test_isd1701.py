@@ -101,6 +101,14 @@ def test_the_grid_must_match_the_used_size():
         isd1701.CIsland1701(bad)
 
 
+def test_a_tile_map_that_is_no_whole_number_of_records_is_a_value_error_not_a_struct_error():
+    root = isd2070.parse(isd_bytes())
+    tile_map = root.path("Terrain/TileMap")
+    tile_map.data = tile_map.data + b"\0"
+    with pytest.raises(ValueError, match="whole records"):
+        isd1701.CIsland1701(isd2070.serialize(root))
+
+
 def test_palette():
     prj = (
         'PROJECTFILE V1.7\n; a comment\n[TEXTURE]\n{\n\tTEX_NAME "gras01"\n\tTEX_GUID 82\n\tTEX_MAP_TO_GUID 0\n'

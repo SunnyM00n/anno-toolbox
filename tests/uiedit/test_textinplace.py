@@ -23,9 +23,9 @@ from annotoolbox.sources import gametree
 from annotoolbox.suite import links, textlines
 from annotoolbox.textedit import linelink, projectpart
 from annotoolbox.textedit.editfile import CEditFile
+from annotoolbox.uicore.framepick import SSelection
 from annotoolbox.uiedit import textoverlay
 from annotoolbox.uiengine import fields, layout
-from annotoolbox.uiengine.designpick import SSelection
 
 SCENE, GAME = "textscene", "anno117"
 INFO = str(uuid.uuid5(uuid.NAMESPACE_URL, "textinplace-info"))

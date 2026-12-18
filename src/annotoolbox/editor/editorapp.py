@@ -26,7 +26,7 @@ from ..othergames import installs, isd1701
 from ..render import nativegpu
 from ..render.nativelook import apply_hardware
 from ..suite import extspecs, features, linkannounce, project
-from ..suite.settings import CSettings, is_2070, settings_file
+from ..suite.settings import CSettings, is_2070, settings_file, usable_workspace
 from . import archivedelivery, blankisland, islandeditor, oldenginebuild
 from .formats.a7m import edit117 as a7m_edit117
 from .formats.a7m import edit1800 as a7m_edit1800
@@ -174,7 +174,7 @@ class CApp(CIslandCatalogue):
     # paths
     @property
     def workspace(self) -> Path:
-        return Path(self.m_settings.workspace)
+        return usable_workspace(self.m_settings.workspace)
 
     @property
     def mod_dir(self) -> Path:
@@ -287,6 +287,12 @@ class CApp(CIslandCatalogue):
             edits = self.edits_dir / a7m_edit117.edit_name(name)
             return self._open117(self.files(), name, edits, kind, name, is_buildable=True, meta={"source": name})
         raise ValueError(tr("islands.cannot_open_island_build_first", kind=repr(kind)))
+
+    def release_island(self) -> None:
+        """Let go of the open island's editor (its file, ground and parsed data: hundreds of MB of an island of Egypt's
+        size) once its window closed it; the next open makes its own (performance.md 6.14)."""
+        self.m_editor = None
+        self.m_island = None
 
     def open_path(self, island: str, mod: Path | None = None, edits: Path | None = None) -> dict:
         """An island file by its game path, in a mod folder (one ``anno-toolbox island build`` built, say) or the

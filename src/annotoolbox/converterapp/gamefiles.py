@@ -13,6 +13,7 @@ from pathlib import Path, PurePosixPath
 
 from ..othergames import installs
 from ..sources import gametree
+from ..suite.settings import usable_workspace
 
 FOLDER = "converter"  # the app's folder in the workspace and in a project
 
@@ -41,7 +42,7 @@ def paths(tree, suffixes: tuple[str, ...], query: str = "", limit: int = 400) ->
 
 def fresh_folder(settings, game: str) -> Path:
     """A new folder below the workspace for one pick of a game's files."""
-    root = Path(settings.workspace) / FOLDER / "game-files" / game
+    root = usable_workspace(settings.workspace) / FOLDER / "game-files" / game
     stamp = time.strftime("%Y%m%d-%H%M%S")
     for attempt in range(1, 1000):
         folder = root / (stamp if attempt == 1 else f"{stamp}-{attempt}")

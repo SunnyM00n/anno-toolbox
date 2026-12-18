@@ -21,10 +21,11 @@ from PySide6.QtWidgets import QWidget
 from ..infra.i18n import tr
 from ..suite import canvasview, theme
 from ..suite.background import CBackground
-from ..uiengine import backdrop, effects
-from ..uiengine.designpick import SSelection
-from ..uiengine.layout import SFrame, apply, invert
-from . import canvas, clickview, linearcanvas, phoenixdraw, pickers, previewdraw, previewpick, regiondraw, worldscene
+from ..uicore.drawlist import SFrame
+from ..uicore.framepick import SSelection
+from ..uicore.matrices import apply, invert
+from ..uimodel.sources import SUiSource
+from . import canvas, clickview, linearcanvas, palettemime, previewdraw, previewpick, regiondraw, worldscene
 from .previewdraw import EBackend
 
 if TYPE_CHECKING:
@@ -39,7 +40,7 @@ ZOOM_MIN, ZOOM_MAX = canvasview.ZOOM_MIN, canvasview.ZOOM_MAX
 
 class CPreview(QWidget):
     """``selected(SSelection)``: the pointer or a key chose; ``moved(path, dx, dy)``: a drag in the parent's units;
-    ``sized(path, fx, fy)``: the handle dragged, as factors of the element's scale (``designpick.Path``)."""
+    ``sized(path, fx, fy)``: the handle dragged, as factors of the element's scale (``framepick.Path``)."""
 
     selected = Signal(object)
     edit_text = Signal(object)  # the selected label's text is to be edited in place (its path)
@@ -52,14 +53,17 @@ class CPreview(QWidget):
     nudged = Signal(float, float)  # an arrow key: the selected element is to move by these units
     sibling_asked = Signal(int)  # Tab (1) or Shift+Tab (-1): the element beside the selected one
 
-    def __init__(self) -> None:
+    def __init__(self, source: SUiSource) -> None:
         super().__init__()
+        self.m_source = source  # whose drawing, step and backdrop the preview takes
         self.setAccessibleName(tr("ui.a11y_preview"))
         self.setAccessibleDescription(tr("ui.a11y_preview_keys"))
         self.setAcceptDrops(True)
         self.m_frame: SFrame | None = None
-        self.m_backdrop = backdrop.CBackdrop()  # the blur and darken scenes a scene asks for
-        self.m_under: list = []  # the backdrop's draw items (``uiengine.backdrop``), drawn before the frame's own
+        self.m_backdrop = (
+            source.make_backdrop() if source.make_backdrop else None
+        )  # the blur and darken a scene asks for
+        self.m_under: list = []  # the backdrop's draw items, drawn before the frame's own
         self.m_design_tip = None  # ``tipcard.CTipView``: the tip of the selected element, set by the window
         self.m_on_select = None  # called after the selection changed (the window's design view tip)
         self.m_pictures = None
@@ -97,7 +101,7 @@ class CPreview(QWidget):
         self._m_is_moving = False
         self._m_began = monotonic()
         self._m_clock = QTimer(self)
-        self._m_clock.setInterval(round(effects.STEP_SECONDS * 1000))
+        self._m_clock.setInterval(round(self.m_source.step_seconds * 1000))
         self._m_clock.timeout.connect(self._tick)
         self.setMouseTracking(True)
         self.setMinimumSize(320, 200)
@@ -112,9 +116,11 @@ class CPreview(QWidget):
             self._m_kept = linearcanvas.CKept()
             previewdraw.forget_pictures()
         self.m_frame, self.m_pictures, self.m_ctx = frame, pictures, ctx
-        self.m_under = list(under) if under is not None else list(self.m_backdrop.items(ctx, frame))
+        self.m_under = list(under) if under is not None else self._backdrop_items(ctx, frame)
         self._m_serials[0] += 1
-        self._m_is_moving = frame is not None and canvas.moves(self._with_backdrop(frame), phoenixdraw.DRAWING.effects)
+        self._m_is_moving = frame is not None and canvas.moves(
+            self._with_backdrop(frame), self.m_source.drawing.effects
+        )
         self._set_clock()
         if self.m_is_fit:
             self.fit_view()
@@ -122,6 +128,10 @@ class CPreview(QWidget):
         self.view_changed.emit()
         if (player := self._player()) is not None:
             player.frame_shown()  # Play mode: the events the frame holds act
+
+    def _backdrop_items(self, ctx, frame: SFrame | None) -> list:
+        """The draw items the source's backdrop puts behind ``frame``; none where the source has none."""
+        return list(self.m_backdrop.items(ctx, frame)) if self.m_backdrop is not None else []
 
     def _with_backdrop(self, frame: SFrame) -> SFrame:
         """``frame`` as it is drawn: the backdrop's items first (the frame's boxes and hits stay the scene's)."""
@@ -302,16 +312,16 @@ class CPreview(QWidget):
                 if whole is not None and whole[0] == key[:2]:  # the cheap picture round the sharp part
                     painter.drawImage(QRectF(0, 0, frame_width, frame_height), whole[1])
                 else:
-                    canvas.draw(frame, canvas.CPainterCanvas(painter, phoenixdraw.DRAWING), self.m_pictures, phoenixdraw.DRAWING, self.m_effect_seconds,
+                    canvas.draw(frame, canvas.CPainterCanvas(painter, self.m_source.drawing), self.m_pictures, self.m_source.drawing, self.m_effect_seconds,
                                 self.m_world, zoom)  # fmt: skip
                 left, top, right, bottom = region
                 painter.drawImage(QRectF(left, top, right - left, bottom - top), drawn[1])
                 return
         canvas.draw(
             frame,
-            canvas.CPainterCanvas(painter, phoenixdraw.DRAWING),
+            canvas.CPainterCanvas(painter, self.m_source.drawing),
             self.m_pictures,
-            phoenixdraw.DRAWING,
+            self.m_source.drawing,
             self.m_effect_seconds,
             self.m_world,
             zoom,
@@ -321,7 +331,7 @@ class CPreview(QWidget):
         """What a picture is made for: the frame, the 3D scene, its size in pixels, the effects' step, the backend and,
         zoomed past a whole picture's size, the part of the frame (``regiondraw``; None: the whole frame)."""
         zoom = self.m_zoom * self.devicePixelRatioF()
-        step = round(self.m_effect_seconds / effects.STEP_SECONDS) if self._m_is_moving else 0
+        step = round(self.m_effect_seconds / self.m_source.step_seconds) if self._m_is_moving else 0
         part = self._part(frame, zoom)
         size_px, region = (previewdraw.picture_size(frame.size, zoom), None) if part is None else (part[1], part[0])
         return (*self._m_serials, size_px, step, self.m_backend, region)
@@ -359,7 +369,7 @@ class CPreview(QWidget):
             frame,
             self.m_pictures,
             key[2],
-            phoenixdraw.DRAWING,
+            self.m_source.drawing,
             self.m_effect_seconds,
             self.m_world,
             CHECKER,
@@ -483,11 +493,11 @@ class CPreview(QWidget):
             self.m_pick.release()
 
     def dragEnterEvent(self, event) -> None:
-        if pickers.read_mime(event.mimeData()) is not None and not self._playing():  # Play mode edits nothing
+        if palettemime.read_mime(event.mimeData()) is not None and not self._playing():  # Play mode edits nothing
             event.acceptProposedAction()
 
     def dragMoveEvent(self, event) -> None:
-        if pickers.read_mime(event.mimeData()) is not None:
+        if palettemime.read_mime(event.mimeData()) is not None:
             picture = event.mimeData().imageData() if event.mimeData().hasImage() else None
             self.m_pick.drag_over(event.position(), picture if isinstance(picture, QImage) else None)
             event.acceptProposedAction()
@@ -497,7 +507,7 @@ class CPreview(QWidget):
         super().dragLeaveEvent(event)
 
     def dropEvent(self, event) -> None:
-        found = pickers.read_mime(event.mimeData())
+        found = palettemime.read_mime(event.mimeData())
         self.m_pick.drag_over(None)
         if found is not None:
             point = self.to_ref(event.position())

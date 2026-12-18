@@ -34,6 +34,8 @@ UI_COMPARE = (
     "ui_compare"  # a panel of the UI editor that holds other values against the preview (``extspecs.SUiCompare``)
 )
 UI_CHECKS = "ui_checks"  # a check of the UI editor's Layout checks dock (``extspecs.SUiCheck``)
+UI_CONVERSIONS = "ui_conversions"  # a conversion of one UI source's screens into another's (``extspecs.SUiConversion``)
+UI_WRITE_OPTIONS = "ui_write_options"  # the options of a write into a UI source's files (``extspecs.SUiWriteOptions``)
 LINK_KINDS = "link_kinds"  # more kinds a game's welcome may list for the live link (a name each)
 DEBUG_COMMANDS = "debug_commands"  # more commands of the debug palette for a game (``extspecs.SDebugCommands``)
 HELP_ENTRIES = "help_entries"  # more entries of the Help menu (``extspecs.SHelpEntry``)

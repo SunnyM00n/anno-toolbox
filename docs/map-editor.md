@@ -239,10 +239,10 @@ The probes read the installed games, and nothing of them is kept.
   This agrees but does not settle it alone.
   They share the height map's layout in the code.
 - **2070's `Direction` turns counter-clockwise too** ([below](#2070s-direction)): a world entry's `Direction` is
-  `Rotation90` unchanged, and `world/session/sessionblock.to_world` turns the island that way.
+  `Rotation90` unchanged, and the step that puts the island into a world entry turns it that way.
 
 Note: the first three points were checked, and 2070's `Direction` was settled.
-Until then `to_world` took a quarter turn as clockwise.
+Until then that step took a quarter turn as clockwise.
 
 ### 2070's Direction
 
@@ -259,7 +259,6 @@ Each island's own heights were carried to the map by its `Direction` in each sen
 - of 290 islands at 1 or 3, 287 agree better counter-clockwise (135 of 137 at 1, 152 of 153 at 3)
 
 So `Direction` d is d turns of (u, v) -> (H - v, u) on the island's tiles, as 117's `Rotation90` is.
-The installed-game test is `tests/world/maptemplate/test_maps2070.py` (`ANNO2070_DIR`).
 
 **What the counter-clockwise sense changes, per map** (for the in-game list).
 This covers every fixed map of `maps2070.MAPS` with a world file.
@@ -602,4 +601,4 @@ Three things are left open:
 - An 1800 island with a mine slot set to a Gold Ore Mine; a 117 island with one slot inactive and its area's
   fertility set chosen: the game keeps them instead of dealing its own.
 - The Aegyptus map with one complex moved: its islands' land still runs through, no seam.
-- 2070's fixed maps: an island at `Direction` 1 stands as in 2070 (counter-clockwise, as above; the grids move with `to_world`).
+- 2070's fixed maps: an island at `Direction` 1 stands as in 2070 (counter-clockwise, as above; the grids move with the step that puts the island into a world entry).

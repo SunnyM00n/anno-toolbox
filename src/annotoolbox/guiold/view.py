@@ -10,6 +10,7 @@ from __future__ import annotations
 import math
 import threading
 from collections.abc import Mapping
+from dataclasses import replace
 
 import numpy as np
 from PySide6.QtCore import QPointF, QRectF, Qt, Signal
@@ -20,7 +21,6 @@ from PySide6.QtGui import (
     QImage,
     QLinearGradient,
     QPainter,
-    QPainterPath,
     QPen,
     QTransform,
 )
@@ -39,17 +39,23 @@ from ..infra.i18n import tr
 from ..models.textures import ddsdecode
 from ..suite import gamefonts
 from ..suite.background import CBackground
-from ..uicore.drawlist import SDrawItem
+from ..uicore import boxcompare, pixelcompare
+from ..uicore.drawlist import SDrawItem, SFrame
+from ..uicore.framerules import SFrameFinding
+from ..uicore.lrucache import CLru
+from ..uiedit.canvas import CPainterCanvas, draw
 from . import (
     backgrounds,
+    checks2070,
     color2070,
+    drawing2070,
     inspectrows2070,
     labeltext,
     pages2070,
     pictures2070,
     placed,
+    placeframe,
     placing,
-    richbox,
     richtext,
     scene,
     scroll2070,
@@ -62,8 +68,9 @@ from .gui2070 import REFERENCE_SIZE
 from .playview import CPlayDriver
 from .richlayout import SResources
 
-MAX_SHADED = 512  # kept tinted pictures: dropped all at once when full
 ROLE = Qt.ItemDataRole.UserRole
+BLUR_DIM = 110  # [I] the darkening (alpha of 255) a full blur panel stands for: the stage cannot blur what is behind
+PLACEHOLDER_FONTS = {"SuperFont", "Small Caps Login", "UseStyleSetting"}  # in the font table with no family (fonts.md)
 STAGE = QColor(34, 36, 40)
 
 
@@ -106,24 +113,11 @@ def cut(image: QImage, tile: oldfiles.STile, original_px: tuple[int, int]) -> QR
     return scaled(cell, image, original_px)
 
 
-def wedge_path(wedge: backgrounds.SWedge, target: QRectF) -> QPainterPath:
-    """The area of ``wedge``, reaching past every corner of ``target`` when its centre is the middle of it."""
-    centre = QPointF(*wedge.centre)
-    reach = math.hypot(target.width(), target.height())
-    circle = QRectF(centre.x() - reach, centre.y() - reach, 2 * reach, 2 * reach)
-    path = QPainterPath(centre)
-    # Qt counts from the right, against the clock
-    path.arcTo(circle, 90.0 - wedge.start_deg, wedge.start_deg - wedge.end_deg)
-    path.closeSubpath()
-    return path
-
-
 class CAtlases:
     """The pictures the backgrounds cut their tiles from, decoded once (``missing`` the names no file was found for)."""
 
     def __init__(self, tree) -> None:
         self.m_tree, self._m_cache, self.m_missing = tree, {}, set()
-        self._m_shaded: dict[tuple, QImage] = {}
         self._m_original_px: dict[str, tuple[int, int]] = {}  # a replaced picture's: the size of the game's file
 
     def size_of(self, path: str) -> tuple[int, int] | None:
@@ -132,21 +126,6 @@ class CAtlases:
         if image is None:
             return None
         return self._m_original_px.get(oldfiles.stem(path)) or (image.width(), image.height())
-
-    def shaded(self, path: str, area: tuple[int, int, int, int], paint: color2070.SPaint) -> QImage | None:
-        """``area`` of the picture as the interface shader writes it with ``paint`` (kept per area and paint)."""
-        image = self.get(path)
-        if image is None:
-            return None
-        key = (oldfiles.stem(path), area, paint)
-        if key not in self._m_shaded:
-            part = image.copy(*area).convertToFormat(QImage.Format.Format_RGBA8888)
-            texels = np.frombuffer(part.constBits(), np.uint8).reshape(area[3], area[2], 4) / 255.0
-            out = np.round(color2070.shade(texels, paint) * 255.0).astype(np.uint8)
-            if len(self._m_shaded) >= MAX_SHADED:
-                self._m_shaded.clear()
-            self._m_shaded[key] = QImage(out.tobytes(), area[2], area[3], area[2] * 4, QImage.Format.Format_RGBA8888).copy()  # fmt: skip
-        return self._m_shaded[key]
 
     def get(self, path: str) -> QImage | None:
         stem = oldfiles.stem(path)
@@ -196,7 +175,16 @@ class CStage(QWidget):
         self._m_text: labeltext.CLabelText | None = None  # the text layout of ``m_files`` (``text_layout``)
         self._m_is_bare = False  # the draw in progress leaves the outlines out (``draw_into``)
         self.m_play = None  # the Play mode driving the dialog (``playview.CPlayDriver``), None: the design view
+        self.m_pages: pages2070.CPageStack | None = (
+            None  # the page stack whose fade and blur the stage draws in Play mode
+        )
+        self._m_page_alpha = 1.0  # the page's fade, multiplied into every widget's opacity (``draw_into``)
         self._m_bar_looks: dict[str, Mapping[str, oldfiles.SLook]] = {}  # a bar template's background states
+        self.m_pictures = drawing2070.COldPictures(atlases)  # what the shared backends draw with (``drawing``)
+        self.m_drawing = drawing2070.drawing_of(self.paint_text)
+        self._m_geometry = drawing2070.geometry_of(atlases)
+        self._m_kept: tuple[CLru, CLru] | None = None  # the painter backend's picture caches, kept between paints
+        self._m_entries: list[placed.SPlaced] = []  # the placed widgets of the frame drawn last (the outlines)
         self.setMinimumSize(320, 256)
 
     def set_root(self, root: scene.SNode | None) -> None:
@@ -245,64 +233,57 @@ class CStage(QWidget):
             painter.fillRect(QRectF(0, 0, *self.m_screen), STAGE)
         self._m_is_bare = is_bare
         if self.m_states:
-            self._draw_states(painter)
+            self._draw_frame(painter, self.states_frame())
+            self._label_states(painter)
         elif self.m_root is not None:
-            self._draw(painter, self.m_root)
+            self._m_page_alpha = 1.0
+            if self.m_play is not None and self.m_pages is not None:
+                now_ms = self.m_play.m_now_ms()
+                self._m_page_alpha = self.m_pages.fade(now_ms)
+                dim = int(BLUR_DIM * self.m_pages.blur(now_ms))
+                painter.fillRect(QRectF(0, 0, *self.m_screen), QColor(0, 0, 0, dim))  # the blur panel behind a sub page
+            self._draw_frame(painter, self.frame())
+            if not self._m_is_bare and self.m_play is None:
+                self._outlines(painter)
             if self.m_play is not None:
                 self.m_play.paint(painter)
         painter.restore()
 
-    def _draw_states(self, painter: QPainter) -> None:
-        """One cell per state of a background, each filled at 360 x 200 (the state's own size when smaller)."""
-        for i, (name, look) in enumerate(self.m_states):
-            x, y = 20 + (i % 3) * 400, 20 + (i // 3) * 240
-            self._fill(painter, look, QRectF(x, y, 360, 200))
-            painter.setPen(QColor(200, 200, 200))
-            painter.drawText(QPointF(x, y + 216), name)
+    def _draw_frame(self, painter: QPainter, frame: SFrame) -> None:
+        """A placed frame through the shared painter backend, with this page's pictures and drawing."""
+        painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+        canvas = CPainterCanvas(painter, self.m_drawing, self._m_kept)
+        draw(frame, canvas, self.m_pictures, self.m_drawing, zoom=self._scale()[0])
+        self._m_kept = canvas.kept
 
-    def _fill(self, painter: QPainter, look: oldfiles.SLook | None, box: QRectF) -> None:
+    def new_frame(self) -> placeframe.CFrameBuilder:
+        return placeframe.CFrameBuilder(self.m_screen, self._m_geometry)
+
+    def states_frame(self) -> SFrame:
+        """One cell per state of a background, each filled at 360 x 200 (the state's own size when smaller)."""
+        builder = self.new_frame()
+        for i, (_name, look) in enumerate(self.m_states):
+            x, y = 20 + (i % 3) * 400, 20 + (i // 3) * 240
+            builder.quads(placeframe.SPlacing(), self._fill_items(look, (x, y, 360, 200)))
+        return builder.frame()
+
+    def _label_states(self, painter: QPainter) -> None:
+        for i, (name, _look) in enumerate(self.m_states):
+            painter.setPen(QColor(200, 200, 200))
+            painter.drawText(QPointF(20 + (i % 3) * 400, 20 + (i // 3) * 240 + 216), name)
+
+    def _fill_items(self, look: oldfiles.SLook | None, box: tuple[float, float, float, float]) -> list:
         """A background state over ``box``, with its own tint."""
         if look is None or self.m_files is None and look.tint is not None:
-            return
+            return []
         paint = color2070.paint_of(self.m_files.color, {}, look.tint) if self.m_files else color2070.SPaint()
-        self.draw_items(painter, backgrounds.tile_items(look, (box.x(), box.y(), box.width(), box.height()), paint))
+        return backgrounds.tile_items(look, box, paint)
 
     def draw_items(self, painter: QPainter, items: list[backgrounds.SItem]) -> None:
         """Quads in order: straight alpha over what is there, sampled linearly."""
-        painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
-        for item in items:
-            self._draw_item(painter, item)
-
-    def _draw_item(self, painter: QPainter, item: backgrounds.SItem) -> None:
-        image = self.m_atlases.get(item.atlas)
-        if image is None or item.target[2] <= 0 or item.target[3] <= 0:
-            return
-        original_px = self.m_atlases.size_of(item.atlas) or (0, 0)
-        if item.source[1] < 0:  # a numbered cell of an icon atlas
-            x, _, width, height = item.source
-            source = cut(image, oldfiles.STile(item.atlas, int(x), -1, int(width), int(height)), original_px)
-        else:
-            source = scaled(QRectF(*item.source), image, original_px)
-        if source is None or source.isEmpty():
-            return
-        if not item.paint.is_plain:
-            area = source.toAlignedRect()  # the whole pixels around it
-            image = self.m_atlases.shaded(item.atlas, (area.x(), area.y(), area.width(), area.height()), item.paint)
-            source = source.translated(-area.x(), -area.y())
-            if image is None:
-                return
-        target = QRectF(*item.target)
-        painter.save()
-        if item.is_unclipped:
-            painter.setClipping(False)
-        if item.wedge is not None:  # before a mirroring: the angles are the screen's
-            painter.setClipPath(wedge_path(item.wedge, target), Qt.ClipOperation.IntersectClip)
-        if item.is_flipped_x or item.is_flipped_y:  # mirrored about the target's middle
-            painter.translate(target.center())
-            painter.scale(-1.0 if item.is_flipped_x else 1.0, -1.0 if item.is_flipped_y else 1.0)
-            painter.translate(-target.center())
-        painter.drawImage(target, image, source)
-        painter.restore()
+        builder = self.new_frame()
+        builder.quads(placeframe.SPlacing(), items)
+        self._draw_frame(painter, builder.frame())
 
     def pictures_of(
         self, node: scene.SNode, is_disabled: bool = False, scale: tuple[float, float] = (1.0, 1.0)
@@ -323,36 +304,40 @@ class CStage(QWidget):
             return pictures2070.widget_pictures(sources, subject, size)
         return pictures2070.widget_pictures(sources, subject, size, look.previous, look.elapsed_ms)
 
-    def _draw(self, painter: QPainter, root: scene.SNode) -> None:
-        """The placed dialog's widgets in draw order, each with its clip, matrix and alpha (``placed.frame_of``)."""
+    def frame(self) -> SFrame:
+        """The open dialog as a draw list: its widgets in draw order, each with its clip, matrix and alpha
+        (``placed.frame_of``)."""
         disabled: set[scene.SNode] = set()  # the widgets below a disabled one
-        entries = placed.frame_of(root)
+        entries = self._m_entries = placed.frame_of(self.m_root) if self.m_root is not None else []
         bars = {} if self.m_is_layout_only else scrollbars2070.due_after(entries, self._bars_of)
+        builder = self.new_frame()
         for position, entry in enumerate(entries):
-            self._draw_bars(painter, bars.get(position, []))
+            self._place_bars(builder, bars.get(position, []))
             node = entry.node
             by_ancestor = node in disabled
             if pictures2070.is_disabled(node.props, by_ancestor):
                 disabled.update(node.children)
-            box = QRectF(*entry.rect)
-            painter.save()
-            if entry.clip is not None:  # in the screen's space: before the widget's matrix
-                painter.setClipRect(QRectF(*entry.clip), Qt.ClipOperation.IntersectClip)
-            painter.setTransform(entry_transform(entry), True)
-            painter.setOpacity(entry.alpha)
+            builder.box(entry)
+            placing = self._placing(entry)
             pictures = self.pictures_of(node, by_ancestor, entry.scale)
-            self.draw_items(painter, pictures.frame if self.m_is_layout_only else pictures.under)
+            builder.quads(placing, pictures.frame if self.m_is_layout_only else pictures.under)
             if node.text and not self.m_is_layout_only:  # the text box is the client area, at least 1 x 1
                 x, y, width, height = entry.client
-                self._text(painter, node, QRectF(x, y, max(1.0, width), max(1.0, height)))
-            self.draw_items(painter, [] if self.m_is_layout_only else pictures.over)
+                self._text(builder, placing, node, (x, y, max(1.0, width), max(1.0, height)))
+            builder.quads(placing, [] if self.m_is_layout_only else pictures.over)
+        self._place_bars(builder, bars.get(len(entries), []))
+        return builder.frame()
+
+    def _placing(self, entry: placed.SPlaced) -> placeframe.SPlacing:
+        """The widget's placing with the page's fade in its alpha."""
+        return replace(placeframe.placing_of(entry), alpha=entry.alpha * self._m_page_alpha)
+
+    def _outlines(self, painter: QPainter) -> None:
+        for entry in self._m_entries:
+            painter.save()
+            painter.setTransform(entry_transform(entry), True)
+            self._outline(painter, entry.node, QRectF(*entry.rect))
             painter.restore()
-            if not self._m_is_bare and self.m_play is None:
-                painter.save()
-                painter.setTransform(entry_transform(entry), True)
-                self._outline(painter, node, box)
-                painter.restore()
-        self._draw_bars(painter, bars.get(len(entries), []))
 
     def _bars_of(self, node: scene.SNode) -> list[scrollbars2070.SBar]:
         """The bars a scroll box shows now: at its played position, else at 0."""
@@ -370,15 +355,11 @@ class CStage(QWidget):
             self._m_bar_looks[name] = scrollbars2070.looks_of(self.m_files, name)  # type: ignore[arg-type]
         return self._m_bar_looks[name]
 
-    def _draw_bars(self, painter: QPainter, due: list[tuple[placed.SPlaced, scrollbars2070.SBar]]) -> None:
+    def _place_bars(
+        self, builder: placeframe.CFrameBuilder, due: list[tuple[placed.SPlaced, scrollbars2070.SBar]]
+    ) -> None:
         for entry, bar in due:
-            painter.save()
-            if entry.clip is not None:
-                painter.setClipRect(QRectF(*entry.clip), Qt.ClipOperation.IntersectClip)
-            painter.setTransform(entry_transform(entry), True)
-            painter.setOpacity(entry.alpha)
-            self.draw_items(painter, scrollbars2070.items(bar))
-            painter.restore()
+            builder.quads(self._placing(entry), scrollbars2070.items(bar))
 
     def _outline(self, painter: QPainter, node: scene.SNode, box: QRectF) -> None:
         """Every widget's outline, the picked one's stronger."""
@@ -389,37 +370,33 @@ class CStage(QWidget):
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.drawRect(box)
 
-    def _text(self, painter: QPainter, node: scene.SNode, box: QRectF) -> None:
-        """A widget's text laid out by the engine (``labeltext``) in its text box, then drawn item by item."""
+    def _text(self, builder: placeframe.CFrameBuilder, placing: placeframe.SPlacing, node: scene.SNode,
+              box: tuple[float, float, float, float]) -> None:  # fmt: skip
+        """A widget's text laid out by the engine (``labeltext``) in its text box, placed item by item."""
         look = labeltext.SLabelFont(node.font, node.text_color, node.selector)
-        laid = self.text_layout.lay(node.text, look, labeltext.setting_of(node.props), (box.width(), box.height()))
-        painter.save()
-        painter.translate(box.x(), box.y())
-        self.draw_text_items(painter, laid.items)
-        painter.restore()
+        setting = labeltext.setting_of(node.props)
+        laid = self.text_layout.lay(node.text, look, setting, (box[2], box[3]))
+        builder.text(placing, laid.items, (box[0], box[1]), self._text_hooks())
+        note = checks2070.overflow_note(node.text, laid.width, box[2], setting.is_wrapping, setting.has_dots)
+        if note is not None:
+            builder.note(note)
+
+    def _text_hooks(self) -> placeframe.STextHooks:
+        def background(name: str, rect) -> list:
+            look = scene.rest_look(self.m_files, name) if self.m_files is not None else None
+            return self._fill_items(look, rect)
+
+        return placeframe.STextHooks(background, lambda guid: self.m_files.icon(guid) if self.m_files else None)
 
     def draw_text_items(self, painter: QPainter, items: list[SDrawItem]) -> None:
         """A laid-out text's items: colours, background pictures, icons, loose pictures and glyph runs."""
-        for item in items:
-            rect = QRectF(item.matrix[4], item.matrix[5], *item.size)
-            if item.kind == "box":
-                painter.fillRect(rect, QColor(*item.color))
-            elif item.kind == "image" and item.picture is not None:
-                self._text_picture(painter, item.picture.name, item.picture.origin, rect)
-            elif item.kind == "text":
-                self._glyphs(painter, item)
+        builder = self.new_frame()
+        builder.text(placeframe.SPlacing(), items, (0.0, 0.0), self._text_hooks())
+        self._draw_frame(painter, builder.frame())
 
-    def _text_picture(self, painter: QPainter, name: str, origin: str | None, rect: QRectF) -> None:
-        if origin == richbox.BACKGROUND:
-            if self.m_files is not None:
-                self._fill(painter, scene.rest_look(self.m_files, name), rect)
-            return
-        tile = self.m_files.icon(name.split(":", 1)[-1]) if origin == richbox.ICON and self.m_files else None
-        image = self.m_atlases.get(tile.atlas if tile is not None else name) if origin != richbox.ICON or tile else None
-        if image is None:
-            return
-        source = cut(image, tile, self.m_atlases.size_of(tile.atlas) or (0, 0)) if tile is not None else None
-        painter.drawImage(rect, image, source) if source is not None else painter.drawImage(rect, image)
+    def paint_text(self, painter: QPainter, item: SDrawItem) -> None:
+        """A text item on the backend's painter, whose transform is the item's (``SDrawing.painter_text``)."""
+        self._glyphs(painter, item)
 
     def _glyphs(self, painter: QPainter, item: SDrawItem) -> None:
         """A run of one style, glyph by glyph at the engine's advances (Qt's own would place them otherwise), on the
@@ -429,7 +406,7 @@ class CStage(QWidget):
             return
         font = metrics.font(style.font)
         sized = metrics.sized(font, style.size, style.is_bold)
-        x, y = item.matrix[4], item.matrix[5]
+        x, y = 0.0, 0.0  # the painter's transform is the run's own
         y = snapped_top(painter.transform(), y)
         painter.setFont(self.qfont(font, metrics.em(font, style.size), style.is_bold, style.is_italic))
         gradient = item.effects.get("gradient", {}).get("color")
@@ -538,6 +515,7 @@ class COldGuiPage(QWidget):
         self.m_stage.m_files = self.m_files
         self.m_play = CPlayDriver(self.m_stage)
         self.m_pages: pages2070.CPageStack | None = None  # the main menu's page stack, from the first page called
+        self._m_is_paging = False  # a page was called and is being opened: its fade starts when it shows
         self.m_is_playing = False
         self.m_inspector = QTreeWidget()
         self.m_inspector.setHeaderLabels([tr("ui.property"), tr("common.value")])
@@ -565,9 +543,60 @@ class COldGuiPage(QWidget):
             choice.currentTextChanged.connect(lambda _s: self.open(self._m_wanted[0] if self._m_wanted else None))
         self.fill()
 
+    def findings(self) -> list[SFrameFinding]:
+        """The layout checks of the open dialog (``checks2070``); none while none is open."""
+        stage = self.m_stage
+        if stage.m_root is None:
+            return []
+        faded, stage._m_page_alpha = (
+            stage._m_page_alpha,
+            1.0,
+        )  # the checks judge the page at full opacity, not at the last Play fade
+        try:
+            return checks2070.findings(stage.frame())
+        finally:
+            stage._m_page_alpha = faded
+
+    def compare(self, game: np.ndarray) -> pixelcompare.SPixelReport | None:
+        """The open dialog held against a screenshot of the game (an 8-bit rgb picture): drawn at its size and judged
+        by ``pixelcompare`` on the pixels its pictures cover; None while no dialog is open."""
+        if self.m_root is None or self._m_wanted is None or self.m_files is None:
+            return None
+        height, width = game.shape[:2]
+        screen = self.m_stage.m_screen
+        if (
+            abs(screen[0] * height / screen[1] - width) > 1.0
+        ):  # not the shape of the dialog's screen: the boxes would not line up
+            return None
+        other = CStage(self.m_atlases)
+        other.m_files, other.m_screen, other.m_text_scale = self.m_files, screen, height / screen[1]
+        other.m_faces, other.m_faces_lock = self.m_stage.m_faces, self.m_stage.m_faces_lock
+        other.resize(width, height)
+        root = scene.build(
+            self.m_files, self.m_files.dialog(self._m_wanted[0]), self._m_wanted[1], screen, other.measure
+        )
+        other.set_root(root)
+        frame = other.frame()  # once: the picture and its boxes are the same frame
+        zoom, offset_x, offset_y = other._scale()
+        image = QImage(width, height, QImage.Format.Format_ARGB32_Premultiplied)
+        image.fill(0)
+        painter = QPainter(image)
+        painter.translate(offset_x, offset_y)
+        painter.scale(zoom, zoom)
+        other._draw_frame(painter, frame)
+        painter.end()
+        shown = image.convertToFormat(QImage.Format.Format_RGBA8888_Premultiplied)
+        texels = np.frombuffer(shown.constBits(), np.uint8).reshape(height, shown.bytesPerLine())
+        texels = texels[:, : 4 * width].reshape(height, width, 4)
+        names = {id(node): node.name for node in root.walk()}
+        boxes = boxcompare.compare_boxes(
+            frame, root.name, zoom, lambda owner: names.get(owner, ""), offset=(offset_x, offset_y)
+        )
+        return pixelcompare.compare(texels[..., :3].copy(), game, texels[..., 3].astype(np.float32) / 255.0, boxes)
+
     def _open_listed(self, path: str | None) -> None:
         """A file picked in the list starts a page stack of its own."""
-        self.m_pages = None
+        self.m_pages = self.m_stage.m_pages = None
         self.open(path)
 
     def call_page(self, request) -> None:
@@ -575,10 +604,11 @@ class COldGuiPage(QWidget):
         if self.m_pages is None:
             if self._m_wanted is None:
                 return
-            self.m_pages = pages2070.CPageStack(self._m_wanted[0])
+            self.m_pages = self.m_stage.m_pages = pages2070.CPageStack(self._m_wanted[0])
         dialogs = [path for path, entry in self.m_files.m_entries.items() if entry.kind == "dialog"]
         shown = self.m_pages.apply(request, dialogs)
         if shown is not None:
+            self._m_is_paging = True  # the fade starts when the page shows (``_opened``), not when it was asked for
             self.open(shown)
 
     def set_play(self, is_on: bool) -> None:
@@ -682,6 +712,9 @@ class COldGuiPage(QWidget):
         else:
             self.m_root = None
             self._fill_inspector(result)
+        if self._m_is_paging and self.m_pages is not None:
+            self._m_is_paging = False
+            self.m_pages.m_changed_ms = self.m_play.m_now_ms()
         if self.m_is_playing:
             self.m_play.start()
         self.m_stage.update()
@@ -698,7 +731,9 @@ class COldGuiPage(QWidget):
         if not root.is_settled:
             notes["", "settle"] = tr("ui.preview_did_not_settle")
         for font in {scene_node.font for scene_node in root.walk() if scene_node.font is not None}:
-            if not font.file:  # a Windows family the game names and ships no file for (1404, 1701, 2070's console)
+            if font.name in PLACEHOLDER_FONTS and not font.family:  # no family, no file (docs/ui/fonts.md)
+                notes.setdefault(font.name, tr("common.font_placeholder", name=font.name))
+            elif not font.file:  # a Windows family the game names and ships no file for (1404, 1701, 2070's console)
                 notes.setdefault(font.name, tr("common.font_system_family", name=font.family or font.name))
             elif not self.m_stage.m_faces.get(font.file):
                 notes.setdefault(font.name, tr("common.font_not_in_install", font=font.file))

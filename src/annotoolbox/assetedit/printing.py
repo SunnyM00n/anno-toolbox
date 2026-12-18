@@ -8,8 +8,16 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtGui import QTextDocument
+from PySide6.QtGui import QGuiApplication, QTextDocument
 from PySide6.QtPrintSupport import QPrintDialog, QPrinter
+
+
+def choose_printer(printer: QPrinter, parent) -> bool:
+    """Ask the person for a printer (the system's print dialog). The one place that opens it, so a test patches it as it
+    patches a file dialog; with no screen (the offscreen platform) nobody could close the dialog: nothing is asked."""
+    if QGuiApplication.platformName() == "offscreen":
+        return False
+    return QPrintDialog(printer, parent).exec() == QPrintDialog.DialogCode.Accepted
 
 
 def print_html(parent, html: str, pdf: Path | None = None) -> bool:
@@ -17,7 +25,7 @@ def print_html(parent, html: str, pdf: Path | None = None) -> bool:
     if pdf is not None:
         printer.setOutputFormat(QPrinter.OutputFormat.PdfFormat)
         printer.setOutputFileName(str(pdf))
-    elif QPrintDialog(printer, parent).exec() != QPrintDialog.DialogCode.Accepted:
+    elif not choose_printer(printer, parent):
         return False
     page = QTextDocument()
     page.setHtml(html)

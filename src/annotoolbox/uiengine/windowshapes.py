@@ -7,6 +7,7 @@ and what the Fixed cancel modes divide by). docs/ui/117/layout.md "The space" sa
 
 from __future__ import annotations
 
+from ..uicore import windows
 from ..uicore.windows import SWindowShape
 
 # [I] common screen sizes of each ratio the game runs at; others in use are 2560 x 1440, 2560 x 1080 and
@@ -23,6 +24,12 @@ SHAPES = (
     SWindowShape("16:10", 2560, 1600),
     SWindowShape("4:3", 1600, 1200),
 )
+
+
+def view_values(shape: SWindowShape) -> dict[str, float]:
+    """A shape's values by the names of the context's fields without ``m_`` (what a window's view switches take)."""
+    values = windows.view_values(shape)
+    return {"window_aspect": values["aspect"], "window_height_px": values["height_px"]}
 
 
 def apply(ctx, shape: SWindowShape) -> None:

@@ -49,6 +49,7 @@ NEEDS = (
     "sea_mirror",  # the island's sea draws a mirror of the scene (the 2070, 1404 and 1701 seas)
     "game_sky",  # the game look draws a visible sky, haze and clouds (117's)
     "game_occlusion",  # the game look makes an ambient occlusion (1800's and 2205's)
+    "game_foam",  # the game look's sea has a coast foam to leave out (117's)
     *TOOLS,
 )
 MODES = {
@@ -115,7 +116,8 @@ TABS = (
                          _toggle("layer_props", N_("islands.layer_effects"), "noise", "island", N_("islands.tip.layer_effects")),
                          _toggle("layer_grass", N_("islands.layer_grass"), "plant", "island", N_("islands.tip.layer_grass")),
                          _toggle("layer_forest", N_("islands.layer_forest"), "plant", "island", N_("islands.tip.layer_forest")),
-                         _toggle("layer_water", N_("islands.layer_water"), "water", "island", N_("islands.tip.layer_water")))),
+                         _toggle("layer_water", N_("islands.layer_water"), "water", "island", N_("islands.tip.layer_water")),
+                         _toggle("layer_foam", N_("islands.layer_foam"), "surf_on", "game_foam", N_("islands.tip.layer_foam")))),
         ),
     ),
     (
@@ -235,6 +237,7 @@ ITEM_GAMES = {
     "point_delete": ("anno117", "anno1800"),
     "point_insert": ("anno117", "anno1800"),
     "target": ("anno117",),
+    "layer_foam": ("anno117",),
     "perf_reflections": ("anno2070", "anno1404", "anno1701"),
     "perf_sky_haze": ("anno117",),
     "perf_clouds": ("anno117",),

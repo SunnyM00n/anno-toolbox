@@ -178,11 +178,16 @@ def character_map(cmap: bytes, glyph_count: int | None = None) -> dict[int, int]
     if len(cmap) < 4:
         return {}
     out: dict[int, int] = {}
+    budget = [2 * 0x110000]  # a font maps each code point once per subtable kind at most
+    read: set[int] = (
+        set()
+    )  # fonts share a subtable between records (Windows and Unicode): it is read, and charged, once
     try:
         for i in range(struct.unpack_from(">H", cmap, 2)[0]):
             platform, _encoding, offset = struct.unpack_from(">HHI", cmap, 4 + 8 * i)
-            if platform in (0, 3) and offset + 2 <= len(cmap):
-                _subtable(cmap, offset, out)
+            if platform in (0, 3) and offset + 2 <= len(cmap) and offset not in read:
+                read.add(offset)
+                _subtable(cmap, offset, out, budget)
     except (struct.error, IndexError) as error:
         raise CTrueTypeError(f"the cmap table is damaged: {error}") from error
     return {code: glyph for code, glyph in out.items() if 0 < glyph and (glyph_count is None or glyph < glyph_count)}
@@ -198,13 +203,24 @@ def _keep(out: dict[int, int], code: int, glyph: int) -> None:
         out.setdefault(code, glyph)
 
 
-def _subtable(cmap: bytes, at: int, out: dict[int, int]) -> None:
+def _spend(budget: list[int], count: int) -> None:
+    """Count ``count`` mapped codes against the table's budget: ranges that overlap cannot make the read run for ever."""
+    budget[0] -= count
+    if budget[0] < 0:
+        raise CTrueTypeError("the cmap table maps far more codes than Unicode has")
+
+
+def _subtable(cmap: bytes, at: int, out: dict[int, int], budget: list[int]) -> None:
     kind = _u16(cmap, at)
     if kind == 4:
-        _format4(cmap, at, out)
+        _format4(cmap, at, out, budget)
     elif kind in (12, 13):  # 13 maps a whole range to one glyph (the last-resort fonts)
-        for i in range(struct.unpack_from(">I", cmap, at + 12)[0]):  # pattern: ok (caller guards)
-            start, end, glyph = struct.unpack_from(">III", cmap, at + 16 + 12 * i)
+        groups = struct.unpack_from(">I", cmap, at + 12)[0]  # pattern: ok (caller guards)
+        if at + 16 + 12 * groups > len(cmap):
+            raise CTrueTypeError("the cmap groups lie past the end of the table")
+        records = list(struct.iter_unpack(">III", cmap[at + 16 : at + 16 + 12 * groups]))
+        _spend(budget, sum(max(min(end, 0x10FFFF) - start + 1, 0) for start, end, _glyph in records))
+        for start, end, glyph in records:
             for code in range(start, min(end, 0x10FFFF) + 1):
                 _keep(out, code, glyph if kind == 13 else glyph + code - start)
     elif kind == 6:
@@ -216,10 +232,12 @@ def _subtable(cmap: bytes, at: int, out: dict[int, int]) -> None:
             _keep(out, code, cmap[at + 6 + code])
 
 
-def _format4(cmap: bytes, at: int, out: dict[int, int]) -> None:
+def _format4(cmap: bytes, at: int, out: dict[int, int], budget: list[int]) -> None:
     segments = _u16(cmap, at + 6) // 2
     ends, starts = at + 14, at + 16 + 2 * segments
     deltas, ranges = starts + 2 * segments, starts + 4 * segments
+    spans = ((_u16(cmap, ends + 2 * i), _u16(cmap, starts + 2 * i)) for i in range(segments))
+    _spend(budget, sum(max(min(end, 0xFFFE) - start + 1, 0) for end, start in spans))
     for i in range(segments):
         end, start = _u16(cmap, ends + 2 * i), _u16(cmap, starts + 2 * i)
         delta, offset = _u16(cmap, deltas + 2 * i), _u16(cmap, ranges + 2 * i)

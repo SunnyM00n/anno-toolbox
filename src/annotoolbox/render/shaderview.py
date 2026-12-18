@@ -231,11 +231,16 @@ class CShaderSource:
                 if not isinstance(error, CNoGBufferPass):
                     with self._m_lock:
                         self._m_memo.pop(key, None)
+                else:  # kept for the session: its traceback would keep the island that asked alive (performance 6.14)
+                    error.__traceback__ = error.__context__ = error.__cause__ = None
                 pending.set_exception(error)
             if passing and not pending.exception():
                 with self._m_lock:
                     if not getattr(pending, "wanted", False) and self._m_memo.get(key) is pending:
                         del self._m_memo[key]
+        kept = pending.exception()
+        if isinstance(kept, CNoGBufferPass):  # a copy to raise: raising the kept one would add the caller's frames
+            raise CNoGBufferPass(*kept.args) from None
         return pending.result()
 
     def source(self, path: str, defines: list[tuple[str, str]]) -> str:

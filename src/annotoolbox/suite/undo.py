@@ -64,6 +64,15 @@ class CUndoStack:
         self._changed()
         return command.label
 
+    def top(self) -> SCommand | None:
+        """The change last made and not taken back (None: none). A push gives a new one, even where the full stack
+        dropped its oldest and the index did not move."""
+        return self.m_commands[self.m_index - 1] if self.m_index else None
+
+    def version(self) -> tuple[int, int]:
+        """What identifies the document's history now: the top command's identity and the index."""
+        return id(self.top()), self.m_index
+
     @property
     def dirty(self) -> bool:
         return self.m_index != self.m_clean

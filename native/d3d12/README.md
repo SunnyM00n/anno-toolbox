@@ -121,9 +121,8 @@ one of the module's own, which every pass after reads.
 Every command list is made with NVRHI's `enableImmediateExecution` off. A scene keeps its own list open between its
 submits, and NVRHI's validation allows only one open immediate list.
 
-Note: the `qrhi.h` layout was checked against 6.12.0's header on 2026-11-17. The probe of QRhi's `createFrom` backend
-(no reference taken or dropped) was made on 2026-11-18. The one open immediate list was seen on 2026-11-17, with the
-debug layer.
+Note: the `qrhi.h` layout was checked against 6.12.0's header. The probe of QRhi's `createFrom` backend (no reference
+taken or dropped) was made once. The one open immediate list was seen with the debug layer.
 
 ## Build
 
@@ -143,7 +142,7 @@ The module's version is `deps.json`'s `version` (`version()` reports it); raise 
 with `MODULE_VERSION` of `render/nativegpu.py`. `nativegpu.load()` refuses a module of another version ("rebuild the
 native module"), so a checkout with an older `.pyd` draws the current path instead of raising in every native pass.
 
-Note: the module was built on Python 3.14 and loaded by 3.15 on 2026-11-17.
+Note: the module was built on Python 3.14 and loaded by 3.15.
 
 `scripts/build_app.py` builds it when it is missing or older than this folder, and checks that the program folder
 carries it (`--no-native` leaves it out). The public edition's CI builds it on the Windows runner and runs its

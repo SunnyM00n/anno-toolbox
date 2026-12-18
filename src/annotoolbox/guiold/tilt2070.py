@@ -18,7 +18,7 @@ from ..uicore.matrices import Rect
 from .placing import SNode
 
 FIELD_OF_VIEW = 1.0  # [E] vertical, in radians
-VIEWPORT_HEIGHT = 1024.0  # [I] the height whose half the camera's distance is measured against: the reference screen
+VIEWPORT_HEIGHT = 1024.0  # [E] the reference height: the camera's distance and ZVALUE count in its half (512)
 NEAR = 1e-6  # a corner whose depth factor is below this lies behind the camera
 # row-major, acting on (x, y, 1): the projective map of the screen plane
 Homography = tuple[float, float, float, float, float, float, float, float, float]
@@ -83,13 +83,14 @@ def homography(
     pivot = (centre[0] + tilt.pivot[0], centre[1] + tilt.pivot[1])
     point = vanishing if vanishing is not None else centre
     distance = (height / 2) / math.tan(FIELD_OF_VIEW / 2)
+    push = tilt.depth * height / 2  # ZVALUE counts in half the reference height (the camera sits 1.83049 of them back)
     (xx, xy), (yx, yy), (zx, zy) = _turn(tilt)
     # w = R (p - pivot) + pivot - point, depth factor 1 + (z + ZVALUE) / distance, then back from the vanishing point:
     # the plane at depth 0 keeps its size
     rows = (
         (xx, xy, pivot[0] - point[0] - xx * pivot[0] - xy * pivot[1]),
         (yx, yy, pivot[1] - point[1] - yx * pivot[0] - yy * pivot[1]),
-        (zx / distance, zy / distance, 1.0 + (tilt.depth - zx * pivot[0] - zy * pivot[1]) / distance),
+        (zx / distance, zy / distance, 1.0 + (push - zx * pivot[0] - zy * pivot[1]) / distance),
     )
     top, middle, below = rows
     return (

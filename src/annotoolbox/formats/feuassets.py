@@ -163,7 +163,10 @@ class SDependencies:
 
 
 def read_dependencies(raw: bytes) -> SDependencies:
-    root = ET.fromstring(raw.decode("utf-8-sig"))
+    try:
+        root = ET.fromstring(raw.decode("utf-8-sig"))
+    except (ET.ParseError, UnicodeDecodeError) as error:
+        raise CFeuError(f"the dependency list is no XML: {error}") from error
     textures = tuple(texture.get("FileId", "") for texture in root.findall("Texture"))
     fonts = {}
     for lang in root.findall("Language"):

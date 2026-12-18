@@ -146,6 +146,23 @@ def test_the_page_of_an_asset_and_of_a_table_are_html_with_the_values_and_texts(
     assert "Big Hut (2002)" in table and "2 assets" in table and "<th>Building/Upkeep</th>" in table
 
 
+def test_the_print_dialog_is_asked_through_one_seam_and_never_opened_offscreen(tmp_path, monkeypatch):
+    from PySide6.QtWidgets import QApplication
+
+    from annotoolbox.assetedit import printing
+
+    QApplication.instance() or QApplication([])
+
+    class NoDialog:
+        def __init__(self, *_a):
+            raise AssertionError("the native print dialog was opened")
+
+    monkeypatch.setattr(printing, "QPrintDialog", NoDialog)
+    assert printing.print_html(None, "<p>x</p>") is False  # offscreen: nothing is asked
+    monkeypatch.setattr(printing, "choose_printer", lambda _printer, _parent: False)
+    assert printing.print_html(None, "<p>x</p>") is False
+
+
 def test_the_window_prints_an_asset_and_a_table_into_pdf_files(tmp_path):
     from PySide6.QtWidgets import QApplication
 

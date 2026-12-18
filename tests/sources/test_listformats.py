@@ -24,6 +24,7 @@ ARCHIVE_READING = {
         "CRdaArchive._load_cached_index", "CRdaArchive._parse_index", "CRdaArchive._walk_blocks",
         "CRdaArchive._parse_v1", "CRdaArchive._parse_block",
     ),
+    "formats/inflate.py": ("MAX_INFLATED_BYTES", "inflate"),
 }  # fmt: skip
 ARCHIVE_MAP_READING = {
     "formats/filedb.py": (
@@ -64,10 +65,11 @@ KINDS = {
 }
 # kind -> (format number, digest of its builders). Change a digest only together with its number.
 PINNED = {
-    "anno117-index": (1, "44fc87a317e3bb81"),
-    "anno117-holders": (1, "131b125f2b125581"),
-    "overlay-index": (1, "6a5ea66da198fb82"),
-    "overlay-index-1701": (1, "2a3f963c633ec1b0"),
+    # the numbers stand as raised when inflate joined the builders' digest
+    "anno117-index": (3, "1ccaaee5d073a8b2"),
+    "anno117-holders": (2, "c3a5d78c62d27265"),
+    "overlay-index": (2, "1517813b0f110fcd"),
+    "overlay-index-1701": (2, "c038c6f85e1bcdbd"),
 }
 
 

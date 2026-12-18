@@ -23,7 +23,7 @@ from ..uiengine import bindings, fields, library
 from ..uiengine.components import hitarea
 from . import clickrules, pickers
 from . import inspectorsections as sections
-from .panels import ROLE, TYPE_CODES, _is_color, _item, parse, parse_color, show
+from .panels import ROLE, _is_color, _item, parse, parse_color, show
 
 TITLES = {sections.LAYOUT: N_("ui.section_layout"), sections.VISIBILITY: N_("ui.section_visibility"),
           sections.APPEARANCE: N_("ui.section_appearance"), sections.TEXT_SECTION: N_("ui.section_text")}  # fmt: skip
@@ -191,7 +191,7 @@ class CPropertyPanel(QTreeWidget):
                  for value in phoenixedit.objects(node, "PropertyValues")}.get(tuple(path))  # fmt: skip
         declared = self.m_namer.template(fields.get(component, "ComponentTemplate")) if self.m_namer is not None else {}
         ptype = int(declared.get(hitarea.SHAPE, ("", -1))[1])
-        code = given[0] if isinstance(given, tuple) else TYPE_CODES.get(ptype)
+        code = given[0] if isinstance(given, tuple) else fields.TYPE_CODES.get(ptype)
         value = given[1] if isinstance(given, tuple) else hitarea.RECT  # unsaid: a rectangle (the engine's reading)
         item = _item(top, [tr("ui.hit_area"), clickrules.SHAPES.get(value, show(value)), "enum"],
                      ("shape", node, path, code), code is not None, is_dim=given is None)  # fmt: skip
@@ -244,7 +244,7 @@ class CPropertyPanel(QTreeWidget):
 
     def _value_row(self, parent, node: dict, name: str, ptype: int, path: list[int], value) -> None:
         """One property an instance gives or leaves at its default; a colour is edited as a boxed colour."""
-        code = TYPE_CODES.get(ptype)
+        code = fields.TYPE_CODES.get(ptype)
         text = show(value[1]) if isinstance(value, tuple) else tr("ui.its_default")
         kind = fields.ENUMS["PropertyType"].get(ptype, str(ptype))
         if _is_color(ptype, value):

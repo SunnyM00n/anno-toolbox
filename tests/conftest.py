@@ -5,10 +5,11 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import sys
 from pathlib import Path
 
 import pytest
-from tests import childguard, hangguard, installdirs, memorygate, modalguard, qtcleanup, stallguard
+from tests import childguard, hangguard, installdirs, memorygate, modalguard, qtcleanup, rootguard, stallguard
 from tests.ddsfiles import make_bc7_dds
 from tests.models.feedbackfakes import BUILDING_CFG, DUMMIES, PLAY, UNIT_CFG, WALK, fc2070, item
 from tests.models.modelfakes import BAKERY_CFG, TREE_CFG
@@ -22,6 +23,8 @@ from annotoolbox.suite import settings as suite_settings
 # ran the machine out of commit (Errno 22, dead workers): one BLAS thread a test process (CONTRIBUTING "Parallel runs")
 for _var in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS"):
     os.environ.setdefault(_var, "1")
+# every test runs in its own folder (``_no_files_in_the_repo_root``): a relative path entry would then import nothing
+sys.path[:] = [os.path.abspath(entry) for entry in sys.path]
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -32,7 +35,7 @@ def _children_die_with_the_run():
 
 
 _INSTALL_LINES = pytest.StashKey[list[str]]()
-# the build switches the in-game checklist tells the owner to set in his shell: the cache's own list
+# the build switches the in-game checklist says to set in the shell: the cache's own list
 _SWITCHES = tuple(buildcache.CONTENT_SWITCHES)
 
 
@@ -174,6 +177,19 @@ def _no_repo_edits(monkeypatch):
         return save(path, edits)
 
     monkeypatch.setattr(islandedits, "save", guarded_save)
+
+
+@pytest.fixture(autouse=True)
+def _no_files_in_the_repo_root(tmp_path, monkeypatch):
+    """Every test runs with its own ``tmp_path`` as the current folder, so a path left relative never reaches the
+    checkout; the test also fails when it leaves a file or folder in the checkout's top folder (``rootguard``)."""
+    from annotoolbox.paths import REPO_ROOT
+
+    monkeypatch.chdir(tmp_path)
+    before = rootguard.snapshot(REPO_ROOT)
+    yield
+    added = rootguard.left(REPO_ROOT, before)
+    assert not added, f"the test left {added} in {REPO_ROOT}: delete them, and give every folder it names a tmp_path"
 
 
 @pytest.fixture(autouse=True)

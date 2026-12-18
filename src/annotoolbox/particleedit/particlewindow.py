@@ -469,7 +469,10 @@ class CParticleWindow(QMainWindow):
 
     def _fill_other_kinds(self) -> None:
         self.m_add_other_menu.clear()
-        donors = self.game_kinds() if self.m_effect is not None else []
+        if self.m_effect is None:
+            self.m_add_other_menu.addAction(tr("particles.open_effect_first")).setEnabled(False)
+            return
+        donors = self.game_kinds()
         if donors is None:
             self.m_add_other_menu.addAction(tr("particles.reading_games_effects_open_menu")).setEnabled(False)
             return

@@ -16,8 +16,8 @@ from PySide6.QtGui import QAction, QKeySequence
 from ..formats import phoenixedit
 from ..infra.i18n import tr, trn
 from ..suite import windowkit
+from ..uicore.framepick import SSelection
 from ..uiengine import elements, fields, groupcopy, layout, uifiles
-from ..uiengine.designpick import SSelection
 from . import designselect, pickers
 
 PASTE_OFFSET = 10.0  # a pasted copy stands this far right and down of its original [I]

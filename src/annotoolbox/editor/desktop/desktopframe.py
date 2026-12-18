@@ -58,7 +58,7 @@ def heights_with_edits(game: np.ndarray, session) -> np.ndarray:
 
 
 _OWN_ATTRIBUTES = ("m_terrain_vbo", "m_terrain_ibo", "m_terrain_vao", "_m_weights_tex", "_m_dummy", "_m_dummy_array",
-                   "_m_dummy_u", "_m_dummy_3d", "_m_dummy_shadow")  # fmt: skip
+                   "_m_dummy_u", "_m_dummy_3d", "_m_dummy_shadow", "_m_dots")  # fmt: skip
 
 
 def _own_resources(view) -> list:
@@ -102,6 +102,10 @@ class CFramePasses:
     m_did_draw_game_inland: bool
     _m_game_heights: tuple[bytes, np.ndarray] | None
     _m_dummy_3d: Any
+    _m_table: Any
+    _m_frame_codes: dict
+    _m_dot_rows: dict
+    _m_dots: Any
 
     def _game_heights_of(self, got: bytes) -> np.ndarray:
         """The game's heights (``got``: its file's bytes) with the session's edits: worked out again only when the
@@ -190,6 +194,9 @@ class CFramePasses:
                 gone[resource_id] = resource  # pattern: ok (as above)
                 resource.release()
         self.m_batches, self.m_ghost, self.m_meshes, self.m_textures = {}, None, {}, {}
+        # the cell table and the dots' rows hold every batch, its cells and its matrices (performance 6.14): a holder
+        # of the renderer that is left must not keep the island's instances with it
+        self._m_table, self._m_frame_codes, self._m_dot_rows, self._m_dots = None, {}, {}, None
         for program in self.m_prog.values():
             program.release()
 

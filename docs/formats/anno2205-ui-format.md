@@ -23,8 +23,10 @@ that the game loads a changed file. The guide to the editor built on it is
 
 **Fire movies.** The `.feu` movies come from Ubisoft's in-house Flash-based UI middleware "Fire". Two things
 show it: the `UEF` signature below, and the `ExtractedFireFiles` folder that the pictures' source paths start with.
-The public source is Ubisoft Montréal's article on moving Rainbow Six Siege from Fire to Phoenix. It says only that Fire was Flash-based. The file layout here comes
-from the files themselves.
+The public source is Ubisoft Montréal's article on moving Rainbow Six Siege from Fire to Phoenix. It says only that
+Fire was Flash-based. The file layout here comes from the files themselves. Fire is Ubisoft's in-house Flash player,
+not Scaleform, and Anno 2205 is the only game that uses it: Anno 1800's interface is Phoenix, one generation before
+Anno 117's. A movie is a package of many screens (a screen is a class plus its library sprite), not one screen.
 
 ## The container
 
@@ -54,8 +56,8 @@ name").
 | Code | Name used here | Layout | Count |
 |---|---|---|---|
 | 249 | exporter version | u32, always 2 (the second tag of every movie) | 89 |
-| 251 | font reference | u16 font id; string font file (`Roboto_Light_Default.ffd`); string family name (`Roboto Light`); u8 flags (0, 128 on two); u16 count; count x (string language, string font file) - all English only | 186 |
-| 246 | external image | u16 character id; u16 width; u16 height; string path below `data/ui/` (`ExtractedFireFiles\pngs\UIAssets\x.png`); u16 flags (0, 1 on 16); u8 0 | 1,878 |
+| 251 | font reference | u16 font id; string font file (`Roboto_Light_Default.ffd`); string family name (`Roboto Light`); u8 flags (128 = bold, on the two bold references; the rest 0); u16 count; count x (string language, string font file) - all English only | 186 |
+| 246 | external image | u16 character id; u16 width; u16 height; string path below `data/ui/` (`ExtractedFireFiles\pngs\UIAssets\x.png`); u8 flag (0, 1 on a few hundred); u16 atlas index (always 0 here; the reader's `flags` is the flag byte and the index's low byte, its `extra` the index's high byte) | 1,878 |
 | 243 | atlas image | as 246, then a string: the name of the atlas entry (`.\PNGs\icons\icon_zoom.png`, the same as the path); flags 1 | 1,160 |
 | 244 | image atlas | string table (`.\blobs\others2.bfd`); string picture (`.\blobs\others2.png`) | 7 |
 
@@ -91,7 +93,7 @@ the icons from there by name.
     column `ty / 20 - 1`. The 122 x 128 icon takes columns 775 to 902 and rows 131 to 252.
   - **Code.** `feuassets.SAtlasEntry.quarter_turns`, `.footprint`, `cut` and `turned` read and place it.
 - **Font**: `data/ui/<file in lower case>`; its glyphs `<name>_1.png` / `_1_0.dds` are a distance-field picture. The
-  `.ffd` descriptor is read in part (`formats/ffdread.py`; "Font descriptors" below).
+  `.ffd` descriptor is read whole (`formats/ffdread.py`; "Font descriptors" below).
 - **Dependency list** `.dep.xml`: `<Dependencies>` with `<Texture FileId="extractedfirefiles\pngs\...png" />` per
   picture and `<Language Name="English"><FontDescriptor FileId="roboto_default.ffd"><Texture FileId="roboto_default_1.png"
   /></FontDescriptor></Language>`. Only 13 movies have one (`ui_release.dep.xml` is empty), so the game does not need
@@ -106,26 +108,23 @@ descriptor names the picture. Seven descriptors ship in `data/ui/`: `roboto_defa
 Chinese font). Of the 733 text fields in the 89 movies, 569 use Roboto Light, 63 Roboto Thin, 50 Roboto Medium, 49
 Roboto, one Arial and one the Chinese font; none uses Bold (read from the movies).
 
-**A `.ffd`** (10 to 11 KB), little endian, checked against all six regular descriptors:
+**A `.ffd`** (about 11 KB), little endian, read by `ffdread.read` (all seven descriptors, the bold placeholder included).
+In short:
 
 | Part | Content |
 |---|---|
-| header | four u16 (the third is a glyph count that the bold stub does not honour, the fourth is 32), then 36 bytes that look like a hash (meaning not known) |
-| name | bytes `fd 0f`, two bytes, a length byte, the family name (`Roboto Light`; the reference's name agrees) |
-| tables | u16 glyph count again; count + 1 u16 offsets (`2 * count + 2` upward in steps of 2); count u16 of `0x11`; count u16 **Unicode characters**, sorted (291 to 296 of them, Latin and Cyrillic among them) |
-| two arrays | count u16 each (the first holds values 5,000 to 21,000, the second mostly 8): not decoded |
-| picture | the NUL-terminated file name of the glyph picture (`Roboto_Light_Default_1.png`) |
-| glyphs | count records of 27 bytes: u16 character, u8 0, four float32 (the glyph's rectangle in the picture as left, top, right, bottom, 0 to 1), four i16 (for `!`: 1, 123, 128, 422; for `A`: -34, 123, 382, 422) |
-| end | a u16 (0 or 1) |
+| header | u8 version (9), u16 em size in twips (9600 for the Roboto weights), u8 picture count, u16 glyph count, u16 n and n bytes (a hash, not used) |
+| font tag | u32 length and a complete Flash `DefineFont3` body: the family name, the code table, the ascent, descent and leading, the **advance widths** (1/20480 em) and a kerning count (0) |
+| pictures | the glyph picture's file name (`Roboto_Light_Default_1.png`) |
+| glyphs | per glyph 27 bytes: u16 character, u8 picture page, four float32 (the glyph's rectangle in the picture: left, top, right, bottom, 0 to 1), four i16 (x, y, width, height in pixels at an em of 480; the game takes 2 off x and y) |
+| end | a u16: 1 on the three Roboto weights the runtime's distance-field table names, else 0 |
 
 The pictures are 1024 x 1024 (Roboto Thin 1024 x 2048) RGBA files with a signed distance field. `roboto_bold_default`
-is a **stub**: its picture is 64 x 64 (487 bytes) and its descriptor does not follow the layout above, so the reader
-raises for it (the game draws no Bold of Roboto from this file; what it does for a bold text is not known).
-
-**Not decoded:** the unit of the four i16 numbers (the sizes of `A` and `m` fit a design size of about 460 units per em
-plus a margin of about 85), the advance widths and kerning (no field there matches the TrueType advances), the two
-arrays and the header's hash. Without the advances nothing can set a line of text from the picture alone, so the preview
-does **not** draw from the glyph pictures.
+is a **placeholder**: its font tag holds three glyphs (`a`, `o`, `r`) and its picture is 64 x 64; no movie uses it.
+Note: the layout was settled from the font tag inside the file and from the game's code; the earlier
+reading of this section (units of the four numbers, advances and kerning "not decoded") is superseded. What a text
+looks like when set from the advances and drawn from the pictures has not been compared with the game; the preview still
+draws from TrueType Roboto (below).
 
 **The TrueType files the install does ship.** `data/ui/chromium/roboto-light.ttf` and `roboto-regular.ttf` (for the
 game's embedded browser) carry the same family name as the descriptors (Roboto), so they are taken as the faces the pictures were made from
@@ -142,8 +141,9 @@ the movie is re-signed `FWS` (below). Read that way:
 
 - **Frames**: each screen's class derives from a generated base in the package `toolone.GeneratedFrames`
   (`TitleScreenFrameBase`, `GlobalbarFrameBase` ...) over `menu.BaseMenu`. The frame's name is its class name.
-- **Data in**: `ExternalInterface.call(<frame name>, "GetData")` returns the object the movie lays out (82 such
-  calls). The game asks a frame to redraw through its `Invalidate` method.
+- **Data in**: `ExternalInterface.call(<frame name>, "GetData")` returns the object the movie lays out (**5,982** call
+  sites in the 82 code blocks, because each carries the whole library; 97 in the menu controller's own movie). The game
+  asks a frame to redraw through its `Invalidate` method.
 - **Actions out**: `ExternalInterface.call(<frame name>, "<method>", ...)`, such as `OnBackClicked`, `OnTabClicked`,
   `OnSelectSession` and `OnCloseButtonClicked`. Shared services are called by name: `Common` (`playSound`, `ASSERT`,
   `DEBUGMENU`), `CursorManager` (`setCursor`), `TooltipManager` and `Clipboard`. A movie can only call what the game's
@@ -216,18 +216,40 @@ shapes as filled outlines (solid, gradients, the game's pictures; a clipped bitm
 directly placed images, colour transforms (multiplier and offset, composed through nested sprites), masks (clip
 depths), the blend modes Qt composes (multiply, screen, lighten, darken, difference, add, overlay, hard light), and
 text fields in the game's own Roboto files where the install ships them ("Font descriptors"), else the system font of the
-family the reference names. The preview leaves out filters, `PlaceObject3`'s visibility, scale-9 grids, the `.ffd`
-glyph pictures, later frames, and everything the code builds at run time (most lists and values, and the colours it
+family the reference names. The preview leaves out filters, scale-9 grids and the `.ffd`
+glyph pictures. A later frame is drawn by the shared drawing the other UI pages use, with the `PlaceObject3`
+visibility flag honoured; the frame labels are the movie's states, the depths that move or fade between frames are
+its tracks, and the code's data fields and events are its data slots. The preview's own picture is kept for the first
+frame, and the shared drawing does the later frames and the checks, so the two can differ in small ways (the Flash
+editor's sheet, "Frames, checks and the comparison", lists them). The preview also leaves out everything the code builds at run time (most lists and values, and the colours it
 sets on the `color_*` bases). So a screen looks emptier than in the game;
 [`../ui/2205/flash-ui-editor.md`](../ui/2205/flash-ui-editor.md#what-the-preview-cannot-draw) says what the
 preview shows in place of what it cannot draw.
 
+## Limits on damaged files
+
+The readers refuse what a damaged file would otherwise make them do, with an error that says what is wrong.
+
+- **Tags.** A tag header or length that is cut off, or a tag that runs past the end of the file, raises `CFeuError`; so
+  does a header whose length differs from the file's, and a signature that is not a movie's. A timeline that moves or
+  removes a depth while it is empty, or places one without a character, raises `CFeuError` for that frame.
+- **Byte code.** A table or method body that does not fit the byte code, a multiname or trait kind the reader does not
+  know, and bytes after the last method body raise `CFeuError`. A variable-length number (LEB128) of more than 10 bytes
+  raises `ValueError`; bytes that end inside one raise `IndexError`. The byte code's own numbers (`u30`) stop at five
+  bytes, and `CReader` raises `CFeuError` for bytes that end inside one. A constant index outside the pool (a name, a
+  namespace, a trait name) raises `CFeuError` too, not `IndexError`. A generic type name that contains itself stops at
+  `MAX_TYPE_DEPTH` (8) levels and shows `MAX_TYPE_ARGUMENTS` (4) arguments; both are **[M]**: the 82 byte code blocks of
+  2205's movies (measured read-only on the installed games) nest generic types 2 deep and give them 1 argument, so the limits are 4
+  times that.
+- **Font descriptors.** A descriptor that is cut off, longer than the format allows, of another version, whose picture
+  name has no end, whose font tag runs past the end or whose glyph records do not fill the rest of the file raises
+  `ValueError`.
+
 ## Only the game can confirm
 
 - that it loads a movie, picture, texture or table from our archive through the changed index (not run);
-- which of PNG and `_0.dds` it draws, and that it takes a picture of another size with the movies' and the size
-  table's new size;
+- that it takes a picture of another size with the movies' and the size table's new size (the program draws the `_0.dds`
+  and lays out by `pngsizes.dat`: [C], see the format sheet);
 - that a re-signed movie saved by a Flash tool (other code, other tags' layout) still runs;
-- what the 246 flag 1, the 251 flag 128 and the `.ffd`'s unread parts (units, advances, the hash) mean, and whether the
-  game's text looks like the preview's TrueType Roboto;
+- what the 246 flag 1 means, and whether the game's text looks like the preview's TrueType Roboto;
 - where loose files are looked for with `PreferLocalFiles`.

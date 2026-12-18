@@ -179,14 +179,14 @@ def test_the_reference_picker_lists_files_of_a_kind(composed):
     pytest.importorskip("PySide6")
     from PySide6.QtWidgets import QApplication
 
-    from annotoolbox.uiedit import pickers
+    from annotoolbox.uiedit import palettemime, pickers
 
     QApplication.instance() or QApplication([])
     assert pickers.kind_of_field("Image") == ("IM",)
     keys = [k for _t, k in pickers.entries(composed, ("WI",))]
     assert set(keys) == {INNER, OUTER, LIST}
     assert [k for _t, k in pickers.entries(composed, ("WI",), OUTER[:8])] == [OUTER]
-    assert pickers.read_mime(pickers.palette_mime("instance", "image")) == ("instance", "image")
+    assert palettemime.read_mime(palettemime.palette_mime("instance", "image")) == ("instance", "image")
 
 
 def test_the_users_are_kept_whole_for_their_stamp_and_the_build_before_is_served(composed, tmp_path, monkeypatch):

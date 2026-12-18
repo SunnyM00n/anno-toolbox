@@ -29,6 +29,13 @@ def appdata() -> Path:
     return local_data_dir()
 
 
+def usable_workspace(value: str | Path) -> Path:
+    """The workspace named by ``value``, else ``appdata()/workspace`` for an empty one (it would be the current folder).
+    A relative value stays as it is, so every reader agrees on one folder; ``CSettings.problems`` reports it."""
+    named = str(value or "").strip()
+    return Path(named) if named else appdata() / "workspace"
+
+
 def settings_file() -> Path:
     """The settings file of every app (the config folder: the data folder on Windows, ``~/.config`` on Linux)."""
     return config_dir() / SETTINGS_FILE
@@ -207,6 +214,8 @@ class CSettings:
             # a value of another kind (a file edited by hand: "apps": null) would stop an app much later
             if key in cls.__dataclass_fields__ and type(value) is type(getattr(settings, key)):
                 setattr(settings, key, value)
+        if not settings.workspace.strip():  # a relative one stays: ``problems`` says it, the setup page shows it
+            settings.workspace = str(usable_workspace(""))
         settings.migrate_view_switches()
         settings.find_games(today or date.today())
         settings.language = i18n.use(
@@ -249,7 +258,7 @@ class CSettings:
     def old_index_dir(self, key: str) -> Path:
         """Where the index of a game's archives lay before 2026-12-14 (the workspace's ``game-index``): the
         migration moves it (``keptmigrate``) and the user's own ``ui/field-names.json`` is read from it still."""
-        return Path(self.workspace or appdata()) / "game-index" / key
+        return usable_workspace(self.workspace) / "game-index" / key
 
     def save(self, path: Path) -> None:
         """Whole or not at all: a crash while saving keeps the file as it was."""
@@ -266,7 +275,8 @@ class CSettings:
     def missing(self, key: str) -> str:
         """Why the game ``key``'s folder is not its install; "" when it is."""
         game = installs.GAMES[key]
-        if game.is_install(Path(getattr(self, key))):
+        folder = getattr(self, key).strip()
+        if folder and game.is_install(Path(folder)):  # an empty setting is no folder (it would be the current one)
             return ""
         looking = tr("common.and").join([game.exes[0], *game.needs])
         return tr("common.not_found_looking_folder", game=game.name, files=looking)

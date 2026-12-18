@@ -256,6 +256,39 @@ def test_shipped_files_round_trip(game):
     assert done > 100
 
 
+def test_a_varint_of_endless_continuation_bytes_is_a_value_error():
+    decoder = phoenixread.CDecoder(SCHEMA, b"\xff" * 5000)
+    with pytest.raises(ValueError, match="varint"):
+        decoder.varint()
+    assert decoder.m_position <= 11  # it stops after ten bytes, not at the end of the file
+
+
+SELF = "11111112"
+NESTING = {
+    **TINY,
+    SELF: {
+        "hash": SELF,
+        "name": None,
+        "parent": BASE,
+        "guid": "00000000-0000-0000-0000-000000000003",
+        "fields": [{**FIELD, "hash": "a0000011", "code": "0x4200", "name": "Child", "elem": SELF}],
+    },
+}
+
+
+def test_an_object_field_at_the_end_of_the_file_is_a_value_error():
+    decoder = phoenixread.CDecoder(NESTING, bytes([2, 0x40]))  # the count and the mask, then nothing
+    with pytest.raises(ValueError, match="cut off"):
+        decoder.object_body(int(SELF, 16), [])
+
+
+def test_objects_nested_without_end_are_a_value_error_not_a_recursion_error():
+    frame = b"\x02\x00" + struct.pack("<I", int(SELF, 16)) + bytes([2, 0x40])
+    decoder = phoenixread.CDecoder(NESTING, bytes([2, 0x40]) + frame * 400)
+    with pytest.raises(ValueError, match="nested"):
+        decoder.object_body(int(SELF, 16), [])
+
+
 def test_a_cut_file_is_an_eof_error_not_an_index_error():
     with pytest.raises(EOFError):
         phoenixread.CDecoder(SCHEMA, b"\x80\x80").varint()

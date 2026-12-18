@@ -200,9 +200,36 @@ def test_a_switch_is_greyed_where_the_island_has_nothing_to_skip(tmp_path):
     qt, main = desktop_window(tmp_path)
     doc = open_fake_island(main)
     needs = doc.performance_needs()
-    assert needs == {"sea_mirror": False, "game_sky": False, "game_occlusion": False}  # an island of no such game
+    assert needs == {"sea_mirror": False, "game_sky": False, "game_occlusion": False,
+                     "game_foam": False}  # an island of no such game  # fmt: skip
     assert main.m_actions["perf_shadows"].isEnabled() and not main.m_actions["perf_reflections"].isEnabled()
     main.close()
+
+
+def test_the_wave_foam_layer_reaches_the_view_the_settings_and_the_next_island(tmp_path):
+    qt, main = desktop_window(tmp_path)
+    doc = open_fake_island(main)
+    options, action = main.m_view.m_opts, main.m_actions["layer_foam"]
+    assert options.layers["foam"] is True and action.isChecked() and not action.isEnabled()  # no game look here
+    doc.set_layer("foam", False)
+    assert options.layers["foam"] is False and main.m_app.m_settings.view_switches == {"foam": False}
+    assert CSettings.load(main.m_app.m_settings_path).view_switches == {"foam": False}  # on disk
+    doc.set_layer("grass", False)  # the other layers are the view's alone
+    assert main.m_app.m_settings.view_switches == {"foam": False}
+    options.layers["foam"] = True
+    doc.apply_performance()  # a new island's view takes what the settings keep
+    assert options.layers["foam"] is False
+    main.m_app.set_settings({"view_switches": {}})
+    doc.apply_performance()
+    assert options.layers["foam"] is True
+    assert desktopeditor.KEPT_LAYER in desktopeditor.PERFORMANCE_TEXTS and "foam" in desktoprender.LAYERS
+    main.close()
+
+
+def test_the_wave_foam_toggle_is_117s_game_looks_alone():
+    assert desktopribbon.ITEM_GAMES["layer_foam"] == ("anno117",) == desktopeditor.GAME_FOAM_GAMES
+    only_2070 = {item.id for item in desktopribbon.items(desktopribbon.tabs_for(("anno2070",), set()))}
+    assert "layer_foam" not in only_2070 and "layer_water" in only_2070
 
 
 def test_the_view_in_its_own_window_is_a_settings_switch_on_by_default_and_no_view_option():

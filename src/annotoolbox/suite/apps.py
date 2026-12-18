@@ -14,6 +14,8 @@ from pathlib import Path
 from ..infra.i18n import N_, tr
 from ..render import glformat, rhiview
 from ..sources import gametree
+from ..uimodel import sources as uisources
+from ..uimodel.sources import SUiSource
 from . import appplugins, buildparts, features, links, project
 from .extspecs import SAppSpec
 from .gamesync import SAppGame
@@ -148,40 +150,50 @@ def _viewer_export(page, game: str, paths: list[str]) -> bool:
     return page.export_files(game, paths)
 
 
-def _ui_kinds(shell: CSuiteWindow | None = None) -> tuple:
-    """The UI app's page kinds (``uihost.SPageKind``): Anno 117's, 1800's, 1404's and 1701's Phoenix files, 2205's
-    Flash movies, whose edit file is the open project's, and the old interface of 2070, 1404 and 1701. ``shell`` is
-    what the makers build their pages from; None where only the games and keys are asked."""
-    from ..uiedit import oldpage, uiframe, uihost
+def _ui_phoenix(shell: CSuiteWindow):
+    from ..uiedit.uiwindow import CUiWindow
 
-    def phoenix():
-        from ..uiedit.uiwindow import CUiWindow
+    return CUiWindow(shell.m_settings, shell.m_settings_path)
 
-        assert shell is not None
-        return CUiWindow(shell.m_settings, shell.m_settings_path)
 
-    def flash():
-        from ..flashui.uiwindow import CEditorWindow
+def _ui_flash(shell: CSuiteWindow):
+    from ..flashui.uiwindow import CEditorWindow
 
-        assert shell is not None
-        edits = project.folder_of(shell.m_settings) / project.UI_EDITS / "anno2205.json"
-        game = (
-            shell.m_settings.anno2205 if shell.m_settings.anno2205 and Path(shell.m_settings.anno2205).is_dir() else ""
-        )
-        return CEditorWindow(game, str(edits), is_last_game=False)
+    edits = project.folder_of(shell.m_settings) / project.UI_EDITS / "anno2205.json"
+    game = shell.m_settings.anno2205 if shell.m_settings.anno2205 and Path(shell.m_settings.anno2205).is_dir() else ""
+    return CEditorWindow(game, str(edits), is_last_game=False)
 
-    def old():
-        assert shell is not None
-        return oldpage.COldWindow(shell.m_settings)
 
-    return (
-        uihost.SPageKind(uihost.PHOENIX, N_("ui.anno_117_1800_1404_1701"), N_("ui.interface_files_anno_117_1800"),
-                         tuple(uiframe.GAMES), phoenix, setting="game"),
-        uihost.SPageKind(uihost.FLASH, N_("ui.anno_2205"), N_("ui.anno_2205s_flash_interface_movies"), ("anno2205",),
-                         flash, does_take_game=False),
-        uihost.SPageKind(uihost.OLD, N_("ui.old_interface_tab"), N_("ui.old_interface_tab_tip"), oldpage.OLD_GAMES, old,
-                         setting="old", default_game="anno2070"),
+def _ui_old(shell: CSuiteWindow):
+    from ..uiedit import oldpage
+
+    return oldpage.COldWindow(shell.m_settings)
+
+
+def _register_ui_sources() -> None:
+    """Register the UI sources the Toolbox carries (``uimodel.sources``): Anno 117's, 1800's, 1404's and 1701's
+    Phoenix files, 2205's Flash movies, whose edit file is the open project's, and the old interface of 2070, 1404 and
+    1701. Registering again replaces; a page's modules load when it is made."""
+    from ..flashui import firesource
+    from ..guiold import drawing2070
+    from ..uiedit import oldpage, phoenixsource, uiframe
+
+    uisources.register_source(phoenixsource.make_source(_ui_phoenix, tuple(uiframe.GAMES)))
+    uisources.register_source(firesource.make_source(_ui_flash))
+    uisources.register_source(
+        SUiSource(uisources.OLD, N_("ui.old_interface_tab"), N_("ui.old_interface_tab_tip"), oldpage.OLD_GAMES, _ui_old,
+                  setting="old", default_game="anno2070", drawing=drawing2070.drawing_of,
+                  step_seconds=drawing2070.EFFECTS.STEP_SECONDS)
     )  # fmt: skip
+
+
+def _ui_kinds(shell: CSuiteWindow | None = None) -> tuple:
+    """The UI app's page kinds (``uihost.SPageKind``), derived from the registered UI sources. ``shell`` is what the
+    makers build their pages from; None where only the games and keys are asked."""
+    from ..uiedit import uihost
+
+    _register_ui_sources()
+    return uihost.page_kinds(shell)
 
 
 def _ui(shell: CSuiteWindow):
@@ -367,10 +379,8 @@ def _ui_open(host, key: str) -> None:
 
 def _ui_may_leave(host, key: str) -> bool:
     """Only the Phoenix page leaves a game for another: 2205's page holds its one game whatever is selected."""
-    from ..uiedit import uihost
-
-    page = host.m_pages.get(uihost.PHOENIX)
-    if page is None or page.game is None or host.kind_of(key) != uihost.PHOENIX or page.game.m_key == key:
+    page = host.m_pages.get(uisources.PHOENIX)
+    if page is None or page.game is None or host.kind_of(key) != uisources.PHOENIX or page.game.m_key == key:
         return True
     return page.may_leave()
 

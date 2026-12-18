@@ -143,7 +143,7 @@ class SUiCompare:
     add_view_action: Callable[[Any, Any, str], Any]
     texts: Callable[[Any], dict[str, str]]
     show: Callable[[Any], None]
-    kinds: tuple[str, ...] = ("phoenix",)  # the UI app's page kinds it applies to (``uiedit.uihost``)
+    kinds: tuple[str, ...] = ("phoenix",)  # the keys of the UI sources it applies to (``uimodel.sources``)
 
 
 @dataclass(frozen=True)
@@ -154,7 +154,30 @@ class SUiCheck:
 
     title: str
     run: Callable[[Any, str, dict, Any], list]
-    kinds: tuple[str, ...] = ("phoenix",)  # the UI app's page kinds it applies to
+    kinds: tuple[str, ...] = ("phoenix",)  # the keys of the UI sources it applies to
+
+
+@dataclass(frozen=True)
+class SUiConversion:
+    """A conversion of one UI source's screens into another's (``features.UI_CONVERSIONS``): ``source`` and
+    ``target`` are keys of UI sources (``uimodel.sources``), ``label`` the string id of its entry, ``run(request, log)``
+    reads the source's files into the transfer model (``uimodel.records.SUiDoc``), maps them and writes the target's
+    files, and returns the paths it wrote."""
+
+    source: str
+    target: str
+    label: str
+    run: Callable[[Any, Callable[[str], None]], list]
+
+
+@dataclass(frozen=True)
+class SUiWriteOptions:
+    """The options of a write into one UI source's files (``features.UI_WRITE_OPTIONS``): ``target`` is the key of the
+    UI source, ``defaults`` the value of each option by its key and ``labels`` the string id of each option's text."""
+
+    target: str
+    defaults: dict[str, Any]
+    labels: dict[str, str]
 
 
 @dataclass(frozen=True)

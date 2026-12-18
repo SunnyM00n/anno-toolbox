@@ -19,4 +19,4 @@ def test_a_kept_name_finds_its_shape_and_an_unknown_name_the_reference():
 
 
 def test_the_view_values_are_the_ratio_and_the_height():
-    assert windows.view_values(SHAPES[2]) == {"window_aspect": 2560 / 1440, "window_height_px": 1440.0}
+    assert windows.view_values(SHAPES[2]) == {"aspect": 2560 / 1440, "height_px": 1440.0}

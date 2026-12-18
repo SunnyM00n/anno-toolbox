@@ -14,7 +14,7 @@ from collections.abc import Callable
 
 from ..formats import phoenixedit
 from ..uicore.drawlist import SLOT
-from . import fields, operators, previewdefaults, scrollpanel, textnumbers
+from . import fields, fieldtypes, operators, previewdefaults, scrollpanel, textnumbers
 from .measured import listrules
 
 PICTURE = SLOT  # a DynamicImageId the canvas draws as a named stand-in
@@ -217,6 +217,23 @@ def _by_type(vtype: str, name: str):
     if vtype == "string":
         return PICTURE + name if is_picture_name(name) else text_for(name)
     return None  # a colour among them: a made-up one would replace the stored tint
+
+
+def by_game_type(value, names: list[str]):
+    """``value``, a guess made from names, corrected where the game's class tables type the field (``fieldtypes``) as
+    something else: a flag for a bool field, a number for a number, a text for a string; unchanged where they say
+    nothing, where it fits, or where it is a picture's name."""
+    if isinstance(value, str) and value.startswith(PICTURE):
+        return value
+    path = tuple(names[1:] if names[:1] == ["SceneData"] else names)
+    kind = fieldtypes.kind_of(fieldtypes.roots_with({path[0]}), path) if path else None
+    if kind == "bool" and not isinstance(value, bool):
+        return True
+    if kind == "number" and (value is None or isinstance(value, (bool, str)) and not str(value).isdigit()):
+        return number_for(path[-1])
+    if kind == "string" and (value is None or isinstance(value, (bool, int, float))):
+        return text_for(path[-1])
+    return value
 
 
 def target_kind(uid: int) -> tuple[str, str]:

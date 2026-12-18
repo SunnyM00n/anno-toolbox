@@ -9,9 +9,9 @@ from pathlib import Path
 import pytest
 from tests.uiedit.uieditfakes import GEN, OUTER, open_scene, settle_window
 
+from annotoolbox.uicore.framepick import SSelection
 from annotoolbox.uiedit import designselect
 from annotoolbox.uiengine import elements, fields, layout
-from annotoolbox.uiengine.designpick import SSelection
 
 SCENE = "composed"
 

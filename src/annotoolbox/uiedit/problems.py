@@ -11,9 +11,16 @@ import weakref
 
 from PySide6.QtWidgets import QMessageBox
 
+from ..formats import phoenixread
 from ..infra.i18n import tr
 from ..suite import dialogs
-from ..uiengine import innerrefs, projectpart
+from ..uiengine import crossrefs, innerrefs, projectpart
+
+
+def cross_issues(window, root: dict) -> list[innerrefs.SIssue]:
+    """What ``root`` leads to in the files and tables around it (``crossrefs``); none without an open game."""
+    game = getattr(window, "game", None)
+    return crossrefs.check(root, game.m_files.root) if game is not None else []
 
 
 def notes(window) -> list[str]:
@@ -51,8 +58,9 @@ def refuse_save(window, doc) -> bool:
     Says what, each finding behind Details, in the error box; nothing is written, never silently. What the file
     brought when it was opened (a shipped file's, or one an older Toolbox wrote) does not refuse: it is said once as a
     warning, and the file is kept as it is."""
-    now = innerrefs.check(doc.m_root, doc.once_held)
-    new = innerrefs.introduced(now, doc.opened_issues)
+    opened = phoenixread.load(doc.m_original, doc.m_schema).m_root
+    now = [*innerrefs.check(doc.m_root, doc.once_held), *cross_issues(window, doc.m_root)]
+    new = innerrefs.introduced(now, [*doc.opened_issues, *cross_issues(window, opened)])
     old = innerrefs.errors(now)
     if new:
         dialogs.show_error(

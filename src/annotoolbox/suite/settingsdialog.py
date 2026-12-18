@@ -30,7 +30,7 @@ from ..othergames import installs
 from ..render import nativelook, rhiview
 from . import storagepage, theme
 from .extspecs import SSettingsRows
-from .settings import THEMES, CSettings, found_text
+from .settings import THEMES, CSettings, found_text, usable_workspace
 
 OPTIONAL_INSTALL = N_("islands.game_install_optional")
 REQUIRED_INSTALL = N_("islands.game_install")  # the optional one, for an application that needs the game
@@ -218,10 +218,17 @@ class CSettingsDialog(QDialog):
         if folder:
             edit.setText(folder)
 
+    def _workspace(self) -> str:
+        """The workspace as typed; an empty one (the current folder) is the default instead. A relative one is kept:
+        the settings' problems say it."""
+        typed = self.m_edits["workspace"].text().strip()
+        return typed or str(usable_workspace(""))
+
     def values(self) -> dict:
         """The settings as the window shows them, by settings key (a dict-valued setting keeps its other entries)."""
         return {
             **{k: e.text().strip() for k, e in self.m_edits.items()},
+            **({"workspace": self._workspace()} if "workspace" in self.m_edits else {}),
             "theme": self.m_theme.currentData(),
             "language": self.m_language.currentData(),
             "interface_size": self.m_size.currentData(),

@@ -113,6 +113,7 @@ def _quaternion(
     return tuple(components)
 
 
+@gr.reads_records
 def read_curve(curve2, dimension: int) -> SCurve:
     """A ``Curve2`` record (its ``CurveData`` variant) as a ``SCurve`` of ``dimension`` (3 position, 4 orientation,
     9 scale and shear). Raises ``CGrannyError`` for a packed format this reader does not know."""
@@ -246,6 +247,7 @@ class SSkeleton:
         return {bone.name: k for k, bone in enumerate(self.bones)}
 
 
+@gr.reads_records
 def read_skeletons(root) -> list[SSkeleton]:
     """The file's skeletons, bones parent first as Granny keeps them."""
     out = []
@@ -356,6 +358,7 @@ class SAnimation:
         return out
 
 
+@gr.reads_records
 def read_animations(root) -> list[SAnimation]:
     """The file's animations with every transform track's curves decoded."""
     out = []

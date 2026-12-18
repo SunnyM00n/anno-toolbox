@@ -30,5 +30,11 @@ int main(void) {
     char big[256];
     CHECK(name_of(longer, 162, big, 256) == 1 && strlen(big) == 150);
     CHECK(name_of(longer, 162, big, 100) == 0);
+    /* an array cut by a stray `}`: the walk ends there, it does not spin on it (every uncounted loop in the modules) */
+    static const char stray[] = "{\"keys\": [\"a\", \"b\"} ]}";
+    const char *p = hlib_json_value(stray, stray + sizeof(stray) - 1, "keys"), *v;
+    int walked = 0;
+    while (walked < 50 && (p = hlib_json_elem(p, stray + sizeof(stray) - 1, &v)) != NULL) walked++;
+    CHECK(walked == 2 && p == NULL);
     HOSTTEST_END("textscan_test");
 }

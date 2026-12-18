@@ -313,7 +313,7 @@ def test_the_page_lays_a_widgets_text_out_in_its_client_area(tmp_path, monkeypat
     )
     stage = CStage(CAtlases(gametree.loose_tree(tmp_path / "game")))
     boxes = {}
-    monkeypatch.setattr(stage, "_text", lambda _painter, node, box: boxes.update({node.name: box.getRect()}))
+    monkeypatch.setattr(stage, "_text", lambda _builder, _placing, node, box: boxes.update({node.name: box}))
     stage.set_root(root)
     image = QImage(400, 300, QImage.Format.Format_ARGB32)
     painter = QPainter(image)

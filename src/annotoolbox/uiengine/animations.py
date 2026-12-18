@@ -4,17 +4,17 @@ their interpolators) and the value of every track at a time, for the preview and
 ``read(root)`` lists the animations; ``SAnimation.values_at(seconds)`` gives (end index, value) for each track that has
 a value then, ``SAnimation.sample`` the same by widget property (``builtin_targets``). A track drives the end of the
 template's one index space (``bindings``) by its ``AnimatedPropertyIndex``; between two keys the earlier key's
-``InterpolatorType`` shapes the curve (``ease``; the numbering is inferred, docs/ui-editor.md "The sequence editor").
+``InterpolatorType`` shapes the curve (``uimodel.curves.ease``; the numbering is inferred, docs/ui-editor.md "The sequence editor").
 """
 
 from __future__ import annotations
 
-import math
 import uuid
 from dataclasses import dataclass, field
 
 from ..formats import phoenixedit
 from ..infra.i18n import tr
+from ..uimodel import curves
 from . import bindings, fields
 
 EVENT_TRACKS = {"4fe03177", "45432180", "217350a0"}  # events and actions fire at a key, they hold no value
@@ -28,47 +28,6 @@ EASES = ("Linear Sine_In Sine_Out Sine_InOut Quad_In Quad_Out Quad_InOut Cubic_I
          "Circ_InOut Back_In Back_Out Back_InOut Elastic_In Elastic_Out Elastic_InOut Bounce_In Bounce_Out "
          "Bounce_InOut").split()  # fmt: skip
 INTERPOLATORS = ("Constant", *EASES)
-
-
-def _bounce_out(fraction: float) -> float:
-    amplitude, divisor = 7.5625, 2.75
-    if fraction < 1 / divisor:
-        return amplitude * fraction * fraction
-    if fraction < 2 / divisor:
-        fraction -= 1.5 / divisor
-        return amplitude * fraction * fraction + 0.75
-    if fraction < 2.5 / divisor:
-        fraction -= 2.25 / divisor
-        return amplitude * fraction * fraction + 0.9375
-    fraction -= 2.625 / divisor
-    return amplitude * fraction * fraction + 0.984375
-
-
-_IN = {
-    "Linear": lambda f: f,
-    "Sine": lambda f: 1 - math.cos(f * math.pi / 2),
-    "Quad": lambda f: f**2,
-    "Cubic": lambda f: f**3,
-    "Quart": lambda f: f**4,
-    "Quint": lambda f: f**5,
-    "Expo": lambda f: 0.0 if f <= 0 else 2 ** (10 * f - 10),
-    "Circ": lambda f: 1 - math.sqrt(max(0.0, 1 - f * f)),
-    "Back": lambda f: 2.70158 * f**3 - 1.70158 * f**2,
-    "Elastic": lambda f: f if f in (0.0, 1.0) else -(2 ** (10 * f - 10)) * math.sin((f * 10 - 10.75) * 2 * math.pi / 3),
-    "Bounce": lambda f: 1 - _bounce_out(1 - f),
-}
-
-
-def ease(name: str, fraction: float) -> float:
-    """The eased fraction of ``f`` (0..1) by an EaseType name (``Quad_InOut``); an unknown name is linear."""
-    fraction = min(1.0, max(0.0, fraction))
-    family, _, way = name.partition("_")
-    curve = _IN.get(family, _IN["Linear"])
-    if way == "Out":
-        return 1 - curve(1 - fraction)
-    if way == "InOut":
-        return curve(2 * fraction) / 2 if fraction < 0.5 else 1 - curve(2 - 2 * fraction) / 2
-    return curve(fraction)
 
 
 def interpolator_name(kind: int) -> str:
@@ -105,7 +64,7 @@ class STrack:
             if previous_key.time <= time_s <= next_key.time:
                 if self.kind in STEPPED or next_key.time <= previous_key.time or previous_key.interpolator == 0:
                     return previous_key.value if time_s < next_key.time else next_key.value
-                eased = ease(
+                eased = curves.ease(
                     interpolator_name(previous_key.interpolator),
                     (time_s - previous_key.time) / (next_key.time - previous_key.time),
                 )

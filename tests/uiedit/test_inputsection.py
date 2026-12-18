@@ -17,11 +17,11 @@ from tests.uiedit.uieditfakes import SCENE, image_node, open_scene, scene_instan
 
 from annotoolbox.formats import phoenixedit
 from annotoolbox.suite import inspectorkit
+from annotoolbox.uicore.framepick import SSelection
 from annotoolbox.uiedit import clickrules, inputsection, inspector
 from annotoolbox.uiedit.clickrules import NO, OURS, PART, PROGRAM, YES, SFound
 from annotoolbox.uiengine import elements, fields, playinput
 from annotoolbox.uiengine.components import hitarea
-from annotoolbox.uiengine.designpick import SSelection
 from annotoolbox.uiengine.playstate import SHit
 
 UNIT = (1.0, 0.0, 0.0, 1.0, 0.0, 0.0)

@@ -34,6 +34,7 @@ from tests.uiedit.uieditfakes import UIEDIT_VERSIONS as VERSIONS
 from tests.uiedit.uieditfakes import ui_file_bytes as _write
 
 from annotoolbox.formats import phoenixedit
+from annotoolbox.infra.i18n import tr
 from annotoolbox.sources import gametree
 from annotoolbox.uiengine import (
     gamedata,
@@ -264,6 +265,24 @@ def _click(window, at) -> None:
 
     for kind in ("move", "press", "release"):
         window.play.mouse(kind, at, QPointF())
+
+
+def test_the_view_menu_raises_the_scenes_calls_and_says_what_the_file_answers(window, monkeypatch):
+    from annotoolbox.uiengine import animationrun
+
+    play, said = window.play, []
+    monkeypatch.setattr(window.statusBar(), "showMessage", lambda text, *args: said.append(text))
+    results = {
+        animationrun.SHOW: animationrun.SCall(animationrun.SHOW, None, True, True),
+        animationrun.HIDE: animationrun.SCall(animationrun.HIDE, None, True, False),
+    }
+    monkeypatch.setattr(animationrun, "read_call", lambda root, call: results[call])
+    window.showsingle_action.trigger()
+    assert said[-1] == tr("ui.play_call_answered", call="ShowSingle", seconds=0.0, answer="ShowCompleted")
+    window.hidesingle_action.trigger()  # a hide nothing answers: said, not left to the game
+    assert said[-1] == tr("ui.play_call_never_answers", call="HideSingle", answer="HideCompleted")
+    assert play.m_active  # running a call turns Play mode on
+    window.design_mode_action.trigger()
 
 
 def test_the_window_plays_writes_the_choice_and_resets_it(window):

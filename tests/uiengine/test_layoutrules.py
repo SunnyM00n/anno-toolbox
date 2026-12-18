@@ -13,7 +13,7 @@ from tests.uiedit.uieditfakes import image_node, picture_node, root_node, scene_
 from tests.uiedit.uieditfakes import ui_file_bytes as _write
 
 from annotoolbox.formats import phoenixedit
-from annotoolbox.uicore.drawlist import SClip, SDrawItem
+from annotoolbox.uicore.drawlist import EMaskMode, SClip, SDrawItem
 from annotoolbox.uiengine import layoutrules
 
 LAYERS = str(uuid.uuid5(uuid.NAMESPACE_URL, "layoutrules-layers"))
@@ -94,18 +94,33 @@ def test_an_undrawn_additive_mask_has_no_effect(tmp_path):
     assert _layers(tmp_path, {"First": (VISIBLE, "bool", False)}, {"MaskMode": 3}) == [2.0]
 
 
-def _piece(x: float, width: float, mode: int) -> SClip:
+def _piece(x: float, width: float, mode: EMaskMode) -> SClip:
     return SClip((1.0, 0.0, 0.0, 1.0, x, 10.0), (width, 20.0), mode=mode)
+
+
+def test_a_files_mask_mode_numbers_map_to_the_draw_lists_modes():
+    """1 is an alias of 7; a number no rule knows intersects, as it did before the modes were neutral."""
+    modes = {1: EMaskMode.INTERSECTS, 7: EMaskMode.INTERSECTS, 5: EMaskMode.UNION_OPENS, 3: EMaskMode.UNION_CLOSES}
+    for number, mode in modes.items():
+        assert layoutrules.mask_mode_of(picture_node("Mask", MaskMode=number)) is mode
+    assert layoutrules.mask_mode_of(picture_node("Mask", MaskMode=9)) is EMaskMode.INTERSECTS
+    assert layoutrules.mask_mode_of(picture_node("Mask")) is EMaskMode.INTERSECTS
 
 
 def test_the_pieces_between_a_mode_5_and_a_mode_3_mask_add_up():
     """The construction menu's panel mask: bottom (5), middle (7), top (3), side by side; intersected they cover
     nothing."""
-    outer = _piece(0.0, 500.0, 7)
-    chain = [outer, _piece(100.0, 24.0, 5), _piece(124.0, 100.0, 7), _piece(224.0, 24.0, 3)]
+    outer = _piece(0.0, 500.0, EMaskMode.INTERSECTS)
+    chain = [
+        outer,
+        _piece(100.0, 24.0, EMaskMode.UNION_OPENS),
+        _piece(124.0, 100.0, EMaskMode.INTERSECTS),
+        _piece(224.0, 24.0, EMaskMode.UNION_CLOSES),
+    ]
     joined = layoutrules.joined(chain)
     assert joined[0] is outer and len(joined) == 2
     assert (joined[1].matrix[4], joined[1].matrix[5], joined[1].size) == (100.0, 10.0, (148.0, 20.0))
     assert joined[1].pieces == tuple(chain[1:])  # the shapes themselves, not their bounds, are what cuts
     assert layoutrules.joined(chain[:3]) == chain[:3]  # not closed yet
-    assert layoutrules.joined([outer, _piece(0.0, 1.0, 3)])[1].mode == 3  # nothing opened it: left as it is
+    closing = layoutrules.joined([outer, _piece(0.0, 1.0, EMaskMode.UNION_CLOSES)])[1]
+    assert closing.mode is EMaskMode.UNION_CLOSES  # nothing opened it: left as it is

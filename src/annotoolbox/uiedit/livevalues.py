@@ -10,13 +10,12 @@ takes (``layout.Context.live_text``, ``live_values``). The values themselves are
 from __future__ import annotations
 
 from datetime import datetime
-from pathlib import Path
 
 from PySide6.QtWidgets import QDialog, QLabel, QMessageBox, QTreeWidget, QTreeWidgetItem, QVBoxLayout
 
 from ..infra.i18n import N_, tr, trn
 from ..suite import linkscenes, livelink, widgets
-from ..suite.settings import appdata
+from ..suite.settings import usable_workspace
 from ..uiengine import elements, gamedata, liverecord, pictures
 
 SETTING = "live_values"  # the View switch, in the app's settings
@@ -24,7 +23,7 @@ FROM_GAME, FROM_RECORDING = N_("ui.live_values_from_game"), N_("ui.live_values_f
 
 
 def recordings(window) -> liverecord.CRecordings:
-    return liverecord.CRecordings(Path(window.settings.workspace or appdata()) / liverecord.FOLDER)
+    return liverecord.CRecordings(usable_workspace(window.settings.workspace) / liverecord.FOLDER)
 
 
 def asked(window) -> tuple[list[str], str] | None:
@@ -139,7 +138,7 @@ def asset_lookup(settings, key: str):
     once, then cached); None when the game's folder is not set or the game has no asset files of this kind."""
     from ..assetedit import assetgame
 
-    index = assetgame.installed_index(settings, key, settings.workspace or appdata())
+    index = assetgame.installed_index(settings, key, usable_workspace(settings.workspace))
     if index is None:
         return None
     assets = gamedata.CAssets.from_index(index, lambda _language: {})

@@ -498,8 +498,7 @@ class CGameIsland(CGameEnd, CGameShadow, CIslandBake):
             if maps is None:
                 self.m_is_sea_waiting = True
                 return None
-            if isinstance(maps, Exception):  # the maps do not read: the sea as open sea
-                maps = (b"", b"")
+            maps = (b"", b"") if isinstance(maps, Exception) else maps  # unreadable: the sea as open sea
             size_tiles = float(session.m_size_tiles)
             coast = self.m_renderer.m_loader.get(
                 COAST_JOB, lambda: coast_for(maps[0], session.m_heights.copy(), size_tiles)
@@ -518,6 +517,7 @@ class CGameIsland(CGameEnd, CGameShadow, CIslandBake):
             self.m_renderer._message(tr("islands.games_coast_waves", reason=sea.m_waves_error[:300]))
             sea.m_waves_error = ""
         sea.m_seconds = seconds
+        sea.set_foam_hidden(not opts.layers.get("foam", True))
         self.m_renderer.m_did_draw_game_sea = not sea.m_error
         return sea if not sea.m_error else None
 

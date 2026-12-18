@@ -454,11 +454,15 @@ def parse_wem(data: bytes) -> SWem:
     format_chunk, payload = found.get(b"fmt "), found.get(b"data")
     if format_chunk is None or payload is None:
         raise CWemError("fmt or data chunk missing")
+    if len(format_chunk) != 18 + 6 + VORB_SIZE:  # before any unpack: a short chunk is no struct error
+        raise CWemError("not a Wwise Vorbis file of the 0x42-byte form")
     tag, channels, rate_hz = struct.unpack_from("<HHI", format_chunk, 0)
-    if tag != FMT_TAG or len(format_chunk) != 18 + 6 + VORB_SIZE:
+    if tag != FMT_TAG:
         raise CWemError("not a Wwise Vorbis file of the 0x42-byte form")
     vorb = format_chunk[24:]
     samples, _mod, _size, _x, setup_at, audio_at = struct.unpack_from("<6I", vorb, 0)
+    if setup_at + 2 > len(payload):
+        raise CWemError(f"the setup packet at {setup_at} lies past the {len(payload)} bytes of audio data")
     setup_size = struct.unpack_from("<H", payload, setup_at)[0]
     packets, offset_bytes = [], audio_at
     while offset_bytes + 2 <= len(payload):
@@ -485,7 +489,7 @@ def prefetch_size(data: bytes, audio_bytes: int) -> int:
         raise CWemError("not a Wwise Vorbis file of the 0x42-byte form")
     audio_at = struct.unpack_from("<6I", format_chunk, 24)[5]
     end, taken = data_at + audio_at, 0
-    while taken < audio_bytes and end - data_at + 2 <= data_size:
+    while taken < audio_bytes and end - data_at + 2 <= data_size and end + 2 <= len(data):
         end += 2 + struct.unpack_from("<H", data, end)[0]
         taken = end - data_at - audio_at
     return min(end, len(data))

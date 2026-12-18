@@ -313,6 +313,65 @@ def opening(scope) -> bool:
     return run.play(DESIGN_HORIZON_S)
 
 
+class SCall(NamedTuple):
+    """What a call the engine raises on a scene (``ShowSingle``, ``HideSingle``) makes the file do: ``animation`` the
+    longest animation it starts (GUID and seconds, None when it starts none), ``is_bound`` whether anything in the file
+    reacts to it and ``is_answered`` whether the file then writes the call's answer (``ShowCompleted``,
+    ``HideCompleted``): from the end of a started animation, or at once."""
+
+    name: str
+    animation: tuple[str, float] | None
+    is_bound: bool
+    is_answered: bool
+
+
+SHOW, HIDE = "ShowSingle", "HideSingle"
+ANSWERS = {SHOW: "ShowCompleted", HIDE: "HideCompleted"}
+
+
+def read_call(root: dict, call: str) -> SCall:
+    """What the call ``call`` (``SHOW`` or ``HIDE``) starts in the file ``root`` and whether the file answers it. A
+    hide that never answers leaves the scene on screen for good (docs/ui/2070-transitions.md, the check's rule 11)."""
+    names = _shipped_names()
+    by_guid = {item.guid: item for item in animations.read(root)}
+    graph = bindings.read(root)
+
+    def named(end: bindings.SEnd, wanted: str) -> bool:
+        return end.kind == "path" and len(end.ids) > 1 and names.name(end.ids[-1]) == wanted
+
+    started: dict[str, float] = {}
+    is_bound = False
+    for binding in graph.bindings:
+        if not any(named(source, call) for source in binding.sources):
+            continue
+        is_bound = True
+        for target in binding.targets:
+            animation = by_guid.get(target.steps[-1][1]) if target.mode == ANIMATION and target.steps else None
+            if (
+                animation is not None
+                and animation.guid is not None
+                and target.ids[-1:] == [phoenixedit.BUILTIN_ANIMATION["Start"]]
+            ):
+                started[animation.guid] = animation.seconds
+    ends = set(started)
+    answered = any(
+        any(named(target, ANSWERS[call]) for target in binding.targets)
+        and any(
+            named(source, call)  # answered at once (the echo)
+            or (
+                source.mode == ANIMATION
+                and source.ids[-1:] == [phoenixedit.BUILTIN_ANIMATION["Completed"]]
+                and source.steps
+                and source.steps[-1][1] in ends
+            )
+            for source in binding.sources
+        )
+        for binding in graph.bindings
+    )
+    longest = max(started.items(), key=lambda item: item[1], default=None)
+    return SCall(call, longest, is_bound, answered)
+
+
 def play_span(ctx, root: dict) -> tuple[float, bool]:
     """How long Play mode's clock may have to run for a file: its animations one after another (a chain) and its
     finite Timers, at most ``PLAY_SPAN_S``; and whether it has a Timer (nothing moves while one waits)."""

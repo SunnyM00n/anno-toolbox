@@ -12,6 +12,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from ..formats import phoenixedit
+from ..uimodel import curves
 from . import animations, bindings, elements, fields, scopevalues
 from .library import CLibrary
 
@@ -63,7 +64,7 @@ class STween:
         phase = time_s % period
         position = phase / duration if phase <= duration else 2.0 - phase / duration
         kind = self.get("EaseType", "Linear")
-        return animations.ease(kind if isinstance(kind, str) else eases.get(kind, "Linear"), position)
+        return curves.ease(kind if isinstance(kind, str) else eases.get(kind, "Linear"), position)
 
     def value_at(self, time_s: float, eases: dict[int, str], stored=None):
         start_name, end_name, _ = TARGETS[self.kind]

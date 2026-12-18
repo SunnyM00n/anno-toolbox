@@ -7,6 +7,7 @@ import struct
 from annotoolbox.infra import i18n
 from annotoolbox.suite import apps
 from annotoolbox.suite.settings import CSettings
+from annotoolbox.uimodel import sources
 
 try:  # an optional extra: the tests that use these names skip without it
     from PySide6.QtCore import QSettings

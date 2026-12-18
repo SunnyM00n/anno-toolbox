@@ -6,15 +6,25 @@ The files are read only; the page is read in the background and replaced wheneve
 
 from __future__ import annotations
 
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QAction
-from PySide6.QtWidgets import QComboBox, QHBoxLayout, QLabel, QMainWindow, QStackedWidget, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (
+    QComboBox,
+    QDockWidget,
+    QHBoxLayout,
+    QLabel,
+    QMainWindow,
+    QStackedWidget,
+    QVBoxLayout,
+    QWidget,
+)
 
 from ..guiold.view import COldGuiPage
 from ..infra.i18n import tr
 from ..sources import gametree
 from ..suite import gameopen, gamesync
 from ..suite.background import CBackground
-from . import playswitch
+from . import playswitch, sourcechecks
 
 APP = "ui"  # its remembered state shares the UI app's key in the settings
 OLD_GAMES = ("anno2070", "anno1404", "anno1701")  # the games of the old interface
@@ -46,6 +56,11 @@ class COldWindow(QMainWindow):
         layout.addLayout(top)
         layout.addWidget(self.m_stack, 1)
         self.setCentralWidget(body)
+        self.m_checks = sourcechecks.CSourceChecks(None)
+        dock = QDockWidget(tr(sourcechecks.TITLE), self)
+        dock.setObjectName("sourcechecks")
+        dock.setWidget(self.m_checks)
+        self.addDockWidget(Qt.DockWidgetArea.BottomDockWidgetArea, dock)
         playswitch.switch_actions(self, self.set_play)
         self.setWindowTitle(tr("ui.old_interface"))
         self.statusBar().showMessage(tr("ui.old_interface_pick_game"))
@@ -89,6 +104,7 @@ class COldWindow(QMainWindow):
             self.m_stack.removeWidget(self.m_page)
             self.m_page.deleteLater()  # taken off the stack only, it would stay for the window's life
         self.m_key, self.m_page = key, COldGuiPage(tree)
+        self.m_checks.m_page = self.m_page
         self.m_page.set_play(self.play_mode_action.isChecked())
         self.m_stack.addWidget(self.m_page)
         self.m_stack.setCurrentWidget(self.m_page)

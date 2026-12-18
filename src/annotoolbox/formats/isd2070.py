@@ -65,8 +65,14 @@ class SNode:
     def iter(self):
         """This node and every node below it, depth first."""
         yield self
-        for child in self.children:
-            yield from child.iter()
+        stack = [iter(self.children)]  # no recursion: a damaged file nests as deep as it likes
+        while stack:
+            for child in stack[-1]:
+                yield child
+                stack.append(iter(child.children))
+                break
+            else:
+                stack.pop()
 
 
 def parse(data: bytes) -> SNode:
@@ -126,20 +132,29 @@ def serialize(root: SNode) -> bytes:
     """The bytes of a tree from ``parse``: a vanilla file comes back byte for byte."""
     out = bytearray()
 
-    def write(node: SNode) -> None:
-        if node.is_empty:
-            out.extend(b"<%s/>" % node.name.encode("ascii") + node.tail)
-            return
-        out.extend(b"<%s>" % node.name.encode("ascii") + node.head)
-        if node.data is not None:
-            out.extend(b"CDATA[" + struct.pack("<I", len(node.data)) + node.data + b"]")
-        elif node.text is not None:
-            out.extend(node.text.encode("latin1") + node.trail)
-        for child in node.children:
-            write(child)
+    def close(node: SNode) -> None:
         if node.is_closed:
             out.extend(b"</>" if node.is_short else b"</%s>" % node.name.encode("ascii"))
             out.extend(node.tail)
+
+    def write(top: SNode) -> None:
+        """A list of nodes still to write instead of recursion: a damaged file nests as deep as it likes."""
+        todo: list[tuple[SNode, bool]] = [(top, False)]
+        while todo:
+            node, is_closing = todo.pop()
+            if is_closing:
+                close(node)
+                continue
+            if node.is_empty:
+                out.extend(b"<%s/>" % node.name.encode("ascii") + node.tail)
+                continue
+            out.extend(b"<%s>" % node.name.encode("ascii") + node.head)
+            if node.data is not None:
+                out.extend(b"CDATA[" + struct.pack("<I", len(node.data)) + node.data + b"]")
+            elif node.text is not None:
+                out.extend(node.text.encode("latin1") + node.trail)
+            todo.append((node, True))
+            todo.extend((child, False) for child in reversed(node.children))
 
     if root.text is not None:  # a byte order mark before the first tag (2205's .fc files)
         out.extend(root.text.encode("latin1") + root.trail)

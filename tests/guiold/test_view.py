@@ -22,6 +22,7 @@ from annotoolbox.sources import gametree
 from annotoolbox.uicore.drawlist import SDrawItem, SPictureRef
 from annotoolbox.uicore.matrices import translate
 from annotoolbox.uicore.textstyle import STextStyle
+from annotoolbox.uimodel import sources
 
 DETAIL = QColor(255, 255, 255)
 
@@ -112,6 +113,17 @@ def test_the_pages_font_table_is_read_and_written_under_its_lock_and_an_unsettle
     assert tr("ui.preview_did_not_settle") in page.m_stage.toolTip()
 
 
+def test_a_font_the_table_gives_no_family_is_noted_as_a_placeholder(qt, tmp_path):
+    page = COldGuiPage(gametree.loose_tree(tmp_path))
+    root = SNode(SWidget("LABEL", "L", None, []), {}, (0.0, 0.0, 1.0, 1.0))
+    root.font = files.SFont("SuperFont", "", 18.0, 400, "")
+    page._load_faces(root)
+    assert tr("common.font_placeholder", name="SuperFont") in page.m_stage.toolTip()
+    root.font = files.SFont("Console", "Courier New", 14.0, 400, "")  # a named family: the system-font note instead
+    page._load_faces(root)
+    assert tr("common.font_placeholder", name="Console") not in page.m_stage.toolTip()
+
+
 def test_a_texts_items_are_drawn_where_the_engine_put_them(qt, tmp_path):
     """The page draws a laid-out text's colour boxes, loose pictures and glyph runs at their places."""
     stage = stage_of(tmp_path, 1)
@@ -149,6 +161,80 @@ def test_the_page_draws_a_dialog_and_inspects_the_widget_picked(tree):
     page.show()
     qt.processEvents()
     assert not page.m_stage.grab().isNull()
+    page.close()
+
+
+def test_a_dialog_is_placed_as_a_draw_list_and_drawn_through_the_shared_backend(tree):
+    """The stage places a built dialog as a draw list: the frame holds the widgets' boxes and pictures, and the page
+    paints that frame."""
+    pytest.importorskip("PySide6")
+    from PySide6.QtGui import QColor, QImage, QPainter
+    from PySide6.QtWidgets import QApplication
+
+    from annotoolbox.guiold import files
+    from annotoolbox.guiold import scene as oldscene
+
+    QApplication.instance() or QApplication([])
+    stage = CStage(CAtlases(tree))
+    stage.m_files = files.COldGui(tree)
+    stage.m_screen = oldscene.SCREENS["16:9"]
+    stage.set_root(
+        oldscene.build(
+            stage.m_files,
+            stage.m_files.dialog(GUI + "menudefinitions/test.dlg"),
+            "Normal",
+            stage.m_screen,
+            stage.measure,
+        )
+    )
+    frame = stage.frame()
+    ok = next(n for n in stage.m_root.walk() if n.name == "OK")
+    assert frame.size == oldscene.SCREENS["16:9"] and frame.boxes[id(ok)].size == (100.0, 20.0)
+    assert frame.items and all(item.owner for item in frame.items)
+    stage.resize(640, 360)
+    image = QImage(640, 360, QImage.Format.Format_ARGB32_Premultiplied)
+    image.fill(QColor(0, 0, 0))
+    painter = QPainter(image)
+    stage.draw_into(painter, is_bare=True)
+    painter.end()
+    assert {item.kind for item in frame.items} <= {"image", "fill", "text"}  # and it paints without a picture to find
+    stage.close()
+
+
+def test_the_checks_dock_lists_the_findings_and_holds_the_dialog_against_a_screenshot(tree, tmp_path):
+    pytest.importorskip("PySide6")
+    import numpy as np
+    from PySide6.QtGui import QColor, QImage
+    from PySide6.QtWidgets import QApplication
+
+    from annotoolbox.infra.i18n import tr
+    from annotoolbox.uiedit import sourcechecks
+
+    QApplication.instance() or QApplication([])
+    page = COldGuiPage(tree)
+    page.m_is_synchronous = True
+    dock = sourcechecks.CSourceChecks(page)
+    dock.run()
+    assert dock.m_list.topLevelItemCount() == 0 and page.compare(np.zeros((360, 640, 3), np.uint8)) is None  # none open
+    page.open(GUI + "menudefinitions/test.dlg")
+    dock.run()
+    assert dock.m_state.text()  # said, whether or not it found anything
+    screen = page.m_stage.m_screen
+    width = round(360 * screen[0] / screen[1])  # the shape of the dialog's own screen
+    shot = QImage(width, 360, QImage.Format.Format_RGB888)
+    shot.fill(QColor(10, 20, 30))
+    shot.save(str(tmp_path / "shot.png"))
+    assert (
+        sourcechecks.read_rgb(tmp_path / "shot.png").shape == (360, width, 3)
+        and sourcechecks.read_rgb(tmp_path / "no.png") is None
+    )
+    report = dock.compare_file(tmp_path / "shot.png")
+    assert report is not None and report.window == (width, 360)
+    odd = QImage(width + 5, 360, QImage.Format.Format_RGB888)  # more than a pixel off the screen's shape: refused
+    odd.fill(QColor(10, 20, 30))
+    odd.save(str(tmp_path / "odd.png"))
+    assert dock.compare_file(tmp_path / "odd.png") is None
+    assert dock.m_state.text() == tr("ui.source_checks_not_comparable")
     page.close()
 
 
@@ -226,13 +312,13 @@ def test_the_old_interface_is_a_tab_of_the_ui_app_that_opens_a_dialog(tree, tmp_
 
     qt = QApplication.instance() or QApplication([])
     settings = CSettings()
-    host = uihost.CUiHost(settings, page_kinds({uihost.OLD: lambda: COldWindow(settings)}))
+    host = uihost.CUiHost(settings, page_kinds({sources.OLD: lambda: COldWindow(settings)}))
     kinds = apps._ui_kinds()
-    assert list(host.m_buttons) == [uihost.OLD] and uihost.kind_of(kinds, "anno2070") == uihost.OLD
+    assert list(host.m_buttons) == [sources.OLD] and uihost.kind_of(kinds, "anno2070") == sources.OLD
     assert (
-        uihost.kind_of(kinds, "anno1404") == uihost.PHOENIX
+        uihost.kind_of(kinds, "anno1404") == sources.PHOENIX
     )  # its Phoenix files; its old interface is picked in the tab
-    page = host.show_kind(uihost.OLD)
+    page = host.show_kind(sources.OLD)
     assert [page.m_game_box.itemData(i) for i in range(page.m_game_box.count())] == ["anno2070", "anno1404", "anno1701"]
     page._opened("anno2070", tree)  # what the background open hands over
     qt.processEvents()

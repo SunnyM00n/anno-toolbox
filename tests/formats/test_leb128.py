@@ -25,9 +25,21 @@ def test_a_limit_ends_a_number_that_never_clears_its_top_bit():
     assert leb128.decode(b"\x81\x02\x83", most=5) == (1 | 2 << 7, 2)
 
 
+def test_a_number_of_more_than_ten_bytes_is_refused_not_read_to_the_end():
+    assert leb128.decode(b"\xff" * 9 + b"\x01") == ((1 << 64) - 1, 10)
+    with pytest.raises(ValueError, match="more than 10 bytes"):
+        leb128.decode(b"\xff" * 100_000)  # a 100,000 byte number took seconds to build before
+
+
 def test_bytes_that_end_inside_a_number_are_an_index_error():
     with pytest.raises(IndexError):
         leb128.decode(b"\x80\x80")
+
+
+def test_a_number_of_more_than_ten_bytes_is_a_value_error_at_the_tenth_byte():
+    assert leb128.decode(b"\xff" * 9 + b"\x01") == ((1 << 64) - 1, 10)
+    with pytest.raises(ValueError, match="more than 10"):
+        leb128.decode(b"\xff" * 100_000)  # no walk to the end of the data
 
 
 def test_encode_refuses_a_negative_number_instead_of_looping():

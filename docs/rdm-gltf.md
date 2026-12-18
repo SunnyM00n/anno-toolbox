@@ -284,6 +284,16 @@ Note: the layouts were read off the installs, and the checks above were made,. E
 clip, the meshes bound by their own model and the shared bone names date (a public bug report: only
 one track group of a clip came through, and a file with a shared bone name was refused).
 
+## Limits on damaged files
+
+The glTF reader (`formats/gltf.py`) raises `CGltfError` for a buffer view or accessor that runs past its buffer, a stride
+below the element's size, a sparse accessor that names an element it does not have (a negative index too), and an
+accessor of more than `MAX_COUNT` (16.7 million, 1 << 24) elements. That cap is **[I]**: it lets one accessor of
+indices carry about 5.6 million triangles (a third of the cap); no real maximum was measured for it. It is not raised
+to 64 million: the reader unpacks every element into a Python tuple, about 136 bytes for a three-component element
+(estimated: a 64-byte tuple and three 24-byte floats), so the cap already means about 2.3 GB for one position accessor
+and 64 million would mean about 8.7 GB.
+
 ## Compared with rdm4
 
 [rdm4](https://github.com/lukts30/rdm4) is the community's earlier tool (Rust, MIT). The table lists every feature

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from annotoolbox.infra.i18n import tr
 from annotoolbox.render import rhiview
 from annotoolbox.suite import settingsdialog
@@ -21,6 +23,15 @@ def test_the_pages_are_general_games_rendering_and_storage(qt, tmp_path):
     dialog = make(tmp_path)
     pages = ("settings.page.general", "settings.page.games", "settings.page.rendering", "settings.page.storage")
     assert tab_names(dialog) == [tr(page) for page in pages]
+
+
+def test_an_empty_workspace_is_never_saved(qt, tmp_path):
+    dialog = make(tmp_path)
+    for typed in ("", "  "):
+        dialog.m_edits["workspace"].setText(typed)
+        assert Path(dialog.values()["workspace"]).is_absolute()
+    dialog.m_edits["workspace"].setText(str(tmp_path / "mine"))
+    assert dialog.values()["workspace"] == str(tmp_path / "mine")
 
 
 def test_values_round_trip_the_general_and_rendering_settings(qt, tmp_path):

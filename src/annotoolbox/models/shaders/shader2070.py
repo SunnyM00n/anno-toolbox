@@ -23,7 +23,7 @@ NAMESPACE = "shaders2070"
 FX_DIR = "data/system/shaders/fx/"
 BACKSLASH = chr(92)
 # the defines the engine gives every effect (shader-compile.md section 10): the profile words, the API and the
-# graphics options of the owner's configuration (QualityLevel 4); every compile of the game's own cache matched,
+# graphics options of a reference configuration (QualityLevel 4); every compile of the game's own cache matched,
 # the shadow techniques with the hardware comparison and the soft taps
 GLOBALS = (
     ("vs_max", "vs_5_0"), ("ps_max", "ps_5_0"), ("hs_max", "hs_5_0"), ("ds_max", "ds_5_0"), ("gs_max", "gs_5_0"),

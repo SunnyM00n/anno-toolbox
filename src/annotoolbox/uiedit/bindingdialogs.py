@@ -8,11 +8,11 @@ into. Each answers None when the user cancels. docs/ui-editor.md "Bindings".
 
 from __future__ import annotations
 
-from PySide6.QtWidgets import QInputDialog, QWidget
+from PySide6.QtWidgets import QInputDialog, QMessageBox, QWidget
 
 from ..infra.i18n import N_, tr
 from ..uiengine import bindings, elements, fields, operators
-from .panels import TYPE_CODES
+from .panels import real
 
 TITLE = N_("ui.ui_editor")
 PROPERTY_KINDS = ["Boolean", "Int32", "Float32", "String", "Vector2", "Vector3", "Event", "Action"]
@@ -27,7 +27,7 @@ def ask_property(parent: QWidget) -> tuple[str, int, int, object] | None:
     if not accepted:
         return None
     property_type = {type_name: type_id for type_id, type_name in fields.ENUMS["PropertyType"].items()}[kind]
-    code = TYPE_CODES.get(property_type, 0)
+    code = fields.TYPE_CODES.get(property_type, 0)
     default = {fields.BOOL: False, fields.I32: 0, fields.FLOAT: 0.0, fields.STRING: "", fields.VEC2: (0.0, 0.0),
                fields.VEC3: (0.0, 0.0, 0.0)}.get(code)  # fmt: skip
     return name, property_type, code, default
@@ -40,6 +40,7 @@ def ask_binding(parent: QWidget, own: dict[int, tuple[str, int]], top: elements.
         return None
     ops = [
         f"{operator_entry.name} ({tr(operators.FAMILY_LABELS[operator_entry.family])}: {tr(operator_entry.description)})"
+        + (f" - {tr('ui.risky_in_mod_files')}" if operators.is_risky(operator_entry.hash_hex) else "")
         for operator_entry in operators.OPERATORS.values()
     ]
     chosen_operator, accepted = QInputDialog.getItem(parent, tr(TITLE), tr("ui.the_operator"), ops, 0, False)
@@ -79,9 +80,14 @@ def choose_end(parent: QWidget, what: str, own: dict[int, tuple[str, int]], top:
         if not accepted:
             return None
         try:
-            return bindings.SEndSpec("constant", value=(fields.FLOAT, float(value)), ptype=3)
-        except ValueError:
+            float(value)
+        except ValueError:  # not a number at all: a text constant
             return bindings.SEndSpec("constant", value=(fields.STRING, value), ptype=4)
+        try:
+            return bindings.SEndSpec("constant", value=(fields.FLOAT, real(value)), ptype=3)
+        except ValueError:  # nan, inf or beyond float32: the game cannot hold it, neither as a number nor as a text
+            QMessageBox.warning(parent, tr(TITLE), tr("ui.value_not_read_numbers_x"))
+            return None
     return spec
 
 

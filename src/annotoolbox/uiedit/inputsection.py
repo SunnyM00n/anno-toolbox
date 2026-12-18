@@ -9,8 +9,8 @@ docs/ui-editor.md, "Visibility and input".
 from __future__ import annotations
 
 from ..infra.i18n import N_, tr
+from ..uicore.framepick import SSelection
 from ..uiengine import bindings, designpick, elements, fields, layout, playstate
-from ..uiengine.designpick import SSelection
 from . import clickrules
 from .clickview import SMarker
 from .inspectorsections import SLine

@@ -16,6 +16,7 @@ from pathlib import Path
 from ..infra import i18n, keptplace, keptservice
 from ..infra.i18n import tr
 from ..sources import icons2070, loca2070
+from ..suite.settings import usable_workspace
 from . import descriptions, game1701
 from .assetdoc import CAssetDocument
 from .assetindex import CAssetIndex, build_index
@@ -206,7 +207,7 @@ def open_game(
 def cache_dir(workspace: str | Path) -> Path:
     """The workspace's asset index cache, one for every app that opens a game's assets (a game indexed once opens
     at once in the others)."""
-    return Path(workspace) / CACHE
+    return usable_workspace(workspace) / CACHE
 
 
 def installed_folder(settings, key: str) -> Path | None:

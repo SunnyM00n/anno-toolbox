@@ -24,6 +24,7 @@ from pathlib import Path
 from ..infra import buildcache
 from ..infra.i18n import N_, tr
 from ..paths import documents_dir
+from ..suite.settings import usable_workspace
 
 Log = Callable[[str], None]
 
@@ -389,7 +390,7 @@ def _prune(folder: Path, stop: Path) -> None:
 
 def loose_for(settings, key: str, **kwargs) -> CLooseGame:
     """The loose-file mods of ``key`` for the suite's settings."""
-    return CLooseGame(key, Path(getattr(settings, key, "") or "."), Path(settings.workspace), **kwargs)
+    return CLooseGame(key, Path(getattr(settings, key, "") or "."), usable_workspace(settings.workspace), **kwargs)
 
 
 LOOSE_NOTES = {

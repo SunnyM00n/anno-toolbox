@@ -20,6 +20,9 @@ from ..infra.i18n import tr
 # type codes (docs/formats/phoenix-scene-format.md, "Object encoding")
 BOOL, U8, U16, I32, U32, I64, U64, ENUM, FLOAT = 0x100, 0x400, 0x600, 0x700, 0x800, 0x900, 0xA00, 0xB00, 0x1000
 VEC2, VEC3, VEC4, STRING, ID, KEY = 0x1100, 0x1200, 0x1300, 0x1700, 0x1900, 0x1A00
+FLOAT32_MAX = 3.4028234663852886e38  # the largest finite 32-bit float: the game reads its numbers as float32
+# a custom property's PropertyType -> the type code of its stored value
+TYPE_CODES = {0: BOOL, 1: I32, 2: U32, 3: FLOAT, 4: STRING, 5: VEC2, 6: VEC3, 13: STRING, 17: U32, 18: U32}
 U32_LIST, BOXED, EMBEDDED, OBJECT, OBJECTS = 0x801, 0x1F00, 0x4000, 0x4200, 0x4201
 REFS = (0x4300, 0x4400)
 REF_LISTS = (0x4401, 0x4100)
@@ -205,11 +208,21 @@ def set_value(node: dict, field: str, value) -> None:
         phoenixedit.set_raw(node, field, phoenix.ref_bytes(type_hash, value) if value else b"\x00")
     elif code == BOXED:
         inner, item = value
+        _require_float32(inner, item)
         phoenixedit.set_raw(node, field, struct.pack("<H", inner) + (encode(inner, item) if inner else b""))
     elif code in (I64, KEY, U64, I32):
         phoenixedit.set_raw(node, field, encode(code, value))
     else:
         phoenixedit.set_field(node, field, value)
+
+
+def _require_float32(code: int, item) -> None:
+    """``ValueError`` for a boxed float or vector holding nan, inf or what 32 bits cannot hold (the game reads float32)."""
+    parts = item if isinstance(item, (tuple, list)) else (item,)
+    if code in (FLOAT, VEC2, VEC3, VEC4) and any(
+        isinstance(part, (int, float)) and not abs(part) <= FLOAT32_MAX for part in parts
+    ):  # nan fails the comparison too
+        raise ValueError(f"not a number the game can hold: {item}")
 
 
 def _schema_field(node: dict, field: str) -> dict:

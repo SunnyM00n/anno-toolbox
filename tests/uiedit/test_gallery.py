@@ -35,10 +35,10 @@ from annotoolbox.formats import phoenix, phoenixedit
 from annotoolbox.sources import gametree
 from annotoolbox.suite.thumbgrid import MARK
 from annotoolbox.uicore.drawlist import SDrawItem
+from annotoolbox.uicore.framepick import SSelection
 from annotoolbox.uiedit import designselect, gallery, gallerythumbs
 from annotoolbox.uiengine import elements, fields, layout
 from annotoolbox.uiengine import galleryentries as entries_of
-from annotoolbox.uiengine.designpick import SSelection
 from annotoolbox.uiengine.layout import SFrame
 
 SCENE, GAME = "galscene", "anno117"

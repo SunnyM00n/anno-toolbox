@@ -143,6 +143,23 @@ def test_what_the_project_holds_and_cannot_be_read_is_said_not_applied(game):  #
     )  # the loader's warning, nothing changed
 
 
+def test_a_games_config_that_does_not_read_blocks_the_save_with_a_translated_problem(game, monkeypatch):  # noqa: F811
+    obj = CObjectDoc.open(game, HOUSE, "anno117")
+    model = obj.document("cfg").find("Models/0")
+    obj.apply("cfg", cfgdoc.duplicate(model.parent, model.node))
+    read = writeback.SDoc.read
+
+    def refuse_the_games_file(data, path=""):
+        if data == b"the game's file":
+            raise ValueError(f"{path} is no config")
+        return read(data, path)
+
+    monkeypatch.setattr(obj, "base_bytes", lambda role: b"the game's file")
+    monkeypatch.setattr(writeback.SDoc, "read", staticmethod(refuse_the_games_file))
+    found = writeback.plan(obj, writeback.REPLACE)
+    assert any(SHARED in problem and "does not read" in problem for problem in found.problems)
+
+
 def test_a_changed_list_of_parts_saves_the_baked_data_file_that_follows_it(game, tmp_path):  # noqa: F811
     from annotoolbox.models.cfg import cfgbfg
 
@@ -171,6 +188,21 @@ def test_a_changed_list_of_parts_saves_the_baked_data_file_that_follows_it(game,
         livelink.reset()
     old = CObjectDoc.open(game, "data/graphics/old/old.cfg", "anno2070")
     assert not [p for p in writeback.plan(old, writeback.REPLACE).files if p.endswith(".bfg")]
+
+
+def test_a_game_config_that_does_not_parse_is_a_problem_of_the_save_not_a_crash(qt, game, monkeypatch):  # noqa: F811
+    obj = CObjectDoc.open(game, HOUSE, "anno117")
+    model = obj.document("cfg").find("Models/0")
+    obj.apply("cfg", cfgdoc.duplicate(model.parent, model.node))
+
+    def unreadable(_data, path):
+        raise ValueError(f"{path} is no config")
+
+    monkeypatch.setattr(cfgdoc.SDoc, "read", unreadable)
+    assert any("is no config" in p for p in writeback.plan(obj, writeback.REPLACE).problems)
+    dialog = writeback.CSaveDialog(obj)  # the Save dialog opens and says it
+    assert not dialog.m_save_button.isEnabled()
+    dialog.deleteLater()
 
 
 def test_a_new_file_cannot_be_named_outside_the_game_folders(game):  # noqa: F811

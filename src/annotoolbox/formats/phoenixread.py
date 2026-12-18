@@ -11,6 +11,7 @@ from __future__ import annotations
 import struct
 import uuid
 
+from . import leb128
 from .phoenix import (
     ALT_LAYOUTS,
     SIZES,
@@ -22,6 +23,8 @@ from .phoenix import (
     full_schema,
     stored_fields,
 )
+
+MAX_DEPTH = 100  # [M] 117's 4,830 files nest 10 levels at most, 10 times under; a level is a few frames
 
 
 class CDecoder:
@@ -54,6 +57,8 @@ class CDecoder:
             shift += 7
             if byte < 0x80:
                 return value
+            if shift >= 7 * leb128.MAX_BYTES:
+                raise ValueError(f"a varint at {self.m_position:#x} is longer than {leb128.MAX_BYTES} bytes")
 
     def take(self, count: int) -> bytes:
         out = self.m_data[self.m_position : self.m_position + count]
@@ -252,6 +257,8 @@ class CDecoder:
             f"{label}: object {type_hash:08x} {self.m_schema.get(f'{type_hash:08x}', {}).get('name')} marker {marker:#x} flags {flags:#x}"
             + (f" guid {guid}" if guid else "")
         )
+        if self.m_depth >= MAX_DEPTH:
+            raise ValueError(f"objects nested more than {MAX_DEPTH} deep at {self.m_position:#x}")
         self.m_depth += 1
         self.object_body(type_hash, table, declared, node)
         self.m_depth -= 1
@@ -315,6 +322,8 @@ class CDecoder:
                 items.append(f"{type_hash:08x}:{guid}")
             return f"{name} = [{count}] " + ", ".join(items)
         if code == 0x4200:  # single inline object (same frame as 0x4000); a zero byte would mean none
+            if self.m_position >= len(self.m_data):
+                raise ValueError(f"the object field {name} at {self.m_position:#x} is cut off at the end of the file")
             if self.m_data[self.m_position] == 0:
                 self.m_position += 1
                 return f"{name} = none"

@@ -330,6 +330,36 @@ def test_an_island_waits_for_the_pre_warms_compile_instead_of_making_it_again():
     assert "shader-b" not in source._m_memo  # nobody else asked: the build cache keeps it, not the session
 
 
+def test_a_kept_no_pass_answer_does_not_keep_the_island_that_asked_alive():
+    import gc
+    import weakref
+
+    from annotoolbox.render import shaderview
+
+    class Island:
+        pass
+
+    source = object.__new__(shaderview.CShaderSource)
+    source._m_lock, source._m_memo, source._m_local = threading.Lock(), {}, threading.local()
+
+    def ask(island) -> None:
+        def make():
+            raise shaderview.CNoGBufferPass("no shadow technique")
+
+        for _ in range(2):  # the answer is kept, so the second ask raises it again
+            with pytest.raises(shaderview.CNoGBufferPass, match="no shadow technique"):
+                source._once("effect", make)
+        assert island is not None
+
+    island = Island()
+    gone = weakref.ref(island)
+    ask(island)
+    del island
+    gc.collect()
+    assert gone() is None  # the kept Future held its traceback, and the traceback the frames, and they the island
+    assert source._m_memo["effect"].exception().__traceback__ is None
+
+
 def test_the_view_and_the_stage_share_one_source_per_install(tmp_path):
     from annotoolbox.render import shaderview
 

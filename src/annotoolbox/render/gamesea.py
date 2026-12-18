@@ -37,6 +37,9 @@ REFLECTION_SHADOW = 0.5  # cWaterShadowReflectionIntensity: the engine's [O], ou
 BLACK = ("cOceanFoamMap", "cReflectionColorMap", "cLocalWaterColorTex", "cUndiscoveredMask", "cWindTex",
          "cPropBlurredVisibilityTex")  # fmt: skip
 LENT = ("cWaterInfoMapRG", "cWaterInfoMapBA", "cOceanFoamMap", "cPhysicalWavesMap0")  # what inland water reads too
+# the maps the sea reads in place of its own while the foam is hidden (rendering/water.md 2.5): the moving foam (the
+# black stand-in) and the infos' second map with its foam byte zeroed; the cliffs' contact foam has no input
+FOAMLESS = {"cOceanFoamMap": "cOceanFoamMap", "cWaterInfoMapBA": "cWaterInfoMapBA foamless"}
 VECTORS = {"WaterColorDeep": (0.0588, 0.1882, 0.2863), "WaterColorShallow": (0.7569, 0.949, 1.0),
            "ScatterColor": (0.1294, 0.3373, 0.4)}  # fmt: skip
 NUMBERS = {"ScatterStrength": 0.18, "AbsorptionShallow": 0.6, "ShallowWaterDepth": 0.31, "AbsorptionSmoothness": 4.0,
@@ -149,9 +152,15 @@ class CSeaModel(gamedraw.CGameModel):
     m_lent: dict  # the coast waves' maps by the names the sea reads (``CCoastWaves.maps``: theirs to destroy)
     _m_bound: tuple = ()  # the frame's maps its binding set was made with (held: an id alone can be reused)
     m_switches: tuple = ()  # its variant's material switches (the native backend finds the shipped one by them)
+    m_is_foam_hidden: bool = False  # the foam maps are ``FOAMLESS``' (``CSea.set_foam_hidden``)
 
     def lookup(self, name: str, shared: dict):
-        """The map it binds as ``name``: its own (the coast waves' first), else the frame's; None for a stand-in."""
+        """The map it binds as ``name``: the foamless one while the foam is hidden, its own (the coast waves'
+        first), else the frame's; None for a stand-in."""
+        if self.m_is_foam_hidden:
+            bare = self.m_own.get(FOAMLESS.get(name, ""))
+            if bare is not None:
+                return bare
         for maps in (self.m_lent, self.m_own):
             if name in maps:
                 return maps[name]
@@ -298,6 +307,7 @@ class CSea:
         # its stencil test keeps it out of what a cut-out volume marked (CUT_OUT_WATER: the island's frame has stencil)
         state = stages["ps"].state
         self.m_state = replace(renderstates.pass_state(state), stencil=renderstates.stencil_of(state))
+        self.m_is_foam_hidden = False  # the coast's foam left out (``set_foam_hidden``)
         self.m_size_tiles, self.m_seconds = 0.0, 0.0  # the island's side, the view's clock
         self._m_cells = 2  # the water maps' cells a side (the coast's distance has as many)
         self._m_pending: dict[str, tuple] | None = None  # map name -> (format, pixels) to upload
@@ -320,11 +330,24 @@ class CSea:
             signed_distance = coast_distance(heights, len(red_green), size_tiles)
         texture_format = QRhiTexture.Format
         black = np.zeros((4, 4, 4), np.uint8)
+        foamless = blue_alpha.copy()
+        foamless[..., 1] = 0  # the infos' foam byte: painted foam
         self._m_pending = {"cWaterInfoMapRG": (texture_format.RG8, red_green), "cWaterInfoMapBA": (texture_format.RG8, blue_alpha),
+                         FOAMLESS["cWaterInfoMapBA"]: (texture_format.RG8, foamless),
                          "cTerrainSDF": (texture_format.R32F, signed_distance), "cWaterFlowMap": (texture_format.RGBA8, flow_map(flow)),
                          **dict.fromkeys(BLACK, (texture_format.RGBA8, black))}  # fmt: skip
         self.m_size_tiles, self._m_cells = float(size_tiles), len(red_green)
         self._drop_model()
+
+    def set_foam_hidden(self, is_hidden: bool) -> None:
+        """Leave the coast's foam out (the moving foam of the coast waves and the infos' painted foam) or draw it;
+        the sea binds the other maps from the next frame, nothing else of it changes."""
+        if is_hidden == self.m_is_foam_hidden:
+            return
+        self.m_is_foam_hidden = is_hidden
+        if self._m_model is not None:
+            self._m_model.m_is_foam_hidden = is_hidden
+            self._m_model.release()  # its binding set holds the maps it was made with
 
     def set_coast(self, heights: np.ndarray) -> None:
         """The coast's distance again from edited ``heights`` (after ``set_island``): uploaded into its map."""
@@ -346,6 +369,7 @@ class CSea:
             self._m_model.m_own, self._m_model.m_pending, self._m_pending = {}, self._m_pending, None
             self._m_model.m_lent = self.m_waves.m_maps if self.m_waves is not None else {}
             self._m_model.m_switches = self.m_switches
+            self._m_model.m_is_foam_hidden = self.m_is_foam_hidden
         elapsed_s = float(self.m_seconds)
         self._m_model.m_values = {"cMtxOceanLocal": place(camera.eye, camera.shadow_distance),
                               "cMtxOceanWorld": np.identity(4), "cLocalEye": list(camera.eye), **self.m_water,

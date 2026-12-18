@@ -26,6 +26,7 @@ from ..paths import documents_dir
 from ..sources import gametree
 from . import buildout, guidranges, importmeta, islandguids, linkannounce, modcheck, projectdeps
 from .buildout import CFileRef
+from .settings import usable_workspace
 
 FILE = "project.json"
 FORMAT = 1
@@ -161,7 +162,7 @@ class CProject:
 
 def folder_of(settings) -> Path:
     """The folder of the project the suite has open: the setting ``project``, else the workspace."""
-    return Path(settings.project or settings.workspace)
+    return Path(settings.project) if settings.project else usable_workspace(settings.workspace)
 
 
 def current(settings) -> CProject:

@@ -16,6 +16,7 @@ from annotoolbox.formats import phoenix, phoenixedit, phoenixread
 from annotoolbox.sources import gametree
 from annotoolbox.suite import buildout
 from annotoolbox.suite.project import CProject
+from annotoolbox.uicore import framepick
 from annotoolbox.uiengine import (
     animations,
     bindings,
@@ -292,7 +293,7 @@ def test_the_window_opens_a_file_edits_and_keeps_it(window):
     window.open_file(WIDGET)
     picture = next(e for e in window.m_top.walk() if e.kind == "image")
     path = designpick.own_path(picture)  # the selection's key: it names the picture after every new layout
-    window.preview.selected.emit(designpick.SSelection((), path))
+    window.preview.selected.emit(framepick.SSelection((), path))
     assert window.m_selected is not None and window.m_selected.node is picture.node
     window.preview.moved.emit(path, 5.0, 5.0)
     assert fields.get(picture.node, "Position") == (15.0, 25.0, 0.0) and window.doc.dirty
@@ -404,6 +405,68 @@ def test_a_number_its_field_does_not_hold_is_said_and_leaves_the_file(window, mo
         with pytest.raises(ValueError):
             timeline.parse_key_value(timeline.COLOR_TRACK, f"1 {text} 3")
     assert panels.parse("1e3", fields.I32) == 1000 and panels.parse("0x10", fields.U32) == 16
+
+
+def test_value_change_is_flagged_risky_in_mod_files_where_an_operator_is_chosen(qt, monkeypatch):
+    from annotoolbox.infra.i18n import tr
+    from annotoolbox.uiedit import bindingdialogs
+
+    assert operators.is_risky("4c9ce34d") and not operators.is_risky(operators.ASSIGN)
+    lists = []
+
+    def choose(parent, title, label, items, current, is_editable):
+        lists.append(list(items))
+        return items[0], True
+
+    monkeypatch.setattr(bindingdialogs.QInputDialog, "getItem", staticmethod(choose))
+    bindingdialogs.ask_binding(None, {1: ("x", 1)}, None)  # the source, the operator, the target: one list each
+    flagged = [entry for entry in lists[1] if tr("ui.risky_in_mod_files") in entry]
+    assert len(flagged) == 1 and flagged[0].startswith("ValueChange")
+
+
+@pytest.mark.parametrize(
+    ("text", "kind"),
+    [("1.5", "number"), ("hello", "text"), ("nan", None), ("inf", None), ("1e39", None)],
+)
+def test_the_constant_dialog_makes_a_number_or_a_text_and_refuses_what_the_game_cannot_hold(
+    qt, monkeypatch, text, kind
+):
+    from annotoolbox.uiedit import bindingdialogs
+
+    warned = []
+    monkeypatch.setattr(bindingdialogs.QInputDialog, "getItem", staticmethod(lambda *a: (a[3][0], True)))
+    monkeypatch.setattr(bindingdialogs.QInputDialog, "getText", staticmethod(lambda *a: (text, True)))
+    monkeypatch.setattr(bindingdialogs.QMessageBox, "warning", staticmethod(lambda *a: warned.append(a)))
+    spec = bindingdialogs.choose_end(None, "source", {}, None)
+    if kind is None:
+        assert spec is None and len(warned) == 1
+    else:
+        assert spec.value[0] == (fields.FLOAT if kind == "number" else fields.STRING) and not warned
+
+
+def test_a_boxed_float_or_vector_the_game_cannot_hold_is_refused_where_it_is_written():
+    from annotoolbox.uiengine import fields as engine_fields
+
+    for item in (float("nan"), float("inf"), 4e38, (0.0, float("-inf"))):
+        with pytest.raises(ValueError):
+            engine_fields._require_float32(
+                engine_fields.FLOAT if not isinstance(item, tuple) else engine_fields.VEC2, item
+            )
+    engine_fields._require_float32(engine_fields.FLOAT, 3.0e38)  # large but holdable
+    engine_fields._require_float32(engine_fields.STRING, "nan")  # a text is not a number
+
+
+@pytest.mark.parametrize("text", ["nan", "inf", "-inf", "1e39", "-4e38"])
+def test_a_float_the_game_cannot_hold_is_refused_where_it_is_typed(text):
+    from annotoolbox.uiedit import panels
+
+    with pytest.raises(ValueError):
+        panels.parse(text, fields.FLOAT)
+    with pytest.raises(ValueError):
+        panels.parse(f"1, {text}", fields.VEC2)
+    with pytest.raises(ValueError):
+        panels.real(text)
+    assert panels.parse("3.4e38", fields.FLOAT) == 3.4e38 and panels.real("") == 0.0
 
 
 def test_a_sample_or_name_file_that_does_not_read_is_said_and_not_written_over(window, ui_tree, tmp_path, monkeypatch):

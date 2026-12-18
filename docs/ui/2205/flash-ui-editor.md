@@ -5,7 +5,10 @@ a PC application of its own, and a set of commands. It opens Anno 2205's UI movi
 game, and shows their elements and a preview. It edits texts, pictures, icons, fonts, positions and the code's
 strings. It builds the result into the game's archive layout.
 
-The format it works on is described in [`../../formats/anno2205-ui-format.md`](../../formats/anno2205-ui-format.md).
+The format it works on is described in [`../../formats/anno2205-ui-format.md`](../../formats/anno2205-ui-format.md);
+every tag, record and the byte code are in the format sheet
+[`../../formats/anno2205-fire-movie-format.md`](../../formats/anno2205-fire-movie-format.md), and how the game runs the
+movies is in [`fire-runtime.md`](fire-runtime.md).
 **Not tried in the game yet** (see the list at the end).
 
 ## Why it exists
@@ -59,7 +62,39 @@ python -m annotoolbox.flashui <command> ...          # the commands below; --gam
 - **Edit > Undo** and **Redo** (Ctrl+Z, Ctrl+Y) take back and make again the edits of the open movie, including the
   ones loaded from the edit file. A new edit ends the redo, and opening another movie starts its list from the edit
   file.
-- A *Tools* menu lists what other code registered (`flashui/uiseam.py`).
+- A *Tools* menu lists the actions other code added for the Flash source (`uimodel/sources.py`).
+
+## Frames, checks and the comparison
+
+The movie is also placed into the shared draw list (`flashui/fireplace.py`), the one the other UI pages draw, check and
+compare.
+
+- **Frames.** The *Frame* box in the status bar lists the frames of the stage, with the frame labels each starts.
+  - Frame 1 is the preview as before.
+  - A later frame is drawn by the shared canvas.
+  - A selected element is always drawn at its first frame.
+- **What the shared canvas does differently from the preview.**
+  - A placement with the `visible` flag off is not drawn.
+  - A picture the game has no file for is the canvas' flat stand-in, not the crossed box.
+  - A white base picture the code colours is drawn as it is, not tinted.
+  - A blend mode other than multiply and add draws as normal and is named in the checks.
+  - Shapes and masks are rasterised at the size they are drawn at.
+- **Checks.** The *Layout checks* dock lists the shared checks over the shown frame: the notes above, a text wider than
+  its box and a picture past the stage. After them come the source's own checks of the movie (`flashui/firechecks.py`):
+  - a picture the install has no file for;
+  - a picture, or the stage, larger than 8,192 pixels (the preview draws no larger);
+  - a text that names a font id the movie has no descriptor for;
+  - a frame label that two frames of one timeline share;
+  - a data field a screen's `UpdateGameData` reads that neither it nor a class it extends carries as a data slot.
+- **The first frame.** It stays the preview's own picture (`uirender`), the later frames and the checks use the shared
+  canvas; the mix is deliberate, so that the first frame is the picture it always was.
+- **Compare with a screenshot...** draws the shown frame at the screenshot's height and judges each depth that draws
+  something on the pixels its pictures cover (`uicore/pixelcompare`). A screenshot that is not the stage's shape is
+  refused.
+- **Timeline.** The *Timeline* dock, tabbed with the checks, shows the selected element's tracks as rows of keys (the
+  movie's depths that move or fade between frames). It is read only; picking a key says its time, value and curve.
+- **In the neutral view** (`flashui/docfacade.py`): a frame label is a state, a depth whose position or alpha changes
+  between frames is a track of held keys, and the code's data fields and events are slots (`firestates.py`).
 
 Every change goes into the **edit file** (JSON: the edits per movie, the replacing files by game path, the icons),
 never into the game's files. A build applies it to the game's originals each time.

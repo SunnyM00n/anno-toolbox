@@ -188,10 +188,10 @@ def test_a_round_gauge_draws_nothing_at_no_width_and_the_whole_picture_at_a_full
 
 def test_the_page_draws_the_quads_tinted_mirrored_and_past_the_clip(tmp_path):
     pytest.importorskip("PySide6")
-    from PySide6.QtCore import QRect
     from PySide6.QtGui import QColor, QImage, QPainter
     from PySide6.QtWidgets import QApplication
 
+    from annotoolbox.guiold import placeframe
     from annotoolbox.guiold.view import CAtlases, CStage
     from annotoolbox.sources import gametree
 
@@ -206,10 +206,10 @@ def test_the_page_draws_the_quads_tinted_mirrored_and_past_the_clip(tmp_path):
     image = QImage(40, 8, QImage.Format.Format_ARGB32_Premultiplied)
     image.fill(QColor(0, 0, 0))
     painter = QPainter(image)
-    painter.setClipRect(QRect(0, 0, 24, 8))
     source = (0.0, 0.0, 8.0, 8.0)
-    stage.draw_items(
-        painter,
+    builder = stage.new_frame()  # the widget's clip is the frame's: the quad past it is the one that says so
+    builder.quads(
+        placeframe.SPlacing(clip=(0.0, 0.0, 24.0, 8.0)),
         [
             backgrounds.SItem("a.png", source, (0.0, 0.0, 8.0, 8.0), SPaint(EShader.ICON, (0.5, 1.0, 1.0))),
             backgrounds.SItem("a.png", source, (16.0, 0.0, 8.0, 8.0), is_flipped_x=True),
@@ -217,6 +217,7 @@ def test_the_page_draws_the_quads_tinted_mirrored_and_past_the_clip(tmp_path):
             backgrounds.SItem("none.png", source, (8.0, 0.0, 8.0, 8.0)),
         ],
     )
+    stage._draw_frame(painter, builder.frame())
     painter.end()
     assert image.pixelColor(6, 4).getRgb()[:3] == (100, 100, 50)  # red halved
     assert image.pixelColor(17, 4).getRgb()[:3] == (200, 100, 50)  # mirrored: the right half comes first

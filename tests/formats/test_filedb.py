@@ -24,6 +24,20 @@ def test_round_trip_is_byte_exact(ver):
     assert filedb.write(filedb.read(b), tags, attrs, version=ver) == b
 
 
+@pytest.mark.parametrize("ver", [1, 3])
+def test_a_nesting_deeper_than_the_recursion_limit_is_written_read_and_walked(ver):
+    depth = 5000  # a damaged file may nest as deep as it likes; the recursion limit is 1000
+    root = node = STag("")
+    for _ in range(depth):
+        node.children.append(STag("n"))
+        node = node.children[0]
+    node.children.append(SAttrib("v", b"1"))
+    data = filedb.write(root, version=ver)
+    back = filedb.read(data)
+    assert sum(1 for _ in back.iter()) == depth + 2
+    assert filedb.write(back, *filedb.name_ids(data), version=ver) == data
+
+
 @pytest.mark.parametrize("new", [b"", b"short", b"x" * 40])
 def test_patch_grow_and_shrink(new):
     b = filedb.write(_doc())

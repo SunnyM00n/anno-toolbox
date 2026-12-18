@@ -164,6 +164,18 @@ def read(root: dict) -> SGraph:
     return SGraph(ends, out, props)
 
 
+def reads_game_data(root: dict) -> bool:
+    """Whether a binding of the template reads what the game fills at run time: a field of the game's data (an id outside
+    the custom, component and built-in ranges) or the items of a list."""
+    return any(
+        end.kind == "path"
+        and (
+            any(mode in (ITEM, ELEMENT) for mode, _ in end.steps) or any(uid >> 28 not in (1, 7, 8) for uid in end.ids)
+        )
+        for end in read(root).ends
+    )
+
+
 def custom_properties(root: dict) -> list[dict]:
     """The custom properties a file declares: a widget file's (under the template's field) or an asset's (an effect,
     a component, a widget type: a field of its own of the same name; 1800's and the History Editions' files keep a

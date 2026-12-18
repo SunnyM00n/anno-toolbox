@@ -231,6 +231,7 @@ def test_an_app_restricted_to_1800_deals_with_that_game_only(tmp_path):
     app = editorapp.CApp(tmp_path / "settings.json", games=("anno1800",))
     assert app.problems() == []  # no 117, no 2070 and no 117 mods folder asked for
     assert CSettings(workspace=str(tmp_path)).problems(("anno1800",))[0].startswith("Anno 1800 not found")
+    assert CSettings(anno1800="", workspace=str(tmp_path)).missing("anno1800")  # an empty folder is not the current one
     assert list(app.catalogue()) == ["anno1800"] and app.routes() == []
     assert app.islands()["games"].keys() == {"anno1800"} and app.catalogue()["anno1800"]["buildable"]
     with pytest.raises(ValueError, match="only opens anno1800"):

@@ -7,7 +7,7 @@ Toolbox's installer. Each requires its notice to go with it, and this file and t
 
 | Project | What the module uses | Version | License |
 |---|---|---|---|
-| [NVRHI](https://github.com/NVIDIA-RTX/NVRHI) | the Direct3D 12 layer: heaps, uploads, barriers, binding layouts and sets, pipelines | commit `bf0bbd9b666a` of 2026-10-28 (the project tags no releases) | MIT |
+| [NVRHI](https://github.com/NVIDIA-RTX/NVRHI) | the Direct3D 12 layer: heaps, uploads, barriers, binding layouts and sets, pipelines | commit `bf0bbd9b666a` (the project tags no releases) | MIT |
 | [DirectX-Headers](https://github.com/microsoft/DirectX-Headers) | `d3d12.h` and the interface ids NVRHI builds against | `v1.717.0-preview` (commit `d873b344dc54`, the version NVRHI asks for) | MIT |
 | [nanobind](https://github.com/wjakob/nanobind) | the binding to Python (the stable ABI) | 2.9.2 | BSD-3-Clause; it carries [robin-map](https://github.com/Tessil/robin-map) (MIT) |
 

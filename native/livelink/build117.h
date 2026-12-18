@@ -166,9 +166,7 @@
 #define T_OFF_CMAP_MASK 0x70u
 #define T_VT_POOL_COUNT 7
 #define T_VT_POOL_AT 8
-enum { T_UI_VT_FILL = 13, T_UI_VT_LEAVE_SELF = 65, T_UI_REC_KIND = 0x08, T_UI_REC_PARENT_FIRST = 0x10, T_UI_REC_MUSIC = 0x1c,
-       T_UI_REC_BYTE = 0x26, T_UI_REC_DWORD = 0x2c, T_UI_REC_ESCAPE = 0x38 };
-enum { T_TRANS_PAIR = 8, T_TASK_RUNNING = 0xc, T_TASK_DONE = 0xd, T_TASK_PROGRESS = 0x18, T_TRANS_FADE = 1 };
+#include "build117_ui.h"
 #define T_UI_VT_NAME 19
 #define T_OFF_UI_PARENT 0x28u
 #define T_OFF_UI_ACTIVE 0x78u

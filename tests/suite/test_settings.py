@@ -45,6 +45,35 @@ def test_the_index_folder_of_a_game_is_its_install_in_the_cache_root_and_without
     assert other.index_dir("anno117") != settings.index_dir("anno117")  # one folder per install
 
 
+def test_an_empty_workspace_falls_back_to_the_data_folder_and_a_relative_one_stays_for_every_reader(
+    tmp_path, monkeypatch
+):
+    from annotoolbox.assetedit import assetgame
+    from annotoolbox.converterapp import gamefiles
+    from annotoolbox.modmgr import archivegames
+    from annotoolbox.suite import project
+
+    monkeypatch.setattr(st, "detect", dict)
+    monkeypatch.setattr(st, "appdata", lambda: tmp_path / "app")
+    fallback = tmp_path / "app" / "workspace"
+    path = tmp_path / st.SETTINGS_FILE
+    path.write_text('{"workspace": ""}', encoding="utf-8")
+    assert Path(st.CSettings.load(path).workspace) == fallback
+    path.write_text('{"workspace": "rel/ws"}', encoding="utf-8")
+    assert st.CSettings.load(path).workspace == "rel/ws"  # kept: the setup page shows it (problems)
+    assert project.folder_of(st.CSettings(workspace="")) == fallback
+    assert assetgame.cache_dir("") == fallback / "asset-cache"
+    relative = st.CSettings(workspace="rel/ws")  # kept as it is, and every reader uses that one folder
+    assert project.folder_of(relative) == Path("rel/ws")
+    assert assetgame.cache_dir("rel/ws") == Path("rel/ws") / "asset-cache"
+    assert relative.index_dir("anno1800") == Path("rel/ws") / "game-index" / "anno1800"
+    assert gamefiles.fresh_folder(relative, "anno1800").parts[:2] == ("rel", "ws")
+    assert archivegames.loose_for(relative, "anno117").m_root.parts[:2] == ("rel", "ws")
+    assert relative.problems(())  # and the problems name it
+    assert project.folder_of(st.CSettings(workspace="", project=str(tmp_path / "p"))) == tmp_path / "p"
+    assert st.CSettings.load(tmp_path / "none.json").workspace == str(fallback)
+
+
 def test_a_cut_short_settings_file_is_set_aside_and_a_bom_reads(tmp_path, monkeypatch):
     monkeypatch.setattr(st, "detect", dict)
     path = tmp_path / st.SETTINGS_FILE

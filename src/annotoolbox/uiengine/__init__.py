@@ -11,6 +11,7 @@ the full module list. The parts:
 - Placing: ``layout``, ``layoutrules``, ``arrange``, ``listlayout`` / ``listplacing``, ``positions``, ``labels``,
   ``textmetrics`` / ``textmarkup``, ``pictures``, ``scenestack``, ``windowshapes`` (the game windows); the 2D
   maths, the colour rule, the line breaker and the checks' rules are ``uicore``'s
+- Written: ``docwrite`` (a transfer document as a widget file and image assets)
 - Checks: ``framecheck`` (a placed file's texts past their box, pictures past the frame, pieces over each other)
 - Play and live values: ``playstate``, ``playinput``, ``focus``, ``valuesource``
 - Pixels: ``glyphcover`` / ``glyphfaces`` (text from its glyph curves), ``effects`` (the widget effects)

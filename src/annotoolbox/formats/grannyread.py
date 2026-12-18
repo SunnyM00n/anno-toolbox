@@ -11,9 +11,9 @@ indices) come back as ``SGrannyArray`` (raw bytes plus a ``struct`` format). doc
 from __future__ import annotations
 
 import struct
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
-from functools import cached_property
+from functools import cached_property, wraps
 
 from . import grannyoodle
 
@@ -34,6 +34,11 @@ NONE, OODLE0, OODLE1 = 0, 1, 2  # section compression (3 and 4 are Bitknit, newe
 TRANSFORM_SIZE = 68  # flags, position (3 floats), orientation (4), scale and shear (3 x 3)
 SECTION_ENTRY = 44  # eleven u32 per section
 INFO_AT = 32  # the file info follows the 32-byte header
+# The three limits are [M], measured over the .gr2 files of 1404 (5,308) and 1701 (3,639); the other
+# installs ship none (granny.md "Limits on damaged files")
+MAX_PADDING_BYTES = 1 << 20  # zeros a stored section may add: the largest is 0
+MAX_SECTION_BYTES = 1 << 28  # one decompressed section: the largest is 7.1 MB (1404), 38 times under
+MAX_INLINE_DEPTH = 64  # inline types in inline types: 2 on a sample of 150 files a game, 32 times under
 
 
 class CGrannyError(ValueError):
@@ -45,6 +50,24 @@ class CGrannyMemberError(CGrannyError, KeyError):
 
     def __str__(self) -> str:
         return ValueError.__str__(self)
+
+
+def reads_records[**P, R](function: Callable[P, R]) -> Callable[P, R]:
+    """Mark a function that walks a file's records: a member of another type than the function expects (a damaged or
+    foreign file) raises ``CGrannyError`` instead of ``TypeError``, ``AttributeError``, ``IndexError`` or ``KeyError``."""
+
+    @wraps(function)
+    def guarded(*args: P.args, **kwargs: P.kwargs) -> R:
+        try:
+            return function(*args, **kwargs)
+        except CGrannyError:
+            raise
+        except (TypeError, AttributeError, IndexError, KeyError, ValueError, ArithmeticError, struct.error) as error:
+            raise CGrannyError(
+                f"{function.__name__}: the records of the file are not what they should be ({error!r})"
+            ) from error
+
+    return guarded
 
 
 def member_stride(pointer: int) -> int:
@@ -118,6 +141,7 @@ class CGrannyFile:
         self._m_bytes: dict[int, bytes] = {}
         self._m_fixups: dict[int, dict[int, tuple[int, int]]] = {}
         self._m_types: dict[tuple[int, int], list[SMember]] = {}
+        self._m_sizing: list[tuple[int, int]] = []  # the inline types being sized now (a cycle is a damaged file)
 
     def check(self) -> None:
         """Raise ``CGrannyError`` for a section this reader cannot decompress (without decompressing any)."""
@@ -138,7 +162,11 @@ class CGrannyFile:
                 raise CGrannyError(f"a pointer into section {k} of {len(self.m_sections)}")
             entry = self.m_sections[k]
             raw = self.m_data[entry.offset : entry.offset + entry.stored_size]
-            if entry.compression == NONE or not entry.stored_size:
+            # a compressed section with no data but a size goes to the decoder, which refuses it (not read as zeros)
+            is_stored = entry.compression == NONE or not (entry.stored_size or entry.size)
+            if entry.size > (entry.stored_size + MAX_PADDING_BYTES if is_stored else MAX_SECTION_BYTES):
+                raise CGrannyError(f"section {k} states {entry.size} bytes for {entry.stored_size} stored")
+            if is_stored:
                 out = raw[: entry.size] + bytes(max(0, entry.size - len(raw)))
             elif entry.compression == OODLE1:
                 try:
@@ -199,7 +227,15 @@ class CGrannyFile:
 
     def member_size(self, member: SMember) -> int:
         """The bytes one element of a member takes (times its width for the whole member)."""
-        inline = self.size_of(self.type_at(member.target)) if member.kind == INLINE and member.target else 0
+        inline = 0
+        if member.kind == INLINE and member.target:
+            if member.target in self._m_sizing or len(self._m_sizing) >= MAX_INLINE_DEPTH:
+                raise CGrannyError(f"the inline type at {member.target} contains itself or nests too deep")
+            self._m_sizing.append(member.target)
+            try:
+                inline = self.size_of(self.type_at(member.target))
+            finally:
+                self._m_sizing.pop()
         return field_size(member.kind, self.m_pointer, inline)
 
     def root(self) -> CGrannyObject:

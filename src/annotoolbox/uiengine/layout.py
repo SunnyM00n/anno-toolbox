@@ -30,6 +30,7 @@ from ..uicore.matrices import (
 )
 from . import (
     arrange,
+    bindings,
     effects,
     elements,
     fields,
@@ -58,6 +59,7 @@ from .layoutrules import (
     is_size,
     is_undrawn,
     joined,
+    mask_mode_of,
     nine_slice,
     paint_key,
     picture_ref,
@@ -687,9 +689,8 @@ class CPlacer(CListPlacing):
             soft = soft if soft is not None and soft.get("Enabled", True) else None
             dynamic_image = overrides.get((IMAGE_ID,), fields.get(element.node, "DynamicImageId")) or None
             image = dynamic_image if isinstance(dynamic_image, str) else None
-            mode = int(fields.get(element.node, "MaskMode", 0))
             ref = picture_ref(self.m_ctx, fields.get(element.node, "Image"), image)
-            clip = SClip(world, size_px, ref, soft, mode)
+            clip = SClip(world, size_px, ref, soft, mask_mode_of(element.node))
             masks[:] = joined([*masks, replace(clip, uv=uv_part(self.m_ctx, element.node, overrides))])
         if element.kind == "container":
             self._place_file(kid, scope, world, owner, measure_only, below, item_owner)
@@ -831,6 +832,8 @@ def place(key: str, root: dict, ctx: CContext, inputs: dict | None = None) -> SF
             break
     else:  # only outputs that still moved leave no break: say so rather than draw the last state silently
         frame.notes.append(tr("ui.preview_did_not_settle"))
+    if not frame.items and bindings.reads_game_data(root):  # a scene the engine fills from lists and world data
+        frame.notes.append(tr("ui.filled_at_run_time"))
     ctx.m_samples.m_seen = {}
     for token in read:  # what the frame read, kept results included: the sample panel lists it
         if isinstance(token, tuple) and token[0] == "sample" and not token[1].endswith("/"):

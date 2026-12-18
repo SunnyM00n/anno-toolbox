@@ -31,19 +31,36 @@ def read_pool(byte_code: bytes) -> SPool:
     minor, major = struct.unpack_from("<HH", byte_code)
     if major != 46:
         raise CFeuError(f"not ActionScript 3 byte code (version {major}.{minor})")
+    try:
+        return _read_pool(byte_code, major, minor)
+    except IndexError:
+        raise CFeuError("byte code cut off in its constant pool") from None
+
+
+def _count(byte_code: bytes, offset: int, entry_bytes: int) -> tuple[int, int]:
+    """A pool's entry count (one more than its entries) and where they start; the entries must fit the bytes left."""
+    count, offset = leb128.decode(byte_code, offset, 5)
+    if max(count - 1, 0) * entry_bytes > len(byte_code) - offset:
+        raise CFeuError(f"{count - 1} constants do not fit the byte code")
+    return count, offset
+
+
+def _read_pool(byte_code: bytes, major: int, minor: int) -> SPool:
     offset = 4
-    for entry_bytes in (None, None, 8):  # ints, uints (variable length), doubles (8 bytes each)
-        count, offset = leb128.decode(byte_code, offset, 5)
+    for entry_bytes in (None, None, 8):  # ints, uints (variable length, at least a byte), doubles (8 bytes each)
+        count, offset = _count(byte_code, offset, entry_bytes or 1)
         for _ in range(max(count - 1, 0)):
             if entry_bytes:
                 offset += entry_bytes
             else:
                 offset = leb128.decode(byte_code, offset, 5)[1]
     start = offset
-    count, offset = leb128.decode(byte_code, offset, 5)
+    count, offset = _count(byte_code, offset, 1)
     strings = []
     for _ in range(max(count - 1, 0)):
         length_bytes, offset = leb128.decode(byte_code, offset, 5)
+        if offset + length_bytes > len(byte_code):
+            raise CFeuError("a string constant runs past the end")
         strings.append(byte_code[offset : offset + length_bytes].decode("utf-8", "surrogateescape"))
         offset += length_bytes
     return SPool((major, minor), start, offset, tuple(strings))

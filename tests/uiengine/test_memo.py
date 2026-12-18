@@ -49,6 +49,17 @@ def test_the_memo_keeps_a_result_with_the_files_it_read_and_forgets_it_with_them
     assert kept.get("broken") is memo.MISS  # the stand-in does not outlive a failed computation
 
 
+def test_the_memo_starts_over_when_what_it_keeps_is_too_heavy_not_only_too_many(monkeypatch):
+    monkeypatch.setattr(memo, "WEIGHT_LIMIT", 10)
+    kept = memo.CMemo()
+    kept.compute("wide", "a", lambda: [kept.note(f"t{i}") for i in range(12)])  # one result reading 13 tokens
+    assert kept.m_weight == 14 and kept.get("wide") is not memo.MISS
+    kept.compute("next", "a", lambda: 1)  # the memo was heavy before it: it starts over, then keeps this one
+    assert kept.get("wide") is memo.MISS and kept.get("next") == 1 and kept.m_weight == 2
+    kept.forget("a")
+    assert kept.m_weight == 0 and kept.m_items == {}  # the weight follows what is dropped
+
+
 def test_a_dropped_result_leaves_nothing_behind_in_the_index():
     kept = memo.CMemo()
     kept.compute("a", "file", lambda: (kept.note("sample"), 1)[1])

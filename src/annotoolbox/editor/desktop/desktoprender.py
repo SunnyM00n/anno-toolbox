@@ -37,7 +37,7 @@ from .desktoppick import CPicking
 from .desktopuniforms import CUniformMemory
 from .desktopuploads import CUploads
 
-LAYERS = ("objects", "markers", "props", "grass", "forest", "water")
+LAYERS = ("objects", "markers", "props", "grass", "forest", "water", "foam")  # foam: the game look's coast foam
 # The threads that load the models. They parse and decode in Python, so more of them do not load faster, they take
 # the window's thread's turns at the interpreter lock: with 4 a continental island's frames took 7 to 13 seconds
 # while its models came, with 2 up to 6 and the scene was in sooner (known-issues "Island editor held the window

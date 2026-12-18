@@ -118,3 +118,50 @@ def test_a_stretched_mask_picture_is_sampled_smoothly():
     middle = cover[300:500]
     assert (np.diff(middle) > 0).all()  # every pixel a step of its own
     assert cover[0] == 0.0 and cover[-1] == 1.0
+
+
+def _flat(frame, size=(40, 40)):
+    """A frame drawn on black through the painter backend."""
+    from PySide6.QtGui import QColor, QImage, QPainter
+
+    image = QImage(*size, QImage.Format.Format_ARGB32_Premultiplied)
+    image.fill(QColor(0, 0, 0))
+    painter = QPainter(image)
+    canvas.draw(frame, canvas.CPainterCanvas(painter, phoenixdraw.DRAWING), None, phoenixdraw.DRAWING)
+    painter.end()
+    return image
+
+
+def test_a_fill_is_its_colour_as_it_is_and_a_pie_clip_cuts_by_its_shape():
+    """A flat colour is not tinted by the stand-in grey a missing picture gets; a clip with a pie cuts to it."""
+    pie = SClip((1.0, 0.0, 0.0, 1.0, 0.0, 0.0), (0.0, 0.0), pie=(0.0, 40.0, 30.0, 90.0, -90.0))  # up, then right
+    plain = SDrawItem("fill", (1.0, 0.0, 0.0, 1.0, 0.0, 0.0), (40.0, 40.0), (200, 100, 50), 1.0, clips=[pie])
+    image = _flat(SFrame((40.0, 40.0), [plain]))
+    assert image.pixelColor(3, 37).getRgb()[:3] == (200, 100, 50) and image.pixelColor(30, 30).getRgb()[:3] == (0, 0, 0)
+
+
+def test_a_homography_projects_an_item_after_its_matrix():
+    """A plane projection that halves x about the origin: the box's right half is where its left half would be."""
+    halving = (0.5, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0)
+    item = SDrawItem("fill", (1.0, 0.0, 0.0, 1.0, 0.0, 0.0), (40.0, 10.0), (255, 0, 0), homography=halving)
+    image = _flat(SFrame((40.0, 40.0), [item]))
+    assert image.pixelColor(15, 5).red() == 255 and image.pixelColor(25, 5).red() == 0
+
+
+def test_an_engine_that_draws_its_text_itself_gets_each_text_item_on_the_painter_at_its_place():
+    from dataclasses import replace
+
+    seen = []
+
+    def draw_text(painter, item):
+        seen.append((item.text, painter.transform().dx(), painter.transform().dy()))
+
+    drawing = replace(phoenixdraw.DRAWING, painter_text=draw_text)
+    item = SDrawItem("text", (1.0, 0.0, 0.0, 1.0, 7.0, 9.0), (10.0, 10.0), text="hi")
+    from PySide6.QtGui import QImage, QPainter
+
+    target = QImage(20, 20, QImage.Format.Format_ARGB32_Premultiplied)
+    painter = QPainter(target)
+    canvas.draw(SFrame((20.0, 20.0), [item]), canvas.CPainterCanvas(painter, drawing), None, drawing)
+    painter.end()
+    assert seen == [("hi", 7.0, 9.0)]

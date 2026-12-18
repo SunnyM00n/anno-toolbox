@@ -148,8 +148,10 @@ def game_kinds(files, game: str, paths: list[str]) -> list[SDonor]:
     return list(out.values())
 
 
-def lacking(effect: CEffectDoc, donors: list[SDonor]) -> list[SDonor]:
+def lacking(effect: CEffectDoc | None, donors: list[SDonor]) -> list[SDonor]:
     """The donors of the kinds the effect lacks, of its own syntax (a 2070 file takes no 1701 emitter)."""
+    if effect is None or effect.m_doc is None:
+        return []
     have = {name for name, _k in kinds(effect)}
     return [donor for donor in donors if donor.syntax == effect.m_syntax and donor.kind not in have]
 

@@ -30,7 +30,7 @@ from PySide6.QtWidgets import (
 from ..infra.i18n import tr
 from ..uiengine import animations, fields
 from ..uiengine.tweens import TARGETS
-from .panels import TYPE_CODES, parse, show, whole
+from .panels import parse, real, show, whole
 
 LABEL_W, ROW_H, KEY_R = 170.0, 20.0, 5.0
 VALUE_CODES = {"e613cfd0": fields.FLOAT, "e86c4065": fields.VEC2, "7563a113": fields.VEC3, "10ae0bd3": fields.VEC4,
@@ -269,7 +269,7 @@ class CSequenceEditor(QWidget):
         if key is None:
             return
         try:
-            time_s = float(self.m_time_edit.text())
+            time_s = real(self.m_time_edit.text())
             value = None if track.is_event else parse_key_value(track.kind, self.m_value_edit.text())
         except ValueError:
             self.m_hint.setText(tr("ui.value_not_read_numbers_x"))
@@ -300,7 +300,7 @@ class CSequenceEditor(QWidget):
         if self._m_is_filling or not name or item.row() >= len(self.m_tween_list):
             return
         tween = self.m_tween_list[item.row()]
-        code = TYPE_CODES.get(tween.types.get(name, 3), fields.FLOAT)
+        code = fields.TYPE_CODES.get(tween.types.get(name, 3), fields.FLOAT)
         try:
             value = parse(item.text(), code)
         except ValueError:

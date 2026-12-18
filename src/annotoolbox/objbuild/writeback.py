@@ -139,9 +139,14 @@ def _follow_bfg(object_doc: CObjectDoc, out: SPlan) -> None:
     path = bfg_path(found.read)
     if not path or not object_doc.m_files.m_base.exists(path):
         return
-    follow = cfgbfg.reindex(
-        SDoc.read(object_doc.base_bytes("cfg"), found.read), found.document, object_doc.m_files.m_base.read(path)
-    )
+    try:
+        base = SDoc.read(object_doc.base_bytes("cfg"), found.read)
+    except (
+        ValueError
+    ) as error:  # a config that does not parse blocks the save: the baked data could not be kept in step
+        out.problems.append(tr("objects.games_config_does_not_read", path=found.read, problem=str(error)))
+        return
+    follow = cfgbfg.reindex(base, found.document, object_doc.m_files.m_base.read(path))
     if follow.problems:
         out.notes.append(
             tr(

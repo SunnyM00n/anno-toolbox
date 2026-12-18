@@ -165,10 +165,14 @@ def _run(decoder: _CDecoder, parameter_bytes: bytes, out: bytearray, stop: int) 
 def decompress(data: bytes, size_bytes: int, stop0: int, stop1: int) -> bytes:
     """A section compressed with Oodle1 (``data``, as stored) to its ``size_bytes`` bytes; the stops are the
     section's 4-byte / 2-byte boundaries from the section table."""
-    if not data:
-        return bytes(size_bytes)
+    if not data:  # nothing stored: only an empty section is honest
+        if size_bytes:
+            raise CGrannyCompressionError(f"no Oodle1 data for a section of {size_bytes} bytes")
+        return b""
     if len(data) < 36:
         raise CGrannyCompressionError("an Oodle1 stream shorter than its parameters")
+    if not 0 <= stop0 <= stop1 <= size_bytes:
+        raise CGrannyCompressionError(f"the stops {stop0} and {stop1} do not lie inside the {size_bytes} bytes")
     padded = bytes(data) + bytes(4)  # the decoder reads one byte ahead
     decoder, out = _CDecoder(padded, 36), bytearray()
     try:

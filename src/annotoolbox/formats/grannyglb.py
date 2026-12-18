@@ -87,11 +87,13 @@ def _mesh(mesh) -> SGrannyMesh | None:
     return SGrannyMesh(mesh["Name"], positions, normals, uvs, groups, colors, skin, weights, bones, mesh.m_at)
 
 
+@gr.reads_records
 def read_meshes(data: bytes) -> list[SGrannyMesh]:
     """Every mesh of a ``.gr2`` with vertices and triangles; raises ``CGrannyError`` for a file it cannot read."""
     return meshes_of(gr.CGrannyFile(data).root())
 
 
+@gr.reads_records
 def meshes_of(root: gr.CGrannyObject) -> list[SGrannyMesh]:
     """``read_meshes`` of a file's root already read (one file read once for its meshes, skeletons and animations)."""
     meshes = root["Meshes"] or []

@@ -37,5 +37,5 @@ def find(shapes: Sequence[SWindowShape], name: str) -> SWindowShape:
 
 
 def view_values(shape: SWindowShape) -> dict[str, float]:
-    """The values of a shape by the names of a placing context's fields without ``m_`` (a window's view switches)."""
-    return {"window_aspect": shape.aspect, "window_height_px": float(shape.height_px)}
+    """The values a view takes from a shape: ``aspect`` and ``height_px``; an engine renames them to its own switches."""
+    return {"aspect": shape.aspect, "height_px": float(shape.height_px)}

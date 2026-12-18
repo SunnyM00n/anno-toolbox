@@ -717,7 +717,8 @@ def test_opening_an_island_loads_it_into_the_one_window(tmp_path, monkeypatch):
     main.m_actions["gizmo_scale"].trigger()
     assert view.m_gizmo.m_mode == "scale"
     layers = [main.m_actions[f"layer_{key}"] for key in view.m_opts.layers]  # the Home tab's Layers group
-    assert len(layers) == 6 and all(a.isEnabled() and a.isChecked() for a in layers)
+    assert len(layers) == 7 and all(a.isChecked() for a in layers)
+    assert all(a.isEnabled() for a in layers if a is not main.m_actions["layer_foam"])  # the foam: the game look's
     main.m_actions["layer_grass"].trigger()
     assert view.m_opts.layers["grass"] is False and not main.m_actions["layer_grass"].isChecked()
     main.m_actions["layer_grass"].trigger()
@@ -958,10 +959,12 @@ def test_a_closed_island_is_let_go_by_the_window_and_its_view(tmp_path):
     main.close_island()
     main.m_background.join()  # the side data and the minimap, still being read
     qt.processEvents()
-    main.m_app.m_editor = None
     QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
     gc.collect()
     assert main.findChildren(CIslandDoc) == [] and main.m_view.m_placer.m_panel is None
+    assert (
+        main.m_app.m_editor is None
+    )  # the app kept the closed island's editor, and with it the island, until the next open
     assert session() is None
     main.close()
 

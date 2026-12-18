@@ -103,6 +103,18 @@ def test_a_renderer_lets_go_of_what_it_made_on_the_device_once_each():
     assert view.m_batches == {} and view.m_ghost is None and view.m_meshes == {} and view.m_textures == {}
 
 
+def test_a_renderer_lets_go_of_its_cell_table_and_dots_so_a_holder_left_keeps_no_island():
+    """The cell table's key holds every batch with its cells, the dots' rows every matrix: a closure or a traceback
+    that kept the renderer alive kept Egypt's 426 batches with it (performance 6.14)."""
+    dots = FakeResource()
+    view = SimpleNamespace(m_batches={}, m_ghost=None, m_meshes={}, m_textures={}, m_prog={}, _m_dots=dots,
+                           _m_table=(("key",), object(), {1: 0}), _m_frame_codes={"model": (1, 2, 3)},
+                           _m_dot_rows={("objects", "a"): (object(), object())})  # fmt: skip
+    CFramePasses.release_device(view)
+    assert view._m_table is None and view._m_frame_codes == {} and view._m_dot_rows == {}
+    assert view._m_dots is None and dots.released == 1
+
+
 def test_a_renderer_also_lets_go_of_its_terrain_targets_ground_dummies_and_water_once_each():
     """Past the batches and models, what it made at its start stayed on the device island after island: the terrain's
     buffers, the frame's, shadow and pick targets, the ground's textures, the dummies, the sky and final arrays and the

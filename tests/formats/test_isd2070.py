@@ -22,6 +22,16 @@ def test_dialects_round_trip():
     _round_trip(b"<Config 0000>\n  <m_Pos.x>1</m_Pos.x>\n</>")  # 1701: spaces and dots, indentation, no CRLF
 
 
+def test_a_nesting_deeper_than_the_recursion_limit_is_walked_and_written_back():
+    depth = 5000  # a damaged file may nest as deep as it likes; the recursion limit is 1000
+    data = b"<a>" * depth + b"</a>" * depth
+    root = isd2070.parse(data)
+    assert sum(1 for _ in root.iter()) == depth + 1
+    assert isd2070.serialize(root) == data
+    cut = isd2070.parse(b"<a>" * depth)  # never closed: the file ends inside every tag
+    assert isd2070.serialize(cut) == b"<a>" * depth
+
+
 def test_a_cut_binary_value_and_a_group_with_a_stray_byte():
     with pytest.raises(ValueError):
         isd2070.parse(b"<a>CDATA[\2\0")

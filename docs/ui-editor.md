@@ -10,7 +10,13 @@ Before it writes a file it checks the file's references to itself (`uiengine/inn
 an instance the file no longer holds, an animation track on a moved or wrong end, a use count that does not add up) and
 refuses a file with an error that the edit made, naming each in the error box. Problems the file brought when it was
 opened (a shipped file's, or one an older Toolbox wrote) do not refuse: they are said once as a warning and the file is
-kept as it is. Removing an instance takes with it the bindings that reach
+kept as it is.
+The same check goes on across files (`uiengine/crossrefs`): each end of a binding is read through the file it places,
+its widget type and the built-in properties, each custom property's default against its declared type, and a plain
+assignment between two kinds of value is noted.
+A Self path into a component the file's own root lacks is an error (the game fails the whole scene over it), and the
+rest are warnings; all are listed as findings of kind `reference` in the Layout checks (the Problems dock counts them). A constant or a number typed into a value must be one the game can hold (a
+finite float32). Removing an instance takes with it the bindings that reach
 through it (a group's children), the animation tracks on it, the ends and data objects only they used, and the values
 other instances hold that name it (an infotip's button), and keeps the other tracks on their ends. Taking a component or
 an effect off an instance takes the bindings, tracks and values on its properties the same way. A paste into another
@@ -481,7 +487,9 @@ it, in the window shape the View menu sets:
 - **text**: a one-line text wider than its box (a wrapping or cutting label is not judged);
 - **outside**: a picture past a screen-sized frame by more than a glow;
 - **overlap**: two pieces of one screen over each other where neither holds the other (two placed widget files, a
-  placed file and a label, two labels, or a label and a picture), a picture judged where its pixels show.
+  placed file and a label, two labels, or a label and a picture), a picture judged where its pixels show;
+- **reference**: what the open file's bindings and properties lead to in the files around it (`uiengine/crossrefs`, see
+  the start of this page).
 
 A text the preview made up ("Lorem ipsum") is not judged.
 Run the checks with the dock's button, or tick "After each change" to run them after every layout (kept in the
@@ -1120,7 +1128,12 @@ Note: corrected: the `language` field used to be read from nowhere.
 ## Play mode
 
 The **Design** / **Play** switch sits in the canvas toolbar and the View menu (F5 plays, Shift+F5 goes back to Design).
-In Play mode the preview behaves as the game would, and nothing selects, moves or edits the file:
+In Play mode the preview behaves as the game would, and nothing selects, moves or edits the file.
+The View menu's **Show scene** and **Hide scene** raise the scene's `ShowSingle` and `HideSingle` calls, run the
+animations each starts to their end and say in the status bar whether the file answers with `ShowCompleted` or
+`HideCompleted`. A hide that nothing answers is reported, as the game would wait for it for good.
+A scene that draws nothing at rest and reads lists or world data says that the game fills it at run time.
+The pointer and keys work as follows:
 
 - **Pointing** at a widget gives it the hover the game gives it (a mouse handler's `IsHover` and `OnMouseEnter`, a
   button's `OnMouseEnter`).
@@ -1849,7 +1862,10 @@ Every change is an edit on the undo stack and is written with the file.
 - **File > Check the project's references**: every file the project's UI files name must be in the project or the game
   (the game fails a whole scene over one missing file).
 - **The mod**: the suite's Project window builds every app's share into `build/<mod id>/`.
-  The UI files go in as loose files at their game paths, and the loader lint repeats the reference check.
+  The UI files go in as loose files at their game paths.
+  After a build the loader lint (rule `U01`) repeats the check for the files the mod names, and `mod lint` (rule `U07`)
+  checks the references inside each file without a 117 install.
+  Neither one runs the game's scene build, which fails silently.
   Install as for any project.
 
 **Live reload of a scene.**
@@ -2026,6 +2042,8 @@ For 2070, 1404 and 1701 the third tab, **Old interface**, is a read-only page.
 Its game box picks 2070, 1404 or 1701, and follows the suite's game choice where that is one of them.
 The page shows the dialogs, templates and backgrounds of the game, a dialog drawn with its pictures and texts, and an
 inspector for the widget picked.
+The dialog is drawn through the same drawing the other pages use, and the page has the Layout checks dock with
+*Compare with a screenshot...* ("What the three pages share").
 
 ### Play mode on the old interface
 
@@ -2050,11 +2068,36 @@ A file opened while Play mode is on is played from its opening, and Design shows
 | Sounds | listed, not played: which GUID each event asks for is in the session's list |
 
 The game's own code does not run.
-What it would do stays out: pages named by number, values written into windows, the text fields' typing and the sounds' playing.
+What it would do stays out: values written into windows, the text fields' typing and the sounds' playing.
 The dialogs' Lua is not run either: only the shared effect functions and a few fixed statements are understood.
 3D tilts and flips of effect panels are drawn flat; scroll bars, a slider's thumb, an open list and the keyboard focus's picture are not drawn.
 Nothing of this was held against the game.
 The rules, with which are the game's and which are inferred, are in the old interface's engine plan ("O6: what is built").
+
+## What the three pages share
+
+The Phoenix page, the Anno 2205 page and the old interface page are three views of one set of tools, so what you learn
+on one carries to the others.
+
+- **One document view, so far on the Anno 2205 page.** That page lists its movie as a tree of elements with typed
+  property rows, and where the movie has states (its frame labels), tracks (a timeline's depths that move or fade) or data
+  slots (the fields and events its code takes and raises) it lists them too. The Phoenix page and the old interface page
+  keep their own tree and inspector for now.
+- **The Layout checks dock on every page.** A page's checks are the shared ones (a text wider than its box, a picture
+  past the frame) and then the page's own: the Phoenix page's references, the Flash page's unresolved pictures, large
+  pictures, missing font descriptors, colliding frame labels and unread data fields (the Flash editor's sheet,
+  "Frames, checks and the comparison", lists them).
+- **Compare with a screenshot, on the Anno 2205 and old interface pages.** The dock's *Compare with a screenshot...*
+  draws the shown frame at the screenshot's height and says how many of its elements sit where the screenshot shows
+  them. A screenshot that is not the shape of what is open is refused. The Phoenix page has no such button yet.
+- **The old interface drawn like the others.** The 2070, 1404 and 1701 dialogs are placed into the same draw list the
+  other pages use, so the picture, the checks and the comparison behave as they do there. Play mode on the old page is
+  unchanged: its page fades, blur panel and hover effects are drawn on top of that picture.
+- **A timeline for tracks.** The Anno 2205 page has a *Timeline* dock beside the checks: the selected element's tracks as
+  rows of keys. It is read only, and shows each key's time, value and curve when picked. The Phoenix page's own
+  sequence editor edits animations; the old page has no tracks to show yet.
+- **Where a page differs on purpose.** The Flash page draws a movie's first frame with its own preview picture and the
+  later frames and the checks with the shared drawing, so the first frame stays the picture it always was.
 
 ## Speed
 

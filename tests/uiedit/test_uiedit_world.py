@@ -11,7 +11,7 @@ import pytest
 
 from annotoolbox.models.textures import mipchain
 from annotoolbox.uicore.picturedecode import SPicture
-from annotoolbox.uiedit import worldfx, worldscene
+from annotoolbox.uiedit import phoenixsource, worldfx, worldscene
 from annotoolbox.uiengine import effects, layout
 
 
@@ -185,7 +185,7 @@ def test_the_preview_shows_a_scene_behind_the_frame_and_takes_it_away():
     from annotoolbox.uiedit.preview import CPreview
 
     QApplication.instance() or QApplication([])
-    view = CPreview()
+    view = CPreview(phoenixsource.registered())
     view.resize(120, 80)
     view.show_frame(layout.SFrame((40.0, 20.0), []), None)
     view.set_world(_scene())
@@ -476,6 +476,7 @@ from pathlib import Path
 import numpy as np
 from PySide6.QtWidgets import QApplication
 from annotoolbox.sources.gametree import open_game
+from annotoolbox.uiedit import phoenixsource
 from annotoolbox.uiedit import worldfx, worldrender
 app = QApplication([])
 tree = open_game("anno117", Path(sys.argv[1]))
@@ -518,6 +519,7 @@ from pathlib import Path
 from PySide6.QtWidgets import QApplication
 from annotoolbox.sources.gametree import open_game
 from annotoolbox.suite.settings import CSettings
+from annotoolbox.uiedit import phoenixsource
 from annotoolbox.uiedit import worldrender
 app = QApplication([])
 settings = CSettings(anno117=sys.argv[1], workspace=sys.argv[2], project="")

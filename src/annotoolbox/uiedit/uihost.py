@@ -1,7 +1,7 @@
 """The UI app: one page for each kind of interface file, a switcher over them.
 
-``CUiHost(settings, kinds)`` holds the pages of the kinds the composition hands it (``SPageKind``: its games, how its
-page is made) in one window, the way the island editor holds every game; a page is made (its modules imported) the
+``CUiHost(settings, kinds)`` holds the pages of the kinds ``page_kinds`` derives from the registered UI sources
+(``SPageKind``: its games, how its page is made) in one window, the way the island editor holds every game; a page is made (its modules imported) the
 first time it is shown. ``open_game`` is the entry other code calls: the game's own kind of page comes to the front.
 ``suite/apps.py`` is where the kinds are put together; docs/ui-editor.md.
 """
@@ -10,6 +10,8 @@ from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from functools import partial
+from typing import Any
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
@@ -26,9 +28,9 @@ from PySide6.QtWidgets import (
 from ..infra.i18n import tr
 from ..sources import gametree
 from ..suite import gamesync
+from ..uimodel import sources
 
 APP = "ui"  # the key of the UI app's remembered state in the settings
-PHOENIX, FLASH, OLD = "phoenix", "flash", "old"  # the kinds' keys (``suite.extspecs`` names them in its specs)
 GAMES = {key: gametree.GAMES[key] for key in ("anno117", "anno1800", "anno1404", "anno1701")}  # the editor page's
 
 
@@ -45,6 +47,18 @@ class SPageKind:
     does_take_game: bool = True  # False: the page holds its one game whatever is chosen and has no ``open_game``
     setting: str = ""  # the key under the app's state that keeps its game
     default_game: str = ""  # opened with the last page when none is kept
+
+
+def page_kinds(shell: Any = None) -> tuple[SPageKind, ...]:
+    """The page kinds of the registered UI sources (``uimodel.sources``), in their order; ``shell`` is what each
+    source's ``make_page`` builds its page from (None where only the games and keys are asked)."""
+    return tuple(
+        SPageKind(
+            source.key, source.label, source.tip, source.games, partial(source.make_page, shell),
+            source.does_take_game, source.setting, source.default_game,
+        )
+        for source in sources.sources()
+    )  # fmt: skip
 
 
 def kind_of(kinds: Sequence[SPageKind], game: str) -> str:

@@ -28,12 +28,12 @@ TEXTURE_FORMAT = QRhiTexture.Format
 FX = "data/system/shaders/fx/waterocean.fx"
 GRID_FX = "data/system/shaders/fx/watergrid.fx"
 TECHNIQUE = "OceanSurfaceOverWaterStandardShadow"  # shadow method 0, as the frame's
-# the water options of the owner's configuration a view can feed: no planar reflection pass and no coast (dynamic
+# the water options of a reference configuration a view can feed: no planar reflection pass and no coast (dynamic
 # waves) in a model viewer [O]
 DEFINES = (("WATER_DISPLACEMENT_MAP_ENABLED", ""), ("WATER_CAUSTICS_ENABLED", ""))
 STAGES = {"position": (GRID_FX, (), "WavePosition"), "normal": (GRID_FX, (), "WaveNormal"),
           "ocean": (FX, DEFINES, TECHNIQUE), "cube": (SKY_FX, (), CUBE_TECHNIQUE)}  # fmt: skip
-# an island's sea has a coast and the view a mirrored scene: its owner's whole water configuration
+# an island's sea has a coast and the view a mirrored scene: the whole water configuration
 ISLAND_DEFINES = (*DEFINES, ("WATER_DYNAMIC_WAVES_ENABLED", ""), ("WATER_REFLECTION_ENABLED", ""))
 WATER = "data/graphics/effects/water/"
 WAVES = {"cTexture0": WATER + "waves01.dds", "cTexture1": WATER + "waves02.dds"}  # great and medium waves (A8)

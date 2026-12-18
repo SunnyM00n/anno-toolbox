@@ -3,70 +3,41 @@ components played in the preview, and the window's Sequence dock offscreen."""
 
 from __future__ import annotations
 
-import uuid
-
 import pytest
 from tests.ui.uifakes import SCHEMA
-from tests.uiedit.uieditfakes import GEN, WIDGET, widget_file
-from tests.uiedit.uieditfakes import UIEDIT_VERSIONS as VERSIONS
-from tests.uiedit.uieditfakes import ui_file_bytes as _write
+from tests.uiedit.uieditfakes import GEN, KEYED, WIDGET, keyed_file
 
-from annotoolbox.formats import phoenixedit, phoenixread
+from annotoolbox.formats import phoenixread
 from annotoolbox.sources import gametree
 from annotoolbox.uiengine import animations, elements, fields, layout, library, tweens, uidoc, uifiles
+from annotoolbox.uimodel import curves
 
-ANIMATED = str(uuid.uuid5(uuid.NAMESPACE_URL, "animated"))
 ALPHA_TWEEN = "09d9ca6f-e3e8-4358-9b10-5ce63b067273"
 
 
-def _key(t: float, v: float, interpolator: int = 1) -> dict:
-    k = phoenixedit.new_object(SCHEMA, "32f7d270", versions=VERSIONS)
-    phoenixedit.set_field(k, "Time", t)
-    phoenixedit.set_field(k, "Value", v)
-    phoenixedit.set_field(k, animations.INTERPOLATOR, interpolator)
-    return k
-
-
-def animated_file(interpolator: int = 1) -> bytes:
-    """The widget file with one animation: a float track on end 0 from 0 to 1 in one second."""
-    root = phoenixread.load(widget_file(), SCHEMA).m_root
-    root["guid"] = uuid.UUID(ANIMATED).bytes_le
-    anim = phoenixedit.new_object(SCHEMA, "b03e911f", guid=uuid.uuid5(uuid.NAMESPACE_URL, "in").bytes_le,
-                                  versions=VERSIONS)  # fmt: skip
-    phoenixedit.set_name(anim, "Anim_In")
-    phoenixedit.set_field(anim, "FrameRate", 60)
-    phoenixedit.set_field(anim, "Duration", 60)
-    track = phoenixedit.new_object(SCHEMA, "e613cfd0", versions=VERSIONS)
-    phoenixedit.set_field(track, "AnimatedPropertyIndex", 0)
-    phoenixedit.set_objects(track, "Track", [_key(0.0, 0.0, interpolator), _key(1.0, 1.0)])
-    phoenixedit.set_objects(anim, "Tracks", [track])
-    phoenixedit.set_objects(root, "AnimationInstances", [anim])
-    return _write("WI", root)
-
-
 def test_eases_follow_the_named_curves():
-    assert animations.ease("Linear", 0.25) == 0.25
-    assert animations.ease("Quad_In", 0.5) == 0.25 and animations.ease("Quad_Out", 0.5) == 0.75
-    assert animations.ease("Cubic_InOut", 0.5) == pytest.approx(0.5)
+    assert curves.ease("Linear", 0.25) == 0.25
+    assert curves.ease("Quad_In", 0.5) == 0.25 and curves.ease("Quad_Out", 0.5) == 0.75
+    assert curves.ease("Cubic_InOut", 0.5) == pytest.approx(0.5)
     for name in animations.EASES:
-        assert animations.ease(name, 0.0) == pytest.approx(0.0, abs=1e-3), name
-        assert animations.ease(name, 1.0) == pytest.approx(1.0, abs=1e-3), name
+        assert curves.ease(name, 0.0) == pytest.approx(0.0, abs=1e-3), name
+        assert curves.ease(name, 1.0) == pytest.approx(1.0, abs=1e-3), name
     assert animations.interpolator_name(0) == "Constant" and animations.interpolator_name(3) == "Sine_Out"
 
 
 def test_a_key_interpolator_shapes_the_track():
-    (linear,) = animations.read(phoenixread.load(animated_file(1), SCHEMA).m_root)
+    (linear,) = animations.read(phoenixread.load(keyed_file(1), SCHEMA).m_root)
     assert linear.values_at(0.5) == [(0, 0.5)]
-    (quad,) = animations.read(phoenixread.load(animated_file(5), SCHEMA).m_root)  # 5 = Quad_In
+    (quad,) = animations.read(phoenixread.load(keyed_file(5), SCHEMA).m_root)  # 5 = Quad_In
     assert quad.values_at(0.5) == [(0, 0.25)]
-    (held,) = animations.read(phoenixread.load(animated_file(0), SCHEMA).m_root)
+    (held,) = animations.read(phoenixread.load(keyed_file(0), SCHEMA).m_root)
     assert held.values_at(0.99) == [(0, 0.0)] and held.values_at(1.0) == [(0, 1.0)]
 
 
 def test_the_sequence_edits_keys_in_time_order_and_undoes(ui_tree, tmp_path):
-    (tmp_path / "game" / GEN / ANIMATED).write_bytes(animated_file())
+    (tmp_path / "game" / GEN / KEYED).write_bytes(keyed_file())
     files = uifiles.CUiFiles(gametree.loose_tree(tmp_path / "game"))
-    doc = uidoc.CUiDoc(files, ANIMATED, files.read(ANIMATED))
+    doc = uidoc.CUiDoc(files, KEYED, files.read(KEYED))
     (anim,) = animations.read(doc.m_root)
     track = anim.tracks[0]
     doc.add_key(track.node, 0.5, 0.8, interpolator=5)
@@ -162,12 +133,12 @@ def test_the_window_shows_the_sequence_and_edits_a_key(ui_tree, tmp_path):
     from annotoolbox.suite.settings import CSettings
     from annotoolbox.uiedit.uiwindow import CUiWindow, _CGame
 
-    (tmp_path / "game" / GEN / ANIMATED).write_bytes(animated_file())
+    (tmp_path / "game" / GEN / KEYED).write_bytes(keyed_file())
     qt = QApplication.instance() or QApplication([])
     window = CUiWindow(CSettings(workspace=str(tmp_path / "ws"), project=str(tmp_path / "proj")))
     window.m_is_layout_synchronous = True  # an edit is made at once, not queued behind a layout running off the thread
     window._opened("anno117", "", _CGame("anno117", gametree.loose_tree(tmp_path / "game"), None))
-    window.open_file(ANIMATED)
+    window.open_file(KEYED)
     window.states.m_combo.setCurrentIndex(1)
     assert window.sequence.m_animation is not None and window.sequence.m_canvas.m_tracks
     assert window.states.m_stage is window.preview  # a playing animation stands still while the preview is hidden

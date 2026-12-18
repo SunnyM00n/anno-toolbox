@@ -12,6 +12,7 @@ static __inline int hlib_fault_verdict(unsigned long code) {
     case 0x4001000Au:
     case 0x406D1388u:
     case 0x80000001u: /* a guard page's first touch: swallowed, the stack it guards crashes its thread later */
+    case 0xC00000FDu: /* a stack overflow: the guard page is not reset by a handler here, so it passes on (the game's own) */
         return EXCEPTION_CONTINUE_SEARCH;
     }
     return EXCEPTION_EXECUTE_HANDLER;

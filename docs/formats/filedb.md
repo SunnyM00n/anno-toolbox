@@ -147,3 +147,8 @@ Note: read; the counts are from the game of that date.
   `.a7tinfo` holds the `MapTemplate`: `Size`, `PlayableArea`, `InitialPlayableArea`, and one
   `TemplateElement` per island slot (`ElementType`, `Element` with `Position`, `Size` 0..2, `Difficulty`,
   `Config/Type`, or a fixed island's `MapFilePath` and `Rotation90`).
+
+## Limits on damaged files
+
+The reader and the writer walk the tag tree with a list instead of recursion, so a file whose tags nest to any depth
+reads and writes without overflowing the stack.

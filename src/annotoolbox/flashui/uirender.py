@@ -10,6 +10,8 @@ drawn as a crossed placeholder (docs/ui/2205/flash-ui-editor.md, "What the previ
 
 from __future__ import annotations
 
+import dataclasses
+import math
 import re
 from collections.abc import Callable
 
@@ -32,6 +34,7 @@ from ..formats import feuread, feushape
 from ..formats.feuread import SMatrix, SMovie, STag
 
 TWIPS = 20
+MAX_PICTURE = 8192  # the largest picture the preview makes, a side in pixels
 MAX_DEPTH = 24  # nested sprites drawn at most this deep (a movie can nest itself through its code)
 ALIGN = {0: Qt.AlignLeft, 1: Qt.AlignRight, 2: Qt.AlignHCenter, 3: Qt.AlignJustify}
 
@@ -146,13 +149,31 @@ def _edge_extended(picture: QImage, outer: QRect) -> QImage:
     return out
 
 
+def moved(old: feuread.SPlacement, move: feuread.SPlacement) -> feuread.SPlacement:
+    """``old`` after a move placement at its depth: the character stays and what the move names changes; a colour
+    transform, mask depth or blend mode the move does not name stays as it was placed."""
+    flags, tail, clip_depth, blend = move.flags, move.tail, move.clip_depth, move.blend
+    if not flags & feuread.PLACE_HAS_CXFORM and old.flags & feuread.PLACE_HAS_CXFORM:
+        flags, tail = flags | feuread.PLACE_HAS_CXFORM, old.tail  # the transform leads the tail, ``_cxform`` reads it
+    if not flags & feuread.PLACE_HAS_CLIP_DEPTH and old.flags & feuread.PLACE_HAS_CLIP_DEPTH:
+        flags, clip_depth = flags | feuread.PLACE_HAS_CLIP_DEPTH, old.clip_depth
+    if not flags & feuread.PLACE3_HAS_BLEND and old.flags & feuread.PLACE3_HAS_BLEND:
+        flags, blend = flags | feuread.PLACE3_HAS_BLEND, old.blend
+    return dataclasses.replace(
+        move, flags=flags, char_id=old.char_id, class_name=old.class_name, name=old.name,
+        matrix=move.matrix or old.matrix, tail=tail, clip_depth=clip_depth, blend=blend,
+    )  # fmt: skip
+
+
 def _clamp(value: float) -> int:
     return max(0, min(255, int(value)))
 
 
 def compose(outer: feuread.SColorTransform, inner: feuread.SColorTransform) -> feuread.SColorTransform:
     """The transform of ``inner`` (a placement) seen through ``outer`` (the sprites above it); the alpha
-    multiplier is left to the painter's opacity, so it is 1 here."""
+    multiplier is left to the painter's opacity, so it is 1 here. Flash adds the alpha offset after the multiplier,
+    the opacity multiplies it afterwards: the offset stored is divided by this placement's multiplier to make up."""
+    alpha_multiplier = max(0.0, min(1.0, inner.multipliers[3]))
     mult = tuple(
         outer_mult * inner_mult
         for outer_mult, inner_mult in zip(outer.multipliers[:3], inner.multipliers[:3], strict=True)
@@ -163,7 +184,8 @@ def compose(outer: feuread.SColorTransform, inner: feuread.SColorTransform) -> f
             outer.multipliers[:3], inner.offsets[:3], outer.offsets[:3], strict=True
         )
     )
-    return feuread.SColorTransform((*mult, 1.0), (*add, outer.offsets[3] + inner.offsets[3]))
+    alpha_add = (outer.offsets[3] + inner.offsets[3]) / alpha_multiplier if alpha_multiplier else 0.0
+    return feuread.SColorTransform((*mult, 1.0), (*add, alpha_add))
 
 
 def tint(color_transform: feuread.SColorTransform, rgba) -> tuple[int, int, int, int]:
@@ -236,10 +258,8 @@ class CRenderer:
             elif tag.code in (feuread.PLACE_OBJECT2, feuread.PLACE_OBJECT3):
                 placement = feuread.read_placement(tag)
                 old = depths.get(placement.depth)
-                if placement.char_id is None and old is not None:  # a move: the character stays, the matrix changes
-                    placement = feuread.SPlacement(placement.code, placement.flags, placement.depth, old.char_id, old.class_name,
-                                          placement.matrix or old.matrix, old.name, placement.head, placement.matrix_raw, placement.tail,
-                                          placement.clip_depth, placement.blend)  # fmt: skip
+                if placement.char_id is None and old is not None:
+                    placement = moved(old, placement)
                 depths[placement.depth] = placement
         return sorted(depths.items())
 
@@ -302,6 +322,19 @@ class CRenderer:
             image = feuread.read_image(tag)
             path.addRect(QRectF(0, 0, image.width * TWIPS, image.height * TWIPS))
         return path
+
+    def picture_of(self, cid: int) -> QImage | None:
+        """The picture of an image character as the loader gave it (None: the game has no file for it)."""
+        return self._picture(cid)
+
+    def outline_path(self, cid: int) -> QPainterPath:
+        """The outline of every shape of a character, in its own space (twips)."""
+        return self._outline(cid, 0)
+
+    def outline_bounds(self, cid: int) -> tuple[int, int, int, int]:
+        """The box of a character's outline (a mask's area) in its own space, twips: min x, max x, min y, max y."""
+        box = self.outline_path(cid).boundingRect()
+        return int(box.left()), int(box.right()), int(box.top()), int(box.bottom())
 
     def draw_character(self, painter: QPainter, cid: int, level: int = 0) -> None:
         tag = self.m_defs.get(cid)
@@ -434,7 +467,17 @@ class CRenderer:
             return
         font_ref = self.m_fonts.get(edit_text.font_id) if edit_text.font_id is not None else None
         min_x, max_x, min_y, max_y = edit_text.bounds
-        box = painter.transform().mapRect(QRectF(min_x, min_y, max_x - min_x, max_y - min_y))
+        transform = painter.transform()
+        turn = math.degrees(math.atan2(transform.m12(), transform.m11()))
+        if abs(transform.m12()) > 1e-9 or abs(transform.m21()) > 1e-9:  # rotated: the box turns with its placement
+            box = QRectF(0, 0, math.hypot(transform.m11(), transform.m12()) * (max_x - min_x),
+                         math.hypot(transform.m21(), transform.m22()) * (max_y - min_y))  # fmt: skip
+            origin = transform.map(QPointF(min_x, min_y))
+        else:
+            turn = 0.0
+            box = transform.mapRect(QRectF(min_x, min_y, max_x - min_x, max_y - min_y))
+            origin = box.topLeft()
+            box.moveTo(0, 0)
         scale = box.height() / max(max_y - min_y, 1)
         # drawn unscaled: Qt draws no text through a scaling transform on some platforms (the offscreen one)
         font = self.text_font(font_ref, max(round((edit_text.height or 240) * scale), 1))
@@ -444,6 +487,8 @@ class CRenderer:
         text = _plain(edit_text.text) if edit_text.flags & feuread.EDIT_HTML else edit_text.text
         painter.save()
         painter.resetTransform()
+        painter.translate(origin)
+        painter.rotate(turn)
         painter.setFont(font)
         painter.setPen(_color(tint(self.m_cx, edit_text.color or (0, 0, 0, 255))))
         painter.drawText(box, int(align), text)
@@ -510,7 +555,9 @@ def render(movie: SMovie, owner: int = 0, scale: float = 1.0, images: ImageLoade
     if owner:
         min_x, max_x, min_y, max_y = _bounds(renderer, owner)
     width, height = max(int((max_x - min_x) / TWIPS * scale), 1), max(int((max_y - min_y) / TWIPS * scale), 1)
-    image = QImage(min(width, 8192), min(height, 8192), QImage.Format_ARGB32_Premultiplied)
+    if max(width, height) > MAX_PICTURE:  # the picture is cut, not scaled: say so beside it
+        renderer.m_unsupported.add(f"picture larger than {MAX_PICTURE} px ({width} x {height}): cut at {MAX_PICTURE}")
+    image = QImage(min(width, MAX_PICTURE), min(height, MAX_PICTURE), QImage.Format_ARGB32_Premultiplied)
     image.fill(background or QColor(0, 0, 0, 0))
     painter = QPainter(image)
     painter.setRenderHint(QPainter.Antialiasing)

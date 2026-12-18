@@ -13,9 +13,9 @@ from tests.uiedit.uieditfakes import image_node, root_node, template_container
 
 from annotoolbox.infra.i18n import tr
 from annotoolbox.uicore.drawlist import SGhost
-from annotoolbox.uiedit import preview, previewpick
+from annotoolbox.uicore.framepick import SSelection
+from annotoolbox.uiedit import phoenixsource, preview, previewpick
 from annotoolbox.uiengine import designpick, elements, layout
-from annotoolbox.uiengine.designpick import SSelection
 from annotoolbox.uiengine.layout import SBox, SFrame
 from annotoolbox.uiengine.playstate import SHit
 
@@ -26,7 +26,7 @@ INNER_FILE = "22222222-2222-3333-4444-555555555555"
 def _show(frame: SFrame, top: elements.SElement) -> preview.CPreview:
     """A preview at zoom 1 without an offset on ``frame``: a widget point is a point of the reference space."""
     QApplication.instance() or QApplication([])
-    widget = preview.CPreview()
+    widget = preview.CPreview(phoenixsource.registered())
     widget.resize(500, 400)
     widget.m_is_fit = False
     widget.m_zoom, widget.m_offset = 1.0, QPointF(0, 0)

@@ -61,23 +61,50 @@ def _ffd(family: str, codes: list[int], picture: str = "Test_Default_1.png") -> 
     """A font descriptor in the layout of the shipped ones (docs/formats/anno2205-ui-format.md)."""
     n = len(codes)
     name = family.encode()
-    out = struct.pack("<4H", 0x8009, 293, n, 32) + bytes(36) + b"\xfd\x0f\x84\x01" + bytes([len(name)]) + name
-    out += struct.pack("<H", n) + b"".join(struct.pack("<H", 2 * n + 2 + 2 * k) for k in range(n + 1))
-    out += struct.pack("<H", 0x11) * n + b"".join(struct.pack("<H", c) for c in codes)
-    out += bytes(2 * n * 2) + picture.encode() + b"\x00"
+    # the font tag: id, flags (layout, wide codes), language, name, glyph count, offsets, code table offset, one byte
+    # per shape, the codes, the vertical metrics, the advances, empty bounds and no kerning
+    font = struct.pack("<HBBB", 4093, 0x84, 1, len(name)) + name + struct.pack("<H", n)
+    font += b"".join(struct.pack("<H", 2 * n + 2 + k) for k in range(n)) + struct.pack("<H", 3 * n + 2) + bytes(n)
+    font += b"".join(struct.pack("<H", c) for c in codes) + struct.pack("<hhh", 21460, 5560, 6540)
+    font += b"".join(struct.pack("<h", 5000 + k) for k in range(n)) + bytes(n) + struct.pack("<H", 0)
+    out = struct.pack("<BHBHH", 9, 9600, 1, n, 32) + bytes(32) + struct.pack("<I", len(font)) + font
+    out += picture.encode() + b"\x00"
     for k, code in enumerate(codes):
         out += struct.pack("<HB4f4h", code, 0, 0.25 * k, 0.5, 0.25 * k + 0.125, 0.75, -1, 2, 30, 40)
     return out + struct.pack("<H", 1)
 
 
-def test_a_font_descriptor_gives_its_family_picture_and_glyph_rectangles():
+def test_a_font_descriptor_gives_its_family_picture_glyph_rectangles_and_advances():
     desc = ffdread.read(_ffd("Roboto Light", [0x20, 0x41, 0x42]))
     assert (desc.family, desc.picture, len(desc.glyphs)) == ("Roboto Light", "Test_Default_1.png", 3)
+    assert (desc.version, desc.size, desc.ascent, desc.descent, desc.leading) == (9, 9600, 21460, 5560, 6540)
+    assert (desc.kerning_count, desc.distance_field, desc.bold, desc.pictures) == (0, 1, False, ("Test_Default_1.png",))
     assert desc.has("A") and not desc.has("z")
     assert desc.glyphs[1].uv == (0.25, 0.5, 0.375, 0.75) and desc.glyphs[1].box == (-1, 2, 30, 40)
-    for broken in (b"short", b"\x00" * 64, _ffd("X", [1, 2])[:-40]):
-        with pytest.raises(ValueError):
+    assert (desc.advance("A"), desc.advance("B"), desc.advance("z")) == (5001, 5002, None)
+
+
+def test_a_font_descriptor_that_does_not_follow_the_layout_is_refused():
+    good = _ffd("X", [1, 2])
+    cases = {
+        "short": b"short",
+        "zeros": b"\x00" * 64,
+        "cut": good[:-40],
+        "version": bytes([6]) + good[1:],
+        "tag past the end": good[: 8 + 32] + struct.pack("<I", 9999) + good[8 + 32 + 4 :],
+        "picture without end": good.replace(b"Test_Default_1.png\x00", b"Test_Default_1.png!"),
+        "cut font tag": good[: 8 + 32] + struct.pack("<I", 4) + good[8 + 32 + 4 :],
+    }
+    for broken in cases.values():
+        with pytest.raises(ValueError, match=r"font descriptor|font tag|picture|glyph|longer"):
             ffdread.read(broken)
+
+
+def test_a_glyph_rectangle_keeps_every_byte_of_its_floats():
+    raw = bytearray(_ffd("Roboto", [0x41]))
+    record = len(raw) - 2 - ffdread.RECORD  # the last two bytes follow the only glyph
+    raw[record + 3 : record + 19] = struct.pack("<4f", 0.3, 0.1, 0.7, 0.9)
+    assert ffdread.read(bytes(raw)).glyphs[0].uv == struct.unpack("<4f", struct.pack("<4f", 0.3, 0.1, 0.7, 0.9))
 
 
 class FakeUiFiles:
@@ -227,14 +254,19 @@ def test_the_installed_2205_descriptors_read_and_its_roboto_references_draw_in_t
     from annotoolbox.othergames import installs, ui2205
 
     ui = ui2205.CUiFiles(installs.GAMES["anno2205"].tree(Path(os.environ["ANNO2205_DIR"])))
-    read = {}
-    for path in ui.paths(".ffd"):
-        try:
-            read[path] = ffdread.read(ui.file(path))
-        except ValueError:
-            read[path] = None  # the bold descriptor is a stub
-    assert sum(d is not None for d in read.values()) == 6 and read["data/ui/roboto_bold_default.ffd"] is None
-    assert read["data/ui/roboto_light_default.ffd"].family == "Roboto Light"
+    read = {path: ffdread.read(ui.file(path)) for path in ui.paths(".ffd")}
+    assert len(read) == 7 and all(d.kerning_count == 0 and d.version == 9 for d in read.values())
+    light = read["data/ui/roboto_light_default.ffd"]
+    assert (light.family, light.size, light.distance_field, light.advance("A"), light.advance("m")) == (
+        "Roboto Light", 9600, 1, 12800, 18160
+    )  # fmt: skip
+    bold = read["data/ui/roboto_bold_default.ffd"]  # the placeholder: a font tag with three glyphs, bold bit set
+    assert (bold.size, bold.distance_field, bold.bold, sum(g.advance is not None for g in bold.glyphs)) == (
+        320,
+        0,
+        True,
+        3,
+    )
     fonts = fonts2205.CFonts2205(ui)
     assert fonts.choose(_ref("Roboto_Light_Default.ffd", "Roboto Light")).is_real
     assert not fonts.choose(_ref("Roboto_Thin_Default.ffd", "Roboto Thin")).is_real

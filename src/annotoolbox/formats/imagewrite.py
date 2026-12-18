@@ -13,6 +13,7 @@ import struct
 import zlib
 
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
+TGA_BITS = (8, 15, 16, 24, 32)  # the pixel sizes the TGA reader decodes
 PNG_COLOR = {1: 0, 2: 4, 3: 2, 4: 6}  # channels -> PNG colour type (grey, grey+alpha, RGB, RGBA)
 
 
@@ -124,6 +125,8 @@ def read_tga(data: bytes) -> tuple[int, int, bytes]:
     )
     if kind not in (1, 2, 3, 9, 10, 11) or not width or not height:
         raise CImageError(f"TGA image type {kind}")
+    if bits not in TGA_BITS or (map_type and map_bits not in TGA_BITS):
+        raise CImageError(f"TGA at {bits} bits (colour map {map_bits})")
     offset = 18 + id_len
     palette: list[tuple[int, int, int, int]] = []
     if map_type:
@@ -161,6 +164,8 @@ def read_tga(data: bytes) -> tuple[int, int, bytes]:
 
 
 def _tga_pixel(pixel_bytes: bytes, bits: int, is_grey: bool = False) -> tuple[int, int, int, int]:
+    if len(pixel_bytes) < (bits + 7) // 8:
+        raise CImageError("the TGA colour map or pixel data is cut short")
     if is_grey:
         return (pixel_bytes[0], pixel_bytes[0], pixel_bytes[0], pixel_bytes[1] if bits == 16 else 255)
     if bits in (15, 16):

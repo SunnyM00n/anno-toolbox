@@ -11,7 +11,7 @@ pytest.importorskip("PySide6")
 
 from PySide6.QtWidgets import QApplication, QMenu
 
-from annotoolbox.uiedit import previewmenus
+from annotoolbox.uiedit import phoenixsource, previewmenus
 
 
 def test_the_variables_switch_is_off_by_default_kept_and_applied():
@@ -19,6 +19,7 @@ def test_the_variables_switch_is_off_by_default_kept_and_applied():
     views: list = []
     window = SimpleNamespace(
         settings=SimpleNamespace(apps={}),
+        m_source=phoenixsource.registered(),
         preview=SimpleNamespace(set_backend=lambda _backend: None, drawn_by=SimpleNamespace(connect=lambda _f: None)),
         m_ctx=object(),
         _set_view=lambda **values: views.append(values),

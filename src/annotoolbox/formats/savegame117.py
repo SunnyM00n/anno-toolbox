@@ -13,6 +13,7 @@ from pathlib import Path
 
 from ..infra import buildcache
 from . import filedb, rda
+from .inflate import MAX_INFLATED_BYTES, inflate
 
 PARTS = ("meta.a7s", "header.a7s", "gamesetup.a7s", "data.a7s")
 SETUP_PARTS = {"header.a7s": "CorporationProfile", "gamesetup.a7s": "GameSetupManager"}
@@ -35,11 +36,9 @@ def unpack_part(raw: bytes, name: str = "part") -> bytes:
     if len(raw) < 6 or raw[0] != 0x78 or raw[1] not in (0x01, 0x9C, 0xDA):
         raise CSaveError(f"{name}: not a zlib stream")
     (size,) = struct.unpack_from("<I", raw, len(raw) - 4)
-    inflater = zlib.decompressobj()
-    try:
-        doc = inflater.decompress(raw[:-4])
-    except zlib.error as error:
-        raise CSaveError(f"{name}: {error}") from None
+    # without its tail the last four bytes are the stream's checksum, read as a size here: that is no size, so the
+    # inflate may refuse it as too small (its own error); a large one gets as far as the tail check below
+    doc, inflater = inflate(raw[:-4], min(size, MAX_INFLATED_BYTES), CSaveError, name)
     if not inflater.eof:
         raise CSaveError(f"{name}: no 12-byte tail (the zlib stream does not end before the size field)")
     if inflater.unused_data not in (b"", EMPTY_ZLIB):

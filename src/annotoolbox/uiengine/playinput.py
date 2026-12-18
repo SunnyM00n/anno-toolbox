@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 
 from ..formats import phoenixedit
 from ..infra.i18n import tr
+from ..uicore.framepick import in_clips, is_inside
 from . import arrange, bindings, fields, listlayout, scrollpanel, textentry
 from .components import gamepad, hitarea
 from .components.interaction import SCROLL_GROUP
@@ -82,28 +83,11 @@ class SDrag:
     origin: tuple[float, float] = (0.0, 0.0)
 
 
-def _inside(matrix: tuple, size: tuple[float, float], x: float, y: float) -> bool:
-    width, height = size
-    if width <= 0 or height <= 0:
-        return False
-    local_x, local_y = apply(invert(matrix), x, y)
-    return 0 <= local_x <= width and 0 <= local_y <= height
-
-
 def contains(hit: SHit, x: float, y: float) -> bool:
     """Whether a point reaches the hit: inside its box and inside every mask over it, as rectangles (an exclusive
     soft mask lets the outside pass). [I] Every mask intersects: the hit test's union of modes 3 and 5 is not
     modelled, since a clip does not carry its mode (clipping-and-masks.md "Combining masks")."""
-    return _inside(hit.matrix, hit.size, x, y) and in_clips(hit.clips, x, y)
-
-
-def in_clips(clips: tuple, x: float, y: float) -> bool:
-    """Whether a point lies inside every mask of ``clips`` (``contains``'s rule; the design view's pick asks it too)."""
-    return all(
-        (clip.soft or {}).get("ExclusiveMask")
-        or any(_inside(piece.matrix, piece.size, x, y) for piece in clip.pieces or (clip,))
-        for clip in clips
-    )
+    return is_inside(hit.matrix, hit.size, x, y) and in_clips(hit.clips, x, y)
 
 
 def local(hit: SHit, x: float, y: float) -> tuple[float, float]:
@@ -132,7 +116,7 @@ def under(frame, x: float, y: float, ctx=None) -> list[SHit]:
 def is_reached(hit: SHit, x: float, y: float) -> bool:
     """Whether a point reaches the widget: inside its box and masks, and inside the box of everything above it [E]
     (input.md "The hit test"); the widget's alpha is never asked."""
-    return contains(hit, x, y) and all(_inside(matrix, size, x, y) for matrix, size in hit.reach)
+    return contains(hit, x, y) and all(is_inside(matrix, size, x, y) for matrix, size in hit.reach)
 
 
 def _with_a_child_hit(frame, hits: list[SHit], x: float, y: float) -> list[SHit]:

@@ -19,11 +19,12 @@ from ..formats import phoenixedit
 from ..infra.i18n import tr, trn
 from ..suite import widgets
 from ..suite.thumbgrid import CThumbGrid, STile
+from ..uicore import framepick
+from ..uicore.framepick import SSelection
 from ..uiengine import designpick, elements, fields, gamelanguages, projectpart, uidoc, uifiles
 from ..uiengine import galleryentries as entries_of
-from ..uiengine.designpick import SSelection
 from ..uiengine.galleryentries import SEntry
-from . import designselect, gallerythumbs, pickers, startpage
+from . import designselect, gallerythumbs, palettemime, startpage
 from .uihost import APP
 
 RECENT = 20  # [I] how many widget files "Recently used" keeps
@@ -121,7 +122,7 @@ def _mime(tile: STile, image):
     entry = tile.payload
     if not isinstance(entry, SEntry):
         return QMimeData()
-    data = pickers.palette_mime(entry.what, entry.which)
+    data = palettemime.palette_mime(entry.what, entry.which)
     if image is not None:
         data.setImageData(image)
     return data
@@ -228,11 +229,11 @@ def _add_instance(window, what: str, which: str, point: tuple[float, float] | No
         centre = view.to_ref(view.rect().center().toPointF())
         point = (centre.x(), centre.y())
     areas = view.m_pick.m_areas
-    group = designpick.drop_target(areas, designpick.under(areas, *point), level)
+    group = framepick.drop_target(areas, framepick.under(areas, *point), level)
     found = designpick.resolve(files, window.doc.m_key, window.m_top, SSelection(level, group)) if group else None
     parent = found[2] if found is not None and found[2] is not None else top
     scale = window.m_ctx.m_root_scale if window.m_ctx is not None else (1.0, 1.0)
-    x, y = designpick.drop_point(areas, (group if parent is not top else None) or level, *point, scale)
+    x, y = framepick.drop_point(areas, (group if parent is not top else None) or level, *point, scale)
     kind = "container" if what == entries_of.FILE else which
     name = (entries_of.instance_name(files, which) if what == entries_of.FILE else "") or f"New{kind.title()}"
     node = doc.new_instance(kind, name)  # a copy of one the game ships

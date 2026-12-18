@@ -7,6 +7,7 @@ import numpy as np
 import pytest
 
 from annotoolbox.formats import phoenixedit
+from annotoolbox.uiedit import phoenixsource
 from annotoolbox.uiengine import effects, layout
 
 
@@ -117,7 +118,7 @@ def test_the_preview_runs_its_clock_only_for_a_frame_with_a_moving_effect_while_
     from annotoolbox.uiedit.preview import CPreview
 
     QApplication.instance() or QApplication([])
-    view = CPreview()
+    view = CPreview(phoenixsource.registered())
 
     def frame(**fx):
         return layout.SFrame((10.0, 10.0), [layout.SDrawItem("image", layout.IDENTITY, (10.0, 10.0), effects=fx)])

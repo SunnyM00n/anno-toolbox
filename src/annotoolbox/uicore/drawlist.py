@@ -14,8 +14,14 @@ from .textstyle import STextStyle
 from .uvmap import WHOLE, SUv
 
 SLOT = "placeholder:"  # the start of a picture name that stands for a slot the game fills at run time
-MASK_INTERSECTS = 7  # the ``MaskMode`` of a mask on its own: what it covers shows only through it
-MASK_UNION_OPENS, MASK_UNION_CLOSES = 5, 3  # the ``MaskMode`` values around a run of masks that add up
+
+
+class EMaskMode(IntEnum):
+    """How a mask combines with the others: an engine maps its files' values to these (the numbers are not a file's)."""
+
+    INTERSECTS = 0  # a mask on its own: what it covers shows only through it
+    UNION_OPENS = 1  # the first of a run of masks that add up
+    UNION_CLOSES = 2  # the last of such a run
 
 
 @dataclass(frozen=True)
@@ -39,10 +45,13 @@ class SClip:
     matrix: Matrix
     size: tuple[float, float]
     picture: SPictureRef | None = None  # the mask's picture
-    soft: dict | None = None  # SoftMaskParams' values: the picture's alpha, smooth-stepped, multiplies
-    mode: int = MASK_INTERSECTS  # the widget's MaskMode; a union's ends make one clip (``joined``)
+    soft: dict | None = None  # a soft mask's values: the picture's alpha, smooth-stepped, multiplies
+    mode: EMaskMode = EMaskMode.INTERSECTS  # a union's ends make one clip (``joined``)
     pieces: tuple[SClip, ...] = ()  # such a run: it passes where any piece does; matrix and size are their bounds
     uv: SUv = WHOLE  # the picture's part and what lies past its edge
+    # a circular pie that cuts instead of the rectangle, in ``matrix``'s units: centre x, y, radius, start angle and
+    # turn in degrees, from the right and against the clock (a circular bar's fill)
+    pie: tuple[float, float, float, float, float] | None = None
 
 
 class EBlend(IntEnum):
@@ -58,7 +67,7 @@ class EBlend(IntEnum):
 class SDrawItem:
     """One thing a frame draws, in draw order: its box (``matrix``, ``size``), its look and the masks over it."""
 
-    kind: str  # image, text, video, box
+    kind: str  # image, text, video, box, fill (a flat colour, drawn as it is: ``color``, ``alpha``)
     matrix: Matrix
     size: tuple[float, float]
     color: tuple[int, int, int] = (255, 255, 255)
@@ -73,6 +82,7 @@ class SDrawItem:
     effects: dict[str, dict] = field(default_factory=dict)  # the picture's effects, by name
     owner: int = 0  # id() of the element of the open file the item belongs to
     is_mask: bool = False  # a mask widget: not drawn, it clips the masked siblings after it
+    homography: tuple[float, ...] | None = None  # a plane projection after ``matrix``: 3 x 3 row-major on (x, y, 1)
 
 
 @dataclass
@@ -82,7 +92,7 @@ class SBox:
     matrix: Matrix
     size: tuple[float, float]
     is_visible: bool = True
-    is_counted: bool = True  # ConsiderSize: whether its container measures it
+    is_counted: bool = True  # whether its container measures it
     parent: Matrix = IDENTITY  # the parent's matrix: a move in the preview is a move in the parent's units
     is_mask: bool = False  # a mask widget: it takes no input
 

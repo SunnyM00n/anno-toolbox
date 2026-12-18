@@ -13,6 +13,7 @@ from annotoolbox.suite import apps, buildout
 from annotoolbox.suite.settings import CSettings
 from annotoolbox.uiedit import uihost
 from annotoolbox.uiengine import projectpart
+from annotoolbox.uimodel import sources
 
 
 class FakeWindow(QMainWindow):
@@ -33,7 +34,7 @@ def host():
     def maker(kind: str):
         return lambda: made.setdefault(kind, FakeWindow(kind))
 
-    makers = {uihost.PHOENIX: maker(uihost.PHOENIX), uihost.FLASH: maker(uihost.FLASH)}
+    makers = {sources.PHOENIX: maker(sources.PHOENIX), sources.FLASH: maker(sources.FLASH)}
     window = uihost.CUiHost(CSettings(), page_kinds(makers))
     window.made = made
     return window
@@ -41,29 +42,29 @@ def host():
 
 def test_a_game_opens_in_the_page_of_its_kind(host):
     host.open_game("anno1800")
-    assert host.m_current == uihost.PHOENIX and host.made[uihost.PHOENIX].opened == ["anno1800"]
-    assert uihost.FLASH not in host.made  # a page is made when first shown
+    assert host.m_current == sources.PHOENIX and host.made[sources.PHOENIX].opened == ["anno1800"]
+    assert sources.FLASH not in host.made  # a page is made when first shown
     host.open_game("anno2205")
-    assert host.m_current == uihost.FLASH and host.windowTitle() == uihost.FLASH
-    assert host.m_stack.currentWidget() is host.made[uihost.FLASH]
-    assert host.m_buttons[uihost.FLASH].isChecked()
+    assert host.m_current == sources.FLASH and host.windowTitle() == sources.FLASH
+    assert host.m_stack.currentWidget() is host.made[sources.FLASH]
+    assert host.m_buttons[sources.FLASH].isChecked()
 
 
 def test_the_page_last_open_comes_back(host):
     host.open_game("anno2205")
-    assert host.settings.apps["ui"]["kind"] == uihost.FLASH
+    assert host.settings.apps["ui"]["kind"] == sources.FLASH
     host.m_pages.clear()
     host.show_last()
-    assert host.m_current == uihost.FLASH
-    host.settings.apps["ui"] = {"kind": uihost.PHOENIX, "game": "anno117"}
+    assert host.m_current == sources.FLASH
+    host.settings.apps["ui"] = {"kind": sources.PHOENIX, "game": "anno117"}
     host.show_last()
-    assert host.m_current == uihost.PHOENIX and host.made[uihost.PHOENIX].opened[-1] == "anno117"
+    assert host.m_current == sources.PHOENIX and host.made[sources.PHOENIX].opened[-1] == "anno117"
 
 
 def test_closing_asks_every_page(host):
-    host.show_kind(uihost.PHOENIX)
-    host.show_kind(uihost.FLASH)
-    host.made[uihost.FLASH].closeEvent = lambda event: event.ignore()
+    host.show_kind(sources.PHOENIX)
+    host.show_kind(sources.FLASH)
+    host.made[sources.FLASH].closeEvent = lambda event: event.ignore()
     assert host.close() is False
 
 
@@ -91,16 +92,16 @@ def test_one_part_covers_both_editors(tmp_path):
 def test_a_page_that_refuses_to_close_leaves_the_page_in_front_shown(host):
     host.open_game("anno1800")
     host.open_game("anno2205")
-    host.show_kind(uihost.PHOENIX)
-    host.made[uihost.FLASH].closeEvent = lambda event: event.ignore()  # unsaved work
+    host.show_kind(sources.PHOENIX)
+    host.made[sources.FLASH].closeEvent = lambda event: event.ignore()  # unsaved work
     assert host.close() is False
-    assert not host.made[uihost.PHOENIX].isHidden()
+    assert not host.made[sources.PHOENIX].isHidden()
 
 
 def test_the_suite_reads_the_pages_and_the_open_game_of_the_ui_host(host):
     from types import SimpleNamespace
 
-    page = host.show_kind(uihost.PHOENIX)
+    page = host.show_kind(sources.PHOENIX)
     page.game = SimpleNamespace(m_key="anno117", may_leave=None)
     page.may_leave = lambda: False
     assert apps._ui_may_leave(host, "anno117") is True  # that game is open already
@@ -120,7 +121,7 @@ def test_the_ui_host_tells_the_suite_the_game_of_its_phoenix_page(host):
 
     game = object.__new__(uiwindow._CGame)  # the Phoenix page's open game, as the window holds it
     game.m_key = "anno117"
-    host.show_kind(uihost.PHOENIX).game = game
+    host.show_kind(sources.PHOENIX).game = game
     assert host.game() == "anno117"
 
 
@@ -132,28 +133,49 @@ def test_the_suite_reads_the_text_apps_game_by_its_key():
 
 def test_a_game_two_kinds_take_goes_to_the_first_and_stays_on_a_front_page_that_takes_it():
     kinds = apps._ui_kinds()
-    assert [kind.key for kind in kinds] == [uihost.PHOENIX, uihost.FLASH, uihost.OLD]
-    assert uihost.kind_of(kinds, "anno1404") == uihost.PHOENIX and uihost.kind_of(kinds, "anno2070") == uihost.OLD
-    assert uihost.kind_of(kinds, "anno9999") == uihost.PHOENIX  # no kind takes it: the first
+    assert [kind.key for kind in kinds] == [sources.PHOENIX, sources.FLASH, sources.OLD]
+    assert uihost.kind_of(kinds, "anno1404") == sources.PHOENIX and uihost.kind_of(kinds, "anno2070") == sources.OLD
+    assert uihost.kind_of(kinds, "anno9999") == sources.PHOENIX  # no kind takes it: the first
     assert apps._app_games("ui") == ("anno117", "anno1800", "anno1404", "anno1701", "anno2205", "anno2070")
+
+
+def test_the_page_kinds_are_derived_from_the_registered_sources(monkeypatch):
+    sources.reset()
+    shells = []
+    sources.register_source(
+        sources.SUiSource("fake", "label.id", "tip.id", ("anno117",), lambda shell: shells.append(shell) or "page",
+                          setting="game", default_game="anno117", does_take_game=False)
+    )  # fmt: skip
+    (kind,) = uihost.page_kinds("the shell")
+    assert (kind.key, kind.label, kind.tip, kind.games) == ("fake", "label.id", "tip.id", ("anno117",))
+    assert (kind.setting, kind.default_game, kind.does_take_game) == ("game", "anno117", False)
+    assert kind.make() == "page" and shells == ["the shell"]
+    sources.reset()
+    assert uihost.page_kinds() == ()
+
+
+def test_the_composition_registers_the_three_sources_again_without_doubling_them():
+    apps._ui_kinds()
+    apps._ui_kinds()
+    assert [source.key for source in sources.sources()] == [sources.PHOENIX, sources.FLASH, sources.OLD]
 
 
 def test_the_old_interface_opens_the_game_kept_for_it():
     QApplication.instance() or QApplication([])
     made = FakeWindow("old")
-    host = uihost.CUiHost(CSettings(), page_kinds({uihost.OLD: lambda: made}))
-    host.settings.apps["ui"] = {"kind": uihost.OLD}
+    host = uihost.CUiHost(CSettings(), page_kinds({sources.OLD: lambda: made}))
+    host.settings.apps["ui"] = {"kind": sources.OLD}
     host.show_last()
-    host.settings.apps["ui"] = {"kind": uihost.OLD, "old": "anno1701"}
+    host.settings.apps["ui"] = {"kind": sources.OLD, "old": "anno1701"}
     host.show_last()
     assert made.opened == ["anno2070", "anno1701"]
 
 
 def test_what_the_suite_remembers_of_a_ui_game_names_its_page_and_game():
     for game, expected in (
-        ("anno117", {"kind": uihost.PHOENIX, "game": "anno117"}),
-        ("anno2205", {"kind": uihost.FLASH}),
-        ("anno2070", {"kind": uihost.OLD, "old": "anno2070"}),
+        ("anno117", {"kind": sources.PHOENIX, "game": "anno117"}),
+        ("anno2205", {"kind": sources.FLASH}),
+        ("anno2070", {"kind": sources.OLD, "old": "anno2070"}),
     ):
         state: dict = {}
         apps._ui_remember(state, game)

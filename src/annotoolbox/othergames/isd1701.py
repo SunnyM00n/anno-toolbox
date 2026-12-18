@@ -24,7 +24,7 @@ from ..sources.overlay import CSourceTree, normalize
 # The kept list of a 1701 tree: its own kind, because the newer entry wins here (docs/build-cache.md, "Format
 # numbers"; tests/sources/test_listformats.py fails until the number is raised after a change to ``_read_index``).
 LIST_KIND_1701 = keptstore.register(
-    keptstore.SKind("overlay-index-1701", 1, "install", False, "indexes", is_pickled=True)
+    keptstore.SKind("overlay-index-1701", 2, "install", False, "indexes", is_pickled=True)
 )
 TILE = 32.0  # world units per tile
 FIXED = 4096.0  # logic positions (int32): units per tile
@@ -97,7 +97,10 @@ class CIsland1701:
         self.m_water_level = self.m_root.float("m_GOPManager/m_GRIDManager/m_WaterLevel")
         self.m_clime = self.m_header.int("Clime") if self.m_header is not None else 0  # 0 north, 1 south
         self.m_vertices = list(VERTEX.iter_unpack(heights))
-        self.m_tile_records = list(TILE_RECORD.iter_unpack(terrain.path("TileMap").data or b""))
+        tile_map = terrain.path("TileMap").data or b""
+        if len(tile_map) % TILE_RECORD.size:
+            raise ValueError(f"TileMap holds {len(tile_map)} bytes, not whole records of {TILE_RECORD.size}")
+        self.m_tile_records = list(TILE_RECORD.iter_unpack(tile_map))
         if len(self.m_tile_records) != self.m_width * self.m_height:
             raise ValueError(f"TileMap holds {len(self.m_tile_records)} tiles, not {self.m_width} x {self.m_height}")
 

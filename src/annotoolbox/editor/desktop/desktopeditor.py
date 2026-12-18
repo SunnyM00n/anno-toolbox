@@ -49,6 +49,9 @@ OWN_WINDOW = rhiwindow.OWN_WINDOW
 # benchmarking, and a frame cap (``rhiwindow.FRAME_CAP_FPS``); both off by default (performance.md section 6.7)
 VSYNC_OFF = rhiwindow.VSYNC_OFF
 FRAME_CAP = rhiwindow.FRAME_CAP
+# The one layer the settings keep (``Settings.view_switches``, on unless turned off): the game look's coast foam, a
+# Home tab Layers toggle (``layer_foam``) that the next island opens with as well
+KEPT_LAYER = "foam"
 PERFORMANCE_TEXTS = {  # (label id, hint id) of each switch, for the settings window
     "shadows": (N_("islands.perf_shadows"), N_("islands.tip.perf_shadows")),
     "waves": (N_("islands.perf_waves"), N_("islands.tip.perf_waves")),
@@ -63,12 +66,14 @@ PERFORMANCE_TEXTS = {  # (label id, hint id) of each switch, for the settings wi
     "gpu_culling": (N_("islands.perf_gpu_culling"), N_("islands.tip.perf_gpu_culling")),
     "background_pipelines": (N_("islands.perf_background_pipelines"), N_("islands.tip.perf_background_pipelines")),
     "distance_clusters": (N_("islands.perf_distance_clusters"), N_("islands.tip.perf_distance_clusters"), False),
+    KEPT_LAYER: (N_("islands.layer_foam"), N_("islands.tip.layer_foam")),
     OWN_WINDOW: (N_("islands.perf_own_window"), N_("islands.tip.perf_own_window"), True),
     VSYNC_OFF: (N_("islands.perf_vsync_off"), N_("islands.tip.perf_vsync_off"), False),
     FRAME_CAP: (N_("islands.perf_frame_cap"), N_("islands.tip.perf_frame_cap"), False),
 }
 SEA_MIRROR_GAMES = ("anno2070", "anno1404", "anno1701")  # the seas that draw a mirror of the scene
 GAME_SKY_GAMES = ("anno117",)  # the game look draws a visible sky, haze and clouds
+GAME_FOAM_GAMES = ("anno117",)  # the game look's sea has a foam of its own to leave out (``gamesea.FOAMLESS``)
 GAME_OCCLUSION_GAMES = ("anno1800", "anno2205")  # the game look makes an ambient occlusion
 # The island view's devices each game look draws on (``CGameIsland.why_not``); 117's islands: Direct3D 12 alone.
 GAME_LOOK_DEVICES = {"anno1800": ("d3d12", "d3d11"), "anno2205": ("d3d12", "d3d11")}
@@ -355,6 +360,9 @@ class CIslandDoc(QObject):
     def set_layer(self, key: str, is_on: bool) -> None:
         """Draw (or leave out) one of the view's layers (``desktoprender.LAYERS``): the ribbon's Layers group."""
         self.m_view.m_opts.layers[key] = is_on
+        if key == KEPT_LAYER:
+            stored = dict(getattr(self.m_shell.m_app.m_settings, "view_switches", {}))
+            self.m_shell.m_app.set_settings({"view_switches": {**stored, key: is_on}})
         self.m_view.update()
 
     def performance_needs(self) -> dict[str, bool]:
@@ -366,6 +374,7 @@ class CIslandDoc(QObject):
             "sea_mirror": game in SEA_MIRROR_GAMES,
             "game_sky": game in GAME_SKY_GAMES and is_native,
             "game_occlusion": game in GAME_OCCLUSION_GAMES and is_native,
+            "game_foam": game in GAME_FOAM_GAMES and is_native,
         }
 
     def apply_performance(self) -> None:
@@ -374,6 +383,7 @@ class CIslandDoc(QObject):
         stored = getattr(self.m_shell.m_app.m_settings, "view_switches", {})
         for key in PERFORMANCE:
             setattr(self.m_view.m_opts, key, bool(stored.get(key, key not in PERFORMANCE_OFF)))
+        self.m_view.m_opts.layers[KEPT_LAYER] = bool(stored.get(KEPT_LAYER, True))
         if hasattr(self.m_view, "set_pacing"):  # the view in a window of its own
             self.m_view.set_pacing(*rhiwindow.pacing_of(self.m_shell.m_app.m_settings))
         self.m_view.update()
@@ -622,6 +632,7 @@ class CIslandDoc(QObject):
             signal.disconnect(slot)
         self._m_links = []
         self.m_view.unload()
+        self.m_shell.m_app.release_island()  # the app kept the editor, and the island with it, until the next open
         self.setParent(None)
         self.deleteLater()
 

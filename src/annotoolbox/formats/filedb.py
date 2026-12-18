@@ -56,12 +56,18 @@ class STag:
         return node
 
     def iter(self):
+        """This tag and everything below it, depth first; a list of iterators instead of recursion, so a nesting of
+        any depth (a damaged file's) does not overflow the stack."""
         yield self
-        for child in self.children:
-            if isinstance(child, STag):
-                yield from child.iter()
-            else:
+        stack = [iter(self.children)]
+        while stack:
+            for child in stack[-1]:
                 yield child
+                if isinstance(child, STag):
+                    stack.append(iter(child.children))
+                    break
+            else:
+                stack.pop()
 
 
 def _pad(length_bytes: int) -> int:
@@ -206,30 +212,43 @@ def write(
     def head(size_bytes: int, nid: int) -> bytes:
         return struct.pack("<H", nid) if version == 1 else struct.pack("<iI", size_bytes, nid)
 
-    def emit(node) -> None:
+    def emit(top) -> None:
+        """One node and below it, with a list instead of recursion (a nesting of any depth); None closes a tag."""
+        todo = [top]
+        while todo:
+            node = todo.pop()
+            if node is None:
+                out.extend(head(0, 0))
+            elif isinstance(node, STag):
+                emit_open(node)
+                todo.append(None)
+                todo.extend(reversed(node.children))
+            else:
+                emit_attribute(node)
+
+    def emit_open(node: STag) -> None:
         nonlocal nodes
         nodes += 1
-        if isinstance(node, STag):
-            if node.name.startswith("#"):
-                tag_ids[node.name] = int(node.name[1:])
-            if node.name not in tag_ids:
-                tag_ids[node.name] = max(tag_ids.values(), default=1) + 1
-            used_tags[node.name] = tag_ids[node.name]
-            out.extend(head(0, tag_ids[node.name]))
-            for child in node.children:
-                emit(child)
-            out.extend(head(0, 0))
+        if node.name.startswith("#"):
+            tag_ids[node.name] = int(node.name[1:])
+        if node.name not in tag_ids:
+            tag_ids[node.name] = max(tag_ids.values(), default=1) + 1
+        used_tags[node.name] = tag_ids[node.name]
+        out.extend(head(0, tag_ids[node.name]))
+
+    def emit_attribute(node: SAttrib) -> None:
+        nonlocal nodes
+        nodes += 1
+        if node.name.startswith("#"):
+            attr_ids[node.name] = int(node.name[1:])
+        if node.name not in attr_ids:
+            attr_ids[node.name] = max(attr_ids.values(), default=0x8000) + 1
+        used_attrs[node.name] = attr_ids[node.name]
+        if version == 1:
+            out.extend(head(0, attr_ids[node.name]) + leb128.encode(len(node.data)) + node.data)
         else:
-            if node.name.startswith("#"):
-                attr_ids[node.name] = int(node.name[1:])
-            if node.name not in attr_ids:
-                attr_ids[node.name] = max(attr_ids.values(), default=0x8000) + 1
-            used_attrs[node.name] = attr_ids[node.name]
-            if version == 1:
-                out.extend(head(0, attr_ids[node.name]) + leb128.encode(len(node.data)) + node.data)
-            else:
-                out.extend(head(len(node.data), attr_ids[node.name]))
-                out.extend(node.data + b"\0" * (_pad(len(node.data)) - len(node.data)))
+            out.extend(head(len(node.data), attr_ids[node.name]))
+            out.extend(node.data + b"\0" * (_pad(len(node.data)) - len(node.data)))
 
     for child in root.children:
         emit(child)

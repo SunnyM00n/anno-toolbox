@@ -477,6 +477,7 @@ class CScope:
             guess = placeholders.PICTURE + self._portrait_slot(key)
         elif isinstance(guess, str) and (guess in placeholders.FILLERS or guess.isdigit()):
             guess = textnumbers.typed(self.m_ctx, key) or guess  # a field typed as a number shows a number
+        guess = placeholders.by_game_type(guess, self._field_names(key))  # the game's own type over the name's
         samples.placeholder(key, guess)  # the sample panel shows the first; made before the read depends on it
         samples.get(key)
         return guess

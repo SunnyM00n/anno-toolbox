@@ -8,12 +8,14 @@ from tests.flashui.flashuifakes import PICTURE
 from tests.othergames.othergamesfakes import MOVIE, PNG_PATH, make_game, ui_files
 
 from annotoolbox.flashui import __main__ as flashui_main
-from annotoolbox.flashui import uiseam
 from annotoolbox.flashui.uidoc import CMovieDoc
 from annotoolbox.flashui.uiproject import CProject, changes
 from annotoolbox.formats import feuassets, feuedit, feuread, feuwrite
+from annotoolbox.infra.i18n import tr
 from annotoolbox.othergames import ui2205
 from annotoolbox.othergames.index2205 import FILE_DB, CArchiveIndex
+from annotoolbox.uimodel import sources
+from annotoolbox.uimodel.sources import SUiAction
 
 
 def _png(size, color) -> bytes:
@@ -119,17 +121,6 @@ def test_the_edits_of_the_edit_file_can_be_undone_and_redone_too():
     assert again.redo() == "text" and feuedit.texts(again.m_movie)[0].text == "Neu"
 
 
-def test_the_seam_lists_what_is_registered():
-    uiseam.register("actions", "test", ("Say hello", lambda w: None))
-    try:
-        assert uiseam.extensions("actions")["test"][0] == "Say hello"
-    finally:
-        uiseam.unregister("actions", "test")
-    assert "test" not in uiseam.extensions("actions")
-    with pytest.raises(KeyError):
-        uiseam.register("nowhere", "x", None)
-
-
 def test_the_commands_list_extract_record_and_build(tmp_path: Path, monkeypatch, capsys):
     game = make_game(tmp_path, ui_files())
     monkeypatch.setenv("ANNO2205_DIR", str(game))
@@ -185,28 +176,22 @@ def test_the_preview_draws_the_stage_and_a_sprite_offscreen():
     assert 6 <= sprite.width() <= 12 and sprite.height() >= 2
 
 
-@pytest.fixture
-def editor(tmp_path: Path, monkeypatch):
-    """``editor(game folder or "")``: the Flash page's window offscreen, its settings under ``tmp_path``."""
-    pytest.importorskip("PySide6")
-    from PySide6.QtCore import QSettings
-    from PySide6.QtWidgets import QApplication
+def test_the_window_lists_the_actions_added_for_the_flash_source_in_its_tools_menu(editor):
+    said = []
+    sources.add_action(sources.FLASH, "test", SUiAction("Say hello", said.append))
+    try:
+        window = editor()
+        tools = next(action.menu() for action in window.menuBar().actions() if action.text() == tr("common.menu.tools"))
+        entry = next(action for action in tools.actions() if action.text() == "Say hello")
+        entry.trigger()
+    finally:
+        sources.remove_action(sources.FLASH, "test")
+    assert said == [window]
 
-    from annotoolbox.flashui.uiwindow import CEditorWindow
 
-    QApplication.instance() or QApplication([])
-    QSettings.setPath(QSettings.IniFormat, QSettings.UserScope, str(tmp_path / "settings"))  # not the user's
-    monkeypatch.setattr(CEditorWindow, "is_synchronous", True)  # the folder indexed on the test's thread
-    made = []
-
-    def make(game: str = ""):
-        made.append(CEditorWindow(game, str(tmp_path / "edits.json") if game else None, is_last_game=bool(game)))
-        return made[-1]
-
-    yield make
-    for window in made:
-        window.m_project.m_saved = window.m_project.to_json()  # closing asks about unsaved edits otherwise
-        window.close()
+def test_the_window_without_added_actions_has_no_tools_menu(editor):
+    window = editor()
+    assert all(action.text() != tr("common.menu.tools") for action in window.menuBar().actions())
 
 
 def test_the_window_opens_a_game_a_movie_and_edits_it(tmp_path: Path, editor):

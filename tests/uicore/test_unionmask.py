@@ -8,14 +8,17 @@ pytest.importorskip("PySide6")
 from PySide6.QtGui import QTransform
 
 from annotoolbox.uicore import gpubatch, maskcut, uvmap
-from annotoolbox.uicore.drawlist import SClip, SDrawItem
+from annotoolbox.uicore.drawlist import EMaskMode, SClip, SDrawItem
 from annotoolbox.uicore.picturedecode import SPicture
 from annotoolbox.uiedit import canvas
 from annotoolbox.uiengine import effects
 
 
 def _run():
-    pieces = (SClip((1, 0, 0, 1, 0, 0), (2, 4), mode=5), SClip((1, 0, 0, 1, 6, 0), (2, 4), mode=3))
+    pieces = (
+        SClip((1, 0, 0, 1, 0, 0), (2, 4), mode=EMaskMode.UNION_OPENS),
+        SClip((1, 0, 0, 1, 6, 0), (2, 4), mode=EMaskMode.UNION_CLOSES),
+    )
     return SClip((1, 0, 0, 1, 0, 0), (8, 4), pieces=pieces)
 
 

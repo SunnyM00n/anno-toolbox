@@ -112,6 +112,31 @@ def test_the_main_menu_pages_go_forward_and_back_by_the_dialogs_own_calls(qt, tm
     assert page.m_pages is None
 
 
+def test_a_page_called_fades_in_and_the_keys_that_leave_it_wait_for_the_fade(qt, tmp_path, monkeypatch):
+    from annotoolbox.guiold.view import COldGuiPage
+
+    page = COldGuiPage(menu_install(tmp_path))
+    page.m_is_synchronous = True
+    page.m_stage.resize(640, 512)
+    page.open("data/config/gui/menu/main_menu_00_home.dlg")
+    page.set_play(True)
+    clock = [1000.0]
+    page.m_play.m_now_ms = lambda: clock[0]
+    where = place_of(page.m_stage, node_of(page.m_root, "GO"))
+    send(page.m_stage, QEvent.Type.MouseMove, where)
+    send(page.m_stage, QEvent.Type.MouseButtonPress, where, Qt.MouseButton.LeftButton)
+    send(page.m_stage, QEvent.Type.MouseButtonRelease, where, Qt.MouseButton.LeftButton)
+    assert page.m_pages.m_changed_ms == 1000.0 and page.m_play.m_timer.isActive()  # the fade runs from when it showed
+    seen = []
+    monkeypatch.setattr(page.m_play.m_session, "key", lambda name, *args: seen.append(name))
+    assert page.m_play.key(int(Qt.Key.Key_Escape)) is True and seen == []  # taken, and does nothing
+    assert page.m_play.key(int(Qt.Key.Key_Tab)) is True and seen == ["Tab"]
+    assert not page.m_stage.grab().isNull()  # drawn while fading, no error
+    clock[0] = 1500.0
+    page.m_play.key(int(Qt.Key.Key_Escape))
+    assert seen == ["Tab", "Escape"]
+
+
 def test_the_stage_hands_the_right_button_the_wheel_and_the_keys_to_the_dialog(qt, tmp_path):
     from PySide6.QtCore import QPoint
     from PySide6.QtGui import QKeyEvent, QWheelEvent

@@ -5,6 +5,8 @@ byte but the last. The Phoenix UI files' counts, FileDB's sizes and the Flash by
 
 from __future__ import annotations
 
+MAX_BYTES = 10  # ten groups of seven bits cover 64 bits
+
 
 def encode(value: int) -> bytes:
     """``value`` (0 or more) as LEB128 bytes."""
@@ -21,7 +23,8 @@ def encode(value: int) -> bytes:
 
 def decode(data: bytes, offset_bytes: int = 0, most: int = 0) -> tuple[int, int]:
     """``(value, position after it)`` of the number at ``offset_bytes``; ``most`` ends it after that many bytes whatever the
-    last one says (the byte code's ``u30`` is five at most)."""
+    last one says (the byte code's ``u30`` is five at most). A number of more than ``MAX_BYTES`` bytes raises
+    ``ValueError`` (no 64-bit value needs more); bytes that end inside a number raise ``IndexError``."""
     value = shift = 0
     while True:
         byte = data[offset_bytes]
@@ -30,3 +33,5 @@ def decode(data: bytes, offset_bytes: int = 0, most: int = 0) -> tuple[int, int]
         shift += 7
         if byte < 0x80 or shift == 7 * most:
             return value, offset_bytes
+        if shift >= 7 * MAX_BYTES:
+            raise ValueError(f"a LEB128 number of more than {MAX_BYTES} bytes")

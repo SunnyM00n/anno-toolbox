@@ -133,13 +133,14 @@ class CBindingGraph(QGraphicsView):
         for family, members in operators.families().items():
             sub = ops.addMenu(tr(operators.FAMILY_LABELS[family]))
             for operator_entry in members:
+                risk = f" ({tr('ui.risky_in_mod_files')})" if operators.is_risky(operator_entry.hash_hex) else ""
                 act = sub.addAction(
-                    operator_entry.name,
+                    operator_entry.name + risk,
                     lambda operator_hash=operator_entry.hash_hex, binding=binding: self.change.emit(
                         binding.node, operator_hash
                     ),
                 )
-                act.setToolTip(tr(operator_entry.description))
+                act.setToolTip(tr(operator_entry.description) + risk)
                 act.setEnabled(operator_entry.inputs[0] <= len(binding.sources) <= operator_entry.inputs[1])
         menu.addAction(tr("ui.remove_binding"), lambda: self.remove.emit(binding.node))
         menu.exec(event.globalPos())

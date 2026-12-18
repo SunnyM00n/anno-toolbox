@@ -487,17 +487,26 @@ def lint_mod(
     folders: list[Path] | None = None,
     profile: Path | None = None,
     has_short_close: Callable[[str], bool] | None = None,
+    templates_text: str | None = None,
 ) -> SLintResult:
     """Lint a built mod folder. ``has_base(path)`` says whether the game has a file at that mod-relative path (117's
     files); ``slot_types`` are slot types the game takes beyond its own list for this mod (a caller that widens it).
     The mods nested inside are linted as mods of their own (their paths are relative to their folder). ``folders``
     (the mods folders) and ``profile`` switch on the dependency checks (``modlintdeps``). ``has_short_close(path)``
-    says whether the game's file has ``</>`` (P03: a patch below the root of such a file finds nothing)."""
+    says whether the game's file has ``</>`` (P03: a patch below the root of such a file finds nothing).
+    ``templates_text`` (117's ``templates.xml``) switches on T01, a block the asset's template lacks; ``has_base`` T02,
+    a script no file backs."""
+    from .modlintblocks import lint_blocks, lint_scripts, read_files
     from .modlintdeps import lint_dependencies
     from .modlintscope import lint_scope
 
     result = _lint_tree(mod, has_base, slot_types, has_short_close=has_short_close)
     result.findings += lint_scope(mod)  # S01: an asset the mod adds must not be locked account-wide
+    files = read_files(mod) if templates_text or has_base is not None else []
+    if templates_text:
+        result.findings += lint_blocks(mod, templates_text, files)
+    if has_base is not None:
+        result.findings += lint_scripts(mod, has_base, files)
     from ..suite import features
 
     for check in features.extensions(features.MOD_LINTS).values():  # the checks the extensions add for their own mods

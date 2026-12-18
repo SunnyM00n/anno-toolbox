@@ -34,8 +34,6 @@ from ..formats import phoenixedit
 from ..infra.i18n import tr
 from ..uiengine import bindings, fields, viewmodels
 
-TYPE_CODES = {0: fields.BOOL, 1: fields.I32, 2: fields.U32, 3: fields.FLOAT, 4: fields.STRING, 5: fields.VEC2,
-              6: fields.VEC3, 13: fields.STRING, 17: fields.U32, 18: fields.U32}  # fmt: skip
 ROLE = Qt.ItemDataRole.UserRole
 
 
@@ -78,6 +76,14 @@ def whole(text: str) -> int:
     return int(number)
 
 
+def real(text: str) -> float:
+    """A float32-sized real from text; ``ValueError`` for nan, inf or what float32 cannot hold (the game reads 32 bits)."""
+    number = float(text or 0)
+    if not math.isfinite(number) or abs(number) > fields.FLOAT32_MAX:
+        raise ValueError(f"not a number the game can hold: {text}")
+    return number
+
+
 def parse(text: str, code: int, names: dict[int, str] | None = None):
     """A typed value from text: numbers, ``x, y, z``, true/false, a GUID (empty: none), an enum value's name."""
     text = text.strip()
@@ -93,10 +99,10 @@ def parse(text: str, code: int, names: dict[int, str] | None = None):
         text = text.split()[0] if text else "0"
         return int(text, 16) if text.lower().startswith("0x") else whole(text)
     if code == fields.FLOAT:
-        return float(text or 0)
+        return real(text)
     if code in (fields.VEC2, fields.VEC3, fields.VEC4):
         component_count = {fields.VEC2: 2, fields.VEC3: 3, fields.VEC4: 4}[code]
-        parts = [float(part) for part in re.split(r"[,\s]+", text) if part]
+        parts = [real(part) for part in re.split(r"[,\s]+", text) if part]
         return tuple((parts + [0.0] * component_count)[:component_count])
     if code == fields.U32_LIST:
         return [int(part, 16) for part in re.split(r"[,\s]+", text) if part]

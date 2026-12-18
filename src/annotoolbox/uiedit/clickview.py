@@ -2,7 +2,7 @@
 and numbered in the test's order; and the hidden or unreachable widgets as dim outlines that a click selects.
 
 ``CClickView(preview)`` holds both (``m_shows_clicks``, ``m_shows_hidden``); the preview hands it the pointer and
-paints it. What is under the pointer is asked of ``playinput.under``, the one hit test of the preview.
+paints it. What is under the pointer is asked of the source's ``hits`` (the Phoenix source: the hit test of its play mode).
 docs/ui-editor.md, "Visibility and input".
 """
 
@@ -13,8 +13,7 @@ from dataclasses import dataclass
 from PySide6.QtCore import QPointF, Qt
 from PySide6.QtGui import QColor, QPainter, QPen, QPolygonF
 
-from ..uiengine import playinput
-from ..uiengine.layout import apply, invert
+from ..uicore.matrices import apply, invert
 
 REACHED = (60, 200, 120)  # the outline of a widget the hit test reaches [I]
 DIM = (150, 150, 165)  # of a hidden or unreachable one [I]
@@ -50,9 +49,10 @@ class CClickView:
     def reached(self) -> list:
         """The records the game's hit test reaches under the pointer, the one it meets first (the last drawn) first."""
         frame = self.m_view.m_frame
-        if not self.m_shows_clicks or self.m_point is None or frame is None:
+        hits = self.m_view.m_source.hits
+        if not self.m_shows_clicks or self.m_point is None or frame is None or hits is None:
             return []
-        return list(reversed(playinput.under(frame, *self.m_point, self.m_view.m_ctx)))
+        return list(reversed(hits(frame, *self.m_point, self.m_view.m_ctx)))
 
     def move(self, point: QPointF | None) -> None:
         """The pointer is at ``point`` of the reference space (None: it left the preview)."""

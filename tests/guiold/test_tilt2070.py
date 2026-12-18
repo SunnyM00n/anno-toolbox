@@ -41,15 +41,20 @@ def test_a_turn_about_the_vertical_axis_keeps_the_centre_and_makes_the_near_side
 
 
 def test_the_plane_at_depth_zero_keeps_its_size_and_a_push_back_shrinks_it_towards_the_centre():
-    pushed = tilt2070.homography(tilt2070.STilt(depth=500.0), RECT)
+    pushed = tilt2070.homography(tilt2070.STilt(depth=0.5), RECT)
     corner = tilt2070.project(pushed, 100, 50)
     assert corner is not None and 100 < corner[0] < 200 and 50 < corner[1] < 100
     distance = 512 / math.tan(0.5)
-    assert corner[0] == pytest.approx(200 - 100 * distance / (distance + 500))
+    assert corner[0] == pytest.approx(200 - 100 * distance / (distance + 0.5 * 512))  # ZVALUE: half heights
+
+
+def test_a_popups_zvalue_of_minus_a_fifth_zooms_it_to_112_percent():
+    near = tilt2070.homography(tilt2070.STilt(depth=-0.2), RECT)
+    assert tilt2070.project(near, 300, 100)[0] - 200 == pytest.approx(112.27, abs=0.01)  # 100 px a side, 1.83049 back
 
 
 def test_the_vanishing_point_moves_where_the_depth_shrinks_towards():
-    pushed = tilt2070.homography(tilt2070.STilt(depth=500.0), RECT, vanishing=(0.0, 0.0))
+    pushed = tilt2070.homography(tilt2070.STilt(depth=0.5), RECT, vanishing=(0.0, 0.0))
     centre = tilt2070.project(pushed, 200, 100)
     assert centre is not None and centre[0] < 200 and centre[1] < 100
 
@@ -61,7 +66,7 @@ def test_a_pivot_off_the_panel_swings_it_like_a_door():
 
 
 def test_a_corner_behind_the_camera_has_no_outline():
-    behind = tilt2070.homography(tilt2070.STilt(depth=-2000.0), RECT)
+    behind = tilt2070.homography(tilt2070.STilt(depth=-4.0), RECT)
     assert tilt2070.outline(behind, RECT) is None
     assert tilt2070.outline(tilt2070.IDENTITY, RECT) == RECT
 
@@ -91,14 +96,14 @@ def test_a_vanishing_window_inside_a_scaled_parent_counts_where_it_is_drawn(tmp_
     named = window("PANEL", "W", 100, 100, 40, 40, "<UNIQUEID>7</UNIQUEID>")
     parent = window("PANEL", "P", 20, 10, 200, 200, "<SCALEX>0.5</SCALEX><SCALEY>0.5</SCALEY>" + named)
     tilted = window(
-        "EFFECTPANEL", "E", 100, 50, 200, 100, "<ZVALUE>500</ZVALUE><VANISHINGPOINTWINDOW>7</VANISHINGPOINTWINDOW>"
+        "EFFECTPANEL", "E", 100, 50, 200, 100, "<ZVALUE>0.5</ZVALUE><VANISHINGPOINTWINDOW>7</VANISHINGPOINTWINDOW>"
     )
     root = played_dialog(tmp_path, parent + tilted)[1]
     entry = {entry.node.name: entry for entry in placed.frame_of(root)}["E"]
     assert placed.screen_rects(root)[7] == pytest.approx(
         (70, 60, 20, 20)
     )  # not the design rectangle (120, 110, 40, 40)
-    expected = tilt2070.homography(tilt2070.STilt(depth=500.0, vanishing_window=7), RECT, (80.0, 70.0))
+    expected = tilt2070.homography(tilt2070.STilt(depth=0.5, vanishing_window=7), RECT, (80.0, 70.0))
     assert entry.projection == pytest.approx(expected)
 
 
@@ -121,7 +126,7 @@ def test_a_nested_tilt_follows_its_parents(tmp_path):
 
 def test_a_panel_behind_the_camera_is_not_drawn_with_its_children(tmp_path):
     kid = window("LABEL", "KID", 10, 10, 50, 20)
-    root, _ = panel(tmp_path, "<ZVALUE>-5000</ZVALUE>", kid)
+    root, _ = panel(tmp_path, "<ZVALUE>-5</ZVALUE>", kid)
     assert {entry.node.name for entry in placed.frame_of(root)} == {"F"}
 
 

@@ -3,7 +3,7 @@ elements, its first frame drawn, the selected element's properties edited, the e
 
 ``run(game, edits)`` starts it; ``CEditorWindow`` is the window over ``uidoc.CMovieDoc`` (the movie and its edits),
 ``uirender`` (the preview) and ``ui2205`` (the install, the build). Menu entries other code adds come from
-``uiseam`` ("actions"). Usage: docs/ui/2205/flash-ui-editor.md.
+the Flash source's actions (``uimodel.sources.add_action``). Usage: docs/ui/2205/flash-ui-editor.md.
 """
 
 from __future__ import annotations
@@ -11,6 +11,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
+import numpy as np
 from PySide6.QtCore import QSettings, Qt, Signal
 from PySide6.QtGui import QAction, QColor, QImage, QKeySequence, QPixmap, QTransform
 from PySide6.QtWidgets import (
@@ -42,7 +43,10 @@ from ..othergames import ui2205
 from ..othergames.installs import GAMES
 from ..suite import centralmenu, widgets
 from ..suite.background import CBackground
-from . import fonts2205, uiexportdialog, uirender, uiseam
+from ..uiedit import doctimeline, doctree, sourcechecks
+from ..uimodel import sources
+from . import firechecks, firepage, fonts2205, uiexportdialog, uirender
+from .docfacade import CFlashDocument
 from .uidoc import CMovieDoc, SNode
 from .uiproject import CProject, changes
 
@@ -95,6 +99,8 @@ class CEditorWindow(QMainWindow):
             self.m_project = CProject.load(Path(edits))
         self.doc: CMovieDoc | None = None
         self.m_node: SNode | None = None
+        self.m_document: CFlashDocument | None = None  # the open movie in the neutral view: what the tree shows
+        self.m_shown = None  # the neutral node of the selected row
         self._m_atlas_pictures: dict[str, QImage] = {}
         self._build_ui()
         self._build_menu()
@@ -150,6 +156,22 @@ class CEditorWindow(QMainWindow):
         self.m_zoom.setCurrentIndex(1)
         self.m_zoom.currentIndexChanged.connect(lambda _i: self._draw())
         self.statusBar().addPermanentWidget(self.m_zoom)
+        self.m_frame = (
+            QComboBox()
+        )  # the frames of the stage: the first is uirender's picture, the others the shared canvas's
+        self.m_frame.currentIndexChanged.connect(lambda _i: self._draw())
+        self.statusBar().addPermanentWidget(self.m_frame)
+        self.m_checks = sourcechecks.CSourceChecks(self)
+        checks = QDockWidget(tr(sourcechecks.TITLE))
+        checks.setObjectName("checks")
+        checks.setWidget(self.m_checks)
+        self.addDockWidget(Qt.DockWidgetArea.BottomDockWidgetArea, checks)
+        self.m_timeline = doctimeline.CDocTimeline()
+        timeline = QDockWidget(tr(doctimeline.TITLE))
+        timeline.setObjectName("timeline")
+        timeline.setWidget(self.m_timeline)
+        self.addDockWidget(Qt.DockWidgetArea.BottomDockWidgetArea, timeline)
+        self.tabifyDockWidget(checks, timeline)
 
     def _build_menu(self) -> None:
         file = self.menuBar().addMenu(tr("common.menu.file"))
@@ -175,12 +197,12 @@ class CEditorWindow(QMainWindow):
                 centralmenu.mark(act, centralmenu.SAVE)
         _edit, self.m_undo_action, self.m_redo_action = widgets.edit_menu(self, self.undo, self.redo)
         self._enable_history()
-        extra = uiseam.extensions("actions")
+        extra = sources.actions_of(sources.FLASH)
         if extra:
             menu = self.menuBar().addMenu(tr("common.menu.tools"))
-            for label, func in extra.values():
-                act = QAction(label, self)
-                act.triggered.connect(lambda _c=False, f=func: f(self))
+            for entry in extra.values():
+                act = QAction(entry.label, self)
+                act.triggered.connect(lambda _c=False, f=entry.run: f(self))
                 menu.addAction(act)
 
     # Game, movies, tree
@@ -229,40 +251,62 @@ class CEditorWindow(QMainWindow):
         self.statusBar().clearMessage()  # a "pictures not found" of the movie before must not stay
         try:
             self.doc = CMovieDoc.from_game(self.m_ui, path, self.m_project)
+            self.m_document = CFlashDocument(self.doc)
         except (feuread.CFeuError, feuedit.CEditError, ValueError, OSError) as e:
             self._close_movie()
             self.statusBar().showMessage(tr("common.path_not_read_error", path=path, error=e))
             return
         self._fill_tree()
+        self._fill_frames()
         self._enable_history()
 
     def _close_movie(self) -> None:
         """No movie is open: its tree, properties and picture go."""
-        self.doc = self.m_node = None
+        self.doc = self.m_node = self.m_document = self.m_shown = None
         self._fill_tree()
+        self._fill_frames()
         self._clear_props()
         self.m_preview.clear()
         self._enable_history()
 
     def _fill_tree(self) -> None:
-        self.m_tree.clear()
+        doctree.fill_tree(self.m_tree, self.m_document.tree() if self.m_document is not None else None)
+
+    def _fill_frames(self) -> None:
+        """The frames of the open movie's stage in the frame box (none: a movie closed)."""
+        self.m_frame.blockSignals(True)
+        self.m_frame.clear()
+        for text, number in firepage.frame_choices(self.doc.m_movie) if self.doc is not None else []:
+            self.m_frame.addItem(text, number)
+        self.m_frame.blockSignals(False)
+
+    def frame_number(self) -> int:
+        """The frame of the stage the preview shows (1: the first)."""
+        return int(self.m_frame.currentData() or 1)
+
+    def findings(self) -> list:
+        """The shared layout checks of the shown frame and the source's own checks of the movie (the dock's); none while no
+        movie is open."""
         if self.doc is None:
-            return
+            return []
+        choose = self.m_fonts.choose if self.m_fonts else None
+        shared = firepage.findings(self.doc.m_movie, self.frame_number(), self.picture, choose)
+        return shared + firechecks.checks(self.doc.m_movie, self.m_ui, self.doc.m_path)
 
-        def add(parent, node: SNode) -> None:
-            item = QTreeWidgetItem([node.label])
-            item.setData(0, Qt.UserRole, node)
-            parent.addChild(item) if isinstance(parent, QTreeWidgetItem) else parent.addTopLevelItem(item)
-            for child in node.children:
-                add(item, child)
-
-        add(self.m_tree, self.doc.tree())
-        self.m_tree.topLevelItem(0).setExpanded(True)
-        self.m_tree.setCurrentItem(self.m_tree.topLevelItem(0))
+    def compare(self, game: np.ndarray):
+        """The shown frame held against a screenshot of the game (``pixelcompare``); None while no movie is open or
+        where the picture is not the stage's shape."""
+        if self.doc is None:
+            return None
+        choose = self.m_fonts.choose if self.m_fonts else None
+        return firepage.compare(self.doc.m_movie, self.frame_number(), self.picture, choose, game)
 
     def _select(self, item: QTreeWidgetItem | None, _old=None) -> None:
-        self.m_node = item.data(0, Qt.UserRole) if item is not None else None
+        self.m_shown = doctree.node_of(item)
+        self.m_node = self.m_document.row(self.m_shown) if self.m_document is not None and self.m_shown else None
         self._fill_props()
+        document, shown = self.m_document, self.m_shown
+        self.m_timeline.show_tracks(document.tracks(shown) if document is not None and shown is not None else ())
         self._draw()
 
     def _tree_menu(self, position) -> None:
@@ -300,6 +344,11 @@ class CEditorWindow(QMainWindow):
             return
         scale = ZOOMS[self.m_zoom.currentIndex()]
         choose = self.m_fonts.choose if self.m_fonts else None
+        if self.frame_number() > 1 and self._owner() == 0:  # a later frame of the stage: the shared canvas draws it
+            image = firepage.draw(self.doc.m_movie, self.frame_number(), scale, self.picture, choose)
+            self.m_preview.setPixmap(QPixmap.fromImage(image))
+            self.m_preview.setToolTip("")
+            return
         image, result = uirender.render(
             self.doc.m_movie, self._owner(), scale, self.picture, QColor(30, 30, 30), choose
         )
@@ -347,10 +396,8 @@ class CEditorWindow(QMainWindow):
         if self.doc is None or self.m_node is None:
             return
         props = self.doc.properties(self.m_node)
-        for key, value in props.items():
-            if key not in ("text", "strings"):
-                name = tr(PROPERTY_NAMES[key]) if key in PROPERTY_NAMES else key
-                self.m_form.addRow(name, QLabel(str(value), textInteractionFlags=Qt.TextSelectableByMouse))
+        shown = tuple(prop for prop in self.m_document.properties(self.m_shown) if prop.key not in ("text", "strings"))
+        doctree.add_rows(self.m_form, shown, lambda key: tr(PROPERTY_NAMES[key]) if key in PROPERTY_NAMES else key)
         kind = self.m_node.kind
         if kind == "text":
             self._text_editor(props)
@@ -421,20 +468,9 @@ class CEditorWindow(QMainWindow):
 
     def _refresh(self) -> None:
         self._enable_history()
-        current = self.m_tree.currentItem()
-        path = []
-        while current is not None:
-            path.insert(0, current.parent().indexOfChild(current) if current.parent() else 0)
-            current = current.parent()
+        path = doctree.tree_path(self.m_tree)
         self._fill_tree()
-        item = self.m_tree.topLevelItem(0)
-        for row in path[1:]:
-            if item is None or row >= item.childCount():
-                break
-            item.setExpanded(True)
-            item = item.child(row)
-        if item is not None:
-            self.m_tree.setCurrentItem(item)
+        doctree.restore_path(self.m_tree, path)
 
     def _replace_picture(self, game_path: str) -> None:
         name, _ = QFileDialog.getOpenFileName(self, tr("ui.picture"), "", tr("ui.png_pictures"))

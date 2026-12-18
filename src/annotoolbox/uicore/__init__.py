@@ -13,5 +13,6 @@ of uicore" in docs/modules.md the module list. The parts:
 - ``framerules`` / ``overlapcheck``: the layout checks; ``pixelcompare``: against a screenshot
 - ``valuemerge``: values from several sources; ``windows``: a game window's shape
 - ``matrices``: 2D affine maps of widget units into the reference space
+- ``framepick``: the design view's pick on a frame's areas (the stack under a point, the gestures, where a drop lands)
 - ``lightspace``: the linear-light colour rule of the Phoenix games' interface shader
 """

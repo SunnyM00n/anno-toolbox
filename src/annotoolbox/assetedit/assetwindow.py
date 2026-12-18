@@ -554,8 +554,13 @@ class CAssetWindow(CExchangeActions, QMainWindow):
 
     # saving and building
     def save(self) -> bool:
+        doc = self.m_doc
+        if doc is None:
+            return False
+        if doc.m_path is None:  # a change set that has no file yet: ask for one
+            return self.save_as()
         try:
-            path = self.m_doc.save()
+            path = doc.save()
         except OSError as error:
             QMessageBox.warning(self, tr(TITLE), tr("assets.could_not_save", exc=error))
             return False
@@ -563,17 +568,19 @@ class CAssetWindow(CExchangeActions, QMainWindow):
         self.sync()
         return True
 
-    def save_as(self) -> None:
+    def save_as(self) -> bool:
         name, _ = QFileDialog.getSaveFileName(
             self, tr(TITLE), str(self.m_doc.m_path or ""), tr("assets.change_sets_json")
         )
         if not name:
-            return
+            return False
         before, self.m_doc.m_path = self.m_doc.m_path, Path(name)
         if self.save():
             self.state.setdefault("edits", {})[self.m_doc.m_changes.m_game] = name
-        else:  # nothing was written there: the next open must not look for the change set under that name
-            self.m_doc.m_path = before
+            return True
+        # nothing was written there: the next open must not look for the change set under that name
+        self.m_doc.m_path = before
+        return False
 
     def load_changes(self) -> None:
         if not self.confirm_close():

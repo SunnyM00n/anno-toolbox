@@ -9,10 +9,8 @@ import math
 from ..formats import phoenixedit
 from ..uicore import uvmap
 from ..uicore.drawlist import (
-    MASK_INTERSECTS,
-    MASK_UNION_CLOSES,
-    MASK_UNION_OPENS,
     EBlend,
+    EMaskMode,
     SClip,
     SPictureRef,
 )
@@ -36,6 +34,8 @@ SCALED = 1e-3  # how far from 1 an ancestors' scale is a scale [I]: the program'
 BLEND_MODES = {0: EBlend.NORMAL, 2: EBlend.ADD, 3: EBlend.MULTIPLY, 4: EBlend.NONE}
 # the others stored (2 pictures hold 4, a gradient): clamp [I]
 ADDRESS_MODES = {0: uvmap.BORDER, 1: uvmap.CLAMP, 2: uvmap.REPEAT}
+# a file's ``MaskMode`` as the draw list's own; 1 is an alias of 7, any other value intersects
+MASK_MODES = {1: EMaskMode.INTERSECTS, 7: EMaskMode.INTERSECTS, 5: EMaskMode.UNION_OPENS, 3: EMaskMode.UNION_CLOSES}
 
 
 def blend_of(value) -> EBlend:
@@ -212,9 +212,14 @@ def zindex_of(kid) -> int:
     return int((fields.get(kid.element.node, "ZIndex", 0) if value is None else value) or 0)
 
 
+def mask_mode_of(node: dict) -> EMaskMode:
+    """The draw list's mask mode of a mask widget's file value (``MASK_MODES``)."""
+    return MASK_MODES.get(int(fields.get(node, "MaskMode", 0) or 0), EMaskMode.INTERSECTS)
+
+
 def is_intersecting(node: dict) -> bool:
     """Whether a mask widget is one of mode 7 (file value 1 or 7): its covered widgets show only through it."""
-    return int(fields.get(node, "MaskMode", 0) or 0) in (1, MASK_INTERSECTS)  # a file's 1 is an alias of 7
+    return int(fields.get(node, "MaskMode", 0) or 0) in (1, 7)  # a file's 1 is an alias of 7
 
 
 def is_undrawn(ctx, scope: CScope, kid) -> bool:
@@ -229,10 +234,11 @@ def is_undrawn(ctx, scope: CScope, kid) -> bool:
 def joined(chain: list) -> list:
     """A mask chain whose last mask (mode 3) closes a run a mode 5 mask opened: the run's pieces become one clip that
     passes where any of them does (``SClip.pieces``; clipping-and-masks.md "Combining masks")."""
-    if not chain or chain[-1] is None or chain[-1].mode != MASK_UNION_CLOSES:
+    if not chain or chain[-1] is None or chain[-1].mode != EMaskMode.UNION_CLOSES:
         return chain
     start = next(
-        (i for i in range(len(chain) - 2, -1, -1) if chain[i] is not None and chain[i].mode == MASK_UNION_OPENS), None
+        (i for i in range(len(chain) - 2, -1, -1) if chain[i] is not None and chain[i].mode == EMaskMode.UNION_OPENS),
+        None,
     )
     if start is None:
         return chain

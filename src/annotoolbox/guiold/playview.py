@@ -84,7 +84,8 @@ class CPlayDriver(QObject):
         now_ms = self.m_now_ms()
         session.advance(now_ms)
         self.m_stage.update()
-        if session.is_busy(now_ms):
+        pages = self.m_stage.m_pages
+        if session.is_busy(now_ms) or (pages is not None and pages.is_busy(now_ms)):  # a page fading in redraws too
             self.m_timer.start()
         else:
             self.m_timer.stop()
@@ -117,6 +118,9 @@ class CPlayDriver(QObject):
         name = KEY_NAMES.get(int(qt_key))
         if self.m_session is None or name is None:
             return False
+        pages = self.m_stage.m_pages
+        if pages is not None and not pages.allows_key(name, self.m_now_ms()):
+            return True  # the page is fading in: the key is taken and does nothing
         self.m_session.key(name, self.m_now_ms(), is_shift_held or qt_key == int(Qt.Key.Key_Backtab))
         self._done()
         return True

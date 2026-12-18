@@ -47,7 +47,7 @@ HELD_WAIT_S = 0.1  # [I] the first wait; each further one is longer by as much
 _g_held_said = False  # a held file was said in this process (wait_readable)
 # What ``listcache`` keeps of an overlay. Raise the format number when the code that builds the list changes
 # (docs/build-cache.md, "Format numbers"; tests/sources/test_listformats.py fails until then).
-LIST_KIND = keptstore.register(keptstore.SKind("overlay-index", 1, "install", False, "indexes", is_pickled=True))
+LIST_KIND = keptstore.register(keptstore.SKind("overlay-index", 2, "install", False, "indexes", is_pickled=True))
 STUDIO_PATH = re.compile(
     r"^[a-z]:/(?:[^/]+/)*?(?=(data|shared)/)", re.IGNORECASE
 )  # a drive's path up to the game's folders

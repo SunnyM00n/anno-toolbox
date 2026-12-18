@@ -24,13 +24,21 @@ NAMES = (SUMS, LINUX_SUMS, HELPER_SUMS)
 
 
 def earlier_texts(repo_url: str, token: str = "", get=bundle.http_get) -> list[str]:
-    """The earlier releases' checksum files, of both names: releases up to 0.4.1 list the Linux packages apart."""
+    """The earlier releases' checksum files, of both names (releases up to 0.4.1 list the Linux packages apart), with
+    only the package lines whose file is still an asset of a release."""
     texts = []
     for name in (SUMS, LINUX_SUMS):
         found = bundle.earlier_sums(repo_url, name, token, get)
         print(f"earlier releases' {name}: {len(found)} read")
         texts += found
-    return texts
+    existing = bundle.release_assets(repo_url, token, get)
+    kept = [bundle.keep_existing(text, existing) for text in texts]
+    print(f"package lines of files no release carries any more: {_lines(texts) - _lines(kept)} left out")
+    return kept
+
+
+def _lines(texts: list[str]) -> int:
+    return sum(1 for text in texts for line in text.splitlines() if line.strip())
 
 
 def write(folder: Path, earlier: list[str] | None = None) -> list[Path]:

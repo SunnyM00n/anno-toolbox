@@ -26,6 +26,7 @@ from ..sources.overlay import normalize
 from ..suite import centralmenu, docklayout, gamesync, links, widgets, windowkit
 from ..suite.background import CBackground, CLatest, long_lived, release_long_lived
 from ..suite.gameopen import open_installed
+from ..suite.settings import usable_workspace
 from . import modelscene, states
 from .browser import KINDS, CFileBrowser, folder_index
 from .dataview import CDataView
@@ -106,7 +107,7 @@ class CViewerWindow(QMainWindow):
         self.m_opening = CLatest(self.m_background)  # the game, folder or mod opened last: an older one is dropped
         self.m_facts = CLatest(self.m_background)  # the facts of the file picked last: they read the whole file
         self.m_is_waiting = False  # a test: build the scene here, so the window shows it when the call returns
-        self.m_cache = Path(settings.workspace) / "viewer-cache" if settings.workspace else None
+        self.m_cache = usable_workspace(settings.workspace) / "viewer-cache"
         self.m_browser = CFileBrowser()
         self.m_model = self._new_view(self._backend(rhiview.chosen(settings.renderer)))
         self.m_texture = CTextureView()

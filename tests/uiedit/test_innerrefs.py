@@ -242,6 +242,9 @@ def test_every_text_exists_in_both_languages_and_fills_its_places():
                     "stored",
                     "error",
                     "used",
+                    "kind",
+                    "source",
+                    "target",
                 )
             ),
         )
@@ -303,6 +306,46 @@ def test_an_edit_is_refused_only_for_the_errors_it_made(ui_tree, monkeypatch):
     _remove_node_only(doc, "Other")
     assert problems.refuse_save(None, doc) is True
     assert len(shown) == 2 and shown[1][2].startswith(doc.m_key)
+
+
+def test_the_save_refuses_a_self_path_into_a_component_the_root_lacks(ui_tree, monkeypatch):
+    pytest.importorskip("PySide6")
+    from types import SimpleNamespace
+
+    from annotoolbox.suite import dialogs
+    from annotoolbox.uiedit import problems
+
+    shown: list[tuple] = []
+    monkeypatch.setattr(dialogs, "show_error", lambda *args: shown.append(args))
+    window = SimpleNamespace(game=SimpleNamespace(m_files=SimpleNamespace(root=lambda key: None)))
+    doc = _doc(ui_tree)
+    assert problems.refuse_save(window, doc) is False and problems.cross_issues(window, doc.m_root) == []
+    one = bindings.SEndSpec("constant", value=(fields.FLOAT, 1.0), ptype=3)
+    self_path = bindings.SEndSpec("path", None, (0x70000099, 0x20000001))  # the root's own, no such component
+    doc.add_binding([one], [self_path], bindings.operators.ASSIGN)
+    assert problems.refuse_save(window, doc) is True
+    assert "self_component" in [issue.code for issue in problems.cross_issues(window, doc.m_root)]
+    assert shown and "whole scene" in shown[-1][-1]
+
+
+def test_the_phoenix_source_checks_list_what_the_open_file_leads_to_as_reference_findings(ui_tree, monkeypatch):
+    pytest.importorskip("PySide6")
+    from types import SimpleNamespace
+
+    from annotoolbox.uiedit import phoenixsource
+    from annotoolbox.uiengine import framecheck
+
+    for name in ("frame_findings", "overlap_findings", "recorded_findings"):
+        monkeypatch.setattr(framecheck, name, lambda *args: [])  # the layout's checks are not under test
+    doc = _doc(ui_tree)
+    files = SimpleNamespace(root=lambda key: None)
+    assert phoenixsource.frame_checks(None, files, doc.m_key, None, doc.m_root) == []
+    one = bindings.SEndSpec("constant", value=(fields.FLOAT, 1.0), ptype=3)
+    self_path = bindings.SEndSpec("path", None, (0x70000099, 0x20000001))  # the root's own, no such component
+    doc.add_binding([one], [self_path], bindings.operators.ASSIGN)
+    found = phoenixsource.frame_checks(None, files, doc.m_key, None, doc.m_root)
+    assert [row.check for row in found] == ["reference"] and found[0].message
+    assert phoenixsource.frame_checks(None, files, doc.m_key, None) == []  # without the root there is nothing to follow
 
 
 def test_introduced_counts_each_old_error_once_and_ignores_where_it_moved():

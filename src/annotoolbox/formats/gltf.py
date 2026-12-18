@@ -24,6 +24,7 @@ _NORM = {BYTE: 127.0, UBYTE: 255.0, SHORT: 32767.0, USHORT: 65535.0}
 FORMS = ("glb", "gltf", "gltfmin", "embedded")
 GLB_MAGIC, JSON_CHUNK, BIN_CHUNK = b"glTF", b"JSON", b"BIN\x00"
 DATA_URI = "data:application/octet-stream;base64,"
+MAX_COUNT = 1 << 24  # [I] elements of one accessor (~5.6 M triangles); a tuple each, so no more (rdm-gltf "Limits")
 
 
 class CGltfError(ValueError):
@@ -119,19 +120,29 @@ class SGltf:
     def view_bytes(self, index: int) -> bytes:
         view = self.doc["bufferViews"][index]
         data = self.buffers[view["buffer"]]
-        start = view.get("byteOffset", 0)
-        return data[start : start + view["byteLength"]]
+        start, length = view.get("byteOffset", 0), view["byteLength"]
+        if start < 0 or length < 0:
+            raise CGltfError(f"a buffer view of {length} bytes at offset {start}")
+        return data[start : start + length]
 
     def values(self, index: int, should_normalize: bool = True) -> list:
         """The elements of accessor ``index``: tuples (numbers for a SCALAR); a normalized integer accessor as
         floats in [0, 1] or [-1, 1] unless ``should_normalize`` is False."""
+        try:
+            return self._values(index, should_normalize)
+        except (KeyError, IndexError, TypeError, AttributeError, struct.error) as error:
+            raise CGltfError(f"accessor {index} does not read: {error!r}") from error
+
+    def _values(self, index: int, should_normalize: bool) -> list:
         acc = self.doc["accessors"][index]
         component, kind, count = acc["componentType"], acc["type"], acc["count"]
         component_count = COMPONENTS[kind]
+        if not isinstance(count, int) or not 0 <= count <= MAX_COUNT:
+            raise CGltfError(f"accessor {index}: a count of {count!r}")
         if "bufferView" in acc:
             rows = self._dense(acc, component_count)
         else:
-            rows = [tuple([0] * component_count) for _ in range(count)]
+            rows = [(0,) * component_count] * count
         if "sparse" in acc:
             rows = self._sparse(acc, rows, component_count)
         if should_normalize and acc.get("normalized") and component in _NORM:
@@ -146,7 +157,9 @@ class SGltf:
         size = _SIZE[component] * component_count
         stride = view.get("byteStride", size)
         start = acc.get("byteOffset", 0)
-        if start + stride * (count - 1) + size > len(data):
+        if stride < size or start < 0:  # a stride below the element's size overlaps every element with the next
+            raise CGltfError(f"an accessor with a stride of {stride} bytes for elements of {size} at offset {start}")
+        if count and start + stride * (count - 1) + size > len(data):
             raise CGltfError("an accessor runs past the end of its buffer view")
         pack_format = f"<{component_count}{_PACK[component]}"
         return [struct.unpack_from(pack_format, data, start + k * stride) for k in range(count)]
@@ -155,6 +168,8 @@ class SGltf:
         sparse = acc["sparse"]
         indices, sparse_values = sparse["indices"], sparse["values"]
         k = sparse["count"]
+        if not isinstance(k, int) or not 0 <= k <= len(rows):
+            raise CGltfError(f"a sparse accessor of {k!r} replacements over {len(rows)} elements")
         ifmt = f"<{k}{_PACK[indices['componentType']]}"
         where = struct.unpack_from(ifmt, self.view_bytes(indices["bufferView"]), indices.get("byteOffset", 0))
         vfmt = f"<{k * component_count}{_PACK[acc['componentType']]}"
@@ -163,6 +178,8 @@ class SGltf:
         )
         rows = list(rows)
         for j, offset in enumerate(where):
+            if not 0 <= offset < len(rows):
+                raise CGltfError(f"a sparse accessor replaces element {offset} of {len(rows)}")
             rows[offset] = tuple(flat[j * component_count : (j + 1) * component_count])
         return rows
 

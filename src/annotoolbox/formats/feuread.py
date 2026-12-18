@@ -11,6 +11,8 @@ from __future__ import annotations
 import struct
 from dataclasses import dataclass, field
 
+from . import leb128
+
 SIGNATURE = b"UEF"  # the game's; a plain uncompressed Flash movie has b"FWS"
 FLASH_SIGNATURES = (b"UEF", b"FWS")
 
@@ -18,7 +20,8 @@ FLASH_SIGNATURES = (b"UEF", b"FWS")
 END, SHOW_FRAME, DEFINE_SHAPE, PLACE_OBJECT, REMOVE_OBJECT = 0, 1, 2, 4, 5
 BACKGROUND, DEFINE_SHAPE2, PLACE_OBJECT2, REMOVE_OBJECT2 = 9, 22, 26, 28
 DEFINE_SHAPE3, DEFINE_EDIT_TEXT, DEFINE_SPRITE, FRAME_LABEL = 32, 37, 39, 43
-EXPORT_ASSETS, FILE_ATTRIBUTES, PLACE_OBJECT3, SYMBOL_CLASS = 56, 69, 70, 76
+EXPORT_ASSETS, ENABLE_DEBUGGER2, SCRIPT_LIMITS, FILE_ATTRIBUTES = 56, 64, 65, 69
+PLACE_OBJECT3, SYMBOL_CLASS = 70, 76
 SCALING_GRID, DO_ABC, DEFINE_SHAPE4, SCENE_LABELS = 78, 82, 83, 86
 # the game's exporter (docs/formats/anno2205-ui-format.md, "The game's tags")
 ATLAS_IMAGE, ATLAS, IMAGE, EXPORTER, FONT = 243, 244, 246, 249, 251
@@ -30,7 +33,8 @@ NAMES = {
     REMOVE_OBJECT: "RemoveObject", BACKGROUND: "SetBackgroundColor", DEFINE_SHAPE2: "DefineShape2",
     PLACE_OBJECT2: "PlaceObject2", REMOVE_OBJECT2: "RemoveObject2", DEFINE_SHAPE3: "DefineShape3",
     DEFINE_EDIT_TEXT: "DefineEditText", DEFINE_SPRITE: "DefineSprite", FRAME_LABEL: "FrameLabel",
-    EXPORT_ASSETS: "ExportAssets", FILE_ATTRIBUTES: "FileAttributes", PLACE_OBJECT3: "PlaceObject3",
+    EXPORT_ASSETS: "ExportAssets", ENABLE_DEBUGGER2: "EnableDebugger2", SCRIPT_LIMITS: "ScriptLimits",
+    FILE_ATTRIBUTES: "FileAttributes", PLACE_OBJECT3: "PlaceObject3",
     SYMBOL_CLASS: "SymbolClass", SCALING_GRID: "DefineScalingGrid", DO_ABC: "DoABC", DEFINE_SHAPE4: "DefineShape4",
     SCENE_LABELS: "DefineSceneAndFrameLabelData", ATLAS_IMAGE: "AtlasImage", ATLAS: "ImageAtlas",
     IMAGE: "ExternalImage", EXPORTER: "ExporterVersion", FONT: "FontReference",
@@ -180,6 +184,8 @@ def _tags(data: bytes, position: int, end: int) -> list[STag]:
         position += 2
         code, length, is_long = code_and_length >> 6, code_and_length & 0x3F, False
         if length == 0x3F:
+            if position + 4 > end:
+                raise CFeuError(f"tag {code} at {position} is cut off in its length")
             length, is_long = struct.unpack_from("<I", data, position)[0], True
             position += 4
         if position + length > end:
@@ -243,8 +249,10 @@ class SExternalImage:
     width: int
     height: int
     path: str  # as the movie names it: ``ExtractedFireFiles\\pngs\\...png`` or ``.\\PNGs\\icons\\...png``
-    flags: int  # u16: 1 on a few hundred images, meaning not known
-    extra: int  # u8, always 0
+    flags: (
+        int  # u16: its low byte is the image flag (1 on a few hundred, meaning not known), its high byte and ``extra``
+    )
+    extra: int  # u8: with the high byte of ``flags`` the u16 atlas index (always 0 in the install)
     atlas_name: str | None = None  # 243 only: the entry of the image atlas it is cut from
 
 
@@ -371,13 +379,17 @@ class SPlacement:
     tail: bytes  # everything after the matrix
     clip_depth: int = 0  # the last depth a mask placement covers (flag 0x40)
     blend: int = 0  # PlaceObject3's blend mode (flag 0x0200), 0 when none or when filters come first
+    cxform: SColorTransform | None = None  # multiplier and offset per channel (flag 0x08)
+    ratio: int | None = None  # morph ratio (flag 0x10); none of the shapes of 2205 morphs, so it is rarely set
+    visible: bool | None = None  # PlaceObject3 (flag 0x2000); None when the placement does not say
+    cache_as_bitmap: bool | None = None  # PlaceObject3 (flag 0x0400); None when the placement does not say
 
 
 # fmt: off
 PLACE_MOVE, PLACE_HAS_CHAR, PLACE_HAS_MATRIX, PLACE_HAS_CXFORM = 0x01, 0x02, 0x04, 0x08
 PLACE_HAS_RATIO, PLACE_HAS_NAME, PLACE_HAS_CLIP_DEPTH, PLACE_HAS_ACTIONS = 0x10, 0x20, 0x40, 0x80
-PLACE3_HAS_FILTERS, PLACE3_HAS_BLEND = 0x0100, 0x0200  # PlaceObject3's second byte
-PLACE3_HAS_CLASS_NAME = 0x0800  # PlaceObject3's second byte, bit 3 (in the high byte here)
+PLACE3_HAS_FILTERS, PLACE3_HAS_BLEND, PLACE3_HAS_CACHE = 0x0100, 0x0200, 0x0400  # PlaceObject3's second byte
+PLACE3_HAS_CLASS_NAME, PLACE3_HAS_VISIBLE = 0x0800, 0x2000  # PlaceObject3's second byte (in the high byte here)
 # fmt: on
 
 
@@ -401,9 +413,13 @@ def read_placement(tag: STag) -> SPlacement:
         matrix = read_matrix(bits)
         position = bits.m_position
     matrix_end = position
+    cxform = ratio = None
     if flags & PLACE_HAS_CXFORM:
-        position = _skip_cxform(body, position)
+        bits = CBits(body, position)
+        cxform = read_cxform(bits, has_alpha=True)
+        position = bits.m_position
     if flags & PLACE_HAS_RATIO:
+        ratio = struct.unpack_from("<H", body, position)[0]
         position += 2
     if flags & PLACE_HAS_NAME:
         name, position = cstr(body, position)
@@ -411,18 +427,34 @@ def read_placement(tag: STag) -> SPlacement:
     if flags & PLACE_HAS_CLIP_DEPTH:
         clip_depth = struct.unpack_from("<H", body, position)[0]
         position += 2
-    if flags & PLACE3_HAS_BLEND and not flags & PLACE3_HAS_FILTERS and position < len(body):
-        blend = body[position]
+    visible = cache = None
+    if (
+        tag.code == PLACE_OBJECT3 and not flags & PLACE3_HAS_FILTERS
+    ):  # a filter list's length is not read: nothing after it is
+        blend, cache, visible = _place3_bytes(body, position, flags)
     return SPlacement(
         tag.code, flags, depth, character_id, class_name, matrix, name, body[:head_end], body[head_end:matrix_end],
-        body[matrix_end:], clip_depth, blend,
+        body[matrix_end:], clip_depth, blend, cxform, ratio, visible, cache,
     )  # fmt: skip
 
 
-def _skip_cxform(body: bytes, position: int) -> int:
-    bits = CBits(body, position)
-    read_cxform(bits, has_alpha=True)
-    return bits.m_position
+def _place3_bytes(body: bytes, position: int, flags: int) -> tuple[int, bool | None, bool | None]:
+    """PlaceObject3's blend mode, cache-as-bitmap and visible bytes, each present when its flag is (in that order)."""
+    blend, cache, visible = 0, None, None
+    for flag in (PLACE3_HAS_BLEND, PLACE3_HAS_CACHE, PLACE3_HAS_VISIBLE):
+        if not flags & flag:
+            continue
+        if position >= len(body):
+            raise CFeuError("PlaceObject3 ends before its flagged bytes")
+        value = body[position]
+        position += 1
+        if flag == PLACE3_HAS_BLEND:
+            blend = value
+        elif flag == PLACE3_HAS_CACHE:
+            cache = bool(value)
+        else:
+            visible = bool(value)
+    return blend, cache, visible
 
 
 def read_symbols(tag: STag) -> list[tuple[int, str]]:
@@ -433,6 +465,46 @@ def read_symbols(tag: STag) -> list[tuple[int, str]]:
         name, position = cstr(tag.body, position + 2)
         out.append((character_id, name))
     return out
+
+
+@dataclass(frozen=True)
+class SScalingGrid:
+    """DefineScalingGrid: the nine-slice rectangle of a sprite (twips, inside the sprite's own bounds)."""
+
+    char_id: int
+    rect: tuple[int, int, int, int]  # min x, max x, min y, max y
+
+
+def read_scaling_grid(tag: STag) -> SScalingGrid:
+    try:
+        return SScalingGrid(struct.unpack_from("<H", tag.body)[0], read_rect(tag.body, 2)[0])
+    except struct.error:
+        raise CFeuError("scaling grid cut off") from None
+
+
+@dataclass(frozen=True)
+class SSceneLabels:
+    """DefineSceneAndFrameLabelData: the scenes (first frame, name) and the main timeline's frame labels (frame, name)."""
+
+    scenes: tuple[tuple[int, str], ...]
+    frame_labels: tuple[tuple[int, str], ...]
+
+
+def read_scene_labels(tag: STag) -> SSceneLabels:
+    body, position = tag.body, 0
+    lists: list[tuple[tuple[int, str], ...]] = []
+    try:
+        for _ in range(2):  # the scenes, then the frame labels: a count, then (number, name) pairs
+            count, position = leb128.decode(body, position, 5)
+            entries = []
+            for _ in range(count):
+                number, position = leb128.decode(body, position, 5)
+                name, position = cstr(body, position)
+                entries.append((number, name))
+            lists.append(tuple(entries))
+    except IndexError:
+        raise CFeuError("scene and frame label data cut off") from None
+    return SSceneLabels(lists[0], lists[1])
 
 
 @dataclass(frozen=True)

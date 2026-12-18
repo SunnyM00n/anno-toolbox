@@ -289,6 +289,7 @@ FAMILY_LABELS = {  # an operator's family -> how it is shown
     "Arrays": N_("ui.arrays"),
 }
 DUMPED = ("d7ef3d58", "6c4a2404")  # EnumToBoolean, EnumToValue: 12,000 held results each agree (docs/ui/117/layout.md)
+RISKY_IN_FILES = ("4c9ce34d",)  # ValueChange: a file that binds it can stall the game's file cache (a warning here)
 OPERATORS: dict[str, SOperator] = {
     row[0]: SOperator(row[0], row[1], row[2], row[3], row[4], row[5], row[6], *(row[7:] or (True,)), row[0] in DUMPED)
     for row in _TABLE
@@ -298,6 +299,11 @@ OPERATORS: dict[str, SOperator] = {
 def untested() -> list[SOperator]:
     """The operators never run in the game with test values."""
     return [operator for operator in OPERATORS.values() if not operator.is_tested]
+
+
+def is_risky(type_hash: str) -> bool:
+    """Whether a binding with this operator is known to go wrong in a mod's own file (``RISKY_IN_FILES``)."""
+    return type_hash in RISKY_IN_FILES
 
 
 def by_name(name: str) -> SOperator | None:

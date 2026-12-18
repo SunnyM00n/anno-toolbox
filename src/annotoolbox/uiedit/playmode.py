@@ -15,7 +15,7 @@ from PySide6.QtCore import QObject, QPointF, QRectF, Qt, QTimer
 from PySide6.QtGui import QColor, QPen
 from PySide6.QtWidgets import QTreeWidget, QTreeWidgetItem
 
-from ..infra.i18n import tr
+from ..infra.i18n import N_, tr
 from ..suite import widgets
 from ..uiengine import (
     animationrun,
@@ -67,6 +67,7 @@ class CPlayController(CPlayTyping, QObject):
         self._m_rest = QTimer(self, singleShot=True, interval=0)  # the tip of the last move, once the moves are in
         self._m_rest.timeout.connect(self._show_tip)
         self._m_intro, self._m_intro_seconds = None, 0.0  # the start animation being played: (guid, seconds)
+        self._m_call: animationrun.SCall | None = None  # the show or hide call being run
         self._m_clock = QTimer(self, interval=STEP_MS)
         self._m_clock.timeout.connect(self._tick)
         self._m_ages = QTimer(self, interval=STEP_MS)  # the animations a change started, played over time
@@ -730,6 +731,38 @@ class CPlayController(CPlayTyping, QObject):
         self.m_window._set_view(animation=(self._m_intro[0], self._m_intro_seconds))
         if self._m_intro_seconds >= self._m_intro[1]:
             self._m_clock.stop()
+            self._report_call()
+
+    def run_call(self, call: str) -> None:
+        """Raise the scene's ``SHOW`` or ``HIDE`` call (``animationrun``), run what it starts to its end and say whether
+        the file answers it: a hide that never answers leaves the scene on screen in the game."""
+        doc = self.m_window.doc
+        if doc is None:
+            return
+        if not self.m_active:
+            self.set_active(True)
+        self._stop_intro()
+        self._m_call = animationrun.read_call(doc.m_root, call)
+        if self._m_call.animation is not None:
+            self._m_intro, self._m_intro_seconds = self._m_call.animation, 0.0
+            self._m_clock.start()
+        else:
+            self._report_call()
+
+    def _report_call(self) -> None:
+        """Say what the call just run did: unanswered, answered, or not reacted to at all."""
+        found, self._m_call = self._m_call, None
+        if found is None:
+            return
+        answer = animationrun.ANSWERS[found.name]
+        if not found.is_bound:
+            text = tr("ui.play_call_not_bound", call=found.name)
+        elif not found.is_answered:
+            text = tr("ui.play_call_never_answers", call=found.name, answer=answer)
+        else:
+            seconds = found.animation[1] if found.animation else 0.0
+            text = tr("ui.play_call_answered", call=found.name, seconds=seconds, answer=answer)
+        self.m_window.statusBar().showMessage(text)
 
     def _stop_intro(self) -> None:
         """Stop the start animation and show the file without it."""
@@ -776,6 +809,9 @@ def install(window, view_menu) -> CPlayController:
     view_menu.addSeparator()
     playswitch.switch_actions(window, play.set_active, view_menu, has_bar=False)  # the canvas toolbar shows them
     window.reset_play_action = view_menu.addAction(tr("ui.preview_reset_played"), play.reset_choices)
+    for call, text in ((animationrun.SHOW, N_("ui.play_show_scene")), (animationrun.HIDE, N_("ui.play_hide_scene"))):
+        action = view_menu.addAction(tr(text), lambda call=call: play.run_call(call))
+        setattr(window, f"{call.lower()}_action", action)
     pad = widgets.kept_switch(window, view_menu, tr("ui.play_arrows_as_dpad"), lambda: None, ("ui", "arrows_as_dpad"),
                               is_checked_by_default=False)  # fmt: skip
     pad.toggled.connect(lambda is_on: setattr(play, "m_is_pad", is_on))

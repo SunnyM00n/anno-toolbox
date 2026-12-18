@@ -346,7 +346,7 @@ const char *hlib_json_ws(const char *p, const char *e) {
 const char *hlib_json_elem(const char *p, const char *e, const char **v) {
     p = hlib_json_ws(p, e);
     if (p < e && (*p == '[' || *p == ',')) p = hlib_json_ws(p + 1, e);
-    if (p >= e || *p == ']') return NULL;
+    if (p >= e || *p == ']' || *p == '}') return NULL; /* a stray close of the object ends the walk: it never moves on */
     *v = p;
     return hlib_json_end(p, e);
 }

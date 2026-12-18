@@ -180,6 +180,25 @@ Every archive of the six installed games reads. `tests/formats/test_rda_variants
 smallest two members of every flags kind (`ANNO1404_DIR`, `ANNO1701_DIR`, `ANNO2070_DIR`, `ANNO1800_DIR`,
 `ANNO2205_DIR`, `ANNO117_DIR`; each skips without its variable).
 
+## Limits on damaged files
+
+A file or table is inflated no further than the size it states, and a stated size over 8 GiB (`inflate.MAX_INFLATED_BYTES`)
+or a stream that holds more than it states raises `CRdaError`; a V1.1 directory whose entry count does not fit its file
+is refused before it is read. The cap is **[M]** (measured read-only on the six installs):
+
+| Game | Largest member | Largest compressed member |
+|---|---|---|
+| Anno 117 | 1.17 GB (a stored video) | none compressed |
+| Anno 1800 | 2.03 GB (a stored video, the largest of all) | none compressed |
+| Anno 2205 | 292 MB (a stored session map) | 3.2 MB |
+| Anno 2070 | 30.3 MB (a stored video) | 11.3 MB (a block's blob) |
+| Anno 1404 | 173 MB (a stored video) | 19.9 MB |
+| Anno 1701 | 195 MB (a stored video) | 79.8 MB |
+
+The cap is 4.2 times the largest member (it was 2 GiB, 1.06 times) and 100 times the largest compressed one; an index
+table inflates to 3.0 MB at most (2205). The kept archive lists carry this reading's code in their digest
+(`tests/sources/test_listformats.py`).
+
 ## Writing
 
 The writers:

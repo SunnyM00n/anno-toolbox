@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from ..infra.i18n import tr
 from ..suite import widgets
-from ..suite.settings import appdata
+from ..suite.settings import usable_workspace
 from ..uiengine import elements, gamedata, gamelanguages
 from . import livevalues
 
@@ -38,7 +38,7 @@ def build(settings, game) -> gamedata.CGameData | None:
     tables, the field names of its index folder and the user's, the data classes' kinds. None without assets."""
     from ..assetedit import assetgame
 
-    index = assetgame.installed_index(settings, game.m_key, settings.workspace or appdata())
+    index = assetgame.installed_index(settings, game.m_key, usable_workspace(settings.workspace))
     if index is None:
         return None
     folder = assetgame.installed_folder(settings, game.m_key)

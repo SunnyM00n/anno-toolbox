@@ -63,14 +63,17 @@ def test_the_custom_views_and_sign_only_buttons_have_accessible_names(qt):
     from PySide6.QtWidgets import QTreeWidget
 
     from annotoolbox.mapedit.mapview import CMapView
+    from annotoolbox.uiedit import phoenixsource
     from annotoolbox.uiedit.doctabs import CDocTabs
     from annotoolbox.uiedit.graphview import CBindingGraph
     from annotoolbox.uiedit.preview import CPreview
     from annotoolbox.uiedit.timeline import CKeyCanvas
 
-    for view in (CPreview(), CBindingGraph(), CKeyCanvas(), CMapView(), CDocTabs()):
+    for view in (CPreview(phoenixsource.registered()), CBindingGraph(), CKeyCanvas(), CMapView(), CDocTabs()):
         assert view.accessibleName(), type(view).__name__
-    assert CPreview().accessibleDescription() and CMapView().accessibleDescription()  # their keys, said
+    assert (
+        CPreview(phoenixsource.registered()).accessibleDescription() and CMapView().accessibleDescription()
+    )  # their keys, said
     tree = QTreeWidget()
     chooser = inspectorkit._CChosen(tree, lambda: None)
     assert chooser.m_button.accessibleName() and chooser.m_button.toolTip()  # the button shows only a sign
