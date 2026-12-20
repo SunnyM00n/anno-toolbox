@@ -1,0 +1,10 @@
+{"kind": "text-mail-body", "game_build": "patch9", "assets": 14, "selectors": [{"template": "Mail Body", "names": ""}, {"template": "Mail Body World Event", "names": ""}], "templates": {"Mail Body": 2, "Mail Body World Event": 12}, "template_defaults": {},
+ "components": [
+  {"name": "Standard", "count": 14, "examples": [7211002, 7210085, 7111161]},
+  {"name": "SubAssets", "count": 14, "examples": [7211002, 7210085, 7111161]},
+  {"name": "TextTemplate", "count": 14, "examples": [7211002, 7210085, 7111161]}
+ ],
+ "links": [
+
+ ]
+}

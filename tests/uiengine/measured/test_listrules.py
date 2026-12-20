@@ -83,7 +83,7 @@ MINIMAP_GROUPS =[(0, 1, 1, 0.0, 5.0, 0.0), (1, 4, 4, 0.0, 5.0, 0.0), (5, 0, 1, 0
 
 
 def test_a_wheels_groups_keep_their_paddings_free():
-    """The minimap's wheel (dumps of 2026-11-16 to 23): 18 items in five groups each 5 degrees apart share 335 degrees,
+    """The minimap's wheel (the running game, 2026-11-16 to 23): 18 items in five groups each 5 degrees apart share 335 degrees,
     18.611 each, the gaps after the 1st, 5th, 8th and 10th item."""
     sectors = listrules.sectors("radial-wheel", {0x3D6EA808: 0.0}, 18, tuple(MINIMAP_GROUPS))
     assert sectors[0][3] == pytest.approx(18.6111, abs=1e-3)

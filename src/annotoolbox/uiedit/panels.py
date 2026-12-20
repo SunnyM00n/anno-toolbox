@@ -2,7 +2,7 @@
 the sample values, and the states (the timeline of the file's animations, its events and actions).
 
 Each panel shows what the window gives it and reports a wish as a signal; the window turns wishes into ``uidoc``
-edits. ``parse`` reads a typed value from the text a user wrote. docs/ui-editor.md has the user's guide.
+edits. ``parse`` reads a typed value from the text a user wrote. docs/apps/ui-editor.md has the user's guide.
 """
 
 from __future__ import annotations

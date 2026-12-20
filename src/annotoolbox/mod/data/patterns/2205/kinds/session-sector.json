@@ -1,0 +1,21 @@
+{"kind": "session-sector", "game_build": "1.8.3741.13270 data18", "assets": 18, "selectors": [{"template": "Sector", "names": ""}], "templates": {"Sector": 18}, "template_defaults": {"Sector": ["Locked", "Sector", "Standard", "Text"]},
+ "components": [
+  {"name": "Locked", "count": 18, "examples": [5001020, 5001002, 5001003]},
+  {"name": "Sector", "count": 18, "examples": [5001020, 5001002, 5001003]},
+  {"name": "Standard", "count": 18, "examples": [5001020, 5001002, 5001003]},
+  {"name": "Text", "count": 18, "examples": [5001020, 5001002, 5001003]}
+ ],
+ "links": [
+  {"path": "Sector/SectorRegion", "ref": "guid", "count": 18, "targets": {"asset:Region": 18}, "examples": [5001020, 5001002, 5001003]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 18, "targets": {"file:.png": 18}, "examples": [5001020, 5001002, 5001003]},
+  {"path": "Text/LocaText/*", "ref": "dataset member", "count": 18, "targets": {"key:Language": 18}, "examples": [5001020, 5001002, 5001003]},
+  {"path": "Text/LocaText/*/Status", "ref": "dataset member", "count": 15, "targets": {"key:EditingStatus": 15}, "examples": [5001020, 5001002, 5001003]},
+  {"path": "Sector/PossibleSessions/*/Session", "ref": "guid", "count": 14, "targets": {"asset:SessionEarth": 5, "asset:SessionPolar": 5, "asset:SessionMoon": 3, "asset:SessionOrbit": 1}, "examples": [5001002, 5001003, 5001004]},
+  {"path": "Sector/StartProducts/*/Type", "ref": "dataset member", "count": 14, "targets": {"key:ProductType": 14}, "examples": [5001020, 5001002, 5001003]},
+  {"path": "Sector/SectorPortrait", "ref": "guid", "count": 13, "targets": {"asset:Portrait": 13}, "examples": [5001002, 5001003, 5001004]},
+  {"path": "Sector/StartSpacePort", "ref": "guid", "count": 9, "targets": {"asset:SpacePort": 9}, "examples": [5001003, 5001004, 5001006]},
+  {"path": "Sector/StartSpacePortUnlock", "ref": "guid", "count": 9, "targets": {"asset:ProgressLevel": 9}, "examples": [5001003, 5001004, 5001006]},
+  {"path": "Locked/DLCDependency", "ref": "guid", "count": 4, "targets": {"asset:UplayProduct": 4}, "examples": [7000009, 12000000, 13000000]},
+  {"path": "Sector/StartItems/*/ItemGUID", "ref": "guid", "count": 1, "targets": {"asset:CraftingItem": 1}, "examples": [12000000]}
+ ]
+}

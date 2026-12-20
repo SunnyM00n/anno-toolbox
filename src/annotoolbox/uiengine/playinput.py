@@ -114,14 +114,14 @@ def under(frame, x: float, y: float, ctx=None) -> list[SHit]:
 
 
 def is_reached(hit: SHit, x: float, y: float) -> bool:
-    """Whether a point reaches the widget: inside its box and masks, and inside the box of everything above it [E]
+    """Whether a point reaches the widget: inside its box and masks, and inside the box of everything above it [R]
     (input.md "The hit test"); the widget's alpha is never asked."""
     return contains(hit, x, y) and all(is_inside(matrix, size, x, y) for matrix, size in hit.reach)
 
 
 def _with_a_child_hit(frame, hits: list[SHit], x: float, y: float) -> list[SHit]:
     """``hits`` without the containers no child was hit under: a container joins the result only after one of the
-    widgets it places was hit [E]; a plain widget (a label, a picture) of ``frame.picks`` counts as a child."""
+    widgets it places was hit [R]; a plain widget (a label, a picture) of ``frame.picks`` counts as a child."""
     if not any(_is_container(hit) for hit in hits):
         return hits
     touched = set()

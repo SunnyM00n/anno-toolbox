@@ -4,7 +4,7 @@ its slot - so a scene the game fills at run time previews whole and coherent. A 
 typical state a name or the file says, else nothing is written (``flag_for``).
 
 ``guess(binding, index, describe, locked)`` gives the value for one source of a binding; ``Samples.placeholder`` keeps
-it, marked as generated. docs/ui-editor.md "Sample values and placeholders".
+it, marked as generated. docs/apps/ui-editor.md "Sample values and placeholders".
 """
 
 from __future__ import annotations
@@ -270,7 +270,7 @@ def _compared(binding, index: int, describe: Callable[[object], tuple[str, str]]
     """A placeholder for source ``index`` of an equality, typed by the text or picture it is held against (a constant's
     type, an own property's type), not by the flag the comparison writes. None for any other: a number or a flag
     compared stays as the target's flag makes it - typed as numbers, two equal samples (a scroll's content and
-    visible size) compare equal and the elements they decide went 45 wrong in 10 scenes against the dumps."""
+    visible size) compare equal and the elements they decide went 45 wrong in 10 scenes against the running game."""
     op = operators.OPERATORS.get(binding.operator)
     if op is None or op.name not in ("Equal", "NotEqual"):
         return None

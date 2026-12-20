@@ -1,7 +1,7 @@
 """The files a mod carries that are no patches: each is new, or replaces the game's file of its path, or is that file.
 
 ``mod_files(base, mod, compare_bytes)`` lists a mod's, ``classify`` makes one record from any source (a mod's file, an
-archive member, a loose file) and ``digest`` is how two copies are compared. ``docs/mod-diff.md`` "What a change is".
+archive member, a loose file) and ``digest`` is how two copies are compared. ``docs/apps/mod-diff.md`` "What a change is".
 """
 
 from __future__ import annotations

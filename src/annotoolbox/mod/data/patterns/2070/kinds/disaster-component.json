@@ -1,0 +1,12 @@
+{"kind": "disaster-component", "game_build": "patch9", "assets": 26, "selectors": [{"template": "DisasterComponent", "names": ""}], "templates": {"DisasterComponent": 26}, "template_defaults": {"DisasterComponent": ["DisasterComponent", "MaintenanceCost", "Object", "Standard"]},
+ "components": [
+  {"name": "DisasterComponent", "count": 26, "examples": [8501, 8506, 8503]},
+  {"name": "MaintenanceCost", "count": 26, "examples": [8501, 8506, 8503]},
+  {"name": "Object", "count": 26, "examples": [8501, 8506, 8503]},
+  {"name": "Standard", "count": 26, "examples": [8501, 8506, 8503]}
+ ],
+ "links": [
+  {"path": "DisasterComponent/Type", "ref": "dataset member", "count": 23, "targets": {"key:DisasterType": 23}, "examples": [8501, 8506, 8503]},
+  {"path": "DisasterComponent/StormGUID", "ref": "guid", "count": 7, "targets": {"asset:Storm": 7}, "examples": [8557, 8570, 8571]}
+ ]
+}

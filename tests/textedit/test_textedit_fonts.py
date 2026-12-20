@@ -1,4 +1,4 @@
-"""The Texts app's glyph check (docs/text-editor.md, "Beyond the text", "Text styles of a text", "1800's font chain"):
+"""The Texts app's glyph check (docs/apps/text-editor.md, "Beyond the text", "Text styles of a text", "1800's font chain"):
 a font's character table, the faces a text style tries per language, the labels that link a text to its styles. Synthetic
 font files; the installs are in test_textedit_installed."""
 

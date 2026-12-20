@@ -33,13 +33,14 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ..gamedata.assets import visibility
+from ..gamedata.assets.assetdoc import CAssetDocument
+from ..gamedata.assets.schema import SPropertySpec, SValueSpec
+from ..gamedata.assets.values import OWN, CLayers
+from ..gamedata.assets.xmltree import parse, to_text
 from ..infra.i18n import N_, tr
 from ..suite import links
-from . import picker, visibility
-from .assetdoc import CAssetDocument
-from .schema import SPropertySpec, SValueSpec
-from .values import OWN, CLayers
-from .xmltree import parse, to_text
+from . import picker
 
 ORIGINS = {
     "own": N_("assets.own"),

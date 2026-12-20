@@ -3,7 +3,7 @@ and a target each chosen from what the open file offers.
 
 ``ask_property(parent)`` gives ``(name, type, code, default)``; ``ask_binding(parent, own, top)`` gives
 ``(source, operator hash, target)``; ``ask_bind_read(parent, element)`` the built-in property to bind a read path
-into. Each answers None when the user cancels. docs/ui-editor.md "Bindings".
+into. Each answers None when the user cancels. docs/apps/ui-editor.md "Bindings".
 """
 
 from __future__ import annotations

@@ -1,0 +1,35 @@
+{"kind": "buff-townhall", "game_build": "build 2024-11-11 assets 4be99e011301", "assets": 323, "selectors": [{"template": "TownhallBuff", "names": ""}], "templates": {"TownhallBuff": 323}, "template_defaults": {"TownhallBuff": ["Buff", "BuildingUpgrade", "CultureUpgrade", "DistributionUpgrade", "FactoryUpgrade", "IncidentInfectableUpgrade", "InfluenceSourceUpgrade", "ItemContainerUpgrade", "ItemEffect", "PopulationUpgrade", "ResidenceUpgrade", "Standard", "Text", "WarehouseUpgrade"]},
+ "components": [
+  {"name": "Buff", "count": 323, "examples": [191910, 191911, 191912]},
+  {"name": "BuildingUpgrade", "count": 323, "examples": [191910, 191911, 191912]},
+  {"name": "CultureUpgrade", "count": 323, "examples": [191910, 191911, 191912]},
+  {"name": "DistributionUpgrade", "count": 323, "examples": [191910, 191911, 191912]},
+  {"name": "FactoryUpgrade", "count": 323, "examples": [191910, 191911, 191912]},
+  {"name": "IncidentInfectableUpgrade", "count": 323, "examples": [191910, 191911, 191912]},
+  {"name": "InfluenceSourceUpgrade", "count": 323, "examples": [191910, 191911, 191912]},
+  {"name": "ItemContainerUpgrade", "count": 323, "examples": [191910, 191911, 191912]},
+  {"name": "ItemEffect", "count": 323, "examples": [191910, 191911, 191912]},
+  {"name": "PopulationUpgrade", "count": 323, "examples": [191910, 191911, 191912]},
+  {"name": "ResidenceUpgrade", "count": 323, "examples": [191910, 191911, 191912]},
+  {"name": "Standard", "count": 323, "examples": [191910, 191911, 191912]},
+  {"name": "Text", "count": 323, "examples": [191910, 191911, 191912]},
+  {"name": "WarehouseUpgrade", "count": 323, "examples": [191910, 191911, 191912]}
+ ],
+ "links": [
+  {"path": "ItemEffect/EffectTargets/*/GUID", "ref": "guid", "count": 302, "targets": {"asset:ItemEffectTargetPool": 236, "asset:ResidenceBuilding": 35, "asset:ResidenceBuilding7_Colony": 28, "asset:ResidenceBuilding7_BuildPermit": 7, "asset:ResidenceBuilding-Unique": 5, "asset:PublicServiceBuilding": 4}, "examples": [191910, 191911, 191912]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 320, "targets": {"file:.png": 320}, "examples": [191910, 191911, 191912]},
+  {"path": "Text/LocaText/*", "ref": "dataset member", "count": 320, "targets": {"key:EditLanguage": 320}, "examples": [191910, 191911, 191912]},
+  {"path": "Text/LocaText/*/Status", "ref": "dataset member", "count": 310, "targets": {"key:EditingStatus": 310}, "examples": [191910, 191911, 191912]},
+  {"path": "ResidenceUpgrade/GoodConsumptionUpgrade/*/ProvidedNeed", "ref": "guid", "count": 148, "targets": {"asset:Product": 148}, "examples": [192020, 192021, 192022]},
+  {"path": "Standard/InfoDescription", "ref": "guid", "count": 124, "targets": {"asset:Text": 124}, "examples": [191132, 191133, 191134]},
+  {"path": "PopulationUpgrade/InputBenefitModifier/*/Product", "ref": "guid", "count": 51, "targets": {"asset:Product": 51}, "examples": [191912, 191976, 269138]},
+  {"path": "DistributionUpgrade/AddDeltas/*/Product", "ref": "guid", "count": 26, "targets": {"asset:Product": 26}, "examples": [249961, 269373, 269374]},
+  {"path": "Buff/ShortName", "ref": "guid", "count": 18, "targets": {"asset:Text": 16, "asset:TownhallBuff": 2}, "examples": [601908, 601909, 601910]},
+  {"path": "Text/TextOverride", "ref": "guid", "count": 6, "targets": {"asset:EffectContainer": 6}, "examples": [25636, 25661, 25623]},
+  {"path": "ItemEffect/BuildingDecoration", "ref": "guid", "count": 3, "targets": {"asset:StandaloneIncidentEffectConfiguration": 3}, "examples": [110988, 110992, 110993]},
+  {"path": "ResidenceUpgrade/NeedProvideNeedUpgrade/*/ProvidedNeed", "ref": "guid", "count": 2, "targets": {"asset:Product": 2}, "examples": [102262, 102301]},
+  {"path": "ResidenceUpgrade/NeedProvideNeedUpgrade/*/SubstituteNeed", "ref": "guid", "count": 2, "targets": {"asset:Product": 2}, "examples": [102262, 102301]},
+  {"path": "Buff/PossibleFluffTexts/*/FluffText", "ref": "guid", "count": 1, "targets": {"asset:Text": 1}, "examples": [191142]},
+  {"path": "CultureUpgrade/ItemSetUpgrade/*/ItemSet", "ref": "guid", "count": 1, "targets": {"asset:ItemSet": 1}, "examples": [193775]}
+ ]
+}

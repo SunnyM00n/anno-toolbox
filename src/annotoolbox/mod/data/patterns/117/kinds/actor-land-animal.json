@@ -1,0 +1,14 @@
+{"kind": "actor-land-animal", "game_build": "zz_patchfiles_302.rda", "assets": 84, "selectors": [{"template": "LandAnimal", "names": ""}], "templates": {"LandAnimal": 84}, "template_defaults": {"LandAnimal": ["DayNightReaction", "Mesh", "Movement", "MovementFeedback", "Object", "SoundEmitter", "Standard"]},
+ "components": [
+  {"name": "DayNightReaction", "count": 84, "examples": [102290, 1000069, 101785]},
+  {"name": "Mesh", "count": 84, "examples": [102290, 1000069, 101785]},
+  {"name": "Movement", "count": 84, "examples": [102290, 1000069, 101785]},
+  {"name": "MovementFeedback", "count": 84, "examples": [102290, 1000069, 101785]},
+  {"name": "Object", "count": 84, "examples": [102290, 1000069, 101785]},
+  {"name": "SoundEmitter", "count": 84, "examples": [102290, 1000069, 101785]},
+  {"name": "Standard", "count": 84, "examples": [102290, 1000069, 101785]}
+ ],
+ "links": [
+  {"path": "Object/Variations/*/Filename", "ref": "path", "count": 84, "targets": {"file:.cfg": 84}, "examples": [102290, 1000069, 101785]}
+ ]
+}

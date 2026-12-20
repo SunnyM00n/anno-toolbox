@@ -18,7 +18,6 @@ from pathlib import Path
 
 from . import buildcache, keptplace, keptstore
 
-PENDING_FILE = "pending-delete.txt"  # one path a line: what could not be deleted while it was in use
 PICTURES_CAP_BYTES = 10 * 1024**3  # 10 GB, decision 7 of toolbox-cache-design
 TEST_FOLDER_MAX_BYTES = 2 * 1024 * 1024  # [I] a per-install folder this small holds an index of a synthetic tree
 TEST_FOLDER_IDLE_S = 3600.0  # [I] and was not touched in the last hour (a run may be filling it)
@@ -206,41 +205,21 @@ def remove(items: list[SUnused], workspace: Path | str | None = None) -> SRemove
             continue
         count, freed = count + 1, freed + item.size_bytes
     if busy:
-        _add_pending(busy)
+        buildcache.add_pending(busy)
     return SRemoved(count, freed, tuple(busy))
-
-
-def _pending_file() -> Path:
-    return keptplace.toolbox_root() / PENDING_FILE
-
-
-def _add_pending(paths: list[str]) -> None:
-    known = _read_pending()
-    try:
-        text = "\n".join(dict.fromkeys([*known, *paths])) + "\n"
-        buildcache.write_atomic(_pending_file(), text.encode("utf-8"), is_synchronous=False)
-    except OSError:
-        pass
-
-
-def _read_pending() -> list[str]:
-    try:
-        return [line for line in _pending_file().read_text(encoding="utf-8").splitlines() if line]
-    except OSError:
-        return []
 
 
 def retry_pending(workspace: Path | str | None = None) -> SRemoved:
     """Delete what an earlier ``remove`` could not (called at the start); what is still in use stays listed."""
-    names = _read_pending()
+    names = buildcache.read_pending()
     result = remove([SUnused(Path(name), 0, "pending") for name in names], workspace)
     still = set(result.busy)
     left = [name for name in names if name in still]
     try:
         if left:
-            buildcache.write_atomic(_pending_file(), ("\n".join(left) + "\n").encode("utf-8"), is_synchronous=False)
+            buildcache.write_atomic(buildcache.pending_file(), ("\n".join(left) + "\n").encode("utf-8"), False)
         else:
-            _pending_file().unlink(missing_ok=True)
+            buildcache.pending_file().unlink(missing_ok=True)
     except OSError:
         pass
     return result

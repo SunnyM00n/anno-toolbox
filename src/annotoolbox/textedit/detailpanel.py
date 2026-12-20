@@ -193,7 +193,7 @@ class CDetailPanel(QWidget):
             tr("texts.target_of_source_characters", target=len(text), source=len(self.m_view.source))
         )
         is_long = self.is_longer(text)  # no limit of the game is known: longer than the source is the hint [I]
-        self.m_counter.setStyleSheet(f"color: {theme.colors()['accent']}; font-weight: bold" if is_long else "")
+        self.m_counter.setStyleSheet(theme.text_style("accent_text", is_bold=True) if is_long else "")
         self.m_counter.setToolTip(tr("texts.longer_than_source") if is_long else "")
 
     def is_longer(self, text: str) -> bool:

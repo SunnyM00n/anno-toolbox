@@ -1,0 +1,37 @@
+{"kind": "item-vehicle", "game_build": "build 2024-11-11 assets 4be99e011301", "assets": 60, "selectors": [{"template": "VehicleItem", "names": ""}], "templates": {"VehicleItem": 60}, "template_defaults": {"VehicleItem": ["AttackableUpgrade", "AttackerUpgrade", "Cost", "CraftableItem", "DivingBellUpgrade", "ExpeditionAttribute", "Item", "Locked", "Standard", "Text", "TradeShipUpgrade", "VehicleUpgrade"]},
+ "components": [
+  {"name": "AttackableUpgrade", "count": 60, "examples": [191824, 191013, 191825]},
+  {"name": "AttackerUpgrade", "count": 60, "examples": [191824, 191013, 191825]},
+  {"name": "Cost", "count": 60, "examples": [191824, 191013, 191825]},
+  {"name": "CraftableItem", "count": 60, "examples": [191824, 191013, 191825]},
+  {"name": "DivingBellUpgrade", "count": 60, "examples": [191824, 191013, 191825]},
+  {"name": "ExpeditionAttribute", "count": 60, "examples": [191824, 191013, 191825]},
+  {"name": "Item", "count": 60, "examples": [191824, 191013, 191825]},
+  {"name": "Locked", "count": 60, "examples": [191824, 191013, 191825]},
+  {"name": "Standard", "count": 60, "examples": [191824, 191013, 191825]},
+  {"name": "Text", "count": 60, "examples": [191824, 191013, 191825]},
+  {"name": "TradeShipUpgrade", "count": 60, "examples": [191824, 191013, 191825]},
+  {"name": "VehicleUpgrade", "count": 60, "examples": [191824, 191013, 191825]}
+ ],
+ "links": [
+  {"path": "Item/Rarity", "ref": "dataset member", "count": 60, "targets": {"key:Rarity": 60}, "examples": [191824, 191013, 191825]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 60, "targets": {"file:.png": 60}, "examples": [191824, 191013, 191825]},
+  {"path": "Standard/InfoDescription", "ref": "guid", "count": 60, "targets": {"asset:Text": 60}, "examples": [191824, 191013, 191825]},
+  {"path": "Text/LocaText/*", "ref": "dataset member", "count": 60, "targets": {"key:EditLanguage": 60}, "examples": [191824, 191013, 191825]},
+  {"path": "Text/LocaText/*/Status", "ref": "dataset member", "count": 60, "targets": {"key:EditingStatus": 60}, "examples": [191824, 191013, 191825]},
+  {"path": "ExpeditionAttribute/ExpeditionAttributes/*/Attribute", "ref": "dataset member", "count": 56, "targets": {"key:ExpeditionAttributes": 56}, "examples": [191824, 191013, 191825]},
+  {"path": "ExpeditionAttribute/FluffText", "ref": "guid", "count": 56, "targets": {"asset:Text": 55, "text": 1}, "examples": [191824, 191013, 191825]},
+  {"path": "ExpeditionAttribute/ItemDifficulties", "ref": "dataset member", "count": 52, "targets": {"key:ExpeditionDifficulty": 52}, "examples": [191824, 191013, 191825]},
+  {"path": "Item/Allocation", "ref": "dataset member", "count": 47, "targets": {"key:ItemAllocation": 47}, "examples": [191824, 191013, 191825]},
+  {"path": "Locked/DLCDependency", "ref": "guid", "count": 29, "targets": {"asset:UplayProduct": 29}, "examples": [112548, 112549, 112550]},
+  {"path": "Item/ItemType", "ref": "dataset member", "count": 19, "targets": {"key:ItemType": 19}, "examples": [113353, 113354, 113355]},
+  {"path": "Item/ExclusiveGroup", "ref": "dataset member", "count": 18, "targets": {"key:SocketExclusiveGroup": 18}, "examples": [191838, 191839, 191840]},
+  {"path": "CraftableItem/CraftingCosts/*/Product", "ref": "guid", "count": 16, "targets": {"asset:Product": 16}, "examples": [112548, 112549, 112550]},
+  {"path": "DivingBellUpgrade/RarityWeightUpgrade/*", "ref": "dataset member", "count": 15, "targets": {"key:Rarity": 15}, "examples": [112548, 112549, 112550]},
+  {"path": "DivingBellUpgrade/AllocationWeightUpgrade/*", "ref": "dataset member", "count": 9, "targets": {"key:ItemAllocation": 9}, "examples": [113353, 113354, 113355]},
+  {"path": "AttackableUpgrade/DamageReceiveFactor/*", "ref": "dataset member", "count": 3, "targets": {"key:DamageType": 3}, "examples": [191849, 191850, 191851]},
+  {"path": "ExpeditionAttribute/ItemRegions", "ref": "dataset member", "count": 1, "targets": {"key:ExpeditionRegion": 1}, "examples": [121023]},
+  {"path": "Item/Flotsam", "ref": "guid", "count": 1, "targets": {"asset:Collectable": 1}, "examples": [102177]},
+  {"path": "Item/ScenarioFilter", "ref": "guid", "count": 1, "targets": {"asset:ScenarioInformation": 1}, "examples": [102177]}
+ ]
+}

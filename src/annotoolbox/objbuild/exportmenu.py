@@ -2,9 +2,9 @@
 its assembled meshes or as its files into a folder.
 
 ``CExportMenu(window, menu)`` is the entry; the window gives the menu. The scene is built from a snapshot of the edits,
-the glTF by ``exporting.assembly`` and the files by ``viewer.exportdialog.CExportRun``, all off the window's thread, with
+the glTF by ``exporting.assembly`` and the files by ``modelkit.exportdialog.CExportRun``, all off the window's thread, with
 progress on the status line or a progress dialog; what a glTF cannot carry is in the report the run ends with.
-docs/object-builder.md "Export".
+docs/apps/object-builder.md "Export".
 """
 
 from __future__ import annotations
@@ -17,9 +17,9 @@ from PySide6.QtWidgets import QFileDialog, QMessageBox
 from ..exporting import assembly, run
 from ..infra.buildcache import write_atomic
 from ..infra.i18n import N_, number, tr
+from ..modelkit.exportdialog import CExportRun
 from ..suite import widgets
 from ..suite.background import CJobTalk, CStopped
-from ..viewer.exportdialog import CExportRun
 from . import objexport
 
 APP = "objects"  # the key of the remembered folder in the settings

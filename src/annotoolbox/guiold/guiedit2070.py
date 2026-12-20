@@ -14,6 +14,7 @@ import re
 from dataclasses import dataclass, field
 
 VERSION = 1
+EDIT_FILE = "gui-edits/anno2070.json"  # where a project keeps the edit (the folder the build writes it to too)
 GAME = "anno2070"
 PROPERTY_NAME = re.compile(r"[A-Z][A-Z0-9_]*")
 NEVER_SET = ("PATHID", "UNIQUEID", "TEMPLATE_REF_ID", "EVENTLIST", "MODEL")  # a name, an id, a link: never a change

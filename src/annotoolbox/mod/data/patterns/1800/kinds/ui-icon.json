@@ -1,0 +1,15 @@
+{"kind": "ui-icon", "game_build": "build 2024-11-11 assets 4be99e011301", "assets": 946, "selectors": [{"template": "Icon", "names": ""}, {"template": "InfoLayerIcon", "names": ""}], "templates": {"Icon": 722, "InfoLayerIcon": 224}, "template_defaults": {"Icon": ["Standard"], "InfoLayerIcon": ["InfoLayerIcon", "Standard", "Text"]},
+ "components": [
+  {"name": "Standard", "count": 946, "examples": [500080, 500081, 500082]},
+  {"name": "InfoLayerIcon", "count": 224, "examples": [101224, 25000123, 25000199]},
+  {"name": "Text", "count": 224, "examples": [101224, 25000123, 25000199]}
+ ],
+ "links": [
+  {"path": "Standard/IconFilename", "ref": "path", "count": 735, "targets": {"file:.png": 735}, "examples": [500080, 500081, 500082]},
+  {"path": "Text/LocaText/*", "ref": "dataset member", "count": 223, "targets": {"key:EditLanguage": 223}, "examples": [101224, 25000123, 25000199]},
+  {"path": "Text/LocaText/*/Status", "ref": "dataset member", "count": 191, "targets": {"key:EditingStatus": 191}, "examples": [101224, 25000123, 25000199]},
+  {"path": "InfoLayerIcon/Config", "ref": "path", "count": 173, "targets": {"file:.cfg": 173}, "examples": [101224, 25000123, 25000199]},
+  {"path": "InfoLayerIcon/InfoLayerInfotip", "ref": "guid", "count": 2, "targets": {"asset:InfoTip": 2}, "examples": [500926, 500938]},
+  {"path": "Text/TextOverride", "ref": "guid", "count": 2, "targets": {"asset:Slot": 1, "asset:Text": 1}, "examples": [7381]}
+ ]
+}

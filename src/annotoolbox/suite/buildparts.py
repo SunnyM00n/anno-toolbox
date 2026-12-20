@@ -101,7 +101,7 @@ class _SSource:
 SOURCES = (
     _SSource(_islands, "common.islands", (projects.ISLAND_EDITS,)),
     _SSource(_assets, "common.assets", (projects.ASSET_EDITS,)),
-    _SSource(_ui, "common.ui", (projects.UI_EDITS,)),
+    _SSource(_ui, "common.ui", (projects.UI_EDITS, "gui-edits")),
     _SSource(_sound, "sound.sound", ("sound-edits",)),
     _SSource(_models, "viewer.imported_models", (projects.MODEL_EDITS,)),
     _SSource(_objects, "objects.object_builder", ("object-edits",)),
@@ -173,7 +173,7 @@ def deliveries() -> dict[str, projects.SDelivery]:
 
 
 def round_trip(mod: Path, folder: Path, say: Callable[[str], None] = lambda _t: None) -> carriedpart.STreeDiff:
-    """The import's round trip over a built mod (``mod build --verify``): ``mod`` imported as a new project in
+    """The import's round trip over a built mod: ``mod`` imported as a new project in
     ``folder`` (hard links, nothing of ``mod`` changed, no settings touched), built back with ``build_parts``, and the
     build compared with ``mod``. An identical result means the Toolbox opens the mod and loses no file."""
     import_mod(Path(mod), Path(folder), None, say, should_use_links=True, is_hashed=False)

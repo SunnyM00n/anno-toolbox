@@ -2,7 +2,7 @@
 
 ``used_guids(root)`` and ``used_unique_ids(root)`` read them off the tree, ``unused_id(base, used, *parts)`` salts a
 stable UniqueId until it is free, ``unique_name(root, base, own)`` gives an instance name the file does not have yet
-(the live link matches widgets by name). ``uidoc.CUiDoc`` uses all of them; docs/ui-editor.md, "Names and ids".
+(the live link matches widgets by name). ``uidoc.CUiDoc`` uses all of them; docs/apps/ui-editor.md, "Names and ids".
 """
 
 from __future__ import annotations

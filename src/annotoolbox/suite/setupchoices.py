@@ -2,7 +2,7 @@
 
 The page opens on the first start after an installation (``installevents`` leaves the mark) and, for a program that
 has no installer (a source run), when there was no settings file yet. Its answers go into the suite's settings;
-the games' folders are the ones ``CSettings.load`` already found, each confirmed or changed here. ``docs/installer.md``,
+the games' folders are the ones ``CSettings.load`` already found, each confirmed or changed here. ``docs/start/installer.md``,
 "First-run setup".
 """
 

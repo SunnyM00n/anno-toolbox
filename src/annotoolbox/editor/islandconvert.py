@@ -18,6 +18,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from ..formats import filedb
+from ..gamedata.assetmodels import CAssetModels
 from ..infra import buildcache
 from ..infra.i18n import tr
 from ..islands.ports import regions, regiontables
@@ -37,7 +38,6 @@ from . import (
     slotkinds,
     slotlinks,
 )
-from .assetmodels import CAssetModels
 from .formats.a7m import edit117 as a7m_edit117
 from .formats.a7m.reader import CGameFiles, CIslandFile1800
 from .islandfiles import island_paths

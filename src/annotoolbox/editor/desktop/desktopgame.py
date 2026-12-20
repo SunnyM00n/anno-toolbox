@@ -601,7 +601,7 @@ class CGameIsland(CGameEnd, CGameShadow, CIslandBake):
 
     def _take_failures(self) -> None:
         """A node that did not prepare in the last frame, or a pass that raised, turns the look off (said once):
-        the view's own ground draws again (docs/viewer.md "When a pass fails"); a tessellated node, or the pages'
+        the view's own ground draws again (docs/apps/viewer.md "When a pass fails"); a tessellated node, or the pages'
         compute shaders, turn only themselves off (the nodes then draw untessellated, from the view's heights)."""
         ctx = self.m_renderer.m_ctx
         self.m_objects.take_failures()  # an object's draw: its part to the view's look

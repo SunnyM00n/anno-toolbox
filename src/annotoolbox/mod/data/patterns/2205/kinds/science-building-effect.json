@@ -1,0 +1,24 @@
+{"kind": "science-building-effect", "game_build": "1.8.3741.13270 data18", "assets": 28, "selectors": [{"template": "ScienceBuildingEffect", "names": ""}], "templates": {"ScienceBuildingEffect": 28}, "template_defaults": {"ScienceBuildingEffect": ["BuildingEffect", "CorporationEffect", "FactoryUpgrade", "Locked", "ModuleLimitUpgrade", "PopulationUpgrade", "ScienceEffect", "Standard", "Text"]},
+ "components": [
+  {"name": "BuildingEffect", "count": 28, "examples": [12000267, 12000272, 12000274]},
+  {"name": "CorporationEffect", "count": 28, "examples": [12000267, 12000272, 12000274]},
+  {"name": "FactoryUpgrade", "count": 28, "examples": [12000267, 12000272, 12000274]},
+  {"name": "Locked", "count": 28, "examples": [12000267, 12000272, 12000274]},
+  {"name": "ModuleLimitUpgrade", "count": 28, "examples": [12000267, 12000272, 12000274]},
+  {"name": "PopulationUpgrade", "count": 28, "examples": [12000267, 12000272, 12000274]},
+  {"name": "ScienceEffect", "count": 28, "examples": [12000267, 12000272, 12000274]},
+  {"name": "Standard", "count": 28, "examples": [12000267, 12000272, 12000274]},
+  {"name": "Text", "count": 28, "examples": [12000267, 12000272, 12000274]}
+ ],
+ "links": [
+  {"path": "Standard/IconFilename", "ref": "path", "count": 28, "targets": {"file:.png": 28}, "examples": [12000267, 12000272, 12000274]},
+  {"path": "Text/LocaText/*", "ref": "dataset member", "count": 28, "targets": {"key:Language": 28}, "examples": [12000267, 12000272, 12000274]},
+  {"path": "BuildingEffect/DescriptionFluff", "ref": "guid", "count": 27, "targets": {"asset:Text": 27}, "examples": [12000267, 12000272, 12000274]},
+  {"path": "BuildingEffect/AffectedObjects/*/ObjectOrPool", "ref": "guid", "count": 18, "targets": {"asset:FactoryBuilding": 6, "asset:UpgradePool": 5, "asset:SlotFactoryBuildingArctic": 3, "asset:FactoryBuildingArctic": 2, "asset:PopulationLevel": 2, "asset:SlotFactoryBuilding": 2}, "examples": [12000276, 12000292, 12000294]},
+  {"path": "BuildingEffect/AffectedIndustry", "ref": "dataset member", "count": 11, "targets": {"key:IndustryType": 11}, "examples": [12000267, 12000272, 12000285]},
+  {"path": "PopulationUpgrade/ProductInputFactor/*/Good", "ref": "guid", "count": 9, "targets": {"asset:Goods": 9}, "examples": [12000275, 12000276, 12000277]},
+  {"path": "PopulationUpgrade/ProductOutputFactor/*/Good", "ref": "guid", "count": 5, "targets": {"asset:Goods": 5}, "examples": [12000275, 12000293, 12000311]},
+  {"path": "ScienceEffect/AffectedCorporation", "ref": "dataset member", "count": 1, "targets": {"key:BigFiveCorporations": 1}, "examples": [12000310]},
+  {"path": "ScienceEffect/ScienceEffectType", "ref": "dataset member", "count": 1, "targets": {"key:ScienceEffectType": 1}, "examples": [12000295]}
+ ]
+}

@@ -3,7 +3,7 @@ options (its command's own, as a form), Start and Stop, the progress and the log
 
 ``CConverterWindow`` is the page; ``make(shell)`` is what the suite calls. A page an extension registers at
 ``features.CONVERTER_PAGES`` is a tab beside the entries. The run is ``runner.run`` on a background thread; the form is
-``commandform``. docs/converter-app.md, "The window".
+``commandform``. docs/apps/converter-app.md, "The window".
 """
 
 from __future__ import annotations

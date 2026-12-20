@@ -4,7 +4,7 @@ colour curve or a colour list, a band of colour stops.
 ``CCurveView.set_curve(model, read_only)`` shows a ``curves`` model; on the graph a point is dragged, a double-click
 adds one, a right-click removes one, and ``points_edited(points)`` gives the new set when the mouse is let go; on the
 band a stop is dragged the same way and a double-click on it opens the colour picker (``stops_edited(stops)``).
-docs/particle-editor.md, "The app".
+docs/apps/particle-editor.md, "The app".
 """
 
 from __future__ import annotations

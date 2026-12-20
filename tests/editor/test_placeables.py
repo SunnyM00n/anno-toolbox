@@ -15,7 +15,7 @@ from tests.formats.isdfakes import island_objects as _objects
 from tests.formats.isdfakes import session2205_edits as edits2205
 from tests.othergames.othergamesfakes import isd1701_bytes
 
-from annotoolbox.editor import assetmodels, footprints, objectclones, placeables, placedrules, templatedonors
+from annotoolbox.editor import footprints, objectclones, placeables, placedrules, templatedonors
 from annotoolbox.editor.editchange import yaw_quat
 from annotoolbox.editor.editsession import CEditSession
 from annotoolbox.editor.formats.a7m import edit117 as a7m_edit117
@@ -24,6 +24,7 @@ from annotoolbox.editor.formats.isc import edit as isc_edit
 from annotoolbox.editor.formats.isd import edit as isd_edit
 from annotoolbox.formats import filedb, isd2070
 from annotoolbox.formats.isd2070 import SNode
+from annotoolbox.gamedata import assetmodels
 from annotoolbox.islands import islandedits, objects2070
 from annotoolbox.othergames import isd1701
 

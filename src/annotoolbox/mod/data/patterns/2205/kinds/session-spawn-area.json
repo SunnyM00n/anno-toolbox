@@ -1,0 +1,11 @@
+{"kind": "session-spawn-area", "game_build": "1.8.3741.13270 data18", "assets": 280, "selectors": [{"template": "SpawnArea", "names": ""}, {"template": "SpawnAreaPool", "names": ""}], "templates": {"SpawnArea": 274, "SpawnAreaPool": 6}, "template_defaults": {"SpawnArea": ["Area", "Standard"], "SpawnAreaPool": ["AreaPool", "Standard"]},
+ "components": [
+  {"name": "Standard", "count": 280, "examples": [5100407, 5100408, 5100409]},
+  {"name": "Area", "count": 274, "examples": [5100407, 5100408, 5100409]},
+  {"name": "AreaPool", "count": 6, "examples": [5100429, 5100430, 5100431]}
+ ],
+ "links": [
+  {"path": "Area/SpawnType", "ref": "dataset member", "count": 171, "targets": {"key:SpawnArea": 171}, "examples": [5100407, 5100408, 5100409]},
+  {"path": "AreaPool/Areas/*/Area", "ref": "guid", "count": 6, "targets": {"asset:SpawnArea": 6}, "examples": [5100429, 5100430, 5100431]}
+ ]
+}

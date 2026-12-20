@@ -12,13 +12,13 @@ from __future__ import annotations
 import copy
 import xml.etree.ElementTree as ET
 
+from ..gamedata.assets.changeset import SAssetChange
+from ..gamedata.assets.values import apply_change, values_of
+from ..gamedata.assets.xmltree import to_text
 from ..infra.i18n import tr
 from ..modloader.engine import run_text
 from ..modloader.patchdoc import CPatchDoc, canonical
 from . import modops
-from .changeset import SAssetChange
-from .values import apply_change, values_of
-from .xmltree import to_text
 
 VALUES, BLOCKS, WHOLE = "values", "blocks", "whole"  # the forms, finest first
 

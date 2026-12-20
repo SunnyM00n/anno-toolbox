@@ -1,0 +1,24 @@
+{"kind": "quest-trigger-level", "game_build": "zz_patchfiles_302.rda", "assets": 106, "selectors": [{"template": "TriggerIntermediateLevel", "names": "^(?!.*(DEPRECATED|OUTDATED))"}], "templates": {"TriggerIntermediateLevel": 106}, "template_defaults": {"TriggerIntermediateLevel": ["Standard", "TrackingData", "Trigger", "TriggerSetup"]},
+ "components": [
+  {"name": "Standard", "count": 106, "examples": [3556, 3790, 3950]},
+  {"name": "TrackingData", "count": 106, "examples": [3556, 3790, 3950]},
+  {"name": "Trigger", "count": 106, "examples": [3556, 3790, 3950]},
+  {"name": "TriggerSetup", "count": 106, "examples": [3556, 3790, 3950]}
+ ],
+ "links": [
+  {"path": "Trigger/TriggerActions/*/TriggerAction/Values/ActionNotification/Notification/Values/MainNotification/IntermediateUnlockIcons/*/Icon", "ref": "guid", "count": 59, "targets": {"asset:Production": 44, "asset:ProductionChain": 20, "asset:PublicServiceBuilding": 19, "asset:RecruitmentBuilding": 16, "asset:Need": 14, "asset:MilitaryWall": 5}, "examples": [3556, 3790, 3950]},
+  {"path": "Trigger/TriggerActions/*/TriggerAction/Values/ActionUnlockAsset/UnlockAssets/*/Asset", "ref": "guid", "count": 96, "targets": {"asset:AssetPool": 82, "asset:Product": 10, "asset:ConstructionCategory": 8, "asset:CityInstitutionBuilding": 6, "asset:RecruitmentBuilding": 4, "asset:CityInstitutionBuilding_Marsh": 3}, "examples": [3556, 3790, 3950]},
+  {"path": "Trigger/TriggerActions/*/TriggerAction/Values/ActionUnlockAsset/UnhideAssets/*/Asset", "ref": "guid", "count": 65, "targets": {"asset:AssetPool": 61, "asset:CityInstitutionBuilding": 4, "asset:RecruitmentBuilding": 4, "asset:LandUnit": 3, "asset:NavalUnit": 3, "asset:CityInstitutionBuilding_Marsh": 2}, "examples": [3790, 3950, 3973]},
+  {"path": "Trigger/TriggerCondition/Values/ConditionPlayerCounter/Context", "ref": "guid", "count": 69, "targets": {"asset:PopulationLevel": 66, "asset:ResidenceBuilding": 3}, "examples": [3556, 3790, 3950]},
+  {"path": "Trigger/TriggerActions/*/TriggerAction/Values/ActionNotification/Notification/Values/BaseNotification/NotificationText", "ref": "text line", "count": 59, "targets": {"text": 59}, "examples": [3556, 3790, 3950]},
+  {"path": "Trigger/TriggerCondition/Values/ConditionIsDLCActive/DLCAssetList/*/DLCAsset", "ref": "guid", "count": 19, "targets": {"asset:UplayProduct": 19}, "examples": [153914, 157187, 157200]},
+  {"path": "Trigger/SubTriggers/*/SubTrigger/Values/Trigger/TriggerCondition/Values/ConditionPlayerCounter/Context", "ref": "guid", "count": 18, "targets": {"asset:PopulationLevel": 18}, "examples": [157187, 157200, 157199]},
+  {"path": "Trigger/TriggerCondition/Values/ConditionCityStatus/TargetCityStatus", "ref": "guid", "count": 12, "targets": {"asset:CityStatus": 12}, "examples": [131972, 131973, 131974]},
+  {"path": "Trigger/TriggerCondition/Values/ConditionLocationFilter/LocationFilter/Values/LocationFilter/FixLocations/*/SessionOrRegion", "ref": "guid", "count": 12, "targets": {"asset:Region": 8, "asset:SessionModerate": 4}, "examples": [131972, 131973, 131974]},
+  {"path": "Trigger/TriggerActions/*/TriggerAction/Values/ActionStartStoryline/StorylineAsset", "ref": "guid", "count": 4, "targets": {"asset:StoryLine": 4}, "examples": [8479, 8073, 157217]},
+  {"path": "Trigger/TriggerActions/*/TriggerAction/Values/LocationFilter/FixLocations/*/SessionOrRegion", "ref": "guid", "count": 4, "targets": {"asset:Region": 4}, "examples": [8479, 8073, 157217]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 3, "targets": {"file:.png": 3}, "examples": [39457, 40514, 40521]},
+  {"path": "Trigger/TriggerCondition/Values/ConditionPlayerCounter/CounterAmount", "ref": "guid", "count": 1, "targets": {"asset:PopulationLevel": 1}, "examples": [153870]},
+  {"path": "Trigger/TriggerCondition/Values/ConditionUnlocked/UnlockNeeded", "ref": "guid", "count": 1, "targets": {"asset:Tech": 1}, "examples": [153873]}
+ ]
+}

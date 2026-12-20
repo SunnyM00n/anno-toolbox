@@ -500,7 +500,7 @@ def following_needs_the_build(game, link) -> None:
 
 
 def a_silent_module_request_is_answered_by_the_link(game, link) -> None:
-    """A module's family (docs/live-link.md section 19): its answer goes through; a request its module neither answers
+    """A module's family (docs/guides/live-link.md section 19): its answer goes through; a request its module neither answers
     nor holds is answered "unavailable" at once, so the link is free for the next."""
     proto.REQUESTS.update(
         {"demo.silent": (), "demo.answer": ()}

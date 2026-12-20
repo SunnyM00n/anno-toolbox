@@ -1,7 +1,7 @@
 """Plays the sounds Play mode hears (Qt): ``CSoundPlayer(window).play(ctx, event)`` finds the first clip of the sound's
 event in the game's banks and decodes it off the window's thread (the first call reads every bank), then hands it to the
 suite's clip player. A sound the data names but no bank holds, a clip the editor cannot decode and a missing audio
-module each say so in the status bar; nothing plays silently wrong. docs/ui-editor.md "Info tips and sounds in Play mode".
+module each say so in the status bar; nothing plays silently wrong. docs/apps/ui-editor.md "Info tips and sounds in Play mode".
 """
 
 from __future__ import annotations

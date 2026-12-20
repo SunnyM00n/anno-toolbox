@@ -1,4 +1,4 @@
-"""A translation as a file for outside tools and back: CSV, XLIFF 1.2 and PO (docs/text-editor.md, "Import and export").
+"""A translation as a file for outside tools and back: CSV, XLIFF 1.2 and PO (docs/apps/text-editor.md, "Import and export").
 
 ``rows_of(doc, ids)`` makes the rows of the open pair of languages; ``write(format_name, rows, ...)`` and ``read(format_name, data)``
 are the formats; ``apply(doc, rows, add_new)`` puts the rows into the project as one undo step and returns an

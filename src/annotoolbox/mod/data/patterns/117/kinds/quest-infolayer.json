@@ -1,0 +1,14 @@
+{"kind": "quest-infolayer", "game_build": "zz_patchfiles_302.rda", "assets": 188, "selectors": [{"template": "InfoLayerIcon", "names": "^(?!.*(DEPRECATED|OUTDATED))"}], "templates": {"InfoLayerIcon": 188}, "template_defaults": {"InfoLayerIcon": ["InfoLayerIcon", "Standard", "Text"]},
+ "components": [
+  {"name": "InfoLayerIcon", "count": 188, "examples": [97189, 40036, 40219]},
+  {"name": "Standard", "count": 188, "examples": [97189, 40036, 40219]},
+  {"name": "Text", "count": 188, "examples": [97189, 40036, 40219]}
+ ],
+ "links": [
+  {"path": "Text/OasisId", "ref": "text line", "count": 187, "targets": {"text": 187}, "examples": [97189, 40036, 40219]},
+  {"path": "InfoLayerIcon/Config", "ref": "path", "count": 159, "targets": {"file:.cfg": 159}, "examples": [40036, 40219, 38149]},
+  {"path": "InfoLayerIcon/DyeColor", "ref": "guid", "count": 63, "targets": {"asset:Color": 63}, "examples": [37323, 500308, 25000101]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 33, "targets": {"file:.png": 33}, "examples": [38007, 500307, 37323]},
+  {"path": "InfoLayerIcon/InfoLayerInfotip", "ref": "guid", "count": 4, "targets": {"asset:InfoTip": 4}, "examples": [500562, 500926, 500938]}
+ ]
+}

@@ -80,6 +80,8 @@ void ac_book_zero_sums(AcBook *b) {
 
 double ac_net(const AcAccount *c) { return c->produced + c->received - c->sent; }
 
+double ac_fill(double net, double consumed) { return net > 0 && net > consumed ? (net - consumed) * 100 / net : 0; }
+
 int ac_warned(const AcAccount *c, int warning_pct) { return c->consumed > 0 && ac_net(c) * 100 < c->consumed * warning_pct; }
 
 void ac_link_step(AcBook *from, int link, AcBook *to) {

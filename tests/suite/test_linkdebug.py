@@ -1,4 +1,4 @@
-"""The live link's requests behind the game's debug switch, on the suite's side: the debug commands (docs/live-link.md
+"""The live link's requests behind the game's debug switch, on the suite's side: the debug commands (docs/guides/live-link.md
 section 5 and 13, docs/debug-palette.md section 5: the typed ``values``, the three requests, the refusals before
 anything is sent) and the game side's modules (section 5 and 14: the list, the switch, the panel's rows)."""
 

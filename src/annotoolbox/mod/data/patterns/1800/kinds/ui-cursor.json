@@ -1,0 +1,13 @@
+{"kind": "ui-cursor", "game_build": "build 2024-11-11 assets 4be99e011301", "assets": 100, "selectors": [{"template": "MouseCursor", "names": ""}, {"template": "GamepadCursor", "names": ""}, {"template": "GamepadVibrationEffect", "names": ""}], "templates": {"GamepadCursor": 15, "GamepadVibrationEffect": 13, "MouseCursor": 72}, "template_defaults": {"GamepadCursor": ["GamepadCursor", "Standard"], "GamepadVibrationEffect": ["GamepadVibrationEffect", "Standard"], "MouseCursor": ["MouseCursor", "Standard"]},
+ "components": [
+  {"name": "Standard", "count": 100, "examples": [2001026, 2001027, 2001028]},
+  {"name": "MouseCursor", "count": 72, "examples": [2001026, 2001027, 2001028]},
+  {"name": "GamepadCursor", "count": 15, "examples": [24699, 24700, 24701]},
+  {"name": "GamepadVibrationEffect", "count": 13, "examples": [6924, 7001, 7002]}
+ ],
+ "links": [
+  {"path": "MouseCursor/ImageFilename", "ref": "path", "count": 72, "targets": {"file:.ani": 43, "file:.png": 29}, "examples": [2001034, 2001202, 2001204]},
+  {"path": "GamepadCursor/ImageFile", "ref": "path", "count": 15, "targets": {"file:.png": 15}, "examples": [24699, 24700, 24701]},
+  {"path": "GamepadVibrationEffect/VibrationEasing", "ref": "dataset member", "count": 10, "targets": {"key:EasingType": 10}, "examples": [7001, 7002, 7003]}
+ ]
+}

@@ -2,7 +2,7 @@
 picked one in a form, the lists that draw it with their weights, Play, Replace the clip and Add a sound.
 
 ``COldSoundPanel(say, cache)`` is the widget; ``open_database(tree, path)`` fills it, ``doc`` is the open
-``olddoc.COldSoundDoc`` (the window saves its ``files()``). docs/sound-editor.md, "The older games".
+``olddoc.COldSoundDoc`` (the window saves its ``files()``). docs/apps/sound-editor.md, "The older games".
 """
 
 from __future__ import annotations

@@ -1,0 +1,19 @@
+{"kind": "building-work-area", "game_build": "zz_patchfiles_302.rda", "assets": 34, "selectors": [{"template": "WorkArea", "names": ""}], "templates": {"WorkArea": 34}, "template_defaults": {"WorkArea": ["FeedbackController", "Mesh", "Object", "OwnershipLostReplacement", "Selection", "Slot", "SoundEmitter", "Standard"]},
+ "components": [
+  {"name": "FeedbackController", "count": 34, "examples": [145544, 26665, 26670]},
+  {"name": "Mesh", "count": 34, "examples": [145544, 26665, 26670]},
+  {"name": "Object", "count": 34, "examples": [145544, 26665, 26670]},
+  {"name": "OwnershipLostReplacement", "count": 34, "examples": [145544, 26665, 26670]},
+  {"name": "Selection", "count": 34, "examples": [145544, 26665, 26670]},
+  {"name": "Slot", "count": 34, "examples": [145544, 26665, 26670]},
+  {"name": "SoundEmitter", "count": 34, "examples": [145544, 26665, 26670]},
+  {"name": "Standard", "count": 34, "examples": [145544, 26665, 26670]}
+ ],
+ "links": [
+  {"path": "Object/Variations/*/Filename", "ref": "path", "count": 34, "targets": {"file:.cfg": 34}, "examples": [145544, 26665, 26670]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 34, "targets": {"file:.png": 34}, "examples": [145544, 26665, 26670]},
+  {"path": "Standard/InfoDescription", "ref": "text line", "count": 11, "targets": {"text": 11}, "examples": [145544, 145993, 152008]},
+  {"path": "OwnershipLostReplacement/Replacement", "ref": "guid", "count": 6, "targets": {"asset:WorkArea": 6}, "examples": [160618, 174707, 180456]},
+  {"path": "Object/Skins/SkinList/*/SkinAssetGuid", "ref": "guid", "count": 1, "targets": {"asset:Skin": 1}, "examples": [152283]}
+ ]
+}

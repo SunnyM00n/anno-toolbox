@@ -1,0 +1,16 @@
+{"kind": "session-meta", "game_build": "1.8.3741.13270 data18", "assets": 3, "selectors": [{"template": "SessionMeta", "names": ""}], "templates": {"SessionMeta": 3}, "template_defaults": {"SessionMeta": ["MetaProducts", "Session", "Standard", "Text"]},
+ "components": [
+  {"name": "MetaProducts", "count": 3, "examples": [5100028, 5100027, 5100372]},
+  {"name": "Session", "count": 3, "examples": [5100028, 5100027, 5100372]},
+  {"name": "Standard", "count": 3, "examples": [5100028, 5100027, 5100372]},
+  {"name": "Text", "count": 3, "examples": [5100028, 5100027, 5100372]}
+ ],
+ "links": [
+  {"path": "Session/BriefingImage", "ref": "path", "count": 3, "targets": {"file:.png": 3}, "examples": [5100028, 5100027, 5100372]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 3, "targets": {"file:.png": 3}, "examples": [5100028, 5100027, 5100372]},
+  {"path": "Text/LocaText/*", "ref": "dataset member", "count": 3, "targets": {"key:Language": 3}, "examples": [5100028, 5100027, 5100372]},
+  {"path": "MetaProducts/Vector/*/Asset", "ref": "guid", "count": 1, "targets": {"asset:Goods": 1, "asset:TraderouteVehicle": 1}, "examples": [5100027]},
+  {"path": "Session/Region", "ref": "guid", "count": 2, "targets": {"asset:Region": 2}, "examples": [5100027, 5100372]},
+  {"path": "Text/LocaText/*/Status", "ref": "dataset member", "count": 1, "targets": {"key:EditingStatus": 1}, "examples": [5100372]}
+ ]
+}

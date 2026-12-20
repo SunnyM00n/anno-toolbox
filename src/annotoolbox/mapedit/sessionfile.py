@@ -2,7 +2,7 @@
 growth: every grid moved and padded, every object, camera and camera flight moved, each reference reported.
 
 ``read(data)`` gives a ``SSession``; ``grow(session, sides, report)`` changes it in place (sides: west, south, east,
-north); ``render()`` writes the archive. The inventory this follows: docs/map-editor.md "Where 117 and 1800 keep
+north); ``render()`` writes the archive. The inventory this follows: docs/apps/map-editor.md "Where 117 and 1800 keep
 absolute session positions". Grids are rows of z (``islandgrid.bits_array``; the height map's rows checked against the
 vanilla sessions, map-editor "What the vanilla data settles"); numpy is imported where it is used.
 """

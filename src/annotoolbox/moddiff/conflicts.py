@@ -2,7 +2,7 @@
 removed and used, an asset added twice, a file carried twice, an asset several mods change in different values.
 
 ``find_conflicts(steps)`` takes the ``SModEffect``s of a run in load order and returns the ``SConflict``s, the last mod of
-each one the winner and what put it last (``decided``). The kinds and their levels are in ``docs/mod-diff.md``
+each one the winner and what put it last (``decided``). The kinds and their levels are in ``docs/apps/mod-diff.md``
 "Conflicts".
 """
 

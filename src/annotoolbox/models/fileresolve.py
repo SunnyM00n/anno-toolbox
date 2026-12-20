@@ -1,10 +1,10 @@
 """Which file a game loads for a name a model config writes: the one set of rules the viewer, the island editor and
-the files check (``viewer.filecheck``) find meshes, textures, nested configs and effects by, and why a name finds none.
+the files check (``modelkit.filecheck``) find meshes, textures, nested configs and effects by, and why a name finds none.
 
 ``CResolver(files, game)`` is the entry: ``texture``, ``mesh``, ``config``, ``effect`` turn a name into the game path
 it loads ("" for none) and keep every lookup as a ``SRef`` (``refs``, ``missing``); ``texture_file`` and friends are
 the same rules over a bare ``exists`` (``loaded_file``: texture or mesh). ``decode`` reads a texture to RGBA or says why it cannot, ``MISSING_RGBA`` is
-the checker a view draws for a file that is not there. The rules and their sources: docs/viewer.md "How files are
+the checker a view draws for a file that is not there. The rules and their sources: docs/apps/viewer.md "How files are
 found".
 """
 

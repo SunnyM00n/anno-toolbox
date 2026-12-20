@@ -13,10 +13,10 @@ import fnmatch
 
 from PySide6.QtGui import QColor
 
+from ..gamedata.assets.assetdoc import CAssetDocument
+from ..gamedata.assets.schema import SValueSpec
 from ..infra.i18n import alternatives, tr
 from ..suite.widgets import pick_from_list, pick_qcolor
-from .assetdoc import CAssetDocument
-from .schema import SValueSpec
 
 LISTED = 300  # rows the asset picker lists at once
 

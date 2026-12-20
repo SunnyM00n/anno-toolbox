@@ -1,4 +1,4 @@
-"""What a project's texts become as files, the way each game reads them (docs/text-editor.md, "How a mod adds or
+"""What a project's texts become as files, the way each game reads them (docs/apps/text-editor.md, "How a mod adds or
 overrides a text").
 
 ``render(files, layout, edits, mod_id, log)`` returns game path -> bytes: ModOps per language file for the games with a
@@ -11,8 +11,8 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from ..assetedit.gamefiles import CGameFiles, SLayout
 from ..assetedit.modops import text_ops
+from ..gamedata.assets.gamefiles import CGameFiles, SLayout
 from ..infra.i18n import tr
 from ..mod.modxml import modops
 from . import textfiles, texttable

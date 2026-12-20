@@ -1,5 +1,5 @@
 """The installed mods as a tree (Qt): a check box switches a mod on or off in the open profile, the mods nested inside
-a mod hang below it, and a mod the loader would not take shows why in grey. ``CModTree`` is the entry; ``docs/mod-manager.md`` "The window".
+a mod hang below it, and a mod the loader would not take shows why in grey. ``CModTree`` is the entry; ``docs/apps/mod-manager.md`` "The window".
 """
 
 from __future__ import annotations

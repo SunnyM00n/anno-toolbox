@@ -1,0 +1,10 @@
+{"kind": "effect-ambient", "game_build": "patch9", "assets": 33, "selectors": [{"template": "Ambient", "names": ""}], "templates": {"Ambient": 33}, "template_defaults": {"Ambient": ["AmbientSound", "Standard"]},
+ "components": [
+  {"name": "AmbientSound", "count": 33, "examples": [97000, 97002, 97001]},
+  {"name": "Standard", "count": 33, "examples": [97000, 97002, 97001]}
+ ],
+ "links": [
+  {"path": "AmbientSound/AmbientType", "ref": "dataset member", "count": 32, "targets": {"key:AmbientType": 32}, "examples": [97002, 97001, 97003]},
+  {"path": "AmbientSound/DisableAmbient/*/Ambient", "ref": "guid", "count": 10, "targets": {"asset:Ambient": 10}, "examples": [97005, 97006, 97012]}
+ ]
+}

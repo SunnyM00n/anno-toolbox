@@ -4,7 +4,7 @@ and written back byte for byte.
 
 ``parse_props`` / ``render_props`` the objects, ``parse_table`` / ``render_table`` the table, ``game_values`` /
 ``set_game_values`` the settings by path. A file that is not read to its end raises ``ValueError``. Layout and the counts:
-``docs/formats/anno1701-property-ini.md``; the asset editor's use: ``docs/asset-editor.md`` "Anno 1701".
+``docs/formats/anno1701-property-ini.md``; the asset editor's use: ``docs/apps/asset-editor.md`` "Anno 1701".
 """
 
 from __future__ import annotations

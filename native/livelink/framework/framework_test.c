@@ -375,6 +375,9 @@ static void test_classes(void) {
     CHECK(fc_listed_class(edition, "trees") == 0 && fc_listed_class(NULL, "branch_fs") == 0 && fc_listed_class(edition, NULL) == 0);
     CHECK(fc_switch_class("safe_mode") == HLIB_DEV && fc_switch_class("trees") == 0 && fc_switch_class(NULL) == 0);
     CHECK(fc_decide(fc_switch_class("unknown_key"), -1) == 0);
+    /* The branch's start decision (watcher: config, then the mode decision, then the modules' registration) reads a switch of a module that is not registered yet: no class (0), so only the ini's line turns it on, as branch_fs does. */
+    CHECK(fc_decide(fc_switch_class("accountguard"), 1) == 1 && fc_decide(fc_switch_class("accountguard"), -1) == 0);
+    CHECK(fc_decide(fc_listed_class(NULL, "accountguard"), 1) == 1 && fc_decide(fc_listed_class(NULL, "accountguard"), 0) == 0);
     /* the lifecycle is off unless the ini turns it on: the game runs as before it */
     CHECK(fc_switch_class("lifecycle") == HLIB_EXPERIMENTAL && fc_decide(fc_switch_class("lifecycle"), -1) == 0);
     CHECK(fc_decide(fc_switch_class("lifecycle"), 1) == 1);

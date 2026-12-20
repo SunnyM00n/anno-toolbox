@@ -13,5 +13,5 @@ Start at ``soundwindow.CSoundWindow`` (the suite's Sound app). The parts, each o
 - ``waveform``: a clip's peaks (no Qt); ``wavewidget``, ``musicpanel``, ``curvepanel``: the window's waveform and forms (Qt)
 - ``outline``: what the window lists (no Qt); ``soundwindow``: the window (Qt)
 
-docs/sound-editor.md is the user's guide, docs/tool-suite.md section 24 the design.
+docs/apps/sound-editor.md is the user's guide, docs/tool-suite.md section 24 the design.
 """

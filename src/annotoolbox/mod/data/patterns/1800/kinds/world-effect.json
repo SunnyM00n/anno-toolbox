@@ -1,0 +1,24 @@
+{"kind": "world-effect", "game_build": "build 2024-11-11 assets 4be99e011301", "assets": 51, "selectors": [{"template": "RFX", "names": ""}, {"template": "FogBank", "names": ""}, {"template": "IceFloe", "names": ""}, {"template": "AmbientArea", "names": ""}, {"template": "Dying", "names": ""}, {"template": "Painter", "names": ""}, {"template": "BezierPath", "names": ""}], "templates": {"AmbientArea": 1, "BezierPath": 1, "Dying": 1, "FogBank": 2, "IceFloe": 1, "Painter": 1, "RFX": 44}, "template_defaults": {"AmbientArea": ["AmbientArea", "Mesh", "Object", "Standard"], "BezierPath": ["BezierPath", "Mesh", "Object", "Standard"], "Dying": ["Dying", "Mesh", "Object", "Standard"], "FogBank": ["FogBank", "Mesh", "Object", "Standard"], "IceFloe": ["Blocking", "IceFloe", "Mesh", "Object", "Standard"], "Painter": ["Mesh", "Object", "Painter", "Standard", "Walking"], "RFX": ["RFX", "Standard"]},
+ "components": [
+  {"name": "Standard", "count": 51, "examples": [240001, 240002, 240003]},
+  {"name": "RFX", "count": 44, "examples": [240001, 240002, 240003]},
+  {"name": "Mesh", "count": 7, "examples": [1003735, 1003762, 100809]},
+  {"name": "Object", "count": 7, "examples": [1003735, 1003762, 100809]},
+  {"name": "FogBank", "count": 2, "examples": [1003735, 1003762]},
+  {"name": "AmbientArea", "count": 1, "examples": [1000126]},
+  {"name": "BezierPath", "count": 1, "examples": [1001475]},
+  {"name": "Blocking", "count": 1, "examples": [100809]},
+  {"name": "Dying", "count": 1, "examples": [1001521]},
+  {"name": "IceFloe", "count": 1, "examples": [100809]},
+  {"name": "Painter", "count": 1, "examples": [637]},
+  {"name": "Walking", "count": 1, "examples": [637]}
+ ],
+ "links": [
+  {"path": "RFX/TriggerEvent", "ref": "guid", "count": 44, "targets": {"asset:Audio": 44}, "examples": [240001, 240002, 240003]},
+  {"path": "Object/Variations/*/Filename", "ref": "path", "count": 3, "targets": {"file:.cfg": 3}, "examples": [100809, 1000126, 637]},
+  {"path": "Mesh/ObjectPosition", "ref": "dataset member", "count": 2, "targets": {"key:ObjectPositionType": 2}, "examples": [1000126, 637]},
+  {"path": "Object/Type", "ref": "dataset member", "count": 2, "targets": {"key:ObjectType": 2}, "examples": [1003762, 1001521]},
+  {"path": "Walking/PathPlannerLayer", "ref": "dataset member", "count": 1, "targets": {"key:PathPlannerLayer": 1}, "examples": [637]},
+  {"path": "Walking/SpecialMovementType", "ref": "dataset member", "count": 1, "targets": {"key:SpecialMovementType": 1}, "examples": [637]}
+ ]
+}

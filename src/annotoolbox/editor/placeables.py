@@ -12,9 +12,9 @@ from __future__ import annotations
 import re
 from dataclasses import asdict, dataclass
 
-from ..assetedit.assetindex import scan_file
+from ..gamedata.assetmodels import PLACEHOLDERS, template_models, variations_of
+from ..gamedata.assets.assetindex import scan_file
 from ..sources.overlay import normalize
-from .assetmodels import PLACEHOLDERS, template_models, variations_of
 
 # fmt: off
 # the ground a building may stand on, by the words of each game's asset data (Building/TerrainType2 in 117,

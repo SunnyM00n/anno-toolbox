@@ -1,6 +1,6 @@
 """A game's text files as entries with their places, and written back: byte for byte when nothing changed.
 
-Two styles (docs/text-editor.md, "What each game's text files are"): ``xml`` (117, 1800, 2205: ``<Text>`` entries with a
+Two styles (docs/apps/text-editor.md, "What each game's text files are"): ``xml`` (117, 1800, 2205: ``<Text>`` entries with a
 ``LineId`` or ``GUID``) and ``lines`` (2070, 1404, 1701: ``key=text`` lines, UTF-16 as a rule). ``parse`` reads one
 file, ``STextFile.render`` writes it with some texts replaced and some added, touching nothing else; one pass, so a
 whole translation of a 7 MB file costs what reading it does.

@@ -1,4 +1,4 @@
-"""Where the installed program is, when the installer put it there (``docs/installer.md``, "The install").
+"""Where the installed program is, when the installer put it there (``docs/start/installer.md``, "The install").
 
 On Windows the installed program runs from ``<root>\\current\\``; the root holds the updater (``Update.exe``) and a
 launcher with the program's own name that starts whatever version is current, so a shortcut to the launcher survives

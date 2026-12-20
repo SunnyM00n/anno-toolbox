@@ -4,7 +4,7 @@ No Qt.
 
 ``ways(effect)`` lists them; ``plan(effect, way, new_path)`` gives the files by game path, what to tell the person,
 what stops it and the project files it replaces. A config goes as a ModOps patch where the game's mod loader patches
-configs (``models.cfg.cfgpatch``), else whole. docs/particle-editor.md, "How mods replace or add effects".
+configs (``models.cfg.cfgpatch``), else whole. docs/apps/particle-editor.md, "How mods replace or add effects".
 """
 
 from __future__ import annotations

@@ -1,9 +1,9 @@
 """The island editor as a PC application (Qt, PySide6): one workbench window over ``editorapp.CApp``, laid out
-after Anno 1800's internal editor - a ribbon of tabs (``desktopribbon``), the 3D view (``desktopview``) with a
+as a ribbon of tabs (``desktopribbon``), the 3D view (``desktopview``) with a
 row of view tabs above it, an Islands dock on the left (per game its Native, Edited and From-other-games islands,
 ``desktopislands``), the Material Gallery, Object Groups, Properties and the object tree on the
 right, and a status bar with the camera and the mode. "Edit" loads an island into the window (one at a time);
-the window never starts again. Plan and use: ``docs/island-editor.md``.
+the window never starts again. Plan and use: ``docs/apps/island-editor.md``.
 
     anno-toolbox
 """
@@ -39,10 +39,9 @@ from PySide6.QtWidgets import (
 from ...infra.i18n import N_, tr
 from ...islands.donor117 import GRID_SIZES
 from ...render import quality, rhiview
-from ...suite import centralmenu, docklayout, features, gamesync, icons, qualitydialog, theme, widgets
+from ...suite import centralmenu, docklayout, features, gamesync, icons, qualitydialog, settingsdialog, theme, widgets
 from ...suite.background import CBackground, long_lived, release_long_lived
 from ...suite.extspecs import SIslandStart
-from ...suite.settingsdialog import CSettingsDialog, applied
 from .. import archivedelivery, editorapp
 from . import flycamera
 from .desktopeditor import (
@@ -326,7 +325,7 @@ class CMainWindow(CJobRunner, QMainWindow):
         file.addSeparator()
         file.addAction(tr("islands.open_island_mod"), self.open_from_mod)
         file.addAction(tr("islands.open_island_project"), self.open_from_project)
-        centralmenu.mark(file.addAction(tr("common.settings_dots"), self.edit_settings), centralmenu.SETTINGS)
+        centralmenu.settings_entry(file, self.edit_settings)
         file.addAction(tr("islands.reload_islands"), lambda: self.reload(is_waiting=False))
         self.m_close_island_action = file.addAction(tr("islands.close_island"), self.close_island)
         file.addSeparator()
@@ -839,16 +838,15 @@ class CMainWindow(CJobRunner, QMainWindow):
         self.remember_layout()
         super().closeEvent(event)
 
-    # settings
     def edit_settings(self) -> None:
-        dialog = CSettingsDialog(self.m_app.m_settings, self, self.m_app.m_games, rows=(settings_rows(),))
-        if dialog.exec():
-            self.m_app.set_settings(dialog.values())
-            applied(dialog.values())
+        rows = settings_rows()
+        values = settingsdialog.ask(self.m_app.m_settings, self, self.m_app.m_games, (rows,), rows.key)
+        if values is not None:
+            self.m_app.set_settings(values)
             self.settings_changed()
 
     def settings_changed(self) -> None:
-        """The settings were saved (here, or in the suite's Settings menu): the theme and the island lists again, and
+        """The settings were saved (here, or in the Toolbox's settings window): the theme and the island lists again, and
         the open island follows its Performance switches; the menus and the ribbon show the new state."""
         self.apply_theme()
         self.reload(is_waiting=False)
@@ -891,6 +889,8 @@ def run(
     application.setApplicationName(TITLE)
     application.setStyle("Fusion")  # the native style ignores parts of the dark palette
     window = CMainWindow(games=games, should_wait_for_list=False)
+    if theme.use_look(window.m_app.m_settings.look, has_backdrop=False) != theme.TOOLBOX:
+        window.apply_theme()  # the look of the settings the window read
     window.show()
     open_at_start(window, SIslandStart(island, mod, edits, games))
     if smoke is not None:

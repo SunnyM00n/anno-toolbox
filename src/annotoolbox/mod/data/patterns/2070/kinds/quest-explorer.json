@@ -1,0 +1,30 @@
+{"kind": "quest-explorer", "game_build": "patch9", "assets": 5, "selectors": [{"template": "ExplorerQuest", "names": ""}, {"template": "RelicHunterQuest", "names": ""}], "templates": {"ExplorerQuest": 1, "RelicHunterQuest": 4}, "template_defaults": {"ExplorerQuest": ["DecisionQuest", "Execution", "Explorer", "FollowUpQuest", "MinimapPing", "Preconditions", "Quest", "QuestMessages", "QuestText", "Reward", "SelectObjectQuest", "Standard", "SubQuests", "TextTags", "Time", "WinConditions"], "RelicHunterQuest": ["DecisionQuest", "Execution", "Explorer", "FollowUpQuest", "MinimapPing", "Preconditions", "Quest", "QuestMessages", "QuestText", "Reward", "SelectObjectQuest", "Standard", "SubQuests", "TextTags", "Time", "WinConditions"]},
+ "components": [
+  {"name": "DecisionQuest", "count": 5, "examples": [4175522, 4155500, 4155501]},
+  {"name": "Execution", "count": 5, "examples": [4175522, 4155500, 4155501]},
+  {"name": "Explorer", "count": 5, "examples": [4175522, 4155500, 4155501]},
+  {"name": "FollowUpQuest", "count": 5, "examples": [4175522, 4155500, 4155501]},
+  {"name": "MinimapPing", "count": 5, "examples": [4175522, 4155500, 4155501]},
+  {"name": "Preconditions", "count": 5, "examples": [4175522, 4155500, 4155501]},
+  {"name": "Quest", "count": 5, "examples": [4175522, 4155500, 4155501]},
+  {"name": "QuestMessages", "count": 5, "examples": [4175522, 4155500, 4155501]},
+  {"name": "QuestText", "count": 5, "examples": [4175522, 4155500, 4155501]},
+  {"name": "Reward", "count": 5, "examples": [4175522, 4155500, 4155501]},
+  {"name": "SelectObjectQuest", "count": 5, "examples": [4175522, 4155500, 4155501]},
+  {"name": "Standard", "count": 5, "examples": [4175522, 4155500, 4155501]},
+  {"name": "SubQuests", "count": 5, "examples": [4175522, 4155500, 4155501]},
+  {"name": "TextTags", "count": 5, "examples": [4175522, 4155500, 4155501]},
+  {"name": "Time", "count": 5, "examples": [4175522, 4155500, 4155501]},
+  {"name": "WinConditions", "count": 5, "examples": [4175522, 4155500, 4155501]}
+ ],
+ "links": [
+  {"path": "Explorer/ExplorerReward", "ref": "guid", "count": 5, "targets": {"asset:RewardPool": 5}, "examples": [4175522, 4155500, 4155501]},
+  {"path": "QuestMessages/QuestStartTrigger", "ref": "dataset member", "count": 4, "targets": {"key:ThirdPartyTrigger": 4}, "examples": [4155500, 4155501, 4155502]},
+  {"path": "QuestText/QuestInfoText", "ref": "text line", "count": 3, "targets": {"text": 3}, "examples": [4155500, 4155501, 4155502]},
+  {"path": "QuestText/QuestStoryText", "ref": "text line", "count": 3, "targets": {"text": 3}, "examples": [4155500, 4155501, 4155502]},
+  {"path": "Explorer/ExploreObject", "ref": "guid", "count": 1, "targets": {"asset:ExplorableObject": 1}, "examples": [4175567]},
+  {"path": "Explorer/ExploreObjectInfoLayer", "ref": "dataset member", "count": 1, "targets": {"key:InfoLayerType": 1}, "examples": [4175567]},
+  {"path": "Preconditions/FirstTimeActions/*/Action", "ref": "dataset member", "count": 1, "targets": {"key:PlayerAction": 1}, "examples": [4175522]},
+  {"path": "QuestMessages/QuestFinishedTrigger", "ref": "dataset member", "count": 1, "targets": {"key:ThirdPartyTrigger": 1}, "examples": [4175567]}
+ ]
+}

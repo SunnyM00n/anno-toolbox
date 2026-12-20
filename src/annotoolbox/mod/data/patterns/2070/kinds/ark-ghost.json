@@ -1,0 +1,15 @@
+{"kind": "ark-ghost", "game_build": "patch9", "assets": 6, "selectors": [{"template": "ArkGhost", "names": ""}, {"template": "ArkBlocking", "names": ""}], "templates": {"ArkBlocking": 1, "ArkGhost": 5}, "template_defaults": {"ArkBlocking": ["Blocking", "InfoLayer", "Mesh", "Object", "Standard"], "ArkGhost": ["ArkGhost", "InfoLayer", "Mesh", "Object", "Selection", "Standard"]},
+ "components": [
+  {"name": "InfoLayer", "count": 6, "examples": [10069, 10233, 10234]},
+  {"name": "Mesh", "count": 6, "examples": [10069, 10233, 10234]},
+  {"name": "Object", "count": 6, "examples": [10069, 10233, 10234]},
+  {"name": "Standard", "count": 6, "examples": [10069, 10233, 10234]},
+  {"name": "ArkGhost", "count": 5, "examples": [10069, 10233, 10234]},
+  {"name": "Selection", "count": 5, "examples": [10069, 10233, 10234]},
+  {"name": "Blocking", "count": 1, "examples": [50005]}
+ ],
+ "links": [
+  {"path": "Object/Variations/*/Filename", "ref": "path", "count": 6, "targets": {"file:.cfg": 6}, "examples": [10069, 10233, 10234]},
+  {"path": "Object/ObjectType", "ref": "dataset member", "count": 1, "targets": {"key:ObjectType": 1}, "examples": [50005]}
+ ]
+}

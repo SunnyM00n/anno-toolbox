@@ -17,6 +17,8 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
+from ..gamedata.assets.assetgame import CGame
+from ..gamedata.assets.changeset import CChangeSet
 from ..infra.buildcache import write_atomic
 from ..infra.i18n import N_, number, tr
 from ..modloader.mods import GAME_NUMBER, MODINFO_NAMES, CMod, CVariables, find_mods, read_mod
@@ -25,8 +27,6 @@ from ..suite import appfolders, carriedpart, importmeta
 from ..suite import project as projects
 from ..textedit.editfile import FOLDER as TEXT_EDITS
 from . import modimport
-from .assetgame import CGame
-from .changeset import CChangeSet
 from .projectpart import change_set_path
 
 RECORD = "handover.json"  # in the project folder: what was taken (absent: nothing was)

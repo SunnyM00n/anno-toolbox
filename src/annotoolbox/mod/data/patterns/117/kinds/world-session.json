@@ -1,0 +1,30 @@
+{"kind": "world-session", "game_build": "zz_patchfiles_302.rda", "assets": 6, "selectors": [{"template": "SessionModerate", "names": ""}], "templates": {"SessionModerate": 6}, "template_defaults": {"SessionModerate": ["Locked", "Session", "Standard", "Text", "WorldMapSound"]},
+ "components": [
+  {"name": "Locked", "count": 6, "examples": [240034, 3245, 6627]},
+  {"name": "Session", "count": 6, "examples": [240034, 3245, 6627]},
+  {"name": "Standard", "count": 6, "examples": [240034, 3245, 6627]},
+  {"name": "Text", "count": 6, "examples": [240034, 3245, 6627]},
+  {"name": "WorldMapSound", "count": 6, "examples": [240034, 3245, 6627]}
+ ],
+ "links": [
+  {"path": "Session/TransferData/*/Session", "ref": "guid", "count": 5, "targets": {"asset:SessionModerate": 5, "asset:WorldMapMarker": 3}, "examples": [3245, 6627, 99273]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 6, "targets": {"file:.png": 6}, "examples": [240034, 3245, 6627]},
+  {"path": "Text/OasisId", "ref": "text line", "count": 6, "targets": {"text": 6}, "examples": [240034, 3245, 6627]},
+  {"path": "Session/Region", "ref": "guid", "count": 5, "targets": {"asset:Region": 5}, "examples": [3245, 6627, 99273]},
+  {"path": "Session/SessionMoodImage", "ref": "guid", "count": 5, "targets": {"asset:Icon": 5}, "examples": [3245, 6627, 99273]},
+  {"path": "Session/WorldMapAsset", "ref": "path", "count": 5, "targets": {"file:.cfg": 5}, "examples": [3245, 6627, 99273]},
+  {"path": "Session/MapTemplate", "ref": "guid", "count": 4, "targets": {"asset:MapTemplate": 4}, "examples": [240034, 99273, 99274]},
+  {"path": "Session/CardBackgroundImage", "ref": "path", "count": 3, "targets": {"file:.png": 3}, "examples": [3245, 6627, 149679]},
+  {"path": "Session/Description", "ref": "text line", "count": 3, "targets": {"text": 3}, "examples": [3245, 6627, 149679]},
+  {"path": "Session/IntroMovie", "ref": "guid", "count": 3, "targets": {"asset:Video": 3}, "examples": [3245, 6627, 149679]},
+  {"path": "Session/RegionalInfo/*/Icon", "ref": "guid", "count": 3, "targets": {"asset:Icon": 3}, "examples": [3245, 6627, 149679]},
+  {"path": "Session/RegionalInfo/*/Text", "ref": "text line", "count": 3, "targets": {"text": 3}, "examples": [3245, 6627, 149679]},
+  {"path": "Session/Title", "ref": "text line", "count": 3, "targets": {"text": 3}, "examples": [3245, 6627, 149679]},
+  {"path": "Session/Video", "ref": "path", "count": 3, "targets": {"file:.bk2": 3}, "examples": [3245, 6627, 149679]},
+  {"path": "Session/WorldMapCardBackground", "ref": "guid", "count": 3, "targets": {"asset:Icon": 3}, "examples": [3245, 6627, 149679]},
+  {"path": "Session/WorldMapCardDescription", "ref": "text line", "count": 3, "targets": {"text": 3}, "examples": [3245, 6627, 149679]},
+  {"path": "Session/RouteSessionAsset", "ref": "guid", "count": 2, "targets": {"asset:SessionModerate": 2}, "examples": [99273, 99274]},
+  {"path": "Session/MinimapAreaMaskImage", "ref": "path", "count": 1, "targets": {"file:.png": 1}, "examples": [149679]},
+  {"path": "Session/StaticProvincemapImage", "ref": "path", "count": 1, "targets": {"file:.png": 1}, "examples": [149679]}
+ ]
+}

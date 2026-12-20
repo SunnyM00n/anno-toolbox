@@ -1,5 +1,5 @@
 """Anno 1701's effect files (``formats.efc1701``) and the viewer's particles of them (``render.particles1701``,
-``viewer.modelfiles.effects1701``) on texts written here; with ``ANNO1701_DIR`` every shipped file too."""
+``modelkit.modelfiles.effects1701``) on texts written here; with ``ANNO1701_DIR`` every shipped file too."""
 
 from __future__ import annotations
 
@@ -11,10 +11,10 @@ import numpy as np
 import pytest
 
 from annotoolbox.formats import efc1701
+from annotoolbox.modelkit.modelfiles import effects1701
 from annotoolbox.models.particles.particlebake2070 import CBakeError
 from annotoolbox.render import particles1701
 from annotoolbox.render.particlefx import turns
-from annotoolbox.viewer.modelfiles import effects1701
 
 
 def graph(name: str, value: float = 0.0, points: str = "", single: int = 1, top: float = 100.0) -> str:

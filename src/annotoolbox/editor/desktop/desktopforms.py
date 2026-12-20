@@ -21,7 +21,7 @@ from PySide6.QtWidgets import (
 )
 
 from ...infra.i18n import tr
-from ...suite import widgets
+from ...suite import theme, widgets
 from .. import islandprops
 from ..islandprops import SField, SSection
 from . import desktopslots
@@ -152,7 +152,7 @@ class CSectionPage(QWidget):
             form.addRow(field.label, editor.m_widget)
         self.m_problems = QLabel()
         self.m_problems.setWordWrap(True)
-        self.m_problems.setStyleSheet("color: #e0523c")
+        self.m_problems.setStyleSheet(theme.text_style("danger"))
         layout.addWidget(self.m_problems)
         layout.addStretch(1)
         for editor in self.m_editors.values():

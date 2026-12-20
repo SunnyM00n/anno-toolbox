@@ -1,12 +1,12 @@
 """The particle editor's save dialog: the three ways (``saving.ways``) with their reasons, a path for a new file, and
-what the chosen way writes; ``result_plan`` is the ``saving.SPlan`` chosen. The dialog itself is the object builder's
-``writeback.CWaysDialog``. docs/particle-editor.md, "The app".
+what the chosen way writes; ``result_plan`` is the ``saving.SPlan`` chosen. The dialog itself is the model kit's
+``waysdialog.CWaysDialog``. docs/apps/particle-editor.md, "The app".
 """
 
 from __future__ import annotations
 
 from ..infra.i18n import tr
-from ..objbuild.writeback import CWaysDialog
+from ..modelkit.waysdialog import CWaysDialog
 from .effectdoc import CEffectDoc
 from .saving import TITLES, SPlan, plan, ways
 

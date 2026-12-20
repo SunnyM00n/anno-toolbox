@@ -1,6 +1,6 @@
 """The map editor on synthetic maps: a template read and written back byte for byte, edits, the level header, a session
 grown with every reference moved, the checks, the older games' worlds, the mod's files, the project share and the
-window offscreen (docs/map-editor.md)."""
+window offscreen (docs/apps/map-editor.md)."""
 
 from __future__ import annotations
 
@@ -287,7 +287,7 @@ def test_the_project_keeps_the_files_and_drops_what_an_undo_took_back(tmp_path):
     assert buildout.read_all(projectpart.PART.render(project, None, lambda _t: None)) == {"a/x.a7tinfo": b"3"}
 
 
-# Faults the audit of 2026-11-13 found, one test each (docs/audit-2026-11.md).
+# Faults the audit of 2026-11-13 found, one test each.
 def test_a_quarter_turn_turns_the_active_area_as_the_game_does():
     from annotoolbox.mapedit import placing
 

@@ -1,6 +1,6 @@
 """The Slots tab of the objects list: the island's slot objects with kind, name, GUID and position, a search and a kind
 filter; a click selects the slot and flies there, as a click in the objects list does. Beside it the button of the slot
-links of the port between Anno 117 and Anno 1800 (``desktopslotlinks``). Plan and use: ``docs/island-editor.md``
+links of the port between Anno 117 and Anno 1800 (``desktopslotlinks``). Plan and use: ``docs/apps/island-editor.md``
 "The Slots tab".
 """
 

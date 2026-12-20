@@ -1,0 +1,9 @@
+{"kind": "military-difficulty", "game_build": "1.8.3741.13270 data18", "assets": 13, "selectors": [{"template": "MilitaryDifficulty", "names": ""}], "templates": {"MilitaryDifficulty": 13}, "template_defaults": {"MilitaryDifficulty": ["MilitaryDifficulty", "Standard"]},
+ "components": [
+  {"name": "MilitaryDifficulty", "count": 13, "examples": [13000191, 13000315, 13000316]},
+  {"name": "Standard", "count": 13, "examples": [13000191, 13000315, 13000316]}
+ ],
+ "links": [
+  {"path": "MilitaryDifficulty/MilitaryGroups/*/Group", "ref": "guid", "count": 13, "targets": {"asset:MilitaryGroup": 13}, "examples": [13000191, 13000315, 13000316]}
+ ]
+}

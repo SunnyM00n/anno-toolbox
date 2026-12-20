@@ -1,7 +1,7 @@
 """The ``rda`` command group: look into, unpack and pack Anno ``.rda`` archives (V1.1, V2.0, V2.2).
 
 ``register(sub)`` adds it to a parser (the Toolbox's ``rda`` group); ``formats/rda.py`` does the work; the variants
-and their flags are in ``docs/rda-format.md``.
+and their flags are in ``docs/formats/rda-format.md``.
 """
 
 from __future__ import annotations
@@ -24,7 +24,9 @@ DEFAULT_FLAGS = {"1.1": "compressed", "2.0": "compressed,encrypted", "2.2": "com
 
 
 def register(sub: argparse._SubParsersAction) -> None:
-    rda_parser = sub.add_parser("rda", help="list, unpack and pack Anno .rda archives (docs/rda-format.md)")
+    rda_parser = sub.add_parser(
+        "rda", help="list, unpack and pack Anno .rda archives (docs/formats/rda-format.md)"
+    )
     rsub = rda_parser.add_subparsers(dest="rda_command", required=True)
 
     list_parser = rsub.add_parser("list", help="the paths of an archive (the version is detected)")

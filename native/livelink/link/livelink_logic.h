@@ -137,7 +137,7 @@ const char *ll_files_status(const LLFileResult *f, int n, const char **message);
 
 /* topics */
 enum { LL_TOPIC_SELECTION = 1, LL_TOPIC_RELOAD = 2, LL_TOPIC_SESSION = 4, LL_TOPIC_LOG = 8 };
-enum { LL_TOPIC_SCENE = 16 }; /* "ui.scene": the open scenes followed (docs/live-link.md section 18) */
+enum { LL_TOPIC_SCENE = 16 }; /* "ui.scene": the open scenes followed (docs/guides/live-link.md section 18) */
 int ll_topic_bit(const char *name); /* 0 when it is not a topic */
 const char *ll_topic_name(int bit);
 
@@ -160,7 +160,7 @@ enum {
 };
 /* ui.values, the live widget values; the ui.scene event (no request: the welcome lists it as "follow") */
 enum { LL_KIND_VALUES = 16384, LL_KIND_FOLLOW = 32768 };
-/* Requests a module adds to the closed set (livelink.h, hlib_live_link_serve; docs/live-link.md section 19): a family of
+/* Requests a module adds to the closed set (livelink.h, hlib_live_link_serve; docs/guides/live-link.md section 19): a family of
    names, each taking at most the typed `values` argument, with a kind bit of its own (LL_KIND_EXTRA and up) and its
    name in the welcome. The bit, 0 when the table is full or a name is malformed, too long or taken. */
 #define LL_EXTRA_FAMILIES 4
@@ -213,7 +213,7 @@ int ll_log_json(char *out, size_t cap, const char *text, size_t len, int max_lin
 /* the window title with the link's mark (UTF-16): on adds " [live link]" once, off takes it away; the new length */
 int ll_title_mark(const uint16_t *title, int len, uint16_t *out, int cap, int on);
 
-/* The scene reload (docs/live-link.md, "The scene reload"): the engine's own record counts down two frames from 2, then
+/* The scene reload (docs/guides/live-link.md, "The scene reload"): the engine's own record counts down two frames from 2, then
    reloads the listed states' scenes; it is idle at a countdown of 0 or less and a busy byte of 0. */
 #define LL_SCENE_QUIET_MS 600 /* after the countdown ended without a busy byte seen: the reload was too quick to see */
 int ll_scene_can_start(int countdown, int busy);

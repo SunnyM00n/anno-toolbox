@@ -1,0 +1,18 @@
+{"kind": "meta-target", "game_build": "1.8.3741.13270 data18", "assets": 23, "selectors": [{"template": "Target", "names": ""}], "templates": {"Target": 23}, "template_defaults": {"Target": ["Standard", "Target"]},
+ "components": [
+  {"name": "Standard", "count": 23, "examples": [2001000, 2001041, 2001042]},
+  {"name": "Target", "count": 23, "examples": [2001000, 2001041, 2001042]}
+ ],
+ "links": [
+  {"path": "Target/Matches/*", "ref": "dataset member", "count": 23, "targets": {"key:MatchType": 23}, "examples": [2001000, 2001041, 2001042]},
+  {"path": "Target/Matches/*/Flags", "ref": "dataset member", "count": 23, "targets": {"key:Matchflag": 23}, "examples": [2001000, 2001041, 2001042]},
+  {"path": "Target/ActionID", "ref": "dataset member", "count": 22, "targets": {"key:ActionID": 22}, "examples": [2001000, 2001041, 2001042]},
+  {"path": "Target/MouseCursorMode", "ref": "guid", "count": 22, "targets": {"asset:MouseCursor": 22}, "examples": [2001000, 2001041, 2001042]},
+  {"path": "Target/MouseCursorPosition", "ref": "guid", "count": 18, "targets": {"asset:MouseCursor": 18}, "examples": [2001000, 2001041, 2001042]},
+  {"path": "Target/MouseCursorTarget", "ref": "guid", "count": 15, "targets": {"asset:MouseCursor": 15}, "examples": [2001000, 2001041, 2001042]},
+  {"path": "Target/MouseCursorDisable", "ref": "guid", "count": 14, "targets": {"asset:MouseCursor": 14}, "examples": [2001000, 2001041, 2001042]},
+  {"path": "Target/PositionCheck", "ref": "dataset member", "count": 11, "targets": {"key:PositionCheck": 11}, "examples": [2001000, 2001043, 2001044]},
+  {"path": "Target/MouseCursorPositionDisable", "ref": "guid", "count": 10, "targets": {"asset:MouseCursor": 10}, "examples": [2001000, 2001041, 2001042]},
+  {"path": "Target/Matches/*/ObjectType", "ref": "dataset member", "count": 1, "targets": {"key:ObjectType": 1}, "examples": [2001085]}
+ ]
+}

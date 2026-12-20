@@ -4,7 +4,7 @@
 (``livelink.current()``) and returns a ``SNotice`` whose ``text`` goes on the app's status line, "press Shift+F3" and
 the like when no game is connected. ``announce_install`` does it for a mod folder that was just written (it finds
 the changed files by ``snapshot`` before and ``changed_since`` after, and sorts them with ``classify``).
-docs/live-link.md, "Toolbox side".
+docs/guides/live-link.md, "Toolbox side".
 """
 
 from __future__ import annotations
@@ -32,7 +32,7 @@ class SNotice:
 
 def classify(path: str) -> str:
     """The kind of reload a mod file at ``path`` (relative, forward slashes) needs; "" when the game never reads it
-    again (docs/live-link.md section 1)."""
+    again (docs/guides/live-link.md section 1)."""
     kind = linkprotocol.needs_of(path)
     return "" if kind == linkprotocol.RESTART else kind
 

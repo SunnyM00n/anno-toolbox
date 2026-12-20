@@ -3,7 +3,7 @@ of its name) and a ``SoundBank`` asset the bank's id; the banks hold the events 
 
 ``CWwiseIndex(banks, exists, read)`` answers ``files_of(wwise_id)``: the bank file whose name is that id, or the bank
 that holds the event and the media files the event plays. The banks are read once, on the first event asked for.
-docs/references.md "Sound events by name".
+docs/guides/references.md "Sound events by name".
 """
 
 from __future__ import annotations

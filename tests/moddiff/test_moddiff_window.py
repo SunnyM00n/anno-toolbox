@@ -11,8 +11,8 @@ pytest.importorskip("PySide6")
 from PySide6.QtWidgets import QFileDialog, QMessageBox
 from tests.sources.sourcesfakes import asset_game, fake_mod
 
-from annotoolbox.assetedit import assetgame
 from annotoolbox.formats.rda import write_v22
+from annotoolbox.gamedata.assets import assetgame
 from annotoolbox.moddiff import jobs
 from annotoolbox.moddiff.window import CModDiffWindow
 from annotoolbox.modmgr.manager import CModManager

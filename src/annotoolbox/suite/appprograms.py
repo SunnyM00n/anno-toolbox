@@ -3,7 +3,7 @@
 ``SProgram`` is a manifest read (``from_manifest``); ``command_line`` fills the placeholders of its command from the
 settings and the open project, ``launch`` starts it as a process, ``for_file`` finds the programs that open a file
 (the "open with" lists) and ``CLauncherPage`` is the page the app switcher shows for one. Manifest keys and
-placeholders: ``docs/app-api.md``, "Programs".
+placeholders: ``docs/reference/app-api.md``, "Programs".
 """
 
 from __future__ import annotations

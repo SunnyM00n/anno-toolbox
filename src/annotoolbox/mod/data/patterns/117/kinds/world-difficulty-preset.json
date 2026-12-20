@@ -1,0 +1,11 @@
+{"kind": "world-difficulty-preset", "game_build": "zz_patchfiles_302.rda", "assets": 5, "selectors": [{"template": "DifficultySetup", "names": ""}], "templates": {"DifficultySetup": 5}, "template_defaults": {"DifficultySetup": ["DifficultySetup", "Standard"]},
+ "components": [
+  {"name": "DifficultySetup", "count": 5, "examples": [141149, 141148, 141150]},
+  {"name": "Standard", "count": 5, "examples": [141149, 141148, 141150]}
+ ],
+ "links": [
+  {"path": "DifficultySetup/SetupStartEmperor", "ref": "guid", "count": 5, "targets": {"asset:Participant 3rdParty Emperor": 5}, "examples": [141149, 141148, 141150]},
+  {"path": "DifficultySetup/SetupMapTemplateType", "ref": "guid", "count": 4, "targets": {"asset:MapTemplateType": 4}, "examples": [141149, 141148, 141150]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 4, "targets": {"file:.png": 4}, "examples": [141149, 141148, 141150]}
+ ]
+}

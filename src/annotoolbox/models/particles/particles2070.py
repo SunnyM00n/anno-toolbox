@@ -17,7 +17,7 @@ KIND_NAMES = {1: "particle", 2: "model", 3: "billboard", 4: "line", 5: "mass", 6
 
 BLENDING_1404 = {
     1: 1
-}  # 1404's Blending 1 is taken as 2070's Technique 1, additive (docs/particle-editor.md); the other numbers are not known
+}  # 1404's Blending 1 is taken as 2070's Technique 1, additive (docs/apps/particle-editor.md); the other numbers are not known
 _BLOCK = re.compile(r"<Effect(\d+)>(.*?)</Effect\1>", re.S)
 _TAG = re.compile(r"<(\w+)>([^<]*)</\1>")
 CURVE_PART = re.compile(r"^(\w+?)(ValueMin|ValueMax|ValueDef|Varianz|Size)$")

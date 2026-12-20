@@ -1,0 +1,23 @@
+{"kind": "text-line", "game_build": "build 2024-11-11 assets 4be99e011301", "assets": 27873, "selectors": [{"template": "Text", "names": ""}, {"template": "TextPool", "names": ""}, {"template": "NoLocaText", "names": ""}, {"template": "TextSourceFormatting", "names": ""}], "templates": {"NoLocaText": 84, "Text": 26843, "TextPool": 945, "TextSourceFormatting": 1}, "template_defaults": {"NoLocaText": ["Standard", "Text"], "Text": ["Standard", "Text"], "TextPool": ["AudioTextPool", "PreConditionList", "Standard", "TextPool"], "TextSourceFormatting": ["Standard", "TextSourceFormatting"]},
+ "components": [
+  {"name": "Standard", "count": 27873, "examples": [5250, 5750, 5751]},
+  {"name": "Text", "count": 26927, "examples": [5250, 5750, 5751]},
+  {"name": "AudioTextPool", "count": 945, "examples": [2002399, 2002397, 2002435]},
+  {"name": "PreConditionList", "count": 945, "examples": [2002399, 2002397, 2002435]},
+  {"name": "TextPool", "count": 945, "examples": [2002399, 2002397, 2002435]},
+  {"name": "TextSourceFormatting", "count": 1, "examples": [100274]}
+ ],
+ "links": [
+  {"path": "Text/LocaText/*", "ref": "dataset member", "count": 26923, "targets": {"key:EditLanguage": 26923}, "examples": [5250, 5750, 5751]},
+  {"path": "Text/LocaText/*/Status", "ref": "dataset member", "count": 26643, "targets": {"key:EditingStatus": 26643}, "examples": [5250, 5750, 5751]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 953, "targets": {"file:.png": 953}, "examples": [5753, 21032, 25980]},
+  {"path": "AudioTextPool/AudioTextList/*/AudioText", "ref": "guid", "count": 704, "targets": {"asset:AudioText": 704}, "examples": [700069, 700101, 700070]},
+  {"path": "AudioTextPool/AudioTextGroups/*/Group", "ref": "dataset member", "count": 424, "targets": {"key:QuestGroup": 424}, "examples": [268897, 265057, 265059]},
+  {"path": "Standard/InfoDescription", "ref": "guid", "count": 40, "targets": {"asset:Text": 40}, "examples": [21346, 21348, 21372]},
+  {"path": "AudioTextPool/AudioTextPools/*/AudioPool", "ref": "guid", "count": 11, "targets": {"asset:TextPool": 11}, "examples": [268745, 268697, 268698]},
+  {"path": "Text/TextOverride", "ref": "guid", "count": 4, "targets": {"asset:Text": 4}, "examples": [11505, 125329, 5762]},
+  {"path": "TextPool/TextGroups/*/Group", "ref": "dataset member", "count": 4, "targets": {"key:QuestGroup": 4}, "examples": [2002397, 2002435, 2002400]},
+  {"path": "TextPool/TextList/*/Text", "ref": "guid", "count": 1, "targets": {"asset:AudioText": 1}, "examples": [24612]},
+  {"path": "TextPool/TextPools/*/Pool", "ref": "guid", "count": 1, "targets": {"asset:TextPool": 1}, "examples": [265060]}
+ ]
+}

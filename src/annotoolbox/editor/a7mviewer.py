@@ -1,7 +1,7 @@
 """The new-engine games' islands in the editor: an Anno 1800 island (``CA7mViewer`` over ``formats.a7m.reader``) in
 the shape the 117 editor works on, and a 2205 session map (``CA6mViewer``). Their edits are built back into the
 island (``formats.a7m.edit1800``) and the session (``formats.a7m.edit2205``). Apart from ``gameviewers`` so that an
-application restricted to 1800 leaves the 2070-format viewers out. What each shows and lacks: ``docs/island-editor.md``,
+application restricted to 1800 leaves the 2070-format viewers out. What each shows and lacks: ``docs/apps/island-editor.md``,
 "Other games".
 """
 
@@ -15,11 +15,11 @@ from pathlib import Path
 import numpy as np
 
 from ..formats import a7mread
+from ..gamedata.assetmodels import ASSETS_1800, ASSETS_2205, CAssetModels, CReason
 from ..infra.i18n import tr
 from ..islands import islandedits
 from ..islands.islandview import CFiles
 from . import groundedit, othermaterials
-from .assetmodels import ASSETS_1800, ASSETS_2205, CAssetModels, CReason
 from .formats.a7m.edit117 import CLEARED
 from .islandeditor import CIslandEditor
 from .modelparts import library_group

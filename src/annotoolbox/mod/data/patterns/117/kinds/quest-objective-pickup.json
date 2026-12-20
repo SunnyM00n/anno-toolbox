@@ -1,0 +1,28 @@
+{"kind": "quest-objective-pickup", "game_build": "zz_patchfiles_302.rda", "assets": 18, "selectors": [{"template": "PickUpObjectiveComponent", "names": "^(?!.*(DEPRECATED|OUTDATED))"}], "templates": {"PickUpObjectiveComponent": 18}, "template_defaults": {"PickUpObjectiveComponent": ["Objective", "QuestComponent", "Reward", "Standard"]},
+ "components": [
+  {"name": "Objective", "count": 18, "examples": [108562, 108842, 97992]},
+  {"name": "QuestComponent", "count": 18, "examples": [108562, 108842, 97992]},
+  {"name": "Reward", "count": 18, "examples": [108562, 108842, 97992]},
+  {"name": "Standard", "count": 18, "examples": [108562, 108842, 97992]}
+ ],
+ "links": [
+  {"path": "Objective/SuccessOutput/*/Component", "ref": "guid", "count": 17, "targets": {"asset:Sequence": 14, "asset:SequenceCharNotif": 4, "asset:StateChecker": 2, "asset:DeliveryObjectiveComponent": 1, "asset:Function": 1}, "examples": [108562, 108842, 93170]},
+  {"path": "Objective/Objective/Values/ConditionQuestObjective/LinkedQuestEntry", "ref": "guid", "count": 13, "targets": {"asset:QuestEntry": 13}, "examples": [108562, 108842, 97992]},
+  {"path": "Objective/Objective/Values/ConditionQuestObjective/ObjectiveTextFull", "ref": "text line", "count": 7, "targets": {"text": 7}, "examples": [108562, 108842, 97992]},
+  {"path": "Objective/Objective/Values/ConditionQuestPickup/PickupObjects/*/PickupObject/Values/ObjectList/Object", "ref": "guid", "count": 6, "targets": {"asset:ItemQuest": 4, "asset:Collectable": 1, "asset:QuestObjectGeneric": 1}, "examples": [97992, 50995, 51265]},
+  {"path": "Objective/Objective/Values/ContextAndLocation/Priorities/*/Context/Context/Values/ObjectFilter/ObjectGUID", "ref": "guid", "count": 6, "targets": {"asset:QuestLighthouse": 3, "asset:DEPRECATEDProvinceStoryObject": 1, "asset:DEPRECATEDProvinceStoryQuestUnit": 1, "asset:HarborWarehouse": 1}, "examples": [41456, 41740, 41760]},
+  {"path": "Reward/RewardAssets/*/Reward", "ref": "guid", "count": 4, "targets": {"asset:Product": 3, "asset:ItemQuest": 2}, "examples": [93170, 82917, 41740]},
+  {"path": "Objective/Objective/Values/ConditionPropsExecutionPlaceSettings/ExecutionPlace/Values/ConditionObjectPrebuiltObject/PrebuiltObject", "ref": "guid", "count": 3, "targets": {"asset:DEPRECATEDCampaignQuestObject": 2, "asset:HarborWarehouse": 1}, "examples": [50995, 90391]},
+  {"path": "Objective/Objective/Values/ConditionQuestConditionObjective/Condition/Values/ConditionPlayerCounter/Context", "ref": "guid", "count": 3, "targets": {"asset:DEPRECATEDQuestObject": 3}, "examples": [108562, 108842, 122830]},
+  {"path": "Objective/Objective/Values/ConditionQuestObjective/ObjectiveQuestTrackerIcon", "ref": "path", "count": 3, "targets": {"file:.png": 3}, "examples": [108842, 97992, 122830]},
+  {"path": "Objective/Objective/Values/ConditionQuestObjective/ObjectiveTextHeadline", "ref": "text line", "count": 1, "targets": {"text": 1}, "examples": [155007]},
+  {"path": "Objective/Objective/Values/ConditionQuestSelectObject/SelectObjects/*/Object/Values/ConditionObjectSpawnedObject/ExecutionObject", "ref": "guid", "count": 1, "targets": {"asset:QuestObjectGeneric": 1}, "examples": [155007]},
+  {"path": "Objective/Objective/Values/ContextAndLocation/ContextSession/ValidSessions/*/Session", "ref": "guid", "count": 1, "targets": {"asset:SessionModerate": 1}, "examples": [51265]},
+  {"path": "Objective/Objective/Values/ContextAndLocation/Owner/Profile", "ref": "guid", "count": 1, "targets": {"asset:Participant 3rdParty": 1}, "examples": [51265]},
+  {"path": "Objective/Objective/Values/ContextAndLocationPreset/ContextAndLocationPreset", "ref": "guid", "count": 1, "targets": {"asset:ContextAndLocationPreset": 1}, "examples": [97992]},
+  {"path": "Reward/DistributionNotification/Values/BaseNotification/NotificationText", "ref": "text line", "count": 1, "targets": {"text": 1}, "examples": [82917]},
+  {"path": "Reward/DistributionNotification/Values/CharacterNotification/Profile", "ref": "guid", "count": 1, "targets": {"asset:Participant Narrative Character (Can Not Own Objects)": 1}, "examples": [82917]},
+  {"path": "Reward/DistributionNotification/Values/CharacterNotification/RewardList/*/IconAsset", "ref": "guid", "count": 1, "targets": {"asset:Product": 1}, "examples": [82917]},
+  {"path": "Reward/DistributionNotification/Values/NotificationSubtitle/Subtitle", "ref": "text line", "count": 1, "targets": {"text": 1}, "examples": [82917]}
+ ]
+}

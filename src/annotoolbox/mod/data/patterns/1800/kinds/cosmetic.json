@@ -1,0 +1,31 @@
+{"kind": "cosmetic", "game_build": "build 2024-11-11 assets 4be99e011301", "assets": 293, "selectors": [{"template": "Skin", "names": ""}, {"template": "Portrait", "names": ""}, {"template": "PlayerLogo", "names": ""}], "templates": {"PlayerLogo": 73, "Portrait": 89, "Skin": 131}, "template_defaults": {"PlayerLogo": ["Locked", "PlayerLogo", "Standard"], "Portrait": ["Locked", "Mesh", "Object", "Portrait", "Standard"], "Skin": ["Locked", "Skin", "Standard", "Text"]},
+ "components": [
+  {"name": "Locked", "count": 293, "examples": [5226, 5227, 5228]},
+  {"name": "Standard", "count": 293, "examples": [5226, 5227, 5228]},
+  {"name": "Skin", "count": 131, "examples": [5226, 5227, 5228]},
+  {"name": "Text", "count": 131, "examples": [5226, 5227, 5228]},
+  {"name": "Mesh", "count": 89, "examples": [1000129, 102480, 1000130]},
+  {"name": "Object", "count": 89, "examples": [1000129, 102480, 1000130]},
+  {"name": "Portrait", "count": 89, "examples": [1000129, 102480, 1000130]},
+  {"name": "PlayerLogo", "count": 73, "examples": [92, 500487, 500488]}
+ ],
+ "links": [
+  {"path": "Standard/IconFilename", "ref": "path", "count": 281, "targets": {"file:.png": 281}, "examples": [5226, 5227, 5228]},
+  {"path": "Skin/SkinDescription", "ref": "guid", "count": 131, "targets": {"asset:Text": 131}, "examples": [5226, 5227, 5228]},
+  {"path": "Skin/SkinName", "ref": "guid", "count": 131, "targets": {"asset:Text": 131}, "examples": [5226, 5227, 5228]},
+  {"path": "Skin/SkinVariations/*/FileName", "ref": "path", "count": 120, "targets": {"file:.cfg": 120}, "examples": [5226, 5227, 5228]},
+  {"path": "Skin/SkinCategoryDescription", "ref": "guid", "count": 102, "targets": {"asset:Text": 102}, "examples": [5226, 5227, 5228]},
+  {"path": "Object/Variations/*/Filename", "ref": "path", "count": 89, "targets": {"file:.cfg": 89}, "examples": [1000129, 102480, 1000130]},
+  {"path": "Locked/DLCDependency", "ref": "guid", "count": 75, "targets": {"asset:UplayProduct": 75}, "examples": [5226, 5227, 5228]},
+  {"path": "PlayerLogo/DefaultLogo", "ref": "path", "count": 73, "targets": {"file:.png": 73}, "examples": [92, 500487, 500488]},
+  {"path": "PlayerLogo/MiniLogo", "ref": "path", "count": 73, "targets": {"file:.png": 73}, "examples": [92, 500487, 500488]},
+  {"path": "Text/LocaText/*", "ref": "dataset member", "count": 46, "targets": {"key:EditLanguage": 46}, "examples": [20921, 20922, 21096]},
+  {"path": "Text/LocaText/*/Status", "ref": "dataset member", "count": 45, "targets": {"key:EditingStatus": 45}, "examples": [20921, 20922, 21096]},
+  {"path": "Portrait/PortraitCameraAmbientConfig/*", "ref": "dataset member", "count": 44, "targets": {"key:PortraitMenuType": 44}, "examples": [1000129, 102480, 1000130]},
+  {"path": "Portrait/PortraitName", "ref": "guid", "count": 38, "targets": {"asset:Profile_Virtual_NeverOwnsObjects": 13, "asset:Profile_3rdParty": 6, "asset:Profile_3rdParty_NoDiplomacy_NoTrader": 6, "asset:Profile_3rdParty_NoTrader_NoProperty3rdParty": 4, "asset:Profile_2ndParty": 2, "asset:Profile_3rdParty_Pirate": 2}, "examples": [1000129, 102480, 101305]},
+  {"path": "Portrait/VideoPresentation/*", "ref": "dataset member", "count": 37, "targets": {"key:VideoPortraitType": 37}, "examples": [1000129, 102480, 1000130]},
+  {"path": "Text/TextOverride", "ref": "guid", "count": 5, "targets": {"asset:Text": 5}, "examples": [5226, 4589, 4699]},
+  {"path": "Locked/Scope", "ref": "dataset member", "count": 4, "targets": {"key:LockScope": 4}, "examples": [105576, 105587, 105593]},
+  {"path": "Object/DefaultParticipant", "ref": "dataset member", "count": 1, "targets": {"key:ParticipantID": 1}, "examples": [143762]}
+ ]
+}

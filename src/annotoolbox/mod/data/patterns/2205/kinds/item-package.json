@@ -1,0 +1,15 @@
+{"kind": "item-package", "game_build": "1.8.3741.13270 data18", "assets": 2, "selectors": [{"template": "ResourcePackage", "names": ""}, {"template": "MilitaryPointsItem", "names": ""}], "templates": {"MilitaryPointsItem": 1, "ResourcePackage": 1}, "template_defaults": {"MilitaryPointsItem": ["Item", "Locked", "Standard", "Text"], "ResourcePackage": ["Locked", "ResourcePackage", "Standard"]},
+ "components": [
+  {"name": "Locked", "count": 2, "examples": [6000567, 6000551]},
+  {"name": "Standard", "count": 2, "examples": [6000567, 6000551]},
+  {"name": "Item", "count": 1, "examples": [6000551]},
+  {"name": "ResourcePackage", "count": 1, "examples": [6000567]},
+  {"name": "Text", "count": 1, "examples": [6000551]}
+ ],
+ "links": [
+  {"path": "ResourcePackage/Resources/*/Product", "ref": "guid", "count": 1, "targets": {"asset:Goods": 1}, "examples": [6000567]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 1, "targets": {"file:.png": 1}, "examples": [6000551]},
+  {"path": "Text/LocaText/*", "ref": "dataset member", "count": 1, "targets": {"key:Language": 1}, "examples": [6000551]},
+  {"path": "Text/LocaText/*/Status", "ref": "dataset member", "count": 1, "targets": {"key:EditingStatus": 1}, "examples": [6000551]}
+ ]
+}

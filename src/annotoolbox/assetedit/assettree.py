@@ -22,12 +22,12 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ..gamedata.assets.assetdoc import CAssetDocument
+from ..gamedata.assets.origins import MOD_CHANGED, MOD_NEW
 from ..infra.i18n import N_, tr
 from ..suite.background import CBackground
 from . import filters
-from .assetdoc import CAssetDocument
 from .icons import CIconSource
-from .origins import MOD_CHANGED, MOD_NEW
 
 ICON_ROWS = 300  # rows a fill or an opened group gives an icon (each is a file read and decoded once, off-thread)
 SEARCH_DELAY = 250  # ms the search waits after a key before it fills the tree

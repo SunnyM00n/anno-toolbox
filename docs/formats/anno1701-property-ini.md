@@ -2,8 +2,8 @@
 
 This page describes what Anno 1701 keeps where 117 and 1800 have an asset file. The files are read and written by
 `src/annotoolbox/sources/props1701.py` (`parse_props`/`render_props`, `parse_table`/`render_table`,
-`game_values`/`set_game_values`). The asset editor shows them as assets (`assetedit/game1701.py`,
-[the guide](../asset-editor.md#anno-1701)). Each reader writes its file back byte for byte
+`game_values`/`set_game_values`). The asset editor shows them as assets (`gamedata/assets/game1701.py`,
+[the guide](../apps/asset-editor.md#anno-1701)). Each reader writes its file back byte for byte
 (`tests/assetedit/test_game1701.py`, on the install).
 
 There is no schema file: the names of the values are not in the data. The editor names a value by its number
@@ -66,6 +66,8 @@ objects of `property.ini`) to `(IconFileID, IconIndex)`. `iconfilemap.xml` maps 
 | whether the game reads `balancingtabelle.txt` | not found (the numbers probably come from it into `property.ini` or the scripts) |
 | an object's template | none in the data; the editor groups objects by the properties they have (`Object P1`, `Object P7 P3`) |
 | a new GUID's allowed range | the editor takes the change set's range; the ranges the game accepts are open |
-| written files in the game | not tried: a new archive over `data5.rda` (`docs/island-editor.md`) is how 1701 is delivered |
+| written files in the game | not tried: a new archive over `data5.rda` (`../apps/island-editor.md`) is how 1701 is delivered |
 
 Note: the comparison with the balancing table was made.
+
+See also: [The asset editor: a user's guide](../apps/asset-editor.md), [Anno 1701 world and island files](anno1701-world-format.md).

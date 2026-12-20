@@ -1,0 +1,9 @@
+{"kind": "icon", "game_build": "zz_patchfiles_302.rda", "assets": 1148, "selectors": [{"template": "Icon", "names": "^(?!.*(DEPRECATED|OUTDATED))"}], "templates": {"Icon": 1148}, "template_defaults": {"Icon": ["Standard"]},
+ "components": [
+  {"name": "Standard", "count": 1148, "examples": [29624, 29625, 29626]}
+ ],
+ "links": [
+  {"path": "Standard/IconFilename", "ref": "path", "count": 1111, "targets": {"file:.png": 1111}, "examples": [106016, 106018, 106121]},
+  {"path": "Standard/InfoDescription", "ref": "text line", "count": 2, "targets": {"text": 2}, "examples": [71510, 145044]}
+ ]
+}

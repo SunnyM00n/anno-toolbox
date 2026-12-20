@@ -2,7 +2,7 @@
 islands whose grids overlap, group turns and mirrored copies. Pure arithmetic on ``template.SElement``; nothing here
 reads a file.
 
-docs/map-editor.md "What the vanilla data settles", "Mirrored copies" and "Island complexes".
+docs/apps/map-editor.md "What the vanilla data settles", "Mirrored copies" and "Island complexes".
 """
 
 from __future__ import annotations
@@ -24,7 +24,7 @@ MIRRORS = {
 def turned(rect: Box, edge: int, quarter: int) -> Box:
     """A rectangle inside a grid of ``edge`` after ``quarter`` quarter turns of the grid about its centre, as the game
     turns ``Rotation90``: each turn takes (u, v) to (edge - v, u), counter-clockwise seen from above with x east and z
-    north (read from the vanilla sessions' heights, docs/map-editor.md "What the vanilla data settles")."""
+    north (read from the vanilla sessions' heights, docs/apps/map-editor.md "What the vanilla data settles")."""
     x0, z0, x1, z1 = rect
     for _ in range(quarter % 4):
         x0, z0, x1, z1 = edge - z1, x0, edge - z0, x1
@@ -80,7 +80,7 @@ def seam(first: SElement, second: SElement, edge_a: int, edge_b: int) -> tuple:
 
 def seams(elements: list[SElement], edge_of: Callable[[SElement], int]) -> set[tuple]:
     """The seams of every complex: a pair of islands found in one keeps its place to the other when the complex is
-    moved, turned or copied as one, and the checks let such a pair overlap (docs/map-editor.md "Island complexes")."""
+    moved, turned or copied as one, and the checks let such a pair overlap (docs/apps/map-editor.md "Island complexes")."""
     out = set()
     for group in complexes(elements, edge_of):
         for i in group:

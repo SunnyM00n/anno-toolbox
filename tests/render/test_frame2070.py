@@ -121,7 +121,7 @@ def test_a_spaced_out_blend_index_is_read_and_parameter_inputs_are_renamed():
 def test_the_scenes_lights_are_fed_as_the_engine_feeds_them():
     from types import SimpleNamespace
 
-    from annotoolbox.viewer import fxcpass
+    from annotoolbox.render import fxcpass
 
     place = np.diag([2.0, 2.0, 2.0, 1.0])
     spot = SimpleNamespace(range=1.5, falloff=1.0, kind=2, cone=(0.3, 0.5), volume=0.1, color_at=lambda t: (1, 1, 1))
@@ -153,8 +153,8 @@ def test_a_materials_values_carry_its_diffuse_color_object_color_and_cloth():
     cloth = cfg2070.SCloth("c.rdm", [mat], None, is_double_sided=True, ripple=(1.0, 0.7, 0.5))
     values = dict(shader2070.material_values(mat, lambda name: name, None, cloth))
     assert values["ClothRipple"] == (1.0, 0.7, 0.5) and values["DoubleSided"] == 1 and values["ObjectPlayer"] == 0
-    from annotoolbox.viewer import fxcpass
-    from annotoolbox.viewer.ownpass import PARTICIPANT_COLOR
+    from annotoolbox.render import fxcpass
+    from annotoolbox.render.ownpass import PARTICIPANT_COLOR
 
     tinted = fxcpass.object_rgba({"ObjectColor": (1.0, 1.0, 1.0, 0.5), "ObjectPlayer": 1})
     assert tinted == pytest.approx((*PARTICIPANT_COLOR, 0.5))
@@ -163,7 +163,7 @@ def test_a_materials_values_carry_its_diffuse_color_object_color_and_cloth():
 def test_foam_icons_and_faded_objects_go_to_the_blended_pass_and_water_keeps_its_step():
     """shader-compile.md 10, "Blended pass" (frame-2070.md "Which pass"): the blended-only shaders and an object
     drawn faded take ``DefaultBlend`` after the sky, cast no shadow and are taken out by Transparent pass."""
-    from annotoolbox.viewer import fxcpass
+    from annotoolbox.render import fxcpass
 
     plain = {"Owner": "MODEL", "ShaderIndex": 0}
     assert not fxcpass.is_blended(plain)
@@ -235,8 +235,8 @@ def test_a_cloths_vertices_are_packed_as_the_cloth_manager_feeds_them():
 
 
 def test_a_2070_configs_cloth_is_a_part_of_the_viewers_scene(tmp_path):
+    from annotoolbox.modelkit import modelscene
     from annotoolbox.sources import gametree
-    from annotoolbox.viewer import modelscene
 
     cfg = """<m_Config><m_Clothes><m_Config><m_FileName>data\\\\f\\\\flag.rdm</m_FileName>
 <m_IsDoubleSided>1</m_IsDoubleSided><m_RippleSize>2.0</m_RippleSize><m_ConfigType>CLOTH</m_ConfigType>
@@ -276,7 +276,7 @@ def test_the_installed_games_frame_parts_compile():
     assert [i.semantic for i in sky.vertex_stage.inputs] == ["SV_Position"]  # its inputs are parameters
     assert set(post2070.compile_steps(shaders)) == {s[0] for s in post2070.STEPS}
     assert len(sky2070.read_volume(tree)) > 1
-    from annotoolbox.viewer import fxcpass
+    from annotoolbox.render import fxcpass
 
     for index, technique in ((0, "DefaultBlend"), (3, "DefaultBlendStandardShadow"), (7, "DefaultBlendStandardShadow")):
         values = {"Owner": "MODEL", "ShaderIndex": index, "VertexFormat": "P4h_N4b_G4b_B4b_T2h"}
@@ -290,10 +290,10 @@ from pathlib import Path
 import numpy as np
 from PySide6.QtWidgets import QApplication
 from annotoolbox.sources import gametree
-from annotoolbox.viewer import modelscene
-from annotoolbox.viewer.modelfiles import CModelFiles
-from annotoolbox.viewer.modelrender import SViewState
-from annotoolbox.viewer.modelview import rhi_picture
+from annotoolbox.modelkit import modelscene
+from annotoolbox.modelkit.modelfiles import CModelFiles
+from annotoolbox.modelkit.modelrender import SViewState
+from annotoolbox.modelkit.modelview import rhi_picture
 app = QApplication([])
 root, shots = sys.argv[1], json.loads(sys.argv[2])
 tree = gametree.open_game("anno2070", Path(root))

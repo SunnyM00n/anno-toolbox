@@ -3,7 +3,7 @@
 It scans the folders the loader searches, reads and writes the profiles, builds the load order and its problems,
 reads the last start's log, installs and removes mods, and knows whether the game runs. The window
 (``window.CModManagerWindow``) only shows what this returns and calls what this does; tests use it on a synthetic
-mods folder. ``docs/mod-manager.md``.
+mods folder. ``docs/apps/mod-manager.md``.
 """
 
 from __future__ import annotations

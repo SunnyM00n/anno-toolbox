@@ -425,7 +425,7 @@ static void test_banks_and_save(void) {
     CHECK(ll_save_watch(&w, 1, 900, 1600 + LL_SAVE_STABLE_MS) && !ll_save_watch(&w, 0, 900, 5000) && !ll_save_watch(&w, 1, 0, 5100));
 }
 
-/* a module's family of requests (docs/live-link.md section 19): added once, parsed with values only, gated by its bit */
+/* a module's family of requests (docs/guides/live-link.md section 19): added once, parsed with values only, gated by its bit */
 static void test_extra(void) {
     static const char *const names[] = {"demo.list", "demo.set"};
     static const char *const taken[] = {"jump"}, *const bad[] = {"a b"}, *const other[] = {"other.ask"};

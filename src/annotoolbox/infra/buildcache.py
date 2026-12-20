@@ -25,19 +25,34 @@ from collections.abc import Iterable
 from pathlib import Path
 
 from ..paths import FORMAT_DATA_DIR, FORMAT_DATA_FOLDERS, PACKAGE_DIR, REPO_ROOT, cache_dir
+from . import blobindex
 
 ENV_DISABLE = "ANNO2070_NO_CACHE"
 CACHE_ENV_VAR = "ANNO2070_CACHE"
 PACKAGE = __name__.partition(".")[0]
 STEPS_DIR = "steps"
 BLOBS_DIR = "blobs"
+IDENTITY_DIR = "identity"  # the markers of "One variant per thing" and the blobs that may go
+ENV_KEEP_OLD = "ANNO2070_KEEP_OLD"  # "1": every variant of a thing stays
+IDENTITY_STATS = "identity"  # the namespace of the removal counters in ``stats``
+ENTRY_GRACE_S = (
+    600.0  # [I] a variant written this recently may be in a parallel build's hands: removed by a later write
+)
+BLOB_GRACE_S = 6 * 3600.0  # [I] a blob stays this long after its entry went (files are moved into a mod meanwhile)
+INDEX_FILE = "blob-refs.sqlite"  # in the identity folder: which entry names which blob (infra/blobindex.py)
+UNNAMED_CLAIM = "unnamed-blobs"  # the claim of the one process that removes them
+UNNAMED_STALE_S = 900.0  # a removal of unnamed blobs older than this belonged to a process that died
+MANIFEST_MAX_BYTES = 64 * 1024**2  # a bigger entry is no tree manifest
+TOOLBOX_DIR = "toolbox"  # infra/keptplace.py: everything the Toolbox keeps per game, install and build
+PENDING_FILE = "pending-delete.txt"  # one path a line, in the toolbox folder: what could not be deleted while in use
+_SHA = re.compile(r"[0-9a-f]{64}")
 # what `cache clear` knows: name -> folders under the cache root; "sources" also covers each install's own folder,
 # `<root name>-<10 hex>` (overlay.default_cache_dir), where a tree without --cache keeps its files and indexes
 GROUPS = {
     "bc7": ("bc7",),
-    "steps": (STEPS_DIR, BLOBS_DIR),
+    "steps": (STEPS_DIR, BLOBS_DIR, IDENTITY_DIR),
     "lists": ("lists",),  # infra/listcache.py: the lists a tree without a game place keeps
-    "toolbox": ("toolbox",),  # infra/keptplace.py: everything the Toolbox keeps per game, install and build
+    "toolbox": (TOOLBOX_DIR,),
     "pipelines": ("pipelines",),  # render/nativegpu.py: the island view's pipeline library per adapter
     "sources": ("files", "index", "index117"),
 }
@@ -300,6 +315,10 @@ def _entry(namespace: str, key: str) -> Path:
     return root() / namespace / key[:2] / key
 
 
+def _index() -> blobindex.CBlobIndex:
+    return blobindex.CBlobIndex(cache_base() / IDENTITY_DIR / INDEX_FILE)
+
+
 def _replace(source: str, dest: Path) -> None:
     """``os.replace`` that waits out a reader (or a virus scanner) holding the target open on Windows."""
     for attempt in range(8):
@@ -447,12 +466,15 @@ def get(namespace: str, key: str) -> bytes | None:
     return data
 
 
-def put(namespace: str, key: str, data: bytes) -> None:
+def put(namespace: str, key: str, data: bytes, *, identity: str | None = None, keep: int = 1) -> None:
+    """Keep ``data`` under ``key``. ``identity`` names the thing the entry is of: once written, the older entries of that
+    thing go, but the newest ``keep`` (build-cache "One variant per thing"). Without one nothing is removed."""
     if enabled():
         try:
             write_atomic(_entry(namespace, key), data)
         except OSError:  # a full disk or a folder that cannot be written is no reason to fail a build
-            pass
+            return
+        retire_others(namespace, key, identity, keep)
 
 
 def exists(namespace: str, key: str) -> bool:
@@ -504,9 +526,9 @@ def get_files(namespace: str, key: str) -> dict[str, bytes] | None:
         return None
 
 
-def put_files(namespace: str, key: str, files: dict[str, bytes]) -> None:
+def put_files(namespace: str, key: str, files: dict[str, bytes], *, identity: str | None = None, keep: int = 1) -> None:
     if enabled():
-        put(namespace, key, pack(files))
+        put(namespace, key, pack(files), identity=identity, keep=keep)
 
 
 # Trees: a manifest of files kept as blobs by content, so that identical files of different entries are stored once
@@ -516,11 +538,15 @@ def _blob(sha: str) -> Path:
     return cache_base() / BLOBS_DIR / sha[:2] / sha
 
 
-def put_tree(namespace: str, key: str, files: dict[str, tuple[str, Path]]) -> None:
+def put_tree(
+    namespace: str, key: str, files: dict[str, tuple[str, Path]], *, identity: str | None = None, keep: int = 1
+) -> None:
     """Remember ``files`` (relative name -> (content hash, file on disk)) under ``key``."""
     if not enabled():
         return
-    manifest = {}
+    index, manifest = _index(), {}
+    if not index.exists():  # a cache without blobs has no entry to miss; one with them waits for ``rebuild_index``
+        index.create(is_complete=not any((cache_base() / BLOBS_DIR).rglob("*")))
     for rel, (sha, path) in files.items():
         blob = _blob(sha)
         if not blob.is_file():
@@ -528,8 +554,13 @@ def put_tree(namespace: str, key: str, files: dict[str, tuple[str, Path]]) -> No
                 write_atomic(blob, Path(path).read_bytes())
             except OSError:
                 return
+        else:
+            _touch(blob)  # a blob about to be named again must not be removed as unnamed
         manifest[rel] = [sha, blob.stat().st_size]
-    put(namespace, key, json.dumps(manifest, sort_keys=True).encode("utf-8"))
+    before = _manifest_shas(_entry(namespace, key)) or []  # the same key written again: its old names count down
+    if not index.change([sha for sha, _size in manifest.values()], before):
+        return  # a blob the index does not count could be lost to the cleanup
+    put(namespace, key, json.dumps(manifest, sort_keys=True).encode("utf-8"), identity=identity, keep=keep)
 
 
 def _blob_intact(blob: Path, size_bytes: int) -> bool:
@@ -564,6 +595,238 @@ def file_sha(path: Path) -> str:
     return hasher.hexdigest()
 
 
+# One variant per thing (docs/build-cache.md): a write that names its identity replaces the older entries of it
+
+
+def keeps_old() -> bool:
+    """Whether ``ENV_KEEP_OLD`` asks for every variant to stay."""
+    return os.environ.get(ENV_KEEP_OLD, "") not in ("", "0")
+
+
+def _touch(path: Path) -> None:
+    try:
+        os.utime(path)
+    except OSError:  # gone meanwhile, or not ours to touch
+        pass
+
+
+def _add_stat(what: str, amount: int) -> None:
+    with _lock:
+        _g_stats[f"{IDENTITY_STATS}/{what}"] += amount
+
+
+def pending_file() -> Path:
+    return cache_base() / TOOLBOX_DIR / PENDING_FILE
+
+
+def read_pending() -> list[str]:
+    """The paths that could not be deleted while they were in use (``keptclean.retry_pending`` deletes them)."""
+    try:
+        return [line for line in pending_file().read_text(encoding="utf-8").splitlines() if line]
+    except OSError:
+        return []
+
+
+def add_pending(paths: list[str]) -> None:
+    text = "\n".join(dict.fromkeys([*read_pending(), *paths])) + "\n"
+    try:
+        write_atomic(pending_file(), text.encode("utf-8"), is_synchronous=False)
+    except OSError:
+        pass
+
+
+def _variants_of(namespace: str, identity: str) -> Path:
+    name = digest(namespace, identity)
+    return cache_base() / IDENTITY_DIR / namespace / name[:2] / name
+
+
+def _marks(folder: Path) -> list[tuple[float, str]]:
+    """(time, key) of the variants a thing has, newest first."""
+    try:
+        names = list(folder.iterdir())
+    except OSError:
+        return []
+    found = []
+    for path in names:
+        try:
+            found.append((path.stat().st_mtime, path.name))
+        except OSError:  # removed while we looked
+            continue
+    return sorted(found, reverse=True)
+
+
+def retire_others(namespace: str, key: str, identity: str | None, keep: int = 1) -> None:
+    """Record that ``key`` is a variant of ``identity`` (the newest), and remove the variants beyond the newest
+    ``keep`` that are older than ``ENTRY_GRACE_S``. Nothing for no identity, or with ``ENV_KEEP_OLD``."""
+    if identity is None or keeps_old() or keep < 1:
+        return
+    folder = _variants_of(namespace, identity)
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / key).touch()
+    except OSError:
+        return
+    now = time.time()
+    others = [(written, name) for written, name in _marks(folder) if name != key]
+    for written, name in others[keep - 1 :]:
+        if now - written >= ENTRY_GRACE_S:
+            _remove_variant(namespace, name, folder)
+
+
+def _manifest_shas(path: Path) -> list[str] | None:
+    """The blob hashes a tree entry names; None for an entry that is no manifest (read only when it starts with ``{``)."""
+    try:
+        if path.stat().st_size > MANIFEST_MAX_BYTES:
+            return None
+        with open(path, "rb") as file:
+            if file.read(1) != b"{":
+                return None
+            manifest = json.loads(b"{" + file.read())
+        shas = [item[0] for item in manifest.values()]
+    except (OSError, ValueError, TypeError, IndexError, KeyError, AttributeError):
+        return None
+    return shas if all(isinstance(sha, str) and _SHA.fullmatch(sha) for sha in shas) else None
+
+
+def _drop_mark(mark: Path) -> None:
+    """Remove a variant's marker. Windows denies that while another worker has it open or is deleting it; the marker
+    then stays, and the next retire finds its entry gone and removes it (``_remove_variant``): no build fails for it."""
+    try:
+        mark.unlink(missing_ok=True)
+    except OSError:
+        pass
+
+
+def _remove_variant(namespace: str, key: str, folder: Path) -> None:
+    """Delete one older entry and its marker, noting its blobs; a file in use goes to the pending list."""
+    path, mark = _entry(namespace, key), folder / key
+    try:
+        size = path.stat().st_size
+        shas = _manifest_shas(path) or []
+        path.unlink()
+    except FileNotFoundError:  # cleared, or another process removed it and counted it
+        _drop_mark(mark)
+        return
+    except OSError:  # open in another process (Windows): later, by the next write of the thing or the next start
+        add_pending([str(path)])
+        return
+    _drop_mark(mark)
+    _index().change([], shas)
+    _add_stat("entries", 1)
+    _add_stat("bytes", size)
+    _note_candidates(shas)
+
+
+def _candidates_folder() -> Path:
+    return cache_base() / IDENTITY_DIR / "_blobs"
+
+
+def _note_candidates(shas: list[str]) -> None:
+    if not shas:
+        return
+    text = "".join(f"{sha} {int(time.time())}\n" for sha in shas)
+    try:
+        _candidates_folder().mkdir(parents=True, exist_ok=True)
+        with _lock, open(_candidates_folder() / f"{os.getpid()}.txt", "a", encoding="utf-8", newline="\n") as file:
+            file.write(text)
+    except OSError:  # an orphan blob stays until the next full cleanup
+        pass
+
+
+def _blob_counts() -> tuple[Counter[str], int]:
+    """How many tree entries of any step name each blob, and how many tree entries there are: reads every entry."""
+    counts: Counter[str] = Counter()
+    entries = 0
+    for path in root().rglob("*"):
+        if path.is_file() and path.suffix not in (".claim", ".part") and (shas := _manifest_shas(path)):
+            counts.update(set(shas))
+            entries += 1
+    return counts, entries
+
+
+def rebuild_index() -> int:
+    """Read every entry of the cache once and make the blob index complete (the repair for a cache that was filled
+    before the index, or an index that was lost); returns the number of tree entries read. Only this reads them all."""
+    index = _index()
+    if not index.exists():
+        index.create(is_complete=False)
+    before = index.snapshot()
+    counts, entries = _blob_counts()
+    index.rebuild(counts, before)
+    return entries
+
+
+def _read_candidates(files: list[Path]) -> tuple[dict[str, float], dict[Path, int]]:
+    """sha -> time its entry went (the newest), and the size of each file when it was read."""
+    removed: dict[str, float] = {}
+    sizes: dict[Path, int] = {}
+    for path in files:
+        try:
+            raw = path.read_text(encoding="utf-8")
+            sizes[path] = path.stat().st_size
+        except OSError:
+            continue
+        for line in raw.splitlines():
+            sha, _, when = line.partition(" ")
+            if _SHA.fullmatch(sha) and when.isdigit():
+                removed[sha] = max(removed.get(sha, 0.0), float(when))
+    return removed, sizes
+
+
+def _remove_unnamed(files: list[Path]) -> None:
+    """Remove the candidates of ``files`` that no entry names and whose grace is over; keep the young ones listed."""
+    index = _index()
+    if not index.is_complete():  # entries it does not know may name the candidates: they wait for ``rebuild_index``
+        _add_stat("sweep_waits", 1)
+        return
+    removed, sizes = _read_candidates(files)
+    named = index.named(list(removed))
+    now, kept = time.time(), []
+    for sha, when in removed.items():
+        blob = _blob(sha)
+        if sha in named:
+            continue
+        try:
+            young = now - max(when, blob.stat().st_mtime) < BLOB_GRACE_S
+            size = blob.stat().st_size
+            if not young:
+                blob.unlink()
+        except FileNotFoundError:
+            continue
+        except OSError:
+            add_pending([str(blob)])
+            continue
+        if young:
+            kept.append(f"{sha} {int(when)}\n")
+        else:
+            _add_stat("blobs", 1)
+            _add_stat("blob_bytes", size)
+    for path, size_bytes in sizes.items():
+        try:
+            if path.stat().st_size == size_bytes:  # a process appended meanwhile: the file is read again next time
+                path.unlink()
+        except OSError:
+            pass
+    if kept:
+        write_atomic(_candidates_folder() / f"kept-{os.getpid()}.txt", "".join(kept).encode("utf-8"), False)
+
+
+def finish_run() -> None:
+    """Remove the blobs no entry names any more: call once at the end of a build, before ``summary``. One process
+    does it at a time; the others go on. Nothing with the cache off, or with ``ENV_KEEP_OLD``."""
+    if not enabled() or keeps_old():
+        return
+    files = sorted(_candidates_folder().glob("*.txt")) if _candidates_folder().is_dir() else []
+    if not files or not claim(IDENTITY_DIR, UNNAMED_CLAIM, UNNAMED_STALE_S):
+        return
+    try:
+        _remove_unnamed(files)
+    except OSError:  # a folder that cannot be read: the candidates stay for the next build
+        pass
+    finally:
+        release(IDENTITY_DIR, UNNAMED_CLAIM)
+
+
 # Numbers
 
 
@@ -578,12 +841,19 @@ def add_stats(other: dict[str, int]) -> None:
 
 
 def summary() -> str:
-    """ "dds2bc7 412 hits / 38 misses, ..." of this run, or "" when no cache was asked."""
-    spaces = sorted({k.rpartition("/")[0] for k in _g_stats})
+    """ "dds2bc7 412 hits / 38 misses, ..." of this run, or "" when no cache was asked; entries and blobs removed
+    as older variants end it ("replaced 12 older entries (3.41 GB)")."""
+    spaces = sorted({k.rpartition("/")[0] for k in _g_stats} - {IDENTITY_STATS})
     parts = []
     for ns in spaces:
         hit, miss = _g_stats[f"{ns}/hit"], _g_stats[f"{ns}/miss"]
         parts.append(f"{ns} {hit} hits / {miss} misses")
+    entries, blobs = _g_stats[f"{IDENTITY_STATS}/entries"], _g_stats[f"{IDENTITY_STATS}/blobs"]
+    if entries or blobs:
+        freed = _g_stats[f"{IDENTITY_STATS}/bytes"] + _g_stats[f"{IDENTITY_STATS}/blob_bytes"]
+        parts.append(f"replaced {entries} older entries and {blobs} blobs ({freed / 1024**3:.2f} GB)")
+    if _g_stats[f"{IDENTITY_STATS}/sweep_waits"]:
+        parts.append("unused blobs stay: run `anno-toolbox cache rebuild-index` once")
     return ", ".join(parts)
 
 

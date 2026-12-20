@@ -1,0 +1,11 @@
+{"kind": "world-template-info", "game_build": "zz_patchfiles_302.rda", "assets": 51, "selectors": [], "templates": {"a7tinfo": 51}, "template_defaults": {"a7tinfo": []},
+ "components": [
+  {"name": "MapTemplate", "count": 51, "examples": [1, 2, 3]},
+  {"name": "MapTemplate/RandomlyPlacedThirdParties", "count": 51, "examples": [1, 2, 3]},
+  {"name": "MapTemplate/TemplateElement", "count": 51, "examples": [1, 2, 3]},
+  {"name": "MapTemplate/TemplateElement/Element", "count": 51, "examples": [1, 2, 3]}
+ ],
+ "links": [
+  {"path": "MapTemplate/TemplateElement/Element/MapFilePath", "ref": "path", "count": 21, "targets": {"file:.a7m": 21}, "examples": [1, 2, 18]}
+ ]
+}

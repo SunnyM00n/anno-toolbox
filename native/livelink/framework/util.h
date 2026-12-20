@@ -14,6 +14,11 @@
 int hlib_vformat(char *out, int cap, const char *fmt, va_list ap);
 int hlib_format(char *out, int cap, const char *fmt, ...);
 
+/* A script number as an integer: 0 for NaN, clamped to the type's range (the plain cast of a NaN or a huge double is undefined). */
+int hlib_int_of(double v);
+int64_t hlib_id_of(double v);
+uint32_t hlib_u32_of(double v);
+
 /* A table that grows by doubling: room for need records of size bytes at *p (capacity in *cap, 32 at the first
    growth); 0 when memory runs out, the table untouched. */
 int hlib_grow(void **p, int *cap, int need, size_t size);
@@ -174,6 +179,14 @@ void hlib_list_spans_free(HlibListSpans *s);
 int hlib_xml_path(const char *p, const char *end, const char *path, const char **b, const char **e);
 /* the GUID of the nearest GUID="n" before p (at most window bytes back, not before start), 0 none */
 uint32_t hlib_guid_before(const char *start, const char *p, int window);
+/* The GUID of the asset a block stands in: the <GUID> of the nearest enclosing <Asset> before p (not before start, at most
+   HLIB_ASSET_WINDOW bytes back; the first <GUID> after the asset's opening), 0 when p is in no asset (a closing </Asset> comes
+   first) or the asset names none. A reader of an asset table (whole <Asset> nodes) takes its GUID here. */
+#define HLIB_ASSET_WINDOW 65536
+uint32_t hlib_asset_guid(const char *start, const char *p, int window);
+/* The GUID of the asset a block belongs to, in either shape the readers meet: the enclosing <Asset>'s <GUID>, else the
+   GUID="n" of a ModOp that adds it ("hlib_asset_guid" first), 0 when neither names one. */
+uint32_t hlib_block_guid(const char *start, const char *p);
 /* a record of a table sorted by GUID whose first field is the GUID, 0 none */
 const void *hlib_by_guid(const void *sorted, int n, size_t stride, uint32_t guid);
 /* The numbers and lists of an asset's XML. int: blanks, a sign and digits of [b, e), 0 when there are none. num:

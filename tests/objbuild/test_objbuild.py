@@ -12,13 +12,14 @@ from tests.objbuild.objbuildfakes import SHARED_HOUSE_CFG as SHARED
 from tests.objbuild.objbuildfakes import objbuild_game as game  # noqa: F401
 from tests.objbuild.objbuildfakes import window_on
 
+from annotoolbox.modelkit import objdoc
+from annotoolbox.modelkit.modelscene import SOptions
+from annotoolbox.modelkit.objdoc import CObjectDoc
 from annotoolbox.models.cfg import cfgdoc, cfgparts
-from annotoolbox.objbuild import objdoc, projectpart, shapes, writeback
-from annotoolbox.objbuild.objdoc import CObjectDoc
+from annotoolbox.objbuild import projectpart, shapes, writeback
 from annotoolbox.sources import gametree
 from annotoolbox.suite import buildout, livelink
 from annotoolbox.suite.project import CProject
-from annotoolbox.viewer.modelscene import SOptions
 
 
 def _position(obj: CObjectDoc) -> cfgdoc.SNode:
@@ -598,8 +599,8 @@ def test_the_shared_copy_stays_ticked_when_the_reopen_is_declined(qt, game, tmp_
 def test_the_figures_menu_reads_the_asset_list_once_per_game_not_once_per_opened_object(qt, monkeypatch):
     from PySide6.QtWidgets import QMenu, QWidget
 
+    from annotoolbox.modelkit import figures
     from annotoolbox.objbuild.figuremenu import CFigureMenu
-    from annotoolbox.viewer import figures
 
     reads = []
     monkeypatch.setattr(figures, "units_of", lambda files, game: reads.append(game) or object())  # noqa: F811

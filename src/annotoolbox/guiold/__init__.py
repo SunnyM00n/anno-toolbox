@@ -13,7 +13,7 @@ Start at ``view.COldGuiPage`` (a page of the UI editor's window); the parts, eac
 - ``richtext``, ``richmarkup``, ``richstyle``, ``richlayout``, ``richtables``, ``richbox``: the text engine: the sheet,
   the markup, the computed styles, blocks and lines, tables, and what it gives
 - ``values``, ``valuesdata``, ``valuesstate``, ``valuesapply``: a dialog's values: the records, the data, the state, the writing
-- ``fillplans``: what the game's code shows, hides and fills in each dialog (one plan per dialog; ``fillplans.registry``)
+- ``fillplans``: what the game shows, hides and fills in each dialog (one plan per dialog; ``fillplans.registry``)
 - ``play2070`` (``playview``), ``input2070``, ``motion2070``, ``effects2070``, ``eventscripts2070``, ``sequences2070``,
   ``curves2070``, ``cards2070``, ``tooltips2070``, ``scroll2070`` (``scrollbars2070``): Play mode and its parts
 - ``guiwrite2070`` (``guiedit2070``, ``guicheck2070``, ``guiverify2070``, ``xmlspans``, ``poolgroups2070``,

@@ -12,8 +12,8 @@ import csv
 import io
 from dataclasses import dataclass
 
+from ..gamedata.assets.assetdoc import CAssetDocument
 from ..infra.i18n import tr
-from .assetdoc import CAssetDocument
 
 
 @dataclass(frozen=True)

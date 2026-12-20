@@ -26,7 +26,7 @@ ENDINGS = {
     "A2": 360.0,
     "B2": 360.0,
 }  # a circular bar's angles, as ``DEFAULT_TEMPLATE`` has them
-DISABLED_ICON_ALPHA = 0.4  # [E] a disabled widget's icon is grey and at most this opaque
+DISABLED_ICON_ALPHA = 0.4  # [R] a disabled widget's icon is grey and at most this opaque
 LookReader = Callable[[str], Mapping[str, SLook]]  # ``files.COldGui.background``
 
 
@@ -111,7 +111,7 @@ def background_items(
 
 
 def icon_rect(placed: SSubject, icon: STile) -> Rect:
-    """Where a widget's icon goes [E]. ``ICONSTRETCH`` 1: the client area less ``ICONSPACE`` (``ICONLEFT`` and
+    """Where a widget's icon goes [R]. ``ICONSTRETCH`` 1: the client area less ``ICONSPACE`` (``ICONLEFT`` and
     ``ICONTOP``, then ``ICONWIDTH`` and ``ICONHEIGHT`` as the right and bottom insets). 0: the icon at its own size
     with its top left at ``ICONLEFT`` and ``ICONTOP``. ``ICONSCALE`` k draws it at the scale 1 + (window scale - 1) x
     k; the rectangle is before the widget's own scale, which the painter applies."""
@@ -136,7 +136,7 @@ def icon_rect(placed: SSubject, icon: STile) -> Rect:
 
 
 def _disabled_paint(paint: SPaint) -> SPaint:
-    """[E] A disabled widget's icon, whatever its background: the widget's colour turned grey (saturation 0, its value
+    """[R] A disabled widget's icon, whatever its background: the widget's colour turned grey (saturation 0, its value
     kept) and the alpha at most ``DISABLED_ICON_ALPHA``."""
     if paint.shader is EShader.HSV:
         grey = (paint.color[0], 0.0, paint.color[2])
@@ -181,7 +181,7 @@ def progress_share(props: dict, is_clamped: bool = True) -> float:
 
 
 def sector_edges(props: dict, share: float) -> tuple[float, float]:
-    """The two angles a circular bar's fill lies between at ``share``, the lower first [E]: one end moves from ``A1``
+    """The two angles a circular bar's fill lies between at ``share``, the lower first [R]: one end moves from ``A1``
     to ``B1``, the other from ``A2`` to ``B2``."""
     angles = {name: decimal(props.get(name), default) for name, default in ENDINGS.items()}
     start = angles["A1"] + (angles["B1"] - angles["A1"]) * share
@@ -190,7 +190,7 @@ def sector_edges(props: dict, share: float) -> tuple[float, float]:
 
 
 def _bar_items(placed: SSubject, items: list[SItem]) -> list[SItem]:
-    """``PB_Bar``'s quads cut at the value [E]: a straight bar's from the left (a vertical one's from the bottom, none
+    """``PB_Bar``'s quads cut at the value [R]: a straight bar's from the left (a vertical one's from the bottom, none
     with a ``MAXVALUE`` below 2), a circular bar's to its wedge, angle 0 up and clockwise."""
     x, y, width, height = placed.rect
     if placed.kind == "CIRCULARLYPROGRESSBAR":

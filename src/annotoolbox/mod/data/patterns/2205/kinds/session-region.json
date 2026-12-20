@@ -1,0 +1,32 @@
+{"kind": "session-region", "game_build": "1.8.3741.13270 data18", "assets": 6, "selectors": [{"template": "Region", "names": ""}], "templates": {"Region": 6}, "template_defaults": {"Region": ["Locked", "Region", "RequiredSoundBanks", "Standard", "Text"]},
+ "components": [
+  {"name": "Locked", "count": 6, "examples": [5000005, 5000000, 5000001]},
+  {"name": "Region", "count": 6, "examples": [5000005, 5000000, 5000001]},
+  {"name": "RequiredSoundBanks", "count": 6, "examples": [5000005, 5000000, 5000001]},
+  {"name": "Standard", "count": 6, "examples": [5000005, 5000000, 5000001]},
+  {"name": "Text", "count": 6, "examples": [5000005, 5000000, 5000001]}
+ ],
+ "links": [
+  {"path": "Region/GlobalBarGoods/*/GlobalBarGood", "ref": "guid", "count": 6, "targets": {"asset:Goods": 6, "asset:CraftingItem": 1}, "examples": [5000005, 5000000, 5000001]},
+  {"path": "Region/RegionViewModel", "ref": "guid", "count": 6, "targets": {"asset:VisualObject": 5, "asset:SpacePortMeta": 1}, "examples": [5000000, 5000001, 5000002]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 6, "targets": {"file:.png": 6}, "examples": [5000005, 5000000, 5000001]},
+  {"path": "Region/FirstSpaceportLevel", "ref": "guid", "count": 5, "targets": {"asset:SpacePort": 4, "asset:OrbitBase": 1}, "examples": [5000000, 5000001, 5000002]},
+  {"path": "Region/RegionID", "ref": "dataset member", "count": 5, "targets": {"key:Region": 5}, "examples": [5000005, 5000001, 5000002]},
+  {"path": "RequiredSoundBanks/SoundBanks/*/Bank", "ref": "guid", "count": 5, "targets": {"asset:SoundBank": 5}, "examples": [5000000, 5000001, 5000002]},
+  {"path": "RequiredSoundBanks/SoundBanks_PlayerSession/*/Bank", "ref": "guid", "count": 5, "targets": {"asset:SoundBank": 5}, "examples": [5000000, 5000001, 5000002]},
+  {"path": "Text/LocaText/*", "ref": "dataset member", "count": 5, "targets": {"key:Language": 5}, "examples": [5000000, 5000001, 5000002]},
+  {"path": "Text/LocaText/*/Status", "ref": "dataset member", "count": 5, "targets": {"key:EditingStatus": 5}, "examples": [5000000, 5000001, 5000002]},
+  {"path": "Region/CentralStorageGoods/*/GoodsType", "ref": "dataset member", "count": 4, "targets": {"key:ProductType": 4}, "examples": [5000000, 5000001, 5000002]},
+  {"path": "Region/CommandoVehicle", "ref": "guid", "count": 4, "targets": {"asset:CommandoVehicle": 4}, "examples": [5000000, 5000001, 5000002]},
+  {"path": "Region/DistributionCenter", "ref": "guid", "count": 4, "targets": {"asset:DistributionBuilding": 4}, "examples": [5000000, 5000001, 5000002]},
+  {"path": "Region/PublicNeeds/*", "ref": "dataset member", "count": 4, "targets": {"key:LogisticType": 4}, "examples": [5000000, 5000001, 5000002]},
+  {"path": "Region/PublicNeeds/*/BuildingGUID", "ref": "guid", "count": 4, "targets": {"asset:StorageBuilding": 4}, "examples": [5000000, 5000001, 5000002]},
+  {"path": "Region/PublicNeeds/*/NeedGUID", "ref": "guid", "count": 4, "targets": {"asset:BasicNeed": 4}, "examples": [5000000, 5000001, 5000002]},
+  {"path": "Region/PublicNeeds/*/NeedText", "ref": "guid", "count": 4, "targets": {"asset:Text": 4}, "examples": [5000000, 5000001, 5000002]},
+  {"path": "Region/RerollPermanentSectorEffectCost", "ref": "guid", "count": 4, "targets": {"asset:ScalingCost": 4}, "examples": [5000000, 5000001, 5000002]},
+  {"path": "Region/Street", "ref": "guid", "count": 4, "targets": {"asset:Street": 4}, "examples": [5000000, 5000001, 5000002]},
+  {"path": "Region/AllowedWeather", "ref": "dataset member", "count": 3, "targets": {"key:WeatherEffectType": 3}, "examples": [5000000, 5000001, 7000010]},
+  {"path": "Region/FeedbackDescription", "ref": "guid", "count": 3, "targets": {"asset:FeedbackDescription": 3}, "examples": [5000001, 5000002, 7000010]},
+  {"path": "Region/MeteorConfig/MeteorGUID", "ref": "guid", "count": 2, "targets": {"asset:VisualObject": 2}, "examples": [5000002, 5000006]}
+ ]
+}

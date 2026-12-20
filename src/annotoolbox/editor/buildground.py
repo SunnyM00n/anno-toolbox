@@ -4,7 +4,7 @@ carries no footprint of its own.
 
 ``problems(session, polys)`` is the entry: sentences, empty when the ground is fit to build on. The slope limit and
 the model-name rule are the editor's own (the games do not publish theirs); the blocker cells are the island's.
-docs/island-editor.md "Placed objects".
+docs/apps/island-editor-spec.md "Placed objects".
 """
 
 from __future__ import annotations

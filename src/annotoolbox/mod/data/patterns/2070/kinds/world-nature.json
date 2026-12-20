@@ -1,0 +1,15 @@
+{"kind": "world-nature", "game_build": "patch9", "assets": 33, "selectors": [{"template": "Vegetation", "names": ""}, {"template": "Tree", "names": ""}, {"template": "NatureMountainObject", "names": ""}, {"template": "SimpleStoneObject", "names": ""}], "templates": {"NatureMountainObject": 12, "SimpleStoneObject": 6, "Tree": 6, "Vegetation": 9}, "template_defaults": {"NatureMountainObject": ["Nature", "Object", "Standard"], "SimpleStoneObject": ["Nature", "Object", "Standard"], "Tree": ["BuildCost", "Nature", "Object", "Reward", "Standard"], "Vegetation": ["Nature", "Object", "Standard"]},
+ "components": [
+  {"name": "Nature", "count": 33, "examples": [305, 304, 306]},
+  {"name": "Object", "count": 33, "examples": [305, 304, 306]},
+  {"name": "Standard", "count": 33, "examples": [305, 304, 306]},
+  {"name": "BuildCost", "count": 6, "examples": [40, 307, 312]},
+  {"name": "Reward", "count": 6, "examples": [40, 307, 312]}
+ ],
+ "links": [
+  {"path": "Object/Variations/*/Filename", "ref": "path", "count": 33, "targets": {"file:.cfg": 33}, "examples": [305, 304, 306]},
+  {"path": "Nature/LumberObject", "ref": "guid", "count": 6, "targets": {"asset:DyingObject": 6}, "examples": [40, 307, 312]},
+  {"path": "Nature/NatureType", "ref": "dataset member", "count": 4, "targets": {"key:NatureType": 4}, "examples": [305, 304, 306]},
+  {"path": "Object/ObjectType", "ref": "dataset member", "count": 2, "targets": {"key:ObjectType": 2}, "examples": [318, 324]}
+ ]
+}

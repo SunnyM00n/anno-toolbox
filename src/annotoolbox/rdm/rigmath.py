@@ -2,7 +2,7 @@
 
 Matrices are row-major 4x4 tuples acting on column vectors (glTF stores them column-major: ``to_columns``).
 Quaternions are (x, y, z, w) and turn a vector as ``q v q*``, glTF's convention; RDM's joints and keys store the
-conjugate, ``meshxform.qconj`` (docs/rdm-gltf.md "Skeletons").
+conjugate, ``meshxform.qconj`` (docs/guides/rdm-gltf.md "Skeletons").
 """
 
 from __future__ import annotations

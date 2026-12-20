@@ -1,0 +1,22 @@
+{"kind": "achievement", "game_build": "build 2024-11-11 assets 4be99e011301", "assets": 18, "selectors": [{"template": "Achievement", "names": ""}, {"template": "AchievementBalancing", "names": ""}, {"template": "Challenge", "names": ""}], "templates": {"Achievement": 2, "AchievementBalancing": 1, "Challenge": 15}, "template_defaults": {"Achievement": ["Achievement", "Locked", "Standard", "Trigger", "TriggerProgress", "TriggerSetup"], "AchievementBalancing": ["AchievementBalancing", "Standard"], "Challenge": ["Standard", "Trigger", "TriggerProgress", "TriggerSetup", "UbisoftChallenge"]},
+ "components": [
+  {"name": "Standard", "count": 18, "examples": [400014, 400002, 140993]},
+  {"name": "Trigger", "count": 17, "examples": [400014, 400002, 5887]},
+  {"name": "TriggerProgress", "count": 17, "examples": [400014, 400002, 5887]},
+  {"name": "TriggerSetup", "count": 17, "examples": [400014, 400002, 5887]},
+  {"name": "UbisoftChallenge", "count": 15, "examples": [5887, 5696, 5888]},
+  {"name": "Achievement", "count": 2, "examples": [400014, 400002]},
+  {"name": "Locked", "count": 2, "examples": [400014, 400002]},
+  {"name": "AchievementBalancing", "count": 1, "examples": [140993]}
+ ],
+ "links": [
+  {"path": "Achievement/AchievementDescription", "ref": "guid", "count": 2, "targets": {"asset:NoLocaText": 2}, "examples": [400014, 400002]},
+  {"path": "Achievement/AchievementTitle", "ref": "guid", "count": 2, "targets": {"asset:NoLocaText": 2}, "examples": [400014, 400002]},
+  {"path": "AchievementBalancing/CategoryDesc/*/CategoryName", "ref": "guid", "count": 1, "targets": {"asset:NoLocaText": 1, "asset:UplayProduct": 1}, "examples": [140993]},
+  {"path": "Achievement/AchievementDifficulty", "ref": "dataset member", "count": 1, "targets": {"key:AchievementDifficulty": 1}, "examples": [400002]},
+  {"path": "AchievementBalancing/CategoryDesc/*", "ref": "dataset member", "count": 1, "targets": {"key:AchievementCategory": 1}, "examples": [140993]},
+  {"path": "AchievementBalancing/CategoryDesc/*/IconEasy", "ref": "guid", "count": 1, "targets": {"asset:Icon": 1}, "examples": [140993]},
+  {"path": "AchievementBalancing/CategoryDesc/*/IconHard", "ref": "guid", "count": 1, "targets": {"asset:Icon": 1}, "examples": [140993]},
+  {"path": "AchievementBalancing/CategoryDesc/*/IconMedium", "ref": "guid", "count": 1, "targets": {"asset:Icon": 1}, "examples": [140993]}
+ ]
+}

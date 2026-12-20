@@ -1,5 +1,5 @@
 """The layout rules of a group: a stack's order, spacing and cross-axis alignment, and a background layout that
-stretches the first child round the others, as read from the program (docs/ui/117/layout.md "Layout components").
+stretches the first child round the others, as the game does (docs/ui/117/layout.md "Layout components").
 
 ``read_rule(comps, overrides)`` is the rule of a group instance (None: its children keep their own places);
 ``mark_background`` names the background child and ``arrange(rule, slots)`` moves the slots, one per child in the

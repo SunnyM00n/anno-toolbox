@@ -1,0 +1,11 @@
+{"kind": "ui-info-tip", "game_build": "1.8.3741.13270 data18", "assets": 518, "selectors": [{"template": "InfoTip", "names": ""}], "templates": {"InfoTip": 518}, "template_defaults": {"InfoTip": ["Standard", "Text", "TooltipContent"]},
+ "components": [
+  {"name": "Standard", "count": 518, "examples": [102662, 120815, 120078]},
+  {"name": "Text", "count": 518, "examples": [102662, 120815, 120078]},
+  {"name": "TooltipContent", "count": 518, "examples": [102662, 120815, 120078]}
+ ],
+ "links": [
+  {"path": "Text/LocaText/*", "ref": "dataset member", "count": 305, "targets": {"key:Language": 305}, "examples": [120815, 120078, 120079]},
+  {"path": "Text/LocaText/*/Status", "ref": "dataset member", "count": 218, "targets": {"key:EditingStatus": 218}, "examples": [121514, 121515, 121517]}
+ ]
+}

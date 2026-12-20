@@ -3,7 +3,7 @@
 another game's, or an island file of any mod folder), and the build / install jobs that write the mods, in the
 background with their log.
 Everything the app writes lives in its workspace folder: the mods it builds, the edit files, the cached
-meshes and textures. Plan and use: ``docs/island-editor.md``.
+meshes and textures. Plan and use: ``docs/apps/island-editor.md``.
 """
 
 from __future__ import annotations
@@ -32,7 +32,7 @@ from .formats.a7m import edit117 as a7m_edit117
 from .formats.a7m import edit1800 as a7m_edit1800
 from .formats.isd import blank as isd_blank
 from .formats.isd import islandlist as isd_islandlist
-from .islandcatalogue import BUILDABLE, ISLANDS_2070, NATIVE, POOL, CIslandCatalogue, builder_for
+from .islandcatalogue import BUILDABLE, ISLANDS_2070, NATIVE, POOLS, CIslandCatalogue, builder_for
 
 MOD_ID = "anno2070-islands"
 MOD_NAME = "Anno 2070 islands (island editor)"
@@ -278,8 +278,8 @@ class CApp(CIslandCatalogue):
         if kind == "built":
             stem = f"a2070_{name}"
             files = self.files()
-            base = f"{POOL}/{stem}_base/{stem}_base.a7m"
-            path = base if files.where(base) else f"{POOL}/{stem}/{stem}.a7m"
+            candidates = [f"{pool}/{folder}/{folder}.a7m" for pool in POOLS for folder in (f"{stem}_base", stem)]
+            path = next((candidate for candidate in candidates if files.where(candidate)), candidates[1])
             return self._open117(files, path, self.edits_dir / f"{stem}.json", kind, name, is_buildable=True)
         if kind == "anno117" and blankisland.grid_of(name):
             return self.open_blank117(blankisland.grid_of(name))

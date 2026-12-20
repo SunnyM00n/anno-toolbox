@@ -4,7 +4,7 @@ eye adaptation; each compiled once in the background, made when in, falling back
 
 ``CFrameExtras(rhi, source, get, say)`` is the entry; ``passes(...)`` fills a ``gameframe.SPasses``, ``finish(...)``
 grades and tone-maps the view's resolved colour. docs/rendering/island-117-view.md "Phases 6 to 8" (the viewer's own
-copy of the steps: ``viewer.gamepass``).
+copy of the steps: ``render.gamepass``).
 """
 
 from __future__ import annotations

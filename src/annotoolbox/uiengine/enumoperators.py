@@ -1,6 +1,6 @@
 """What the enum operators give for one enum entry: ``EnumToBoolean`` one flag per target, ``EnumToValue`` the value
 its enum asset holds for the entry, ``EnumToEvent`` the targets it fires. Read from the operators' stored fields
-(``EnumAsset``, ``RuleId``, ``BindingInfos``); the entry-to-value table is checked against the game's dumps
+(``EnumAsset``, ``RuleId``, ``BindingInfos``); the entry-to-value table is checked against the values the running game showed
 (docs/ui/117/layout.md "Bindings that lay a stack out").
 
 ``outputs(node, target_count, entry, root_of)`` is the entry; ``scope.CScope`` calls it.

@@ -25,12 +25,12 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ..gamedata.assets.assetdoc import CAssetDocument
+from ..gamedata.assets.values import OWN
+from ..gamedata.assets.xmltree import leaves
 from ..infra.i18n import tr
 from . import balancing, compare, icons, report
-from .assetdoc import CAssetDocument
-from .values import OWN
 from .views import CViewStore
-from .xmltree import leaves
 
 LANGUAGES = ("english", "german", "french", "italian", "polish", "russian", "spanish", "chinese", "japanese", "korean")
 

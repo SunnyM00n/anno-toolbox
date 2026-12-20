@@ -2,7 +2,7 @@
 game's textures and decoded (``uicore.picturedecode``) at the level that covers the size it is drawn at.
 
 ``CPictures(files).get(ref, size_px)`` is the entry, ``ref`` the draw list's ``SPictureRef``. The name rules: ``x.png`` is stored as ``x_0.dds``;
-the ``fhd`` folder is stored as ``4k`` (docs/ui-editor.md, "Pictures"). Needs numpy (the ``desktop`` extra).
+the ``fhd`` folder is stored as ``4k`` (docs/apps/ui-editor.md, "Pictures"). Needs numpy (the ``desktop`` extra).
 """
 
 from __future__ import annotations
@@ -72,7 +72,7 @@ class CPictures:
         return found
 
     def sample(self, slot: str, size_px=(0.0, 0.0)) -> SPicture | None:
-        """A real icon of the game for a picture slot the game fills at run time (docs/ui-editor.md "Pictures"): the
+        """A real icon of the game for a picture slot the game fills at run time (docs/apps/ui-editor.md "Pictures"): the
         picture of the character the slot names (a portrait, an emblem: ``previewdefaults.picture_for``), else the
         icon whose file name shares the longest word with the slot's name, else one picked by the name; None when the
         game has no icon files (the canvas then draws its tile, and ``standins`` lists the slot)."""

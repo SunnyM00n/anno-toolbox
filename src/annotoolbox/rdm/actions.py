@@ -4,7 +4,7 @@
 and the report (``notes``: what the import dropped, rebuilt or filled; a model it cannot take without changing it
 raises ``ValueError`` with the reason). ``write_files`` puts them on disk without overwriting, ``describe`` lists
 an ``.rdm`` (from bytes) or a glTF (from its path); ``listing.diff`` compares two listings. ``commands`` uses the
-same import. Rules and mapping: docs/rdm-gltf.md.
+same import. Rules and mapping: docs/guides/rdm-gltf.md.
 """
 
 from __future__ import annotations

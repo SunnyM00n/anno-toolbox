@@ -49,7 +49,7 @@ LABEL_TAIL = (
 
 def test_a_label_stores_its_fields_in_the_order_the_game_reads_them():
     # TextSizingFactor (flags 0x2080) is set at run time and not stored, so each name meets its own value (layout.md
-    # "What the game's dumps show": 557 labels of the game's dumps against their files)
+    # "What the running game shows": 557 labels of the running game against their files)
     assert all(f["name"] != "TextSizingFactor" for _, f in phoenix.stored_fields(SCHEMA, "41a404e5"))
     label = phoenixedit.new_object(SCHEMA, "41a404e5", guid=uuid.uuid4().bytes_le)
     for name, value in (("AllowResize", True), ("AlignmentX", 1), ("AlignmentY", 1), ("TextPlane", (260.0, 32.0)),

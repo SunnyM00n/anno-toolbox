@@ -14,13 +14,13 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
+from ..gamedata.assets.assetdoc import CAssetDocument
+from ..gamedata.assets.gamefiles import LAYOUTS
+from ..gamedata.assets.schema import SValueSpec
+from ..gamedata.assets.values import values_of
+from ..gamedata.assets.xmltree import leaves
 from ..infra.i18n import alternatives, tr
 from . import modops
-from .assetdoc import CAssetDocument
-from .gamefiles import LAYOUTS
-from .schema import SValueSpec
-from .values import values_of
-from .xmltree import leaves
 
 ERROR, WARNING = "error", "warning"
 BOOLS = ("0", "1", "true", "false", "True", "False")

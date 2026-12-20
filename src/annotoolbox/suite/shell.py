@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import sys
 from collections.abc import Collection
+from dataclasses import replace
 from pathlib import Path
 
 from PySide6.QtCore import QSize, Qt, Signal
@@ -32,6 +33,7 @@ from . import (
     cachestatus,
     centralmenu,
     gamesync,
+    glass,
     icons,
     linkclient,
     linkhandover,
@@ -50,7 +52,7 @@ from . import (
     widgets,
     windowkit,
 )
-from .extspecs import SAppSpec, SIslandStart
+from .extspecs import SAppSpec, SIslandStart, SSettingsRows
 from .settings import CSettings, settings_file
 
 TITLE = splash.NAME  # the suite's name (2026-11-09)
@@ -60,7 +62,7 @@ LAST_DIGIT = 9  # the apps that get a Ctrl+digit shortcut
 
 def app_shortcut(position: int) -> str:
     """The key of the n-th app (from 1): Ctrl+1 to Ctrl+9, the tenth Ctrl+0, the next ones Ctrl+Shift+1 to 9; "" past
-    those ("Ctrl+10" is no key: Qt made an unknown one of it). ``docs/suite.md`` "Keys of the suite"."""
+    those ("Ctrl+10" is no key: Qt made an unknown one of it). ``docs/start/suite.md`` "Keys of the suite"."""
     if position <= LAST_DIGIT:
         return f"Ctrl+{position}"
     if position == LAST_DIGIT + 1:
@@ -233,7 +235,11 @@ class CSuiteWindow(QMainWindow):
         return window
 
     def apply_theme(self) -> None:
-        theme.apply(self, self.m_settings.theme)
+        """The look and scheme of the settings on this window, and on each page that carries a sheet of its own."""
+        theme.apply(self, self.m_settings.theme, has_backdrop=True)
+        for page in self.m_pages.values():
+            if page.styleSheet():
+                theme.apply(page, self.m_settings.theme)
         theme.apply_size(self.m_settings.interface_size)
         icons.set_foreground(theme.colors()["icon"])
         for key, act in self.m_switch_actions.items():
@@ -245,12 +251,24 @@ class CSuiteWindow(QMainWindow):
         if hasattr(self, "m_manage_action"):
             self.m_manage_action.setIcon(icons.icon("app_external"))
 
+    def add_window_app(self, app: SAppSpec) -> None:
+        """An app that opens a window of its own, added to the running switcher (an optional app switched on in Manage
+        apps); one already there is left alone."""
+        if app.key in self.m_window_apps or app.key in self.m_apps:
+            return
+        self.m_window_apps[app.key] = app
+        action = QAction(icons.icon(app.icon), tr(app.title), self, toolTip=tr(app.summary))
+        action.triggered.connect(lambda _c=False, key=app.key: self.open_app_window(key))
+        self.m_switcher.insertAction(self.m_manage_action, action)
+        self.m_window_actions[app.key] = action
+        self.m_central.add_window_app(action)
+
     def open_apps_manager(self):
         """The Manage apps window (``appmanage``): the apps other people added; returns it."""
         from .appmanage import CManageDialog
 
         dialog = self._own_window("apps", lambda: CManageDialog(self), should_show=False)
-        theme.apply(dialog, self.m_settings.theme)
+        theme.apply(dialog, self.m_settings.theme, has_backdrop=True)
         dialog.show()
         return dialog
 
@@ -270,11 +288,23 @@ class CSuiteWindow(QMainWindow):
         window.raise_()
         return window
 
-    def edit_settings(self) -> bool:
-        """Settings > Settings: every global setting of the apps (``settingsdialog``); False when cancelled. The apps'
-        own rows come from their specs. The island editor, when made, reads its lists again."""
-        rows = tuple(app.settings() for app in self.m_apps.values() if app.settings is not None)
-        dialog = settingsdialog.CSettingsDialog(self.m_settings, self, rows=rows)
+    def settings_pages(self) -> tuple[SSettingsRows, ...]:
+        """The apps' pages of the settings window (``SAppSpec.settings``), each under its app's key and title unless
+        it names its own."""
+        return tuple(
+            replace(found, key=found.key or app.key, title=found.title or app.title)
+            for app in self.m_apps.values()
+            if app.settings is not None
+            for found in (app.settings(),)
+        )
+
+    def edit_settings(self, page: str = "") -> bool:
+        """File > Settings: the one settings window (``settingsdialog``), on ``page`` (a page's key) or else on the
+        front app's page when it has one; False when cancelled. The island editor, when made, reads its lists again."""
+        dialog = settingsdialog.CSettingsDialog(
+            self.m_settings, self, rows=self.settings_pages(), current=page or self.m_current or ""
+        )
+        glass.dress(dialog, theme.scheme() == "dark")  # this window's sheet tints it
         if not dialog.exec():
             return False
         values = dialog.values()
@@ -298,7 +328,8 @@ class CSuiteWindow(QMainWindow):
         except ValueError as exc:  # a project file that does not read
             QMessageBox.warning(self, TITLE, str(exc))
             return None
-        theme.apply(dialog, self.m_settings.theme)  # a window of its own: the palette is not inherited
+        # a window of its own: the palette is not inherited
+        theme.apply(dialog, self.m_settings.theme, has_backdrop=True)
         dialog.show()
         return dialog
 
@@ -443,12 +474,12 @@ def run(
             app.prepare()
     application = QApplication.instance() or QApplication([sys.argv[0]])
     application.setApplicationName(TITLE)
-    application.setStyle("Fusion")  # the native style ignores parts of the dark palette
     path = settings_path or settings_file()
     splash.status(tr("common.reading_settings"))
     settings_existed = path.is_file()  # the setup page asks a person who never had one
     carried = migrate.carried_shortcuts(migrate.CWinRegistry())  # read before the old install's record is removed
     settings = CSettings.load(path)
+    theme.use_look(settings.look, settings.backdrop)  # Qt's style under the look, before the window is made
     from ..render.nativelook import apply_hardware
 
     apply_hardware(settings.hardware)  # "Hardware acceleration": read when the window makes its 3D device
@@ -474,8 +505,8 @@ def run(
     if over is not None:
         window.open_app_window(over)
     window.setup = setuppage.attach(window)
-    linuxnotice.attach(window)
     centralmenu.attach_help_entries(window)
+    linuxnotice.attach(window)  # About: the last entry of Help
     if window.m_updates:
         window.m_updates.check_at_start()
     setuppage.first_start(window, settings_existed, carried)
@@ -488,7 +519,7 @@ def run(
 
 
 def attach_cache(window, settings, should_start: bool = True):
-    """The kept data's part of the window (``cachestatus``): Settings > Remove unused, and its progress line on
+    """The kept data's part of the window (``cachestatus``): Tools > Remove unused files, and its progress line on
     the status bar's right in its place for running jobs, before the shaders and the game link (the Toolbox's
     order). ``should_start`` False: no start-up work (a test's)."""
     status = cachestatus.attach(window, settings, should_start)

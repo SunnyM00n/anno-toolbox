@@ -3,7 +3,7 @@
 ``attach(call)`` listens to the current link's ``edit.request`` and ``selection`` events (``livelink.on``) and routes
 them through ``suite.links`` (``SHOW_ASSET``, ``VIEW_FILE``, ``OPEN_ISLAND``, ``GAME_SELECTION``), so no app is
 imported; an app that provides none of them is simply not asked. ``call`` runs the routing on the window's thread (a
-Qt signal's ``emit``). docs/live-link.md, "Toolbox side".
+Qt signal's ``emit``). docs/guides/live-link.md, "Toolbox side".
 """
 
 from __future__ import annotations

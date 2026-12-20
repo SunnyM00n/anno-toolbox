@@ -2,7 +2,7 @@
 selection's outline with its size handle, and the drag that moves or sizes an element of the open file.
 
 ``CPicker(view)`` belongs to ``preview.CPreview``, which hands it the pointer while Play mode is off and emits what
-it decides (``selected``, ``moved``, ``sized``). It reads ``framepick`` and never lays out. docs/ui-editor.md,
+it decides (``selected``, ``moved``, ``sized``). It reads ``framepick`` and never lays out. docs/apps/ui-editor.md,
 "Selecting in the preview".
 """
 

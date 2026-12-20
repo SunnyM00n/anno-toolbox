@@ -1,4 +1,4 @@
-"""Which texts a game speaks, by whom, and the clip itself (docs/text-editor.md, "Speakers and voices"). No Qt.
+"""Which texts a game speaks, by whom, and the clip itself (docs/apps/text-editor.md, "Speakers and voices"). No Qt.
 
 117 names a spoken line in ``audio_generated.xml``: an ``Audio`` asset whose ``OasisScriptId`` is the text's id, whose
 ``CharacterId`` is the speaker (the ``OasisCharacterId`` of a ``Portrait`` asset) and whose ``WwiseID`` is an event of the
@@ -14,8 +14,8 @@ import hashlib
 import re
 from pathlib import Path
 
-from ..assetedit.gamefiles import CGameFiles, SLayout
 from ..exporting import banks
+from ..gamedata.assets.gamefiles import CGameFiles, SLayout
 from ..infra.buildcache import write_atomic
 from ..infra.i18n import tr
 from . import lipsync, voicedata

@@ -1,0 +1,9 @@
+{"kind": "item-discovery-pool", "game_build": "patch9", "assets": 59, "selectors": [{"template": "ItemDiscoveryPool", "names": ""}], "templates": {"ItemDiscoveryPool": 59}, "template_defaults": {"ItemDiscoveryPool": ["ItemDiscoveryPool", "Standard"]},
+ "components": [
+  {"name": "ItemDiscoveryPool", "count": 59, "examples": [61020, 61021, 61022]},
+  {"name": "Standard", "count": 59, "examples": [61020, 61021, 61022]}
+ ],
+ "links": [
+  {"path": "ItemDiscoveryPool/ItemPool/*/*", "ref": "guid", "count": 59, "targets": {"asset:BuildingUpgradeGlobal": 45, "asset:VehicleUpgradeItem": 13, "asset:DeactivateBlackSmokerItem": 1, "asset:SeedsItem": 1}, "examples": [61053, 61054, 61055]}
+ ]
+}

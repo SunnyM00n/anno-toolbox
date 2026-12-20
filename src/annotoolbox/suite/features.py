@@ -38,7 +38,6 @@ UI_CONVERSIONS = "ui_conversions"  # a conversion of one UI source's screens int
 UI_WRITE_OPTIONS = "ui_write_options"  # the options of a write into a UI source's files (``extspecs.SUiWriteOptions``)
 LINK_KINDS = "link_kinds"  # more kinds a game's welcome may list for the live link (a name each)
 DEBUG_COMMANDS = "debug_commands"  # more commands of the debug palette for a game (``extspecs.SDebugCommands``)
-HELP_ENTRIES = "help_entries"  # more entries of the Help menu (``extspecs.SHelpEntry``)
 MOD_PAGES = "mod_pages"  # a page of the Mods app beside its own (``extspecs.SModPage``)
 MOD_LINTS = "mod_lints"  # a check of a whole mod folder run by every ``mod lint``: ``folder -> list of SFinding``
 GUID_RANGES = (

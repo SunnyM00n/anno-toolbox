@@ -1,5 +1,5 @@
 """A TextField and a SearchInput placed in a synthetic scene: the input knows them as text entry, a press reaches them,
-and the typed text kept for the session reaches the widget's values (docs/ui-editor.md "Play mode")."""
+and the typed text kept for the session reaches the widget's values (docs/apps/ui-editor.md "Play mode")."""
 
 from __future__ import annotations
 

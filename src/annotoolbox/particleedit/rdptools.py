@@ -2,7 +2,7 @@
 the blank first and last tick of each particle, and what the data holds. No Qt.
 
 ``tint(doc, rgba)`` and ``fade(doc)`` return a ``cfgdoc.SEdit`` of the ``T_Colors`` blob (stored blue, green, red,
-alpha: engine-particles "Particles"); ``facts(doc)`` is the line the tree shows. docs/particle-editor.md, "117, 1800
+alpha: engine-particles "Particles"); ``facts(doc)`` is the line the tree shows. docs/apps/particle-editor.md, "117, 1800
 and 2205".
 """
 

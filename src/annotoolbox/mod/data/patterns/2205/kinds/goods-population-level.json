@@ -1,0 +1,30 @@
+{"kind": "goods-population-level", "game_build": "1.8.3741.13270 data18", "assets": 12, "selectors": [{"template": "PopulationLevel", "names": ""}], "templates": {"PopulationLevel": 12}, "template_defaults": {"PopulationLevel": ["Locked", "PopulationLevel", "Standard", "Text", "Trigger"]},
+ "components": [
+  {"name": "Locked", "count": 12, "examples": [2001008, 2001009, 2001010]},
+  {"name": "PopulationLevel", "count": 12, "examples": [2001008, 2001009, 2001010]},
+  {"name": "Standard", "count": 12, "examples": [2001008, 2001009, 2001010]},
+  {"name": "Text", "count": 12, "examples": [2001008, 2001009, 2001010]},
+  {"name": "Trigger", "count": 12, "examples": [2001008, 2001009, 2001010]}
+ ],
+ "links": [
+  {"path": "PopulationLevel/ConsumptionNeeds/*/PopulationLevelLink", "ref": "guid", "count": 12, "targets": {"asset:PopulationLevel": 12}, "examples": [2001008, 2001009, 2001010]},
+  {"path": "PopulationLevel/ConsumptionNeeds/*/Type", "ref": "guid", "count": 12, "targets": {"asset:Goods": 12}, "examples": [2001008, 2001009, 2001010]},
+  {"path": "PopulationLevel/LevelUpMessage", "ref": "guid", "count": 12, "targets": {"asset:AudioTextPool": 12}, "examples": [2001008, 2001009, 2001010]},
+  {"path": "PopulationLevel/NeedDescription", "ref": "guid", "count": 12, "targets": {"asset:Text": 12}, "examples": [2001008, 2001009, 2001010]},
+  {"path": "PopulationLevel/NeedGroupIcon", "ref": "guid", "count": 12, "targets": {"asset:Icon": 12}, "examples": [2001008, 2001009, 2001010]},
+  {"path": "PopulationLevel/ProfileLink", "ref": "guid", "count": 12, "targets": {"asset:Profile": 12}, "examples": [2001008, 2001009, 2001010]},
+  {"path": "PopulationLevel/SatisfactionLevels/*", "ref": "dataset member", "count": 12, "targets": {"key:PopulationSatisfaction": 12}, "examples": [2001008, 2001009, 2001010]},
+  {"path": "PopulationLevel/SatisfactionLevels/*/FeedbackSequence", "ref": "dataset member", "count": 12, "targets": {"key:SequenceType": 12}, "examples": [2001008, 2001009, 2001010]},
+  {"path": "PopulationLevel/SatisfactionLevels/*/FeedbackText", "ref": "guid", "count": 12, "targets": {"asset:Text": 12}, "examples": [2001008, 2001009, 2001010]},
+  {"path": "PopulationLevel/SatisfactionLevels/*/Icon", "ref": "path", "count": 12, "targets": {"file:.png": 12}, "examples": [2001008, 2001009, 2001010]},
+  {"path": "PopulationLevel/SatisfactionLevels/*/IdleAudioMessage", "ref": "guid", "count": 12, "targets": {"asset:AudioTextPool": 12}, "examples": [2001008, 2001009, 2001010]},
+  {"path": "PopulationLevel/SatisfactionLevels/*/WelcomeAudioMessage", "ref": "guid", "count": 12, "targets": {"asset:AudioTextPool": 12}, "examples": [2001008, 2001009, 2001010]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 12, "targets": {"file:.png": 12}, "examples": [2001008, 2001009, 2001010]},
+  {"path": "Text/LocaText/*", "ref": "dataset member", "count": 12, "targets": {"key:Language": 12}, "examples": [2001008, 2001009, 2001010]},
+  {"path": "Text/LocaText/*/Status", "ref": "dataset member", "count": 12, "targets": {"key:EditingStatus": 12}, "examples": [2001008, 2001009, 2001010]},
+  {"path": "PopulationLevel/BasicNeeds/*/PopulationLevelLink", "ref": "guid", "count": 11, "targets": {"asset:PopulationLevel": 11}, "examples": [2001008, 2001009, 2001010]},
+  {"path": "PopulationLevel/BasicNeeds/*/Type", "ref": "guid", "count": 11, "targets": {"asset:BasicNeed": 11}, "examples": [2001008, 2001009, 2001010]},
+  {"path": "PopulationLevel/Outputs/*/ValidForDifficultyWorkforce", "ref": "dataset member", "count": 11, "targets": {"key:DCWorkforce": 11}, "examples": [2001008, 2001009, 2001010]},
+  {"path": "Locked/DLCDependency", "ref": "guid", "count": 1, "targets": {"asset:UplayProduct": 1}, "examples": [13000393]}
+ ]
+}

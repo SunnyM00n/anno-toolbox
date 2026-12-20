@@ -1,6 +1,6 @@
 """A written ``Scale`` of 0 in the design view: dropped where it stands for a value the game feeds at run time (an
 input's declared 0), kept where a flag of the game's data chose it (the governors bar's connection ring, off in 204
-of 204 dumps of its scene; docs/ui/117/layout.md "Scale is the size")."""
+of 204 sessions of its scene; docs/ui/117/layout.md "Scale is the size")."""
 
 from __future__ import annotations
 

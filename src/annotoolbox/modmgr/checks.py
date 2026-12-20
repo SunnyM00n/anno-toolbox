@@ -4,7 +4,7 @@
 the order the loader applies them in (``modloader.resolve``) and the problems the dependencies give: a required mod
 that is missing, a ``LoadAfter`` circle, an incompatible pair that is on together, a mod another one replaces, a
 ``modinfo`` the loader complains about. ``deep_check`` is the slow part, run on request: the mod lint of every mod on
-and the operations applied to the game's files, each one that matches nothing listed. ``docs/mod-manager.md``
+and the operations applied to the game's files, each one that matches nothing listed. ``docs/apps/mod-manager.md``
 "Problems".
 """
 

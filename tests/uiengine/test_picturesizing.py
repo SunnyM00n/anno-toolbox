@@ -86,7 +86,7 @@ def test_the_asset_applied_first_keeps_the_box_and_a_swapped_asset_is_sized():
 
 
 def test_a_dynamic_image_id_picture_never_changes_the_ratio():
-    """The dumps' 316 pictures of another size than the designed one: the file's asset is the designed one, so r = 1."""
+    """The running game's 316 pictures of another size than the designed one: the file's asset is the designed one, so r = 1."""
     ctx, item = _ctx(), _item()
     shown = {(phoenixedit.BUILTIN["DynamicImageId"],): SECOND_PATH}
     for _ in range(2):

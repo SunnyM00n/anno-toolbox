@@ -284,7 +284,7 @@ with `m_IsSaveGame` 1. `isd2070.parse` reads it and writes it back byte for byte
 trailing blank is kept. The other is packed: `ZZZZ`, a `uint32` size (the unpacked length), then a zlib
 stream (2070's saves pack their parts the same way). The Saves app's reader (`saveedit/container.py`)
 unpacks the second kind and shows either as a tree. Nothing interprets them
-([`../save-editor.md`](../save-editor.md)).
+([`../apps/save-editor.md`](../apps/save-editor.md)).
 
 Note: state.
 
@@ -309,3 +309,5 @@ shifts the origin into the tile: 16 centres it). The footprint is turned by quar
 turn takes (dx, dz) to (-dz, dx)). The rule holds exactly for 20,468 of 21,459 occupied footprints, and for 606 more
 where neighbours overwrote some tiles. `othergames/grid1701` reads the shapes and writes the grid after an edit. What
 the game does with the word on loading is not known.
+
+See also: [Map and world files of the games](map-and-world-files.md), [Island editor: islands and modes](../apps/island-editor-modes.md).

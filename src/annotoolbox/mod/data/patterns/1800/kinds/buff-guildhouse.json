@@ -1,0 +1,34 @@
+{"kind": "buff-guildhouse", "game_build": "build 2024-11-11 assets 4be99e011301", "assets": 232, "selectors": [{"template": "GuildhouseBuff", "names": ""}], "templates": {"GuildhouseBuff": 232}, "template_defaults": {"GuildhouseBuff": ["Buff", "BuildingUpgrade", "CultureUpgrade", "EcoSystemProviderUpgrade", "FactoryUpgrade", "IncidentInfectableUpgrade", "IncidentInfluencerUpgrade", "IndustrializableUpgrade", "IrrigationUpgrade", "ItemContainerUpgrade", "ItemEffect", "ModuleOwnerUpgrade", "PowerplantUpgrade", "ResourceUpgrade", "Standard", "Text"]},
+ "components": [
+  {"name": "Buff", "count": 232, "examples": [190093, 190094, 190095]},
+  {"name": "BuildingUpgrade", "count": 232, "examples": [190093, 190094, 190095]},
+  {"name": "CultureUpgrade", "count": 232, "examples": [190093, 190094, 190095]},
+  {"name": "EcoSystemProviderUpgrade", "count": 232, "examples": [190093, 190094, 190095]},
+  {"name": "FactoryUpgrade", "count": 232, "examples": [190093, 190094, 190095]},
+  {"name": "IncidentInfectableUpgrade", "count": 232, "examples": [190093, 190094, 190095]},
+  {"name": "IncidentInfluencerUpgrade", "count": 232, "examples": [190093, 190094, 190095]},
+  {"name": "IndustrializableUpgrade", "count": 232, "examples": [190093, 190094, 190095]},
+  {"name": "IrrigationUpgrade", "count": 232, "examples": [190093, 190094, 190095]},
+  {"name": "ItemContainerUpgrade", "count": 232, "examples": [190093, 190094, 190095]},
+  {"name": "ItemEffect", "count": 232, "examples": [190093, 190094, 190095]},
+  {"name": "ModuleOwnerUpgrade", "count": 232, "examples": [190093, 190094, 190095]},
+  {"name": "PowerplantUpgrade", "count": 232, "examples": [190093, 190094, 190095]},
+  {"name": "ResourceUpgrade", "count": 232, "examples": [190093, 190094, 190095]},
+  {"name": "Standard", "count": 232, "examples": [190093, 190094, 190095]},
+  {"name": "Text", "count": 232, "examples": [190093, 190094, 190095]}
+ ],
+ "links": [
+  {"path": "ItemEffect/EffectTargets/*/GUID", "ref": "guid", "count": 221, "targets": {"asset:ItemEffectTargetPool": 139, "asset:FarmBuilding": 28, "asset:HeavyFactoryBuilding": 14, "asset:Multifactory": 14, "asset:RecipeFarm": 7, "asset:FreeAreaBuilding": 6}, "examples": [190093, 192014, 192015]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 232, "targets": {"file:.png": 232}, "examples": [190093, 190094, 190095]},
+  {"path": "Text/LocaText/*", "ref": "dataset member", "count": 232, "targets": {"key:EditLanguage": 232}, "examples": [190093, 190094, 190095]},
+  {"path": "Text/LocaText/*/Status", "ref": "dataset member", "count": 231, "targets": {"key:EditingStatus": 231}, "examples": [190093, 190094, 190095]},
+  {"path": "Standard/InfoDescription", "ref": "guid", "count": 136, "targets": {"asset:Text": 136}, "examples": [191140, 191139, 191137]},
+  {"path": "FactoryUpgrade/AdditionalOutput/*/Product", "ref": "guid", "count": 56, "targets": {"asset:Product": 56}, "examples": [112913, 112914, 112915]},
+  {"path": "FactoryUpgrade/AddedFertility", "ref": "guid", "count": 19, "targets": {"asset:Fertility": 19}, "examples": [190093, 190094, 190095]},
+  {"path": "Buff/PossibleFluffTexts/*/FluffText", "ref": "guid", "count": 10, "targets": {"asset:Text": 10}, "examples": [193652, 193659, 193663]},
+  {"path": "Buff/ShortName", "ref": "guid", "count": 7, "targets": {"asset:Text": 7}, "examples": [138463, 138672, 138673]},
+  {"path": "ItemEffect/BuildingDecoration", "ref": "guid", "count": 2, "targets": {"asset:StandaloneIncidentEffectConfiguration": 2}, "examples": [110996, 110997]},
+  {"path": "Buff/AddedInfolayer", "ref": "guid", "count": 1, "targets": {"asset:InfoLayerIcon": 1}, "examples": [110980]},
+  {"path": "Text/TextOverride", "ref": "guid", "count": 1, "targets": {"asset:Text": 1}, "examples": [25734]}
+ ]
+}

@@ -3,7 +3,7 @@ choice, a line for a number, a text or several values, a line with a picker for 
 
 ``COptionsForm.show_fields(change, parser)`` fills the box, ``values()`` reads it back by the options' names, and
 ``changed`` says when a value changed (the window shows the command line again). The option's own help from the
-command line is shown under it. docs/converter-app.md, "The form".
+command line is shown under it. docs/apps/converter-app.md, "The form".
 """
 
 from __future__ import annotations

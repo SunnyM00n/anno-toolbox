@@ -1,10 +1,10 @@
 """What the object builder exports of the open object, as it is edited: the meshes the scene places as one glTF and
 the files it references. No Qt.
 
-``placements(scene)`` turns the scene (``viewer.modelscene``) into the placed meshes for ``exporting.assembly`` and
+``placements(scene)`` turns the scene (``modelkit.modelscene``) into the placed meshes for ``exporting.assembly`` and
 the notes of what a glTF cannot carry; ``referenced_files(scene, files)`` lists the object's own files and every file
 they name, for ``exporting.run.export_many``. ``CObjectDoc.snapshot`` gives the edited bytes both read.
-docs/object-builder.md "Export".
+docs/apps/object-builder.md "Export".
 """
 
 from __future__ import annotations
@@ -14,9 +14,9 @@ import numpy as np
 from ..exporting.assembly import SPlaced
 from ..exporting.models import lod_chain
 from ..infra.i18n import N_, tr
+from ..modelkit import filecheck, modelscene
+from ..modelkit.motion import moves, rest
 from ..sources.overlay import normalize
-from ..viewer import filecheck, modelscene
-from ..viewer.motion import moves, rest
 
 FILE_FORMATS = frozenset({"png", "glb", "json"})  # the converted forms of "with its files": pictures, models, data
 

@@ -1,4 +1,4 @@
-"""The particle editor's audit of 2026-11-14 and its leftovers (docs/particle-editor.md): refused values, edits that
+"""The particle editor's audit of 2026-11-14 and its leftovers (docs/apps/particle-editor.md): refused values, edits that
 change nothing, the saved copy's preview, the three save modes in each kind of game, new emitters, 1404's ``Blending``,
 the 1701 kinds the preview draws, and the viewer's choice of the effect to edit."""
 
@@ -27,6 +27,7 @@ from tests.particleedit.particleeditfakes import particle_game as game  # noqa: 
 from annotoolbox.formats import efc1701
 from annotoolbox.formats.efc1701edit import CBraceDoc
 from annotoolbox.formats.rdp117 import parse_rdp
+from annotoolbox.modelkit.modelscene import CScene, SPlacedEffect
 from annotoolbox.models.cfg import cfgpatch
 from annotoolbox.models.cfg.cfgdoc import SDoc
 from annotoolbox.models.particles import particlebake2070
@@ -39,7 +40,6 @@ from annotoolbox.paths import REPO_ROOT
 from annotoolbox.render import particles1701
 from annotoolbox.render.particlefx import turns
 from annotoolbox.viewer.effectlink import effect_to_edit
-from annotoolbox.viewer.modelscene import CScene, SPlacedEffect
 
 
 def rows_of(effect: CEffectDoc) -> dict[str, outline.SRow]:

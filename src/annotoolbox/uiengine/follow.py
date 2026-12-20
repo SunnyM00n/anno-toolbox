@@ -4,7 +4,7 @@ the pushes of edited files into the installed mod.
 
 ``CGameScenes.apply(event)`` keeps the open scenes (``stack`` bottom to top), ``CPoller`` picks the next ``ui.values``
 request, ``CPushes`` holds the edits that wait for their push, ``installed_mod`` and ``write_into`` are the push's
-file side. The window is ``mirror``. docs/ui-editor.md "The game mirror"; the event is docs/live-link.md section 18.
+file side. The window is ``mirror``. docs/apps/ui-editor.md "The game mirror"; the event is docs/guides/live-link.md section 18.
 """
 
 from __future__ import annotations

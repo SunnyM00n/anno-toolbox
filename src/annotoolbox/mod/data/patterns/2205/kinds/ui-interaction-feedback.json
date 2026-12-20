@@ -1,0 +1,18 @@
+{"kind": "ui-interaction-feedback", "game_build": "1.8.3741.13270 data18", "assets": 10, "selectors": [{"template": "InteractionFeedback", "names": ""}], "templates": {"InteractionFeedback": 10}, "template_defaults": {"InteractionFeedback": ["InteractionFeedback", "Standard", "Text"]},
+ "components": [
+  {"name": "InteractionFeedback", "count": 10, "examples": [2001886, 2001884, 2001885]},
+  {"name": "Standard", "count": 10, "examples": [2001886, 2001884, 2001885]},
+  {"name": "Text", "count": 10, "examples": [2001886, 2001884, 2001885]}
+ ],
+ "links": [
+  {"path": "InteractionFeedback/InteractionEffect", "ref": "guid", "count": 10, "targets": {"asset:VisualSoundEmitter": 10}, "examples": [2001886, 2001884, 2001885]},
+  {"path": "InteractionFeedback/InteractionInfolayer", "ref": "guid", "count": 10, "targets": {"asset:InfoLayerIcon": 10}, "examples": [2001886, 2001884, 2001885]},
+  {"path": "InteractionFeedback/InteractionOnScreenText", "ref": "guid", "count": 10, "targets": {"asset:Text": 10}, "examples": [2001886, 2001884, 2001885]},
+  {"path": "InteractionFeedback/InteractionTextOnWay", "ref": "guid", "count": 10, "targets": {"asset:Text": 10}, "examples": [2001886, 2001884, 2001885]},
+  {"path": "InteractionFeedback/InteractionTextWaitingForMenu", "ref": "guid", "count": 10, "targets": {"asset:Text": 10}, "examples": [2001886, 2001884, 2001885]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 10, "targets": {"file:.png": 10}, "examples": [2001886, 2001884, 2001885]},
+  {"path": "Text/LocaText/*", "ref": "dataset member", "count": 10, "targets": {"key:Language": 10}, "examples": [2001886, 2001884, 2001885]},
+  {"path": "InteractionFeedback/InteractionCursor", "ref": "guid", "count": 9, "targets": {"asset:MouseCursor": 9}, "examples": [2001886, 2001885, 2001896]},
+  {"path": "Text/LocaText/*/Status", "ref": "dataset member", "count": 9, "targets": {"key:EditingStatus": 9}, "examples": [2001886, 2001884, 2001885]}
+ ]
+}

@@ -1,6 +1,6 @@
 """The checks of a map: overlapping islands (not at a complex's designed seams), places outside the playable area, a
 start inside an island, too many continental islands, more slots than the pool has islands, no start, missing island
-files, a playable area off the map (docs/map-editor.md "The checks"). ``check(facts)`` returns the findings; nothing
+files, a playable area off the map (docs/apps/map-editor.md "The checks"). ``check(facts)`` returns the findings; nothing
 here reads a file.
 """
 

@@ -1,9 +1,9 @@
 """A game's texts of one language as a table of entries: which languages a game has, which files hold one, and the
-rules by which a key that occurs twice is read (docs/text-editor.md, "What each game's text files are").
+rules by which a key that occurs twice is read (docs/apps/text-editor.md, "What each game's text files are").
 
 ``languages(files, layout)`` lists them, ``read_language`` reads one into a ``SLoaded`` (the table and the files it came
 from, which a rewrite needs), ``read_names`` reads 117's editor names, groups and variations. ``files`` is a
-``assetedit.gamefiles.CGameFiles``.
+``gamedata/assets.gamefiles.CGameFiles``.
 """
 
 from __future__ import annotations
@@ -11,8 +11,8 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
-from ..assetedit.assetgame import line_files
-from ..assetedit.gamefiles import CGameFiles, SLayout
+from ..gamedata.assets.assetgame import line_files
+from ..gamedata.assets.gamefiles import CGameFiles, SLayout
 from ..sources import loca2070
 from . import textfiles
 

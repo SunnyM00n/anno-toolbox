@@ -2,7 +2,7 @@ name: release
 # A tag "v<version>" builds the Windows and the Linux files (build.yml) and publishes them as one release: the checksum
 # files over all of them, their attestation, the upload into a draft, then the release goes public. So the program's
 # update check never sees a release with files missing. Nothing is signed until the signing job below is switched on
-# (docs/installer.md).
+# (docs/start/installer.md).
 #
 # A run by hand ("tag", "upload_only") builds the files of an existing release from its tag and replaces its files; it
 # never creates a release, changes its notes or its draft state. It packs no delta: the earlier release a delta needs
@@ -83,7 +83,8 @@ jobs:
   # organisation id, the project and policy slugs and the secret come from that onboarding). It sits between build and
   # publish. To switch it on: remove the comment marks, give publish "needs: [sign, linux]", and let it download the
   # artifacts "installer-signed" and "installer-linux" by name (not by the pattern), so the checksums and the
-  # attestation are of the signed files. The update feed (releases.win.json) records the packages' hashes, so a package
+  # attestation are of the signed files. version.dll is one of the files of "installer": it is built from the source and the
+  # data pack (build.yml), so it goes through the same signing request. The update feed (releases.win.json) records the packages' hashes, so a package
   # must not change after the pack: what is inside it is signed during the pack (build_app.py --sign 'COMMAND {file}').
   #
   # sign:

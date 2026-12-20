@@ -1,11 +1,11 @@
-"""Models exported as glTF: an ``.rdm`` through the RDM toolchain (docs/rdm-gltf.md), a Granny ``.gr2`` the same way
+"""Models exported as glTF: an ``.rdm`` through the RDM toolchain (docs/guides/rdm-gltf.md), a Granny ``.gr2`` the same way
 once it is RDM records (``rdm.grannygltf``: meshes, skeletons, its animations and those of the animation folder), a
 model config (``.cfg``) as the meshes it names. A ``.gr2`` also goes to ``.rdm`` files for one RDM game (``rdm.grannyrdm``).
 
 ``.glb`` is the default form. An ``.rdm`` keeps exactly what the file holds; the options choose the axes, ``strict``
 values, the LOD files beside it, the textures as PNG and the animation files of a folder that move it. A config
 exports each ``.rdm`` and ``.gr2`` it names as a glTF of its own. A mesh that cannot be exported is named in the notes.
-docs/exporting.md.
+docs/guides/exporting.md.
 """
 
 from __future__ import annotations

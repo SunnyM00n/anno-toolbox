@@ -4,7 +4,7 @@ byte when nothing changed.
 
 ``read(data)`` gives a ``SMapTemplate``; edit its ``elements`` and fields, then ``render()``. Only the values that
 differ from what was read are written into the document, so every field the record does not model stays as it was.
-docs/map-editor.md "The files per game" and "Mine slots and fertilities".
+docs/formats/map-and-world-files.md "The files per game" and "Mine slots and fertilities".
 """
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ from ..formats import filedb
 from ..infra.i18n import N_
 
 KIND_FIXED, KIND_SLOT, KIND_START = 0, 1, 2
-# a slot's stored Size: absent is Small; Continental only on fixed islands of 117's DLC (docs/map-editor.md)
+# a slot's stored Size: absent is Small; Continental only on fixed islands of 117's DLC (docs/apps/map-editor.md)
 SIZES = (N_("islands.small"), N_("islands.medium"), N_("islands.large"), N_("maps.xl"), N_("islands.continental"))
 SIZE_SMALL, SIZE_MEDIUM, SIZE_LARGE, SIZE_XL, SIZE_CONTINENTAL = range(5)
 # IslandType ids, the same in both games
@@ -37,7 +37,7 @@ TYPE_STARTER = 1
 SNAP = 8  # vanilla positions lie on 8 tiles
 _ELEMENT = "TemplateElement"
 NONE = "#32768"  # the name of a list's unnamed attributes
-# a fixed island's maps, each a list alternating key and value (docs/map-editor.md "Mine slots and fertilities")
+# a fixed island's maps, each a list alternating key and value (docs/apps/map-editor.md "Mine slots and fertilities")
 MINE_SLOT_ACTIVATION, MINE_SLOT_MAPPING = "MineSlotActivation", "MineSlotMapping"
 MINE_VALUE = {MINE_SLOT_ACTIVATION: "<B", MINE_SLOT_MAPPING: "<I"}  # 117: active 1 / 0; 1800: the Slot asset (0 random)
 AREA_SETS, AREA_FERTILITIES = "FertilitySetGUIDs", "FertilitiesPerAreaIndex"

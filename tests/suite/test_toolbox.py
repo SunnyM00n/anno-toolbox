@@ -80,7 +80,7 @@ def test_the_groups_are_the_toolboxs_sub_commands(capsys):
     assert parser.parse_args(["export", "a", "-o", "out"]).command == "export"
     with pytest.raises(SystemExit):
         parser.parse_args(["rdm"])
-    # the commands the guides name (docs/rda-format.md, save-format.md, references.md, viewer.md, rdm-gltf.md)
+    # the commands the guides name (docs/formats/rda-format.md, save-format.md, references.md, viewer.md, rdm-gltf.md)
     for argv in (["rda", "list", "a.rda"], ["save", "show", "a.a8s"], ["unreferenced", "anno117"],
                  ["viewer-files", "anno117"], ["rdm", "granny", "m.glb"]):  # fmt: skip
         assert parser.parse_args(argv).func.__name__.startswith("cmd_")

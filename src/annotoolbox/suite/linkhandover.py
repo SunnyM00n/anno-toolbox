@@ -3,7 +3,7 @@ folder with the selected object's GUID; the file this module writes there leaves
 ``CWatcher`` (a thread of the suite's window) turns it into the same ``edit.request`` event Anno 117's link sends, so
 the asset editor opens that asset. No helper library and no pipe: 1800 has none. Nothing here changes the game on its own:
 ``install`` is asked for (a game folder without spaces; never over a ``launch.bat`` that is not ours), ``uninstall``
-removes only ours; the suite never offers the game's data reload for 1800. docs/live-link.md, "Anno 1800".
+removes only ours; the suite never offers the game's data reload for 1800. docs/guides/live-link.md, "Anno 1800".
 """
 
 from __future__ import annotations

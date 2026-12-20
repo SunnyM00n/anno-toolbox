@@ -1,0 +1,13 @@
+{"kind": "military-rules", "game_build": "1.8.3741.13270 data18", "assets": 3, "selectors": [{"template": "MilitaryGoodsTheft", "names": ""}, {"template": "MilitaryInSessions", "names": ""}], "templates": {"MilitaryGoodsTheft": 2, "MilitaryInSessions": 1}, "template_defaults": {"MilitaryGoodsTheft": ["MilitaryGoodsTheft", "Standard"], "MilitaryInSessions": ["MilitaryInSessions", "Standard"]},
+ "components": [
+  {"name": "Standard", "count": 3, "examples": [13001253, 13001263, 13000183]},
+  {"name": "MilitaryGoodsTheft", "count": 2, "examples": [13001253, 13001263]},
+  {"name": "MilitaryInSessions", "count": 1, "examples": [13000183]}
+ ],
+ "links": [
+  {"path": "MilitaryInSessions/DespawnGUIDsAfterLeave/*/GUID", "ref": "guid", "count": 1, "targets": {"asset:AttackerVehicle": 1, "asset:Collectable": 1, "asset:HelperVehicle": 1, "asset:SelfdestructVehicle": 1}, "examples": [13000183]},
+  {"path": "MilitaryGoodsTheft/Assets/*/Good", "ref": "guid", "count": 2, "targets": {"asset:Goods": 2}, "examples": [13001253, 13001263]},
+  {"path": "MilitaryInSessions/EnemyPools/*", "ref": "dataset member", "count": 1, "targets": {"key:DCMilitaryEnemyStrength": 1}, "examples": [13000183]},
+  {"path": "MilitaryInSessions/EnemyPools/*/Pools/*/Pool", "ref": "guid", "count": 1, "targets": {"asset:MilitaryDifficulty": 1}, "examples": [13000183]}
+ ]
+}

@@ -1,0 +1,16 @@
+{"kind": "effect-container", "game_build": "build 2024-11-11 assets 4be99e011301", "assets": 61, "selectors": [{"template": "EffectContainer", "names": ""}, {"template": "EffectExclusiveTag", "names": ""}], "templates": {"EffectContainer": 47, "EffectExclusiveTag": 14}, "template_defaults": {"EffectContainer": ["EffectContainer", "Standard", "Text"], "EffectExclusiveTag": ["Standard"]},
+ "components": [
+  {"name": "Standard", "count": 61, "examples": [269172, 273691, 269173]},
+  {"name": "EffectContainer", "count": 47, "examples": [269172, 273691, 269173]},
+  {"name": "Text", "count": 47, "examples": [269172, 273691, 269173]}
+ ],
+ "links": [
+  {"path": "EffectContainer/Effects/*/Effect", "ref": "guid", "count": 47, "targets": {"asset:ForwardBuff": 20, "asset:TownhallBuff": 12, "asset:GuildhouseBuff": 6, "asset:CultureBuff": 5, "asset:HarbourOfficeBuff": 3, "asset:EffectContainer": 1}, "examples": [273691, 269173, 269174]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 47, "targets": {"file:.png": 47}, "examples": [269172, 273691, 269173]},
+  {"path": "Text/LocaText/*", "ref": "dataset member", "count": 47, "targets": {"key:EditLanguage": 47}, "examples": [269172, 273691, 269173]},
+  {"path": "Text/LocaText/*/Status", "ref": "dataset member", "count": 47, "targets": {"key:EditingStatus": 47}, "examples": [269172, 273691, 269173]},
+  {"path": "EffectContainer/EffectUsedForInfoTip", "ref": "guid", "count": 14, "targets": {"asset:ForwardBuff": 7, "asset:TownhallBuff": 4, "asset:GuildhouseBuff": 3}, "examples": [269141, 273680, 269144]},
+  {"path": "Standard/InfoDescription", "ref": "guid", "count": 10, "targets": {"asset:Text": 10}, "examples": [269410, 269365, 269397]},
+  {"path": "Text/TextOverride", "ref": "guid", "count": 6, "targets": {"asset:Text": 6}, "examples": [25622, 25735, 25635]}
+ ]
+}

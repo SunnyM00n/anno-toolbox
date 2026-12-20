@@ -1,7 +1,7 @@
 """Which widget of a placed dialog of 2070's interface the mouse reaches, and what its properties say about input.
 
 Start at ``hit(root, x, y)``: the widget offered the mouse at a point of the virtual screen. The order is the
-game's own [E]: only inside a widget's drawn rectangle, its children first from the one drawn last, then itself;
+game's own [R]: only inside a widget's drawn rectangle, its children first from the one drawn last, then itself;
 a transparent widget and one faded below alpha 0.001 do not take it (docs/ui/old-gui-engine.md §1.8).
 """
 

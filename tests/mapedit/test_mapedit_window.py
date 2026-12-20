@@ -1,6 +1,6 @@
 """The map editor's window and dialogs, offscreen, on a synthetic game: a map opened, edited, grown, kept and written
 as three difficulties, the mine slot dialog, and what a slow read, another game or a failed step must not break
-(docs/map-editor.md "The window")."""
+(docs/apps/map-editor.md "The window")."""
 
 from __future__ import annotations
 

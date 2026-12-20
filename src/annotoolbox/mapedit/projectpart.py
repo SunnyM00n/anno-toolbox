@@ -1,7 +1,7 @@
 """The map editor's share of a project's mod (``suite.project.SPart``): the files an edited map becomes, kept whole
 under ``map-edits/<game>/<game path>``, and the growth reports under ``map-edits/reports/`` (not part of the mod).
 
-``PART`` is what ``suite.apps.parts`` lists; ``save`` is the window's. docs/map-editor.md "Writing it".
+``PART`` is what ``suite.apps.parts`` lists; ``save`` is the window's. docs/apps/map-editor.md "Writing it".
 """
 
 from __future__ import annotations

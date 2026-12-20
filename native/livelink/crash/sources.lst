@@ -1,0 +1,5 @@
+# The sources of the library that live in this folder, one per line, relative to it. The builds read it.
+mod_crashreport.c
+crashreport_hang.c
+crashreport_logic.c
+crashreport_progress.c

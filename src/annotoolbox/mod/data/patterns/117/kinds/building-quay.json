@@ -1,0 +1,22 @@
+{"kind": "building-quay", "game_build": "zz_patchfiles_302.rda", "assets": 2, "selectors": [{"template": "PolygonObject", "names": "^Quay Roman"}], "templates": {"PolygonObject": 2}, "template_defaults": {"PolygonObject": ["AccountUnlockNotification", "AmbientMoodProvider", "Building", "Constructable", "Cost", "Locked", "OwnershipLostReplacement", "Polygon", "SoundEmitter", "Standard", "Text"]},
+ "components": [
+  {"name": "AccountUnlockNotification", "count": 2, "examples": [41342, 42436]},
+  {"name": "AmbientMoodProvider", "count": 2, "examples": [41342, 42436]},
+  {"name": "Building", "count": 2, "examples": [41342, 42436]},
+  {"name": "Constructable", "count": 2, "examples": [41342, 42436]},
+  {"name": "Cost", "count": 2, "examples": [41342, 42436]},
+  {"name": "Locked", "count": 2, "examples": [41342, 42436]},
+  {"name": "OwnershipLostReplacement", "count": 2, "examples": [41342, 42436]},
+  {"name": "Polygon", "count": 2, "examples": [41342, 42436]},
+  {"name": "SoundEmitter", "count": 2, "examples": [41342, 42436]},
+  {"name": "Standard", "count": 2, "examples": [41342, 42436]},
+  {"name": "Text", "count": 2, "examples": [41342, 42436]}
+ ],
+ "links": [
+  {"path": "Building/BuildingCategoryName", "ref": "text line", "count": 2, "targets": {"text": 2}, "examples": [41342, 42436]},
+  {"path": "Cost/Costs/*/Ingredient", "ref": "guid", "count": 2, "targets": {"asset:Product": 2}, "examples": [41342, 42436]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 2, "targets": {"file:.png": 2}, "examples": [41342, 42436]},
+  {"path": "Standard/InfoDescription", "ref": "text line", "count": 2, "targets": {"text": 2}, "examples": [41342, 42436]},
+  {"path": "Text/OasisId", "ref": "text line", "count": 2, "targets": {"text": 2}, "examples": [41342, 42436]}
+ ]
+}

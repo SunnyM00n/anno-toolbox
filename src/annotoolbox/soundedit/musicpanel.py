@@ -3,7 +3,7 @@ replaced track clip moves them.
 
 ``CMusicPanel(edit)`` shows the rows that fit the picked object (``load``); ``edit(name, **args)`` is the window's edit
 call. The text forms are ``parse_markers`` / ``markers_text`` and ``parse_fields`` (no Qt use, tested alone). The edits
-are ``musicedits``; docs/sound-editor.md "Music".
+are ``musicedits``; docs/apps/sound-editor.md "Music".
 """
 
 from __future__ import annotations

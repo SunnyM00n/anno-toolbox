@@ -3,7 +3,7 @@ object's RTPC entries) in a list, the picked curve's points as text, and the edi
 
 ``CCurvePanel(edit, say)`` shows itself when the picked object has curves (``load``); ``edit(name, **args)`` is the
 window's edit call. ``parse_points`` / ``points_text`` are the text form (no Qt use). The edits are ``curveedits``;
-docs/sound-editor.md "Curves".
+docs/apps/sound-editor.md "Curves".
 """
 
 from __future__ import annotations

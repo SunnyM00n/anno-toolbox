@@ -2,7 +2,7 @@
 
 ``CIslandAssets`` is the mixin ``IslandEditor`` takes these from; it needs the editor's ``files``, ``texture_file``,
 ``texture_failure`` store and its cache (``_cached``, ``_lock``). Meshes and textures are converted once and kept in
-the cache (``docs/island-editor.md``).
+the cache (``docs/apps/island-editor.md``).
 """
 
 from __future__ import annotations

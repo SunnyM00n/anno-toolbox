@@ -106,7 +106,7 @@ def test_a_container_given_one_axis_of_its_size_keeps_its_files_other_axis(tmp_p
 
 
 def test_a_whole_size_gives_both_scale_axes_over_a_written_scale(tmp_path):
-    """Read from the program: the ``Size`` setter writes both scale axes from the natural size; only a binding that
+    """The game's rule: the ``Size`` setter writes both scale axes from the natural size; only a binding that
     writes one component keeps the other axis."""
     root = root_node(FILE)
     wf = phoenixedit.CWidgetFile(SCHEMA, root, versions=VERSIONS)

@@ -1,0 +1,29 @@
+{"kind": "building-third-party", "game_build": "patch9", "assets": 1, "selectors": [{"template": "ThirdPartyBuilding", "names": ""}], "templates": {"ThirdPartyBuilding": 1}, "template_defaults": {"ThirdPartyBuilding": ["AIInfos", "Blocking", "Building", "Danger", "FeedbackUnitSpawner", "Hitpoints", "InfoLayer", "KIModule", "Mesh", "Object", "RepairShips", "Selection", "Standard", "ThirdpartyObject"]},
+ "components": [
+  {"name": "AIInfos", "count": 1, "examples": [40000116]},
+  {"name": "Blocking", "count": 1, "examples": [40000116]},
+  {"name": "Building", "count": 1, "examples": [40000116]},
+  {"name": "Danger", "count": 1, "examples": [40000116]},
+  {"name": "FeedbackUnitSpawner", "count": 1, "examples": [40000116]},
+  {"name": "Hitpoints", "count": 1, "examples": [40000116]},
+  {"name": "InfoLayer", "count": 1, "examples": [40000116]},
+  {"name": "KIModule", "count": 1, "examples": [40000116]},
+  {"name": "Mesh", "count": 1, "examples": [40000116]},
+  {"name": "Object", "count": 1, "examples": [40000116]},
+  {"name": "RepairShips", "count": 1, "examples": [40000116]},
+  {"name": "Selection", "count": 1, "examples": [40000116]},
+  {"name": "Standard", "count": 1, "examples": [40000116]},
+  {"name": "ThirdpartyObject", "count": 1, "examples": [40000116]}
+ ],
+ "links": [
+  {"path": "Building/BuildingLevel", "ref": "dataset member", "count": 1, "targets": {"key:ResidentLevel": 1}, "examples": [40000116]},
+  {"path": "Building/ImpactDisaster/*/Disaster", "ref": "guid", "count": 1, "targets": {"asset:Disaster": 1}, "examples": [40000116]},
+  {"path": "Mesh/DefaultIdleSequence", "ref": "dataset member", "count": 1, "targets": {"key:Sequence": 1}, "examples": [40000116]},
+  {"path": "Object/AssetCategory", "ref": "dataset member", "count": 1, "targets": {"key:QuestGroup": 1}, "examples": [40000116]},
+  {"path": "Object/ObjectPosition", "ref": "dataset member", "count": 1, "targets": {"key:ObjectPosition": 1}, "examples": [40000116]},
+  {"path": "Object/SnapToGUID", "ref": "guid", "count": 1, "targets": {"asset:ResourceRiver": 1}, "examples": [40000116]},
+  {"path": "Object/Variations/*/Filename", "ref": "path", "count": 1, "targets": {"file:.cfg": 1}, "examples": [40000116]},
+  {"path": "Selection/GUIType", "ref": "dataset member", "count": 1, "targets": {"key:GUIType": 1}, "examples": [40000116]},
+  {"path": "ThirdpartyObject/ProfileGUID", "ref": "guid", "count": 1, "targets": {"asset:Aquanaut": 1}, "examples": [40000116]}
+ ]
+}

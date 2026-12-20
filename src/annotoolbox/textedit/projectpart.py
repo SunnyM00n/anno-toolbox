@@ -1,5 +1,5 @@
 """The Texts app's share of a project's mod (``suite.project.SPart``): the project's ``text-edits/<game>.json`` as the
-game's text files (``render``). ``PART`` is what ``suite.apps.parts`` lists. docs/text-editor.md, "How a mod adds or
+game's text files (``render``). ``PART`` is what ``suite.apps.parts`` lists. docs/apps/text-editor.md, "How a mod adds or
 overrides a text".
 """
 
@@ -8,8 +8,8 @@ from __future__ import annotations
 from collections.abc import Callable
 from pathlib import Path
 
-from ..assetedit import assetgame
-from ..assetedit.gamefiles import LAYOUTS, open_files
+from ..gamedata.assets import assetgame
+from ..gamedata.assets.gamefiles import LAYOUTS, open_files
 from ..infra.i18n import N_
 from ..suite.project import CProject, SPart
 from . import merged

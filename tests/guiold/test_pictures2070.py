@@ -87,7 +87,7 @@ def test_a_stretched_icon_fills_the_client_area_less_its_insets_and_another_keep
         4.0,
         16.0,
         16.0,
-    )  # read from the program
+    )  # the game's rule [R]
     old_names = _subject(props={"ICONSTRETCH": "1", "ICONSPACE": {"LEFT": "10"}}, client=(0.0, 0.0, 50.0, 40.0))
     assert pictures2070.icon_rect(old_names, ICON) == (10.0, 0.0, 40.0, 40.0)
 

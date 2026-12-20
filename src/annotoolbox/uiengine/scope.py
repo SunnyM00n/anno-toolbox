@@ -3,7 +3,7 @@ writes into its instances, and what it reads from them - their stored fields, th
 the widget files they place and, in a list, the element an item stands for.
 
 ``CScope(key, root, inputs, ctx, owner_key, host)`` evaluates; ``host`` (``layout.CPlacer``) answers what needs
-placing: a child's size and the outputs of a child's widget file. docs/ui-editor.md "The preview".
+placing: a child's size and the outputs of a child's widget file. docs/apps/ui-editor.md "The preview".
 """
 
 from __future__ import annotations
@@ -115,7 +115,7 @@ class CScope:
                     self.m_shared.setdefault((None, ref.key), {}).update({STORED: stored, GIVEN: written})
                 given = given.base
             self.m_own[property_info["uid"]] = default if given is None else given
-        self.m_recorded: dict[int, object] = {}  # own uid -> what the game's dumps held (given > recorded > made up)
+        self.m_recorded: dict[int, object] = {}  # own uid -> what the running game held (given > recorded > made up)
         self.m_tainted: set[int] = set()  # the own uids last written from a value the preview made up
         self.m_made_up = False  # the binding being read took a value the preview made up (``_follow``)
         self._record_own(shared, inputs)
@@ -400,7 +400,7 @@ class CScope:
         return (("child", target), *componentlookup.reads(self, target, tuple(end.ids)))
 
     def _record_own(self, shared, inputs: dict[int, object]) -> None:
-        """Start the own properties the placing file gives nothing for with what the game's dumps held (the baseline's
+        """Start the own properties the placing file gives nothing for with what the running game held (the baseline's
         ``own``): an enum entry or a number (the file holds no flags: they measured worse). Bindings that read only
         values the preview made up leave them be
         (``write``)."""
@@ -660,7 +660,7 @@ class CScope:
 
     def write(self, end: bindings.SEnd, value, is_made_up: bool = False) -> None:
         """Write ``value`` to what ``end`` names; ``is_made_up``: it came from a value the preview made up, which never
-        replaces what the game's dumps held of an own property (``m_recorded``)."""
+        replaces what the running game held of an own property (``m_recorded``)."""
         if value is None:
             return
         uid = self.own_end(end)

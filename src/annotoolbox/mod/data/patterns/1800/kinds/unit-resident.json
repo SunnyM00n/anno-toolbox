@@ -1,0 +1,17 @@
+{"kind": "unit-resident", "game_build": "build 2024-11-11 assets 4be99e011301", "assets": 372, "selectors": [{"template": "Inhabitant", "names": ""}], "templates": {"Inhabitant": 372}, "template_defaults": {"Inhabitant": ["DayNightReaction", "Mesh", "Object", "Standard", "Walking"]},
+ "components": [
+  {"name": "DayNightReaction", "count": 372, "examples": [101141, 101142, 1000155]},
+  {"name": "Mesh", "count": 372, "examples": [101141, 101142, 1000155]},
+  {"name": "Object", "count": 372, "examples": [101141, 101142, 1000155]},
+  {"name": "Standard", "count": 372, "examples": [101141, 101142, 1000155]},
+  {"name": "Walking", "count": 372, "examples": [101141, 101142, 1000155]}
+ ],
+ "links": [
+  {"path": "Object/Variations/*/Filename", "ref": "path", "count": 372, "targets": {"file:.cfg": 372}, "examples": [101141, 101142, 1000155]},
+  {"path": "Walking/CurveSegmentDensity", "ref": "dataset member", "count": 359, "targets": {"key:CurveSegmentDensity": 359}, "examples": [1000155, 1000156, 1000157]},
+  {"path": "DayNightReaction/UnitNightBehavior", "ref": "dataset member", "count": 20, "targets": {"key:FeedbackUnitNightBehavior": 20}, "examples": [80020, 6902, 6903]},
+  {"path": "Mesh/MeshPlacement", "ref": "dataset member", "count": 2, "targets": {"key:MeshPlacement": 2}, "examples": [101141, 101142]},
+  {"path": "Mesh/LogoMode", "ref": "dataset member", "count": 1, "targets": {"key:MeshDecalMode": 1}, "examples": [134407]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 1, "targets": {"file:.png": 1}, "examples": [101141]}
+ ]
+}

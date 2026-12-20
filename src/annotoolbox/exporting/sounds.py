@@ -5,7 +5,7 @@ of the ww2ogg tool (optional, never shipped), and its WAV or any Ogg from a PCM 
 1404's plain ``.wav``, ``.mp3`` and ``.ogg`` files are as stored or, for another form, go through ffmpeg. A bank
 exports every sound it embeds (and the streamed ``.wem`` files beside it when the source has them) under
 ``<bank>/media/``, each event's sounds under ``<bank>/events/<event>/`` where the bank's walk resolves them, and with
-``json`` a listing. Reading a bank is ``exporting.banks``. docs/exporting.md.
+``json`` a listing. Reading a bank is ``exporting.banks``. docs/guides/exporting.md.
 """
 
 from __future__ import annotations

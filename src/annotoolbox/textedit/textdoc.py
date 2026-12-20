@@ -1,5 +1,5 @@
 """The open game of the Texts app: two languages side by side, the project's edits with their undo, the status of
-every row and the filters over them (docs/text-editor.md, "The user's guide"). No Qt: the window and the tests use it.
+every row and the filters over them (docs/apps/text-editor.md, "The user's guide"). No Qt: the window and the tests use it.
 
 ``CTextDoc(files, layout, edits)``; ``load(language)`` reads a language (off the window's thread: it is the slow step),
 ``set_languages`` picks the pair, ``rows(Filter(...))`` the ids to show, ``status``, ``problems``, ``edit``, ``revert``.
@@ -13,7 +13,7 @@ import threading
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from ..assetedit.gamefiles import CGameFiles, SLayout
+from ..gamedata.assets.gamefiles import CGameFiles, SLayout
 from ..infra.i18n import N_, tr
 from . import checks, texttable
 from .editfile import CEditFile, SEdit

@@ -1,11 +1,11 @@
-"""The preview's baseline: the values the game really shows, derived from layout dumps of many sessions and shipped as
+"""The preview's baseline: the values the game really shows, derived from the layouts the running game showed in many sessions and shipped as
 ``data/ui-baseline-117.json`` (references and plain values only: a text id, a picture path, a flag).
 
 Per widget file and widget (its name CRC), and per placing context where that changes the value, the file holds the
 value the game held most often, with its share. ``CBaseline.apply`` hands the layout what fills a value the preview
 would make up: a label's filler text, an image's stand-in picture, the items of a list nothing is known of. It never
 replaces a computed value: ``disagreement`` and ``CRecordedCount`` report where the two differ (``SConflict``).
-docs/ui-editor.md, "The baseline".
+docs/apps/ui-editor.md, "The baseline".
 """
 
 from __future__ import annotations
@@ -74,7 +74,7 @@ class CRecordedCount(int):
 @dataclass(frozen=True)
 class SOwn:
     """What the game held of one own property of a widget file: a flag (``value`` a bool), an enum entry's id
-    (``is_enum``) or a number, and the share of the dumps that held it, in percent."""
+    (``is_enum``) or a number, and the share of the sessions that held it, in percent."""
 
     value: object
     share: int
@@ -103,7 +103,7 @@ class CBaseline:
         return CBaseline(self.m_data, files)
 
     def own(self, file: str) -> dict[int, SOwn]:
-        """The own properties of the widget file ``file`` the game held in most of the dumps, by UniqueId: a flag, an
+        """The own properties of the widget file ``file`` the game held in most of the sessions, by UniqueId: a flag, an
         enum entry's id or a number that is no player's. A preview that has no value given by the placing file reads
         these before it makes one up (precedence: given > recorded > made up)."""
         found = self.m_own_cache.get(file)

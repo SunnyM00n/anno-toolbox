@@ -107,7 +107,7 @@ def test_what_a_buttons_selection_states_fade_in_stays_hidden_at_rest():
 
 
 def test_what_only_a_widget_state_animation_fades_in_stays_hidden_at_rest():
-    """The buttons' state overlays: at rest a widget is not disabled, locked, pressed or selected, and the dumps hold
+    """The buttons' state overlays: at rest a widget is not disabled, locked, pressed or selected, and the running game holds
     at alpha 0 what only its ``Enabled`` animation would fade in. ``Default`` and ``Unlocked`` are the rest look."""
     held = ("Disabled", "IsDisabled", "DisabledState", "Locked", "LockedState", "Enabled", "EnabledState", "Press",
             "Pressed", "SelectedPress", "Deselected", "Selected_In")  # fmt: skip

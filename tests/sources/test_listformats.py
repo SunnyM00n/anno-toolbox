@@ -65,11 +65,11 @@ KINDS = {
 }
 # kind -> (format number, digest of its builders). Change a digest only together with its number.
 PINNED = {
-    # the numbers stand as raised when inflate joined the builders' digest
-    "anno117-index": (3, "1ccaaee5d073a8b2"),
-    "anno117-holders": (2, "c3a5d78c62d27265"),
-    "overlay-index": (2, "1517813b0f110fcd"),
-    "overlay-index-1701": (2, "c038c6f85e1bcdbd"),
+    # the numbers stand as raised when the archive index cache (formats/rdakept) joined the builders' digest
+    "anno117-index": (4, "3942b38780980243"),
+    "anno117-holders": (3, "e221f75245d77911"),
+    "overlay-index": (3, "abfa24e5f62494e3"),
+    "overlay-index-1701": (3, "0a31ee27f3c91808"),
 }
 
 

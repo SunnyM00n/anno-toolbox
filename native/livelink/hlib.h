@@ -94,7 +94,7 @@ void hlib_file_free(char *buf);
    that does not match, the whole library (or the owning module) stays inert and says why. */
 unsigned char *hlib_image_base(void);  /* module base of the running game image, 0 until resolved */
 int hlib_in_image(const void *p);
-unsigned long long hlib_exe_addr(const void *p); /* p as the file's own address (preferred image base), else p itself */
+unsigned long long hlib_exe_addr(const void *p); /* p as the file's own address, else p itself */
 void *hlib_target(int id);             /* runtime pointer for a target id (targets.h), 0 if unresolved */
 int hlib_target_ok(int id);            /* 1 if that target validated against the running build */
 int hlib_targets_ok(const int *ids, size_t n); /* 1 if every one of a module's needed targets did */
@@ -427,7 +427,7 @@ uint32_t hlib_obj_guid(const void *obj);
 uint32_t hlib_obj_owner(const void *obj);       /* the owning participant's GUID */
 int hlib_obj_area(const void *obj);              /* the area id (session, island, kind bits) */
 long long hlib_obj_id(const void *obj);          /* the engine's object id (scripts name objects by it) */
-const float *hlib_obj_pos(const void *obj);      /* x, y, z */
+const float *hlib_obj_pos(const void *obj); float hlib_obj_rotation(const void *obj); /* x, y, z; the rotation word as a float (radians [I]) */
 void *hlib_obj_component(void *obj, int which);  /* HLIB_COMP_* of the object, 0 if it has none */
 void *hlib_obj_property(void *obj, unsigned prop); /* the component of a property id (T_PROP_*), 0 if it has none */
 void *hlib_obj_by_id(long long id);              /* the object of an id in the current session, 0 if gone */
@@ -443,6 +443,7 @@ typedef struct {
 } HlibHit;
 int hlib_health_hit(void *obj, const HlibHit *hit);
 void *hlib_selected_object(void);                /* the first object the player selected (UI thread), 0 none */
+int hlib_selected_ids(unsigned long long *out, int max); /* the ids of every selected object, in the selection's order (UI thread); how many */
 enum { HLIB_COMP_PAUSABLE, HLIB_COMP_BUFFABLE, HLIB_COMP_FACTORY, HLIB_COMP_RESIDENCE, HLIB_COMP_LOGISTIC,
        HLIB_COMP_WAREHOUSE, HLIB_COMP_ITEMS, HLIB_COMP_COUNT };
 void *hlib_factory_object(void *factory);        /* the game object of a factory component */
@@ -514,7 +515,7 @@ const char *hlib_unit_at(HlibUnits u, int i);
    (negative), as a delivery makes it: simulation only, on the area's own step. */
 void *hlib_obj_storage(void *obj);
 void *hlib_area_storage(int area_id);
-int hlib_storage_amount(void *storage, uint32_t product, int *capacity);
+int hlib_storage_amount(void *storage, uint32_t product, int *capacity); int hlib_storage_reserved(void *storage, uint32_t product); /* held by other orders, -1 unreadable */
 int hlib_storage_change(void *storage, uint32_t product, int amount);
 int hlib_transporters_free(void *obj); /* its logistic node's transporters not out now, -1 none */
 int hlib_transporters_out(void *obj);  /* its logistic node's transporters out now, -1 none */
@@ -662,109 +663,9 @@ int hlib_saver_get(HlibSaver *s, const void **data, uint32_t *len);
 void *hlib_persist_session(void);
 void hlib_persist_install(int final);
 
-/* Layers around engine calls (layer.c). A layer is our function with the target's signature that runs around 117's
-   own: it calls *next (the next layer inside, or the original) exactly once and adjusts the inputs before or the
-   result after. Several modules may layer one target: a later layer sits inside the earlier ones. A layer that may
-   leave the original out declares so (REPLACES: it answers instead; SKIPS: the work is not done), with why and the
-   route planned instead; the registry logs and lists every such declaration at start. A batch is all or nothing. */
-typedef enum {
-    HLIB_BEFORE = 1, /* reads or adjusts the inputs, then calls the original */
-    HLIB_AFTER,      /* calls the original, then reads or adjusts (narrows) its result */
-    HLIB_AROUND,     /* both, e.g. a scope set for the call and put back */
-    HLIB_REPLACES,   /* may answer without the original (declared) */
-    HLIB_SKIPS       /* may leave the original's work out (declared) */
-} HlibLayerKind;
-typedef struct {
-    int target;      /* targets.h id */
-    int kind;        /* HlibLayerKind */
-    void *fn;        /* our function with the target's signature */
-    void **next;     /* receives what fn calls on */
-    const char *why; /* REPLACES / SKIPS: when, and the planned layer route; else 0 */
-} HlibLayer;
-int hlib_layers(const char *owner, const HlibLayer *layers, int count); /* 1 placed */
-/* The same for a target that is a 5-byte jump thunk of ordinary code (its row's bytes `e9` + rel32): the first layer
-   re-points the thunk, a later one is spliced in behind it like any layer; undone when the library unloads. */
-int hlib_thunk_layer(const char *owner, const HlibLayer *layer);
-/* Layers on slots of class tables, where the game's own table is the extension point: no code byte changes. A batch (up
-   to 64) of one kind, all or nothing: every slot must hold the function at expected_rva, else none is redirected. fn
-   goes into the slot and *next receives what it held. Recorded, reported and withdrawn with its module like the other
-   layers; a later hook of the slot chain on one of them knows the table's own function. 1 placed. */
-typedef struct {
-    int table;             /* targets.h id of the table */
-    unsigned offset;       /* the slot's byte offset in it */
-    uint32_t expected_rva; /* the function that must sit there */
-    void *fn;              /* our function with the slot's signature */
-    void **next;           /* receives what fn calls on */
-} HlibSlotLayer;
-int hlib_slot_layers(const char *owner, int kind, const char *why, const HlibSlotLayer *slots, int count);
-/* The last resort, a patch inside 117's code where no entry layer can reach: a jump to our code over a target's
-   recorded run (whole instructions; back = the first byte after), or bytes at an offset into targets. Recorded like
-   the layers, with the kind of their effect on 117's work; low update stability. */
-typedef struct {
-    int target, offset;
-    const void *bytes;
-    int n;
-} HlibPatch;
-int hlib_site_jump(const char *owner, int target, int kind, void *to, void **back, const char *why);
-int hlib_site_bytes(const char *owner, const HlibPatch *patches, int count, int kind, const char *why);
-
-/* Dispatch at 117's safe points (dispatch.c). A module subscribes a function of the point's type with the lane it
-   works on: simulation (lockstep, the same on every peer) or presentation (each client's own, reads only). A
-   simulation subscriber on a presentation point is refused. Subscribers run in the order they came, each guarded.
-   The typed helpers below are the usual way in. */
-typedef enum {
-    HLIB_AT_AREA_STEP,    /* HlibTickFn: each island area's step, in its session's context (tick.c) */
-    HLIB_AT_UPKEEP,       /* HlibBuildingsFn: the upkeep pass over a session's buildings (events.c) */
-    HLIB_AT_META_STEP,    /* HlibMetaFn: once per meta step, game-wide, no session (events.c) */
-    HLIB_AT_SESSION_STEP, /* HlibSessionStepFn: a session's step before its areas (tick.c, the manager's slot) */
-    HLIB_AT_POST_SESSION, /* HlibSessionStepFn: after the session's areas, one thread (tick.c, the manager's slot) */
-    HLIB_AT_FACTORY,      /* HlibFactoryFn: a factory cycle's start or end (events.c) */
-    HLIB_AT_MAP_LOADED,   /* HlibMapFn: a new session's map (events.c) */
-    HLIB_AT_COMMAND,      /* HlibCommandFn: a synced command, the first that takes it (events.c) */
-    HLIB_AT_SESSION_END,  /* HlibSessionFn: a session key's session is over (session.c) */
-    HLIB_AT_UI_FRAME,     /* HlibUiFrameFn: once per UI frame, UI thread, presentation only (uiframe.c) */
-    HLIB_AT_GAME_STEP,    /* HlibMetaFn: game-wide work once per step (tick.c, events.c; hlib_on_game_step) */
-    HLIB_AT_COUNT
-} HlibPoint;
-typedef enum { HLIB_SIM, HLIB_PRESENT } HlibLane;
-int hlib_subscribe(const char *owner, HlibPoint at, HlibLane lane, void *fn); /* 1 taken */
-/* 1 once the point's source is in place on this build (its subscribers are called); a module that keeps an older
-   path for a point whose target may be planned asks this before it leaves that path */
-int hlib_point_live(HlibPoint at);
-/* The heartbeats (dispatch.c): when a point last ran (GetTickCount64 ms, 0 never) and on which thread; the present's
-   beat comes from a module that wraps the swap chain's Present (0 when none does). The crash report's stall watch
-   reads them from its own thread. */
-uint64_t hlib_point_last(HlibPoint at, uint32_t *thread);
-void hlib_present_beat(void);
-uint64_t hlib_present_last(uint32_t *thread);
-typedef void (*HlibSessionStepFn)(void *session_manager); /* the stepped session's game session manager */
-/* Game-wide simulation work once per step, the same on every peer and outside the parallel area jobs: the first
-   session's post-session step once it has run in its session's context, the meta step until then (lane 8; whether
-   the meta step runs beside the session jobs is open). Replaces the "lead pass" inside an area job. */
-void hlib_on_game_step(const char *owner, HlibMetaFn fn);
-long long hlib_step_time_ms(void); /* game time where the game step runs: the session's there, else the meta clock */
-/* A player's meta storage changed from an area job (the upkeep pass, the area step): the change is summed per player
-   and product and paid in that session's post-session step, after its areas, in GUID order, so no two area jobs
-   write one player's meta storage at once. Until that step is live the change is made at once, as hlib_meta_add. A
-   module that pays this way calls hlib_meta_later_use in install(). 1 when queued or made. */
-void hlib_meta_later_use(const char *owner);
-int hlib_meta_add_later(uint32_t participant, uint32_t product, int amount);
-/* Engine events as subscriptions (bus.c): the engine's own listener add delivers the event on a lane, the simulation's
-   (8, every peer at the same point) or the UI's (10). Subscribe in install(); fn gets the event's payload, guarded.
-   Where the listener add or a descriptor does not resolve nothing is delivered and hlib_engine_event_live says 0, so
-   a module keeps its older path meanwhile. */
-typedef enum { HLIB_EV_META_GAME_UNLOADED, HLIB_EV_SESSION_LOADED, HLIB_EV_DESYNC_DETECTED, HLIB_EV_COUNT } HlibEngineEvent;
-typedef void (*HlibEventFn)(const void *payload);
-int hlib_on_engine_event(const char *owner, HlibEngineEvent ev, HlibLane lane, HlibEventFn fn); /* 1 kept */
-int hlib_engine_event_live(HlibEngineEvent ev, HlibLane lane);
-
-/* The running game's difficulty setup (gamesetup.c, gamesetup_logic.h GS_*): the enum index of a choice the player made
-   in 117's game setup, -1 when it is not readable; the same on every client. changed: the player moved it off the
-   preset (1), did not (0), unknown (-1). */
-int hlib_setup_value(int field);
-int hlib_setup_changed(int field);
-uint32_t hlib_setup_preset(void);
-const char *hlib_setup_name(int field);
-void hlib_setup_log(const char *why); /* one line with every choice, for the log */
+/* Layers around engine calls and the last-resort patches, then the dispatch at the safe points, the engine events and
+   the game setup's readouts: the same contract, in files of their own (they use the types above). */
+#include "hlib_layers.h"
+#include "hlib_dispatch.h"
 
 #endif

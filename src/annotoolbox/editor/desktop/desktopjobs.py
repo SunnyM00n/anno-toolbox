@@ -2,7 +2,7 @@
 through ``editorapp.CApp`` (one job at a time), their log followed in the Log page (``poll``, on the window's timer),
 the island a build made opened when it is done, the question and the wait for what still runs when the window closes
 (``ask_running_job``, ``finish_work``); and the tool windows registered at ``features.TOOLS``. Plan and use:
-``docs/island-editor.md``.
+``docs/apps/island-editor.md``.
 """
 
 from __future__ import annotations

@@ -2,7 +2,7 @@
 applied as one undoable edit of the open map, and the checks' findings.
 
 ``CMapPanel(apply_element, apply_map, details)`` calls back into the window; ``show_element`` and ``show_map`` fill it.
-docs/map-editor.md "The window".
+docs/apps/map-editor.md "The window".
 """
 
 from __future__ import annotations

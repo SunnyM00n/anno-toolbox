@@ -1,0 +1,26 @@
+{"kind": "quest-session-story-line", "game_build": "1.8.3741.13270 data18", "assets": 13, "selectors": [{"template": "SessionStoryQuestLine", "names": ""}], "templates": {"SessionStoryQuestLine": 13}, "template_defaults": {"SessionStoryQuestLine": ["Locked", "SessionStoryQuest", "Standard", "Text", "Trigger"]},
+ "components": [
+  {"name": "Locked", "count": 13, "examples": [3002542, 3002006, 3002543]},
+  {"name": "SessionStoryQuest", "count": 13, "examples": [3002542, 3002006, 3002543]},
+  {"name": "Standard", "count": 13, "examples": [3002542, 3002006, 3002543]},
+  {"name": "Text", "count": 13, "examples": [3002542, 3002006, 3002543]},
+  {"name": "Trigger", "count": 13, "examples": [3002542, 3002006, 3002543]}
+ ],
+ "links": [
+  {"path": "SessionStoryQuest/POIInfolayer", "ref": "guid", "count": 13, "targets": {"asset:InfoLayerIcon": 13}, "examples": [3002542, 3002006, 3002543]},
+  {"path": "SessionStoryQuest/QuestLine/*/Quest", "ref": "guid", "count": 13, "targets": {"asset:SessionStoryQuest": 13}, "examples": [3002542, 3002006, 3002543]},
+  {"path": "SessionStoryQuest/QuestLineParts/*/Part/*/Quest", "ref": "guid", "count": 13, "targets": {"asset:SessionStoryQuest": 13}, "examples": [3002542, 3002006, 3002543]},
+  {"path": "SessionStoryQuest/SSQL_CombinedRewardsText", "ref": "guid", "count": 13, "targets": {"asset:Text": 13}, "examples": [3002542, 3002006, 3002543]},
+  {"path": "SessionStoryQuest/SSQL_Description", "ref": "guid", "count": 13, "targets": {"asset:Text": 13}, "examples": [3002542, 3002006, 3002543]},
+  {"path": "SessionStoryQuest/SSQL_Title", "ref": "guid", "count": 13, "targets": {"asset:Text": 13}, "examples": [3002542, 3002006, 3002543]},
+  {"path": "SessionStoryQuest/SessionDependency", "ref": "guid", "count": 13, "targets": {"asset:SessionEarth": 6, "asset:SessionPolar": 4, "asset:SessionMoon": 3}, "examples": [3002542, 3002006, 3002543]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 13, "targets": {"file:.png": 13}, "examples": [3002542, 3002006, 3002543]},
+  {"path": "SessionStoryQuest/InvitationSubtitleText", "ref": "guid", "count": 12, "targets": {"asset:AudioText": 12}, "examples": [3002542, 3002006, 3002543]},
+  {"path": "SessionStoryQuest/POIOwner", "ref": "guid", "count": 12, "targets": {"asset:Profile": 8, "asset:Trader": 4}, "examples": [3002542, 3002006, 3002543]},
+  {"path": "SessionStoryQuest/ReminderSubtitleText", "ref": "guid", "count": 12, "targets": {"asset:AudioTextPool": 12}, "examples": [3002542, 3002006, 3002543]},
+  {"path": "SessionStoryQuest/VisibilityTriggerQuest", "ref": "guid", "count": 12, "targets": {"asset:Quest": 9, "asset:Trigger": 3}, "examples": [3002542, 3002006, 3002543]},
+  {"path": "Text/LocaText/*", "ref": "dataset member", "count": 12, "targets": {"key:Language": 12}, "examples": [3002542, 3002006, 3002543]},
+  {"path": "Text/LocaText/*/Status", "ref": "dataset member", "count": 12, "targets": {"key:EditingStatus": 12}, "examples": [3002542, 3002006, 3002543]},
+  {"path": "SessionStoryQuest/InvitationText", "ref": "guid", "count": 11, "targets": {"asset:Text": 11}, "examples": [3002542, 3002006, 3002543]}
+ ]
+}

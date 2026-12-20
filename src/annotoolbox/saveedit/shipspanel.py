@@ -1,7 +1,7 @@
 """The Saves app's Ships tab (Qt): the ships of an Anno 117 save in a table, and the delete of the chosen one after a
 question that shows what is removed, left and refused. ``CShipsPanel(window)`` is the tab; it reads a save's ships
 the first time it is shown for it. The reading and the change are in ``ships117`` and ``shipdelete117``
-(``docs/save-editor.md``, "Ships (117)").
+(``docs/apps/save-editor.md``, "Ships (117)").
 """
 
 from __future__ import annotations

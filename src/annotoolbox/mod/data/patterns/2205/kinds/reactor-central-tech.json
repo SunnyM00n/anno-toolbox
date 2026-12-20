@@ -1,0 +1,33 @@
+{"kind": "reactor-central-tech", "game_build": "1.8.3741.13270 data18", "assets": 16, "selectors": [{"template": "CentralTechUnit", "names": ""}, {"template": "CentralTechUnitReactor", "names": ""}, {"template": "CentralTechUnitReactorActive", "names": ""}], "templates": {"CentralTechUnit": 4, "CentralTechUnitReactor": 6, "CentralTechUnitReactorActive": 6}, "template_defaults": {"CentralTechUnit": ["Building", "CentralTechUnit", "FreeOrientation", "Mesh", "MinimapToken", "Object", "QuestObject", "Selection", "SoundEmitter", "Standard", "Text", "Upgradable"], "CentralTechUnitReactor": ["Blocking", "Building", "CentralTechUnitReactor", "Mesh", "MinimapToken", "Object", "QuestObject", "Selection", "SoundEmitter", "Standard", "Text", "Upgradable"], "CentralTechUnitReactorActive": ["Blocking", "Building", "CentralTechUnitReactor", "Mesh", "MinimapToken", "Object", "QuestObject", "Selection", "SoundEmitter", "Standard", "Text", "Upgradable"]},
+ "components": [
+  {"name": "Building", "count": 16, "examples": [13000155, 13000427, 13000428]},
+  {"name": "Mesh", "count": 16, "examples": [13000155, 13000427, 13000428]},
+  {"name": "MinimapToken", "count": 16, "examples": [13000155, 13000427, 13000428]},
+  {"name": "Object", "count": 16, "examples": [13000155, 13000427, 13000428]},
+  {"name": "QuestObject", "count": 16, "examples": [13000155, 13000427, 13000428]},
+  {"name": "Selection", "count": 16, "examples": [13000155, 13000427, 13000428]},
+  {"name": "SoundEmitter", "count": 16, "examples": [13000155, 13000427, 13000428]},
+  {"name": "Standard", "count": 16, "examples": [13000155, 13000427, 13000428]},
+  {"name": "Text", "count": 16, "examples": [13000155, 13000427, 13000428]},
+  {"name": "Upgradable", "count": 16, "examples": [13000155, 13000427, 13000428]},
+  {"name": "Blocking", "count": 12, "examples": [13000158, 13000604, 13000605]},
+  {"name": "CentralTechUnitReactor", "count": 12, "examples": [13000158, 13000604, 13000605]},
+  {"name": "CentralTechUnit", "count": 4, "examples": [13000155, 13000427, 13000428]},
+  {"name": "FreeOrientation", "count": 4, "examples": [13000155, 13000427, 13000428]}
+ ],
+ "links": [
+  {"path": "MinimapToken/TokenAsset", "ref": "guid", "count": 16, "targets": {"asset:MinimapDot": 16}, "examples": [13000155, 13000427, 13000428]},
+  {"path": "Object/Variations/*/Filename", "ref": "path", "count": 16, "targets": {"file:.cfg": 16}, "examples": [13000155, 13000427, 13000428]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 16, "targets": {"file:.png": 16}, "examples": [13000155, 13000427, 13000428]},
+  {"path": "Text/LocaText/*", "ref": "dataset member", "count": 16, "targets": {"key:Language": 16}, "examples": [13000155, 13000427, 13000428]},
+  {"path": "Building/BuildingCategoryName", "ref": "guid", "count": 10, "targets": {"asset:Text": 10}, "examples": [13000155, 13000427, 13000428]},
+  {"path": "SoundEmitter/SoundsToPlay/*/AssociatedSoundAsset", "ref": "guid", "count": 9, "targets": {"asset:Audio": 9}, "examples": [13000427, 13000428, 13000429]},
+  {"path": "Upgradable/NextGUID", "ref": "guid", "count": 9, "targets": {"asset:CentralTechUnitReactorActive": 6, "asset:CentralTechUnit": 3}, "examples": [13000158, 13000604, 13000605]},
+  {"path": "CentralTechUnitReactor/NeededSpecialists", "ref": "guid", "count": 6, "targets": {"asset:PopulationLevel": 6}, "examples": [13000158, 13000604, 13000605]},
+  {"path": "CentralTechUnitReactor/ReactorLinkEffectTexture", "ref": "dataset member", "count": 6, "targets": {"key:ScrollTexture": 6}, "examples": [13000424, 13000631, 13000632]},
+  {"path": "SoundEmitter/SoundsToPlay/*/SoundEmitterTypeChoice", "ref": "dataset member", "count": 6, "targets": {"key:SoundEmitterTypes": 6}, "examples": [13000424, 13000631, 13000632]},
+  {"path": "Upgradable/UpgradeCost/*", "ref": "dataset member", "count": 6, "targets": {"key:ProductType": 6}, "examples": [13000158, 13000604, 13000605]},
+  {"path": "Text/LocaText/*/Status", "ref": "dataset member", "count": 5, "targets": {"key:EditingStatus": 5}, "examples": [13000155, 13000427, 13000428]},
+  {"path": "Mesh/DefaultSequence", "ref": "dataset member", "count": 3, "targets": {"key:SequenceType": 3}, "examples": [13000427, 13000428, 13000429]}
+ ]
+}

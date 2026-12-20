@@ -122,7 +122,7 @@ def _assets_show(page, game: str, guid: int) -> str:
 
 def _asset_files(_page, game: str) -> tuple[str, ...]:
     """The game's asset files, empty for a game the asset editor does not know."""
-    from ..assetedit.gamefiles import LAYOUTS
+    from ..gamedata.assets.gamefiles import LAYOUTS
 
     return LAYOUTS[game].assets if game in LAYOUTS else ()
 
@@ -323,7 +323,7 @@ def _particles(shell: CSuiteWindow):
 
 
 def _converter(shell: CSuiteWindow):
-    """The Converter app: single files, assets and islands into other formats (docs/converter-app.md)."""
+    """The Converter app: single files, assets and islands into other formats (docs/apps/converter-app.md)."""
     from ..converterapp.window import make
 
     return make(shell)
@@ -338,7 +338,7 @@ def _particles_open(page, game: str, path: str, model: str = "") -> bool:
 def _app_games(app: str):
     """The games an app can show, from the app's own list (its modules load with its page)."""
     if app == "assets":
-        from ..assetedit.gamefiles import LAYOUTS as games
+        from ..gamedata.assets.gamefiles import LAYOUTS as games
     elif app == "ui":
         games = tuple(dict.fromkeys(game for kind in _ui_kinds() for game in kind.games))
     elif app == "mods":
@@ -477,7 +477,7 @@ def _taken() -> set[str]:
 
 def available() -> list[SAppSpec]:
     """The built-in apps, each with its side of the game selection, then the ones an extension registers
-    (``features.APPS``), then the apps other people added (``appplugins``, docs/app-api.md)."""
+    (``features.APPS``), then the apps other people added (``appplugins``, docs/reference/app-api.md)."""
     builtin = [replace(app, game=APP_GAMES.get(app.key)) for app in BUILTIN]
     added = appplugins.specs(appplugins.loaded(_taken()))
     return [*builtin, *features.extensions(features.APPS).values(), *added]

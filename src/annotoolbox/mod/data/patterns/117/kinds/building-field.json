@@ -1,0 +1,32 @@
+{"kind": "building-field", "game_build": "zz_patchfiles_302.rda", "assets": 7, "selectors": [{"template": "ModuleField", "names": ""}], "templates": {"ModuleField": 7}, "template_defaults": {"ModuleField": ["AmbientMoodProvider", "Blocking", "Buffable", "Building", "BuildingModule", "Constructable", "Cost", "FeedbackController", "Health", "IncidentInfectable", "Infolayer", "Locked", "Mesh", "Object", "Selection", "SoundEmitter", "Standard", "Text"]},
+ "components": [
+  {"name": "AmbientMoodProvider", "count": 7, "examples": [2787, 2788, 2789]},
+  {"name": "Blocking", "count": 7, "examples": [2787, 2788, 2789]},
+  {"name": "Buffable", "count": 7, "examples": [2787, 2788, 2789]},
+  {"name": "Building", "count": 7, "examples": [2787, 2788, 2789]},
+  {"name": "BuildingModule", "count": 7, "examples": [2787, 2788, 2789]},
+  {"name": "Constructable", "count": 7, "examples": [2787, 2788, 2789]},
+  {"name": "Cost", "count": 7, "examples": [2787, 2788, 2789]},
+  {"name": "FeedbackController", "count": 7, "examples": [2787, 2788, 2789]},
+  {"name": "Health", "count": 7, "examples": [2787, 2788, 2789]},
+  {"name": "IncidentInfectable", "count": 7, "examples": [2787, 2788, 2789]},
+  {"name": "Infolayer", "count": 7, "examples": [2787, 2788, 2789]},
+  {"name": "Locked", "count": 7, "examples": [2787, 2788, 2789]},
+  {"name": "Mesh", "count": 7, "examples": [2787, 2788, 2789]},
+  {"name": "Object", "count": 7, "examples": [2787, 2788, 2789]},
+  {"name": "Selection", "count": 7, "examples": [2787, 2788, 2789]},
+  {"name": "SoundEmitter", "count": 7, "examples": [2787, 2788, 2789]},
+  {"name": "Standard", "count": 7, "examples": [2787, 2788, 2789]},
+  {"name": "Text", "count": 7, "examples": [2787, 2788, 2789]}
+ ],
+ "links": [
+  {"path": "Cost/Costs/*/Ingredient", "ref": "guid", "count": 7, "targets": {"asset:Product": 7}, "examples": [2787, 2788, 2789]},
+  {"path": "Object/Variations/*/Filename", "ref": "path", "count": 7, "targets": {"file:.cfg": 7}, "examples": [2787, 2788, 2789]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 7, "targets": {"file:.png": 7}, "examples": [2787, 2788, 2789]},
+  {"path": "Standard/InfoDescription", "ref": "text line", "count": 7, "targets": {"text": 7}, "examples": [2787, 2788, 2789]},
+  {"path": "Text/OasisId", "ref": "text line", "count": 7, "targets": {"text": 7}, "examples": [2787, 2788, 2789]},
+  {"path": "Blocking/GroundPolygonAsset", "ref": "guid", "count": 6, "targets": {"asset:PolygonObject": 6}, "examples": [2787, 2788, 2789]},
+  {"path": "Building/BuildingCategoryName", "ref": "text line", "count": 6, "targets": {"text": 6}, "examples": [2787, 2788, 2789]},
+  {"path": "Health/RuinSmokeParticles/*/SmokeParticleFilePath", "ref": "path", "count": 1, "targets": {"file:.cfg": 1}, "examples": [152108]}
+ ]
+}

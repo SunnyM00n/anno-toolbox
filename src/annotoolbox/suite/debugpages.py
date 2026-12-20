@@ -1,5 +1,5 @@
 """The actions of Anno 117's own debug pages as palette commands: the buttons whose action is one fixed script call,
-read from the game itself, and the script console of the retail build.
+read from the game itself, and the game's script console.
 
 ``COMMANDS`` is the list; ``debugcommands`` puts it into the game's catalogue, and the live link's table holds the
 same ids. Where each comes from and what the game does not keep: docs/debug-palette.md section 1.4.
@@ -79,7 +79,7 @@ COMMANDS: tuple[SCommand, ...] = (
         "Objects:SetDebugObjectGUID({guid})", _G),
     _page("script_console", TOOLS, N_("common.script_console"), N_("common.opens_closes_script_console"),
         "Scripts:ToggleScriptConsole()"),
-    _page("cheat_page", TOOLS, N_("common.cheat_page"), N_("common.opens_cheat_overlay_retail"),
+    _page("cheat_page", TOOLS, N_("common.cheat_page"), N_("common.opens_cheat_overlay"),
         "Cheat:ToggleInGameDebugCheatPage()"),
     _page("irrigation_reinit", TOOLS, N_("common.rebuild_irrigation"), N_("common.irrigation_grids_built_again"),
         "Irrigation:DebugReInitGrids()"),

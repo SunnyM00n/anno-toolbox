@@ -4,7 +4,7 @@ was opened from (with the blocks that place it), one undo stack over both, and t
 ``CEffectDoc.open(files, game, path, model)`` is the entry; ``apply`` makes edits (``cfgdoc.SEdit``) as one undoable
 step, ``to_bytes`` is the effect's file, ``preview_path`` the name the edited bytes are drawn under. A ``.rdp`` and a
 2070 or 1404 ``.efc`` are ``models.cfg.cfgdoc`` documents (the tagged text keeps every byte), a 1701 ``.efc`` is a
-``formats.efc1701edit.CBraceDoc``. docs/particle-editor.md, "The app".
+``formats.efc1701edit.CBraceDoc``. docs/apps/particle-editor.md, "The app".
 """
 
 from __future__ import annotations
@@ -15,10 +15,10 @@ from dataclasses import dataclass, field
 from ..formats.efc1701 import CEfcError, is_efc1701
 from ..formats.efc1701edit import CBraceDoc
 from ..infra.i18n import tr
+from ..modelkit.objdoc import CEditedFiles
 from ..models.cfg import cfgpatch
 from ..models.cfg.cfgdoc import SDoc, SEdit
 from ..models.cfg.configtree import shared_config
-from ..objbuild.objdoc import CEditedFiles
 from ..sources.overlay import normalize
 from ..suite.undo import CUndoStack, SCommand
 from .curves import finite

@@ -4,7 +4,7 @@ an edit replaced, an undo stack, and the files to keep (``files``). No Qt.
 ``COldSoundDoc(tree, path)`` opens a database of a ``sources.gametree.CGameTree``. The edits are ``set_fields``,
 ``set_file``, ``add_sound``, ``set_weight``, ``add_member``, ``remove_member``, ``replace_clip`` (a sound plays another clip) and ``replace_speech`` (a
 spoken line and its ``.sp`` envelope); each is one undo step and raises ``COldEditError`` saying why it cannot be made.
-docs/sound-editor.md, "The older games".
+docs/apps/sound-editor.md, "The older games".
 """
 
 from __future__ import annotations

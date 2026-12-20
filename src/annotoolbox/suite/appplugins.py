@@ -3,7 +3,7 @@
 Three sources: entry points of the group ``appapi.ENTRY_POINT_GROUP``, the apps folder's subfolders (``apps_dir``:
 a manifest and Python code, for the installed program) and its manifests of standalone programs (``appprograms``).
 ``discover`` returns a ``SFound`` per candidate, failed or refused ones with their reason; ``specs`` and ``parts``
-make the switcher's entries and the project's parts. A disabled app's code never runs. docs/app-api.md.
+make the switcher's entries and the project's parts. A disabled app's code never runs. docs/reference/app-api.md.
 """
 
 from __future__ import annotations
@@ -31,6 +31,7 @@ APPS_ENV = "ANNO_TOOLBOX_APPS_DIR"  # another apps folder (a test, a portable co
 APPS_FOLDER = "apps"  # in the config folder
 MANIFEST = "app.json"
 DISABLED_FILE = "disabled.json"  # the ids the person switched off, a JSON list
+ENABLED_FILE = "enabled.json"  # the ids the person switched on (an optional app starts only with one), a JSON list
 WORK_FILE = "addon-parts.json"  # in a project: the ids of the added apps whose parts went into a build, a JSON list
 DEFAULT_FUNCTION = "register"  # what a manifest's ``entry`` calls when it names only a file
 OK, FAILED, REFUSED, DISABLED = "ok", "failed", "refused", "disabled"
@@ -53,6 +54,8 @@ class SFound:
     app: appapi.SExternalApp | None = None
     program: appprograms.SProgram | None = None
     is_key_taken: bool = False  # failed because another app has its key: a folder of that name is not its own
+    is_default_on: bool = True  # False: an optional app that nobody switched on (``SExternalApp.is_default_on``)
+    summary: str = ""  # its one-line description, for Manage apps while it is off
 
 
 _g_found: list[SFound] | None = None
@@ -63,9 +66,7 @@ def apps_dir() -> Path:
     return Path(os.environ[APPS_ENV]) if os.environ.get(APPS_ENV) else config_dir() / APPS_FOLDER
 
 
-def disabled(folder: Path | None = None) -> set[str]:
-    """The ids switched off (empty when the file is missing or does not read)."""
-    path = (folder or apps_dir()) / DISABLED_FILE
+def _ids_in(path: Path) -> set[str]:
     try:
         data = json.loads(path.read_text(encoding="utf-8-sig"))
     except (OSError, ValueError):
@@ -73,13 +74,50 @@ def disabled(folder: Path | None = None) -> set[str]:
     return {entry for entry in data if isinstance(entry, str)} if isinstance(data, list) else set()
 
 
-def set_disabled(app_id: str, is_off: bool, folder: Path | None = None) -> None:
-    """Switch an app off or on; it takes effect at the next start."""
+def disabled(folder: Path | None = None) -> set[str]:
+    """The ids the person switched off (empty when the file is missing or does not read)."""
+    return _ids_in((folder or apps_dir()) / DISABLED_FILE)
+
+
+def enabled(folder: Path | None = None) -> set[str]:
+    """The ids the person switched on: what an app that ships switched off (``is_default_on`` false) needs to start."""
+    return _ids_in((folder or apps_dir()) / ENABLED_FILE)
+
+
+def is_off(app_id: str, is_default_on: bool, folder: Path | None = None) -> bool:
+    """Whether an app is off: the person's choice, else the app's default."""
     folder = folder or apps_dir()
-    ids = disabled(folder)
-    ids = ids | {app_id} if is_off else ids - {app_id}
+    if app_id in disabled(folder):
+        return True
+    return not is_default_on and app_id not in enabled(folder)
+
+
+def set_disabled(app_id: str, is_off: bool, folder: Path | None = None) -> None:
+    """Switch an app off or on (kept as the person's own choice, which wins over the app's default); an app that is
+    on at the start and was switched on since needs ``activate`` to appear at once, else it takes effect at the next
+    start."""
+    folder = folder or apps_dir()
+    off, on = disabled(folder), enabled(folder)
+    off, on = (off | {app_id}, on - {app_id}) if is_off else (off - {app_id}, on | {app_id})
     folder.mkdir(parents=True, exist_ok=True)
-    write_atomic(folder / DISABLED_FILE, json.dumps(sorted(ids), indent=1).encode("utf-8"))
+    write_atomic(folder / DISABLED_FILE, json.dumps(sorted(off), indent=1).encode("utf-8"))
+    write_atomic(folder / ENABLED_FILE, json.dumps(sorted(on), indent=1).encode("utf-8"))
+
+
+def can_activate(found: SFound) -> bool:
+    """Whether a switched-on app can appear in the running Toolbox: its declaration is read, it opens a window of its
+    own and it has no project part (a part joins the builds at the next start)."""
+    app = found.app
+    return found.status == DISABLED and app is not None and app.window and app.part is None
+
+
+def activate(found: SFound) -> SAppSpec | None:
+    """Make a switched-on optional app a working one now; the switcher's entry for it, None when it cannot
+    (``can_activate``) and so waits for the next start."""
+    if not can_activate(found):
+        return None
+    found.status = OK
+    return spec_of(found)
 
 
 def slug(name: str) -> str:
@@ -118,9 +156,20 @@ def _checked(app_id: str, name: str, source: str, raw: object) -> SFound:
     return SFound(app_id, app.key, app.title, PYTHON, OK, source, "", app)
 
 
-def from_entry_points(entry_points: Collection[Any], disabled_ids: set[str]) -> list[SFound]:
+def _held_back(found: SFound, enabled_ids: Collection[str]) -> SFound:
+    """An optional app (``is_default_on`` false) that nobody switched on: listed as off, its declaration kept so that Manage
+    apps can start it at once; its page code never ran."""
+    app = found.app
+    if found.status == OK and app is not None and not app.is_default_on and found.id not in enabled_ids:
+        found.status, found.is_default_on, found.summary = DISABLED, False, app.summary
+    return found
+
+
+def from_entry_points(
+    entry_points: Collection[Any], disabled_ids: set[str], enabled_ids: Collection[str] = ()
+) -> list[SFound]:
     """The apps of the installed packages' entry points; each is loaded alone, so one that raises is only itself
-    failed."""
+    failed. A declaration is read to see ``is_default_on``; its page is made only for an app that is on."""
     out = []
     for entry_point in entry_points:
         app_id, source = f"entry:{entry_point.name}", tr("appapi.source_entry", name=entry_point.name)
@@ -134,7 +183,7 @@ def from_entry_points(entry_points: Collection[Any], disabled_ids: set[str]) -> 
                 raise
             out.append(_failed(app_id, entry_point.name, PYTHON, source, exc))
             continue
-        out.append(_checked(app_id, entry_point.name, source, raw))
+        out.append(_held_back(_checked(app_id, entry_point.name, source, raw), enabled_ids))
     return out
 
 
@@ -161,7 +210,9 @@ def _load_entry(folder: Path, entry: str, name: str) -> object:
     return getattr(module, function or DEFAULT_FUNCTION)
 
 
-def _manifest(path: Path, folder: Path, name: str, app_id: str, disabled_ids: set[str]) -> SFound:
+def _manifest(
+    path: Path, folder: Path, name: str, app_id: str, disabled_ids: set[str], enabled_ids: Collection[str] = ()
+) -> SFound:
     source = str(path)
     if app_id in disabled_ids:
         return SFound(app_id, slug(name), name, PYTHON, DISABLED, source)
@@ -174,6 +225,11 @@ def _manifest(path: Path, folder: Path, name: str, app_id: str, disabled_ids: se
     shown = str(data.get("name") or data.get("title") or name)
     if reason := appapi.refusal(data.get("api_version")):  # before any of its code runs
         return SFound(app_id, slug(str(data.get("key") or name)), shown, PYTHON, REFUSED, source, reason)
+    if data.get("is_default_on") is False and app_id not in enabled_ids:  # read before any of its code runs
+        return SFound(
+            app_id, slug(str(data.get("key") or name)), shown, PYTHON, DISABLED, source,
+            is_default_on=False, summary=str(data.get("summary") or ""),
+        )  # fmt: skip
     if data.get("entry"):
         try:
             raw = _load_entry(folder, str(data["entry"]), name)
@@ -189,16 +245,18 @@ def _manifest(path: Path, folder: Path, name: str, app_id: str, disabled_ids: se
     return SFound(app_id, program.key, program.title, PROGRAM, OK, source, "", None, program)
 
 
-def from_folder(folder: Path, disabled_ids: set[str]) -> list[SFound]:
+def from_folder(folder: Path, disabled_ids: set[str], enabled_ids: Collection[str] = ()) -> list[SFound]:
     """The apps in the apps folder: a subfolder with an ``app.json`` (code or a program), a ``*.json`` of a program."""
     out = []
     if not folder.is_dir():
         return out
     for entry in sorted(folder.iterdir()):
         if entry.is_dir() and (entry / MANIFEST).is_file():
-            out.append(_manifest(entry / MANIFEST, entry, entry.name, f"folder:{entry.name}", disabled_ids))
-        elif entry.is_file() and entry.suffix == ".json" and entry.name != DISABLED_FILE:
-            out.append(_manifest(entry, folder, entry.stem, f"file:{entry.stem}", disabled_ids))
+            out.append(
+                _manifest(entry / MANIFEST, entry, entry.name, f"folder:{entry.name}", disabled_ids, enabled_ids)
+            )
+        elif entry.is_file() and entry.suffix == ".json" and entry.name not in (DISABLED_FILE, ENABLED_FILE):
+            out.append(_manifest(entry, folder, entry.stem, f"file:{entry.stem}", disabled_ids, enabled_ids))
     return out
 
 
@@ -210,9 +268,12 @@ def discover(
     """Every candidate app, the failed ones included. ``taken``: the keys of the built-in apps (an external app may
     not use one; a second app with a key is failed)."""
     folder = folder or apps_dir()
-    disabled_ids = disabled(folder)
+    disabled_ids, enabled_ids = disabled(folder), enabled(folder)
     points = entry_points() if entry_points else importlib.metadata.entry_points(group=appapi.ENTRY_POINT_GROUP)
-    found = [*from_entry_points(list(points), disabled_ids), *from_folder(folder, disabled_ids)]
+    found = [
+        *from_entry_points(list(points), disabled_ids, enabled_ids),
+        *from_folder(folder, disabled_ids, enabled_ids),
+    ]
     used = set(taken)
     for item in found:
         if item.status == DISABLED:

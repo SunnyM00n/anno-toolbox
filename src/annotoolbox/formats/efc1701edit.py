@@ -4,7 +4,7 @@ and fields they make.
 ``CBraceDoc.read(data)`` is the entry; ``tree()`` gives the ``Effect`` block's ``SGroup`` of ``SEntry`` lines and nested
 groups (each holding the ``SLine`` objects it is made of), ``to_bytes()`` the file. A change replaces a line's text
 (``field_text``) or a run of lines (``replace_lines``); the reader of the values is ``efc1701``.
-docs/formats/anno1701-effects.md, docs/particle-editor.md.
+docs/formats/anno1701-effects.md, docs/apps/particle-editor.md.
 """
 
 from __future__ import annotations

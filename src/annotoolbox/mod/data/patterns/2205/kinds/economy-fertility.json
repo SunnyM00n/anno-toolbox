@@ -1,0 +1,12 @@
+{"kind": "economy-fertility", "game_build": "1.8.3741.13270 data18", "assets": 20, "selectors": [{"template": "Fertility", "names": ""}], "templates": {"Fertility": 20}, "template_defaults": {"Fertility": ["Fertility", "Standard", "Text"]},
+ "components": [
+  {"name": "Fertility", "count": 20, "examples": [2001086, 2001273, 2001276]},
+  {"name": "Standard", "count": 20, "examples": [2001086, 2001273, 2001276]},
+  {"name": "Text", "count": 20, "examples": [2001086, 2001273, 2001276]}
+ ],
+ "links": [
+  {"path": "Standard/IconFilename", "ref": "path", "count": 20, "targets": {"file:.png": 20}, "examples": [2001086, 2001273, 2001276]},
+  {"path": "Text/LocaText/*", "ref": "dataset member", "count": 20, "targets": {"key:Language": 20}, "examples": [2001086, 2001273, 2001276]},
+  {"path": "Text/LocaText/*/Status", "ref": "dataset member", "count": 20, "targets": {"key:EditingStatus": 20}, "examples": [2001086, 2001273, 2001276]}
+ ]
+}

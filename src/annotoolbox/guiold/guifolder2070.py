@@ -16,11 +16,10 @@ from ..infra import buildcache
 from .files import COldGui
 from .gui2070 import parse_widget_file
 from .guicheck2070 import CGuiIndex, SProblem
-from .guiedit2070 import SGuiEdit, render_edit
+from .guiedit2070 import EDIT_FILE, SGuiEdit, render_edit
 from .guiverify2070 import verify
-from .guiwrite2070 import CGuiRefused, compose
+from .guiwrite2070 import CGuiRefused, SComposed, compose
 
-EDIT_FILE = "gui-edits/anno2070.json"
 REPORT_FILE = "report.json"
 
 
@@ -51,13 +50,20 @@ def template_users(old: COldGui, files: list[str]) -> dict[str, int]:
     return counts
 
 
-def write_to_folder(edit: SGuiEdit, old: COldGui, folder: Path, index: CGuiIndex | None = None) -> SFolderReport:
-    """The edit's files into ``folder`` by game path, with the edit file and ``report.json``; ``CGuiRefused`` (and no
-    file written) for a broken rule or a file that does not read back as the edit says."""
+def composed_files(edit: SGuiEdit, old: COldGui, index: CGuiIndex | None = None) -> SComposed:
+    """The files an edit writes, each read back and held against the edit; ``CGuiRefused`` for a broken rule or a file
+    that does not read back as the edit says."""
     composed = compose(edit, old, index)
     differing = verify(composed, edit, old)
     if differing:
         raise CGuiRefused([SProblem("read back", reason) for reason in differing])
+    return composed
+
+
+def write_to_folder(edit: SGuiEdit, old: COldGui, folder: Path, index: CGuiIndex | None = None) -> SFolderReport:
+    """The edit's files into ``folder`` by game path, with the edit file and ``report.json``; ``CGuiRefused`` (and no
+    file written) for a broken rule or a file that does not read back as the edit says."""
+    composed = composed_files(edit, old, index)
     templates = [file for file in composed.changed if file.endswith(".tpl")]
     report = SFolderReport(
         folder, composed.changed, composed.created, template_users(old, templates) if templates else {}

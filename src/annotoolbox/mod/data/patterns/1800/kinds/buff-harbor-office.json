@@ -1,0 +1,31 @@
+{"kind": "buff-harbor-office", "game_build": "build 2024-11-11 assets 4be99e011301", "assets": 90, "selectors": [{"template": "HarbourOfficeBuff", "names": ""}], "templates": {"HarbourOfficeBuff": 90}, "template_defaults": {"HarbourOfficeBuff": ["AttackableUpgrade", "AttackerUpgrade", "Buff", "BuildingUpgrade", "CultureUpgrade", "FactoryUpgrade", "ItemContainerUpgrade", "ItemEffect", "KontorUpgrade", "PassiveTradeGoodGenUpgrade", "PierUpgrade", "ResourceUpgrade", "Standard", "Text", "VisitorHarborUpgrade", "VisitorUpgrade", "WarehouseUpgrade"]},
+ "components": [
+  {"name": "AttackableUpgrade", "count": 90, "examples": [192176, 191891, 191892]},
+  {"name": "AttackerUpgrade", "count": 90, "examples": [192176, 191891, 191892]},
+  {"name": "Buff", "count": 90, "examples": [192176, 191891, 191892]},
+  {"name": "BuildingUpgrade", "count": 90, "examples": [192176, 191891, 191892]},
+  {"name": "CultureUpgrade", "count": 90, "examples": [192176, 191891, 191892]},
+  {"name": "FactoryUpgrade", "count": 90, "examples": [192176, 191891, 191892]},
+  {"name": "ItemContainerUpgrade", "count": 90, "examples": [192176, 191891, 191892]},
+  {"name": "ItemEffect", "count": 90, "examples": [192176, 191891, 191892]},
+  {"name": "KontorUpgrade", "count": 90, "examples": [192176, 191891, 191892]},
+  {"name": "PassiveTradeGoodGenUpgrade", "count": 90, "examples": [192176, 191891, 191892]},
+  {"name": "PierUpgrade", "count": 90, "examples": [192176, 191891, 191892]},
+  {"name": "ResourceUpgrade", "count": 90, "examples": [192176, 191891, 191892]},
+  {"name": "Standard", "count": 90, "examples": [192176, 191891, 191892]},
+  {"name": "Text", "count": 90, "examples": [192176, 191891, 191892]},
+  {"name": "VisitorHarborUpgrade", "count": 90, "examples": [192176, 191891, 191892]},
+  {"name": "VisitorUpgrade", "count": 90, "examples": [192176, 191891, 191892]},
+  {"name": "WarehouseUpgrade", "count": 90, "examples": [192176, 191891, 191892]}
+ ],
+ "links": [
+  {"path": "ItemEffect/EffectTargets/*/GUID", "ref": "guid", "count": 87, "targets": {"asset:ItemEffectTargetPool": 56, "asset:DocklandMain": 26, "asset:VisitorPier": 26, "asset:FactoryBuilding7": 4, "asset:Resource": 2, "asset:HarborDepot": 1}, "examples": [192176, 191891, 191892]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 90, "targets": {"file:.png": 90}, "examples": [192176, 191891, 191892]},
+  {"path": "Text/LocaText/*", "ref": "dataset member", "count": 90, "targets": {"key:EditLanguage": 90}, "examples": [192176, 191891, 191892]},
+  {"path": "Text/LocaText/*/Status", "ref": "dataset member", "count": 90, "targets": {"key:EditingStatus": 90}, "examples": [192176, 191891, 191892]},
+  {"path": "Standard/InfoDescription", "ref": "guid", "count": 32, "targets": {"asset:Text": 32}, "examples": [191138, 193772, 191145]},
+  {"path": "PassiveTradeGoodGenUpgrade/GenPool", "ref": "guid", "count": 4, "targets": {"asset:RewardPool": 4}, "examples": [191138, 191144, 193661]},
+  {"path": "BuildingUpgrade/ReplacingWorkforce", "ref": "guid", "count": 3, "targets": {"asset:Product": 3}, "examples": [101366, 103570, 101377]},
+  {"path": "Text/TextOverride", "ref": "guid", "count": 2, "targets": {"asset:EffectContainer": 1, "asset:HarbourOfficeBuff": 1}, "examples": [25664]}
+ ]
+}

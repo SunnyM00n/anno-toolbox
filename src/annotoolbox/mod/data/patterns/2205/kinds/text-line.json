@@ -1,0 +1,11 @@
+{"kind": "text-line", "game_build": "1.8.3741.13270 data18", "assets": 7184, "selectors": [{"template": "Text", "names": ""}], "templates": {"Text": 7184}, "template_defaults": {"Text": ["Standard", "Text"]},
+ "components": [
+  {"name": "Standard", "count": 7184, "examples": [4100037, 2001558, 2001560]},
+  {"name": "Text", "count": 7184, "examples": [4100037, 2001558, 2001560]}
+ ],
+ "links": [
+  {"path": "Text/LocaText/*", "ref": "dataset member", "count": 7183, "targets": {"key:Language": 7183}, "examples": [4100037, 2001558, 2001560]},
+  {"path": "Text/LocaText/*/Status", "ref": "dataset member", "count": 6706, "targets": {"key:EditingStatus": 6706}, "examples": [4100037, 2001558, 2001560]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 586, "targets": {"file:.png": 586}, "examples": [120419, 100709, 100708]}
+ ]
+}

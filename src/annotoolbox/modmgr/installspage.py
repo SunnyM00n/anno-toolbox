@@ -1,7 +1,7 @@
 """The Mods app's "Installs" page (Qt): what the Toolbox put into 2205, 2070, 1404 and 1701, a restore button per game,
 and loose-file mods through ``engine.ini`` ``PreferLocalFiles`` once it is confirmed the game reads them.
 
-All logic is in ``archivegames``; slow work (copying archives) runs on ``Background``. docs/mod-manager.md "Installs
+All logic is in ``archivegames``; slow work (copying archives) runs on ``Background``. docs/apps/mod-manager.md "Installs
 and loose files".
 """
 

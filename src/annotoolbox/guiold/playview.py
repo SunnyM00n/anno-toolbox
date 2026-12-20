@@ -2,7 +2,7 @@
 something moves, and the tooltip drawn over the dialog.
 
 Start at ``CPlayDriver(stage)``: ``start`` plays the stage's dialog, ``stop`` restores it. The rules are the
-session's; nothing here decides them (docs/ui-editor.md, "The old interface").
+session's; nothing here decides them (docs/apps/ui-editor.md, "The old interface").
 """
 
 from __future__ import annotations

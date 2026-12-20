@@ -1,0 +1,21 @@
+{"kind": "ui-feedback", "game_build": "1.8.3741.13270 data18", "assets": 69, "selectors": [{"template": "FeedbackVehicle", "names": ""}, {"template": "FeedbackPerson", "names": ""}, {"template": "FeedbackDescription", "names": ""}, {"template": "FeedbackParametersGlobal", "names": ""}], "templates": {"FeedbackDescription": 4, "FeedbackParametersGlobal": 1, "FeedbackPerson": 20, "FeedbackVehicle": 44}, "template_defaults": {"FeedbackDescription": ["FeedbackDescription", "Standard"], "FeedbackParametersGlobal": ["FeedbackParametersGlobal", "Standard"], "FeedbackPerson": ["FeedbackPerson", "Standard"], "FeedbackVehicle": ["FeedbackVehicle", "Standard"]},
+ "components": [
+  {"name": "Standard", "count": 69, "examples": [2001980, 2001978, 2002343]},
+  {"name": "FeedbackVehicle", "count": 44, "examples": [2001980, 2001978, 2002343]},
+  {"name": "FeedbackPerson", "count": 20, "examples": [2001139, 2001143, 2001144]},
+  {"name": "FeedbackDescription", "count": 4, "examples": [2001096, 2001192, 2001657]},
+  {"name": "FeedbackParametersGlobal", "count": 1, "examples": [2002022]}
+ ],
+ "links": [
+  {"path": "FeedbackVehicle/VehicleCfgPath", "ref": "path", "count": 43, "targets": {"file:.cfg": 43}, "examples": [2001980, 2001978, 2002343]},
+  {"path": "FeedbackPerson/PersonCfgPath", "ref": "path", "count": 20, "targets": {"file:.cfg": 20}, "examples": [2001139, 2001143, 2001144]},
+  {"path": "FeedbackVehicle/TrafficSound", "ref": "guid", "count": 18, "targets": {"asset:Audio": 18}, "examples": [2002179, 2002180, 2002178]},
+  {"path": "FeedbackDescription/LogisticVehicles/VehicleAssets/*/VehicleAsset", "ref": "guid", "count": 4, "targets": {"asset:FeedbackVehicle": 4}, "examples": [2001096, 2001192, 2001657]},
+  {"path": "FeedbackDescription/TierPersons/TierInfos/*", "ref": "dataset member", "count": 4, "targets": {"key:FeedbackTiers": 4}, "examples": [2001096, 2001192, 2001657]},
+  {"path": "FeedbackDescription/TierPersons/TierInfos/*/PersonAssets/*/PersonAsset", "ref": "guid", "count": 4, "targets": {"asset:FeedbackPerson": 4}, "examples": [2001096, 2001192, 2001657]},
+  {"path": "FeedbackDescription/TierVehicles/TierInfos/*", "ref": "dataset member", "count": 4, "targets": {"key:FeedbackTiers": 4}, "examples": [2001096, 2001192, 2001657]},
+  {"path": "FeedbackDescription/TierVehicles/TierInfos/*/VehicleAssets/*/VehicleAsset", "ref": "guid", "count": 4, "targets": {"asset:FeedbackVehicle": 4}, "examples": [2001096, 2001192, 2001657]},
+  {"path": "FeedbackDescription/SpecialLayers/*/LayerType", "ref": "dataset member", "count": 3, "targets": {"key:SpecialLayers": 3}, "examples": [2001096, 2001192, 2001657]},
+  {"path": "FeedbackDescription/SpecialLayers/*/VehicleAssets/*/VehicleAsset", "ref": "guid", "count": 3, "targets": {"asset:FeedbackVehicle": 3}, "examples": [2001096, 2001192, 2001657]}
+ ]
+}

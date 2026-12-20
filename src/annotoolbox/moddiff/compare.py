@@ -2,7 +2,7 @@
 mods together, and an archive or a folder of loose files against the game. Each returns a ``model.SReport``.
 
 The mods are run by the loader's rules (``effect.run_mods``) in the order ``modloader.resolve`` gives them, with the
-nested mods and the mods a mod requires that sit beside it. ``docs/mod-diff.md`` "The five questions".
+nested mods and the mods a mod requires that sit beside it. ``docs/apps/mod-diff.md`` "The five questions".
 """
 
 from __future__ import annotations
@@ -10,7 +10,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from pathlib import Path
 
-from ..assetedit.assetgame import CGame
+from ..gamedata.assets.assetgame import CGame
 from ..infra.i18n import tr
 from ..modloader.engine import WARNING
 from ..modloader.mods import CMod, CVariables, find_mods, read_options

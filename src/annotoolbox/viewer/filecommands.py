@@ -1,14 +1,13 @@
 """The ``viewer-files`` command: every model config of an installed game looked up as the viewer looks its files up.
 
 ``register(sub)`` adds it to a parser (the Toolbox's command line); the check is ``filecheck``'s,
-with ``--islands`` the island editor's drawing of a sample of the game's islands too (docs/viewer.md).
+with ``--islands`` the island editor's drawing of a sample of the game's islands too (docs/apps/viewer.md).
 """
 
 from __future__ import annotations
 
 import argparse
 import sys
-from pathlib import Path
 
 GAMES = ("anno117", "anno1800", "anno2205", "anno2070", "anno1404", "anno1701")
 
@@ -18,7 +17,7 @@ def register(sub: argparse._SubParsersAction) -> None:
         "viewer-files",
         help="every model config of an installed game looked up as the viewer and the island editor look its files "
         "up: meshes, textures of every slot, nested configs, effects, animations; what finds no file, by reason, and "
-        "the textures that do not decode (docs/viewer.md 'How files are found')",
+        "the textures that do not decode (docs/apps/viewer.md 'How files are found')",
     )
     files_parser.add_argument("game", choices=GAMES)
     files_parser.add_argument("--folder", default="", help="the install (default: the folder in the suite's settings)")
@@ -38,28 +37,21 @@ def register(sub: argparse._SubParsersAction) -> None:
 
 
 def cmd_viewer_files(args: argparse.Namespace) -> int:
+    from ..modelkit import filecheck
     from ..sources import gametree
+    from ..suite import appbus
     from ..suite.settings import installed
-    from . import filecheck
 
     settings, folder = installed(args.game, args.folder)
     if folder is None:
         print(f"viewer-files: no install folder for {args.game} (--folder, or set it in the suite)", file=sys.stderr)
         return 2
-    placed, islands = (), None
-    if args.islands:
-        import tempfile
-
-        from ..editor.islandfiles import check_islands
-
-        with tempfile.TemporaryDirectory(
-            ignore_cleanup_errors=True, prefix="anno-island-files check-"
-        ) as scratch:  # the editor's PNGs: gone after
-            islands = check_islands(args.game, folder, Path(scratch), args.islands,
-                                    lambda path: print(f"  island {path}", file=sys.stderr))  # fmt: skip
-        placed = tuple(sorted(islands.configs))
+    placed, island_lines = (), []
+    if args.islands:  # the island editor answers through the core (service island.check_files)
+        answer = appbus.query("island.check_files", {"game": args.game, "folder": str(folder), "count": args.islands})
+        placed, island_lines = tuple(answer["configs"]), answer["lines"]
     tree = gametree.open_game(args.game, folder, settings.index_dir(args.game))
     options = filecheck.SCheckOptions(args.sample, not args.no_decode, args.examples, placed)
     report = filecheck.check(tree, options, lambda k, total: print(f"  {k} of {total} configs", file=sys.stderr))
-    print("\n".join(report.lines() + (islands.lines() if islands is not None else [])))
+    print("\n".join(report.lines() + island_lines))
     return 0

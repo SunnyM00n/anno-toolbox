@@ -1,0 +1,9 @@
+{"kind": "unit-attack-modifier", "game_build": "zz_patchfiles_302.rda", "assets": 4, "selectors": [{"template": "AttackModifier", "names": ""}], "templates": {"AttackModifier": 4}, "template_defaults": {"AttackModifier": ["AttackModifier", "Standard"]},
+ "components": [
+  {"name": "AttackModifier", "count": 4, "examples": [39821, 39822, 39823]},
+  {"name": "Standard", "count": 4, "examples": [39821, 39822, 39823]}
+ ],
+ "links": [
+
+ ]
+}

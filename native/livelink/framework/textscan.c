@@ -266,6 +266,22 @@ uint32_t hlib_guid_before(const char *start, const char *p, int window) {
     return 0;
 }
 
+uint32_t hlib_asset_guid(const char *start, const char *p, int window) {
+    for (const char *q = p; q >= start && p - q < window; q--) {
+        if (q[0] != '<') continue;
+        if (memcmp(q, "</Asset>", 8) == 0) return 0; /* the block is past an asset's end: in none */
+        if (memcmp(q, "<Asset", 6) != 0 || (q[6] != '>' && q[6] != ' ' && q[6] != '\t' && q[6] != '\r' && q[6] != '\n')) continue;
+        const char *g = hlib_find(q, p, "<GUID>");
+        return g ? (uint32_t)strtoul(g + 6, NULL, 10) : 0;
+    }
+    return 0;
+}
+
+uint32_t hlib_block_guid(const char *start, const char *p) {
+    uint32_t guid = hlib_asset_guid(start, p, HLIB_ASSET_WINDOW);
+    return guid ? guid : hlib_guid_before(start, p, 400); /* the ModOp fallback: removed at the B2 switch */
+}
+
 const void *hlib_by_guid(const void *sorted, int n, size_t stride, uint32_t guid) {
     const unsigned char *b = (const unsigned char *)sorted;
     int lo = 0, hi = n - 1;

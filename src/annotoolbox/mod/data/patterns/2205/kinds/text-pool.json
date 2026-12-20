@@ -1,0 +1,10 @@
+{"kind": "text-pool", "game_build": "1.8.3741.13270 data18", "assets": 29, "selectors": [{"template": "TextPool", "names": ""}], "templates": {"TextPool": 29}, "template_defaults": {"TextPool": ["Standard", "TextPool"]},
+ "components": [
+  {"name": "Standard", "count": 29, "examples": [2002399, 2002397, 2002435]},
+  {"name": "TextPool", "count": 29, "examples": [2002399, 2002397, 2002435]}
+ ],
+ "links": [
+  {"path": "TextPool/TextGroups/*/Group", "ref": "dataset member", "count": 24, "targets": {"key:QuestGroup": 24}, "examples": [2002397, 2002435, 2002400]},
+  {"path": "TextPool/TextList/*/Text", "ref": "guid", "count": 4, "targets": {"asset:Text": 4}, "examples": [119824, 14001800, 14001804]}
+ ]
+}

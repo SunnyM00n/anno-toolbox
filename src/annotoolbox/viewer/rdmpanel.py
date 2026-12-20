@@ -4,7 +4,7 @@ dialog that imports a glTF back into ``.rdm`` files with the import's report.
 ``CInspectPanel`` is a dock: ``show_rdm(name, data)`` lists a model's meshes, submeshes, materials, skeleton and
 animations; **Values** adds a checksum per vertex element, index list and track; **Compare with...** diffs it against
 another ``.rdm`` or glTF (the glTF as the ``.rdm`` its import would write). ``CImportDialog`` is File > Import a model.
-What the import keeps, drops and refuses: docs/rdm-gltf.md.
+What the import keeps, drops and refuses: docs/guides/rdm-gltf.md.
 """
 
 from __future__ import annotations

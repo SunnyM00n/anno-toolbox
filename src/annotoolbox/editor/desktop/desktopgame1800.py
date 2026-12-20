@@ -32,9 +32,9 @@ from ...render import (
     waves1800,
 )
 from ...render import gameshader as gs
+from ...render.forwardpass import shadow_quality
 from ...render.fxcdraw import CDummies, CSharedBuffers
 from ...render.gamecompute import carry
-from ...viewer.forwardpass import shadow_quality
 from . import desktopfinish1800
 from .desktopgame import CGameIsland, frame_planes, install_folder, island_source, sea_maps
 from .desktopgamebake import GROUND_JOB, island_ground
@@ -660,7 +660,7 @@ class CGameIsland1800(CGameIsland):
 
     def _take_failures(self) -> None:
         """A node that did not prepare, or a pass that raised, turns the look off (said once): the view's own
-        ground draws again (docs/viewer.md "When a pass fails")."""
+        ground draws again (docs/apps/viewer.md "When a pass fails")."""
         ctx, terrain = self.m_renderer.m_ctx, self.m_terrain
         self.m_objects.take_failures()  # an object's draw: its part to the view's look
         why = self.m_inland.take_failure(ctx.m_failed_models) if self.m_inland is not None else ""

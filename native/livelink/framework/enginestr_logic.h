@@ -17,7 +17,7 @@ typedef struct {
 #define HLIB_ESTR_MAX 0x100000 /* [I] no string the library reads is near this many units: a larger one is garbage */
 
 /* The characters of the string at s and its length in units; NULL when s is NULL, the length is over max or over the
-   capacity, the capacity is over HLIB_ESTR_MAX or the pointer is NULL. The caller still guards the memory read. */
+   capacity, the capacity is over HLIB_ESTR_MAX or the pointer is NULL. The caller still guards the memory access. */
 const void *hlib_estr_data(const void *s, const HlibEStrLayout *layout, size_t max, size_t *len);
 
 /* A narrow string copied into out, cut at cap - 1 and always terminated; the length, 0 when refused */

@@ -3,7 +3,7 @@
 ``read_clip(data, name)`` gives 16-bit samples (a WAV of 8, 16, 24 or 32 bits or floats is read here; Ogg, MP3 and
 FLAC through ffmpeg, else miniaudio, whichever is installed); ``encode(clip, codec, version)`` writes the ``.wem`` of
 ``codec`` (``pcm``, ``adpcm`` or ``vorbis``); ``availability(version)`` says per codec why it cannot be written.
-What each codec needs and what was verified is in ``docs/sound-editor.md`` ("Audio").
+What each codec needs and what was verified is in ``docs/apps/sound-editor.md`` ("Audio").
 """
 
 from __future__ import annotations

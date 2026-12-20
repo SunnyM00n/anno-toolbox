@@ -3,7 +3,7 @@ the text is none a file holds.
 
 ``CTextEditor(parent, text, chip, is_wrapping)`` emits ``committed(text)`` once (Enter on a one-line label, Ctrl+Enter
 on a wrapping one, a click outside) or ``cancelled`` (Esc) and then removes itself; ``CBoundNote`` offers the two ways
-on from a text a binding writes. ``place`` puts either over a rectangle of the preview. docs/ui-editor.md, "Editing
+on from a text a binding writes. ``place`` puts either over a rectangle of the preview. docs/apps/ui-editor.md, "Editing
 a text in place".
 """
 

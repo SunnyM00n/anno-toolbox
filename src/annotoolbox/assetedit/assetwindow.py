@@ -30,6 +30,11 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ..gamedata.assets import assetgame
+from ..gamedata.assets.assetdoc import CAssetDocument
+from ..gamedata.assets.assetgame import CGame
+from ..gamedata.assets.changeset import CChangeSet
+from ..gamedata.assets.gamefiles import LAYOUTS
 from ..infra.i18n import N_, number, tr
 from ..othergames import installs
 from ..suite import (
@@ -46,14 +51,10 @@ from ..suite import (
 )
 from ..suite.background import CBackground
 from ..suite.settings import CSettings, settings_file
-from . import assetgame, checks, compare, handover, layered, modops, native
-from .assetdoc import CAssetDocument
+from . import checks, compare, handover, layered, modops, native
 from .assetform import CAssetForm
-from .assetgame import CGame
 from .assettabs import CBalancingPanel, CFindingsList, CHistoryList, CIconPanel, CTemplatePanel, CTextPanel, CUsagePanel
 from .assettree import CAssetTree
-from .changeset import CChangeSet
-from .gamefiles import LAYOUTS
 from .icons import CIconSource
 from .views import ASSET_VIEWS, CViewStore
 from .windowexchange import TITLE, CExchangeActions
@@ -769,9 +770,10 @@ class CAssetWindow(CExchangeActions, QMainWindow):
 def run(game: str | None = None, settings_path: Path | None = None) -> int:
     """The asset editor alone (the suite's shell holds it as a page otherwise)."""
     application = QApplication.instance() or QApplication([sys.argv[0]])
-    application.setStyle("Fusion")
     path = settings_path or settings_file()
-    window = CAssetWindow(CSettings.load(path), path)
+    settings = CSettings.load(path)
+    theme.use_look(settings.look, has_backdrop=False)
+    window = CAssetWindow(settings, path)
     window.show()
     if game:
         QTimer.singleShot(0, lambda: window.open(game))

@@ -1,0 +1,35 @@
+{"kind": "quest-counter-measure", "game_build": "1.8.3741.13270 data18", "assets": 48, "selectors": [{"template": "CounterMeasureQuest", "names": ""}], "templates": {"CounterMeasureQuest": 48}, "template_defaults": {"CounterMeasureQuest": ["CounterMeasureQuest", "PreConditionList", "Quest", "QuestOptional", "Reward", "Standard", "Text"]},
+ "components": [
+  {"name": "CounterMeasureQuest", "count": 48, "examples": [13000210, 13000601, 13000602]},
+  {"name": "PreConditionList", "count": 48, "examples": [13000210, 13000601, 13000602]},
+  {"name": "Quest", "count": 48, "examples": [13000210, 13000601, 13000602]},
+  {"name": "QuestOptional", "count": 48, "examples": [13000210, 13000601, 13000602]},
+  {"name": "Reward", "count": 48, "examples": [13000210, 13000601, 13000602]},
+  {"name": "Standard", "count": 48, "examples": [13000210, 13000601, 13000602]},
+  {"name": "Text", "count": 48, "examples": [13000210, 13000601, 13000602]}
+ ],
+ "links": [
+  {"path": "Quest/QuestGiver", "ref": "guid", "count": 48, "targets": {"asset:Profile": 24, "asset:Trader": 24}, "examples": [13000210, 13000601, 13000602]},
+  {"path": "Quest/QuestTrackerSubline", "ref": "guid", "count": 48, "targets": {"asset:Text": 48}, "examples": [13000210, 13000601, 13000602]},
+  {"path": "Quest/StoryText", "ref": "guid", "count": 48, "targets": {"asset:Text": 48}, "examples": [13000210, 13000601, 13000602]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 48, "targets": {"file:.png": 48}, "examples": [13000210, 13000601, 13000602]},
+  {"path": "Text/LocaText/*", "ref": "dataset member", "count": 48, "targets": {"key:Language": 48}, "examples": [13000210, 13000601, 13000602]},
+  {"path": "Quest/StarterMessage/Subtitle", "ref": "guid", "count": 46, "targets": {"asset:AudioTextPool": 46}, "examples": [13000210, 13000601, 13000602]},
+  {"path": "Quest/StarterMessage/Text", "ref": "guid", "count": 46, "targets": {"asset:Text": 43, "asset:TextPool": 3}, "examples": [13000210, 13000601, 13000602]},
+  {"path": "QuestOptional/InvitationMessage/Subtitle", "ref": "guid", "count": 43, "targets": {"asset:AudioTextPool": 43}, "examples": [13000210, 13000601, 13000602]},
+  {"path": "Quest/AbortedManuallyMessage/Subtitle", "ref": "guid", "count": 37, "targets": {"asset:AudioTextPool": 37}, "examples": [14001305, 14001307, 14001311]},
+  {"path": "Quest/AbortedManuallyMessage/Text", "ref": "guid", "count": 37, "targets": {"asset:TextPool": 37}, "examples": [14001305, 14001307, 14001311]},
+  {"path": "Quest/FailureMessage/Subtitle", "ref": "guid", "count": 37, "targets": {"asset:AudioTextPool": 37}, "examples": [13000210, 13000601, 13000602]},
+  {"path": "Quest/FailureMessage/Text", "ref": "guid", "count": 37, "targets": {"asset:TextPool": 31, "asset:Text": 6}, "examples": [14001319, 14001323, 14001259]},
+  {"path": "Quest/SelectionReminderMessage/Subtitle", "ref": "guid", "count": 37, "targets": {"asset:AudioTextPool": 37}, "examples": [14001305, 14001307, 14001311]},
+  {"path": "Quest/SelectionReminderMessage/Text", "ref": "guid", "count": 37, "targets": {"asset:TextPool": 37}, "examples": [14001305, 14001307, 14001311]},
+  {"path": "Quest/SuccessMessage/Subtitle", "ref": "guid", "count": 34, "targets": {"asset:AudioTextPool": 34}, "examples": [13000210, 13000601, 13000602]},
+  {"path": "Quest/SuccessMessage/Text", "ref": "guid", "count": 34, "targets": {"asset:TextPool": 28, "asset:Text": 6}, "examples": [14001307, 14001311, 14001319]},
+  {"path": "CounterMeasureQuest/GeneratedActiveSessionText", "ref": "guid", "count": 6, "targets": {"asset:Text": 6}, "examples": [13000210, 13000601, 13000602]},
+  {"path": "Quest/QuestCategory", "ref": "dataset member", "count": 6, "targets": {"key:QuestCategory": 6}, "examples": [13000210, 13000601, 13000602]},
+  {"path": "Reward/Items/*/*", "ref": "guid", "count": 6, "targets": {"asset:MilitaryPointsItem": 6}, "examples": [13000210, 13000601, 13000602]},
+  {"path": "Reward/RewardPoolLink", "ref": "guid", "count": 6, "targets": {"asset:RewardPool": 6}, "examples": [13000210, 13000601, 13000602]},
+  {"path": "Text/LocaText/*/Status", "ref": "dataset member", "count": 6, "targets": {"key:EditingStatus": 6}, "examples": [13000210, 13000601, 13000602]},
+  {"path": "Quest/WinConditionCompletionOrder", "ref": "dataset member", "count": 1, "targets": {"key:SubConditionCompletionOrder": 1}, "examples": [14001305]}
+ ]
+}

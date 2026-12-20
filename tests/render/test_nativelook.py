@@ -32,12 +32,12 @@ def test_the_games_own_shaders_are_the_default_where_they_can_draw():
 
 
 def test_each_game_names_the_pass_that_draws_it_and_the_exe_version_is_read_from_the_install(tmp_path, monkeypatch):
-    assert nl.GAMES["anno117"].pass_class == "viewer.gamepass:CGamePass"
-    assert nl.GAMES["anno2070"].pass_class == "viewer.fxcpass:CFxcPass"
-    assert nl.GAMES["anno2205"].pass_class == "viewer.forwardpass:CForwardPass"
-    assert nl.GAMES["anno1800"].pass_class == "viewer.forwardpass:CForwardPass1800"
-    assert nl.GAMES["anno1404"].pass_class == "viewer.fxcpass1404:CFxcPass1404"
-    assert nl.GAMES["anno1701"].pass_class == "viewer.fxcpass1701:CFxcPass1701"
+    assert nl.GAMES["anno117"].pass_class == "render.gamepass:CGamePass"
+    assert nl.GAMES["anno2070"].pass_class == "render.fxcpass:CFxcPass"
+    assert nl.GAMES["anno2205"].pass_class == "render.forwardpass:CForwardPass"
+    assert nl.GAMES["anno1800"].pass_class == "render.forwardpass:CForwardPass1800"
+    assert nl.GAMES["anno1404"].pass_class == "render.fxcpass1404:CFxcPass1404"
+    assert nl.GAMES["anno1701"].pass_class == "render.fxcpass1701:CFxcPass1701"
     assert nl.exe_version(None) == "" and nl.exe_version(tmp_path) == ""
     if os.name == "nt":
         import sys
@@ -237,10 +237,10 @@ import numpy as np
 from PySide6.QtWidgets import QApplication
 import tests.viewer.viewerfakes as tv
 from annotoolbox.render import nativelook, rhiview
-from annotoolbox.viewer import modelscene
-from annotoolbox.viewer.modelfiles import CModelFiles
-from annotoolbox.viewer.modelrender import SViewState
-from annotoolbox.viewer.modelview import rhi_picture
+from annotoolbox.modelkit import modelscene
+from annotoolbox.modelkit.modelfiles import CModelFiles
+from annotoolbox.modelkit.modelrender import SViewState
+from annotoolbox.modelkit.modelview import rhi_picture
 nativelook.apply_hardware(sys.argv[1] == "hw")
 app = QApplication([])
 class Probe(rhiview.CRhiView):
@@ -298,9 +298,9 @@ def _menu_117(monkeypatch, has_direct3d: bool):
 
     from PySide6.QtWidgets import QApplication, QMenu
 
+    from annotoolbox.modelkit import renderingmenu
     from annotoolbox.render import rhiview
     from annotoolbox.suite.settings import CSettings
-    from annotoolbox.viewer import renderingmenu
 
     QApplication.instance() or QApplication([])
     monkeypatch.setattr(nl, "find_compiler", lambda game, folder: DXC)
@@ -359,9 +359,9 @@ def test_the_rendering_quality_menu_keeps_the_preset_per_game_and_hands_it_to_th
 
     from PySide6.QtWidgets import QApplication, QMenu
 
-    from annotoolbox.render import quality
+    from annotoolbox.modelkit import renderingmenu
+    from annotoolbox.render import forwardpass, quality
     from annotoolbox.suite.settings import CSettings
-    from annotoolbox.viewer import forwardpass, renderingmenu
 
     QApplication.instance() or QApplication([])
     monkeypatch.setattr(nl, "find_compiler", lambda game, folder: nl.SFound("FXC 10.0"))
@@ -399,7 +399,7 @@ def test_the_viewers_maps_lose_the_levels_the_rendering_quality_drops():
     import struct
     from types import SimpleNamespace
 
-    from annotoolbox.viewer.modelfiles import CModelFiles
+    from annotoolbox.modelkit.modelfiles import CModelFiles
 
     side, levels = 2048, 12
     head = struct.pack("<4sIIIIIII", b"DDS ", 124, 0x1 | 0x2 | 0x4 | 0x1000 | 0x20000, side, side, 8, 0, levels)

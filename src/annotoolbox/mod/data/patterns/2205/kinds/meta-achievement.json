@@ -1,0 +1,20 @@
+{"kind": "meta-achievement", "game_build": "1.8.3741.13270 data18", "assets": 210, "selectors": [{"template": "Achievement", "names": ""}, {"template": "AchievementReward", "names": ""}, {"template": "UplayAction", "names": ""}], "templates": {"Achievement": 191, "AchievementReward": 12, "UplayAction": 7}, "template_defaults": {"Achievement": ["Achievement", "Locked", "Standard", "Trigger"], "AchievementReward": ["AchievementReward", "Locked", "Standard", "Trigger"], "UplayAction": ["Achievement", "Locked", "Standard", "Trigger", "UplayAction"]},
+ "components": [
+  {"name": "Locked", "count": 210, "examples": [4000217, 4000218, 4000219]},
+  {"name": "Standard", "count": 210, "examples": [4000217, 4000218, 4000219]},
+  {"name": "Trigger", "count": 210, "examples": [4000217, 4000218, 4000219]},
+  {"name": "Achievement", "count": 198, "examples": [4000217, 4000218, 4000219]},
+  {"name": "AchievementReward", "count": 12, "examples": [4000014, 2002364, 4000016]},
+  {"name": "UplayAction", "count": 7, "examples": [4000020, 4000021, 4000151]}
+ ],
+ "links": [
+  {"path": "Standard/IconFilename", "ref": "path", "count": 209, "targets": {"file:.png": 209}, "examples": [4000217, 4000218, 4000219]},
+  {"path": "Achievement/AchievementDescription", "ref": "guid", "count": 198, "targets": {"asset:Text": 198}, "examples": [4000217, 4000218, 4000219]},
+  {"path": "Achievement/AchievementTitle", "ref": "guid", "count": 198, "targets": {"asset:Text": 198}, "examples": [4000217, 4000218, 4000219]},
+  {"path": "Achievement/AchievementUPlayIcon", "ref": "path", "count": 198, "targets": {"file:.png": 198}, "examples": [4000217, 4000218, 4000219]},
+  {"path": "Achievement/AchievementCategory", "ref": "dataset member", "count": 178, "targets": {"key:AchievementCategory": 178}, "examples": [4000217, 4000218, 4000219]},
+  {"path": "Locked/DLCDependency", "ref": "guid", "count": 54, "targets": {"asset:UplayProduct": 54}, "examples": [7001534, 7001535, 7001536]},
+  {"path": "Standard/TooltipGUID", "ref": "guid", "count": 12, "targets": {"asset:InfoTip": 12}, "examples": [4000014, 2002364, 4000016]},
+  {"path": "Achievement/AchievementSubtitleOverride", "ref": "guid", "count": 5, "targets": {"asset:AudioText": 5}, "examples": [12013292, 12013293, 12013294]}
+ ]
+}

@@ -1,0 +1,9 @@
+{"kind": "military-group", "game_build": "1.8.3741.13270 data18", "assets": 109, "selectors": [{"template": "MilitaryGroup", "names": ""}], "templates": {"MilitaryGroup": 109}, "template_defaults": {"MilitaryGroup": ["MilitaryGroup", "Standard"]},
+ "components": [
+  {"name": "MilitaryGroup", "count": 109, "examples": [13000186, 13000187, 13000188]},
+  {"name": "Standard", "count": 109, "examples": [13000186, 13000187, 13000188]}
+ ],
+ "links": [
+  {"path": "MilitaryGroup/Member/*/GUID", "ref": "guid", "count": 109, "targets": {"asset:AttackerVehicle": 102, "asset:CasterVehicle": 45, "asset:SpawnerVehicle": 15, "asset:SelfdestructVehicle": 10}, "examples": [13000186, 13000187, 13000188]}
+ ]
+}

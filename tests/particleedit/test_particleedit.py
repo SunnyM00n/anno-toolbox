@@ -1,4 +1,4 @@
-"""The particle editor on synthetic files of the three syntaxes (docs/particle-editor.md): each reads and writes back
+"""The particle editor on synthetic files of the three syntaxes (docs/apps/particle-editor.md): each reads and writes back
 byte for byte, its tree and fields, the edits of a field, a curve, a colour list and the tick data with their undo, the
 ways to save (the effect at its path, a copy for one model with its config pointed at it, a new file), the project's
 share, and the window offscreen (the form, the graph, the preview's scene, the play bar, a save)."""

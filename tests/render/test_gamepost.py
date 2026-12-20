@@ -28,10 +28,10 @@ from pathlib import Path
 import numpy as np
 from PySide6.QtWidgets import QApplication
 from annotoolbox.sources.gametree import open_game
-from annotoolbox.viewer import modelscene
-from annotoolbox.viewer.modelfiles import CModelFiles
-from annotoolbox.viewer.modelrender import SViewState
-from annotoolbox.viewer.modelview import rhi_picture
+from annotoolbox.modelkit import modelscene
+from annotoolbox.modelkit.modelfiles import CModelFiles
+from annotoolbox.modelkit.modelrender import SViewState
+from annotoolbox.modelkit.modelview import rhi_picture
 app = QApplication([])
 tree = open_game("anno117", Path(sys.argv[1]))
 cfg = "data/base/graphics/roman/buildings/residences/residence_tier01_estate06/residence_tier01_estate06.cfg"

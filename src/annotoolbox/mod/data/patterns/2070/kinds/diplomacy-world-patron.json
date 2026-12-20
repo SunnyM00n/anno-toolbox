@@ -1,0 +1,22 @@
+{"kind": "diplomacy-world-patron", "game_build": "patch9", "assets": 2, "selectors": [{"template": "WorldPatronDiplomacyPreconditions", "names": ""}, {"template": "WorldPatronMarketPower", "names": ""}], "templates": {"WorldPatronDiplomacyPreconditions": 1, "WorldPatronMarketPower": 1}, "template_defaults": {"WorldPatronDiplomacyPreconditions": ["ActivationCost", "ActivationPrecondition", "ConstructionPrecondition", "GlobalUpgrade", "Item", "ItemBuildCost", "Standard", "TradingPrice", "Upgrade"], "WorldPatronMarketPower": ["ActivationCost", "ActivationPrecondition", "ConstructionPrecondition", "DiplomacyBoost", "GameAction", "Item", "ItemBuildCost", "Standard", "TradingPrice", "Upgrade"]},
+ "components": [
+  {"name": "ActivationCost", "count": 2, "examples": [60552, 60553]},
+  {"name": "ActivationPrecondition", "count": 2, "examples": [60552, 60553]},
+  {"name": "ConstructionPrecondition", "count": 2, "examples": [60552, 60553]},
+  {"name": "Item", "count": 2, "examples": [60552, 60553]},
+  {"name": "ItemBuildCost", "count": 2, "examples": [60552, 60553]},
+  {"name": "Standard", "count": 2, "examples": [60552, 60553]},
+  {"name": "TradingPrice", "count": 2, "examples": [60552, 60553]},
+  {"name": "Upgrade", "count": 2, "examples": [60552, 60553]},
+  {"name": "DiplomacyBoost", "count": 1, "examples": [60553]},
+  {"name": "GameAction", "count": 1, "examples": [60553]},
+  {"name": "GlobalUpgrade", "count": 1, "examples": [60552]}
+ ],
+ "links": [
+  {"path": "ActivationCost/ActivationResourceCost/*", "ref": "dataset member", "count": 2, "targets": {"key:PlayerResource": 2}, "examples": [60552, 60553]},
+  {"path": "Item/ItemDescriptionText", "ref": "text line", "count": 2, "targets": {"text": 2}, "examples": [60552, 60553]},
+  {"path": "Item/ItemTooltip", "ref": "text line", "count": 2, "targets": {"text": 2}, "examples": [60552, 60553]},
+  {"path": "Item/ItemTypeText", "ref": "text line", "count": 2, "targets": {"text": 2}, "examples": [60552, 60553]},
+  {"path": "ActivationPrecondition/RequiredIntermediateLevel", "ref": "dataset member", "count": 1, "targets": {"key:IntermediateLevel": 1}, "examples": [60552]}
+ ]
+}

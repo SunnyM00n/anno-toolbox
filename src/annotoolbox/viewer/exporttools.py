@@ -3,7 +3,7 @@ export takes (the open file, the browser's selection or folder, the filter).
 
 ``CExportTools(window)`` is made before the window's menus; ``add_actions(menu)`` puts the entries into File,
 ``file_shown(path)`` follows the open file. The dialogs are ``exportdialog`` and ``rdmpanel``; the work is
-``exporting`` and ``rdm.actions`` (docs/exporting.md, docs/rdm-gltf.md).
+``exporting`` and ``rdm.actions`` (docs/guides/exporting.md, docs/guides/rdm-gltf.md).
 """
 
 from __future__ import annotations
@@ -15,8 +15,8 @@ from PySide6.QtGui import QKeySequence
 from PySide6.QtWidgets import QDockWidget, QMessageBox
 
 from ..infra.i18n import number, tr
-from .browser import KINDS, PATH_ROLE, matches
-from .exportdialog import CExportDialog, CExportRun
+from ..modelkit.browser import KINDS, PATH_ROLE, matches
+from ..modelkit.exportdialog import CExportDialog, CExportRun
 from .rdmpanel import CImportDialog, CInspectPanel
 
 

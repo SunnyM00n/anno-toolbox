@@ -18,17 +18,17 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from xml.sax.saxutils import escape
 
+from ..gamedata.assets.assetdoc import CAssetDocument
+from ..gamedata.assets.changeset import CChangeSet, SAssetChange
+from ..gamedata.assets.gamefiles import LAYOUTS, SLayout
+from ..gamedata.assets.values import apply_change, values_of
+from ..gamedata.assets.xmltree import find_path, parse, to_text
 from ..infra.i18n import tr
 from ..mod.asset117 import set_value
 from ..mod.modxml import modinfo, modops
 from ..modloader.mods import read_mod
 from ..modloader.modswap import STAGING, CInstallError, Trash, check_folder_name, recycle, swap_in
 from ..suite import modcheck
-from .assetdoc import CAssetDocument
-from .changeset import CChangeSet, SAssetChange
-from .gamefiles import LAYOUTS, SLayout
-from .values import apply_change, values_of
-from .xmltree import find_path, parse, to_text
 
 COMMENT = "written by the asset editor"
 

@@ -1,0 +1,37 @@
+{"kind": "world-session", "game_build": "build 2024-11-11 assets 4be99e011301", "assets": 16, "selectors": [{"template": "SessionArctic", "names": ""}, {"template": "SessionModerate", "names": ""}, {"template": "SessionModerateRandom", "names": ""}, {"template": "SessionSouthAmerica", "names": ""}, {"template": "SessionMeta", "names": ""}], "templates": {"SessionArctic": 1, "SessionMeta": 2, "SessionModerate": 5, "SessionModerateRandom": 2, "SessionSouthAmerica": 6}, "template_defaults": {"SessionArctic": ["Locked", "Session", "Standard", "Text", "WorldMapSound"], "SessionMeta": ["Locked", "Session", "Standard", "Text"], "SessionModerate": ["Locked", "Session", "Standard", "Text", "WorldMapSound"], "SessionModerateRandom": ["Locked", "MapGeneratorInput", "Session", "Standard", "Text", "WorldMapSound"], "SessionSouthAmerica": ["Locked", "Session", "Standard", "Text", "WorldMapSound"]},
+ "components": [
+  {"name": "Locked", "count": 16, "examples": [180045, 180023, 180014]},
+  {"name": "Session", "count": 16, "examples": [180045, 180023, 180014]},
+  {"name": "Standard", "count": 16, "examples": [180045, 180023, 180014]},
+  {"name": "Text", "count": 16, "examples": [180045, 180023, 180014]},
+  {"name": "WorldMapSound", "count": 14, "examples": [180045, 180023, 180014]},
+  {"name": "MapGeneratorInput", "count": 2, "examples": [180022, 180046]}
+ ],
+ "links": [
+  {"path": "Session/TransferData/*/Session", "ref": "guid", "count": 7, "targets": {"asset:SessionSouthAmerica": 6, "asset:ExpeditionSlot": 5, "asset:SessionModerate": 5, "asset:SessionArctic": 4, "asset:?": 3}, "examples": [180045, 180023, 180008]},
+  {"path": "Text/LocaText/*", "ref": "dataset member", "count": 16, "targets": {"key:EditLanguage": 16}, "examples": [180045, 180023, 180014]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 14, "targets": {"file:.png": 14}, "examples": [180045, 180023, 180014]},
+  {"path": "Text/LocaText/*/Status", "ref": "dataset member", "count": 13, "targets": {"key:EditingStatus": 13}, "examples": [180045, 180023, 180014]},
+  {"path": "Session/MapTemplate", "ref": "guid", "count": 12, "targets": {"asset:MapTemplate": 10, "asset:?": 2}, "examples": [180045, 180014, 240034]},
+  {"path": "Session/TreasureMapHint", "ref": "dataset member", "count": 8, "targets": {"key:TreasureMapRegionHint": 8}, "examples": [180045, 110934, 180025]},
+  {"path": "Session/WorldMapAsset", "ref": "path", "count": 7, "targets": {"file:.cfg": 7}, "examples": [180045, 180023, 180014]},
+  {"path": "Session/WorldMapCardBackground", "ref": "guid", "count": 7, "targets": {"asset:Icon": 7}, "examples": [180045, 180023, 180014]},
+  {"path": "Session/Region", "ref": "guid", "count": 6, "targets": {"asset:Region": 6}, "examples": [180045, 180014, 112132]},
+  {"path": "Session/TransferData/*/Direction", "ref": "dataset member", "count": 5, "targets": {"key:SessionDirection": 5}, "examples": [180045, 180023, 110934]},
+  {"path": "WorldMapSound/UIClickEvent", "ref": "guid", "count": 5, "targets": {"asset:Audio": 5}, "examples": [180045, 180023, 180014]},
+  {"path": "Session/IntroMovie", "ref": "guid", "count": 4, "targets": {"asset:CameraSequence": 4}, "examples": [24734, 100811, 5864]},
+  {"path": "Session/Scenario", "ref": "guid", "count": 4, "targets": {"asset:ScenarioInformation": 4}, "examples": [24734, 100811, 5864]},
+  {"path": "Session/SecondPartyReferenceUnlock", "ref": "guid", "count": 4, "targets": {"asset:FeatureUnlock": 2, "asset:CityInstitutionBuilding": 1, "asset:FactoryBuilding7": 1}, "examples": [180045, 112132]},
+  {"path": "Locked/DLCDependency", "ref": "guid", "count": 3, "targets": {"asset:UplayProduct": 3}, "examples": [180045, 110934, 112132]},
+  {"path": "Locked/Scope", "ref": "dataset member", "count": 3, "targets": {"key:LockScope": 3}, "examples": [24734, 100811, 5864]},
+  {"path": "MapGeneratorInput/SessionSize", "ref": "dataset member", "count": 2, "targets": {"key:MapTemplateSize": 2}, "examples": [180022, 180046]},
+  {"path": "MapGeneratorInput/SetFertilityAmount", "ref": "dataset member", "count": 2, "targets": {"key:ResourceAmount": 2}, "examples": [180022, 180046]},
+  {"path": "MapGeneratorInput/SetIslandSizes", "ref": "dataset member", "count": 2, "targets": {"key:IslandSize": 2}, "examples": [180022, 180046]},
+  {"path": "MapGeneratorInput/SetRegion", "ref": "dataset member", "count": 2, "targets": {"key:Region": 2}, "examples": [180022, 180046]},
+  {"path": "MapGeneratorInput/SetResourceAmount", "ref": "dataset member", "count": 2, "targets": {"key:ResourceAmount": 2}, "examples": [180022, 180046]},
+  {"path": "Session/SecondPartyMotivation/TargetPopulation", "ref": "guid", "count": 2, "targets": {"asset:PopulationLevel7": 2}, "examples": [110934, 180025]},
+  {"path": "Session/AudioSessionHint", "ref": "dataset member", "count": 1, "targets": {"key:AudioSessionType": 1}, "examples": [110934]},
+  {"path": "Session/MapTemplateForMultiplayer", "ref": "guid", "count": 1, "targets": {"asset:MapTemplate": 1}, "examples": [112132]},
+  {"path": "Session/RouteSessionAsset", "ref": "guid", "count": 1, "targets": {"asset:SessionModerate": 1}, "examples": [180008]}
+ ]
+}

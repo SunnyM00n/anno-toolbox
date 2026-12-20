@@ -51,8 +51,10 @@ typedef struct {
     static const HlibScriptSet id##_set = {prefix, 0, 0, id##_fns, HLIB_SCRIPT_COUNT(id##_fns)}; \
     HLIB_SCRIPT_REGISTER(id)
 
-/* the tables the binding layer keeps a revision for and registers (luaapi.c); hlib_script_check fails above it */
-#define HLIB_SCRIPT_TABLES_MAX 64
+/* the tables the binding layer keeps a revision for and registers (luaapi.c); hlib_script_check fails above it. A capacity
+   (every array in script_api.c and luaapi.c is sized by it and bounds-checked), not a quality ceiling: raise it when the
+   declarations grow (64 to 80 on 2026-12-18) */
+#define HLIB_SCRIPT_TABLES_MAX 80
 #define HLIB_SCRIPT_FNS_MAX 1024
 
 /* everything declared: the core's own first, then the sets in link order */

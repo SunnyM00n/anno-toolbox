@@ -145,7 +145,9 @@ def test_the_installed_game_lists_its_phoenix_files_and_opens_what_the_codec_rea
     assert len([e for e in files.m_entries.values() if e.kind == "SC"]) == 18
     assert "mainmenu" in files.m_entries
     for key in files.m_entries:
-        files.load(key)  # every file decodes (docs/formats/phoenix-scene-format.md, "The History Editions' files")
+        files.load(
+            key
+        )  # every file decodes (docs/formats/phoenix-scene-format.md, "The History Editions' files")
     assert len(library.CLibrary.read(tree).m_items) > 100
     shown = [el for e in files.of_kind("SC", "WI") for el in elements.tree(files.root(e.key),
              files.names_of(files.root(e.key))).walk() if el.kind != "template"]  # fmt: skip

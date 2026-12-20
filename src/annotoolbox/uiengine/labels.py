@@ -2,7 +2,7 @@
 its text expressions filled), its style from the label and its text style file, its size by its sizing mode.
 
 ``label(ctx, node, overrides, host)`` is the entry (``ctx`` is the preview's ``layout.Context``, ``host`` places the
-widgets of pictures inside the text); the rules are docs/ui/117/layout.md ("Labels") and docs/ui-editor.md ("The
+widgets of pictures inside the text); the rules are docs/ui/117/layout.md ("Labels") and docs/apps/ui-editor.md ("The
 preview", text), the markup ``textmarkup`` and the glyph data ``textmetrics``.
 """
 
@@ -237,7 +237,7 @@ def _pair(value) -> tuple[float, float]:
 
 def label_text(ctx, node: dict, overrides: dict) -> str:
     """What a label shows: the game's held text, else the line its ``LocalizationId`` names over any text (as the
-    game does: docs/ui-editor.md "What the preview fills"), else a binding's text, else its stored text. A filler a
+    game does: docs/apps/ui-editor.md "What the preview fills"), else a binding's text, else its stored text. A filler a
     binding got from the preview (``placeholders.TEXTS``) gives way to the baseline's text. Its text expressions are
     filled (``expressions``)."""
     live = elements.held_for(ctx.m_live_text, elements.SElement(node, "label"))
@@ -247,7 +247,9 @@ def label_text(ctx, node: dict, overrides: dict) -> str:
     loca = loca if isinstance(loca, str) else ""
     _note_line(ctx, uifiles.line_id(loca))
     line = ctx.m_files.text_of(loca, ctx.m_language) if loca else None
-    if line:  # the id wins over a text a binding or the file holds (the dumps: every label with both shows the line)
+    if (
+        line
+    ):  # the id wins over a text a binding or the file holds (the running game: every label with both shows the line)
         return expressions(ctx, line)
     text = overrides.get((TEXT,))
     if not text or (isinstance(text, str) and placeholders.is_filler(text)):

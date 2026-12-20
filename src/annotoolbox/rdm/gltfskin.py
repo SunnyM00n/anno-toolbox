@@ -2,7 +2,7 @@
 
 ``skeletons`` turns the skins a file's meshes use into ``SSkin`` records (the RDM skeleton, its joint nodes, the map
 from a skin's joint slot to the RDM joint); ``animation_files`` groups the animations into the files they came from.
-A joint's inverse bind pose is its RDM record; a key is the joint's local transform (docs/rdm-gltf.md "Skeletons").
+A joint's inverse bind pose is its RDM record; a key is the joint's local transform (docs/guides/rdm-gltf.md "Skeletons").
 """
 
 from __future__ import annotations

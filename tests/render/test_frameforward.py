@@ -110,7 +110,7 @@ def test_a_cloth_option_written_as_zero_with_decimals_stays_off():
 def test_the_views_ground_and_sky_take_the_settings_light_in_the_games_formula_while_the_post_chain_runs():
     pytest.importorskip("PySide6")
     from annotoolbox.render import ambientforward as af
-    from annotoolbox.viewer import forwardpass as fp
+    from annotoolbox.render import forwardpass as fp
 
     p = fp.CForwardPass.__new__(fp.CForwardPass)
     source = type("S", (), {"m_light": af.SLight(ambient=(0.2, 0.2, 0.2), diffuse=(4.0, 3.0, 2.0))})()
@@ -126,7 +126,7 @@ def test_the_views_ground_and_sky_take_the_settings_light_in_the_games_formula_w
 def test_at_night_the_views_ground_takes_the_midnight_setting_and_is_not_dimmed_again():
     pytest.importorskip("PySide6")
     from annotoolbox.render import ambientforward as af
-    from annotoolbox.viewer import forwardpass as fp
+    from annotoolbox.render import forwardpass as fp
 
     p = fp.CForwardPass.__new__(fp.CForwardPass)
     day = af.SLight(ambient=(0.2, 0.2, 0.2), diffuse=(4.0, 3.0, 2.0), zenith=(0.5, 0.5, 0.5))
@@ -140,7 +140,7 @@ def test_at_night_the_views_ground_takes_the_midnight_setting_and_is_not_dimmed_
 
 def test_without_the_post_chain_1800s_quarter_stored_color_is_multiplied_back_and_2205s_kept():
     pytest.importorskip("PySide6")
-    from annotoolbox.viewer import forwardpass as fp
+    from annotoolbox.render import forwardpass as fp
 
     for cls, off in ((fp.CForwardPass1800, 4.0), (fp.CForwardPass, 1.0)):
         p = cls.__new__(cls)
@@ -154,8 +154,8 @@ def test_2205s_sea_lies_round_the_model_as_the_open_sea_and_only_with_ocean_wave
     pytest.importorskip("PySide6")
     from types import SimpleNamespace as N
 
+    from annotoolbox.render import forwardpass as fp
     from annotoolbox.render import nativelook, ocean2070
-    from annotoolbox.viewer import forwardpass as fp
 
     assert (
         nativelook.GAMES["anno2205"].features["waves"] == nativelook.YES and "waves" in nativelook.GAMES["anno2205"].off
@@ -228,7 +228,7 @@ def test_view_rendering_switches_take_the_haze_and_the_cloud_shadows_out_by_the_
     import math
 
     from annotoolbox.render import ambientforward as af
-    from annotoolbox.viewer import forwardpass as fp
+    from annotoolbox.render import forwardpass as fp
 
     setting = af.SLight(scatter_intensity=0.7, clouds=(1.0, 0.5, 0.3, 0.8), is_invert_clouds=True)
     on = fp.frame_values(setting, (0.0, 1.0, 0.0), False, 2.0, 0.1, 500.0)
@@ -249,8 +249,8 @@ def test_the_skys_light_switched_off_keeps_1800s_brdf_table_and_stands_in_a_grey
     surface's environment term F0 + 1) and 2205's sky cubes read the white stand-in (a fully lit reflection)."""
     pytest.importorskip("PySide6")
     from annotoolbox.render import ambientforward as af
+    from annotoolbox.render import forwardpass as fp
     from annotoolbox.render.frameforward import FALLBACKS
-    from annotoolbox.viewer import forwardpass as fp
 
     p = fp.CForwardPass1800.__new__(fp.CForwardPass1800)
     p.m_switches = {"sky": False}
@@ -351,8 +351,8 @@ def test_the_models_share_the_passs_frame_buffers_written_by_the_first_draw_of_a
 
 def test_1701s_haze_switch_pushes_its_depth_fog_beyond_any_distance():
     pytest.importorskip("PySide6")
+    from annotoolbox.render import fxcpass1701
     from annotoolbox.render.frame1701 import SLight1701
-    from annotoolbox.viewer import fxcpass1701
 
     p = fxcpass1701.CFxcPass1701.__new__(fxcpass1701.CFxcPass1701)
     p.m_switches = {}
@@ -376,9 +376,8 @@ def test_the_installed_games_sky_compiles_with_the_boxes_its_setting_names(game,
         pytest.skip(f"needs an installed {game} ({var}) on Windows")
     pytest.importorskip("PySide6")
     from annotoolbox.infra import fxc
-    from annotoolbox.render import ambientforward, skyforward
+    from annotoolbox.render import ambientforward, forwardpass, skyforward
     from annotoolbox.sources import gametree
-    from annotoolbox.viewer import forwardpass
 
     tree = gametree.open_game(game, Path(root))
     try:

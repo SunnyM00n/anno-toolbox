@@ -42,7 +42,7 @@ def tab_order(root: SNode, is_shown: Callable[[SNode], bool]) -> list[SNode]:
 
 
 def step(order: list[SNode], current: SNode | None, is_backwards: bool = False) -> SNode | None:
-    """The widget Tab (Shift+Tab backwards) moves the focus to from ``current``, round the ring [E]; the first (last)
+    """The widget Tab (Shift+Tab backwards) moves the focus to from ``current``, round the ring [R]; the first (last)
     one when nothing has it."""
     if not order:
         return None

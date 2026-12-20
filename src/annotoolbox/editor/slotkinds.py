@@ -4,7 +4,7 @@ links from one game's slots to the other's (``slotlinks``).
 A slot asset is an asset of the template ``Slot`` (and ``Slot_Marsh``), or a work-area slot (``WorkAreaSlot``,
 ``WorkAreaRiverSlot``): Anno 117 and Anno 1800 name them so. ``SSlotAsset.slot_type`` is the asset's ``SlotType``:
 117's engine enum (Mountain, River, WorkArea), 1800's resource of the slot (Coal, Oil, Random, River ...). Plan and
-use: ``docs/island-editor.md`` "The Slots tab", ``docs/island-regions.md`` "Slots between the games".
+use: ``docs/apps/island-editor.md`` "The Slots tab", ``docs/island-regions.md`` "Slots between the games".
 """
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass
 
-from .assetmodels import CAssetModels
+from ..gamedata.assetmodels import CAssetModels
 
 SLOT_TEMPLATE = re.compile(r"^(Slot(_\w+)?|WorkArea\w*Slot)$")
 WORK_AREA = "workarea"  # the family of the slots a building's work area stands on

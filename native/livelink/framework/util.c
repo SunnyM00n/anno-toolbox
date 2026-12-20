@@ -21,6 +21,12 @@ int hlib_vformat(char *out, int cap, const char *fmt, va_list ap) {
     return n < cap ? n : cap - 1;
 }
 
+int hlib_int_of(double v) { return !(v == v) ? 0 : v >= 2147483647.0 ? 2147483647 : v <= -2147483648.0 ? (-2147483647 - 1) : (int)v; }
+
+int64_t hlib_id_of(double v) { return !(v == v) ? 0 : v >= 9.2e18 ? INT64_C(9200000000000000000) : v <= -9.2e18 ? -INT64_C(9200000000000000000) : (int64_t)v; }
+
+uint32_t hlib_u32_of(double v) { return !(v == v) || v <= 0 ? 0 : v >= 4294967295.0 ? 0xFFFFFFFFu : (uint32_t)v; }
+
 int hlib_format(char *out, int cap, const char *fmt, ...) {
     va_list ap;
     va_start(ap, fmt);

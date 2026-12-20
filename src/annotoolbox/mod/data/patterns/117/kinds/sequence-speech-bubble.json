@@ -1,0 +1,20 @@
+{"kind": "sequence-speech-bubble", "game_build": "zz_patchfiles_302.rda", "assets": 109, "selectors": [{"template": "SequenceSpeechBubble", "names": ""}], "templates": {"SequenceSpeechBubble": 109}, "template_defaults": {"SequenceSpeechBubble": ["QuestComponent", "QuestComponentConnector", "Sequence", "Standard"]},
+ "components": [
+  {"name": "QuestComponent", "count": 109, "examples": [94877, 95385, 144278]},
+  {"name": "QuestComponentConnector", "count": 109, "examples": [94877, 95385, 144278]},
+  {"name": "Sequence", "count": 109, "examples": [94877, 95385, 144278]},
+  {"name": "Standard", "count": 109, "examples": [94877, 95385, 144278]}
+ ],
+ "links": [
+  {"path": "Sequence/SequenceActions/*/Action/Values/ActionSpeechBubble/SpeechBubbleData/Values/ConditionTutorialInteraction/HintText", "ref": "text line", "count": 102, "targets": {"text": 102}, "examples": [94877, 95385, 144278]},
+  {"path": "QuestComponentConnector/Output/*/Component", "ref": "guid", "count": 78, "targets": {"asset:Sequence": 42, "asset:Function": 18, "asset:GoToObjectiveComponent": 7, "asset:Objective": 7, "asset:DeliveryObjectiveComponent": 5, "asset:Loop": 4}, "examples": [106301, 119846, 124513]},
+  {"path": "Sequence/SequenceActions/*/Action/Values/ActionSpeechBubble/SpeechBubbleData/Values/ConditionTutorialInteraction/PortraitProfile", "ref": "guid", "count": 62, "targets": {"asset:Participant Narrative Character (Can Not Own Objects)": 43, "asset:Participant 3rdParty NoTrader NoInteraction NoDiplomacy": 13, "asset:Participant 3rdParty Emperor": 4, "asset:Participant 3rdParty": 2}, "examples": [121900, 184246, 122766]},
+  {"path": "Sequence/SequenceActions/*/Action/Values/ActionSpeechBubble/SpeechBubbleData/Values/ConditionTutorialInteraction/ObjectFilter/Values/ObjectFilter/ObjectGUID", "ref": "guid", "count": 44, "targets": {"asset:DEPRECATEDCampaignQuestObject": 17, "asset:QuestObjectGeneric": 17, "asset:HarborWarehouse": 10}, "examples": [144278, 90210, 144290]},
+  {"path": "Sequence/SequenceActions/*/Action/Values/ActionSpeechBubble/SpeechBubbleData/Values/ConditionTutorialInteraction/ObjectFilter/Values/ObjectFilter/FilterObjectOwner", "ref": "guid", "count": 10, "targets": {"asset:Participant 3rdParty": 10}, "examples": [119846, 119852, 124054]},
+  {"path": "Sequence/SequenceActions/*/Action/Values/ActionSpeechBubble/SpeechBubbleData/Values/ConditionTutorialInteraction/HeaderText", "ref": "text line", "count": 8, "targets": {"text": 8}, "examples": [144278, 90210, 144290]},
+  {"path": "Sequence/SequenceActions/*/Action/Values/ActionNotification/Notification/Values/CharacterNotification/Profile", "ref": "guid", "count": 7, "targets": {"asset:Participant Narrative Character (Can Not Own Objects)": 5, "asset:Participant 3rdParty": 2}, "examples": [81020, 172584, 172261]},
+  {"path": "Sequence/SequenceActions/*/Action/Values/ActionNotification/Notification/Values/NotificationSubtitle/Subtitle", "ref": "text line", "count": 7, "targets": {"text": 7}, "examples": [80425, 80426, 81020]},
+  {"path": "Sequence/SequenceActions/*/Action/Values/ActionNotification/Notification/Values/CharacterNotification/RewardList/*/IconAsset", "ref": "guid", "count": 2, "targets": {"asset:Item": 1, "asset:ItemWithUI": 1, "asset:Product": 1}, "examples": [172584]},
+  {"path": "Sequence/SequenceActions/*/Action/Values/ActionNotification/Notification/Values/BaseNotification/NotificationText", "ref": "text line", "count": 2, "targets": {"text": 2}, "examples": [172584, 156687]}
+ ]
+}

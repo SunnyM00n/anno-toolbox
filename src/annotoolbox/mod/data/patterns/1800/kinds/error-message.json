@@ -1,0 +1,19 @@
+{"kind": "error-message", "game_build": "build 2024-11-11 assets 4be99e011301", "assets": 7, "selectors": [{"template": "CriticalError", "names": ""}, {"template": "NonCriticalError", "names": ""}, {"template": "ErrorMessageBalancing", "names": ""}], "templates": {"CriticalError": 3, "ErrorMessageBalancing": 1, "NonCriticalError": 3}, "template_defaults": {"CriticalError": ["CriticalError", "Standard"], "ErrorMessageBalancing": ["ErrorMessageBalancing", "Standard"], "NonCriticalError": ["NonCriticalError", "Standard"]},
+ "components": [
+  {"name": "Standard", "count": 7, "examples": [22000002, 22000003, 22000004]},
+  {"name": "CriticalError", "count": 3, "examples": [22000002, 22000003, 22000004]},
+  {"name": "NonCriticalError", "count": 3, "examples": [22000016, 22000017, 22000020]},
+  {"name": "ErrorMessageBalancing", "count": 1, "examples": [25691]}
+ ],
+ "links": [
+  {"path": "CriticalError/ErrorMessage", "ref": "guid", "count": 3, "targets": {"asset:Text": 2, "asset:?": 1}, "examples": [22000002, 22000004]},
+  {"path": "NonCriticalError/ErrorTypeMessage", "ref": "guid", "count": 3, "targets": {"asset:?": 3}, "examples": [22000016, 22000017, 22000020]},
+  {"path": "CriticalError/CriticalErrorType", "ref": "dataset member", "count": 2, "targets": {"key:CriticalErrorType": 2}, "examples": [22000003, 22000004]},
+  {"path": "ErrorMessageBalancing/ErrorMessageInvalidBracket", "ref": "guid", "count": 1, "targets": {"asset:Text": 1}, "examples": [25691]},
+  {"path": "ErrorMessageBalancing/ErrorMessageInvalidNumber", "ref": "guid", "count": 1, "targets": {"asset:Text": 1}, "examples": [25691]},
+  {"path": "ErrorMessageBalancing/ErrorMessageInvalidSpecialChar", "ref": "guid", "count": 1, "targets": {"asset:Text": 1}, "examples": [25691]},
+  {"path": "ErrorMessageBalancing/ErrorMessageInvalidTime", "ref": "guid", "count": 1, "targets": {"asset:Text": 1}, "examples": [25691]},
+  {"path": "ErrorMessageBalancing/ErrorMessageProfanityFilter", "ref": "guid", "count": 1, "targets": {"asset:Text": 1}, "examples": [25691]},
+  {"path": "NonCriticalError/ErrorType", "ref": "dataset member", "count": 1, "targets": {"key:NonCriticalErrorType": 1}, "examples": [22000020]}
+ ]
+}

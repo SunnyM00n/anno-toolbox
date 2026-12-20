@@ -1,4 +1,4 @@
-"""Fill plans of 2070's dialogs: which windows the game's code shows, hides or fills, with what and from where.
+"""Fill plans of 2070's dialogs: which windows the game shows, hides or fills, with what and from where.
 
 Start at ``registry.fill``. A plan is one module per dialog, written from the dialog's Lua and the rules of
 docs/ui/old-gui-engine.md; the placing knows none of them (the values are written into a copy of the dialog).

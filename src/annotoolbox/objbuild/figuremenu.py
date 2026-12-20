@@ -1,5 +1,5 @@
 """View > Figures' state and the Walking figures switch of the object builder: the actors of the object's feedback
-file (``viewer.figures``) put into the view's scene each time it is built, and what they play merged into the
+file (``modelkit.figures``) put into the view's scene each time it is built, and what they play merged into the
 view's animations.
 
 ``CFigureMenu(window, menu)`` is the entry; the window calls ``graft`` when it builds the scene and ``animations``
@@ -11,7 +11,7 @@ from __future__ import annotations
 from PySide6.QtGui import QActionGroup
 
 from ..infra.i18n import N_, tr
-from ..viewer import figures
+from ..modelkit import figures
 
 STATES = ((0, N_("viewer.not_working")), (1, N_("viewer.working")))
 

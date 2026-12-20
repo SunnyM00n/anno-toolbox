@@ -5,7 +5,7 @@ same calls.
 ``draw(frame, canvas, pictures, drawing, seconds)`` draws a placed frame (``uicore.drawlist.SFrame``), with the
 engine's ``SDrawing``, at a time, which the moving effects
 (a scroll, a blink) read and the 3D scene the world effects draw from; ``CPainterCanvas`` is the backend.
-docs/rendering/ui-117.md is how the game draws (blend modes, masks); docs/ui-editor.md "The preview" says what differs.
+docs/rendering/ui-117.md is how the game draws (blend modes, masks); docs/apps/ui-editor.md "The preview" says what differs.
 """
 
 from __future__ import annotations

@@ -6,7 +6,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 from annotoolbox.guiold import inspectrows2070
-from annotoolbox.guiold.inspectrows2070 import FILE, OURS, PROGRAM
+from annotoolbox.guiold.inspectrows2070 import FILE, OURS, RULE
 
 
 def _node(kind: str, **props) -> SimpleNamespace:
@@ -28,7 +28,7 @@ def test_an_effect_panels_tilt_is_shown_with_what_is_read_and_what_is_our_readin
     assert flat["XROT, YROT, ZROT"].startswith("0, 0, 0") and flat["VANISHINGPOINTWINDOW"].startswith(
         "0: the panel itself"
     )
-    assert "Marks" in _groups(panel) and all(mark in _groups(panel)["Marks"] for mark in (FILE, PROGRAM, OURS))
+    assert "Marks" in _groups(panel) and all(mark in _groups(panel)["Marks"] for mark in (FILE, RULE, OURS))
 
 
 def test_a_scroll_boxs_bars_show_their_mode_and_step_and_the_default_where_none_is_named():
@@ -43,7 +43,7 @@ def test_a_scroll_boxs_bars_show_their_mode_and_step_and_the_default_where_none_
 
 def test_a_card_layouts_transition_is_named_by_its_type():
     cards = _groups(_node("CARDLAYOUT", TRANSITIONTYPE=1, TRANSITIONDURATION=450))["Card transition"]
-    assert cards["TRANSITIONTYPE"] == f"1: flips about the vertical axis {PROGRAM}"
+    assert cards["TRANSITIONTYPE"] == f"1: flips about the vertical axis {RULE}"
     assert cards["TRANSITIONDURATION"] == f"450 ms {FILE}"
     names = {kind: inspectrows2070.transition_name(kind) for kind in (0, 2, 3, 5, 8, 9, 10, 11, 99)}
     assert names[0] == names[99] == "switches at once" and names[2] == "flips about the horizontal axis"

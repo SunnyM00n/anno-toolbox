@@ -2,7 +2,7 @@
 
 Each ``@edit`` function takes the open ``CBankDoc`` and plain arguments (ids, numbers, lists), so a list of them can be
 made again on another copy of the bank; it raises ``CEditError`` when the bank's layout is not one it writes. What each
-bank version allows: docs/sound-editor.md "What can be edited". The edits that touch audio are in ``audioedits``.
+bank version allows: docs/apps/sound-editor.md "What can be edited". The edits that touch audio are in ``audioedits``.
 """
 
 from __future__ import annotations

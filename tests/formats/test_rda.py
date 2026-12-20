@@ -18,6 +18,7 @@ from annotoolbox.formats.rda import (
     CRdaArchive,
     CRdaError,
 )
+from annotoolbox.formats.rdathreads import CRdaThreadedWriter
 
 FILES_A = {"data/config/a.xml": b"<A/>" * 100, "data/graphics/x.rdm": bytes(range(256)) * 3 + b"\x01"}
 FILES_B = {"data/graphics/b.cfg": b"<m_Config/>", "data/graphics/b.ifo": b"<Info/>\r\n"}
@@ -250,6 +251,59 @@ def test_the_streaming_writer_takes_files_and_refuses_what_the_game_would_not_fi
             w.add_block([("a/x", b"2")])
         with pytest.raises(CRdaError, match="flags"):
             w.add_block([("a/y", b"1")], FLAG_CONTIGUOUS)
+
+
+def _write_with_jobs(dest: Path, sources: list, jobs: int) -> bytes:
+    with CRdaThreadedWriter(dest, timestamp=3, jobs=jobs) as w:
+        w.add_blocks(
+            [
+                (sources[:5], FLAG_COMPRESSED, lambda path: 0 if path.endswith(".dds") else 1),
+                (sources[5:9], 0, 1),
+                (sources[9:], FLAG_COMPRESSED | FLAG_ENCRYPTED, 6),
+            ]
+        )
+    return dest.read_bytes()
+
+
+def test_members_prepared_in_threads_give_the_same_archive_as_a_serial_write(tmp_path: Path):
+    files = tmp_path / "files"
+    files.mkdir()
+    sources: list = []
+    for number in range(14):
+        data = bytes([number % 5]) * (3000 + number * 17) + number.to_bytes(2, "little") * 500
+        if number % 3 == 0:
+            (files / f"f{number}.bin").write_bytes(data)
+            sources.append((f"d/f{number}.dds" if number % 2 else f"d/f{number}.bin", files / f"f{number}.bin"))
+        else:
+            sources.append((f"d/f{number}.bin", data))
+    sources.append(("d/twin_a.bin", b"same bytes" * 40))
+    sources.append(("d/twin_b.bin", b"same bytes" * 40))  # content shared: one stored copy in either write
+    serial = _write_with_jobs(tmp_path / "serial.rda", sources, 1)
+    for jobs in (2, 5):
+        assert _write_with_jobs(tmp_path / f"jobs{jobs}.rda", sources, jobs) == serial
+    assert _read_all(tmp_path / "serial.rda")["d/twin_b.bin"] == b"same bytes" * 40
+
+
+def test_a_threaded_write_refuses_what_a_serial_write_refuses_and_leaves_no_file(tmp_path: Path):
+    sources = [("a/ok.bin", b"fine" * 10), ("a/gone.bin", tmp_path / "missing.bin"), ("A/bad", b"x")]
+    for jobs in (1, 3):
+        dest = tmp_path / f"w{jobs}.rda"
+        with pytest.raises(OSError), CRdaThreadedWriter(dest, jobs=jobs) as w:
+            w.add_blocks([(sources[:2], FLAG_COMPRESSED, 1), (sources[2:], FLAG_COMPRESSED, 1)])
+        assert not dest.exists() and not list(tmp_path.glob("*.part"))
+        with pytest.raises(CRdaError, match="capital"), CRdaThreadedWriter(tmp_path / f"x{jobs}.rda", jobs=jobs) as w:
+            w.add_blocks([([("a/ok.bin", b"fine")], 1, 1), ([("A/bad", b"x"), ("a/more.bin", b"y")], 1, 1)])
+        assert not list(tmp_path.glob("x*"))
+
+
+def test_an_empty_member_and_a_path_twice_are_refused_with_threads_as_without(tmp_path: Path):
+    for jobs in (1, 4):
+        with pytest.raises(CRdaError, match="empty"), CRdaThreadedWriter(tmp_path / "e.rda", jobs=jobs) as w:
+            w.add_blocks([([("a/ok.bin", b"fine"), ("a/empty", b"")], FLAG_COMPRESSED, 1)])
+        with pytest.raises(CRdaError, match="twice"), CRdaThreadedWriter(tmp_path / "t.rda", jobs=jobs) as w:
+            w.add_blocks([([("a/x", b"1")], FLAG_COMPRESSED, 1), ([("a/x", b"2")], FLAG_COMPRESSED, 1)])
+        with pytest.raises(CRdaError, match="flags"), CRdaThreadedWriter(tmp_path / "f.rda", jobs=jobs) as w:
+            w.add_blocks([([("a/y", b"1")], FLAG_ENCRYPTED << 4, 1)])
 
 
 def test_a_failed_write_leaves_neither_part_nor_archive(tmp_path: Path):

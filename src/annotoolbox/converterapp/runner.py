@@ -3,7 +3,7 @@ window's log line by line, and Stop takes effect at the next line it prints or t
 
 ``run(change, parser, lines, talk)`` runs each command line in turn and returns an ``SOutcome``. While a job runs,
 ``sys.stdout`` and ``sys.stderr`` are a ``CRouter``: the job thread's writes go to its log, every other thread's go
-on as before. No Qt. docs/converter-app.md, "Running".
+on as before. No Qt. docs/apps/converter-app.md, "Running".
 """
 
 from __future__ import annotations

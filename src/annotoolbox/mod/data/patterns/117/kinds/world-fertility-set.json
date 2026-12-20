@@ -1,0 +1,10 @@
+{"kind": "world-fertility-set", "game_build": "zz_patchfiles_302.rda", "assets": 37, "selectors": [{"template": "FertilitySet", "names": ""}], "templates": {"FertilitySet": 37}, "template_defaults": {"FertilitySet": ["FertilitySet", "ResourceSetCondition", "Standard"]},
+ "components": [
+  {"name": "FertilitySet", "count": 37, "examples": [31312, 3656, 14198]},
+  {"name": "ResourceSetCondition", "count": 37, "examples": [31312, 3656, 14198]},
+  {"name": "Standard", "count": 37, "examples": [31312, 3656, 14198]}
+ ],
+ "links": [
+  {"path": "FertilitySet/Fertilities/*/Fertility", "ref": "guid", "count": 37, "targets": {"asset:FertilityPool": 37, "asset:Fertility": 15}, "examples": [31312, 3656, 14198]}
+ ]
+}

@@ -5,7 +5,7 @@ mirrored in the water and the sky cube 1404's sky shader renders; the view's own
 fails and on OpenGL.
 
 ``CGameSea1404(renderer)`` is the entry, one per ``desktoprender.CRenderer``, on ``desktopsea.CIslandSea``'s seam;
-docs/island-editor-view.md "1404's sea by the game's shaders".
+docs/apps/island-editor-view.md "1404's sea by the game's shaders".
 """
 
 from __future__ import annotations

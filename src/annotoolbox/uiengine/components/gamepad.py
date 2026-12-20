@@ -4,7 +4,7 @@
 docs/ui/117/components.md "Interaction". The game takes the first ``GamepadButtonPrompt`` with ``ShowPrompt`` set
 from the focused widget outwards; the cursor widget looks at the widget under its own place for one with a mouse
 handler. ``ConsumeGamepadEvents`` is stored data whose reader is not known: a widget that sets it keeps the D-pad
-from moving the focus on [I]. ``ButtonFeedback`` is the key of the prompt's entry in the pad's hint strip [E] (that
+from moving the focus on [I]. ``ButtonFeedback`` is the key of the prompt's entry in the pad's hint strip [R] (that
 it says which button or action it shows is inferred [I]; no rumble): ``feedback`` gives it for the status line.
 """
 

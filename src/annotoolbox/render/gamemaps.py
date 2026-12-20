@@ -21,7 +21,7 @@ NULL = "<null>"  # the engine's null texture: white
 _UNNAMED = itertools.count()  # a map of no known file: a key of its own, never given again (an id() would be)
 
 
-MOST_DROPPED = 4  # the levels a map can lose at most [E] (quality.md "How the Texture level works")
+MOST_DROPPED = 4  # the levels a map can lose at most [R] (quality.md "How the Texture level works")
 
 
 class _CCoarser:

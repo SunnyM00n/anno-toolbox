@@ -3,7 +3,7 @@ the selection and the last frame, the lines the section shows, and a flag turned
 
 ``lines_of(window)`` gives the section's read-only lines for the selected widget (``inspectorsections.SLine``);
 ``markers_of(window)`` the hidden and unreachable widgets the preview can outline. The rules are ``clickrules``.
-docs/ui-editor.md, "Visibility and input".
+docs/apps/ui-editor.md, "Visibility and input".
 """
 
 from __future__ import annotations

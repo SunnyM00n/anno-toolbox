@@ -1,7 +1,7 @@
 """The shape of a clip for the window's waveform view, without Qt: ``shape(wem, bins)`` decodes a ``.wem`` (PCM, Wwise
 ADPCM or Wwise Vorbis) and returns the lowest and highest sample of each of ``bins`` columns with the clip's length.
 
-The window draws it (``wavewidget``); what the view shows and what it needs is in docs/sound-editor.md "The waveform".
+The window draws it (``wavewidget``); what the view shows and what it needs is in docs/apps/sound-editor.md "The waveform".
 """
 
 from __future__ import annotations

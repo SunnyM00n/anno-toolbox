@@ -1,0 +1,31 @@
+{"kind": "building-shield", "game_build": "1.8.3741.13270 data18", "assets": 2, "selectors": [{"template": "ShieldGenerator", "names": ""}], "templates": {"ShieldGenerator": 2}, "template_defaults": {"ShieldGenerator": ["Blocking", "Building", "Constructable", "Cost", "FeedbackController", "Infolayer", "Locked", "Maintenance", "Mesh", "Object", "Selection", "ShieldGenerator", "SoundEmitter", "Standard", "Text"]},
+ "components": [
+  {"name": "Blocking", "count": 2, "examples": [1002664, 1002663]},
+  {"name": "Building", "count": 2, "examples": [1002664, 1002663]},
+  {"name": "Constructable", "count": 2, "examples": [1002664, 1002663]},
+  {"name": "Cost", "count": 2, "examples": [1002664, 1002663]},
+  {"name": "FeedbackController", "count": 2, "examples": [1002664, 1002663]},
+  {"name": "Infolayer", "count": 2, "examples": [1002664, 1002663]},
+  {"name": "Locked", "count": 2, "examples": [1002664, 1002663]},
+  {"name": "Maintenance", "count": 2, "examples": [1002664, 1002663]},
+  {"name": "Mesh", "count": 2, "examples": [1002664, 1002663]},
+  {"name": "Object", "count": 2, "examples": [1002664, 1002663]},
+  {"name": "Selection", "count": 2, "examples": [1002664, 1002663]},
+  {"name": "ShieldGenerator", "count": 2, "examples": [1002664, 1002663]},
+  {"name": "SoundEmitter", "count": 2, "examples": [1002664, 1002663]},
+  {"name": "Standard", "count": 2, "examples": [1002664, 1002663]},
+  {"name": "Text", "count": 2, "examples": [1002664, 1002663]}
+ ],
+ "links": [
+  {"path": "Building/BuildingCategoryName", "ref": "guid", "count": 2, "targets": {"asset:Text": 2}, "examples": [1002664, 1002663]},
+  {"path": "Cost/GoodsCosts/*", "ref": "dataset member", "count": 2, "targets": {"key:ProductType": 2}, "examples": [1002664, 1002663]},
+  {"path": "Maintenance/ActiveCosts/*/Type", "ref": "dataset member", "count": 2, "targets": {"key:ProductType": 2}, "examples": [1002664, 1002663]},
+  {"path": "Maintenance/InactiveCosts/*/Type", "ref": "dataset member", "count": 2, "targets": {"key:ProductType": 2}, "examples": [1002664, 1002663]},
+  {"path": "Object/Variations/*/Filename", "ref": "path", "count": 2, "targets": {"file:.cfg": 2}, "examples": [1002664, 1002663]},
+  {"path": "SoundEmitter/SoundsToPlay/*/AssociatedSoundAsset", "ref": "guid", "count": 2, "targets": {"asset:Audio": 2}, "examples": [1002664, 1002663]},
+  {"path": "SoundEmitter/SoundsToPlay/*/SoundEmitterTypeChoice", "ref": "dataset member", "count": 2, "targets": {"key:SoundEmitterTypes": 2}, "examples": [1002664, 1002663]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 2, "targets": {"file:.png": 2}, "examples": [1002664, 1002663]},
+  {"path": "Text/LocaText/*", "ref": "dataset member", "count": 2, "targets": {"key:Language": 2}, "examples": [1002664, 1002663]},
+  {"path": "Text/LocaText/*/Status", "ref": "dataset member", "count": 2, "targets": {"key:EditingStatus": 2}, "examples": [1002664, 1002663]}
+ ]
+}

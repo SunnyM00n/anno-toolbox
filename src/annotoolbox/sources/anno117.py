@@ -79,8 +79,8 @@ ARCHIVE_INDEX_SUBDIR = "index117"
 ARCHIVE_MAP = "file_h.db"
 # What ``listcache`` keeps of an install. Raise a format number when the code that builds its list changes
 # (docs/build-cache.md, "Format numbers"; tests/sources/test_listformats.py fails until then).
-INDEX_KIND = keptstore.register(keptstore.SKind("anno117-index", 3, "install", False, "indexes", is_pickled=True))
-HOLDERS_KIND = keptstore.register(keptstore.SKind("anno117-holders", 2, "install", False, "indexes", is_pickled=True))
+INDEX_KIND = keptstore.register(keptstore.SKind("anno117-index", 4, "install", False, "indexes", is_pickled=True))
+HOLDERS_KIND = keptstore.register(keptstore.SKind("anno117-holders", 3, "install", False, "indexes", is_pickled=True))
 FLAG_DELETED = 8  # a path the game does not have any more (the entry stays in the map)
 
 
@@ -150,6 +150,7 @@ class CAnno117Files:
 
     def __init__(self, install_root: str | Path, cache_dir: str | Path | None = None) -> None:
         root = Path(install_root)
+        self.m_root, self.m_cache_dir = root, Path(cache_dir) if cache_dir else None  # to open the same install again
         maindata = root / "maindata" if (root / "maindata").is_dir() else root
         self.m_archives = self._archives_in(maindata, Path(cache_dir) / ARCHIVE_INDEX_SUBDIR if cache_dir else None)
         self._m_holders: dict[str, list[str]] | None = None  # path -> every archive carrying it, made when asked

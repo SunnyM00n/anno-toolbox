@@ -4,7 +4,7 @@
 bitmap and text field as a draw item in the stage's pixels, a sprite's first frame inside its placement, masks (clip
 depth) as clips over the depths they cover, and a colour transform as the item's ``effects`` and alpha. Shapes are
 pictures named ``shape:<id>`` and masks ``mask:<id>``, bitmaps ``image:<id>``: ``firedraw.CFirePictures`` rasterises
-them. docs/ui/2205/fire-runtime.md; docs/ui/source-layers.md, package 8.
+them. docs/formats/anno2205-fire-runtime.md; docs/ui/source-layers.md, package 8.
 """
 
 from __future__ import annotations

@@ -3,7 +3,7 @@ installed", once per game as an ``SIslandDelivery`` in ``ISLAND_DELIVERIES``; ``
 same records and ``island_files`` the islands' share of a project. The editor's build (``editorapp.CApp.build_archives``)
 runs ``edited``, ``package`` and, when asked, ``install``. The game's own files are kept outside the workspace
 (``gamebackups``), so the restore buttons undo a project's install whatever the workspace is now
-(docs/island-editor-tools.md "Build, install, restore"; docs/tool-suite.md, section 18)."""
+(docs/apps/island-editor-tools.md "Build, install, restore"; docs/tool-suite.md, section 18)."""
 
 from __future__ import annotations
 

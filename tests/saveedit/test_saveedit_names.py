@@ -11,8 +11,8 @@ from pathlib import Path
 import pytest
 from tests.saveedit.saveeditfakes import fake_save117, rows, section
 
-from annotoolbox.assetedit.schema import SDataSet, SSchema, SValueSpec
 from annotoolbox.formats import savegame2070, storage117
+from annotoolbox.gamedata.assets.schema import SDataSet, SSchema, SValueSpec
 from annotoolbox.infra.i18n import tr
 from annotoolbox.saveedit import container, names, records, summary
 
@@ -69,7 +69,7 @@ class FakeAssetGame:
 
     def __init__(self) -> None:
         self.m_schema.data_sets["DCTaxes"] = SDataSet("DCTaxes", [("Spare", "2"), ("Medium", "1")])
-        from annotoolbox.assetedit.schema import SPropertySpec
+        from annotoolbox.gamedata.assets.schema import SPropertySpec
 
         self.m_schema.properties["DifficultySetup"] = SPropertySpec(
             "DifficultySetup", (), [SValueSpec("SetupTaxes", "Choice", data_set="DCTaxes")]

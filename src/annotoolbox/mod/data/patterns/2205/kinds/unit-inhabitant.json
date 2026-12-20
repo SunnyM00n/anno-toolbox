@@ -1,0 +1,17 @@
+{"kind": "unit-inhabitant", "game_build": "1.8.3741.13270 data18", "assets": 51, "selectors": [{"template": "Inhabitant", "names": ""}], "templates": {"Inhabitant": 51}, "template_defaults": {"Inhabitant": ["DayNightReaction", "FreeOrientation", "Mesh", "Object", "Standard", "Walking"]},
+ "components": [
+  {"name": "DayNightReaction", "count": 51, "examples": [1000127, 1000128, 1000129]},
+  {"name": "FreeOrientation", "count": 51, "examples": [1000127, 1000128, 1000129]},
+  {"name": "Mesh", "count": 51, "examples": [1000127, 1000128, 1000129]},
+  {"name": "Object", "count": 51, "examples": [1000127, 1000128, 1000129]},
+  {"name": "Standard", "count": 51, "examples": [1000127, 1000128, 1000129]},
+  {"name": "Walking", "count": 51, "examples": [1000127, 1000128, 1000129]}
+ ],
+ "links": [
+  {"path": "Object/Variations/*/Filename", "ref": "path", "count": 51, "targets": {"file:.cfg": 51}, "examples": [1000127, 1000128, 1000129]},
+  {"path": "Walking/WalkingType", "ref": "dataset member", "count": 45, "targets": {"key:WalkingType": 45}, "examples": [1000127, 1000128, 1000129]},
+  {"path": "DayNightReaction/NightFlags", "ref": "dataset member", "count": 7, "targets": {"key:FeedbackNightVisibilityFlags": 7}, "examples": [1000128, 1000129, 1002998]},
+  {"path": "Walking/WalkSequence", "ref": "dataset member", "count": 2, "targets": {"key:SequenceType": 2}, "examples": [12000079, 12000080]},
+  {"path": "Object/Type", "ref": "dataset member", "count": 1, "targets": {"key:ObjectType": 1}, "examples": [1003714]}
+ ]
+}

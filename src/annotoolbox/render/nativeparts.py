@@ -5,7 +5,7 @@ cut-out volume's, and the viewer's switch for the native path.
 ``shared(files, compiler)`` is the entry (one ``CNativeShaders`` per install and compiler, as ``shaderview.shared``);
 ``native_shaders(game, compiler, mod)`` is the island view's set of them with its terrain, water and post shaders read;
 ``found_part`` and ``found_cutout`` find a part's shaders for ``compile_part`` (a loader job). ``is_viewer_wanted``
-says whether the viewer draws 117's look through the module. docs/rendering/native-backend.md 11, docs/viewer.md.
+says whether the viewer draws 117's look through the module. docs/rendering/native-backend.md 11, docs/apps/viewer.md.
 """
 
 from __future__ import annotations

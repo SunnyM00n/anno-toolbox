@@ -3,7 +3,7 @@ objects by their asset (and, when the game says where they stand, the nearest of
 
 ``entries_for(session, selection)`` is the entry; ``suite/apps`` hands it the live link's ``selection`` event. The
 payload is ``{"objects": [{"guid": n, "position": [x, y, z]?, ...}]}`` or one such object; the game's coordinates are
-taken as the island's (not tried against a running game). docs/live-link.md "Toolbox side".
+taken as the island's (not tried against a running game). docs/guides/live-link.md "Toolbox side".
 """
 
 from __future__ import annotations

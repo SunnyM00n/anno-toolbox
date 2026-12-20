@@ -10,10 +10,10 @@ from tests.formats.isdfakes import ISLAND1800_SIZE as SIZE
 from tests.formats.isdfakes import MATERIAL_SET
 from tests.formats.isdfakes import island1800_files as _island
 
-from annotoolbox.editor.assetmodels import ASSETS_1800, CAssetModels
 from annotoolbox.editor.formats.a7m import reader as a7m_reader
 from annotoolbox.formats import filedb, rda
 from annotoolbox.formats.filedb import SAttrib, STag
+from annotoolbox.gamedata.assetmodels import ASSETS_1800, CAssetModels
 from annotoolbox.othergames import installs
 
 

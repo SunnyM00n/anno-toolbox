@@ -1,10 +1,10 @@
 """The program's own Start menu entry and desktop shortcut: made, removed and read back by the program itself.
 
-The installer makes none (the setup page asks, ``docs/installer.md`` "Shortcuts"). A shortcut points at the install
+The installer makes none (the setup page asks, ``docs/start/installer.md`` "Shortcuts"). A shortcut points at the install
 root's launcher, never at the versioned folder, so it survives updates. The Windows shell-link interface is called through
 ``ctypes`` (no extra library); a test passes its own folders, so no real Start menu or desktop is touched. On Linux the
 same calls write a freedesktop.org desktop entry (``anno-toolbox.desktop``) in the applications folder and on the
-desktop, pointing at the AppImage (``docs/installer.md``, "Linux").
+desktop, pointing at the AppImage (``docs/start/installer.md``, "Linux").
 """
 
 from __future__ import annotations

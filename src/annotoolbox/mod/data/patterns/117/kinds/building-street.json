@@ -1,0 +1,31 @@
+{"kind": "building-street", "game_build": "zz_patchfiles_302.rda", "assets": 16, "selectors": [{"template": "Street", "names": "^Street Roman |Bridge$"}], "templates": {"Street": 16}, "template_defaults": {"Street": ["Building", "Constructable", "Cost", "Locked", "MeshGraphStyle", "SoundEmitter", "Standard", "Street", "Text"]},
+ "components": [
+  {"name": "Building", "count": 16, "examples": [23996, 24357, 28602]},
+  {"name": "Constructable", "count": 16, "examples": [23996, 24357, 28602]},
+  {"name": "Cost", "count": 16, "examples": [23996, 24357, 28602]},
+  {"name": "Locked", "count": 16, "examples": [23996, 24357, 28602]},
+  {"name": "MeshGraphStyle", "count": 16, "examples": [23996, 24357, 28602]},
+  {"name": "SoundEmitter", "count": 16, "examples": [23996, 24357, 28602]},
+  {"name": "Standard", "count": 16, "examples": [23996, 24357, 28602]},
+  {"name": "Street", "count": 16, "examples": [23996, 24357, 28602]},
+  {"name": "Text", "count": 16, "examples": [23996, 24357, 28602]}
+ ],
+ "links": [
+  {"path": "Cost/Costs/*/Ingredient", "ref": "guid", "count": 16, "targets": {"asset:Product": 16}, "examples": [23996, 24357, 28602]},
+  {"path": "MeshGraphStyle/PerSkinConfig/*/FilePath1x1Preview", "ref": "path", "count": 16, "targets": {"file:.cfg": 16}, "examples": [23996, 24357, 28602]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 16, "targets": {"file:.png": 16}, "examples": [23996, 24357, 28602]},
+  {"path": "Standard/InfoDescription", "ref": "text line", "count": 16, "targets": {"text": 16}, "examples": [23996, 24357, 28602]},
+  {"path": "Street/PerSkinConfig/*/WedgeConfig/Tile_Building_Any_Street", "ref": "path", "count": 16, "targets": {"file:.cfg": 16}, "examples": [23996, 24357, 28602]},
+  {"path": "Street/PerSkinConfig/*/WedgeConfig/Tile_Building_Street_Any", "ref": "path", "count": 16, "targets": {"file:.cfg": 16}, "examples": [23996, 24357, 28602]},
+  {"path": "Street/PerSkinConfig/*/WedgeConfig/Tile_Street_Any_Building", "ref": "path", "count": 16, "targets": {"file:.cfg": 16}, "examples": [23996, 24357, 28602]},
+  {"path": "Street/PerSkinConfig/*/WedgeConfig/Tile_Street_Building_Any", "ref": "path", "count": 16, "targets": {"file:.cfg": 16}, "examples": [23996, 24357, 28602]},
+  {"path": "Text/OasisId", "ref": "text line", "count": 16, "targets": {"text": 16}, "examples": [23996, 24357, 28602]},
+  {"path": "MeshGraphStyle/UpgradesTo", "ref": "guid", "count": 9, "targets": {"asset:Street": 9}, "examples": [30449, 80171, 8541]},
+  {"path": "MeshGraphStyle/CrossingReplacements/River/Style", "ref": "guid", "count": 4, "targets": {"asset:Street": 4}, "examples": [23996, 24357, 8541]},
+  {"path": "MeshGraphStyle/CrossingReplacements/Sea/Style", "ref": "guid", "count": 4, "targets": {"asset:Street": 4}, "examples": [23996, 24357, 8541]},
+  {"path": "MeshGraphStyle/CrossingReplacements/Sewer/Style", "ref": "guid", "count": 4, "targets": {"asset:Street": 4}, "examples": [23996, 24357, 8541]},
+  {"path": "Cost/CostFactor/Unlock", "ref": "guid", "count": 2, "targets": {"asset:TechFeatureUnlock": 2}, "examples": [23996, 24357]},
+  {"path": "MeshGraphStyle/CrossingReplacements/Canal/Style", "ref": "guid", "count": 2, "targets": {"asset:Street": 2}, "examples": [24357, 24355]},
+  {"path": "MeshGraphStyle/CrossingReplacements/Marsh/Style", "ref": "guid", "count": 2, "targets": {"asset:Street": 2}, "examples": [24357, 24355]}
+ ]
+}

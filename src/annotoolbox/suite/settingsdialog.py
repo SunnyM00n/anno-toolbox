@@ -1,9 +1,9 @@
-"""The settings window of the Toolbox (Settings > Settings): every global setting on one page of a tab bar - General
-(language, theme, update check), Games and folders, Rendering (the 3D views' device, hardware acceleration, the game's
-own shaders) and, where an app adds rows (``extspecs.SSettingsRows``), that app's page (the island editor's start
-values and Performance switches). ``CSettingsDialog(settings, parent, games, rows)`` asks for the folders of ``games``
-(None: all); ``values()`` is what was set, ``applied(values)`` lets the running program follow it. The suite's
-Settings menu and the island editor's File menu open it.
+"""The settings window of the Toolbox (File > Settings, Ctrl+,): every setting in one window of pages - General (look,
+theme, language, size, update check), Games and folders, Rendering (the 3D views' device, hardware acceleration, the
+game's shipped shaders), a page per app that has settings (``extspecs.SSettingsRows``, from ``SAppSpec.settings``) and
+Storage. ``CSettingsDialog(settings, parent, games, rows, current)`` asks for the folders of ``games`` (None: all) and
+opens on the page ``current`` (a page key: the front app's); ``values()`` is what was set, ``applied(values)`` lets the
+running program follow it.
 """
 
 from __future__ import annotations
@@ -49,6 +49,8 @@ THEME_LABELS = {
     "light": N_("islands.light"),
     "dark": N_("islands.dark"),
 }
+LOOK_LABELS = {theme.TOOLBOX: N_("settings.look_toolbox"), theme.WINDOWS11: N_("settings.look_windows11")}
+GENERAL, GAMES, RENDERING, STORAGE = "general", "games", "rendering", "storage"  # the keys of the Toolbox's own pages
 
 
 def folders_for(games: tuple[str, ...] | None) -> tuple:
@@ -63,14 +65,30 @@ def folders_for(games: tuple[str, ...] | None) -> tuple:
 
 
 def applied(values: dict) -> None:
-    """Let the running program follow saved ``values``: the game's own shaders are read by each view as it is made
-    (the device and the hardware setting are read at the start)."""
+    """Let the running program follow saved ``values``: the look at once (the windows' theme is applied again by
+    their owner), the game's shipped shaders as each view is made (the device and the hardware setting are read at
+    the start)."""
+    if "look" in values:
+        theme.use_look(str(values["look"]), bool(values.get("backdrop", True)))
     if "interface_size" in values:
         theme.apply_size(int(values["interface_size"]))  # at once, in every window
     if "native_shaders" in values:
         from ..render import nativegpu  # the native GPU module: Windows only
 
         nativegpu.want(bool(values["native_shaders"]))
+
+
+def ask(
+    settings, parent=None, games: tuple[str, ...] | None = None, rows: tuple = (), current: str = ""
+) -> dict | None:
+    """The settings window shown to the person (the arguments are ``CSettingsDialog``'s): what was set, which the
+    running program follows already (``applied``), or None when it was cancelled. The caller stores the values."""
+    dialog = CSettingsDialog(settings, parent, games, rows=rows, current=current)
+    if not dialog.exec():
+        return None
+    values = dialog.values()
+    applied(values)
+    return values
 
 
 def _hint(text: str) -> QLabel:
@@ -88,7 +106,7 @@ def _add_hinted(form: QFormLayout, label: str, field: QWidget, hint: str = "") -
 
 
 class CSettingsDialog(QDialog):
-    """The settings window (module docstring); one tab per kind of setting."""
+    """The settings window (module docstring); one tab per kind of setting and per app that has settings."""
 
     def __init__(
         self,
@@ -96,6 +114,7 @@ class CSettingsDialog(QDialog):
         parent=None,
         games: tuple[str, ...] | None = None,
         rows: tuple[SSettingsRows, ...] = (),
+        current: str = "",
     ) -> None:
         super().__init__(parent)
         self.setWindowTitle(tr("central.menu.settings"))
@@ -103,14 +122,17 @@ class CSettingsDialog(QDialog):
         self.m_edits: dict[str, QLineEdit] = {}
         self.m_choices: dict[str, QComboBox] = {}
         self.m_switches: dict[str, dict[str, QCheckBox]] = {}
+        self.m_pages: dict[str, int] = {}  # a page's key: its tab
         self.m_tabs = QTabWidget()
-        self.m_tabs.addTab(self._general_page(), tr("settings.page.general"))
-        self.m_tabs.addTab(self._folders_page(games), tr("settings.page.games"))
-        self.m_tabs.addTab(self._rendering_page(), tr("settings.page.rendering"))
-        if any(row.choices or row.switches for row in rows):
-            self.m_tabs.addTab(self._island_editor_page(rows), tr("settings.page.island_editor"))
+        self._add_page(GENERAL, self._general_page(), tr("settings.page.general"))
+        self._add_page(GAMES, self._folders_page(games), tr("settings.page.games"))
+        self._add_page(RENDERING, self._rendering_page(), tr("settings.page.rendering"))
+        for page in rows:
+            if page.choices or page.switches:
+                self._add_page(page.key, self._app_page(page), tr(page.title) if page.title else page.key)
         self.m_storage = storagepage.page(self.m_settings)  # the kept data: what it takes, its cap, clearing it
-        self.m_tabs.addTab(self.m_storage, tr(storagepage.TAB_TITLE))  # last: it is no setting of an app
+        self._add_page(STORAGE, self.m_storage, tr(storagepage.TAB_TITLE))  # last: it is no setting of an app
+        self.show_page(current)
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
         buttons.button(QDialogButtonBox.StandardButton.Save).setText(tr("common.save"))
         buttons.button(QDialogButtonBox.StandardButton.Cancel).setText(tr("common.cancel"))
@@ -121,8 +143,43 @@ class CSettingsDialog(QDialog):
         layout.addWidget(buttons)
         self.resize(760, 0)
 
+    def _add_page(self, key: str, page: QWidget, title: str) -> None:
+        index = self.m_tabs.addTab(page, title)
+        if key:
+            self.m_pages[key] = index
+
+    def show_page(self, key: str) -> bool:
+        """Bring the page ``key`` to the front (an app's key for its page); False for a key no page has: the page
+        in front stays."""
+        if key not in self.m_pages:
+            return False
+        self.m_tabs.setCurrentIndex(self.m_pages[key])
+        return True
+
+    def page_key(self) -> str:
+        """The key of the page in front ("" for one without a key)."""
+        return next((key for key, index in self.m_pages.items() if index == self.m_tabs.currentIndex()), "")
+
+    def _look_rows(self, form: QFormLayout) -> None:
+        """The look and its backdrop switch: offered only where this system has a second look (``theme.looks``)."""
+        self.m_look = QComboBox()
+        for key in theme.looks():
+            self.m_look.addItem(tr(LOOK_LABELS[key]), key)
+        self.m_look.setCurrentIndex(max(0, self.m_look.findData(self.m_settings.look)))
+        self.m_backdrop = QCheckBox(tr("settings.backdrop"))
+        self.m_backdrop.setChecked(self.m_settings.backdrop)
+        if self.m_look.count() < 2:
+            return
+        _add_hinted(form, tr("settings.look"), self.m_look, tr("settings.look_hint"))
+        _add_hinted(form, "", self.m_backdrop, tr("settings.backdrop_hint"))
+        self.m_backdrop.setEnabled(self.m_look.currentData() == theme.WINDOWS11)
+        self.m_look.currentIndexChanged.connect(
+            lambda _index: self.m_backdrop.setEnabled(self.m_look.currentData() == theme.WINDOWS11)
+        )
+
     def _general_page(self) -> QWidget:
         page, form = QWidget(), QFormLayout()
+        self._look_rows(form)
         self.m_theme = QComboBox()
         for key in THEMES:
             self.m_theme.addItem(tr(THEME_LABELS[key]), key)
@@ -178,7 +235,7 @@ class CSettingsDialog(QDialog):
         self.m_hardware = QCheckBox(tr("settings.hardware"))
         self.m_hardware.setChecked(self.m_settings.hardware)
         _add_hinted(form, "", self.m_hardware, tr("settings.hardware_hint"))
-        self.m_native_shaders = QCheckBox(tr("common.games_own_shaders"))
+        self.m_native_shaders = QCheckBox(tr("islands.shipped_shaders"))  # the name of the island editor's switch
         self.m_native_shaders.setChecked(self.m_settings.native_shaders)
         if not nativelook.direct3d_here():
             self.m_native_shaders.setEnabled(False)
@@ -187,21 +244,23 @@ class CSettingsDialog(QDialog):
         page.setLayout(form)
         return page
 
-    def _island_editor_page(self, rows: tuple[SSettingsRows, ...]) -> QWidget:
+    def _app_page(self, rows: SSettingsRows) -> QWidget:
+        """An app's page from its rows: the drop-downs under their heading, then each group of switches."""
         page, form = QWidget(), QFormLayout()
-        choices = [choice for row in rows for choice in row.choices]
-        if choices:
-            form.addRow(QLabel(tr("islands.settings.new_island_start")))
-        for key, label, options in choices:
+        if rows.choices and rows.choices_title:
+            form.addRow(QLabel(tr(rows.choices_title)))
+        for key, label, options in rows.choices:
             combo = QComboBox()
             for value, text in options.items():
                 combo.addItem(text, value)
             combo.setCurrentIndex(max(0, combo.findData(getattr(self.m_settings, key))))
             form.addRow(tr(label), combo)
             self.m_choices[key] = combo
-        for key, switches in (switch for row in rows for switch in row.switches):
-            form.addRow(QLabel(tr("islands.performance")))
-            form.addRow("", _hint(tr("settings.performance_hint")))
+        for key, switches in rows.switches:
+            if rows.switches_title:
+                form.addRow(QLabel(tr(rows.switches_title)))
+            if rows.switches_hint:
+                form.addRow("", _hint(tr(rows.switches_hint)))
             stored = getattr(self.m_settings, key)
             boxes = self.m_switches[key] = {}
             for name, (label, tip, *default) in switches.items():  # a third entry: the switch's state when not set
@@ -229,6 +288,8 @@ class CSettingsDialog(QDialog):
         return {
             **{k: e.text().strip() for k, e in self.m_edits.items()},
             **({"workspace": self._workspace()} if "workspace" in self.m_edits else {}),
+            "look": self.m_look.currentData() if self.m_look.count() > 1 else self.m_settings.look,
+            "backdrop": self.m_backdrop.isChecked(),
             "theme": self.m_theme.currentData(),
             "language": self.m_language.currentData(),
             "interface_size": self.m_size.currentData(),

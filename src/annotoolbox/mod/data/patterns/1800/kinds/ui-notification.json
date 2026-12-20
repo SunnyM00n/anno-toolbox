@@ -1,0 +1,23 @@
+{"kind": "ui-notification", "game_build": "build 2024-11-11 assets 4be99e011301", "assets": 250, "selectors": [{"template": "Notification", "names": ""}, {"template": "LockableNotification", "names": ""}, {"template": "NotificationConfiguration", "names": ""}], "templates": {"LockableNotification": 14, "Notification": 235, "NotificationConfiguration": 1}, "template_defaults": {"LockableNotification": ["Locked", "Notification", "Standard"], "Notification": ["Notification", "Standard"], "NotificationConfiguration": ["NotificationConfiguration", "Standard"]},
+ "components": [
+  {"name": "Standard", "count": 250, "examples": [25000160, 500500, 501688]},
+  {"name": "Notification", "count": 249, "examples": [25000160, 500500, 501688]},
+  {"name": "Locked", "count": 14, "examples": [501389, 501390, 501391]},
+  {"name": "NotificationConfiguration", "count": 1, "examples": [25000040]}
+ ],
+ "links": [
+  {"path": "Standard/IconFilename", "ref": "path", "count": 44, "targets": {"file:.png": 44}, "examples": [501378, 500547, 500555]},
+  {"path": "NotificationConfiguration/NotificationBlockingScenes", "ref": "dataset member", "count": 1, "targets": {"key:GUIState": 1}, "examples": [25000040]},
+  {"path": "NotificationConfiguration/NotificationTypeArray/*", "ref": "dataset member", "count": 1, "targets": {"key:NotificationType": 1}, "examples": [25000040]},
+  {"path": "NotificationConfiguration/SideNotificationFilter/*", "ref": "dataset member", "count": 1, "targets": {"key:SideNotificationFilter": 1}, "examples": [25000040]},
+  {"path": "NotificationConfiguration/SideNotificationFilter/*/DLCDependency", "ref": "guid", "count": 1, "targets": {"asset:UplayProduct": 1}, "examples": [25000040]},
+  {"path": "NotificationConfiguration/SideNotificationFilter/*/Icon", "ref": "guid", "count": 1, "targets": {"asset:Icon": 1}, "examples": [25000040]},
+  {"path": "NotificationConfiguration/SideNotificationFilter/*/Text", "ref": "guid", "count": 1, "targets": {"asset:Text": 1}, "examples": [25000040]},
+  {"path": "NotificationConfiguration/SideNotificationSettingOptions/*", "ref": "dataset member", "count": 1, "targets": {"key:EventSettingOptions": 1}, "examples": [25000040]},
+  {"path": "NotificationConfiguration/SideNotificationSettingOptions/*/Label", "ref": "guid", "count": 1, "targets": {"asset:Text": 1}, "examples": [25000040]},
+  {"path": "NotificationConfiguration/SideNotificationSettings/*", "ref": "dataset member", "count": 1, "targets": {"key:EventSettingNotifications": 1}, "examples": [25000040]},
+  {"path": "NotificationConfiguration/SideNotificationSettings/*/DLCDependency", "ref": "guid", "count": 1, "targets": {"asset:UplayProduct": 1}, "examples": [25000040]},
+  {"path": "NotificationConfiguration/SideNotificationSettings/*/Icon", "ref": "guid", "count": 1, "targets": {"asset:Text": 1}, "examples": [25000040]},
+  {"path": "NotificationConfiguration/SideNotificationSettings/*/Label", "ref": "guid", "count": 1, "targets": {"asset:Text": 1}, "examples": [25000040]}
+ ]
+}

@@ -1,0 +1,18 @@
+{"kind": "science-dominance-effect", "game_build": "1.8.3741.13270 data18", "assets": 150, "selectors": [{"template": "DominanceEffect", "names": ""}], "templates": {"DominanceEffect": 150}, "template_defaults": {"DominanceEffect": ["BuildingEffect", "CorporationEffect", "FactoryUpgrade", "Locked", "ModuleLimitUpgrade", "PopulationUpgrade", "Standard", "Text"]},
+ "components": [
+  {"name": "BuildingEffect", "count": 150, "examples": [14001253, 14001703, 14001704]},
+  {"name": "CorporationEffect", "count": 150, "examples": [14001253, 14001703, 14001704]},
+  {"name": "FactoryUpgrade", "count": 150, "examples": [14001253, 14001703, 14001704]},
+  {"name": "Locked", "count": 150, "examples": [14001253, 14001703, 14001704]},
+  {"name": "ModuleLimitUpgrade", "count": 150, "examples": [14001253, 14001703, 14001704]},
+  {"name": "PopulationUpgrade", "count": 150, "examples": [14001253, 14001703, 14001704]},
+  {"name": "Standard", "count": 150, "examples": [14001253, 14001703, 14001704]},
+  {"name": "Text", "count": 150, "examples": [14001253, 14001703, 14001704]}
+ ],
+ "links": [
+  {"path": "BuildingEffect/AffectedIndustry", "ref": "dataset member", "count": 150, "targets": {"key:IndustryType": 150}, "examples": [14001253, 14001703, 14001704]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 150, "targets": {"file:.png": 150}, "examples": [14001253, 14001703, 14001704]},
+  {"path": "Text/LocaText/*", "ref": "dataset member", "count": 150, "targets": {"key:Language": 150}, "examples": [14001253, 14001703, 14001704]},
+  {"path": "Text/LocaText/*/Status", "ref": "dataset member", "count": 150, "targets": {"key:EditingStatus": 150}, "examples": [14001253, 14001703, 14001704]}
+ ]
+}

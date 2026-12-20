@@ -1,0 +1,12 @@
+{"kind": "goods-population-group", "game_build": "zz_patchfiles_302.rda", "assets": 3, "selectors": [{"template": "PopulationGroup7", "names": ""}], "templates": {"PopulationGroup7": 3}, "template_defaults": {"PopulationGroup7": ["PopulationGroup7", "Standard", "Text"]},
+ "components": [
+  {"name": "PopulationGroup7", "count": 3, "examples": [1494, 1495, 149680]},
+  {"name": "Standard", "count": 3, "examples": [1494, 1495, 149680]},
+  {"name": "Text", "count": 3, "examples": [1494, 1495, 149680]}
+ ],
+ "links": [
+  {"path": "PopulationGroup7/PopulationLevels/*/Level", "ref": "guid", "count": 3, "targets": {"asset:PopulationLevel": 3}, "examples": [1494, 1495, 149680]},
+  {"path": "Text/OasisId", "ref": "text line", "count": 3, "targets": {"text": 3}, "examples": [1494, 1495, 149680]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 1, "targets": {"file:.png": 1}, "examples": [149680]}
+ ]
+}

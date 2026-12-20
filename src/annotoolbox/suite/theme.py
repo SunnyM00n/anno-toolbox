@@ -1,8 +1,10 @@
-"""The island editor's look: after Anno 1800's internal editor, with an orange accent - a dark palette and a light
-one, the window following the system's (live) unless the setting says otherwise - and the status bar's colour per
-editing mode. Plan: ``docs/island-editor.md`` ("Layout").
+"""The Toolbox's two looks. ``TOOLBOX``: with an orange accent, a dark palette
+and a light one, the window following the system's (live) unless the setting says otherwise. ``WINDOWS11``: the
+system's own style, colours and accent, with a backdrop where it has one (``glass``). Both keep the status bar's
+colour per editing mode. docs/start/suite.md, "Look".
 
-``apply(window, setting)`` is the entry: the palette (the application's and the window's) and the style sheet. Text
+``use_look(name)`` chooses the look, ``apply(window, setting)`` is the entry: the palette (the application's and the
+window's) and the style sheet; ``colors()`` gives the look's values to whatever paints or styles on its own. Text
 stands at 4.5 : 1 or more against its background in both schemes (``tests/suite/test_theme.py`` measures grabs).
 """
 
@@ -12,8 +14,13 @@ from string import Template
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QGuiApplication, QPalette
+from PySide6.QtWidgets import QApplication, QStyleFactory
 
-from . import qtlang
+from . import glass, qtlang
+
+TOOLBOX, WINDOWS11 = "toolbox", "windows11"  # the looks (the setting ``look``)
+STYLES = {TOOLBOX: "Fusion", WINDOWS11: "windows11"}  # Qt's style under each look
+MIN_CONTRAST = 4.5  # WCAG 2.1, 1.4.3: the least for text of normal size
 
 SCHEMES = {
     "dark": {
@@ -29,6 +36,7 @@ SCHEMES = {
         "accent_dim": "#6f4318",
         "checked_text": "#ffffff",
         "danger": "#e0523c",
+        "warning": "#cc8800",
         "icon": "#d6d6d6",
     },
     "light": {
@@ -44,6 +52,7 @@ SCHEMES = {
         "accent_dim": "#f5cfa6",
         "checked_text": "#1f1f1f",
         "danger": "#c23a24",
+        "warning": "#8a5a00",  # the dark scheme's, darkened until it stands at 4.5 : 1 on the light backgrounds [I]
         "icon": "#3a3a3a",
     },
 }
@@ -85,8 +94,26 @@ CANVAS = {
     },
 }
 SETTINGS = ("system", "light", "dark")
+# A notice box (a warning a window shows above its content): background, text, border.
+NOTICE = {
+    "dark": {"bg": "#4a3c10", "text": "#f5e6b0", "edge": "#8a6d1a"},
+    "light": {"bg": "#fff3cd", "text": "#664d03", "edge": "#e0c36a"},
+}
+# What the Windows 11 look adds to the system's style: only what a widget needs to stay readable.
+NATIVE_STYLE = Template("""
+QLabel#groupLabel, QLabel#note { color: $dim; }
+QLabel#hud { background: rgba(0, 0, 0, 170); color: #ececec; padding: 1px 6px; border-radius: 2px; }
+QLabel#modeLabel { padding: 0 10px; font-weight: bold; }
+QStatusBar[mode] { color: $mode_text; }
+QStatusBar[mode] QLabel { color: $mode_text; }
+QMainWindow[glass="on"], QDialog[glass="on"] { background: $tint; }
+QMainWindow[glass="refused"], QDialog[glass="refused"] { background: $bg; }
+""")
 
 _g_scheme = "dark"
+_g_look = TOOLBOX
+_g_native: dict[str, str] = {}  # the Windows 11 look's colours, read off the system's palette at the last ``apply``
+_g_is_scheme_forced = False  # the application was told a scheme (the Windows 11 look with a light or dark setting)
 
 STYLE = Template("""
 QMainWindow::separator { background: $edge; width: 3px; height: 3px; }
@@ -161,7 +188,101 @@ def scheme() -> str:
 
 
 def colors() -> dict[str, str]:
-    return SCHEMES[_g_scheme]
+    """The colours of the look and scheme in use, by the keys of ``SCHEMES``: what a widget that paints or styles
+    on its own takes its values from."""
+    return _g_native if _g_look == WINDOWS11 and _g_native else SCHEMES[_g_scheme]
+
+
+def looks() -> tuple[str, ...]:
+    """The looks this system offers: the Toolbox's own everywhere, the Windows 11 one where Qt has that style."""
+    styles = {key.lower() for key in QStyleFactory.keys()}
+    return (TOOLBOX, WINDOWS11) if STYLES[WINDOWS11].lower() in styles else (TOOLBOX,)
+
+
+def look() -> str:
+    """The look in use."""
+    return _g_look
+
+
+def use_look(name: str, has_backdrop: bool = True) -> str:
+    """Make ``name`` the look (one this system lacks counts as the Toolbox's): the application's style now, the
+    colours at the next ``apply`` of each window; ``has_backdrop``: the Windows 11 look's backdrop is wanted. The
+    look in use."""
+    global _g_look
+    _g_look = name if name in looks() else TOOLBOX
+    app = QApplication.instance()
+    if isinstance(app, QApplication) and app.style().name().lower() != STYLES[_g_look].lower():
+        app.setStyle(STYLES[_g_look])
+    glass.want(_g_look == WINDOWS11 and has_backdrop)
+    return _g_look
+
+
+def _luminance(color: QColor) -> float:
+    parts = (color.redF(), color.greenF(), color.blueF())
+    red, green, blue = (part / 12.92 if part <= 0.03928 else ((part + 0.055) / 1.055) ** 2.4 for part in parts)
+    return 0.2126 * red + 0.7152 * green + 0.0722 * blue
+
+
+def contrast(first: QColor | str, second: QColor | str) -> float:
+    """The contrast of two opaque colours (WCAG 2.1): 1 for the same colour, 21 for black on white."""
+    high, low = sorted((_luminance(QColor(first)), _luminance(QColor(second))), reverse=True)
+    return (high + 0.05) / (low + 0.05)
+
+
+def mixed(first: QColor | str, second: QColor | str, share: float) -> QColor:
+    """``first`` with ``share`` (0 to 1) of ``second`` mixed in."""
+    one, two = QColor(first), QColor(second)
+    return QColor.fromRgbF(
+        one.redF() + (two.redF() - one.redF()) * share,
+        one.greenF() + (two.greenF() - one.greenF()) * share,
+        one.blueF() + (two.blueF() - one.blueF()) * share,
+    )
+
+
+def readable(color: QColor | str, background: QColor | str, least: float = MIN_CONTRAST) -> QColor:
+    """``color`` as a text colour on ``background``: itself when it stands at ``least`` : 1, else moved towards
+    white or black (whichever the background is farther from) until it does."""
+    end = QColor("#ffffff") if _luminance(QColor(background)) < 0.5 else QColor("#000000")
+    steps = (mixed(color, end, step / 20) for step in range(21))
+    return next((made for made in steps if contrast(made, background) >= least), end)
+
+
+def native_colors(palette: QPalette, scheme: str) -> dict[str, str]:
+    """The Windows 11 look's colours by the keys of ``SCHEMES``, read off the system's ``palette``; the signal
+    colours (danger, warning) are the Toolbox's of the scheme, made readable on the system's window colour."""
+    role = QPalette.ColorRole
+    window, text, accent = palette.color(role.Window), palette.color(role.WindowText), palette.color(role.Accent)
+    own = SCHEMES[scheme]
+    return {
+        "bg": window.name(),
+        "panel": palette.color(role.AlternateBase).name(),
+        "field": palette.color(role.Base).name(),
+        "raised": palette.color(role.Button).name(),
+        "edge": palette.color(role.Mid).name(),
+        "text": text.name(),
+        "dim": readable(mixed(text, window, 0.45), window).name(),
+        "accent": accent.name(),
+        "accent_text": readable(accent, window).name(),
+        "accent_dim": mixed(accent, window, 0.65).name(),
+        "checked_text": text.name(),
+        "danger": readable(own["danger"], window).name(),
+        "warning": readable(own["warning"], window).name(),
+        "icon": text.name(),
+    }
+
+
+def text_style(key: str, is_bold: bool = False) -> str:
+    """A style sheet that colours a label's text with the look's colour ``key`` (``danger``, ``warning``,
+    ``accent_text``, ...), moved where needed until it reads on the window's background: what a widget sets on
+    itself to mark a state."""
+    shown = readable(colors()[key], colors()["bg"]).name()
+    return f"color: {shown};" + (" font-weight: bold;" if is_bold else "")
+
+
+def notice_style() -> str:
+    """The style sheet of a notice box in the scheme in use (``NOTICE``)."""
+    notice = NOTICE[_g_scheme]
+    return f"background: {notice['bg']}; color: {notice['text']}; padding: 6px; border: 1px solid {notice['edge']};"
 
 
 def canvas() -> dict[str, str]:
@@ -178,11 +299,17 @@ def resolve(setting: str) -> str:
 
 
 def stylesheet() -> str:
-    """The style sheet, with a status bar rule per mode (``statusBar().setProperty("mode", ...)``)."""
+    """The style sheet of the look in use, with a status bar rule per mode (``statusBar().setProperty("mode",
+    ...)``). The Windows 11 look's is short: the system's style draws the rest; a window with a backdrop
+    (``glass``) gets the window colour as a tint over it."""
     modes = "".join(
         f'QStatusBar[mode="{k}"] {{ background: {color}; }}\n' for k, color in MODE_COLORS[_g_scheme].items()
     )
-    return STYLE.substitute(SCHEMES[_g_scheme], mode_text=MODE_TEXT[_g_scheme]) + modes
+    if _g_look != WINDOWS11:
+        return STYLE.substitute(SCHEMES[_g_scheme], mode_text=MODE_TEXT[_g_scheme]) + modes
+    tint = QColor(colors()["bg"])
+    shown = f"rgba({tint.red()}, {tint.green()}, {tint.blue()}, {round(glass.TINT_ALPHA * 255)})"
+    return NATIVE_STYLE.substitute(colors(), mode_text=MODE_TEXT[_g_scheme], tint=shown) + modes
 
 
 def palette() -> QPalette:
@@ -228,11 +355,26 @@ def apply_size(percent: int) -> float | None:
     return font.pointSizeF()
 
 
-def apply(widget, setting: str = "system") -> str:
-    """Give a top-level window (and everything it parents) the theme the setting means; returns its scheme. The
-    application takes the palette too: a widget made later, a dialog or a popup then starts from the theme's
-    colours instead of the system's."""
-    global _g_scheme
+def _follow_scheme(setting: str) -> None:
+    """The Windows 11 look draws in the scheme the setting names: the application is told a light or dark one and
+    given back to the system's for ``system``, and when the Toolbox's own look (which has its palettes) returns."""
+    global _g_is_scheme_forced
+    hints = QGuiApplication.styleHints()
+    is_forced = _g_look == WINDOWS11 and setting in ("light", "dark")
+    if hints is None or not (is_forced or _g_is_scheme_forced):
+        return
+    hints.setColorScheme({"light": Qt.ColorScheme.Light, "dark": Qt.ColorScheme.Dark}.get(setting, Qt.ColorScheme.Unknown)
+                         if is_forced else Qt.ColorScheme.Unknown)  # fmt: skip
+    _g_is_scheme_forced = is_forced
+
+
+def apply(widget, setting: str = "system", has_backdrop: bool = False) -> str:
+    """Give a top-level window (and everything it parents) the theme the setting means in the look in use; returns
+    its scheme. The application takes the palette too: a widget made later, a dialog or a popup then starts from
+    the theme's colours instead of the system's. ``has_backdrop``: the window is one that shows the Windows 11
+    look's backdrop where the system has it (the Toolbox's window and its dialogs)."""
+    global _g_scheme, _g_native
+    _follow_scheme(setting)
     _g_scheme = resolve(setting)
     qtlang.install()  # Qt's own texts follow the interface language
     # The old sheet goes first, from a polished window: a styled window puts back the palette it had under its
@@ -240,9 +382,14 @@ def apply(widget, setting: str = "system") -> str:
     # A live switch would otherwise leave colours of the scheme before.
     widget.ensurePolished()
     widget.setStyleSheet("")
-    colors = palette()
+    is_native = _g_look == WINDOWS11
+    colors = QPalette() if is_native else palette()  # an empty one: the style's and the system's again
     if QGuiApplication.instance() is not None:
         QGuiApplication.setPalette(colors)
     widget.setPalette(colors)
+    if is_native:
+        _g_native = native_colors(QGuiApplication.palette(), _g_scheme)
+        if has_backdrop:
+            glass.dress(widget, _g_scheme == "dark")
     widget.setStyleSheet(stylesheet())
     return _g_scheme

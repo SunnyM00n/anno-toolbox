@@ -1,0 +1,21 @@
+{"kind": "ai-resident-profile", "game_build": "patch9", "assets": 1, "selectors": [{"template": "ResidentProfile", "names": ""}], "templates": {"ResidentProfile": 1}, "template_defaults": {},
+ "components": [
+  {"name": "Audio", "count": 1, "examples": [2400002]},
+  {"name": "IngameProfile", "count": 1, "examples": [2400002]},
+  {"name": "Messages", "count": 1, "examples": [2400002]},
+  {"name": "Quest", "count": 1, "examples": [2400002]},
+  {"name": "Standard", "count": 1, "examples": [2400002]},
+  {"name": "UnitManager", "count": 1, "examples": [2400002]},
+  {"name": "VisibleProfile", "count": 1, "examples": [2400002]}
+ ],
+ "links": [
+  {"path": "Messages/*", "ref": "dataset member", "count": 1, "targets": {"key:ThirdPartyTrigger": 1}, "examples": [2400002]},
+  {"path": "Messages/*/*", "ref": "dataset member", "count": 1, "targets": {"key:ThirdPartyTrigger": 1}, "examples": [2400002]},
+  {"path": "Messages/*/*/Messages/*", "ref": "dataset member", "count": 1, "targets": {"key:ThirdPartyTrigger": 1}, "examples": [2400002]},
+  {"path": "Messages/*/*/Messages/*/Priority", "ref": "dataset member", "count": 1, "targets": {"key:AudioPriority": 1}, "examples": [2400002]},
+  {"path": "Messages/*/*/Messages/*/Text", "ref": "text line", "count": 1, "targets": {"text": 1}, "examples": [2400002]},
+  {"path": "Quest/QuestGroups/*/Group", "ref": "dataset member", "count": 1, "targets": {"key:QuestGroup": 1}, "examples": [2400002]},
+  {"path": "VisibleProfile/Color", "ref": "guid", "count": 1, "targets": {"asset:CharacterColor": 1}, "examples": [2400002]},
+  {"path": "VisibleProfile/PortraitBackground", "ref": "path", "count": 1, "targets": {"file:.bg2": 1}, "examples": [2400002]}
+ ]
+}

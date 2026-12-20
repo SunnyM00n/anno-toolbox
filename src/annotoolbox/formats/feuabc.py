@@ -1,7 +1,7 @@
 """The ActionScript 3 byte code of a UI movie (its DoABC tag): the constant pool read, its strings changed.
 
-``strings`` lists the string constants (names, the callbacks a movie calls on the game, texts written in the
-code); ``replace_strings`` changes some and gives the byte code back, everything after the strings as it was,
+``strings`` lists the string constants (names, the callbacks a movie calls on the game, texts a movie
+holds); ``replace_strings`` changes some and gives the byte code back, everything after the strings as it was,
 since the code refers to a string by its number, never by its place. Decompiling and changing the code itself is a
 Flash tool's work (docs/formats/anno2205-ui-format.md, "ActionScript").
 """

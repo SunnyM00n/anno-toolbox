@@ -2,7 +2,7 @@
 
 ``model_parts`` reads a config (``models.cfg.configtree``) into its models (mesh, materials, place), the configs it
 nests, its particle effects and its decals; ``library_group`` names the library group of a config from its folder
-(``docs/island-editor.md``).
+(``docs/apps/island-editor.md``).
 """
 
 from __future__ import annotations

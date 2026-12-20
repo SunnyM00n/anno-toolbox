@@ -23,9 +23,9 @@ class ESource(IntEnum):
     SAMPLE = 5  # our own sample value, never game data (a plan added by a tool writes them)
 
 
-# where a value comes from: the shipped files, read from the game's program, inferred, or measured on a screenshot (a
+# where a value comes from: the shipped files, the game's rule, inferred, or measured on a screenshot (a
 # record of ``measured``, never proof)
-FILES, GAME_RULE, INFERRED, MEASURED = "F", "E", "I", "M"
+FILES, GAME_RULE, INFERRED, MEASURED = "F", "R", "I", "M"
 
 
 class CLiteralText(str):

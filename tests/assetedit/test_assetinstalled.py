@@ -13,8 +13,8 @@ pytest.importorskip("PySide6")
 from PySide6.QtWidgets import QApplication
 
 from annotoolbox.assetedit import archiveimport
-from annotoolbox.assetedit.assetgame import open_game
 from annotoolbox.assetedit.icons import CIconSource
+from annotoolbox.gamedata.assets.assetgame import open_game
 
 VARIABLES = {"anno2070": "ANNO2070_DIR", "anno1404": "ANNO1404_DIR", "anno1701": "ANNO1701_DIR"}
 

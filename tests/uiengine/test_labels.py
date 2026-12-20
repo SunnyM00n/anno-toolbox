@@ -48,7 +48,7 @@ def test_a_text_id_wins_over_any_text_a_binding_writes_as_in_the_game():
     ctx = _ctx({LOCA: "Tom & Jerry"})
     filler = placeholders.TEXTS["medium"]
     assert labels.label_text(ctx, _label(loca=LOCA), {(labels.TEXT,): filler}) == "Tom & Jerry"
-    # the game shows the line of a label that holds an id and a text (every such label of the dumps, 2026-11-23)
+    # the game shows the line of a label that holds an id and a text (every such label of the running game, 2026-11-23)
     assert labels.label_text(ctx, _label(loca=LOCA), {(labels.TEXT,): "!Game is paused"}) == "Tom & Jerry"
     assert labels.label_text(ctx, _label(), {(labels.TEXT,): "!x", (labels.LOCALIZATION_ID,): LOCA}) == "Tom & Jerry"
     written_empty = {(labels.TEXT,): "Marcia", (labels.LOCALIZATION_ID,): ""}  # a binding cleared the id
@@ -67,7 +67,7 @@ def test_a_written_leading_wins_over_the_text_styles():
 
 
 def test_an_unset_leading_of_the_text_atoms_properties_container_is_the_games_default():
-    """The container's template is no shipped file: what the dumps hold where nothing sets the field."""
+    """The container's template is no shipped file: what the running game holds where nothing sets the field."""
     info = {"template": textrules.TEXT_PROPERTIES}
     own = SimpleNamespace(m_own={7: None}, m_own_info={7: info}, m_given={}, _follow=lambda value, rest: None)
     end = bindings.SEnd(0, "path", {}, [(bindings.SELF, None)], [7, textrules.LEADING_FIELD])

@@ -9,9 +9,9 @@ from tests.sources.sourcesfakes import asset_game, fake_mod
 
 from annotoolbox.assetedit import handover, layered, modimport
 from annotoolbox.assetedit import projectpart as assets_part
-from annotoolbox.assetedit.assetgame import open_game
-from annotoolbox.assetedit.changeset import CChangeSet
-from annotoolbox.assetedit.origins import GAME, MOD_CHANGED, MOD_NEW, PERSON
+from annotoolbox.gamedata.assets.assetgame import open_game
+from annotoolbox.gamedata.assets.changeset import CChangeSet
+from annotoolbox.gamedata.assets.origins import GAME, MOD_CHANGED, MOD_NEW, PERSON
 from annotoolbox.suite import carriedpart, importmeta, projectimport
 from annotoolbox.suite import project as projects
 from annotoolbox.suite.settings import CSettings

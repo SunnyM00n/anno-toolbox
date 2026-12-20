@@ -54,7 +54,9 @@ def test_ui_scaling_gives_the_option_within_its_range(tmp_path):
     node = picture_node("Scaled")
     phoenixedit.set_objects(node, "Components", [phoenixedit.component(SCHEMA, UI_SCALING, "Scale", 51, VERSIONS)])
     ctx = layout.CContext(files)
-    assert ctx.values(node)[(51, layoutcontext.SCALING_FACTOR)] == 1.0  # the default option, as the dumps hold it
+    assert (
+        ctx.values(node)[(51, layoutcontext.SCALING_FACTOR)] == 1.0
+    )  # the default option, as the running game holds it
     ctx = layout.CContext(files, m_ui_scaling=1.5)
     phoenixedit.set_objects(node, "PropertyValues", [bound_value([51, layoutcontext.MAX_FACTOR], 0x1000, 1.15)])
     assert ctx.values(node)[(51, layoutcontext.SCALING_FACTOR)] == pytest.approx(1.15)

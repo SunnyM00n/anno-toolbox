@@ -18,6 +18,9 @@ from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
+from ..gamedata.assets.assetgame import CGame, layered_game, open_installed
+from ..gamedata.assets.changeset import CChangeSet
+from ..gamedata.assets.origins import SLayer
 from ..infra.buildcache import write_atomic
 from ..infra.i18n import number, tr
 from ..modloader.mods import GAME_NUMBER, find_mods
@@ -26,9 +29,6 @@ from ..suite import appfolders, carriedpart, importmeta
 from ..suite import project as projects
 from ..suite.buildout import CFileRef
 from . import handover, modimport, modops
-from .assetgame import CGame, layered_game, open_installed
-from .changeset import CChangeSet
-from .origins import SLayer
 from .projectpart import change_set_path
 
 SUPPORTED = handover.SUPPORTED

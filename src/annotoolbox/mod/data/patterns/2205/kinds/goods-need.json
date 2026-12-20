@@ -1,0 +1,17 @@
+{"kind": "goods-need", "game_build": "1.8.3741.13270 data18", "assets": 17, "selectors": [{"template": "BasicNeed", "names": ""}, {"template": "NeedCategory", "names": ""}], "templates": {"BasicNeed": 13, "NeedCategory": 4}, "template_defaults": {"BasicNeed": ["BasicNeed", "Standard", "Text"], "NeedCategory": ["NeedCategory", "Standard", "Text"]},
+ "components": [
+  {"name": "Standard", "count": 17, "examples": [2001073, 2001060, 2001062]},
+  {"name": "Text", "count": 17, "examples": [2001073, 2001060, 2001062]},
+  {"name": "BasicNeed", "count": 13, "examples": [2001073, 2001060, 2001062]},
+  {"name": "NeedCategory", "count": 4, "examples": [2001065, 2001061, 2001063]}
+ ],
+ "links": [
+  {"path": "Text/LocaText/*", "ref": "dataset member", "count": 17, "targets": {"key:Language": 17}, "examples": [2001073, 2001060, 2001062]},
+  {"path": "Text/LocaText/*/Status", "ref": "dataset member", "count": 17, "targets": {"key:EditingStatus": 17}, "examples": [2001073, 2001060, 2001062]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 16, "targets": {"file:.png": 16}, "examples": [2001073, 2001060, 2001062]},
+  {"path": "BasicNeed/InfolayerWarning", "ref": "guid", "count": 12, "targets": {"asset:InfoLayerIcon": 12}, "examples": [2001073, 2001060, 2001062]},
+  {"path": "BasicNeed/NeedType", "ref": "dataset member", "count": 11, "targets": {"key:LogisticType": 11}, "examples": [2001060, 2001062, 2001067]},
+  {"path": "NeedCategory/NeedList/*/Need", "ref": "guid", "count": 4, "targets": {"asset:Goods": 3, "asset:BasicNeed": 1}, "examples": [2001061, 2001063, 2001064]},
+  {"path": "NeedCategory/NeedCategory", "ref": "dataset member", "count": 3, "targets": {"key:NeedCategory": 3}, "examples": [2001061, 2001063, 2001064]}
+ ]
+}

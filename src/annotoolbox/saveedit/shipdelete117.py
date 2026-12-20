@@ -1,4 +1,4 @@
-"""The delete of one ship from an Anno 117 save, as the game removes a destroyed ship (``docs/save-editor.md``,
+"""The delete of one ship from an Anno 117 save, as the game removes a destroyed ship (``docs/apps/save-editor.md``,
 "Ships (117)"; the layout and the evidence: ``docs/formats/save-format.md``, "Ships"). ``plan`` finds the ship and
 every reference to it and says what is removed, set to none, left or refused; ``delete`` makes the change in the
 session's document and in ``data.a7s``; ``write_beside`` writes it as a new file next to the save.

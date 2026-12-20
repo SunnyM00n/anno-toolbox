@@ -1,0 +1,10 @@
+{"kind": "ui-cursor", "game_build": "1.8.3741.13270 data18", "assets": 49, "selectors": [{"template": "MouseCursor", "names": ""}], "templates": {"MouseCursor": 49}, "template_defaults": {"MouseCursor": ["MouseCursor", "Standard"]},
+ "components": [
+  {"name": "MouseCursor", "count": 49, "examples": [2001026, 2001027, 2001028]},
+  {"name": "Standard", "count": 49, "examples": [2001026, 2001027, 2001028]}
+ ],
+ "links": [
+  {"path": "MouseCursor/ImageFilename", "ref": "path", "count": 48, "targets": {"file:.ani": 31, "file:.png": 12, "file:.cur": 5}, "examples": [2001034, 2001202, 2001204]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 1, "targets": {"file:.png": 1}, "examples": [2001059]}
+ ]
+}

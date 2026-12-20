@@ -3,7 +3,7 @@ fit of a segment to a track's clip of another length (``audioedits.replace_track
 
 Each ``@edit`` takes plain arguments like the others (``edits``); the layouts and the rule the fit follows are in
 docs/sound/bank-objects.md "Music: segments, tracks, markers and transition rules", the user's side in
-docs/sound-editor.md "Music".
+docs/apps/sound-editor.md "Music".
 """
 
 from __future__ import annotations

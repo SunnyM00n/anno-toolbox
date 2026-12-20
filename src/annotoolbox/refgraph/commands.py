@@ -1,7 +1,7 @@
 """The ``unreferenced`` command: the files of an installed game that no other file names, and what names a file.
 
 ``register(sub)`` adds it to a parser (the Toolbox's command line); the graph is ``graph``'s,
-the verdicts ``rules``'s (docs/references.md).
+the verdicts ``rules``'s (docs/guides/references.md).
 """
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ def register(sub: argparse._SubParsersAction) -> None:
         "unreferenced",
         help="the files of an installed game that no other file names (and, with --who, what names a file): the "
         "reference graph is built once and kept beside the game; the list as CSV. 'Unreferenced' means no reference "
-        "found in the data - the program may still load the file (docs/references.md)",
+        "found in the data - the program may still load the file (docs/guides/references.md)",
     )
     parser.add_argument("game", choices=GAMES)
     parser.add_argument("--folder", default="", help="the install (default: the folder in the suite's settings)")

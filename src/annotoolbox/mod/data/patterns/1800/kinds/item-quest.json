@@ -1,0 +1,30 @@
+{"kind": "item-quest", "game_build": "build 2024-11-11 assets 4be99e011301", "assets": 323, "selectors": [{"template": "QuestItem", "names": ""}, {"template": "QuestItemMagistrate", "names": ""}], "templates": {"QuestItem": 322, "QuestItemMagistrate": 1}, "template_defaults": {"QuestItem": ["CultureUpgrade", "Item", "ItemAction", "ItemEffect", "Locked", "ShipyardUpgrade", "Standard", "Text"], "QuestItemMagistrate": ["IncidentInfluencerUpgrade", "Item", "ItemAction", "ItemEffect", "Locked", "Standard", "Text"]},
+ "components": [
+  {"name": "Item", "count": 323, "examples": [101207, 190580, 102488]},
+  {"name": "ItemAction", "count": 323, "examples": [101207, 190580, 102488]},
+  {"name": "ItemEffect", "count": 323, "examples": [101207, 190580, 102488]},
+  {"name": "Locked", "count": 323, "examples": [101207, 190580, 102488]},
+  {"name": "Standard", "count": 323, "examples": [101207, 190580, 102488]},
+  {"name": "Text", "count": 323, "examples": [101207, 190580, 102488]},
+  {"name": "CultureUpgrade", "count": 322, "examples": [101207, 190580, 102488]},
+  {"name": "ShipyardUpgrade", "count": 322, "examples": [101207, 190580, 102488]},
+  {"name": "IncidentInfluencerUpgrade", "count": 1, "examples": [101240]}
+ ],
+ "links": [
+  {"path": "Standard/IconFilename", "ref": "path", "count": 323, "targets": {"file:.png": 323}, "examples": [101207, 190580, 102488]},
+  {"path": "Text/LocaText/*", "ref": "dataset member", "count": 323, "targets": {"key:EditLanguage": 323}, "examples": [101207, 190580, 102488]},
+  {"path": "Text/LocaText/*/Status", "ref": "dataset member", "count": 316, "targets": {"key:EditingStatus": 316}, "examples": [190580, 102488, 100969]},
+  {"path": "Item/Flotsam", "ref": "guid", "count": 294, "targets": {"asset:Collectable": 281, "asset:CollectableFeedback": 7, "asset:CollectableOnTerrain": 4, "asset:CollectableFeedbackWithPropRemoval": 1, "asset:HarbourOfficeBuff": 1}, "examples": [101207, 190580, 100969]},
+  {"path": "Standard/InfoDescription", "ref": "guid", "count": 96, "targets": {"asset:Text": 96}, "examples": [190580, 102488, 100969]},
+  {"path": "Item/ItemType", "ref": "dataset member", "count": 7, "targets": {"key:ItemType": 7}, "examples": [100967, 104000, 101363]},
+  {"path": "Locked/DLCDependency", "ref": "guid", "count": 7, "targets": {"asset:UplayProduct": 7}, "examples": [101226, 104624, 104636]},
+  {"path": "Item/Allocation", "ref": "dataset member", "count": 6, "targets": {"key:ItemAllocation": 6}, "examples": [100967, 112272, 131223]},
+  {"path": "Item/ScenarioFilter", "ref": "guid", "count": 6, "targets": {"asset:ScenarioInformation": 6}, "examples": [104624, 104636, 104637]},
+  {"path": "Item/Rarity", "ref": "dataset member", "count": 4, "targets": {"key:Rarity": 4}, "examples": [104637, 104638, 104639]},
+  {"path": "CultureUpgrade/ChangeModule", "ref": "guid", "count": 2, "targets": {"asset:CultureModule": 2}, "examples": [112272, 131223]},
+  {"path": "ItemAction/ItemAction", "ref": "dataset member", "count": 2, "targets": {"key:ActionID": 2}, "examples": [113618, 132092]},
+  {"path": "ItemEffect/EffectTargets/*/GUID", "ref": "guid", "count": 2, "targets": {"asset:ItemEffectTargetPool": 1, "asset:Shipyard": 1}, "examples": [101240]},
+  {"path": "ItemAction/ActivateActionSound", "ref": "guid", "count": 1, "targets": {"asset:Audio": 1}, "examples": [132092]},
+  {"path": "ShipyardUpgrade/AddAssemblyOptions/*/NewOption", "ref": "guid", "count": 1, "targets": {"asset:TradeShip": 1}, "examples": [132401]}
+ ]
+}

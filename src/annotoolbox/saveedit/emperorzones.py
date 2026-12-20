@@ -1,5 +1,5 @@
 """A reputation change that crosses a zone border, made in a copy of ``data.a7s`` as the game makes it
-(docs/save-emperor.md, "A zone change"): the record's zone by the game's rule, the old zone's effects ended and the new
+(docs/formats/save-emperor.md, "A zone change"): the record's zone by the game's rule, the old zone's effects ended and the new
 zone's started in the effect manager, the zone's unlocks switched in the participant's unlock state. Start at
 ``set_reputation``; ``emperor117`` reads the book and makes a change within a zone.
 """

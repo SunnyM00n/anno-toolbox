@@ -14,11 +14,11 @@ from tests.fakes import FakeTree
 from tests.formats.formatfakes import granny_file, oodle1
 
 from annotoolbox.editor import modelviewer
-from annotoolbox.editor.assetmodels import CReason
 from annotoolbox.editor.grannyviewer import CGrannyModels, piece_parts
 from annotoolbox.formats import grannyoodle
 from annotoolbox.formats import grannyread as gr
 from annotoolbox.formats.grannyglb import granny_to_glb, read_meshes
+from annotoolbox.gamedata.assetmodels import CReason
 from annotoolbox.models import modelread
 from annotoolbox.othergames import grannymodels
 

@@ -1,0 +1,10 @@
+{"kind": "quest-trigger", "game_build": "build 2024-11-11 assets 4be99e011301", "assets": 1783, "selectors": [{"template": "Trigger", "names": ""}, {"template": "TriggerQuest", "names": ""}, {"template": "TriggerCampaign", "names": ""}, {"template": "TriggerTutorial", "names": ""}], "templates": {"Trigger": 777, "TriggerCampaign": 95, "TriggerQuest": 909, "TriggerTutorial": 2}, "template_defaults": {"Trigger": ["Standard", "Trigger", "TriggerSetup"], "TriggerCampaign": ["Standard", "Trigger", "TriggerSetup"], "TriggerQuest": ["Standard", "Trigger", "TriggerSetup"], "TriggerTutorial": ["Standard", "Trigger", "TriggerSetup"]},
+ "components": [
+  {"name": "Standard", "count": 1783, "examples": [130248, 130249, 130250]},
+  {"name": "Trigger", "count": 1783, "examples": [130248, 130249, 130250]},
+  {"name": "TriggerSetup", "count": 1783, "examples": [130248, 130249, 130250]}
+ ],
+ "links": [
+  {"path": "Standard/IconFilename", "ref": "path", "count": 322, "targets": {"file:.png": 322}, "examples": [130248, 130249, 130250]}
+ ]
+}

@@ -1,7 +1,7 @@
 """Sample numbers as the scene's language writes them, for a value whose kind is known: a field the game's data classes
 type as a number, or a variable in a game text with a number format. The sample digits are fixed (1, 2, 3 ...), so
 nobody takes them for game data. ``typed(ctx, key)`` and ``variable(files, language, expression, number_format)`` are
-the entries; where each convention comes from: docs/ui-editor.md "Numbers and variables in the preview".
+the entries; where each convention comes from: docs/apps/ui-editor.md "Numbers and variables in the preview".
 """
 
 from __future__ import annotations

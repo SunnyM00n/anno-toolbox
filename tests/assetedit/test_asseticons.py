@@ -19,8 +19,8 @@ from tests.ddsfiles import dx10, header
 from tests.sources.sourcesfakes import asset_game
 
 from annotoolbox.assetedit import icons
-from annotoolbox.assetedit.assetgame import open_game
 from annotoolbox.assetedit.assettree import CAssetTree
+from annotoolbox.gamedata.assets.assetgame import open_game
 
 
 def settle(tree) -> None:
@@ -210,7 +210,8 @@ def test_icons_xml_is_edited_in_its_own_text_for_each_kind_of_entry():
 def test_a_change_sets_icons_are_saved_and_written_to_the_games_icons_file(tmp_path):
     from tests.sources.sourcesfakes import old_game
 
-    from annotoolbox.assetedit import changeset, native
+    from annotoolbox.assetedit import native
+    from annotoolbox.gamedata.assets import changeset
 
     root = old_game(tmp_path / "game")
     for path, data in ATLAS_FILES.items():
@@ -290,7 +291,8 @@ def test_every_icon_of_an_entry_is_read_and_set_by_its_place():
 def test_a_second_icon_is_set_undone_saved_and_written(qt, tmp_path):
     from tests.sources.sourcesfakes import old_game
 
-    from annotoolbox.assetedit import changeset, native
+    from annotoolbox.assetedit import native
+    from annotoolbox.gamedata.assets import changeset
 
     root = old_game(tmp_path / "game")
     files = {**ATLAS_FILES, "data/config/game/icons.xml": TWO_ICONS.replace(b"<GUID>5<", b"<GUID>1001<")}

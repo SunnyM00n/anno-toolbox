@@ -43,8 +43,7 @@ class CRangeAllocator:
     Keys the file knows keep their GUID, new keys get the next number above everything ever handed out. ``mapping``
     holds the keys asked for in this run, ``names`` an optional text per key that the file carries for its readers.
     A subclass changes the key type (``key_of``: how a key reads back from the file) and adds to what is noted
-    (``noted``) and saved (``saved_names``, ``extra``). ``shift``: the file holds each GUID that much lower than it is
-    handed out (a build that moves the block, docs/branch-build.md 5.3); the file keeps its own numbers.
+    (``noted``) and saved (``saved_names``, ``extra``).
     """
 
     key_of = staticmethod(str)
@@ -56,14 +55,12 @@ class CRangeAllocator:
         existing: dict | None = None,
         registry: Path | None = None,
         mode: str = ASSIGN,
-        shift: int = 0,
     ):
         if mode not in (ASSIGN, RECORD, LOOKUP):
             raise ValueError(f"unknown allocator mode {mode!r}")
         if start > end:
             raise ValueError(f"the GUID range {start}-{end} is empty")
         self.start, self.end = start, end
-        self.m_shift = shift
         self.registry = registry
         self.mode = mode
         self.recorded: dict = {}  # RECORD: new key -> its provisional GUID, replaced by ``save``
@@ -102,7 +99,7 @@ class CRangeAllocator:
         try:
             stat_result = path.stat()
             data = json.loads(path.read_text(encoding="utf-8"))
-            known = {self.key_of(k): int(guid) + self.m_shift for k, guid in data["guids"].items()}
+            known = {self.key_of(k): int(guid) for k, guid in data["guids"].items()}
             names = {self.key_of(k): str(guid) for k, guid in data.get("names", {}).items()}
         except (OSError, ValueError, KeyError, AttributeError) as exc:
             raise ValueError(f"GUID registry {path} is unreadable: {exc}") from exc
@@ -222,8 +219,8 @@ class CRangeAllocator:
             doc = {
                 "format": 1,
                 **({"about": about} if (about := self.about()) else {}),
-                "range": [self.start - self.m_shift, self.end - self.m_shift],
-                "guids": {str(k): guid - self.m_shift for k, guid in sorted_known},
+                "range": [self.start, self.end],
+                "guids": {str(k): guid for k, guid in sorted_known},
                 "names": {str(k): names[k] for k, _ in sorted_known if k in names},
                 **self.extra(),
             }

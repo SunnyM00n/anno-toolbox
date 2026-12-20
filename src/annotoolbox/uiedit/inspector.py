@@ -5,7 +5,7 @@ be put back.
 
 ``CPropertyPanel`` shows what the window gives it (``show_node``, then ``show_origins`` and ``show_bindings``) and
 reports a wish as a signal; the window turns wishes into ``uidoc`` edits. The section table is ``inspectorsections``,
-the editors are the core's ``suite.inspectorkit``. docs/ui-editor.md, "The Inspector".
+the editors are the core's ``suite.inspectorkit``. docs/apps/ui-editor.md, "The Inspector".
 """
 
 from __future__ import annotations
@@ -27,7 +27,7 @@ from .panels import ROLE, _is_color, _item, parse, parse_color, show
 
 TITLES = {sections.LAYOUT: N_("ui.section_layout"), sections.VISIBILITY: N_("ui.section_visibility"),
           sections.APPEARANCE: N_("ui.section_appearance"), sections.TEXT_SECTION: N_("ui.section_text")}  # fmt: skip
-MARK_TIPS = {clickrules.FILE: N_("ui.mark_f_tip"), clickrules.PROGRAM: N_("ui.mark_e_tip"),
+MARK_TIPS = {clickrules.FILE: N_("ui.mark_f_tip"), clickrules.RULE: N_("ui.mark_r_tip"),
              clickrules.OURS: N_("ui.mark_i_tip")}  # fmt: skip
 REVERT_COLUMN = 3  # the narrow column that says "Revert" on a row whose value is not the game's
 

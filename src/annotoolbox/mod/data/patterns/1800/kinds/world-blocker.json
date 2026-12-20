@@ -1,0 +1,13 @@
+{"kind": "world-blocker", "game_build": "build 2024-11-11 assets 4be99e011301", "assets": 11, "selectors": [{"template": "StaticBlockingObject", "names": ""}, {"template": "StaticEventBlockingObject", "names": ""}, {"template": "WalkableObject", "names": ""}, {"template": "RemovableWaterBlocker", "names": ""}, {"template": "StarterObject Enter/Leave Point", "names": ""}], "templates": {"RemovableWaterBlocker": 1, "StarterObject Enter/Leave Point": 2, "StaticBlockingObject": 3, "StaticEventBlockingObject": 1, "WalkableObject": 4}, "template_defaults": {"RemovableWaterBlocker": ["Blocking", "Mesh", "Object", "Standard"], "StarterObject Enter/Leave Point": ["Mesh", "Object", "Standard"], "StaticBlockingObject": ["Blocking", "Mesh", "Object", "Standard"], "StaticEventBlockingObject": ["Mesh", "Object", "Standard"], "WalkableObject": ["Blocking", "Mesh", "Object", "Standard"]},
+ "components": [
+  {"name": "Mesh", "count": 11, "examples": [1003594, 101128, 101831]},
+  {"name": "Object", "count": 11, "examples": [1003594, 101128, 101831]},
+  {"name": "Standard", "count": 11, "examples": [1003594, 101128, 101831]},
+  {"name": "Blocking", "count": 8, "examples": [1003594, 101128, 101831]}
+ ],
+ "links": [
+  {"path": "Object/Variations/*/Filename", "ref": "path", "count": 11, "targets": {"file:.cfg": 11}, "examples": [1003594, 101128, 101831]},
+  {"path": "Object/Type", "ref": "dataset member", "count": 5, "targets": {"key:ObjectType": 5}, "examples": [1003352, 139203, 139546]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 4, "targets": {"file:.png": 4}, "examples": [139203, 139546, 143040]}
+ ]
+}

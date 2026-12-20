@@ -14,8 +14,8 @@ from tests.sources.sourcesfakes import asset_game
 
 from annotoolbox.assetedit import assetform, picker
 from annotoolbox.assetedit.assetform import CAssetForm
-from annotoolbox.assetedit.assetgame import open_game
-from annotoolbox.assetedit.schema import SValueSpec
+from annotoolbox.gamedata.assets.assetgame import open_game
+from annotoolbox.gamedata.assets.schema import SValueSpec
 
 
 @pytest.fixture

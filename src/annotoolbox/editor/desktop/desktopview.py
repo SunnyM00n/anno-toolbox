@@ -3,7 +3,7 @@
 button orbits in every tool (a click selects, places or picks a river point), the middle button pans (the
 right one too in Select), the brushes paint with the right button, the wheel zooms towards the cursor, the
 arrow keys pan. Objects are moved, turned (or tilted) and scaled with a gizmo; every change goes through the
-edit session (``editsession``), so it can be undone. Draws on demand (``docs/island-editor-view.md``, "GPU load").
+edit session (``editsession``), so it can be undone. Draws on demand (``docs/apps/island-editor-view.md``, "GPU load").
 """
 
 from __future__ import annotations

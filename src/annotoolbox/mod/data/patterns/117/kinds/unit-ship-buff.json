@@ -1,0 +1,21 @@
+{"kind": "unit-ship-buff", "game_build": "zz_patchfiles_302.rda", "assets": 118, "selectors": [{"template": "ShipBuff", "names": ""}], "templates": {"ShipBuff": 118}, "template_defaults": {"ShipBuff": ["Buff", "HealthUpgrade", "ItemContainerUpgrade", "MaintenanceUpgrade", "MovementUpgrade", "SellableUpgrade", "Standard", "Text", "TradeShipUpgrade", "UnitUpgrade", "VehicleUpgrade"]},
+ "components": [
+  {"name": "Buff", "count": 118, "examples": [122532, 71184, 82163]},
+  {"name": "HealthUpgrade", "count": 118, "examples": [122532, 71184, 82163]},
+  {"name": "ItemContainerUpgrade", "count": 118, "examples": [122532, 71184, 82163]},
+  {"name": "MaintenanceUpgrade", "count": 118, "examples": [122532, 71184, 82163]},
+  {"name": "MovementUpgrade", "count": 118, "examples": [122532, 71184, 82163]},
+  {"name": "SellableUpgrade", "count": 118, "examples": [122532, 71184, 82163]},
+  {"name": "Standard", "count": 118, "examples": [122532, 71184, 82163]},
+  {"name": "Text", "count": 118, "examples": [122532, 71184, 82163]},
+  {"name": "TradeShipUpgrade", "count": 118, "examples": [122532, 71184, 82163]},
+  {"name": "UnitUpgrade", "count": 118, "examples": [122532, 71184, 82163]},
+  {"name": "VehicleUpgrade", "count": 118, "examples": [122532, 71184, 82163]}
+ ],
+ "links": [
+  {"path": "Standard/IconFilename", "ref": "path", "count": 117, "targets": {"file:.png": 117}, "examples": [122532, 71184, 82163]},
+  {"path": "Text/OasisId", "ref": "text line", "count": 115, "targets": {"text": 115}, "examples": [122532, 71184, 82163]},
+  {"path": "Standard/InfoDescription", "ref": "text line", "count": 6, "targets": {"text": 6}, "examples": [108761, 52116, 110138]},
+  {"path": "UnitUpgrade/RewardMoneyPerDestroyedShipUpgrade/Value", "ref": "guid", "count": 1, "targets": {"asset:PopulationLevel": 1}, "examples": [42624]}
+ ]
+}

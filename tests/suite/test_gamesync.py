@@ -1,4 +1,4 @@
-"""The suite's one game for every app, offscreen (docs/suite.md "One game for every app"): a pick in one app sends
+"""The suite's one game for every app, offscreen (docs/start/suite.md "One game for every app"): a pick in one app sends
 the others there, unsaved work is asked about once, Cancel stops the whole switch, the old game's files are let go,
 and an app that cannot show the game stays as it is and says so."""
 

@@ -28,7 +28,7 @@ MODES = {"AnchorPoint": 0, "XRepositioning": 0, "YRepositioning": 0, "WidthResiz
     [((1.333333, 1.333333), (1.0, 0.75)), ((3.433854, 1.297222), (1.0, 0.7709)), ((1.333333, 1.267593), (1.0, 0.7889))],
 )
 def test_height_resizing_fixed_divides_by_the_ancestors_on_its_own_axis(ancestors, compensation):
-    """The letterbox's ``Bottom`` (dumps at 2560 x 1440, 6593 x 1401 and 2560 x 1369): the game's compensation is one
+    """The letterbox's ``Bottom`` (the running game at 2560 x 1440, 6593 x 1401 and 2560 x 1369): the game's compensation is one
     over the ancestors' product on y, and x keeps its scale (1,269 of 1,269 placings with a resizing mode)."""
     _, scale = layoutrules.cancel({**MODES, "HeightResizing": 1}, (0.0, 0.0), (1.0, 1.0), ancestors)
     assert scale == pytest.approx(compensation, abs=1e-4)

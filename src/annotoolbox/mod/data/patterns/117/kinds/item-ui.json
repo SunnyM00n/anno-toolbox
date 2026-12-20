@@ -1,0 +1,23 @@
+{"kind": "item-ui", "game_build": "zz_patchfiles_302.rda", "assets": 78, "selectors": [{"template": "ItemWithUI", "names": ""}], "templates": {"ItemWithUI": 78}, "template_defaults": {"ItemWithUI": ["Item", "ItemAction", "ItemWithUI", "Locked", "Standard", "Text"]},
+ "components": [
+  {"name": "Item", "count": 78, "examples": [94855, 94856, 94854]},
+  {"name": "ItemAction", "count": 78, "examples": [94855, 94856, 94854]},
+  {"name": "ItemWithUI", "count": 78, "examples": [94855, 94856, 94854]},
+  {"name": "Locked", "count": 78, "examples": [94855, 94856, 94854]},
+  {"name": "Standard", "count": 78, "examples": [94855, 94856, 94854]},
+  {"name": "Text", "count": 78, "examples": [94855, 94856, 94854]}
+ ],
+ "links": [
+  {"path": "Standard/IconFilename", "ref": "path", "count": 78, "targets": {"file:.png": 78}, "examples": [94855, 94856, 94854]},
+  {"path": "Standard/InfoDescription", "ref": "text line", "count": 78, "targets": {"text": 78}, "examples": [94855, 94856, 94854]},
+  {"path": "Text/OasisId", "ref": "text line", "count": 78, "targets": {"text": 78}, "examples": [94855, 94856, 94854]},
+  {"path": "ItemWithUI/ItemActions/Values/ActionList/Actions/*/Action/Values/ActionTriggerTextPopup/TextPopup", "ref": "guid", "count": 48, "targets": {"asset:TextPopup": 48}, "examples": [95208, 95210, 95776]},
+  {"path": "Item/Flotsam", "ref": "guid", "count": 23, "targets": {"asset:Collectable": 23}, "examples": [94855, 94856, 94854]},
+  {"path": "ItemAction/ActionDescription", "ref": "text line", "count": 19, "targets": {"text": 19}, "examples": [94855, 94856, 94854]},
+  {"path": "ItemWithUI/ItemActions/Values/ActionList/Actions/*/Action/Values/ActionNotification/Notification/Values/NotificationSubtitle/Subtitle", "ref": "text line", "count": 13, "targets": {"text": 13}, "examples": [43138, 54143, 54770]},
+  {"path": "ItemWithUI/ItemActions/Values/ActionList/Actions/*/Action/Values/ActionNotification/Notification/Values/CharacterNotification/Profile", "ref": "guid", "count": 12, "targets": {"asset:Participant Narrative Character (Can Not Own Objects)": 7, "asset:Participant 3rdParty Emperor": 5}, "examples": [54143, 54770, 96680]},
+  {"path": "ItemWithUI/ItemActions/Values/ActionList/Actions/*/Action/Values/ActionAddGoodsToItemContainer/Goods/*/Good/Value", "ref": "guid", "count": 10, "targets": {"asset:Product": 9, "asset:ProductList": 1}, "examples": [94855, 94856, 94854]},
+  {"path": "ItemWithUI/ItemActions/Values/ActionList/Actions/*/Action/Values/ActionAddGoodsToItemContainer/ItemContainerObjects/Values/ObjectFilter/ObjectGUID", "ref": "guid", "count": 9, "targets": {"asset:AssetPool": 9}, "examples": [94855, 94856, 94854]},
+  {"path": "ItemWithUI/ItemActions/Values/ActionList/Actions/*/Action/Values/ActionExecuteScript/ScriptFileName", "ref": "path", "count": 9, "targets": {"file:.lua": 9}, "examples": [95754, 140604, 140605]}
+ ]
+}

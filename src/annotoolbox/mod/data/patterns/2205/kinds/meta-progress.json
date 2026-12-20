@@ -1,0 +1,19 @@
+{"kind": "meta-progress", "game_build": "1.8.3741.13270 data18", "assets": 201, "selectors": [{"template": "ProgressLevel", "names": ""}, {"template": "IntermediateLevel", "names": ""}, {"template": "IntermediateLevelCorporationUnlock", "names": ""}, {"template": "DifficultyUpgradePermission", "names": ""}, {"template": "MenuFrame", "names": ""}], "templates": {"DifficultyUpgradePermission": 4, "IntermediateLevel": 71, "IntermediateLevelCorporationUnlock": 45, "MenuFrame": 8, "ProgressLevel": 73}, "template_defaults": {"DifficultyUpgradePermission": ["DifficultyUpgradePermission", "Locked", "Standard"], "IntermediateLevel": ["Locked", "Standard", "Trigger", "UnlockTreeVisualization"], "IntermediateLevelCorporationUnlock": ["CorporationUnlockTrigger", "Locked", "Standard", "Trigger", "UnlockTreeVisualization"], "MenuFrame": ["Locked", "Standard", "Text"], "ProgressLevel": ["Locked", "Standard"]},
+ "components": [
+  {"name": "Locked", "count": 201, "examples": [2002206, 2002217, 2002218]},
+  {"name": "Standard", "count": 201, "examples": [2002206, 2002217, 2002218]},
+  {"name": "Trigger", "count": 116, "examples": [2002109, 2002110, 2002111]},
+  {"name": "UnlockTreeVisualization", "count": 116, "examples": [2002109, 2002110, 2002111]},
+  {"name": "CorporationUnlockTrigger", "count": 45, "examples": [2001843, 2001844, 2001845]},
+  {"name": "Text", "count": 8, "examples": [2001626, 2001785, 2001787]},
+  {"name": "DifficultyUpgradePermission", "count": 4, "examples": [13000437, 13001283, 11000001]}
+ ],
+ "links": [
+  {"path": "Standard/IconFilename", "ref": "path", "count": 10, "targets": {"file:.png": 10}, "examples": [2002206, 2002217, 2002218]},
+  {"path": "Text/LocaText/*", "ref": "dataset member", "count": 8, "targets": {"key:Language": 8}, "examples": [2001626, 2001785, 2001787]},
+  {"path": "Text/LocaText/*/Status", "ref": "dataset member", "count": 8, "targets": {"key:EditingStatus": 8}, "examples": [2001626, 2001785, 2001787]},
+  {"path": "DifficultyUpgradePermission/DifficultyUpgradeText", "ref": "guid", "count": 4, "targets": {"asset:Text": 4}, "examples": [13000437, 13001283, 11000001]},
+  {"path": "DifficultyUpgradePermission/UpgradableSettings/*/SettingCategory", "ref": "dataset member", "count": 4, "targets": {"key:DifficultyCategory": 4}, "examples": [13000437, 13001283, 11000001]},
+  {"path": "Locked/DLCDependency", "ref": "guid", "count": 1, "targets": {"asset:UplayProduct": 1}, "examples": [13001283]}
+ ]
+}

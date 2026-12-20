@@ -1,5 +1,5 @@
 """The mods a save needs, against the mods installed for its game (the mod loader's folders, ``modloader.mods``).
-``check(mods, installed)`` compares; ``installed_mods(settings, game)`` reads what is installed (``docs/save-editor.md``,
+``check(mods, installed)`` compares; ``installed_mods(settings, game)`` reads what is installed (``docs/apps/save-editor.md``,
 "The window").
 """
 

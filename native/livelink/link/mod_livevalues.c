@@ -1,4 +1,4 @@
-/* The live widget values (ui.values; docs/live-link.md section 17), the engine side: for the UI states the request
+/* The live widget values (ui.values; docs/guides/live-link.md section 17), the engine side: for the UI states the request
    names, the open scene's live widget tree is walked on the UI frame under the scene client's own lock, and of the
    widgets of the one file the editor has open only what they show is read: a label's text, an image's id, the own
    Visible flag and the widget's own property values. Read only: the engine's built-in property readers (what a binding's
@@ -181,7 +181,7 @@ static int scene_of(LvBuf *b, void *ui, uint32_t id, const char *name, const uin
     return walked;
 }
 
-/* Following the open scenes (ui.scene, docs/live-link.md section 18): a state's own name, only from a getter of the
+/* Following the open scenes (ui.scene, docs/guides/live-link.md section 18): a state's own name, only from a getter of the
    game's image (a state of ours is not reported), kept per id: a name never changes while the game runs. */
 static char g_names[LS_MAX][LS_NAME];
 static uint8_t g_named[LS_MAX]; /* 1 named, 2 no plain name */

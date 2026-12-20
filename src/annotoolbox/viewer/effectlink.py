@@ -2,13 +2,13 @@
 only effect there is. No Qt.
 
 ``effect_to_edit(scene, node)`` gives the effect's file and the model config that places it (the link ``edit_effect``
-of ``suite.links``). docs/particle-editor.md, "The app".
+of ``suite.links``). docs/apps/particle-editor.md, "The app".
 """
 
 from __future__ import annotations
 
+from ..modelkit.modelscene import CScene
 from ..sources.overlay import normalize
-from .modelscene import CScene
 
 
 def effect_to_edit(scene: CScene | None, node: str) -> tuple[str, str] | None:

@@ -30,12 +30,12 @@ DAY = 0.5  # the scene's time of day the engine starts at; the graphs are read t
 MIDNIGHT = 0.0  # [F] the shaders' time of day: "0 = night, 0.5 = day" (constants.fxh, cTimeOfDay)
 GAMMA = 2.2  # the engine uploads its colours as pow(rgb, 2.2)
 VARIANCE_HOURS = 12.0  # a timed setting's variance fades out over two hours of 24 (1 - 12 |time - t|)
-LIGHT_CAP = -0.2356  # [E] radians: the sun's direction is kept at least this far below the horizon
-# [E] the sun disc of the sky's scattering: the engine's built-in angles (inner, outer radians) and fall-off
+LIGHT_CAP = -0.2356  # [R] radians: the sun's direction is kept at least this far below the horizon
+# [R] the sun disc of the sky's scattering: the engine's built-in angles (inner, outer radians) and fall-off
 SUN_INNER, SUN_OUTER, SUN_FALLOFF = 0.013, 0.085, 13.0
-FALLOFF_SHARES = (1.0, 0.9, 0.75)  # [E] a scattering fall-off per colour channel
-HAZE_END_MARGIN = 5.0  # [E] the haze's factor is 1 / (far - start - this)
-HEIGHT_FACTOR = 0.001  # [E] cScatteringOptimizationFactor per unit of eye height
+FALLOFF_SHARES = (1.0, 0.9, 0.75)  # [R] a scattering fall-off per colour channel
+HAZE_END_MARGIN = 5.0  # [R] the haze's factor is 1 / (far - start - this)
+HEIGHT_FACTOR = 0.001  # [R] cScatteringOptimizationFactor per unit of eye height
 LATEST_HAZE_START = 0.95  # [O] of the far plane: the haze keeps room to grow
 # 1800's "Tone Mapping Lite": the combine's member -> (the setting's tag, its value when the tag is missing)
 LITE = {"cExposure": ("Exposure", 1.0), "cToneMappingEnabled": ("ToneMappingEnabled", 0.0),

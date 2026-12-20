@@ -5,7 +5,7 @@ No Qt, no GPU.
 
 ``resolve(game, stored, settings_text)`` is the entry: the quality ``Settings.quality`` keeps for a game, or without
 one the player's own ``engine.ini`` (``player_choice``, read only), with the game's values of its quality level from
-its ``enginesettings`` file (``game_levels``). Which values are the game's and which ours: docs/rendering/quality.md.
+its ``enginesettings`` file (``game_levels``). Which values are the game's and which ours: docs/background/rendering-quality.md.
 """
 
 from __future__ import annotations
@@ -64,7 +64,7 @@ SETTINGS_FILE = {"anno117": "data/base/config/engine/enginesettings/default.xml"
                  "anno1800": "data/config/engine/enginesettings/default.xml"}  # fmt: skip
 PLAYER_FILE = {"anno117": "config/engine.ini"}  # under the game's Documents folder; 1800's is not read
 PLAYER_FILE_ENV = "ANNO_ENGINE_INI"  # the player's engine.ini in its place (a test's file; empty: none)
-TEXTURE_DROP = (2, 1, 0)  # per Texture level: the top levels a map loses as it loads, the game's rule [E]
+TEXTURE_DROP = (2, 1, 0)  # per Texture level: the top levels a map loses as it loads, the game's rule [R]
 # [F] the game's values per quality level where its file is not at hand: vanilla's (enginesettings/default.xml;
 # 117's checked 2026-12-08 against the installed update 3.0.1)
 VANILLA = {

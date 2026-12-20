@@ -3,7 +3,7 @@
 ``export(job)`` is the entry. The decoding is ``models.textures.ddsdecode`` (BC1 to BC7, BC6H, the uncompressed and float
 layouts, cubes and arrays; numpy needed). A float texture's 8-bit PNG is the values at the options' exposure in sRGB;
 its 16-bit PNG the linear values clipped to 0..1; an 8-bit texture's float forms are its bytes over 255. A volume
-texture is exported as stored only. Naming: docs/exporting.md.
+texture is exported as stored only. Naming: docs/guides/exporting.md.
 """
 
 from __future__ import annotations

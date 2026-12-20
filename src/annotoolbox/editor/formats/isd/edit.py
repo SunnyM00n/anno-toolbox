@@ -23,13 +23,13 @@ import numpy as np
 
 from ....formats import isd2070
 from ....formats.isd2070 import FIXED, RENDER_TRANSFORM, SNode
+from ....gamedata.assetmodels import CReason
 from ....infra.i18n import tr
 from ....islands import islandedits, objectedits
 from ....islands.forestpick import forest_kinds, tile_pick
 from ....islands.islandview import CFiles
 from ....models import fileresolve
 from ....sources import streetcells2070, streetgrid2070
-from ...assetmodels import CReason
 from ...islandassets import finish_png, whole_file
 from ...islandeditor import ALBEDO_MAX, GROUND_MAX, GROUND_TEXELS, CIslandEditor
 from ...modelparts import library_group
@@ -213,7 +213,7 @@ class CIsland2070:
         return report
 
     def clear(self) -> dict:
-        """A blank island (docs/island-editor.md, "New islands"): every object, river and lake taken off; the terrain,
+        """A blank island (docs/apps/island-editor.md, "New islands"): every object, river and lake taken off; the terrain,
         the coast lines and the logic grids stay. Returns what was removed."""
         gone = [(objs, object_node) for _, objs, object_node in self.objects()]
         for objs, object_node in gone:
@@ -778,7 +778,7 @@ class CIsland2070Editor(CRdmModels, CIslandEditor):
         """The asset files the asset editor reads for this game (``gamefiles.LAYOUTS``), in its order."""
         import fnmatch
 
-        from ....assetedit.gamefiles import LAYOUTS
+        from ....gamedata.assets.gamefiles import LAYOUTS
 
         layout = LAYOUTS[self.m_game.key if getattr(self, "m_game", None) else "anno2070"]
         paths = sorted(path for path in self.m_tree2070.iter_paths("", suffix=".xml") if "config/" in path)

@@ -3,7 +3,7 @@
 ``kind_of(path)`` sorts a game path by its suffix (and, for ``.txt``, its folder) into one of ``KINDS``;
 ``formats_for(kind)`` lists the forms: always "as stored" first, then what can be made from that kind. The keys
 are global (``png`` means the same for a texture and a picture), so one choice in a dialog applies to a whole
-selection and each file takes the keys its kind knows. What each form is: docs/exporting.md.
+selection and each file takes the keys its kind knows. What each form is: docs/guides/exporting.md.
 """
 
 from __future__ import annotations

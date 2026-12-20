@@ -13,9 +13,9 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QTreeWidget, QTreeWidgetItem
 
 from ..infra.i18n import N_, tr
+from ..modelkit.objdoc import CObjectDoc
 from ..models.cfg import cfgmcf, cfgparts
 from ..models.cfg.cfgdoc import SPart, is_config
-from .objdoc import CObjectDoc
 
 ROW = Qt.ItemDataRole.UserRole + 1
 ROLE_TITLES = {"cfg": N_("objects.config"), "ifo": N_("objects.info"), "fc": N_("objects.feedback")}

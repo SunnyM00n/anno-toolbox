@@ -1,0 +1,15 @@
+{"kind": "quest-object-pool", "game_build": "1.8.3741.13270 data18", "assets": 69, "selectors": [{"template": "ObjectPool", "names": ""}, {"template": "AssetPool", "names": ""}], "templates": {"AssetPool": 6, "ObjectPool": 63}, "template_defaults": {"AssetPool": ["AssetPool", "FreeOrientation", "Mesh", "Object", "Standard"], "ObjectPool": ["ObjectPool", "Standard"]},
+ "components": [
+  {"name": "Standard", "count": 69, "examples": [1002720, 1002723, 1002725]},
+  {"name": "ObjectPool", "count": 63, "examples": [1002720, 1002723, 1002725]},
+  {"name": "AssetPool", "count": 6, "examples": [1001688, 1001685, 1003331]},
+  {"name": "FreeOrientation", "count": 6, "examples": [1001688, 1001685, 1003331]},
+  {"name": "Mesh", "count": 6, "examples": [1001688, 1001685, 1003331]},
+  {"name": "Object", "count": 6, "examples": [1001688, 1001685, 1003331]}
+ ],
+ "links": [
+  {"path": "ObjectPool/Objects/*/GUID", "ref": "guid", "count": 62, "targets": {"asset:QuestGiverMoonHover": 13, "asset:EscortQuestAttackerVehicle": 12, "asset:QuestGiverEarthShip": 11, "asset:QuestGiverEarthFly": 5, "asset:DraggableQuestObject": 4, "asset:HiddenQuestObject": 4}, "examples": [1002695, 1002696, 1002697]},
+  {"path": "ObjectPool/Objects/*/Region", "ref": "dataset member", "count": 55, "targets": {"key:Region": 55}, "examples": [1002720, 1002723, 1002725]},
+  {"path": "AssetPool/AssetList/*/Asset", "ref": "guid", "count": 6, "targets": {"asset:Collectable": 2, "asset:AttackerVehicle": 1, "asset:OneTimeSpawner": 1, "asset:StationaryAttacker": 1, "asset:StationaryDestructible": 1}, "examples": [1001686, 1002155]}
+ ]
+}

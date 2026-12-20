@@ -1,0 +1,31 @@
+{"kind": "session-earth", "game_build": "1.8.3741.13270 data18", "assets": 11, "selectors": [{"template": "SessionEarth", "names": ""}], "templates": {"SessionEarth": 11}, "template_defaults": {"SessionEarth": ["Locked", "Session", "Standard", "Text", "TradeRouteFeedback"]},
+ "components": [
+  {"name": "Locked", "count": 11, "examples": [5100127, 5100012, 5100000]},
+  {"name": "Session", "count": 11, "examples": [5100127, 5100012, 5100000]},
+  {"name": "Standard", "count": 11, "examples": [5100127, 5100012, 5100000]},
+  {"name": "Text", "count": 11, "examples": [5100127, 5100012, 5100000]},
+  {"name": "TradeRouteFeedback", "count": 11, "examples": [5100127, 5100012, 5100000]}
+ ],
+ "links": [
+  {"path": "Text/LocaText/*", "ref": "dataset member", "count": 11, "targets": {"key:Language": 11}, "examples": [5100127, 5100012, 5100000]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 10, "targets": {"file:.png": 10}, "examples": [5100127, 5100012, 5100000]},
+  {"path": "Session/BriefingImage", "ref": "path", "count": 9, "targets": {"file:.png": 9}, "examples": [5100127, 5100000, 5100013]},
+  {"path": "Session/MapFile", "ref": "path", "count": 8, "targets": {"file:.a6m": 8}, "examples": [5100012, 5100000, 5100013]},
+  {"path": "Session/Description", "ref": "guid", "count": 7, "targets": {"asset:Text": 7}, "examples": [5100012, 5100000, 5100013]},
+  {"path": "Session/Features/*/Icon", "ref": "path", "count": 7, "targets": {"file:.png": 7}, "examples": [5100012, 5100000, 5100013]},
+  {"path": "Session/Features/*/Text", "ref": "guid", "count": 7, "targets": {"asset:Text": 7}, "examples": [5100012, 5100000, 5100013]},
+  {"path": "Session/Fertilities/*/Fertility", "ref": "guid", "count": 7, "targets": {"asset:Fertility": 7}, "examples": [5100012, 5100000, 5100013]},
+  {"path": "Session/Islands/*/Island", "ref": "guid", "count": 7, "targets": {"asset:SpawnArea": 7}, "examples": [5100012, 5100000, 5100013]},
+  {"path": "Text/LocaText/*/Status", "ref": "dataset member", "count": 7, "targets": {"key:EditingStatus": 7}, "examples": [5100012, 5100000, 5100013]},
+  {"path": "Session/BackgroundImage", "ref": "path", "count": 6, "targets": {"file:.png": 6}, "examples": [5100012, 5100000, 5100013]},
+  {"path": "Session/PreviewImage", "ref": "path", "count": 6, "targets": {"file:.png": 6}, "examples": [5100012, 5100000, 5100013]},
+  {"path": "Session/SessionStoryProject", "ref": "guid", "count": 6, "targets": {"asset:SessionStoryQuestLine": 6}, "examples": [5100012, 5100000, 5100013]},
+  {"path": "Session/ShortDescription", "ref": "guid", "count": 6, "targets": {"asset:Text": 6}, "examples": [5100012, 5100000, 5100013]},
+  {"path": "Session/StartIsland", "ref": "guid", "count": 6, "targets": {"asset:SpawnArea": 6}, "examples": [5100012, 5100000, 5100013]},
+  {"path": "Session/SessionDifficulty", "ref": "dataset member", "count": 4, "targets": {"key:SessionDifficulty": 4}, "examples": [5100012, 5100013, 13000075]},
+  {"path": "Locked/DLCDependency", "ref": "guid", "count": 2, "targets": {"asset:UplayProduct": 2}, "examples": [13000075, 13000132]},
+  {"path": "Session/Region", "ref": "guid", "count": 2, "targets": {"asset:Region": 2}, "examples": [5100116, 7001457]},
+  {"path": "Session/PopulationGroup", "ref": "guid", "count": 1, "targets": {"asset:PopulationGroup": 1}, "examples": [7001457]},
+  {"path": "TradeRouteFeedback/TraderBuildingAsset", "ref": "guid", "count": 1, "targets": {"asset:QuestObject": 1}, "examples": [7001457]}
+ ]
+}

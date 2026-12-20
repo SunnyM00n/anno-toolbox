@@ -1,7 +1,7 @@
 """2070's tooltips: which text a widget shows, when it shows and hides, and where it stands.
 
 Start at ``CTooltipTimer`` (the delays), ``text_of`` (the widget's text in its state) and ``place`` (the five
-alignments). The delays and placements are the game's own [E]; the text keys are ``gui2070.TOOLTIP_TEXT_OFFSET``
+alignments). The delays and placements are the game's own [R]; the text keys are ``gui2070.TOOLTIP_TEXT_OFFSET``
 (docs/ui/old-gui-engine.md §1.8).
 """
 

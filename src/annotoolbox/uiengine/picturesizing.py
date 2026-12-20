@@ -1,7 +1,7 @@
 """``DynamicImageSizing`` and ``FillMode``: the box is the designed ``Image`` asset's size, taken once when the file is
 applied [E, 2026-12-06]; the ratio ``r`` = the size of the ``Image`` asset the widget holds / that box. Mode 1 sizes the
 quad by ``FillMode`` (own size, one factor centred, cropped to its aspect); mode 0 keeps the box. A ``DynamicImageId``
-picture never replaces the asset, so for it ``r`` is 1 (what the dumps show); the rule acts only when the asset itself
+picture never replaces the asset, so for it ``r`` is 1 (what the running game shows); the rule acts only when the asset itself
 is swapped, in Play mode. docs/ui/117/coverage.md "The rules behind the fixes", fix 12. Start at ``resize``.
 """
 

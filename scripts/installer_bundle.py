@@ -1,7 +1,7 @@
 """What goes into the Toolbox installer: the editions, the version, the files beside the program, the notices.
 
 The pure parts of ``build_app.py`` (the PyInstaller folder and the installer's packing) and ``release_sums.py`` (a
-release's checksum files); every rule is in ``docs/installer.md``. Nothing here starts a tool, so the tests run it on
+release's checksum files); every rule is in ``docs/start/installer.md``. Nothing here starts a tool, so the tests run it on
 small synthetic trees.
 """
 
@@ -251,7 +251,7 @@ def verify_sums(root: Path, text: str, carried: frozenset[str] = frozenset()) ->
     return problems or ([] if text.strip() else ["empty SHA256SUMS"])
 
 
-# The earlier releases' packages (docs/installer.md "What SHA256SUMS lists")
+# The earlier releases' packages (docs/start/installer.md "What SHA256SUMS lists")
 
 API = "https://api.github.com"
 _NUPKG_LINE = re.compile(r"([0-9a-f]{64}) [ *]([^/\\\s]+\.nupkg)")

@@ -1,0 +1,27 @@
+{"kind": "quest-reward", "game_build": "build 2024-11-11 assets 4be99e011301", "assets": 2216, "selectors": [{"template": "RewardPool", "names": ""}, {"template": "RewardItemPool", "names": ""}, {"template": "RewardConfig", "names": ""}, {"template": "AssetPool", "names": ""}, {"template": "ResolveActionCost", "names": ""}], "templates": {"AssetPool": 436, "ResolveActionCost": 3, "RewardConfig": 1, "RewardItemPool": 591, "RewardPool": 1185}, "template_defaults": {"AssetPool": ["AssetPool", "Standard"], "ResolveActionCost": ["Cost", "IncidentResolverUpkeep", "Standard"], "RewardConfig": ["RewardConfig", "Standard"], "RewardItemPool": ["Locked", "RewardPool", "Standard"], "RewardPool": ["Locked", "RewardPool", "Standard", "Text"]},
+ "components": [
+  {"name": "Standard", "count": 2216, "examples": [119970, 151049, 151050]},
+  {"name": "Locked", "count": 1776, "examples": [119970, 151049, 151050]},
+  {"name": "RewardPool", "count": 1776, "examples": [119970, 151049, 151050]},
+  {"name": "Text", "count": 1185, "examples": [119970, 151049, 151050]},
+  {"name": "AssetPool", "count": 436, "examples": [134884, 134883, 134882]},
+  {"name": "Cost", "count": 3, "examples": [140732, 140733, 140734]},
+  {"name": "IncidentResolverUpkeep", "count": 3, "examples": [140732, 140733, 140734]},
+  {"name": "RewardConfig", "count": 1, "examples": [140501]}
+ ],
+ "links": [
+  {"path": "RewardPool/ItemsPool/*/ItemLink", "ref": "guid", "count": 1635, "targets": {"asset:RewardPool": 513, "asset:GuildhouseItem": 342, "asset:CultureItem": 283, "asset:RewardItemPool": 268, "asset:TownhallItem": 145, "asset:HarborOfficeItem": 102}, "examples": [151049, 151565, 151567]},
+  {"path": "AssetPool/AssetList/*/Asset", "ref": "guid", "count": 426, "targets": {"asset:Product": 145, "asset:ProductionChain": 109, "asset:FactoryBuilding7": 73, "asset:GuildhouseItem": 67, "asset:OrnamentalBuilding": 44, "asset:FarmBuilding": 43}, "examples": [102418, 130057, 140029]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 549, "targets": {"file:.png": 549}, "examples": [192996, 190002, 190417]},
+  {"path": "Text/LocaText/*", "ref": "dataset member", "count": 54, "targets": {"key:EditLanguage": 54}, "examples": [119970, 129324, 128573]},
+  {"path": "RewardPool/RewardDescription", "ref": "guid", "count": 34, "targets": {"asset:Text": 34}, "examples": [190417, 190421, 191048]},
+  {"path": "Text/LocaText/*/Status", "ref": "dataset member", "count": 25, "targets": {"key:EditingStatus": 25}, "examples": [129324, 105760, 7164]},
+  {"path": "RewardPool/ItemsPool/*/ItemGroup", "ref": "dataset member", "count": 22, "targets": {"key:QuestGroup": 22}, "examples": [151049, 151050, 151565]},
+  {"path": "Standard/InfoDescription", "ref": "guid", "count": 21, "targets": {"asset:Text": 21}, "examples": [17030, 17031, 17048]},
+  {"path": "Locked/DLCDependency", "ref": "guid", "count": 6, "targets": {"asset:UplayProduct": 6}, "examples": [114281, 114282, 114283]},
+  {"path": "RewardConfig/ResourceBalancing/*/ProgressFactor/*", "ref": "dataset member", "count": 1, "targets": {"key:ProgressLevel": 1}, "examples": [140501]},
+  {"path": "RewardConfig/ResourceBalancing/*/QuestDifficultyFactor/*", "ref": "dataset member", "count": 1, "targets": {"key:QuestDifficulty": 1}, "examples": [140501]},
+  {"path": "RewardConfig/ResourceBalancing/*/Resource", "ref": "guid", "count": 1, "targets": {"asset:Product": 1}, "examples": [140501]},
+  {"path": "Text/TextOverride", "ref": "guid", "count": 1, "targets": {"asset:ScenarioRuinEco": 1}, "examples": [7445]}
+ ]
+}

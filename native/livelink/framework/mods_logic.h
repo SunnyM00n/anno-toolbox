@@ -39,7 +39,9 @@ int mds_index_next(const MdsIndex *x, const char *pattern, int from);
 void mds_index_free(MdsIndex *x, void (*free_text)(char *));
 
 /* The branch's data place. folders: under the game's Documents folder, in walk order ("mods" today; later the
-   branch's own); main_document: the document the registry and the modules read their rules from, by file name. */
+   branch's own); main_document: the document the registry and the modules read their rules from, by file name;
+   addon_document: a second document of the same kind (the add-on's tables, a branch with the add-on names it; empty
+   none), read after the main one. */
 #define MDS_FOLDERS 4
 #define MDS_FOLDER_CAP 96
 #define MDS_NAME_CAP 64
@@ -48,6 +50,7 @@ typedef struct {
     char folders[MDS_FOLDERS][MDS_FOLDER_CAP];
     int folder_count;
     char main_document[MDS_NAME_CAP];
+    char addon_document[MDS_NAME_CAP];
 } MdsPlace;
 /* the place without a branch record: MDS_DEFAULT_FOLDER, and document as the main one (the edition's; 0 none) */
 void mds_place_default(MdsPlace *p, const char *document);

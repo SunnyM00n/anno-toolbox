@@ -4,7 +4,7 @@
 ``Source`` is anything that reads game paths (``sources.gametree.CGameTree``, or ``CFolderSource`` for loose files).
 A file that cannot be exported is an ``SEntry`` with status "failed" and the reason, never an exception: a batch goes
 on. The per-kind work is in ``textures``, ``pictures``, ``sounds``, ``movies``, ``models`` and ``data``; each takes a
-``SJob`` and returns the files it makes (``SMade``), this module writes them. docs/exporting.md.
+``SJob`` and returns the files it makes (``SMade``), this module writes them. docs/guides/exporting.md.
 """
 
 from __future__ import annotations
@@ -60,7 +60,7 @@ class SOptions:
     ``is_all_mips`` writes every mip level (else the largest), ``is_all_faces`` every face of a cube or array and every
     slice; ``hdr_form`` is "exr" or "hdr" for a float texture; ``exposure`` (stops) brightens a float texture's
     8-bit PNG; ``axes`` ("gltf" mirrors, "anno" keeps the stored values), ``is_strict``, ``has_lods``, ``has_textures`` and
-    ``anims_folder`` are the model export's (docs/rdm-gltf.md); ``rdm_target`` is the game a Granny file's ``rdm``
+    ``anims_folder`` are the model export's (docs/guides/rdm-gltf.md); ``rdm_target`` is the game a Granny file's ``rdm``
     form is for; ``language`` limits language texts to one language; ``should_force`` overwrites files that exist."""
 
     png_depth: int = 8

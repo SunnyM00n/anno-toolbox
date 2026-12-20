@@ -5,7 +5,7 @@ materials 1.4); 2070 lays a chunk's layers in ascending ``SplatID`` (rendering-2
 its own order; a material brought in from another game goes where its family stands in the island's
 set: before the first of the island's own materials of a higher family, the families ranked as 2070's
 SplatIDs rank them (water, sand, soil and grass, rock). Several brought-in materials of a family
-keep their own game's order. Plan: ``docs/island-editor.md``, "Ground materials of other games".
+keep their own game's order. Plan: ``docs/apps/island-editor.md``, "Ground materials of other games".
 """
 
 from __future__ import annotations

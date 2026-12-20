@@ -3,7 +3,7 @@ other, two versions of a mod, two mods, an archive or loose files against the ga
 the answer in three tabs: the changes as a tree, the conflicts, what the loader would drop.
 
 ``CModDiffWindow(settings, settings_path)`` is the suite's Mod diff app. All logic is in
-``jobs`` and ``compare``; this module shows it. ``docs/mod-diff.md`` is the guide.
+``jobs`` and ``compare``; this module shows it. ``docs/apps/mod-diff.md`` is the guide.
 """
 
 from __future__ import annotations
@@ -31,7 +31,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ..assetedit import assetgame
+from ..gamedata.assets import assetgame
 from ..infra.i18n import N_, tr
 from ..sources import gametree
 from ..suite import emptystate, gamesync, widgets, windowkit

@@ -1,7 +1,7 @@
 """The island open in the workbench (``workbench``): its edit session (``editsession``), the panels that show it
 - Material Gallery, Object Groups (the model library), the objects on the island, the selection's properties,
 layers, check results and history - and what the ribbon's buttons do to it. Plan and use:
-``docs/island-editor.md``.
+``docs/apps/island-editor.md``.
 """
 
 from __future__ import annotations
@@ -71,6 +71,7 @@ PERFORMANCE_TEXTS = {  # (label id, hint id) of each switch, for the settings wi
     VSYNC_OFF: (N_("islands.perf_vsync_off"), N_("islands.tip.perf_vsync_off"), False),
     FRAME_CAP: (N_("islands.perf_frame_cap"), N_("islands.tip.perf_frame_cap"), False),
 }
+SETTINGS_PAGE = "islands"  # the key of the island editor's page of the settings window (the app's key in the Toolbox)
 SEA_MIRROR_GAMES = ("anno2070", "anno1404", "anno1701")  # the seas that draw a mirror of the scene
 GAME_SKY_GAMES = ("anno117",)  # the game look draws a visible sky, haze and clouds
 GAME_FOAM_GAMES = ("anno117",)  # the game look's sea has a foam of its own to leave out (``gamesea.FOAMLESS``)
@@ -105,7 +106,15 @@ def is_own_window(settings) -> bool:
 def settings_rows() -> SSettingsRows:
     """The island editor's page of the settings window: the start values of a new island and the Performance
     switches (``Settings.view_switches``)."""
-    return SSettingsRows(new_island_choices(), (("view_switches", PERFORMANCE_TEXTS),))
+    return SSettingsRows(
+        new_island_choices(),
+        (("view_switches", PERFORMANCE_TEXTS),),
+        SETTINGS_PAGE,
+        N_("settings.page.island_editor"),  # the tab's text id: the settings window shows it
+        choices_title=N_("islands.settings.new_island_start"),
+        switches_title=N_("islands.performance"),
+        switches_hint=N_("settings.performance_hint"),
+    )
 
 
 def look_blocker(key: str, game: str | None = None, backend: str | None = None) -> str:

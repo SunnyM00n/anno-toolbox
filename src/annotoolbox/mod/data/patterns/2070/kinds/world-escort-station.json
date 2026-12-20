@@ -1,0 +1,13 @@
+{"kind": "world-escort-station", "game_build": "patch9", "assets": 3, "selectors": [{"template": "GuidingEscortStation", "names": ""}, {"template": "GuidingEscortStationUnderWater", "names": ""}], "templates": {"GuidingEscortStation": 2, "GuidingEscortStationUnderWater": 1}, "template_defaults": {"GuidingEscortStation": ["InfoLayer", "Mesh", "Object", "Selection", "Standard"], "GuidingEscortStationUnderWater": ["InfoLayer", "Mesh", "Object", "Selection", "Standard"]},
+ "components": [
+  {"name": "InfoLayer", "count": 3, "examples": [41501003, 41501005, 41501004]},
+  {"name": "Mesh", "count": 3, "examples": [41501003, 41501005, 41501004]},
+  {"name": "Object", "count": 3, "examples": [41501003, 41501005, 41501004]},
+  {"name": "Selection", "count": 3, "examples": [41501003, 41501005, 41501004]},
+  {"name": "Standard", "count": 3, "examples": [41501003, 41501005, 41501004]}
+ ],
+ "links": [
+  {"path": "Object/AssetCategory", "ref": "dataset member", "count": 3, "targets": {"key:QuestGroup": 3}, "examples": [41501003, 41501005, 41501004]},
+  {"path": "Object/Variations/*/Filename", "ref": "path", "count": 3, "targets": {"file:.cfg": 3}, "examples": [41501003, 41501005, 41501004]}
+ ]
+}

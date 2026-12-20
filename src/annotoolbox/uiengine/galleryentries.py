@@ -3,7 +3,7 @@ four basic kinds, every widget file, and the Widget Library's items - grouped by
 
 ``entries(files, library)`` lists them, ``groups(found, recent)`` orders them into the groups a person picks from,
 ``search(found, text)`` filters; ``scenes_using`` is the use count's source, the index of who places which file
-(``uifiles.CUiFiles.m_users``). No category is made by hand. docs/ui-editor.md, "The Gallery".
+(``uifiles.CUiFiles.m_users``). No category is made by hand. docs/apps/ui-editor.md, "The Gallery".
 """
 
 from __future__ import annotations

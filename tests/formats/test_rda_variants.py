@@ -1,4 +1,4 @@
-"""Every RDA variant: written, read back, flags kept; and read from the installed games (docs/rda-format.md)."""
+"""Every RDA variant: written, read back, flags kept; and read from the installed games (docs/formats/rda-format.md)."""
 
 from __future__ import annotations
 

@@ -1,0 +1,33 @@
+{"kind": "building-work-area", "game_build": "build 2024-11-11 assets 4be99e011301", "assets": 21, "selectors": [{"template": "WorkArea", "names": ""}, {"template": "WorkAreaSlot", "names": ""}, {"template": "WorkAreaRiverBuilding", "names": ""}, {"template": "WorkAreaRiverSlot", "names": ""}], "templates": {"WorkArea": 12, "WorkAreaRiverBuilding": 3, "WorkAreaRiverSlot": 3, "WorkAreaSlot": 3}, "template_defaults": {"WorkArea": ["Blocking", "FeedbackController", "Mesh", "Object", "Selection", "Slot", "SoundEmitter", "Standard", "WorkAreaPath"], "WorkAreaRiverBuilding": ["Blocking", "Building", "FeedbackController", "Mesh", "Object", "Selection", "Slot", "SoundEmitter", "Standard", "WorkAreaPath"], "WorkAreaRiverSlot": ["BezierPath", "Blocking", "Building", "Mesh", "MinimapToken", "Object", "Selection", "Slot", "Standard", "Text"], "WorkAreaSlot": ["BezierPath", "Building", "Mesh", "MinimapToken", "Object", "RandomMapObject", "Selection", "Slot", "Standard", "Text"]},
+ "components": [
+  {"name": "Mesh", "count": 21, "examples": [1010542, 1010543, 100418]},
+  {"name": "Object", "count": 21, "examples": [1010542, 1010543, 100418]},
+  {"name": "Selection", "count": 21, "examples": [1010542, 1010543, 100418]},
+  {"name": "Slot", "count": 21, "examples": [1010542, 1010543, 100418]},
+  {"name": "Standard", "count": 21, "examples": [1010542, 1010543, 100418]},
+  {"name": "Blocking", "count": 18, "examples": [1010542, 1010543, 100418]},
+  {"name": "FeedbackController", "count": 15, "examples": [1010542, 1010543, 100418]},
+  {"name": "SoundEmitter", "count": 15, "examples": [1010542, 1010543, 100418]},
+  {"name": "WorkAreaPath", "count": 15, "examples": [1010542, 1010543, 100418]},
+  {"name": "Building", "count": 9, "examples": [1000253, 100419, 618]},
+  {"name": "BezierPath", "count": 6, "examples": [1000253, 100419, 618]},
+  {"name": "MinimapToken", "count": 6, "examples": [1000253, 100419, 618]},
+  {"name": "Text", "count": 6, "examples": [1000253, 100419, 618]},
+  {"name": "RandomMapObject", "count": 3, "examples": [1000253, 100419, 618]}
+ ],
+ "links": [
+  {"path": "Object/Variations/*/Filename", "ref": "path", "count": 21, "targets": {"file:.cfg": 21}, "examples": [1010542, 1010543, 100418]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 18, "targets": {"file:.png": 18}, "examples": [1010542, 1010543, 100418]},
+  {"path": "Object/Skins/DefaultSkinCategoryName", "ref": "guid", "count": 15, "targets": {"asset:Text": 15}, "examples": [1010542, 1010543, 100418]},
+  {"path": "Object/Skins/DefaultSkinDescription", "ref": "guid", "count": 15, "targets": {"asset:Text": 15}, "examples": [1010542, 1010543, 100418]},
+  {"path": "Object/Skins/DefaultSkinName", "ref": "guid", "count": 15, "targets": {"asset:WorkArea": 12, "asset:WorkAreaRiverBuilding": 3}, "examples": [1010542, 1010543, 100418]},
+  {"path": "WorkAreaPath/AreaPathConfig", "ref": "path", "count": 13, "targets": {"file:.cfg": 13}, "examples": [1010542, 1010543, 1010545]},
+  {"path": "Slot/SlotType", "ref": "dataset member", "count": 9, "targets": {"key:SlotType": 9}, "examples": [1010542, 100418, 1010547]},
+  {"path": "Text/LocaText/*", "ref": "dataset member", "count": 6, "targets": {"key:EditLanguage": 6}, "examples": [1000253, 100419, 618]},
+  {"path": "Building/AssociatedRegions", "ref": "dataset member", "count": 3, "targets": {"key:Region": 3}, "examples": [129025, 117742, 129384]},
+  {"path": "Selection/GUIType", "ref": "dataset member", "count": 3, "targets": {"key:GUIType": 3}, "examples": [120274, 120273, 120271]},
+  {"path": "Text/LocaText/*/Status", "ref": "dataset member", "count": 3, "targets": {"key:EditingStatus": 3}, "examples": [129025, 117742, 129384]},
+  {"path": "Selection/ParticipantMessageArcheType", "ref": "dataset member", "count": 2, "targets": {"key:ParticipantID": 2}, "examples": [1000253, 618]},
+  {"path": "Object/Type", "ref": "dataset member", "count": 1, "targets": {"key:ObjectType": 1}, "examples": [618]}
+ ]
+}

@@ -1,7 +1,7 @@
 """A card layout of 2070's interface changing pages: the transition types 0 to 11 as each card's looks over time.
 
 Start at ``card_looks(kind, share, size)``: how the old and the new card are drawn when ``share`` of the transition's
-time has passed. The types and curves are the game's own [E]; a flip is a tilt of the cards, drawn by ``tilt2070``
+time has passed. The types and curves are the game's own [R]; a flip is a tilt of the cards, drawn by ``tilt2070``
 (docs/ui/old-gui-engine.md §1.3).
 """
 

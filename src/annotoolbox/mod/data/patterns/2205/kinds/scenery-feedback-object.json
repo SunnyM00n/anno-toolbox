@@ -1,0 +1,17 @@
+{"kind": "scenery-feedback-object", "game_build": "1.8.3741.13270 data18", "assets": 39, "selectors": [{"template": "FeedbackController", "names": ""}, {"template": "FeedbackObject", "names": ""}, {"template": "Dying", "names": ""}, {"template": "Portrait", "names": ""}], "templates": {"Dying": 1, "FeedbackController": 3, "FeedbackObject": 3, "Portrait": 32}, "template_defaults": {"Dying": ["Dying", "Mesh", "Object", "Standard"], "FeedbackController": ["FeedbackController", "FreeOrientation", "Mesh", "Object", "SoundEmitter", "Standard"], "FeedbackObject": ["FeedbackController", "FreeOrientation", "Mesh", "Object", "SoundEmitter", "Standard"], "Portrait": ["Mesh", "Object", "Portrait", "Standard"]},
+ "components": [
+  {"name": "Mesh", "count": 39, "examples": [7001438, 13000250, 13000330]},
+  {"name": "Object", "count": 39, "examples": [7001438, 13000250, 13000330]},
+  {"name": "Standard", "count": 39, "examples": [7001438, 13000250, 13000330]},
+  {"name": "Portrait", "count": 32, "examples": [1001428, 1001429, 1001431]},
+  {"name": "FeedbackController", "count": 6, "examples": [7001438, 13000250, 13000330]},
+  {"name": "FreeOrientation", "count": 6, "examples": [7001438, 13000250, 13000330]},
+  {"name": "SoundEmitter", "count": 6, "examples": [7001438, 13000250, 13000330]},
+  {"name": "Dying", "count": 1, "examples": [1001521]}
+ ],
+ "links": [
+  {"path": "Object/Variations/*/Filename", "ref": "path", "count": 36, "targets": {"file:.cfg": 36}, "examples": [7001438, 13000250, 13000330]},
+  {"path": "SoundEmitter/SoundsToPlay/*/AssociatedSoundAsset", "ref": "guid", "count": 3, "targets": {"asset:Audio": 3}, "examples": [7001438, 13000250, 13000330]},
+  {"path": "Object/Type", "ref": "dataset member", "count": 1, "targets": {"key:ObjectType": 1}, "examples": [1001521]}
+ ]
+}

@@ -5,7 +5,7 @@
 ``remove_mod`` takes a mod folder out, to the recycle bin. A failure is an ``CInstallError`` with a sentence. Nothing
 is written outside the mods folder; a folder that is half done starts with ``.`` so the loader never sees it.
 An error ``progress`` raises stops the install between two steps, the mods placed until then in ``placed``.
-``docs/mod-manager.md`` "Install and remove". Stdlib only.
+``docs/apps/mod-manager.md`` "Install and remove". Stdlib only.
 """
 
 from __future__ import annotations

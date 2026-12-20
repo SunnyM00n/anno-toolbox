@@ -1,0 +1,24 @@
+{"kind": "world-resource", "game_build": "patch9", "assets": 8, "selectors": [{"template": "Resource", "names": ""}, {"template": "ResourceRiver", "names": ""}, {"template": "ResourceWithBoids", "names": ""}], "templates": {"Resource": 4, "ResourceRiver": 3, "ResourceWithBoids": 1}, "template_defaults": {"Resource": ["Blocking", "Building", "Farmfield", "InfoLayer", "Mesh", "Object", "Resource", "Selection", "Standard"], "ResourceRiver": ["Blocking", "Building", "InfoLayer", "Mesh", "Object", "ObjectPosition", "Resource", "Selection", "Standard"], "ResourceWithBoids": ["Blocking", "BoidSpawner", "Building", "Farmfield", "InfoLayer", "Mesh", "Object", "Resource", "Selection", "Standard"]},
+ "components": [
+  {"name": "Blocking", "count": 8, "examples": [335, 340, 344]},
+  {"name": "Building", "count": 8, "examples": [335, 340, 344]},
+  {"name": "InfoLayer", "count": 8, "examples": [335, 340, 344]},
+  {"name": "Mesh", "count": 8, "examples": [335, 340, 344]},
+  {"name": "Object", "count": 8, "examples": [335, 340, 344]},
+  {"name": "Resource", "count": 8, "examples": [335, 340, 344]},
+  {"name": "Selection", "count": 8, "examples": [335, 340, 344]},
+  {"name": "Standard", "count": 8, "examples": [335, 340, 344]},
+  {"name": "Farmfield", "count": 5, "examples": [335, 340, 344]},
+  {"name": "ObjectPosition", "count": 3, "examples": [345, 350, 40000005]},
+  {"name": "BoidSpawner", "count": 1, "examples": [347]}
+ ],
+ "links": [
+  {"path": "Object/Variations/*/Filename", "ref": "path", "count": 8, "targets": {"file:.cfg": 8}, "examples": [335, 340, 344]},
+  {"path": "Resource/ResourceKind", "ref": "dataset member", "count": 6, "targets": {"key:ResourceKind": 6}, "examples": [340, 344, 349]},
+  {"path": "Object/AssetCategory", "ref": "dataset member", "count": 5, "targets": {"key:QuestGroup": 5}, "examples": [335, 340, 349]},
+  {"path": "Object/ObjectPlacement", "ref": "dataset member", "count": 3, "targets": {"key:ObjectPlacement": 3}, "examples": [349, 345, 40000005]},
+  {"path": "Selection/GUIType", "ref": "dataset member", "count": 3, "targets": {"key:GUIType": 3}, "examples": [345, 350, 40000005]},
+  {"path": "ObjectPosition/PositionType", "ref": "dataset member", "count": 2, "targets": {"key:ObjectPosition": 2}, "examples": [345, 40000005]},
+  {"path": "InfoLayer/initialInfo", "ref": "dataset member", "count": 1, "targets": {"key:InfoLayerType": 1}, "examples": [340]}
+ ]
+}

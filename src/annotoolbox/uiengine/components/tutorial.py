@@ -12,7 +12,7 @@ FADE_INTENSITY = 0x7DD85BEE
 
 def fade_intensity(_view: SComponentView) -> float:
     """0: no tutorial step runs in the preview. The game held every highlight these values fade in at alpha 0 (287
-    of 287 in the newest 800 dumps, 2026-12-06), also the one instance that stores 1."""
+    of 287 in the newest 800 sessions, 2026-12-06), also the one instance that stores 1."""
     return 0.0
 
 

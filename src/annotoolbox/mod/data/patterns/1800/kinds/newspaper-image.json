@@ -1,0 +1,14 @@
+{"kind": "newspaper-image", "game_build": "build 2024-11-11 assets 4be99e011301", "assets": 408, "selectors": [{"template": "NewspaperImage", "names": ""}, {"template": "NewspaperEffectIcon", "names": ""}], "templates": {"NewspaperEffectIcon": 82, "NewspaperImage": 326}, "template_defaults": {"NewspaperEffectIcon": ["NewspaperEffectIcon", "Standard"], "NewspaperImage": ["NewspaperImage", "Standard"]},
+ "components": [
+  {"name": "Standard", "count": 408, "examples": [140086, 140087, 140083]},
+  {"name": "NewspaperImage", "count": 326, "examples": [140086, 140087, 140083]},
+  {"name": "NewspaperEffectIcon", "count": 82, "examples": [500604, 500606, 500570]}
+ ],
+ "links": [
+  {"path": "NewspaperImage/Size/*", "ref": "dataset member", "count": 326, "targets": {"key:ArticleSize": 326}, "examples": [140086, 140087, 140083]},
+  {"path": "NewspaperImage/Size/*/Image", "ref": "path", "count": 326, "targets": {"file:.png": 326}, "examples": [140086, 140087, 140083]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 82, "targets": {"file:.png": 82}, "examples": [500604, 500606, 500570]},
+  {"path": "NewspaperImage/SideNotificationImage", "ref": "path", "count": 54, "targets": {"file:.png": 54}, "examples": [140086, 140087, 140083]},
+  {"path": "NewspaperEffectIcon/EffectColor", "ref": "dataset member", "count": 50, "targets": {"key:ArticleEffectColor": 50}, "examples": [500604, 500605, 500569]}
+ ]
+}

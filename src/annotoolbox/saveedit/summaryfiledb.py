@@ -1,5 +1,5 @@
 """The summary of an Anno 1800 or 2205 save: an outline of each FileDB document and, where the save has 117's header
-tags, the load list's rows read as 117's are (``docs/save-editor.md``, "The other games"). Built from the documented
+tags, the load list's rows read as 117's are (``docs/apps/save-editor.md``, "The other games"). Built from the documented
 FileDB format and 117's save layout with synthetic samples; no save of either game was available, so the tag names
 of 1800 are assumed to be 117's (its descendant) and 2205's are not assumed at all.
 """

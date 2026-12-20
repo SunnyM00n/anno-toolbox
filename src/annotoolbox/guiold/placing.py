@@ -365,7 +365,7 @@ def resize_axes(node: SNode) -> tuple[int, ...]:
 
 def wrap_width(label: SNode, axes: tuple[int, ...]) -> float:
     """Where a resizing label's text wraps (0: nowhere): with ``ENABLE_LINEBREAK``, at its text box's width when the
-    box keeps its width; a box that takes its width from the text drops it for its ``MAXSIZE`` [E], so the text wraps
+    box keeps its width; a box that takes its width from the text drops it for its ``MAXSIZE`` [R], so the text wraps
     there, else nowhere [I: the box's maximum is the label's]."""
     if not labeltext.setting_of(label.props).is_wrapping:
         return 0.0

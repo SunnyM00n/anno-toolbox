@@ -1,4 +1,4 @@
-"""The Texts app's voices for every game (docs/text-editor.md, "Speakers and voices", "Lip files", "1701's speech
+"""The Texts app's voices for every game (docs/apps/text-editor.md, "Speakers and voices", "Lip files", "1701's speech
 files", "2205's streamed voices"): who speaks a text, the clip, the lip file beside it. Synthetic files,
 and the installs where the ``ANNO*_DIR`` variables name them."""
 
@@ -13,8 +13,8 @@ from tests.fakes import INSTALL_VARS
 from tests.textedit.texteditfakes import AUDIO, META_TWINS, PORTRAIT, text_doc, text_export, utf16_bytes
 from tests.textedit.texteditfakes import write_files as _write
 
-from annotoolbox.assetedit.gamefiles import LAYOUTS, open_files
 from annotoolbox.exporting import banks
+from annotoolbox.gamedata.assets.gamefiles import LAYOUTS, open_files
 from annotoolbox.textedit import lipsync, voicedata
 from annotoolbox.textedit.editfile import CEditFile
 from annotoolbox.textedit.textdoc import CTextDoc, SFilter

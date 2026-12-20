@@ -168,6 +168,9 @@ int mds_place_from_record(const char *text, size_t len, const char *document, Md
         } else if (0 == strcmp(k, "main_document")) {
             if (!string_at(v, ve, p.main_document, MDS_NAME_CAP) || !mds_document_name_ok(p.main_document))
                 return *why = "documents.main_document is not a plain .json file name", -1;
+        } else if (0 == strcmp(k, "addon_document")) {
+            if (!string_at(v, ve, p.addon_document, MDS_NAME_CAP) || !mds_document_name_ok(p.addon_document))
+                return *why = "documents.addon_document is not a plain .json file name", -1;
         }
     }
     *out = p;
@@ -212,11 +215,13 @@ int mds_names_from_record(const char *text, size_t len, const char *table_prefix
 int mds_place_text(const MdsPlace *p, char *out, int cap) {
     int n = 0;
     for (int i = 0; i < p->folder_count; i++) n += hlib_format(out + n, cap - n, i ? ", %s" : "%s", p->folders[i]);
-    return n + hlib_format(out + n, cap - n, "; main document %s", p->main_document);
+    n += hlib_format(out + n, cap - n, "; main document %s", p->main_document);
+    return n + (p->addon_document[0] ? hlib_format(out + n, cap - n, ", add-on document %s", p->addon_document) : 0);
 }
 
 int mds_place_equal(const MdsPlace *a, const MdsPlace *b) {
     if (a->folder_count != b->folder_count || !hlib_same_word(a->main_document, b->main_document)) return 0;
+    if (!hlib_same_word(a->addon_document, b->addon_document)) return 0;
     for (int i = 0; i < a->folder_count; i++)
         if (!hlib_same_word(a->folders[i], b->folders[i])) return 0;
     return 1;

@@ -1,0 +1,23 @@
+{"kind": "unit-animal", "game_build": "1.8.3741.13270 data18", "assets": 65, "selectors": [{"template": "LandAnimal", "names": ""}, {"template": "Bird", "names": ""}, {"template": "Fish", "names": ""}, {"template": "FishShoal", "names": ""}, {"template": "Herd", "names": ""}, {"template": "AnimalGroup", "names": ""}], "templates": {"AnimalGroup": 12, "Bird": 9, "Fish": 7, "FishShoal": 6, "Herd": 14, "LandAnimal": 17}, "template_defaults": {"AnimalGroup": ["BirdFlock", "FreeOrientation", "Mesh", "Object", "SoundEmitter", "Standard"], "Bird": ["FreeOrientation", "Mesh", "Object", "Standard", "Walking"], "Fish": ["FreeOrientation", "Mesh", "Object", "Standard", "Walking"], "FishShoal": ["FishShoal", "FreeOrientation", "Mesh", "Object", "Standard"], "Herd": ["FreeOrientation", "Herd", "Mesh", "Object", "SoundEmitter", "Standard"], "LandAnimal": ["FreeOrientation", "Mesh", "Object", "Standard", "Walking"]},
+ "components": [
+  {"name": "FreeOrientation", "count": 65, "examples": [1000132, 1000134, 1000135]},
+  {"name": "Mesh", "count": 65, "examples": [1000132, 1000134, 1000135]},
+  {"name": "Object", "count": 65, "examples": [1000132, 1000134, 1000135]},
+  {"name": "Standard", "count": 65, "examples": [1000132, 1000134, 1000135]},
+  {"name": "Walking", "count": 33, "examples": [1000132, 1000134, 1000135]},
+  {"name": "SoundEmitter", "count": 26, "examples": [1003275, 1003242, 1003260]},
+  {"name": "Herd", "count": 14, "examples": [1003275, 1003242, 1003260]},
+  {"name": "BirdFlock", "count": 12, "examples": [1003273, 1003272, 1003239]},
+  {"name": "FishShoal", "count": 6, "examples": [1001789, 1001792, 1001799]}
+ ],
+ "links": [
+  {"path": "Object/Variations/*/Filename", "ref": "path", "count": 65, "targets": {"file:.cfg": 65}, "examples": [1000132, 1000134, 1000135]},
+  {"path": "Walking/WalkingType", "ref": "dataset member", "count": 33, "targets": {"key:WalkingType": 33}, "examples": [1000132, 1000134, 1000135]},
+  {"path": "Object/Type", "ref": "dataset member", "count": 26, "targets": {"key:ObjectType": 26}, "examples": [1003275, 1003242, 1003260]},
+  {"path": "Herd/Animals/*/CfgFilename", "ref": "path", "count": 14, "targets": {"file:.cfg": 14}, "examples": [1003275, 1003242, 1003260]},
+  {"path": "BirdFlock/CfgFilename", "ref": "path", "count": 12, "targets": {"file:.cfg": 12}, "examples": [1003273, 1003272, 1003239]},
+  {"path": "FishShoal/Fishes/*/CfgFilename", "ref": "path", "count": 6, "targets": {"file:.cfg": 6}, "examples": [1001789, 1001792, 1001799]},
+  {"path": "FishShoal/WaterLayer", "ref": "dataset member", "count": 3, "targets": {"key:FishWaterLayer": 3}, "examples": [1001789, 1003231, 1003234]},
+  {"path": "SoundEmitter/SoundsToPlay/*/AssociatedSoundAsset", "ref": "guid", "count": 2, "targets": {"asset:Audio": 2}, "examples": [1000071, 7001947]}
+ ]
+}

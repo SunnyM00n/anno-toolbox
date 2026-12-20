@@ -5,7 +5,7 @@ The stored file is always exported. ``mp4`` and ``webm`` run ffmpeg (found as ``
 says where to get it. ffmpeg reads Bink 1 (``.bik``) itself; Bink 2 (``.bk2``) it does not: those need RAD Video
 Tools (``RAD_VIDEO``) to make a plain video first, which is a manual step this export does not drive, and the note
 says so, unless a game's Bink DLL is found (``infra.binkdll``): then it decodes the movie and ffmpeg only encodes.
-docs/exporting.md.
+docs/guides/exporting.md.
 """
 
 from __future__ import annotations

@@ -1,8 +1,8 @@
-"""The game's files as the comparison reads them: ``CGameBase`` over an opened game (``assetedit.assetgame.CGame``).
+"""The game's files as the comparison reads them: ``CGameBase`` over an opened game (``gamedata/assets.assetgame.CGame``).
 
 It is what ``modloader.engine.CSession`` is given (``read_base``, ``lazy``: a game file's bytes, and the byte ranges of
 the assets of an indexed asset file, so only the assets a mod touches are parsed) and what the comparison asks for
-the game's own asset (``vanilla_asset``), its names and the keys of its asset files. ``docs/mod-diff.md``
+the game's own asset (``vanilla_asset``), its names and the keys of its asset files. ``docs/apps/mod-diff.md``
 "Where the data comes from".
 """
 
@@ -12,7 +12,7 @@ import xml.etree.ElementTree as ET
 from collections.abc import Callable
 
 from ..assetedit.assetdiff import text_entries
-from ..assetedit.assetgame import TEXT_KEYS, CGame
+from ..gamedata.assets.assetgame import TEXT_KEYS, CGame
 from ..modloader.patchdoc import CPatchDoc
 from .elementdata import asset_facts
 

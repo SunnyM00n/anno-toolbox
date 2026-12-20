@@ -2,7 +2,7 @@
 tick data), its fields as rows, its curves as items of their own, and the model config's blocks that place it. No Qt.
 
 ``outline(effect)`` is the entry; ``set_row(effect, row, text)`` returns the edit a typed value makes (or why it is
-refused). The rows' kinds and meanings are ``fieldinfo``'s. docs/particle-editor.md, "The app".
+refused). The rows' kinds and meanings are ``fieldinfo``'s. docs/apps/particle-editor.md, "The app".
 """
 
 from __future__ import annotations
@@ -110,7 +110,7 @@ def _rdp(effect: CEffectDoc) -> list[SItem]:
             )
         )
     ticks = [_tag_row(field, RDP) for field in cfgdoc.fields(root) if field.name in BLOBS]
-    items.append(SItem(tr("particles.tick_data"), "ticks", ticks, note=tr("particles.baked_studios_tool_tint_fade")))
+    items.append(SItem(tr("particles.tick_data"), "ticks", ticks, note=tr("particles.baked_tint_fade")))
     return items
 
 

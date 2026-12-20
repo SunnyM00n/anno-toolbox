@@ -3,7 +3,7 @@ and numbered in the test's order; and the hidden or unreachable widgets as dim o
 
 ``CClickView(preview)`` holds both (``m_shows_clicks``, ``m_shows_hidden``); the preview hands it the pointer and
 paints it. What is under the pointer is asked of the source's ``hits`` (the Phoenix source: the hit test of its play mode).
-docs/ui-editor.md, "Visibility and input".
+docs/apps/ui-editor.md, "Visibility and input".
 """
 
 from __future__ import annotations

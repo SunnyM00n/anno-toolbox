@@ -30,10 +30,10 @@ BAR_PICTURE = "data/config/gui/backgrounds/prototype/objectmenu_frames/residence
 CIRCLE = "the need circle"
 SPart = tuple[int, int, int | None, int, str]  # icon, weight, how far met, tint, the tint's measured record
 PARTS = 8  # the arcs, icon buttons and separators the dialog holds
-HALF = (-90.0, 90.0)  # [E] the circle is its upper half
+HALF = (-90.0, 90.0)  # [R] the circle is its upper half
 CENTRE, ICON_SIZE = 128.0, 36.0  # [F] the arcs are 256 x 256, an icon button 36
-ICON_RADIUS = CENTRE - 35.0  # [E] a part's icon stands 35 below the arc's top at the middle of the half ring
-PICTURE_OF_STATE = {1: "red", 2: "yellow", 3: "green"}  # [E] the bar by the need's state; 0: no picture, empty
+ICON_RADIUS = CENTRE - 35.0  # [R] a part's icon stands 35 below the arc's top at the middle of the half ring
+PICTURE_OF_STATE = {1: "red", 2: "yellow", 3: "green"}  # [R] the bar by the need's state; 0: no picture, empty
 
 
 def _guessed_colour(plan: SPlanInput, level: str, name: str, value: int) -> str:
@@ -169,7 +169,7 @@ def _part(plan: SPlanInput, number: int, edges: tuple[int, int], part: SPart) ->
 
 
 def part_edges(weights: list[int]) -> list[tuple[int, int]]:
-    """Each part's two angles on the half ring [E]: its whole percent of the total times 1.8 degrees, the last part
+    """Each part's two angles on the half ring [R]: its whole percent of the total times 1.8 degrees, the last part
     ending the ring."""
     total, start, edges = sum(weights), HALF[0], []
     for index, weight in enumerate(weights):

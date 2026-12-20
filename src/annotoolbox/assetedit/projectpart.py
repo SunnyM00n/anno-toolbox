@@ -12,12 +12,12 @@ from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 
+from ..gamedata.assets.assetgame import open_installed
+from ..gamedata.assets.changeset import CChangeSet
 from ..infra.i18n import N_
 from ..suite import appfolders
 from ..suite.project import ARCHIVE_GAMES, CProject, SPart
 from . import modops, native
-from .assetgame import open_installed
-from .changeset import CChangeSet
 
 
 def change_set_path(project: CProject) -> Path:

@@ -1,0 +1,15 @@
+{"kind": "building-connection", "game_build": "1.8.3741.13270 data18", "assets": 19, "selectors": [{"template": "ConnectionElement", "names": ""}, {"template": "ConnectionFeedbackElementBlocking", "names": ""}], "templates": {"ConnectionElement": 16, "ConnectionFeedbackElementBlocking": 3}, "template_defaults": {"ConnectionElement": ["AssetConnectorElement", "FeedbackController", "FreeOrientation", "Mesh", "Object", "Selection", "Standard"], "ConnectionFeedbackElementBlocking": ["AssetConnectorElement", "Blocking", "FeedbackController", "Mesh", "Object", "Selection", "Standard"]},
+ "components": [
+  {"name": "AssetConnectorElement", "count": 19, "examples": [1001979, 1001980, 1002884]},
+  {"name": "FeedbackController", "count": 19, "examples": [1001979, 1001980, 1002884]},
+  {"name": "Mesh", "count": 19, "examples": [1001979, 1001980, 1002884]},
+  {"name": "Object", "count": 19, "examples": [1001979, 1001980, 1002884]},
+  {"name": "Selection", "count": 19, "examples": [1001979, 1001980, 1002884]},
+  {"name": "Standard", "count": 19, "examples": [1001979, 1001980, 1002884]},
+  {"name": "FreeOrientation", "count": 16, "examples": [1001979, 1001980, 1002884]},
+  {"name": "Blocking", "count": 3, "examples": [1003535, 1001410, 1002878]}
+ ],
+ "links": [
+  {"path": "Object/Variations/*/Filename", "ref": "path", "count": 19, "targets": {"file:.cfg": 19}, "examples": [1001979, 1001980, 1002884]}
+ ]
+}

@@ -1,9 +1,9 @@
 """Several meshes in one glTF, each at its place: an object's parts as a model config lays them out.
 
 ``assemble(source, placed, target, options)`` is the entry: every ``SPlaced`` (a mesh file, its 4x4 placement in the
-game's space and the textures its materials use) goes through the RDM toolchain (``rdm.rdmgltf``, docs/rdm-gltf.md)
+game's space and the textures its materials use) goes through the RDM toolchain (``rdm.rdmgltf``, docs/guides/rdm-gltf.md)
 into one document, the file node of each mesh carrying the placement. A mesh that cannot be read or exported is left
-out and named in the notes. docs/exporting.md "A config's parts in one glTF".
+out and named in the notes. docs/guides/exporting.md "A config's parts in one glTF".
 """
 
 from __future__ import annotations

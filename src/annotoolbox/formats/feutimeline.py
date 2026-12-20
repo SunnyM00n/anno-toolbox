@@ -3,7 +3,7 @@
 ``frames(tags)`` evaluates a sprite's tags (``STag.children``) or the movie's like a Flash player: a placement puts a
 character on a depth or, with the move flag, changes what is there; a property it does not name is kept (the file
 format description's reading, not checked in the game). ``label_ranges`` runs each frame label to the frame before
-the next (docs/ui/2205/fire-runtime.md, "States"). Frame scripts are not run: the movies' code is in ``DoABC``.
+the next (docs/formats/anno2205-fire-runtime.md, "States"). Frame scripts are not run: the movies' code is in ``DoABC``.
 """
 
 from __future__ import annotations

@@ -1,0 +1,16 @@
+{"kind": "world-explorable", "game_build": "patch9", "assets": 5, "selectors": [{"template": "ExplorableObject", "names": ""}, {"template": "MinePathObject", "names": ""}], "templates": {"ExplorableObject": 3, "MinePathObject": 2}, "template_defaults": {"ExplorableObject": ["InfoLayer", "Mesh", "Object", "Selection", "Standard", "Transport"], "MinePathObject": ["Blocking", "Building", "Mesh", "Object", "Selection", "Standard"]},
+ "components": [
+  {"name": "Mesh", "count": 5, "examples": [1007, 50014, 50047]},
+  {"name": "Object", "count": 5, "examples": [1007, 50014, 50047]},
+  {"name": "Selection", "count": 5, "examples": [1007, 50014, 50047]},
+  {"name": "Standard", "count": 5, "examples": [1007, 50014, 50047]},
+  {"name": "InfoLayer", "count": 3, "examples": [1007, 50014, 50047]},
+  {"name": "Transport", "count": 3, "examples": [1007, 50014, 50047]},
+  {"name": "Blocking", "count": 2, "examples": [342, 346]},
+  {"name": "Building", "count": 2, "examples": [342, 346]}
+ ],
+ "links": [
+  {"path": "Object/Variations/*/Filename", "ref": "path", "count": 5, "targets": {"file:.cfg": 5}, "examples": [1007, 50014, 50047]},
+  {"path": "Selection/GUIType", "ref": "dataset member", "count": 1, "targets": {"key:GUIType": 1}, "examples": [346]}
+ ]
+}

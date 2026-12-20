@@ -1,6 +1,6 @@
 """The asset editor window's exchange with files (``CAssetWindow`` takes them in as ``CExchangeActions``): a mod folder,
 an archive mod or a mod profile imported as a change set, the balancing table and the texts out and in as CSV, an
-asset or the table printed. Use: ``docs/asset-editor.md``.
+asset or the table printed. Use: ``docs/apps/asset-editor.md``.
 """
 
 from __future__ import annotations

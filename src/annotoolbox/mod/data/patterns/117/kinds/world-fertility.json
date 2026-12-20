@@ -1,0 +1,12 @@
+{"kind": "world-fertility", "game_build": "zz_patchfiles_302.rda", "assets": 37, "selectors": [{"template": "Fertility", "names": ""}], "templates": {"Fertility": 37}, "template_defaults": {"Fertility": ["Fertility", "Standard", "Text"]},
+ "components": [
+  {"name": "Fertility", "count": 37, "examples": [2203, 2204, 4049]},
+  {"name": "Standard", "count": 37, "examples": [2203, 2204, 4049]},
+  {"name": "Text", "count": 37, "examples": [2203, 2204, 4049]}
+ ],
+ "links": [
+  {"path": "Standard/IconFilename", "ref": "path", "count": 37, "targets": {"file:.png": 37}, "examples": [2203, 2204, 4049]},
+  {"path": "Text/OasisId", "ref": "text line", "count": 37, "targets": {"text": 37}, "examples": [2203, 2204, 4049]},
+  {"path": "Fertility/LimitedLodeIncreaseMaximumTech/RequiredTech", "ref": "guid", "count": 1, "targets": {"asset:Tech": 1}, "examples": [145337]}
+ ]
+}

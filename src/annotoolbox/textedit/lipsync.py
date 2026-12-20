@@ -1,4 +1,4 @@
-"""The ``.sp`` lip file beside a speech file of 1404 and 1701 (docs/text-editor.md, "Lip files"). No Qt.
+"""The ``.sp`` lip file beside a speech file of 1404 and 1701 (docs/apps/text-editor.md, "Lip files"). No Qt.
 
 ``SLips.read(data)``: a 32-bit count ``n``, then ``n + 8`` bytes and four zero bytes; the bytes in between are read as one
 mouth-opening value per frame of the clip. ``mp3_seconds(data)`` walks the MPEG frames of the clip so the frame rate

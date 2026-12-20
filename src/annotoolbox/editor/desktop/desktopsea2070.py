@@ -4,7 +4,7 @@ scene mirrored into the planar reflection, the island's own ambient set; the vie
 they fail and on OpenGL.
 
 ``CGameSea2070(renderer)`` is the entry, one per ``desktoprender.CRenderer``, on ``desktopsea.CIslandSea``'s seam;
-docs/island-editor-view.md "2070's sea by the game's shaders".
+docs/apps/island-editor-view.md "2070's sea by the game's shaders".
 """
 
 from __future__ import annotations

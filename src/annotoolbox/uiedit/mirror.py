@@ -3,8 +3,8 @@ has open stacked in the game's order, each laid out by the preview's code and fi
 and the push of edits into the running game.
 
 ``open_mirror(editor)`` opens it (View > Game mirror); the editor calls ``edited`` and ``kept`` on it after an edit
-and a save. What is open and what is asked next is ``follow``; the values are ``liverecord``'s. docs/ui-editor.md
-"The game mirror"; the link's side is docs/live-link.md sections 17 and 18.
+and a save. What is open and what is asked next is ``follow``; the values are ``liverecord``'s. docs/apps/ui-editor.md
+"The game mirror"; the link's side is docs/guides/live-link.md sections 17 and 18.
 """
 
 from __future__ import annotations

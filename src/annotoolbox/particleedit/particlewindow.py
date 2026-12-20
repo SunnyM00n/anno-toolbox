@@ -4,7 +4,7 @@ play bar in the middle, the selected row's fields on the right and its curve bel
 ``CParticleWindow(settings, settings_path)`` is the entry (the suite's ``Particles`` app);
 ``open_effect(game, path, model)`` is what another app calls. Opening a file, reading a model's config and building
 its scene run off the window's thread; the preview's bake runs on the view's loading threads. The guide is
-docs/particle-editor.md; the design docs/tool-suite.md section 31.
+docs/apps/particle-editor.md; the design docs/tool-suite.md section 31.
 """
 
 from __future__ import annotations
@@ -29,18 +29,18 @@ from PySide6.QtWidgets import (
 )
 
 from ..infra.i18n import N_, number, tr
+from ..modelkit import modelscene
+from ..modelkit.browser import CFileBrowser
+from ..modelkit.modelfiles import CModelFiles
+from ..modelkit.modelscene import CScene, SPlacedEffect
+from ..modelkit.modelview import make_view
+from ..modelkit.renderingmenu import CRenderingMenu, toggle_action
 from ..models.cfg.cfgdoc import SDoc
 from ..render import rhiview
 from ..sources import gametree
 from ..sources.overlay import normalize
 from ..suite import appfolders, centralmenu, docklayout, gameopen, gamesync, links, project, widgets, windowkit
 from ..suite.background import CBackground
-from ..viewer import modelscene
-from ..viewer.browser import CFileBrowser
-from ..viewer.modelfiles import CModelFiles
-from ..viewer.modelscene import CScene, SPlacedEffect
-from ..viewer.modelview import make_view
-from ..viewer.renderingmenu import CRenderingMenu, toggle_action
 from . import emitters, outline, projectpart, rdptools
 from .curveview import CCurveView
 from .effectdoc import EFFECT_ENDINGS, RDP, CEffectDoc, config_read_path

@@ -1,0 +1,36 @@
+{"kind": "unit-quest-giver", "game_build": "1.8.3741.13270 data18", "assets": 32, "selectors": [{"template": "QuestGiverEarthFly", "names": ""}, {"template": "QuestGiverEarthShip", "names": ""}, {"template": "QuestGiverMoonDrive", "names": ""}, {"template": "QuestGiverMoonHover", "names": ""}, {"template": "ClickableInactiveQuestGiver", "names": ""}], "templates": {"ClickableInactiveQuestGiver": 1, "QuestGiverEarthFly": 5, "QuestGiverEarthShip": 11, "QuestGiverMoonDrive": 3, "QuestGiverMoonHover": 12}, "template_defaults": {"ClickableInactiveQuestGiver": ["FeedbackController", "FreeOrientation", "Mesh", "Object", "QuestObject", "Selection", "SoundEmitter", "Standard", "Text", "ThirdPartyObject"], "QuestGiverEarthFly": ["CommandQueue", "Drifting", "FreeOrientation", "Infolayer", "Mesh", "MinimapToken", "Object", "Occupy", "QuestObject", "Selection", "SoundEmitter", "Standard", "Text", "Walking"], "QuestGiverEarthShip": ["CommandQueue", "Drifting", "FreeOrientation", "Infolayer", "Mesh", "MinimapToken", "Object", "Occupy", "QuestObject", "Selection", "SoundEmitter", "Standard", "Text", "Walking"], "QuestGiverMoonDrive": ["CommandQueue", "Drifting", "FreeOrientation", "Infolayer", "Mesh", "MinimapToken", "Object", "Occupy", "QuestObject", "Selection", "SoundEmitter", "Standard", "Text", "Walking"], "QuestGiverMoonHover": ["CommandQueue", "Drifting", "FreeOrientation", "Infolayer", "Mesh", "MinimapToken", "Object", "Occupy", "QuestObject", "Selection", "SoundEmitter", "Standard", "Text", "Walking"]},
+ "components": [
+  {"name": "FreeOrientation", "count": 32, "examples": [1002675, 1002676, 1002677]},
+  {"name": "Mesh", "count": 32, "examples": [1002675, 1002676, 1002677]},
+  {"name": "Object", "count": 32, "examples": [1002675, 1002676, 1002677]},
+  {"name": "QuestObject", "count": 32, "examples": [1002675, 1002676, 1002677]},
+  {"name": "Selection", "count": 32, "examples": [1002675, 1002676, 1002677]},
+  {"name": "SoundEmitter", "count": 32, "examples": [1002675, 1002676, 1002677]},
+  {"name": "Standard", "count": 32, "examples": [1002675, 1002676, 1002677]},
+  {"name": "Text", "count": 32, "examples": [1002675, 1002676, 1002677]},
+  {"name": "CommandQueue", "count": 31, "examples": [1002675, 1002676, 1002677]},
+  {"name": "Drifting", "count": 31, "examples": [1002675, 1002676, 1002677]},
+  {"name": "Infolayer", "count": 31, "examples": [1002675, 1002676, 1002677]},
+  {"name": "MinimapToken", "count": 31, "examples": [1002675, 1002676, 1002677]},
+  {"name": "Occupy", "count": 31, "examples": [1002675, 1002676, 1002677]},
+  {"name": "Walking", "count": 31, "examples": [1002675, 1002676, 1002677]},
+  {"name": "FeedbackController", "count": 1, "examples": [10000141]},
+  {"name": "ThirdPartyObject", "count": 1, "examples": [10000141]}
+ ],
+ "links": [
+  {"path": "Object/Variations/*/Filename", "ref": "path", "count": 32, "targets": {"file:.cfg": 32}, "examples": [1002675, 1002676, 1002677]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 32, "targets": {"file:.png": 32}, "examples": [1002675, 1002676, 1002677]},
+  {"path": "Text/LocaText/*", "ref": "dataset member", "count": 32, "targets": {"key:Language": 32}, "examples": [1002675, 1002676, 1002677]},
+  {"path": "Text/LocaText/*/Status", "ref": "dataset member", "count": 20, "targets": {"key:EditingStatus": 20}, "examples": [1002675, 1002676, 1002677]},
+  {"path": "Mesh/MeshPlacement", "ref": "dataset member", "count": 12, "targets": {"key:MeshPlacement": 12}, "examples": [1002680, 1002681, 1002682]},
+  {"path": "SoundEmitter/SoundsToPlay/*/AssociatedSoundAsset", "ref": "guid", "count": 11, "targets": {"asset:Audio": 11}, "examples": [1002667, 1002668, 1002669]},
+  {"path": "SoundEmitter/SoundsToPlay/*/SoundEmitterTypeChoice", "ref": "dataset member", "count": 11, "targets": {"key:SoundEmitterTypes": 11}, "examples": [1002667, 1002668, 1002669]},
+  {"path": "QuestObject/QuestObjectCategory", "ref": "guid", "count": 3, "targets": {"asset:Text": 3}, "examples": [1002673, 1002686, 10000141]},
+  {"path": "Selection/GUIType", "ref": "dataset member", "count": 1, "targets": {"key:GUIType": 1}, "examples": [10000141]},
+  {"path": "ThirdPartyObject/ThirdPartyIdleText/Subtitle", "ref": "guid", "count": 1, "targets": {"asset:Text": 1}, "examples": [10000141]},
+  {"path": "ThirdPartyObject/ThirdPartyIdleText/Text", "ref": "guid", "count": 1, "targets": {"asset:Text": 1}, "examples": [10000141]},
+  {"path": "ThirdPartyObject/ThirdPartyProfile", "ref": "guid", "count": 1, "targets": {"asset:Profile": 1}, "examples": [10000141]},
+  {"path": "ThirdPartyObject/ThirdPartyWelcomeText/Subtitle", "ref": "guid", "count": 1, "targets": {"asset:AudioText": 1}, "examples": [10000141]},
+  {"path": "ThirdPartyObject/ThirdPartyWelcomeText/Text", "ref": "guid", "count": 1, "targets": {"asset:Text": 1}, "examples": [10000141]}
+ ]
+}

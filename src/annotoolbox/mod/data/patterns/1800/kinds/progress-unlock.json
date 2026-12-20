@@ -1,0 +1,21 @@
+{"kind": "progress-unlock", "game_build": "build 2024-11-11 assets 4be99e011301", "assets": 448, "selectors": [{"template": "ProgressBalancing", "names": ""}, {"template": "ProgressLevel", "names": ""}, {"template": "FeatureUnlock", "names": ""}, {"template": "UnlockableAsset", "names": ""}, {"template": "CampaignFeatureUnlock", "names": ""}, {"template": "CampaignSetupUnlocks", "names": ""}], "templates": {"CampaignFeatureUnlock": 1, "CampaignSetupUnlocks": 1, "FeatureUnlock": 337, "ProgressBalancing": 9, "ProgressLevel": 13, "UnlockableAsset": 87}, "template_defaults": {"CampaignFeatureUnlock": ["Locked", "Standard", "Trigger", "TriggerSetup"], "CampaignSetupUnlocks": ["CampaignSetupUnlocks", "Standard"], "FeatureUnlock": ["Locked", "Standard", "Trigger", "TriggerSetup"], "ProgressBalancing": ["ProgressBalancing", "Standard"], "ProgressLevel": ["Locked", "ProgressLevel", "Standard", "Trigger", "TriggerSetup"], "UnlockableAsset": ["Locked", "Standard"]},
+ "components": [
+  {"name": "Standard", "count": 448, "examples": [123399, 123401, 126888]},
+  {"name": "Locked", "count": 438, "examples": [140500, 140503, 140504]},
+  {"name": "Trigger", "count": 351, "examples": [140500, 140503, 140504]},
+  {"name": "TriggerSetup", "count": 351, "examples": [140500, 140503, 140504]},
+  {"name": "ProgressLevel", "count": 13, "examples": [140500, 140503, 140504]},
+  {"name": "ProgressBalancing", "count": 9, "examples": [123399, 123401, 126888]},
+  {"name": "CampaignSetupUnlocks", "count": 1, "examples": [142606]}
+ ],
+ "links": [
+  {"path": "Standard/IconFilename", "ref": "path", "count": 149, "targets": {"file:.png": 149}, "examples": [141488, 140595, 140596]},
+  {"path": "Locked/Scope", "ref": "dataset member", "count": 23, "targets": {"key:LockScope": 23}, "examples": [141489, 116024, 139196]},
+  {"path": "ProgressLevel/Level", "ref": "dataset member", "count": 12, "targets": {"key:ProgressLevel": 12}, "examples": [140500, 140503, 140504]},
+  {"path": "ProgressLevel/SessionContext", "ref": "guid", "count": 6, "targets": {"asset:SessionSouthAmerica": 6}, "examples": [119419, 119420, 119421]},
+  {"path": "CampaignSetupUnlocks/LockedAssets/*/Asset", "ref": "guid", "count": 1, "targets": {"asset:FeatureUnlock": 1, "asset:Monument": 1, "asset:ResidenceBuilding": 1, "asset:SessionMeta": 1, "asset:Shipyard": 1}, "examples": [142606]},
+  {"path": "Locked/DLCDependency", "ref": "guid", "count": 3, "targets": {"asset:UplayProduct": 3}, "examples": [114654, 114655, 30728]},
+  {"path": "CampaignSetupUnlocks/UnlockedAssets/*/Asset", "ref": "guid", "count": 1, "targets": {"asset:FeatureUnlock": 1, "asset:QuestPool": 1}, "examples": [142606]},
+  {"path": "Standard/InfoDescription", "ref": "guid", "count": 2, "targets": {"asset:Text": 2}, "examples": [143531, 143532]}
+ ]
+}

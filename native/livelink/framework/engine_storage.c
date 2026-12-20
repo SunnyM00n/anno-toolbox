@@ -36,11 +36,7 @@ static char *meta_economy(uint32_t participant) {
     static int n_layout;
     char *econ = meta_entry(participant);
     int kind = meta_class(econ);
-    if (kind == 2) {
-        void **vt = *(void ***)econ;
-        hlib_log_n(&n_layout, 1, "economy: the meta economy of participant %u is read by its layout (vtable exe 0x%llX, slot 18 exe 0x%llX, slot 24 exe 0x%llX)",
-                    participant, hlib_exe_addr(vt), hlib_exe_addr(vt[T_VT_STORAGE_ADD]), hlib_exe_addr(vt[T_VT_META_ADD]));
-    }
+    if (kind == 2) hlib_log_n(&n_layout, 1, "economy: the meta economy of participant %u is read by its layout", participant);
     return kind ? econ : NULL;
 }
 
@@ -56,11 +52,7 @@ const char *hlib_meta_why(uint32_t participant) {
     char *econ = meta_entry(participant);
     void **vt = econ ? *(void ***)econ : NULL;
     if (vt && hlib_in_image(vt)) {
-        hlib_format(buf, (int)sizeof(buf),
-                     "the meta economy of the participant is not a storage node of the expected class and its map does not read as one "
-                     "(vtable exe 0x%llX, slot 18 exe 0x%llX, slot 24 exe 0x%llX)",
-                     hlib_exe_addr(vt), hlib_exe_addr(vt[T_VT_STORAGE_ADD]), hlib_exe_addr(vt[T_VT_META_ADD]));
-        return buf;
+        return "the meta economy of the participant is not a storage node of the expected class and its map does not read as one";
     }
     if (econ) return "the meta economy of the participant has no vtable in the image";
     hlib_format(buf, (int)sizeof(buf), "%d meta economies listed (the first for %u), none for participant %u", (int)((e - b) / 16),
@@ -108,6 +100,18 @@ int hlib_storage_amount(void *storage, uint32_t product, int *capacity) {
     char *e = storage_entry((char *)storage, product);
     if (capacity) *capacity = e ? *(int *)(e + T_OFF_SNE_CAPACITY) : 0;
     return e ? *(int *)(e + T_OFF_SNE_AMOUNT) : 0;
+}
+
+/* The sum of the reservations other orders hold on a good: the good's entry keeps a list of 0x28-byte items, amount
+   at +0x20. One item's flag at +0x24 is not identified, so every item counts [?]. */
+int hlib_storage_reserved(void *storage, uint32_t product) {
+    if (!known_storage(storage)) return -1;
+    char *e = storage_entry((char *)storage, product);
+    if (!e) return 0;
+    char *it = *(char **)(e + T_OFF_SNE_RESERVED), *end = *(char **)(e + T_OFF_SNE_RESERVED + 8);
+    long long sum = 0;
+    for (int k = 0; it && it < end && k < HLIB_WALK_MAX; it += T_RESERVED_STRIDE, k++) sum += *(int *)(it + T_OFF_RESERVED_AMOUNT);
+    return sum < 0 ? 0 : sum > 0x7fffffff ? 0x7fffffff : (int)sum;
 }
 
 int hlib_storage_change(void *storage, uint32_t product, int amount) {

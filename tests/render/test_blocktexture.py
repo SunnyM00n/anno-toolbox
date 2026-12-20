@@ -12,8 +12,8 @@ pytest.importorskip("PySide6")
 from tests.ddsfiles import dx10, header
 from tests.fakes import FakeFiles
 
+from annotoolbox.modelkit.modelfiles import CModelFiles
 from annotoolbox.render import blocktexture, mipchain
-from annotoolbox.viewer.modelfiles import CModelFiles
 
 BC7, BC5 = 98, 83
 

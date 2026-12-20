@@ -34,6 +34,7 @@ GROUPS = (
     "texture",
     "sound",
     "mod",
+    "patterns",
 )  # no window
 PIP_NAMES = {"PIL": "Pillow"}  # an import name that is not the name pip installs
 LOG_FILE = "toolbox.log"  # in ``<appdata>/logs``: what the program's modules log
@@ -66,6 +67,7 @@ def group_parser() -> argparse.ArgumentParser:
     from ..editor import islandcommands
     from ..exporting import commands as export_commands
     from ..exporting import rdacommands
+    from ..mod import patterncommands as pattern_commands
     from ..rdm import commands as rdm_commands
     from ..refgraph import commands as ref_commands
     from ..saveedit import commands as save_commands
@@ -90,6 +92,7 @@ def group_parser() -> argparse.ArgumentParser:
     filecommands.register(sub)
     ref_commands.register(sub)
     format_commands.register(sub)
+    pattern_commands.register(sub)
     return parser
 
 

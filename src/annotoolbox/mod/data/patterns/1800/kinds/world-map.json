@@ -1,0 +1,26 @@
+{"kind": "world-map", "game_build": "build 2024-11-11 assets 4be99e011301", "assets": 7, "selectors": [{"template": "WorldMap", "names": ""}, {"template": "WorldMapConfig", "names": ""}, {"template": "WorldMapGlobe", "names": ""}, {"template": "ShipList", "names": ""}], "templates": {"ShipList": 1, "WorldMap": 3, "WorldMapConfig": 1, "WorldMapGlobe": 2}, "template_defaults": {"ShipList": ["ShipList", "Standard"], "WorldMap": ["Standard", "WorldMap"], "WorldMapConfig": ["Standard", "WorldMapConfig"], "WorldMapGlobe": ["Mesh", "Object", "Standard"]},
+ "components": [
+  {"name": "Standard", "count": 7, "examples": [180036, 500936, 103104]},
+  {"name": "WorldMap", "count": 3, "examples": [180036, 500936, 103104]},
+  {"name": "Mesh", "count": 2, "examples": [100740, 101222]},
+  {"name": "Object", "count": 2, "examples": [100740, 101222]},
+  {"name": "ShipList", "count": 1, "examples": [500207]},
+  {"name": "WorldMapConfig", "count": 1, "examples": [500475]}
+ ],
+ "links": [
+  {"path": "WorldMap/ReleaseSessions/*/Session", "ref": "guid", "count": 3, "targets": {"asset:SessionModerate": 3, "asset:SessionArctic": 2, "asset:SessionSouthAmerica": 2, "asset:?": 1}, "examples": [180036, 500936, 103104]},
+  {"path": "WorldMap/DebugSessions/*/Session", "ref": "guid", "count": 3, "targets": {"asset:?": 3, "asset:SessionModerate": 3}, "examples": [180036, 500936, 103104]},
+  {"path": "Object/Type", "ref": "dataset member", "count": 2, "targets": {"key:ObjectType": 2}, "examples": [100740, 101222]},
+  {"path": "Object/Variations/*/Filename", "ref": "path", "count": 2, "targets": {"file:.cfg": 2}, "examples": [100740, 101222]},
+  {"path": "ShipList/GroupStanceIcons/*/Icon", "ref": "guid", "count": 1, "targets": {"asset:Icon": 1}, "examples": [500207]},
+  {"path": "ShipList/GroupStanceIcons/*/InfoTipGUID", "ref": "guid", "count": 1, "targets": {"asset:InfoTip": 1}, "examples": [500207]},
+  {"path": "ShipList/StanceIcons/*/DescriptionText", "ref": "guid", "count": 1, "targets": {"asset:Text": 1}, "examples": [500207]},
+  {"path": "ShipList/StanceIcons/*/Icon", "ref": "guid", "count": 1, "targets": {"asset:Icon": 1}, "examples": [500207]},
+  {"path": "ShipList/StanceIcons/*/InfoTipGUID", "ref": "guid", "count": 1, "targets": {"asset:InfoTip": 1}, "examples": [500207]},
+  {"path": "WorldMapConfig/Assets/Globe", "ref": "guid", "count": 1, "targets": {"asset:WorldMapGlobe": 1}, "examples": [500475]},
+  {"path": "WorldMapConfig/Infotips/FleetInfotip", "ref": "guid", "count": 1, "targets": {"asset:InfoTip": 1}, "examples": [500475]},
+  {"path": "WorldMapConfig/Infotips/ShipInfotip", "ref": "guid", "count": 1, "targets": {"asset:InfoTip": 1}, "examples": [500475]},
+  {"path": "WorldMapConfig/PromotedScenario", "ref": "dataset member", "count": 1, "targets": {"key:ScenarioType": 1}, "examples": [500475]},
+  {"path": "WorldMapConfig/ScenarioOrder/*/ScenarioType", "ref": "dataset member", "count": 1, "targets": {"key:ScenarioType": 1}, "examples": [500475]}
+ ]
+}

@@ -1,0 +1,22 @@
+{"kind": "expedition-option", "game_build": "build 2024-11-11 assets 4be99e011301", "assets": 1358, "selectors": [{"template": "ExpeditionOption", "names": ""}], "templates": {"ExpeditionOption": 1358}, "template_defaults": {"ExpeditionOption": ["ExpeditionOption", "Standard", "Text"]},
+ "components": [
+  {"name": "ExpeditionOption", "count": 1358, "examples": [800159, 800160, 800161]},
+  {"name": "Standard", "count": 1358, "examples": [800159, 800160, 800161]},
+  {"name": "Text", "count": 1358, "examples": [800159, 800160, 800161]}
+ ],
+ "links": [
+  {"path": "ExpeditionOption/FollowupDecisions/*/Decision", "ref": "guid", "count": 1358, "targets": {"asset:ExpeditionDecision": 1316, "asset:ExpeditionBribe": 31, "asset:ExpeditionTrade": 12}, "examples": [800159, 800160, 800161]},
+  {"path": "Text/LocaText/*", "ref": "dataset member", "count": 1358, "targets": {"key:EditLanguage": 1358}, "examples": [800159, 800160, 800161]},
+  {"path": "Text/LocaText/*/Status", "ref": "dataset member", "count": 1129, "targets": {"key:EditingStatus": 1129}, "examples": [800159, 800160, 800161]},
+  {"path": "ExpeditionOption/OptionAttribute", "ref": "dataset member", "count": 694, "targets": {"key:ExpeditionAttributes": 694}, "examples": [800160, 800161, 801028]},
+  {"path": "ExpeditionOption/FollowupDecisions/*/Threshold", "ref": "dataset member", "count": 687, "targets": {"key:ExpeditionThreshold": 687}, "examples": [800160, 800161, 801028]},
+  {"path": "ExpeditionOption/Requirements/*/ItemOrProduct", "ref": "guid", "count": 46, "targets": {"asset:Product": 20, "asset:TownhallItem": 8, "asset:CultureItem": 7, "asset:ItemSpecialAction": 6, "asset:FluffItem": 2, "asset:GuildhouseItem": 2}, "examples": [801622, 800566, 803417]},
+  {"path": "ExpeditionOption/Requirements/*/NeededAttribute", "ref": "dataset member", "count": 30, "targets": {"key:ExpeditionAttributes": 30}, "examples": [800159, 802096, 800255]},
+  {"path": "ExpeditionOption/Requirements/*/ItemGroup", "ref": "dataset member", "count": 8, "targets": {"key:QuestGroup": 8}, "examples": [801027, 800974, 803539]},
+  {"path": "ExpeditionOption/OptionDescription", "ref": "guid", "count": 7, "targets": {"asset:Text": 7}, "examples": [800121, 800122, 800086]},
+  {"path": "ExpeditionOption/FollowupDecisions/*/ChangeThreshold/*/NeededAttribute", "ref": "dataset member", "count": 3, "targets": {"key:ExpeditionAttributes": 3}, "examples": [802315, 800195, 800087]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 3, "targets": {"file:.png": 3}, "examples": [800086, 800085, 800108]},
+  {"path": "ExpeditionOption/FollowupDecisions/*/ChangeThreshold/*/ItemOrProduct", "ref": "guid", "count": 1, "targets": {"asset:?": 1}, "examples": [800087]},
+  {"path": "ExpeditionOption/FollowupDecisions/*/ChangeThreshold/*/NewThreshold", "ref": "dataset member", "count": 1, "targets": {"key:ExpeditionThreshold": 1}, "examples": [802315]}
+ ]
+}

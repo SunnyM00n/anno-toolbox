@@ -1,6 +1,6 @@
 """The Conflicts tab's table, and the Dropped tab's list. ``CConflictTable.set_conflicts`` fills the table (a model that
 reads a row's text only when the view shows it, so no conflict is left out), a double click on a row says which target it
-is about (``opened``). ``docs/mod-diff.md`` "The views".
+is about (``opened``). ``docs/apps/mod-diff.md`` "The views".
 """
 
 from __future__ import annotations

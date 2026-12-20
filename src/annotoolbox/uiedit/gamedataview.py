@@ -3,7 +3,7 @@ when a game opens, the scene and the language set before each layout, and the Pr
 selected element's values came from.
 
 ``add_view_action`` fills the View menu; ``game_opened``, ``before_layout`` and ``origin_rows`` are the window's
-calls. The resolver is ``gamedata``; docs/ui-editor.md "Game data in the preview".
+calls. The resolver is ``gamedata``; docs/apps/ui-editor.md "Game data in the preview".
 """
 
 from __future__ import annotations
@@ -36,7 +36,7 @@ def _attach(window) -> None:
 def build(settings, game) -> gamedata.CGameData | None:
     """The resolver of an open game (off the window's thread): its assets through the asset editor's index, its text
     tables, the field names of its index folder and the user's, the data classes' kinds. None without assets."""
-    from ..assetedit import assetgame
+    from ..gamedata.assets import assetgame
 
     index = assetgame.installed_index(settings, game.m_key, usable_workspace(settings.workspace))
     if index is None:

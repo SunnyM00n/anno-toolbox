@@ -17,11 +17,11 @@ from PySide6.QtWidgets import QComboBox, QDoubleSpinBox, QHBoxLayout, QLabel, QP
 
 from ..infra.i18n import number as shown_number
 from ..infra.i18n import tr
+from ..modelkit.panels import TRACK_COLORS, sequence_animations
 from ..models.cfg import cfgdoc, cfgparts
 from ..models.cfg.cfgdoc import SDoc, SNode, SPart
 from ..sources.assetdb import decimal, number
 from ..suite import theme
-from ..viewer.panels import TRACK_COLORS, sequence_animations
 
 EDGE = 5  # pixels: a press this near a bar's end moves that end
 SNAP_MS = 10
@@ -249,7 +249,7 @@ class CSequenceEditor(QWidget):
         self.changed.emit(0.0, self.animations(0.0))
 
     def animations(self, seconds: float) -> dict:
-        """What the view plays at ``seconds`` (``viewer.panels.sequence_animations`` over the scene's sequences)."""
+        """What the view plays at ``seconds`` (``modelkit.panels.sequence_animations`` over the scene's sequences)."""
         k = self.m_choice.currentIndex()
         if self.m_scene is None or not 0 <= k < len(self.m_scene.m_sequences):
             return {}

@@ -1,5 +1,5 @@
 """The Texts app's work in a project: ``text-edits/<game>.json`` holds, per language, the texts the person wrote and the
-source text each was written against, and the person's glossary terms (docs/text-editor.md, "The status of a row").
+source text each was written against, and the person's glossary terms (docs/apps/text-editor.md, "The status of a row").
 
 ``CEditFile.load(path)`` / ``save(path)``; a missing file is an empty one, a file of another format is refused.
 """

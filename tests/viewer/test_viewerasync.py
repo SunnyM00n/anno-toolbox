@@ -16,9 +16,10 @@ pytest.importorskip("PySide6")
 from PySide6.QtWidgets import QApplication
 
 from annotoolbox.exporting import banks
+from annotoolbox.modelkit import browser, modelscene
 from annotoolbox.suite.background import CBackground, CLatest
 from annotoolbox.suite.settings import CSettings
-from annotoolbox.viewer import browser, modelscene, soundview
+from annotoolbox.viewer import soundview
 from annotoolbox.viewer.viewerwindow import CViewerWindow, with_index
 
 WALL = "data/base/graphics/walls/wall_diff_0.dds"

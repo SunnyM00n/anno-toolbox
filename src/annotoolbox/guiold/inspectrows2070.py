@@ -13,14 +13,14 @@ from ..sources.assetdb import decimal
 from . import cards2070, placing, scroll2070, tilt2070
 from .placing import SNode
 
-FILE, PROGRAM, OURS = "[F]", "[E]", "[I]"  # docs/evidence.md
+FILE, RULE, OURS = "[F]", "[R]", "[I]"  # docs/evidence.md
 MODES = {scroll2070.NEVER: N_("ui.old_bar_never"), scroll2070.ALWAYS: N_("ui.old_bar_always"),
          scroll2070.WHEN_NEEDED: N_("ui.old_bar_when_needed")}  # fmt: skip
 DEFAULT_DURATION_MS = 300.0  # what the played transition takes where the layout names none (``play2070``)
 
 
 def transition_name(kind: int) -> str:
-    """What a card layout's ``TRANSITIONTYPE`` does, in words (the types are the game's own [E])."""
+    """What a card layout's ``TRANSITIONTYPE`` does, in words (the types are the game's own [R])."""
     if kind in cards2070.FLIPS:
         return tr("ui.old_flip_vertical") if cards2070.FLIPS[kind] == "x" else tr("ui.old_flip_horizontal")
     if kind == cards2070.CROSS_FADE:
@@ -65,7 +65,7 @@ def _cards(node: SNode) -> list[tuple[str, str]]:
     kind = int(placing.prop(node, "TRANSITIONTYPE") or 0)
     duration = float(placing.prop(node, "TRANSITIONDURATION", f"{DEFAULT_DURATION_MS:g}") or 0)
     return [
-        ("TRANSITIONTYPE", f"{kind}: {transition_name(kind)} {PROGRAM}"),  # i18n: ok
+        ("TRANSITIONTYPE", f"{kind}: {transition_name(kind)} {RULE}"),  # i18n: ok
         ("TRANSITIONDURATION", f"{duration:g} ms {FILE}"),  # i18n: ok
     ]
 

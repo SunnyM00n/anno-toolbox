@@ -568,7 +568,7 @@ static void poll_log(ULONGLONG now) {
     if ((s_topics & LL_TOPIC_LOG) && ll_log_json(json, sizeof json, buf, n, 20) > 0) post_event("log", json);
 }
 
-/* The open scenes for a client that follows them (topic ui.scene, docs/live-link.md section 18): the UI states are
+/* The open scenes for a client that follows them (topic ui.scene, docs/guides/live-link.md section 18): the UI states are
    looked at every s_scene_ms, and only the changes against what this client was told are sent. */
 static void poll_scenes(ULONGLONG now) {
     static ULONGLONG next;

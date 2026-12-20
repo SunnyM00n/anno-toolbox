@@ -1,0 +1,20 @@
+{"kind": "quest-entry", "game_build": "zz_patchfiles_302.rda", "assets": 244, "selectors": [{"template": "QuestEntry", "names": "^(?!.*(DEPRECATED|OUTDATED))"}], "templates": {"QuestEntry": 244}, "template_defaults": {"QuestEntry": ["QuestEntry", "Standard"]},
+ "components": [
+  {"name": "QuestEntry", "count": 244, "examples": [121721, 89246, 90828]},
+  {"name": "Standard", "count": 244, "examples": [121721, 89246, 90828]}
+ ],
+ "links": [
+  {"path": "QuestEntry/QuestName", "ref": "text line", "count": 238, "targets": {"text": 238}, "examples": [121721, 89246, 90828]},
+  {"path": "QuestEntry/QuestIcon", "ref": "guid", "count": 222, "targets": {"asset:Icon": 159, "asset:PlayerLogo": 36, "asset:Participant Narrative Character (Can Not Own Objects)": 16, "asset:Participant 3rdParty": 7, "asset:UplayProduct": 3, "asset:RiotIncident": 1}, "examples": [121721, 89246, 90828]},
+  {"path": "QuestEntry/SummaryText", "ref": "text line", "count": 167, "targets": {"text": 167}, "examples": [121721, 89246, 90828]},
+  {"path": "QuestEntry/QuestProvince", "ref": "guid", "count": 151, "targets": {"asset:SessionModerate": 151}, "examples": [40428, 91177, 98395]},
+  {"path": "QuestEntry/PortraitParticipant/Value", "ref": "guid", "count": 107, "targets": {"asset:Participant Narrative Character (Can Not Own Objects)": 50, "asset:Participant 3rdParty": 43, "asset:Participant 3rdParty Emperor": 14}, "examples": [79407, 42024, 116944]},
+  {"path": "QuestEntry/BackgroundImage", "ref": "path", "count": 82, "targets": {"file:.png": 82}, "examples": [116944, 99739, 184262]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 26, "targets": {"file:.png": 26}, "examples": [121721, 89246, 90828]},
+  {"path": "QuestEntry/ParentQuestEntry", "ref": "guid", "count": 10, "targets": {"asset:QuestEntry": 10}, "examples": [41164, 41165, 156340]},
+  {"path": "QuestEntry/Audio", "ref": "text line", "count": 6, "targets": {"text": 6}, "examples": [98716, 94297, 95027]},
+  {"path": "QuestEntry/QuestHint", "ref": "text line", "count": 6, "targets": {"text": 6}, "examples": [41164, 135493, 80706]},
+  {"path": "QuestEntry/Image", "ref": "path", "count": 3, "targets": {"file:.png": 3}, "examples": [80706, 80702, 80389]},
+  {"path": "Standard/InfoDescription", "ref": "text line", "count": 3, "targets": {"text": 3}, "examples": [80706, 80702, 80389]}
+ ]
+}

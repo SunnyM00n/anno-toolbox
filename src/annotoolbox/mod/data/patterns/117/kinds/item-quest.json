@@ -1,0 +1,14 @@
+{"kind": "item-quest", "game_build": "zz_patchfiles_302.rda", "assets": 131, "selectors": [{"template": "ItemQuest", "names": ""}], "templates": {"ItemQuest": 131}, "template_defaults": {"ItemQuest": ["Item", "Standard", "Text"]},
+ "components": [
+  {"name": "Item", "count": 131, "examples": [97141, 87985, 121906]},
+  {"name": "Standard", "count": 131, "examples": [97141, 87985, 121906]},
+  {"name": "Text", "count": 131, "examples": [97141, 87985, 121906]}
+ ],
+ "links": [
+  {"path": "Standard/IconFilename", "ref": "path", "count": 130, "targets": {"file:.png": 130}, "examples": [97141, 87985, 121906]},
+  {"path": "Text/OasisId", "ref": "text line", "count": 129, "targets": {"text": 129}, "examples": [97141, 87985, 121906]},
+  {"path": "Standard/InfoDescription", "ref": "text line", "count": 124, "targets": {"text": 124}, "examples": [97141, 87985, 121906]},
+  {"path": "Item/BarkPool", "ref": "guid", "count": 80, "targets": {"asset:TextPool": 80}, "examples": [97141, 87985, 41624]},
+  {"path": "Item/Flotsam", "ref": "guid", "count": 10, "targets": {"asset:Collectable": 10}, "examples": [54639, 54640, 44310]}
+ ]
+}

@@ -80,7 +80,7 @@ def shown_look(looks: Mapping[str, SLook], wanted: str, last: SLook | None = Non
     if found is not None:
         return found
     if wanted.lower() == "checked" and _named(looks, "Checked") is None and last is None:
-        # [E] a state the background lacks keeps the picture shown last; [I] a checked button was last hovered, as it
+        # [R] a state the background lacks keeps the picture shown last; [I] a checked button was last hovered, as it
         # was clicked
         over = _named(looks, "Normal+MouseOver")
         if over is not None:

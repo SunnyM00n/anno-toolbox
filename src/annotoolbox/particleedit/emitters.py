@@ -4,7 +4,7 @@ effect at its origin. No Qt.
 
 ``kinds(effect)`` lists the kinds the file holds, ``add_like(effect, k)`` copies emitter ``k``, ``game_kinds`` and
 ``add_donor`` bring a kind the file lacks, ``remove(effect, k)`` drops one (each a ``cfgdoc.SEdit``, or why not). An
-``.rdp`` has no emitters (the effect is baked). docs/particle-editor.md, "New emitters".
+``.rdp`` has no emitters (the effect is baked). docs/apps/particle-editor.md, "New emitters".
 """
 
 from __future__ import annotations

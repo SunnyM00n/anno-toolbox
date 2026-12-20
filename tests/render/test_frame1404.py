@@ -17,8 +17,7 @@ import pytest
 pytest.importorskip("PySide6")
 
 from annotoolbox.paths import REPO_ROOT
-from annotoolbox.render import frame1404
-from annotoolbox.viewer import fxcpass1404
+from annotoolbox.render import frame1404, fxcpass1404
 
 AMBIENT = """<AmbientMap><Settings><South><DiffuseColor><r>1</r><g>1</g><b>1</b><a>1</a></DiffuseColor></South>
 <North><DiffuseColor><r>0.5</r><g>0.25</g><b>1</b><a>1</a></DiffuseColor><DiffuseColorPower>2</DiffuseColorPower>
@@ -174,10 +173,10 @@ from pathlib import Path
 import numpy as np
 from PySide6.QtWidgets import QApplication
 from annotoolbox.sources import gametree
-from annotoolbox.viewer import modelscene
-from annotoolbox.viewer.modelfiles import CModelFiles
-from annotoolbox.viewer.modelrender import SViewState
-from annotoolbox.viewer.modelview import rhi_picture
+from annotoolbox.modelkit import modelscene
+from annotoolbox.modelkit.modelfiles import CModelFiles
+from annotoolbox.modelkit.modelrender import SViewState
+from annotoolbox.modelkit.modelview import rhi_picture
 app = QApplication([])
 tree = gametree.open_game("anno1404", Path(%r))
 scene = modelscene.build(tree, "data/graphics/buildings/factory/north/printing_house/n_printing_house.cfg", "anno1404")

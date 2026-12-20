@@ -106,7 +106,7 @@ def test_a_folder_that_is_in_use_is_named_kept_and_deleted_at_the_next_start(tmp
     monkeypatch.setattr(keptclean.shutil, "rmtree", real)
     retried = keptclean.retry_pending()
     assert retried.count == 1 and not held.exists()
-    assert not (cache / "toolbox" / keptclean.PENDING_FILE).exists()
+    assert not (cache / "toolbox" / buildcache.PENDING_FILE).exists()
     assert keptclean.retry_pending().count == 0  # nothing left to do
 
 

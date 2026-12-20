@@ -5,7 +5,7 @@ alpha test, glow and drop shadow from the alpha around a texel, and the soft mas
 ``read(node, overrides, load)`` gives the effects of an instance by kind with their values (the template's defaults,
 the instance's values, what bindings write); ``apply(rgba, effects)`` the picture with them, ``apply_linear`` the same
 in linear light for the reference backend. docs/rendering/ui-117.md
-sections 2 to 4 are the rules; docs/ui-editor.md "Effects and soft masks" what is inferred.
+sections 2 to 4 are the rules; docs/apps/ui-editor.md "Effects and soft masks" what is inferred.
 """
 
 from __future__ import annotations

@@ -1,5 +1,5 @@
 """Which characters a game's fonts draw, so a translation can be checked for letters the game would show as its default
-character (docs/text-editor.md, "The glyph check"). No Qt: the character table (``cmap``) of a TrueType or OpenType
+character (docs/apps/text-editor.md, "The glyph check"). No Qt: the character table (``cmap``) of a TrueType or OpenType
 file, or of a collection, is read by ``formats.ttfread``.
 
 ``covered(data)`` is the set of code points one file draws; ``CFontCheck(files, game)`` knows which files a language of a
@@ -16,8 +16,8 @@ from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass
 
-from ..assetedit.gamefiles import CGameFiles
 from ..formats import ttfread
+from ..gamedata.assets.gamefiles import CGameFiles
 from ..infra.i18n import tr
 from .checks import HINT, WARNING, SProblem
 from .fontchain import CFontChain, SStyleFaces

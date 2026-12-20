@@ -4,7 +4,7 @@
 In an installed program the installer's own updater does the work (``stage`` downloads the changed parts, ``apply``
 starts the silent swap and restart, ``verify_feed`` ties its checksums to ``SHA256SUMS``); elsewhere the person
 goes to the release page. ``helper_check`` compares the release's link helper with the installed one. ``RELEASES`` is empty in a
-build with no release page: nothing then asks the network. ``docs/installer.md`` "Updates" has the rest.
+build with no release page: nothing then asks the network. ``docs/start/installer.md`` "Updates" has the rest.
 """
 
 from __future__ import annotations
@@ -27,7 +27,9 @@ from .. import __version__
 
 RELEASES = "SunnyM00n/anno-toolbox"  # the release page, "owner/name"; set by the edition's build, empty means no update check
 TIMEOUT = 10.0  # seconds, for every request
-SUMS = "SHA256SUMS"  # the release's one list: every system's files and the link helper (docs/installer.md)
+SUMS = (
+    "SHA256SUMS"  # the release's one list: every system's files and the link helper (docs/start/installer.md)
+)
 HELPER_FILE = "version.dll"
 HELPER_MARK = b"library inert"  # text of our helper's log, in its file: tells it from another library of that name
 MAX_NOTES = 20000  # characters of the release notes shown

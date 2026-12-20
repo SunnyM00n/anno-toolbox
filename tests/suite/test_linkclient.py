@@ -1,5 +1,5 @@
 """The live link's wire protocol and the suite's client, against the stand-in for the game (``tests/fakegame.py``),
-and the suite's side of the stability guards (docs/live-link.md, "Asset reloads"): the game's stall warning, the note
+and the suite's side of the stability guards (docs/guides/live-link.md, "Asset reloads"): the game's stall warning, the note
 that placed objects keep stale data, and what the suite never offers."""
 
 from __future__ import annotations

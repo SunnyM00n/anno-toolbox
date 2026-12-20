@@ -3,7 +3,7 @@ through them, on the widgets a layout left (``layout.SFrame.hits``). One module 
 this one finds the widgets that carry them and joins the results as ``playinput.SOutcome`` or held values.
 A component event (``RestoreFocus``, ``OpenURL`` ...) fires when its value in the frame turns true (``fired``
 compares with the frame before). ``playmode`` calls ``pressed``, ``carry_values``, ``wheel``, ``tick``, ``fired``.
-docs/ui-editor.md "Play mode".
+docs/apps/ui-editor.md "Play mode".
 """
 
 from __future__ import annotations
@@ -235,7 +235,7 @@ def hovering(ctx, under: list, point: tuple[float, float]) -> dict:
 
 def button_trails(ctx, under: list) -> frozenset:
     """The trail a press lands on if it is a ``MouseHandlerPosition`` widget (empty otherwise): the scene's hit list
-    gives the press to the topmost widget with a mouse handler only [E]."""
+    gives the press to the topmost widget with a mouse handler only [R]."""
     for hit in reversed(under):
         if _one(ctx, hit, mousehandlerposition.MOUSE_HANDLER_POSITION_GUID) is not None:
             return frozenset({hit.trail})

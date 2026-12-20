@@ -1,5 +1,5 @@
 """Which font files a 117 text style draws a language with: the style's localized font, that font's face for the
-language (an exception per language) and the fallback list behind it (docs/text-editor.md, "The glyph check"). No Qt.
+language (an exception per language) and the fallback list behind it (docs/apps/text-editor.md, "The glyph check"). No Qt.
 
 ``CFontChain(files).styles(language)`` lists, per localized font a text style uses, the files of the game in the order the
 engine tries them: the face, then its fallbacks. A character no file of a style's chain has shows as the face's default
@@ -13,8 +13,8 @@ import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from ..assetedit.gamefiles import CGameFiles
 from ..formats import phoenix, phoenixedit, phoenixread
+from ..gamedata.assets.gamefiles import CGameFiles
 from ..uiengine import fields
 
 FALLBACKS = "5962aa9a"  # the unnamed list of a localized font and of each exception (its entries name a font family)

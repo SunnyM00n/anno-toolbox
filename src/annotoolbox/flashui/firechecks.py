@@ -4,7 +4,7 @@
 larger than the preview draws, texts whose font descriptor the movie lacks, frame labels two frames of one timeline
 share, and the data a screen reads that no data slot carries (``feuscreens``). Each finding is an
 ``SFrameFinding``; the Flash page's checks dock lists them after the shared layout checks.
-docs/ui/2205/flash-ui-editor.md, "Frames, checks and the comparison".
+docs/apps/flash-ui-editor.md, "Frames, checks and the comparison".
 """
 
 from __future__ import annotations

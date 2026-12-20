@@ -3,7 +3,7 @@ own so that it runs beside the window's layout, and kept on disk by what it was 
 
 ``CThumbMaker(tree, index, overlay, view)`` is made once per open game; ``load(key)`` (off the window's thread, one
 call at a time) gives a file's picture as PNG bytes with its record, from the cache where every file the picture
-was drawn from is still the same. docs/ui-editor.md, "The Gallery".
+was drawn from is still the same. docs/apps/ui-editor.md, "The Gallery".
 """
 
 from __future__ import annotations

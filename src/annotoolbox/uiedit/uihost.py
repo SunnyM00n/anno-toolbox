@@ -3,7 +3,7 @@
 ``CUiHost(settings, kinds)`` holds the pages of the kinds ``page_kinds`` derives from the registered UI sources
 (``SPageKind``: its games, how its page is made) in one window, the way the island editor holds every game; a page is made (its modules imported) the
 first time it is shown. ``open_game`` is the entry other code calls: the game's own kind of page comes to the front.
-``suite/apps.py`` is where the kinds are put together; docs/ui-editor.md.
+``suite/apps.py`` is where the kinds are put together; docs/apps/ui-editor.md.
 """
 
 from __future__ import annotations

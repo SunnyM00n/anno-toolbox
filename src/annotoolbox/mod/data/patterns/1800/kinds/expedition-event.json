@@ -1,0 +1,22 @@
+{"kind": "expedition-event", "game_build": "build 2024-11-11 assets 4be99e011301", "assets": 130, "selectors": [{"template": "ExpeditionEvent", "names": ""}, {"template": "ExpeditionEventPool", "names": ""}], "templates": {"ExpeditionEvent": 120, "ExpeditionEventPool": 10}, "template_defaults": {"ExpeditionEvent": ["ExpeditionEvent", "Locked", "Standard", "Text"], "ExpeditionEventPool": ["ExpeditionEventPool", "Standard"]},
+ "components": [
+  {"name": "Standard", "count": 130, "examples": [800157, 801025, 801620]},
+  {"name": "ExpeditionEvent", "count": 120, "examples": [800157, 801025, 801620]},
+  {"name": "Locked", "count": 120, "examples": [800157, 801025, 801620]},
+  {"name": "Text", "count": 120, "examples": [800157, 801025, 801620]},
+  {"name": "ExpeditionEventPool", "count": 10, "examples": [800037, 800369, 800370]}
+ ],
+ "links": [
+  {"path": "ExpeditionEvent/StartDecision", "ref": "guid", "count": 120, "targets": {"asset:ExpeditionDecision": 120}, "examples": [800157, 801025, 801620]},
+  {"path": "Text/LocaText/*", "ref": "dataset member", "count": 120, "targets": {"key:EditLanguage": 120}, "examples": [800157, 801025, 801620]},
+  {"path": "ExpeditionEvent/EventVideo", "ref": "path", "count": 111, "targets": {"file:.bk2": 111}, "examples": [800157, 801025, 801620]},
+  {"path": "Text/LocaText/*/Status", "ref": "dataset member", "count": 110, "targets": {"key:EditingStatus": 110}, "examples": [800157, 801025, 801620]},
+  {"path": "ExpeditionEvent/EventRegion", "ref": "dataset member", "count": 107, "targets": {"key:ExpeditionRegion": 107}, "examples": [800157, 801025, 801620]},
+  {"path": "ExpeditionEvent/EventThreat", "ref": "guid", "count": 104, "targets": {"asset:ExpeditionThreat": 103, "asset:Text": 1}, "examples": [800157, 801025, 801620]},
+  {"path": "ExpeditionEvent/EventMusicChoice", "ref": "guid", "count": 103, "targets": {"asset:StateChoice": 103}, "examples": [800157, 801025, 801620]},
+  {"path": "ExpeditionEvent/EventVideoSounds/*/Event", "ref": "guid", "count": 83, "targets": {"asset:Audio": 83}, "examples": [800157, 801025, 802094]},
+  {"path": "ExpeditionEventPool/EventPool/*/EventOrEventPool", "ref": "guid", "count": 10, "targets": {"asset:ExpeditionEvent": 9, "asset:ExpeditionEventPool": 1}, "examples": [800369, 800370, 800371]},
+  {"path": "Locked/DLCDependency", "ref": "guid", "count": 8, "targets": {"asset:UplayProduct": 8}, "examples": [803520, 118578, 120548]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 6, "targets": {"file:.png": 6}, "examples": [118575, 118125, 118086]}
+ ]
+}

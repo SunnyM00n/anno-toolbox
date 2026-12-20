@@ -172,6 +172,8 @@ class CSettings:
     patch2205: str = ""  # the 2205 install folder "Build & install" writes into (its maindata/file.db): set by hand
     # higher-resolution textures the viewers read in place of 2070's (docs/texture-intake.md); empty: off
     texture_intake: str = ""
+    look: str = "toolbox"  # toolbox | windows11 (``theme.looks``); one this system lacks is kept and drawn as toolbox
+    backdrop: bool = True  # the Windows 11 look's window backdrop, where the system has it (``suite.glass``)
     theme: str = "system"  # system | light | dark (``theme``)
     language: str = "en"  # the interface language, a language of ``i18n.languages()``; read at the start of an app
     interface_size: int = 100  # the interface's text size in percent of the system's (``theme.apply_size``)

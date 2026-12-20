@@ -3,7 +3,7 @@ Inspector and the binding graph, the breadcrumb of the entered widget files, and
 
 ``install(window)`` builds the breadcrumb and the Inspector's note; ``apply(window, selection)`` is the one way the
 selection changes, ``refresh`` shows it again after a file changed. The pick itself is ``uiengine.designpick``.
-docs/ui-editor.md, "Selecting in the preview".
+docs/apps/ui-editor.md, "Selecting in the preview".
 """
 
 from __future__ import annotations

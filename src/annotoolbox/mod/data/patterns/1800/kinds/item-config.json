@@ -1,0 +1,35 @@
+{"kind": "item-config", "game_build": "build 2024-11-11 assets 4be99e011301", "assets": 5, "selectors": [{"template": "ItemBalancing", "names": ""}, {"template": "ItemStorage", "names": ""}, {"template": "ItemSearchConfig", "names": ""}, {"template": "ItemInfotipTextFeature", "names": ""}, {"template": "ItemTransferFeature", "names": ""}], "templates": {"ItemBalancing": 1, "ItemInfotipTextFeature": 1, "ItemSearchConfig": 1, "ItemStorage": 1, "ItemTransferFeature": 1}, "template_defaults": {"ItemBalancing": ["ItemConfig", "Standard"], "ItemInfotipTextFeature": ["ItemInfotipTextFeature", "Standard"], "ItemSearchConfig": ["ItemSearchConfig", "Standard"], "ItemStorage": ["ItemContainer", "Object", "Standard"], "ItemTransferFeature": ["ItemTransferFeature", "Standard"]},
+ "components": [
+  {"name": "Standard", "count": 5, "examples": [6000017, 6000005, 26026]},
+  {"name": "ItemConfig", "count": 1, "examples": [6000017]},
+  {"name": "ItemContainer", "count": 1, "examples": [6000005]},
+  {"name": "ItemInfotipTextFeature", "count": 1, "examples": [142928]},
+  {"name": "ItemSearchConfig", "count": 1, "examples": [26026]},
+  {"name": "ItemTransferFeature", "count": 1, "examples": [465]},
+  {"name": "Object", "count": 1, "examples": [6000005]}
+ ],
+ "links": [
+  {"path": "ItemSearchConfig/SearchCategories/*/SubCategories/*/Keywords/*/Keyword", "ref": "guid", "count": 1, "targets": {"asset:ItemEffectTargetPool": 1, "asset:ResidenceBuilding": 1, "asset:ResidenceBuilding7_Arctic": 1, "asset:ResidenceBuilding7_BuildPermit": 1, "asset:ResidenceBuilding7_Colony": 1, "asset:ResidenceBuilding7_Hotel": 1}, "examples": [26026]},
+  {"path": "ItemConfig/AllocationText/*/Text", "ref": "guid", "count": 1, "targets": {"asset:DivingBellShip": 1, "asset:DocklandMain": 1, "asset:Text": 1}, "examples": [6000017]},
+  {"path": "ItemConfig/ExclusiveGroupText/*/Text", "ref": "guid", "count": 1, "targets": {"asset:Matcher": 1, "asset:Text": 1}, "examples": [6000017]},
+  {"path": "ItemConfig/AllocationIcons/*/Allocation", "ref": "dataset member", "count": 1, "targets": {"key:ItemAllocation": 1}, "examples": [6000017]},
+  {"path": "ItemConfig/AllocationIcons/*/AllocationIcon", "ref": "path", "count": 1, "targets": {"file:.png": 1}, "examples": [6000017]},
+  {"path": "ItemConfig/AllocationText/*", "ref": "dataset member", "count": 1, "targets": {"key:ItemAllocation": 1}, "examples": [6000017]},
+  {"path": "ItemConfig/AllocationText/*/ItemSearchText", "ref": "guid", "count": 1, "targets": {"asset:ItemEffectTargetPool": 1}, "examples": [6000017]},
+  {"path": "ItemConfig/ExclusiveGroupText/*", "ref": "dataset member", "count": 1, "targets": {"key:SocketExclusiveGroup": 1}, "examples": [6000017]},
+  {"path": "ItemConfig/ItemGenCrateAsset", "ref": "guid", "count": 1, "targets": {"asset:Specialist": 1}, "examples": [6000017]},
+  {"path": "ItemConfig/NotSockableText/*", "ref": "dataset member", "count": 1, "targets": {"key:NotSockableReason": 1}, "examples": [6000017]},
+  {"path": "ItemConfig/NotSockableText/*/Text", "ref": "guid", "count": 1, "targets": {"asset:Text": 1}, "examples": [6000017]},
+  {"path": "ItemConfig/RarityText/*", "ref": "dataset member", "count": 1, "targets": {"key:Rarity": 1}, "examples": [6000017]},
+  {"path": "ItemConfig/RarityText/*/Text", "ref": "guid", "count": 1, "targets": {"asset:Text": 1}, "examples": [6000017]},
+  {"path": "ItemInfotipTextFeature/IncidentResolverUnitTextMapping/*/DisplayUnit", "ref": "guid", "count": 1, "targets": {"asset:IncidentResolverUnit": 1}, "examples": [142928]},
+  {"path": "ItemInfotipTextFeature/IncidentResolverUnitTextMapping/*/ResolverUnits/*/GUID", "ref": "guid", "count": 1, "targets": {"asset:IncidentResolverUnit": 1}, "examples": [142928]},
+  {"path": "ItemSearchConfig/SearchCategories/*", "ref": "dataset member", "count": 1, "targets": {"key:ItemKeywordCategory": 1}, "examples": [26026]},
+  {"path": "ItemSearchConfig/SearchCategories/*/ItemFilterCategory", "ref": "guid", "count": 1, "targets": {"asset:Text": 1}, "examples": [26026]},
+  {"path": "ItemSearchConfig/SearchCategories/*/MenuVisibility", "ref": "dataset member", "count": 1, "targets": {"key:ItemSearchMenu": 1}, "examples": [26026]},
+  {"path": "ItemSearchConfig/SearchCategories/*/SubCategories/*/SubCategoryType", "ref": "dataset member", "count": 1, "targets": {"key:ItemSearchSubCategory": 1}, "examples": [26026]},
+  {"path": "ItemSearchConfig/SearchCategories/*/SubCategories/*/Text", "ref": "guid", "count": 1, "targets": {"asset:Text": 1}, "examples": [26026]},
+  {"path": "ItemSearchConfig/SearchCategories/*/Text", "ref": "guid", "count": 1, "targets": {"asset:Text": 1}, "examples": [26026]},
+  {"path": "ItemTransferFeature/ItemCooldowns/*", "ref": "dataset member", "count": 1, "targets": {"key:Rarity": 1}, "examples": [465]}
+ ]
+}

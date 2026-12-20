@@ -3,7 +3,7 @@ the lines a project holds over a game's, and one line written into the project's
 
 ``lines(page, project, game)`` and ``write(page, project, game, language, key, text)``; ``page`` is the Texts
 window when it is made (it then shows the written line's row at once), else None: the file alone is read and
-written. docs/text-editor.md, "Lines other apps write".
+written. docs/apps/text-editor.md, "Lines other apps write".
 """
 
 from __future__ import annotations

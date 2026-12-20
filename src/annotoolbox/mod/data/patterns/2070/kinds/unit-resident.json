@@ -1,0 +1,31 @@
+{"kind": "unit-resident", "game_build": "patch9", "assets": 35, "selectors": [{"template": "Resident", "names": ""}, {"template": "TalkingResident", "names": ""}], "templates": {"Resident": 25, "TalkingResident": 10}, "template_defaults": {"Resident": ["FeedbackUnit", "KIModule", "Mesh", "Object", "Standard", "TradingPrice", "Walking"]},
+ "components": [
+  {"name": "Standard", "count": 35, "examples": [30000, 30001, 30002]},
+  {"name": "FeedbackUnit", "count": 25, "examples": [30000, 30001, 30002]},
+  {"name": "KIModule", "count": 25, "examples": [30000, 30001, 30002]},
+  {"name": "Mesh", "count": 25, "examples": [30000, 30001, 30002]},
+  {"name": "Object", "count": 25, "examples": [30000, 30001, 30002]},
+  {"name": "TradingPrice", "count": 25, "examples": [30000, 30001, 30002]},
+  {"name": "Walking", "count": 25, "examples": [30000, 30001, 30002]},
+  {"name": "Audio", "count": 10, "examples": [2330011, 2330008, 2330012]},
+  {"name": "Messages", "count": 10, "examples": [2330011, 2330008, 2330012]},
+  {"name": "VisibleProfile", "count": 10, "examples": [2330011, 2330008, 2330012]}
+ ],
+ "links": [
+  {"path": "Object/Variations/*/Filename", "ref": "path", "count": 25, "targets": {"file:.cfg": 25}, "examples": [30000, 30001, 30002]},
+  {"path": "Messages/*/*/Messages/*/Feature", "ref": "guid", "count": 10, "targets": {"asset:MoraleChannel": 10, "asset:ResourceChannel": 10}, "examples": [2330011, 2330008, 2330012]},
+  {"path": "Messages/*", "ref": "dataset member", "count": 10, "targets": {"key:ThirdPartyTrigger": 10}, "examples": [2330011, 2330008, 2330012]},
+  {"path": "Messages/*/*", "ref": "dataset member", "count": 10, "targets": {"key:ThirdPartyTrigger": 10}, "examples": [2330011, 2330008, 2330012]},
+  {"path": "Messages/*/*/Messages/*", "ref": "dataset member", "count": 10, "targets": {"key:ThirdPartyTrigger": 10}, "examples": [2330011, 2330008, 2330012]},
+  {"path": "Messages/*/*/Messages/*/AudioGUIDs/*/Sound", "ref": "audio id", "count": 10, "targets": {"audio": 10}, "examples": [2330011, 2330008, 2330012]},
+  {"path": "Messages/*/*/Messages/*/AudioPools/*/Pool", "ref": "dataset member", "count": 10, "targets": {"key:AudioPool": 10}, "examples": [2330011, 2330008, 2330012]},
+  {"path": "Messages/*/*/Messages/*/Executor", "ref": "dataset member", "count": 10, "targets": {"key:ThirdPartyExecutor": 10}, "examples": [2330011, 2330008, 2330012]},
+  {"path": "Messages/*/*/Messages/*/Mood", "ref": "dataset member", "count": 10, "targets": {"key:Mood": 10}, "examples": [2330011, 2330008, 2330012]},
+  {"path": "Messages/*/*/Messages/*/Priority", "ref": "dataset member", "count": 10, "targets": {"key:AudioPriority": 10}, "examples": [2330011, 2330008, 2330012]},
+  {"path": "Messages/*/*/Messages/*/Text", "ref": "text line", "count": 10, "targets": {"text": 10}, "examples": [2330011, 2330008, 2330012]},
+  {"path": "VisibleProfile/PortraitFilename", "ref": "path", "count": 10, "targets": {"file:.cfg": 10}, "examples": [2330011, 2330008, 2330012]},
+  {"path": "VisibleProfile/ShortName", "ref": "text line", "count": 10, "targets": {"text": 10}, "examples": [2330011, 2330008, 2330012]},
+  {"path": "VisibleProfile/Symbol", "ref": "text line", "count": 10, "targets": {"text": 10}, "examples": [2330011, 2330008, 2330012]},
+  {"path": "FeedbackUnit/UnitType", "ref": "dataset member", "count": 8, "targets": {"key:FeedbackUnitType": 8}, "examples": [30001, 30002, 30027]}
+ ]
+}

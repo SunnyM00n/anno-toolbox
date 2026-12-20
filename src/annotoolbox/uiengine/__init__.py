@@ -2,7 +2,7 @@
 
 The UI editor (``uiedit``) and other checks (``ui``) both place through it, into ``uicore``'s draw list.
 Start at ``layout`` (every widget placed as a frame) and ``uifiles`` (the game's UI files).
-docs/ui/phoenix-engine.md is the plan, docs/ui-editor.md the user's guide, "Modules of uiengine" in docs/modules.md
+docs/ui/phoenix-engine.md is the plan, docs/apps/ui-editor.md the user's guide, "Modules of uiengine" in docs/modules.md
 the full module list. The parts:
 
 - Files and data: ``uifiles``, ``library``, ``fields``, ``gamedata`` / ``gameplans`` (what the installed game fills

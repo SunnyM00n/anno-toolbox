@@ -125,22 +125,55 @@ def _facts2070() -> tuple[list[SNode], list[SNode], list[SNode], list[SNode]]:
     return [levels], [activation], world, [_bin("v", None, residents)]
 
 
-def fake_save2070(path: Path, credits: int = 80000, has_game_facts: bool = False) -> Path:
+def _warehouses2070() -> tuple[list[SNode], list[SNode], list[SNode]]:
+    """What a played save adds: a rival with money and licences, the island's warehouses (player 0 with an item, player
+    2 with Tools and Glass, player 3 without a goods list), the item map and the human's lists of used items."""
+
+    def house(player: int, capacity: int, *children: SNode) -> SNode:
+        return _bin(
+            f"Warehouse{player}", None, _bin("m_storage", str(capacity)), _bin("m_PlayerID", str(player)), *children
+        )
+
+    def goods(**amounts: int) -> SNode:
+        return _bin("m_productsMap", None, *[_bin(name, str(n)) for name, n in amounts.items()])
+
+    stack = _bin("m_Items", None, _bin("m_maxSlotCount", "99"), _bin("type", "1"),
+                 _bin("obj", None, _bin("m_ItemStack", None, _bin("m_Stack", None, _bin("i", None, _bin("m_ID", "5"))))))  # fmt: skip
+    houses = [house(0, 200999, stack, goods(BuildingModules=40000, Tools=40999)),
+              house(2, 100999, goods(Tools=20000, Glass=5000)), house(3, 50999, _bin("m_Items", None))]  # fmt: skip
+    items = _bin("WorldManagerPreObjects", None, _bin("m_ItemManager", None, _bin("m_ItemIdCounter", "7"), _bin("m_ItemMap", None,
+                 _bin("k", "5"), _bin("v", None, _bin("hasValue", "1"), _bin("m_Id", "5"), _bin("m_GUID", "60002")),
+                 _bin("k", "6"), _bin("v", None, _bin("hasValue", "1"), _bin("m_Id", "6"), _bin("m_GUID", "60840")))))  # fmt: skip
+    rival = _bin("i", None, _bin("hasValue", "1"), _bin("m_PlayerID", "2"),
+                 _bin("m_Resource", None, _bin("Credits", str(51200 * 1024)), _bin("Licences", str(500 * 1024))))  # fmt: skip
+    lists = [_bin("m_UsedItems", data=struct.pack("<2I", 60002, 60840)), _bin("m_FinishedItems", data=struct.pack("<I", 60840)),
+             _bin("m_GlobalUpgrades", None, _bin("m_Upgrades", None, _bin("i", None, _bin("m_UpgradeGUID", "40000153"))))]  # fmt: skip
+    return houses, [items, rival], lists
+
+
+def fake_save2070(path: Path, credits: int = 80000, has_game_facts: bool = False, world: bool = False) -> Path:
     """A synthetic 2070 savegame at ``path``: the V2.0 archive, ``ZZZZ`` packed binary tag trees, player 0 the human
-    with ``credits`` (stored times 1,024, plus a fraction), one island, 24 bytes in the preamble as the game writes."""
+    with ``credits`` (stored times 1,024, plus a fraction) and 2,619 licences, one island, 24 bytes in the preamble as
+    the game writes. ``world``: a rival, the warehouses, the items (``_warehouses2070``)."""
     faction = _bin("i", None, _bin("PlayerId", "0"), _bin("Type", None, _bin("PlayerType", "Human")),
                    _bin("Name", data="Tester".encode("utf-16-le")), _bin("Color", "-7410177"))  # fmt: skip
     game = bintree.STree([_bin("Parameters", None, _bin("FactionInfos", None, faction), _bin("Seed", "5"))])
     player_facts, engine_facts, world_facts, island_facts = _facts2070() if has_game_facts else ([], [], [], [])
+    houses, extra, lists = _warehouses2070() if world else ([], [], [])
     player = _bin("i", None, _bin("hasValue", "1"), _bin("m_PlayerID", "0"),
-                  _bin("m_Resource", None, _bin("Credits", str(credits * 1024 + 6))), *player_facts)  # fmt: skip
+                  _bin("m_Resource", None, _bin("Credits", str(credits * 1024 + 6)), _bin("Licences", str(2619 * 1024))),
+                  *player_facts, *lists)  # fmt: skip
     island = _bin("v", None, _bin("IslandConfig", None, _bin("IslandID", "1"), _bin("Name", "N_L13"),
                                   _bin("Filename", "data/levels/islands/normal/n_l13.isd")),
-                  _bin("ResidentLevels", None, _bin("m_ResidentCountPerLevelEcos1", data=struct.pack("<8i", 12, *[0] * 7))))  # fmt: skip
-    world = _bin("WorldConfig", None, _bin("Width", "1792"), _bin("Height", "1792"),
-                 _bin("Islands", None, _bin("k", "1"), island, *island_facts))  # fmt: skip
-    engine = _bin("m_GameEngine", None, _bin("m_CurPlayerID", "0"), _bin("m_Players", None, player), *engine_facts)
-    save = bintree.STree([_bin("SaveGame", None, world, engine, *world_facts)])
+                  _bin("ResidentLevels", None, _bin("m_ResidentCountPerLevelEcos1", data=struct.pack("<8i", 12, *[0] * 7))),
+                  *houses)  # fmt: skip
+    world_config = _bin("WorldConfig", None, _bin("Width", "1792"), _bin("Height", "1792"),
+                        _bin("Islands", None, _bin("k", "1"), island, *island_facts))  # fmt: skip
+    rivals = extra[1:]
+    engine = _bin(
+        "m_GameEngine", None, _bin("m_CurPlayerID", "0"), _bin("m_Players", None, player, *rivals), *engine_facts
+    )
+    save = bintree.STree([_bin("SaveGame", None, world_config, *extra[:1], engine, *world_facts)])
     stats = bintree.STree([_bin("GameStats", None, _bin("GoldAmount", str(credits)), _bin("SyncCheckSum", "649"))])
     parts = {"game2.xml": game, "save.sww": save, "stats.xml": stats}
     raw = {n: savegame2070.pack(bintree.write(t)) for n, t in parts.items()}

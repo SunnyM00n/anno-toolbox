@@ -4,7 +4,7 @@ shows for a group and its values.
 A group and each of its values is an id, the hash of its name (``group_id``); a Switch container and a Set-State or
 Set-Switch action use it by id (``edits``), the Init bank's ``STMG`` chunk registers every state group and the switch
 groups a game parameter drives. What is written and what is not known about the game: docs/sound/bank-objects.md "State
-and switch groups"; the user's side: docs/sound-editor.md "Groups".
+and switch groups"; the user's side: docs/apps/sound-editor.md "Groups".
 """
 
 from __future__ import annotations

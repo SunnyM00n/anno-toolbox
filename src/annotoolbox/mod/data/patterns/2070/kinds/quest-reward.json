@@ -1,0 +1,29 @@
+{"kind": "quest-reward", "game_build": "patch9", "assets": 239, "selectors": [{"template": "RewardPool", "names": ""}, {"template": "Reward", "names": ""}, {"template": "IngameReward", "names": ""}], "templates": {"IngameReward": 2, "Reward": 40, "RewardPool": 197}, "template_defaults": {"IngameReward": ["Standard"], "Reward": ["Reward", "Standard"], "RewardPool": ["RewardPool", "Standard"]},
+ "components": [
+  {"name": "Standard", "count": 239, "examples": [2400023, 2400024, 2400025]},
+  {"name": "RewardPool", "count": 197, "examples": [2400023, 2400024, 2400025]},
+  {"name": "Reward", "count": 40, "examples": [399069, 2400034, 2400202]}
+ ],
+ "links": [
+  {"path": "RewardPool/RewardItems/*/*", "ref": "guid", "count": 125, "targets": {"asset:VehicleUpgradeItem": 48, "asset:ShieldItem": 47, "asset:BlackTideCleanUp": 44, "asset:StealthItem": 43, "asset:EMP": 41, "asset:IslandEnergyProductionUpgradeItem": 41}, "examples": [2400345, 2400384, 2400348]},
+  {"path": "RewardPool/Items/*/Items/*/*", "ref": "guid", "count": 26, "targets": {"asset:VehicleUpgradeItem": 11, "asset:IslandProductionUpgradeItem": 10, "asset:ExplosionItem": 9, "asset:?": 6, "asset:BuildingUpgradeGlobal": 5, "asset:HijackerStealFriendlyItem": 5}, "examples": [4490069, 4490070, 2400042]},
+  {"path": "RewardPool/ShipsPerLevel/*/Ships/*/Ship", "ref": "guid", "count": 38, "targets": {"asset:WarShip": 16, "asset:SubmarineWarship": 9, "asset:FlyingWarShip": 8, "asset:TradingShip": 6, "asset:Submarine": 4}, "examples": [2400023, 2400026, 2400027]},
+  {"path": "RewardPool/ShipsPerLevel/*", "ref": "dataset member", "count": 38, "targets": {"key:ProgressLevel": 38}, "examples": [2400023, 2400024, 2400025]},
+  {"path": "Reward/RewardVariations/*/GoldAmount", "ref": "dataset member", "count": 36, "targets": {"key:RewardAmount": 36}, "examples": [399069, 2400202, 2400118]},
+  {"path": "Reward/RewardResources/*", "ref": "dataset member", "count": 34, "targets": {"key:PlayerResource": 34}, "examples": [2400202, 2400203, 2400118]},
+  {"path": "Reward/RewardResources/*/Amount", "ref": "dataset member", "count": 34, "targets": {"key:RewardAmount": 34}, "examples": [2400202, 2400203, 2400118]},
+  {"path": "Reward/RewardVariations/*/Pools/*/RewardPool", "ref": "guid", "count": 32, "targets": {"asset:RewardPool": 32, "asset:?": 1}, "examples": [2400034, 2400068, 2400046]},
+  {"path": "RewardPool/Items/*", "ref": "dataset member", "count": 29, "targets": {"key:ProgressLevel": 29}, "examples": [4490069, 4490070, 2400042]},
+  {"path": "RewardPool/Items/*/Items/*", "ref": "dataset member", "count": 28, "targets": {"key:ProgressLevel": 28}, "examples": [4490069, 4490070, 2400042]},
+  {"path": "RewardPool/Items/*/Items/*/Priority", "ref": "dataset member", "count": 19, "targets": {"key:QuestRewardPriority": 19}, "examples": [4490069, 4490070, 2400042]},
+  {"path": "RewardPool/Items/*/ItemTypes/*", "ref": "dataset member", "count": 10, "targets": {"key:ItemType": 10}, "examples": [4490069, 4490070, 2400043]},
+  {"path": "RewardPool/Items/*/ItemTypes/*/Priority", "ref": "dataset member", "count": 10, "targets": {"key:QuestRewardPriority": 10}, "examples": [4490069, 4490070, 2400043]},
+  {"path": "RewardPool/RewardItems/*/Priority", "ref": "dataset member", "count": 10, "targets": {"key:QuestRewardPriority": 10}, "examples": [2400248, 2400242, 2400236]},
+  {"path": "RewardPool/ShipsPerLevel/*/Ships/*/Priority", "ref": "dataset member", "count": 8, "targets": {"key:QuestRewardPriority": 8}, "examples": [2400027, 2400134, 2400098]},
+  {"path": "RewardPool/Products/*", "ref": "dataset member", "count": 6, "targets": {"key:Product": 6}, "examples": [2400056, 2400055, 2400087]},
+  {"path": "RewardPool/Products/*/ProductData/*", "ref": "dataset member", "count": 6, "targets": {"key:ProgressLevel": 6}, "examples": [2400056, 2400055, 2400087]},
+  {"path": "RewardPool/Products/*/ProductData/*/Priority", "ref": "dataset member", "count": 5, "targets": {"key:QuestRewardPriority": 5}, "examples": [2400056, 2400055, 2400090]},
+  {"path": "Reward/RewardVariations/*/Products/*/Amount", "ref": "dataset member", "count": 1, "targets": {"key:RewardAmount": 1}, "examples": [399069]},
+  {"path": "Reward/RewardVariations/*/Products/*/Product", "ref": "dataset member", "count": 1, "targets": {"key:Product": 1}, "examples": [399069]}
+ ]
+}

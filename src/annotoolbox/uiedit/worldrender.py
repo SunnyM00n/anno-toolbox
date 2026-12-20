@@ -24,13 +24,13 @@ from ..editor.desktop.desktopeditor import open_session
 from ..editor.desktop.desktoprender import SViewOptions
 from ..editor.desktop.desktoprhiview import CRhiIslandView3D
 from ..infra.i18n import tr
+from ..modelkit import modelscene
+from ..modelkit.modelfiles import CModelFiles
+from ..modelkit.modelrender import SViewState
+from ..modelkit.modelview import CRhiModelView
 from ..render import rhiview
 from ..render.camera import COrbitCamera
 from ..suite.background import CBackground
-from ..viewer import modelscene
-from ..viewer.modelfiles import CModelFiles
-from ..viewer.modelrender import SViewState
-from ..viewer.modelview import CRhiModelView
 from . import worldscene
 
 TICK_MS = 20  # the renderers load their files a few per frame: frames often, small ones

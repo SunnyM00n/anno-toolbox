@@ -1,0 +1,13 @@
+{"kind": "unit-treasure-hunter", "game_build": "patch9", "assets": 1, "selectors": [{"template": "TreasureHunter", "names": ""}], "templates": {"TreasureHunter": 1}, "template_defaults": {"TreasureHunter": ["KIModule", "Mesh", "Object", "Selection", "Standard", "Walking"]},
+ "components": [
+  {"name": "KIModule", "count": 1, "examples": [30019]},
+  {"name": "Mesh", "count": 1, "examples": [30019]},
+  {"name": "Object", "count": 1, "examples": [30019]},
+  {"name": "Selection", "count": 1, "examples": [30019]},
+  {"name": "Standard", "count": 1, "examples": [30019]},
+  {"name": "Walking", "count": 1, "examples": [30019]}
+ ],
+ "links": [
+  {"path": "Object/Variations/*/Filename", "ref": "path", "count": 1, "targets": {"file:.cfg": 1}, "examples": [30019]}
+ ]
+}

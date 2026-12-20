@@ -22,7 +22,7 @@ void llq_run_simple(const char *cmd, const char *ok_message) {
     else llm_answer("unavailable", "the game's command runner did not take the command (see the log)", NULL);
 }
 
-/* The live widget values (ui.values; docs/live-link.md section 17): the named states' open scenes only, in them the
+/* The live widget values (ui.values; docs/guides/live-link.md section 17): the named states' open scenes only, in them the
    widgets of the one file the editor has open only, and of those only what they show. */
 void llq_start_values(const LLRequest *r) {
     static char data[LV_DATA_MAX];
@@ -164,7 +164,7 @@ void llq_start_modules_set(const LLRequest *r) {
     llm_answer("done", "", json);
 }
 
-/* The families of requests the library's modules serve (hlib_live_link_serve; docs/live-link.md section 19): added at a
+/* The families of requests the library's modules serve (hlib_live_link_serve; docs/guides/live-link.md section 19): added at a
    module's start, before the count that makes them seen; the UI frame hands a request of one to its module. */
 static const HlibLinkRequests *s_family[LL_EXTRA_FAMILIES];
 static int s_family_bit[LL_EXTRA_FAMILIES], s_held = -1;

@@ -3,7 +3,7 @@
 "Resource File V2.0" (1404, 2070) and V2.2 (1404's History Edition archive, 2205, 1800, 117): blocks of zlib-compressed,
 XOR-encrypted file tables, optionally one shared blob per block, deleted blocks. "Crypted Resource File V1.1" (1701):
 one encrypted directory after the header. ``CRdaArchive`` reads, ``CRdaWriter`` / ``write_v*`` write. The byte layout,
-the key stream, the seeds and the variants found in the games are in ``docs/rda-format.md``.
+the key stream, the seeds and the variants found in the games are in ``docs/formats/rda-format.md``.
 """
 
 from __future__ import annotations
@@ -19,8 +19,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import BinaryIO
 
-from ..infra import piecejson
 from ..infra.buildcache import write_atomic
+from . import rdakept
 from .inflate import MAX_INFLATED_BYTES, inflate
 
 FILE_PATH_BYTES = 520
@@ -230,7 +230,11 @@ class CRdaArchive:
     @property
     def entries(self) -> dict[str, SRdaEntry]:
         if self._m_entries is None:
-            self._m_entries, self._m_deleted = self._load_cached_index() or self._parse_index()
+            self._m_entries, self._m_deleted = (
+                rdakept.read(self.m_path, INDEX_CACHE_VERSION, SRdaEntry, self._m_data is None, self._parse_index)
+                or self._load_cached_index()
+                or self._parse_index()
+            )
         return self._m_entries
 
     @property
@@ -248,39 +252,12 @@ class CRdaArchive:
     def __iter__(self) -> Iterator[SRdaEntry]:
         return iter(self.entries.values())
 
-    def _stamp(self) -> dict:
-        file_stat = self.m_path.stat()
-        return {"version": INDEX_CACHE_VERSION, "size": file_stat.st_size, "mtime_ns": file_stat.st_mtime_ns}
-
-    def _index_cache_path(self) -> Path | None:
-        if self.m_cache_dir is None:
-            return None
-        return self.m_cache_dir / f"{self.m_path.name}.index.json"
-
     def _load_cached_index(self) -> tuple[dict[str, SRdaEntry], frozenset[str]] | None:
-        index_path = self._index_cache_path()
-        if index_path is None or not index_path.is_file():
-            return None
-        try:
-            doc = piecejson.loads(index_path.read_text(encoding="utf-8"))  # often read off the window's thread
-            if doc.get("stamp") != self._stamp():
-                return None
-            return {row["path"]: SRdaEntry(**row) for row in doc["entries"]}, frozenset(doc["deleted"])
-        except (OSError, ValueError, KeyError, TypeError, AttributeError):  # unreadable or foreign: parse again
-            return None
+        return rdakept.read_json(self.m_path, self.m_cache_dir, INDEX_CACHE_VERSION, SRdaEntry)
 
     def _save_cached_index(self, entries: dict[str, SRdaEntry], deleted: frozenset[str]) -> None:
-        index_path = self._index_cache_path()
-        if index_path is None:
-            return
-        names = SRdaEntry.__slots__  # its fields, read directly: ``asdict`` copies deeply, four times slower
-        rows = [{name: getattr(entry, name) for name in names} for entry in entries.values()]
-        doc = {"stamp": self._stamp(), "entries": rows, "deleted": sorted(deleted)}
-        try:
-            index_path.parent.mkdir(parents=True, exist_ok=True)
-            write_atomic(index_path, piecejson.dumps(doc).encode("utf-8"), is_synchronous=False)
-        except OSError:
-            pass  # the cache only saves time: a folder that cannot be written must not fail the read
+        rdakept.write(self.m_path, INDEX_CACHE_VERSION, entries, deleted, self._m_data is None)
+        rdakept.write_json(self.m_path, self.m_cache_dir, INDEX_CACHE_VERSION, entries, deleted)
 
     def _parse_index(self) -> tuple[dict[str, SRdaEntry], frozenset[str]]:
         if self.version is V1_1:
@@ -594,7 +571,7 @@ RESIDENT_BYTES = 64 << 20  # a resident block's blob is built in memory: it is c
 
 def archive_path(path: str) -> str:
     """``path`` if the game's mount can find it, else ``CRdaError``: lower case, forward slashes, no leading ``./`` or
-    ``/``, no blanks at the ends, at most 259 characters (docs/rda-format.md, "Paths the game finds")."""
+    ``/``, no blanks at the ends, at most 259 characters (docs/formats/rda-format.md, "Paths the game finds")."""
     problem = None
     if not path or len(path) > MAX_PATH_CHARS:
         problem = f"empty or over {MAX_PATH_CHARS} characters"
@@ -608,7 +585,7 @@ def archive_path(path: str) -> str:
 
 
 class CRdaWriter:
-    """A V2.x archive written to disk member by member, many members per block (docs/rda-format.md, "Writing").
+    """A V2.x archive written to disk member by member, many members per block (docs/formats/rda-format.md, "Writing").
 
     ``add_block`` takes ``(path, data)`` pairs, ``flags`` any mix of ``FLAG_COMPRESSED`` and ``FLAG_ENCRYPTED`` (0 is
     stored), a zlib ``level`` per member. With ``allow_resident`` a block can also be ``FLAG_CONTIGUOUS`` (one shared
@@ -732,9 +709,12 @@ class CRdaWriter:
             raise CRdaError(f"path {path!r} is in the archive twice")
         self._m_paths.add(path)
 
-    def _member(self, path: str, source: Member) -> bytes | SStored:
+    def _member(self, path: str, source: Member, ahead: tuple | None = None) -> bytes | SStored:
         archive_path(path)
-        data = source if isinstance(source, bytes | SStored) else Path(source).read_bytes()
+        if ahead is not None:
+            data = ahead[0]
+        else:
+            data = source if isinstance(source, bytes | SStored) else Path(source).read_bytes()
         if not data and not self.m_allow_empty:
             raise CRdaError(f"member {path!r} is empty (the game never finds an empty member)")
         self._register(path)
@@ -750,13 +730,18 @@ class CRdaWriter:
         self._fits()
         self.m_members += count
 
-    def _store(self, data: bytes | SStored, flags: int, level: int) -> tuple[tuple[int, int], int]:
+    def _store(
+        self, data: bytes | SStored, flags: int, level: int, ahead: tuple | None = None
+    ) -> tuple[tuple[int, int], int]:
         """Write one member's bytes: ``((offset, stored size), size)``. Equal content shares one copy (``dedup``); a
-        ``SStored`` member shares only as it did in its archive; a member that stores nothing lies at offset 0."""
+        ``SStored`` member shares only as it did in its archive; a member that stores nothing lies at offset 0. ``ahead``:
+        what ``_prepare`` made of the member in a thread."""
         if isinstance(data, SStored):
             packed, size = data.packed, data.size
             place = f"{data.archive.m_path.resolve()}:{data.entry.offset}:{data.entry.compressed_size}"
             key = (place.encode(), flags, -1)
+        elif ahead is not None and ahead[1] is not None:
+            packed, size, key = ahead[2], len(data), (ahead[1], flags, level)
         else:
             packed, size, key = None, len(data), (hashlib.blake2b(data, digest_size=16).digest(), flags, level)
         where = self._m_shared.get(key) if self.m_dedup else None
@@ -768,13 +753,18 @@ class CRdaWriter:
             self._m_shared[key] = where
         return where, size
 
+    def _taken_ahead(self) -> tuple | None:
+        """What a thread made of the next member (``CRdaThreadedWriter``); None: the writer makes it itself."""
+        return None
+
     def _write_block(self, chunk: list, flags: int, level: int | Callable[[str], int]) -> None:
         version = self.m_version
         directory = bytearray()
         for path, source in chunk:
-            data = self._member(path, source)
+            ahead = self._taken_ahead()
+            data = self._member(path, source, ahead)
             member_level = level(path) if callable(level) else level
-            where, size = self._store(data, flags, member_level)
+            where, size = self._store(data, flags, member_level, ahead)
             directory += path.encode("utf-16-le").ljust(FILE_PATH_BYTES, b"\0")
             directory += version.file_header_tail.pack(where[0], where[1], size, _stamp(self.m_timestamp, path), 0)
         digest = hashlib.blake2b(directory, digest_size=16).digest()

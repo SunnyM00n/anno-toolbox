@@ -31,7 +31,7 @@ class SOperator:
     description: str
     run: Callable[[list], list | None] | None = None
     is_tested: bool = True  # False: described from the stored fields, not run in the game
-    is_dumped: bool = False  # the game's own values confirm its results; never run with test values
+    is_confirmed: bool = False  # the running game's values confirm its results; never run with test values
 
 
 def _num(value):
@@ -288,10 +288,15 @@ FAMILY_LABELS = {  # an operator's family -> how it is shown
     "Enum": N_("ui.enum"),
     "Arrays": N_("ui.arrays"),
 }
-DUMPED = ("d7ef3d58", "6c4a2404")  # EnumToBoolean, EnumToValue: 12,000 held results each agree (docs/ui/117/layout.md)
+CONFIRMED = (
+    "d7ef3d58",
+    "6c4a2404",
+)  # EnumToBoolean, EnumToValue: 12,000 results the running game showed each agree (docs/ui/117/layout.md)
 RISKY_IN_FILES = ("4c9ce34d",)  # ValueChange: a file that binds it can stall the game's file cache (a warning here)
 OPERATORS: dict[str, SOperator] = {
-    row[0]: SOperator(row[0], row[1], row[2], row[3], row[4], row[5], row[6], *(row[7:] or (True,)), row[0] in DUMPED)
+    row[0]: SOperator(
+        row[0], row[1], row[2], row[3], row[4], row[5], row[6], *(row[7:] or (True,)), row[0] in CONFIRMED
+    )
     for row in _TABLE
 }
 

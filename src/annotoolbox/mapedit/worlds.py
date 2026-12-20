@@ -4,7 +4,7 @@ the game's edges), its start places (2070's Ark slots, 1701's player positions) 
 
 ``read(data, game)`` gives a ``CWorld``; ``render()`` writes the tag tree back (``isd2070``: byte for byte when nothing
 changed), its island and start lists rebuilt from the elements in their order. The field names per game:
-docs/map-editor.md "Anno 2070, 1404 and 1701: world files" and "random-map templates".
+docs/formats/map-and-world-files.md "Anno 2070, 1404 and 1701: world files" and "random-map templates".
 """
 
 from __future__ import annotations

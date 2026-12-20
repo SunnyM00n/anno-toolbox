@@ -1,0 +1,18 @@
+{"kind": "scenery-prop", "game_build": "1.8.3741.13270 data18", "assets": 379, "selectors": [{"template": "Prop", "names": ""}, {"template": "VisualObject", "names": ""}, {"template": "VisualObjectEditor", "names": ""}], "templates": {"Prop": 62, "VisualObject": 291, "VisualObjectEditor": 26}, "template_defaults": {"Prop": ["Object", "Prop", "Standard"], "VisualObject": ["FreeOrientation", "Mesh", "Object", "Standard"], "VisualObjectEditor": ["FreeOrientation", "Mesh", "Object", "Standard"]},
+ "components": [
+  {"name": "Object", "count": 379, "examples": [1000013, 1000125, 1000173]},
+  {"name": "Standard", "count": 379, "examples": [1000013, 1000125, 1000173]},
+  {"name": "FreeOrientation", "count": 317, "examples": [20000014, 20000017, 20000002]},
+  {"name": "Mesh", "count": 317, "examples": [20000014, 20000017, 20000002]},
+  {"name": "Prop", "count": 62, "examples": [1000013, 1000125, 1000173]}
+ ],
+ "links": [
+  {"path": "Object/Variations/*/Filename", "ref": "path", "count": 379, "targets": {"file:.cfg": 318, "file:.prp": 61}, "examples": [1003144, 20000014, 20000017]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 146, "targets": {"file:.png": 146}, "examples": [1003171, 1003656, 1003059]},
+  {"path": "Mesh/MeshPlacement", "ref": "dataset member", "count": 40, "targets": {"key:MeshPlacement": 40}, "examples": [1003059, 1003060, 1003061]},
+  {"path": "Mesh/ObjectPosition", "ref": "dataset member", "count": 26, "targets": {"key:ObjectPositionType": 26}, "examples": [20000002, 20000003, 20000004]},
+  {"path": "Mesh/DefaultSequence", "ref": "dataset member", "count": 9, "targets": {"key:SequenceType": 9}, "examples": [1002864, 1002807, 1003541]},
+  {"path": "Object/DefaultParticipantRole", "ref": "dataset member", "count": 9, "targets": {"key:ParticipantRole": 9}, "examples": [1003580, 1003581, 1003579]},
+  {"path": "Object/Type", "ref": "dataset member", "count": 4, "targets": {"key:ObjectType": 4}, "examples": [20000014, 20000017, 1002920]}
+ ]
+}

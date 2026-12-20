@@ -1,5 +1,5 @@
 """The player logo of 117's cloths (``render.clothlogo``, ``render.clothmesh``) and the view's frame skipping for many
-cloths (``viewer.clothplay``), on synthetic data and, with ``ANNO117_DIR``, on the install's logos."""
+cloths (``modelkit.clothplay``), on synthetic data and, with ``ANNO117_DIR``, on the install's logos."""
 
 from __future__ import annotations
 
@@ -108,7 +108,7 @@ def test_117s_player_logos_are_in_its_files():
 
 
 def _runs(count: int, level: int = 0):
-    from annotoolbox.viewer.clothplay import SClothPart, _CRunning
+    from annotoolbox.modelkit.clothplay import SClothPart, _CRunning
 
     pos, tris = np.array([(0, 0, 0), (1, 0, 0), (0, -1, 0), (1, -1, 0.0)]), [0, 1, 2, 1, 3, 2]
     data = SimpleNamespace(vertices=np.zeros((4, 8), np.float32), stored=None, groups={0: np.array(tris)})
@@ -122,15 +122,15 @@ def _runs(count: int, level: int = 0):
 
 
 def test_every_cloth_steps_while_their_work_fits_the_budget():
-    from annotoolbox.viewer.clothplay import CClothPlayer
+    from annotoolbox.modelkit.clothplay import CClothPlayer
 
     runs = _runs(3)
     assert CClothPlayer.schedule(runs) is None and all(r.m_idle == 0 for r in runs)
 
 
 def test_over_the_budget_the_near_cloths_step_first_and_none_waits_for_ever(monkeypatch):
-    from annotoolbox.viewer import clothplay
-    from annotoolbox.viewer.clothplay import CClothPlayer
+    from annotoolbox.modelkit import clothplay
+    from annotoolbox.modelkit.clothplay import CClothPlayer
 
     runs = _runs(6)
     cost = clothsim.work(runs[0].m_sim.fine, 0)
@@ -148,8 +148,8 @@ def test_over_the_budget_the_near_cloths_step_first_and_none_waits_for_ever(monk
 
 
 def test_one_cloth_always_steps_even_when_it_alone_passes_the_budget(monkeypatch):
-    from annotoolbox.viewer import clothplay
-    from annotoolbox.viewer.clothplay import CClothPlayer
+    from annotoolbox.modelkit import clothplay
+    from annotoolbox.modelkit.clothplay import CClothPlayer
 
     monkeypatch.setattr(clothplay, "VIEW_BUDGET", 1)
     runs = _runs(3)
@@ -157,7 +157,7 @@ def test_one_cloth_always_steps_even_when_it_alone_passes_the_budget(monkeypatch
 
 
 def _player_item(node: str):
-    from annotoolbox.viewer.clothplay import SClothPart
+    from annotoolbox.modelkit.clothplay import SClothPart
 
     pos = np.array([(c * 0.1, -r * 0.1, 0.0) for r in range(5) for c in range(3)])
     tris = np.array([r * 3 + c + d for r in range(4) for c in range(2) for t in ((0, 1, 3), (1, 4, 3)) for d in t])
@@ -173,8 +173,8 @@ def _player_item(node: str):
 
 
 def test_a_skipped_cloth_keeps_its_pose_and_is_not_written_again(monkeypatch):
-    from annotoolbox.viewer import clothplay
-    from annotoolbox.viewer.clothplay import CClothPlayer
+    from annotoolbox.modelkit import clothplay
+    from annotoolbox.modelkit.clothplay import CClothPlayer
 
     cloths = [_player_item(f"Clothes/{k}") for k in range(4)]
     player, state = CClothPlayer(), SimpleNamespace(cloth=True, time=0.0, torn=False)

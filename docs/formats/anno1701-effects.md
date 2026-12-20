@@ -51,7 +51,7 @@ Note: the drawing of `FireWorxEffect` and `SuperNovaEffect` was inferred.
 
 | Field | Values |
 |---|---|
-| `Name` | the studio tool's name (`"ParticleEffect0000"`, `"Copy of ..."`) |
+| `Name` | the effect's name (`"ParticleEffect0000"`, `"Copy of ..."`) |
 | `StartDelay`, `Duration`, `Pause` | ms: when the emitter starts after the effect, how long one pass lasts, the pause (always 0) |
 | `Loop` | 1 repeats the pass; the instancing kinds write a second `Loop` further down, the one the viewer takes |
 | `StateBlock` | the render state from the engine's state-block file (`ParticleEffect`, `FX_SMOKE`, `FX_FIRE`, `BillboardEffect`, `FireWorks`, ...) |
@@ -113,3 +113,5 @@ pulled down by `Gravitation`. **Inferred** as above.
 viewer plays from (30 ticks a second, a loop of whole passes so it repeats without a seam). It uses a fixed random
 seed per emitter, so a view looks the same each time. Where a model's `.mcf` places an effect (class 3), the effect
 plays at that place, scaled with the model (one view unit a tile).
+
+See also: [The particle editor (the suite's Particles app)](../apps/particle-editor.md), [File formats](README.md).

@@ -4,7 +4,7 @@ as a mod folder. Reading (a map, an island added or swapped, another map's compl
 writing run off the window's thread.
 
 ``CMapWindow(settings, settings_path)`` is the suite's Maps app; ``open_game`` and ``open_map`` are the entry points.
-docs/map-editor.md is the user's guide.
+docs/apps/map-editor.md is the user's guide.
 """
 
 from __future__ import annotations

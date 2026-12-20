@@ -1,0 +1,10 @@
+{"kind": "audio-text-pool", "game_build": "1.8.3741.13270 data18", "assets": 729, "selectors": [{"template": "AudioTextPool", "names": ""}], "templates": {"AudioTextPool": 729}, "template_defaults": {"AudioTextPool": ["AudioTextPool", "Standard"]},
+ "components": [
+  {"name": "AudioTextPool", "count": 729, "examples": [116611, 120442, 116612]},
+  {"name": "Standard", "count": 729, "examples": [116611, 120442, 116612]}
+ ],
+ "links": [
+  {"path": "AudioTextPool/AudioTextGroups/*/Group", "ref": "dataset member", "count": 481, "targets": {"key:QuestGroup": 481}, "examples": [116611, 116612, 116613]},
+  {"path": "AudioTextPool/AudioTextList/*/AudioText", "ref": "guid", "count": 252, "targets": {"asset:AudioText": 252}, "examples": [116611, 120442, 120584]}
+ ]
+}

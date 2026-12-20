@@ -1,4 +1,4 @@
-"""Which texts each game speaks, and by whom: the readers behind ``voices.CVoices`` (docs/text-editor.md, "Speakers and
+"""Which texts each game speaks, and by whom: the readers behind ``voices.CVoices`` (docs/apps/text-editor.md, "Speakers and
 voices"). No Qt.
 
 Two shapes. The older games keep a speech file per text (``speech/<speaker folder>/<text id>.mp3``: 2070, 1404, 1701,
@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, replace
 
-from ..assetedit.gamefiles import CGameFiles, SLayout, asset_files
+from ..gamedata.assets.gamefiles import CGameFiles, SLayout, asset_files
 
 SPEECH_FILES = {
     "anno2070": ("data/loca/{code}/speech/*.mp3",),

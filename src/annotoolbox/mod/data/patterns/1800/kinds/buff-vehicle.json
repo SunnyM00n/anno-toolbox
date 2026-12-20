@@ -1,0 +1,30 @@
+{"kind": "buff-vehicle", "game_build": "build 2024-11-11 assets 4be99e011301", "assets": 131, "selectors": [{"template": "VehicleBuff", "names": ""}], "templates": {"VehicleBuff": 131}, "template_defaults": {"VehicleBuff": ["AttackableUpgrade", "AttackerUpgrade", "Buff", "DivingBellUpgrade", "ItemEffect", "ProjectileUpgrade", "Standard", "Text", "TradeShipUpgrade", "UpgradeList", "VehicleUpgrade"]},
+ "components": [
+  {"name": "AttackableUpgrade", "count": 131, "examples": [6000032, 191305, 191595]},
+  {"name": "AttackerUpgrade", "count": 131, "examples": [6000032, 191305, 191595]},
+  {"name": "Buff", "count": 131, "examples": [6000032, 191305, 191595]},
+  {"name": "DivingBellUpgrade", "count": 131, "examples": [6000032, 191305, 191595]},
+  {"name": "ItemEffect", "count": 131, "examples": [6000032, 191305, 191595]},
+  {"name": "ProjectileUpgrade", "count": 131, "examples": [6000032, 191305, 191595]},
+  {"name": "Standard", "count": 131, "examples": [6000032, 191305, 191595]},
+  {"name": "Text", "count": 131, "examples": [6000032, 191305, 191595]},
+  {"name": "TradeShipUpgrade", "count": 131, "examples": [6000032, 191305, 191595]},
+  {"name": "UpgradeList", "count": 131, "examples": [6000032, 191305, 191595]},
+  {"name": "VehicleUpgrade", "count": 131, "examples": [6000032, 191305, 191595]}
+ ],
+ "links": [
+  {"path": "Standard/IconFilename", "ref": "path", "count": 131, "targets": {"file:.png": 131}, "examples": [6000032, 191305, 191595]},
+  {"path": "Text/LocaText/*", "ref": "dataset member", "count": 131, "targets": {"key:EditLanguage": 131}, "examples": [6000032, 191305, 191595]},
+  {"path": "Text/LocaText/*/Status", "ref": "dataset member", "count": 129, "targets": {"key:EditingStatus": 129}, "examples": [6000032, 191305, 191595]},
+  {"path": "AttackerUpgrade/UseProjectile", "ref": "guid", "count": 41, "targets": {"asset:ExplodingProjectile": 33, "asset:Projectile": 8}, "examples": [192018, 193236, 193237]},
+  {"path": "Standard/InfoDescription", "ref": "guid", "count": 41, "targets": {"asset:Text": 41}, "examples": [193402, 191146, 191149]},
+  {"path": "ItemEffect/EffectTargets/*/GUID", "ref": "guid", "count": 31, "targets": {"asset:ItemEffectTargetPool": 28, "asset:DivingBellShip": 2, "asset:WarShip": 1}, "examples": [191146, 191149, 193407]},
+  {"path": "Buff/PossibleFluffTexts/*/FluffText", "ref": "guid", "count": 14, "targets": {"asset:Text": 14}, "examples": [113315, 113386, 113387]},
+  {"path": "DivingBellUpgrade/AllocationWeightUpgrade/*", "ref": "dataset member", "count": 11, "targets": {"key:ItemAllocation": 11}, "examples": [193402, 193406, 112901]},
+  {"path": "DivingBellUpgrade/RarityWeightUpgrade/*", "ref": "dataset member", "count": 11, "targets": {"key:Rarity": 11}, "examples": [193402, 193406, 112901]},
+  {"path": "AttackableUpgrade/DamageReceiveFactor/*", "ref": "dataset member", "count": 10, "targets": {"key:DamageType": 10}, "examples": [4144, 1764, 1740]},
+  {"path": "AttackerUpgrade/DamageFactor/*", "ref": "dataset member", "count": 7, "targets": {"key:DamageTarget": 7}, "examples": [191943, 191944, 191947]},
+  {"path": "Buff/AddedInfolayer", "ref": "guid", "count": 3, "targets": {"asset:InfoLayerIcon": 3}, "examples": [191305, 110956, 110957]},
+  {"path": "AttackerUpgrade/AddStatusEffects/*/StatusEffect", "ref": "guid", "count": 1, "targets": {"asset:VehicleBuff": 1}, "examples": [191859]}
+ ]
+}

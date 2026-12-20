@@ -4,7 +4,7 @@ for the selected widget, with the reason and its evidence mark. No Qt.
 ``takes_clicks(found)`` is the verdict in the order of the game's hit test (docs/ui/117/input.md, "The hit test");
 the rules are asked of the UI engine (``playstate.is_scale_zero``, ``hitarea.shape_of``, ``playinput``), not written
 again. ``flags_of`` lists the flag bindings that write a widget's ``Visible`` or ``Scale``; ``flag_key`` finds the
-sample value a flag reads. docs/ui-editor.md, "Visibility and input".
+sample value a flag reads. docs/apps/ui-editor.md, "Visibility and input".
 """
 
 from __future__ import annotations
@@ -19,7 +19,7 @@ from ..uiengine import arrange, bindings, elements, fields, layout, placeholders
 from ..uiengine.components import hitarea
 from ..uiengine.playstate import SHit
 
-FILE, PROGRAM, OURS = "F", "E", "I"  # the evidence marks a line shows (docs/evidence.md)
+FILE, RULE, OURS = "F", "R", "I"  # the evidence marks a line shows (docs/evidence.md)
 YES, NO, PART = "yes", "no", "part"
 EDGE = 1e-6  # a box that ends this close to a parent's edge lies inside it
 VISIBLE, SCALE = phoenixedit.BUILTIN["Visible"], phoenixedit.BUILTIN["Scale"]
@@ -75,9 +75,9 @@ def _cut_above(found: SFound, record: SHit) -> SVerdict | None:
             continue
         name = {"name": getattr(above.element, "name", "") or ""}
         if playstate.is_scale_zero(kid_of(above)):
-            return SVerdict(NO, N_("ui.clicks_no_parent_scale"), PROGRAM, name)
+            return SVerdict(NO, N_("ui.clicks_no_parent_scale"), RULE, name)
         if area_is_none(above):
-            return SVerdict(NO, N_("ui.clicks_no_parent_area"), PROGRAM, name)
+            return SVerdict(NO, N_("ui.clicks_no_parent_area"), RULE, name)
     return None
 
 
@@ -101,7 +101,7 @@ def _outside(found: SFound, record: SHit) -> SVerdict | None:
         name = _name_of(found, record, box)
         if right < box_left or left > box_right or bottom < box_top or top > box_bottom:
             why = N_("ui.clicks_no_outside") if name else N_("ui.clicks_no_outside_unnamed")
-            return SVerdict(NO, why, PROGRAM, {"name": name} if name else {})
+            return SVerdict(NO, why, RULE, {"name": name} if name else {})
         is_inside = (
             left >= box_left - EDGE
             and top >= box_top - EDGE
@@ -110,7 +110,7 @@ def _outside(found: SFound, record: SHit) -> SVerdict | None:
         )
         if not is_inside and partly is None:
             why = N_("ui.clicks_partly") if name else N_("ui.clicks_partly_unnamed")
-            partly = SVerdict(PART, why, PROGRAM, {"name": name} if name else {})
+            partly = SVerdict(PART, why, RULE, {"name": name} if name else {})
     return partly
 
 
@@ -121,19 +121,19 @@ def takes_clicks(found: SFound) -> SVerdict:
     record = found.record
     if record is None:
         if not _is_shown(found.element):
-            return SVerdict(NO, N_("ui.clicks_no_hidden"), PROGRAM)
+            return SVerdict(NO, N_("ui.clicks_no_hidden"), RULE)
         hidden = next((above for above in found.above if not _is_shown(above)), None)
         if hidden is not None:
-            return SVerdict(NO, N_("ui.clicks_no_parent_hidden"), PROGRAM, {"name": hidden.name})
+            return SVerdict(NO, N_("ui.clicks_no_parent_hidden"), RULE, {"name": hidden.name})
         return SVerdict(NO, N_("ui.clicks_not_placed"), OURS)
     if record.values.get((VISIBLE,), True) is False:  # written so by a binding, and recorded all the same
-        return SVerdict(NO, N_("ui.clicks_no_hidden"), PROGRAM)
+        return SVerdict(NO, N_("ui.clicks_no_hidden"), RULE)
     if playstate.is_scale_zero(kid_of(record)):
-        return SVerdict(NO, N_("ui.clicks_no_scale"), PROGRAM)
+        return SVerdict(NO, N_("ui.clicks_no_scale"), RULE)
     if area_is_none(record):
-        return SVerdict(NO, N_("ui.clicks_no_area"), PROGRAM)
+        return SVerdict(NO, N_("ui.clicks_no_area"), RULE)
     if record.is_cut:
-        return _cut_above(found, record) or SVerdict(NO, N_("ui.clicks_no_parent_cut"), PROGRAM)
+        return _cut_above(found, record) or SVerdict(NO, N_("ui.clicks_no_parent_cut"), RULE)
     outside = _outside(found, record)
     if outside is not None:
         return outside
@@ -143,8 +143,8 @@ def takes_clicks(found: SFound) -> SVerdict:
         return SVerdict(PART, N_("ui.clicks_masked"), OURS)
     alpha = record.values.get((ALPHA,), fields.get(found.element.node, "AlphaTint", 1.0))
     if isinstance(alpha, (int, float)) and not isinstance(alpha, bool) and alpha <= 0:
-        return SVerdict(YES, N_("ui.clicks_yes_alpha"), PROGRAM)
-    return SVerdict(YES, N_("ui.clicks_yes"), PROGRAM)
+        return SVerdict(YES, N_("ui.clicks_yes_alpha"), RULE)
+    return SVerdict(YES, N_("ui.clicks_yes"), RULE)
 
 
 @dataclass(frozen=True)

@@ -13,11 +13,11 @@ from tests.editor.editorfakes import CELTIC, ROMAN, ids_word, region_set
 from tests.fakes import FakeFiles, asset_xml, installed
 
 from annotoolbox.editor import gametransfer, islandcommands, islandconvert, regionconvert
-from annotoolbox.editor.assetmodels import ASSETS_117, CAssetModels
 from annotoolbox.editor.formats.a7m import edit117 as a7m_edit117
 from annotoolbox.formats import a7mread, filedb
 from annotoolbox.formats.filedb import SAttrib, STag
 from annotoolbox.formats.rda import write_v22
+from annotoolbox.gamedata.assetmodels import ASSETS_117, CAssetModels
 from annotoolbox.islands import sessionsettings, slotlist
 from annotoolbox.islands.ports import regions, regiontables
 

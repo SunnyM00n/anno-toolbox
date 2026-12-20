@@ -1,6 +1,6 @@
 """The old-engine games' islands in the editor (``othergames.installs``): views on Anno 2070 editing's editor whose
 edits go into an edit file of their own (built by ``oldenginebuild``). The new-engine games are ``a7mviewer``. What
-each shows and lacks: ``docs/island-editor.md``, "Other games".
+each shows and lacks: ``docs/apps/island-editor.md``, "Other games".
 """
 
 from __future__ import annotations

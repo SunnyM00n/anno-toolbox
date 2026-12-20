@@ -163,10 +163,10 @@ static void test_the_cap_keeps_the_answer_whole(void) {
     CHECK(!strcmp(small, "{\"file\":null,\"scenes\":[],\"cut\":true}"));
 }
 
-/* The shapes of the largest files the game's 136 dumped scenes place (counts and lengths only, the texts made up),
+/* The shapes of the largest files the game's 136 scenes place (counts and lengths only, the texts made up),
    joined in one file: 146 labels with texts of 159 characters, 40 of them holding 42 property values each, image ids
    as backslash paths and as run-time ids. The answer is whole under the cap. */
-static void test_the_largest_dumped_files_fit(void) {
+static void test_the_largest_files_fit(void) {
     enum { LABELS = 146, HOLDERS = 40 };
     static Node root, kids[LABELS];
     LvBuf b;
@@ -276,7 +276,7 @@ int main(void) {
     test_a_file_not_in_the_scene_answers_nothing();
     test_an_unreadable_widget_is_left_out_with_what_it_holds();
     test_the_cap_keeps_the_answer_whole();
-    test_the_largest_dumped_files_fit();
+    test_the_largest_files_fit();
     test_texts_are_escaped_and_kept_utf8();
     test_guid_text_round_trip();
     HOSTTEST_END("livevalues_test");

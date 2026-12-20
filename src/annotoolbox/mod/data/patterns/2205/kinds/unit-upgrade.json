@@ -1,0 +1,17 @@
+{"kind": "unit-upgrade", "game_build": "1.8.3741.13270 data18", "assets": 64, "selectors": [{"template": "VehicleUpgrade", "names": ""}], "templates": {"VehicleUpgrade": 64}, "template_defaults": {"VehicleUpgrade": ["Cost", "Locked", "Standard", "Text", "VehicleUpgrade"]},
+ "components": [
+  {"name": "Cost", "count": 64, "examples": [1001848, 1001849, 1003153]},
+  {"name": "Locked", "count": 64, "examples": [1001848, 1001849, 1003153]},
+  {"name": "Standard", "count": 64, "examples": [1001848, 1001849, 1003153]},
+  {"name": "Text", "count": 64, "examples": [1001848, 1001849, 1003153]},
+  {"name": "VehicleUpgrade", "count": 64, "examples": [1001848, 1001849, 1003153]}
+ ],
+ "links": [
+  {"path": "Text/LocaText/*", "ref": "dataset member", "count": 42, "targets": {"key:Language": 42}, "examples": [1001848, 1001849, 1003153]},
+  {"path": "Text/LocaText/*/Status", "ref": "dataset member", "count": 26, "targets": {"key:EditingStatus": 26}, "examples": [1001848, 1001849, 1003153]},
+  {"path": "Cost/GoodsCosts/*", "ref": "dataset member", "count": 24, "targets": {"key:ProductType": 24}, "examples": [1001848, 1001849, 1003153]},
+  {"path": "Cost/ItemCosts/*/Ingredient", "ref": "guid", "count": 24, "targets": {"asset:Goods": 24}, "examples": [1001848, 1001849, 1003153]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 24, "targets": {"file:.png": 24}, "examples": [1001848, 1001849, 1003153]},
+  {"path": "VehicleUpgrade/UpgradeDescription", "ref": "guid", "count": 24, "targets": {"asset:Text": 24}, "examples": [1001848, 1001849, 1003153]}
+ ]
+}

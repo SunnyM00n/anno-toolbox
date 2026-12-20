@@ -152,7 +152,7 @@ def test_the_scenes_show_event_runs_after_the_opening_reset_without_game_data(tm
 
 def test_a_reset_to_an_entrances_start_that_the_game_starts_leaves_the_widget_where_it_ends(tmp_path):
     """A panel's ``Anim_Default`` puts it at the start of its ``Anim_In``, which nothing in the file starts (the game
-    does): the dumps hold it where ``Anim_In`` ends, the stored place; the reset left it 100 off."""
+    does): the running game holds it where ``Anim_In`` ends, the stored place; the reset left it 100 off."""
 
     def build(wf, _root) -> list:
         panel = wf.add_instance(image_node("Panel"))

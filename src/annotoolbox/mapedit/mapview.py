@@ -4,7 +4,7 @@ rings; select (an island of a complex selects the complex, Alt only the island),
 and pan. North is up: x to the right, z upwards.
 
 ``CMapView.set_doc(doc)`` shows an open map (``mapdoc.CMapDoc``); every edit goes through the document's undo stack and
-``edited`` is emitted after it. docs/map-editor.md "The window".
+``edited`` is emitted after it. docs/apps/map-editor.md "The window".
 """
 
 from __future__ import annotations
@@ -146,7 +146,7 @@ class CMapView(QWidget):
                 painter.translate(rect.center())
                 painter.rotate(
                     -90 * element.Rotation90
-                )  # a quarter turn counter-clockwise from above (docs/map-editor.md)
+                )  # a quarter turn counter-clockwise from above (docs/apps/map-editor.md)
                 painter.drawImage(QRectF(-rect.width() / 2, -rect.height() / 2, rect.width(), rect.height()), image)
                 painter.restore()
             else:

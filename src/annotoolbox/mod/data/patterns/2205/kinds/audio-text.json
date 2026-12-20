@@ -1,0 +1,13 @@
+{"kind": "audio-text", "game_build": "1.8.3741.13270 data18", "assets": 6317, "selectors": [{"template": "AudioText", "names": ""}], "templates": {"AudioText": 6317}, "template_defaults": {"AudioText": ["AudioText", "Standard", "Text"]},
+ "components": [
+  {"name": "AudioText", "count": 6317, "examples": [116088, 116089, 116090]},
+  {"name": "Standard", "count": 6317, "examples": [116088, 116089, 116090]},
+  {"name": "Text", "count": 6317, "examples": [116088, 116089, 116090]}
+ ],
+ "links": [
+  {"path": "Text/LocaText/*", "ref": "dataset member", "count": 6317, "targets": {"key:Language": 6317}, "examples": [116088, 116089, 116090]},
+  {"path": "Text/LocaText/*/Status", "ref": "dataset member", "count": 6317, "targets": {"key:EditingStatus": 6317}, "examples": [116088, 116089, 116090]},
+  {"path": "AudioText/AudioAsset", "ref": "guid", "count": 6166, "targets": {"asset:Audio": 6166}, "examples": [116088, 116089, 116090]},
+  {"path": "AudioText/SpeechAudioType", "ref": "dataset member", "count": 1365, "targets": {"key:SpeechAudioType": 1365}, "examples": [116268, 116269, 116270]}
+ ]
+}

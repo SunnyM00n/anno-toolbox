@@ -130,7 +130,7 @@ def read(frame, panel, is_marked: Callable[[SHit], bool] = lambda _hit: False) -
 
 def info(frame, panel, is_marked: Callable[[SHit], bool] = lambda _hit: False) -> dict:
     """The ``ScrollInfo`` values a binding reads from the placed panel (path -> value; the object's three vec2, one
-    component per axis [E]): ``Position`` (how far the content has moved), ``ContentSize`` (its extent plus
+    component per axis [R]): ``Position`` (how far the content has moved), ``ContentSize`` (its extent plus
     ``Margin``) and ``VisibleSize`` (the viewport), in the content's parent's units [I: how the game writes them is
     not known]. Empty where the panel has no content under a mask."""
     found = measure(frame, panel, is_marked)

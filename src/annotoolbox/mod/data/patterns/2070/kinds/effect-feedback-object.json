@@ -1,0 +1,29 @@
+{"kind": "effect-feedback-object", "game_build": "patch9", "assets": 21, "selectors": [{"template": "FeedbackMetaObject", "names": ""}, {"template": "SimpleFeedbackBuilding", "names": ""}, {"template": "SimpleFeedbackObject", "names": ""}, {"template": "DyingObject", "names": ""}], "templates": {"DyingObject": 6, "FeedbackMetaObject": 7, "SimpleFeedbackBuilding": 6, "SimpleFeedbackObject": 2}, "template_defaults": {"DyingObject": ["Dying", "Mesh", "Object", "Standard"], "FeedbackMetaObject": ["FeedbackMetaObject", "KIModule", "Mesh", "Object", "Standard"], "SimpleFeedbackBuilding": ["Blocking", "BuildCost", "Building", "Danger", "FeedbackHub", "Hitpoints", "Influence", "InfoLayer", "ItemContainer", "KIModule", "MaintenanceCost", "Mesh", "Object", "Reward", "Selection", "Standard", "TradingPrice"], "SimpleFeedbackObject": ["FeedbackHub", "Mesh", "Object", "Standard"]},
+ "components": [
+  {"name": "Mesh", "count": 21, "examples": [1119, 1122, 1124]},
+  {"name": "Object", "count": 21, "examples": [1119, 1122, 1124]},
+  {"name": "Standard", "count": 21, "examples": [1119, 1122, 1124]},
+  {"name": "KIModule", "count": 13, "examples": [1119, 1122, 1124]},
+  {"name": "FeedbackHub", "count": 8, "examples": [1131, 50037, 50038]},
+  {"name": "FeedbackMetaObject", "count": 7, "examples": [1119, 1122, 1124]},
+  {"name": "Blocking", "count": 6, "examples": [1131, 50037, 50038]},
+  {"name": "BuildCost", "count": 6, "examples": [1131, 50037, 50038]},
+  {"name": "Building", "count": 6, "examples": [1131, 50037, 50038]},
+  {"name": "Danger", "count": 6, "examples": [1131, 50037, 50038]},
+  {"name": "Dying", "count": 6, "examples": [41, 308, 326]},
+  {"name": "Hitpoints", "count": 6, "examples": [1131, 50037, 50038]},
+  {"name": "Influence", "count": 6, "examples": [1131, 50037, 50038]},
+  {"name": "InfoLayer", "count": 6, "examples": [1131, 50037, 50038]},
+  {"name": "ItemContainer", "count": 6, "examples": [1131, 50037, 50038]},
+  {"name": "MaintenanceCost", "count": 6, "examples": [1131, 50037, 50038]},
+  {"name": "Reward", "count": 6, "examples": [1131, 50037, 50038]},
+  {"name": "Selection", "count": 6, "examples": [1131, 50037, 50038]},
+  {"name": "TradingPrice", "count": 6, "examples": [1131, 50037, 50038]}
+ ],
+ "links": [
+  {"path": "Object/Variations/*/Filename", "ref": "path", "count": 21, "targets": {"file:.cfg": 21}, "examples": [1119, 1122, 1124]},
+  {"path": "Object/ObjectType", "ref": "dataset member", "count": 9, "targets": {"key:ObjectType": 9}, "examples": [1119, 1122, 1124]},
+  {"path": "Object/AssetCategory", "ref": "dataset member", "count": 5, "targets": {"key:QuestGroup": 5}, "examples": [50037, 50038, 50039]},
+  {"path": "FeedbackMetaObject/SpawnAsset", "ref": "guid", "count": 3, "targets": {"asset:SimpleUnit": 2, "asset:TradingShip": 1}, "examples": [1119, 1124]}
+ ]
+}

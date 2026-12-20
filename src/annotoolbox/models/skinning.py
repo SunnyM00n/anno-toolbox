@@ -65,7 +65,7 @@ def matrix_quat(matrix: np.ndarray) -> tuple[float, float, float, float]:
 
 def rigid(rotation, position) -> np.ndarray:
     """The 4x4 matrix of a joint or key: turn by the stored quaternion's conjugate (RDM stores the conjugate of the
-    usual one: docs/rdm-gltf.md "Skeletons"), then move."""
+    usual one: docs/guides/rdm-gltf.md "Skeletons"), then move."""
     x, y, z, w = (float(value) for value in rotation)
     matrix = np.identity(4)
     matrix[:3, :3] = quat_matrix((-x, -y, -z, w))
@@ -143,7 +143,7 @@ class CRig:
     def world(self, animation: SAnimation | None, seconds: float, should_loop: bool = True) -> np.ndarray:
         """Each joint's place in the model [joints, 4, 4] at ``seconds`` of ``animation`` (the bind pose without). A
         joint the animation does not name keeps its bind pose, but a root stands at the origin: 2070's children play
-        shared clips without a root track, the height in the pelvis key (docs/viewer.md "Animations")."""
+        shared clips without a root track, the height in the pelvis key (docs/apps/viewer.md "Animations")."""
         if animation is None or animation.duration_ms <= 0:
             local = self.m_local_bind.copy()
         else:

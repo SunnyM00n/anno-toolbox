@@ -101,7 +101,7 @@ def test_stale_widgets_are_counted():
 
 
 def test_what_the_game_assigned_is_looked_up_in_the_install():
-    # the image ids as the game's dumped scenes name them (2026-11-17): backslash paths, render targets, an unknown id
+    # the image ids as the running game's scenes name them (2026-11-17): backslash paths, render targets, an unknown id
     held = liverecord.from_reply(
         link_reply(
             {"guid": "1", "name": "Building", "values": {"12": 106143, "13": 3, "14": True}},
@@ -126,7 +126,7 @@ def test_what_the_game_assigned_is_looked_up_in_the_install():
 
 
 def test_the_largest_dumped_file_fits_a_recording(tmp_path):
-    """The shape of the largest file the game's 136 dumped scenes place (counts and lengths only, texts made up): 146
+    """The shape of the largest file of the 136 scenes the running game showed (counts and lengths only, texts made up): 146
     labels with texts of 159 characters, 40 of them with 42 values each; recorded and read back whole."""
     widgets = [
         {"guid": str(uuid.UUID(int=i)), "crc": f"{i:08x}", "visible": i % 5 != 0, "text": "x" * 159,

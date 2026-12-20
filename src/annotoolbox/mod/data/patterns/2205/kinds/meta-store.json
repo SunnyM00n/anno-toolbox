@@ -1,0 +1,16 @@
+{"kind": "meta-store", "game_build": "1.8.3741.13270 data18", "assets": 24, "selectors": [{"template": "UplayProduct", "names": ""}, {"template": "UplayReward", "names": ""}], "templates": {"UplayProduct": 12, "UplayReward": 12}, "template_defaults": {"UplayProduct": ["Locked", "Standard", "Text", "UplayProduct"], "UplayReward": ["Locked", "Standard", "UplayReward"]},
+ "components": [
+  {"name": "Locked", "count": 24, "examples": [4100010, 4100025, 4100026]},
+  {"name": "Standard", "count": 24, "examples": [4100010, 4100025, 4100026]},
+  {"name": "Text", "count": 12, "examples": [4100010, 4100025, 4100026]},
+  {"name": "UplayProduct", "count": 12, "examples": [4100010, 4100025, 4100026]},
+  {"name": "UplayReward", "count": 12, "examples": [4100005, 4100011, 4100012]}
+ ],
+ "links": [
+  {"path": "UplayReward/UplayRewardUnlocks/*/UplayRewardUnlock", "ref": "guid", "count": 8, "targets": {"asset:Icon": 2, "asset:OrnamentalBuilding": 2, "asset:ProgressLevel": 2, "asset:BuildingModule": 1, "asset:ResourcePackage": 1}, "examples": [4100013, 4100014]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 3, "targets": {"file:.png": 3}, "examples": [4100035, 12000033, 13000469]},
+  {"path": "Text/LocaText/*", "ref": "dataset member", "count": 3, "targets": {"key:Language": 3}, "examples": [4100035, 12000033, 13000469]},
+  {"path": "Text/LocaText/*/Status", "ref": "dataset member", "count": 3, "targets": {"key:EditingStatus": 3}, "examples": [4100035, 12000033, 13000469]},
+  {"path": "UplayProduct/UplayProductUnlocks/*/UplayProductUnlock", "ref": "guid", "count": 3, "targets": {"asset:Icon": 2, "asset:ProgressLevel": 1}, "examples": [4100034, 4100035]}
+ ]
+}

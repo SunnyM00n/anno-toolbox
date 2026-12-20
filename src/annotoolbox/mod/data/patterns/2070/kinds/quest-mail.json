@@ -1,0 +1,16 @@
+{"kind": "quest-mail", "game_build": "patch9", "assets": 121, "selectors": [{"template": "Mail", "names": ""}, {"template": "DataLogEntry", "names": ""}], "templates": {"DataLogEntry": 55, "Mail": 66}, "template_defaults": {"DataLogEntry": ["DataLogEntry", "Standard"], "Mail": ["Mail", "Standard"]},
+ "components": [
+  {"name": "Standard", "count": 121, "examples": [1005767, 4007400, 4007500]},
+  {"name": "Mail", "count": 66, "examples": [1005767, 4007400, 4007500]},
+  {"name": "DataLogEntry", "count": 55, "examples": [1005866, 1005867, 1005868]}
+ ],
+ "links": [
+  {"path": "Mail/Content", "ref": "text line", "count": 66, "targets": {"text": 66}, "examples": [1005767, 4007400, 4007500]},
+  {"path": "Mail/Sender", "ref": "guid", "count": 64, "targets": {"asset:Faction": 39, "asset:EVE": 21, "asset:FactionGuru": 4}, "examples": [1005826, 1005827, 1005828]},
+  {"path": "DataLogEntry/EntryCategory", "ref": "text line", "count": 55, "targets": {"text": 55}, "examples": [1005866, 1005867, 1005868]},
+  {"path": "DataLogEntry/EntryDescription", "ref": "text line", "count": 55, "targets": {"text": 55}, "examples": [1005866, 1005867, 1005868]},
+  {"path": "DataLogEntry/EntryText", "ref": "text line", "count": 55, "targets": {"text": 55}, "examples": [1005866, 1005867, 1005868]},
+  {"path": "Mail/AudioList/*/GUID", "ref": "text line", "count": 52, "targets": {"text": 52}, "examples": [1005767, 4007400, 4007500]},
+  {"path": "Mail/Icon", "ref": "text line", "count": 52, "targets": {"text": 52}, "examples": [1005795, 1005797, 1005826]}
+ ]
+}

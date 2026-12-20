@@ -10,10 +10,10 @@ from tests.objbuild.objbuildfakes import SHARED_HOUSE_CFG as SHARED
 from tests.objbuild.objbuildfakes import objbuild_game as game  # noqa: F401
 from tests.rdmfiles import static_file
 
+from annotoolbox.modelkit.modelscene import CScene, SOptions, SPart
+from annotoolbox.modelkit.objdoc import CObjectDoc
 from annotoolbox.models.cfg import cfgdoc
 from annotoolbox.objbuild import objexport
-from annotoolbox.objbuild.objdoc import CObjectDoc
-from annotoolbox.viewer.modelscene import CScene, SOptions, SPart
 
 MESH = "shared/base/house/rdm/house_lod0.rdm"
 

@@ -3,7 +3,7 @@
 numbers that may be positions, with one report of it all.
 
 ``grow_map(parts, sides)`` is the entry (``SGrowParts`` in, ``SGrown`` out); every step adds to the ``CReport``
-(``references``). docs/map-editor.md "Growing a map on any side" and the inventory beside it.
+(``references``). docs/apps/map-editor.md "Growing a map on any side" and the inventory beside it.
 """
 
 from __future__ import annotations

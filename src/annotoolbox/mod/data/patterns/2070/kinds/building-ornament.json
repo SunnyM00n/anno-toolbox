@@ -1,0 +1,25 @@
+{"kind": "building-ornament", "game_build": "patch9", "assets": 30, "selectors": [{"template": "OrnamentBuilding", "names": ""}, {"template": "OrnamentFeedbackBuilding", "names": ""}], "templates": {"OrnamentBuilding": 30}, "template_defaults": {"OrnamentBuilding": ["Blocking", "BuildCost", "Building", "Danger", "Hitpoints", "Influence", "InfoLayer", "KIModule", "MaintenanceCost", "Mesh", "Object", "Reward", "Selection", "Standard", "TradingPrice"]},
+ "components": [
+  {"name": "Blocking", "count": 30, "examples": [10275, 10276, 10277]},
+  {"name": "BuildCost", "count": 30, "examples": [10275, 10276, 10277]},
+  {"name": "Building", "count": 30, "examples": [10275, 10276, 10277]},
+  {"name": "Danger", "count": 30, "examples": [10275, 10276, 10277]},
+  {"name": "Hitpoints", "count": 30, "examples": [10275, 10276, 10277]},
+  {"name": "Influence", "count": 30, "examples": [10275, 10276, 10277]},
+  {"name": "InfoLayer", "count": 30, "examples": [10275, 10276, 10277]},
+  {"name": "KIModule", "count": 30, "examples": [10275, 10276, 10277]},
+  {"name": "MaintenanceCost", "count": 30, "examples": [10275, 10276, 10277]},
+  {"name": "Mesh", "count": 30, "examples": [10275, 10276, 10277]},
+  {"name": "Object", "count": 30, "examples": [10275, 10276, 10277]},
+  {"name": "Reward", "count": 30, "examples": [10275, 10276, 10277]},
+  {"name": "Selection", "count": 30, "examples": [10275, 10276, 10277]},
+  {"name": "Standard", "count": 30, "examples": [10275, 10276, 10277]},
+  {"name": "TradingPrice", "count": 30, "examples": [10275, 10276, 10277]}
+ ],
+ "links": [
+  {"path": "BuildCost/NeedsIntermediatelevel", "ref": "dataset member", "count": 30, "targets": {"key:IntermediateLevel": 30}, "examples": [10275, 10276, 10277]},
+  {"path": "BuildCost/ResourceCost/*", "ref": "dataset member", "count": 30, "targets": {"key:PlayerResource": 30}, "examples": [10275, 10276, 10277]},
+  {"path": "Object/Variations/*/Filename", "ref": "path", "count": 30, "targets": {"file:.cfg": 30}, "examples": [10275, 10276, 10277]},
+  {"path": "BuildCost/ProductCost/*", "ref": "dataset member", "count": 20, "targets": {"key:Product": 20}, "examples": [40000123, 40000124, 40000125]}
+ ]
+}

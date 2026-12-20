@@ -2,7 +2,7 @@
 both kept in the settings, and the preview's picture saved as the chosen backend draws it.
 
 ``install(window, view_menu)`` adds the two submenus and applies the kept choices; ``save_picture(window, path)``
-writes the picture off the window's thread. docs/ui-editor.md "The preview" and "Window shapes".
+writes the picture off the window's thread. docs/apps/ui-editor.md "The preview" and "Window shapes".
 """
 
 from __future__ import annotations

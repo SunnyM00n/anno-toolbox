@@ -50,7 +50,7 @@ def test_the_volumes_are_read_signed_as_half_floats(monkeypatch):
 
 
 def test_switched_off_or_unasked_the_volumes_are_released():
-    from annotoolbox.viewer.forwardpass import CForwardPass1800
+    from annotoolbox.render.forwardpass import CForwardPass1800
 
     released = []
     p = object.__new__(CForwardPass1800)
@@ -66,10 +66,10 @@ import json, sys
 from pathlib import Path
 from PySide6.QtWidgets import QApplication
 from annotoolbox.sources.gametree import open_game
-from annotoolbox.viewer import modelscene
-from annotoolbox.viewer.modelfiles import CModelFiles
-from annotoolbox.viewer.modelrender import SViewState
-from annotoolbox.viewer.modelview import rhi_picture
+from annotoolbox.modelkit import modelscene
+from annotoolbox.modelkit.modelfiles import CModelFiles
+from annotoolbox.modelkit.modelrender import SViewState
+from annotoolbox.modelkit.modelview import rhi_picture
 app = QApplication([])
 tree = open_game("anno1800", Path(sys.argv[1]))
 scene = modelscene.build(tree, "data/graphics/buildings/ornamental/seasonpass_04/ornament_fountain_01.cfg", "anno1800")

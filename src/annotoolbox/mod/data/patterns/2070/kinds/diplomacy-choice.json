@@ -1,0 +1,16 @@
+{"kind": "diplomacy-choice", "game_build": "patch9", "assets": 45, "selectors": [{"template": "InvestmentChoice", "names": ""}, {"template": "MoneyLenderChoice", "names": ""}, {"template": "EmploymentContractChoice", "names": ""}, {"template": "SupportFleetChoice", "names": ""}, {"template": "SpecialSupplyChoice", "names": ""}, {"template": "RelicHunterChoice", "names": ""}], "templates": {"EmploymentContractChoice": 12, "InvestmentChoice": 9, "MoneyLenderChoice": 6, "RelicHunterChoice": 3, "SpecialSupplyChoice": 3, "SupportFleetChoice": 12}, "template_defaults": {"EmploymentContractChoice": ["EmploymentContractAction", "Standard"], "InvestmentChoice": ["MoneyLenderAction", "Standard"], "MoneyLenderChoice": ["MoneyLenderAction", "Standard"], "RelicHunterChoice": ["Standard", "StartQuestAction"], "SpecialSupplyChoice": ["SpecialSupplyAction", "Standard"], "SupportFleetChoice": ["Standard", "SupportFleetAction"]},
+ "components": [
+  {"name": "Standard", "count": 45, "examples": [2041, 2042, 2043]},
+  {"name": "MoneyLenderAction", "count": 15, "examples": [2041, 2042, 2043]},
+  {"name": "EmploymentContractAction", "count": 12, "examples": [2057, 2058, 2059]},
+  {"name": "SupportFleetAction", "count": 12, "examples": [2078, 2079, 2080]},
+  {"name": "SpecialSupplyAction", "count": 3, "examples": [2050, 2051, 2052]},
+  {"name": "StartQuestAction", "count": 3, "examples": [2089, 2090, 2091]}
+ ],
+ "links": [
+  {"path": "SupportFleetAction/SupportFleetPerLevel/*/Fleet/*/Asset", "ref": "guid", "count": 12, "targets": {"asset:WarShip": 9, "asset:Submarine": 3, "asset:TradingShip": 3, "asset:SubmarineWarship": 1}, "examples": [2078, 2079, 2080]},
+  {"path": "SupportFleetAction/SupportFleetPerLevel/*", "ref": "dataset member", "count": 12, "targets": {"key:ProgressLevel": 12}, "examples": [2078, 2079, 2080]},
+  {"path": "EmploymentContractAction/Resources/*", "ref": "dataset member", "count": 9, "targets": {"key:PlayerResource": 9}, "examples": [2057, 2058, 2059]},
+  {"path": "StartQuestAction/QuestGroup", "ref": "dataset member", "count": 3, "targets": {"key:QuestGroup": 3}, "examples": [2089, 2090, 2091]}
+ ]
+}

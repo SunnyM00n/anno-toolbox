@@ -4,7 +4,7 @@ curves; ``curve_refs`` lists what an object has for the window's curve form.
 Each ``@edit`` takes plain arguments (ids, numbers, points as ``(x, y, interpolation)`` triples) and raises
 ``CEditError`` where the layout does not read or a curve would not be one the engine takes
 (``bnkcurves.check_points``). Layouts: docs/sound/bank-objects.md "RTPC curves, layer containers and attenuations"; the
-user's side: docs/sound-editor.md "Curves".
+user's side: docs/apps/sound-editor.md "Curves".
 """
 
 from __future__ import annotations

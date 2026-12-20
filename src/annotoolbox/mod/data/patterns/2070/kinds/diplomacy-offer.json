@@ -1,0 +1,30 @@
+{"kind": "diplomacy-offer", "game_build": "patch9", "assets": 29, "selectors": [{"template": "PriceDumpingAction", "names": ""}, {"template": "InvestmentAction", "names": ""}, {"template": "MoneyLenderAction", "names": ""}, {"template": "OfferCreditsAction", "names": ""}, {"template": "DemandCreditsAction", "names": ""}, {"template": "EmploymentContractAction", "names": ""}, {"template": "CityProtectionLawAction", "names": ""}, {"template": "StopExpansionAction", "names": ""}, {"template": "TradingRouteAgreementAction", "names": ""}, {"template": "SpecialSupplyAction", "names": ""}, {"template": "DemandQuestAction", "names": ""}, {"template": "DurationOfStayAction", "names": ""}, {"template": "JobAction", "names": ""}, {"template": "RelicHunterAction", "names": ""}, {"template": "RepairServiceAction", "names": ""}, {"template": "TakeOverAction", "names": ""}], "templates": {"CityProtectionLawAction": 2, "DemandCreditsAction": 2, "DemandQuestAction": 1, "DurationOfStayAction": 1, "EmploymentContractAction": 2, "InvestmentAction": 4, "JobAction": 1, "MoneyLenderAction": 2, "OfferCreditsAction": 2, "PriceDumpingAction": 3, "RelicHunterAction": 1, "RepairServiceAction": 1, "SpecialSupplyAction": 2, "StopExpansionAction": 2, "TakeOverAction": 1, "TradingRouteAgreementAction": 2}, "template_defaults": {"CityProtectionLawAction": ["DiplomacyAction", "PlayerFlagAction", "Standard"], "DemandCreditsAction": ["DiplomacyAction", "Standard"], "DemandQuestAction": ["DiplomacyAction", "Standard"], "DurationOfStayAction": ["DiplomacyAction", "Standard"], "EmploymentContractAction": ["DiplomacyAction", "Standard"], "InvestmentAction": ["DiplomacyAction", "Standard"], "JobAction": ["DiplomacyAction", "Standard"], "MoneyLenderAction": ["DiplomacyAction", "Standard"], "OfferCreditsAction": ["DiplomacyAction", "Standard"], "PriceDumpingAction": ["DiplomacyAction", "IncreaseTradeRateAction", "Standard"], "RelicHunterAction": ["DiplomacyAction", "Standard"], "RepairServiceAction": ["DiplomacyAction", "PlayerFlagAction", "Standard"], "SpecialSupplyAction": ["DiplomacyAction", "SpecialSupplyAction", "Standard"], "StopExpansionAction": ["BlockPlayerFunctionAction", "DiplomacyAction", "Standard"], "TakeOverAction": ["GameAction", "Item", "SpecialActionTakeover", "Standard"], "TradingRouteAgreementAction": ["DiplomacyAction", "PlayerFlagAction", "Standard"]},
+ "components": [
+  {"name": "Standard", "count": 29, "examples": [2028, 2134, 2077]},
+  {"name": "DiplomacyAction", "count": 28, "examples": [2028, 2134, 2077]},
+  {"name": "PlayerFlagAction", "count": 5, "examples": [2038, 2116, 2073]},
+  {"name": "IncreaseTradeRateAction", "count": 3, "examples": [2028, 2134, 2077]},
+  {"name": "BlockPlayerFunctionAction", "count": 2, "examples": [2006, 2105]},
+  {"name": "SpecialSupplyAction", "count": 2, "examples": [2030, 2108]},
+  {"name": "GameAction", "count": 1, "examples": [2600090]},
+  {"name": "Item", "count": 1, "examples": [2600090]},
+  {"name": "SpecialActionTakeover", "count": 1, "examples": [2600090]}
+ ],
+ "links": [
+  {"path": "DiplomacyAction/ActionIcon", "ref": "text line", "count": 28, "targets": {"text": 28}, "examples": [2028, 2134, 2077]},
+  {"path": "DiplomacyAction/ActionTooltip", "ref": "text line", "count": 28, "targets": {"text": 28}, "examples": [2028, 2134, 2077]},
+  {"path": "DiplomacyAction/LogoSmall", "ref": "path", "count": 28, "targets": {"file:.bkg": 28}, "examples": [2028, 2134, 2077]},
+  {"path": "DiplomacyAction/ResourceCostPercentage/*", "ref": "dataset member", "count": 28, "targets": {"key:ProgressLevel": 28}, "examples": [2028, 2134, 2077]},
+  {"path": "DiplomacyAction/ActionVariations/*/ResourceCost/*", "ref": "dataset member", "count": 26, "targets": {"key:PlayerResource": 26}, "examples": [2028, 2134, 2077]},
+  {"path": "DiplomacyAction/ActionVariations/*/Text", "ref": "text line", "count": 26, "targets": {"text": 26}, "examples": [2028, 2134, 2077]},
+  {"path": "DiplomacyAction/ActionVariations/*/Tooltip", "ref": "text line", "count": 26, "targets": {"text": 26}, "examples": [2028, 2134, 2077]},
+  {"path": "DiplomacyAction/ActionDescription", "ref": "text line", "count": 22, "targets": {"text": 22}, "examples": [2028, 2134, 2077]},
+  {"path": "DiplomacyAction/ActionVariations/*/ForceCost/*", "ref": "dataset member", "count": 11, "targets": {"key:PlayerResource": 11}, "examples": [2028, 2134, 2077]},
+  {"path": "DiplomacyAction/ActionVariations/*/Action", "ref": "guid", "count": 5, "targets": {"asset:EmploymentContractChoice": 2, "asset:MoneyLenderChoice": 2, "asset:RelicHunterChoice": 1}, "examples": [2072, 2060]},
+  {"path": "DiplomacyAction/ActionChoices/*/Action", "ref": "guid", "count": 4, "targets": {"asset:InvestmentChoice": 4}, "examples": [2034, 2106, 2118]},
+  {"path": "DiplomacyAction/ActionChoices/*/Tooltip", "ref": "text line", "count": 4, "targets": {"text": 4}, "examples": [2034, 2106, 2118]},
+  {"path": "GameAction/ActionType", "ref": "dataset member", "count": 1, "targets": {"key:GameAction": 1}, "examples": [2600090]},
+  {"path": "GameAction/TargetType", "ref": "dataset member", "count": 1, "targets": {"key:ActionTargetType": 1}, "examples": [2600090]},
+  {"path": "Item/ItemDescriptionText", "ref": "text line", "count": 1, "targets": {"text": 1}, "examples": [2600090]}
+ ]
+}

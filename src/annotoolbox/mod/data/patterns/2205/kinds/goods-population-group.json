@@ -1,0 +1,19 @@
+{"kind": "goods-population-group", "game_build": "1.8.3741.13270 data18", "assets": 5, "selectors": [{"template": "PopulationGroup", "names": ""}], "templates": {"PopulationGroup": 5}, "template_defaults": {"PopulationGroup": ["PopulationGroup", "Standard", "Text"]},
+ "components": [
+  {"name": "PopulationGroup", "count": 5, "examples": [2001005, 2001006, 2001007]},
+  {"name": "Standard", "count": 5, "examples": [2001005, 2001006, 2001007]},
+  {"name": "Text", "count": 5, "examples": [2001005, 2001006, 2001007]}
+ ],
+ "links": [
+  {"path": "PopulationGroup/Level/*/BuildingsBottom/*/BuildingGUID", "ref": "guid", "count": 5, "targets": {"asset:AstronautCamp": 4, "asset:ResidenceBuilding": 4, "asset:StorageBuilding": 4, "asset:Street": 4, "asset:EnergyBuilding": 2, "asset:FactoryBuilding": 2}, "examples": [2001005, 2001006, 2001007]},
+  {"path": "PopulationGroup/Level/*/Buildings/*/BuildingGUID", "ref": "guid", "count": 5, "targets": {"asset:StorageBuilding": 4, "asset:FactoryBuilding": 3, "asset:SlotFactoryBuilding": 3, "asset:FactoryBuildingArctic": 1, "asset:OrbitLaboratory": 1, "asset:OrbitTube": 1}, "examples": [2001005, 2001006, 2001007]},
+  {"path": "PopulationGroup/Level/*/Level", "ref": "guid", "count": 5, "targets": {"asset:PopulationLevel": 5}, "examples": [2001005, 2001006, 2001007]},
+  {"path": "Text/LocaText/*", "ref": "dataset member", "count": 5, "targets": {"key:Language": 5}, "examples": [2001005, 2001006, 2001007]},
+  {"path": "Text/LocaText/*/Status", "ref": "dataset member", "count": 5, "targets": {"key:EditingStatus": 5}, "examples": [2001005, 2001006, 2001007]},
+  {"path": "PopulationGroup/ConstructionMaterial/*/Type", "ref": "guid", "count": 4, "targets": {"asset:Goods": 4}, "examples": [2001005, 2001006, 2001007]},
+  {"path": "PopulationGroup/Level/*/Workforce", "ref": "guid", "count": 4, "targets": {"asset:Goods": 4}, "examples": [2001005, 2001006, 2001007]},
+  {"path": "PopulationGroup/PopulationGroupType", "ref": "dataset member", "count": 4, "targets": {"key:Region": 4}, "examples": [2001006, 2001007, 7000000]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 4, "targets": {"file:.png": 4}, "examples": [2001005, 2001006, 2001007]},
+  {"path": "PopulationGroup/OrnamentalBuildings/*/BuildingGUID", "ref": "guid", "count": 2, "targets": {"asset:OrnamentalBuilding": 2}, "examples": [2001005, 2001007]}
+ ]
+}

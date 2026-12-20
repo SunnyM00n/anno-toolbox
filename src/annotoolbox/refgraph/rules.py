@@ -4,7 +4,7 @@ a config's baked and info files, an island's folder of baked pages) and files th
 
 ``reachable`` follows the names from the entry points (a file named only by an unused file is not live) and
 ``classify(paths, named, named_live)`` is the entry: path -> one of ``CLASSES``. What each rule rests on, per game:
-docs/references.md.
+docs/guides/references.md.
 """
 
 from __future__ import annotations
@@ -30,7 +30,7 @@ ENTRY_PLACES = re.compile(
     r"|/pool/|^(?:filebrowsercache|log|logs)/"  # a pool's islands are picked by their folder, not by a name
     r"|^guidata/"  # 2070's interface data beside the data folder
     r"|^[^/]+/levels/(?:multiplayer|tutorial|addon01|kidmode|presets|demo_\w+)/"  # 1404's and 1701's game modes
-    # opened by their name, and they name what the game plays or builds from them (docs/references.md, "Live files")
+    # opened by their name, and they name what the game plays or builds from them (docs/guides/references.md, "Live files")
     r"|/(?:sounddatabase\.xml|soundbanksinfo\.(?:xml|json)|ocflist\.ini|guid_ocflist\.ini)$"
 )
 

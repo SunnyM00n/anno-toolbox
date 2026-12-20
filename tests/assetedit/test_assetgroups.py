@@ -5,8 +5,9 @@ from __future__ import annotations
 import pytest
 from tests.sources.sourcesfakes import asset_game
 
-from annotoolbox.assetedit import assetindex, checks
-from annotoolbox.assetedit.assetgame import open_game
+from annotoolbox.assetedit import checks
+from annotoolbox.gamedata.assets import assetindex
+from annotoolbox.gamedata.assets.assetgame import open_game
 
 EXPORT = "data/base/config/export/assets.xml"
 

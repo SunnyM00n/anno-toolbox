@@ -1,4 +1,4 @@
-"""A feedback file read and played (``models.feedbackplay``), and its figures put into a scene (``viewer.figures``):
+"""A feedback file read and played (``models.feedbackplay``), and its figures put into a scene (``modelkit.figures``):
 on a synthetic file, and with ``ANNO117_DIR`` / ``ANNO2070_DIR`` over the install's own files."""
 
 from __future__ import annotations
@@ -13,9 +13,9 @@ import pytest
 from tests.fakes import INSTALL_VARS
 
 from annotoolbox.formats import isd2070
+from annotoolbox.modelkit.modelscene import CScene
+from annotoolbox.modelkit.motion import at_time
 from annotoolbox.models import feedbackplay
-from annotoolbox.viewer.modelscene import CScene
-from annotoolbox.viewer.motion import at_time
 
 
 def _dummy(name: str, ident: int, x: float, z: float, turn: float = 0.0) -> str:
@@ -84,7 +84,7 @@ def test_the_play_count_uses_the_cycle():
 
 
 def test_figures_walk_in_the_scene():
-    from annotoolbox.viewer import figures
+    from annotoolbox.modelkit import figures
 
     root = isd2070.parse(FC.encode())
     found = figures.CFigures.of(None, "anno117", root, 1, units=None)
@@ -188,8 +188,8 @@ def test_a_2070_walk_goes_at_its_sequence_speed_and_a_spline_at_its_own():
 def test_a_2070_figure_walks_at_its_units_ifo_speed():
     from tests.fakes import FakeFiles
 
-    from annotoolbox.editor.assetmodels import SResolved
-    from annotoolbox.viewer import figures
+    from annotoolbox.gamedata.assetmodels import SResolved
+    from annotoolbox.modelkit import figures
 
     class Units:
         def model_for(self, guid: int, variation: int = 0) -> SResolved:
@@ -234,8 +234,8 @@ def test_a_group_dummy_the_pace_the_turn_and_a_walk_chain():
 
 @pytest.mark.parametrize("game", ["anno117", "anno2070", "anno1800", "anno2205"])
 def test_the_games_feedback_files_play(game):
+    from annotoolbox.modelkit import figures
     from annotoolbox.sources.gametree import open_game
-    from annotoolbox.viewer import figures
 
     folder = os.environ.get(INSTALL_VARS[game])
     if not folder or not Path(folder).is_dir():

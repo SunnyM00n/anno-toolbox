@@ -1,5 +1,5 @@
 """The ``TextSizing`` component: it reports the scene's text sizing factor, and a label's font size follows that factor
-(1 in every dump, so the dumps measure nothing here)."""
+(1 in every scene shown, so they measure nothing here)."""
 
 from __future__ import annotations
 

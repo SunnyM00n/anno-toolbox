@@ -109,7 +109,7 @@ def test_the_mods_it_needs_and_the_link_to_the_mods_app(window):
 def test_the_2070_save_opens_with_its_money_form(window):
     window.m_game_box.setCurrentIndex(window.m_game_box.findData("anno2070"))
     window._picked(first_save(window))
-    assert list(window.m_inputs) == ["money"] and window.m_inputs["money"].text() == "80000"
+    assert list(window.m_inputs) == ["money:0", "licences:0"] and window.m_inputs["money:0"].text() == "80000"
     assert "carry no list of mods" in window.m_mods_note.text()
 
 

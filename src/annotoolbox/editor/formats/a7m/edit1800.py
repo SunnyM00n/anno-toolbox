@@ -14,12 +14,12 @@ from collections.abc import Callable
 from pathlib import Path
 
 from ....formats import a7mread
+from ....gamedata.assetmodels import ASSETS_1800, CAssetModels
 from ....infra.i18n import tr
 from ....islands import islandedits, islandinfo, surfmap
 from ....modloader import modswap
 from ....suite import modcheck
 from ... import groundedit, objectclones, templatedonors
-from ...assetmodels import ASSETS_1800, CAssetModels
 from .edit117 import SEdited, clear, ground, staged_mod, write_files, write_gamedata, write_info
 from .reader import DEFAULT_MATERIAL_SET, CIslandFile1800
 

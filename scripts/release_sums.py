@@ -1,7 +1,7 @@
 """The checksum files of a release, written once over the files of every system (the release workflow's publish job).
 
 ``SHA256SUMS`` lists every file the release carries, then the packages of the earlier releases. The two other names are
-for installed versions that still ask for them; ``docs/installer.md`` "What SHA256SUMS lists" says until when.
+for installed versions that still ask for them; ``docs/start/installer.md`` "What SHA256SUMS lists" says until when.
 
     python scripts/release_sums.py FOLDER [--earlier-from REPO_URL]
 """

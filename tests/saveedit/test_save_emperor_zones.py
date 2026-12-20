@@ -1,4 +1,4 @@
-"""A reputation change across a zone border on synthetic saves (docs/save-emperor.md, "A zone change"): the zone,
+"""A reputation change across a zone border on synthetic saves (docs/formats/save-emperor.md, "A zone change"): the zone,
 the old zone's effects ended and the new zone's started, the unlocks switched, what is refused, and the write through
 the Saves app."""
 

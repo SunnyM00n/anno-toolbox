@@ -158,7 +158,7 @@ def scattering_values(sun: SSun1404, camera: gs.SCamera) -> dict:
 
 
 def granny_mesh(vertices: np.ndarray, indices, has_tangents: bool = False, uvs: int = 1) -> CMesh:
-    """A Granny mesh's vertices (position, normal, uv per row, as ``viewer.modelfiles`` reads them) with the indices of
+    """A Granny mesh's vertices (position, normal, uv per row, as ``modelkit.modelfiles`` reads them) with the indices of
     one group, as the ``p3n3t2`` layout the shader takes, or (``has_tangents``) ``p3n3g3b3t2`` with the tangent frames
     made from the positions and uvs (``models.tangents``; stored negated, as the shader reads them); ``uvs`` 2
     gives the one uv as the second set too (1701's ``t2t2`` effects: the viewer reads one set)."""

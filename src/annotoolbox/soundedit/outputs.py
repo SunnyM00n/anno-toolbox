@@ -3,7 +3,7 @@
 ``render(doc, tree)`` returns ``SOutputs``: game path -> bytes for the project (a mod keeps the game's own paths).
 A localised bank lives once in every language folder (and the game reads the copy of the audio language, the music fix
 of ``docs/music.md``), so the edits are made again on each copy (``CBankDoc.replay``); the clips that sit loose beside
-the banks go where the game looks for them (``docs/sound-editor.md`` "Files").
+the banks go where the game looks for them (``docs/apps/sound-editor.md`` "Files").
 """
 
 from __future__ import annotations

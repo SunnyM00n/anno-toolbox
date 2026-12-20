@@ -1,0 +1,36 @@
+{"kind": "quest-tutorial", "game_build": "build 2024-11-11 assets 4be99e011301", "assets": 1080, "selectors": [{"template": "TutorialQuest", "names": ""}, {"template": "TutorialUiBalancing", "names": ""}, {"template": "TutorialUiElement", "names": ""}], "templates": {"TutorialQuest": 1057, "TutorialUiBalancing": 1, "TutorialUiElement": 22}, "template_defaults": {"TutorialQuest": ["Objectives", "PreConditionList", "Quest", "QuestDynamicPriority", "QuestOptional", "Reward", "Standard", "Text"], "TutorialUiBalancing": ["Standard", "TutorialUiBalancing"], "TutorialUiElement": ["Standard", "TutorialUiElement"]},
+ "components": [
+  {"name": "Standard", "count": 1080, "examples": [151121, 151271, 151272]},
+  {"name": "Objectives", "count": 1057, "examples": [151121, 151271, 151272]},
+  {"name": "PreConditionList", "count": 1057, "examples": [151121, 151271, 151272]},
+  {"name": "Quest", "count": 1057, "examples": [151121, 151271, 151272]},
+  {"name": "QuestDynamicPriority", "count": 1057, "examples": [151121, 151271, 151272]},
+  {"name": "QuestOptional", "count": 1057, "examples": [151121, 151271, 151272]},
+  {"name": "Reward", "count": 1057, "examples": [151121, 151271, 151272]},
+  {"name": "Text", "count": 1057, "examples": [151121, 151271, 151272]},
+  {"name": "TutorialUiElement", "count": 22, "examples": [827, 10000107, 10000074]},
+  {"name": "TutorialUiBalancing", "count": 1, "examples": [826]}
+ ],
+ "links": [
+  {"path": "Text/LocaText/*", "ref": "dataset member", "count": 1057, "targets": {"key:EditLanguage": 1057}, "examples": [151121, 151271, 151272]},
+  {"path": "Quest/QuestTrackerVisibility", "ref": "dataset member", "count": 1009, "targets": {"key:QuestTrackerVisibility": 1009}, "examples": [151121, 151271, 151272]},
+  {"path": "Quest/QuestGiver", "ref": "guid", "count": 911, "targets": {"asset:Profile_3rdParty": 402, "asset:Profile_Virtual_NeverOwnsObjects": 273, "asset:Profile_3rdParty_NoDiplomacy_NoTrader": 102, "asset:Profile_3rdParty_ItemCrafter-NoTrader": 84, "asset:Profile_3rdParty_Queen": 44, "asset:Profile_3rdParty_ItemCrafter": 3}, "examples": [127138, 127236, 127237]},
+  {"path": "Quest/QuestCategory", "ref": "dataset member", "count": 836, "targets": {"key:QuestCategory": 836}, "examples": [117540, 117541, 117570]},
+  {"path": "Quest/QuestSessionDependencies/*/SessionOrRegion", "ref": "guid", "count": 646, "targets": {"asset:SessionSouthAmerica": 639, "asset:SessionModerate": 5, "asset:SessionArctic": 2}, "examples": [131191, 121006, 122366]},
+  {"path": "Objectives/WinConditionCompletionOrder", "ref": "dataset member", "count": 296, "targets": {"key:SubConditionCompletionOrder": 296}, "examples": [151121, 151271, 151272]},
+  {"path": "Quest/QuestBookBackground", "ref": "path", "count": 229, "targets": {"file:.png": 229}, "examples": [134231, 134232, 134233]},
+  {"path": "Text/LocaText/*/Status", "ref": "dataset member", "count": 212, "targets": {"key:EditingStatus": 212}, "examples": [151121, 151271, 151272]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 192, "targets": {"file:.png": 192}, "examples": [151121, 151271, 151272]},
+  {"path": "Quest/QuestBlockedSessions/*/SessionOrRegion", "ref": "guid", "count": 53, "targets": {"asset:SessionSouthAmerica": 53, "asset:SessionArctic": 52, "asset:SessionModerate": 48}, "examples": [103167, 103168, 103349]},
+  {"path": "Quest/StarterMessage/Notification/Values/NotificationSubtitle/Subtitle", "ref": "guid", "count": 48, "targets": {"asset:AudioText": 48}, "examples": [151119, 151344, 151345]},
+  {"path": "Quest/StoryText", "ref": "guid", "count": 48, "targets": {"asset:Text": 48}, "examples": [151119, 151344, 151345]},
+  {"path": "Quest/SuccessMessage/Notification/Values/NotificationSubtitle/Subtitle", "ref": "guid", "count": 7, "targets": {"asset:AudioText": 6, "asset:?": 1}, "examples": [133189, 153303, 10000038]},
+  {"path": "Quest/QuestHints/*/Text", "ref": "guid", "count": 4, "targets": {"asset:Text": 4}, "examples": [151350, 151375, 133189]},
+  {"path": "Reward/RewardAssets/*/Reward", "ref": "guid", "count": 4, "targets": {"asset:CultureItem": 2, "asset:ItemSpecialAction": 1, "asset:RewardItemPool": 1}, "examples": [135012, 135013]},
+  {"path": "TutorialUiBalancing/GamepadActionTutorials/*/TutorialElement", "ref": "guid", "count": 1, "targets": {"asset:?": 1, "asset:TutorialUiElement": 1}, "examples": [826]},
+  {"path": "Quest/OnQuestSucceeded/Values/ActionList/Actions/*/Action/Values/ActionDelayedActions/DelayedActions/Values/ActionList/Actions/*/Action/Values/ActionNotification/Notification/Values/NotificationSubtitle/Subtitle", "ref": "guid", "count": 1, "targets": {"asset:AudioText": 1}, "examples": [105920]},
+  {"path": "Quest/OnQuestSucceeded/Values/ActionList/Actions/*/Action/Values/ActionNotification/Notification/Values/NotificationSubtitle/Subtitle", "ref": "guid", "count": 1, "targets": {"asset:AudioText": 1}, "examples": [139154]},
+  {"path": "Quest/QuestActivation", "ref": "dataset member", "count": 1, "targets": {"key:QuestActivationTime": 1}, "examples": [100232]},
+  {"path": "TutorialUiBalancing/GamepadActionTutorials/*", "ref": "dataset member", "count": 1, "targets": {"key:GamepadAction": 1}, "examples": [826]}
+ ]
+}

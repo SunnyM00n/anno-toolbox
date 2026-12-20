@@ -1,0 +1,30 @@
+{"kind": "meta-survey", "game_build": "patch9", "assets": 66, "selectors": [{"template": "Survey", "names": ""}, {"template": "SurveyAchievement", "names": ""}], "templates": {"Survey": 65, "SurveyAchievement": 1}, "template_defaults": {"Survey": ["DecisionQuest", "Execution", "FollowUpQuest", "MinimapPing", "Preconditions", "Quest", "QuestMessages", "QuestText", "Reward", "SelectObjectQuest", "Standard", "SubQuests", "Survey", "TextTags", "ThirdPartyReaction", "Time", "WinConditions"], "SurveyAchievement": ["Achievement", "AchievementSettings", "Standard", "Survey"]},
+ "components": [
+  {"name": "Standard", "count": 66, "examples": [2400280, 2400281, 2400302]},
+  {"name": "Survey", "count": 66, "examples": [2400280, 2400281, 2400302]},
+  {"name": "DecisionQuest", "count": 65, "examples": [2400280, 2400281, 2400302]},
+  {"name": "Execution", "count": 65, "examples": [2400280, 2400281, 2400302]},
+  {"name": "FollowUpQuest", "count": 65, "examples": [2400280, 2400281, 2400302]},
+  {"name": "MinimapPing", "count": 65, "examples": [2400280, 2400281, 2400302]},
+  {"name": "Preconditions", "count": 65, "examples": [2400280, 2400281, 2400302]},
+  {"name": "Quest", "count": 65, "examples": [2400280, 2400281, 2400302]},
+  {"name": "QuestMessages", "count": 65, "examples": [2400280, 2400281, 2400302]},
+  {"name": "QuestText", "count": 65, "examples": [2400280, 2400281, 2400302]},
+  {"name": "Reward", "count": 65, "examples": [2400280, 2400281, 2400302]},
+  {"name": "SelectObjectQuest", "count": 65, "examples": [2400280, 2400281, 2400302]},
+  {"name": "SubQuests", "count": 65, "examples": [2400280, 2400281, 2400302]},
+  {"name": "TextTags", "count": 65, "examples": [2400280, 2400281, 2400302]},
+  {"name": "ThirdPartyReaction", "count": 65, "examples": [2400280, 2400281, 2400302]},
+  {"name": "Time", "count": 65, "examples": [2400280, 2400281, 2400302]},
+  {"name": "WinConditions", "count": 65, "examples": [2400280, 2400281, 2400302]},
+  {"name": "Achievement", "count": 1, "examples": [2400273]},
+  {"name": "AchievementSettings", "count": 1, "examples": [2400273]}
+ ],
+ "links": [
+  {"path": "WinConditions/PlayerCounterToWin/*/Counter", "ref": "dataset member", "count": 15, "targets": {"key:AssetCounter": 15}, "examples": [2400310, 2400311, 2400312]},
+  {"path": "Preconditions/PlayerCounter/*/Counter", "ref": "dataset member", "count": 12, "targets": {"key:AssetCounter": 12}, "examples": [2400302, 2400303, 2400304]},
+  {"path": "WinConditions/ObjectsToWin/*/Object", "ref": "guid", "count": 4, "targets": {"asset:WarehouseWithGuns": 2, "asset:AcademyBuilding": 1, "asset:ResidenceBuilding": 1}, "examples": [2400313, 2400284]},
+  {"path": "Preconditions/FirstTimeActions/*/Action", "ref": "dataset member", "count": 1, "targets": {"key:PlayerAction": 1}, "examples": [2400296]},
+  {"path": "WinConditions/AssetCounterToWin/*/Counter", "ref": "dataset member", "count": 1, "targets": {"key:AssetCounter": 1}, "examples": [2400298]}
+ ]
+}

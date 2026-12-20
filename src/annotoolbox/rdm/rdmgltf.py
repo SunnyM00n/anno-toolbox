@@ -4,7 +4,7 @@ added that is not marked as glTF's own.
 ``export`` is the entry: one or more RDM files (a LOD chain, say) and their animation files become one ``CBuilder``
 (``formats.gltf``). Every vertex element keeps its values exactly; what glTF has no slot for travels in the
 ``extras`` under ``"rdm"`` and in attributes named ``_RDM_<n>``, so ``gltfrdm`` writes the same file back. The
-mapping and the design rule: docs/rdm-gltf.md.
+mapping and the design rule: docs/guides/rdm-gltf.md.
 """
 
 from __future__ import annotations

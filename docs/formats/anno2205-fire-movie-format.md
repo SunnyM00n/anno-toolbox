@@ -1,18 +1,17 @@
 # Fire movies (`.feu`): the format sheet
 
 This page is the format sheet of Anno 2205's Flash-based interface. It is written from the 89 movies, 7 font
-descriptors, 6 atlas tables and the size table of an installed Anno 2205 (all patches), and from the
-game's program code where a mark says so. The older, shorter page [`anno2205-ui-format.md`](anno2205-ui-format.md) says
+descriptors, 6 atlas tables and the size table of an installed Anno 2205 (all patches), and, where a mark says so, states the game's rules. The older, shorter page [`anno2205-ui-format.md`](anno2205-ui-format.md) says
 how the files get into the game and what the editor changes; this one is the reference for what the files hold. The
-runtime that reads them is [`../ui/2205/fire-runtime.md`](../ui/2205/fire-runtime.md).
+runtime that reads them is [`anno2205-fire-runtime.md`](anno2205-fire-runtime.md).
 
-Marks: **[C]** read from the game's program code (not from the movies); **[I]** inferred, not checked in the game;
+Marks: **[R]** the game's rule, not yet seen in a run (not read from the movies); **[I]** inferred, not checked in the game;
 **[open]** not known yet. Everything unmarked was read from the files. **Nothing here was seen running**: a passing
 reader proves the file format, not that the engine draws it.
 
 ## What Fire is
 
-- **Fire** is Ubisoft's in-house Flash player. A `.feu` is an ActionScript 3 Flash movie played by it. It is not
+- **Fire** is the game's Flash player. A `.feu` is an ActionScript 3 Flash movie played by it. It is not
   Scaleform (no `GFX` or `CFX` signature, none of Scaleform's tags).
 - **Only Anno 2205 uses it.** Anno 1800 does not: its interface is Phoenix files, one generation before Anno 117's.
   Anno 117 and 1800 share the Phoenix formats, so a Fire screen has no file it can be copied into: it is read as a
@@ -90,10 +89,10 @@ files of the game, named through the game's tags. Every sprite timeline is made 
 
 Strings are NUL-terminated UTF-8.
 
-- **251, the flags:** bit 7 (128) means bold, and is set on exactly the two `Roboto_bold` references [C]; bit 6 is
+- **251, the flags:** bit 7 (128) means bold, and is set on exactly the two `Roboto_bold` references [R]; bit 6 is
   unused [I: italic]. Only a (language, file) pair that matches the language the game is set to registers the font
-  [C]; all pairs in the install are English.
-- **246, the tail:** the bytes after the path are a flag byte and a u16 index of the atlas the picture belongs to [C].
+  [R]; all pairs in the install are English.
+- **246, the tail:** the bytes after the path are a flag byte and a u16 index of the atlas the picture belongs to [R].
   The reader (`feuread.read_image`) keeps them as `flags` (u16) and `extra` (u8): the low byte of `flags` is the flag
   byte, its high byte and `extra` are the atlas index (always 0 in the install, 1,878 of 1,878). Flag 1 is on a few
   hundred images; **what it does is [open]** (a guess: filtering when the picture is scaled [I]).
@@ -303,12 +302,12 @@ component library's inspector fields.
 (Unchanged from [`anno2205-ui-format.md`](anno2205-ui-format.md), "From a movie's name to a game file"; this section
 adds what the program says.)
 
-- The game loads a file by a **resource type** [C]: 0 picture (the `PNGs` folder dropped, below `data/ui/`), 1 font
+- The game loads a file by a **resource type** [R]: 0 picture (the `PNGs` folder dropped, below `data/ui/`), 1 font
   descriptor, 2 movie (the bytes, no prefix), 3 sound, 4 video (no prefix), 5 atlas table [I], 6 a file by its path at
   run time. A `.png` is always type 0, a `.feu` always type 2.
-- **The renderer draws the `_0.dds` texture** [C]; the `.png` path is only a name. So a replaced picture needs its
+- **The renderer draws the `_0.dds` texture** [R]; the `.png` path is only a name. So a replaced picture needs its
   texture (`feuassets.rgba_dds`), not only its PNG.
-- **`pngsizes.dat`** lets a picture be laid out at its listed size before its texture has loaded [C]. A replaced
+- **`pngsizes.dat`** lets a picture be laid out at its listed size before its texture has loaded [R]. A replaced
   picture of another size must be listed with its new size, or removed from the table.
 - The atlas table (`.bfd`) and the atlas picture: unchanged from the older page; the matrix of an entry is
   `20 * atlas size / image size` and a turned entry is handled by `feuassets.SAtlasEntry`.
@@ -326,13 +325,13 @@ a small header, **a complete Flash `DefineFont3` tag** and the glyph pictures' t
 | glyphs | per glyph 27 bytes: u16 character, u8 picture page, four f32 (the glyph's rectangle in the picture, 0 to 1: left, top, right, bottom), four i16 (x, y, width, height) |
 | end | u16: 1 on the three Roboto weights (regular, Light, Medium) that the runtime's distance-field table lists, 0 on the others |
 
-- **Advance widths** are in 1/20480 em [C]: Roboto Light `A` 12800, `m` 18160, space 4980. They are what text layout
+- **Advance widths** are in 1/20480 em [R]: Roboto Light `A` 12800, `m` 18160, space 4980. They are what text layout
   uses; kerning is not used (count 0).
-- **The glyph boxes** are in pixels at an em of `size / 20` = 480 pixels; the game subtracts 2 from x and y [C]. The
-  picture holds the glyphs at 1/8 of that size [C].
+- **The glyph boxes** are in pixels at an em of `size / 20` = 480 pixels; the game subtracts 2 from x and y [R]. The
+  picture holds the glyphs at 1/8 of that size [R].
 - **The distance-field settings** a text field gets (`isDistanceField`, `thickness` 0.5, `gradient` 0.1, inner and outer
   size, gradient, offset and colour) are the runtime's, not the file's: edges lie at thickness plus or minus half the
-  gradient, the inner and outer parts only where their size is above 0 [C]; the runtime sheet has the table.
+  gradient, the inner and outer parts only where their size is above 0 [R]; the runtime sheet has the table.
 - **`roboto_bold_default.ffd` is a placeholder**: a font tag with three glyphs (`a`, `o`, `r`), the bold bit, em size 320
   and a 64 x 64 picture; no movie uses it.
 - The family a reference names is the font tag's name, and the reference's name agrees with it.
@@ -365,3 +364,5 @@ each has a synthetic part that needs no game file and a part that runs over the 
 - **[open]** The bold font: no movie uses it, so what the game draws for a bold text is not known.
 - **[open]** Which of the 82 code blocks differ in more than the library classes they carry: a movie's own classes are
   the ones named `<movie>_fla....`; the shared library is identical in code, not compared byte for byte.
+
+See also: [Anno 2205's UI movies (`.feu`) and the files around them](anno2205-ui-format.md), [Fire runtime: how Anno 2205 plays its interface](anno2205-fire-runtime.md), [The Flash UI editor for Anno 2205](../apps/flash-ui-editor.md).

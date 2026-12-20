@@ -3,7 +3,7 @@
 
 ``open_tree`` opens a game (slow: off the window's thread), ``paths`` lists its files of some suffixes, ``extract``
 writes the chosen ones below a fresh folder of the workspace; ``refused_target`` says why a target folder may not be
-written. No Qt. docs/converter-app.md, "Sources and targets".
+written. No Qt. docs/apps/converter-app.md, "Sources and targets".
 """
 
 from __future__ import annotations

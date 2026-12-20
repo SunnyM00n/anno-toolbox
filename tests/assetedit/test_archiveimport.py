@@ -10,8 +10,8 @@ from tests.fakes import asset_xml
 from tests.sources.sourcesfakes import asset_list, old_game
 
 from annotoolbox.assetedit import archiveimport, native
-from annotoolbox.assetedit.assetgame import open_game
 from annotoolbox.formats.rda import write_v20
+from annotoolbox.gamedata.assets.assetgame import open_game
 
 
 def mod_archive(path: Path) -> Path:

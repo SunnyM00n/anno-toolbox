@@ -46,7 +46,7 @@ def test_an_area_switched_off_gives_the_neutral_values_and_comes_back():
 
 
 def test_the_grid_rests_on_measured_values():
-    """Measured from the dumps of 2026-12-01; open: the scroll types' placing."""
+    """Measured from the running game, 2026-12-01; open: the scroll types' placing."""
     inputs = {listlayout.GRID_ROWS: 1, listlayout.GRID_COLUMNS: 2, listlayout.REVERSED: True}
     sizes = [(10.0, 10.0), (30.0, 10.0), (20.0, 10.0)]
     measured_places = listrules.grid_offsets(inputs, sizes)

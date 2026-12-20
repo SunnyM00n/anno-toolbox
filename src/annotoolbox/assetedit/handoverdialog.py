@@ -12,12 +12,12 @@ from functools import partial
 
 from PySide6.QtWidgets import QMessageBox, QWidget
 
+from ..gamedata.assets.assetgame import open_installed
 from ..infra.i18n import N_, tr
 from ..suite import project as projects
 from ..suite.background import CBackground
 from ..suite.handovers import SHandover
 from . import handover, layered
-from .assetgame import open_installed
 
 Say = Callable[[str], None]
 

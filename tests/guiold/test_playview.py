@@ -177,6 +177,7 @@ def test_the_old_pages_window_has_the_switch_and_a_game_opens_with_it(qt, tmp_pa
 
     class Settings:
         apps: dict = {}
+        project = str(tmp_path / "project")  # the page reads the project's kept edits
 
     window_ = COldWindow(Settings())
     assert window_.design_mode_action.isChecked() and not window_.play_mode_action.isChecked()

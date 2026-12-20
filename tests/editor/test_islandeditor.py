@@ -2,7 +2,8 @@
 
 from tests.fakes import FakeFiles
 
-from annotoolbox.editor import assetmodels, islandassets, islandeditor, modelparts
+from annotoolbox.editor import islandassets, islandeditor, modelparts
+from annotoolbox.gamedata import assetmodels
 
 CFG = """<Config><ConfigType>MAIN</ConfigType>
 <Models><Config><ConfigType>MODEL</ConfigType>

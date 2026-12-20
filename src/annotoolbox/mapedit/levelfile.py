@@ -1,5 +1,5 @@
 """A map template's editor level header (``.a7te``): its dimensions and the list of its 64-tile chunks, read and written
-in the layout the games ship (CRLF, two-space indent). docs/map-editor.md "The files per game".
+in the layout the games ship (CRLF, two-space indent). docs/formats/map-and-world-files.md "The files per game".
 """
 
 from __future__ import annotations

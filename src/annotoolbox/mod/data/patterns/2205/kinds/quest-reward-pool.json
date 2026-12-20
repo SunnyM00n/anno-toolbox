@@ -1,0 +1,17 @@
+{"kind": "quest-reward-pool", "game_build": "1.8.3741.13270 data18", "assets": 62, "selectors": [{"template": "RewardPool", "names": ""}, {"template": "RegionRewardPool", "names": ""}], "templates": {"RegionRewardPool": 8, "RewardPool": 54}, "template_defaults": {"RegionRewardPool": ["RegionRewardPool", "Standard"], "RewardPool": ["RewardPool", "Standard"]},
+ "components": [
+  {"name": "Standard", "count": 62, "examples": [3000231, 3000639, 3000640]},
+  {"name": "RewardPool", "count": 54, "examples": [3000231, 3000639, 3000640]},
+  {"name": "RegionRewardPool", "count": 8, "examples": [3002399, 3002400, 3002401]}
+ ],
+ "links": [
+  {"path": "RewardPool/ItemPool/Items/*/ItemsData/*/ItemLink", "ref": "guid", "count": 38, "targets": {"asset:Goods": 32, "asset:SpecialActionNuke": 6, "asset:SpecialActionStun": 6, "asset:SpecialActionSupport": 6}, "examples": [3000231, 3000639, 3000640]},
+  {"path": "RewardPool/ItemPool/Items/*", "ref": "dataset member", "count": 38, "targets": {"key:ProgressLevel": 38}, "examples": [3000231, 3000639, 3000640]},
+  {"path": "RewardPool/CreditsPool/Credits/*", "ref": "dataset member", "count": 18, "targets": {"key:ProgressLevel": 18}, "examples": [3000293, 3000420, 3000423]},
+  {"path": "RewardPool/CreditsPool/Credits/*/CreditsAmount", "ref": "dataset member", "count": 18, "targets": {"key:CreditsAmount": 18}, "examples": [3000293, 3000420, 3000423]},
+  {"path": "RewardPool/GoodsPool/Goods/*", "ref": "dataset member", "count": 15, "targets": {"key:ProductType": 15}, "examples": [3001977, 3001994, 3001995]},
+  {"path": "RewardPool/GoodsPool/Goods/*/GoodsData/*", "ref": "dataset member", "count": 15, "targets": {"key:ProgressLevel": 15}, "examples": [3001977, 3001994, 3001995]},
+  {"path": "RegionRewardPool/RewardPools/*", "ref": "dataset member", "count": 8, "targets": {"key:Region": 8}, "examples": [3002399, 3002400, 3002401]},
+  {"path": "RegionRewardPool/RewardPools/*/RewardPool", "ref": "guid", "count": 8, "targets": {"asset:RewardPool": 8}, "examples": [3002399, 3002400, 3002401]}
+ ]
+}

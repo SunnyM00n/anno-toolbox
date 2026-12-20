@@ -29,7 +29,7 @@ def test_a_zero_width_space_takes_no_room_and_a_cjk_line_breaks_at_it():
 
 
 def test_a_wrapped_lines_trailing_blanks_take_no_room():
-    """A wrapped text that ends in a blank: its last line is as wide as its words (a label of the game's dumps
+    """A wrapped text that ends in a blank: its last line is as wide as its words (a label the running game showed
     reports 571.9 for a line 575.8 wide with its blank); a text on one line keeps its blank (4 labels)."""
     style = STextStyle(size=16.0, leading=1.25, is_wrapping=True)
     wrapped = linebreak.lay_out("aaa bbb ", style, 75.0, 0.0, FIXED, RULES)
@@ -38,7 +38,7 @@ def test_a_wrapped_lines_trailing_blanks_take_no_room():
 
 
 def test_a_paragraphs_leading_blank_takes_room():
-    """A label of the game's dumps that starts with a blank (and ends in one) is wider by the leading blank only."""
+    """A label the running game showed that starts with a blank (and ends in one) is wider by the leading blank only."""
     style = STextStyle(size=16.0, leading=1.25, is_wrapping=True)
     laid = linebreak.lay_out(" aaa bbb ", style, 100.0, 0.0, FIXED, RULES)
     assert laid.lines == [" aaa bbb"] and laid.width_px == 80.0

@@ -1,0 +1,10 @@
+{"kind": "world-random-island", "game_build": "zz_patchfiles_302.rda", "assets": 74, "selectors": [{"template": "RandomIsland", "names": ""}], "templates": {"RandomIsland": 74}, "template_defaults": {"RandomIsland": ["RandomIsland", "Standard"]},
+ "components": [
+  {"name": "RandomIsland", "count": 74, "examples": [31655, 31661, 31781]},
+  {"name": "Standard", "count": 74, "examples": [31655, 31661, 31781]}
+ ],
+ "links": [
+  {"path": "RandomIsland/FilePath", "ref": "path", "count": 74, "targets": {"file:.a7m": 74}, "examples": [31655, 31661, 31781]},
+  {"path": "RandomIsland/ThirdPartyProfile", "ref": "guid", "count": 4, "targets": {"asset:Participant 3rdParty": 4}, "examples": [90428, 90429, 90697]}
+ ]
+}

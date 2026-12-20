@@ -1,7 +1,7 @@
 """A question of the Mod diff app as a record and its answer: ``SJob`` names the mode, the game and what to compare;
 ``run_job`` finds the mods (the installed ones by ModID through the mod manager, or a folder) and returns the
 ``Report`` over a game opened by ``assetgame.open_installed``. All of it is meant to run off the window's thread.
-``docs/mod-diff.md`` "The six questions".
+``docs/apps/mod-diff.md`` "The six questions".
 """
 
 from __future__ import annotations
@@ -10,7 +10,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from ..assetedit.assetgame import CGame
+from ..gamedata.assets.assetgame import CGame
 from ..infra.i18n import tr
 from ..modloader import activations
 from ..modloader.activations import ACTIVATIONS  # in 1800 it stands for the profile

@@ -19,7 +19,7 @@ class FakeIslandGuids:
         self.saved = 0
 
     def get(self, source: str) -> int:
-        return 2_070_280_000 + len(source)
+        return 520_280_000 + len(source)
 
     def name_assets(self, xml: str) -> str:
         return xml
@@ -44,7 +44,7 @@ def test_islands_numbered_before_the_range_keep_their_number_and_later_ones_use_
     earlier = FakeIslandGuids()
     old = islandguids.CProjectIslandGuids(path, RANGE, earlier)  # no file yet: an older workspace
     held = old.get("old.a7m")
-    assert held == 2_070_280_000 + len("old.a7m")
+    assert held == 520_280_000 + len("old.a7m")
     old.save()
     assert earlier.saved == 1
     later = islandguids.CProjectIslandGuids(path, RANGE, earlier)

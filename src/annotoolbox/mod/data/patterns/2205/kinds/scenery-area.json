@@ -1,0 +1,20 @@
+{"kind": "scenery-area", "game_build": "1.8.3741.13270 data18", "assets": 12, "selectors": [{"template": "AmbientArea", "names": ""}, {"template": "MusicArea", "names": ""}, {"template": "FogBank", "names": ""}, {"template": "BezierPath", "names": ""}, {"template": "Lake", "names": ""}, {"template": "River", "names": ""}, {"template": "RemovableWaterBlocker", "names": ""}, {"template": "StaticBlockingObject", "names": ""}], "templates": {"AmbientArea": 1, "BezierPath": 1, "FogBank": 2, "Lake": 1, "MusicArea": 1, "RemovableWaterBlocker": 1, "River": 1, "StaticBlockingObject": 4}, "template_defaults": {"AmbientArea": ["AmbientArea", "Mesh", "Object", "Standard"], "BezierPath": ["BezierPath", "Mesh", "Object", "Standard"], "FogBank": ["FogBank", "Mesh", "Object", "Standard"], "Lake": ["BezierPath", "Lake", "Mesh", "Object", "Standard"], "MusicArea": ["Mesh", "MusicArea", "Object", "Standard"], "RemovableWaterBlocker": ["Blocking", "Mesh", "Object", "Standard"], "River": ["BezierPath", "Mesh", "Object", "River", "Standard"], "StaticBlockingObject": ["Blocking", "Mesh", "Object", "Standard"]},
+ "components": [
+  {"name": "Mesh", "count": 12, "examples": [1000126, 1003742, 1003735]},
+  {"name": "Object", "count": 12, "examples": [1000126, 1003742, 1003735]},
+  {"name": "Standard", "count": 12, "examples": [1000126, 1003742, 1003735]},
+  {"name": "Blocking", "count": 5, "examples": [1003288, 1000061, 1003300]},
+  {"name": "BezierPath", "count": 3, "examples": [1001475, 1001607, 1001608]},
+  {"name": "FogBank", "count": 2, "examples": [1003735, 1003762]},
+  {"name": "AmbientArea", "count": 1, "examples": [1000126]},
+  {"name": "Lake", "count": 1, "examples": [1001607]},
+  {"name": "MusicArea", "count": 1, "examples": [1003742]},
+  {"name": "River", "count": 1, "examples": [1001608]}
+ ],
+ "links": [
+  {"path": "Object/Variations/*/Filename", "ref": "path", "count": 6, "targets": {"file:.cfg": 6}, "examples": [1000126, 1003288, 1000061]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 3, "targets": {"file:.png": 3}, "examples": [1000061, 1003300, 7001847]},
+  {"path": "Object/Type", "ref": "dataset member", "count": 2, "targets": {"key:ObjectType": 2}, "examples": [1003762, 1003288]},
+  {"path": "MusicArea/Playlist", "ref": "guid", "count": 1, "targets": {"asset:MusicPlaylist": 1}, "examples": [1003742]}
+ ]
+}

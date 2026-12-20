@@ -3,7 +3,7 @@ Phoenix UI files, baked particles, and island files (the object list, the 2070 h
 
 JSON keeps the structure and the small values; a big binary attribute is its size and its first bytes, so a JSON of
 a FileDB document is for reading and searching, not a byte-exact dump (the stored file is exported as well).
-``export_data`` and the others take a ``SJob`` (``run``). docs/exporting.md.
+``export_data`` and the others take a ``SJob`` (``run``). docs/guides/exporting.md.
 """
 
 from __future__ import annotations

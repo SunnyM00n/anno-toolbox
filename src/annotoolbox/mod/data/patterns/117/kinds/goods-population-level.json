@@ -1,0 +1,14 @@
+{"kind": "goods-population-level", "game_build": "zz_patchfiles_302.rda", "assets": 14, "selectors": [{"template": "PopulationLevel", "names": ""}], "templates": {"PopulationLevel": 14}, "template_defaults": {"PopulationLevel": ["Locked", "PopulationLevel", "Standard", "Text"]},
+ "components": [
+  {"name": "Locked", "count": 14, "examples": [1499, 1496, 1497]},
+  {"name": "PopulationLevel", "count": 14, "examples": [1499, 1496, 1497]},
+  {"name": "Standard", "count": 14, "examples": [1499, 1496, 1497]},
+  {"name": "Text", "count": 14, "examples": [1499, 1496, 1497]}
+ ],
+ "links": [
+  {"path": "PopulationLevel/ConnectedWorkforce", "ref": "guid", "count": 14, "targets": {"asset:Product": 14}, "examples": [1499, 1496, 1497]},
+  {"path": "PopulationLevel/PopulationParticipant", "ref": "guid", "count": 14, "targets": {"asset:Participant Narrative Character (Can Not Own Objects)": 14}, "examples": [1499, 1496, 1497]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 14, "targets": {"file:.png": 14}, "examples": [1499, 1496, 1497]},
+  {"path": "Text/OasisId", "ref": "text line", "count": 14, "targets": {"text": 14}, "examples": [1499, 1496, 1497]}
+ ]
+}

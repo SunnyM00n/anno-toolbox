@@ -1,0 +1,11 @@
+{"kind": "effect-visual-config", "game_build": "zz_patchfiles_302.rda", "assets": 16, "selectors": [{"template": "VisualEffectConfig", "names": ""}], "templates": {"VisualEffectConfig": 16}, "template_defaults": {"VisualEffectConfig": ["Standard", "VisualEffectConfig"]},
+ "components": [
+  {"name": "Standard", "count": 16, "examples": [149366, 149363, 150444]},
+  {"name": "VisualEffectConfig", "count": 16, "examples": [149366, 149363, 150444]}
+ ],
+ "links": [
+  {"path": "VisualEffectConfig/CFGs/*/CFGPath", "ref": "path", "count": 16, "targets": {"file:.cfg": 16}, "examples": [149366, 149363, 150444]},
+  {"path": "VisualEffectConfig/ActivePhases/*/PhaseGUID", "ref": "guid", "count": 14, "targets": {"asset:VolcanoPhase": 11, "asset:Season": 3}, "examples": [149366, 149363, 150444]},
+  {"path": "VisualEffectConfig/AnnoEditorDummyGUID", "ref": "guid", "count": 11, "targets": {"asset:PositionMarker": 11}, "examples": [149366, 149363, 150444]}
+ ]
+}

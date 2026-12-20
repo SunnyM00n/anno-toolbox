@@ -1,0 +1,9 @@
+{"kind": "audio-music", "game_build": "1.8.3741.13270 data18", "assets": 13, "selectors": [{"template": "MusicPlaylist", "names": ""}], "templates": {"MusicPlaylist": 13}, "template_defaults": {"MusicPlaylist": ["MusicPlaylist", "Standard"]},
+ "components": [
+  {"name": "MusicPlaylist", "count": 13, "examples": [9800124, 9818326, 9818327]},
+  {"name": "Standard", "count": 13, "examples": [9800124, 9818326, 9818327]}
+ ],
+ "links": [
+
+ ]
+}

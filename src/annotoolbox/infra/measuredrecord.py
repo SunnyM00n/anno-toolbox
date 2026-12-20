@@ -19,7 +19,7 @@ class SMeasuredRecord:
     ident: str
     value: object  # what the code uses
     neutral: object  # what an ablation run uses instead: a plain reading of our own, no claim about the game
-    source: str  # the dumps, captures or look it was read from or set against
+    source: str  # the values the running game showed, captures or look it was read from or set against
     date: str
     question: str  # what a file or the program has to say
     build: str  # the game build it was read from

@@ -1,0 +1,13 @@
+{"kind": "unit-ship-element", "game_build": "zz_patchfiles_302.rda", "assets": 4, "selectors": [{"template": "LinkedElement", "names": "ShipModuleElement"}], "templates": {"LinkedElement": 4}, "template_defaults": {"LinkedElement": ["BaseElement", "LinkedElement", "Standard"]},
+ "components": [
+  {"name": "BaseElement", "count": 4, "examples": [37463, 31683, 95774]},
+  {"name": "LinkedElement", "count": 4, "examples": [37463, 31683, 95774]},
+  {"name": "Standard", "count": 4, "examples": [37463, 31683, 95774]}
+ ],
+ "links": [
+  {"path": "BaseElement/AttackBehaviors/Range/AttackBehavior/Values/AttackBehavior/AttackModifier", "ref": "guid", "count": 4, "targets": {"asset:AttackModifier": 4}, "examples": [37463, 31683, 95774]},
+  {"path": "BaseElement/AttackBehaviors/Range/AttackBehavior/Values/AttackBehavior/AttackType", "ref": "guid", "count": 4, "targets": {"asset:AttackType": 4}, "examples": [37463, 31683, 95774]},
+  {"path": "BaseElement/Visual/Models/*/ModelPath", "ref": "path", "count": 4, "targets": {"file:.cfg": 4}, "examples": [37463, 31683, 95774]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 4, "targets": {"file:.png": 4}, "examples": [37463, 31683, 95774]}
+ ]
+}

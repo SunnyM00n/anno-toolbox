@@ -1,4 +1,4 @@
-"""Where each game keeps its savegames, and the saves found there (``docs/save-editor.md``, "Where each game keeps
+"""Where each game keeps its savegames, and the saves found there (``docs/apps/save-editor.md``, "Where each game keeps
 its saves"). ``find(game)`` lists them newest first; nothing here opens a save.
 """
 

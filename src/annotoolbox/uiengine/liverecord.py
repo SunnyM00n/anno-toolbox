@@ -1,9 +1,9 @@
 """The live widget values of a running game, held for the UI editor's preview and recorded for later (no Qt).
 
-``from_reply`` turns the answer of the live link's ``ui.values`` (docs/live-link.md section 17) into ``SHeld``: per
+``from_reply`` turns the answer of the live link's ``ui.values`` (docs/guides/live-link.md section 17) into ``SHeld``: per
 widget only its text, image id, visibility and own property values, by the keys the preview matches an element by
 (its instance GUID, ``crc:<name CRC>``). ``CRecordings`` keeps one per game and file in the Toolbox's data folder, so
-the values fill the preview without the game. docs/ui-editor.md, "Live values".
+the values fill the preview without the game. docs/apps/ui-editor.md, "Live values".
 """
 
 from __future__ import annotations

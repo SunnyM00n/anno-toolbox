@@ -4,7 +4,7 @@ The loader reads the profile when the game starts and again at a hot reload; a h
 reload mod) takes the **active** profile and the game rewrites that file, so a change made to another profile does
 nothing there and a change to the active one can be written over. ``state`` finds the game by its process (and the
 live link), ``change_warning`` says it, ``reload_in_game`` asks the running game to reload through the suite's live
-link (``suite.livelink``). ``docs/mod-manager.md`` "The game is running"; ``docs/engine-modloader.md`` "Reloading while
+link (``suite.livelink``). ``docs/apps/mod-manager.md`` "The game is running"; ``docs/engine-modloader.md`` "Reloading while
 the game runs". Stdlib only besides the link.
 """
 

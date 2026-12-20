@@ -11,11 +11,12 @@ from tests.editor.editorfakes import PLACED_ASSETS as ASSETS
 from tests.editor.editorfakes import PLACED_TEMPLATES as TEMPLATES
 from tests.fakes import FakeFiles
 
-from annotoolbox.editor import assetmodels, footprints, islandrules, objectclones
-from annotoolbox.editor.assetmodels import CReason
+from annotoolbox.editor import footprints, islandrules, objectclones
 from annotoolbox.editor.editsession import CEditSession
 from annotoolbox.editor.formats.a7m import edit117 as a7m_edit117
 from annotoolbox.editor.selection import copy, paste
+from annotoolbox.gamedata import assetmodels
+from annotoolbox.gamedata.assetmodels import CReason
 from annotoolbox.islands import islandedits
 
 

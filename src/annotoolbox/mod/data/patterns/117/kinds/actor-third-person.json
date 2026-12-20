@@ -1,0 +1,12 @@
+{"kind": "actor-third-person", "game_build": "zz_patchfiles_302.rda", "assets": 20, "selectors": [{"template": "ThirdPersonCharacter", "names": ""}], "templates": {"ThirdPersonCharacter": 20}, "template_defaults": {"ThirdPersonCharacter": ["Standard", "ThirdPersonCharacter"]},
+ "components": [
+  {"name": "Standard", "count": 20, "examples": [144322, 149250, 144325]},
+  {"name": "ThirdPersonCharacter", "count": 20, "examples": [144322, 149250, 144325]}
+ ],
+ "links": [
+  {"path": "ThirdPersonCharacter/CfgPath", "ref": "path", "count": 20, "targets": {"file:.cfg": 20}, "examples": [144322, 149250, 144325]},
+  {"path": "ThirdPersonCharacter/SpawnedPhysicObject/Cfg", "ref": "path", "count": 16, "targets": {"file:.cfg": 16}, "examples": [144322, 149250, 144326]},
+  {"path": "ThirdPersonCharacter/HasAttackType", "ref": "guid", "count": 6, "targets": {"asset:ThirdPersonAttackType": 6}, "examples": [144322, 149250, 144326]},
+  {"path": "ThirdPersonCharacter/FemaleVariation", "ref": "guid", "count": 4, "targets": {"asset:ThirdPersonCharacter": 4}, "examples": [144322, 144325, 144326]}
+ ]
+}

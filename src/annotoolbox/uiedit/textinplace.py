@@ -4,7 +4,7 @@ the preview.
 
 ``install(window)`` wires it; ``begin(window, path)`` opens the editor for the selected label; ``load_lines`` puts
 the project's lines over the game's when a game opens. The decision is ``uiengine.labeledit``, the line's writer the
-core's ``suite.textlines``. docs/ui-editor.md, "Editing a text in place".
+core's ``suite.textlines``. docs/apps/ui-editor.md, "Editing a text in place".
 """
 
 from __future__ import annotations

@@ -3,7 +3,7 @@ preview in the middle under the open files' tabs, the Inspector, the Preview dat
 the bindings, the animation and the problems below; edits go on the undo stack and are kept in the open project.
 
 ``CUiWindow(settings, settings_path)`` is the suite's UI app; ``run`` starts it alone. ``open_game`` and
-``open_file`` are the entry points other code calls. docs/ui-editor.md is the user's guide.
+``open_file`` are the entry points other code calls. docs/apps/ui-editor.md is the user's guide.
 """
 
 from __future__ import annotations

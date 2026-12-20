@@ -4,7 +4,7 @@ and ``scripts/editor_shots.py`` use it without a window; the window picks the sc
 
 The game-look modes (the game's light, 2070's look) keep the game's colours whatever the theme; so do the
 colours that say what a thing is - the gizmo's axes, the markers' kinds, the water tool's lines.
-(docs/island-editor-view.md "The 3D view")
+(docs/apps/island-editor-view.md "The 3D view")
 """
 
 from __future__ import annotations

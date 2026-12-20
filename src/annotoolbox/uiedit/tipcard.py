@@ -4,7 +4,7 @@
 label and value lines, rules) beside the area it hangs on (``uiengine.infotipplace``) or at the pointer;
 ``paint_heard`` draws the recent sounds; ``install`` gives a window its design view switch.
 The look (a dark blue card, light text) is the preview's own [I]: the game's tip scene draws with pictures and styles
-of its own. docs/ui-editor.md "Info tips and sounds in Play mode".
+of its own. docs/apps/ui-editor.md "Info tips and sounds in Play mode".
 """
 
 from __future__ import annotations

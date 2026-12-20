@@ -1,4 +1,4 @@
-/* The live widget values (ui.values; docs/live-link.md section 17), the pure part (mod_livevalues.c is the engine
+/* The live widget values (ui.values; docs/guides/live-link.md section 17), the pure part (mod_livevalues.c is the engine
    side): the walk of one open scene's widget tree through a reader the engine side fills (a synthetic tree in the host
    test), the widgets of the one file the editor has open, and per widget only what it shows: its text, its image id,
    whether it is visible and the values of its own properties. No engine call, no Windows call; livevalues_test.c. */
@@ -9,7 +9,7 @@
 #include <stdint.h>
 
 #define LV_TEXT 512
-/* The limits against the game's 136 dumped scenes (2026-11-17): a widget holds up to 42 values, a placed file up to
+/* The limits against the 136 scenes of the game it was checked on (2026-11-17): a widget holds up to 42 values, a placed file up to
    146 widgets (36 KB answered), a scene up to 18,974 widgets. */
 #define LV_MAX_VALUES 64      /* the property values of one widget that are answered */
 #define LV_MAX_ANSWERED 2000  /* widgets in one answer */
@@ -71,7 +71,7 @@ void lv_close(LvBuf *b);
    directly, nested files' widgets not. 1 written, 0 the file is not in this scene. */
 int lv_scene(LvBuf *b, const char *state, const uint8_t *file, const LvReader *r, const void *root, LvStats *st);
 
-/* Following the open scenes (the ui.scene event, docs/live-link.md section 18): which UI states with a scene are open
+/* Following the open scenes (the ui.scene event, docs/guides/live-link.md section 18): which UI states with a scene are open
    now, against what the client was told, as opened and closed changes. The engine side fills LsOpen. */
 #define LS_MAX 160    /* the UI state ids */
 #define LS_NAME 64

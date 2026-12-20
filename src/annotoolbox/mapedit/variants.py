@@ -2,7 +2,7 @@
 up (easy) or down (hard), the hard map's XL starters Large; every slot keeps its centre.
 
 ``derive(elements, level, classes)`` returns the level's elements (copies; medium unchanged); ``LEVELS`` names the
-three with the ``IslandSize`` their ``MapTemplate`` asset carries. docs/map-editor.md "Three difficulties from one map".
+three with the ``IslandSize`` their ``MapTemplate`` asset carries. docs/apps/map-editor.md "Three difficulties from one map".
 """
 
 from __future__ import annotations
@@ -13,7 +13,7 @@ from ..infra.i18n import N_
 from .template import KIND_SLOT, SIZE_LARGE, SIZE_MEDIUM, SIZE_SMALL, SIZE_XL, TYPE_STARTER, SElement, snap
 
 RESIZED_TYPES = (0,)  # Normal slots: the Volcanic ones keep their size in every vanilla layout's three levels
-STEPS = 2  # slots moved by a size per step: the vanilla layouts' average (docs/map-editor.md)
+STEPS = 2  # slots moved by a size per step: the vanilla layouts' average (docs/apps/map-editor.md)
 
 
 @dataclass(frozen=True)

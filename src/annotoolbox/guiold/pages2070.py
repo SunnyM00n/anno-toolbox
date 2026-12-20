@@ -15,7 +15,7 @@ import re
 from .eventscripts2070 import SPageRequest
 
 _STEM = re.compile(r"main_menu_(?:\d\d_)?(?P<name>\w+)$")
-# [E] the page numbers the program's ``MainMenu`` enumeration gives, by their Lua names; 4, 6 to 8, 13 and 16 have no
+# [R] the page numbers the program's ``MainMenu`` enumeration gives, by their Lua names; 4, 6 to 8, 13 and 16 have no
 # frame in the main menu, 25, 26 and 28 no name. [I] which dialog stands for a name (the files' names, ``resolve``)
 PAGE_NUMBERS = {
     0: "LOGIN", 1: "KEY_ACTIVATION", 2: "HOME", 3: "LOAD", 5: "OPTIONS", 9: "MISSION_OVERVIEW", 10: "DAILY_QUEST",

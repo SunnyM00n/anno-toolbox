@@ -3,7 +3,7 @@ demand (``CTargetModel``): a row exists only as a number until the view asks for
 thousand targets shows at once and no row is left out. A filter box narrows it (worked out off the window's thread).
 
 ``CDiffTree.set_report(report)`` fills it, ``set_filter(text)`` narrows it, ``describe(index)`` is the text of the
-selected row for the detail pane, ``select_target(file, key)`` jumps to one. ``docs/mod-diff.md`` "The views".
+selected row for the detail pane, ``select_target(file, key)`` jumps to one. ``docs/apps/mod-diff.md`` "The views".
 """
 
 from __future__ import annotations

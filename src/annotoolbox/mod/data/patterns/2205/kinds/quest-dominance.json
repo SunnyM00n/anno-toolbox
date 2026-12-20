@@ -1,0 +1,30 @@
+{"kind": "quest-dominance", "game_build": "1.8.3741.13270 data18", "assets": 30, "selectors": [{"template": "DominanceQuestCompetitor", "names": ""}, {"template": "DominanceQuestPlayer", "names": ""}], "templates": {"DominanceQuestCompetitor": 25, "DominanceQuestPlayer": 5}, "template_defaults": {"DominanceQuestCompetitor": ["PreConditionList", "Quest", "Reward", "Standard", "Text"], "DominanceQuestPlayer": ["PreConditionList", "Quest", "Reward", "Standard", "Text"]},
+ "components": [
+  {"name": "PreConditionList", "count": 30, "examples": [14001518, 14001519, 14001520]},
+  {"name": "Quest", "count": 30, "examples": [14001518, 14001519, 14001520]},
+  {"name": "Reward", "count": 30, "examples": [14001518, 14001519, 14001520]},
+  {"name": "Standard", "count": 30, "examples": [14001518, 14001519, 14001520]},
+  {"name": "Text", "count": 30, "examples": [14001518, 14001519, 14001520]}
+ ],
+ "links": [
+  {"path": "Quest/OnQuestFailed/Values/ActionList/Actions/*/Action/Values/ActionEnableQuest/QuestGUID", "ref": "guid", "count": 25, "targets": {"asset:DominanceQuestCompetitor": 25, "asset:DominanceQuestPlayer": 25}, "examples": [14001518, 14001519, 14001520]},
+  {"path": "Quest/AbortedManuallyMessage/Subtitle", "ref": "guid", "count": 30, "targets": {"asset:AudioTextPool": 30}, "examples": [14001518, 14001519, 14001520]},
+  {"path": "Quest/AbortedManuallyMessage/Text", "ref": "guid", "count": 30, "targets": {"asset:TextPool": 30}, "examples": [14001518, 14001519, 14001520]},
+  {"path": "Quest/FailureMessage/Subtitle", "ref": "guid", "count": 30, "targets": {"asset:AudioTextPool": 30}, "examples": [14001518, 14001519, 14001520]},
+  {"path": "Quest/FailureMessage/Text", "ref": "guid", "count": 30, "targets": {"asset:Text": 25, "asset:TextPool": 5}, "examples": [14001518, 14001519, 14001520]},
+  {"path": "Quest/SelectionReminderMessage/Subtitle", "ref": "guid", "count": 30, "targets": {"asset:AudioTextPool": 30}, "examples": [14001518, 14001519, 14001520]},
+  {"path": "Quest/SelectionReminderMessage/Text", "ref": "guid", "count": 30, "targets": {"asset:TextPool": 30}, "examples": [14001518, 14001519, 14001520]},
+  {"path": "Quest/StarterMessage/Subtitle", "ref": "guid", "count": 30, "targets": {"asset:AudioTextPool": 30}, "examples": [14001518, 14001519, 14001520]},
+  {"path": "Quest/StarterMessage/Text", "ref": "guid", "count": 30, "targets": {"asset:Text": 30}, "examples": [14001518, 14001519, 14001520]},
+  {"path": "Quest/StoryText", "ref": "guid", "count": 30, "targets": {"asset:Text": 30}, "examples": [14001518, 14001519, 14001520]},
+  {"path": "Quest/SuccessMessage/Subtitle", "ref": "guid", "count": 30, "targets": {"asset:AudioTextPool": 25, "asset:AudioText": 5}, "examples": [14001518, 14001519, 14001520]},
+  {"path": "Quest/SuccessMessage/Text", "ref": "guid", "count": 30, "targets": {"asset:TextPool": 25, "asset:Text": 5}, "examples": [14001518, 14001519, 14001520]},
+  {"path": "Reward/RewardNotification", "ref": "dataset member", "count": 30, "targets": {"key:NotificationTrigger": 30}, "examples": [14001518, 14001519, 14001520]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 30, "targets": {"file:.png": 30}, "examples": [14001518, 14001519, 14001520]},
+  {"path": "Text/LocaText/*", "ref": "dataset member", "count": 30, "targets": {"key:Language": 30}, "examples": [14001518, 14001519, 14001520]},
+  {"path": "Quest/QuestGiver", "ref": "guid", "count": 25, "targets": {"asset:Profile": 25}, "examples": [14001518, 14001519, 14001520]},
+  {"path": "Quest/OnQuestSucceeded/Values/ActionList/Actions/*/Action/Values/ActionEnableQuest/QuestGUID", "ref": "guid", "count": 5, "targets": {"asset:DominanceQuestCompetitor": 5, "asset:DominanceQuestPlayer": 5}, "examples": [14001513, 14001514, 14001515]},
+  {"path": "Quest/SuccessMessage/Profile", "ref": "guid", "count": 5, "targets": {"asset:Profile": 5}, "examples": [14001513, 14001514, 14001515]},
+  {"path": "Reward/FakeReward", "ref": "guid", "count": 5, "targets": {"asset:Text": 5}, "examples": [14001513, 14001514, 14001515]}
+ ]
+}

@@ -2,7 +2,7 @@
 nothing, where a binding or the running game gives the text.
 
 ``target(ctx, node, values)`` decides it in the order ``labels.label_text`` shows a text (``values``: what the layout
-placed the label with); ``line_to_write`` is what a new line means for the project. docs/ui-editor.md, "Editing a
+placed the label with); ``line_to_write`` is what a new line means for the project. docs/apps/ui-editor.md, "Editing a
 text in place".
 """
 

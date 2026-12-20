@@ -1,7 +1,7 @@
 """The curves of an effect as the editor's graphs and colour bands take them: points in the curve's own units, colour
 stops, and the one edit that writes a changed set back. No Qt.
 
-``SXmlCurve`` is a 2070 or 1404 curve (``<X>ValueMin`` ... and its knots ``<X>KnotPos_i`` ..., docs/particle-editor.md
+``SXmlCurve`` is a 2070 or 1404 curve (``<X>ValueMin`` ... and its knots ``<X>KnotPos_i`` ..., docs/apps/particle-editor.md
 "2070 and 1404"), ``SBraceGraph`` a 1701 graph block and ``SBraceColors`` a 1701 colour list (``efc1701``). Each has
 ``points()`` or ``stops()``, ``at(x)`` for drawing, and ``set_points`` / ``set_stops`` returning a ``cfgdoc.SEdit``.
 An edit swaps a whole list (an effect's tags, the file's lines) for a new one, so undo restores it exactly.
@@ -20,7 +20,7 @@ from ..models.particles.particles2070 import CURVE_PART, KNOT
 
 GRAPH, COLORS = "graph", "colors"
 CHANNELS = "XYZW"
-DEFAULT_TANGENT = ("-0.166667 0.000000", "0.166667 0.000000")  # what the studio's tool writes for a new point
+DEFAULT_TANGENT = ("-0.166667 0.000000", "0.166667 0.000000")  # what a new point of a curve gets in the game's files
 
 
 def finite(text: str | None, default: float = 0.0) -> float:

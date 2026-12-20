@@ -1,6 +1,6 @@
 """A mod's card as rows of text for the details pane, with no Qt: its ``modinfo`` fields, where it sits in the
 profile, what is wrong with it and what the last start said. ``rows`` gives (label, text) pairs, ``html`` the same
-as a small table. ``rows`` is the entry; ``docs/mod-manager.md`` "The window".
+as a small table. ``rows`` is the entry; ``docs/apps/mod-manager.md`` "The window".
 """
 
 from __future__ import annotations

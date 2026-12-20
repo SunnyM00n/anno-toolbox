@@ -19,7 +19,7 @@ from annotoolbox.formats import phoenixedit
 from annotoolbox.suite import inspectorkit
 from annotoolbox.uicore.framepick import SSelection
 from annotoolbox.uiedit import clickrules, inputsection, inspector
-from annotoolbox.uiedit.clickrules import NO, OURS, PART, PROGRAM, YES, SFound
+from annotoolbox.uiedit.clickrules import NO, OURS, PART, RULE, YES, SFound
 from annotoolbox.uiengine import elements, fields, playinput
 from annotoolbox.uiengine.components import hitarea
 from annotoolbox.uiengine.playstate import SHit
@@ -50,8 +50,8 @@ def _verdict(element, above=(), record=None, records=None):
 def test_a_hidden_widget_or_one_under_a_hidden_parent_takes_no_click():
     parent = _element("Panel", "container", Visible=False)
     child = _element("Icon", parent=parent)
-    assert _verdict(_element("Icon", Visible=False), record=None) == (NO, "no_hidden", PROGRAM)
-    assert _verdict(child, [parent], None) == (NO, "no_parent_hidden", PROGRAM)  # nothing of it was laid out
+    assert _verdict(_element("Icon", Visible=False), record=None) == (NO, "no_hidden", RULE)
+    assert _verdict(child, [parent], None) == (NO, "no_parent_hidden", RULE)  # nothing of it was laid out
     found = clickrules.takes_clicks(SFound(child, (parent,), None))
     assert found.fields == {"name": "Panel"}  # the parent is named
 
@@ -63,31 +63,31 @@ def test_a_widget_the_preview_did_not_lay_out_is_said_so_as_our_reading():
 
 def test_a_scale_of_zero_or_a_hit_area_of_none_takes_no_click_own_or_above():
     icon = _element("Icon")
-    assert _verdict(icon, record=_record(icon, {(clickrules.SCALE,): (0.0, 1.0, 1.0)})) == (NO, "no_scale", PROGRAM)
-    assert _verdict(icon, record=_record(icon, {(clickrules.SCALE,): (1e-8, 1.0, 1.0)})) == (NO, "no_scale", PROGRAM)
+    assert _verdict(icon, record=_record(icon, {(clickrules.SCALE,): (0.0, 1.0, 1.0)})) == (NO, "no_scale", RULE)
+    assert _verdict(icon, record=_record(icon, {(clickrules.SCALE,): (1e-8, 1.0, 1.0)})) == (NO, "no_scale", RULE)
     small = _record(icon, {(clickrules.SCALE,): (1e-6, 1.0, 1.0)})
     assert _verdict(icon, record=small)[0] == YES  # past the game's 1e-7: reached
     panel = _element("Panel", "container")
     squeezed = _record(panel, {(clickrules.SCALE,): (1.0, 0.0, 1.0)})
     under = _record(icon, trail=(*squeezed.trail, (icon.guid, None)), is_cut=True)
-    assert _verdict(icon, [panel], under, {squeezed.trail: squeezed}) == (NO, "no_parent_scale", PROGRAM)
+    assert _verdict(icon, [panel], under, {squeezed.trail: squeezed}) == (NO, "no_parent_scale", RULE)
     assert _verdict(icon, [panel], under, {}) == (
         NO,
         "no_parent_cut",
-        PROGRAM,
+        RULE,
     )  # no record of what cut it: said plainly
 
 
 def test_a_hit_area_of_none_is_read_as_the_engine_reads_it(monkeypatch):
     icon = _element("Icon")
     monkeypatch.setattr(clickrules.arrange, "components", lambda _node: {hitarea.GUID: 7})
-    assert _verdict(icon, record=_record(icon, {(7, hitarea.SHAPE): hitarea.NONE})) == (NO, "no_area", PROGRAM)
+    assert _verdict(icon, record=_record(icon, {(7, hitarea.SHAPE): hitarea.NONE})) == (NO, "no_area", RULE)
     assert _verdict(icon, record=_record(icon, {(7, hitarea.SHAPE): hitarea.CIRCLE}))[0] == YES
     panel = _element("Panel", "container")
     closed = _record(panel, {(7, hitarea.SHAPE): hitarea.NONE})
     under = _record(icon, trail=(*closed.trail, (icon.guid, None)), is_cut=True)
     monkeypatch.setattr(clickrules.arrange, "components", lambda node: {hitarea.GUID: 7} if node is panel.node else {})
-    assert _verdict(icon, [panel], under, {closed.trail: closed}) == (NO, "no_parent_area", PROGRAM)
+    assert _verdict(icon, [panel], under, {closed.trail: closed}) == (NO, "no_parent_area", RULE)
 
 
 def test_a_widget_outside_a_parents_box_takes_no_click_and_inside_it_does():
@@ -95,11 +95,11 @@ def test_a_widget_outside_a_parents_box_takes_no_click_and_inside_it_does():
     icon = _element("Icon", parent=panel)
     box = ((1.0, 0.0, 0.0, 1.0, 0.0, 0.0), (200.0, 200.0))
     outside = _record(icon, matrix=(1.0, 0.0, 0.0, 1.0, 500.0, 0.0), reach=(box,))
-    assert _verdict(icon, [panel], outside) == (NO, "no_outside_unnamed", PROGRAM)  # no record names the box
+    assert _verdict(icon, [panel], outside) == (NO, "no_outside_unnamed", RULE)  # no record names the box
     partly = _record(icon, matrix=(1.0, 0.0, 0.0, 1.0, 150.0, 0.0), reach=(box,))
-    assert _verdict(icon, [panel], partly) == (PART, "partly_unnamed", PROGRAM)  # only where it overlaps
+    assert _verdict(icon, [panel], partly) == (PART, "partly_unnamed", RULE)  # only where it overlaps
     inside = _record(icon, matrix=(1.0, 0.0, 0.0, 1.0, 100.0, 150.0), reach=(box,))
-    assert _verdict(icon, [panel], inside) == (YES, "yes", PROGRAM)  # its edge on the parent's: inside
+    assert _verdict(icon, [panel], inside) == (YES, "yes", RULE)  # its edge on the parent's: inside
 
 
 def test_a_container_masks_and_alpha_give_their_own_answers_with_their_marks():
@@ -107,10 +107,10 @@ def test_a_container_masks_and_alpha_give_their_own_answers_with_their_marks():
     assert _verdict(panel, record=_record(panel)) == (PART, "container", OURS)  # the preview's rule for containers
     icon = _element("Icon")
     assert _verdict(icon, record=_record(icon, clips=(SimpleNamespace(),))) == (PART, "masked", OURS)
-    assert _verdict(icon, record=_record(icon, {(clickrules.ALPHA,): 0.0})) == (YES, "yes_alpha", PROGRAM)
+    assert _verdict(icon, record=_record(icon, {(clickrules.ALPHA,): 0.0})) == (YES, "yes_alpha", RULE)
     faint = _element("Faint", AlphaTint=0.0)
-    assert _verdict(faint, record=_record(faint)) == (YES, "yes_alpha", PROGRAM)  # its stored alpha
-    assert _verdict(icon, record=_record(icon)) == (YES, "yes", PROGRAM)
+    assert _verdict(faint, record=_record(faint)) == (YES, "yes_alpha", RULE)  # its stored alpha
+    assert _verdict(icon, record=_record(icon)) == (YES, "yes", RULE)
 
 
 def _end(kind="path", ids=(), instance=None, value=None):
@@ -186,7 +186,7 @@ def test_the_section_holds_the_four_fields_the_shape_and_the_verdict_with_marks(
         heads["Layout"].child(i).text(0) for i in range(heads["Layout"].childCount())
     ]
     verdict = _row(panel, SECTION, "Takes clicks?")
-    assert verdict.text(1).startswith("Yes") and verdict.text(2) == "[E]" and "program" in verdict.toolTip(2)
+    assert verdict.text(1).startswith("Yes") and verdict.text(2) == "[R]" and "rule" in verdict.toolTip(2)
     assert "whole rectangle" in _row(panel, SECTION, "HitArea shape").text(1)  # no HitArea on a plain label
     assert _row(panel, SECTION, "Visible").text(2) == "bool"  # a field's value carries no mark: it is the file's
 
@@ -368,8 +368,8 @@ def test_a_widget_the_file_hides_and_a_binding_shows_is_judged_as_the_preview_la
     parent = _element("Panel", "container", Visible=False)
     icon = _element("Icon", parent=parent, Visible=False)
     shown = _record(icon, {(clickrules.VISIBLE,): True})  # laid out: a binding wrote its Visible in this sample
-    assert _verdict(icon, [parent], shown) == (YES, "yes", PROGRAM)  # nor does the parent's stored bit decide
-    assert _verdict(icon, [parent], _record(icon)) == (YES, "yes", PROGRAM)
-    assert _verdict(icon, [parent], None) == (NO, "no_hidden", PROGRAM)  # nothing laid out: the file's bit
+    assert _verdict(icon, [parent], shown) == (YES, "yes", RULE)  # nor does the parent's stored bit decide
+    assert _verdict(icon, [parent], _record(icon)) == (YES, "yes", RULE)
+    assert _verdict(icon, [parent], None) == (NO, "no_hidden", RULE)  # nothing laid out: the file's bit
     visible = _element("Shown")
-    assert _verdict(visible, [], _record(visible, {(clickrules.VISIBLE,): False})) == (NO, "no_hidden", PROGRAM)
+    assert _verdict(visible, [], _record(visible, {(clickrules.VISIBLE,): False})) == (NO, "no_hidden", RULE)

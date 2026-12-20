@@ -63,6 +63,25 @@ def widget(guid: str) -> tuple[dict, phoenixedit.CWidgetFile]:
     return root, phoenixedit.CWidgetFile(SCHEMA, root, versions=UI_VERSIONS)
 
 
+def shipped_infotips() -> bytes:
+    """A shipped ``export.bin`` of one tip and one template, the file the infotips are written into."""
+    from annotoolbox.formats import filedb
+
+    def tip(guid: int, is_template: bool) -> filedb.STag:
+        members = [filedb.SAttrib("Guid", guid.to_bytes(4, "little"))]
+        members += [filedb.SAttrib("IsTemplate", b"\x01")] if is_template else []
+        return filedb.STag("InfoTipData", [*members, filedb.SAttrib("Owner", b""), filedb.STag("Variables")])
+
+    root = filedb.STag("")
+    root.children = [
+        filedb.SAttrib("InfoTipCount", (1).to_bytes(4, "little")),
+        filedb.SAttrib("TemplateCount", (1).to_bytes(4, "little")),
+        tip(1, False),
+        tip(2, True),
+    ]
+    return filedb.write(root)
+
+
 GUI = "data/config/gui/"
 
 

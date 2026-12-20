@@ -1,0 +1,20 @@
+{"kind": "session-orbit", "game_build": "1.8.3741.13270 data18", "assets": 1, "selectors": [{"template": "SessionOrbit", "names": ""}], "templates": {"SessionOrbit": 1}, "template_defaults": {"SessionOrbit": ["Session", "Standard", "Text"]},
+ "components": [
+  {"name": "Session", "count": 1, "examples": [12000022]},
+  {"name": "Standard", "count": 1, "examples": [12000022]},
+  {"name": "Text", "count": 1, "examples": [12000022]}
+ ],
+ "links": [
+  {"path": "Session/BackgroundImage", "ref": "path", "count": 1, "targets": {"file:.png": 1}, "examples": [12000022]},
+  {"path": "Session/CameraSettings", "ref": "path", "count": 1, "targets": {"file:.xml": 1}, "examples": [12000022]},
+  {"path": "Session/Description", "ref": "guid", "count": 1, "targets": {"asset:Text": 1}, "examples": [12000022]},
+  {"path": "Session/Islands/*/Island", "ref": "guid", "count": 1, "targets": {"asset:SpawnArea": 1}, "examples": [12000022]},
+  {"path": "Session/MapFile", "ref": "path", "count": 1, "targets": {"file:.a6m": 1}, "examples": [12000022]},
+  {"path": "Session/NPCOwner", "ref": "dataset member", "count": 1, "targets": {"key:BigFiveCorporations": 1}, "examples": [12000022]},
+  {"path": "Session/OverrideDefaultMapImage", "ref": "path", "count": 1, "targets": {"file:.png": 1}, "examples": [12000022]},
+  {"path": "Session/Region", "ref": "guid", "count": 1, "targets": {"asset:Region": 1}, "examples": [12000022]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 1, "targets": {"file:.png": 1}, "examples": [12000022]},
+  {"path": "Text/LocaText/*", "ref": "dataset member", "count": 1, "targets": {"key:Language": 1}, "examples": [12000022]},
+  {"path": "Text/LocaText/*/Status", "ref": "dataset member", "count": 1, "targets": {"key:EditingStatus": 1}, "examples": [12000022]}
+ ]
+}

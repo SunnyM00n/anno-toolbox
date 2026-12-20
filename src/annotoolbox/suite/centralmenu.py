@@ -1,5 +1,6 @@
-"""The Toolbox window's one menu bar: what means the same in every app (Project, Open game, Save, Quit, Settings,
-Window, Help) is central; the front app's own menus are merged in while it is in front (docs/suite.md, "The menu bar").
+"""The Toolbox window's one menu bar, in a fixed order: File, Edit, View, the front app's own menus, Tools, Window,
+Help. What means the same in every app (Project, Open game, Save, the one Settings entry, Quit, the apps, Help) is
+central; the front app's menus are merged in while it is in front (docs/start/suite.md, "The menu bar").
 
 ``CCentralMenus(shell)`` builds the menus on the suite window's bar, ``show_page(page)`` takes an app in front. An app
 says what is central with ``mark(action_or_menu, slot)`` where it builds its menus (``GAME``, ``QUIT``, ``SETTINGS``
@@ -13,12 +14,13 @@ from PySide6.QtWidgets import QMainWindow, QMenu
 
 from ..infra.i18n import tr
 from ..sources import gametree
-from . import features, widgets
+from . import crashreport, widgets
 
 SLOT = "centralSlot"  # the property that carries a mark
 GAME, SAVE, QUIT, SETTINGS = "game", "save", "quit", "settings"  # entries the central menus answer
-FILE, WINDOW, HELP = "file", "window", "help"  # the menus an app's menu of that name merges into
+FILE, TOOLS, WINDOW, HELP = "file", "tools", "window", "help"  # the menus an app's menu of that name merges into
 DROPPED = (GAME, QUIT, SETTINGS)
+SETTINGS_KEY = "Ctrl+,"  # the one Settings entry's key, in the Toolbox window and in an app's own window
 
 
 def mark(item: QAction | QMenu, slot: str):
@@ -26,6 +28,17 @@ def mark(item: QAction | QMenu, slot: str):
     action = item.menuAction() if isinstance(item, QMenu) else item
     action.setProperty(SLOT, slot)
     return item
+
+
+def settings_entry(menu: QMenu, run) -> QAction:
+    """The Settings entry of an app's own File menu, with the key it has everywhere: marked, so the Toolbox's window
+    shows its one entry in its place."""
+    action = QAction(tr("common.settings_dots"), menu)
+    action.setShortcut(QKeySequence(SETTINGS_KEY))
+    action.triggered.connect(lambda _c=False: run())
+    menu.addAction(action)
+    mark(action, SETTINGS)
+    return action
 
 
 def slot_of(action: QAction) -> str:
@@ -48,15 +61,11 @@ def menu_of(window, key: str) -> QMenu:
 
 
 def attach_help_entries(window) -> list[QAction]:
-    """The Help menu's entries an edition adds (``features.HELP_ENTRIES``), each run for ``window``; none in the
-    baseline."""
-    menu, actions = menu_of(window, HELP), []
-    for entry in features.extensions(features.HELP_ENTRIES).values():
-        action = QAction(tr(entry.title), window)
-        action.triggered.connect(lambda _c=False, run=entry.run: run(window))
-        menu.addAction(action)
-        actions.append(action)
-    return actions
+    """The suite window's own entries of the Help menu: Report a crash (``crashreport.show`` for ``window``)."""
+    report = QAction(tr("central.crash_report"), window)
+    report.triggered.connect(lambda _checked=False: crashreport.show(window))
+    menu_of(window, HELP).addAction(report)
+    return [report]
 
 
 def menu_window(page) -> QMainWindow | None:
@@ -79,7 +88,7 @@ class CCentralMenus:
         self.m_front = None  # the page whose menus are shown
         self.m_menus: dict[str, QMenu] = {}
         self._file()
-        self._settings()
+        self._tools()
         self._window()
         self._help()
         for menu in self.m_menus.values():
@@ -108,16 +117,35 @@ class CCentralMenus:
         self.m_save_slot = file.addAction(tr("central.save"))
         widgets.enable_unless(self.m_save_slot, tr("central.no_document"))
         self.m_file_tail = file.addSeparator()
+        self.m_settings_entry = file.addAction(
+            tr("common.settings_dots"), lambda _c=False: shell.edit_settings(), QKeySequence(SETTINGS_KEY)
+        )
+        file.addSeparator()
         file.addAction(tr("islands.quit"), shell.close, QKeySequence("Ctrl+Q"))
 
-    def _settings(self) -> None:
+    def _tools(self) -> None:
+        """Tools: the front app's own tools, then the apps, the game link and the debug commands; what looks after
+        the kept data is added below them (``menu_of(window, TOOLS)``)."""
         shell = self.m_shell
-        menu = self._make(SETTINGS, tr("central.menu.settings"))
-        menu.addAction(tr("common.settings_dots"), shell.edit_settings)
-        menu.addAction(tr("central.game_link"), shell.open_link_panel)
-        menu.addAction(tr("common.debug_commands"), shell.open_palette)
-        menu.addAction(tr("appapi.manage_apps"), shell.open_apps_manager)
-        self.m_settings_action = menu.menuAction()
+        tools = self._make(TOOLS, tr("common.menu.tools"))
+        self.m_tools_anchor = tools.addSeparator()  # the front app's entries go above it
+        self.m_tools_anchor.setVisible(False)
+        self.m_apps = tools.addMenu(plain(tr("common.apps")))
+        for act in shell.m_switch_actions.values():  # the switcher's own actions: their keys stay theirs
+            self.m_apps.addAction(act)
+        self.m_apps.addSeparator()
+        for act in shell.m_window_actions.values():  # the apps with a window of their own, as the switcher has them
+            self.m_apps.addAction(act)
+        self.m_apps.addSeparator()
+        self.m_apps.addAction(tr("central.manage_apps"), shell.open_apps_manager)
+        tools.addAction(tr("central.game_link"), shell.open_link_panel)
+        tools.addAction(tr("central.debug_commands"), shell.open_palette)
+        tools.addSeparator()
+
+    def add_window_app(self, action: QAction) -> None:
+        """An app with a window of its own that was switched on while the Toolbox runs: in Tools > Apps after the other
+        such apps, above Manage apps."""
+        self.m_apps.insertAction(self.m_apps.actions()[-2], action)
 
     def _window(self) -> None:
         window = self._make(WINDOW, tr("common.menu.window"))
@@ -126,9 +154,6 @@ class CCentralMenus:
         self.m_full_screen.triggered.connect(self.toggle_full_screen)
         window.addAction(self.m_full_screen)
         self.m_full_screen.setCheckable(True)
-        apps = window.addMenu(plain(tr("common.apps")))
-        for act in self.m_shell.m_switch_actions.values():  # the switcher's own actions: their keys stay theirs
-            apps.addAction(act)
         self.m_window_anchor = window.addSeparator()
         self.m_window_anchor.setVisible(False)
         window.aboutToShow.connect(lambda: self.m_full_screen.setChecked(self.m_shell.isFullScreen()))
@@ -176,6 +201,7 @@ class CCentralMenus:
             holder.removeAction(action)
         self.m_added.clear()
         self.m_save_slot.setVisible(True)
+        self.m_tools_anchor.setVisible(False)
         self.m_window_anchor.setVisible(False)
         self.m_help_anchor.setVisible(False)
 
@@ -186,22 +212,30 @@ class CCentralMenus:
         title = plain(action.text())
         titles = {
             plain(tr("common.menu.file")): FILE,
+            plain(tr("common.menu.tools")): TOOLS,
             plain(tr("common.menu.window")): WINDOW,
             plain(tr("islands.help")): HELP,
         }
         return titles.get(title, "")
 
     def _merge(self, window: QMainWindow) -> None:
+        """The app's menus into the bar: one named as a central menu joins it, the others stand between File and
+        Tools with Edit and View first, then in the app's order."""
+        first = [plain(tr("common.menu.edit")), plain(tr("common.menu.view"))]
+        own: list[QAction] = []
         for action in window.menuBar().actions():
             menu = action.menu()
             if menu is None:
                 continue
             target = self._target(action)
-            if target in self.m_menus and target != SETTINGS:
+            if target in self.m_menus:
                 self._into(target, menu)
             else:
-                self.m_bar.insertAction(self.m_settings_action, action)
-                self.m_added.append((self.m_bar, action))
+                own.append(action)
+        own.sort(key=lambda action: first.index(plain(action.text())) if plain(action.text()) in first else len(first))
+        for action in own:
+            self.m_bar.insertAction(self.m_menus[TOOLS].menuAction(), action)
+            self.m_added.append((self.m_bar, action))
 
     def _into(self, target: str, menu: QMenu) -> None:
         """The entries of an app's menu in the central menu ``target``: the dropped ones left out, the Save lifted."""
@@ -220,11 +254,10 @@ class CCentralMenus:
             entries.pop()
         if not entries:
             return
-        before = {FILE: self.m_file_tail, HELP: self.m_help_anchor}.get(target)
-        if target == WINDOW:
-            self.m_window_anchor.setVisible(True)
-        elif target == HELP:
-            self.m_help_anchor.setVisible(True)
+        before = {FILE: self.m_file_tail, TOOLS: self.m_tools_anchor, HELP: self.m_help_anchor}.get(target)
+        anchor = {TOOLS: self.m_tools_anchor, WINDOW: self.m_window_anchor, HELP: self.m_help_anchor}.get(target)
+        if anchor is not None:
+            anchor.setVisible(True)
         for act in entries:
             self._add(central, act, before)
 

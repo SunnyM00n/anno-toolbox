@@ -36,10 +36,10 @@ def _say(text: str) -> None:
 
 
 def cmd_handover(args: argparse.Namespace) -> int:
+    from ..gamedata.assets.assetgame import open_installed
     from ..suite import project as projects
     from ..suite.settings import CSettings, settings_file
     from . import handover, layered
-    from .assetgame import open_installed
 
     project = projects.CProject.open(args.folder)
     try:

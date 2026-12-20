@@ -3,7 +3,7 @@ DDS with its mip chain, the layout Anno 117's own textures have) and ``sound wem
 ``.wem`` in PCM, ADPCM or Vorbis).
 
 ``register(sub)`` adds both groups (the Toolbox's command line and the Converter app). Each command takes files and
-folders, writes into ``-o`` and leaves a file that exists unless ``--force``. docs/converter-app.md, "The commands".
+folders, writes into ``-o`` and leaves a file that exists unless ``--force``. docs/apps/converter-app.md, "The commands".
 """
 
 from __future__ import annotations

@@ -4,7 +4,7 @@ cannot lose the copy a restore needs.
 
 ``folder`` is the place of one install's copies, ``keep`` takes a fresh copy of a game file (checked whole before
 anything is changed), ``moved_in`` carries a copy an earlier version kept elsewhere (the workspace) over once.
-docs/island-editor-tools.md "Build, install, restore".
+docs/apps/island-editor-tools.md "Build, install, restore".
 """
 
 from __future__ import annotations

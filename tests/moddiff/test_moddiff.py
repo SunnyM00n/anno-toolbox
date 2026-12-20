@@ -11,8 +11,8 @@ import pytest
 from tests.fakes import INSTALL_VARS
 from tests.sources.sourcesfakes import asset_game, fake_mod
 
-from annotoolbox.assetedit.assetgame import open_game
 from annotoolbox.formats.rda import write_v22
+from annotoolbox.gamedata.assets.assetgame import open_game
 from annotoolbox.moddiff import compare, effect, export, model
 from annotoolbox.moddiff.base import CGameBase
 from annotoolbox.moddiff.model import ADDED, CHANGED, REMOVED

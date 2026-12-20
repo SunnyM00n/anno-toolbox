@@ -1,0 +1,28 @@
+{"kind": "ai-player-profile", "game_build": "patch9", "assets": 29, "selectors": [{"template": "PlayerProfile", "names": ""}], "templates": {"PlayerProfile": 29}, "template_defaults": {},
+ "components": [
+  {"name": "Audio", "count": 29, "examples": [2330050, 2330051, 2330052]},
+  {"name": "DiplomacyActions", "count": 29, "examples": [2330050, 2330051, 2330052]},
+  {"name": "IngameProfile", "count": 29, "examples": [2330050, 2330051, 2330052]},
+  {"name": "Messages", "count": 29, "examples": [2330050, 2330051, 2330052]},
+  {"name": "Standard", "count": 29, "examples": [2330050, 2330051, 2330052]},
+  {"name": "VisibleProfile", "count": 29, "examples": [2330050, 2330051, 2330052]}
+ ],
+ "links": [
+  {"path": "Messages/*/*/Messages/*/Feature", "ref": "guid", "count": 29, "targets": {"asset:CityProtectionLawAction": 29, "asset:DemandCreditsAction": 29, "asset:DiplomacyAction": 29, "asset:DiplomacyActionBlockTrade": 29, "asset:DiplomacyActionPlayerFlag": 29, "asset:EmploymentContractAction": 29}, "examples": [2330050, 2330051, 2330052]},
+  {"path": "DiplomacyActions/Actions/*/Action", "ref": "guid", "count": 29, "targets": {"asset:DemandCreditsAction": 29, "asset:DiplomacyAction": 29, "asset:DiplomacyActionBlockTrade": 29, "asset:DiplomacyActionPlayerFlag": 29, "asset:OfferCreditsAction": 29, "asset:StopExpansionAction": 29}, "examples": [2330050, 2330051, 2330052]},
+  {"path": "Messages/*/*/Messages/*/Text", "ref": "guid", "count": 29, "targets": {"asset:CharacterText": 29, "text": 29}, "examples": [2330050, 2330051, 2330052]},
+  {"path": "IngameProfile/ArkGUID", "ref": "guid", "count": 29, "targets": {"asset:Ark": 29}, "examples": [2330050, 2330051, 2330052]},
+  {"path": "Messages/*", "ref": "dataset member", "count": 29, "targets": {"key:ThirdPartyTrigger": 29}, "examples": [2330050, 2330051, 2330052]},
+  {"path": "Messages/*/*", "ref": "dataset member", "count": 29, "targets": {"key:ThirdPartyTrigger": 29}, "examples": [2330050, 2330051, 2330052]},
+  {"path": "Messages/*/*/Messages/*", "ref": "dataset member", "count": 29, "targets": {"key:ThirdPartyTrigger": 29}, "examples": [2330050, 2330051, 2330052]},
+  {"path": "Messages/*/*/Messages/*/AudioGUIDs/*/Sound", "ref": "audio id", "count": 29, "targets": {"audio": 29}, "examples": [2330050, 2330051, 2330052]},
+  {"path": "Messages/*/*/Messages/*/AudioPools/*/Pool", "ref": "dataset member", "count": 29, "targets": {"key:AudioPool": 29}, "examples": [2330050, 2330051, 2330052]},
+  {"path": "Messages/*/*/Messages/*/AudioPools/*/Priority", "ref": "dataset member", "count": 29, "targets": {"key:AudioPriority": 29}, "examples": [2330050, 2330051, 2330052]},
+  {"path": "Messages/*/*/Messages/*/Executor", "ref": "dataset member", "count": 29, "targets": {"key:ThirdPartyExecutor": 29}, "examples": [2330050, 2330051, 2330052]},
+  {"path": "Messages/*/*/Messages/*/Mood", "ref": "dataset member", "count": 29, "targets": {"key:Mood": 29}, "examples": [2330050, 2330051, 2330052]},
+  {"path": "Messages/*/*/Messages/*/Priority", "ref": "dataset member", "count": 29, "targets": {"key:AudioPriority": 29}, "examples": [2330050, 2330051, 2330052]},
+  {"path": "VisibleProfile/Description", "ref": "text line", "count": 29, "targets": {"text": 29}, "examples": [2330050, 2330051, 2330052]},
+  {"path": "VisibleProfile/Sex", "ref": "dataset member", "count": 29, "targets": {"key:Sex": 29}, "examples": [2330050, 2330051, 2330052]},
+  {"path": "Audio/AudioPools/*", "ref": "dataset member", "count": 12, "targets": {"key:AudioPool": 12}, "examples": [2330064, 2330065, 2330066]}
+ ]
+}

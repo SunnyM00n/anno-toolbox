@@ -4,7 +4,7 @@ passes.md "Decals": ``OnStreets`` 0 before the streets, 1 after them, ``Type Veh
 
 ``pass_of(kind, on_streets)`` is a decal's pass (``BEFORE_STREETS``, ``AFTER_STREETS``, ``VEHICLE``); ``conform`` the
 grid of one decal laid on a height function; ``read_decal`` a DECAL node's own fields. Used by the viewer
-(``viewer.modelrender``) and the island editor's view (``editor.desktop.desktopdecals``).
+(``modelkit.modelrender``) and the island editor's view (``editor.desktop.desktopdecals``).
 """
 
 from __future__ import annotations

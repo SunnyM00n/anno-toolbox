@@ -4,7 +4,7 @@ Inspector, the Preview data and the Data sources on the right, the Bindings, the
 
 ``build(window, files)`` makes them from the panels ``uiframe.build`` made; ``set_open`` closes them until a game is
 open, ``set_empty`` shows each one's hint until a file is open, ``show`` brings one to the front, ``remember`` and
-``reset`` are the kept layout's (``suite.docklayout``). docs/ui-editor.md, "The window".
+``reset`` are the kept layout's (``suite.docklayout``). docs/apps/ui-editor.md, "The window".
 """
 
 from __future__ import annotations

@@ -3,7 +3,7 @@
 ``build(tree, cache, progress)`` is the entry (from the cache when it was made for the same stamp), ``CRefGraph`` answers
 ``referenced_by(path)``, ``references(path)`` and ``users(path)`` (the viewer's "Used by") and ``verdicts(paths)``
 classes every file (``rules``: the whole chain from the entry points); ``unreferenced_csv`` writes the files no live
-file names. docs/references.md.
+file names. docs/guides/references.md.
 """
 
 from __future__ import annotations

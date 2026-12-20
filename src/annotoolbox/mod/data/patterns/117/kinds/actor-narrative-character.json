@@ -1,0 +1,17 @@
+{"kind": "actor-narrative-character", "game_build": "zz_patchfiles_302.rda", "assets": 39, "selectors": [{"template": "Participant Narrative Character (Can Not Own Objects)", "names": ""}], "templates": {"Participant Narrative Character (Can Not Own Objects)": 39}, "template_defaults": {"Participant Narrative Character (Can Not Own Objects)": ["Locked", "Participant", "ParticipantMessageObject", "Standard", "Text"]},
+ "components": [
+  {"name": "Locked", "count": 39, "examples": [27075, 27076, 27077]},
+  {"name": "Participant", "count": 39, "examples": [27075, 27076, 27077]},
+  {"name": "ParticipantMessageObject", "count": 39, "examples": [27075, 27076, 27077]},
+  {"name": "Standard", "count": 39, "examples": [27075, 27076, 27077]},
+  {"name": "Text", "count": 39, "examples": [27075, 27076, 27077]}
+ ],
+ "links": [
+  {"path": "Standard/IconFilename", "ref": "path", "count": 39, "targets": {"file:.png": 39}, "examples": [27075, 27076, 27077]},
+  {"path": "Text/OasisId", "ref": "text line", "count": 39, "targets": {"text": 39}, "examples": [27075, 27076, 27077]},
+  {"path": "Participant/Portrait", "ref": "guid", "count": 38, "targets": {"asset:Portrait": 37, "asset:Item": 1}, "examples": [27075, 27076, 27077]},
+  {"path": "Participant/CompanyIcon", "ref": "guid", "count": 28, "targets": {"asset:PlayerLogo": 28}, "examples": [27075, 27076, 27077]},
+  {"path": "Participant/DefaultColor", "ref": "guid", "count": 27, "targets": {"asset:ParticipantColor": 27}, "examples": [27075, 27076, 27077]},
+  {"path": "Participant/InfoCornerInfoTip", "ref": "guid", "count": 22, "targets": {"asset:InfoTip": 22}, "examples": [27075, 27076, 27077]}
+ ]
+}

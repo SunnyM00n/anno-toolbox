@@ -1,0 +1,16 @@
+{"kind": "scenery-sound-emitter", "game_build": "1.8.3741.13270 data18", "assets": 14, "selectors": [{"template": "VisualSoundEmitter", "names": ""}, {"template": "AtmosphereSoundEmitter", "names": ""}], "templates": {"AtmosphereSoundEmitter": 10, "VisualSoundEmitter": 4}, "template_defaults": {"AtmosphereSoundEmitter": ["Mesh", "Object", "SoundEmitter", "Standard"], "VisualSoundEmitter": ["FreeOrientation", "Mesh", "Object", "SoundEmitter", "Standard"]},
+ "components": [
+  {"name": "Mesh", "count": 14, "examples": [1003540, 1003538, 1003429]},
+  {"name": "Object", "count": 14, "examples": [1003540, 1003538, 1003429]},
+  {"name": "SoundEmitter", "count": 14, "examples": [1003540, 1003538, 1003429]},
+  {"name": "Standard", "count": 14, "examples": [1003540, 1003538, 1003429]},
+  {"name": "FreeOrientation", "count": 4, "examples": [1003540, 1003538, 1003429]}
+ ],
+ "links": [
+  {"path": "Object/Variations/*/Filename", "ref": "path", "count": 4, "targets": {"file:.cfg": 4}, "examples": [1003540, 1003538, 1003429]},
+  {"path": "SoundEmitter/SoundsToPlay/*/AssociatedSoundAsset", "ref": "guid", "count": 4, "targets": {"asset:Audio": 4}, "examples": [1003540, 1003538, 1003429]},
+  {"path": "Mesh/DefaultSequence", "ref": "dataset member", "count": 1, "targets": {"key:SequenceType": 1}, "examples": [1003429]},
+  {"path": "Mesh/ObjectPosition", "ref": "dataset member", "count": 1, "targets": {"key:ObjectPositionType": 1}, "examples": [1003429]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 1, "targets": {"file:.png": 1}, "examples": [1003429]}
+ ]
+}

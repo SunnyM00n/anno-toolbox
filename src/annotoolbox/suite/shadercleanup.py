@@ -149,10 +149,10 @@ class CCleanup(QObject):
 
 
 def attach(window, install: str, should_ask: bool = True) -> CCleanup:
-    """The Settings menu's entry and, with ``should_ask``, the search whose
+    """The Tools menu's entry and, with ``should_ask``, the search whose
     pop-up asks after an update."""
     cleanup = CCleanup(window, install)
-    menu = centralmenu.menu_of(window, centralmenu.SETTINGS)
+    menu = centralmenu.menu_of(window, centralmenu.TOOLS)
     action = QAction(tr("common.shader_cleanup_menu"), window)
     action.triggered.connect(lambda _c=False: cleanup.look(is_menu=True))
     menu.addAction(action)

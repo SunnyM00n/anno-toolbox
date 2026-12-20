@@ -1,9 +1,9 @@
-"""The object builder's window, laid out as the studio's object builder: the game's files and the object tree on the
+"""The object builder's window, laid out as the viewer's: the game's files and the object tree on the
 left, the 3D view in the middle (the viewer's, redrawn a moment after each edit), the properties on the right, the
 sequence editor and the feedback timeline along the bottom; the info and feedback files drawn over the view.
 
 ``CObjectWindow(settings, settings_path)`` is the entry (the suite's ``Objects`` app, or ``run`` alone); ``open_file``
-is what another app calls. The user's guide is docs/object-builder.md; the design docs/tool-suite.md section 23.
+is what another app calls. The user's guide is docs/apps/object-builder.md; the design docs/tool-suite.md section 23.
 """
 
 from __future__ import annotations
@@ -15,6 +15,12 @@ from PySide6.QtGui import QAction, QActionGroup, QKeySequence
 from PySide6.QtWidgets import QDockWidget, QInputDialog, QMainWindow, QMessageBox
 
 from ..infra.i18n import N_, number, tr
+from ..modelkit.browser import CFileBrowser
+from ..modelkit.modelfiles import CModelFiles
+from ..modelkit.modelscene import CScene, SOptions
+from ..modelkit.modelview import make_view, save_picture
+from ..modelkit.objdoc import CObjectDoc
+from ..modelkit.renderingmenu import toggle_action
 from ..models import fileresolve
 from ..models.cfg import cfgdoc, cfgparts
 from ..models.cfg.cfgdoc import SDoc
@@ -22,17 +28,11 @@ from ..render import rhiview
 from ..sources import gametree
 from ..suite import appfolders, centralmenu, docklayout, gameopen, gamesync, links, project, widgets, windowkit
 from ..suite.background import CBackground
-from ..viewer.browser import CFileBrowser
-from ..viewer.modelfiles import CModelFiles
-from ..viewer.modelscene import CScene, SOptions
-from ..viewer.modelview import make_view, save_picture
-from ..viewer.renderingmenu import toggle_action
 from . import projectpart, shapes, writeback
 from .exportmenu import CExportMenu
 from .feedbackline import CFeedbackLine
 from .figuremenu import CFigureMenu
 from .handletool import CHandleTool, SHost
-from .objdoc import CObjectDoc
 from .objprops import CPropertyEditor
 from .objtree import CObjectTree, SRow
 from .overlay import COverlay

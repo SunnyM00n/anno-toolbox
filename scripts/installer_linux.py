@@ -2,7 +2,7 @@
 
 ``build_app.py`` runs PyInstaller the same way on every system; on Linux the installer's packer (``vpk``) writes an
 AppImage and a feed instead of ``Setup.exe``, and the build adds a plain tarball. What the files are and how the program
-installs and updates itself from an AppImage: ``docs/installer.md``, "Linux". Nothing here starts a tool except the
+installs and updates itself from an AppImage: ``docs/start/installer.md``, "Linux". Nothing here starts a tool except the
 tarball's own packing, so the tests run it on small synthetic folders.
 """
 

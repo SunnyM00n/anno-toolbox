@@ -4,7 +4,7 @@
 ``under`` is the stack of paths at a point; ``click``, ``deepest``, ``below``, ``enter`` and ``leave`` are the gestures
 on an ``SSelection`` and ``drop_target`` and ``drop_point`` find where a dropped palette entry lands. An engine reads
 its areas from its frame (``uiengine/designpick`` does for Phoenix files); nothing here lays out.
-docs/ui-editor.md, "Selecting in the preview".
+docs/apps/ui-editor.md, "Selecting in the preview".
 """
 
 from __future__ import annotations

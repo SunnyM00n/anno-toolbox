@@ -3,8 +3,8 @@ file's widgets show in the game now (``ui.values``), the preview shows it in pla
 answer taken is recorded so that the values fill the preview later without the game.
 
 ``add_file_actions`` and ``add_view_action`` fill the menus; ``texts`` and ``overrides`` are what the window's layout
-takes (``layout.Context.live_text``, ``live_values``). The values themselves are ``liverecord``. docs/ui-editor.md,
-"Live values"; the request is docs/live-link.md section 17.
+takes (``layout.Context.live_text``, ``live_values``). The values themselves are ``liverecord``. docs/apps/ui-editor.md,
+"Live values"; the request is docs/guides/live-link.md section 17.
 """
 
 from __future__ import annotations
@@ -136,7 +136,7 @@ def clear_all(window) -> None:
 def asset_lookup(settings, key: str):
     """``guid -> (name, icon)`` of the installed game's assets, from the asset index the asset editor keeps (built
     once, then cached); None when the game's folder is not set or the game has no asset files of this kind."""
-    from ..assetedit import assetgame
+    from ..gamedata.assets import assetgame
 
     index = assetgame.installed_index(settings, key, usable_workspace(settings.workspace))
     if index is None:

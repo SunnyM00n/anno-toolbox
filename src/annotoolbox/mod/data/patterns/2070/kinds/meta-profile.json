@@ -1,0 +1,23 @@
+{"kind": "meta-profile", "game_build": "patch9", "assets": 93, "selectors": [{"template": "ProfilePortrait", "names": ""}, {"template": "ProfileTitle", "names": ""}, {"template": "ProfileColor", "names": ""}, {"template": "ProfileIcon", "names": ""}, {"template": "CharacterColor", "names": ""}, {"template": "ProfileStartShip", "names": ""}], "templates": {"CharacterColor": 2, "ProfileColor": 18, "ProfileIcon": 3, "ProfilePortrait": 28, "ProfileStartShip": 2, "ProfileTitle": 40}, "template_defaults": {"CharacterColor": ["ProfileColor", "Standard"], "ProfileColor": ["ProfileColor", "Reward", "Standard"], "ProfileIcon": ["ProfileIcon", "Reward", "Standard"], "ProfilePortrait": ["ProfilePortrait", "Reward", "Standard"], "ProfileStartShip": ["ProfileStartShip", "Reward", "Standard"], "ProfileTitle": ["ProfileTitle", "Reward", "Standard"]},
+ "components": [
+  {"name": "Standard", "count": 93, "examples": [1114891, 1114832, 1114761]},
+  {"name": "Reward", "count": 91, "examples": [1114891, 1114832, 1114761]},
+  {"name": "ProfileTitle", "count": 40, "examples": [1114908, 1114909, 1114910]},
+  {"name": "ProfilePortrait", "count": 28, "examples": [1114891, 1114832, 1114761]},
+  {"name": "ProfileColor", "count": 20, "examples": [1114795, 1114796, 1114797]},
+  {"name": "ProfileIcon", "count": 3, "examples": [2600026, 2600027, 2600025]},
+  {"name": "ProfileStartShip", "count": 2, "examples": [1114938, 1114939]}
+ ],
+ "links": [
+  {"path": "Reward/PreviewPicture", "ref": "path", "count": 91, "targets": {"file:.jpg": 91}, "examples": [1114891, 1114832, 1114761]},
+  {"path": "Reward/PreviewPictureThumb", "ref": "path", "count": 91, "targets": {"file:.jpg": 91}, "examples": [1114891, 1114832, 1114761]},
+  {"path": "Reward/Description", "ref": "text line", "count": 81, "targets": {"text": 81}, "examples": [1114891, 1114832, 1114761]},
+  {"path": "ProfilePortrait/ProfileIconGUID", "ref": "guid", "count": 28, "targets": {"asset:TalkingResident": 10, "asset:Faction": 3, "asset:FactionGuru": 3, "text": 2, "asset:Aquanaut": 1, "asset:BlackMarketTrader": 1}, "examples": [1114881, 1114882, 1114885]},
+  {"path": "ProfilePortrait/ProfileObject", "ref": "path", "count": 28, "targets": {"file:.cfg": 28}, "examples": [1114891, 1114832, 1114761]},
+  {"path": "ProfilePortrait/ProfilePicture", "ref": "path", "count": 28, "targets": {"file:.bkg": 28}, "examples": [1114891, 1114832, 1114761]},
+  {"path": "ProfilePortrait/ProfileThirdParty", "ref": "guid", "count": 28, "targets": {"asset:PlayerProfile": 28}, "examples": [1114891, 1114832, 1114761]},
+  {"path": "ProfileStartShip/ShipPicture", "ref": "path", "count": 2, "targets": {"file:.bkg": 2}, "examples": [1114938, 1114939]},
+  {"path": "Reward/TypeName", "ref": "text line", "count": 2, "targets": {"text": 2}, "examples": [1114938, 1114939]},
+  {"path": "Reward/Category", "ref": "dataset member", "count": 1, "targets": {"key:RewardCategory": 1}, "examples": [1114939]}
+ ]
+}

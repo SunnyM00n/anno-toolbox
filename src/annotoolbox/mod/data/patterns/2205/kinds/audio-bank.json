@@ -1,0 +1,10 @@
+{"kind": "audio-bank", "game_build": "1.8.3741.13270 data18", "assets": 88, "selectors": [{"template": "SoundBank", "names": ""}, {"template": "GlobalSoundBankConfiguration", "names": ""}], "templates": {"GlobalSoundBankConfiguration": 1, "SoundBank": 87}, "template_defaults": {"GlobalSoundBankConfiguration": ["RequiredSoundBanks", "Standard"], "SoundBank": ["SoundBank", "Standard"]},
+ "components": [
+  {"name": "Standard", "count": 88, "examples": [9800017, 9800018, 9800019]},
+  {"name": "SoundBank", "count": 87, "examples": [9800017, 9800018, 9800019]},
+  {"name": "RequiredSoundBanks", "count": 1, "examples": [9899002]}
+ ],
+ "links": [
+  {"path": "RequiredSoundBanks/SoundBanks/*/Bank", "ref": "guid", "count": 1, "targets": {"asset:SoundBank": 1}, "examples": [9899002]}
+ ]
+}

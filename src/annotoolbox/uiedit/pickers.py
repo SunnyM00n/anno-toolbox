@@ -4,7 +4,7 @@ the kind a field takes - image assets for ``Image``, text styles for ``TextStyle
 
 ``kind_of_field(name)`` is the kind a reference field takes; ``pick(parent, files, kinds, title)`` asks for one
 (``entries`` lists the candidates).
-docs/ui-editor.md "Editing".
+docs/apps/ui-editor.md "Editing".
 """
 
 from __future__ import annotations

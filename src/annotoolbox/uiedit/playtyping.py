@@ -2,7 +2,7 @@
 rules. ``CPlayTyping`` is the part of ``playmode.CPlayController`` that starts and ends an edit, takes the keys
 (``_type``) and hands what typing changed to the widget; the controller owns the edit's state (``m_edit``,
 ``m_edit_trail``, ``m_rules``, ``m_clipboard``, ``m_is_overwriting``, ``m_pick``, ``m_pulse``).
-docs/ui-editor.md "Play mode".
+docs/apps/ui-editor.md "Play mode".
 """
 
 from __future__ import annotations

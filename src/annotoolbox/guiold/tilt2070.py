@@ -4,7 +4,7 @@ Start at ``tilt_of(node)`` (the panel's ``XROT``, ``YROT``, ``ZROT``, centres an
 3 x 3 map of the screen plane that the tilt makes); ``project``, ``outline`` and ``compose`` use it, ``qt_order`` hands
 it to a painter. The rule is docs/ui/old-gui-engine.md §1.3, "An effect panel tilts itself": about Y, then X, then Z,
 pushed back so that ``ZVALUE`` 0 keeps its size, a perspective of one radian (vertical), the vanishing point at the
-centre of ``VANISHINGPOINTWINDOW`` or of the panel [E]. What the files do not give is marked [I] below.
+centre of ``VANISHINGPOINTWINDOW`` or of the panel [R]. What the files do not give is marked [I] below.
 """
 
 from __future__ import annotations
@@ -17,8 +17,8 @@ from ..sources.assetdb import decimal
 from ..uicore.matrices import Rect
 from .placing import SNode
 
-FIELD_OF_VIEW = 1.0  # [E] vertical, in radians
-VIEWPORT_HEIGHT = 1024.0  # [E] the reference height: the camera's distance and ZVALUE count in its half (512)
+FIELD_OF_VIEW = 1.0  # [R] vertical, in radians
+VIEWPORT_HEIGHT = 1024.0  # [R] the reference height: the camera's distance and ZVALUE count in its half (512)
 NEAR = 1e-6  # a corner whose depth factor is below this lies behind the camera
 # row-major, acting on (x, y, 1): the projective map of the screen plane
 Homography = tuple[float, float, float, float, float, float, float, float, float]

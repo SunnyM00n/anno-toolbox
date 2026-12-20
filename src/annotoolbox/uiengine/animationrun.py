@@ -2,7 +2,7 @@
 and the values they leave, for the design view and for Play mode (``animationclock`` keeps their time).
 
 ``opening(scope)`` runs what the file's opening starts to its end (the design view); ``CRun`` is what ``playstate``
-drives with the input's starts. docs/ui-editor.md "Animations, their events and Timers".
+drives with the input's starts. docs/apps/ui-editor.md "Animations, their events and Timers".
 """
 
 from __future__ import annotations

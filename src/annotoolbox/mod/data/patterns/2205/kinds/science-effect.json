@@ -1,0 +1,27 @@
+{"kind": "science-effect", "game_build": "1.8.3741.13270 data18", "assets": 73, "selectors": [{"template": "ScienceEffect", "names": ""}, {"template": "ScienceVehicleEffect", "names": ""}], "templates": {"ScienceEffect": 71, "ScienceVehicleEffect": 2}, "template_defaults": {"ScienceEffect": ["CorporationEffect", "Locked", "ScienceEffect", "Standard", "Text"], "ScienceVehicleEffect": ["CorporationEffect", "Locked", "ScienceEffect", "Standard", "Text", "VehicleUpgrade"]},
+ "components": [
+  {"name": "CorporationEffect", "count": 73, "examples": [12000268, 12000269, 12013070]},
+  {"name": "Locked", "count": 73, "examples": [12000268, 12000269, 12013070]},
+  {"name": "ScienceEffect", "count": 73, "examples": [12000268, 12000269, 12013070]},
+  {"name": "Standard", "count": 73, "examples": [12000268, 12000269, 12013070]},
+  {"name": "Text", "count": 73, "examples": [12000268, 12000269, 12013070]},
+  {"name": "VehicleUpgrade", "count": 2, "examples": [12000271, 12013321]}
+ ],
+ "links": [
+  {"path": "ScienceEffect/ScienceEffectType", "ref": "dataset member", "count": 73, "targets": {"key:ScienceEffectType": 73}, "examples": [12000268, 12000269, 12013070]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 73, "targets": {"file:.png": 73}, "examples": [12000268, 12000269, 12013070]},
+  {"path": "Text/LocaText/*", "ref": "dataset member", "count": 63, "targets": {"key:Language": 63}, "examples": [12000268, 12000269, 12013070]},
+  {"path": "ScienceEffect/ScienceGiftedResources/*/Resource", "ref": "guid", "count": 47, "targets": {"asset:CraftingItem": 35, "asset:Goods": 12}, "examples": [12000369, 12000370, 12000371]},
+  {"path": "ScienceEffect/AffectedCorporation", "ref": "dataset member", "count": 20, "targets": {"key:BigFiveCorporations": 20}, "examples": [12000269, 12013070, 12000270]},
+  {"path": "ScienceEffect/UnlockAsset", "ref": "guid", "count": 10, "targets": {"asset:TraderouteVehicle": 10}, "examples": [12013522, 12013523, 12013525]},
+  {"path": "Standard/TooltipGUID", "ref": "guid", "count": 10, "targets": {"asset:ScienceResearch": 10}, "examples": [12000269, 12013070, 12000287]},
+  {"path": "ScienceEffect/ScienceIncreasedIncomeForTradedGoods/*/Product", "ref": "guid", "count": 6, "targets": {"asset:Goods": 6}, "examples": [12000269, 12013070, 12013078]},
+  {"path": "ScienceEffect/ScienceInfluenceIncrease/*/BigFive", "ref": "guid", "count": 5, "targets": {"asset:Profile": 5}, "examples": [12000268, 12000286, 12000304]},
+  {"path": "ScienceEffect/ScienceReducedTradeExpenseForGoods/*/Product", "ref": "guid", "count": 5, "targets": {"asset:Goods": 5}, "examples": [12013070, 12000287, 12000305]},
+  {"path": "ScienceEffect/ScienceRewardIncrease/*/QuestGiver", "ref": "dataset member", "count": 5, "targets": {"key:BigFiveCorporations": 5}, "examples": [12000268, 12000286, 12000304]},
+  {"path": "ScienceEffect/ScienceRewardIncrease/*/Rewards/*/Resource", "ref": "guid", "count": 5, "targets": {"asset:Goods": 5}, "examples": [12000268, 12000286, 12000304]},
+  {"path": "ScienceEffect/ScienceSpecialActionUpgrades/*/SpecialAction", "ref": "guid", "count": 3, "targets": {"asset:ExplodingProjectile": 1, "asset:SpecialActionPush": 1, "asset:SpecialActionRepair": 1, "asset:SpecialActionShield": 1}, "examples": [12000350]},
+  {"path": "ScienceEffect/ScienceSpecialActionUpgrades/*/Upgrades/*/Upgrade", "ref": "guid", "count": 3, "targets": {"asset:SpecialActionUpgrade": 3, "asset:ProjectileUpgrade": 1}, "examples": [12000296, 12000314, 12000350]},
+  {"path": "ScienceEffect/ScienceEnabledSpecialActions", "ref": "dataset member", "count": 2, "targets": {"key:SpecialActionType": 2}, "examples": [12000278, 12000332]}
+ ]
+}

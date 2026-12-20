@@ -2,7 +2,7 @@
 
 ``templates_of(root, node)`` holds the templates the group instances under ``node`` show (and the ones they nest),
 ``renew(doc, node, groups)`` gives every such instance a copy of its template and returns the copies, which the
-caller puts into the file's ``Groups`` (``uidoc.CUiDoc.add_instance``). docs/ui-editor.md, "Names and ids".
+caller puts into the file's ``Groups`` (``uidoc.CUiDoc.add_instance``). docs/apps/ui-editor.md, "Names and ids".
 """
 
 from __future__ import annotations

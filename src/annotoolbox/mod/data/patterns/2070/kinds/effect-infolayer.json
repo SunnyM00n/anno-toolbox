@@ -1,0 +1,14 @@
+{"kind": "effect-infolayer", "game_build": "patch9", "assets": 46, "selectors": [{"template": "InfoLayerIcon", "names": ""}, {"template": "SimpleInfolayer", "names": ""}], "templates": {"InfoLayerIcon": 42, "SimpleInfolayer": 4}, "template_defaults": {"InfoLayerIcon": ["InfoLayerData", "Object", "Standard"], "SimpleInfolayer": ["InfoLayer", "Mesh", "Object", "Standard"]},
+ "components": [
+  {"name": "Object", "count": 46, "examples": [8005, 8007, 8037]},
+  {"name": "Standard", "count": 46, "examples": [8005, 8007, 8037]},
+  {"name": "InfoLayerData", "count": 42, "examples": [8005, 8007, 8037]},
+  {"name": "InfoLayer", "count": 4, "examples": [50061, 50015, 50035]},
+  {"name": "Mesh", "count": 4, "examples": [50061, 50015, 50035]}
+ ],
+ "links": [
+  {"path": "Object/Variations/*/Filename", "ref": "path", "count": 46, "targets": {"file:.cfg": 46}, "examples": [8005, 8007, 8037]},
+  {"path": "Object/ObjectType", "ref": "dataset member", "count": 4, "targets": {"key:ObjectType": 4}, "examples": [50061, 50015, 50035]},
+  {"path": "Object/ObjectPlacement", "ref": "dataset member", "count": 1, "targets": {"key:ObjectPlacement": 1}, "examples": [50079]}
+ ]
+}

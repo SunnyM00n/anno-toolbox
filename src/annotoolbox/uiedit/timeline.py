@@ -3,7 +3,7 @@ by a double-click, removed with Del, their value and interpolator typed in - and
 and end values, duration, delay and ease.
 
 ``CSequenceEditor`` is the widget; ``show(animation, describe, tweens, eases)`` fills it and every wish is a signal the
-window turns into a ``uidoc`` edit. docs/ui-editor.md "The sequence editor".
+window turns into a ``uidoc`` edit. docs/apps/ui-editor.md "The sequence editor".
 """
 
 from __future__ import annotations

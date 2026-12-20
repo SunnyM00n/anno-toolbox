@@ -3,7 +3,7 @@ level and its ray-tracing tier (what the games' ray-traced light would need; QRh
 
 ``probe()`` is the entry: a ``SSupport`` record, or one saying why nothing was read (another OS, no Direct3D 12).
 ``video_memory()`` is what this process holds of the adapter's memory, as the graphics kernel counts it (the
-island view's memory, docs/rendering/island-117-view.md "Speed", part 9). docs/viewer.md, "The renderer".
+island view's memory, docs/rendering/island-117-view.md "Speed", part 9). docs/apps/viewer.md, "The renderer".
 """
 
 from __future__ import annotations

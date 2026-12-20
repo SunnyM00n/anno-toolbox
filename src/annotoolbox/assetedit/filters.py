@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from .assetdoc import CAssetDocument
+from ..gamedata.assets.assetdoc import CAssetDocument
 
 OPS = ("=", ">=", "<=", "~", "^", "in")  # equals, at least, at most, contains, starts with, one of (a;b;c)
 PATTERN = re.compile(r"^\s*(?P<path>[\w/.-]+)\s*(?P<op>>=|<=|=|~|\^|\bin\b)\s*(?P<value>.*?)\s*$")

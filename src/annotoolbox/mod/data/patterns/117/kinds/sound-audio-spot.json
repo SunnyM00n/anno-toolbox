@@ -1,0 +1,12 @@
+{"kind": "sound-audio-spot", "game_build": "zz_patchfiles_302.rda", "assets": 52, "selectors": [{"template": "AudioSpots", "names": ""}], "templates": {"AudioSpots": 52}, "template_defaults": {"AudioSpots": ["AmbientMoodProvider", "Mesh", "Object", "SoundEmitter", "Standard"]},
+ "components": [
+  {"name": "AmbientMoodProvider", "count": 52, "examples": [69133, 69134, 102416]},
+  {"name": "Mesh", "count": 52, "examples": [69133, 69134, 102416]},
+  {"name": "Object", "count": 52, "examples": [69133, 69134, 102416]},
+  {"name": "SoundEmitter", "count": 52, "examples": [69133, 69134, 102416]},
+  {"name": "Standard", "count": 52, "examples": [69133, 69134, 102416]}
+ ],
+ "links": [
+
+ ]
+}

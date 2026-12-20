@@ -1,0 +1,28 @@
+{"kind": "building-slot", "game_build": "1.8.3741.13270 data18", "assets": 44, "selectors": [{"template": "Slot", "names": ""}, {"template": "WorkArea", "names": ""}, {"template": "BuildingModuleConnectionSlot", "names": ""}, {"template": "AssetConnector", "names": ""}], "templates": {"AssetConnector": 1, "BuildingModuleConnectionSlot": 3, "Slot": 14, "WorkArea": 26}, "template_defaults": {"AssetConnector": ["AssetConnector", "FreeOrientation", "Mesh", "Object", "Standard"], "BuildingModuleConnectionSlot": ["BuildingModuleConnectionSlot", "FreeOrientation", "Mesh", "Object", "Standard"], "Slot": ["Blocking", "Mesh", "MinimapToken", "Object", "Selection", "Slot", "Standard", "Text"], "WorkArea": ["Blocking", "FeedbackController", "Mesh", "Object", "Occupyable", "Slot", "SoundEmitter", "Standard"]},
+ "components": [
+  {"name": "Mesh", "count": 44, "examples": [1000029, 1000052, 1000806]},
+  {"name": "Object", "count": 44, "examples": [1000029, 1000052, 1000806]},
+  {"name": "Standard", "count": 44, "examples": [1000029, 1000052, 1000806]},
+  {"name": "Blocking", "count": 40, "examples": [1000029, 1000052, 1000806]},
+  {"name": "Slot", "count": 40, "examples": [1000029, 1000052, 1000806]},
+  {"name": "FeedbackController", "count": 26, "examples": [1000952, 1000950, 1000954]},
+  {"name": "Occupyable", "count": 26, "examples": [1000952, 1000950, 1000954]},
+  {"name": "SoundEmitter", "count": 26, "examples": [1000952, 1000950, 1000954]},
+  {"name": "MinimapToken", "count": 14, "examples": [1000029, 1000052, 1000806]},
+  {"name": "Selection", "count": 14, "examples": [1000029, 1000052, 1000806]},
+  {"name": "Text", "count": 14, "examples": [1000029, 1000052, 1000806]},
+  {"name": "FreeOrientation", "count": 4, "examples": [1001399, 1001400, 1001401]},
+  {"name": "BuildingModuleConnectionSlot", "count": 3, "examples": [1001399, 1001400, 1001401]},
+  {"name": "AssetConnector", "count": 1, "examples": [1001377]}
+ ],
+ "links": [
+  {"path": "Object/Variations/*/Filename", "ref": "path", "count": 44, "targets": {"file:.cfg": 44}, "examples": [1000029, 1000052, 1000806]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 40, "targets": {"file:.png": 40}, "examples": [1000029, 1000052, 1000806]},
+  {"path": "Slot/SlotType", "ref": "dataset member", "count": 14, "targets": {"key:SlotType": 14}, "examples": [1000029, 1000052, 1000806]},
+  {"path": "MinimapToken/TokenAsset", "ref": "guid", "count": 7, "targets": {"asset:MinimapDot": 7}, "examples": [1000029, 1000806, 1000808]},
+  {"path": "Selection/GUIType", "ref": "dataset member", "count": 7, "targets": {"key:GUIType": 7}, "examples": [1000029, 1000806, 1000808]},
+  {"path": "Text/LocaText/*", "ref": "dataset member", "count": 7, "targets": {"key:Language": 7}, "examples": [1000029, 1000806, 1000808]},
+  {"path": "Text/LocaText/*/Status", "ref": "dataset member", "count": 7, "targets": {"key:EditingStatus": 7}, "examples": [1000029, 1000806, 1000808]},
+  {"path": "Occupyable/VisibilityConditions/*/ConditionID", "ref": "dataset member", "count": 1, "targets": {"key:RenderCondition": 1}, "examples": [1000819]}
+ ]
+}

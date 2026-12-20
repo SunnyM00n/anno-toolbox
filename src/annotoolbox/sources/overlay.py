@@ -47,7 +47,7 @@ HELD_WAIT_S = 0.1  # [I] the first wait; each further one is longer by as much
 _g_held_said = False  # a held file was said in this process (wait_readable)
 # What ``listcache`` keeps of an overlay. Raise the format number when the code that builds the list changes
 # (docs/build-cache.md, "Format numbers"; tests/sources/test_listformats.py fails until then).
-LIST_KIND = keptstore.register(keptstore.SKind("overlay-index", 2, "install", False, "indexes", is_pickled=True))
+LIST_KIND = keptstore.register(keptstore.SKind("overlay-index", 3, "install", False, "indexes", is_pickled=True))
 STUDIO_PATH = re.compile(
     r"^[a-z]:/(?:[^/]+/)*?(?=(data|shared)/)", re.IGNORECASE
 )  # a drive's path up to the game's folders
@@ -98,6 +98,13 @@ def classify_archive(name: str) -> tuple[int, str | None] | None:
     if match.group("alang"):
         return 600 + int(match.group("alang_n")), match.group("alang").lower()
     return None
+
+
+def is_addon_archive(name: str) -> bool:
+    """Whether the archive is the add-on's (``addon0..1`` or its language pack ``addon_<lang>0..1``): the layers the
+    base view leaves out (docs/branch-build.md 8.13)."""
+    info = classify_archive(name)
+    return info is not None and 500 <= info[0] < 700
 
 
 def archive_root(root: str | Path) -> Path:
@@ -242,6 +249,7 @@ class CSourceTree:
         self._m_index: dict[str, tuple[int, int, str]] = {}
         self._m_rda_key_tables: dict[str, dict[str, str]] = {}
         self._m_keys_lock = threading.Lock()
+        self.m_base_view: CSourceTree | None = None  # ``base_view``, made on the first ask
         # the index's keys in order, made by the first ``iter_paths``: the index is written only while it is built
         self._m_sorted_keys: list[str] | None = None
         self._build_index()
@@ -368,6 +376,49 @@ class CSourceTree:
             return False
         self._m_index = index
         return True
+
+    # The add-on's layers (docs/branch-build.md 8.13)
+
+    @property
+    def has_addon(self) -> bool:
+        """Whether the tree mounts an add-on archive."""
+        return any(is_addon_archive(archive.name) for archive in self.m_archives)
+
+    def base_view(self) -> CSourceTree:
+        """The tree without the add-on's layers: what the base game alone shows. A component converts the base from
+        this view, so its output depends on the base's files only; a tree without an add-on is its own base view."""
+        if not self.has_addon:
+            return self
+        if self.m_base_view is None:
+            kept = [archive for archive in self.m_archives if not is_addon_archive(archive.name)]
+            self.m_base_view = CSourceTree(
+                self.m_root, self.m_language, self.m_cache_dir, archives=kept, intake=self.m_intake, place=self.m_place
+            )
+        return self.m_base_view
+
+    def addon_paths(self, prefix: str = "", suffix: str | None = None) -> list[str]:
+        """The paths an add-on archive supplies (new ones and the ones it replaces), sorted: the add-on's delta over
+        the base view."""
+        addon_ranks = {archive.rank for archive in self.m_archives if is_addon_archive(archive.name)}
+        return [path for path in self.iter_paths(prefix, suffix) if self._m_index[path][0] in addon_ranks]
+
+    def set_signatures(self) -> dict[str, str]:
+        """What each content set reads of the install, as one digest: ``base`` over the base's archives, ``addon`` (only
+        with an add-on) over the add-on's. The record keeps them per set, so a later run sees which set's input changed
+        (docs/branch-build.md 8.13)."""
+
+        def signature(archives: list[SArchive]) -> str:
+            folders = [archive.path for archive in archives if archive.rda is None]
+            files = [archive.path for archive in archives if archive.rda is not None]
+            return buildcache.digest(
+                listcache.files_signature(files),
+                *(listcache.folder_signature(folder) for folder in folders),
+                *(f"{archive.name}:{archive.rank}" for archive in archives),
+            )
+
+        addon = [archive for archive in self.m_archives if is_addon_archive(archive.name)]
+        base = [archive for archive in self.m_archives if not is_addon_archive(archive.name)]
+        return {"base": signature(base), **({"addon": signature(addon)} if addon else {})}
 
     # Lookups
 

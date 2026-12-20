@@ -1,0 +1,38 @@
+{"kind": "unit-animal", "game_build": "build 2024-11-11 assets 4be99e011301", "assets": 215, "selectors": [{"template": "Bird", "names": ""}, {"template": "Fish", "names": ""}, {"template": "FishShoal", "names": ""}, {"template": "Flock", "names": ""}, {"template": "Herd", "names": ""}, {"template": "LandAnimal", "names": ""}, {"template": "ThreeHeadedAnimal", "names": ""}, {"template": "AnimalGlobalDesc", "names": ""}, {"template": "AnimalSessionDesc", "names": ""}], "templates": {"AnimalGlobalDesc": 1, "AnimalSessionDesc": 3, "Bird": 19, "Fish": 29, "FishShoal": 8, "Flock": 25, "Herd": 39, "LandAnimal": 90, "ThreeHeadedAnimal": 1}, "template_defaults": {"AnimalGlobalDesc": ["AnimalParametersGlobal", "Standard"], "AnimalSessionDesc": ["AnimalSessionDescription", "Standard"], "Bird": ["DayNightReaction", "Mesh", "Object", "Standard", "Walking"], "Fish": ["DayNightReaction", "Mesh", "Object", "Standard", "Walking"], "FishShoal": ["AnimalBase", "FishShoal", "Mesh", "Object", "SoundEmitter", "Standard"], "Flock": ["AnimalBase", "AnimalFlock", "Mesh", "Object", "SoundEmitter", "Standard"], "Herd": ["AnimalBase", "Herd", "Mesh", "Object", "SoundEmitter", "Standard"], "LandAnimal": ["DayNightReaction", "Mesh", "Object", "Standard", "Walking"], "ThreeHeadedAnimal": ["CommandQueue", "Mesh", "Object", "QuestObject", "Standard", "Walking"]},
+ "components": [
+  {"name": "Standard", "count": 215, "examples": [101798, 101797, 1000147]},
+  {"name": "Mesh", "count": 211, "examples": [101798, 101797, 1000147]},
+  {"name": "Object", "count": 211, "examples": [101798, 101797, 1000147]},
+  {"name": "Walking", "count": 139, "examples": [101798, 101797, 1000147]},
+  {"name": "DayNightReaction", "count": 138, "examples": [101798, 101797, 1000147]},
+  {"name": "AnimalBase", "count": 72, "examples": [1001789, 1001792, 1001799]},
+  {"name": "SoundEmitter", "count": 72, "examples": [1001789, 1001792, 1001799]},
+  {"name": "Herd", "count": 39, "examples": [1003224, 1000938, 1003225]},
+  {"name": "AnimalFlock", "count": 25, "examples": [1003272, 1000077, 1000079]},
+  {"name": "FishShoal", "count": 8, "examples": [1001789, 1001792, 1001799]},
+  {"name": "AnimalSessionDescription", "count": 3, "examples": [140492, 141553, 118236]},
+  {"name": "AnimalParametersGlobal", "count": 1, "examples": [140668]},
+  {"name": "CommandQueue", "count": 1, "examples": [24349]},
+  {"name": "QuestObject", "count": 1, "examples": [24349]}
+ ],
+ "links": [
+  {"path": "Object/Variations/*/Filename", "ref": "path", "count": 211, "targets": {"file:.cfg": 211}, "examples": [101798, 101797, 1000147]},
+  {"path": "Walking/CurveSegmentDensity", "ref": "dataset member", "count": 138, "targets": {"key:CurveSegmentDensity": 138}, "examples": [101798, 101797, 1000147]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 77, "targets": {"file:.png": 77}, "examples": [1001789, 1001792, 1001799]},
+  {"path": "AnimalBase/AnimalCFGs/*/AnimalCFG", "ref": "path", "count": 72, "targets": {"file:.cfg": 72}, "examples": [1001789, 1001792, 1001799]},
+  {"path": "AnimalBase/AutoSpawn_Regions", "ref": "dataset member", "count": 70, "targets": {"key:Region": 70}, "examples": [1001789, 1001792, 1001799]},
+  {"path": "Object/Type", "ref": "dataset member", "count": 64, "targets": {"key:ObjectType": 64}, "examples": [1003272, 1000077, 1000079]},
+  {"path": "AnimalBase/Animal_AudioLoop", "ref": "guid", "count": 59, "targets": {"asset:Audio": 59}, "examples": [1001789, 1001792, 1003231]},
+  {"path": "AnimalBase/AutoSpawn_AmbientZones", "ref": "dataset member", "count": 40, "targets": {"key:AmbientZone": 40}, "examples": [1001789, 1001792, 1000077]},
+  {"path": "Mesh/LocalFeedbackObjectSizeCategory", "ref": "dataset member", "count": 22, "targets": {"key:FeedbackSizeCategory": 22}, "examples": [1000143, 1000142, 1000045]},
+  {"path": "FishShoal/WaterLayer", "ref": "dataset member", "count": 6, "targets": {"key:FishWaterLayer": 6}, "examples": [1001789, 1003231, 1003232]},
+  {"path": "AnimalFlock/DynamicAutoSpawning", "ref": "dataset member", "count": 3, "targets": {"key:DynamicAutoSpawning": 3}, "examples": [1003237, 1000071, 102443]},
+  {"path": "AnimalSessionDescription/SpecialIslandTreatment/*/IslandAsset", "ref": "guid", "count": 2, "targets": {"asset:Island": 2, "asset:?": 1}, "examples": [141553, 118236]},
+  {"path": "DayNightReaction/UnitNightBehavior", "ref": "dataset member", "count": 2, "targets": {"key:FeedbackUnitNightBehavior": 2}, "examples": [1000143, 1000142]},
+  {"path": "AnimalParametersGlobal/AnimalClipping/*", "ref": "dataset member", "count": 1, "targets": {"key:QualityLevelClipping": 1}, "examples": [140668]},
+  {"path": "AnimalParametersGlobal/BirdScat", "ref": "path", "count": 1, "targets": {"file:.cfg": 1}, "examples": [140668]},
+  {"path": "AnimalParametersGlobal/SplashBirdVsFish", "ref": "path", "count": 1, "targets": {"file:.cfg": 1}, "examples": [140668]},
+  {"path": "AnimalParametersGlobal/SplashFishVsFish", "ref": "path", "count": 1, "targets": {"file:.cfg": 1}, "examples": [140668]},
+  {"path": "Mesh/ObjectPosition", "ref": "dataset member", "count": 1, "targets": {"key:ObjectPositionType": 1}, "examples": [24349]}
+ ]
+}

@@ -198,6 +198,10 @@ int hlib_main_document_each(HlibFileFn fn, void *ctx) {
     read_begin();
     lstrcpynA(name, g_place.main_document, sizeof(name));
     int n = each_locked(name, fn, ctx);
+    if (g_place.addon_document[0]) { /* the add-on's own tables, after the main ones (a row read before is kept) */
+        lstrcpynA(name, g_place.addon_document, sizeof(name));
+        n += each_locked(name, fn, ctx);
+    }
     read_end();
     return n;
 }

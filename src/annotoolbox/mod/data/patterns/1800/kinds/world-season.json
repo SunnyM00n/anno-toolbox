@@ -1,0 +1,27 @@
+{"kind": "world-season", "game_build": "build 2024-11-11 assets 4be99e011301", "assets": 87, "selectors": [{"template": "Season", "names": ""}, {"template": "SeasonPool", "names": ""}, {"template": "SeasonFeature", "names": ""}], "templates": {"Season": 78, "SeasonFeature": 2, "SeasonPool": 7}, "template_defaults": {"Season": ["Season", "Standard"], "SeasonFeature": ["SeasonFeature", "Standard"], "SeasonPool": ["SeasonPool", "Standard"]},
+ "components": [
+  {"name": "Standard", "count": 87, "examples": [24992, 24993, 24998]},
+  {"name": "Season", "count": 78, "examples": [24992, 24993, 24998]},
+  {"name": "SeasonPool", "count": 7, "examples": [5916, 5918, 6337]},
+  {"name": "SeasonFeature", "count": 2, "examples": [24831, 5917]}
+ ],
+ "links": [
+  {"path": "Season/TradeEffects/*/Icon", "ref": "guid", "count": 58, "targets": {"asset:ItemEffectTargetPool": 50, "asset:Text": 23, "asset:Product": 7}, "examples": [6781, 6799, 6800]},
+  {"path": "Season/SeasonEffects/AffectedParticipants", "ref": "dataset member", "count": 78, "targets": {"key:ParticipantID": 78}, "examples": [24992, 24993, 24998]},
+  {"path": "Season/SeasonNameText", "ref": "guid", "count": 78, "targets": {"asset:Text": 78}, "examples": [24992, 24993, 24998]},
+  {"path": "Season/SeasonTypeText", "ref": "guid", "count": 78, "targets": {"asset:Text": 78}, "examples": [24992, 24993, 24998]},
+  {"path": "Season/VisualEffectConfiguration/*", "ref": "dataset member", "count": 78, "targets": {"key:EnvironmentEffectType": 78}, "examples": [24992, 24993, 24998]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 78, "targets": {"file:.png": 78}, "examples": [24992, 24993, 24998]},
+  {"path": "Season/SeasonFluffText", "ref": "guid", "count": 58, "targets": {"asset:Text": 58}, "examples": [6781, 6799, 6800]},
+  {"path": "Season/TradeEffects/*/TargetAssetOrPool", "ref": "guid", "count": 54, "targets": {"asset:ItemEffectTargetPool": 50, "asset:Product": 7}, "examples": [6781, 6799, 6800]},
+  {"path": "Season/SeasonEffects/Effects/*/SeasonEffect", "ref": "guid", "count": 31, "targets": {"asset:GuildhouseBuff": 28, "asset:HarbourOfficeBuff": 8, "asset:TownhallBuff": 5}, "examples": [24992, 24993, 24998]},
+  {"path": "Season/IrrigationSpreadOverride/*", "ref": "dataset member", "count": 14, "targets": {"key:IrrigationTileType": 14}, "examples": [24993, 24998, 25000]},
+  {"path": "Season/SeasonType", "ref": "dataset member", "count": 10, "targets": {"key:SeasonType": 10}, "examples": [24993, 25000, 24999]},
+  {"path": "SeasonPool/Seasons/*/Season", "ref": "guid", "count": 7, "targets": {"asset:Season": 7}, "examples": [5916, 5918, 6337]},
+  {"path": "SeasonPool/SeasonOrder", "ref": "dataset member", "count": 6, "targets": {"key:SeasonSelectionOrderType": 6}, "examples": [5918, 6337, 6849]},
+  {"path": "SeasonFeature/DefaultSeasonPool", "ref": "guid", "count": 2, "targets": {"asset:SeasonPool": 2}, "examples": [24831, 5917]},
+  {"path": "SeasonFeature/EnvironmentEffectConfiguration/*", "ref": "dataset member", "count": 2, "targets": {"key:EnvironmentEffectType": 2}, "examples": [24831, 5917]},
+  {"path": "SeasonFeature/UnknownNextSeasonNameText", "ref": "guid", "count": 1, "targets": {"asset:Text": 1}, "examples": [24831]},
+  {"path": "SeasonFeature/UnknownNextSeasonTypeText", "ref": "guid", "count": 1, "targets": {"asset:Text": 1}, "examples": [24831]}
+ ]
+}

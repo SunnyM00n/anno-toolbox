@@ -1,0 +1,17 @@
+{"kind": "science-research", "game_build": "1.8.3741.13270 data18", "assets": 80, "selectors": [{"template": "ScienceResearch", "names": ""}], "templates": {"ScienceResearch": 80}, "template_defaults": {"ScienceResearch": ["ScienceResearch", "Standard", "Text"]},
+ "components": [
+  {"name": "ScienceResearch", "count": 80, "examples": [12000174, 12000175, 12000184]},
+  {"name": "Standard", "count": 80, "examples": [12000174, 12000175, 12000184]},
+  {"name": "Text", "count": 80, "examples": [12000174, 12000175, 12000184]}
+ ],
+ "links": [
+  {"path": "ScienceResearch/ResearchDescription", "ref": "guid", "count": 80, "targets": {"asset:Text": 80}, "examples": [12000174, 12000175, 12000184]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 80, "targets": {"file:.png": 80}, "examples": [12000174, 12000175, 12000184]},
+  {"path": "Text/LocaText/*", "ref": "dataset member", "count": 80, "targets": {"key:Language": 80}, "examples": [12000174, 12000175, 12000184]},
+  {"path": "ScienceResearch/RequiredResearches_OR/*/Research", "ref": "guid", "count": 75, "targets": {"asset:ScienceResearch": 75}, "examples": [12000175, 12000184, 12000181]},
+  {"path": "ScienceResearch/ActiveResearchScienceEffects/*/ActiveEffect", "ref": "guid", "count": 55, "targets": {"asset:ScienceBuildingEffect": 28, "asset:ScienceEffect": 26, "asset:ScienceVehicleEffect": 1}, "examples": [12000174, 12000184, 12000180]},
+  {"path": "Text/LocaText/*/Status", "ref": "dataset member", "count": 55, "targets": {"key:EditingStatus": 55}, "examples": [12000174, 12000175, 12000184]},
+  {"path": "ScienceResearch/ResearchIndustryType", "ref": "dataset member", "count": 44, "targets": {"key:IndustryType": 44}, "examples": [12000174, 12000175, 12000184]},
+  {"path": "ScienceResearch/PermanentScienceEffects/*/PermanentEffect", "ref": "guid", "count": 25, "targets": {"asset:ScienceEffect": 25}, "examples": [12000189, 12000190, 12000191]}
+ ]
+}

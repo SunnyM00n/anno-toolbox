@@ -4,7 +4,7 @@
 entry: it copies (or moves) a folder in through a staging folder, and ``swap_in`` puts the staged folder in place (the
 old one is renamed aside first, put back on a failure, and goes to the recycle bin only afterwards); ``recycle`` is the
 bin, and removes a junction or symlink as a link, never its target. ``check_holds`` says whether a folder may be
-replaced by a mod, ``staged`` writes a mod beside its folder and swaps it in. Stdlib only. ``docs/mod-manager.md``
+replaced by a mod, ``staged`` writes a mod beside its folder and swaps it in. Stdlib only. ``docs/apps/mod-manager.md``
 "Install and remove".
 """
 

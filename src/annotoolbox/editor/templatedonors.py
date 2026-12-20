@@ -3,7 +3,7 @@ template: a building placed from the asset list then carries the blocks its temp
 ``Building``, ``Maintenance``, ``Factory7`` ...) instead of a bare placed object's.
 
 ``CTemplateDonors.find(guid, template)`` is the entry (``objectclones.place_copies`` asks it); the islands are read one by
-one, on demand, and each once per install (``donor117.vanilla_objects``). docs/island-editor.md "Placed objects".
+one, on demand, and each once per install (``donor117.vanilla_objects``). docs/apps/island-editor-spec.md "Placed objects".
 """
 
 from __future__ import annotations
@@ -12,8 +12,8 @@ import struct
 from collections.abc import Callable
 
 from ..formats import filedb
+from ..gamedata.assetmodels import CAssetModels
 from ..islands import donor117
-from .assetmodels import CAssetModels
 
 MAX_ISLANDS = 24  # a search reads at most this many islands: a kind no island carries ends the search
 

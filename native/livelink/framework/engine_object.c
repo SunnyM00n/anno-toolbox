@@ -14,6 +14,9 @@ long long hlib_obj_id(const void *obj) {
     return obj ? *(const long long *)((const char *)obj + T_OFF_OBJ_ID) & T_OID_MASK : 0;
 }
 const float *hlib_obj_pos(const void *obj) { return (const float *)((const char *)obj + T_OFF_OBJ_POS); }
+/* the engine's own move compares this word as a float with the rotation it is given; radians as the islands'
+   Direction is [I] */
+float hlib_obj_rotation(const void *obj) { return obj ? *(const float *)((const char *)obj + T_OFF_OBJ_ROTATION) : 0.0f; }
 
 void *hlib_obj_property(void *obj, unsigned prop) {
     if (!obj) return NULL;
@@ -58,6 +61,22 @@ void *hlib_selected_object(void) {
     void *(*first)(void *) = (void *(*)(void *))hlib_target(T_UI_SELECTED_OBJECT);
     char *s = sel ? sel() : NULL;
     return s && first ? first(s + T_OFF_SELECTION_LIST) : NULL;
+}
+
+/* The selection's list as the engine's own first-object walk reads it: a circular list whose sentinel is the pointer at
+   list + T_OFF_SELLIST_HEAD, each node's next pointer first, the object id at T_OFF_SELNODE_ID and a flag at
+   T_OFF_SELNODE_SKIP that leaves the node out. Ids only (a dead one is the caller's to test). */
+int hlib_selected_ids(unsigned long long *out, int max) {
+    char *(*sel)(void) = (char *(*)(void))hlib_target(T_UI_SELECTION);
+    char *s = sel ? sel() : NULL;
+    if (!s || !out || max <= 0) return 0;
+    char *head = *(char **)(s + T_OFF_SELECTION_LIST + T_OFF_SELLIST_HEAD);
+    int n = 0, guard = 0;
+    for (char *node = head ? *(char **)head : NULL; node && node != head && n < max && guard < 100000; node = *(char **)node, guard++) {
+        if (*(char *)(node + T_OFF_SELNODE_SKIP)) continue;
+        out[n++] = *(unsigned long long *)(node + T_OFF_SELNODE_ID);
+    }
+    return n;
 }
 
 void *hlib_factory_object(void *factory) { return factory ? *(void **)((char *)factory + T_OFF_FACTORY_OBJ) : NULL; }

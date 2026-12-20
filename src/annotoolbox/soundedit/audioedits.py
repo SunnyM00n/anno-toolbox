@@ -2,7 +2,7 @@
 
 A clip is a ``.wem`` (``clipcodec.encode`` makes one from a WAV). Where it goes follows how the Sound stores its
 audio: in the bank's own media when it does (embedded), else as a loose streamed ``.wem`` beside the banks (the
-shipped streamed sources; ``docs/sound-editor.md`` "Audio"). ``plan_media`` picks the media id an edit gives its clip,
+shipped streamed sources; ``docs/apps/sound-editor.md`` "Audio"). ``plan_media`` picks the media id an edit gives its clip,
 so a list of edits made again on another copy of the bank (``CBankDoc.replay``) uses the same ids.
 """
 

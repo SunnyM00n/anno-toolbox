@@ -3,7 +3,7 @@ elements, its first frame drawn, the selected element's properties edited, the e
 
 ``run(game, edits)`` starts it; ``CEditorWindow`` is the window over ``uidoc.CMovieDoc`` (the movie and its edits),
 ``uirender`` (the preview) and ``ui2205`` (the install, the build). Menu entries other code adds come from
-the Flash source's actions (``uimodel.sources.add_action``). Usage: docs/ui/2205/flash-ui-editor.md.
+the Flash source's actions (``uimodel.sources.add_action``). Usage: docs/apps/flash-ui-editor.md.
 """
 
 from __future__ import annotations
@@ -21,7 +21,6 @@ from PySide6.QtWidgets import (
     QDoubleSpinBox,
     QFileDialog,
     QFormLayout,
-    QLabel,
     QLineEdit,
     QListWidget,
     QMainWindow,
@@ -45,7 +44,7 @@ from ..suite import centralmenu, widgets
 from ..suite.background import CBackground
 from ..uiedit import doctimeline, doctree, sourcechecks
 from ..uimodel import sources
-from . import firechecks, firepage, fonts2205, uiexportdialog, uirender
+from . import firechecks, firepage, fonts2205, stagetext, uiexportdialog, uirender
 from .docfacade import CFlashDocument
 from .uidoc import CMovieDoc, SNode
 from .uiproject import CProject, changes
@@ -134,7 +133,9 @@ class CEditorWindow(QMainWindow):
         dock.setWidget(left)
         self.addDockWidget(Qt.LeftDockWidgetArea, dock)
 
-        self.m_preview = QLabel(alignment=Qt.AlignCenter)
+        self.m_preview = stagetext.CStageLabel(alignment=Qt.AlignCenter)
+        self.m_texts: list = []  # the text fields of the picture drawn last (`stagetext.begin`)
+        self.m_preview.edit_asked.connect(lambda x, y: stagetext.begin(self, x, y))
         scroll = QScrollArea()
         scroll.setWidget(self.m_preview)
         scroll.setWidgetResizable(True)
@@ -348,11 +349,13 @@ class CEditorWindow(QMainWindow):
             image = firepage.draw(self.doc.m_movie, self.frame_number(), scale, self.picture, choose)
             self.m_preview.setPixmap(QPixmap.fromImage(image))
             self.m_preview.setToolTip("")
+            self.m_texts = []  # the shared canvas records no text fields
             return
         image, result = uirender.render(
             self.doc.m_movie, self._owner(), scale, self.picture, QColor(30, 30, 30), choose
         )
         self.m_preview.setPixmap(QPixmap.fromImage(image))
+        self.m_texts = result.m_texts
         notes = []
         if result.m_missing:
             notes.append(tr("ui.pictures_not_found_e_g", n=len(result.m_missing), name=sorted(result.m_missing)[0]))

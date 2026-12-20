@@ -1,7 +1,7 @@
 """The map editor on the installed games' own maps (``ANNO117_DIR``, ``ANNO1800_DIR``, ``ANNO2070_DIR``, ``ANNO1404_DIR``,
 ``ANNO1701_DIR``; skipped without): every vanilla template, level header, world and random-map template written back
 byte for byte, a grown template whose every reference moved, the quarter turn checked against a session's baked
-heights, the Aegyptus complexes, 1800's mine slots and the derived difficulties (docs/map-editor.md)."""
+heights, the Aegyptus complexes, 1800's mine slots and the derived difficulties (docs/apps/map-editor.md)."""
 
 from __future__ import annotations
 

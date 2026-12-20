@@ -1,0 +1,10 @@
+{"kind": "text-character-audio", "game_build": "patch9", "assets": 22, "selectors": [{"template": "Character Audio", "names": ""}], "templates": {"Character Audio": 22}, "template_defaults": {},
+ "components": [
+  {"name": "Sound", "count": 22, "examples": [41720000, 41720001, 41720002]},
+  {"name": "Standard", "count": 22, "examples": [41720000, 41720001, 41720002]},
+  {"name": "Text", "count": 22, "examples": [41720000, 41720001, 41720002]}
+ ],
+ "links": [
+
+ ]
+}

@@ -3,7 +3,7 @@ from their curves) or Qt's painter into a picture of the preview's size, meant t
 
 ``draw(request, backend)`` (the request carries the engine's ``SDrawing``) gives the picture and the backend that drew it; ``EBackend`` names the choice (View >
 Drawing). The GPU runs on one thread of its own that keeps its OpenGL context (``gpu_state``: there, and within the
-tolerance against the reference, else why not); where it is missing or fails, the reference draws. docs/ui-editor.md
+tolerance against the reference, else why not); where it is missing or fails, the reference draws. docs/apps/ui-editor.md
 "The preview"; the backends are docs/ui/phoenix-engine.md section 3.2.
 """
 

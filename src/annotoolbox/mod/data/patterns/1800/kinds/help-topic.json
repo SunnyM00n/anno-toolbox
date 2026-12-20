@@ -1,0 +1,21 @@
+{"kind": "help-topic", "game_build": "build 2024-11-11 assets 4be99e011301", "assets": 1030, "selectors": [{"template": "InfoTip", "names": ""}, {"template": "InfoTipBalancing", "names": ""}, {"template": "StaticHelpTopic", "names": ""}, {"template": "StaticHelpConfig", "names": ""}], "templates": {"InfoTip": 995, "InfoTipBalancing": 1, "StaticHelpConfig": 1, "StaticHelpTopic": 33}, "template_defaults": {"InfoTip": ["InfoTip", "Standard"], "InfoTipBalancing": ["InfoTipBalancing", "Standard"], "StaticHelpConfig": ["Standard", "StaticHelpConfig"], "StaticHelpTopic": ["Standard", "StaticHelpTopic"]},
+ "components": [
+  {"name": "Standard", "count": 1030, "examples": [3718, 25000043, 25000044]},
+  {"name": "InfoTip", "count": 995, "examples": [3718, 25000043, 25000044]},
+  {"name": "StaticHelpTopic", "count": 33, "examples": [471, 399, 502243]},
+  {"name": "InfoTipBalancing", "count": 1, "examples": [500671]},
+  {"name": "StaticHelpConfig", "count": 1, "examples": [502250]}
+ ],
+ "links": [
+  {"path": "StaticHelpTopic/SubTopics/*/SubTopic", "ref": "dataset member", "count": 33, "targets": {"key:StaticHelpType": 33}, "examples": [471, 399, 502243]},
+  {"path": "StaticHelpTopic/TopicText", "ref": "guid", "count": 33, "targets": {"asset:Text": 33}, "examples": [471, 399, 502243]},
+  {"path": "StaticHelpTopic/DLCsRequired/*/TopicDLC", "ref": "guid", "count": 7, "targets": {"asset:UplayProduct": 7}, "examples": [471, 399, 502243]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 5, "targets": {"file:.png": 5}, "examples": [4762, 125272, 125273]},
+  {"path": "StaticHelpTopic/ScenariosRequired/*/Scenario", "ref": "guid", "count": 5, "targets": {"asset:ScenarioInformation": 5}, "examples": [24204, 25940, 297]},
+  {"path": "StaticHelpConfig/StaticHelpSubTopics/*", "ref": "dataset member", "count": 1, "targets": {"key:StaticHelpType": 1}, "examples": [502250]},
+  {"path": "StaticHelpConfig/StaticHelpSubTopics/*/SubTopicText", "ref": "guid", "count": 1, "targets": {"asset:Text": 1}, "examples": [502250]},
+  {"path": "StaticHelpConfig/StaticHelpTopics/*/Topic", "ref": "guid", "count": 1, "targets": {"asset:StaticHelpTopic": 1}, "examples": [502250]},
+  {"path": "StaticHelpTopic/SubTopics/*/AdditionalSubTopicDLCRequirements/*/SubtopicDLC", "ref": "guid", "count": 1, "targets": {"asset:UplayProduct": 1}, "examples": [4363]},
+  {"path": "StaticHelpTopic/SubTopics/*/RelatedSubTopics/*/SubTopic", "ref": "dataset member", "count": 1, "targets": {"key:StaticHelpType": 1}, "examples": [5413]}
+ ]
+}

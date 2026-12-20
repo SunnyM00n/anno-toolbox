@@ -45,6 +45,10 @@ The read takes about 4 seconds on the installed build (148 MB).
   compressed member and absent for a stored one;
 - a path of a deleted block of an added archive leaves the map.
 
+An archive's name is free, but an added archive must not share a name with one the map already lists: the game
+looks a file up by its name in the data folder, so the added one would hide the listed one. A prefix of one's own
+(`mybranch_graphics.rda`) rules it out now and after an update.
+
 The key is the 64-bit FNV-1a over the path's UTF-16 units, lower case. Whether the game reads a map written this way has
 not been seen in a game.
 
@@ -52,3 +56,5 @@ Note: the check read the installed map of update 3.0.2, wrote it with `edit_map(
 outside the install and compared the two. Both have 148,948,656 bytes and are the same. The written map reads as
 454,144 entries, 22,958 of them flagged deleted, and 44 archives. It covers the unchanged map only; adding archives is
 covered by the tests on made-up data.
+
+See also: [RDA archives (the format `rda.py` reads and writes)](rda-format.md), [File formats](README.md).

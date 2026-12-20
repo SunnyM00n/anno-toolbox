@@ -5,7 +5,7 @@ and how to take it out (``rows``, ``restore``), and loose-file mods through ``en
 These games have no mod folder; the island delivery (``editor.archivedelivery``) rewrites or adds an archive and keeps
 the game's own file. Loose files are the alternative that touches no archive; whether each game reads them is
 **not confirmed**, so ``LOOSE_CONFIRMED`` is empty and the window offers the actions only for a game listed there
-(docs/mod-manager.md "Installs and loose files" says what to check). Stdlib only.
+(docs/apps/mod-manager.md "Installs and loose files" says what to check). Stdlib only.
 """
 
 from __future__ import annotations
@@ -31,7 +31,7 @@ Log = Callable[[str], None]
 GAMES = ("anno2205", "anno2070", "anno1404", "anno1701")
 
 # A game key -> the date the tester saw a loose file win over the archive in that game. Add a game here, and only
-# then, after the check in docs/mod-manager.md; the window's loose-file actions follow this table.
+# then, after the check in docs/apps/mod-manager.md; the window's loose-file actions follow this table.
 LOOSE_CONFIRMED: dict[str, str] = {}
 
 # The folder under Documents that holds ``engine.ini`` (2205's was seen; the others are the games' usual names and

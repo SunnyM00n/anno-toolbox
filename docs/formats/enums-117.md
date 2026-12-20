@@ -12631,3 +12631,5 @@ Group Religion, dataset id 2524.
 | --- | ---: |
 | `Default` | 0x5F4BB77C |
 | `Minimap` | 0x546FFE7B |
+
+See also: [Anno 117 Lua interface](lua-api.md), [File formats](README.md).

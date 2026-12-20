@@ -1,5 +1,5 @@
 """The edits of a bank by name: ``@edit(label)`` registers a function ``fn(doc, **args)`` with the label the status line
-shows for it, ``CEditError`` says why one cannot be made. ``edit`` is the entry (a decorator); docs/sound-editor.md
+shows for it, ``CEditError`` says why one cannot be made. ``edit`` is the entry (a decorator); docs/apps/sound-editor.md
 "What can be edited". Edits are looked up by name so that a list of them (``BankDoc.log``) can be made again on
 another copy of a bank. The checks every edit module makes of its arguments and its reads are here too (``reading``,
 ``check_index``, ``check_u32``, ``check_byte``): each module keeps its reader and the words for ``what``.

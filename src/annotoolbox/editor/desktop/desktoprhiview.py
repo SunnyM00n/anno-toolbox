@@ -4,7 +4,7 @@
 ``make_island_view(backend, parent, is_own_window)`` is the entry: ``CIslandView3D`` for ``gl``, ``CRhiIslandView3D``
 for a QRhi backend (``render.rhiview.BACKENDS``), ``CWindowIslandView3D`` in a window of its own (``render.rhiwindow``).
 A click picks from the id picture as on OpenGL: drawn in a frame of its own and read back when that frame is done.
-docs/island-editor.md, "The renderer"; docs/tool-suite.md section 21; docs/rendering/performance.md section 6.7.
+docs/apps/island-editor.md, "The renderer"; docs/tool-suite.md section 21; docs/rendering/performance.md section 6.7.
 """
 
 from __future__ import annotations

@@ -1,0 +1,20 @@
+{"kind": "item-effect", "game_build": "zz_patchfiles_302.rda", "assets": 361, "selectors": [{"template": "Item", "names": "^(Specialist|Captain) "}], "templates": {"Item": 361}, "template_defaults": {"Item": ["Effect", "Item", "Locked", "Standard", "Text"]},
+ "components": [
+  {"name": "Effect", "count": 361, "examples": [71438, 71441, 44431]},
+  {"name": "Item", "count": 361, "examples": [71438, 71441, 44431]},
+  {"name": "Locked", "count": 361, "examples": [71438, 71441, 44431]},
+  {"name": "Standard", "count": 361, "examples": [71438, 71441, 44431]},
+  {"name": "Text", "count": 361, "examples": [71438, 71441, 44431]}
+ ],
+ "links": [
+  {"path": "Effect/Targets/*/GUID", "ref": "guid", "count": 361, "targets": {"asset:AssetPool": 267, "asset:Production": 53, "asset:SlotFactoryBuilding7": 11, "asset:Production Field": 9, "asset:ResidenceBuilding": 9, "asset:HippodromeBuilding": 8}, "examples": [71438, 71441, 44431]},
+  {"path": "Effect/Buffs/*/GUID", "ref": "guid", "count": 361, "targets": {"asset:BuildingBuff": 305, "asset:ShipBuff": 46, "asset:DefenseBuildingBuff": 10}, "examples": [71438, 71441, 44431]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 361, "targets": {"file:.png": 361}, "examples": [71438, 71441, 44431]},
+  {"path": "Standard/InfoDescription", "ref": "text line", "count": 361, "targets": {"text": 361}, "examples": [71438, 71441, 44431]},
+  {"path": "Text/OasisId", "ref": "text line", "count": 361, "targets": {"text": 361}, "examples": [71438, 71441, 44431]},
+  {"path": "Item/BarkPool", "ref": "guid", "count": 351, "targets": {"asset:TextPool": 351}, "examples": [71438, 71441, 44431]},
+  {"path": "Item/RaceTrackConfig/ItemRacerPreset", "ref": "guid", "count": 278, "targets": {"asset:ItemRacerPreset": 278}, "examples": [95403, 96815, 96821]},
+  {"path": "Item/TradePrice", "ref": "guid", "count": 23, "targets": {"asset:Function": 12, "asset:Need": 11}, "examples": [64945, 64961, 64962]},
+  {"path": "Item/Flotsam", "ref": "guid", "count": 9, "targets": {"asset:Collectable": 9}, "examples": [82419, 157289, 157290]}
+ ]
+}

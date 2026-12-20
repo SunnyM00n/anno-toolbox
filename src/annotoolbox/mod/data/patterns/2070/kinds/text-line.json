@@ -1,0 +1,13 @@
+{"kind": "text-line", "game_build": "patch9", "assets": 400, "selectors": [{"template": "Standard Text", "names": ""}, {"template": "Asset Text", "names": ""}, {"template": "GUI Text", "names": ""}, {"template": "CharacterText", "names": ""}, {"template": "ItemText", "names": ""}, {"template": "News Text", "names": ""}, {"template": "QuestText", "names": ""}, {"template": "Buff Text", "names": ""}], "templates": {"Asset Text": 26, "Buff Text": 3, "CharacterText": 16, "GUI Text": 18, "ItemText": 16, "News Text": 1, "QuestText": 1, "Standard Text": 319}, "template_defaults": {},
+ "components": [
+  {"name": "Standard", "count": 400, "examples": [41400001, 7000069, 7111132]},
+  {"name": "Text", "count": 400, "examples": [41400001, 7000069, 7111132]},
+  {"name": "SubAssets", "count": 365, "examples": [41400001, 7000069, 7111132]},
+  {"name": "TextTemplate", "count": 365, "examples": [41400001, 7000069, 7111132]},
+  {"name": "Sound", "count": 16, "examples": [7211000, 7211001, 41700000]},
+  {"name": "IngameMessage", "count": 1, "examples": [7210005]}
+ ],
+ "links": [
+
+ ]
+}

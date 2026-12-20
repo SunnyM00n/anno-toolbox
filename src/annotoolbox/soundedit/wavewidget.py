@@ -1,6 +1,6 @@
 """The waveform view (Qt): ``CWaveformView.show_shape`` draws a ``waveform.SShape`` as a column of peaks with the clip's
 length under it and the ``marks`` (a music segment's cues: seconds, name) as lines; ``show_message`` says why there is
-none. docs/sound-editor.md "The waveform".
+none. docs/apps/sound-editor.md "The waveform".
 """
 
 from __future__ import annotations

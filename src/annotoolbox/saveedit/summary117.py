@@ -1,6 +1,6 @@
 """The summary of an Anno 117 save: version, mods, DLCs, setup, participants and money, population, quests, sessions; and
 the islands of each session read from its own document (``islands``). What each value is and where it lives:
-``docs/save-editor.md``, "Anno 117 in detail".
+``docs/apps/save-editor.md``, "Anno 117 in detail".
 """
 
 from __future__ import annotations

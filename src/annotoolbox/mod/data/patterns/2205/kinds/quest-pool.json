@@ -1,0 +1,15 @@
+{"kind": "quest-pool", "game_build": "1.8.3741.13270 data18", "assets": 95, "selectors": [{"template": "QuestPool", "names": ""}, {"template": "QuestPool_ThirdParty", "names": ""}], "templates": {"QuestPool": 71, "QuestPool_ThirdParty": 24}, "template_defaults": {"QuestPool": ["Locked", "QuestPool", "Standard", "Trigger"], "QuestPool_ThirdParty": ["Locked", "QuestPool", "Standard", "Trigger"]},
+ "components": [
+  {"name": "Locked", "count": 95, "examples": [3000290, 3003266, 3000412]},
+  {"name": "QuestPool", "count": 95, "examples": [3000290, 3003266, 3000412]},
+  {"name": "Standard", "count": 95, "examples": [3000290, 3003266, 3000412]},
+  {"name": "Trigger", "count": 95, "examples": [3000290, 3003266, 3000412]}
+ ],
+ "links": [
+  {"path": "QuestPool/Groups/*/QuestGroup", "ref": "dataset member", "count": 54, "targets": {"key:QuestGroup": 54}, "examples": [3000290, 3003266, 3000649]},
+  {"path": "QuestPool/SessionDependencies/*/Session", "ref": "guid", "count": 30, "targets": {"asset:SessionPolar": 12, "asset:SessionEarth": 11, "asset:SessionMoon": 8, "asset:SessionEvent": 1}, "examples": [3000269, 3000270, 3000271]},
+  {"path": "QuestPool/SubPools/*/Pool", "ref": "guid", "count": 30, "targets": {"asset:QuestPool_ThirdParty": 18, "asset:QuestPool": 12}, "examples": [3001707, 3001708, 3001709]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 16, "targets": {"file:.png": 16}, "examples": [3001707, 3001708, 3001709]},
+  {"path": "QuestPool/Quests/*/Quest", "ref": "guid", "count": 13, "targets": {"asset:CounterMeasureQuest": 5, "asset:OptionalQuest": 4, "asset:MetaQuest": 3, "asset:MainQuest": 1}, "examples": [14001336, 14001347, 14001348]}
+ ]
+}

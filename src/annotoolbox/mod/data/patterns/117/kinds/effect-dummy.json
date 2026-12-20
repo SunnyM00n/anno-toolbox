@@ -1,0 +1,10 @@
+{"kind": "effect-dummy", "game_build": "zz_patchfiles_302.rda", "assets": 2, "selectors": [{"template": "EffectDummy", "names": ""}], "templates": {"EffectDummy": 2}, "template_defaults": {"EffectDummy": ["Mesh", "Object", "Standard"]},
+ "components": [
+  {"name": "Mesh", "count": 2, "examples": [144898, 144942]},
+  {"name": "Object", "count": 2, "examples": [144898, 144942]},
+  {"name": "Standard", "count": 2, "examples": [144898, 144942]}
+ ],
+ "links": [
+  {"path": "Object/Variations/*/Filename", "ref": "path", "count": 2, "targets": {"file:.cfg": 2}, "examples": [144898, 144942]}
+ ]
+}

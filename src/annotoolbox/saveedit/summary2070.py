@@ -1,14 +1,14 @@
 """The summary of an Anno 2070 save: the game setup, the participants with their credits, the islands with the population
-of each participant, the load list's numbers (``docs/save-editor.md``, "Anno 2070 in detail").
+of each participant, the load list's numbers (``docs/apps/save-editor.md``, "Anno 2070 in detail").
 """
 
 from __future__ import annotations
 
-from ..formats import bintree, savegame2070
+from ..formats import bintree, savegame2070, savegame2070world
 from ..infra.i18n import N_
 from ..sources.assetdb import optional_int
 from .container import SSaveFile
-from .records import CSummary, SSection, STable, duration, guid_ref, utf16
+from .records import CSummary, SSection, STable, duration, guid_ref, utf16, wares_ref
 
 SETUP = ("Seed", "RandomMap", "GameType", "WorldSize", "IslandSize", "Fertilities", "Resources", "StartCredit",
          "DifficultyPoints", "EnableTraderQuests", "DiscoveredMap", "StartWithWarehouse", "QuestFrequency")  # fmt: skip
@@ -42,15 +42,20 @@ def _profile(faction) -> object:
     return guid_ref(guid) if guid else ""
 
 
+def _resource(participant, name: str) -> int | None:
+    node = participant.path(f"m_Resource/{name}")
+    return (
+        optional_int(node.text, 0) // savegame2070.CREDIT_UNIT if node is not None and node.text is not None else None
+    )
+
+
 def _participants(summary: CSummary, parameters, tree) -> None:
-    credits = {}
+    credits, licences = {}, {}
     for participant in savegame2070.participants(tree):
-        node = participant.path("m_Resource/Credits")
-        if node is not None and node.text is not None:
-            player_id = optional_int(participant.value("m_PlayerID"), -1)
-            credits[player_id] = optional_int(node.text, 0) // savegame2070.CREDIT_UNIT
+        player_id = optional_int(participant.value("m_PlayerID"), -1)
+        credits[player_id], licences[player_id] = _resource(participant, "Credits"), _resource(participant, "Licences")
     table = STable([N_("saves.player"), N_("ui.kind"), N_("common.name"), N_("mods.profile"), N_("common.difficulty"), N_("saves.team"), N_("common.colour"),
-                   N_("saves.credits")])  # fmt: skip
+                   N_("saves.credits"), N_("saves.licences")])  # fmt: skip
     factions = parameters.find("FactionInfos") if parameters is not None else None
     for i in factions.children if factions is not None else []:
         participant_id = optional_int(i.value("PlayerId"), -1)
@@ -58,7 +63,8 @@ def _participants(summary: CSummary, parameters, tree) -> None:
         table.rows.append([
             str(participant_id), _text(i, "Type/PlayerType"), _text(i, "Name"), _profile(i),
             _text(i, "Difficulty/Difficulty"), i.value("Team", ""), f"#{color & 0xFFFFFFFF:08X}",
-            f"{credits[participant_id]:,}" if participant_id in credits else "",
+            f"{credits[participant_id]:,}" if credits.get(participant_id) is not None else "",
+            f"{licences[participant_id]:,}" if licences.get(participant_id) is not None else "",
         ])  # fmt: skip
     summary.m_sections.append(SSection(N_("saves.players"), table=table))
 
@@ -110,6 +116,50 @@ def _islands(summary: CSummary, world) -> None:
     summary.m_sections.append(section_node)
 
 
+def _warehouses(summary: CSummary, view: savegame2070.SSave2070) -> None:
+    """The stores with goods or items: where, whose, the capacity in tons, the goods and the items in stock."""
+    table = STable(
+        [
+            N_("islands.island"),
+            N_("saves.player"),
+            N_("saves.capacity_tons"),
+            N_("saves.goods_tracked"),
+            N_("saves.items_in_stock"),
+        ]
+    )
+    for house in savegame2070world.warehouses(view):
+        if house.goods or house.items:
+            items = guid_ref(*house.items) if house.items else ""
+            table.rows.append([
+                f"{house.island_name} ({house.island})", str(house.player), f"{house.capacity // savegame2070world.TON:,}",
+                wares_ref(sorted(house.goods.items(), key=lambda pair: view.trees["save.sww"].tags.get(pair[0], 0))), items,
+            ])  # fmt: skip
+    summary.m_sections.append(SSection(N_("saves.warehouses"), table=table))
+
+
+def _unlocks(summary: CSummary, view: savegame2070.SSave2070) -> None:
+    """What each player's record lists: the items used and finished, the upgrades, the profile's effects."""
+    table = STable(
+        [
+            N_("saves.player"),
+            N_("saves.used_items"),
+            N_("saves.finished_items"),
+            N_("saves.upgrades"),
+            N_("saves.profile_effects"),
+        ]
+    )
+    for record in savegame2070.participants(view.trees["save.sww"]):
+        player = optional_int(record.value("m_PlayerID"), -1)
+        got = savegame2070world.unlocks(view, player)
+        if any(got.values()):
+            lists = [
+                guid_ref(*got[key]) if got[key] else ""
+                for key in ("used_items", "finished_items", "upgrades", "profile_effects")
+            ]
+            table.rows.append([str(player), *lists])  # fmt: skip
+    summary.m_sections.append(SSection(N_("saves.unlocks_of_players"), table=table))
+
+
 def summarize(save: SSaveFile) -> CSummary:
     summary = CSummary(save.game)
     stats_part, game_part, save_part = save.part("stats.xml"), save.part("game2.xml"), save.part("save.sww")
@@ -127,4 +177,7 @@ def summarize(save: SSaveFile) -> CSummary:
     _participants(summary, parameters, tree)
     _setup(summary, parameters)
     _islands(summary, tree.path("SaveGame/WorldConfig"))
+    view = savegame2070.SSave2070({}, {"save.sww": tree}, b"")  # the readers' view of the part that was read
+    _warehouses(summary, view)
+    _unlocks(summary, view)
     return summary

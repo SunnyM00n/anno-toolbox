@@ -219,11 +219,11 @@ class CCacheStatus(QObject):
 
 
 def attach(window, settings, should_start: bool = True) -> CCacheStatus:
-    """The Settings menu's "Remove unused", the start-up housekeeping, the watch for a game update (at the start and
-    whenever the application gets the focus again) and, once, the offer of what the older layouts left.
+    """The Tools menu's "Remove unused files", the start-up housekeeping, the watch for a game update (at the start
+    and whenever the application gets the focus again) and, once, the offer of what the older layouts left.
     ``should_start`` False: the menu entry only (a test's)."""
     status = CCacheStatus(window, settings)
-    menu = centralmenu.menu_of(window, centralmenu.SETTINGS)
+    menu = centralmenu.menu_of(window, centralmenu.TOOLS)
     action = QAction(tr("common.cache_cleanup_menu"), window)
     action.triggered.connect(lambda _checked=False: status.look_for_unused(is_menu=True))
     menu.addAction(action)

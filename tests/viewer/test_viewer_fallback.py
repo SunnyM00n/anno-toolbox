@@ -29,11 +29,11 @@ from pathlib import Path
 import numpy as np
 from PySide6.QtWidgets import QApplication
 from annotoolbox.sources import gametree
-from annotoolbox.viewer import modelscene
-from annotoolbox.viewer.modelfiles import CModelFiles
-from annotoolbox.viewer.modelrender import SViewState
-from annotoolbox.viewer.modelview import rhi_picture
-from annotoolbox.viewer.ownpass import COwnPass
+from annotoolbox.modelkit import modelscene
+from annotoolbox.modelkit.modelfiles import CModelFiles
+from annotoolbox.modelkit.modelrender import SViewState
+from annotoolbox.modelkit.modelview import rhi_picture
+from annotoolbox.render.ownpass import COwnPass
 app = QApplication([])
 game, root, cfg, backend = sys.argv[1:5]
 tree = gametree.open_game(game, Path(root))
@@ -78,7 +78,7 @@ def test_a_pass_that_cannot_draw_waits_for_nothing():
     (no compiler), the view must not count them as still loading (an offscreen picture waited its whole time)."""
     pytest.importorskip("PySide6")
     from annotoolbox.render.loader import CLoader
-    from annotoolbox.viewer.ownpass import COwnPass
+    from annotoolbox.render.ownpass import COwnPass
 
     p = COwnPass.__new__(COwnPass)
     p.m_sources, p.m_waiting, p.m_broken, p.SOURCE = CLoader(), 11, "", str
@@ -113,8 +113,8 @@ def test_a_pass_that_does_not_draw_leaves_the_ground_the_effects_and_the_decals_
     """A pass that failed (or still compiles) kept saying it drew the ground, the effects and the decals of its last
     frame, so the view drew none of them: the model stood without its ground and its smoke."""
     pytest.importorskip("PySide6")
-    from annotoolbox.viewer.modellights import SHADERS
-    from annotoolbox.viewer.modelrender import CModelRenderer, SViewState
+    from annotoolbox.modelkit.modellights import SHADERS
+    from annotoolbox.modelkit.modelrender import CModelRenderer, SViewState
 
     r = CModelRenderer.__new__(CModelRenderer)
     r.m_game_pass, r.m_state, r.m_box, r.m_messages, r._m_did_game_draw = (
@@ -147,7 +147,7 @@ def test_a_frame_without_a_sea_hands_the_ground_back_to_the_view(name):
     from annotoolbox.render.loader import CLoader
 
     module, _, cls = name.partition(":")
-    kind = getattr(import_module(f"annotoolbox.viewer.{module}"), cls)
+    kind = getattr(import_module(f"annotoolbox.render.{module}"), cls)
     p = kind.__new__(kind)
     p.m_renderer = N(m_ctx=N(), m_scene=N(m_parts=[], m_decals=[], m_effects=[]), m_state=N(particles=False))
     p.m_models, p.m_switches, p.m_sources, p.m_ground, p.m_frame = {}, {}, CLoader(), True, None
@@ -172,7 +172,7 @@ def test_a_released_renderer_gives_back_what_it_made_for_itself():
     """A view makes a new renderer per game opened and releases the one before: its shadow map (2048 x 2048), ground,
     stand-in textures, instance buffer and programs stayed on the device, every time."""
     pytest.importorskip("PySide6")
-    from annotoolbox.viewer.modelrender import CModelRenderer
+    from annotoolbox.modelkit.modelrender import CModelRenderer
 
     log: list[str] = []
     r = CModelRenderer.__new__(CModelRenderer)
@@ -204,8 +204,8 @@ def test_a_released_renderer_gives_back_what_it_made_for_itself():
 def test_no_imitation_of_a_games_materials_is_left_in_the_plain_look():
     """The decision of 2026-11-13: no prefiltered sky reflection, dye mix, metal, gloss or glow channels, or a
     game's own light falloff in our look; one look of ours besides the game's."""
+    from annotoolbox.modelkit import plainshading
     from annotoolbox.render import nativelook
-    from annotoolbox.viewer import plainshading
 
     for name in ("envTex", "brdfTex", "dyeTex", "metalTex", "glow", "dyeTimes", "glossFactor"):
         assert name not in plainshading.LIT_FS

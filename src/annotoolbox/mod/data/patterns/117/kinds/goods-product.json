@@ -1,0 +1,16 @@
+{"kind": "goods-product", "game_build": "zz_patchfiles_302.rda", "assets": 143, "selectors": [{"template": "Product", "names": "^Good "}], "templates": {"Product": 143}, "template_defaults": {"Product": ["Locked", "Product", "Standard", "Text"]},
+ "components": [
+  {"name": "Locked", "count": 143, "examples": [2088, 2089, 2090]},
+  {"name": "Product", "count": 143, "examples": [2088, 2089, 2090]},
+  {"name": "Standard", "count": 143, "examples": [2088, 2089, 2090]},
+  {"name": "Text", "count": 143, "examples": [2088, 2089, 2090]}
+ ],
+ "links": [
+  {"path": "Product/ProductCategory", "ref": "text line", "count": 143, "targets": {"text": 143}, "examples": [2088, 2089, 2090]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 143, "targets": {"file:.png": 143}, "examples": [2088, 2089, 2090]},
+  {"path": "Text/OasisId", "ref": "text line", "count": 143, "targets": {"text": 143}, "examples": [2088, 2089, 2090]},
+  {"path": "Product/ProductionRegions/*/RequiredDLCs/*/RequiredDLC", "ref": "guid", "count": 3, "targets": {"asset:UplayProduct": 3}, "examples": [145102, 145220, 145221]},
+  {"path": "Product/BasePrice", "ref": "guid", "count": 1, "targets": {"asset:Participant 3rdParty NoTrader NoInteraction NoDiplomacy": 1}, "examples": [151689]},
+  {"path": "Product/ObtainHint", "ref": "text line", "count": 1, "targets": {"text": 1}, "examples": [145102]}
+ ]
+}

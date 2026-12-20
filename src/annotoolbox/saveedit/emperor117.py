@@ -1,5 +1,5 @@
 """117's emperor in a save: who reigns and each emperor's reputation book, read from ``data.a7s`` and changed in a
-copy (docs/save-emperor.md). Start at ``read`` (the ``SState``); ``set_reputation`` and ``set_emperor`` return the
+copy (docs/formats/save-emperor.md). Start at ``read`` (the ``SState``); ``set_reputation`` and ``set_emperor`` return the
 changed document after that page's checks, against ``SRules`` (what the game's emperor and zone assets say).
 """
 

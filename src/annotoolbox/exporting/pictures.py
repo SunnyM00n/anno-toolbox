@@ -1,7 +1,7 @@
 """Pictures (PNG, TGA, JPEG, BMP, GIF): as stored, and as PNG for the ones that are not.
 
 A PNG is already a PNG, so its ``png`` form is the stored file. A TGA is read here (``formats.imagewrite``); the
-others need Pillow, and the note says so when it is missing. docs/exporting.md.
+others need Pillow, and the note says so when it is missing. docs/guides/exporting.md.
 """
 
 from __future__ import annotations

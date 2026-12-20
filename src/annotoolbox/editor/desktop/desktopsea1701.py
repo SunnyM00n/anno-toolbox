@@ -4,7 +4,7 @@ view's scene mirrored in the water and the game's sky cube, its waves damped by 
 view's depth as the game's terrain writes it; the view's own sea while it compiles, where it fails and on OpenGL.
 
 ``CGameSea1701(renderer)`` is the entry, one per ``desktoprender.CRenderer``, on ``desktopsea.CIslandSea``'s seam;
-docs/island-editor-view.md "1701's sea by the game's shaders".
+docs/apps/island-editor-view.md "1701's sea by the game's shaders".
 """
 
 from __future__ import annotations

@@ -1,6 +1,6 @@
-"""The island editor's ribbon, after Anno 1800's internal editor: tabs, each with labelled groups of large
+"""The island editor's ribbon: tabs, each with labelled groups of large
 buttons. ``TABS`` says what is where and when it is enabled (plain data, no Qt); ``CRibbon`` draws it and
-``make_actions`` makes the actions the buttons and the menus share. Plan: ``docs/island-editor.md`` ("Layout").
+``make_actions`` makes the actions the buttons and the menus share. Plan: ``docs/apps/island-editor.md`` ("Layout").
 """
 
 from __future__ import annotations

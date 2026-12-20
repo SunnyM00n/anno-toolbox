@@ -3,7 +3,7 @@
 One module is the specification both ends are written against: ``encode_frame`` / ``CFrameReader`` (a 4-byte length,
 then one JSON object), ``proof`` / ``verify`` (the token handshake), ``read_session`` (where the game says it
 listens), ``REQUESTS`` with ``check_request`` (the closed message set and its typed arguments) and ``needs_of`` (what a
-changed file needs). The client is ``linkclient``. docs/live-link.md sections 3 to 5.
+changed file needs). The client is ``linkclient``. docs/guides/live-link.md sections 3 to 5.
 """
 
 from __future__ import annotations
@@ -37,7 +37,7 @@ MODES = ("full", "rebuild")  # reload.assets
 UNKNOWN, ERROR = "unknown", "error"  # answers beyond livelink's: a message not in the set, a bad request
 
 # What the game needs per kind of file, besides the ``reload`` kinds: a file the game never reads again, and the one
-# that follows the asset reload (a texture). docs/live-link.md section 1.
+# that follows the asset reload (a texture). docs/guides/live-link.md section 1.
 RESTART, TEXTURE = "restart", "textures"
 
 _MODEL_SUFFIXES = {".rdm": livelink.MODELS, ".cfg": livelink.MODELS, ".fx": livelink.EFFECTS, ".fxh": livelink.EFFECTS}
@@ -338,7 +338,7 @@ def event_frame(event: str, data: dict) -> dict:
 def needs_of(path: str) -> str:
     """What the game needs for a changed mod file at ``path`` (relative, forward slashes): a reload kind of
     ``livelink.KINDS``, ``TEXTURE`` (a texture: the asset reload, then a new request), or ``RESTART``
-    (docs/live-link.md section 1). The answer of ``files.changed`` carries it per path."""
+    (docs/guides/live-link.md section 1). The answer of ``files.changed`` carries it per path."""
     file_path = PurePosixPath(path.lower())
     name, suffix = file_path.name, file_path.suffix
     if suffix in _MODEL_SUFFIXES:
@@ -361,7 +361,7 @@ def needs_of(path: str) -> str:
 def effects_including(folder: Path, includes: Iterable[str]) -> list[str]:
     """The effect files (``.fx``, relative to the mod's ``folder``) whose ``#include`` lines name one of ``includes``
     (relative paths of changed ``.fxh`` files): the game follows no include, so the link reloads the effects that
-    pull it in. docs/live-link.md section 1.1."""
+    pull it in. docs/guides/live-link.md section 1.1."""
     wanted = {PurePosixPath(include_path.lower()).name for include_path in includes}
     found = []
     for fx in sorted(Path(folder).rglob("*.fx")):

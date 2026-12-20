@@ -729,7 +729,7 @@ def test_the_played_clips_go_into_the_workspace_cache_not_the_temp_folder(monkey
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
 
-    from annotoolbox.assetedit import assetgame
+    from annotoolbox.gamedata.assets import assetgame
     from annotoolbox.soundedit.soundwindow import CSoundWindow
     from annotoolbox.suite.settings import CSettings
 

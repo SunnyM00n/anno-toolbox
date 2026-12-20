@@ -230,7 +230,7 @@ class FakeBuffer:
 def test_the_view_steps_a_cloth_once_a_frame():
     from types import SimpleNamespace
 
-    from annotoolbox.viewer.clothplay import CClothPlayer, SClothPart, flush
+    from annotoolbox.modelkit.clothplay import CClothPlayer, SClothPart, flush
 
     pos, tris, colors = strip()
     verts = np.concatenate([pos, np.zeros((len(pos), 3)), np.zeros((len(pos), 2))], axis=1).astype(np.float32)
@@ -262,7 +262,7 @@ def test_the_view_steps_a_cloth_once_a_frame():
 def _player_item(columns: int = 4, rows: int = 6):
     from types import SimpleNamespace
 
-    from annotoolbox.viewer.clothplay import SClothPart
+    from annotoolbox.modelkit.clothplay import SClothPart
 
     pos, tris, colors = strip(columns, rows)
     verts = np.concatenate([pos, np.zeros((len(pos), 3)), np.zeros((len(pos), 2))], axis=1).astype(np.float32)
@@ -277,8 +277,8 @@ def _player_item(columns: int = 4, rows: int = 6):
 def test_the_view_raises_a_near_cloths_level_every_eighth_frame_within_the_budget(monkeypatch):
     from types import SimpleNamespace
 
-    from annotoolbox.viewer import clothplay
-    from annotoolbox.viewer.clothplay import CClothPlayer
+    from annotoolbox.modelkit import clothplay
+    from annotoolbox.modelkit.clothplay import CClothPlayer
 
     monkeypatch.setattr(clothplay, "VIEW_BUDGET", clothsim.BUDGET)  # the game's own number here
     part, item = _player_item(3, 3)  # level 5 fits the budget, 6 does not
@@ -378,7 +378,7 @@ def _shift(x: float) -> np.ndarray:
 def test_a_part_scaled_to_nothing_holds_no_box_and_stops_the_cloth():
     from types import SimpleNamespace
 
-    from annotoolbox.viewer.clothplay import CClothPlayer, SClothPart
+    from annotoolbox.modelkit.clothplay import CClothPlayer, SClothPart
 
     assert clothcollide.collider("Box", np.diag([0.0, 1.0, 1.0, 1.0]), {}) is None
     assert clothcollide.kind_name("3") == "Box" and clothcollide.kind_name("9") == "9"
@@ -421,8 +421,8 @@ def test_the_cloth_constant_packs_what_the_shader_unpacks():
 def test_the_views_budget_is_below_the_games_and_holds_a_busy_frame_down():
     from types import SimpleNamespace
 
-    from annotoolbox.viewer import clothplay
-    from annotoolbox.viewer.clothplay import CClothPlayer
+    from annotoolbox.modelkit import clothplay
+    from annotoolbox.modelkit.clothplay import CClothPlayer
 
     assert clothplay.VIEW_BUDGET < clothsim.BUDGET
     part, item = _player_item(3, 3)
@@ -526,7 +526,7 @@ def test_a_batch_keeps_its_joined_meshes_while_the_same_cloths_come_again():
 def test_the_view_steps_all_its_cloths_in_one_solve_and_each_cloth_once(monkeypatch):
     from types import SimpleNamespace
 
-    from annotoolbox.viewer.clothplay import CClothPlayer
+    from annotoolbox.modelkit.clothplay import CClothPlayer
 
     batches = []
     real = clothsim.CClothBatch.step

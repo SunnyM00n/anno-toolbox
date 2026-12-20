@@ -1,0 +1,20 @@
+{"kind": "item-fluff", "game_build": "build 2024-11-11 assets 4be99e011301", "assets": 117, "selectors": [{"template": "FluffItem", "names": ""}], "templates": {"FluffItem": 117}, "template_defaults": {"FluffItem": ["ExpeditionAttribute", "Item", "Locked", "Standard", "Text"]},
+ "components": [
+  {"name": "ExpeditionAttribute", "count": 117, "examples": [192190, 192193, 192194]},
+  {"name": "Item", "count": 117, "examples": [192190, 192193, 192194]},
+  {"name": "Locked", "count": 117, "examples": [192190, 192193, 192194]},
+  {"name": "Standard", "count": 117, "examples": [192190, 192193, 192194]},
+  {"name": "Text", "count": 117, "examples": [192190, 192193, 192194]}
+ ],
+ "links": [
+  {"path": "Standard/IconFilename", "ref": "path", "count": 117, "targets": {"file:.png": 117}, "examples": [192190, 192193, 192194]},
+  {"path": "Text/LocaText/*", "ref": "dataset member", "count": 117, "targets": {"key:EditLanguage": 117}, "examples": [192190, 192193, 192194]},
+  {"path": "Item/Rarity", "ref": "dataset member", "count": 61, "targets": {"key:Rarity": 61}, "examples": [600673, 112857, 112946]},
+  {"path": "Text/LocaText/*/Status", "ref": "dataset member", "count": 60, "targets": {"key:EditingStatus": 60}, "examples": [192190, 192193, 192194]},
+  {"path": "Standard/InfoDescription", "ref": "guid", "count": 56, "targets": {"asset:Text": 56}, "examples": [192190, 192193, 192194]},
+  {"path": "Item/ExpeditionType", "ref": "dataset member", "count": 1, "targets": {"key:ExpeditionAttributes": 1}, "examples": [102803]},
+  {"path": "Item/Flotsam", "ref": "guid", "count": 1, "targets": {"asset:Collectable": 1}, "examples": [102803]},
+  {"path": "Item/ItemType", "ref": "dataset member", "count": 1, "targets": {"key:ItemType": 1}, "examples": [102803]},
+  {"path": "Locked/DLCDependency", "ref": "guid", "count": 1, "targets": {"asset:UplayProduct": 1}, "examples": [102803]}
+ ]
+}

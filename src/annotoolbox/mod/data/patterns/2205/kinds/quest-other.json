@@ -1,0 +1,35 @@
+{"kind": "quest-other", "game_build": "1.8.3741.13270 data18", "assets": 229, "selectors": [{"template": "Quest", "names": ""}, {"template": "ExplorationQuest", "names": ""}, {"template": "PickUpQuest", "names": ""}, {"template": "TutorialQuest", "names": ""}, {"template": "MetaQuest", "names": ""}], "templates": {"ExplorationQuest": 6, "MetaQuest": 71, "PickUpQuest": 9, "Quest": 88, "TutorialQuest": 55}, "template_defaults": {"ExplorationQuest": ["PreConditionList", "Quest", "Reward", "Standard", "Text"], "MetaQuest": ["PreConditionList", "Quest", "Reward", "Standard", "Text"], "PickUpQuest": ["PreConditionList", "Quest", "Reward", "Standard", "Text"], "Quest": ["PreConditionList", "Quest", "Reward", "Standard", "Text"], "TutorialQuest": ["PreConditionList", "Quest", "Reward", "Standard", "Text"]},
+ "components": [
+  {"name": "PreConditionList", "count": 229, "examples": [3000291, 3003201, 3003202]},
+  {"name": "Quest", "count": 229, "examples": [3000291, 3003201, 3003202]},
+  {"name": "Reward", "count": 229, "examples": [3000291, 3003201, 3003202]},
+  {"name": "Standard", "count": 229, "examples": [3000291, 3003201, 3003202]},
+  {"name": "Text", "count": 229, "examples": [3000291, 3003201, 3003202]}
+ ],
+ "links": [
+  {"path": "Text/LocaText/*", "ref": "dataset member", "count": 227, "targets": {"key:Language": 227}, "examples": [3000291, 3003201, 3003202]},
+  {"path": "Quest/QuestTrackerVisibility", "ref": "dataset member", "count": 147, "targets": {"key:QuestTrackerVisibility": 147}, "examples": [3002838, 3003048, 3002839]},
+  {"path": "Text/LocaText/*/Status", "ref": "dataset member", "count": 100, "targets": {"key:EditingStatus": 100}, "examples": [3003201, 3003202, 3003203]},
+  {"path": "Quest/StoryText", "ref": "guid", "count": 94, "targets": {"asset:Text": 94}, "examples": [12012822, 12012838, 12012844]},
+  {"path": "Quest/QuestGiver", "ref": "guid", "count": 80, "targets": {"asset:Profile": 65, "asset:Trader": 15}, "examples": [12012822, 12012838, 12012844]},
+  {"path": "Quest/SuccessMessage/Text", "ref": "guid", "count": 76, "targets": {"asset:Text": 75, "asset:TextPool": 1}, "examples": [12012822, 12012838, 12012844]},
+  {"path": "Quest/SuccessMessage/Subtitle", "ref": "guid", "count": 73, "targets": {"asset:AudioTextPool": 62, "asset:AudioText": 11}, "examples": [12012822, 12012838, 12012844]},
+  {"path": "Quest/WinConditionCompletionOrder", "ref": "dataset member", "count": 37, "targets": {"key:SubConditionCompletionOrder": 37}, "examples": [3003048, 3003049, 3003050]},
+  {"path": "Quest/StarterMessage/Text", "ref": "guid", "count": 30, "targets": {"asset:Text": 30}, "examples": [12012822, 12012838, 12012844]},
+  {"path": "Quest/StarterMessage/Subtitle", "ref": "guid", "count": 29, "targets": {"asset:AudioText": 20, "asset:AudioTextPool": 9}, "examples": [12012822, 12012838, 12012844]},
+  {"path": "Quest/FailureMessage/Subtitle", "ref": "guid", "count": 15, "targets": {"asset:AudioText": 12, "asset:AudioTextPool": 3}, "examples": [3002584, 3002586, 3002592]},
+  {"path": "Quest/FailureMessage/Text", "ref": "guid", "count": 15, "targets": {"asset:Text": 15}, "examples": [3002584, 3002586, 3002592]},
+  {"path": "Quest/OnQuestSucceeded/Values/ActionList/Actions/*/Action/Values/ActionEnableQuest/QuestGUID", "ref": "guid", "count": 14, "targets": {"asset:MetaQuest": 13, "asset:OptionalQuest": 1, "asset:PickUpQuest": 1}, "examples": [3003035, 3002981, 3002982]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 14, "targets": {"file:.png": 14}, "examples": [12012822, 12012838, 12012844]},
+  {"path": "Quest/QuestTrackerSubline", "ref": "guid", "count": 13, "targets": {"asset:Text": 13}, "examples": [12012822, 12012838, 12012844]},
+  {"path": "Quest/QuestCategory", "ref": "dataset member", "count": 4, "targets": {"key:QuestCategory": 4}, "examples": [3000454, 3000558, 3000559]},
+  {"path": "Reward/Goods/*/Good", "ref": "guid", "count": 3, "targets": {"asset:Goods": 3}, "examples": [3000454, 3000778, 3000038]},
+  {"path": "Reward/RewardPoolLink", "ref": "guid", "count": 2, "targets": {"asset:RewardPool": 2}, "examples": [3000250, 3000292]},
+  {"path": "Quest/OnQuestSucceeded/Values/ActionList/Actions/*/Action/Values/ActionNotification/Text", "ref": "guid", "count": 1, "targets": {"asset:Text": 1}, "examples": [13000759]},
+  {"path": "Quest/OnQuestSucceeded/Values/ActionList/Actions/*/Action/Values/ActionTriggerThirdpartyNotification/Profile", "ref": "guid", "count": 1, "targets": {"asset:Profile": 1}, "examples": [13000759]},
+  {"path": "Quest/OnQuestSucceeded/Values/ActionList/Actions/*/Action/Values/ActionTriggerThirdpartyNotification/Subtitle", "ref": "guid", "count": 1, "targets": {"asset:AudioText": 1}, "examples": [13000759]},
+  {"path": "Quest/SuccessMessage/Profile", "ref": "guid", "count": 1, "targets": {"asset:Trader": 1}, "examples": [7001974]},
+  {"path": "Reward/FakeReward", "ref": "guid", "count": 1, "targets": {"asset:Text": 1}, "examples": [13000658]},
+  {"path": "Reward/RewardNotification", "ref": "dataset member", "count": 1, "targets": {"key:NotificationTrigger": 1}, "examples": [13000658]}
+ ]
+}

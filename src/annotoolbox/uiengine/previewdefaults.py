@@ -1,6 +1,6 @@
 """What the UI preview assumes where a scene shows the player's game: the characters (Anno 117's campaign: Marcia,
 Lucius, Tarragon, Athr, Concordia, Caeso, Voada, Kandis), the progression, input prompts, DLCs, single or multiplayer, the
-region and the values no one decided (docs/ui-editor.md, "What the preview assumes about the player").
+region and the values no one decided (docs/apps/ui-editor.md, "What the preview assumes about the player").
 
 ``current(ctx)`` is the one place every reader takes them from (the preview's bindings, the game data resolver, the
 settings panel): a ``SDefaults``. ``CStore`` keeps a user's changes per game in the Toolbox settings and per project
@@ -342,7 +342,7 @@ def bool_for(name: str, defaults: SDefaults) -> bool | None:
         return defaults.input != "mouse"
     if any(word in low for word in ("multiplayer", "coop", "online", "ismp", "mponly")):
         return defaults.session == "multi"
-    if low == "connectionisvisible":  # [M] the governors bar's connection ring: off in 204 of 204 single-player dumps
+    if low == "connectionisvisible":  # [M] the governors bar's connection ring: off in 204 of 204 single-player scenes
         return defaults.session == "multi"
     if "dlc" in low and any(word in low for word in ("owned", "active", "available")):
         return True

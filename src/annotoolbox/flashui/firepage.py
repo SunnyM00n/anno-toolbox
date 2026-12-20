@@ -3,7 +3,7 @@ shared canvas, its layout findings and its comparison with a screenshot of the g
 
 Each function takes the open movie, the frame number, the page's picture loader and font choice (as ``uirender`` does)
 and places that frame (``fireplace.place``). The first frame of the stage stays ``uirender``'s picture; a later frame is
-this one. docs/ui/2205/flash-ui-editor.md, "Frames, checks and the comparison".
+this one. docs/apps/flash-ui-editor.md, "Frames, checks and the comparison".
 """
 
 from __future__ import annotations

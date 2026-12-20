@@ -178,3 +178,5 @@ unreadable. "Same" means both corpora measured alike, so the copy needs no trans
 
 Open, only the game answers: whether 117 plays 30, 50 and 60 fps records (vanilla ships none), whether it
 reads four weights, and what a `C4b` colour means for the plant shader.
+
+See also: [Granny 2 (`.gr2`): the meshes of Anno 1404 and Anno 1701](granny.md), [RDM and glTF: the mapping, the rule, the choice of format](../guides/rdm-gltf.md), [File formats](README.md).

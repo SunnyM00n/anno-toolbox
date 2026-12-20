@@ -1,0 +1,34 @@
+{"kind": "expedition-expedition", "game_build": "build 2024-11-11 assets 4be99e011301", "assets": 200, "selectors": [{"template": "Expedition", "names": ""}], "templates": {"Expedition": 200}, "template_defaults": {"Expedition": ["Expedition", "Locked", "Standard", "WorldMapSound"]},
+ "components": [
+  {"name": "Expedition", "count": 200, "examples": [800103, 800214, 800399]},
+  {"name": "Locked", "count": 200, "examples": [800103, 800214, 800399]},
+  {"name": "Standard", "count": 200, "examples": [800103, 800214, 800399]},
+  {"name": "WorldMapSound", "count": 200, "examples": [800103, 800214, 800399]}
+ ],
+ "links": [
+  {"path": "Expedition/ExpeditionDescription", "ref": "guid", "count": 200, "targets": {"asset:Text": 200}, "examples": [800103, 800214, 800399]},
+  {"path": "Expedition/ExpeditionName", "ref": "guid", "count": 200, "targets": {"asset:Text": 200}, "examples": [800103, 800214, 800399]},
+  {"path": "Expedition/ExpeditionRegion", "ref": "dataset member", "count": 197, "targets": {"key:ExpeditionRegion": 197}, "examples": [800103, 800214, 800399]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 182, "targets": {"file:.png": 182}, "examples": [800103, 800214, 800399]},
+  {"path": "Expedition/BackgroundVideo", "ref": "path", "count": 118, "targets": {"file:.bk2": 118}, "examples": [800103, 800214, 800399]},
+  {"path": "Expedition/Reward", "ref": "guid", "count": 113, "targets": {"asset:ExpeditionDecision": 113}, "examples": [800103, 800214, 800399]},
+  {"path": "Expedition/ExpeditionWorldMapAsset", "ref": "path", "count": 111, "targets": {"file:.cfg": 111}, "examples": [800103, 800214, 800399]},
+  {"path": "Expedition/WorldMapCardBG", "ref": "guid", "count": 111, "targets": {"asset:Icon": 111}, "examples": [800103, 800214, 800399]},
+  {"path": "Expedition/FillEventPool", "ref": "guid", "count": 103, "targets": {"asset:ExpeditionEventPool": 103}, "examples": [800103, 800214, 800399]},
+  {"path": "Expedition/BackgroundVideoSounds/*/Event", "ref": "guid", "count": 102, "targets": {"asset:Audio": 102}, "examples": [800103, 800214, 800399]},
+  {"path": "Expedition/EventList/*/EventOrEventPool", "ref": "guid", "count": 97, "targets": {"asset:ExpeditionEvent": 97}, "examples": [800253, 801062, 801639]},
+  {"path": "Expedition/ExpeditionCategory", "ref": "dataset member", "count": 93, "targets": {"key:ExpeditionCategory": 93}, "examples": [800103, 800399, 800403]},
+  {"path": "Expedition/ExpeditionDifficulty", "ref": "dataset member", "count": 71, "targets": {"key:ExpeditionDifficulty": 71}, "examples": [800104, 800216, 800400]},
+  {"path": "Expedition/Threats/*/Threat", "ref": "guid", "count": 61, "targets": {"asset:ExpeditionThreat": 61}, "examples": [800103, 800214, 800403]},
+  {"path": "Locked/DLCDependency", "ref": "guid", "count": 34, "targets": {"asset:UplayProduct": 34}, "examples": [803812, 803810, 803811]},
+  {"path": "Expedition/MoraleAmounts/*", "ref": "dataset member", "count": 11, "targets": {"key:ExpeditionMorale": 11}, "examples": [800777, 803027, 801900]},
+  {"path": "Expedition/ExpeditionTargetSession", "ref": "guid", "count": 8, "targets": {"asset:SessionSouthAmerica": 4, "asset:SessionArctic": 2, "asset:SessionModerate": 2}, "examples": [800777, 803027, 117787]},
+  {"path": "Expedition/ExpeditionMap", "ref": "path", "count": 3, "targets": {"file:.png": 3}, "examples": [804040, 800000, 117787]},
+  {"path": "Expedition/MandatoryFailExpedition/*/NewExpedition", "ref": "guid", "count": 3, "targets": {"asset:Expedition": 3}, "examples": [801900, 801901, 800076]},
+  {"path": "Expedition/OptionThresholds/*", "ref": "dataset member", "count": 3, "targets": {"key:ExpeditionThreshold": 3}, "examples": [803420, 804040, 117787]},
+  {"path": "Expedition/DecisionsToVisitForSpecialBehaviour/*/Decision", "ref": "guid", "count": 2, "targets": {"asset:ExpeditionDecision": 2}, "examples": [117787, 804153]},
+  {"path": "Expedition/Captain", "ref": "dataset member", "count": 1, "targets": {"key:ParticipantID": 1}, "examples": [103944]},
+  {"path": "Expedition/ContinueVideo", "ref": "path", "count": 1, "targets": {"file:.bk2": 1}, "examples": [803699]},
+  {"path": "Expedition/ShipPerks", "ref": "dataset member", "count": 1, "targets": {"key:ExpeditionAttributes": 1}, "examples": [103944]}
+ ]
+}

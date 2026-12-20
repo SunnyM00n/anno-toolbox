@@ -1,5 +1,5 @@
 """A save's summary for its game: ``summarize(save)`` dispatches to ``summary117`` and ``summary2070``; a game whose
-layout no sample pinned gets the part list only (``docs/save-editor.md``, "The containers").
+layout no sample pinned gets the part list only (``docs/apps/save-editor.md``, "The containers").
 """
 
 from __future__ import annotations

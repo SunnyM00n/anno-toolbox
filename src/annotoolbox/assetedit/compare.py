@@ -7,9 +7,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from .assetdoc import CAssetDocument
-from .values import values_of
-from .xmltree import leaves
+from ..gamedata.assets.assetdoc import CAssetDocument
+from ..gamedata.assets.values import values_of
+from ..gamedata.assets.xmltree import leaves
 
 
 @dataclass(frozen=True)

@@ -5,7 +5,7 @@ preview too.
 ``CLayoutChecks(window)`` is the dock's widget; ``run`` checks the shown frame off the window's thread, and
 ``frame_shown`` runs it again after a layout while "After each change" is on. The checks are
 ``uiengine.framecheck`` (texts past their box, pictures past the frame, pieces over each other) and what is
-registered at ``features.UI_CHECKS``. docs/ui-editor.md, "Layout checks".
+registered at ``features.UI_CHECKS``. docs/apps/ui-editor.md, "Layout checks".
 """
 
 from __future__ import annotations

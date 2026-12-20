@@ -3,7 +3,7 @@
 
 ``may_switch(window, key, ask)`` is what an app calls before it opens a game: alone it only asks its own leave
 question; as a page of the suite's window it also asks the other apps and, when nobody cancelled, switches them.
-``CGameSync`` is the window's side of it. The rules: docs/suite.md, "One game for every app".
+``CGameSync`` is the window's side of it. The rules: docs/start/suite.md, "One game for every app".
 """
 
 from __future__ import annotations

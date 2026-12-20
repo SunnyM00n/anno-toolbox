@@ -1,0 +1,19 @@
+{"kind": "world-object", "game_build": "patch9", "assets": 58, "selectors": [{"template": "SimpleObject", "names": ""}, {"template": "SimpleSelectable", "names": ""}, {"template": "SimpleHitpoints", "names": ""}], "templates": {"SimpleHitpoints": 1, "SimpleObject": 55, "SimpleSelectable": 2}, "template_defaults": {"SimpleHitpoints": ["Hitpoints", "Mesh", "Object", "Standard"], "SimpleObject": ["Mesh", "Object", "Standard"], "SimpleSelectable": ["Mesh", "Object", "Selection", "Standard"]},
+ "components": [
+  {"name": "Mesh", "count": 58, "examples": [40007, 10241, 10242]},
+  {"name": "Object", "count": 58, "examples": [40007, 10241, 10242]},
+  {"name": "Standard", "count": 58, "examples": [40007, 10241, 10242]},
+  {"name": "Selection", "count": 2, "examples": [50013, 50048]},
+  {"name": "Hitpoints", "count": 1, "examples": [50020]}
+ ],
+ "links": [
+  {"path": "Object/Variations/*/Filename", "ref": "path", "count": 58, "targets": {"file:.cfg": 58}, "examples": [40007, 10241, 10242]},
+  {"path": "Object/ObjectType", "ref": "dataset member", "count": 21, "targets": {"key:ObjectType": 21}, "examples": [10241, 10242, 10243]},
+  {"path": "Mesh/DefaultIdleSequence", "ref": "dataset member", "count": 6, "targets": {"key:Sequence": 6}, "examples": [40007, 10085, 10230]},
+  {"path": "Object/ObjectPlacement", "ref": "dataset member", "count": 4, "targets": {"key:ObjectPlacement": 4}, "examples": [10253, 50050, 50013]},
+  {"path": "Mesh/SoundLoop", "ref": "audio id", "count": 3, "targets": {"audio": 3}, "examples": [325, 333, 341]},
+  {"path": "Object/AssetCategory", "ref": "dataset member", "count": 2, "targets": {"key:QuestGroup": 2}, "examples": [10252, 10253]},
+  {"path": "Mesh/AmbientList/*/Ambient", "ref": "guid", "count": 1, "targets": {"asset:Ambient": 1}, "examples": [300010]},
+  {"path": "Object/ObjectPosition", "ref": "dataset member", "count": 1, "targets": {"key:ObjectPosition": 1}, "examples": [300010]}
+ ]
+}

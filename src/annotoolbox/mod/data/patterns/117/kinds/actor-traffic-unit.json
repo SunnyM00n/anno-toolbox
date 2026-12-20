@@ -1,0 +1,12 @@
+{"kind": "actor-traffic-unit", "game_build": "zz_patchfiles_302.rda", "assets": 230, "selectors": [{"template": "TrafficFeedbackUnit", "names": ""}], "templates": {"TrafficFeedbackUnit": 230}, "template_defaults": {"TrafficFeedbackUnit": ["Standard", "TrafficFeedbackUnit", "Trailer"]},
+ "components": [
+  {"name": "Standard", "count": 230, "examples": [27541, 81723, 37489]},
+  {"name": "TrafficFeedbackUnit", "count": 230, "examples": [27541, 81723, 37489]},
+  {"name": "Trailer", "count": 230, "examples": [27541, 81723, 37489]}
+ ],
+ "links": [
+  {"path": "TrafficFeedbackUnit/CfgPath", "ref": "path", "count": 230, "targets": {"file:.cfg": 230}, "examples": [27541, 81723, 37489]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 38, "targets": {"file:.png": 38}, "examples": [62776, 62777, 62778]},
+  {"path": "Trailer/TrailerEndPartCfgVariations/*/CfgVariation", "ref": "path", "count": 13, "targets": {"file:.cfg": 13}, "examples": [140889, 41672, 141609]}
+ ]
+}

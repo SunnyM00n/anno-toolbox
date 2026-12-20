@@ -1,0 +1,12 @@
+{"kind": "audio-video", "game_build": "1.8.3741.13270 data18", "assets": 16, "selectors": [{"template": "Video", "names": ""}], "templates": {"Video": 16}, "template_defaults": {"Video": ["Standard", "Video"]},
+ "components": [
+  {"name": "Standard", "count": 16, "examples": [9900033, 9900000, 9900063]},
+  {"name": "Video", "count": 16, "examples": [9900033, 9900000, 9900063]}
+ ],
+ "links": [
+  {"path": "Video/VideoPath", "ref": "path", "count": 16, "targets": {"file:.bk2": 15, "file:.bik": 1}, "examples": [9900033, 9900063, 9900064]},
+  {"path": "Video/VideoSoundAndMusic/*/SoundAsset", "ref": "guid", "count": 15, "targets": {"asset:Audio": 15}, "examples": [9900033, 9900063, 9900064]},
+  {"path": "Video/SubtitleTexts/*/SubtitleTextGUID", "ref": "guid", "count": 12, "targets": {"asset:AudioText": 12}, "examples": [9900064, 9900062, 9900056]},
+  {"path": "Video/SubtitleTexts/*/Profile", "ref": "guid", "count": 4, "targets": {"asset:Profile": 4, "asset:Trader": 1}, "examples": [9900064, 9900036, 9900051]}
+ ]
+}

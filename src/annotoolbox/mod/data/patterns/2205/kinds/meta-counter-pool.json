@@ -1,0 +1,13 @@
+{"kind": "meta-counter-pool", "game_build": "1.8.3741.13270 data18", "assets": 75, "selectors": [{"template": "PlayerCounterContextPool", "names": ""}], "templates": {"PlayerCounterContextPool": 75}, "template_defaults": {"PlayerCounterContextPool": ["PlayerCounterContextPool", "Standard", "Text"]},
+ "components": [
+  {"name": "PlayerCounterContextPool", "count": 75, "examples": [4000208, 4000213, 4000214]},
+  {"name": "Standard", "count": 75, "examples": [4000208, 4000213, 4000214]},
+  {"name": "Text", "count": 75, "examples": [4000208, 4000213, 4000214]}
+ ],
+ "links": [
+  {"path": "PlayerCounterContextPool/Contexts/*/Asset", "ref": "guid", "count": 74, "targets": {"asset:CounterMeasureQuest": 9, "asset:BuildingModule": 8, "asset:PlayerCounterContextPool": 7, "asset:Goods": 6, "asset:AttackerVehicle": 5, "asset:ResidenceBuilding": 5}, "examples": [13001032, 13001033, 13001034]},
+  {"path": "Text/LocaText/*", "ref": "dataset member", "count": 75, "targets": {"key:Language": 75}, "examples": [4000208, 4000213, 4000214]},
+  {"path": "Text/LocaText/*/Status", "ref": "dataset member", "count": 60, "targets": {"key:EditingStatus": 60}, "examples": [4000208, 4000213, 4000214]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 37, "targets": {"file:.png": 37}, "examples": [4000226, 4000249, 4000250]}
+ ]
+}

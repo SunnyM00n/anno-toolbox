@@ -1,0 +1,27 @@
+{"kind": "building-eco", "game_build": "patch9", "assets": 6, "selectors": [{"template": "NeutralEcoBalanceBuilding", "names": ""}], "templates": {"NeutralEcoBalanceBuilding": 6}, "template_defaults": {"NeutralEcoBalanceBuilding": ["Blocking", "BuildCost", "Building", "Danger", "Hitpoints", "Influence", "InfoLayer", "KIModule", "MaintenanceCost", "Mesh", "NeutralEcoBalanceBuilding", "Object", "Reward", "Selection", "Standard", "TradingPrice"]},
+ "components": [
+  {"name": "Blocking", "count": 6, "examples": [50067, 50072, 50074]},
+  {"name": "BuildCost", "count": 6, "examples": [50067, 50072, 50074]},
+  {"name": "Building", "count": 6, "examples": [50067, 50072, 50074]},
+  {"name": "Danger", "count": 6, "examples": [50067, 50072, 50074]},
+  {"name": "Hitpoints", "count": 6, "examples": [50067, 50072, 50074]},
+  {"name": "Influence", "count": 6, "examples": [50067, 50072, 50074]},
+  {"name": "InfoLayer", "count": 6, "examples": [50067, 50072, 50074]},
+  {"name": "KIModule", "count": 6, "examples": [50067, 50072, 50074]},
+  {"name": "MaintenanceCost", "count": 6, "examples": [50067, 50072, 50074]},
+  {"name": "Mesh", "count": 6, "examples": [50067, 50072, 50074]},
+  {"name": "NeutralEcoBalanceBuilding", "count": 6, "examples": [50067, 50072, 50074]},
+  {"name": "Object", "count": 6, "examples": [50067, 50072, 50074]},
+  {"name": "Reward", "count": 6, "examples": [50067, 50072, 50074]},
+  {"name": "Selection", "count": 6, "examples": [50067, 50072, 50074]},
+  {"name": "Standard", "count": 6, "examples": [50067, 50072, 50074]},
+  {"name": "TradingPrice", "count": 6, "examples": [50067, 50072, 50074]}
+ ],
+ "links": [
+  {"path": "Building/BuildingType", "ref": "dataset member", "count": 6, "targets": {"key:BuildingType": 6}, "examples": [50067, 50072, 50074]},
+  {"path": "Object/Variations/*/Filename", "ref": "path", "count": 6, "targets": {"file:.cfg": 6}, "examples": [50067, 50072, 50074]},
+  {"path": "InfoLayer/initialInfo", "ref": "dataset member", "count": 3, "targets": {"key:InfoLayerType": 3}, "examples": [50067, 50072, 50074]},
+  {"path": "MaintenanceCost/EcoEffectType", "ref": "dataset member", "count": 3, "targets": {"key:EcoEffectType": 3}, "examples": [50083, 50084, 50085]},
+  {"path": "NeutralEcoBalanceBuilding/CleanedVersion", "ref": "guid", "count": 3, "targets": {"asset:NeutralEcoBalanceBuilding": 3}, "examples": [50067, 50072, 50074]}
+ ]
+}

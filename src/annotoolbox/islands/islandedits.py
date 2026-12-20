@@ -4,7 +4,7 @@ The island editor writes them (``islandeditor.py``); ``anno-toolbox island build
 them while it builds the island, so a better build and a hand fix do not overwrite each other.
 An object or prop is named by its model and the position the build gave it (``key``), not by
 its place in a list: a build change that moves nothing keeps every edit attached, and an edit
-that no longer finds its object is reported, not lost. Format: ``docs/island-editor-tools.md`` "The edit file".
+that no longer finds its object is reported, not lost. Format: ``docs/apps/island-editor-tools.md`` "The edit file".
 """
 
 from __future__ import annotations

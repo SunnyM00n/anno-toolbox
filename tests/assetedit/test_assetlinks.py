@@ -1,5 +1,5 @@
 """2205's asset files as one tree: a group that names a ``FileName`` is the root group of that file, which may name
-more (assetedit/assetindex.py ``mounts``), and the asset tree nests the groups (assettree.py)."""
+more (gamedata/assets/assetindex.py ``mounts``), and the asset tree nests the groups (assettree.py)."""
 
 from __future__ import annotations
 
@@ -7,9 +7,9 @@ import os
 
 import pytest
 
-from annotoolbox.assetedit import assetindex
-from annotoolbox.assetedit.assetgame import open_game
-from annotoolbox.assetedit.gamefiles import LAYOUTS
+from annotoolbox.gamedata.assets import assetindex
+from annotoolbox.gamedata.assets.assetgame import open_game
+from annotoolbox.gamedata.assets.gamefiles import LAYOUTS
 
 BASE = "data/config/game/asset/"
 

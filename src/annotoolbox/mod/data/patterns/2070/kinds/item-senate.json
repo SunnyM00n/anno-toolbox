@@ -1,0 +1,14 @@
+{"kind": "item-senate", "game_build": "patch9", "assets": 76, "selectors": [{"template": "SenateEffect", "names": ""}, {"template": "Voting", "names": ""}], "templates": {"SenateEffect": 57, "Voting": 19}, "template_defaults": {"SenateEffect": ["SenateEffect", "Standard"], "Voting": ["Standard", "Voting"]},
+ "components": [
+  {"name": "Standard", "count": 76, "examples": [60259, 60260, 60261]},
+  {"name": "SenateEffect", "count": 57, "examples": [60259, 60260, 60261]},
+  {"name": "Voting", "count": 19, "examples": [1016755, 1016760, 1016805]}
+ ],
+ "links": [
+  {"path": "SenateEffect/ItemEffects/*/*", "ref": "guid", "count": 57, "targets": {"asset:ProductionUpgradeItem": 18, "asset:BuildingUpgradeGlobal": 17, "asset:GlobalGlobalUpgrade": 17, "asset:GlobalBuildingUpgrade": 12, "asset:VehicleUpgradeItem": 6, "asset:GlobalProductionBoostUpgrade": 4}, "examples": [60257, 60258, 60279]},
+  {"path": "SenateEffect/EffectDescription", "ref": "text line", "count": 57, "targets": {"text": 57}, "examples": [60259, 60260, 60261]},
+  {"path": "Voting/VotingChoices/*/*", "ref": "guid", "count": 19, "targets": {"asset:SenateEffect": 19}, "examples": [1016755, 1016760, 1016805]},
+  {"path": "Voting/VotingChoices/*/Text", "ref": "text line", "count": 19, "targets": {"text": 19}, "examples": [1016755, 1016760, 1016805]},
+  {"path": "Voting/VotingQuestion", "ref": "text line", "count": 19, "targets": {"text": 19}, "examples": [1016755, 1016760, 1016805]}
+ ]
+}

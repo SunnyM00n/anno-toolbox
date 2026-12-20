@@ -4,7 +4,7 @@
 ``face(path)`` is the family a font file draws as, or the reason it cannot be had; ``notes()`` lists the reasons, one
 line each, for a Checks list or a tooltip. ``load(data)`` registers font bytes with Qt, deduplicated by content, so
 several windows and games share one registration. A font is never copied anywhere: it lives in Qt's font database of the
-running process (docs/ui-editor.md, "Fonts").
+running process (docs/apps/ui-editor.md, "Fonts").
 """
 
 from __future__ import annotations

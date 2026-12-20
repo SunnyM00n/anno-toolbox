@@ -1,7 +1,7 @@
 """A palette entry dragged into the preview (Qt): the mime data it carries, "what|which".
 
 Neutral on purpose: the preview reads it without knowing which engine's files the entry names (``pickers`` lists those
-files). docs/ui-editor.md "Editing".
+files). docs/apps/ui-editor.md "Editing".
 """
 
 from __future__ import annotations

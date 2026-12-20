@@ -1,0 +1,18 @@
+{"kind": "item-channel", "game_build": "patch9", "assets": 15, "selectors": [{"template": "MoraleChannel", "names": ""}, {"template": "ResourceChannel", "names": ""}], "templates": {"MoraleChannel": 11, "ResourceChannel": 4}, "template_defaults": {"MoraleChannel": ["Channel", "ResidentBuildingUpgrade", "ResourceUpgrade", "Standard", "Upgrade"], "ResourceChannel": ["Channel", "ResidentBuildingUpgrade", "ResourceUpgrade", "Standard", "Upgrade"]},
+ "components": [
+  {"name": "Channel", "count": 15, "examples": [9007, 9000, 9005]},
+  {"name": "ResidentBuildingUpgrade", "count": 15, "examples": [9007, 9000, 9005]},
+  {"name": "ResourceUpgrade", "count": 15, "examples": [9007, 9000, 9005]},
+  {"name": "Standard", "count": 15, "examples": [9007, 9000, 9005]},
+  {"name": "Upgrade", "count": 15, "examples": [9007, 9000, 9005]}
+ ],
+ "links": [
+  {"path": "Channel/ChannelDescription", "ref": "text line", "count": 15, "targets": {"text": 15}, "examples": [9007, 9000, 9005]},
+  {"path": "Channel/VideoFileName", "ref": "path", "count": 15, "targets": {"file:.bik": 15}, "examples": [9007, 9000, 9005]},
+  {"path": "Channel/VideoPreviewPicture", "ref": "path", "count": 15, "targets": {"file:.bkg": 15}, "examples": [9007, 9000, 9005]},
+  {"path": "Upgrade/TargetGUIDs/*/UpgradeGUID", "ref": "guid", "count": 15, "targets": {"asset:ResidenceBuilding": 15}, "examples": [9007, 9000, 9005]},
+  {"path": "Channel/IntermediateLevelNeeded", "ref": "dataset member", "count": 12, "targets": {"key:IntermediateLevel": 12}, "examples": [9007, 9000, 9005]},
+  {"path": "Channel/ChannelTooltip", "ref": "text line", "count": 3, "targets": {"text": 3}, "examples": [9004, 9002, 9003]},
+  {"path": "ResourceUpgrade/AdditionalIncome/*", "ref": "dataset member", "count": 3, "targets": {"key:PlayerResource": 3}, "examples": [9007, 9000, 9005]}
+ ]
+}

@@ -1,0 +1,38 @@
+{"kind": "event-session", "game_build": "1.8.3741.13270 data18", "assets": 30, "selectors": [{"template": "SessionEvent", "names": ""}, {"template": "SessionEventDifficluty", "names": ""}, {"template": "EventSector", "names": ""}, {"template": "BlockingParameters", "names": ""}], "templates": {"BlockingParameters": 1, "EventSector": 2, "SessionEvent": 20, "SessionEventDifficluty": 7}, "template_defaults": {"BlockingParameters": ["BlockingParameters", "Standard"], "EventSector": ["EventSessionPool", "Locked", "Sector", "Standard", "Text"], "SessionEvent": ["EventSession", "Locked", "Session", "Standard", "Text"], "SessionEventDifficluty": ["EventSessionDifficulty", "Locked", "Standard", "Text"]},
+ "components": [
+  {"name": "Standard", "count": 30, "examples": [5100007, 5100131, 5100132]},
+  {"name": "Locked", "count": 29, "examples": [5100007, 5100131, 5100132]},
+  {"name": "Text", "count": 29, "examples": [5100007, 5100131, 5100132]},
+  {"name": "EventSession", "count": 20, "examples": [5100007, 5100131, 5100132]},
+  {"name": "Session", "count": 20, "examples": [5100007, 5100131, 5100132]},
+  {"name": "EventSessionDifficulty", "count": 7, "examples": [5100392, 5100393, 5100402]},
+  {"name": "EventSessionPool", "count": 2, "examples": [5001011, 5001024]},
+  {"name": "Sector", "count": 2, "examples": [5001011, 5001024]},
+  {"name": "BlockingParameters", "count": 1, "examples": [2001382]}
+ ],
+ "links": [
+  {"path": "Text/LocaText/*", "ref": "dataset member", "count": 27, "targets": {"key:Language": 27}, "examples": [5100007, 5100131, 5100132]},
+  {"path": "EventSession/PossibleRewards/*/Reward", "ref": "guid", "count": 13, "targets": {"asset:Goods": 13, "asset:MilitaryPointsItem": 13}, "examples": [5100007, 5100131, 5100132]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 22, "targets": {"file:.png": 22}, "examples": [5100007, 5100131, 5100132]},
+  {"path": "Session/Region", "ref": "guid", "count": 20, "targets": {"asset:Region": 20}, "examples": [5100007, 5100131, 5100132]},
+  {"path": "EventSession/EventQuestPool", "ref": "guid", "count": 19, "targets": {"asset:QuestPool": 19}, "examples": [5100007, 5100131, 5100132]},
+  {"path": "Session/MapFile", "ref": "path", "count": 19, "targets": {"file:.a6m": 19}, "examples": [5100007, 5100131, 5100132]},
+  {"path": "EventSession/EventIcon", "ref": "path", "count": 16, "targets": {"file:.png": 16}, "examples": [5100007, 5100131, 5100132]},
+  {"path": "Session/Description", "ref": "guid", "count": 16, "targets": {"asset:Text": 16}, "examples": [5100007, 5100131, 5100132]},
+  {"path": "Session/Islands/*/Island", "ref": "guid", "count": 16, "targets": {"asset:SpawnArea": 16}, "examples": [5100007, 5100131, 5100132]},
+  {"path": "Session/ShortDescription", "ref": "guid", "count": 16, "targets": {"asset:Text": 16}, "examples": [5100007, 5100131, 5100132]},
+  {"path": "Text/LocaText/*/Status", "ref": "dataset member", "count": 15, "targets": {"key:EditingStatus": 15}, "examples": [5100031, 5100133, 5100134]},
+  {"path": "EventSession/BriefingFrameImage", "ref": "path", "count": 13, "targets": {"file:.png": 13}, "examples": [5100007, 5100131, 5100132]},
+  {"path": "EventSession/LoseImage", "ref": "path", "count": 13, "targets": {"file:.png": 13}, "examples": [5100007, 5100131, 5100132]},
+  {"path": "EventSession/TriggerQuest", "ref": "guid", "count": 13, "targets": {"asset:EventQuest": 13}, "examples": [5100007, 5100131, 5100132]},
+  {"path": "EventSession/WinImage", "ref": "path", "count": 13, "targets": {"file:.png": 13}, "examples": [5100007, 5100131, 5100132]},
+  {"path": "Session/MinimapShipIcon", "ref": "guid", "count": 13, "targets": {"asset:Icon": 13}, "examples": [5100007, 5100131, 5100132]},
+  {"path": "EventSessionDifficulty/DifficultyLevels/*", "ref": "dataset member", "count": 7, "targets": {"key:EventSessionDifficulty": 7}, "examples": [5100392, 5100393, 5100402]},
+  {"path": "EventSessionDifficulty/DifficultyLevels/*/Session", "ref": "guid", "count": 7, "targets": {"asset:SessionEvent": 7}, "examples": [5100392, 5100393, 5100402]},
+  {"path": "EventSession/NextUnlock", "ref": "guid", "count": 2, "targets": {"asset:SessionEvent": 2}, "examples": [5100121, 5100122]},
+  {"path": "EventSessionPool/EventSessions/*/Session", "ref": "guid", "count": 2, "targets": {"asset:SessionEventDifficluty": 2}, "examples": [5001011, 5001024]},
+  {"path": "EventSessionPool/EventSessions/*/StarterNotification", "ref": "guid", "count": 2, "targets": {"asset:NotificationConfiguration": 2}, "examples": [5001011, 5001024]},
+  {"path": "EventSessionPool/EventSessions/*/StarterQuest", "ref": "guid", "count": 2, "targets": {"asset:OptionalQuest": 2}, "examples": [5001011, 5001024]},
+  {"path": "Sector/SectorRegion", "ref": "guid", "count": 2, "targets": {"asset:Region": 2}, "examples": [5001011, 5001024]}
+ ]
+}

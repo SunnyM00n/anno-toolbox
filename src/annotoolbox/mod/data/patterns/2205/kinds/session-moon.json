@@ -1,0 +1,25 @@
+{"kind": "session-moon", "game_build": "1.8.3741.13270 data18", "assets": 5, "selectors": [{"template": "SessionMoon", "names": ""}], "templates": {"SessionMoon": 5}, "template_defaults": {"SessionMoon": ["Session", "Standard", "Text", "TradeRouteFeedback"]},
+ "components": [
+  {"name": "Session", "count": 5, "examples": [5100129, 5100002, 5100018]},
+  {"name": "Standard", "count": 5, "examples": [5100129, 5100002, 5100018]},
+  {"name": "Text", "count": 5, "examples": [5100129, 5100002, 5100018]},
+  {"name": "TradeRouteFeedback", "count": 5, "examples": [5100129, 5100002, 5100018]}
+ ],
+ "links": [
+  {"path": "Standard/IconFilename", "ref": "path", "count": 5, "targets": {"file:.png": 5}, "examples": [5100129, 5100002, 5100018]},
+  {"path": "Text/LocaText/*", "ref": "dataset member", "count": 5, "targets": {"key:Language": 5}, "examples": [5100129, 5100002, 5100018]},
+  {"path": "Text/LocaText/*/Status", "ref": "dataset member", "count": 4, "targets": {"key:EditingStatus": 4}, "examples": [5100129, 5100002, 5100018]},
+  {"path": "Session/BackgroundImage", "ref": "path", "count": 3, "targets": {"file:.png": 3}, "examples": [5100002, 5100018, 5100019]},
+  {"path": "Session/CameraSettings", "ref": "path", "count": 3, "targets": {"file:.xml": 3}, "examples": [5100002, 5100018, 5100019]},
+  {"path": "Session/Description", "ref": "guid", "count": 3, "targets": {"asset:Text": 3}, "examples": [5100002, 5100018, 5100019]},
+  {"path": "Session/Features/*/Icon", "ref": "path", "count": 3, "targets": {"file:.png": 3}, "examples": [5100002, 5100018, 5100019]},
+  {"path": "Session/Features/*/Text", "ref": "guid", "count": 3, "targets": {"asset:Text": 3}, "examples": [5100002, 5100018, 5100019]},
+  {"path": "Session/Fertilities/*/Fertility", "ref": "guid", "count": 3, "targets": {"asset:Fertility": 3}, "examples": [5100002, 5100018, 5100019]},
+  {"path": "Session/Islands/*/Island", "ref": "guid", "count": 3, "targets": {"asset:SpawnArea": 3}, "examples": [5100002, 5100018, 5100019]},
+  {"path": "Session/MapFile", "ref": "path", "count": 3, "targets": {"file:.a6m": 3}, "examples": [5100002, 5100018, 5100019]},
+  {"path": "Session/MinimapShipIcon", "ref": "guid", "count": 3, "targets": {"asset:Icon": 3}, "examples": [5100002, 5100018, 5100019]},
+  {"path": "Session/PreviewImage", "ref": "path", "count": 3, "targets": {"file:.png": 3}, "examples": [5100002, 5100018, 5100019]},
+  {"path": "Session/SessionStoryProject", "ref": "guid", "count": 3, "targets": {"asset:SessionStoryQuestLine": 3}, "examples": [5100002, 5100018, 5100019]},
+  {"path": "Session/BriefingImage", "ref": "path", "count": 2, "targets": {"file:.png": 2}, "examples": [5100129, 5100112]}
+ ]
+}

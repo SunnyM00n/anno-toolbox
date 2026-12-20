@@ -1,0 +1,23 @@
+{"kind": "questobject-scanner", "game_build": "1.8.3741.13270 data18", "assets": 20, "selectors": [{"template": "Scanner", "names": ""}], "templates": {"Scanner": 20}, "template_defaults": {"Scanner": ["FreeOrientation", "Mesh", "Object", "QuestObject", "Scanner", "Selection", "SoundEmitter", "Standard", "Text", "Walking"]},
+ "components": [
+  {"name": "FreeOrientation", "count": 20, "examples": [1001800, 1002319, 1002320]},
+  {"name": "Mesh", "count": 20, "examples": [1001800, 1002319, 1002320]},
+  {"name": "Object", "count": 20, "examples": [1001800, 1002319, 1002320]},
+  {"name": "QuestObject", "count": 20, "examples": [1001800, 1002319, 1002320]},
+  {"name": "Scanner", "count": 20, "examples": [1001800, 1002319, 1002320]},
+  {"name": "Selection", "count": 20, "examples": [1001800, 1002319, 1002320]},
+  {"name": "SoundEmitter", "count": 20, "examples": [1001800, 1002319, 1002320]},
+  {"name": "Standard", "count": 20, "examples": [1001800, 1002319, 1002320]},
+  {"name": "Text", "count": 20, "examples": [1001800, 1002319, 1002320]},
+  {"name": "Walking", "count": 20, "examples": [1001800, 1002319, 1002320]}
+ ],
+ "links": [
+  {"path": "Object/Variations/*/Filename", "ref": "path", "count": 20, "targets": {"file:.cfg": 20}, "examples": [1001800, 1002319, 1002320]},
+  {"path": "Selection/GUIType", "ref": "dataset member", "count": 20, "targets": {"key:GUIType": 20}, "examples": [1001800, 1002319, 1002320]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 20, "targets": {"file:.png": 20}, "examples": [1001800, 1002319, 1002320]},
+  {"path": "Text/LocaText/*", "ref": "dataset member", "count": 20, "targets": {"key:Language": 20}, "examples": [1001800, 1002319, 1002320]},
+  {"path": "Walking/WalkingType", "ref": "dataset member", "count": 20, "targets": {"key:WalkingType": 20}, "examples": [1001800, 1002319, 1002320]},
+  {"path": "Scanner/FlyDirection", "ref": "dataset member", "count": 11, "targets": {"key:ScanDirection": 11}, "examples": [1001800, 1002319, 1002320]},
+  {"path": "SoundEmitter/SoundsToPlay/*/AssociatedSoundAsset", "ref": "guid", "count": 1, "targets": {"asset:Audio": 1}, "examples": [1001800]}
+ ]
+}

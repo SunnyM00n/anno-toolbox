@@ -1,0 +1,30 @@
+{"kind": "quest-main", "game_build": "1.8.3741.13270 data18", "assets": 29, "selectors": [{"template": "MainQuest", "names": ""}], "templates": {"MainQuest": 29}, "template_defaults": {"MainQuest": ["PreConditionList", "Quest", "Reward", "Standard", "Text"]},
+ "components": [
+  {"name": "PreConditionList", "count": 29, "examples": [3000579, 3000580, 3000586]},
+  {"name": "Quest", "count": 29, "examples": [3000579, 3000580, 3000586]},
+  {"name": "Reward", "count": 29, "examples": [3000579, 3000580, 3000586]},
+  {"name": "Standard", "count": 29, "examples": [3000579, 3000580, 3000586]},
+  {"name": "Text", "count": 29, "examples": [3000579, 3000580, 3000586]}
+ ],
+ "links": [
+  {"path": "Quest/AssignmentCenterHints/*/Text", "ref": "guid", "count": 29, "targets": {"asset:Text": 29}, "examples": [3000579, 3000580, 3000586]},
+  {"path": "Quest/AssignmentCenterText", "ref": "guid", "count": 29, "targets": {"asset:Text": 29}, "examples": [3000579, 3000580, 3000586]},
+  {"path": "Quest/StarterMessage/Subtitle", "ref": "guid", "count": 29, "targets": {"asset:AudioText": 29}, "examples": [3000579, 3000580, 3000586]},
+  {"path": "Quest/StarterMessage/Text", "ref": "guid", "count": 29, "targets": {"asset:Text": 29}, "examples": [3000579, 3000580, 3000586]},
+  {"path": "Quest/StoryText", "ref": "guid", "count": 29, "targets": {"asset:Text": 29}, "examples": [3000579, 3000580, 3000586]},
+  {"path": "Text/LocaText/*", "ref": "dataset member", "count": 29, "targets": {"key:Language": 29}, "examples": [3000579, 3000580, 3000586]},
+  {"path": "Text/LocaText/*/Status", "ref": "dataset member", "count": 29, "targets": {"key:EditingStatus": 29}, "examples": [3000579, 3000580, 3000586]},
+  {"path": "Quest/SuccessMessage/Subtitle", "ref": "guid", "count": 26, "targets": {"asset:AudioText": 26}, "examples": [3000579, 3000580, 3000586]},
+  {"path": "Quest/SuccessMessage/Text", "ref": "guid", "count": 26, "targets": {"asset:Text": 26}, "examples": [3000579, 3000580, 3000586]},
+  {"path": "Quest/WinConditions/*/Trigger/Values/Trigger/TriggerActions/*/TriggerAction/Values/ActionNotification/Text", "ref": "guid", "count": 18, "targets": {"asset:Text": 18}, "examples": [3000579, 3000580, 3000586]},
+  {"path": "Quest/WinConditions/*/Trigger/Values/Trigger/TriggerActions/*/TriggerAction/Values/ActionTriggerThirdpartyNotification/Profile", "ref": "guid", "count": 18, "targets": {"asset:Profile": 18}, "examples": [3000579, 3000580, 3000586]},
+  {"path": "Quest/WinConditions/*/Trigger/Values/Trigger/TriggerActions/*/TriggerAction/Values/ActionTriggerThirdpartyNotification/Subtitle", "ref": "guid", "count": 18, "targets": {"asset:AudioText": 18}, "examples": [3000579, 3000580, 3000586]},
+  {"path": "Quest/SuccessMessage/Profile", "ref": "guid", "count": 9, "targets": {"asset:Profile": 8, "asset:Trader": 1}, "examples": [3000586, 3000602, 3000604]},
+  {"path": "Quest/StarterMessage/Profile", "ref": "guid", "count": 2, "targets": {"asset:Profile": 2}, "examples": [3002771, 3003021]},
+  {"path": "Quest/WinConditionCompletionOrder", "ref": "dataset member", "count": 2, "targets": {"key:SubConditionCompletionOrder": 2}, "examples": [3002756, 3003021]},
+  {"path": "Quest/WinConditions/*/Trigger/Values/Trigger/SubTriggers/*/SubTrigger/Values/Trigger/TriggerActions/*/TriggerAction/Values/ActionTriggerThirdpartyNotification/Profile", "ref": "guid", "count": 1, "targets": {"asset:Profile": 1, "asset:Trader": 1}, "examples": [3000604]},
+  {"path": "Reward/Goods/*/Good", "ref": "guid", "count": 2, "targets": {"asset:Goods": 2}, "examples": [3000604, 3002756]},
+  {"path": "Quest/WinConditions/*/Trigger/Values/Trigger/SubTriggers/*/SubTrigger/Values/Trigger/TriggerActions/*/TriggerAction/Values/ActionNotification/Text", "ref": "guid", "count": 1, "targets": {"asset:Text": 1}, "examples": [3000604]},
+  {"path": "Quest/WinConditions/*/Trigger/Values/Trigger/SubTriggers/*/SubTrigger/Values/Trigger/TriggerActions/*/TriggerAction/Values/ActionTriggerThirdpartyNotification/Subtitle", "ref": "guid", "count": 1, "targets": {"asset:AudioText": 1}, "examples": [3000604]}
+ ]
+}

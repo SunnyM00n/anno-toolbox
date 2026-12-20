@@ -1,0 +1,9 @@
+{"kind": "meta-trigger", "game_build": "1.8.3741.13270 data18", "assets": 173, "selectors": [{"template": "Trigger", "names": ""}], "templates": {"Trigger": 173}, "template_defaults": {"Trigger": ["Standard", "Trigger"]},
+ "components": [
+  {"name": "Standard", "count": 173, "examples": [4000308, 9800015, 9800016]},
+  {"name": "Trigger", "count": 173, "examples": [4000308, 9800015, 9800016]}
+ ],
+ "links": [
+  {"path": "Standard/IconFilename", "ref": "path", "count": 3, "targets": {"file:.png": 3}, "examples": [4000308, 3003312, 10000084]}
+ ]
+}

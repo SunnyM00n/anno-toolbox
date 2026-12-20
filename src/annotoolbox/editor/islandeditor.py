@@ -5,7 +5,7 @@ and forest, each model's parts with its mesh as glTF (``rdmglb``) and its textur
 file, and the model library. Files come from the mod folder first, then the game (``islandview.CFiles``), so a
 built island and a vanilla one open the same way; converted meshes and textures are cached under ``cache``.
 Anno 2070 editing (``formats.isd.edit``) and the other games' viewers (``gameviewers``) are subclasses that read their
-islands into the same shape. The PC application (``desktop``) calls these directly: ``docs/island-editor.md``.
+islands into the same shape. The PC application (``desktop``) calls these directly: ``docs/apps/island-editor.md``.
 """
 
 from __future__ import annotations
@@ -21,6 +21,7 @@ from pathlib import Path
 import numpy as np
 
 from ..formats import a7mread, filedb
+from ..gamedata import assetmodels
 from ..infra import keptclean, piecejson
 from ..infra.buildcache import write_atomic
 from ..infra.i18n import tr
@@ -31,7 +32,7 @@ from ..models import fileresolve
 from ..models.cfg import configtree
 from ..sources.overlay import normalize
 from ..suite import features
-from . import assetmodels, cellbrush, footprints, slotkinds
+from . import cellbrush, footprints, slotkinds
 from .islandassets import CIslandAssets, whole_file
 from .modelparts import library_group, model_parts
 

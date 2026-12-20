@@ -164,10 +164,10 @@ from pathlib import Path
 import numpy as np
 from PySide6.QtWidgets import QApplication
 from annotoolbox.sources.gametree import open_game
-from annotoolbox.viewer import modelscene
-from annotoolbox.viewer.modelfiles import CModelFiles
-from annotoolbox.viewer.modelrender import SViewState
-from annotoolbox.viewer.modelview import rhi_picture
+from annotoolbox.modelkit import modelscene
+from annotoolbox.modelkit.modelfiles import CModelFiles
+from annotoolbox.modelkit.modelrender import SViewState
+from annotoolbox.modelkit.modelview import rhi_picture
 app = QApplication([])
 tree = open_game("anno117", Path(sys.argv[1]))
 cfg = "data/base/graphics/roman/buildings/residences/residence_tier01_estate06/residence_tier01_estate06.cfg"
@@ -206,10 +206,10 @@ import numpy as np
 from PySide6.QtWidgets import QApplication
 from annotoolbox.render import gameshadow
 from annotoolbox.sources.gametree import open_game
-from annotoolbox.viewer import modelscene
-from annotoolbox.viewer.modelfiles import CModelFiles
-from annotoolbox.viewer.modelrender import SViewState
-from annotoolbox.viewer.modelview import CRhiModelView
+from annotoolbox.modelkit import modelscene
+from annotoolbox.modelkit.modelfiles import CModelFiles
+from annotoolbox.modelkit.modelrender import SViewState
+from annotoolbox.modelkit.modelview import CRhiModelView
 app = QApplication([])
 tree = open_game("anno117", Path(sys.argv[1]))
 cfg = "data/base/graphics/roman/buildings/residences/residence_tier01_estate06/residence_tier01_estate06.cfg"
@@ -295,10 +295,10 @@ from pathlib import Path
 import numpy as np
 from PySide6.QtWidgets import QApplication
 from annotoolbox.sources.gametree import open_game
-from annotoolbox.viewer import modelscene
-from annotoolbox.viewer.modelfiles import CModelFiles
-from annotoolbox.viewer.modelrender import SViewState
-from annotoolbox.viewer.modelview import CRhiModelView, rhi_picture
+from annotoolbox.modelkit import modelscene
+from annotoolbox.modelkit.modelfiles import CModelFiles
+from annotoolbox.modelkit.modelrender import SViewState
+from annotoolbox.modelkit.modelview import CRhiModelView, rhi_picture
 app = QApplication([])
 tree = open_game("anno117", Path(sys.argv[1]))
 cfg = "data/base/graphics/portrait/celtic/resident_tier01_celtic/resident_tier01_celtic.cfg"
@@ -345,7 +345,7 @@ def test_a_portraits_skin_draws_in_its_rest_pose_and_its_hair_in_the_transparent
 
 def test_a_group_is_its_part_its_mesh_and_its_material():
     pytest.importorskip("PySide6")
-    from annotoolbox.viewer.ownpass import COwnPass
+    from annotoolbox.render.ownpass import COwnPass
 
     # a portrait's shirt material is in two meshes of its file: two groups, two models (frame-117-viewer.md 9)
     assert COwnPass._key(None, 0, {"key": 1, "mesh": 1}) != COwnPass._key(None, 0, {"key": 1, "mesh": 5})

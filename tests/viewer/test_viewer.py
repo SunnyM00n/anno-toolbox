@@ -19,14 +19,15 @@ from tests.viewer.viewerfakes import viewer_game as game  # noqa: F401
 
 from annotoolbox.exporting import banks
 from annotoolbox.formats.rdmread import SAnimation, SJoint, SKeyframe, SSkeleton, STrack
+from annotoolbox.modelkit import browser, modelscene, panels
+from annotoolbox.modelkit.modelfiles import CModelFiles
 from annotoolbox.models import fileresolve, skinning
 from annotoolbox.models.cfg.configtree import SNode, fnv1a32
 from annotoolbox.models.rdmmesh import read_meshes
 from annotoolbox.models.textures.mipchain import exposed_srgb8
 from annotoolbox.sources import gametree
 from annotoolbox.suite import buildout
-from annotoolbox.viewer import browser, dataview, modelscene, panels
-from annotoolbox.viewer.modelfiles import CModelFiles
+from annotoolbox.viewer import dataview
 
 # meshes and skins
 
@@ -55,7 +56,7 @@ def test_a_skin_without_an_animation_is_posed_in_its_bind_pose_for_every_joint()
     none (once a single copy, which left every piece but the first joint's unplaced: the 1800 clipper's debris)."""
     from types import SimpleNamespace
 
-    from annotoolbox.viewer import modelrender
+    from annotoolbox.modelkit import modelrender
 
     joints = [SJoint(f"j{k}", (float(k), 0.0, 0.0), (0, 0, 0, 1), None, (0, 0, 0), (0, 0, 0)) for k in range(3)]
     file = SimpleNamespace(rdm=SimpleNamespace(skeletons=[SSkeleton(joints, 0)]))
@@ -77,7 +78,7 @@ def test_a_skin_without_an_animation_is_posed_in_its_bind_pose_for_every_joint()
 def test_the_groups_of_a_part_share_one_pose_a_frame():
     from types import SimpleNamespace
 
-    from annotoolbox.viewer import modelrender
+    from annotoolbox.modelkit import modelrender
 
     joints = [SJoint("j", (0.0, 0.0, 0.0), (0, 0, 0, 1), None, (0, 0, 0), (0, 0, 0))]
     file = SimpleNamespace(rdm=SimpleNamespace(skeletons=[SSkeleton(joints, 0)]))
@@ -309,7 +310,7 @@ def test_the_renderer_draws_a_model_with_its_skin_posed_offscreen(game):  # noqa
         ctx = moderngl.create_standalone_context(require=330)
     except Exception as exc:  # no OpenGL 3.3 driver here (a CI runner)
         pytest.skip(f"no OpenGL context: {exc}")
-    from annotoolbox.viewer.modelrender import CModelCamera, CModelRenderer, SViewState
+    from annotoolbox.modelkit.modelrender import CModelCamera, CModelRenderer, SViewState
 
     scene = modelscene.build(game, HOUSE, "anno117")
     renderer = CModelRenderer(ctx, CModelFiles(game))
@@ -351,7 +352,7 @@ def test_the_shadow_map_stays_while_only_the_camera_moves_and_is_drawn_again_whe
         ctx = moderngl.create_standalone_context(require=330)
     except Exception as exc:  # no OpenGL 3.3 driver here (a CI runner)
         pytest.skip(f"no OpenGL context: {exc}")
-    from annotoolbox.viewer.modelrender import CModelCamera, CModelRenderer, SViewState
+    from annotoolbox.modelkit.modelrender import CModelCamera, CModelRenderer, SViewState
 
     renderer = CModelRenderer(ctx, CModelFiles(game))
     renderer.show(modelscene.build(game, HOUSE, "anno117"))
@@ -383,7 +384,7 @@ def test_the_shadow_map_stays_while_only_the_camera_moves_and_is_drawn_again_whe
 
 
 def test_parts_spin_hang_on_joints_and_clips_keep_their_scale_and_loops(game):  # noqa: F811
-    from annotoolbox.viewer import motion
+    from annotoolbox.modelkit import motion
 
     scene = modelscene.build(game, HOUSE, "anno117")
     wheel = next(p for p in scene.m_parts if p.mesh.endswith("wheel.rdm"))
@@ -534,7 +535,7 @@ def test_the_texture_views_scroll_area_leaves_qts_scroll_method_alone(qt):
 
 
 def test_a_model_file_read_by_two_threads_is_kept_once():
-    from annotoolbox.viewer.modelfiles import CModelFiles
+    from annotoolbox.modelkit.modelfiles import CModelFiles
 
     files = CModelFiles(None)
     first = files._once("mesh", "a", lambda: files._once("mesh", "a", lambda: "stored first") and "read late")
@@ -547,7 +548,7 @@ def test_a_skin_posed_on_the_gpu_draws_as_the_cpu_poses_it(game):  # noqa: F811
         ctx = moderngl.create_standalone_context(require=330)
     except Exception as exc:  # no OpenGL 3.3 driver here (a CI runner)
         pytest.skip(f"no OpenGL context: {exc}")
-    from annotoolbox.viewer.modelrender import CModelCamera, CModelRenderer, SViewState
+    from annotoolbox.modelkit.modelrender import CModelCamera, CModelRenderer, SViewState
 
     scene = modelscene.build(game, PROP, "anno117")
     state = SViewState(time=0.7, shadows=False, ground=False, animation={"Models/0": ("data/anim/crane_work.rdm", 0.0)})
@@ -584,7 +585,7 @@ def test_particles_and_decals_test_the_depth_but_never_write_it(game):  # noqa: 
         ctx = moderngl.create_standalone_context(require=330)
     except Exception as exc:  # no OpenGL 3.3 driver here (a CI runner)
         pytest.skip(f"no OpenGL context: {exc}")
-    from annotoolbox.viewer.modelrender import CModelCamera, CModelRenderer, SViewState
+    from annotoolbox.modelkit.modelrender import CModelCamera, CModelRenderer, SViewState
 
     renderer = CModelRenderer(ctx, CModelFiles(game))
     renderer.show(modelscene.build(game, PROP, "anno117"))
@@ -675,7 +676,7 @@ def test_imported_models_are_kept_whole_in_the_project_and_go_into_the_mod(tmp_p
 
 
 def test_the_plain_look_fades_every_games_lights_by_one_falloff():
-    from annotoolbox.viewer import plainshading
+    from annotoolbox.modelkit import plainshading
 
     lamp = modelscene.SPlacedLight("l", np.identity(4), (1.0, 0.5, 0.25), 8.0, 2.0)
     count, _pos, col, reach = plainshading.light_uniforms([lamp], [np.identity(4)], lambda light: (0.5, 0.25, 0.0),
@@ -691,8 +692,8 @@ def test_the_offscreen_picture_waits_only_for_the_parts_the_state_shows(qt, monk
     from concurrent.futures import Future
     from types import SimpleNamespace as N
 
-    from annotoolbox.viewer import modelview
-    from annotoolbox.viewer.modelrender import CModelRenderer, SViewState
+    from annotoolbox.modelkit import modelview
+    from annotoolbox.modelkit.modelrender import CModelRenderer, SViewState
 
     def part(node: str, when=()):
         return N(node=node, when=when, times=())

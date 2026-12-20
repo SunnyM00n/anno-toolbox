@@ -5,7 +5,7 @@ window shows the step, the download's percent and, on a failure, the error with 
 the Toolbox again. The work runs on a thread of its own (``updates.stage``, then ``updates.apply``, which starts the
 installer's updater silently; this program then ends so the updater can swap the files and start the new version,
 whose own start-up screen says the update is done). The wording of each state is ``lines``,
-a plain function. ``docs/installer.md`` "Updates".
+a plain function. ``docs/start/installer.md`` "Updates".
 """
 
 from __future__ import annotations

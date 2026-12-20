@@ -1,4 +1,4 @@
-"""Export any game file as stored and in the forms other tools read (docs/exporting.md).
+"""Export any game file as stored and in the forms other tools read (docs/guides/exporting.md).
 
 ``run.export_path`` / ``run.export_many`` do the work and write an index (``index``); ``kinds`` sorts a path into a
 kind and lists its forms. ``textures``, ``pictures``, ``sounds``, ``movies``, ``models`` and ``data`` are the

@@ -13,7 +13,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .assetmodels import CAssetModels
+from ..gamedata.assetmodels import CAssetModels
 from .slotkinds import SSlotAsset, read_resources
 
 GENERIC_WORDS = frozenset({"slot", "slots", "work", "area", "workarea", "workareaslot", "random"})

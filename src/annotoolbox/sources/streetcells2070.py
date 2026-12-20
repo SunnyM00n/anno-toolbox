@@ -2,7 +2,7 @@
 
 ``cells`` gives every tile of a street grid its cell and turn (``pick`` on the neighbour mask), ``sheet_uv`` the place
 of a point of the tile on the sheet, ``sheets`` the sheet of each street type. The rule and its data are in
-docs/island-editor-view.md, "Streets of 2070 islands".
+docs/apps/island-editor-view.md, "Streets of 2070 islands".
 """
 
 from __future__ import annotations

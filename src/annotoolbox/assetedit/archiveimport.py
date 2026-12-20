@@ -4,7 +4,7 @@ with the game's, the difference turned into a change set, and a summary of what 
 ``import_archive(game, archive, carry_to)`` returns a ``modimport.SImported``. The asset files the archive holds are
 read as the game reads them and compared asset by asset (``modimport.assets_against``); its text files become texts
 per language; every other member is written under ``carry_to`` and carried (``changeset.SCarried``), so a write
-puts it back into the archive the build makes. ``docs/asset-editor.md``, "Open an archive mod".
+puts it back into the archive the build makes. ``docs/apps/asset-editor.md``, "Open an archive mod".
 """
 
 from __future__ import annotations
@@ -15,14 +15,14 @@ from collections.abc import Callable
 from pathlib import Path
 
 from ..formats.rda import CRdaArchive, CRdaError
+from ..gamedata.assets.assetgame import TEXT_KEYS, CGame
+from ..gamedata.assets.changeset import CChangeSet, SCarried
+from ..gamedata.assets.gamefiles import SLayout
 from ..infra.i18n import tr
 from ..othergames.index2205 import FILE_DB, CArchiveIndex
 from ..sources import loca2070
 from ..sources.overlay import normalize
 from . import assetdiff, modimport
-from .assetgame import TEXT_KEYS, CGame
-from .changeset import CChangeSet, SCarried
-from .gamefiles import SLayout
 
 
 def text_matcher(layout: SLayout) -> Callable[[str], str | None]:
@@ -87,7 +87,7 @@ def _line_texts(game: CGame, language: str, files: dict[str, bytes], result: mod
 
 
 def _xml_texts(game: CGame, language: str, path: str, data: bytes, result: modimport.SImported) -> None:
-    from .xmltree import parse
+    from ..gamedata.assets.xmltree import parse
 
     old = game.m_files.read(path) if game.m_files.exists(path) else None
     changed, lost = assetdiff.text_changes(parse(old) if old else None, parse(data), TEXT_KEYS[1])

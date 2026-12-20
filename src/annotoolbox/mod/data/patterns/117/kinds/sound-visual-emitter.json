@@ -1,0 +1,11 @@
+{"kind": "sound-visual-emitter", "game_build": "zz_patchfiles_302.rda", "assets": 1, "selectors": [{"template": "VisualSoundEmitter", "names": ""}], "templates": {"VisualSoundEmitter": 1}, "template_defaults": {"VisualSoundEmitter": ["Mesh", "Object", "SoundEmitter", "Standard"]},
+ "components": [
+  {"name": "Mesh", "count": 1, "examples": [1003540]},
+  {"name": "Object", "count": 1, "examples": [1003540]},
+  {"name": "SoundEmitter", "count": 1, "examples": [1003540]},
+  {"name": "Standard", "count": 1, "examples": [1003540]}
+ ],
+ "links": [
+  {"path": "Object/Variations/*/Filename", "ref": "path", "count": 1, "targets": {"file:.cfg": 1}, "examples": [1003540]}
+ ]
+}

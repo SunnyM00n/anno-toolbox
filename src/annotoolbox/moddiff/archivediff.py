@@ -4,7 +4,7 @@ by its bytes.
 
 ``members_of(path, game)`` reads an archive or a folder (``SMember``: path, size, a reader), ``compare_members(game,
 members, label)`` returns the ``SModEffect`` of it (the same record a mod's step is), so the views and the export treat
-both alike. ``docs/mod-diff.md`` "The five questions".
+both alike. ``docs/apps/mod-diff.md`` "The five questions".
 """
 
 from __future__ import annotations
@@ -15,9 +15,9 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from ..assetedit.archiveimport import index_for
-from ..assetedit.assetgame import CGame
 from ..formats.packedmod import CPackedMod, CPackError, packed_folders
 from ..formats.rda import CRdaArchive, CRdaError
+from ..gamedata.assets.assetgame import CGame
 from ..infra.i18n import tr
 from ..modloader.patchdoc import CPatchDoc
 from ..sources import loca2070

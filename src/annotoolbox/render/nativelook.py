@@ -70,7 +70,7 @@ class SNativeGame:
     features: dict = field(default_factory=dict)
     note: str = ""  # the string id of what the path draws, "" none
     library: str = ""  # the compiler build the game used, when it is not the newest (2070: d3dcompiler_43)
-    pass_class: str = ""  # "module:Class" of the viewer's pass that draws it ("viewer.fxcpass:CFxcPass"), "" none
+    pass_class: str = ""  # "module:Class" of the pass that draws it ("render.fxcpass:CFxcPass"), "" none
     off: tuple = ()  # the parts the game itself leaves off: offered, switched off until the user turns them on
 
 
@@ -82,30 +82,30 @@ GAMES = {
     "anno117": SNativeGame("anno117", "Anno 117", DXC, "d3d12", True,
                           _features(shadows=YES, lights=YES, transparent=YES, sky=YES, post=YES, eye=YES, water=YES,
                                     atmosphere=YES, clouds=YES, waves=YES),
-                          pass_class="viewer.gamepass:CGamePass"),
+                          pass_class="render.gamepass:CGamePass"),
     "anno1800": SNativeGame("anno1800", "Anno 1800", FXC, "d3d11", True,
                            _features(shadows=YES, sky=YES, atmosphere=YES, clouds=YES, lights=YES, transparent=YES,
                                      post=YES, water=YES, eye=YES, ssao=YES, waves=YES, ssr=YES),
                            note=N_("common.own_shaders_draw_anno1800"),
-                           pass_class="viewer.forwardpass:CForwardPass1800", off=("eye", "waves")),
+                           pass_class="render.forwardpass:CForwardPass1800", off=("eye", "waves")),
     "anno2205": SNativeGame("anno2205", "Anno 2205", FXC, "d3d11", True,
                            _features(shadows=YES, sky=YES, atmosphere=YES, clouds=YES, lights=YES, transparent=YES,
                                      water=YES, post=YES, ssao=NONE_2205, ssr=RIVERS_2205, waves=YES),
                            note=N_("common.own_shaders_draw_anno2205"),
-                           pass_class="viewer.forwardpass:CForwardPass", off=("waves",)),
+                           pass_class="render.forwardpass:CForwardPass", off=("waves",)),
     "anno2070": SNativeGame("anno2070", "Anno 2070", FXC, "d3d11", True,
                            _features(shadows=YES, atmosphere=YES, clouds=YES, lights=YES, transparent=YES, post=YES,
                                      water=YES, waves=YES),
                            note=N_("common.own_shaders_draw_anno2070"),
-                           library="d3dcompiler_43", pass_class="viewer.fxcpass:CFxcPass", off=("waves",)),
+                           library="d3dcompiler_43", pass_class="render.fxcpass:CFxcPass", off=("waves",)),
     "anno1404": SNativeGame("anno1404", "Anno 1404", FXC, "d3d11", True,
                            _features(shadows=YES, atmosphere=YES, clouds=YES, post=YES, water=YES, waves=YES),
                            note=N_("common.own_shaders_draw_anno1404"),
-                           library="d3dcompiler_43", pass_class="viewer.fxcpass1404:CFxcPass1404", off=("waves",)),
+                           library="d3dcompiler_43", pass_class="render.fxcpass1404:CFxcPass1404", off=("waves",)),
     "anno1701": SNativeGame("anno1701", "Anno 1701", FXC, "d3d11", True,
                            _features(shadows=YES, atmosphere=YES, clouds=YES, water=YES, waves=YES),
                            note=N_("common.own_shaders_draw_anno1701"),
-                           library="d3dcompiler_43", pass_class="viewer.fxcpass1701:CFxcPass1701", off=("waves",)),
+                           library="d3dcompiler_43", pass_class="render.fxcpass1701:CFxcPass1701", off=("waves",)),
 }  # fmt: skip
 
 

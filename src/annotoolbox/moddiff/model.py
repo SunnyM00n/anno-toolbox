@@ -1,5 +1,5 @@
 """What the Mod diff app finds, as plain records: the targets a mod changes, the files it carries, the conflicts between
-mods, and the ``Report`` that holds one comparison for the views and the export. Stdlib only. ``docs/mod-diff.md``.
+mods, and the ``Report`` that holds one comparison for the views and the export. Stdlib only. ``docs/apps/mod-diff.md``.
 """
 
 from __future__ import annotations

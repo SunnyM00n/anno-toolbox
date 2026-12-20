@@ -5,7 +5,7 @@ groups: a region, a climate or a scenario set, as the game itself arranges its f
 The group comes from the game's data - 117's province folder, 1800's ``RandomIsland`` assets (``IslandRegion``) and
 the region in its file names, the old engine's folders under ``islands/``, 2205's session names; an island with no
 known group is ``Other``. Only the display names of a game's own region keys are a table (``LABELS``).
-(docs/island-editor.md "Islands and modes")
+(docs/apps/island-editor-modes.md "Islands and modes")
 """
 
 from __future__ import annotations

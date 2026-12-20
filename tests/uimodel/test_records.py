@@ -27,7 +27,7 @@ from annotoolbox.uimodel.values import EUnit, EValueKind, SValueType
 
 
 def test_the_four_grades_have_their_marks_and_only_a_measured_value_is_no_proof():
-    assert [grade.mark for grade in EEvidence] == ["[F]", "[E]", "[I]", "[M]"]
+    assert [grade.mark for grade in EEvidence] == ["[F]", "[R]", "[I]", "[M]"]
     assert SEvidence(EEvidence.FILE, "layout.xml").is_proof
     assert not SEvidence(EEvidence.MEASURED, "capture of the home screen").is_proof
 

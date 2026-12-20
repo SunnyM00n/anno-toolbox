@@ -5,7 +5,7 @@ pipelines, resource sets, samplers and render targets they need made once and ke
 ``_upload``, ``copy_framebuffer``, ``_run``); ``vertex_layout`` reads moderngl's format strings. Why draws are
 recorded and how the image is kept the right way up on every backend: docs/tool-suite.md section 21, "The device
 layer". A frame that raises is cleared and rotated all the same (the error stays in ``errors``); a native pass that
-raises is ended by the kind of pass it began, if any, and the frame goes on (docs/viewer.md "When a pass fails").
+raises is ended by the kind of pass it began, if any, and the frame goes on (docs/apps/viewer.md "When a pass fails").
 """
 
 from __future__ import annotations

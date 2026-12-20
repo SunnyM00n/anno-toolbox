@@ -5,7 +5,7 @@ each with its matrix, colour transform and blend mode, masks by clip depth; shap
 gradient, or the game's picture through ``images``), text fields with the font family their font reference names.
 What the game adds at run time (the code builds most lists and values) and what the preview leaves out (filters,
 the fonts' own glyphs) are listed in docs/formats/anno2205-ui-format.md, "The preview"; a picture it cannot find is
-drawn as a crossed placeholder (docs/ui/2205/flash-ui-editor.md, "What the preview cannot draw").
+drawn as a crossed placeholder (docs/apps/flash-ui-editor.md, "What the preview cannot draw").
 """
 
 from __future__ import annotations
@@ -32,6 +32,7 @@ from PySide6.QtGui import (
 
 from ..formats import feuread, feushape
 from ..formats.feuread import SMatrix, SMovie, STag
+from . import textpick
 
 TWIPS = 20
 MAX_PICTURE = 8192  # the largest picture the preview makes, a side in pixels
@@ -43,7 +44,7 @@ SAME = feuread.SColorTransform()
 SWATCH, LIVE = "swatch", "live"
 TINT = QColor(122, 146, 168)  # 2205's panel blue-grey: the stand-in colour of a swatch the code colours at run time
 REASONS = {  # why a picture is drawn as a stand-in (the status line and the preview's tooltip)
-    SWATCH: "white base pictures that the game's code colours at run time (tinted blue-grey as a placeholder)",
+    SWATCH: "white base pictures that the game colours at run time (tinted blue-grey as a placeholder)",
     LIVE: "pictures the game renders live from its 3D scene (drawn hatched, crossed)",
 }
 # Flash's blend modes (PlaceObject3) that Qt composes per drawn shape; the rest draw as normal
@@ -242,6 +243,7 @@ class CRenderer:
         self.m_cx = SAME  # the colour transform of the placements above what is drawn now
         self.m_missing: set[str] = set()  # image paths that had no picture
         self.m_unsupported: set[str] = set()  # what the preview cannot draw, as reasons for the status line
+        self.m_texts: list[textpick.STextArea] = []  # the text fields drawn, in drawing order (``render`` clears it)
 
     def frame_tags(self, owner: int) -> list[STag]:
         tags = self.m_movie.tags if owner == 0 else (self.m_defs[owner].children or [])
@@ -468,6 +470,13 @@ class CRenderer:
         font_ref = self.m_fonts.get(edit_text.font_id) if edit_text.font_id is not None else None
         min_x, max_x, min_y, max_y = edit_text.bounds
         transform = painter.transform()
+        held = transform.mapRect(QRectF(min_x, min_y, max_x - min_x, max_y - min_y))
+        self.m_texts.append(
+            textpick.STextArea(
+                edit_text.char_id, held.left(), held.top(), held.width(), held.height(),
+                bool(edit_text.flags & feuread.EDIT_WORD_WRAP),
+            )
+        )  # fmt: skip
         turn = math.degrees(math.atan2(transform.m12(), transform.m11()))
         if abs(transform.m12()) > 1e-9 or abs(transform.m21()) > 1e-9:  # rotated: the box turns with its placement
             box = QRectF(0, 0, math.hypot(transform.m11(), transform.m12()) * (max_x - min_x),
@@ -559,6 +568,7 @@ def render(movie: SMovie, owner: int = 0, scale: float = 1.0, images: ImageLoade
         renderer.m_unsupported.add(f"picture larger than {MAX_PICTURE} px ({width} x {height}): cut at {MAX_PICTURE}")
     image = QImage(min(width, MAX_PICTURE), min(height, MAX_PICTURE), QImage.Format_ARGB32_Premultiplied)
     image.fill(background or QColor(0, 0, 0, 0))
+    renderer.m_texts.clear()  # the measuring pass above drew the texts too
     painter = QPainter(image)
     painter.setRenderHint(QPainter.Antialiasing)
     painter.setRenderHint(QPainter.SmoothPixmapTransform)

@@ -93,11 +93,13 @@ class CManageDialog(QDialog):
         for index, item in enumerate(self.m_rows):
             if item.id in disabled_ids:
                 status = tr("appapi.status_disabled")
+            elif appplugins.is_off(item.id, item.is_default_on):
+                status = tr("appapi.status_optional_off")  # ships off: its page code has not run
             elif item.status == appplugins.DISABLED:  # switched on since the start: its code loads at the next one
                 status = tr("appapi.status_next_start")
             else:
                 status = tr(STATUS[item.status])
-            cells = (tr(item.title), tr(KIND[item.kind]), status, item.source, item.error)
+            cells = (tr(item.title), tr(KIND[item.kind]), status, item.source, item.error or tr(item.summary))
             for column, text in enumerate(cells):
                 self.m_table.setItem(index, column, QTableWidgetItem(text))
         self.m_hint.setText(tr("appapi.empty") if not self.m_rows else tr("appapi.restart_hint"))
@@ -107,9 +109,15 @@ class CManageDialog(QDialog):
         if not 0 <= row < len(self.m_rows):
             return
         item = self.m_rows[row]
-        appplugins.set_disabled(item.id, item.id not in appplugins.disabled())
+        is_off = not appplugins.is_off(item.id, item.is_default_on)
+        appplugins.set_disabled(item.id, is_off)
+        started = None if is_off else appplugins.activate(item)
+        if started is not None:  # an optional window app: in the switcher now, no restart
+            self.m_shell.add_window_app(started)
         self.refresh()
         self.m_table.selectRow(row)
+        if started is not None:
+            self.m_hint.setText(tr("appapi.switched_on_now", title=tr(item.title)))
 
     def open_folder(self) -> bool:
         folder = appplugins.apps_dir()

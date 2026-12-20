@@ -3,7 +3,7 @@ its kind needs - a switch ticks, a closed list is a drop-down, a number or a nam
 of the file is shown greyed - with what it does as its tool tip.
 
 ``CFieldForm.show_rows(rows, read_only)`` fills it with ``outline.SRow`` objects; ``edited(row, text)`` is a change the
-user made, ``open_file(name)`` a file name double-clicked. docs/particle-editor.md, "The app".
+user made, ``open_file(name)`` a file name double-clicked. docs/apps/particle-editor.md, "The app".
 """
 
 from __future__ import annotations

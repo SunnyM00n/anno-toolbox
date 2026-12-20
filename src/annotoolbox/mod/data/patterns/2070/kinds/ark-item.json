@@ -1,0 +1,30 @@
+{"kind": "ark-item", "game_build": "patch9", "assets": 2, "selectors": [{"template": "ArkEffectItem", "names": ""}], "templates": {"ArkEffectItem": 2}, "template_defaults": {"ArkEffectItem": ["ConstructionPrecondition", "GameAction", "Item", "ItemBuildCost", "Reward", "Standard", "TradingPrice"]},
+ "components": [
+  {"name": "ConstructionPrecondition", "count": 2, "examples": [1162, 61282]},
+  {"name": "GameAction", "count": 2, "examples": [1162, 61282]},
+  {"name": "Item", "count": 2, "examples": [1162, 61282]},
+  {"name": "ItemBuildCost", "count": 2, "examples": [1162, 61282]},
+  {"name": "Reward", "count": 2, "examples": [1162, 61282]},
+  {"name": "Standard", "count": 2, "examples": [1162, 61282]},
+  {"name": "TradingPrice", "count": 2, "examples": [1162, 61282]}
+ ],
+ "links": [
+  {"path": "ItemBuildCost/ItemCost/*/*", "ref": "guid", "count": 1, "targets": {"asset:IslandProductionUpgradeItem": 1, "asset:Relic": 1}, "examples": [61282]},
+  {"path": "ConstructionPrecondition/NeedsIntermediateLevel", "ref": "dataset member", "count": 1, "targets": {"key:IntermediateLevel": 1}, "examples": [61282]},
+  {"path": "Item/AcademyEffectText", "ref": "text line", "count": 1, "targets": {"text": 1}, "examples": [61282]},
+  {"path": "Item/ItemDescriptionText", "ref": "text line", "count": 1, "targets": {"text": 1}, "examples": [61282]},
+  {"path": "Item/ItemQuality", "ref": "dataset member", "count": 1, "targets": {"key:ItemQuality": 1}, "examples": [1162]},
+  {"path": "Item/ItemTypeText", "ref": "text line", "count": 1, "targets": {"text": 1}, "examples": [61282]},
+  {"path": "Item/MetaGameTransferable", "ref": "dataset member", "count": 1, "targets": {"key:MetaGameTransferablePermission": 1}, "examples": [61282]},
+  {"path": "Item/ScienceItemType", "ref": "dataset member", "count": 1, "targets": {"key:ScienceItemType": 1}, "examples": [61282]},
+  {"path": "Item/TechnologyCategory", "ref": "dataset member", "count": 1, "targets": {"key:ItemTechnologyCategory": 1}, "examples": [61282]},
+  {"path": "ItemBuildCost/ItemProductCost/*", "ref": "dataset member", "count": 1, "targets": {"key:Product": 1}, "examples": [61282]},
+  {"path": "ItemBuildCost/ItemResourceCost/*", "ref": "dataset member", "count": 1, "targets": {"key:PlayerResource": 1}, "examples": [61282]},
+  {"path": "Reward/Category", "ref": "dataset member", "count": 1, "targets": {"key:RewardCategory": 1}, "examples": [61282]},
+  {"path": "Reward/Description", "ref": "text line", "count": 1, "targets": {"text": 1}, "examples": [61282]},
+  {"path": "Reward/PreviewPicture", "ref": "path", "count": 1, "targets": {"file:.jpg": 1}, "examples": [61282]},
+  {"path": "Reward/PreviewPictureThumb", "ref": "path", "count": 1, "targets": {"file:.jpg": 1}, "examples": [61282]},
+  {"path": "Reward/TypeName", "ref": "text line", "count": 1, "targets": {"text": 1}, "examples": [61282]},
+  {"path": "TradingPrice/BasePrice/*", "ref": "dataset member", "count": 1, "targets": {"key:PlayerResource": 1}, "examples": [61282]}
+ ]
+}

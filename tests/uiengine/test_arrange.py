@@ -164,7 +164,7 @@ def _holder_file(is_considered: bool) -> dict:
 
 @pytest.mark.parametrize(("considered", "size"), [(True, (164.0, 82.0)), (False, (64.0, 32.0))])
 def test_a_containers_size_keeps_a_hidden_child_that_counts(tmp_path, considered, size):
-    """The info tip areas (``InfoTipAreaWidget``, dumps of 2026-11-23): the container is as large as its hidden
+    """The info tip areas (``InfoTipAreaWidget``, the running game, 2026-11-23): the container is as large as its hidden
     "LayoutArea"; over the newest dump of each of 151 scenes, where a hidden child decides, 1,798 containers and groups
     keep it against 86 that do not."""
     from annotoolbox.uiengine import layout
@@ -237,7 +237,7 @@ ONE_AXIS = str(__import__("uuid").uuid5(__import__("uuid").NAMESPACE_URL, "one-a
 
 
 def test_a_binding_that_writes_one_axis_of_a_pictures_size_keeps_the_other_as_stored(tmp_path):
-    """The buttons' "Selected_Gold" (dumps of 2026-11-23): its binding writes the width (54), the height stays the
+    """The buttons' "Selected_Gold" (the running game, 2026-11-23): its binding writes the width (54), the height stays the
     stored 3 (a 64 x 16 picture scaled 0.1875), not 0."""
     from tests.uiedit.uieditfakes import root_node
 
@@ -422,7 +422,7 @@ SIZE_READ, TIP_FILE, TIP_PARENT, BACKED = (
 
 def test_a_binding_reads_a_pictures_size_times_its_scale(tmp_path):
     """The game reports ``Size`` as the box times ``Scale`` for every widget (40,783 of 40,783 pictures in the
-    dumps of 2026-11-23): the war declaration's AnnoButtonWT copies "backing" (16 x 16 scaled 24 x 1.4375) as 384 x
+    the running game, 2026-11-23): the war declaration's AnnoButtonWT copies "backing" (16 x 16 scaled 24 x 1.4375) as 384 x
     23, not 16 x 16."""
     from tests.uiedit.uieditfakes import root_node
 
@@ -444,7 +444,7 @@ def test_a_binding_reads_a_pictures_size_times_its_scale(tmp_path):
 
 
 def test_an_info_tip_takes_its_reference_widgets_rectangle_and_counts_for_no_size(tmp_path):
-    """The placed info tip widgets the game had laid out (dumps of 2026-11-23) stand at their ``ReferenceWidget``'s
+    """The placed info tip widgets the game had laid out (the running game, 2026-11-23) stand at their ``ReferenceWidget``'s
     rectangle in 29 of 31 (the war declaration's at its profile, 100 x 193 from -50, -68.6), not at their stored pivot
     (133, 40), and their ``ConsiderSize`` is off."""
     from tests.uiedit.uieditfakes import root_node, template_container
@@ -478,7 +478,7 @@ def test_an_info_tip_takes_its_reference_widgets_rectangle_and_counts_for_no_siz
 
 
 def test_a_groups_box_holds_its_background_and_a_pivot_fraction_is_of_that_box(tmp_path):
-    """The badge's "iconComplete" (dumps of 2026-11-23): a group whose background is stretched 5 round its content
+    """The badge's "iconComplete" (the running game, 2026-11-23): a group whose background is stretched 5 round its content
     and whose pivot is half its size is centred on its place (-32 to 32), as the background is part of its box."""
     from tests.uiedit.uieditfakes import root_node
 
@@ -508,7 +508,7 @@ def test_a_groups_box_holds_its_background_and_a_pivot_fraction_is_of_that_box(t
 
 
 def test_a_list_of_tabs_selects_its_first_entry():
-    """The construction menu's category list (21 of 21 dumps with a category open, 2026-11-19 to 23): the open
+    """The construction menu's category list (21 of 21 scenes with a category open, 2026-11-19 to 23): the open
     entry is the first; an item whose file is no tab gets nothing."""
     from tests.uiedit.uieditfakes import root_node
 
@@ -551,7 +551,7 @@ def test_an_animation_the_opening_starts_has_fired_its_started_event(tmp_path, i
 
 
 def test_a_stacks_box_is_its_length_and_widest_grown_by_the_margin_from_minus_left_minus_top():
-    """Read from the program: size = (left + right + length, top + bottom + widest), origin (-left, -top), the
+    """The game's rule: size = (left + right + length, top + bottom + widest), origin (-left, -top), the
     paddings inside the length; no child moves for the margin."""
     rule = _rule(STACK_SPACE=10.0, STACK_MARGIN=(4.0, 6.0, 2.0, 1.0))
     first, second = _slot(0, 0, 10, 10), _slot(0, 0, 20, 30, pad=(5.0, 0.0, 3.0, 0.0))
@@ -572,7 +572,7 @@ def _back(**kw) -> arrange.SSlot:
 
 
 def test_a_backgrounds_box_leaves_the_margin_out_when_the_background_does_not_count():
-    """Read from the program: the owner's box is the margin rectangle when the background has ``ConsiderSize``, else
+    """The game's rule: the owner's box is the margin rectangle when the background has ``ConsiderSize``, else
     the content union without the margin."""
     rule = arrange.read_rule({arrange.BACKGROUND: BG}, {(BG, arrange.BACKGROUND_MARGIN): (2.0, 3.0, 4.0, 5.0)})
     counted = _back(does_hold=True)

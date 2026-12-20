@@ -1,5 +1,5 @@
 """Play mode's text entry through the controller (Qt, no window): a text field takes the focus, the keys type into it,
-Enter accepts it, and a search box keeps its text apart (docs/ui-editor.md "Play mode")."""
+Enter accepts it, and a search box keeps its text apart (docs/apps/ui-editor.md "Play mode")."""
 
 from __future__ import annotations
 

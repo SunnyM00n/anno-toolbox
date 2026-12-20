@@ -1,0 +1,9 @@
+{"kind": "world-map-type", "game_build": "zz_patchfiles_302.rda", "assets": 6, "selectors": [{"template": "MapTemplateType", "names": ""}], "templates": {"MapTemplateType": 6}, "template_defaults": {"MapTemplateType": ["MapTemplateType", "Standard"]},
+ "components": [
+  {"name": "MapTemplateType", "count": 6, "examples": [43181, 43182, 43183]},
+  {"name": "Standard", "count": 6, "examples": [43181, 43182, 43183]}
+ ],
+ "links": [
+  {"path": "MapTemplateType/Name", "ref": "text line", "count": 6, "targets": {"text": 6}, "examples": [43181, 43182, 43183]}
+ ]
+}

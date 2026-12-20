@@ -101,7 +101,7 @@ def _button(plan: SPlanInput, reach: _CReach, box: str, slot: int, item, kind: i
         fills.append(measured_fill(button, "STATE", "Normal+Disabled", reach.m_source, "kontor_taken", why))
     elif plan.state.stock is None:
         fills.append(placeholder(button, "STATE", "the island's stock decides whether it is affordable"))
-    else:  # the template stores DISABLE 1: the game's code enables the buttons that can be used
+    else:  # the template stores DISABLE 1: the game enables the buttons that can be used
         fills.append(SFill(button, "DISABLE", 0, plan.state.source, INFERRED, "enabled by the menu's code"))
     return fills
 

@@ -4,7 +4,7 @@ last, the game's scenes as thumbnails and three lines on how the canvas is used.
 
 ``install(window)`` makes the page (``window.start_page``) in the window's centre; ``show(window)`` fills it for the
 window's state and brings it to the front; ``thumbs_ready(window)`` hands it the Gallery's thumbnail maker.
-docs/ui-editor.md, "The window".
+docs/apps/ui-editor.md, "The window".
 """
 
 from __future__ import annotations

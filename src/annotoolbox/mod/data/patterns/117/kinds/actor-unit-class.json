@@ -1,0 +1,12 @@
+{"kind": "actor-unit-class", "game_build": "zz_patchfiles_302.rda", "assets": 102, "selectors": [{"template": "FeedbackUnitClass", "names": ""}], "templates": {"FeedbackUnitClass": 102}, "template_defaults": {"FeedbackUnitClass": ["Standard", "TrafficFeedbackClass"]},
+ "components": [
+  {"name": "Standard", "count": 102, "examples": [27546, 125640, 69144]},
+  {"name": "TrafficFeedbackClass", "count": 102, "examples": [27546, 125640, 69144]}
+ ],
+ "links": [
+  {"path": "TrafficFeedbackClass/UnitAssets/*/UnitAsset", "ref": "guid", "count": 102, "targets": {"asset:TrafficFeedbackUnit": 102}, "examples": [27546, 125640, 69144]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 80, "targets": {"file:.png": 80}, "examples": [27546, 125640, 69144]},
+  {"path": "TrafficFeedbackClass/ReplacementAssets/*/ReplacementUnitGroup", "ref": "guid", "count": 8, "targets": {"asset:FeedbackUnitClass": 8}, "examples": [27546, 125640, 69144]},
+  {"path": "TrafficFeedbackClass/ReplacementAssets/*/RequirementContext", "ref": "guid", "count": 8, "targets": {"asset:PopulationLevel": 8}, "examples": [27546, 125640, 69144]}
+ ]
+}

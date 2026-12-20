@@ -1,7 +1,7 @@
 """The UI editor's Play mode (Qt): the Design / Play switch (toolbar, View menu, F5 and Shift+F5), the preview's pointer
 and keys taken by the input (``playinput``) while it is on, what they set laid out (``playstate``), the info tip and
 the keyboard focus drawn over the preview, the scene's start animation played, and the choices the game keeps
-written to the Preview settings (``CStore.set(..., play=True)``). docs/ui-editor.md "Play mode".
+written to the Preview settings (``CStore.set(..., play=True)``). docs/apps/ui-editor.md "Play mode".
 
 ``install(window, view_menu)`` is the window's entry; ``CPlayController`` the mode; ``CPlayedList`` the Preview
 settings' list of the choices. Play mode never edits the file; Design mode never writes to the store.
@@ -36,7 +36,7 @@ from . import canvas, phoenixdraw, playswitch, soundplay, tipcard
 from .playtyping import CPlayTyping
 
 FOCUS = (120, 255, 160)
-STEP_MS = 33  # the start animation's frame; an info tip has no rest time (the game's code has none)
+STEP_MS = 33  # the start animation's frame; an info tip has no rest time (the game has none)
 BEAT_MS = int(interactions.HEARTBEAT * 1000)  # the clock of the sprite and list animations
 LIST_ROW = 28.0  # a row of an open combo box's list, reference pixels [I]
 # Qt's keys by the names ``focus.route`` takes, and the arrows as the pad's D-pad

@@ -18,6 +18,7 @@ from pathlib import Path
 
 from ....formats import a7mread, filedb
 from ....formats.rda import write_v22
+from ....gamedata.assetmodels import ASSETS_117, CAssetModels
 from ....infra.i18n import tr
 from ....islands import donor117, editorassets, islandedits, islandinfo, materialorder, surfmap, terrain2070
 from ....islands.islandgrid import land_tiles
@@ -26,7 +27,6 @@ from ....modloader import modswap
 from ....suite import features, modcheck
 from ....suite.islandguids import IIslandNumbering
 from ... import groundedit, islandmeta, objectclones, othermaterials, templatedonors
-from ...assetmodels import ASSETS_117, CAssetModels
 from ...islandeditor import CIslandEditor
 
 EDIT_PREFIX = "117_"  # edit files of 117 islands: island-edits/117_<island>.json
@@ -34,8 +34,8 @@ NEW_DIR = "data/anno2070/islands117"  # where an edited island saved as a new on
 
 
 ISLAND_GUIDS = (
-    2_070_280_000,
-    2_070_289_999,
+    520_280_000,
+    520_289_999,
 )  # the GUIDs of islands saved as new ones, when no extension hands them out
 
 

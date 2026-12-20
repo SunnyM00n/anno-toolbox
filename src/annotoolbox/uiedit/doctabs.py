@@ -4,7 +4,7 @@ to the next, Alt+Left and Alt+Right go back and forward through the files visite
 
 ``install(window)`` makes the tab strip (``window.doc_tabs``) and the visits; ``refresh`` shows the open files again,
 ``shown`` notes a file that came to the front, ``close_file`` closes one (asking about unkept edits), ``show_none``
-is the window with no file open. docs/ui-editor.md, "The window".
+is the window with no file open. docs/apps/ui-editor.md, "The window".
 """
 
 from __future__ import annotations

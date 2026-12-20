@@ -1,5 +1,5 @@
 """The summary of an Anno 1404 or 1701 save (``.sww``): the world it holds, read as the world files are
-(``docs/save-editor.md``, "The other games"). Built from the documented world format with synthetic samples; no real
+(``docs/apps/save-editor.md``, "The other games"). Built from the documented world format with synthetic samples; no real
 save of either game was available, so what a real save adds (the players' economy, the buildings) is only in the tree.
 """
 

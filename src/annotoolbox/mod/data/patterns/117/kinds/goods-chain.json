@@ -1,0 +1,18 @@
+{"kind": "goods-chain", "game_build": "zz_patchfiles_302.rda", "assets": 74, "selectors": [{"template": "ProductionChain", "names": "^Production Chain Roman "}], "templates": {"ProductionChain": 74}, "template_defaults": {"ProductionChain": ["Locked", "ProductionChain", "Standard", "Text"]},
+ "components": [
+  {"name": "Locked", "count": 74, "examples": [3222, 3254, 3252]},
+  {"name": "ProductionChain", "count": 74, "examples": [3222, 3254, 3252]},
+  {"name": "Standard", "count": 74, "examples": [3222, 3254, 3252]},
+  {"name": "Text", "count": 74, "examples": [3222, 3254, 3252]}
+ ],
+ "links": [
+  {"path": "ProductionChain/Tier1/*/Building", "ref": "guid", "count": 69, "targets": {"asset:Production": 39, "asset:Production Field": 23, "asset:SlotFactoryBuilding7": 14, "asset:Production Area": 11, "asset:Product": 4, "asset:Production Marsh": 4}, "examples": [3254, 3253, 13839]},
+  {"path": "ProductionChain/Building", "ref": "guid", "count": 74, "targets": {"asset:Production": 68, "asset:AqueductDistributor": 2, "asset:Production Field": 2, "asset:Production Area": 1, "asset:Production Marsh": 1}, "examples": [3222, 3254, 3252]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 74, "targets": {"file:.png": 74}, "examples": [3222, 3254, 3252]},
+  {"path": "Standard/InfoDescription", "ref": "text line", "count": 74, "targets": {"text": 74}, "examples": [3222, 3254, 3252]},
+  {"path": "Text/OasisId", "ref": "text line", "count": 74, "targets": {"text": 74}, "examples": [3222, 3254, 3252]},
+  {"path": "ProductionChain/Tier1/*/Tier2/*/Building", "ref": "guid", "count": 40, "targets": {"asset:Production Field": 20, "asset:SlotFactoryBuilding7": 19, "asset:Production": 10, "asset:Production Area": 4, "asset:AqueductProducerSlot": 2, "asset:Production Marsh Area": 2}, "examples": [13839, 3260, 8895]},
+  {"path": "ProductionChain/Tier1/*/Tier2/*/Tier3/*/Building", "ref": "guid", "count": 4, "targets": {"asset:SlotFactoryBuilding7": 3, "asset:Production": 1}, "examples": [8900, 145232, 154953]},
+  {"path": "ProductionChain/ConstructionMenuAdditionalUnlock", "ref": "guid", "count": 2, "targets": {"asset:FeatureUnlock": 2}, "examples": [154952, 154953]}
+ ]
+}

@@ -257,7 +257,7 @@ int hlib_config_overlay_set(const HlibIniPair *pairs, int n, const char *branch)
     }
     s_noverlay[next] = n;
     InterlockedExchange(&s_overlay_at, next);
-    hlib_logf("config: %d setting(s) of branch %s laid over helper-library.ini (the ini's own lines win)", n, branch);
+    hlib_logf("config: %d setting(s) of branch %s laid over helper-library.ini (the ini's own lines win; the branch's settings file over the branch's own)", n, branch);
     for (int i = 0; i < s_nsim; i++) s_sim[i].value = hlib_config_int(s_sim[i].key, s_sim[i].dflt);
     if (s_nsim) log_digest("after the branch's settings changed"); /* at the fork no module has read one yet */
     return 1;

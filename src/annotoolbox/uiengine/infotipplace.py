@@ -1,7 +1,7 @@
 """Where an infotip stands: its alignment pair puts one point of the tip on one point of the area it hangs on
 (``halo.InfoTipDirection``: an edge's middle, a corner or the centre), and the tip is kept inside the screen.
 
-``position`` is the entry. The tip's point named by ``InfoTipAlignment`` sits on the anchor ([E], 2026-12-06:
+``position`` is the entry. The tip's point named by ``InfoTipAlignment`` sits on the anchor ([R], 2026-12-06:
 ``Top`` is the tip's top edge middle, so the tip hangs below the anchor); the area's point named by
 ``AreaAlignment`` is [I]; where the game keeps the tip on the screen is not read (the preview slides it) [I].
 docs/ui/117/tooltips.md "The infotip in the preview".

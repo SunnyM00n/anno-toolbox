@@ -4,7 +4,7 @@ the religion scene, the quick tools' pinned buttons - in the language picked for
 
 ``CGameData.resolve(key, want)`` answers one sample key (``Samples.key``: an owner and a path of field ids) with a
 ``SFound`` value and where it came from, or None (a placeholder is made then); ``CAssets`` reads the install's assets
-and texts; ``CFieldTable`` names the field ids. The rules per scene are ``gameplans``. docs/ui-editor.md "Game data
+and texts; ``CFieldTable`` names the field ids. The rules per scene are ``gameplans``. docs/apps/ui-editor.md "Game data
 in the preview"; docs/ui/117/game-data.md.
 """
 
@@ -161,7 +161,7 @@ class CAssets:
 
     @classmethod
     def from_index(cls, index, texts: Callable[[str], dict[int, str]]) -> CAssets:
-        """Over the asset editor's index (``assetedit.assetindex.CAssetIndex``)."""
+        """Over the asset editor's index (``gamedata/assets.assetindex.CAssetIndex``)."""
         templates: dict[str, list[int]] = {}
         for entry in index.m_entries:
             templates.setdefault(entry.template, []).append(entry.guid)

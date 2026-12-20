@@ -2,7 +2,7 @@
 source file): the source path, its kind, the archive it came from, its size, the files made, the status, the notes.
 
 ``write_index(out, entries)`` is the entry; a game file that is itself called ``index.json`` keeps its name and the
-index is written as ``export-index.json``. docs/exporting.md "The index"."""
+index is written as ``export-index.json``. docs/guides/exporting.md "The index"."""
 
 from __future__ import annotations
 

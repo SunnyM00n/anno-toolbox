@@ -97,6 +97,7 @@ static void test_balance_supply(void) {
     AcAccount *c = ac_account(&h.book, 5, 0), *d = ac_account(&h.book, 6, 0);
     CHECK(c && d && c->produced == 40 && c->consumed == 80 && h.book.nacc == 2 && d->consumed == 0);
     CHECK(ac_warned(c, 110) && !ac_warned(d, 110) && ac_net(c) == 40);
+    CHECK(ac_fill(80, 20) == 75 && ac_fill(40, 80) == 0 && ac_fill(0, 0) == 0 && ac_fill(50, 0) == 100); /* (net - draw) / net */
     int f1 = ac_shortage_factor(ac_net(c), c->consumed, &HEAT_SHORT); /* 50 %: t = 42, 10 + 70 * 42 / 100 */
     CHECK(f1 == 39);
     /* a cooldown: the drop shows only after 3 s of shortage, and ends with the shortage */

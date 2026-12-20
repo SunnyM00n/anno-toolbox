@@ -4,7 +4,7 @@
 ``attach(window)`` adds ``Help > Setup...`` (the page again) and, in an installed program only, ``Help > Uninstall...``.
 ``first_start(window, settings_existed)`` opens the page at the start that asks for it. The page reuses what the suite
 has: the settings' detected game folders and their check, and the "Games and folders" dialog for the rest.
-``docs/installer.md``, "First-run setup" and "Uninstall".
+``docs/start/installer.md``, "First-run setup" and "Uninstall".
 """
 
 from __future__ import annotations
@@ -35,12 +35,22 @@ from PySide6.QtWidgets import (
 
 from ..infra.i18n import languages, tr
 from ..paths import cache_dir, config_dir, local_data_dir
-from . import centralmenu, install, installevents, linuxnotice, migrate, setupchoices, shortcuts, updates
+from . import (
+    centralmenu,
+    install,
+    installevents,
+    linuxnotice,
+    migrate,
+    settingsdialog,
+    setupchoices,
+    shortcuts,
+    updates,
+)
 from .settings import found_text
 from .setupchoices import SChoices
 
 log = logging.getLogger(__name__)
-GUIDE = "docs/live-link.md"  # the link helper's guide
+GUIDE = "docs/guides/live-link.md"  # the link helper's guide
 
 
 def guide_url() -> str:
@@ -240,9 +250,9 @@ class CSetupRunner(QObject):
         return saved
 
     def _folders_dialog(self):
-        """The islands page's settings dialog, when this window has that page (it shares this window's settings)."""
-        page = self.m_window.page_of("islands") if hasattr(self.m_window, "page_of") else None
-        return getattr(page, "edit_settings", None)
+        """The window's settings on their Games and folders page, when it has them (they are this window's settings)."""
+        edit = getattr(self.m_window, "edit_settings", None)
+        return None if edit is None else lambda: edit(settingsdialog.GAMES)
 
     def _work(self, choices: SChoices) -> None:
         launcher, where = install.launcher(), shortcuts.places()
@@ -383,9 +393,9 @@ def uninstall_appimage(window, image: Path, folders: list[Path]) -> bool:
 
 
 def attach(window) -> CSetupRunner:
-    """The Setup and Uninstall entries, in the Settings menu."""
+    """The Setup and Uninstall entries, in the Help menu."""
     runner = CSetupRunner(window)
-    menu = centralmenu.menu_of(window, centralmenu.SETTINGS)
+    menu = centralmenu.menu_of(window, centralmenu.HELP)
     setup = QAction(tr("common.setup"), window)
     setup.triggered.connect(lambda _c=False: runner.show(should_look=True))
     menu.addAction(setup)

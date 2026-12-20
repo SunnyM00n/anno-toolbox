@@ -15,8 +15,9 @@ from collections import defaultdict
 
 import numpy as np
 
+from ..gamedata import assetmodels
 from ..infra.i18n import N_, alternatives, tr
-from . import assetmodels, buildground, footprints
+from . import buildground, footprints
 from .editsession import CEditSession, SEntry, game_of, label_of
 from .placeables import turn_step
 

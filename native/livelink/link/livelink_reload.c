@@ -376,7 +376,7 @@ static void files_progress(ULONGLONG now) {
     llm_answer(ll_files_status(files, n, &why), why, json);
 }
 
-/* The engine's scene reload record (docs/live-link.md "The scene reload"): the controller's, read fresh every time */
+/* The engine's scene reload record (docs/guides/live-link.md "The scene reload"): the controller's, read fresh every time */
 static unsigned char *scene_record(void) {
     void **holder = (void **)hlib_target(T_DATA_UI_CONTROLLER);
     unsigned char *ctrl = holder ? (unsigned char *)*holder : NULL;
@@ -402,7 +402,7 @@ static void scenes_progress(ULONGLONG now) {
     }
 }
 
-/* Sound banks (reload.banks; docs/live-link.md section 9): the language switch's own pattern for one bank - unload it (or
+/* Sound banks (reload.banks; docs/guides/live-link.md section 9): the language switch's own pattern for one bank - unload it (or
    un-prepare it), then load it again - through Wwise's public calls with our callback, so each step's result is known.
    Whole banks first; a refusal or a failed unload tries the prepared kind. The bank list's record of the id stays. */
 typedef void(__cdecl *AkBankCb)(uint32_t id, const void *ptr, int result, void *cookie);

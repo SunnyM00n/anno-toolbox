@@ -2,7 +2,7 @@
 on the right, joined by curves, as Phoenix Studio shows them; the operator's menu changes or removes it.
 
 ``CBindingGraph`` is the widget; ``show_graph(graph, describe)`` fills it (``describe(end)`` gives an end's words).
-docs/tool-suite.md section 5, point 2; docs/ui-editor.md, "Bindings".
+docs/tool-suite.md section 5, point 2; docs/apps/ui-editor.md, "Bindings".
 """
 
 from __future__ import annotations

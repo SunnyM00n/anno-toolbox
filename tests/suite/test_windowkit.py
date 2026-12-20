@@ -193,7 +193,7 @@ def test_the_kept_datas_status_line_and_its_settings_tab_are_reachable(qt, tmp_p
         qInstallMessageHandler(before)
     assert not [message for message in said if "QStatusBar" in message]  # no "Index out of range"
     entries = [action.text() for menu in window.menuBar().actions() for action in menu.menu().actions()]
-    assert any("unused" in text.lower() for text in entries)  # Settings > Remove unused
+    assert any("unused" in text.lower() for text in entries)  # Remove unused files (Tools in the Toolbox's window)
     line = status.m_label
     place = windowkit.progress_place(window)
     assert place.isAncestorOf(line) and line.isHidden()  # in the bar's place for progress; nothing runs: no line

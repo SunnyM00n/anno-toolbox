@@ -1,0 +1,19 @@
+{"kind": "buff-forward", "game_build": "build 2024-11-11 assets 4be99e011301", "assets": 72, "selectors": [{"template": "ForwardBuff", "names": ""}], "templates": {"ForwardBuff": 72}, "template_defaults": {"ForwardBuff": ["Buff", "EffectForward", "ItemEffect", "Standard", "Text"]},
+ "components": [
+  {"name": "Buff", "count": 72, "examples": [249965, 269492, 269493]},
+  {"name": "EffectForward", "count": 72, "examples": [249965, 269492, 269493]},
+  {"name": "ItemEffect", "count": 72, "examples": [249965, 269492, 269493]},
+  {"name": "Standard", "count": 72, "examples": [249965, 269492, 269493]},
+  {"name": "Text", "count": 72, "examples": [249965, 269492, 269493]}
+ ],
+ "links": [
+  {"path": "ItemEffect/EffectTargets/*/GUID", "ref": "guid", "count": 72, "targets": {"asset:Guildhouse": 25, "asset:ItemEffectTargetPool": 21, "asset:PublicServiceBuilding": 13, "asset:DocklandMain": 4, "asset:FarmBuilding_Electrifiable": 3, "asset:PublicServiceBuildingWithBus": 3}, "examples": [269492, 269493, 269494]},
+  {"path": "EffectForward/ForwardEffect", "ref": "guid", "count": 72, "targets": {"asset:GuildhouseBuff": 31, "asset:TownhallBuff": 22, "asset:EffectContainer": 11, "asset:HarbourOfficeBuff": 8}, "examples": [249965, 269492, 269493]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 72, "targets": {"file:.png": 72}, "examples": [249965, 269492, 269493]},
+  {"path": "Text/LocaText/*", "ref": "dataset member", "count": 69, "targets": {"key:EditLanguage": 69}, "examples": [249965, 269492, 269493]},
+  {"path": "Text/LocaText/*/Status", "ref": "dataset member", "count": 69, "targets": {"key:EditingStatus": 69}, "examples": [249965, 269492, 269493]},
+  {"path": "Standard/InfoDescription", "ref": "guid", "count": 46, "targets": {"asset:Text": 46}, "examples": [269128, 273695, 269127]},
+  {"path": "EffectForward/ForwardEffectDistanceSource", "ref": "dataset member", "count": 23, "targets": {"key:ScopeDistanceSource": 23}, "examples": [269112, 269462, 269463]},
+  {"path": "EffectForward/ForwardEffectScope", "ref": "dataset member", "count": 23, "targets": {"key:Scope": 23}, "examples": [269112, 269462, 269463]}
+ ]
+}

@@ -1,0 +1,10 @@
+{"kind": "text-pool", "game_build": "zz_patchfiles_302.rda", "assets": 1617, "selectors": [{"template": "TextPool", "names": "^(?!.*(DEPRECATED|OUTDATED))"}], "templates": {"TextPool": 1617}, "template_defaults": {"TextPool": ["AudioTextPool", "Standard", "TextPool"]},
+ "components": [
+  {"name": "AudioTextPool", "count": 1617, "examples": [54223, 64848, 64849]},
+  {"name": "Standard", "count": 1617, "examples": [54223, 64848, 64849]},
+  {"name": "TextPool", "count": 1617, "examples": [54223, 64848, 64849]}
+ ],
+ "links": [
+  {"path": "AudioTextPool/AudioTextList/*/AudioText", "ref": "text line", "count": 1604, "targets": {"text": 1604}, "examples": [54223, 64848, 64849]}
+ ]
+}

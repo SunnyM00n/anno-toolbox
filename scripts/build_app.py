@@ -2,7 +2,7 @@
 
 PyInstaller in folder mode over the Toolbox's window and command line (``suite/toolbox.py``), then the installer's
 packer (``vpk``: ``Setup.exe``, the full and delta update packages). Usage, requirements and the result: ``--help``,
-``docs/installer.md`` and scripts/README.md.
+``docs/start/installer.md`` and scripts/README.md.
 """
 
 from __future__ import annotations
@@ -28,17 +28,19 @@ except ImportError:
 ROOT = bundle.ROOT
 WINDOWS = (
     sys.platform == "win32"
-)  # the other system the program is built for is Linux (docs/installer.md, "Linux")
+)  # the other system the program is built for is Linux (docs/start/installer.md, "Linux")
 LINUX = sys.platform.startswith("linux")
 TOOLBOX_EXCLUDES = ("tkinter", "pytest", "IPython", "matplotlib")  # in the build's environment, never used
-VPK_VERSION = "1.2.161"  # the packer and the velopack wheel are pinned to the same version (docs/installer.md)
+VPK_VERSION = (
+    "1.2.161"  # the packer and the velopack wheel are pinned to the same version (docs/start/installer.md)
+)
 UPLOAD_LIST = "upload-list.txt"  # what a release carries, one name per line (the release workflow reads it)
 FEED_FILES = ("releases.win.json", "RELEASES", "assets.win.json")  # the update feed's index files
 EPILOG = """\
 The Toolbox: PyInstaller's folder mode over suite/toolbox.py (the `gui` extra: PySide6, moderngl), into
 out/installer/<edition>/AnnoToolbox/: AnnoToolbox.exe (the window) and AnnoToolbox.com (the same program built as a
 console program: the command line rdm, export, or any window with --app; a terminal's PATHEXT picks it before the .exe)
-on Windows, one AnnoToolbox program on Linux (--pack there writes an AppImage, its feed and a tarball; docs/installer.md
+on Windows, one AnnoToolbox program on Linux (--pack there writes an AppImage, its feed and a tarball; docs/start/installer.md
 "Linux"), texconv (MIT) in tools/ (Windows), the Vorbis codebooks (BSD-3-Clause) in tools/, the schemas read beside the program, the licenses, and
 the game look's Direct3D 12 module (render/_nativegpu.pyd, built first by scripts/build_native.py when it is missing
 or older than native/d3d12/; --no-native leaves it out). The games are not part of it: the program finds them on the
@@ -69,7 +71,7 @@ from PyInstaller.utils.hooks import collect_data_files, collect_submodules, copy
 
 import PySide6
 _qt = os.path.dirname(PySide6.__file__)
-try:  # the package's metadata carries its entry points: the apps it adds to the Toolbox (docs/app-api.md)
+try:  # the package's metadata carries its entry points: the apps it adds to the Toolbox (docs/reference/app-api.md)
     _meta = copy_metadata({package!r})
 except Exception:
     _meta = []

@@ -5,7 +5,7 @@ screens' data fields and events as slots (no Qt).
 ``label_states`` turns its labelled frame ranges into states, ``depth_tracks`` the depths whose position or alpha
 changes from frame to frame into tracks (a held value: the movie plays no tweens), and ``code_slots`` reads the code
 blocks into one slot per data field a screen takes and per event it raises or listens to (``feuscreens``). A block that
-does not read gives no slots. docs/ui/2205/fire-runtime.md, "States" and "Screens".
+does not read gives no slots. docs/formats/anno2205-fire-runtime.md, "States" and "Screens".
 """
 
 from __future__ import annotations

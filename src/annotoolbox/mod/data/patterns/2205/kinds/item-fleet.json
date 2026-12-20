@@ -1,0 +1,17 @@
+{"kind": "item-fleet", "game_build": "1.8.3741.13270 data18", "assets": 8, "selectors": [{"template": "FleetItem", "names": ""}], "templates": {"FleetItem": 8}, "template_defaults": {"FleetItem": ["Cost", "Fleet", "Goods", "Item", "Locked", "Standard", "Text"]},
+ "components": [
+  {"name": "Cost", "count": 8, "examples": [6000501, 6000502, 6000504]},
+  {"name": "Fleet", "count": 8, "examples": [6000501, 6000502, 6000504]},
+  {"name": "Goods", "count": 8, "examples": [6000501, 6000502, 6000504]},
+  {"name": "Item", "count": 8, "examples": [6000501, 6000502, 6000504]},
+  {"name": "Locked", "count": 8, "examples": [6000501, 6000502, 6000504]},
+  {"name": "Standard", "count": 8, "examples": [6000501, 6000502, 6000504]},
+  {"name": "Text", "count": 8, "examples": [6000501, 6000502, 6000504]}
+ ],
+ "links": [
+  {"path": "Fleet/VehicleAsset", "ref": "guid", "count": 8, "targets": {"asset:CollectorVehicle": 8}, "examples": [6000501, 6000502, 6000504]},
+  {"path": "Text/LocaText/*", "ref": "dataset member", "count": 8, "targets": {"key:Language": 8}, "examples": [6000501, 6000502, 6000504]},
+  {"path": "Cost/GoodsCosts/*", "ref": "dataset member", "count": 6, "targets": {"key:ProductType": 6}, "examples": [6000502, 6000504, 6000515]},
+  {"path": "Fleet/RepairValues/Goods/*", "ref": "dataset member", "count": 6, "targets": {"key:ProductType": 6}, "examples": [6000502, 6000504, 6000515]}
+ ]
+}

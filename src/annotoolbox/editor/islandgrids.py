@@ -1,6 +1,6 @@
 """The gameplay grids of a vanilla new-engine island that an edit sets cell by cell: ``ford`` (``WorldManager/FordGrid``,
 the river tiles units may cross) by ``apply_ford`` and ``environment`` (``WorldManager/EnvironmentGrid``, a zone per
-4 x 4 tiles) by ``apply_environment``; the rest are in docs/island-editor.md ("Island data").
+4 x 4 tiles) by ``apply_environment``; the rest are in docs/apps/island-editor.md ("Island data").
 
 A ford edit is ``edits["ford"]``: ``"x,z"`` -> 1 (a ford) or 0 (none); a ford lies on a river tile in every shipped island
 checked (``RiverGrid``), so a cell off the river is not written and is listed in the report. An environment edit is

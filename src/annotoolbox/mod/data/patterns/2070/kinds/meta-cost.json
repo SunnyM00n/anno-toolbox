@@ -1,0 +1,12 @@
+{"kind": "meta-cost", "game_build": "patch9", "assets": 5, "selectors": [{"template": "MiscCost", "names": ""}, {"template": "ConquestScore", "names": ""}], "templates": {"ConquestScore": 2, "MiscCost": 3}, "template_defaults": {"ConquestScore": ["ConquestScore", "Standard"], "MiscCost": ["BuildCost", "Standard"]},
+ "components": [
+  {"name": "Standard", "count": 5, "examples": [71000, 71001, 71002]},
+  {"name": "BuildCost", "count": 3, "examples": [71000, 71001, 71002]},
+  {"name": "ConquestScore", "count": 2, "examples": [3321031, 3321032]}
+ ],
+ "links": [
+  {"path": "ConquestScore/LevelSteps/*/VictoryCondition", "ref": "dataset member", "count": 2, "targets": {"key:PlayerCounter": 2}, "examples": [3321031, 3321032]},
+  {"path": "BuildCost/ProductCost/*", "ref": "dataset member", "count": 1, "targets": {"key:Product": 1}, "examples": [71000]},
+  {"path": "BuildCost/ResourceCost/*", "ref": "dataset member", "count": 1, "targets": {"key:PlayerResource": 1}, "examples": [71000]}
+ ]
+}

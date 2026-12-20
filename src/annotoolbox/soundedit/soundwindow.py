@@ -2,7 +2,7 @@
 the selected object's facts and edit forms on the right; edits go on the bank's undo stack and are kept in the project.
 
 ``CSoundWindow(settings, settings_path)`` is the suite's Sound app; ``open_game`` and ``open_bank`` are the entry points.
-docs/sound-editor.md is the user's guide.
+docs/apps/sound-editor.md is the user's guide.
 """
 
 from __future__ import annotations
@@ -32,9 +32,9 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ..assetedit import assetgame
 from ..exporting import banks
 from ..formats import bnkgraph, bnkmusic
+from ..gamedata.assets import assetgame
 from ..infra.i18n import N_, tr
 from ..sources import gametree
 from ..suite import appfolders, centralmenu, gameopen, gamesync, widgets

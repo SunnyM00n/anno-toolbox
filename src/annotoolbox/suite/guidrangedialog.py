@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (
 
 from ..infra.i18n import N_, number, tr
 from . import guidranges as gr
+from . import theme
 
 
 @dataclass(frozen=True)
@@ -144,7 +145,7 @@ class CGuidRangeDialog(QDialog):
         lines = [f"{tr(levels.get(problem.level, problem.level.upper()))}: {problem.text}" for problem in problems] or [
             tr("common.no_clash_found", span=f"{number(chosen.span[0])} - {number(chosen.span[1])}")
         ]
-        self.m_status.setStyleSheet("color: #c0392b" if problems else "")
+        self.m_status.setStyleSheet(theme.text_style("danger") if problems else "")
         self.m_status.setText("\n".join(lines))
         self.m_buttons.button(QDialogButtonBox.StandardButton.Ok).setEnabled(not gr.blocking(problems))
         self._m_problems = problems

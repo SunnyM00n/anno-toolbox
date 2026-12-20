@@ -39,7 +39,7 @@ There is no index: the list is built from the folders each time it is refreshed.
 
 ## Container
 
-A save is an RDA V2.2 archive ([`../rda-format.md`](../rda-format.md), `rda.py` reads it) with four files, one block
+A save is an RDA V2.2 archive ([`rda-format.md`](rda-format.md), `rda.py` reads it) with four files, one block
 each, in the order below. Nothing is compressed or encrypted at the archive level (block flags 0, stored size = size,
 timestamps 0). Each file is a **zlib stream** (header `78 DA`, level 9) of a **FileDB v3** document
 ([`filedb.md`](filedb.md); `filedb.py` reads and writes it), followed by a **12-byte tail**:
@@ -125,7 +125,7 @@ Note: the money edit was loaded in the game (update 3.0).
 Every store of goods in a save (a participant's meta storage and each island area's) is one attribute, `StrgLrg`
 (amounts as u32) or `StrgSmll` (amounts as bytes). It holds a **sorted map from a good's GUID to its amount**. The
 layout was decoded from the author's saves (read only: 31 saves, 117 update 3.0) by comparing the storages of
-one game over time. `formats/storage117.py` reads it, and [`../save-editor.md`](../save-editor.md) shows it.
+one game over time. `formats/storage117.py` reads it, and [`../apps/save-editor.md`](../apps/save-editor.md) shows it.
 
 | Attribute | Size | Layout (little endian), N entries |
 |---|---|---|
@@ -168,7 +168,7 @@ areas' capacities). An edit of a stock is therefore not offered.
 A ship is a game object in its session's own document (`SessionData/BinaryData`, "Container"). It is also a meta
 object in `data.a7s`, which stays the same while the ship sails from one session to another.
 `saveedit/ships117.py` reads them, and `saveedit/shipdelete117.py` removes one ship
-([`../save-editor.md`](../save-editor.md), "Ships").
+([`../apps/save-editor.md`](../apps/save-editor.md), "Ships").
 The layout was read from the author's saves (four autosaves of one game, 117 update 3.0, 242 ships in
 three sessions).
 
@@ -410,5 +410,7 @@ anno-toolbox save new --template <save> --out <.a8s file or profile folder> --sa
 `--name` is the company name and, unless `--profile-name` says otherwise, the profile name of header and game setup.
 Never run it on a save the game has open, and never on `accountdata.a8s` (not a save).
 
-The suite's Saves app ([`../save-editor.md`](../save-editor.md)) makes the same edits from a window. It reads the
+The suite's Saves app ([`../apps/save-editor.md`](../apps/save-editor.md)) makes the same edits from a window. It reads the
 save once from its bytes (`savegame117.read_bytes`) and writes the result as a new file beside the original.
+
+See also: [File formats](README.md), [Anno 117 saves: the emperor and the reputation with him](save-emperor.md), [The Saves app: a savegame viewer and editor](../apps/save-editor.md).

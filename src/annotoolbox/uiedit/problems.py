@@ -2,7 +2,7 @@
 the game does not have, fonts that did not load, values that are placeholders) beside the layout checks' findings
 (``checkdock``), with the count of both in the dock's title.
 
-``show_notes(window)`` lists the first after a layout; ``retitle(window)`` counts. docs/ui-editor.md, "The window".
+``show_notes(window)`` lists the first after a layout; ``retitle(window)`` counts. docs/apps/ui-editor.md, "The window".
 """
 
 from __future__ import annotations

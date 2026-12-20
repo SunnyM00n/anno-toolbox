@@ -55,7 +55,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved) {
         int found;
         DisableThreadLibraryCalls(inst);
         hlib_log_hold(); /* until the watcher knows the Documents folder */
-        /* pinned: a FreeLibrary must not unload an image the game's code is hooked into */
+        /* pinned: a FreeLibrary must not unload an image the game has been made to call */
         if (!GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_PIN | GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, (LPCSTR)(void *)DllMain, &self))
             hlib_log("could not pin the library in the process");
         found = resolve_real();

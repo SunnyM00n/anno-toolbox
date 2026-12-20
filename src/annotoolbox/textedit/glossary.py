@@ -1,4 +1,4 @@
-"""The terms of a game per language: the game's own short names read from its texts, and the person's own (docs/text-editor.md,
+"""The terms of a game per language: the game's own short names read from its texts, and the person's own (docs/apps/text-editor.md,
 "The glossary"). A term is a hint for a translator, never an error.
 
 ``SGlossary.terms_in(text)`` finds the terms of a source text; ``game_terms(source, target)`` reads the game's pairs;

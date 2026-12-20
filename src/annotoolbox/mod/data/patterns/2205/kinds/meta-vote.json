@@ -1,0 +1,27 @@
+{"kind": "meta-vote", "game_build": "1.8.3741.13270 data18", "assets": 9, "selectors": [{"template": "VotingOption", "names": ""}, {"template": "HappyEvent", "names": ""}], "templates": {"HappyEvent": 4, "VotingOption": 5}, "template_defaults": {"HappyEvent": ["HappyEvent", "Standard"], "VotingOption": ["Standard", "Text", "VotingOption"]},
+ "components": [
+  {"name": "Standard", "count": 9, "examples": [2001814, 2001815, 2001816]},
+  {"name": "Text", "count": 5, "examples": [2001814, 2001815, 2001816]},
+  {"name": "VotingOption", "count": 5, "examples": [2001814, 2001815, 2001816]},
+  {"name": "HappyEvent", "count": 4, "examples": [2002385, 2002386, 2002521]}
+ ],
+ "links": [
+  {"path": "VotingOption/BuildCostReduction/*/GUID", "ref": "guid", "count": 5, "targets": {"asset:FactoryBuilding": 5, "asset:FactoryBuildingArctic": 5, "asset:SlotFactoryBuilding": 3, "asset:SlotFactoryBuildingArctic": 3, "asset:EnergyBuilding": 1}, "examples": [2001814, 2001815, 2001816]},
+  {"path": "VotingOption/BuildCostReduction/*/NeededUnlock", "ref": "guid", "count": 5, "targets": {"asset:ProgressLevel": 5, "asset:UplayProduct": 5}, "examples": [2001814, 2001815, 2001816]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 5, "targets": {"file:.png": 5}, "examples": [2001814, 2001815, 2001816]},
+  {"path": "Text/LocaText/*", "ref": "dataset member", "count": 5, "targets": {"key:Language": 5}, "examples": [2001814, 2001815, 2001816]},
+  {"path": "Text/LocaText/*/Status", "ref": "dataset member", "count": 5, "targets": {"key:EditingStatus": 5}, "examples": [2001814, 2001815, 2001816]},
+  {"path": "VotingOption/BuildingModulePermits/*/Permit", "ref": "guid", "count": 5, "targets": {"asset:CraftingItem": 5}, "examples": [2001814, 2001815, 2001816]},
+  {"path": "VotingOption/CorporationColor", "ref": "dataset member", "count": 5, "targets": {"key:GUIColors": 5}, "examples": [2001814, 2001815, 2001816]},
+  {"path": "VotingOption/IndustryName", "ref": "guid", "count": 5, "targets": {"asset:Text": 5}, "examples": [2001814, 2001815, 2001816]},
+  {"path": "VotingOption/LobbyismSupportGainedSubtitlePool", "ref": "guid", "count": 5, "targets": {"asset:AudioTextPool": 5}, "examples": [2001814, 2001815, 2001816]},
+  {"path": "VotingOption/LobbyismSupportedNooneSubtitlePool", "ref": "guid", "count": 5, "targets": {"asset:AudioTextPool": 5}, "examples": [2001814, 2001815, 2001816]},
+  {"path": "VotingOption/LobbyismSupportedSomeoneElseSubtitlePool", "ref": "guid", "count": 5, "targets": {"asset:AudioTextPool": 5}, "examples": [2001814, 2001815, 2001816]},
+  {"path": "VotingOption/LobbyismWelcomeVoteOpenSubtitlePool", "ref": "guid", "count": 5, "targets": {"asset:AudioTextPool": 5}, "examples": [2001814, 2001815, 2001816]},
+  {"path": "VotingOption/VotingProfile", "ref": "guid", "count": 5, "targets": {"asset:Profile": 5}, "examples": [2001814, 2001815, 2001816]},
+  {"path": "VotingOption/WorldMarketInfluence/*/Goods", "ref": "guid", "count": 5, "targets": {"asset:Goods": 5}, "examples": [2001814, 2001815, 2001816]},
+  {"path": "VotingOption/Corporation", "ref": "dataset member", "count": 4, "targets": {"key:BigFiveCorporations": 4}, "examples": [2001815, 2001816, 2001817]},
+  {"path": "VotingOption/OptionValue", "ref": "dataset member", "count": 4, "targets": {"key:VotingChoice": 4}, "examples": [2001815, 2001816, 2001817]},
+  {"path": "HappyEvent/HappyEvent", "ref": "dataset member", "count": 3, "targets": {"key:HappyEvent": 3}, "examples": [2002386, 2002521, 2002548]}
+ ]
+}

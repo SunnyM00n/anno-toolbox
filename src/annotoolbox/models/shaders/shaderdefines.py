@@ -4,7 +4,7 @@ compiles, and the compiler's arguments (docs/rendering/shader-compile.md, "Defin
 
 ``compile_args`` is one compile's argument list; ``engine_lists(stem)`` the define lists the engine loads a file
 with (the shipped cache records the same, ``CGameShaders.shipped_of``; the real-install test holds the table against
-it); ``NOT_COMPILED`` the files only the studio's tools build, with why they cannot compile as shipped.
+it); ``NOT_COMPILED`` the files built by tools outside the game, with why they cannot compile as shipped.
 """
 
 from __future__ import annotations

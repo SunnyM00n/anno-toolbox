@@ -1,0 +1,9 @@
+{"kind": "text-no-loca", "game_build": "1.8.3741.13270 data18", "assets": 22, "selectors": [{"template": "NoLocaText", "names": ""}], "templates": {"NoLocaText": 22}, "template_defaults": {"NoLocaText": ["Standard", "Text"]},
+ "components": [
+  {"name": "Standard", "count": 22, "examples": [122127, 122165, 122166]},
+  {"name": "Text", "count": 22, "examples": [122127, 122165, 122166]}
+ ],
+ "links": [
+  {"path": "Text/LocaText/*", "ref": "dataset member", "count": 22, "targets": {"key:Language": 22}, "examples": [122127, 122165, 122166]}
+ ]
+}

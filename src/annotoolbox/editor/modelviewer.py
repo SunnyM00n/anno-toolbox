@@ -14,6 +14,7 @@ from typing import Any
 
 from ..formats.rdmglb import rdm_to_glb
 from ..formats.rdmread import CRdmReadError
+from ..gamedata.assetmodels import CReason, describe
 from ..infra.buildcache import write_atomic
 from ..infra.i18n import N_, tr
 from ..models import modelread
@@ -21,7 +22,6 @@ from ..models.cfg import cfg2070
 from ..models.modelread import SLeaves, SModelConfig, SPiece, SPlace, SPlacedDecal
 from ..render.modellibrary import FOAM_SHADER
 from ..render.particlefx import load_efc
-from .assetmodels import CReason, describe
 
 NOTES_LISTED = 12  # models named one by one in the Log; the rest are counted
 MODEL_SHADER, WATER_SHADER, BANNER_SHADER = 8, 7, 28  # the view's shaders (modelparts.model_parts)

@@ -14,5 +14,5 @@ editor (its element tree, properties, edits and undo), ``uiproject`` the edit fi
 
 The file formats are read and written in ``formats/feuread``, ``feuwrite``, ``feuedit``, ``feushape``, ``feuabc``,
 ``feuassets``; the install and the way a changed file reaches the game in ``othergames/ui2205``. Start at
-docs/ui/2205/flash-ui-editor.md and docs/formats/anno2205-ui-format.md.
+docs/apps/flash-ui-editor.md and docs/formats/anno2205-ui-format.md.
 """

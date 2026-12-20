@@ -3,7 +3,7 @@ sibling by Tab, elements copied, cut and pasted, a file gone to by its name, eve
 
 ``install(window)`` wires the preview's keys; ``add_actions(window, edit_menu, file_menu)`` makes the menu entries
 (the element keys act only while the canvas or the Outline has the focus, so a text field keeps its own).
-docs/ui-editor.md, "Keys".
+docs/apps/ui-editor.md, "Keys".
 """
 
 from __future__ import annotations

@@ -1,7 +1,7 @@
 """The loops every island format shares when it applies an edit file to its objects: ``apply_changes`` matches the
 ``objects`` by key and deletes or moves them, ``add_each`` places the ``added_objects`` one by one. Each format brings
 its ``SObjectOps`` (how an object moves, how deleted ones go, what still names them) and its own placing of a new one
-(``editor/island*edit``; docs/island-editor.md "Placed objects")."""
+(``editor/island*edit``; docs/apps/island-editor-spec.md "Placed objects")."""
 
 from __future__ import annotations
 

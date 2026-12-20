@@ -1,7 +1,7 @@
 """The map editor's dialogs (Qt): an island from the game's pool or any island file of the game, a random slot's size
 and type, the four sides of a growth, the report of a growth, a new map's name and GUID, mirrored copies, the three
 difficulties, and a fixed island's mine slots and per-area fertilities.
-docs/map-editor.md "The window", "Growing a map on any side", "Mirrored copies", "Three difficulties from one map"
+docs/apps/map-editor.md "The window", "Growing a map on any side", "Mirrored copies", "Three difficulties from one map"
 and "Mine slots and fertilities".
 """
 

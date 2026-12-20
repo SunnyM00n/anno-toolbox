@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 from tests.fakes import INSTALL_VARS
 
-from annotoolbox.assetedit.gamefiles import LAYOUTS, open_files
+from annotoolbox.gamedata.assets.gamefiles import LAYOUTS, open_files
 from annotoolbox.textedit import fontchain, render, textfiles, texttable
 from annotoolbox.textedit.editfile import CEditFile, SEdit
 from annotoolbox.textedit.textdoc import CTextDoc
@@ -73,7 +73,7 @@ def test_117s_english_texts_make_a_modops_with_every_edit_a_replace(tmp_path):
     assert ops.count('Type="replace"') == 50 and 'Type="add"' not in ops
 
 
-# the glyph check, 117's groups and twin lines, the voices (docs/text-editor.md, "Beyond the text")
+# the glyph check, 117's groups and twin lines, the voices (docs/apps/text-editor.md, "Beyond the text")
 def _doc(game: str, tmp_path, source="english", target="german") -> CTextDoc:
     files, layout = _files(game, tmp_path), LAYOUTS[game]
     doc = CTextDoc(files, layout, CEditFile(game), source, target)

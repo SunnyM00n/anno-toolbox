@@ -10,10 +10,10 @@ import pytest
 from tests.sources.sourcesfakes import asset_game
 
 from annotoolbox.assetedit import projectpart as assetpart
-from annotoolbox.assetedit.assetgame import open_game
-from annotoolbox.assetedit.changeset import CChangeSet
 from annotoolbox.editor import editorapp
 from annotoolbox.editor import projectpart as islandpart
+from annotoolbox.gamedata.assets.assetgame import open_game
+from annotoolbox.gamedata.assets.changeset import CChangeSet
 from annotoolbox.suite import project
 from annotoolbox.suite.settings import CSettings
 

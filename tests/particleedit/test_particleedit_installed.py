@@ -1,7 +1,7 @@
 """The particle editor on every effect file the installed games ship (``ANNO117_DIR``, ``ANNO1800_DIR``,
 ``ANNO2205_DIR``, ``ANNO2070_DIR``, ``ANNO1404_DIR``, ``ANNO1701_DIR``; each game skipped without its variable): each
 file opens, writes back byte for byte, makes its tree, and the game's own reader still reads it; an edit and its undo
-come back to the same bytes; the curves read as the viewer's simulation reads them (docs/particle-editor.md)."""
+come back to the same bytes; the curves read as the viewer's simulation reads them (docs/apps/particle-editor.md)."""
 
 from __future__ import annotations
 

@@ -2,9 +2,9 @@
 customization (portraits, emblems, colours, banner parts, title words), the regions, tiers, DLCs, the assets locked at
 the start, the research nodes and the session setup's options with their values.
 
-``read(game)`` takes an opened ``assetedit.assetgame.CGame`` (slow: read it off the window's thread) and gives a
+``read(game)`` takes an opened ``gamedata/assets.assetgame.CGame`` (slow: read it off the window's thread) and gives a
 ``SCatalogue``; ``SCatalogue.defaults()`` the campaign's ``previewdefaults.SDefaults`` knowing every picture and colour.
-docs/ui-editor.md, "What the preview assumes about the player".
+docs/apps/ui-editor.md, "What the preview assumes about the player".
 """
 
 from __future__ import annotations

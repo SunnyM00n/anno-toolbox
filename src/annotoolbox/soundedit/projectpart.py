@@ -1,7 +1,7 @@
 """The sound editor's share of a project's mod (``suite.project.SPart``): the banks and loose clips the edits made, kept
 whole under ``sound-edits/<game>/<game path>`` (the mod's own paths), and the one announcement to the game link.
 
-``PART`` is what ``suite.apps.parts`` lists; ``save`` is the window's. docs/sound-editor.md "Files".
+``PART`` is what ``suite.apps.parts`` lists; ``save`` is the window's. docs/apps/sound-editor.md "Files".
 """
 
 from __future__ import annotations

@@ -3,7 +3,7 @@ open file and what it names) and the File entries that find the unreferenced fil
 
 ``CReferenceTools(window)`` is made before the window's menus; ``add_actions(menu)`` puts the entries into File,
 ``tree_changed()`` takes a kept graph for a newly opened game, ``file_shown(path)`` follows the open file. The graph and
-its rules are ``refgraph`` (docs/references.md).
+its rules are ``refgraph`` (docs/guides/references.md).
 """
 
 from __future__ import annotations
@@ -20,10 +20,10 @@ from PySide6.QtWidgets import (
 )
 
 from ..infra.i18n import N_, number, tr
+from ..modelkit.browser import PATH_ROLE  # the game path an item opens
 from ..refgraph import graph as refgraph
 from ..refgraph import scan
 from ..suite.background import long_lived
-from .browser import PATH_ROLE  # the game path an item opens
 
 
 def _judged(tree, graph):

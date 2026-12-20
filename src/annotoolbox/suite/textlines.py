@@ -3,7 +3,7 @@
 ``lines(project, game)`` and ``write(project, game, language, key, text)`` are answered by whoever provides the links
 ``links.TEXT_LINES`` and ``links.WRITE_TEXT_LINE`` (the Texts app, which owns the project's text edits); ``listen``
 tells an app that a line changed. Without a provider ``available()`` is False: nothing is read or written.
-docs/text-editor.md, "Lines other apps write".
+docs/apps/text-editor.md, "Lines other apps write".
 """
 
 from __future__ import annotations

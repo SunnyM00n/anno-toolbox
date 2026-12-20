@@ -3,7 +3,7 @@ another format, by category, and what an extension adds (``features.CONVERSIONS`
 
 ``BASELINE`` are this edition's own; ``entries()`` adds the registered ones and ``by_category()`` groups them in the
 order of ``CATEGORIES``. Each entry names its command's words: the form is made from that command's own parser
-(``commandform``). The table of every entry and its command: docs/converter-app.md.
+(``commandform``). The table of every entry and its command: docs/apps/converter-app.md.
 """
 
 from __future__ import annotations

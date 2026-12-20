@@ -1,0 +1,10 @@
+{"kind": "actor-building-group", "game_build": "zz_patchfiles_302.rda", "assets": 38, "selectors": [{"template": "FeedbackBuildingGroup", "names": ""}], "templates": {"FeedbackBuildingGroup": 38}, "template_defaults": {"FeedbackBuildingGroup": ["FeedbackBuildingGroup", "Standard"]},
+ "components": [
+  {"name": "FeedbackBuildingGroup", "count": 38, "examples": [142785, 2001013, 28180]},
+  {"name": "Standard", "count": 38, "examples": [142785, 2001013, 28180]}
+ ],
+ "links": [
+  {"path": "FeedbackBuildingGroup/Buildings/*/Building", "ref": "guid", "count": 38, "targets": {"asset:ResidenceBuilding": 15, "asset:Production": 14, "asset:SlotFactoryBuilding7": 9, "asset:Production Field": 8, "asset:RecruitmentBuilding": 5, "asset:Production Marsh": 4}, "examples": [142785, 2001013, 28180]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 28, "targets": {"file:.png": 28}, "examples": [142785, 2001013, 28180]}
+ ]
+}

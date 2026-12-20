@@ -1,0 +1,26 @@
+{"kind": "unit-simple", "game_build": "patch9", "assets": 104, "selectors": [{"template": "SimpleUnit", "names": ""}, {"template": "SimpleAIUnit", "names": ""}, {"template": "SimpleKIObject", "names": ""}, {"template": "SimpleTransporter", "names": ""}, {"template": "SimpleFlyingUnit", "names": ""}, {"template": "SimpleFlyingFeedbackUnit", "names": ""}], "templates": {"SimpleAIUnit": 11, "SimpleFlyingFeedbackUnit": 16, "SimpleFlyingUnit": 16, "SimpleKIObject": 5, "SimpleTransporter": 5, "SimpleUnit": 51}, "template_defaults": {"SimpleAIUnit": ["KIModule", "Mesh", "Object", "Standard", "Walking"], "SimpleFlyingFeedbackUnit": ["FeedbackUnit", "Flying", "Mesh", "Object", "Standard", "Walking"], "SimpleFlyingUnit": ["Flying", "Mesh", "Object", "Standard", "Walking"], "SimpleKIObject": ["KIModule", "Mesh", "Object", "Standard"], "SimpleTransporter": ["Flying", "Mesh", "Object", "Standard", "Transport", "Walking"], "SimpleUnit": ["Mesh", "Object", "Standard", "Walking"]},
+ "components": [
+  {"name": "Mesh", "count": 104, "examples": [40004, 40006, 42010]},
+  {"name": "Object", "count": 104, "examples": [40004, 40006, 42010]},
+  {"name": "Standard", "count": 104, "examples": [40004, 40006, 42010]},
+  {"name": "Walking", "count": 99, "examples": [40004, 40006, 42010]},
+  {"name": "Flying", "count": 37, "examples": [20007, 20009, 20010]},
+  {"name": "FeedbackUnit", "count": 16, "examples": [20095, 20096, 20002]},
+  {"name": "KIModule", "count": 16, "examples": [41002, 41003, 41004]},
+  {"name": "Transport", "count": 5, "examples": [20007, 20009, 20010]}
+ ],
+ "links": [
+  {"path": "Object/Variations/*/Filename", "ref": "path", "count": 102, "targets": {"file:.cfg": 102}, "examples": [40004, 40006, 42010]},
+  {"path": "Walking/SoundMoving", "ref": "audio id", "count": 17, "targets": {"audio": 17}, "examples": [20012, 20131, 20134]},
+  {"path": "Object/ObjectPlacement", "ref": "dataset member", "count": 13, "targets": {"key:ObjectPlacement": 13}, "examples": [42010, 42000, 42003]},
+  {"path": "Object/ObjectType", "ref": "dataset member", "count": 9, "targets": {"key:ObjectType": 9}, "examples": [20012, 1150, 1151]},
+  {"path": "Flying/FlyIdleSequence", "ref": "dataset member", "count": 7, "targets": {"key:Sequence": 7}, "examples": [20095, 20096, 20002]},
+  {"path": "Walking/IdleSequence", "ref": "dataset member", "count": 5, "targets": {"key:Sequence": 5}, "examples": [42010, 42000, 42005]},
+  {"path": "Flying/SoundFlyingMoving", "ref": "audio id", "count": 4, "targets": {"audio": 4}, "examples": [20006, 20029, 20032]},
+  {"path": "Object/AssetCategory", "ref": "dataset member", "count": 2, "targets": {"key:QuestGroup": 2}, "examples": [20019, 20018]},
+  {"path": "Flying/SoundFlyingIdle", "ref": "audio id", "count": 1, "targets": {"audio": 1}, "examples": [20006]},
+  {"path": "Mesh/DefaultIdleSequence", "ref": "dataset member", "count": 1, "targets": {"key:Sequence": 1}, "examples": [42005]},
+  {"path": "Walking/SoundIdle", "ref": "audio id", "count": 1, "targets": {"audio": 1}, "examples": [20006]},
+  {"path": "Walking/WalkSequence", "ref": "dataset member", "count": 1, "targets": {"key:Sequence": 1}, "examples": [20007]}
+ ]
+}

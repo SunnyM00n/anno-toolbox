@@ -2,7 +2,7 @@
 number, a whole number, a closed list, a file name, text, read only) and a line for its tool tip. No Qt.
 
 ``info(syntax, name)`` is the entry (``syntax``: ``rdp``, ``xml`` for 2070's and 1404's ``.efc``, ``brace`` for
-1701's); a field the tables do not name is text, said as "not described". The meanings are docs/particle-editor.md's
+1701's); a field the tables do not name is text, said as "not described". The meanings are docs/apps/particle-editor.md's
 tables, which say where each one comes from.
 """
 

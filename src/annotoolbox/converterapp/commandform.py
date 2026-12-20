@@ -3,7 +3,7 @@ command line made from the form's values (``argv``), so the window and the comma
 
 ``parser_of(change)`` finds the command's parser (None when this build has no such command), ``fields`` lists what
 the form shows, ``argv`` gives the words after the program's name, ``parse`` turns them back into the command's
-arguments. No Qt. docs/converter-app.md, "The form".
+arguments. No Qt. docs/apps/converter-app.md, "The form".
 """
 
 from __future__ import annotations

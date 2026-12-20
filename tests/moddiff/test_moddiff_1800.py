@@ -13,7 +13,7 @@ import pytest
 from tests.sources.sourcesfakes import ASSET_SCHEMA, asset_list, fake_mod
 
 from annotoolbox.assetedit import modimport
-from annotoolbox.assetedit.assetgame import open_game
+from annotoolbox.gamedata.assets.assetgame import open_game
 from annotoolbox.moddiff import compare, jobs
 from annotoolbox.modloader import activations
 from annotoolbox.modloader.mods import find_mods, read_mod

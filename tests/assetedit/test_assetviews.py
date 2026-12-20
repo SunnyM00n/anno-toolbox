@@ -9,8 +9,8 @@ import pytest
 from tests.sources.sourcesfakes import asset_game
 
 from annotoolbox.assetedit import balancing
-from annotoolbox.assetedit.assetgame import open_game
 from annotoolbox.assetedit.views import CViewStore
+from annotoolbox.gamedata.assets.assetgame import open_game
 
 
 def test_a_view_is_saved_listed_replaced_and_removed(tmp_path):
@@ -105,7 +105,7 @@ def test_an_assets_effective_values_carry_their_origin_and_the_games_value(doc):
 
 def test_a_list_the_asset_sets_replaces_the_base_assets_list_in_the_report(doc):
     from annotoolbox.assetedit import report
-    from annotoolbox.assetedit.xmltree import parse
+    from annotoolbox.gamedata.assets.xmltree import parse
 
     doc.set_block(
         2002,

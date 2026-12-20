@@ -24,7 +24,7 @@ from ..sources.overlay import CSourceTree, normalize
 # The kept list of a 1701 tree: its own kind, because the newer entry wins here (docs/build-cache.md, "Format
 # numbers"; tests/sources/test_listformats.py fails until the number is raised after a change to ``_read_index``).
 LIST_KIND_1701 = keptstore.register(
-    keptstore.SKind("overlay-index-1701", 2, "install", False, "indexes", is_pickled=True)
+    keptstore.SKind("overlay-index-1701", 3, "install", False, "indexes", is_pickled=True)
 )
 TILE = 32.0  # world units per tile
 FIXED = 4096.0  # logic positions (int32): units per tile

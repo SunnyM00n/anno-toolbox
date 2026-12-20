@@ -1,0 +1,27 @@
+{"kind": "expedition-decision", "game_build": "build 2024-11-11 assets 4be99e011301", "assets": 2243, "selectors": [{"template": "ExpeditionDecision", "names": ""}], "templates": {"ExpeditionDecision": 2243}, "template_defaults": {"ExpeditionDecision": ["ExpeditionDecision", "Reward", "Standard", "Text"]},
+ "components": [
+  {"name": "ExpeditionDecision", "count": 2243, "examples": [800158, 800163, 800164]},
+  {"name": "Reward", "count": 2243, "examples": [800158, 800163, 800164]},
+  {"name": "Standard", "count": 2243, "examples": [800158, 800163, 800164]},
+  {"name": "Text", "count": 2243, "examples": [800158, 800163, 800164]}
+ ],
+ "links": [
+  {"path": "Text/LocaText/*", "ref": "dataset member", "count": 2239, "targets": {"key:EditLanguage": 2239}, "examples": [800158, 800163, 800164]},
+  {"path": "Text/LocaText/*/Status", "ref": "dataset member", "count": 1948, "targets": {"key:EditingStatus": 1948}, "examples": [800158, 800163, 800164]},
+  {"path": "ExpeditionDecision/ChangeMorale", "ref": "dataset member", "count": 1090, "targets": {"key:ExpeditionMorale": 1090}, "examples": [800166, 800165, 800168]},
+  {"path": "ExpeditionDecision/Options/*/Option", "ref": "guid", "count": 948, "targets": {"asset:ExpeditionOption": 926, "asset:ExpeditionMapOption": 22, "asset:ExpeditionDecision": 1}, "examples": [800158, 801026, 801034]},
+  {"path": "ExpeditionDecision/DecisionVideoSounds/*/Event", "ref": "guid", "count": 267, "targets": {"asset:Audio": 267}, "examples": [800163, 800167, 800168]},
+  {"path": "ExpeditionDecision/DecisionVideo", "ref": "path", "count": 250, "targets": {"file:.bk2": 250}, "examples": [800163, 800167, 800168]},
+  {"path": "Reward/RewardAssets/*/Reward", "ref": "guid", "count": 174, "targets": {"asset:RewardPool": 75, "asset:CultureItem": 66, "asset:Product": 16, "asset:ItemSpecialAction": 7, "asset:TownhallItem": 6, "asset:ShipSpecialist": 3}, "examples": [800163, 800167, 800168]},
+  {"path": "ExpeditionDecision/NegativeOutcomeLosses", "ref": "dataset member", "count": 96, "targets": {"key:ExpeditionDecisionOutcome": 96}, "examples": [802758, 802759, 802776]},
+  {"path": "ExpeditionDecision/InsertEvent", "ref": "guid", "count": 87, "targets": {"asset:ExpeditionEvent": 85, "asset:ExpeditionEventPool": 2}, "examples": [804080, 803742, 801671]},
+  {"path": "ExpeditionDecision/Conclusion", "ref": "guid", "count": 79, "targets": {"asset:Text": 76, "asset:ExpeditionDecision": 3}, "examples": [801034, 801635, 801638]},
+  {"path": "ExpeditionDecision/MapPath/Sketch", "ref": "path", "count": 36, "targets": {"file:.png": 36}, "examples": [803895, 804141, 803897]},
+  {"path": "ExpeditionDecision/MapPath/ProgressReview", "ref": "guid", "count": 33, "targets": {"asset:Text": 33}, "examples": [803931, 803895, 804141]},
+  {"path": "ExpeditionDecision/MapPath/MapLabel", "ref": "guid", "count": 14, "targets": {"asset:Text": 14}, "examples": [803924, 803951, 803961]},
+  {"path": "ExpeditionDecision/SpecificLoss", "ref": "guid", "count": 14, "targets": {"asset:TownhallItem": 14}, "examples": [127152, 127173, 127189]},
+  {"path": "ExpeditionDecision/MapPath/PathSegment", "ref": "path", "count": 11, "targets": {"file:.png": 11}, "examples": [803895, 804141, 803924]},
+  {"path": "ExpeditionDecision/MapPath/ShipSketch/ShipSketchFile", "ref": "path", "count": 11, "targets": {"file:.png": 7, "file:.pn": 4}, "examples": [117790, 117867, 118576]},
+  {"path": "ExpeditionDecision/CurrentEventToAdd", "ref": "guid", "count": 2, "targets": {"asset:ExpeditionEvent": 2}, "examples": [117790, 117867]}
+ ]
+}

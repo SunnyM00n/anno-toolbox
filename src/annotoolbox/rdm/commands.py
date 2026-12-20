@@ -3,7 +3,7 @@
 
 ``register(sub)`` adds them to a parser (``anno-toolbox rdm ...``, and the Toolbox's ``rdm`` group); ``main`` is
 the command line of the toolchain on its own. Every command takes files and folders (searched recursively); the
-rules live in this package (docs/rdm-gltf.md, docs/commands.md "rdm").
+rules live in this package (docs/guides/rdm-gltf.md, docs/commands.md "rdm").
 """
 
 from __future__ import annotations
@@ -32,7 +32,7 @@ def register(subparsers: argparse._SubParsersAction) -> None:
 def _granny(subparsers) -> None:
     parser = subparsers.add_parser(
         "granny",
-        help="glTF 2.0 to a Granny .gr2 (Anno 1404, 1701): meshes, skeleton, animations (docs/rdm-gltf.md)",
+        help="glTF 2.0 to a Granny .gr2 (Anno 1404, 1701): meshes, skeleton, animations (docs/guides/rdm-gltf.md)",
     )
     parser.add_argument("input", type=Path, help="a .glb or .gltf")
     parser.add_argument("-o", "--out", type=Path, default=None, help="the .gr2 to write (default: beside the input)")

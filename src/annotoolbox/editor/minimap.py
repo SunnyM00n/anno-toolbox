@@ -1,6 +1,6 @@
 """The island as a strategy minimap: land from the heights above sea level, a coast outline, a mountain colour by
 height, and underwater plateaus in teal with a light border. ``paint(heights, ...)`` returns an RGBA picture; no Qt.
-How the picture is made: ``docs/island-editor.md`` ("Minimap").
+How the picture is made: ``docs/apps/island-editor.md`` ("Minimap").
 """
 
 from __future__ import annotations

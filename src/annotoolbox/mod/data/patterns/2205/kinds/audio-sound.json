@@ -1,0 +1,9 @@
+{"kind": "audio-sound", "game_build": "1.8.3741.13270 data18", "assets": 6944, "selectors": [{"template": "Audio", "names": ""}], "templates": {"Audio": 6944}, "template_defaults": {"Audio": ["Audio", "Standard"]},
+ "components": [
+  {"name": "Audio", "count": 6944, "examples": [9800106, 9800107, 9800108]},
+  {"name": "Standard", "count": 6944, "examples": [9800106, 9800107, 9800108]}
+ ],
+ "links": [
+  {"path": "Audio/DurationLanguageArray/*", "ref": "dataset member", "count": 6632, "targets": {"key:Language": 6632}, "examples": [9806182, 9806183, 9806184]}
+ ]
+}

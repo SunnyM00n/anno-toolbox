@@ -1,0 +1,17 @@
+{"kind": "meta-decision", "game_build": "1.8.3741.13270 data18", "assets": 58, "selectors": [{"template": "DecisionNode", "names": ""}, {"template": "WeightedDecision", "names": ""}], "templates": {"DecisionNode": 13, "WeightedDecision": 45}, "template_defaults": {"DecisionNode": ["DecisionNode", "Standard"], "WeightedDecision": ["Standard", "WeightedDecision"]},
+ "components": [
+  {"name": "Standard", "count": 58, "examples": [14000978, 14001508, 14001373]},
+  {"name": "WeightedDecision", "count": 45, "examples": [14001371, 14001369, 14001509]},
+  {"name": "DecisionNode", "count": 13, "examples": [14000978, 14001508, 14001373]}
+ ],
+ "links": [
+  {"path": "WeightedDecision/ExecuteAction", "ref": "dataset member", "count": 22, "targets": {"key:AIActions": 22}, "examples": [14001784, 14001397, 14001398]},
+  {"path": "WeightedDecision/SetAttackedParticipant", "ref": "dataset member", "count": 21, "targets": {"key:Context": 21}, "examples": [14001397, 14001398, 14001399]},
+  {"path": "WeightedDecision/SetAttackingParticipant", "ref": "dataset member", "count": 21, "targets": {"key:Context": 21}, "examples": [14001397, 14001398, 14001399]},
+  {"path": "WeightedDecision/SetVariables", "ref": "dataset member", "count": 21, "targets": {"key:VariableType": 21}, "examples": [14001397, 14001398, 14001399]},
+  {"path": "WeightedDecision/LeadToDecider/*/GUID", "ref": "guid", "count": 17, "targets": {"asset:DecisionNode": 17}, "examples": [14001371, 14001509, 14001374]},
+  {"path": "WeightedDecision/SetAttackedIndustry", "ref": "dataset member", "count": 16, "targets": {"key:IndustryType": 16}, "examples": [14001398, 14001400, 14001401]},
+  {"path": "DecisionNode/DecisionList/*/Decision", "ref": "guid", "count": 13, "targets": {"asset:WeightedDecision": 13}, "examples": [14000978, 14001508, 14001373]},
+  {"path": "WeightedDecision/SetAttackType", "ref": "dataset member", "count": 12, "targets": {"key:AuctionType": 12}, "examples": [14001424, 14001425, 14001426]}
+ ]
+}

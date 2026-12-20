@@ -3,7 +3,7 @@ squares, complexes and pictures, the checks, and one undo stack over every edit 
 values, size, playable area, growth).
 
 ``open_map(tree, game, path, maps)`` is the entry; the window edits through ``CMapDoc`` so every change can be undone.
-docs/map-editor.md "The window".
+docs/apps/map-editor.md "The window".
 """
 
 from __future__ import annotations

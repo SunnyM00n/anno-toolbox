@@ -17,10 +17,10 @@ from types import SimpleNamespace
 from ...infra.i18n import tr
 from ...models.textures import ddsdecode
 from ...render import ambientforward, eyeadapt, eyeforward, fxcdraw, postforward, skyforward
+from ...render.forwardpass import CLOUDS as CLOUDS_2205
+from ...render.forwardpass import CForwardPass, sky_work
 from ...render.nativepass import CComposite
 from ...render.objects1800 import named_maps, plain_texture
-from ...viewer.forwardpass import CLOUDS as CLOUDS_2205
-from ...viewer.forwardpass import CForwardPass, sky_work
 
 # the cloud noise (white, the noise in alpha) the frame reads as cCloudTex: 2205's the viewer's; 1800's the
 # environment's cloud layer, its own noise of the same kind (constants.fxh "cloud shadows & cloud layer") [I]

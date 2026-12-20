@@ -1,0 +1,13 @@
+{"kind": "effect-video", "game_build": "patch9", "assets": 6, "selectors": [{"template": "SimpleVideoObject", "names": ""}], "templates": {"SimpleVideoObject": 6}, "template_defaults": {"SimpleVideoObject": ["Blocking", "Mesh", "Object", "Standard", "VideoCanvas"]},
+ "components": [
+  {"name": "Blocking", "count": 6, "examples": [50018, 50026, 50023]},
+  {"name": "Mesh", "count": 6, "examples": [50018, 50026, 50023]},
+  {"name": "Object", "count": 6, "examples": [50018, 50026, 50023]},
+  {"name": "Standard", "count": 6, "examples": [50018, 50026, 50023]},
+  {"name": "VideoCanvas", "count": 6, "examples": [50018, 50026, 50023]}
+ ],
+ "links": [
+  {"path": "Object/Variations/*/Filename", "ref": "path", "count": 6, "targets": {"file:.cfg": 6}, "examples": [50018, 50026, 50023]},
+  {"path": "VideoCanvas/Movies/*/VideoFile", "ref": "path", "count": 6, "targets": {"file:.bik": 6}, "examples": [50018, 50026, 50023]}
+ ]
+}

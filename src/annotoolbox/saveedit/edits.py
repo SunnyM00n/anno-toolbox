@@ -1,4 +1,4 @@
-"""The values a save may be edited in, and the write of a new save next to the original (``docs/save-editor.md``,
+"""The values a save may be edited in, and the write of a new save next to the original (``docs/apps/save-editor.md``,
 "What can be written, and how"). ``fields(save)`` lists what the form shows, ``write_beside(save, changes)`` writes;
 the format modules do the byte work (``formats.savegame117``, ``formats.savegame2070``). The emperor's values are in
 ``emperoredit``; an edition may add more at the extension point ``features.SAVE_EDITS`` (``extspecs.SSaveEdit``).
@@ -35,13 +35,16 @@ class SField:
     who: str = ""  # with ``named``: ``{0}``, ``{1}`` ... stand for those GUIDs' names (``who_text``)
     choices: tuple[int, ...] = ()  # a GUID field offered as a list of these (the save's value among them)
     named: tuple[int, ...] = ()
+    wares: tuple[str, ...] = ()  # with ``who``: ``{wares[0]}`` ... stand for these goods' tags (named by ``ware``)
 
 
-def who_text(field: SField, name: Callable[[int], str] | None) -> str:
-    """The field's ``who`` with each GUID of ``named`` as ``name(guid)`` gives it (its number when that is "")."""
-    if not field.named:
+def who_text(field: SField, name: Callable[[int], str] | None, ware: Callable[[str], str] | None = None) -> str:
+    """The field's ``who`` with each GUID of ``named`` as ``name(guid)`` gives it (its number when that is "") and each
+    good of ``wares`` as ``ware(tag)`` names it (the tag itself when that is "")."""
+    if not field.named and not field.wares:
         return field.who
-    return field.who.format(*(guid_label(guid, name) for guid in field.named))
+    goods = [(ware(tag) if ware is not None else "") or tag for tag in field.wares]
+    return field.who.format(*(guid_label(guid, name) for guid in field.named), wares=goods)
 
 
 def guid_label(guid: int, name: Callable[[int], str] | None) -> str:
@@ -89,9 +92,9 @@ def _fields117(save: SSaveFile) -> list[SField]:
 
 
 def _fields2070(save: SSaveFile) -> list[SField]:
-    parsed = savegame2070.read_bytes(save.data, save.path.name)
-    who = str(savegame2070.human_participant(parsed))
-    return [SField("money", N_("saves.money_player_who"), NUMBER, savegame2070.read_money(parsed), who)]
+    from . import edits2070
+
+    return edits2070.fields(savegame2070.read_bytes(save.data, save.path.name))
 
 
 def _own_fields(save: SSaveFile) -> list[SField]:
@@ -204,9 +207,9 @@ def write_beside(save: SSaveFile, changes: dict[str, str | int], settings: objec
         if save.game == "anno117":
             parsed = _apply117(save, own)
         else:
-            parsed = savegame2070.read_bytes(save.data, save.path.name)
-            if "money" in own:
-                parsed = savegame2070.set_money(parsed, int(own["money"]))
+            from . import edits2070
+
+            parsed = edits2070.apply(savegame2070.read_bytes(save.data, save.path.name), own)
         for spec, keys in extra:
             mine = {k: value for k, value in changes.items() if k in keys}
             if mine:

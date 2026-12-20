@@ -468,7 +468,7 @@ def test_a_2205_movie_names_its_pictures_with_the_exporters_folders_dropped_and_
 
 
 def test_the_browsers_box_filters_to_the_unreferenced_files_with_the_kind_and_the_search(qt, tmp_path):
-    from annotoolbox.viewer.browser import CFileBrowser
+    from annotoolbox.modelkit.browser import CFileBrowser
 
     tree = make_tree(tmp_path)
     browser = CFileBrowser()

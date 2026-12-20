@@ -3,7 +3,7 @@ mod's **step** kept, the changes it made on top of the mods before it, and the w
 
 ``run_mods(game, mods, variables)`` applies the mods in this order and returns an ``SEffect``: ``steps`` (a
 ``SModEffect`` per mod: its targets, its files, what the loader would drop) and ``targets`` (all steps against the
-game). Targets are assets by GUID, texts by id and other files whole (``docs/mod-diff.md`` "What a change is").
+game). Targets are assets by GUID, texts by id and other files whole (``docs/apps/mod-diff.md`` "What a change is").
 Only what an operation opened is compared: an untouched asset of a large file is never parsed.
 """
 
@@ -14,7 +14,7 @@ import zlib
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
-from ..assetedit.assetgame import CGame
+from ..gamedata.assets.assetgame import CGame
 from ..infra.i18n import tr
 from ..modloader.engine import INFO, CSession, SEvent
 from ..modloader.mods import CMod, CVariables, patch_target

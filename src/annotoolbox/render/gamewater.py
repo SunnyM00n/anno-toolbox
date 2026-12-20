@@ -24,7 +24,7 @@ ENGINE = "data/base/graphics/engine/"
 # the global maps, chosen by their channels: which files the engine binds is not written anywhere read [I]
 MAPS = {"cWaterFoamMap": f"{ENGINE}water/foam_0.dds", "cNoiseTex2": f"{ENGINE}noise/noise01_0.dds"}
 GROUP = 8  # csDepthCopyToViewZ's numthreads
-# the finest band's patch size [E]; without the ocean simulation the wave gradients are zero, this only scales them
+# the finest band's patch size [R]; without the ocean simulation the wave gradients are zero, this only scales them
 CONSTANTS = {"cBand3PatchDims": BANDS[3][0]}
 
 

@@ -1,0 +1,15 @@
+{"kind": "scenery-camera", "game_build": "1.8.3741.13270 data18", "assets": 8, "selectors": [{"template": "Camera", "names": ""}, {"template": "CameraSequenceMarker", "names": ""}, {"template": "CameraSequenceMeta", "names": ""}, {"template": "CommentBox", "names": ""}], "templates": {"Camera": 1, "CameraSequenceMarker": 1, "CameraSequenceMeta": 5, "CommentBox": 1}, "template_defaults": {"Camera": ["Camera", "FreeOrientation", "Mesh", "Object", "Standard"], "CameraSequenceMarker": ["Mesh", "Object", "Standard"], "CameraSequenceMeta": ["CameraSequenceMeta", "Standard"], "CommentBox": ["CommentBox", "FreeOrientation", "Mesh", "Object", "Standard"]},
+ "components": [
+  {"name": "Standard", "count": 8, "examples": [1000102, 1000011, 1000882]},
+  {"name": "CameraSequenceMeta", "count": 5, "examples": [1000882, 1000883, 1000921]},
+  {"name": "Mesh", "count": 3, "examples": [1000102, 1000011, 1000330]},
+  {"name": "Object", "count": 3, "examples": [1000102, 1000011, 1000330]},
+  {"name": "FreeOrientation", "count": 2, "examples": [1000102, 1000330]},
+  {"name": "Camera", "count": 1, "examples": [1000102]},
+  {"name": "CommentBox", "count": 1, "examples": [1000330]}
+ ],
+ "links": [
+  {"path": "CameraSequenceMeta/CameraSequenceFile", "ref": "path", "count": 5, "targets": {"file:.a6cam": 5}, "examples": [1000882, 1000883, 1000921]},
+  {"path": "Object/Variations/*/Filename", "ref": "path", "count": 2, "targets": {"file:.cfg": 2}, "examples": [1000102, 1000011]}
+ ]
+}

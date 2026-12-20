@@ -3,7 +3,7 @@ classes of the map generator, the ``MapTemplate`` assets, the ``Slot``, ``Fertil
 files, each island's grid, its picture and its slot objects.
 
 ``CGameMaps.read(tree, game)`` reads them once from the game's asset list (off the window's thread); the window and the
-checks ask it. docs/map-editor.md "The files per game" and "Mine slots and fertilities".
+checks ask it. docs/formats/map-and-world-files.md "The files per game" and "Mine slots and fertilities".
 """
 
 from __future__ import annotations

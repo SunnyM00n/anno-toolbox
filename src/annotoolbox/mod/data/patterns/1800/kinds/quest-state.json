@@ -1,0 +1,16 @@
+{"kind": "quest-state", "game_build": "build 2024-11-11 assets 4be99e011301", "assets": 846, "selectors": [{"template": "StateChoice", "names": ""}, {"template": "StateGroup", "names": ""}, {"template": "SwitchChoice", "names": ""}, {"template": "SwitchGroup", "names": ""}, {"template": "Matcher", "names": ""}], "templates": {"Matcher": 77, "StateChoice": 201, "StateGroup": 52, "SwitchChoice": 354, "SwitchGroup": 162}, "template_defaults": {"Matcher": ["Matcher", "Standard"], "StateChoice": ["Standard", "StateChoice", "WwiseStandard"], "StateGroup": ["Standard", "StateGroup", "WwiseStandard"], "SwitchChoice": ["Standard", "SwitchChoice", "WwiseStandard"], "SwitchGroup": ["Standard", "SwitchGroup", "WwiseStandard"]},
+ "components": [
+  {"name": "Standard", "count": 846, "examples": [203319, 203320, 203779]},
+  {"name": "WwiseStandard", "count": 769, "examples": [203319, 203320, 203779]},
+  {"name": "SwitchChoice", "count": 354, "examples": [202374, 202375, 279489]},
+  {"name": "StateChoice", "count": 201, "examples": [203319, 203320, 203779]},
+  {"name": "SwitchGroup", "count": 162, "examples": [202445, 206382, 206499]},
+  {"name": "Matcher", "count": 77, "examples": [151852, 153155, 153203]},
+  {"name": "StateGroup", "count": 52, "examples": [203321, 203332, 203339]}
+ ],
+ "links": [
+  {"path": "Standard/IconFilename", "ref": "path", "count": 785, "targets": {"file:.png": 785}, "examples": [203319, 203320, 203779]},
+  {"path": "SwitchGroup/SwitchChoices/*/Choice", "ref": "guid", "count": 162, "targets": {"asset:SwitchChoice": 162}, "examples": [202445, 206382, 206499]},
+  {"path": "StateGroup/StateChoices/*/Choice", "ref": "guid", "count": 52, "targets": {"asset:StateChoice": 52}, "examples": [203321, 203332, 203339]}
+ ]
+}

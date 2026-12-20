@@ -1,0 +1,18 @@
+{"kind": "world-template-editor", "game_build": "zz_patchfiles_302.rda", "assets": 50, "selectors": [], "templates": {"a7te": 50}, "template_defaults": {"a7te": []},
+ "components": [
+  {"name": "AnnoEditorLevel/ChunkSize", "count": 50, "examples": [1, 2, 3]},
+  {"name": "AnnoEditorLevel/ChunkSize/X", "count": 50, "examples": [1, 2, 3]},
+  {"name": "AnnoEditorLevel/ChunkSize/Z", "count": 50, "examples": [1, 2, 3]},
+  {"name": "AnnoEditorLevel/Chunks", "count": 50, "examples": [1, 2, 3]},
+  {"name": "AnnoEditorLevel/Chunks/Column", "count": 50, "examples": [1, 2, 3]},
+  {"name": "AnnoEditorLevel/Dimensions", "count": 50, "examples": [1, 2, 3]},
+  {"name": "AnnoEditorLevel/Dimensions/X", "count": 50, "examples": [1, 2, 3]},
+  {"name": "AnnoEditorLevel/Dimensions/Z", "count": 50, "examples": [1, 2, 3]},
+  {"name": "AnnoEditorLevel/FileVersion", "count": 50, "examples": [1, 2, 3]},
+  {"name": "AnnoEditorLevel/ScenarioGuid", "count": 50, "examples": [1, 2, 3]},
+  {"name": "AnnoEditorLevel/EditorRegion", "count": 6, "examples": [3, 4, 5]}
+ ],
+ "links": [
+
+ ]
+}

@@ -1,0 +1,14 @@
+{"kind": "actor-bird", "game_build": "zz_patchfiles_302.rda", "assets": 24, "selectors": [{"template": "Bird", "names": ""}], "templates": {"Bird": 24}, "template_defaults": {"Bird": ["DayNightReaction", "Mesh", "Movement", "MovementFeedback", "Object", "SoundEmitter", "Standard"]},
+ "components": [
+  {"name": "DayNightReaction", "count": 24, "examples": [1000147, 1000148, 1000150]},
+  {"name": "Mesh", "count": 24, "examples": [1000147, 1000148, 1000150]},
+  {"name": "Movement", "count": 24, "examples": [1000147, 1000148, 1000150]},
+  {"name": "MovementFeedback", "count": 24, "examples": [1000147, 1000148, 1000150]},
+  {"name": "Object", "count": 24, "examples": [1000147, 1000148, 1000150]},
+  {"name": "SoundEmitter", "count": 24, "examples": [1000147, 1000148, 1000150]},
+  {"name": "Standard", "count": 24, "examples": [1000147, 1000148, 1000150]}
+ ],
+ "links": [
+  {"path": "Object/Variations/*/Filename", "ref": "path", "count": 24, "targets": {"file:.cfg": 24}, "examples": [1000147, 1000148, 1000150]}
+ ]
+}

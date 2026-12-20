@@ -1,0 +1,34 @@
+{"kind": "population-group", "game_build": "build 2024-11-11 assets 4be99e011301", "assets": 20, "selectors": [{"template": "PopulationGroup7", "names": ""}, {"template": "PopulationLevel7", "names": ""}], "templates": {"PopulationGroup7": 6, "PopulationLevel7": 14}, "template_defaults": {"PopulationGroup7": ["PopulationGroup7", "Standard", "Text"], "PopulationLevel7": ["Locked", "PopulationLevel7", "Standard", "Text"]},
+ "components": [
+  {"name": "Standard", "count": 20, "examples": [15000082, 15000083, 112641]},
+  {"name": "Text", "count": 20, "examples": [15000082, 15000083, 112641]},
+  {"name": "Locked", "count": 14, "examples": [15000000, 15000001, 15000002]},
+  {"name": "PopulationLevel7", "count": 14, "examples": [15000000, 15000001, 15000002]},
+  {"name": "PopulationGroup7", "count": 6, "examples": [15000082, 15000083, 112641]}
+ ],
+ "links": [
+  {"path": "Text/LocaText/*", "ref": "dataset member", "count": 20, "targets": {"key:EditLanguage": 20}, "examples": [15000082, 15000083, 112641]},
+  {"path": "Text/LocaText/*/Status", "ref": "dataset member", "count": 20, "targets": {"key:EditingStatus": 20}, "examples": [15000082, 15000083, 112641]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 15, "targets": {"file:.png": 15}, "examples": [112641, 15000000, 15000001]},
+  {"path": "PopulationLevel7/DefaultResidence", "ref": "guid", "count": 14, "targets": {"asset:ResidenceBuilding": 5, "asset:ResidenceBuilding7_Colony": 5, "asset:ResidenceBuilding7_Arctic": 2, "asset:ResidenceBuilding7_BuildPermit": 1, "asset:ResidenceBuilding7_Hotel": 1}, "examples": [15000000, 15000001, 15000002]},
+  {"path": "PopulationLevel7/MoodText/*", "ref": "dataset member", "count": 14, "targets": {"key:HappinessState": 14}, "examples": [15000000, 15000001, 15000002]},
+  {"path": "PopulationLevel7/MoodText/*/Text", "ref": "guid", "count": 14, "targets": {"asset:Text": 14}, "examples": [15000000, 15000001, 15000002]},
+  {"path": "PopulationLevel7/PopulationAtWorkParticipant", "ref": "dataset member", "count": 14, "targets": {"key:ParticipantID": 14}, "examples": [15000000, 15000001, 15000002]},
+  {"path": "PopulationLevel7/PopulationInputs/*/AdditionalGlobalUnlockRequirement/Population", "ref": "guid", "count": 14, "targets": {"asset:PopulationLevel7": 14}, "examples": [15000000, 15000001, 15000002]},
+  {"path": "PopulationLevel7/PopulationInputs/*/Product", "ref": "guid", "count": 14, "targets": {"asset:Product": 14}, "examples": [15000000, 15000001, 15000002]},
+  {"path": "PopulationLevel7/PopulationOutputs/*/Product", "ref": "guid", "count": 14, "targets": {"asset:Product": 14}, "examples": [15000000, 15000001, 15000002]},
+  {"path": "PopulationLevel7/PopulationParticipant", "ref": "dataset member", "count": 14, "targets": {"key:ParticipantID": 14}, "examples": [15000000, 15000001, 15000002]},
+  {"path": "PopulationLevel7/CategoryIcon", "ref": "path", "count": 11, "targets": {"file:.png": 11}, "examples": [15000000, 15000001, 15000002]},
+  {"path": "PopulationGroup7/PopulationLevels/*/Level", "ref": "guid", "count": 6, "targets": {"asset:PopulationLevel7": 6}, "examples": [15000082, 15000083, 112641]},
+  {"path": "PopulationGroup7/Regional", "ref": "dataset member", "count": 6, "targets": {"key:Region": 6}, "examples": [15000082, 15000083, 112641]},
+  {"path": "PopulationLevel7/PopulationInputs/*/RequiredBuildings/*/RequiredBuilding", "ref": "guid", "count": 4, "targets": {"asset:ResidenceBuilding7_Colony": 3, "asset:ResidenceBuilding": 1, "asset:ResidenceBuilding-Unique": 1}, "examples": [15000005, 15000006, 5403]},
+  {"path": "Locked/DLCDependency", "ref": "guid", "count": 4, "targets": {"asset:UplayProduct": 4}, "examples": [114329, 114330, 118745]},
+  {"path": "PopulationLevel7/CriticalWorkforceInfolayer", "ref": "guid", "count": 1, "targets": {"asset:InfoLayerIcon": 1}, "examples": [601379]},
+  {"path": "PopulationLevel7/HappinessCategories", "ref": "dataset member", "count": 1, "targets": {"key:HappinessCategory": 1}, "examples": [601379]},
+  {"path": "PopulationLevel7/HappinessDebuff/*", "ref": "dataset member", "count": 1, "targets": {"key:HappinessCategory": 1}, "examples": [601379]},
+  {"path": "PopulationLevel7/HappinessDebuff/*/AffectedNeeds/*/Need", "ref": "guid", "count": 1, "targets": {"asset:Product": 1}, "examples": [601379]},
+  {"path": "PopulationLevel7/HappinessDebuff/*/DebuffIcon", "ref": "guid", "count": 1, "targets": {"asset:Icon": 1}, "examples": [601379]},
+  {"path": "PopulationLevel7/HappinessDebuff/*/DebuffInfotip", "ref": "guid", "count": 1, "targets": {"asset:InfoTip": 1}, "examples": [601379]},
+  {"path": "PopulationLevel7/LowWorkforceInfolayer", "ref": "guid", "count": 1, "targets": {"asset:InfoLayerIcon": 1}, "examples": [601379]}
+ ]
+}

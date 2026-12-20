@@ -1,0 +1,13 @@
+{"kind": "ui-infolayer-icon", "game_build": "1.8.3741.13270 data18", "assets": 63, "selectors": [{"template": "InfoLayerIcon", "names": ""}], "templates": {"InfoLayerIcon": 63}, "template_defaults": {"InfoLayerIcon": ["InfoLayerIcon", "Standard", "Text", "TooltipContent"]},
+ "components": [
+  {"name": "InfoLayerIcon", "count": 63, "examples": [2001088, 2001902, 2001920]},
+  {"name": "Standard", "count": 63, "examples": [2001088, 2001902, 2001920]},
+  {"name": "Text", "count": 63, "examples": [2001088, 2001902, 2001920]},
+  {"name": "TooltipContent", "count": 63, "examples": [2001088, 2001902, 2001920]}
+ ],
+ "links": [
+  {"path": "Text/LocaText/*", "ref": "dataset member", "count": 63, "targets": {"key:Language": 63}, "examples": [2001088, 2001902, 2001920]},
+  {"path": "Text/LocaText/*/Status", "ref": "dataset member", "count": 61, "targets": {"key:EditingStatus": 61}, "examples": [2001088, 2001902, 2001920]},
+  {"path": "InfoLayerIcon/Config", "ref": "path", "count": 49, "targets": {"file:.cfg": 49}, "examples": [2001088, 2001902, 2001920]}
+ ]
+}

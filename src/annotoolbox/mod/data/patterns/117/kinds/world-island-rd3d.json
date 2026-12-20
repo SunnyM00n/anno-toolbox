@@ -1,0 +1,26 @@
+{"kind": "world-island-rd3d", "game_build": "zz_patchfiles_302.rda", "assets": 146, "selectors": [], "templates": {"rd3d": 146}, "template_defaults": {"rd3d": []},
+ "components": [
+  {"name": "PropGrid", "count": 146, "examples": [1, 2, 3]},
+  {"name": "PropGrid/FileNames", "count": 146, "examples": [1, 2, 3]},
+  {"name": "PropGrid/Instances", "count": 146, "examples": [1, 2, 3]},
+  {"name": "Terrain", "count": 146, "examples": [1, 2, 3]},
+  {"name": "Terrain/ActiveMap", "count": 146, "examples": [1, 2, 3]},
+  {"name": "Terrain/AllNormalMapLevels", "count": 146, "examples": [1, 2, 3]},
+  {"name": "Terrain/AllNormalMapLevels/Levels", "count": 146, "examples": [1, 2, 3]},
+  {"name": "Terrain/CoarseDisplacementMap", "count": 146, "examples": [1, 2, 3]},
+  {"name": "Terrain/CoarseHeightMap", "count": 146, "examples": [1, 2, 3]},
+  {"name": "Terrain/GritMap2", "count": 146, "examples": [1, 2, 3]},
+  {"name": "Terrain/Levels", "count": 146, "examples": [1, 2, 3]},
+  {"name": "Terrain/Levels/#", "count": 146, "examples": [1, 2, 3]},
+  {"name": "Terrain/TintMapLevels", "count": 146, "examples": [1, 2, 3]},
+  {"name": "Terrain/TintMapLevels/BaseTextureData", "count": 146, "examples": [1, 2, 3]},
+  {"name": "Terrain/TintMapLevels/Levels", "count": 146, "examples": [1, 2, 3]},
+  {"name": "WaterFlow", "count": 146, "examples": [1, 2, 3]},
+  {"name": "WaterInfos", "count": 146, "examples": [1, 2, 3]},
+  {"name": "PropGrid/Instances/#", "count": 145, "examples": [1, 2, 3]}
+ ],
+ "links": [
+  {"path": "Terrain/MaterialSetFileName", "ref": "path", "count": 146, "targets": {"file:.xml": 146}, "examples": [1, 2, 3]},
+  {"path": "PropGrid/FileNames/#", "ref": "path", "count": 145, "targets": {"file:.cfg": 145}, "examples": [1, 2, 3]}
+ ]
+}

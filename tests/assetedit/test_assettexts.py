@@ -8,9 +8,10 @@ from types import SimpleNamespace
 import pytest
 from tests.sources.sourcesfakes import asset_game
 
-from annotoolbox.assetedit import assetgame, native
-from annotoolbox.assetedit.assetgame import open_game
-from annotoolbox.assetedit.gamefiles import LAYOUTS, CGameFiles, folder_files
+from annotoolbox.assetedit import native
+from annotoolbox.gamedata.assets import assetgame
+from annotoolbox.gamedata.assets.assetgame import open_game
+from annotoolbox.gamedata.assets.gamefiles import LAYOUTS, CGameFiles, folder_files
 from annotoolbox.sources.gametree import loose_tree
 
 LINES = "100=Old name\r\n# a comment\r\n101=Other\r\n"

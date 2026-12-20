@@ -3,7 +3,7 @@
 
 ``PART`` is what ``suite.apps.parts`` lists; ``EDITS.save_files`` is the import dialog's way to keep a model in the
 project, ``EDITS.saved_files`` lists what the project holds. The build copies the files as they are: an imported
-``.rdm`` goes into the mod where the game's own file stands, so the loader reads it in its place (docs/rdm-gltf.md).
+``.rdm`` goes into the mod where the game's own file stands, so the loader reads it in its place (docs/guides/rdm-gltf.md).
 """
 
 from __future__ import annotations

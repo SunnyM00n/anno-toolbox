@@ -1,0 +1,21 @@
+{"kind": "quest-event", "game_build": "1.8.3741.13270 data18", "assets": 28, "selectors": [{"template": "EventQuest", "names": ""}], "templates": {"EventQuest": 28}, "template_defaults": {"EventQuest": ["PreConditionList", "Quest", "Reward", "Standard", "Text"]},
+ "components": [
+  {"name": "PreConditionList", "count": 28, "examples": [3002996, 3000033, 3000482]},
+  {"name": "Quest", "count": 28, "examples": [3002996, 3000033, 3000482]},
+  {"name": "Reward", "count": 28, "examples": [3002996, 3000033, 3000482]},
+  {"name": "Standard", "count": 28, "examples": [3002996, 3000033, 3000482]},
+  {"name": "Text", "count": 28, "examples": [3002996, 3000033, 3000482]}
+ ],
+ "links": [
+  {"path": "Text/LocaText/*", "ref": "dataset member", "count": 28, "targets": {"key:Language": 28}, "examples": [3002996, 3000033, 3000482]},
+  {"path": "Text/LocaText/*/Status", "ref": "dataset member", "count": 28, "targets": {"key:EditingStatus": 28}, "examples": [3002996, 3000033, 3000482]},
+  {"path": "Quest/QuestGiver", "ref": "guid", "count": 25, "targets": {"asset:Profile": 19, "asset:Trader": 6}, "examples": [3002996, 3000033, 3000482]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 25, "targets": {"file:.png": 25}, "examples": [3002996, 3000033, 3000482]},
+  {"path": "Quest/StoryText", "ref": "guid", "count": 13, "targets": {"asset:Text": 13}, "examples": [3002996, 3000033, 3000482]},
+  {"path": "Reward/Goods/*/Good", "ref": "guid", "count": 13, "targets": {"asset:Goods": 13}, "examples": [3002996, 3000033, 3000482]},
+  {"path": "Reward/Items/*/*", "ref": "guid", "count": 13, "targets": {"asset:MilitaryPointsItem": 13}, "examples": [3002996, 3000033, 3000482]},
+  {"path": "Quest/WinConditions/*/Trigger/Values/Trigger/TriggerActions/*/TriggerAction/Values/ActionNotification/Text", "ref": "guid", "count": 12, "targets": {"asset:TextPool": 12}, "examples": [3003264, 3003267, 3003268]},
+  {"path": "Quest/WinConditions/*/Trigger/Values/Trigger/TriggerActions/*/TriggerAction/Values/ActionTriggerThirdpartyNotification/Profile", "ref": "guid", "count": 12, "targets": {"asset:Profile": 12}, "examples": [3003264, 3003267, 3003268]},
+  {"path": "Quest/WinConditions/*/Trigger/Values/Trigger/TriggerActions/*/TriggerAction/Values/ActionTriggerThirdpartyNotification/Subtitle", "ref": "guid", "count": 12, "targets": {"asset:AudioTextPool": 12}, "examples": [3003264, 3003267, 3003268]}
+ ]
+}

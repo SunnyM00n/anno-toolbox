@@ -3,7 +3,7 @@
 ``mesh`` is the entry (``gltfrdm`` calls it per mesh node). The layout comes from ``--layout``, the extras, the
 ``like`` file or the attributes; an element the layout needs and the document lacks is computed where the format
 allows it (normals and tangent frames, noted) and refused where it does not (texture coordinates, colours, bones).
-An attribute the layout has no place for is dropped and noted (docs/rdm-gltf.md "Import").
+An attribute the layout has no place for is dropped and noted (docs/guides/rdm-gltf.md "Import").
 """
 
 from __future__ import annotations

@@ -44,7 +44,7 @@ def test_a_source_held_against_a_text_is_a_picture_name_not_a_flag():
 
 def test_a_number_compared_stays_the_flag_its_target_makes_it():
     """Typed as numbers, two equal samples (a scroll's content and visible size) compare equal: 45 elements more went
-    wrong over ten scenes against the dumps, so a number is not typed by its use (coverage.md "Placeholders shown")."""
+    wrong over ten scenes against the running game, so a number is not typed by its use (coverage.md "Placeholders shown")."""
     for operator, name in (("NotEqual", "Cost"), ("Greater", "ContentSize")):
         assert _guess(_binding(operator, name, _constant(0.0)), 0) is True
 

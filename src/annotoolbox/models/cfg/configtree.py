@@ -1,4 +1,4 @@
-"""A model config of any game read as a tree, the way the studio's object builder shows it: typed parts (models,
+"""A model config of any game read as a tree of typed parts (models,
 materials, nested files, cloths, particles, decals, lights, collisions, sequences ...) with their fields.
 
 ``read_tree(text)`` is the entry: 117's, 1800's and 2205's ``Config`` / ``ConfigType`` files and 2070's and 1404's

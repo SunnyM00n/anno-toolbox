@@ -4,7 +4,7 @@ copies it reads, the view's camera and sun in the game's axes, the view's scene 
 
 ``CIslandSea(renderer)`` is the base: a sea says its games (``GAMES``), makes itself ready (``_ready``, by
 ``_compiled``) and records (``_record``: ``_begin``, its passes, ``_end``); ``draw(frame, options, targets, camera, size_px)`` is
-the seam ``desktoprender`` calls (False: the view's own sea). docs/island-editor-view.md "2070's sea by the game's
+the seam ``desktoprender`` calls (False: the view's own sea). docs/apps/island-editor-view.md "2070's sea by the game's
 shaders".
 """
 

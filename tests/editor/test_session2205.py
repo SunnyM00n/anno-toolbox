@@ -12,9 +12,9 @@ from tests.formats.isdfakes import SESSION2205_SIZE as SIZE
 from tests.formats.isdfakes import session2205_data as _session
 
 from annotoolbox.editor import a7mviewer, editsession
-from annotoolbox.editor.assetmodels import ASSETS_2205, CAssetModels, CReason
 from annotoolbox.editor.formats.a7m import session as a7m_session
 from annotoolbox.formats import rda
+from annotoolbox.gamedata.assetmodels import ASSETS_2205, CAssetModels, CReason
 from annotoolbox.islands import islandedits
 from annotoolbox.othergames import installs
 

@@ -1,0 +1,11 @@
+{"kind": "text-tooltip", "game_build": "patch9", "assets": 89, "selectors": [{"template": "Tooltip Text Titled", "names": ""}, {"template": "Building Menu Tooltip Ornamental", "names": ""}, {"template": "Building Menu Tooltip Chain Ornamental", "names": ""}, {"template": "Building Menu Tooltip Chain", "names": ""}, {"template": "Building Menu Tooltip Public", "names": ""}, {"template": "Infolayer Standard Tooltip", "names": ""}, {"template": "Reward Info Bonus Content", "names": ""}], "templates": {"Building Menu Tooltip Chain": 1, "Building Menu Tooltip Chain Ornamental": 6, "Building Menu Tooltip Ornamental": 26, "Building Menu Tooltip Public": 2, "Infolayer Standard Tooltip": 1, "Reward Info Bonus Content": 33, "Tooltip Text Titled": 20}, "template_defaults": {},
+ "components": [
+  {"name": "Standard", "count": 89, "examples": [7210031, 7210010, 7210011]},
+  {"name": "SubAssets", "count": 89, "examples": [7210031, 7210010, 7210011]},
+  {"name": "Text", "count": 89, "examples": [7210031, 7210010, 7210011]},
+  {"name": "TextTemplate", "count": 89, "examples": [7210031, 7210010, 7210011]}
+ ],
+ "links": [
+
+ ]
+}

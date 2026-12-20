@@ -1,0 +1,22 @@
+{"kind": "item-crafting", "game_build": "1.8.3741.13270 data18", "assets": 21, "selectors": [{"template": "CraftingItem", "names": ""}], "templates": {"CraftingItem": 21}, "template_defaults": {"CraftingItem": ["Cost", "Goods", "Item", "Locked", "Research", "Standard", "Text"]},
+ "components": [
+  {"name": "Cost", "count": 21, "examples": [2001773, 2001836, 6000544]},
+  {"name": "Goods", "count": 21, "examples": [2001773, 2001836, 6000544]},
+  {"name": "Item", "count": 21, "examples": [2001773, 2001836, 6000544]},
+  {"name": "Locked", "count": 21, "examples": [2001773, 2001836, 6000544]},
+  {"name": "Research", "count": 21, "examples": [2001773, 2001836, 6000544]},
+  {"name": "Standard", "count": 21, "examples": [2001773, 2001836, 6000544]},
+  {"name": "Text", "count": 21, "examples": [2001773, 2001836, 6000544]}
+ ],
+ "links": [
+  {"path": "Text/LocaText/*", "ref": "dataset member", "count": 21, "targets": {"key:Language": 21}, "examples": [2001773, 2001836, 6000544]},
+  {"path": "Text/LocaText/*/Status", "ref": "dataset member", "count": 21, "targets": {"key:EditingStatus": 21}, "examples": [2001773, 2001836, 6000544]},
+  {"path": "Goods/Trader", "ref": "guid", "count": 16, "targets": {"asset:Text": 16}, "examples": [6000544, 6000545, 6000546]},
+  {"path": "Goods/FlavorText", "ref": "guid", "count": 3, "targets": {"asset:Text": 3}, "examples": [12000058, 12000091, 12000055]},
+  {"path": "Goods/ProductCategoryName", "ref": "guid", "count": 3, "targets": {"asset:Text": 3}, "examples": [12000058, 12000091, 12000055]},
+  {"path": "Goods/RegionType", "ref": "dataset member", "count": 3, "targets": {"key:Region": 3}, "examples": [12000058, 12000091, 12000055]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 3, "targets": {"file:.png": 3}, "examples": [12000058, 12000091, 12000055]},
+  {"path": "Cost/GoodsCosts/*", "ref": "dataset member", "count": 1, "targets": {"key:ProductType": 1}, "examples": [2001836]},
+  {"path": "Cost/ItemCosts/*/Ingredient", "ref": "guid", "count": 1, "targets": {"asset:Goods": 1}, "examples": [2001836]}
+ ]
+}

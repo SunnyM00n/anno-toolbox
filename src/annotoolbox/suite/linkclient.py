@@ -3,7 +3,7 @@
 ``CPipeLink`` is a ``livelink.CLiveLink`` over a ``IChannel`` (the named pipe of the running game, or any other byte
 channel: tests use a socket). ``connect_game`` reads the session file and returns a connected link; it is registered as
 the suite's connector, and ``CAutoConnect`` retries it every few seconds so a game started later is found and a lost
-one is found again. The messages and the framing are ``linkprotocol``. docs/live-link.md sections 3 and 8.
+one is found again. The messages and the framing are ``linkprotocol``. docs/guides/live-link.md sections 3 and 8.
 """
 
 from __future__ import annotations

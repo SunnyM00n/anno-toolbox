@@ -1,0 +1,16 @@
+{"kind": "special-action-upgrade", "game_build": "1.8.3741.13270 data18", "assets": 78, "selectors": [{"template": "SpecialActionUpgrade", "names": ""}], "templates": {"SpecialActionUpgrade": 78}, "template_defaults": {"SpecialActionUpgrade": ["Cost", "Locked", "SpecialActionUpgrade", "Standard", "Text"]},
+ "components": [
+  {"name": "Cost", "count": 78, "examples": [1001934, 1001935, 1001925]},
+  {"name": "Locked", "count": 78, "examples": [1001934, 1001935, 1001925]},
+  {"name": "SpecialActionUpgrade", "count": 78, "examples": [1001934, 1001935, 1001925]},
+  {"name": "Standard", "count": 78, "examples": [1001934, 1001935, 1001925]},
+  {"name": "Text", "count": 78, "examples": [1001934, 1001935, 1001925]}
+ ],
+ "links": [
+  {"path": "Text/LocaText/*", "ref": "dataset member", "count": 78, "targets": {"key:Language": 78}, "examples": [1001934, 1001935, 1001925]},
+  {"path": "Cost/GoodsCosts/*", "ref": "dataset member", "count": 66, "targets": {"key:ProductType": 66}, "examples": [1001934, 1001935, 1001925]},
+  {"path": "Cost/ItemCosts/*/Ingredient", "ref": "guid", "count": 66, "targets": {"asset:Goods": 66}, "examples": [1001934, 1001935, 1001925]},
+  {"path": "Text/LocaText/*/Status", "ref": "dataset member", "count": 10, "targets": {"key:EditingStatus": 10}, "examples": [1003884, 1002467, 1002468]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 1, "targets": {"file:.png": 1}, "examples": [1003884]}
+ ]
+}

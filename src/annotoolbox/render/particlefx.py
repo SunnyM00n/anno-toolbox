@@ -4,7 +4,7 @@
 bakes it for 117 (``models.particles.particlebake2070``), so both games' effects play from the same kind of record: every
 particle is alive for a range of ticks of a looping strip. ``SEffect.at`` gives the particles alive at a time as
 arrays in the effect's own space; the view turns them into quads (``render.particledraw``).
-docs/island-editor-view.md "Particle effects".
+docs/apps/island-editor-view.md "Particle effects".
 """
 
 from __future__ import annotations

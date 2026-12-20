@@ -169,8 +169,7 @@ def test_1701s_water_sheets_are_switched_by_view_rendering_water(qt):
     out (the old engine's pass: the other groups stay)."""
     from types import SimpleNamespace as N
 
-    from annotoolbox.render import frame1701, nativelook
-    from annotoolbox.viewer import fxcpass1701
+    from annotoolbox.render import frame1701, fxcpass1701, nativelook
 
     assert nativelook.GAMES["anno1701"].features["water"] == nativelook.YES
     sheet, house = N(m_is_water=True, m_paths={}, m_maps={}), N(m_is_water=False, m_paths={}, m_maps={})
@@ -281,8 +280,7 @@ def test_the_old_engines_sky_reads_no_clouds_while_its_map_loads_or_with_the_clo
     from types import SimpleNamespace
 
     from annotoolbox.models.shaders.fxstage import SState
-    from annotoolbox.render import nativelook, sky2070
-    from annotoolbox.viewer import fxcpass1404
+    from annotoolbox.render import fxcpass1404, nativelook, sky2070
 
     monkeypatch.setattr(sky2070, "CProgram", lambda vs, ps: None)
     monkeypatch.setattr(sky2070, "CFxcDraw", lambda *a: SimpleNamespace(m_fallbacks={}))
@@ -336,10 +334,9 @@ def test_the_old_engines_draw_in_the_games_own_axes_and_read_their_maps_as_store
     quad as the engine places it; the camera and the sky's own projection carry the mirror, so their faces swap."""
     from types import SimpleNamespace as N
 
+    from annotoolbox.render import forwardpass, fxcpass, fxcpass1404, fxcpass1701, sky1701, sky2070
     from annotoolbox.render import gameshader as gs
-    from annotoolbox.render import sky1701, sky2070
     from annotoolbox.render.frame1701 import SLight1701
-    from annotoolbox.viewer import forwardpass, fxcpass, fxcpass1404, fxcpass1701
 
     for old in (fxcpass.CFxcPass, fxcpass1404.CFxcPass1404, fxcpass1701.CFxcPass1701):
         assert old.GAME_AXES and not old.MIRROR_CUBES
@@ -365,8 +362,8 @@ def test_a_cube_read_mirrored_and_as_stored_are_two_reads(qt, monkeypatch):
     on the same renderer (1800 after 2205) took the faces of the first; the key names the mirror."""
     from types import SimpleNamespace as N
 
+    from annotoolbox.render import forwardpass, ownpass
     from annotoolbox.render.loader import CLoader
-    from annotoolbox.viewer import forwardpass, ownpass
 
     loader, made = CLoader(), []
     monkeypatch.setattr(ownpass.fxcdraw, "cube_faces", lambda dds, mirrored: ("faces", mirrored))
@@ -417,10 +414,10 @@ from pathlib import Path
 import numpy as np
 from PySide6.QtWidgets import QApplication
 from annotoolbox.sources import gametree
-from annotoolbox.viewer import modelscene
-from annotoolbox.viewer.modelfiles import CModelFiles
-from annotoolbox.viewer.modelrender import SViewState
-from annotoolbox.viewer.modelview import rhi_picture
+from annotoolbox.modelkit import modelscene
+from annotoolbox.modelkit.modelfiles import CModelFiles
+from annotoolbox.modelkit.modelrender import SViewState
+from annotoolbox.modelkit.modelview import rhi_picture
 app = QApplication([])
 tree = gametree.open_game("anno1701", Path(%r))
 scene = modelscene.build(tree, %r, "anno1701")

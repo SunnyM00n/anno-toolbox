@@ -7,5 +7,5 @@ report), ``worlds`` (2070's, 1404's and 1701's ``.www`` and ``.tww``), ``pool`` 
 ``MapTemplate`` and ``Slot`` assets, island grids, pictures and slot objects), ``rules`` (the checks), ``placing``
 (quarter turns, complexes, mirrored copies), ``variants`` (easy, medium, hard), ``mapmod`` (the files of a mod),
 ``projectpart`` (the share of a project); the window's ``mapview`` (the map from above), ``mappanel`` (the
-selection's and the map's fields) and ``mapdialogs``. Only the window modules import Qt. docs/map-editor.md.
+selection's and the map's fields) and ``mapdialogs``. Only the window modules import Qt. docs/apps/map-editor.md.
 """

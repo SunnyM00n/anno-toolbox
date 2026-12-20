@@ -1,0 +1,19 @@
+{"kind": "ark-upgrade", "game_build": "patch9", "assets": 6, "selectors": [{"template": "ArkUpgrade", "names": ""}], "templates": {"ArkUpgrade": 6}, "template_defaults": {"ArkUpgrade": ["GlobalUpgrade", "Item", "ItemContainerUpgrade", "Reward", "Standard", "Upgrade"]},
+ "components": [
+  {"name": "GlobalUpgrade", "count": 6, "examples": [60457, 60471, 60472]},
+  {"name": "Item", "count": 6, "examples": [60457, 60471, 60472]},
+  {"name": "ItemContainerUpgrade", "count": 6, "examples": [60457, 60471, 60472]},
+  {"name": "Reward", "count": 6, "examples": [60457, 60471, 60472]},
+  {"name": "Standard", "count": 6, "examples": [60457, 60471, 60472]},
+  {"name": "Upgrade", "count": 6, "examples": [60457, 60471, 60472]}
+ ],
+ "links": [
+  {"path": "Item/ItemTarget", "ref": "dataset member", "count": 6, "targets": {"key:ItemTarget": 6}, "examples": [60457, 60471, 60472]},
+  {"path": "Reward/Category", "ref": "dataset member", "count": 6, "targets": {"key:RewardCategory": 6}, "examples": [60457, 60471, 60472]},
+  {"path": "Reward/Description", "ref": "text line", "count": 6, "targets": {"text": 6}, "examples": [60457, 60471, 60472]},
+  {"path": "Reward/PreviewPicture", "ref": "path", "count": 6, "targets": {"file:.jpg": 6}, "examples": [60457, 60471, 60472]},
+  {"path": "Reward/PreviewPictureThumb", "ref": "path", "count": 6, "targets": {"file:.jpg": 6}, "examples": [60457, 60471, 60472]},
+  {"path": "Reward/TypeName", "ref": "text line", "count": 6, "targets": {"text": 6}, "examples": [60457, 60471, 60472]},
+  {"path": "Upgrade/TargetAssetCategories/*/TargetCategory", "ref": "dataset member", "count": 6, "targets": {"key:QuestGroup": 6}, "examples": [60457, 60471, 60472]}
+ ]
+}

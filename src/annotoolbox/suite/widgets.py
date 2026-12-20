@@ -4,7 +4,7 @@
 ``read_only_table`` / ``add_row`` the plain tables of the viewers; ``pick_qcolor`` is the colour dialog;
 ``edit_menu`` adds the Edit menu with Undo and Redo to a window; ``run_alone`` shows an app's window on its own.
 ``ask_keep`` is the Save / Discard / Cancel question every app asks before unkept edits go; ``may_close`` is what a
-page's close handler asks first (the shell's two-step close, docs/app-api.md "Closing"); ``enable_unless`` greys a
+page's close handler asks first (the shell's two-step close, docs/reference/app-api.md "Closing"); ``enable_unless`` greys a
 control and says why; ``stop_button``: a long job's Stop; ``access_keys`` / ``add_docks`` give titles access keys.
 """
 
@@ -318,9 +318,9 @@ def run_alone(window_class, app: str, size_px: tuple[int, int], game: str | None
     asked for (else the one the app had open last, ``settings.apps[app]``) opened with ``open_game(game, *opened)``;
     the settings are saved when the window closes. Returns Qt's exit code."""
     application = QApplication.instance() or QApplication([sys.argv[0]])
-    application.setStyle("Fusion")
     settings_path = settings_file()
     settings = CSettings.load(settings_path)  # the window keeps this one: read here, so any window class fits
+    theme.use_look(settings.look, has_backdrop=False)
     window = window_class(settings, settings_path)
     theme.apply(window, settings.theme)
     theme.apply_size(settings.interface_size)

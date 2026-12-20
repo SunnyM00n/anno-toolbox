@@ -29,7 +29,7 @@ them, byte for byte for the current writer's files.
   NUL-terminated string follows, above 0: that many bytes, 0: no value), then its child nodes. Every node,
   a leaf too, is closed by an int32 -1. Then come `MAP `, the tag count, per tag a uint8 name length
   (with the NUL), the name and its int32 number, and last `END ` and the offset of `MAP `.
-  `formats/bintree.py` reads and writes it byte for byte ([`../save-editor.md`](../save-editor.md)).
+  `formats/bintree.py` reads and writes it byte for byte ([`../apps/save-editor.md`](../apps/save-editor.md)).
 
 Note: the binary form was read from a 2070 save.
 
@@ -171,3 +171,5 @@ slot of 112 (Venice adds a Venetian one), with 13 to 42 slots in all. The genera
 2070's worlds (`data/levels/.../*.www`) have the same root and island records. The shipped scenarios show
 these additions: `ArkSlots` (points), the `UnderwaterNorth` and `UnderwaterSouth` light profiles, and per
 island `MissionID`, `m_Resources` and `m_Fertility`. Their meaning in 2070 is not worked out yet.
+
+See also: [Map and world files of the games](map-and-world-files.md), [Island editor: islands and modes](../apps/island-editor-modes.md).

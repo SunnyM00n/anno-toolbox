@@ -152,8 +152,7 @@ def test_1800s_reflections_read_the_prefiltered_cube_in_the_games_axes_as_its_vi
     pytest.importorskip("PySide6")
     import numpy as np
 
-    from annotoolbox.render import skyforward
-    from annotoolbox.viewer import forwardpass
+    from annotoolbox.render import forwardpass, skyforward
 
     light = af.SLight(specular_cubes=("data/noon.dds",), environment_rotation=0.0)
     p = forwardpass.CForwardPass1800.__new__(forwardpass.CForwardPass1800)
@@ -197,8 +196,7 @@ def test_2205s_cubes_go_up_mirrored_and_its_sky_takes_the_turn_alone():
 
     import numpy as np
 
-    from annotoolbox.render import fxcdraw, skyforward
-    from annotoolbox.viewer import forwardpass
+    from annotoolbox.render import forwardpass, fxcdraw, skyforward
 
     faces = [np.full((4, 4, 4), face, np.uint8) for face in range(6)]
     faces[0][:, 0] = 99  # the +X face's left column

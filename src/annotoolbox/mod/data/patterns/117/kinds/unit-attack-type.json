@@ -1,0 +1,9 @@
+{"kind": "unit-attack-type", "game_build": "zz_patchfiles_302.rda", "assets": 11, "selectors": [{"template": "AttackType", "names": ""}], "templates": {"AttackType": 11}, "template_defaults": {"AttackType": ["AttackType", "Standard"]},
+ "components": [
+  {"name": "AttackType", "count": 11, "examples": [31831, 39815, 39279]},
+  {"name": "Standard", "count": 11, "examples": [31831, 39815, 39279]}
+ ],
+ "links": [
+
+ ]
+}

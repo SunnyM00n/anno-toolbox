@@ -3,7 +3,7 @@
 ``convert`` takes the RDM records ``grannygltf.granny_to_rdm`` makes of a ``.gr2`` and writes them with the RDM writer
 in the target game's layouts (``TARGETS``): the standard tangent-frame layout, vertex colours where the game ships a
 layout for them, cloth for pinned meshes, a skin as the game reads it, each animation as a file of its own. Lengths go
-from the source's tile (1701: 32 units) to the target's. docs/rdm-gltf.md "Granny to RDM".
+from the source's tile (1701: 32 units) to the target's. docs/guides/rdm-gltf.md "Granny to RDM".
 """
 
 from __future__ import annotations

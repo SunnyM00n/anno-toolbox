@@ -2,7 +2,7 @@
 every unchanged byte.
 
 A save is a V2.0 RDA archive of ``game2.xml``, ``save.sww``, ``stats.xml`` and two pictures; the packing, the trees
-and the 24 preamble bytes the writer copies are ``docs/save-editor.md``, "Anno 2070 in detail". ``read_bytes`` is the
+and the 24 preamble bytes the writer copies are ``docs/apps/save-editor.md``, "Anno 2070 in detail". ``read_bytes`` is the
 entry; ``SSave2070.to_bytes`` writes, ``read_money`` / ``set_money`` are the one edit.
 """
 
@@ -22,6 +22,7 @@ PREAMBLE_KEEP = slice(520, 544)  # a u32 20 and a 20-byte value not understood: 
 CREDIT_UNIT = 1024  # ``Credits`` is fixed point with ten fraction bits
 PACK_LEVEL = 2  # any of 2..5 writes the game's zlib header 78 5E
 MONEY_MAX = (1 << 31) - 1
+LICENCE_MAX = 9999  # the game's ResourceCapacity of licences; the saves hold up to 9,274
 RESIDENT_COUNT = "m_ResidentCountPerLevel"  # then the faction and level: eight int32, one per player
 PLAYER_SLOTS = 8
 
@@ -127,13 +128,20 @@ def human_participant(save: SSave2070) -> int:
     return engine.int("m_CurPlayerID")
 
 
-def _credits(save: SSave2070, participant: int):
+def _resource(save: SSave2070, participant: int, name: str):
+    """The text node of a player's ``m_Resource`` entry (``Credits``, ``Licences``), None where the record has none."""
     for participant_node in participants(save.trees["save.sww"]):
         if participant_node.int("m_PlayerID", -1) == participant:
-            node = participant_node.path("m_Resource/Credits")
-            if node is not None and node.text is not None:
-                return node
-    raise CSave2070Error(f"the save has no credits of participant {participant}")
+            node = participant_node.path(f"m_Resource/{name}")
+            return node if node is not None and node.text is not None else None
+    raise CSave2070Error(f"the save has no participant {participant}")
+
+
+def _credits(save: SSave2070, participant: int):
+    node = _resource(save, participant, "Credits")
+    if node is None:
+        raise CSave2070Error(f"the save has no credits of participant {participant}")
+    return node
 
 
 def read_money(save: SSave2070, participant: int | None = None) -> int:
@@ -142,13 +150,35 @@ def read_money(save: SSave2070, participant: int | None = None) -> int:
     return int(node.text) // CREDIT_UNIT
 
 
+def read_licences(save: SSave2070, participant: int) -> int | None:
+    """The player's whole licences (stored times 1,024 like credits), None for a player whose record has none."""
+    node = _resource(save, participant, "Licences")
+    return None if node is None else int(node.text) // CREDIT_UNIT
+
+
+def set_licences(save: SSave2070, amount: int, participant: int) -> SSave2070:
+    """The player's licences, 0 to the game's cap (``LICENCE_MAX``); the fraction the save holds is kept."""
+    if not 0 <= amount <= LICENCE_MAX:
+        raise CSave2070Error(f"licences {amount} are outside 0..{LICENCE_MAX}")
+    edited = copied(save)
+    node = _resource(edited, participant, "Licences")
+    if node is None:
+        raise CSave2070Error(f"the save has no licences of participant {participant}")
+    node.text = str(amount * CREDIT_UNIT + int(node.text) % CREDIT_UNIT)
+    return edited
+
+
+def copied(save: SSave2070) -> SSave2070:
+    """``save`` with a copy of ``save.sww``'s tree marked changed: an edit works on the copy, the original stays."""
+    return save.with_trees({"save.sww": bintree.read(bintree.write(save.trees["save.sww"]))})
+
+
 def set_money(save: SSave2070, amount: int, participant: int | None = None) -> SSave2070:
     """The player's credits; the human's also go into the load list's ``GoldAmount`` (``stats.xml``)."""
     participant = human_participant(save) if participant is None else participant
     if not 0 <= amount * CREDIT_UNIT <= MONEY_MAX:
         raise CSave2070Error(f"money {amount} is outside 0..{MONEY_MAX // CREDIT_UNIT}")
-    trees = {"save.sww": bintree.read(bintree.write(save.trees["save.sww"]))}  # a copy: the original stays
-    edited = save.with_trees(trees)
+    edited = copied(save)
     node = _credits(edited, participant)
     node.text = str(amount * CREDIT_UNIT + int(node.text) % CREDIT_UNIT)
     if participant == human_participant(save) and "stats.xml" in save.trees:

@@ -4,7 +4,7 @@ sound bank's media by id.
 ``carriers(paths)`` says which files are read, ``name_patterns(paths)`` are the regexes that find names (built from the
 game's own suffixes), ``file_refs`` returns a ``SRef`` (file named, the asset it stands in, the field) for each name and ``bank_refs`` the media a
 bank plays. ``file_refs`` runs one finder per way a file names another (``_written_names``, ``_by_value``, ``_wwise_ids``,
-``_joined_names``): a new way is a new finder in its tuple. The rules and their limits: docs/references.md.
+``_joined_names``): a new way is a new finder in its tuple. The rules and their limits: docs/guides/references.md.
 """
 
 from __future__ import annotations
@@ -67,7 +67,7 @@ def name_patterns(paths: Iterable[str]) -> SNamePatterns:
 
 
 # Fields whose value is a file's name without its folder or suffix, and the suffix of the files they name: 117 and
-# 1800 find an island by ``<NameOfIsland>``, in the folder ``<name>/`` of any island pool (docs/references.md).
+# 1800 find an island by ``<NameOfIsland>``, in the folder ``<name>/`` of any island pool (docs/guides/references.md).
 VALUE_FIELDS = {"NameOfIsland": ".a7m"}
 VALUE_FIELD = re.compile(rb"<(" + b"|".join(map(str.encode, VALUE_FIELDS)) + rb")>\s*([^<>\s][^<>]{0,200}?)\s*</\1>")
 WWISE_ID = re.compile(rb"<WwiseID>\s*(\d+)\s*</WwiseID>")

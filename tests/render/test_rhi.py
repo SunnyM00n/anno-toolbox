@@ -72,9 +72,9 @@ def test_std140_members_take_moderngl_values_and_bytes():
 
 
 def _programs() -> list[tuple[str, str]]:
+    from annotoolbox.modelkit import plainshading as g
     from annotoolbox.render import particledraw as pd
     from annotoolbox.render import shaders as s
-    from annotoolbox.viewer import plainshading as g
 
     return [
         (s.TERRAIN_VS, s.TERRAIN_FS), (s.MODEL_VS, s.MODEL_FS), (s.BANNER_VS, s.MODEL_FS), (s.MODEL_VS, s.DEPTH_FS),
@@ -238,11 +238,11 @@ from pathlib import Path
 import numpy as np
 from PySide6.QtWidgets import QApplication
 import tests.viewer.viewerfakes as tv
-from annotoolbox.viewer import modelscene
-from annotoolbox.viewer.modelfiles import CModelFiles
-from annotoolbox.viewer.modelrender import CModelCamera, CModelRenderer, SViewState
-from annotoolbox.viewer.modelview import rhi_picture
-from annotoolbox.viewer.ownpass import COwnPass
+from annotoolbox.modelkit import modelscene
+from annotoolbox.modelkit.modelfiles import CModelFiles
+from annotoolbox.modelkit.modelrender import CModelCamera, CModelRenderer, SViewState
+from annotoolbox.modelkit.modelview import rhi_picture
+from annotoolbox.render.ownpass import COwnPass
 app = QApplication([])
 COwnPass.why_not = lambda self: "a forced failure"  # the game's shaders cannot draw: the plain fallback, in their light
 out = {}

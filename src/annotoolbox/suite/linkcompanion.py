@@ -3,8 +3,8 @@
 ``write_companion(mods_dir)`` writes it (a ``ShortcutConfig`` binding whose command calls the helper library's
 ``HelperLink`` script table, ``EDIT_COMMAND``); ``is_installed(mods_dir)`` says whether it is there. The library
 also sends the object on Ctrl+Shift+E by itself, so the mod is the game's own, rebindable route to the same request.
-The on-screen label is not built (docs/live-link.md, section 9.4): the game window's title says "[live link]" while
-the suite is connected. What the game has to confirm for the mod is in docs/live-link.md, section 9.6.
+The on-screen label is not built (docs/guides/live-link.md, section 9.4): the game window's title says "[live link]" while
+the suite is connected. What the game has to confirm for the mod is in docs/guides/live-link.md, section 9.6.
 """
 
 from __future__ import annotations

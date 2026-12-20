@@ -1,4 +1,4 @@
-"""The particle editor, the suite's Particles app (docs/particle-editor.md): any game's particle effect opened from a
+"""The particle editor, the suite's Particles app (docs/apps/particle-editor.md): any game's particle effect opened from a
 file or a model, its emitters as a tree of forms, curves as graphs, colours as pickers, a live preview in the viewer's
 3D view, undo, saved into the project as a mod.
 

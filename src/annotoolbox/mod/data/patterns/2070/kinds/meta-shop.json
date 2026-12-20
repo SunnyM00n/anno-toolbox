@@ -1,0 +1,13 @@
+{"kind": "meta-shop", "game_build": "patch9", "assets": 9, "selectors": [{"template": "ShopItem", "names": ""}, {"template": "UplayCredits", "names": ""}], "templates": {"ShopItem": 5, "UplayCredits": 4}, "template_defaults": {"ShopItem": ["Reward", "Standard"], "UplayCredits": ["Reward", "Standard"]},
+ "components": [
+  {"name": "Reward", "count": 9, "examples": [1123250, 1121283, 40000160]},
+  {"name": "Standard", "count": 9, "examples": [1123250, 1121283, 40000160]}
+ ],
+ "links": [
+  {"path": "Reward/PreviewPicture", "ref": "path", "count": 6, "targets": {"file:.jpg": 6}, "examples": [1123250, 1121283, 1114940]},
+  {"path": "Reward/PreviewPictureThumb", "ref": "path", "count": 6, "targets": {"file:.jpg": 6}, "examples": [1123250, 1121283, 1114940]},
+  {"path": "Reward/Category", "ref": "dataset member", "count": 2, "targets": {"key:RewardCategory": 2}, "examples": [1123250, 1121283]},
+  {"path": "Reward/Description", "ref": "guid", "count": 2, "targets": {"asset:ShopItem": 1, "text": 1}, "examples": [1123250]},
+  {"path": "Reward/TypeName", "ref": "text line", "count": 2, "targets": {"text": 2}, "examples": [1123250, 1121283]}
+ ]
+}

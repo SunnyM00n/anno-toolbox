@@ -1,8 +1,8 @@
 """The easing curves of 2070's interface effects, by the game's own numbers, and the numbers of the names its Lua uses.
 
 Start at ``ease(curve, t)``: the share of the way done at ``t`` (0 to 1) of an effect's time. The 19 curves are the
-game's own [E]; the shapes are the shared library's (``uimodel/curves``), ``CURVE_NAMES`` says which one each number is.
-The numbers of six Lua names are read from the program, those of ``EaseInOutSine`` and ``EaseInBack`` stay [I] in
+game's own [R]; the shapes are the shared library's (``uimodel/curves``), ``CURVE_NAMES`` says which one each number is.
+The numbers of six Lua names are the game's own [R], those of ``EaseInOutSine`` and ``EaseInBack`` stay [I] in
 ``LUA_CURVES`` (docs/ui/old-gui-engine.md §1.7).
 """
 
@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from ..uimodel import curves
 
-# [E] the numbers of Linear, EaseIn, EaseOut, EaseInOut, EaseOutElastic and EaseOutBack, read from the program;
+# [R] the numbers of Linear, EaseIn, EaseOut, EaseInOut, EaseOutElastic and EaseOutBack;
 # [I] EaseInOutSine and EaseInBack, by their meaning
 LUA_CURVES = {"Linear": 0, "EaseIn": 1, "EaseOut": 2, "EaseInOut": 3, "EaseInOutSine": 6, "EaseOutElastic": 11,
               "EaseInBack": 16, "EaseOutBack": 17}  # fmt: skip

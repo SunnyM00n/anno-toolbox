@@ -1,0 +1,32 @@
+{"kind": "building-field", "game_build": "patch9", "assets": 23, "selectors": [{"template": "FarmfieldObject", "names": ""}, {"template": "FarmfieldLinkedObject", "names": ""}], "templates": {"FarmfieldLinkedObject": 1, "FarmfieldObject": 22}, "template_defaults": {"FarmfieldLinkedObject": ["Blocking", "BuildCost", "Building", "Farmfield", "FeedbackHub", "Hitpoints", "KIModule", "LinkedObjects", "Mesh", "Object", "Reward", "Selection", "Standard", "TradingPrice"], "FarmfieldObject": ["Blocking", "BuildCost", "Building", "Farmfield", "FeedbackHub", "Hitpoints", "KIModule", "Mesh", "Object", "Reward", "Selection", "Standard", "TradingPrice"]},
+ "components": [
+  {"name": "Blocking", "count": 23, "examples": [10023, 10151, 10155]},
+  {"name": "BuildCost", "count": 23, "examples": [10023, 10151, 10155]},
+  {"name": "Building", "count": 23, "examples": [10023, 10151, 10155]},
+  {"name": "Farmfield", "count": 23, "examples": [10023, 10151, 10155]},
+  {"name": "FeedbackHub", "count": 23, "examples": [10023, 10151, 10155]},
+  {"name": "Hitpoints", "count": 23, "examples": [10023, 10151, 10155]},
+  {"name": "KIModule", "count": 23, "examples": [10023, 10151, 10155]},
+  {"name": "Mesh", "count": 23, "examples": [10023, 10151, 10155]},
+  {"name": "Object", "count": 23, "examples": [10023, 10151, 10155]},
+  {"name": "Reward", "count": 23, "examples": [10023, 10151, 10155]},
+  {"name": "Selection", "count": 23, "examples": [10023, 10151, 10155]},
+  {"name": "Standard", "count": 23, "examples": [10023, 10151, 10155]},
+  {"name": "TradingPrice", "count": 23, "examples": [10023, 10151, 10155]},
+  {"name": "LinkedObjects", "count": 1, "examples": [10071]}
+ ],
+ "links": [
+  {"path": "BuildCost/NeedsIntermediatelevel", "ref": "dataset member", "count": 23, "targets": {"key:IntermediateLevel": 23}, "examples": [10023, 10151, 10155]},
+  {"path": "BuildCost/ResourceCost/*", "ref": "dataset member", "count": 23, "targets": {"key:PlayerResource": 23}, "examples": [10023, 10151, 10155]},
+  {"path": "Building/BuildingLevel", "ref": "dataset member", "count": 23, "targets": {"key:ResidentLevel": 23}, "examples": [10023, 10151, 10155]},
+  {"path": "Object/AssetCategory", "ref": "dataset member", "count": 23, "targets": {"key:QuestGroup": 23}, "examples": [10023, 10151, 10155]},
+  {"path": "Object/Variations/*/Filename", "ref": "path", "count": 23, "targets": {"file:.cfg": 23}, "examples": [10023, 10151, 10155]},
+  {"path": "Farmfield/Farmtype", "ref": "dataset member", "count": 15, "targets": {"key:Fertility": 15}, "examples": [10151, 10155, 10047]},
+  {"path": "Farmfield/GrowType", "ref": "dataset member", "count": 15, "targets": {"key:GrowType": 15}, "examples": [10151, 10155, 10047]},
+  {"path": "Farmfield/HarvestGUID", "ref": "guid", "count": 11, "targets": {"asset:SimpleObject": 11}, "examples": [10151, 10047, 10236]},
+  {"path": "Mesh/SoundLoop", "ref": "audio id", "count": 7, "targets": {"audio": 7}, "examples": [10023, 10155, 10165]},
+  {"path": "Building/BuildSound", "ref": "audio id", "count": 1, "targets": {"audio": 1}, "examples": [10071]},
+  {"path": "LinkedObjects/SubObjects/*/Behaviour", "ref": "dataset member", "count": 1, "targets": {"key:SubObjectBehaviour": 1}, "examples": [10071]},
+  {"path": "LinkedObjects/SubObjects/*/CfgFile", "ref": "path", "count": 1, "targets": {"file:.cfg": 1}, "examples": [10071]}
+ ]
+}

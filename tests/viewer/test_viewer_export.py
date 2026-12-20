@@ -59,7 +59,7 @@ def test_which_files_each_export_takes(window):
 
 
 def test_the_dialog_offers_the_forms_of_the_kinds_present_and_remembers_them(window, tmp_path):
-    from annotoolbox.viewer.exportdialog import CExportDialog, kinds_summary
+    from annotoolbox.modelkit.exportdialog import CExportDialog, kinds_summary
 
     assert kinds_summary([RDM, DDS, XML]).startswith("3 files:")
     state: dict = {}
@@ -81,7 +81,7 @@ def test_an_export_writes_the_forms_and_the_index_and_says_how_it_went(window, t
     from PySide6.QtWidgets import QMessageBox
 
     from annotoolbox.exporting import run
-    from annotoolbox.viewer.exportdialog import CExportRun
+    from annotoolbox.modelkit.exportdialog import CExportRun
 
     said = []
     monkeypatch.setattr(QMessageBox, "information", lambda *a, **k: said.append(a[2]))
@@ -100,7 +100,7 @@ def test_a_finished_export_tells_its_owner_and_is_deleted(window, tmp_path, monk
     from PySide6.QtWidgets import QApplication, QMessageBox
 
     from annotoolbox.exporting import run
-    from annotoolbox.viewer.exportdialog import CExportRun
+    from annotoolbox.modelkit.exportdialog import CExportRun
 
     monkeypatch.setattr(QMessageBox, "information", lambda *a, **k: None)
     job = CExportRun(window.m_tree, [DDS], {"raw"}, run.SOptions(), tmp_path / "o", window)
@@ -189,7 +189,7 @@ def test_a_cancelled_export_does_not_show_its_progress_again_and_ends_with_its_w
     from PySide6.QtWidgets import QWidget
 
     from annotoolbox.exporting import run
-    from annotoolbox.viewer.exportdialog import CExportRun
+    from annotoolbox.modelkit.exportdialog import CExportRun
 
     parent = QWidget()
     job = CExportRun(None, ["a.dds", "b.dds"], {"raw"}, run.SOptions(), tmp_path, parent)

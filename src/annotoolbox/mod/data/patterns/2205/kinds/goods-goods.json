@@ -1,0 +1,24 @@
+{"kind": "goods-goods", "game_build": "1.8.3741.13270 data18", "assets": 93, "selectors": [{"template": "Goods", "names": ""}, {"template": "ConvertibleGood", "names": ""}], "templates": {"ConvertibleGood": 12, "Goods": 81}, "template_defaults": {"ConvertibleGood": ["ConvertibleGood", "Locked", "Standard", "Text"], "Goods": ["Goods", "Locked", "Standard", "Text"]},
+ "components": [
+  {"name": "Locked", "count": 93, "examples": [2002479, 2001045, 2001326]},
+  {"name": "Standard", "count": 93, "examples": [2002479, 2001045, 2001326]},
+  {"name": "Text", "count": 93, "examples": [2002479, 2001045, 2001326]},
+  {"name": "Goods", "count": 81, "examples": [2002479, 2001045, 2001326]},
+  {"name": "ConvertibleGood", "count": 12, "examples": [2002091, 2002092, 2002093]}
+ ],
+ "links": [
+  {"path": "Text/LocaText/*", "ref": "dataset member", "count": 92, "targets": {"key:Language": 92}, "examples": [2002479, 2001045, 2001326]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 89, "targets": {"file:.png": 89}, "examples": [2001326, 2001046, 2001001]},
+  {"path": "Text/LocaText/*/Status", "ref": "dataset member", "count": 77, "targets": {"key:EditingStatus": 77}, "examples": [2001326, 2001046, 2001001]},
+  {"path": "Goods/ProductType", "ref": "dataset member", "count": 74, "targets": {"key:ProductType": 74}, "examples": [2001326, 2001046, 2001001]},
+  {"path": "Goods/ProductCategoryName", "ref": "guid", "count": 71, "targets": {"asset:Text": 68, "asset:PopulationLevel": 3}, "examples": [2001399, 6000480, 6000482]},
+  {"path": "Goods/Trader", "ref": "guid", "count": 68, "targets": {"asset:Trader": 68}, "examples": [2001399, 6000480, 6000482]},
+  {"path": "Goods/TraderRefill/*", "ref": "dataset member", "count": 68, "targets": {"key:ProgressLevel": 68}, "examples": [2001399, 6000480, 6000482]},
+  {"path": "Goods/FlavorText", "ref": "guid", "count": 67, "targets": {"asset:Text": 67}, "examples": [2001399, 6000480, 6000482]},
+  {"path": "Goods/TraderStorage/*", "ref": "dataset member", "count": 54, "targets": {"key:ProgressLevel": 54}, "examples": [2001399, 6000480, 6000482]},
+  {"path": "Goods/RegionType", "ref": "dataset member", "count": 41, "targets": {"key:Region": 41}, "examples": [2001399, 6000482, 6000484]},
+  {"path": "Goods/NumberPresentation", "ref": "dataset member", "count": 15, "targets": {"key:NumberPresentation": 15}, "examples": [2001326, 2001046, 2001001]},
+  {"path": "ConvertibleGood/TargetGood", "ref": "guid", "count": 12, "targets": {"asset:Goods": 12}, "examples": [2002091, 2002092, 2002093]},
+  {"path": "ConvertibleGood/TargetTrader", "ref": "guid", "count": 12, "targets": {"asset:Trader": 12}, "examples": [2002091, 2002092, 2002093]}
+ ]
+}

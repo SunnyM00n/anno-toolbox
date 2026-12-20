@@ -1,0 +1,10 @@
+{"kind": "ui-icon", "game_build": "1.8.3741.13270 data18", "assets": 95, "selectors": [{"template": "Icon", "names": ""}], "templates": {"Icon": 95}, "template_defaults": {"Icon": ["Locked", "Standard"]},
+ "components": [
+  {"name": "Locked", "count": 95, "examples": [2002287, 2002288, 2002289]},
+  {"name": "Standard", "count": 95, "examples": [2002287, 2002288, 2002289]}
+ ],
+ "links": [
+  {"path": "Standard/IconFilename", "ref": "path", "count": 95, "targets": {"file:.png": 95}, "examples": [2002287, 2002288, 2002289]},
+  {"path": "Standard/TooltipGUID", "ref": "guid", "count": 7, "targets": {"asset:InfoTip": 7}, "examples": [4000015, 4000374, 4000376]}
+ ]
+}

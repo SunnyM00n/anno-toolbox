@@ -1,0 +1,13 @@
+{"kind": "item-target-pool", "game_build": "zz_patchfiles_302.rda", "assets": 389, "selectors": [{"template": "AssetPool", "names": "^Asset Pool (All|Roman|Production) "}], "templates": {"AssetPool": 389}, "template_defaults": {"AssetPool": ["AssetPool", "Standard", "Text"]},
+ "components": [
+  {"name": "AssetPool", "count": 389, "examples": [121245, 40517, 40518]},
+  {"name": "Standard", "count": 389, "examples": [121245, 40517, 40518]},
+  {"name": "Text", "count": 389, "examples": [121245, 40517, 40518]}
+ ],
+ "links": [
+  {"path": "AssetPool/AssetList/*/Asset", "ref": "guid", "count": 370, "targets": {"asset:Product": 101, "asset:Production": 91, "asset:ProductionChain": 70, "asset:Production Field": 39, "asset:AssetPool": 35, "asset:SlotFactoryBuilding7": 35}, "examples": [13851, 145234, 145235]},
+  {"path": "Text/OasisId", "ref": "text line", "count": 232, "targets": {"text": 232}, "examples": [43097, 43102, 38559]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 119, "targets": {"file:.png": 119}, "examples": [43102, 38559, 38560]},
+  {"path": "Standard/InfoDescription", "ref": "text line", "count": 4, "targets": {"text": 4}, "examples": [145234, 145235, 182367]}
+ ]
+}

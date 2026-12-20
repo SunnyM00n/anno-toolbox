@@ -1,7 +1,7 @@
 """The UI editor: the Phoenix UI files of 117, 1800 and the History Editions browsed, previewed, edited and built into a mod.
 
 Start at ``uiwindow.CUiWindow`` (the suite's UI app, or ``uiwindow.run`` alone); docs/tool-suite.md section 20 is the
-design, docs/ui-editor.md the user's guide. The engine behind it (files, elements, bindings, animations, placing,
+design, docs/apps/ui-editor.md the user's guide. The engine behind it (files, elements, bindings, animations, placing,
 effects, play state) is ``uiengine``, the drawing's shared parts are ``uicore``'s. The parts, each one job:
 
 - ``canvas`` / ``linearcanvas`` / ``gpucanvas``: the drawing of a ``uicore`` frame; ``phoenixdraw``: what its backends

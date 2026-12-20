@@ -2,7 +2,7 @@
 
 ``CBankDoc(data, path, info)`` is the entry: ``do(name, **args)`` runs one edit (``soundedit.edits``, ``audioedits``),
 ``undo`` / ``redo`` walk the stack, ``to_bytes()`` writes the bank (byte for byte when nothing was done), ``replay``
-makes the same edits to another copy (a localised bank lives in every language folder). docs/sound-editor.md.
+makes the same edits to another copy (a localised bank lives in every language folder). docs/apps/sound-editor.md.
 """
 
 from __future__ import annotations

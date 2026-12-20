@@ -5,7 +5,7 @@ the program with an event argument after an install, around an update and before
 Outside an installed program it does nothing. The logic is in plain functions with their folders passed in:
 ``mark_first_run`` (the setup page's trigger), ``tidy_old_downloads`` (the old updater's leftovers),
 ``request_uninstall`` / ``before_uninstall`` (the shortcuts removed, the settings and caches only when the person asked).
-``docs/installer.md``, "The events".
+``docs/start/installer.md``, "The events".
 """
 
 from __future__ import annotations

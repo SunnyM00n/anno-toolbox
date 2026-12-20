@@ -1,0 +1,15 @@
+{"kind": "goods-need", "game_build": "zz_patchfiles_302.rda", "assets": 71, "selectors": [{"template": "Need", "names": "^Need Roman "}], "templates": {"Need": 71}, "template_defaults": {"Need": ["Locked", "Need", "Standard", "Text"]},
+ "components": [
+  {"name": "Locked", "count": 71, "examples": [2750, 2751, 2753]},
+  {"name": "Need", "count": 71, "examples": [2750, 2751, 2753]},
+  {"name": "Standard", "count": 71, "examples": [2750, 2751, 2753]},
+  {"name": "Text", "count": 71, "examples": [2750, 2751, 2753]}
+ ],
+ "links": [
+  {"path": "Need/NeedDescription", "ref": "text line", "count": 71, "targets": {"text": 71}, "examples": [2750, 2751, 2753]},
+  {"path": "Need/NeedProduct", "ref": "guid", "count": 71, "targets": {"asset:Product": 71}, "examples": [2750, 2751, 2753]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 71, "targets": {"file:.png": 71}, "examples": [2750, 2751, 2753]},
+  {"path": "Text/OasisId", "ref": "text line", "count": 61, "targets": {"text": 61}, "examples": [2750, 2751, 2753]},
+  {"path": "Standard/InfoDescription", "ref": "text line", "count": 3, "targets": {"text": 3}, "examples": [145223, 145225, 145224]}
+ ]
+}

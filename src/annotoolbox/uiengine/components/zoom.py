@@ -4,7 +4,7 @@
 [I] the wheel over the widget changes the scale by ``MouseWheelZoomStep`` per notch, ``Position`` moves so that the point
 under the pointer stays under it, and ``CycleZoomSteps`` goes to the next step and, from the largest, back to the
 smallest. ``LocalCursorPosition`` is the pointer in the widget's units. A step sets ``ScaleTarget`` and starts a
-``SGlide``: ``step`` moves ``Scale`` to it by ``GLIDE_SPEED`` a second [E] and ``Position`` with it,
+``SGlide``: ``step`` moves ``Scale`` to it by ``GLIDE_SPEED`` a second [R] and ``Position`` with it,
 so that the anchor point stays under the pointer all the way.
 """
 

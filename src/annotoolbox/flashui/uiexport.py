@@ -5,7 +5,7 @@ shared ones, the atlas icons.
 writes (``export``) ``SItem`` lists; the commands (``uicommands``) and the window (``uiexportdialog``) share it. A
 picture comes from the game's PNG where there is one, else from its ``_0.dds`` texture; an atlas icon is cut out of
 the atlas texture by its table entry and named by that entry. No Qt, no Pillow: PNG files are written with ``zlib``
-(format: docs/formats/anno2205-ui-format.md, "From a movie's name to a game file"; use: docs/ui/2205/flash-ui-editor.md).
+(format: docs/formats/anno2205-ui-format.md, "From a movie's name to a game file"; use: docs/apps/flash-ui-editor.md).
 """
 
 from __future__ import annotations

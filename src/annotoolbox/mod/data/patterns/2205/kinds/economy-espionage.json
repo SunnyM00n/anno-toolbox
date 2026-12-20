@@ -1,0 +1,31 @@
+{"kind": "economy-espionage", "game_build": "1.8.3741.13270 data18", "assets": 7, "selectors": [{"template": "EconomicWarfareFeature", "names": ""}, {"template": "EspionageFeature", "names": ""}, {"template": "BadRating", "names": ""}, {"template": "Cyberattack", "names": ""}, {"template": "Innovation", "names": ""}, {"template": "Insider", "names": ""}, {"template": "ProductRecall", "names": ""}], "templates": {"BadRating": 1, "Cyberattack": 1, "EconomicWarfareFeature": 1, "EspionageFeature": 1, "Innovation": 1, "Insider": 1, "ProductRecall": 1}, "template_defaults": {"BadRating": ["BadRating", "EspionageAction", "Standard", "Text"], "Cyberattack": ["Cyberattack", "EspionageAction", "Standard", "Text"], "EconomicWarfareFeature": ["EconomicWarfareFeature", "Standard"], "EspionageFeature": ["EspionageFeature", "Standard"], "Innovation": ["EspionageAction", "Innovation", "Standard", "Text"], "Insider": ["EspionageAction", "Insider", "Standard", "Text"], "ProductRecall": ["EspionageAction", "ProductRecall", "Standard", "Text"]},
+ "components": [
+  {"name": "Standard", "count": 7, "examples": [2002493, 14001038, 2002518]},
+  {"name": "EspionageAction", "count": 5, "examples": [2002518, 2002519, 2002516]},
+  {"name": "Text", "count": 5, "examples": [2002518, 2002519, 2002516]},
+  {"name": "BadRating", "count": 1, "examples": [2002518]},
+  {"name": "Cyberattack", "count": 1, "examples": [2002519]},
+  {"name": "EconomicWarfareFeature", "count": 1, "examples": [2002493]},
+  {"name": "EspionageFeature", "count": 1, "examples": [14001038]},
+  {"name": "Innovation", "count": 1, "examples": [2002516]},
+  {"name": "Insider", "count": 1, "examples": [2002511]},
+  {"name": "ProductRecall", "count": 1, "examples": [2002512]}
+ ],
+ "links": [
+  {"path": "Standard/IconFilename", "ref": "path", "count": 5, "targets": {"file:.png": 5}, "examples": [2002518, 2002519, 2002516]},
+  {"path": "Text/LocaText/*", "ref": "dataset member", "count": 5, "targets": {"key:Language": 5}, "examples": [2002518, 2002519, 2002516]},
+  {"path": "EspionageAction/EspionageID", "ref": "dataset member", "count": 4, "targets": {"key:EspionageActions": 4}, "examples": [2002518, 2002519, 2002516]},
+  {"path": "EconomicWarfareFeature/AIAuctionTickRoot", "ref": "guid", "count": 1, "targets": {"asset:DecisionNode": 1}, "examples": [2002493]},
+  {"path": "EconomicWarfareFeature/AIStrategyTickRoot", "ref": "guid", "count": 1, "targets": {"asset:DecisionNode": 1}, "examples": [2002493]},
+  {"path": "EconomicWarfareFeature/InfluenceMultiplier/*", "ref": "dataset member", "count": 1, "targets": {"key:DCDominanceShareBonus": 1}, "examples": [2002493]},
+  {"path": "EconomicWarfareFeature/PlayerDominanceMultiplier/*", "ref": "dataset member", "count": 1, "targets": {"key:IndustryType": 1}, "examples": [2002493]},
+  {"path": "EspionageFeature/SecurityGainOnFailure/*", "ref": "dataset member", "count": 1, "targets": {"key:BigFiveCorporations": 1}, "examples": [14001038]},
+  {"path": "EspionageFeature/SecurityGainOnSuccess/*", "ref": "dataset member", "count": 1, "targets": {"key:BigFiveCorporations": 1}, "examples": [14001038]},
+  {"path": "EspionageFeature/SecurityLevelStates/*", "ref": "dataset member", "count": 1, "targets": {"key:SecurityStates": 1}, "examples": [14001038]},
+  {"path": "EspionageFeature/SecurityMaxState/*", "ref": "dataset member", "count": 1, "targets": {"key:BigFiveCorporations": 1}, "examples": [14001038]},
+  {"path": "EspionageFeature/SecurityMaxState/*/State", "ref": "dataset member", "count": 1, "targets": {"key:SecurityStates": 1}, "examples": [14001038]},
+  {"path": "EspionageFeature/SecurityMinState/*", "ref": "dataset member", "count": 1, "targets": {"key:BigFiveCorporations": 1}, "examples": [14001038]},
+  {"path": "EspionageFeature/SecurityMinState/*/State", "ref": "dataset member", "count": 1, "targets": {"key:SecurityStates": 1}, "examples": [14001038]},
+  {"path": "Text/LocaText/*/Status", "ref": "dataset member", "count": 1, "targets": {"key:EditingStatus": 1}, "examples": [2002511]}
+ ]
+}

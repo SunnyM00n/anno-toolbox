@@ -3,7 +3,7 @@ tree, a form of the values that may be changed, its ships (``shipspanel``) and t
 as a new file next to it.
 
 ``CSavesWindow(settings, settings_path)`` is the suite's Saves app. Every read and write is off
-the window's thread. The logic is in ``container``, ``summary``, ``edits`` and ``needed``; ``docs/save-editor.md``.
+the window's thread. The logic is in ``container``, ``summary``, ``edits`` and ``needed``; ``docs/apps/save-editor.md``.
 """
 
 from __future__ import annotations
@@ -452,8 +452,9 @@ class CSavesWindow(QMainWindow):
     def _name_form(self) -> None:
         """The form's labels and lists with the names of the GUIDs they show, once the game's names are read."""
         name = self.m_names.asset if self.m_names is not None else None
+        ware = getattr(self.m_names, "ware", None)
         for field in self.m_fields:
-            who = edits.who_text(field, name)
+            who = edits.who_text(field, name, ware)
             self.m_form_labels[field.key].setText(tr(field.label, who=who) if who else tr(field.label))
             box = self.m_inputs[field.key]
             if isinstance(box, QComboBox):

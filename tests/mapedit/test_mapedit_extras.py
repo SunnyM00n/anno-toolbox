@@ -1,6 +1,6 @@
 """The map editor's leftovers on synthetic maps: the older games' random-map templates, three difficulties from one
 map, mirrored copies, mine slots and per-area fertilities, island complexes moved as one, and their windows
-(docs/map-editor.md)."""
+(docs/apps/map-editor.md)."""
 
 from __future__ import annotations
 

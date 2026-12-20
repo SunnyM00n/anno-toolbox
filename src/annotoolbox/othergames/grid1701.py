@@ -5,7 +5,7 @@ rectangle of ``SShape`` tiles, centred on the object's position by its ``m_GRIDO
 (``m_GRIDDirection`` / 16). The files carry no footprint, so a shape is read off the shipped islands: ``island_shapes``
 of one island, ``merge_shapes`` over many. ``cells`` is the rule (95 % of the 21,000 occupied footprints of the 407
 shipped islands exactly, 98 % where objects clipped each other), ``occupy`` and ``vacate`` write a change back.
-docs/island-editor.md "Placed objects"; the word's other bits and the game's own rewriting of the grid are not known.
+docs/apps/island-editor-spec.md "Placed objects"; the word's other bits and the game's own rewriting of the grid are not known.
 """
 
 from __future__ import annotations

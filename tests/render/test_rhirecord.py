@@ -445,7 +445,7 @@ def test_the_models_view_releases_its_renderer_with_the_device_and_shows_its_sce
     import pytest
 
     pytest.importorskip("PySide6")
-    from annotoolbox.viewer import modelview
+    from annotoolbox.modelkit import modelview
 
     class FakeRenderer:
         released = 0

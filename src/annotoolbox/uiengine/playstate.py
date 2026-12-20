@@ -266,7 +266,7 @@ class CPlayState:
 
 
 SCALE, SIZE = phoenixedit.BUILTIN["Scale"], phoenixedit.BUILTIN["Size"]
-ZERO_SCALE = 1e-7  # a ``Scale`` axis this close to 0 takes no input, nor does what lies under it [E] (input.md)
+ZERO_SCALE = 1e-7  # a ``Scale`` axis this close to 0 takes no input, nor does what lies under it [R] (input.md)
 
 
 def is_scale_zero(kid) -> bool:
@@ -290,7 +290,7 @@ def record(placer, kid, scope, world, clips: tuple = (), paint=None) -> bool:
     shapes and groups too (``layout.Frame.picks``, in draw order; Play mode's input never reads them).
 
     ``paint`` carries what lies above (``SPaint.reach``, ``is_cut``). Returns whether what lies under the instance
-    gets no input: its ``Scale`` has an axis of 0, or its ``HitArea`` is of shape none [E] (input.md "The hit test");
+    gets no input: its ``Scale`` has an axis of 0, or its ``HitArea`` is of shape none [R] (input.md "The hit test");
     such an instance and all it holds stay out of the hits. The alpha never matters."""
     element = kid.element
     item = scope.m_slot is not None and scope.m_slot.item == element.guid

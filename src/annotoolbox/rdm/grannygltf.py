@@ -4,7 +4,7 @@
 (``formats.grannywrite``); ``gltf_to_granny`` does both steps, ``config_files`` the model config and info file that
 place the result. Granny keeps the usual quaternion, RDM its conjugate; both sit in the game's own axes, so the glTF
 axes option works as for an ``.rdm``. ``scale`` multiplies every length on the way into Granny (1701 counts 32 units
-a tile). docs/rdm-gltf.md "Granny models".
+a tile). docs/guides/rdm-gltf.md "Granny models".
 """
 
 from __future__ import annotations
@@ -396,7 +396,7 @@ def config_files(data: bytes, mesh_path: str, game: str) -> dict[str, str]:
     """The model config and info file that place a written ``.gr2`` (``mesh_path``: where it lies in the game's
     files) as the game's own name them, beside it: 1701's ``.mcf`` and ``.info``, 1404's ``.cfg`` and ``.ifo``; each
     material's diffuse texture named ``<mesh>_<material>_diff`` (``.tga`` for 1701, ``.png`` for 1404, which loads
-    its ``_0.dds``). docs/rdm-gltf.md "Granny models"."""
+    its ``_0.dds``). docs/guides/rdm-gltf.md "Granny models"."""
     meshes = meshes_of(grannyread.CGrannyFile(data).root())
     points = [point for mesh in meshes for point in mesh.positions] or [(0.0, 0.0, 0.0)]
     low = [min(point[k] for point in points) for k in range(3)]

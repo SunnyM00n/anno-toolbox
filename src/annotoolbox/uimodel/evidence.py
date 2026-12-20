@@ -1,7 +1,7 @@
 """Where a mapped value comes from and how well it is known: provenance and evidence.
 
-Every value a source maps carries an ``SEvidence`` (docs/conventions.md section 4): read from a file, read from the
-program, our own, or measured. A measured value names the record it was measured on and never counts as proof.
+Every value a source maps carries an ``SEvidence`` (docs/conventions.md section 4): read from a file, the game's
+rule, our own, or measured. A measured value names the record it was measured on and never counts as proof.
 """
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ class EEvidence(Enum):
     """The four grades of evidence, with the letter the docs mark them by."""
 
     FILE = "F"
-    PROGRAM = "E"
+    RULE = "R"
     OWN = "I"
     MEASURED = "M"
 

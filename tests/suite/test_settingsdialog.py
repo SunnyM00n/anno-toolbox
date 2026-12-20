@@ -61,6 +61,8 @@ def test_the_apps_rows_make_a_page_and_keep_the_other_switches(qt, tmp_path):
     rows = SSettingsRows(
         (("snap_places", "islands.menu.snap_places", {"off": "Off", "cell": "Cell"}),),
         (("view_switches", {"shadows": ("islands.perf_shadows", "islands.tip.perf_shadows")}),),
+        key="islands",
+        title="settings.page.island_editor",
     )
     settings = CSettings(workspace=str(tmp_path), view_switches={"waves": False, "shadows": True})
     dialog = settingsdialog.CSettingsDialog(settings, rows=(rows,))
@@ -68,6 +70,43 @@ def test_the_apps_rows_make_a_page_and_keep_the_other_switches(qt, tmp_path):
     dialog.m_switches["view_switches"]["shadows"].setChecked(False)
     values = dialog.values()
     assert values["view_switches"] == {"waves": False, "shadows": False} and values["snap_places"] == "off"
+
+
+def test_each_app_with_rows_has_a_page_and_the_window_opens_on_the_one_asked_for(qt, tmp_path):
+    islands = SSettingsRows((("snap_places", "islands.menu.snap_places", {"off": "Off"}),), key="islands",
+                            title="settings.page.island_editor", choices_title="islands.settings.new_island_start")  # fmt: skip
+    other = SSettingsRows((("brush_falloff", "islands.menu.brush_falloff", {"smooth": "Smooth"}),), key="other",
+                          title="common.viewer")  # fmt: skip
+    empty = SSettingsRows(key="none", title="common.mods")  # an app without rows gets no page
+    settings = CSettings(workspace=str(tmp_path))
+    dialog = settingsdialog.CSettingsDialog(settings, rows=(islands, other, empty), current="other")
+    own = (settingsdialog.GENERAL, settingsdialog.GAMES, settingsdialog.RENDERING)
+    assert list(dialog.m_pages) == [*own, "islands", "other", settingsdialog.STORAGE]
+    assert tab_names(dialog)[3:5] == [tr("settings.page.island_editor"), tr("common.viewer")]
+    assert dialog.page_key() == "other"  # the front app's page
+    assert not dialog.show_page("viewer") and dialog.page_key() == "other"  # an app without a page: nothing moves
+    assert dialog.show_page("islands") and dialog.page_key() == "islands"
+    assert (
+        settingsdialog.CSettingsDialog(settings, rows=(islands,), current="mods").page_key() == settingsdialog.GENERAL
+    )
+    assert {"snap_places", "brush_falloff"} <= set(dialog.values())  # every page's values come back together
+
+
+def test_the_look_is_offered_only_where_the_system_has_a_second_one(qt, tmp_path, monkeypatch):
+    from annotoolbox.suite import theme
+
+    monkeypatch.setattr(theme, "looks", lambda: (theme.TOOLBOX,))
+    alone = make(tmp_path, look=theme.WINDOWS11, backdrop=False)
+    assert alone.m_look.parent() is None  # not on the page: there is nothing to choose
+    assert alone.values()["look"] == theme.WINDOWS11 and alone.values()["backdrop"] is False  # kept as they are
+    monkeypatch.setattr(theme, "looks", lambda: (theme.TOOLBOX, theme.WINDOWS11))
+    both = make(tmp_path)
+    assert both.m_look.parent() is not None and both.values()["look"] == theme.TOOLBOX
+    assert not both.m_backdrop.isEnabled()  # the backdrop is the Windows 11 look's
+    both.m_look.setCurrentIndex(both.m_look.findData(theme.WINDOWS11))
+    both.m_backdrop.setChecked(False)
+    assert both.m_backdrop.isEnabled()
+    assert both.values()["look"] == theme.WINDOWS11 and both.values()["backdrop"] is False
 
 
 def test_a_switch_not_set_shows_its_own_default(qt, tmp_path):

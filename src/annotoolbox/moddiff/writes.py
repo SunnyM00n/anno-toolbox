@@ -4,7 +4,7 @@ the value was the one already there (such an operation changes nothing, so a com
 ``set_values(doc, kind, targets, content)`` lists a ``SWrite`` for every value a ``merge`` or a ``replace`` puts in an
 asset. The path is the one ``elementdata.data_changes`` names (``Values/Product/Price``); inside a list, or where a name
 repeats, the entry is named by its position in the list (``Values/Costs/Item[1]/Amount``). A value a ``ModValue`` gives is
-known only after the operation: ``SWrite.settle`` reads it from the document then. ``docs/mod-diff.md`` "Conflicts".
+known only after the operation: ``SWrite.settle`` reads it from the document then. ``docs/apps/mod-diff.md`` "Conflicts".
 """
 
 from __future__ import annotations

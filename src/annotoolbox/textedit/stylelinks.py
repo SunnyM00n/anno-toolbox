@@ -1,5 +1,5 @@
 """Which text style draws a text: the labels of the UI files that name a text id and a text style
-(docs/text-editor.md, "Text styles of a text"). No Qt.
+(docs/apps/text-editor.md, "Text styles of a text"). No Qt.
 
 ``CStyleLinks(files, chain).fonts_of(text id)`` is the localized fonts (``SStyleFaces.key``) of the styles of the labels
 that show the text. A label names its text in ``LocalizationId`` (117: 16 hex digits, 1800: the decimal GUID); most labels get their text from
@@ -11,8 +11,8 @@ from __future__ import annotations
 
 import json
 
-from ..assetedit.gamefiles import CGameFiles
 from ..formats import phoenix, phoenixedit, phoenixread
+from ..gamedata.assets.gamefiles import CGameFiles
 from ..infra.buildcache import write_atomic
 from ..uiengine import fields
 from .fontchain import CFontChain

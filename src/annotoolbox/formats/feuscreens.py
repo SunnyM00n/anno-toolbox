@@ -5,7 +5,7 @@ class the method belongs to: ``ExternalInterface.call`` targets and method names
 (``addCallback``), ``addEventListener`` pairs, frame-label jumps, the component parameters a ``__setProp_`` method
 sets, and, in a generated ``...FrameBase``, the field names ``GetData`` brings and their setters.
 ``registry(abc)`` reads the screen table of the game's menu controller: movie file, screen classes, layout.
-The runtime these belong to: docs/ui/2205/fire-runtime.md.
+The runtime these belong to: docs/formats/anno2205-fire-runtime.md.
 """
 
 from __future__ import annotations

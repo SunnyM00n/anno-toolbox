@@ -1,0 +1,33 @@
+{"kind": "world-region", "game_build": "zz_patchfiles_302.rda", "assets": 4, "selectors": [{"template": "Region", "names": ""}], "templates": {"Region": 4}, "template_defaults": {"Region": ["Locked", "Region", "RequiredSoundBanks", "Standard", "Text"]},
+ "components": [
+  {"name": "Locked", "count": 4, "examples": [3225, 6626, 37136]},
+  {"name": "Region", "count": 4, "examples": [3225, 6626, 37136]},
+  {"name": "RequiredSoundBanks", "count": 4, "examples": [3225, 6626, 37136]},
+  {"name": "Standard", "count": 4, "examples": [3225, 6626, 37136]},
+  {"name": "Text", "count": 4, "examples": [3225, 6626, 37136]}
+ ],
+ "links": [
+  {"path": "Standard/IconFilename", "ref": "path", "count": 4, "targets": {"file:.png": 4}, "examples": [3225, 6626, 37136]},
+  {"path": "Text/OasisId", "ref": "text line", "count": 4, "targets": {"text": 4}, "examples": [3225, 6626, 37136]},
+  {"path": "Region/AllowedInRegionText", "ref": "text line", "count": 3, "targets": {"text": 3}, "examples": [3225, 6626, 149678]},
+  {"path": "Region/AnimalDescription", "ref": "guid", "count": 3, "targets": {"asset:AnimalSessionDesc": 3}, "examples": [3225, 6626, 149678]},
+  {"path": "Region/ConstructionMaterialList/*/Asset", "ref": "guid", "count": 3, "targets": {"asset:Product": 3}, "examples": [3225, 6626, 149678]},
+  {"path": "Region/KontorGhost", "ref": "guid", "count": 3, "targets": {"asset:HarborWarehouseSlot7": 3}, "examples": [3225, 6626, 149678]},
+  {"path": "Region/Residence", "ref": "guid", "count": 3, "targets": {"asset:ResidenceBuilding": 3}, "examples": [3225, 6626, 149678]},
+  {"path": "Region/SecondProvinceSpawnNearKontor", "ref": "guid", "count": 3, "targets": {"asset:Participant 3rdParty": 3}, "examples": [3225, 6626, 149678]},
+  {"path": "Region/SettlementRight", "ref": "guid", "count": 3, "targets": {"asset:SettlementRight": 3}, "examples": [3225, 6626, 149678]},
+  {"path": "Region/ShipNames", "ref": "text line", "count": 3, "targets": {"text": 3}, "examples": [3225, 6626, 149678]},
+  {"path": "Region/Trees/Forest/GUID", "ref": "guid", "count": 3, "targets": {"asset:Tree": 3}, "examples": [3225, 6626, 149678]},
+  {"path": "Region/TroopNames", "ref": "text line", "count": 3, "targets": {"text": 3}, "examples": [3225, 6626, 149678]},
+  {"path": "Region/CityNames/*/Name", "ref": "text line", "count": 2, "targets": {"text": 2}, "examples": [3225, 6626]},
+  {"path": "Region/FeedbackDescription", "ref": "guid", "count": 2, "targets": {"asset:FeedbackDescription": 2}, "examples": [6626, 149678]},
+  {"path": "Region/IrrigationConfig", "ref": "guid", "count": 2, "targets": {"asset:IrrigationFeature": 2}, "examples": [6626, 149678]},
+  {"path": "Region/Kontor", "ref": "guid", "count": 2, "targets": {"asset:HarborWarehouse": 2}, "examples": [3225, 149678]},
+  {"path": "Region/RegionalResidenceUpgradeUnlock", "ref": "guid", "count": 2, "targets": {"asset:UnlockableAsset": 2}, "examples": [6626, 149678]},
+  {"path": "Region/RomanResidenceUpgradeUnlock", "ref": "guid", "count": 2, "targets": {"asset:UnlockableAsset": 2}, "examples": [6626, 149678]},
+  {"path": "Region/CityNamesFolder", "ref": "text line", "count": 1, "targets": {"text": 1}, "examples": [149678]},
+  {"path": "Region/FirstHumanCityName", "ref": "text line", "count": 1, "targets": {"text": 1}, "examples": [149678]},
+  {"path": "Region/GoodsOverflowConfig", "ref": "guid", "count": 1, "targets": {"asset:GoodsOverflowFeature": 1}, "examples": [149678]},
+  {"path": "Region/SeasonConfig", "ref": "guid", "count": 1, "targets": {"asset:SeasonFeature": 1}, "examples": [149678]}
+ ]
+}

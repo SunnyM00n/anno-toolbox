@@ -17,7 +17,6 @@ from pathlib import Path
 
 from . import buildcache, keptstore
 
-TOOLBOX_DIR = "toolbox"
 SOURCE_FILE = "source.json"
 ENTRY_SUFFIX = ".kept"
 UNKNOWN = "unknown"  # the folder of a game or an install that the key does not name
@@ -27,7 +26,7 @@ _BUILD_NAME = re.compile(r"[0-9a-f]{16}")  # ``stamp_of`` gives 16 hex digits, a
 
 def toolbox_root() -> Path:
     """The folder of everything the Toolbox keeps (inside the cache root, ``ANNO2070_CACHE`` moves it)."""
-    return buildcache.cache_base() / TOOLBOX_DIR
+    return buildcache.cache_base() / buildcache.TOOLBOX_DIR
 
 
 def folder_name(text: str) -> str:

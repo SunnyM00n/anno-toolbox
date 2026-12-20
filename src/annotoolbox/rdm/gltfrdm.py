@@ -3,7 +3,7 @@
 ``import_gltf`` is the entry: it finds the files of the document (one, or one per ``helper: file`` node of
 ``rdmgltf``), their meshes (``gltfmesh``), materials and skeletons (``gltfskin``) and the animation files, and
 returns them as ``SRdmFile``s with notes on what it dropped, filled or could not keep. The extras ``rdmgltf`` wrote
-restore the stored values exactly; a document from elsewhere is read by the glTF rules alone (docs/rdm-gltf.md).
+restore the stored values exactly; a document from elsewhere is read by the glTF rules alone (docs/guides/rdm-gltf.md).
 """
 
 from __future__ import annotations

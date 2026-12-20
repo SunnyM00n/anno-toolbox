@@ -1,6 +1,6 @@
 """The island editor's Islands panel: per game a tab with its Native, Edited and From-other-games island lists and the
 dialog for the game folders. The panel is a dock of the workbench (``desktop``); the tab that builds an island
-for another game, where there is one, is ``desktopconvert``. Plan and use: ``docs/island-editor.md``.
+for another game, where there is one, is ``desktopconvert``. Plan and use: ``docs/apps/island-editor.md``.
 """
 
 from __future__ import annotations

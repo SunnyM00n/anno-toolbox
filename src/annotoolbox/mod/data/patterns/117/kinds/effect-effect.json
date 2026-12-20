@@ -1,0 +1,16 @@
+{"kind": "effect-effect", "game_build": "zz_patchfiles_302.rda", "assets": 1419, "selectors": [{"template": "Effect", "names": ""}], "templates": {"Effect": 1419}, "template_defaults": {"Effect": ["Effect", "Standard", "Text"]},
+ "components": [
+  {"name": "Effect", "count": 1419, "examples": [38160, 38163, 38165]},
+  {"name": "Standard", "count": 1419, "examples": [38160, 38163, 38165]},
+  {"name": "Text", "count": 1419, "examples": [38160, 38163, 38165]}
+ ],
+ "links": [
+  {"path": "Effect/Buffs/*/GUID", "ref": "guid", "count": 1411, "targets": {"asset:BuildingBuff": 1107, "asset:AreaBuff": 226, "asset:TroopBuff": 27, "asset:ShipBuff": 19, "asset:ForwardBuff": 11, "asset:DefenseBuildingBuff": 10}, "examples": [50698, 50681, 50668]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 1408, "targets": {"file:.png": 1408}, "examples": [38160, 38163, 38165]},
+  {"path": "Text/OasisId", "ref": "text line", "count": 1380, "targets": {"text": 1380}, "examples": [38160, 38163, 38165]},
+  {"path": "Effect/Targets/*/GUID", "ref": "guid", "count": 1183, "targets": {"asset:AssetPool": 996, "asset:ResidenceBuilding": 95, "asset:PublicServiceBuilding": 20, "asset:Production": 13, "asset:HippodromeBuilding": 10, "asset:VillaUrban": 10}, "examples": [50802, 38434, 38433]},
+  {"path": "Standard/InfoDescription", "ref": "text line", "count": 688, "targets": {"text": 688}, "examples": [42001, 42004, 42005]},
+  {"path": "Effect/ExcludeFromTargets/*/GUID", "ref": "guid", "count": 5, "targets": {"asset:AssetPool": 5}, "examples": [71159, 137878, 95713]},
+  {"path": "Effect/TimedEffect/NextEffectAfterDuration", "ref": "guid", "count": 5, "targets": {"asset:Effect": 2, "text": 2, "asset:BuildingBuff": 1}, "examples": [39947, 39949]}
+ ]
+}

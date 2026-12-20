@@ -89,13 +89,20 @@ class SModelImport:
 
 @dataclass(frozen=True)
 class SSettingsRows:
-    """What an app adds to the settings window's page of its own (``SAppSpec.settings``): ``choices`` are drop-downs
-    (settings key, label id, {value: shown text}), ``switches`` the dict-valued settings shown as tick boxes
-    (settings key, {switch: (label id, hint id[, state when not set])}); a switch the dict does not hold is on, or
-    as its third entry says."""
+    """An app's page of the settings window (``SAppSpec.settings``): ``choices`` are drop-downs (settings key, label
+    id, {value: shown text}), ``switches`` the dict-valued settings shown as tick boxes (settings key, {switch:
+    (label id, hint id[, state when not set])}); a switch the dict does not hold is on, or as its third entry says.
+    ``key`` names the page (the app's key, which the window fills in; the settings open on the front app's page),
+    ``title`` is the tab's text id (else the app's title); the ``..._title`` and ``switches_hint`` ids head the two
+    groups."""
 
     choices: tuple = ()
     switches: tuple = ()
+    key: str = ""
+    title: str = ""
+    choices_title: str = ""
+    switches_title: str = ""
+    switches_hint: str = ""
 
 
 @dataclass(frozen=True)
@@ -233,7 +240,7 @@ class SConversion:
     """An entry of the Converter app (``features.CONVERSIONS`` for one an extension adds): a command of the command
     line (``command``) run on single files, assets or islands, its form made from the command's own options.
     ``register(sub)`` adds the command's group to argparse sub-parsers, ``words`` walks from there to the command;
-    ``inputs`` and ``output`` name its source and target arguments. The fields one by one: docs/converter-app.md,
+    ``inputs`` and ``output`` name its source and target arguments. The fields one by one: docs/apps/converter-app.md,
     "An entry"."""
 
     key: str
@@ -296,12 +303,3 @@ class SDebugCommands:
     game: str
     categories: tuple[tuple[str, str], ...]
     commands: tuple[Any, ...]
-
-
-@dataclass(frozen=True)
-class SHelpEntry:
-    """An entry of the Help menu (``features.HELP_ENTRIES``): ``title`` is its text's id, ``run(window)`` what it does
-    for the suite window it was clicked in."""
-
-    title: str
-    run: Callable[[Any], None]

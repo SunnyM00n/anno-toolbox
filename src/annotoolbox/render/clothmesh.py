@@ -3,7 +3,7 @@ the layout the file stores (floats, halves or packed bytes, each element in its 
 bitangent turned onto the new normal; 2070's cloth layout by its own rule (``cloth2070.reposed``); 117's cloth
 shader reads them from a buffer of its own (``sim_vertices``). A mesh's ``version`` tells its device copies to upload.
 
-``follow(item, model)`` is what an own-shader pass calls per cloth group and frame (``viewer.ownpass``);
+``follow(item, model)`` is what an own-shader pass calls per cloth group and frame (``render.ownpass``);
 ``reposed(mesh, positions, normals)`` the bytes. docs/engine-cloth.md "The cloth in the view".
 """
 
@@ -193,7 +193,7 @@ def _feed_buffer(item: dict, model, mesh: CMesh, version: int, place, dye, logo)
 
 
 def follow(item: dict, model, placement=None, dye=(1.0, 1.0, 1.0), logo=None) -> None:
-    """The model's mesh brought to the cloth group's vertices of this frame (``viewer.clothplay`` writes them into
+    """The model's mesh brought to the cloth group's vertices of this frame (``modelkit.clothplay`` writes them into
     ``item``: ``posed`` and its ``cloth_version``; no pose is the rest); a 117 cloth draw gets its simulated
     vertices buffer and its place (``placement``: the part's this frame), dye colour (``dye``: linear rgb) and participant
     logo (``logo``: its texture, ``render.clothlogo``) and leaves its vertex stream alone: that holds the two UV sets

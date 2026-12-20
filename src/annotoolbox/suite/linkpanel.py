@@ -3,7 +3,7 @@
 ``rows(link)`` is the text (connection, game and build, the reloads the game takes, the mods it has enabled, the
 session file); ``CLinkDialog(parent)`` shows it with the game's latest log lines, the game side's modules
 (``module_items``; one switched by its tick) and the buttons "Connect now" and "Reload assets and texts". The shell opens
-it from the status bar. docs/live-link.md, "The panel".
+it from the status bar. docs/guides/live-link.md, "The panel".
 """
 
 from __future__ import annotations

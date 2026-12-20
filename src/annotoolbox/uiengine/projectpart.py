@@ -14,6 +14,7 @@ from pathlib import Path
 from ..formats import phoenix
 from ..infra.i18n import N_
 from ..mod import phxrefs
+from ..suite.buildout import CFileRef
 from ..suite.project import UI_EDITS, CProject, SEditsFolder, SPart
 from . import innerrefs
 
@@ -23,15 +24,17 @@ PART = EDITS.part("ui", N_("common.ui"), "UI")
 
 def _has_work(project: CProject) -> bool:
     from ..flashui import projectpart as flash
+    from ..uiedit import oldedit
 
-    return PART.has_work(project) or flash.PART.has_work(project)
+    return PART.has_work(project) or flash.PART.has_work(project) or oldedit.PART.has_work(project)
 
 
-def _render(project: CProject, settings, log: Callable[[str], None]) -> dict[str, bytes]:
+def _render(project: CProject, settings, log: Callable[[str], None]) -> dict[str, bytes | CFileRef]:
     from ..flashui import projectpart as flash
+    from ..uiedit import oldedit
 
-    files: dict[str, bytes] = {}
-    for part in (flash.PART, PART):  # each holds work for its own games only
+    files: dict[str, bytes | CFileRef] = {}
+    for part in (flash.PART, oldedit.PART, PART):  # each holds work for its own games only
         if part.has_work(project):
             files |= part.render(project, settings, log)
     return files

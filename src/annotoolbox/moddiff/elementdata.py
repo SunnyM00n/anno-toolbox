@@ -2,7 +2,7 @@
 
 ``element_data`` turns an element into text (a leaf), or a dict by child name (a repeated name a list, an attribute
 ``@name``); ``data_changes`` lists the leaves that differ as ``SChange``; ``asset_facts`` reads an asset's name and
-template. ``docs/mod-diff.md`` "What a change is".
+template. ``docs/apps/mod-diff.md`` "What a change is".
 """
 
 from __future__ import annotations

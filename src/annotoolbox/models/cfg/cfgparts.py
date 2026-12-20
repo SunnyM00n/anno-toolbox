@@ -1,5 +1,5 @@
-"""What the parts of a model config may be, per family of games: the lists a part holds and their titles in the
-studio's object builder, the kinds a new part of a list can be, a template for each, and the kind of each field.
+"""What the parts of a model config may be, per family of games: the lists a part holds and their titles,
+the kinds a new part of a list can be, a template for each, and the kind of each field.
 
 ``family(doc)`` names the family (``new``: 117, 1800, 2205; ``old``: 2070, 1404; ``mcf``: 1701; ``info``, ``feedback``);
 ``new_part(doc, section, kind)`` is a part for a list: a copy of the file's first part of that kind, else a template in

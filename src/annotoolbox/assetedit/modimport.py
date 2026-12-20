@@ -15,6 +15,10 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from ..gamedata.assets.assetgame import TEXT_KEYS, CGame
+from ..gamedata.assets.changeset import CChangeSet, SCarried, SNewAsset
+from ..gamedata.assets.gamefiles import SLayout
+from ..gamedata.assets.xmltree import to_text
 from ..infra.i18n import N_, tr
 from ..modloader import mods as modlist
 from ..modloader.engine import WARNING, CSession, SEvent
@@ -23,10 +27,6 @@ from ..modloader.patchdoc import CPatchDoc, canonical
 from ..modloader.profilefile import CProfileText
 from ..modloader.resolve import SResolution, resolve, resolve_profile
 from . import assetdiff
-from .assetgame import TEXT_KEYS, CGame
-from .changeset import CChangeSet, SCarried, SNewAsset
-from .gamefiles import SLayout
-from .xmltree import to_text
 
 SHOWN = 12  # lines of each kind the summary shows
 
@@ -173,7 +173,7 @@ def import_mods(
     run = _CRun(asset_path)
     session = run.m_session = CSession(
         game.read_base, game.lazy_ranges, run.observe, m_keep=_added, m_game=game.m_layout.key
-    )  # added assets are kept as bytes (``CPatchDoc.freeze``) and read with ``peek`` (docs/mod-diff.md "Speed and memory")
+    )  # added assets are kept as bytes (``CPatchDoc.freeze``) and read with ``peek`` (docs/apps/mod-diff.md "Speed and memory")
     for mod in mods:
         say(f"applying {mod.m_mod_id}")
         session.apply_mod(mod, variables)

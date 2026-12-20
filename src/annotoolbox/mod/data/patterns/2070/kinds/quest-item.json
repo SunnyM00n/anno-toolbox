@@ -1,0 +1,30 @@
+{"kind": "quest-item", "game_build": "patch9", "assets": 3, "selectors": [{"template": "UseItemQuest", "names": ""}, {"template": "FinishItemQuest", "names": ""}, {"template": "ShipRewardQuest", "names": ""}], "templates": {"ShipRewardQuest": 3}, "template_defaults": {"ShipRewardQuest": ["DecisionQuest", "Execution", "MinimapPing", "Preconditions", "Quest", "QuestMessages", "QuestText", "QuestToggle", "ShipReward", "Standard", "SubQuests", "TextTags", "Time", "WinConditions"]},
+ "components": [
+  {"name": "DecisionQuest", "count": 3, "examples": [4175502, 4175503, 4175568]},
+  {"name": "Execution", "count": 3, "examples": [4175502, 4175503, 4175568]},
+  {"name": "MinimapPing", "count": 3, "examples": [4175502, 4175503, 4175568]},
+  {"name": "Preconditions", "count": 3, "examples": [4175502, 4175503, 4175568]},
+  {"name": "Quest", "count": 3, "examples": [4175502, 4175503, 4175568]},
+  {"name": "QuestMessages", "count": 3, "examples": [4175502, 4175503, 4175568]},
+  {"name": "QuestText", "count": 3, "examples": [4175502, 4175503, 4175568]},
+  {"name": "QuestToggle", "count": 3, "examples": [4175502, 4175503, 4175568]},
+  {"name": "ShipReward", "count": 3, "examples": [4175502, 4175503, 4175568]},
+  {"name": "Standard", "count": 3, "examples": [4175502, 4175503, 4175568]},
+  {"name": "SubQuests", "count": 3, "examples": [4175502, 4175503, 4175568]},
+  {"name": "TextTags", "count": 3, "examples": [4175502, 4175503, 4175568]},
+  {"name": "Time", "count": 3, "examples": [4175502, 4175503, 4175568]},
+  {"name": "WinConditions", "count": 3, "examples": [4175502, 4175503, 4175568]},
+  {"name": "Reminder", "count": 2, "examples": [4175502, 4175503]}
+ ],
+ "links": [
+  {"path": "Execution/ExecutionPlace", "ref": "dataset member", "count": 3, "targets": {"key:QuestExecutionPlace": 3}, "examples": [4175502, 4175503, 4175568]},
+  {"path": "Preconditions/NeededObjects/*/Object", "ref": "guid", "count": 3, "targets": {"asset:WarShip": 2, "asset:Submarine": 1}, "examples": [4175503, 4175568]},
+  {"path": "Quest/QuestType", "ref": "dataset member", "count": 3, "targets": {"key:QuestType": 3}, "examples": [4175502, 4175503, 4175568]},
+  {"path": "ShipReward/RewardShip", "ref": "guid", "count": 3, "targets": {"asset:WarShip": 2, "asset:Submarine": 1}, "examples": [4175503, 4175568]},
+  {"path": "QuestToggle/DisabledQuestsOnStart/*/Quest", "ref": "guid", "count": 2, "targets": {"asset:ShipRewardQuest": 2}, "examples": [4175503, 4175568]},
+  {"path": "Preconditions/QuestCounterNeeded/*/Quest", "ref": "guid", "count": 1, "targets": {"asset:WinConditionQuest": 1}, "examples": [4175502]},
+  {"path": "QuestMessages/TalkingProfile", "ref": "guid", "count": 1, "targets": {"asset:EVE": 1}, "examples": [4175502]},
+  {"path": "QuestText/QuestMail", "ref": "guid", "count": 1, "targets": {"asset:DataLogEntry": 1}, "examples": [4175503]},
+  {"path": "WinConditions/ObjectsToWin/*/Object", "ref": "guid", "count": 1, "targets": {"asset:WarShip": 1}, "examples": [4175568]}
+ ]
+}

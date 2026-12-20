@@ -1,4 +1,4 @@
-"""The move from the old Windows-installer versions (0.1.x) to the installed program of today (``docs/installer.md``,
+"""The move from the old Windows-installer versions (0.1.x) to the installed program of today (``docs/start/installer.md``,
 "The move from v0.1.x").
 
 The 0.2 releases carried a small migration package that replaced the old install and started the new setup. It left a

@@ -3,7 +3,7 @@ from, the ambients), a model's ``.snd`` timeline and a spoken line's ``.sp`` env
 
 ``CSoundDbView(parent, cache)`` is the entry: ``show_database(path, data, files)``, ``show_timeline(path, data, files)``,
 ``show_speech(path, data, files)``; ``files`` reads the game's files by path (the clips to play, the database a
-timeline's ids belong to). docs/viewer.md, "Sounds of the older games"; the formats are in docs/sounds.md.
+timeline's ids belong to). docs/apps/viewer.md, "Sounds of the older games"; the formats are in docs/sounds.md.
 """
 
 from __future__ import annotations

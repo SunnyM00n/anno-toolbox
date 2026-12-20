@@ -4,7 +4,7 @@ each mesh and texture it names through the editor's own loaders (``texture_png``
 is the editor's ``file_problems``, by reason (``models.fileresolve``).
 
 ``check_islands(key, folder, cache, count)`` is the entry; the ``viewer-files --islands`` command prints its
-``SIslandsReport`` beside the viewer's files check. docs/island-editor.md "How the models find their files".
+``SIslandsReport`` beside the viewer's files check. docs/apps/island-editor-spec.md "How the models find their files".
 """
 
 from __future__ import annotations

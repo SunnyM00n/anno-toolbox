@@ -1,7 +1,7 @@
 """The binary tag tree (``BIN ``) of Anno 2070's savegames: read and written back byte for byte.
 
 ``read`` gives a ``STree`` (the nodes as ``isd2070.SNode``: ``text`` for a text value, ``data`` for bytes) and the tag
-table in file order; ``write`` is its inverse. The layout is ``docs/save-editor.md``, "Anno 2070 in detail".
+table in file order; ``write`` is its inverse. The layout is ``docs/apps/save-editor.md``, "Anno 2070 in detail".
 """
 
 from __future__ import annotations

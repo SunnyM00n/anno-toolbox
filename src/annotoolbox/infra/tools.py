@@ -82,9 +82,9 @@ def free_memory_gb() -> float | None:
     return None
 
 
-def jobs() -> int:
+def jobs(gb_per_job: float = GB_PER_JOB) -> int:
     """How many jobs run at once: ``--jobs`` / ``ANNO2070_JOBS``, else the cores (at most 12) held back to what
-    the free memory carries (``GB_PER_JOB`` each, at least 1)."""
+    the free memory carries (``gb_per_job`` each, ``GB_PER_JOB`` unless a lighter worker says less; at least 1)."""
     try:
         job_count = int(os.environ.get(JOBS_ENV, ""))
     except ValueError:
@@ -93,7 +93,7 @@ def jobs() -> int:
         return job_count
     job_count = min(MAX_DEFAULT_JOBS, os.cpu_count() or 1)
     free = free_memory_gb()
-    return job_count if free is None else max(1, min(job_count, int(free // GB_PER_JOB)))
+    return job_count if free is None else max(1, min(job_count, int(free // gb_per_job)))
 
 
 def set_jobs(job_count: int) -> None:

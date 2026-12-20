@@ -16,11 +16,11 @@ from collections.abc import Callable
 import numpy as np
 
 from ..formats import a7mread, filedb
+from ..gamedata.assetmodels import ASSETS_117, ASSETS_1800
 from ..islands import sessionsettings, slotlist
 from ..islands.islandterrain import replace_dds_pixels, set_bytes
 from ..islands.ports.regiontables import STables, norm
 from . import portdrops
-from .assetmodels import ASSETS_117, ASSETS_1800
 from .formats.a7m.reader import DEFAULT_MATERIAL_SET
 from .groundedit import SGamedata, dds_u32
 

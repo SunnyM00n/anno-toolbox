@@ -124,7 +124,7 @@ def _strip_fills(plan: SPlanInput, panel: str, labels: tuple[str, ...]) -> list[
 
 
 def _tall_tab(plan: SPlanInput) -> list[SFill]:
-    """[E] The warehouse's cards keep the largest height the goods card had, so the items and trade tabs are as tall
+    """[R] The warehouse's cards keep the largest height the goods card had, so the items and trade tabs are as tall
     as it. The rows those two may add on top are not built."""
     height = plan.data.warehouse_cards_height
     if plan.state.menu_tab not in ("ITEMS", "TRADE") or height is None:
@@ -264,7 +264,7 @@ def _launcher_stage(plan: SPlanInput, stage: str) -> list[SFill]:
 
 
 def _launcher_bars(plan: SPlanInput, share: int | None) -> list[SFill]:
-    """[E] The five bars share the build's progress in order: each takes what the ones before it leave, up to full."""
+    """[R] The five bars share the build's progress in order: each takes what the ones before it leave, up to full."""
     out = []
     for number in range(5):
         bar = f"PROGRESS_BOX/PROGRESS{number + 1}"

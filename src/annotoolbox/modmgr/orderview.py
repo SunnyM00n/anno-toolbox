@@ -1,6 +1,6 @@
 """The tables under the mod tree (Qt): the load order the loader gives the mods that are on, the problems found before
 the start, and what the last start's log said per mod. ``COrderView``, ``CIssueView`` and ``CLogView`` are the entries;
-``docs/mod-manager.md`` "The window".
+``docs/apps/mod-manager.md`` "The window".
 """
 
 from __future__ import annotations

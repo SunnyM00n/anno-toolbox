@@ -211,7 +211,7 @@ class CUiFiles:
 
     def names_of(self, root: dict) -> dict[str, str]:
         """The names the editor's JSON document of a file gives its objects (lower-case GUID -> name), for files that
-        store none (the History Editions); empty where there is no document (docs/ui-editor.md "The History
+        store none (the History Editions); empty where there is no document (docs/apps/ui-editor.md "The History
         Editions")."""
         guid = str(uuid.UUID(bytes_le=root["guid"])) if root.get("guid") else ""
         if guid not in self._m_names:

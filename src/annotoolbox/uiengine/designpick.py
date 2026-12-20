@@ -2,7 +2,7 @@
 
 ``areas(frame, top)`` reads once what a layout left (the open file's boxes and the areas recorded for the input) into
 ``uicore.framepick``'s areas, which the gestures work on; ``resolve`` and ``crumbs`` find the element and the files of a
-path. Nothing here lays out. docs/ui-editor.md, "Selecting in the preview".
+path. Nothing here lays out. docs/apps/ui-editor.md, "Selecting in the preview".
 """
 
 from __future__ import annotations

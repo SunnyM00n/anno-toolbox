@@ -1,5 +1,5 @@
 """Decals laid on the terrain and sent to their pass (``render.decalmesh``), read from a config by the island editor
-(``editor.modelparts``) and the viewer (``viewer.modelscene``)."""
+(``editor.modelparts``) and the viewer (``modelkit.modelscene``)."""
 
 from __future__ import annotations
 

@@ -2,7 +2,7 @@
 new)``. Lists compare as sets of entries (a reorder is no change), the rest pair by position. Pure functions, no files.
 
 Shared by the version diff (``scripts/data_diff.py``, ``docs/2070-versions.md`` "How the diff compares") and the Mod diff
-app (``moddiff/``, ``docs/mod-diff.md``). ``brief`` shortens a value for a report, ``canon`` is the comparable text of
+app (``moddiff/``, ``docs/apps/mod-diff.md``). ``brief`` shortens a value for a report, ``canon`` is the comparable text of
 one.
 """
 

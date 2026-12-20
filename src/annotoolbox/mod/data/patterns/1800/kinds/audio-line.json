@@ -1,0 +1,26 @@
+{"kind": "audio-line", "game_build": "build 2024-11-11 assets 4be99e011301", "assets": 38150, "selectors": [{"template": "Audio", "names": ""}, {"template": "AudioText", "names": ""}, {"template": "AudioSpots", "names": ""}], "templates": {"Audio": 22600, "AudioSpots": 86, "AudioText": 15464}, "template_defaults": {"Audio": ["Audio", "Standard", "WwiseStandard"], "AudioSpots": ["AmbientMoodProvider", "Mesh", "Object", "SoundEmitter", "Standard"], "AudioText": ["AudioText", "Standard", "Text"]},
+ "components": [
+  {"name": "Standard", "count": 38150, "examples": [9818358, 9818368, 9800314]},
+  {"name": "Audio", "count": 22600, "examples": [9818358, 9818368, 9800314]},
+  {"name": "WwiseStandard", "count": 22600, "examples": [9818358, 9818368, 9800314]},
+  {"name": "AudioText", "count": 15464, "examples": [256999, 257000, 257001]},
+  {"name": "Text", "count": 15464, "examples": [256999, 257000, 257001]},
+  {"name": "AmbientMoodProvider", "count": 86, "examples": [102416, 110671, 110672]},
+  {"name": "Mesh", "count": 86, "examples": [102416, 110671, 110672]},
+  {"name": "Object", "count": 86, "examples": [102416, 110671, 110672]},
+  {"name": "SoundEmitter", "count": 86, "examples": [102416, 110671, 110672]}
+ ],
+ "links": [
+  {"path": "Standard/IconFilename", "ref": "path", "count": 22600, "targets": {"file:.png": 22600}, "examples": [9818358, 9818368, 9800314]},
+  {"path": "Audio/DurationLanguageArray/*", "ref": "dataset member", "count": 20336, "targets": {"key:Language": 20336}, "examples": [279587, 278971, 278972]},
+  {"path": "Text/LocaText/*", "ref": "dataset member", "count": 15464, "targets": {"key:EditLanguage": 15464}, "examples": [256999, 257000, 257001]},
+  {"path": "Text/LocaText/*/Status", "ref": "dataset member", "count": 15457, "targets": {"key:EditingStatus": 15457}, "examples": [256999, 257000, 257001]},
+  {"path": "AudioText/AudioAsset", "ref": "guid", "count": 15347, "targets": {"asset:Audio": 15311, "asset:?": 36}, "examples": [256999, 257000, 257001]},
+  {"path": "AudioText/Mood", "ref": "dataset member", "count": 8225, "targets": {"key:SpeechAudioMood": 8225}, "examples": [257004, 257005, 257006]},
+  {"path": "AudioText/SpeechAudioType", "ref": "dataset member", "count": 3432, "targets": {"key:SpeechAudioType": 3432}, "examples": [267435, 267449, 267450]},
+  {"path": "Audio/StopEvent", "ref": "guid", "count": 944, "targets": {"asset:Audio": 944}, "examples": [279590, 203983, 9818371]},
+  {"path": "Audio/SoundEventType", "ref": "dataset member", "count": 423, "targets": {"key:SoundEventType": 423}, "examples": [216009, 239293, 216019]},
+  {"path": "SoundEmitter/ActiveSounds/*/Sound", "ref": "guid", "count": 74, "targets": {"asset:Audio": 74}, "examples": [102416, 110671, 110672]},
+  {"path": "AmbientMoodProvider/Murmur", "ref": "dataset member", "count": 14, "targets": {"key:MurmurType": 14}, "examples": [102895, 102896, 102897]}
+ ]
+}

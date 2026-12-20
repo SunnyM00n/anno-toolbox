@@ -50,7 +50,7 @@ def attach(window, game: str) -> CStore:
 
 
 def _catalogue(settings):
-    from ..assetedit import assetgame
+    from ..gamedata.assets import assetgame
     from ..uiengine import previewcatalogue
 
     return previewcatalogue.read(assetgame.open_installed(settings, "anno117"), assetgame.interface_language())

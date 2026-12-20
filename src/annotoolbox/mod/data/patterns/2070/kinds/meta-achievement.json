@@ -1,0 +1,35 @@
+{"kind": "meta-achievement", "game_build": "patch9", "assets": 518, "selectors": [{"template": "Achievement", "names": ""}, {"template": "AchievementLevel", "names": ""}], "templates": {"Achievement": 261, "AchievementLevel": 257}, "template_defaults": {"Achievement": ["Achievement", "AchievementSettings", "ObjectNameAchievement", "Standard"], "AchievementLevel": ["Achievement", "Standard"]},
+ "components": [
+  {"name": "Achievement", "count": 518, "examples": [1116750, 1116753, 1116756]},
+  {"name": "Standard", "count": 518, "examples": [1116750, 1116753, 1116756]},
+  {"name": "AchievementSettings", "count": 261, "examples": [1116750, 1116753, 1116756]},
+  {"name": "ObjectNameAchievement", "count": 261, "examples": [1116750, 1116753, 1116756]}
+ ],
+ "links": [
+  {"path": "Achievement/AchievementPlayerCounter/*/Counter", "ref": "dataset member", "count": 269, "targets": {"key:ProductCounter": 269}, "examples": [1116750, 1116753, 1116756]},
+  {"path": "AchievementSettings/FinishedText", "ref": "text line", "count": 256, "targets": {"text": 256}, "examples": [1116750, 1116753, 1116756]},
+  {"path": "AchievementSettings/Description", "ref": "text line", "count": 195, "targets": {"text": 194, "asset:IslandQuest": 1}, "examples": [1116750, 1116753, 1116756]},
+  {"path": "AchievementSettings/Category", "ref": "text line", "count": 128, "targets": {"text": 128}, "examples": [1118256, 1118261, 1118266]},
+  {"path": "AchievementSettings/AchievementType", "ref": "dataset member", "count": 123, "targets": {"key:AchievementType": 123}, "examples": [1116759, 1116760, 1116761]},
+  {"path": "AchievementSettings/Levels/*/Level", "ref": "guid", "count": 120, "targets": {"asset:AchievementLevel": 120, "asset:Achievement": 1}, "examples": [1116750, 1116753, 1116756]},
+  {"path": "Achievement/AchievementAssetCounter/*/Asset", "ref": "guid", "count": 82, "targets": {"asset:FarmBuilding": 16, "asset:ScenarioMission": 14, "asset:WarehouseWithGuns": 11, "asset:WorldEventMission": 11, "asset:Standard Text": 6, "asset:Monument": 5}, "examples": [1116774, 1118597, 1118609]},
+  {"path": "Achievement/Rewards/*/Reward", "ref": "guid", "count": 48, "targets": {"asset:ProfileTitle": 39, "asset:ProfilePortrait": 14, "asset:ProfileColor": 9, "asset:UplayCredits": 4, "asset:ItemText": 3, "asset:Ark": 1}, "examples": [1116907, 1116913, 1116919]},
+  {"path": "Achievement/AchievementFeatureCounter/*/Feature", "ref": "guid", "count": 43, "targets": {"asset:DiplomacyAction": 6, "asset:BuildingUpgradeGlobal": 4, "asset:InvestmentAction": 4, "asset:MoneyLenderAction": 4, "asset:CityProtectionLawAction": 3, "asset:DemandCreditsAction": 3}, "examples": [1118710, 1118715, 1118711]},
+  {"path": "Achievement/AchievementProfileCounter/*/Profile", "ref": "guid", "count": 49, "targets": {"asset:Faction": 10, "asset:FactionGuru": 10, "asset:BlackMarketTrader": 7, "asset:Pirate": 6, "asset:Aquanaut": 4, "asset:Eco Warrior": 4}, "examples": [1118427, 1118432, 1118437]},
+  {"path": "Achievement/AchievementDependency", "ref": "guid", "count": 55, "targets": {"asset:ShopItem": 51, "asset:Standard Text": 4}, "examples": [41503600, 41503605, 41503648]},
+  {"path": "Achievement/AchievementProfileCounter/*/Counter", "ref": "dataset member", "count": 49, "targets": {"key:ProductCounter": 49}, "examples": [1118382, 1118427, 1118432]},
+  {"path": "Achievement/AchievementPlayerCounter/*/StatsLayer", "ref": "dataset member", "count": 45, "targets": {"key:PlayerStatsLayer": 45}, "examples": [1116756, 1116765, 1116768]},
+  {"path": "Achievement/AchievementFeatureCounter/*/Counter", "ref": "dataset member", "count": 40, "targets": {"key:ProductCounter": 40}, "examples": [1116759, 1116760, 1118392]},
+  {"path": "Achievement/AchievementAssetCounter/*/Counter", "ref": "dataset member", "count": 39, "targets": {"key:ProductCounter": 39}, "examples": [1116874, 1116877, 1116913]},
+  {"path": "Achievement/AchievementProductCounter/*/Counter", "ref": "dataset member", "count": 29, "targets": {"key:ProductCounter": 29}, "examples": [1118527, 1118532, 1118542]},
+  {"path": "Achievement/AchievementProductCounter/*/Product", "ref": "dataset member", "count": 29, "targets": {"key:Product": 29}, "examples": [1118527, 1118532, 1118542]},
+  {"path": "Achievement/AchievementProductCounter/*/StatsLayer", "ref": "dataset member", "count": 29, "targets": {"key:PlayerStatsLayer": 29}, "examples": [1118527, 1118532, 1118542]},
+  {"path": "Achievement/AchievementQuestCounter/*/Quest", "ref": "guid", "count": 24, "targets": {"asset:IslandQuest": 15, "asset:WinConditionQuest": 8, "asset:?": 1}, "examples": [1116967, 1118641, 1118644]},
+  {"path": "ObjectNameAchievement/ObjectCategory", "ref": "dataset member", "count": 19, "targets": {"key:QuestGroup": 19}, "examples": [1116764, 1117107, 1117109]},
+  {"path": "ObjectNameAchievement/ObjectName", "ref": "text line", "count": 19, "targets": {"text": 19}, "examples": [1116764, 1117107, 1117109]},
+  {"path": "Achievement/ConditionText", "ref": "text line", "count": 18, "targets": {"text": 18}, "examples": [1117107, 1117109, 1117111]},
+  {"path": "Achievement/AchievementAssetCounter/*/StatsLayer", "ref": "dataset member", "count": 7, "targets": {"key:PlayerStatsLayer": 7}, "examples": [1118647, 1118650, 1117047]},
+  {"path": "Achievement/AchievementQuestCounter/*/StatsLayer", "ref": "dataset member", "count": 3, "targets": {"key:PlayerStatsLayer": 3}, "examples": [1116958, 41503614, 41503675]},
+  {"path": "Achievement/AchievementPlayerCounter/*/StatsType", "ref": "dataset member", "count": 1, "targets": {"key:PlayerStatsType": 1}, "examples": [1117003]}
+ ]
+}

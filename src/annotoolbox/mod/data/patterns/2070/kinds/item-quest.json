@@ -1,0 +1,19 @@
+{"kind": "item-quest", "game_build": "patch9", "assets": 82, "selectors": [{"template": "QuestItem", "names": ""}, {"template": "TrashItem", "names": ""}, {"template": "Relic", "names": ""}], "templates": {"QuestItem": 30, "Relic": 16, "TrashItem": 36}, "template_defaults": {"QuestItem": ["ActivationPrecondition", "ConstructionPrecondition", "Item", "ItemBuildCost", "Standard"], "Relic": ["Item", "Standard", "TradingPrice"], "TrashItem": ["Item", "Standard"]},
+ "components": [
+  {"name": "Item", "count": 82, "examples": [399020, 60003, 60006]},
+  {"name": "Standard", "count": 82, "examples": [399020, 60003, 60006]},
+  {"name": "TradingPrice", "count": 51, "examples": [61247, 61248, 61249]},
+  {"name": "ActivationPrecondition", "count": 30, "examples": [399020, 60003, 60006]},
+  {"name": "ConstructionPrecondition", "count": 30, "examples": [399020, 60003, 60006]},
+  {"name": "ItemBuildCost", "count": 30, "examples": [399020, 60003, 60006]}
+ ],
+ "links": [
+  {"path": "TradingPrice/BasePrice/*", "ref": "dataset member", "count": 51, "targets": {"key:PlayerResource": 51}, "examples": [61247, 61248, 61249]},
+  {"path": "Item/ItemQuality", "ref": "dataset member", "count": 38, "targets": {"key:ItemQuality": 38}, "examples": [399020, 60003, 60006]},
+  {"path": "Item/ItemType", "ref": "dataset member", "count": 35, "targets": {"key:ItemType": 35}, "examples": [61247, 61248, 61249]},
+  {"path": "Item/ItemDescriptionText", "ref": "text line", "count": 17, "targets": {"text": 17}, "examples": [61372, 60523, 60517]},
+  {"path": "Item/ScienceItemType", "ref": "dataset member", "count": 16, "targets": {"key:ScienceItemType": 16}, "examples": [60523, 60517, 60515]},
+  {"path": "Item/SpawnFlotsamGUID", "ref": "guid", "count": 15, "targets": {"asset:Flotsam": 15}, "examples": [60579, 60784, 60787]},
+  {"path": "Item/ItemTooltip", "ref": "text line", "count": 1, "targets": {"text": 1}, "examples": [61372]}
+ ]
+}

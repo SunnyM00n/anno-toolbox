@@ -1,0 +1,11 @@
+{"kind": "unit-ship-configuration", "game_build": "zz_patchfiles_302.rda", "assets": 182, "selectors": [{"template": "ShipConfiguration", "names": ""}], "templates": {"ShipConfiguration": 182}, "template_defaults": {"ShipConfiguration": ["ShipConfiguration", "Standard"]},
+ "components": [
+  {"name": "ShipConfiguration", "count": 182, "examples": [37989, 37990, 37991]},
+  {"name": "Standard", "count": 182, "examples": [37989, 37990, 37991]}
+ ],
+ "links": [
+  {"path": "ShipConfiguration/ShipHullGUID", "ref": "guid", "count": 80, "targets": {"asset:NavalUnit": 80}, "examples": [37989, 37990, 37991]},
+  {"path": "ShipConfiguration/DefaultConfigurationName", "ref": "text line", "count": 27, "targets": {"text": 27}, "examples": [37989, 37990, 37991]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 5, "targets": {"file:.png": 5}, "examples": [121246, 156289, 157059]}
+ ]
+}

@@ -1,0 +1,9 @@
+{"kind": "economy-module-pool", "game_build": "1.8.3741.13270 data18", "assets": 36, "selectors": [{"template": "ModulePool", "names": ""}], "templates": {"ModulePool": 36}, "template_defaults": {"ModulePool": ["ModulePool", "Standard"]},
+ "components": [
+  {"name": "ModulePool", "count": 36, "examples": [2001749, 2001750, 2002199]},
+  {"name": "Standard", "count": 36, "examples": [2001749, 2001750, 2002199]}
+ ],
+ "links": [
+  {"path": "ModulePool/Modules/*/GUID", "ref": "guid", "count": 36, "targets": {"asset:BuildingModule": 36}, "examples": [2001749, 2001750, 2002199]}
+ ]
+}

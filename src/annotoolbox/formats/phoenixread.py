@@ -8,8 +8,13 @@ the tree back into bytes, ``phoenixedit`` changes it. The encoding rules are in 
 
 from __future__ import annotations
 
+import contextlib
+import contextvars
+import hashlib
 import struct
 import uuid
+from collections import OrderedDict
+from collections.abc import Iterator
 
 from . import leb128
 from .phoenix import (
@@ -387,13 +392,62 @@ class CDecoder:
         return header
 
 
-def load(data: bytes, schema: dict) -> CDecoder:
-    """Decode a whole file; a file with bytes left over is refused."""
+class CLoadMemo:
+    """The decoded files of one read-only pass, by their bytes (a digest) and the schema they were read against; the
+    least recently used goes once ``max_files`` are held. A file that does not decode is not kept (it raises again)."""
+
+    def __init__(self, max_files: int) -> None:
+        self.m_max_files = max_files
+        self.m_files: OrderedDict[tuple[bytes, int], tuple[dict, CDecoder]] = OrderedDict()
+        self.m_hits = self.m_misses = 0
+
+    def clear(self) -> None:
+        """Let go of every file held; the counts stay."""
+        self.m_files.clear()
+
+    def load(self, data: bytes, schema: dict) -> CDecoder:
+        key = (hashlib.blake2b(data, digest_size=16).digest(), len(data))
+        found = self.m_files.get(key)
+        if found is not None and found[0] is schema:  # the entry holds its schema: the identity cannot be reused
+            self.m_files.move_to_end(key)
+            self.m_hits += 1
+            return found[1]
+        self.m_misses += 1
+        decoder = _decode(data, schema)
+        decoder.m_log = []  # the field-by-field reading holds most of a decoded file's memory
+        self.m_files[key] = (schema, decoder)
+        while len(self.m_files) > self.m_max_files:
+            self.m_files.popitem(last=False)
+        return decoder
+
+
+_LOADS: contextvars.ContextVar[CLoadMemo | None] = contextvars.ContextVar("phoenix_load_memo", default=None)
+
+
+@contextlib.contextmanager
+def shared_loads(max_files: int = 2048) -> Iterator[CLoadMemo]:
+    """Within the block ``load`` hands out one decoded file for equal bytes (in this thread's context), its ``m_log``
+    emptied. For a pass that only reads the trees: a caller that edits a tree or reads the log must not run inside it."""
+    memo = CLoadMemo(max_files)
+    token = _LOADS.set(memo)
+    try:
+        yield memo
+    finally:
+        _LOADS.reset(token)
+
+
+def _decode(data: bytes, schema: dict) -> CDecoder:
     decoder = CDecoder(schema, data)
     root = decoder.decode()
     if root["consumed"] != root["size"]:
         raise ValueError(f"decoded {root['consumed']} of {root['size']} bytes")
     return decoder
+
+
+def load(data: bytes, schema: dict) -> CDecoder:
+    """Decode a whole file; a file with bytes left over is refused."""
+    memo = _LOADS.get()
+    return _decode(data, schema) if memo is None else memo.load(data, schema)
 
 
 def type_table(data: bytes) -> list[tuple[str, str, int]]:

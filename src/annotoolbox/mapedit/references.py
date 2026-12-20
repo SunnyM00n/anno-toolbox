@@ -1,5 +1,5 @@
 """The report of a map's growth: every absolute reference the scan found, moved or kept with the reason
-(docs/map-editor.md "Growing a map on any side").
+(docs/apps/map-editor.md "Growing a map on any side").
 """
 
 from __future__ import annotations

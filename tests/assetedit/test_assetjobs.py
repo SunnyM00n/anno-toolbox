@@ -12,9 +12,10 @@ pytest.importorskip("PySide6")
 from PySide6.QtWidgets import QApplication
 from tests.sources.sourcesfakes import asset_game
 
-from annotoolbox.assetedit import assetgame, checks, native
-from annotoolbox.assetedit.assetgame import open_game
+from annotoolbox.assetedit import checks, native
 from annotoolbox.assetedit.assetwindow import CAssetWindow
+from annotoolbox.gamedata.assets import assetgame
+from annotoolbox.gamedata.assets.assetgame import open_game
 from annotoolbox.suite.settings import CSettings
 
 

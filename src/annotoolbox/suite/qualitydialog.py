@@ -3,7 +3,7 @@ settings (the player's ``engine.ini``), the quality presets, and Custom with a l
 The island editor's Rendering menu and the viewer's View > Rendering menu share them.
 
 ``add_actions(menu, choose)`` makes the entries, ``check_actions`` marks the one in use, ``ask_custom(parent, game,
-current)`` shows the window and returns what ``Settings.quality`` keeps. docs/rendering/quality.md, "The plan".
+current)`` shows the window and returns what ``Settings.quality`` keeps. docs/background/rendering-quality.md, "The plan".
 """
 
 from __future__ import annotations

@@ -1,4 +1,4 @@
-"""The hit test of 117's UI [E], read from the program (docs/ui/117/input.md "The hit test"): alpha is never asked, a
+"""The hit test of 117's UI [R] (docs/ui/117/input.md "The hit test"): alpha is never asked, a
 hidden widget and a widget with a ``Scale`` axis of 0 take no input nor does what lies under them, a point must lie in
 every box above a widget, a ``HitArea`` of none is never hit and cuts a container's children off, and a container
 joins the result only after a child was hit."""

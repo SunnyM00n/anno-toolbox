@@ -1,0 +1,15 @@
+{"kind": "quest-reward-pool", "game_build": "zz_patchfiles_302.rda", "assets": 245, "selectors": [{"template": "RewardPool", "names": "^(?!.*(DEPRECATED|OUTDATED))"}], "templates": {"RewardPool": 245}, "template_defaults": {"RewardPool": ["Locked", "RewardPool", "Standard", "Text"]},
+ "components": [
+  {"name": "Locked", "count": 245, "examples": [42066, 42067, 174519]},
+  {"name": "RewardPool", "count": 245, "examples": [42066, 42067, 174519]},
+  {"name": "Standard", "count": 245, "examples": [42066, 42067, 174519]},
+  {"name": "Text", "count": 245, "examples": [42066, 42067, 174519]}
+ ],
+ "links": [
+  {"path": "RewardPool/ItemsPool/*/ItemLink", "ref": "guid", "count": 243, "targets": {"asset:RewardPool": 119, "asset:Item": 73, "asset:Product": 39, "asset:ItemWithBoost": 32}, "examples": [121889, 121884, 121879]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 185, "targets": {"file:.png": 185}, "examples": [42066, 42067, 174519]},
+  {"path": "Text/OasisId", "ref": "text line", "count": 47, "targets": {"text": 47}, "examples": [42066, 42067, 174519]},
+  {"path": "Standard/InfoDescription", "ref": "text line", "count": 24, "targets": {"text": 24}, "examples": [42066, 42067, 174519]},
+  {"path": "RewardPool/ItemsPool/*/Weight", "ref": "guid", "count": 7, "targets": {"asset:Participant 3rdParty NoTrader NoInteraction NoDiplomacy": 7}, "examples": [43018, 43019, 43021]}
+ ]
+}

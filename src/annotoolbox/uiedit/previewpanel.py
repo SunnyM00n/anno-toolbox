@@ -2,7 +2,7 @@
 the player's game, on top of ``previewdefaults.CStore`` (one store, the panel keeps none of its own). Every control writes
 through ``CStore.set`` and the store's listeners lay the preview out again; the panel reads the store back when it changes
 (a reset, a play mode choice). What a control offers comes from ``previewcatalogue`` (read off the window's thread: the
-panel says "loading" until it is there). docs/ui-editor.md, "Preview settings".
+panel says "loading" until it is there). docs/apps/ui-editor.md, "Preview settings".
 
 ``CPreviewPanel(store, catalogue, icons, note)`` is the widget (the tests build it alone); ``install`` makes the window's
 and ``open_game`` hands it a game's store. The tabs are ``previewsections``, ``previewsetup`` and ``previewprogress``.

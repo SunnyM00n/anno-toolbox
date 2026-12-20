@@ -1,0 +1,19 @@
+{"kind": "effect-target", "game_build": "patch9", "assets": 22, "selectors": [{"template": "Target", "names": ""}], "templates": {"Target": 22}, "template_defaults": {"Target": ["Standard", "Target"]},
+ "components": [
+  {"name": "Standard", "count": 22, "examples": [7000, 7001, 7002]},
+  {"name": "Target", "count": 22, "examples": [7000, 7001, 7002]}
+ ],
+ "links": [
+  {"path": "Target/ActionID", "ref": "dataset member", "count": 22, "targets": {"key:ActionID": 22}, "examples": [7000, 7001, 7002]},
+  {"path": "Target/Matches/*", "ref": "dataset member", "count": 18, "targets": {"key:MatchType": 18}, "examples": [7000, 7001, 7002]},
+  {"path": "Target/Matches/*/ObjectType", "ref": "dataset member", "count": 18, "targets": {"key:ObjectType": 18}, "examples": [7000, 7001, 7002]},
+  {"path": "Target/MouseIconTarget", "ref": "dataset member", "count": 15, "targets": {"key:Mousecursor": 15}, "examples": [7000, 7001, 7002]},
+  {"path": "Target/MouseIconMode", "ref": "dataset member", "count": 12, "targets": {"key:Mousecursor": 12}, "examples": [7000, 7003, 7004]},
+  {"path": "Target/MouseIconDisable", "ref": "dataset member", "count": 9, "targets": {"key:Mousecursor": 9}, "examples": [7000, 7003, 7004]},
+  {"path": "Target/PositionMouseIcon", "ref": "dataset member", "count": 8, "targets": {"key:Mousecursor": 8}, "examples": [7000, 7007, 7008]},
+  {"path": "Target/PositionMouseIconDisable", "ref": "dataset member", "count": 8, "targets": {"key:Mousecursor": 8}, "examples": [7000, 7007, 7008]},
+  {"path": "Target/PositionCheck", "ref": "dataset member", "count": 7, "targets": {"key:PositionCheckType": 7}, "examples": [7007, 7008, 7009]},
+  {"path": "Target/Matches/*/CheckBuildingType", "ref": "dataset member", "count": 2, "targets": {"key:BuildingType": 2}, "examples": [7011, 7009]},
+  {"path": "Target/PositionCheckDisable", "ref": "dataset member", "count": 1, "targets": {"key:PositionCheckType": 1}, "examples": [7015]}
+ ]
+}

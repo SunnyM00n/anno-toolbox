@@ -2,7 +2,7 @@
 title of an object (its name from the bank's info file, else its kind and id) and the facts the detail panel shows.
 
 ``outline(doc)`` is the entry: the three lists as ``SRow`` trees; ``describe(doc, obj_id)`` the lines of one object.
-The window that shows them and the guide: ``soundwindow``, docs/sound-editor.md.
+The window that shows them and the guide: ``soundwindow``, docs/apps/sound-editor.md.
 """
 
 from __future__ import annotations

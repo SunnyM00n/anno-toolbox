@@ -196,7 +196,7 @@ def _device_of(game) -> str:
 
 def _pause_buttons(game, ctx) -> list[Node]:
     """The pause menu's buttons the player's device shows (``PauseMenuButtons``, in order). ``Surrender`` is left
-    out: the game's single-player dumps show no such button [I]."""
+    out: the running game's single-player scenes show no such button [I]."""
     element = game.m_assets.element(ctx.config)
     at = "Values/PauseMenuScene/PauseMenuButtons/Item"
     items = element.findall(at) if element is not None else []

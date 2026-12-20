@@ -12,8 +12,8 @@ from tests.textedit.texteditfakes import GERMAN_117, META_TWINS, METADATA, XML_1
 from tests.textedit.texteditfakes import write_files as _write
 
 from annotoolbox.assetedit import projectpart as assetpart
-from annotoolbox.assetedit.changeset import CChangeSet
-from annotoolbox.assetedit.gamefiles import LAYOUTS
+from annotoolbox.gamedata.assets.changeset import CChangeSet
+from annotoolbox.gamedata.assets.gamefiles import LAYOUTS
 from annotoolbox.suite.project import CProject
 from annotoolbox.textedit import checks, exchange, merged, projectpart, render, textfiles, texttable
 from annotoolbox.textedit.editfile import CEditFile, SEdit
@@ -457,7 +457,7 @@ def test_a_new_id_of_a_line_game_is_one_line_in_the_mods_own_file(tmp_path):
     assert out["data/loca/eng/txt/my-mod.txt"][2:].decode("utf-16-le") == "9=two<br/>lines\r\n"
 
 
-# one writer for both apps (docs/text-editor.md, that section)
+# one writer for both apps (docs/apps/text-editor.md, that section)
 def test_the_two_apps_texts_are_combined_and_a_text_both_changed_differently_is_a_conflict():
     edits = CEditFile("anno117", "english", {"german": {"-13": SEdit("Holzstamm", "Wood")}})
     combined, conflicts = merged.combine(edits, {"german": {"-13": "Balken", "-10": "Eins"}, "english": {"-13": "Log"}})

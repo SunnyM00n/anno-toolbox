@@ -83,7 +83,7 @@ def test_the_2070_preamble_is_copied_from_the_original_whatever_it_holds(tmp_pat
     data = bytearray(path.read_bytes())
     data[524:544] = bytes(range(200, 220))  # the 20 bytes the game's own saves differ in
     path.write_bytes(bytes(data))
-    written = edits.write_beside(container.open_file(path, "anno2070"), {"money": 7})
+    written = edits.write_beside(container.open_file(path, "anno2070"), {"money:0": 7})
     out = written.read_bytes()
     assert out[520:544] == bytes(data[520:544]) and out != bytes(data)
     assert savegame2070.read_money(savegame2070.read_bytes(out)) == 7
@@ -205,7 +205,7 @@ def test_the_117_islands_come_from_each_sessions_own_document(tmp_path: Path):
 def test_the_2070_summary_reads_players_credits_and_islands(tmp_path: Path):
     s = summary.summarize(container.open_file(fake_save2070(tmp_path / "a.sww", credits=1234), "anno2070"))
     player = section(s, "Players").table.rows[0]
-    assert player[:3] == ["0", "Human", "Tester"] and player[-1] == "1,234"
+    assert player[:3] == ["0", "Human", "Tester"] and player[-2:] == ["1,234", "2,619"]
     assert section(s, "Islands").table.rows == [["1", "N_L13", "data/levels/islands/normal/n_l13.isd", ", ", " x ",
                                                  "0: 12"]]  # fmt: skip
     assert ("Seed", "5") in section(s, "Game setup").named
@@ -295,16 +295,19 @@ def test_a_write_takes_the_next_free_name_and_an_unchanged_one_is_the_original(t
 def test_a_2070_edit_is_written_beside_and_one_to_the_same_value_is_the_original(tmp_path: Path):
     path = fake_save2070(tmp_path / "Spielstand.sww")
     save = container.open_file(path, "anno2070")
-    assert [(f.key, f.value, f.who) for f in edits.fields(save)] == [("money", 80000, "0")]
-    dest = edits.write_beside(save, {"money": 42})
+    assert [(f.key, f.value, f.who) for f in edits.fields(save)] == [
+        ("money:0", 80000, "0 Tester"),
+        ("licences:0", 2619, "0 Tester"),
+    ]
+    dest = edits.write_beside(save, {"money:0": 42})
     assert dest.name == "Spielstand (edited).sww"
     assert savegame2070.read_money(savegame2070.read_bytes(dest.read_bytes())) == 42
-    assert edits.write_beside(save, {"money": 80000}).read_bytes() == path.read_bytes()
+    assert edits.write_beside(save, {"money:0": 80000}).read_bytes() == path.read_bytes()
 
 
 @pytest.mark.parametrize(
     ("game", "fake", "name", "key"),
-    [("anno117", fake_save117, "a.a8s", "money:41"), ("anno2070", fake_save2070, "b.sww", "money")],
+    [("anno117", fake_save117, "a.a8s", "money:41"), ("anno2070", fake_save2070, "b.sww", "money:0")],
 )
 def test_the_original_is_never_touched(tmp_path: Path, game: str, fake, name: str, key: str):
     path = fake(tmp_path / "P" / name)

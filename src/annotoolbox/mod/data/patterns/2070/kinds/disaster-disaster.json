@@ -1,0 +1,17 @@
+{"kind": "disaster-disaster", "game_build": "patch9", "assets": 26, "selectors": [{"template": "Disaster", "names": ""}], "templates": {"Disaster": 26}, "template_defaults": {"Disaster": ["Disaster", "Object", "Standard"]},
+ "components": [
+  {"name": "Disaster", "count": 26, "examples": [8540, 8513, 8541]},
+  {"name": "Object", "count": 26, "examples": [8540, 8513, 8541]},
+  {"name": "Standard", "count": 26, "examples": [8540, 8513, 8541]}
+ ],
+ "links": [
+  {"path": "Disaster/DisasterComponents/*/Components/*/Component", "ref": "guid", "count": 25, "targets": {"asset:DisasterComponent": 25}, "examples": [8540, 8513, 8541]},
+  {"path": "Disaster/DisasterComponents/*/StartNews", "ref": "text line", "count": 22, "targets": {"text": 22}, "examples": [8540, 8513, 8541]},
+  {"path": "Disaster/DisasterComponents/*/ForeignStartNews", "ref": "text line", "count": 15, "targets": {"text": 15}, "examples": [8542, 8514, 8543]},
+  {"path": "Disaster/DisasterComponents/*/FinishNews", "ref": "text line", "count": 12, "targets": {"text": 12}, "examples": [8540, 8513, 8541]},
+  {"path": "Disaster/DisasterComponents/*/Name", "ref": "text line", "count": 12, "targets": {"text": 9, "asset:DisasterComponent": 3}, "examples": [8540, 8513, 8541]},
+  {"path": "Disaster/NeedIntermediatelevel", "ref": "dataset member", "count": 9, "targets": {"key:IntermediateLevel": 9}, "examples": [8540, 8513, 8541]},
+  {"path": "Disaster/SupporterGUID", "ref": "guid", "count": 9, "targets": {"asset:SupportBuilding": 9}, "examples": [8540, 8513, 8541]},
+  {"path": "Disaster/NeedProgresslevel", "ref": "dataset member", "count": 4, "targets": {"key:ProgressLevel": 4}, "examples": [8548, 8552, 8519]}
+ ]
+}

@@ -2,7 +2,7 @@
 
 ``register(sub)`` adds it to a parser (the Toolbox's command line); ``cmd_export`` is its handler. A file given
 on the command line is exported under its own name, a folder's files under their path inside it. The forms are
-``--format`` keys (``exporting.kinds``): ``raw`` is always made. docs/exporting.md.
+``--format`` keys (``exporting.kinds``): ``raw`` is always made. docs/guides/exporting.md.
 """
 
 from __future__ import annotations

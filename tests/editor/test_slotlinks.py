@@ -10,8 +10,8 @@ import pytest
 from tests.fakes import asset_xml
 
 from annotoolbox.editor import gametransfer, slotkinds, slotlinks
-from annotoolbox.editor.assetmodels import CAssetModels
 from annotoolbox.formats.filedb import SAttrib, STag
+from annotoolbox.gamedata.assetmodels import CAssetModels
 
 
 def slot(template, guid, name, slot_type="", product=0, becomes=()):

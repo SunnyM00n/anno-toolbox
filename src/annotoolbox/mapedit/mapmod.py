@@ -3,7 +3,7 @@
 growth's report beside them; the GUIDs a new map may take.
 
 ``map_files(doc, choice)`` returns game path -> bytes for the project or a mod folder; ``variant_files`` the three
-difficulties; ``write_mod(folder, ...)`` writes a stand-alone mod. docs/map-editor.md "Writing it" and "Three
+difficulties; ``write_mod(folder, ...)`` writes a stand-alone mod. docs/apps/map-editor.md "Writing it" and "Three
 difficulties from one map".
 """
 

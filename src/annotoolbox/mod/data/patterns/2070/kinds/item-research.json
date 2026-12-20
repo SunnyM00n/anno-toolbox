@@ -1,0 +1,26 @@
+{"kind": "item-research", "game_build": "patch9", "assets": 16, "selectors": [{"template": "ResearchDummyItem", "names": ""}, {"template": "ItemFormula", "names": ""}], "templates": {"ItemFormula": 1, "ResearchDummyItem": 15}, "template_defaults": {"ItemFormula": ["ConstructionPrecondition", "Item", "ItemBuildCost", "ItemFormula", "Reward", "Standard"], "ResearchDummyItem": ["ConstructionPrecondition", "Item", "ItemBuildCost", "ResearchDummyItem", "Standard", "TradingPrice"]},
+ "components": [
+  {"name": "ConstructionPrecondition", "count": 16, "examples": [61220, 61219, 61218]},
+  {"name": "Item", "count": 16, "examples": [61220, 61219, 61218]},
+  {"name": "ItemBuildCost", "count": 16, "examples": [61220, 61219, 61218]},
+  {"name": "Standard", "count": 16, "examples": [61220, 61219, 61218]},
+  {"name": "ResearchDummyItem", "count": 15, "examples": [61220, 61219, 61218]},
+  {"name": "TradingPrice", "count": 15, "examples": [61220, 61219, 61218]},
+  {"name": "ItemFormula", "count": 1, "examples": [1142]},
+  {"name": "Reward", "count": 1, "examples": [1142]}
+ ],
+ "links": [
+  {"path": "ConstructionPrecondition/NeedsIntermediateLevel", "ref": "dataset member", "count": 15, "targets": {"key:IntermediateLevel": 15}, "examples": [61220, 61219, 61218]},
+  {"path": "Item/AcademyEffectText", "ref": "text line", "count": 15, "targets": {"text": 15}, "examples": [61220, 61219, 61218]},
+  {"path": "Item/ItemDescriptionText", "ref": "text line", "count": 15, "targets": {"text": 15}, "examples": [61220, 61219, 61218]},
+  {"path": "Item/ItemScienceTooltip", "ref": "text line", "count": 15, "targets": {"text": 15}, "examples": [61220, 61219, 61218]},
+  {"path": "Item/ItemTooltipConstruction", "ref": "text line", "count": 15, "targets": {"text": 15}, "examples": [61220, 61219, 61218]},
+  {"path": "Item/ItemTypeText", "ref": "text line", "count": 15, "targets": {"text": 15}, "examples": [61220, 61219, 61218]},
+  {"path": "Item/ScienceItemType", "ref": "dataset member", "count": 15, "targets": {"key:ScienceItemType": 15}, "examples": [61220, 61219, 61218]},
+  {"path": "ItemBuildCost/DiscoveryPool", "ref": "guid", "count": 15, "targets": {"asset:ItemDiscoveryPool": 15}, "examples": [61220, 61219, 61218]},
+  {"path": "ItemBuildCost/ItemResourceCost/*", "ref": "dataset member", "count": 15, "targets": {"key:PlayerResource": 15}, "examples": [61220, 61219, 61218]},
+  {"path": "Item/ItemQuality", "ref": "dataset member", "count": 1, "targets": {"key:ItemQuality": 1}, "examples": [1142]},
+  {"path": "ItemFormula/Items/*", "ref": "dataset member", "count": 1, "targets": {"key:FormulaVariation": 1}, "examples": [1142]},
+  {"path": "ItemFormula/Items/*/*", "ref": "guid", "count": 1, "targets": {"asset:VehicleUpgradeItem": 1}, "examples": [1142]}
+ ]
+}

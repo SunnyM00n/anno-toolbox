@@ -8,7 +8,7 @@ import struct
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
-GUID, OPTION, TEXT_ID, GOODS = "guid", "option", "text", "goods"  # what a ``CRef`` refers to
+GUID, OPTION, TEXT_ID, GOODS, WARES = "guid", "option", "text", "goods", "wares"  # what a ``CRef`` refers to
 
 
 class CRef(str):
@@ -51,6 +51,13 @@ def goods_ref(pairs: list[tuple[int, int]]) -> CRef:
         tuple(guid for guid, _ in held),
         tuple(amount for _, amount in held),
     )
+
+
+def wares_ref(pairs: list[tuple[str, int]]) -> CRef:
+    """2070's goods of a store: product tags with their amounts (the ones with none are left out)."""
+    held = [(tag, amount) for tag, amount in pairs if amount]
+    return CRef(", ".join(f"{tag}: {amount:,}" for tag, amount in held), WARES, tuple(t for t, _ in held),
+                tuple(a for _, a in held))  # fmt: skip
 
 
 def shown(cell) -> str:

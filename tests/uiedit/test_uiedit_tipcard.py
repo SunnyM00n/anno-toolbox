@@ -1,5 +1,5 @@
 """The info tip card, the list of sounds heard, the design view's tip of the selected element and the sounds Play mode
-hands to the player (Qt, offscreen). docs/ui-editor.md "Info tips and sounds in Play mode"."""
+hands to the player (Qt, offscreen). docs/apps/ui-editor.md "Info tips and sounds in Play mode"."""
 
 from __future__ import annotations
 

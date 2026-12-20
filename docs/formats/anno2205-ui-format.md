@@ -6,7 +6,7 @@ written back byte for byte by the readers in `src/annotoolbox/formats/` (`feurea
 `feuedit.py`, `feushape.py`, `feuabc.py`, `feuassets.py`). The test `tests/formats/test_feu.py` runs over the install when
 `ANNO2205_DIR` names it. **Nothing here was seen in the game yet**: a passing round trip proves the file format, not
 that the game loads a changed file. The guide to the editor built on it is
-[`../ui/2205/flash-ui-editor.md`](../ui/2205/flash-ui-editor.md).
+[`../apps/flash-ui-editor.md`](../apps/flash-ui-editor.md).
 
 ## The files of the UI
 
@@ -21,11 +21,9 @@ that the game loads a changed file. The guide to the editor built on it is
 | `data/ui/*.tfo` (2) | texture settings (the engine's texture info format: `<TextureInfo><Format>28</>...`, format 28 being 8-bit RGBA) |
 | `data/ui/chromium/` | HTML pages for the world market's graph (shown by the game's embedded browser, not Flash) |
 
-**Fire movies.** The `.feu` movies come from Ubisoft's in-house Flash-based UI middleware "Fire". Two things
+**Fire movies.** The `.feu` movies are files of the "Fire" interface system. Two things
 show it: the `UEF` signature below, and the `ExtractedFireFiles` folder that the pictures' source paths start with.
-The public source is Ubisoft Montréal's article on moving Rainbow Six Siege from Fire to Phoenix. It says only that
-Fire was Flash-based. The file layout here comes from the files themselves. Fire is Ubisoft's in-house Flash player,
-not Scaleform, and Anno 2205 is the only game that uses it: Anno 1800's interface is Phoenix, one generation before
+Fire is Flash-based, not Scaleform, and Anno 2205 is the only game that uses it: Anno 1800's interface is Phoenix, one generation before
 Anno 117's. A movie is a package of many screens (a screen is a class plus its library sprite), not one screen.
 
 ## The container
@@ -121,7 +119,7 @@ In short:
 
 The pictures are 1024 x 1024 (Roboto Thin 1024 x 2048) RGBA files with a signed distance field. `roboto_bold_default`
 is a **placeholder**: its font tag holds three glyphs (`a`, `o`, `r`) and its picture is 64 x 64; no movie uses it.
-Note: the layout was settled from the font tag inside the file and from the game's code; the earlier
+Note: the layout was settled from the font tag inside the file; the earlier
 reading of this section (units of the four numbers, advances and kerning "not decoded") is superseded. What a text
 looks like when set from the advances and drawn from the pictures has not been compared with the game; the preview still
 draws from TrueType Roboto (below).
@@ -223,7 +221,7 @@ its tracks, and the code's data fields and events are its data slots. The previe
 frame, and the shared drawing does the later frames and the checks, so the two can differ in small ways (the Flash
 editor's sheet, "Frames, checks and the comparison", lists them). The preview also leaves out everything the code builds at run time (most lists and values, and the colours it
 sets on the `color_*` bases). So a screen looks emptier than in the game;
-[`../ui/2205/flash-ui-editor.md`](../ui/2205/flash-ui-editor.md#what-the-preview-cannot-draw) says what the
+[`../apps/flash-ui-editor.md`](../apps/flash-ui-editor.md#what-the-preview-cannot-draw) says what the
 preview shows in place of what it cannot draw.
 
 ## Limits on damaged files
@@ -249,7 +247,9 @@ The readers refuse what a damaged file would otherwise make them do, with an err
 
 - that it loads a movie, picture, texture or table from our archive through the changed index (not run);
 - that it takes a picture of another size with the movies' and the size table's new size (the program draws the `_0.dds`
-  and lays out by `pngsizes.dat`: [C], see the format sheet);
+  and lays out by `pngsizes.dat`: [R], see the format sheet);
 - that a re-signed movie saved by a Flash tool (other code, other tags' layout) still runs;
 - what the 246 flag 1 means, and whether the game's text looks like the preview's TrueType Roboto;
 - where loose files are looked for with `PreferLocalFiles`.
+
+See also: [Fire movies (`.feu`): the format sheet](anno2205-fire-movie-format.md), [The Flash UI editor for Anno 2205](../apps/flash-ui-editor.md).

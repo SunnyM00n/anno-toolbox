@@ -88,6 +88,17 @@ static void test_place(void) {
     CHECK(mds_place_equal(&p, &q)); /* names compare without case, as the index does */
     CHECK(place_of("{\"library\":{\"documents\":{\"folders\":[\"b\"]}}}", &q, &why) == 1 && 0 == strcmp(q.folders[0], "b"));
     CHECK(0 == strcmp(q.main_document, MAIN_DOCUMENT));
+    /* the add-on's second document: none by default, named by the record, shown in the log line, part of the equality */
+    CHECK(!p.addon_document[0] && !q.addon_document[0]);
+    CHECK(place_of("{\"library\": {\"documents\": {\"main_document\": \"m.json\", \"addon_document\": \"a.json\"}}}", &q,
+                   &why) == 1);
+    CHECK(0 == strcmp(q.main_document, "m.json") && 0 == strcmp(q.addon_document, "a.json") && !mds_place_equal(&p, &q));
+    mds_place_text(&q, text, sizeof(text));
+    CHECK(0 == strcmp(text, "mods; main document m.json, add-on document a.json"));
+    mds_place_default(&p, MAIN_DOCUMENT);
+    p.addon_document[0] = 0;
+    CHECK(place_of("{\"library\": {\"documents\": {\"addon_document\": \"A.JSON\"}}}", &q, &why) == 1);
+    CHECK(0 == strcmp(q.main_document, MAIN_DOCUMENT) && !mds_place_equal(&p, &q)); /* it alone makes the place differ */
 }
 
 /* a malformed or refused field: the default and a reason */
@@ -106,6 +117,9 @@ static void test_place_refused(void) {
         "{\"library\": {\"documents\": {\"main_document\": \"x.xml\"}}}",
         "{\"library\": {\"documents\": {\"main_document\": 7}}}",
         "{\"library\": {\"documents\": {\"folders\": [\"ok\"], \"main_document\": \"..json\"}}}",
+        "{\"library\": {\"documents\": {\"addon_document\": \"sub/x.json\"}}}",
+        "{\"library\": {\"documents\": {\"addon_document\": \"x.xml\"}}}",
+        "{\"library\": {\"documents\": {\"addon_document\": 7}}}",
     };
     MdsPlace p, q;
     const char *why;

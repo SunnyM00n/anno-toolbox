@@ -1,0 +1,13 @@
+{"kind": "test-error", "game_build": "1.8.3741.13270 data18", "assets": 6, "selectors": [{"template": "CriticalError", "names": ""}, {"template": "NonCriticalError", "names": ""}], "templates": {"CriticalError": 3, "NonCriticalError": 3}, "template_defaults": {"CriticalError": ["CriticalError", "Standard"], "NonCriticalError": ["NonCriticalError", "Standard"]},
+ "components": [
+  {"name": "Standard", "count": 6, "examples": [22000002, 22000003, 22000004]},
+  {"name": "CriticalError", "count": 3, "examples": [22000002, 22000003, 22000004]},
+  {"name": "NonCriticalError", "count": 3, "examples": [22000016, 22000017, 22000020]}
+ ],
+ "links": [
+  {"path": "CriticalError/ErrorMessage", "ref": "guid", "count": 3, "targets": {"asset:Text": 3}, "examples": [22000002, 22000003, 22000004]},
+  {"path": "NonCriticalError/ErrorTypeMessage", "ref": "guid", "count": 3, "targets": {"asset:Text": 3}, "examples": [22000016, 22000017, 22000020]},
+  {"path": "CriticalError/CriticalErrorType", "ref": "dataset member", "count": 2, "targets": {"key:CriticalErrorType": 2}, "examples": [22000003, 22000004]},
+  {"path": "NonCriticalError/ErrorType", "ref": "dataset member", "count": 1, "targets": {"key:NonCriticalErrorType": 1}, "examples": [22000020]}
+ ]
+}

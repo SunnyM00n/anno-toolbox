@@ -44,11 +44,13 @@ from ..uicore.drawlist import SDrawItem, SFrame
 from ..uicore.framerules import SFrameFinding
 from ..uicore.lrucache import CLru
 from ..uiedit.canvas import CPainterCanvas, draw
+from ..uimodel.edit import EEditOp, SEdit
 from . import (
     backgrounds,
     checks2070,
     color2070,
     drawing2070,
+    elementpane,
     inspectrows2070,
     labeltext,
     pages2070,
@@ -60,11 +62,16 @@ from . import (
     scene,
     scroll2070,
     scrollbars2070,
+    stagetext2070,
+    staleedit,
     tilt2070,
 )
 from . import files as oldfiles
+from .docfacade import COldDocument
 from .fontfaces import COldMetrics
 from .gui2070 import REFERENCE_SIZE
+from .guiedit2070 import SGuiEdit
+from .guiverify2070 import expected_file
 from .playview import CPlayDriver
 from .richlayout import SResources
 
@@ -85,7 +92,7 @@ def scaled(rect: QRectF, image: QImage, original_px: tuple[int, int]) -> QRectF:
 
 def snapped_top(transform: QTransform, top: float) -> float:
     """A text run's top snapped once to a screen pixel, as the game's texture font does at the draw (the alignment's
-    shift stays unrounded until here); the gradient band then runs over the font's cell from this top [E]."""
+    shift stays unrounded until here); the gradient band then runs over the font's cell from this top [R]."""
     device = transform.map(QPointF(0.0, top)).y()
     inverse, is_invertible = transform.inverted()
     if not is_invertible:
@@ -159,6 +166,10 @@ class CStage(QWidget):
     """Draws the open dialog scaled to fit; a click picks the widget under it."""
 
     picked = Signal(object)
+    edit_asked = Signal(float, float)  # a double click, in the widget's pixels
+
+    def mouseDoubleClickEvent(self, event) -> None:  # Qt's name
+        self.edit_asked.emit(event.position().x(), event.position().y())
 
     def __init__(self, atlases: CAtlases) -> None:
         super().__init__()
@@ -411,7 +422,7 @@ class CStage(QWidget):
         painter.setFont(self.qfont(font, metrics.em(font, style.size), style.is_bold, style.is_italic))
         gradient = item.effects.get("gradient", {}).get("color")
         if gradient is not None:
-            fill = QLinearGradient(0.0, y, 0.0, y + item.size[1])  # the font's cell, from the snapped top [E]
+            fill = QLinearGradient(0.0, y, 0.0, y + item.size[1])  # the font's cell, from the snapped top [R]
             fill.setColorAt(0.0, QColor(*item.color))
             fill.setColorAt(1.0, QColor(*gradient))
             painter.setPen(QPen(QBrush(fill), 1.0))
@@ -490,9 +501,15 @@ class CStage(QWidget):
 class COldGuiPage(QWidget):
     """The old interface of one game: files on the left, the drawing in the middle, the inspector on the right."""
 
+    message = Signal(str)  # something for the host's status line
+    edited = Signal()  # the page's ``m_edit`` changed (a text edit or its undo)
+
     def __init__(self, tree) -> None:
         super().__init__()
         self.m_files, self.m_atlases = oldfiles.COldGui(tree), CAtlases(tree)
+        self.m_edit = SGuiEdit()  # what was changed in the dialogs; the game's files are never touched
+        self._m_documents: dict[str, COldDocument] = {}
+        self.m_is_editable = False  # the host gives a page its project's edit (``uiedit.oldedit``); until then none
         self.m_root: scene.SNode | None = None
         self.m_background = CBackground(self)
         self.m_is_synchronous = False  # read a file on this thread (tests)
@@ -525,7 +542,11 @@ class COldGuiPage(QWidget):
         lay.addWidget(self.m_find)
         lay.addWidget(self.m_state)
         lay.addWidget(self.m_screen)
-        lay.addWidget(self.m_list)
+        lay.addWidget(self.m_list, 1)
+        self.m_elements = QTreeWidget()  # the open dialog's widgets, the shared tree (``elementpane``)
+        self.m_elements.setHeaderHidden(True)
+        lay.addWidget(self.m_elements, 1)
+        elementpane.install(self)
         split = QSplitter(self)
         for panel in (left, self.m_stage, self.m_inspector):
             split.addWidget(panel)
@@ -539,6 +560,7 @@ class COldGuiPage(QWidget):
         )
         self.m_play.page_requested.connect(self.call_page)
         self.m_stage.picked.connect(self.inspect)
+        self.m_stage.edit_asked.connect(lambda x, y: stagetext2070.begin(self, x, y))
         for choice in (self.m_state, self.m_screen):
             choice.currentTextChanged.connect(lambda _s: self.open(self._m_wanted[0] if self._m_wanted else None))
         self.fill()
@@ -593,6 +615,39 @@ class COldGuiPage(QWidget):
             frame, root.name, zoom, lambda owner: names.get(owner, ""), offset=(offset_x, offset_y)
         )
         return pixelcompare.compare(texels[..., :3].copy(), game, texels[..., 3].astype(np.float32) / 255.0, boxes)
+
+    def edit_text(self, node: scene.SNode, text: str) -> None:
+        """Set the stored ``TEXT`` of the widget of ``node`` in the page's edit and draw the dialog again."""
+        path = self._m_wanted[0] if self._m_wanted else None
+        if path is None or node.widget.uid is None:
+            return
+        document = self.document(path)
+        try:
+            document.apply(SEdit(EEditOp.SET_PROPERTY, str(node.widget.uid), "TEXT", text))
+        except ValueError as error:
+            self.message.emit(str(error))
+            return
+        self.edited.emit()
+        self.open(path)
+
+    def set_edit(self, edit: SGuiEdit) -> None:
+        """Take ``edit`` (the project's, read) as the page's edit; the dialogs are drawn with it from the next open."""
+        self.m_edit = edit
+        self._m_documents.clear()
+
+    def document(self, path: str) -> COldDocument:
+        """The neutral view of the dialog ``path`` over the page's edit (one for each dialog, so its undo steps stay)."""
+        if path not in self._m_documents:
+            self._m_documents[path] = COldDocument(self.m_files, path, self.m_edit)
+        return self._m_documents[path]
+
+    def undo(self) -> None:
+        """Take back the last text edit of the open dialog, if there is one."""
+        path = self._m_wanted[0] if self._m_wanted else None
+        document = self._m_documents.get(path or "")
+        if document is not None and document.history.undo():
+            self.edited.emit()
+            self.open(path)
 
     def _open_listed(self, path: str | None) -> None:
         """A file picked in the list starts a page stack of its own."""
@@ -652,7 +707,9 @@ class COldGuiPage(QWidget):
         """What showing ``entry`` in ``state`` on ``screen`` needs, with every picture its backgrounds, icons and the
         icons inside its texts cut from decoded."""
         if entry.kind == "dialog":
-            shown = scene.build(self.m_files, self.m_files.dialog(entry.path), state, screen, self.m_stage.measure)
+            kept, _stale = staleedit.current(self.m_files, self.m_edit)  # what names a gone widget is skipped
+            dialog = expected_file(self.m_files.dialog(entry.path), kept, entry.path)  # the edit on top
+            shown = scene.build(self.m_files, dialog, state, screen, self.m_stage.measure)
             looks = [scene_node.look for scene_node in shown.walk() if scene_node.look is not None]
             for font in self.m_files.fonts.values():  # a text's sheet may name any face of the table
                 self._read_font(font)
@@ -697,6 +754,7 @@ class COldGuiPage(QWidget):
         self.m_play.stop()
         self.m_stage.m_states, self.m_stage.m_selected = [], None
         self.m_stage.set_root(None)
+        elementpane.fill(self, "")
         if isinstance(result, Exception):
             self.m_root = None
             self._fill_inspector([(tr("ui.error"), f"{type(result).__name__}: {result}")])
@@ -704,6 +762,10 @@ class COldGuiPage(QWidget):
             self.m_root = result
             self.m_stage.set_root(result)
             self.m_stage.m_screen, self.m_stage.m_state = wanted[2], wanted[1]
+            elementpane.fill(self, entry.path)
+            stale = [line for line in staleedit.current(self.m_files, self.m_edit)[1] if f" in {entry.path}:" in line]
+            if stale:
+                self.message.emit(tr("ui.old_edit_stale", count=len(stale), first=stale[0]))
             self._load_faces(result)
             self.inspect(self.m_root)
         elif entry.kind == "background":
@@ -739,8 +801,10 @@ class COldGuiPage(QWidget):
                 notes.setdefault(font.name, tr("common.font_not_in_install", font=font.file))
         self.m_stage.setToolTip("\n".join(notes.values()))  # why a font is a system one
 
-    def inspect(self, node: scene.SNode | None) -> None:
+    def inspect(self, node: scene.SNode | None, is_from_tree: bool = False) -> None:
         self.m_stage.m_selected = node
+        if not is_from_tree:
+            elementpane.select(self, node)
         self.m_stage.update()
         if node is not None:
             self._fill_inspector(self._widget_rows(node))

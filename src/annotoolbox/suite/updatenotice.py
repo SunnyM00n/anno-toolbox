@@ -1,11 +1,11 @@
 """The window side of the update check (``updates`` does the work): the Help menu entries, the notice in the status
 bar and the dialog with the release notes.
 
-``attach(window)`` adds ``Help > Check for updates...`` and ``Check for updates at start`` to a suite window and returns the
-``CUpdateChecker``; ``checker.check_at_start()`` is the quiet check of a program start (at most once a day). Nothing is
+``attach(window)`` adds ``Help > Check for updates...`` to a suite window and returns the ``CUpdateChecker`` (the check at
+the start is switched in the settings window); ``checker.check_at_start()`` is the quiet check of a program start (at most once a day). Nothing is
 downloaded before the person presses "Download and install"; the doing of the update is in the launcher window
 (``updaterun``), not here; a new link helper is only announced, with the link
-to the release page. ``docs/installer.md`` "Updates".
+to the release page. ``docs/start/installer.md`` "Updates".
 """
 
 from __future__ import annotations
@@ -226,13 +226,4 @@ def attach(window) -> CUpdateChecker | None:
     now = QAction(tr("common.check_updates_dots"), window)
     now.triggered.connect(lambda _c=False: checker.start(True))
     menu.addAction(now)
-    auto = QAction(tr("common.check_updates_start"), window, checkable=True)
-    auto.setChecked(window.m_settings.check_updates)
-
-    def toggled(is_on: bool) -> None:
-        window.m_settings.check_updates = is_on
-        window.save_settings()
-
-    auto.toggled.connect(toggled)
-    menu.addAction(auto)
     return checker

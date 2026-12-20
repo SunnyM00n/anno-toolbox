@@ -1,5 +1,5 @@
 """The measured text rules (uiengine/measured/textrules): each reads its record, so an ablation changes what it gives.
-Measured from the dumps and the text probe; open: no file states the text layout."""
+Measured from the running game and the text probe; open: no file states the text layout."""
 
 from __future__ import annotations
 

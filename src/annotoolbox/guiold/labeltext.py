@@ -3,7 +3,7 @@ label's client area, and the rich-text engine (``richlayout``) lays the text out
 
 ``CLabelText(metrics, sheet, resources)`` is the entry: ``lay(text, SLabelFont, setting, box)`` gives the laid text in
 the box's pixels, ``measure`` is the placing's text measure (``placing.Measure``). ``setting_of(props)`` reads a
-label's settings. The values: docs/ui/old-gui-engine.md 1.4 [E]; what is inferred is marked [I].
+label's settings. The values: docs/ui/old-gui-engine.md 1.4 [R]; what is inferred is marked [I].
 """
 
 from __future__ import annotations
@@ -78,10 +78,10 @@ class CLabelText:
         return self._m_kept[key]
 
     def _lay(self, text: str, look: SLabelFont, setting: SLabelSetting, box: tuple[float, float]) -> SLaid:
-        """The settings as the text box's style: the alignment (4: the class's own [E]), no wrap without
+        """The settings as the text box's style: the alignment (4: the class's own [R]), no wrap without
         ``ENABLE_LINEBREAK``, dots: the overflow ``dotted``, the lines past the box's height dropped and the last one
         cut with dots [I]; the class wraps the text as an element of its own [F]. Vertically 0 top, 1 middle, 2
-        bottom, 3 the class's ``vertical-align`` (top without one) [E], in the room the text leaves [I]
+        bottom, 3 the class's ``vertical-align`` (top without one) [R], in the room the text leaves [I]
         (old-gui-engine "O4: what is built")."""
         layout = self.m_layout
         align = HORIZONTAL[setting.horizontal] if 0 <= setting.horizontal < len(HORIZONTAL) else "left"

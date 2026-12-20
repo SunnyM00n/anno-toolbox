@@ -1,0 +1,9 @@
+{"kind": "meta-dominance", "game_build": "1.8.3741.13270 data18", "assets": 5, "selectors": [{"template": "DominanceDifficulty", "names": ""}], "templates": {"DominanceDifficulty": 5}, "template_defaults": {"DominanceDifficulty": ["Locked", "Standard"]},
+ "components": [
+  {"name": "Locked", "count": 5, "examples": [14001022, 14001019, 14001020]},
+  {"name": "Standard", "count": 5, "examples": [14001022, 14001019, 14001020]}
+ ],
+ "links": [
+  {"path": "Standard/IconFilename", "ref": "path", "count": 5, "targets": {"file:.png": 5}, "examples": [14001022, 14001019, 14001020]}
+ ]
+}

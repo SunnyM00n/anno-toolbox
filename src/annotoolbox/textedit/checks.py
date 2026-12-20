@@ -1,4 +1,4 @@
-"""What a translation must keep: placeholders, markup, line breaks, and what is only worth a warning (docs/text-editor.md,
+"""What a translation must keep: placeholders, markup, line breaks, and what is only worth a warning (docs/apps/text-editor.md,
 "What is checked"). Pure functions over two strings, the rest of the app asks ``check`` per text.
 
 ``check(source, target, one_line=...)`` returns ``SProblem``s, errors first; ``placeholders`` and ``tags`` are the
@@ -95,6 +95,11 @@ def _differences(source: list[str], target: list[str]) -> tuple[list[str], list[
     return sorted(missing.elements()), sorted(extra.elements())
 
 
+def is_too_long(source: str, target: str) -> bool:
+    """Whether ``target`` is much longer than ``source`` (the text may not fit where the source does)."""
+    return len(target) > max(len(source) * _LONG_FACTOR, len(source) + _LONG_EXTRA)
+
+
 def check(source: str, target: str, is_one_line: bool = False) -> list[SProblem]:
     """Everything wrong or doubtful about ``target`` as a translation of ``source``; errors first. ``is_one_line``: the
     game keeps one text per line, so a real line break would end the text."""
@@ -125,7 +130,7 @@ def check(source: str, target: str, is_one_line: bool = False) -> list[SProblem]
                 tr("texts.line_breaks_source", target=breaks(target), source=breaks(source)),
             )
         )
-    if len(target) > max(len(source) * _LONG_FACTOR, len(source) + _LONG_EXTRA):
+    if is_too_long(source, target):
         out.append(
             SProblem(
                 WARNING,

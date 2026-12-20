@@ -51,7 +51,7 @@ def text_of(files: COldGui, props: dict) -> str:
 
 
 def text_color_of(files: COldGui, props: dict, state: str) -> tuple[int, int, int] | None:
-    """The text colour in ``state`` [E]: disabled ``DISABLEDTEXTCOLOR``; checked (also hovered) or held down
+    """The text colour in ``state`` [R]: disabled ``DISABLEDTEXTCOLOR``; checked (also hovered) or held down
     ``PRESSEDBUTTONTEXTCOLOR``; hovered and not checked ``MOUSEOVERTEXTCOLOR``; else, or where the widget names none,
     ``TEXTCOLOR``."""
     parts = state.split("+")

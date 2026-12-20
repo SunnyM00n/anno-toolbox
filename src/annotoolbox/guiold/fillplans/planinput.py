@@ -13,7 +13,7 @@ from ..valuesdata import CGameData
 from ..valuesstate import SGameState
 
 PAUSE_SIGN = 2600100  # the icon the dialogs store on their stop button
-# [E] the least share of the maximum -> the text that holds the hit points' font colour tag
+# [R] the least share of the maximum -> the text that holds the hit points' font colour tag
 HIT_POINT_TAGS = ((0.5, 1810002), (0.1, 1810006), (0.0, 1810000))
 
 
@@ -38,7 +38,7 @@ class SPlanInput:
         return SFill(window, "TEXTGUID", ident, ESource.GAME_DATA, note=note)
 
     def hit_points(self, points: int, most: int) -> str:
-        """The strips' hit points as written: both numbers in the colour of their share of the maximum [E]."""
+        """The strips' hit points as written: both numbers in the colour of their share of the maximum [R]."""
         share = points / most if most else 0.0
         tag = self.data.text(next(ident for least, ident in HIT_POINT_TAGS if share >= least))
         texts = [self.number(points), self.number(most)]

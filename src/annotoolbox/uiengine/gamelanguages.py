@@ -3,7 +3,7 @@
 of live values was taken in.
 
 ``installed(tree)`` lists them; ``chosen(defaults, available)`` is the preview's; ``same(a, b)`` compares a text
-table's name with a font exception's. docs/ui-editor.md "The language of the game's texts".
+table's name with a font exception's. docs/apps/ui-editor.md "The language of the game's texts".
 """
 
 from __future__ import annotations

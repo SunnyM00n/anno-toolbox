@@ -9,7 +9,7 @@ import pytest
 from tests.sources.sourcesfakes import asset_game, fake_mod
 
 from annotoolbox.assetedit import modimport
-from annotoolbox.assetedit.assetgame import open_game
+from annotoolbox.gamedata.assets.assetgame import open_game
 from annotoolbox.mod import modlint
 from annotoolbox.modloader import mods
 from annotoolbox.modloader.resolve import resolve, resolve_profile

@@ -4,7 +4,7 @@ groups and card pages they start, drags, tooltips, and each widget's state at a 
 Start at ``CPlaySession(files, root)``: feed it ``move``, ``press`` and ``release`` (either button), ``wheel``, ``key``
 and ``leave`` with the time in milliseconds, call ``advance`` before drawing the tree, ``look`` for a widget's state
 and ``restore`` when done.
-Nothing runs the dialog's Lua or the game's code (docs/ui/old-gui-engine.md, "O6: what is built").
+Nothing runs the dialog's Lua or the game's own logic (docs/ui/old-gui-engine.md, "O6: what is built").
 """
 
 from __future__ import annotations
@@ -46,7 +46,7 @@ class _SCardRun:
 
 @dataclass(frozen=True)
 class SLookNow:
-    """The state a widget is drawn in, and for a cross-fade the state before it and the time since [E]."""
+    """The state a widget is drawn in, and for a cross-fade the state before it and the time since [R]."""
 
     state: str
     previous: str = ""
@@ -156,7 +156,7 @@ class CPlaySession:
             self.sound(node, FIRE_CUES[event], now_ms)
         path = str(node.props.get("EVENT_REACTION_SEQUENCE") or "").strip()
         sequence = self.m_files.sequence(path) if path else None
-        if sequence is not None:  # a name with no file starts nothing [E]
+        if sequence is not None:  # a name with no file starts nothing [R]
             self.m_motion.play_sequence(node, sequence, event, now_ms)
         for entry in node.widget.events:
             if entry.type != event or entry.script is None:
@@ -555,7 +555,7 @@ class CPlaySession:
             since = now_ms
             running = self._m_fades.get(node)
             if running is not None and running[0] == state and backgrounds.blends(before, state):
-                since = now_ms - backgrounds.reversed_start(now_ms - running[1])  # turned round [E]
+                since = now_ms - backgrounds.reversed_start(now_ms - running[1])  # turned round [R]
             self._m_fades[node] = (before, since)
             color = scene.text_color_of(self.m_files, node.props, state)
             node.text_color = color if state != "Normal" else self._m_text_colors[node]

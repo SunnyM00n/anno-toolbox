@@ -46,14 +46,19 @@ def walk(node: dict):
             yield from walk(child)
 
 
-def has_converter(root: dict, converter: str) -> bool:
-    """Whether a binding of the file's root has the operator ``converter`` (a type hash such as ``VALUE_CHANGE``)."""
+def count_converter(root: dict, converter: str) -> int:
+    """How many bindings of the file's root have the operator ``converter`` (a type hash such as ``VALUE_CHANGE``)."""
     wanted = int(converter, 16)
-    return any(
+    return sum(
         operator.get("type") == wanted
         for binding in objects(root, "DataBinderInstances")
         for operator in objects(binding, "ConverterInstance")
     )
+
+
+def has_converter(root: dict, converter: str) -> bool:
+    """Whether a binding of the file's root has the operator ``converter`` (a type hash such as ``VALUE_CHANGE``)."""
+    return count_converter(root, converter) > 0
 
 
 def get_entry(node: dict, field: str) -> dict | None:

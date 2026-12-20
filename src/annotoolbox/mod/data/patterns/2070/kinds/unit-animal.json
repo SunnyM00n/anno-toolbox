@@ -1,0 +1,24 @@
+{"kind": "unit-animal", "game_build": "patch9", "assets": 53, "selectors": [{"template": "Wateranimal", "names": ""}, {"template": "Bird", "names": ""}, {"template": "HerdMember", "names": ""}, {"template": "AnimalHerd", "names": ""}, {"template": "BoidSpawner", "names": ""}], "templates": {"AnimalHerd": 10, "Bird": 6, "BoidSpawner": 4, "HerdMember": 12, "Wateranimal": 21}, "template_defaults": {"AnimalHerd": ["AnimalHerd", "Mesh", "Object", "Standard"], "Bird": ["Boid", "Mesh", "Object", "Standard"], "BoidSpawner": ["Blocking", "BoidSpawner", "Building", "Mesh", "Object", "Standard"], "HerdMember": ["HerdMember", "Mesh", "Object", "Standard", "Walking"], "Wateranimal": ["DynamicAnimal", "Mesh", "Object", "Standard"]},
+ "components": [
+  {"name": "Mesh", "count": 53, "examples": [40000, 40001, 40002]},
+  {"name": "Object", "count": 53, "examples": [40000, 40001, 40002]},
+  {"name": "Standard", "count": 53, "examples": [40000, 40001, 40002]},
+  {"name": "DynamicAnimal", "count": 21, "examples": [40000, 40001, 40002]},
+  {"name": "HerdMember", "count": 12, "examples": [41000, 41016, 41017]},
+  {"name": "Walking", "count": 12, "examples": [41000, 41016, 41017]},
+  {"name": "AnimalHerd", "count": 10, "examples": [41001, 41013, 41014]},
+  {"name": "Boid", "count": 6, "examples": [40003, 40005, 40008]},
+  {"name": "Blocking", "count": 4, "examples": [1127, 1128, 1129]},
+  {"name": "BoidSpawner", "count": 4, "examples": [1127, 1128, 1129]},
+  {"name": "Building", "count": 4, "examples": [1127, 1128, 1129]}
+ ],
+ "links": [
+  {"path": "Object/Variations/*/Filename", "ref": "path", "count": 51, "targets": {"file:.cfg": 51}, "examples": [40000, 40001, 40002]},
+  {"path": "DynamicAnimal/Layer", "ref": "dataset member", "count": 16, "targets": {"key:AnimalLayer": 16}, "examples": [40000, 40001, 40002]},
+  {"path": "DynamicAnimal/Behavior", "ref": "dataset member", "count": 14, "targets": {"key:AnimalBoidType": 14}, "examples": [40000, 40001, 40002]},
+  {"path": "AnimalHerd/Animals/*/Animal", "ref": "guid", "count": 10, "targets": {"asset:HerdMember": 10}, "examples": [41001, 41013, 41014]},
+  {"path": "DynamicAnimal/SwarmLeaderGUID", "ref": "guid", "count": 4, "targets": {"asset:SimpleUnit": 4}, "examples": [42009, 42011, 42012]},
+  {"path": "BoidSpawner/BoidGUID", "ref": "guid", "count": 3, "targets": {"asset:Bird": 3}, "examples": [1128, 1129, 1130]},
+  {"path": "Mesh/DefaultIdleSequence", "ref": "dataset member", "count": 1, "targets": {"key:Sequence": 1}, "examples": [42013]}
+ ]
+}

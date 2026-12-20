@@ -1,0 +1,23 @@
+{"kind": "item-trade-route-vehicle", "game_build": "1.8.3741.13270 data18", "assets": 18, "selectors": [{"template": "TraderouteVehicle", "names": ""}], "templates": {"TraderouteVehicle": 18}, "template_defaults": {"TraderouteVehicle": ["Cost", "Goods", "Item", "Locked", "Maintenance", "Research", "Standard", "Text", "TraderouteVehicle"]},
+ "components": [
+  {"name": "Cost", "count": 18, "examples": [6000376, 6000460, 6000474]},
+  {"name": "Goods", "count": 18, "examples": [6000376, 6000460, 6000474]},
+  {"name": "Item", "count": 18, "examples": [6000376, 6000460, 6000474]},
+  {"name": "Locked", "count": 18, "examples": [6000376, 6000460, 6000474]},
+  {"name": "Maintenance", "count": 18, "examples": [6000376, 6000460, 6000474]},
+  {"name": "Research", "count": 18, "examples": [6000376, 6000460, 6000474]},
+  {"name": "Standard", "count": 18, "examples": [6000376, 6000460, 6000474]},
+  {"name": "Text", "count": 18, "examples": [6000376, 6000460, 6000474]},
+  {"name": "TraderouteVehicle", "count": 18, "examples": [6000376, 6000460, 6000474]}
+ ],
+ "links": [
+  {"path": "Maintenance/ActiveCosts/*/Type", "ref": "dataset member", "count": 18, "targets": {"key:ProductType": 18}, "examples": [6000376, 6000460, 6000474]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 18, "targets": {"file:.png": 18}, "examples": [6000376, 6000460, 6000474]},
+  {"path": "Text/LocaText/*", "ref": "dataset member", "count": 18, "targets": {"key:Language": 18}, "examples": [6000376, 6000460, 6000474]},
+  {"path": "TraderouteVehicle/ServedRegion", "ref": "dataset member", "count": 15, "targets": {"key:Region": 15}, "examples": [6000378, 6000475, 6000476]},
+  {"path": "Text/LocaText/*/Status", "ref": "dataset member", "count": 12, "targets": {"key:EditingStatus": 12}, "examples": [6000376, 6000460, 6000474]},
+  {"path": "Research/ResearchCosts/*/Product", "ref": "guid", "count": 11, "targets": {"asset:Goods": 11}, "examples": [6000460, 6000474, 6000475]},
+  {"path": "Goods/RegionType", "ref": "dataset member", "count": 9, "targets": {"key:Region": 9}, "examples": [6000378, 6000475, 6000476]},
+  {"path": "Locked/DLCDependency", "ref": "guid", "count": 6, "targets": {"asset:UplayProduct": 6}, "examples": [7000320, 7000321, 7000322]}
+ ]
+}

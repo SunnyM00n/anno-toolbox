@@ -4,7 +4,7 @@
 Ocean add-on, ``addondata/``); ``island_groups`` names the group of each from the folders and from the game's own
 data: the scenario missions (``ScenarioMission`` assets and their ``.www`` worlds, which name the islands they place)
 give a scenario island its scenario's name. ``convertible`` says which islands the island build for 117 takes by name.
-(docs/island-editor.md "Islands and modes")
+(docs/apps/island-editor-modes.md "Islands and modes")
 """
 
 from __future__ import annotations

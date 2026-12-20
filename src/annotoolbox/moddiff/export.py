@@ -1,5 +1,5 @@
 """A comparison written out: Markdown (a report to attach to a bug or a mod page) or CSV (one row per value change,
-conflict, file change and added or removed target, for a spreadsheet). ``docs/mod-diff.md`` "The views".
+conflict, file change and added or removed target, for a spreadsheet). ``docs/apps/mod-diff.md`` "The views".
 
 The Markdown is a **summary** by default (the conflicts, the first targets of each file, the files grouped by folder:
 a mod that adds a hundred thousand assets and half a million files stays a page long) and **full** on request (every

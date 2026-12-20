@@ -3,7 +3,7 @@
 This page is hand-written. It was read from the History Editions' own files and checked against them. The reader is
 `src/annotoolbox/formats/grannyread.py`, the section decompressor is `grannyoodle.py`, and `grannyglb.py` gives
 the meshes as glTF. The island editor draws them through `othergames/grannymodels.py` and `editor/grannyviewer.py`
-([`island-editor.md`](../island-editor.md), "Other games"). Nothing here was checked in either game.
+([`../apps/island-editor.md`](../apps/island-editor.md), "Other games"). Nothing here was checked in either game.
 
 The format work used these public descriptions as references (no code copied):
 
@@ -93,7 +93,7 @@ are packed the same way: a member takes the size below times its array width (at
 | 22 | empty reference | pointer | None |
 
 Root object (Granny's file info): `ArtToolInfo` (the exporter's units and axes), `ExporterInfo`, `FromFileName`
-(the `.max` file on the studio's drive), `Textures`, `Materials`, `Skeletons`, `VertexDatas`, `TriTopologies`,
+(the `.max` file on a source drive), `Textures`, `Materials`, `Skeletons`, `VertexDatas`, `TriTopologies`,
 `Meshes`, `Models`, `TrackGroups`, `Animations`, `ExtendedData`.
 
 ## Meshes
@@ -107,7 +107,7 @@ What `grannyglb.read_meshes` takes from each of `Meshes`:
 - `PrimaryTopology`: `Groups` (`MaterialIndex`, `TriFirst`, `TriCount` in triangles), `Indices` (int32) or
   `Indices16` (16-bit, declared signed, read unsigned).
 - `MaterialBindings[MaterialIndex].Material.Name`: the name the game's config gives the material's textures by.
-  The materials' own `Maps` and 3ds Max data (`ExtendedData`: the bitmap paths on the studio's drive) are not used.
+  The materials' own `Maps` and 3ds Max data (`ExtendedData`: the bitmap paths on a source drive) are not used.
 
 Texture coordinates are used as stored: the textures land right on 1404's and 1701's buildings, trees and rocks
 (editor pictures).
@@ -244,7 +244,7 @@ The formats:
 - **Format bytes** of the plain headers: `DaK32fC32f` 1, `DaIdentity` 2, `DaConstant32f` 3, `D3Constant32f` 4,
   `D4Constant32f` 5.
 
-**In the view** (`models/grannyrig.py`, `viewer/modelfiles.py`): a mesh's `BoneIndices` count its `BoneBindings`,
+**In the view** (`models/grannyrig.py`, `modelkit/modelfiles.py`): a mesh's `BoneIndices` count its `BoneBindings`,
 whose names are bones of its model's skeleton (1404's skinned meshes carry one `BoneIndices` and no weights, 1701's
 four of each, bytes). A rigid mesh (no bone numbers) moves whole with its first binding's bone, its vertices already
 in the model. The skeleton becomes RDM joints from the rigid part of each inverse world transform. An animation is
@@ -266,7 +266,7 @@ between its rows). Second, 17 of the 18 class 9 nodes of the shipped `.mcf` file
 one.
 
 The view splits every triangle of a 1701 cloth into four, twice (levels 0 to 2: 16 times the triangles;
-`grannyrig.subdivided`, `viewer.modelfiles.CLOTH_ROUNDS`). A new vertex sits at each edge's middle, shared by the
+`grannyrig.subdivided`, `modelkit.modelfiles.CLOTH_ROUNDS`). A new vertex sits at each edge's middle, shared by the
 edge's two triangles. Its position, normal, UV and colour are the ends' mean. It is pinned only where both ends are,
 so a pinned edge (the pole) stays pinned and a free edge stays free. Not known: whether the game splits into four or
 along one axis, smooths the new vertices, or picks the level by distance with `m_LodBias`. `m_WeldDistance` (0 in
@@ -302,7 +302,7 @@ what the runtime reads without converting.
 files have beside a mesh. For 1701 that is an `.mcf` with the mesh node and one material per material name (shader
 `mesh/default.fx`), and an `.info` with the bounding box. For 1404 it is a `.cfg` with the model and its materials
 (vertex format `p3n3g3b3t2`), and an `.ifo` with the box in fixed point. Each material's diffuse texture is named
-after the mesh and the material. glTF to `.gr2` and back: [`../rdm-gltf.md`](../rdm-gltf.md), "Granny models".
+after the mesh and the material. glTF to `.gr2` and back: [`../guides/rdm-gltf.md`](../guides/rdm-gltf.md), "Granny models".
 
 **State.** Done:
 
@@ -315,7 +315,7 @@ after the mesh and the material. glTF to `.gr2` and back: [`../rdm-gltf.md`](../
 - 1701's `.info` footprints (`models/info1701.py`);
 - the object builder opening 1701's `.ocf` / `.mcf` / `.info`;
 - the writer (64-bit, tangent frames), glTF both ways, and the config and info file that place a written file;
-- `.gr2` to `.rdm` for 2070, 2205, 1800 and 117, without a glTF ([`../rdm-gltf.md`](../rdm-gltf.md), "Granny to RDM");
+- `.gr2` to `.rdm` for 2070, 2205, 1800 and 117, without a glTF ([`../guides/rdm-gltf.md`](../guides/rdm-gltf.md), "Granny to RDM");
 - tests in `tests/formats/test_granny_rig.py` and `tests/formats/test_efc1701.py` (synthetic, and gated on `ANNO1404_DIR` /
   `ANNO1701_DIR`).
 
@@ -349,3 +349,5 @@ files and 1701's 3,639 exist: 117, 1800, 2205 and 2070 ship none):
 | `MAX_SECTION_BYTES`, one decompressed section | 256 MiB | 7.1 MB (1404), 2.5 MB (1701); 1.9 MB stored at most | 38 times |
 | `MAX_PADDING_BYTES`, zeros a stored section adds to its bytes | 1 MiB | 0 | none needed |
 | `MAX_INLINE_DEPTH`, inline types in inline types | 64 | 2, on the first 150 files of each game (a sample: Oodle1 in Python is slow) | 32 times |
+
+See also: [RDM: the mesh and animation container of Anno 2070 and Anno 117](rdm.md), [The object builder: a user's guide](../apps/object-builder.md), [RDM and glTF: the mapping, the rule, the choice of format](../guides/rdm-gltf.md).

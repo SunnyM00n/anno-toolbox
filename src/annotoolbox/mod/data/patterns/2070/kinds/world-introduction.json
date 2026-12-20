@@ -1,0 +1,13 @@
+{"kind": "world-introduction", "game_build": "patch9", "assets": 5, "selectors": [{"template": "Introduction", "names": ""}], "templates": {"Introduction": 5}, "template_defaults": {"Introduction": ["Introduction", "Standard"]},
+ "components": [
+  {"name": "Introduction", "count": 5, "examples": [2400254, 2400397, 2400402]},
+  {"name": "Standard", "count": 5, "examples": [2400254, 2400397, 2400402]}
+ ],
+ "links": [
+  {"path": "Introduction/Background", "ref": "path", "count": 5, "targets": {"file:.bkg": 5}, "examples": [2400254, 2400397, 2400402]},
+  {"path": "Introduction/MovieList/*/Audio", "ref": "audio id", "count": 5, "targets": {"audio": 5}, "examples": [2400254, 2400397, 2400402]},
+  {"path": "Introduction/MovieList/*/MovieFile", "ref": "path", "count": 5, "targets": {"file:.bik": 5}, "examples": [2400254, 2400397, 2400402]},
+  {"path": "Introduction/MusicList", "ref": "text line", "count": 5, "targets": {"text": 5}, "examples": [2400254, 2400397, 2400402]},
+  {"path": "Introduction/Portrait", "ref": "path", "count": 5, "targets": {"file:.cfg": 5}, "examples": [2400254, 2400397, 2400402]}
+ ]
+}

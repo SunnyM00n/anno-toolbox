@@ -2,7 +2,7 @@
 detail with its checks, and the project's translation saved, imported and exported.
 
 ``CTextWindow(settings, settings_path)`` is the suite's Texts app; ``open_game`` is the entry point. Everything that
-reads a file runs off the window's thread (``suite.background``). docs/text-editor.md is the user's guide.
+reads a file runs off the window's thread (``suite.background``). docs/apps/text-editor.md is the user's guide.
 """
 
 from __future__ import annotations
@@ -27,8 +27,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ..assetedit import assetgame
-from ..assetedit.gamefiles import LAYOUTS, CGameFiles
+from ..gamedata.assets import assetgame
+from ..gamedata.assets.gamefiles import LAYOUTS, CGameFiles
 from ..infra.i18n import N_, tr
 from ..sources import gametree
 from ..suite import centralmenu, gameopen, gamesync, widgets

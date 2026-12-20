@@ -1,0 +1,13 @@
+{"kind": "science-upgrade-pool", "game_build": "1.8.3741.13270 data18", "assets": 8, "selectors": [{"template": "UpgradePool", "names": ""}], "templates": {"UpgradePool": 8}, "template_defaults": {"UpgradePool": ["Standard", "Text", "UpgradePool"]},
+ "components": [
+  {"name": "Standard", "count": 8, "examples": [12013322, 14001650, 14002149]},
+  {"name": "Text", "count": 8, "examples": [12013322, 14001650, 14002149]},
+  {"name": "UpgradePool", "count": 8, "examples": [12013322, 14001650, 14002149]}
+ ],
+ "links": [
+  {"path": "UpgradePool/Pool/*/Object", "ref": "guid", "count": 8, "targets": {"asset:SlotFactoryBuilding": 4, "asset:SlotFactoryBuildingArctic": 4, "asset:FactoryBuilding": 3, "asset:FactoryBuildingArctic": 2, "asset:PopulationLevel": 2, "asset:ComplexPublicBuilding": 1}, "examples": [14001650, 14002149, 14000001]},
+  {"path": "Text/LocaText/*", "ref": "dataset member", "count": 8, "targets": {"key:Language": 8}, "examples": [12013322, 14001650, 14002149]},
+  {"path": "Text/LocaText/*/Status", "ref": "dataset member", "count": 8, "targets": {"key:EditingStatus": 8}, "examples": [12013322, 14001650, 14002149]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 6, "targets": {"file:.png": 6}, "examples": [14001650, 14002149, 14000001]}
+ ]
+}

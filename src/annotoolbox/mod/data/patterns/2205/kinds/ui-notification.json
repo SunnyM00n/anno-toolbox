@@ -1,0 +1,9 @@
+{"kind": "ui-notification", "game_build": "1.8.3741.13270 data18", "assets": 163, "selectors": [{"template": "NotificationConfiguration", "names": ""}], "templates": {"NotificationConfiguration": 163}, "template_defaults": {"NotificationConfiguration": ["NotificationConfiguration", "Standard"]},
+ "components": [
+  {"name": "NotificationConfiguration", "count": 163, "examples": [2001940, 2001924, 2001928]},
+  {"name": "Standard", "count": 163, "examples": [2001940, 2001924, 2001928]}
+ ],
+ "links": [
+  {"path": "Standard/IconFilename", "ref": "path", "count": 2, "targets": {"file:.png": 2}, "examples": [2002324, 2002551]}
+ ]
+}

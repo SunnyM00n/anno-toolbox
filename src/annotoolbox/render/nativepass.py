@@ -5,7 +5,7 @@ framebuffer of ours (``draw_pass``), and the composite of a frame's offscreen pi
 (``prepared``: new parts within ``MAKE_BUDGET`` of a frame, a one-shot pass's all, ``defer``; one that raises is
 left out and kept in ``failed_models``, so its owner draws it by our look from the next frame; ``native`` runs),
 ``compute_pass`` a compute pass the native backend records; ``CComposite(ctx, fragment)`` is one composite program.
-Used by the own-shader frames and ``gameshadow``; docs/viewer.md "When a pass fails".
+Used by the own-shader frames and ``gameshadow``; docs/apps/viewer.md "When a pass fails".
 """
 
 from __future__ import annotations

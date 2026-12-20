@@ -1,0 +1,13 @@
+{"kind": "session-marker", "game_build": "1.8.3741.13270 data18", "assets": 21, "selectors": [{"template": "StarterObject Dock Point", "names": ""}, {"template": "StarterObject Enter/Leave Point", "names": ""}, {"template": "StartpositionMarker", "names": ""}, {"template": "TradeRouteFeedbackMarker", "names": ""}, {"template": "TradeRouteFeedbackPier", "names": ""}], "templates": {"StarterObject Dock Point": 3, "StarterObject Enter/Leave Point": 2, "StartpositionMarker": 2, "TradeRouteFeedbackMarker": 11, "TradeRouteFeedbackPier": 3}, "template_defaults": {"StarterObject Dock Point": ["Blocking", "Mesh", "Object", "Occupyable", "Standard"], "StarterObject Enter/Leave Point": ["Mesh", "Object", "Standard"], "StartpositionMarker": ["Mesh", "Object", "Standard"], "TradeRouteFeedbackMarker": ["Mesh", "Object", "Standard"], "TradeRouteFeedbackPier": ["Mesh", "Object", "Standard"]},
+ "components": [
+  {"name": "Mesh", "count": 21, "examples": [1002820, 1003149, 1003221]},
+  {"name": "Object", "count": 21, "examples": [1002820, 1003149, 1003221]},
+  {"name": "Standard", "count": 21, "examples": [1002820, 1003149, 1003221]},
+  {"name": "Blocking", "count": 3, "examples": [1002820, 1003149, 1003221]},
+  {"name": "Occupyable", "count": 3, "examples": [1002820, 1003149, 1003221]}
+ ],
+ "links": [
+  {"path": "Object/Variations/*/Filename", "ref": "path", "count": 15, "targets": {"file:.cfg": 15}, "examples": [1002818, 1002819, 1000124]},
+  {"path": "Mesh/MeshPlacement", "ref": "dataset member", "count": 9, "targets": {"key:MeshPlacement": 9}, "examples": [13000172, 13000226, 13000173]}
+ ]
+}

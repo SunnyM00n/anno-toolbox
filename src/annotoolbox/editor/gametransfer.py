@@ -20,6 +20,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from ..formats import a7mread, filedb
+from ..gamedata.assetmodels import CAssetModels
 from ..infra.i18n import tr
 from ..islands import slotlist, tintpages
 from ..islands.donor117 import area_keys, fit_area_ids
@@ -40,7 +41,6 @@ from . import (
     slotlinks,
     templatedonors,
 )
-from .assetmodels import CAssetModels
 from .formats.a7m import edit117 as a7m_edit117
 from .regionconvert import ASSET_GAMES, material_set_of
 

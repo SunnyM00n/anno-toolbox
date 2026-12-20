@@ -1,7 +1,7 @@
 """The island lists of the application (``editorapp.CApp`` takes them in as ``CIslandCatalogue``): per game its own
 islands, those with an edit file and those built for it from another game, their groups, which routes between games
 have an island build, and the island a game's edit request names. Start at ``catalogue``; the Islands dock shows it
-(``docs/island-editor.md``).
+(``docs/apps/island-editor.md``).
 """
 
 from __future__ import annotations
@@ -33,7 +33,7 @@ BUILD_NOTES = {
 BUILD_NOTE_DEFAULT = N_("islands.edits_built_mod_replaces_island")
 ISLANDS_2070 = "data/levels/islands/normal/"  # the islands the list names by their stem (the others by path)
 RELEASE_ORDER = ("anno117", "anno1800", "anno2205", "anno2070", "anno1404", "anno1701")  # newest first: the tabs
-POOL = "data/anno2070/islands/pool"  # where a built island lies in the mod
+POOLS = ("data/anno2070/islands/pool", "data/anno2070/addon/islands/pool")  # where a built island lies in the mod
 
 
 def builder_for(source_game: str, target_game: str) -> extspecs.SBuilder | None:
@@ -153,8 +153,8 @@ class CIslandCatalogue:
     def _built(self) -> list[dict]:
         """The islands built into the workspace's mod: the name, whether an edit file exists, when it was built."""
         built = []
-        pool = self.mod_dir / POOL
-        for folder in sorted(pool.iterdir()) if pool.is_dir() else []:
+        folders = [folder for pool in POOLS for folder in sorted((self.mod_dir / pool).glob("*")) if folder.is_dir()]
+        for folder in folders:
             if folder.name.endswith("_base") or not (folder / f"{folder.name}.a7m").is_file():
                 continue
             island = folder.name.removeprefix("a2070_")
@@ -179,7 +179,7 @@ class CIslandCatalogue:
     def catalogue(self) -> dict:
         """Per game (117, 2070, then the others): its own islands (``native``), those with an edit file of
         their own (``edited``) and those built for it from another game (``converted``), with whether
-        its edits can be built into a mod. The Islands dock's lists (docs/island-editor.md)."""
+        its edits can be built into a mod. The Islands dock's lists (docs/apps/island-editor.md)."""
         data = self.islands()
         out = {}
         out |= self._catalogue_117_2070(data)

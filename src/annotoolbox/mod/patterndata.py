@@ -1,0 +1,26 @@
+"""Where the asset patterns are stored and the error their readers raise.
+
+The pattern files of each game live under ``mod/data/patterns/<game>/``: ``kinds/`` holds one file per kind of asset
+and ``systems/`` one per game system. ``kinds_dir`` and ``systems_dir`` name those folders; ``CPatternError`` is what a
+missing, unreadable or malformed pattern, system file or install raises (docs/reference/asset-patterns.md).
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+DATA_DIR = Path(__file__).parent / "data" / "patterns"
+
+
+class CPatternError(ValueError):
+    """A pattern or system file is missing, unreadable or malformed, or an install holds no asset list."""
+
+
+def kinds_dir(game: str) -> Path:
+    """The folder of ``game``'s kind files (``117``, ``2070``, ``1800`` or ``2205``)."""
+    return DATA_DIR / game / "kinds"
+
+
+def systems_dir(game: str) -> Path:
+    """The folder of ``game``'s system files."""
+    return DATA_DIR / game / "systems"

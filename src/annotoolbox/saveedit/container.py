@@ -1,5 +1,5 @@
 """Any game's savegame opened read-only: the archive's parts, each unpacked by what it starts with and its document
-recognised by what it is (``docs/save-editor.md``, "The containers"). ``open_bytes`` is the entry; a part's tree is
+recognised by what it is (``docs/apps/save-editor.md``, "The containers"). ``open_bytes`` is the entry; a part's tree is
 read when first asked for (``Part.tree``) and kept.
 """
 

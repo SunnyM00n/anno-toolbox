@@ -398,7 +398,7 @@ def test_an_event_from_the_scenes_opening_sets_its_flag(tmp_path):
 
 
 def test_a_binding_reruns_only_when_a_component_it_reads_changes(tmp_path):
-    """Read from the program: the listener compares the addressed component and re-evaluates only on a change."""
+    """The game's rule: the listener compares the addressed component and re-evaluates only on a change."""
     root = root_node(READS)
     source, target = image_node("Source"), image_node("Target")
     wf = phoenixedit.CWidgetFile(SCHEMA, root, versions=VERSIONS)
@@ -414,7 +414,7 @@ def test_a_binding_reruns_only_when_a_component_it_reads_changes(tmp_path):
 
 
 def test_a_changed_value_runs_its_binding_at_once_before_the_next_one_in_the_file(tmp_path):
-    """Read from the program: a change re-evaluates the bindings that read it as it happens, not after the file's
+    """The game's rule: a change re-evaluates the bindings that read it as it happens, not after the file's
     other bindings, so what the file's last binding writes stands."""
     root = root_node(READS)
     picture = image_node("Picture")
@@ -430,7 +430,7 @@ def test_a_changed_value_runs_its_binding_at_once_before_the_next_one_in_the_fil
 
 
 def test_a_binding_nested_in_itself_stops_at_the_fifth_run(tmp_path):
-    """Read from the program: the fifth nested evaluation of one binding is refused, so a value that feeds itself
+    """The game's rule: the fifth nested evaluation of one binding is refused, so a value that feeds itself
     ends after four runs; at its setup it does not hear itself."""
     root = root_node(READS)
     picture = image_node("Picture")

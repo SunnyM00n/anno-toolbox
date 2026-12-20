@@ -134,7 +134,7 @@ A FileDB v1 tree (the loose copy wrapped in an RDA archive, see Files):
 
 ## Rivers, lakes, props, folders and the portrait scene
 
-These were read from all 24 maps. The editor draws them (`island-editor.md`, "Other games").
+These were read from all 24 maps. The editor draws them (`../apps/island-editor-modes.md`, "Other games").
 
 - **Rivers and lakes** are `EditorObject`s of the `River` and `Lake` assets with a `BezierPath` (`Path/BezierCurve`
   items `p`, `i`, `o` = point and tangents in tiles, `w` = a river point's width), exactly 1800's layout. A lake's
@@ -254,3 +254,5 @@ Note: read and written back.
 - 117 islands are separate files merged into a session; a 2205 session is one map whose land is
   divided into areas by `AreaDistribution`. 117's `AreaIDs`, `RiverGrid`, `FordGrid`, mine slots and
   fertilities per island have no 2205 counterpart.
+
+See also: [Map and world files of the games](map-and-world-files.md), [The map editor: a user's guide and the files behind it](../apps/map-editor.md).

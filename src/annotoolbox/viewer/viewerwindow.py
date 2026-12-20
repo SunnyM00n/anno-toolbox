@@ -1,5 +1,5 @@
 """The asset viewer's window: a game's files on the left, the file in the middle (a model in 3D, a texture, a sound
-bank or clip, a data file), its parts, fields and sequences around it as the studio's object builder lays them out.
+bank or clip, a data file), its parts, fields and sequences around it.
 
 ``CViewerWindow(settings, settings_path)`` is the entry (the suite's ``Viewer`` app, or ``run`` alone); ``open_game``
 and ``open_path`` are what another app calls to show a file. The game folders are the suite's settings.
@@ -18,6 +18,13 @@ from PySide6.QtWidgets import QDockWidget, QFileDialog, QLabel, QMainWindow, QMe
 
 from ..exporting import banks
 from ..infra.i18n import N_, number, tr
+from ..modelkit import modelscene, states
+from ..modelkit.browser import KINDS, CFileBrowser, folder_index
+from ..modelkit.modelfiles import CModelFiles
+from ..modelkit.modelscene import CScene, SPlacedEffect
+from ..modelkit.modelview import CWindowModelView, make_view, save_picture
+from ..modelkit.panels import NODE_ROLE, CChecksPanel, CPartsPanel, CPropertiesPanel, CSequencePanel, CUsersPanel
+from ..modelkit.renderingmenu import CRenderingMenu, toggle_action
 from ..models import fileresolve
 from ..models.cfg import configtree
 from ..render import nativelook, rhiview, rhiwindow
@@ -27,17 +34,10 @@ from ..suite import centralmenu, docklayout, gamesync, links, widgets, windowkit
 from ..suite.background import CBackground, CLatest, long_lived, release_long_lived
 from ..suite.gameopen import open_installed
 from ..suite.settings import usable_workspace
-from . import modelscene, states
-from .browser import KINDS, CFileBrowser, folder_index
 from .dataview import CDataView
 from .effectlink import effect_to_edit
 from .exporttools import CExportTools
-from .modelfiles import CModelFiles
-from .modelscene import CScene, SPlacedEffect
-from .modelview import CWindowModelView, make_view, save_picture
-from .panels import NODE_ROLE, CChecksPanel, CPartsPanel, CPropertiesPanel, CSequencePanel, CUsersPanel
 from .referencetools import CReferenceTools
-from .renderingmenu import CRenderingMenu, toggle_action
 from .sounddb import CSoundDbView
 from .soundview import CSoundView
 from .textureview import CTextureView, describe
@@ -566,7 +566,7 @@ class CViewerWindow(QMainWindow):
 
     def _set_state(self, **change) -> None:
         state = self.m_model.m_state
-        if "night" in change and change["night"] != state.night:  # the time slices fade from now (viewer.states)
+        if "night" in change and change["night"] != state.night:  # the time slices fade from now (modelkit.states)
             state.night_changed = time.monotonic()
         for key, value in change.items():
             setattr(state, key, value)
@@ -574,7 +574,7 @@ class CViewerWindow(QMainWindow):
 
     def _fill_bits(self) -> None:
         """View > Condition bits: the bits the open model reads and the engine's own, each held while ticked
-        (``viewer.states``; engine-animation "Time of day and the states of effects, lights and decals")."""
+        (``modelkit.states``; engine-animation "Time of day and the states of effects, lights and decals")."""
         self.m_bits_menu.clear()
         game = self.m_scene.m_game if self.m_scene is not None else ""
         found = states.bits_read(self.m_scene) if self.m_scene is not None else []

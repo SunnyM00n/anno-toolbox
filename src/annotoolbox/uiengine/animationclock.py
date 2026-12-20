@@ -3,7 +3,7 @@ tracks give, in time order, and the values the animations hold at a time.
 
 ``CClock(found, react)`` is the entry: ``act`` takes an action, ``run`` plays what is due, ``sample`` and ``values``
 read; ``react(event)`` says what an event starts (``animationrun``). The rules are the game's
-(docs/ui-editor.md "Animations, their events and Timers").
+(docs/apps/ui-editor.md "Animations, their events and Timers").
 """
 
 from __future__ import annotations

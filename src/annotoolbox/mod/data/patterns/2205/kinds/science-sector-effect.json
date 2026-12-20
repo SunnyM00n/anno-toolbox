@@ -1,0 +1,35 @@
+{"kind": "science-sector-effect", "game_build": "1.8.3741.13270 data18", "assets": 81, "selectors": [{"template": "PermanentSectorEffect", "names": ""}, {"template": "TemporarySectorEffect", "names": ""}, {"template": "MilitarySectorEffect", "names": ""}], "templates": {"MilitarySectorEffect": 9, "PermanentSectorEffect": 63, "TemporarySectorEffect": 9}, "template_defaults": {"MilitarySectorEffect": ["BuildingEffect", "FactoryUpgrade", "MilitarySectorEffect", "PopulationUpgrade", "PreConditionList", "SectorEffect", "SectorEffectSound", "Standard", "Text"], "PermanentSectorEffect": ["BuildingEffect", "FactoryUpgrade", "PopulationUpgrade", "SectorEffect", "Standard", "Text"], "TemporarySectorEffect": ["BuildingEffect", "FactoryUpgrade", "PopulationUpgrade", "PreConditionList", "SectorEffect", "SectorEffectSound", "Standard", "TemporarySectorEffect", "Text"]},
+ "components": [
+  {"name": "BuildingEffect", "count": 81, "examples": [14000000, 14000004, 14000005]},
+  {"name": "FactoryUpgrade", "count": 81, "examples": [14000000, 14000004, 14000005]},
+  {"name": "PopulationUpgrade", "count": 81, "examples": [14000000, 14000004, 14000005]},
+  {"name": "SectorEffect", "count": 81, "examples": [14000000, 14000004, 14000005]},
+  {"name": "Standard", "count": 81, "examples": [14000000, 14000004, 14000005]},
+  {"name": "Text", "count": 81, "examples": [14000000, 14000004, 14000005]},
+  {"name": "PreConditionList", "count": 18, "examples": [14000002, 14001255, 14001248]},
+  {"name": "SectorEffectSound", "count": 18, "examples": [14000002, 14001255, 14001248]},
+  {"name": "MilitarySectorEffect", "count": 9, "examples": [13000232, 13000588, 13000589]},
+  {"name": "TemporarySectorEffect", "count": 9, "examples": [14000002, 14001255, 14001248]}
+ ],
+ "links": [
+  {"path": "Standard/IconFilename", "ref": "path", "count": 81, "targets": {"file:.png": 81}, "examples": [14000000, 14000004, 14000005]},
+  {"path": "Text/LocaText/*", "ref": "dataset member", "count": 81, "targets": {"key:Language": 81}, "examples": [14000000, 14000004, 14000005]},
+  {"path": "BuildingEffect/DescriptionFluff", "ref": "guid", "count": 78, "targets": {"asset:Text": 78}, "examples": [14000000, 14000004, 14000005]},
+  {"path": "SectorEffect/PossibleForRegion", "ref": "dataset member", "count": 78, "targets": {"key:Region": 78}, "examples": [14000000, 14000004, 14000005]},
+  {"path": "BuildingEffect/AffectedObjects/*/ObjectOrPool", "ref": "guid", "count": 68, "targets": {"asset:UpgradePool": 20, "asset:FactoryBuilding": 17, "asset:SlotFactoryBuilding": 13, "asset:SlotFactoryBuildingArctic": 9, "asset:FactoryBuildingArctic": 3, "asset:ShieldGenerator": 2}, "examples": [14000000, 14000004, 14000005]},
+  {"path": "SectorEffect/SubEffect", "ref": "guid", "count": 22, "targets": {"asset:PermanentSectorEffect": 22}, "examples": [14000971, 14001649, 14000017]},
+  {"path": "Text/LocaText/*/Status", "ref": "dataset member", "count": 12, "targets": {"key:EditingStatus": 12}, "examples": [14000002, 14001255, 14001248]},
+  {"path": "MilitarySectorEffect/MilitaryEffectQuests", "ref": "guid", "count": 9, "targets": {"asset:CounterMeasureQuest": 6, "asset:Quest": 3}, "examples": [13000232, 13000588, 13000589]},
+  {"path": "MilitarySectorEffect/MilitaryEffectType", "ref": "dataset member", "count": 9, "targets": {"key:MilitarySectorEffectType": 9}, "examples": [13000232, 13000588, 13000589]},
+  {"path": "TemporarySectorEffect/SectorEffectQuests", "ref": "guid", "count": 9, "targets": {"asset:CounterMeasureQuest": 6, "asset:QuestPool_ThirdParty": 3}, "examples": [14001247, 14001818, 14001283]},
+  {"path": "TemporarySectorEffect/SectorEffectType", "ref": "dataset member", "count": 7, "targets": {"key:TemporarySectorEffectType": 7}, "examples": [14000002, 14001255, 14001248]},
+  {"path": "BuildingEffect/DescriptionSubline", "ref": "guid", "count": 6, "targets": {"asset:Text": 6}, "examples": [13000232, 13000588, 13000589]},
+  {"path": "SectorEffectSound/SoundStart", "ref": "guid", "count": 6, "targets": {"asset:Audio": 6}, "examples": [14001247, 14001818, 14001283]},
+  {"path": "SectorEffectSound/SoundStop", "ref": "guid", "count": 6, "targets": {"asset:Audio": 6}, "examples": [14001247, 14001818, 14001283]},
+  {"path": "TemporarySectorEffect/SectorEffectSoundEnd", "ref": "guid", "count": 6, "targets": {"asset:Audio": 6}, "examples": [14001247, 14001818, 14001283]},
+  {"path": "TemporarySectorEffect/SectorEffectSoundStart", "ref": "guid", "count": 6, "targets": {"asset:Audio": 6}, "examples": [14001247, 14001818, 14001283]},
+  {"path": "BuildingEffect/AffectedIndustry", "ref": "dataset member", "count": 2, "targets": {"key:IndustryType": 2}, "examples": [14001656, 14002112]},
+  {"path": "MilitarySectorEffect/MilitaryEffectGoodsTheft", "ref": "guid", "count": 2, "targets": {"asset:MilitaryGoodsTheft": 2}, "examples": [13000589, 13001084]},
+  {"path": "TemporarySectorEffect/SuccessfulFollowupFakeQuests", "ref": "guid", "count": 2, "targets": {"asset:CounterMeasureQuest": 2}, "examples": [14001255, 14001248]}
+ ]
+}

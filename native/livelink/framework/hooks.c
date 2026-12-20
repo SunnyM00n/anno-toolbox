@@ -1,7 +1,7 @@
 /* Hook primitives: entry observers (a redirect at a function's entry, forwarding through a relay that holds the
-   original opening instructions), code patches and loader-slot redirects. Ordinary code only, whose opening bytes
-   targets.h records and the resolver checks; never guarded code. A batch is all or nothing and goes in as a hot
-   patch so no thread ever runs a half-written site. Start at hlib_install_entry_observers. */
+   original opening instructions), code patches and loader-slot redirects. Only functions whose opening bytes the
+   target table records and the resolver checks. A batch is all or nothing and goes in as a hot patch so no thread
+   ever runs a half-written site. Start at hlib_install_entry_observers. */
 #include "framework.h"
 #include "targets.h"
 #include "relay.h"

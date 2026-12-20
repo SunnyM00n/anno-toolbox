@@ -9,12 +9,13 @@ import xml.etree.ElementTree as ET
 import pytest
 from tests.sources.sourcesfakes import asset_game
 
-from annotoolbox.assetedit import assetindex, balancing, checks, compare, modops, native
-from annotoolbox.assetedit.assetgame import open_game
-from annotoolbox.assetedit.changeset import CChangeSet
-from annotoolbox.assetedit.schema import SValueSpec
-from annotoolbox.assetedit.values import BASE, DEFAULT, OWN, TEMPLATE
-from annotoolbox.assetedit.xmltree import find_path
+from annotoolbox.assetedit import balancing, checks, compare, modops, native
+from annotoolbox.gamedata.assets import assetindex
+from annotoolbox.gamedata.assets.assetgame import open_game
+from annotoolbox.gamedata.assets.changeset import CChangeSet
+from annotoolbox.gamedata.assets.schema import SValueSpec
+from annotoolbox.gamedata.assets.values import BASE, DEFAULT, OWN, TEMPLATE
+from annotoolbox.gamedata.assets.xmltree import find_path
 
 
 @pytest.fixture
@@ -273,7 +274,7 @@ def test_a_text_put_back_to_the_games_wording_drops_the_earlier_edit(doc, game):
 def test_a_text_id_of_any_characters_makes_well_formed_ops_that_name_it(tid):
     import re
 
-    from annotoolbox.assetedit.gamefiles import LAYOUTS
+    from annotoolbox.gamedata.assets.gamefiles import LAYOUTS
 
     ops = modops.text_ops({tid: "t"}, LAYOUTS["anno117"])
     root = ET.fromstring("<ModOps>" + "".join(ops) + "</ModOps>")

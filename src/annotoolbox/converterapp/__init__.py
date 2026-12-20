@@ -1,4 +1,4 @@
-"""The Converter app of the suite (docs/converter-app.md): single files, assets and islands of the games turned into other
+"""The Converter app of the suite (docs/apps/converter-app.md): single files, assets and islands of the games turned into other
 formats, each entry a command of the command line run in the window with its options as a form.
 
 ``catalogue`` lists the entries (``extspecs.SConversion``, the baseline's and what ``features.CONVERSIONS``

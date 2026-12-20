@@ -1,5 +1,5 @@
 """Text entry in Play mode (``textentry``): typing, the caret and the selection, the characters a field's flags take, and
-the values the typed text gives the widget (docs/ui-editor.md "Play mode")."""
+the values the typed text gives the widget (docs/apps/ui-editor.md "Play mode")."""
 
 from __future__ import annotations
 

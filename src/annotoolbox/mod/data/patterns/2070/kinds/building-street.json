@@ -1,0 +1,24 @@
+{"kind": "building-street", "game_build": "patch9", "assets": 9, "selectors": [{"template": "Street", "names": ""}, {"template": "BridgeBuilding", "names": ""}], "templates": {"BridgeBuilding": 1, "Street": 8}, "template_defaults": {"BridgeBuilding": ["Blocking", "Building", "Mesh", "Object", "Selection", "Standard"], "Street": ["Blocking", "BuildCost", "Object", "Standard", "Street"]},
+ "components": [
+  {"name": "Blocking", "count": 9, "examples": [10, 11, 12]},
+  {"name": "Object", "count": 9, "examples": [10, 11, 12]},
+  {"name": "Standard", "count": 9, "examples": [10, 11, 12]},
+  {"name": "BuildCost", "count": 8, "examples": [10, 11, 12]},
+  {"name": "Street", "count": 8, "examples": [10, 11, 12]},
+  {"name": "Building", "count": 1, "examples": [10136]},
+  {"name": "Mesh", "count": 1, "examples": [10136]},
+  {"name": "Selection", "count": 1, "examples": [10136]}
+ ],
+ "links": [
+  {"path": "Object/AssetCategory", "ref": "dataset member", "count": 9, "targets": {"key:QuestGroup": 9}, "examples": [10, 11, 12]},
+  {"path": "Blocking/SwapUnderwaterGUID", "ref": "guid", "count": 6, "targets": {"asset:Street": 6}, "examples": [10, 11, 12]},
+  {"path": "BuildCost/ResourceCost/*", "ref": "dataset member", "count": 6, "targets": {"key:PlayerResource": 6}, "examples": [10, 11, 12]},
+  {"path": "Street/BridgeGuid", "ref": "guid", "count": 5, "targets": {"asset:BridgeBuilding": 5}, "examples": [10, 11, 13]},
+  {"path": "Street/Diffuse", "ref": "path", "count": 5, "targets": {"file:.png": 5}, "examples": [10, 11, 13]},
+  {"path": "Street/Normal", "ref": "path", "count": 5, "targets": {"file:.png": 5}, "examples": [10, 11, 13]},
+  {"path": "BuildCost/NeedsIntermediatelevel", "ref": "dataset member", "count": 3, "targets": {"key:IntermediateLevel": 3}, "examples": [11, 13, 14]},
+  {"path": "Object/Variations/*/Filename", "ref": "path", "count": 3, "targets": {"file:.cfg": 3}, "examples": [12, 19, 10136]},
+  {"path": "Street/Props/*/Config", "ref": "path", "count": 3, "targets": {"file:.cfg": 3}, "examples": [13, 14, 15]},
+  {"path": "Blocking/InvisibleStreetType", "ref": "guid", "count": 1, "targets": {"asset:Street": 1}, "examples": [10136]}
+ ]
+}

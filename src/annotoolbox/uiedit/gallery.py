@@ -4,7 +4,7 @@ Widget Library's items, by group and search; a tile is dragged into the preview 
 ``CGalleryPanel`` is the dock's widget; ``install(window)`` wires it, ``game_opened`` fills it and starts the
 thumbnails, ``add_entry`` adds what a tile stands for (no question is asked). The entries are
 ``uiengine.galleryentries``, the pictures ``gallerythumbs``, the grid the core's ``suite.thumbgrid``.
-docs/ui-editor.md, "The Gallery".
+docs/apps/ui-editor.md, "The Gallery".
 """
 
 from __future__ import annotations

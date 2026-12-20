@@ -3,7 +3,7 @@ sequence its length and the sounds placed on it, change the numbers, add or remo
 
 ``CTimelinePanel(say, changed)`` is the widget; ``open_document(doc)`` hands it the ``olddoc.COldSoundDoc`` whose game's
 ``.snd`` files it lists (the edits are the document's undo steps, so the sound window's Save and Undo carry them).
-docs/sound-editor.md, "The older games".
+docs/apps/sound-editor.md, "The older games".
 """
 
 from __future__ import annotations

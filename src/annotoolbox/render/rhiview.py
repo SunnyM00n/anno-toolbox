@@ -4,7 +4,7 @@ frame to a renderer through ``rhidevice.CRhiContext``.
 ``chosen(setting)`` is the backend in use (``ANNO_RENDERER`` over the setting over Direct3D 12 where there is one,
 else ``DEFAULT``: ``gl`` on Linux, QRhi's OpenGL under Wayland); ``gl`` is the OpenGL device (moderngl, the views'
 own ``QOpenGLWidget``), the others are QRhi's. ``CRhiView`` is the widget: a subclass draws in ``draw(ctx, screen,
-size)``; ``picture()`` draws a frame unshown. docs/tool-suite.md section 21; docs/viewer.md; docs/linux.md.
+size)``; ``picture()`` draws a frame unshown. docs/tool-suite.md section 21; docs/apps/viewer.md; docs/linux.md.
 """
 
 from __future__ import annotations

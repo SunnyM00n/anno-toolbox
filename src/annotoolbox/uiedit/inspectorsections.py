@@ -4,7 +4,7 @@ field's value is edited, and the game's own copy of an element (what "changed" i
 The field names are the ones the game's schema gives the widget instance types (docs/formats/phoenix-schema.json);
 which section a name stands in is this tool's choice [I]. A field the table does not name stays in "All fields".
 ``section_of(name)`` and ``editor_of(field)`` are the entries; ``CGameCopies`` reads the game's files.
-docs/ui-editor.md, "The Inspector".
+docs/apps/ui-editor.md, "The Inspector".
 """
 
 from __future__ import annotations

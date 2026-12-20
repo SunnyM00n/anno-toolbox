@@ -1,6 +1,6 @@
-"""The own properties of a widget file the game's dumps held (``baseline`` "own"): they start a file's own values, a
+"""The own properties of a widget file the running game held (``baseline`` "own"): they start a file's own values, a
 binding that read only a value the preview made up leaves them be, and what the placing file gives or a known value
-writes wins over them (precedence: given > recorded > made up; docs/ui-editor.md "The baseline")."""
+writes wins over them (precedence: given > recorded > made up; docs/apps/ui-editor.md "The baseline")."""
 
 from __future__ import annotations
 

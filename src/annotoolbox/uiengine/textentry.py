@@ -1,9 +1,9 @@
 """Text entry in Play mode: typing in a ``TextField`` (over the editor's ``InputText``) and a ``SearchInput``, as pure
 rules on an ``SEdit`` (text, caret, the selection's other end). ``playmode`` brings the keys and keeps what ``values``
 gives: ``Text`` live (``SearchText`` for the search box), ``DisplayedText`` (stars with ``PasswordMode``), the
-flags' key filters, ``AcceptTextInput`` on Enter and on lost focus. The keys follow the game (2026-12-06, [E]) but
+flags' key filters, ``AcceptTextInput`` on Enter and on lost focus. The keys follow the game (2026-12-06, [R]) but
 Backspace and which clipboard Ctrl+C, X, V use [I]; the accept step, the filters and the writers of ``DisplayedText``
-and ``InvalidInput`` are not known [I]. docs/ui-editor.md "Play mode" lists every rule.
+and ``InvalidInput`` are not known [I]. docs/apps/ui-editor.md "Play mode" lists every rule.
 """
 
 from __future__ import annotations
@@ -20,9 +20,7 @@ TIME_ONLY, FILENAME, BRACKETS, INVALID, SELECT_ON_FOCUS = 0x327C4E1B, 0x3077A139
 CLIPBOARD = 0x383516C3  # AllowSystemClipboard
 # SearchInput
 SEARCH_TEXT, DELETE_VISIBLE, SEARCH_FOCUSED, DELETE_RELEASED = 0x3EF0C99D, 0x3EA08980, 0x356C5694, 0x312E0D34
-SEARCH_ENTRIES = (
-    0x38B01190  # SearchEntriesVisual: what the box lists (filled by the game's own code) [I: the picked list]
-)
+SEARCH_ENTRIES = 0x38B01190  # SearchEntriesVisual: what the box lists (filled by the game) [I: the picked list]
 FILE_BAD = frozenset('\\/:*?"<>|')
 MOVES = ("Left", "Right", "Home", "End")
 
@@ -98,7 +96,7 @@ def _admits(rule: SRules, before: str, char: str) -> bool:
 def insert(edit: SEdit, rule: SRules, chars: str, is_overwriting: bool = False) -> tuple[SEdit, bool]:
     """``chars`` typed or pasted at the caret, over the selection: the new state and whether any character was
     refused (a flag, the length limit). In the overwrite mode (Insert) a character replaces the one at the caret
-    where nothing is selected and the caret is not at the end [E]."""
+    where nothing is selected and the caret is not at the end [R]."""
     low, high = edit.span()
     if is_overwriting and low == high and len(chars) == 1 and high < len(edit.text):
         high += 1
@@ -177,7 +175,7 @@ def pick(selected: int | None, count: int, key: str) -> int | None:
 
 def jump(edit: SEdit, is_forward: bool, is_extending: bool) -> SEdit:
     """Ctrl+Left or Ctrl+Right in a text field: the caret jumps over the run of letters and digits next to it, and
-    does not move where a blank stands there [E]; Shift extends the selection."""
+    does not move where a blank stands there [R]; Shift extends the selection."""
     text, target = edit.text, edit.caret
     if is_forward:
         while target < len(text) and text[target].isalnum():
@@ -192,7 +190,7 @@ def jump(edit: SEdit, is_forward: bool, is_extending: bool) -> SEdit:
 
 def cut_word(edit: SEdit) -> SEdit:
     """Ctrl+Backspace in a text field: the text is cut at the start of the run of letters and digits before the
-    caret, and what stood after the caret goes too [E]."""
+    caret, and what stood after the caret goes too [R]."""
     start = edit.caret
     while start > 0 and edit.text[start - 1].isalnum():
         start -= 1
@@ -224,7 +222,7 @@ def values(rule: SRules, edit: SEdit, is_refused: bool) -> dict:
 
 
 def cleared() -> dict:
-    """What ``DeleteButtonReleased`` of a search box gives it: its text empty [E] and the delete
+    """What ``DeleteButtonReleased`` of a search box gives it: its text empty [R] and the delete
     button hidden [I]."""
     return {(SEARCH_TEXT,): "", (DELETE_VISIBLE,): False}
 

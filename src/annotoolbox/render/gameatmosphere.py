@@ -40,7 +40,7 @@ STAGES = {"quad": (EFFECT, "DownsampleDepth", "vsCommonFullScreenQuad"),
 DOWNSAMPLE = 2  # DOWNSAMPLE_FACTOR of the shipped variant
 GROUP, BLUR_GROUP = 16, 8  # the scattering passes' numthreads, the blur's and the atmosphere's end
 WHITE = ("cShadowWeatherMap", "cTransmittanceMap")  # no cloud shadow: clear air (the clouds hand their own)
-# the haze's fade near the camera: the seven values the engine's environment starts with [E] (frame-117-viewer.md 11)
+# the haze's fade near the camera: the seven values the engine's environment starts with [R] (frame-117-viewer.md 11)
 FADE = {"cScatterFadeSunY": 0.35, "cScatterFadeSunYBlend": 0.1, "cScatterFadeRayY": -0.4, "cScatterFadeRayYBlend": 0.2,
         "cScatterFadeMinScatter": 0.05, "cScatterFadeScatterDist": 100.0, "cScatterFadeScatterBlendDist": 40.0}  # fmt: skip
 NO_FADE = {**FADE, "cScatterFadeMinScatter": 1.0}

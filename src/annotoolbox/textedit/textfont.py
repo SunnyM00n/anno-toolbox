@@ -7,12 +7,12 @@ game's default font, named in ``DEFAULTS``. ``family`` is None, with the reason,
 
 from __future__ import annotations
 
-from ..assetedit.gamefiles import CGameFiles
+from ..gamedata.assets.gamefiles import CGameFiles
 from ..infra.i18n import tr
 from ..suite.gamefonts import CFontRegistry
 from .fontcover import CFontCheck
 
-DEFAULTS = {  # the font the game draws its ordinary text with (docs/ui-editor.md, "Fonts")
+DEFAULTS = {  # the font the game draws its ordinary text with (docs/apps/ui-editor.md, "Fonts")
     "anno2205": "data/ui/chromium/roboto-regular.ttf",
     "anno2070": "data/loca/*/fonts/dejavusanscondensed.ttf",
     "anno1404": "data/loca/*/fonts/georgia.ttf",

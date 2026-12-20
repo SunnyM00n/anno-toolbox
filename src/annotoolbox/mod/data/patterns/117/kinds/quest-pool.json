@@ -1,0 +1,24 @@
+{"kind": "quest-pool", "game_build": "zz_patchfiles_302.rda", "assets": 38, "selectors": [{"template": "QuestPool", "names": "^(?!.*(DEPRECATED|OUTDATED))"}], "templates": {"QuestPool": 38}, "template_defaults": {"QuestPool": ["Locked", "PreConditionList", "QuestPool", "Standard", "ValueHash"]},
+ "components": [
+  {"name": "Locked", "count": 38, "examples": [93451, 98723, 98983]},
+  {"name": "PreConditionList", "count": 38, "examples": [93451, 98723, 98983]},
+  {"name": "QuestPool", "count": 38, "examples": [93451, 98723, 98983]},
+  {"name": "Standard", "count": 38, "examples": [93451, 98723, 98983]},
+  {"name": "ValueHash", "count": 38, "examples": [93451, 98723, 98983]}
+ ],
+ "links": [
+  {"path": "ValueHash/Hash", "ref": "text line", "count": 38, "targets": {"text": 38}, "examples": [93451, 98723, 98983]},
+  {"path": "QuestPool/StoryLines/*/StoryLine", "ref": "guid", "count": 32, "targets": {"asset:StoryLine": 32}, "examples": [98723, 98983, 81616]},
+  {"path": "QuestPool/SessionDependencies/*/SessionOrRegion", "ref": "guid", "count": 18, "targets": {"asset:SessionModerate": 18}, "examples": [25042, 24211, 67824]},
+  {"path": "PreConditionList/SubConditions/*/SubCondition/Values/PreConditionList/Condition/Values/ConditionActiveSession/ActiveSession", "ref": "guid", "count": 13, "targets": {"asset:SessionModerate": 13}, "examples": [131338, 131342, 131312]},
+  {"path": "PreConditionList/Condition/Values/ConditionActiveSession/ActiveSession", "ref": "guid", "count": 6, "targets": {"asset:SessionModerate": 6}, "examples": [25042, 25040, 23768]},
+  {"path": "PreConditionList/Condition/Values/ConditionIsDLCActive/DLCAssetList/*/DLCAsset", "ref": "guid", "count": 5, "targets": {"asset:UplayProduct": 5}, "examples": [145978, 157348, 157689]},
+  {"path": "PreConditionList/SubConditions/*/SubCondition/Values/PreConditionList/Condition/Values/ConditionPlayerCounter/Context", "ref": "guid", "count": 4, "targets": {"asset:PopulationLevel": 2, "asset:HippodromeBuilding": 1, "asset:Product": 1, "asset:RecruitmentBuilding": 1}, "examples": [25042, 24211]},
+  {"path": "PreConditionList/SubConditions/*/SubCondition/Values/PreConditionList/SubConditions/*/SubCondition/Values/PreConditionList/Condition/Values/ConditionLocationFilter/LocationFilter/Values/LocationFilter/FixLocations/*/SessionOrRegion", "ref": "guid", "count": 3, "targets": {"asset:SessionModerate": 3}, "examples": [147496, 147497, 157689]},
+  {"path": "PreConditionList/SubConditions/*/SubCondition/Values/PreConditionList/Condition/Values/ConditionVolcanoPhaseActive/VolcanoPhase", "ref": "guid", "count": 2, "targets": {"asset:VolcanoPhase": 2}, "examples": [93451, 81616]},
+  {"path": "PreConditionList/SubConditions/*/SubCondition/Values/PreConditionList/SubConditions/*/SubCondition/Values/PreConditionList/Condition/Values/ConditionVolcanoPhaseActive/VolcanoPhase", "ref": "guid", "count": 2, "targets": {"asset:VolcanoPhase": 2}, "examples": [147496, 147497]},
+  {"path": "PreConditionList/SubConditions/*/SubCondition/Values/PreConditionList/Condition/Values/ConditionPlayerCounter/CounterScopeContext", "ref": "guid", "count": 1, "targets": {"asset:SessionModerate": 1}, "examples": [157348]},
+  {"path": "PreConditionList/SubConditions/*/SubCondition/Values/PreConditionList/Condition/Values/ParticipantRelation/TargetProfile", "ref": "guid", "count": 1, "targets": {"asset:Participant 3rdParty": 1}, "examples": [145978]},
+  {"path": "PreConditionList/SubConditions/*/SubCondition/Values/PreConditionList/SubConditions/*/SubCondition/Values/PreConditionList/Condition/Values/ConditionSectorProjectPhaseActive/SectorProjectTrader", "ref": "guid", "count": 1, "targets": {"asset:Participant3rdPartySectorProject": 1}, "examples": [157689]}
+ ]
+}

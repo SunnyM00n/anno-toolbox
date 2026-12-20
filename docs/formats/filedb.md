@@ -92,10 +92,11 @@ size, so nothing else moves. This is how `savegame117.py` edits a 70 MB save wit
   `{script expressions}`); `Icon`, `LeftIcon` and `RightIcon` with `IconText`; `Style`;
 - nested `InfoElement`s.
 
-`infotips117.from_filedb` reads the texts and the nesting (973 tips and 39 templates).
+`infotips117.from_filedb` reads the texts and the nesting (1,030 tips and 42 templates, 1,072 entries). `infotips117.to_filedb` writes the whole file back: our tips go before the
+shipped ones, sorted by GUID, our templates after the shipped templates, and both counts are updated.
 
 A mod changes it like an asset file. The mod loader turns the binary into XML (root `InfoTips`), applies the mod's
-`data/infotips/export.bin.xml` ModOps and writes the binary back (how the game does it, not seen in a run yet [E]).
+`data/infotips/export.bin.xml` ModOps and writes the binary back (how the game does it, not seen in a run yet [R]).
 The write-back takes this XML form:
 
 - a value tag's text is parsed by the tag's type: `Text`, `IconText`, `Condition`, `ValueText`, `HeadlineText`,
@@ -108,11 +109,41 @@ The write-back takes this XML form:
   SeparatorSpace, List, Grid, GridElement, Section, Frame, Container, Template, Tooltip (value 0 to 25);
   `VisibilityElement` None, Condition, Group; inside it `OperatorType` (And, Or), `ResultType` (Bool, Int, Float,
   Dataset) and `CompareOperator` (Equal, Not, Smaller, SmallerOrEqual, GreaterOrEqual, Greater) as named text;
-- `ChildCount`, `InfoTipCount` and `TemplateCount` are left out: the write-back counts;
+- the forms of a template and a grid (read from the game's serializer, not seen written back): a tip that others
+  include has an `IsTemplate` tag, written exactly `True` (the write-back counts a template only by that spelling;
+  another spelling parses to the same flag but is counted as a tip); a `Template` element a `TemplateGUID` tag
+  (an integer) and a `Variables` tag; a `Grid` `Source` (UTF-8, `#` and an expression) and `Columns` (four bytes) tags,
+  its `GridElement`s an `Icon` with `IconText` (an icon part also holds `IconGUID` and `Style`); an element has one
+  `VisibilityElement`, a group (holding child elements and `OperatorType`) or a condition directly; a condition holds
+  `Condition`, `CompareOperator`, `ResultType` (Bool, Int, Float, Dataset) and the value it is compared with,
+  `ExpectedValueInt` (0 when absent), `ExpectedValueFloat`, `ExpectedValueBool` (1 when absent) or `ExpectedValueDataset`;
+- `ChildCount`, `InfoTipCount` and `TemplateCount` are left out: the write-back counts, and the loader reads the
+  first `InfoTipCount` entries of the file as tips and the rest as templates, by position;
 - a tag with element children becomes a tag, one with text an attribute, an empty one an empty tag.
 
-`infotips117.modops` writes that form (one `add` on `/InfoTips`). `read_modops` reads it back (the test's round
-trip).
+A patch adds plain tips in one `addPrevSibling` before the first `InfoTipData` and templates in one `add` on
+`/InfoTips`, so that every tip stays before every template.
+
+### The binary form
+
+A file can also be written whole, as the game's file at its own path, instead of as a patch. The binary is the XML
+form above with its tags in this layout (read from the shipped file, which a rewrite with its own name ids reproduces
+byte for byte):
+
+- the document starts with the `InfoTipCount` and `TemplateCount` attributes (u32), then every `InfoTipData`: first all
+  tips, then all templates, so a count is the split;
+- an `InfoTipData` is `Guid` (u32), `IsTemplate` (one byte, only on a template), `Owner` (empty), `ChildCount` (u32,
+  its elements), the `InfoElement`s and an empty `Variables` tag;
+- an `InfoElement` is `ElementType` (u32, the enum value), `ChildCount` (u32, only with elements inside), its
+  `VisibilityElement`, then `Icon`, `Text`, `SubText`, `Value` where present, then the elements inside, then (a grid)
+  `Source`, `Columns` and `Indentation` or (a template element) `TemplateGUID` and an empty `Variables`;
+- text and icon parts are tags: `Text` holds `TextId` (int64, always, 0 when the text is literal), `Text` (UTF-8
+  without a terminator, only when not empty) and an empty `Style`; `Icon` holds `IconText` and an empty `Style`;
+- an enum is a tag that holds an attribute of its own name, and holds nothing for the value 0: `ElementType`,
+  `CompareOperator`, `ResultType` and `OperatorType` of a `VisibilityElement`. A group is `ElementType` 2 with its
+  `ChildCount` and the nested `VisibilityElement`s, a condition `ElementType` 1 with `CompareOperator`, `ResultType`
+  (Bool 0, Int 1, Float 2, Dataset 3), an `ExpectedValue...` attribute (left out when it is 0) and `Condition`;
+- strings carry no terminator and integers are little-endian, at the widths the XML form lists.
 
 Note: read; the counts are from the game of that date.
 
@@ -152,3 +183,5 @@ Note: read; the counts are from the game of that date.
 
 The reader and the writer walk the tag tree with a list instead of recursion, so a file whose tags nest to any depth
 reads and writes without overflowing the stack.
+
+See also: [The map editor: a user's guide and the files behind it](../apps/map-editor.md), [Island editor: the full spec and its status](../apps/island-editor-spec.md), [File formats](README.md).

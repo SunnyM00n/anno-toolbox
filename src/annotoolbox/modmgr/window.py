@@ -2,7 +2,7 @@
 above it, the details of the selected mod beside it, and the load order, the problems and the last start's log below.
 
 ``CModManagerWindow(settings, settings_path)`` is the suite's Mods app; ``run`` starts it alone. All logic is in
-``manager.CModManager``; this module shows it and asks before anything is written. docs/mod-manager.md is the guide.
+``manager.CModManager``; this module shows it and asks before anything is written. docs/apps/mod-manager.md is the guide.
 """
 
 from __future__ import annotations
@@ -34,7 +34,7 @@ from ..infra.i18n import N_, tr
 from ..modloader.activations import ACTIVATIONS
 from ..modloader.loadlog import SLoadLog
 from ..modloader.profilefile import CProfileText
-from ..suite import dialogs, features, gamesync, importdialog, links, project, widgets, windowkit
+from ..suite import dialogs, features, gamesync, importdialog, links, project, theme, widgets, windowkit
 from ..suite.background import CBackground, CJobTalk, CStopped
 from . import catalog, details, gameguard, install
 from .checks import PROBLEM, SIssue, SPlan
@@ -47,7 +47,6 @@ from .profiles import CProfileError
 APP = "mods"  # the key of its remembered state in the settings
 TITLE = N_("mods.mod_manager")
 GUARD_MS = 5000  # how often the game is looked for
-WARN_STYLE = "background:#fff3cd;color:#664d03;padding:6px;border:1px solid #e0c36a"
 
 
 class CModManagerWindow(QMainWindow):
@@ -102,7 +101,7 @@ class CModManagerWindow(QMainWindow):
         bar.addWidget(QLabel("  "))
         bar.addWidget(self.m_new_mods)
         self.m_guard = QLabel(objectName="guard", wordWrap=True)
-        self.m_guard.setStyleSheet(WARN_STYLE)
+        self.m_guard.setStyleSheet(theme.notice_style())
         self.m_guard.hide()
         self.m_tree = CModTree()
         self.m_detail = QTextBrowser()

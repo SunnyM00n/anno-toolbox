@@ -8,8 +8,8 @@ import json
 import pytest
 from tests.sources.sourcesfakes import asset_game
 
-from annotoolbox.assetedit.assetgame import open_game
-from annotoolbox.assetedit.changeset import CChangeSet
+from annotoolbox.gamedata.assets.assetgame import open_game
+from annotoolbox.gamedata.assets.changeset import CChangeSet
 from annotoolbox.suite import guidranges as gr
 from annotoolbox.suite import islandguids, project
 from annotoolbox.suite.settings import CSettings
@@ -239,7 +239,7 @@ def _settings(tmp_path):
 
 
 def test_the_workspaces_change_set_and_a_later_project_do_not_get_the_same_own_block(tmp_path):
-    from annotoolbox.assetedit.changeset import CChangeSet
+    from annotoolbox.gamedata.assets.changeset import CChangeSet
     from annotoolbox.suite import project as pr
 
     s = _settings(tmp_path)
@@ -268,7 +268,7 @@ def test_two_known_projects_with_one_folder_name_both_count(tmp_path):
 
 
 def test_a_change_set_with_an_unknown_guid_choice_reads_as_custom_and_keeps_its_numbers():
-    from annotoolbox.assetedit.changeset import CChangeSet
+    from annotoolbox.gamedata.assets.changeset import CChangeSet
 
     got = CChangeSet.from_json('{"game": "anno117", "guid_choice": "foo", "guid_range": [5, 9]}')
     assert got.m_guid_choice == gr.CUSTOM and got.m_guid_range == (5, 9)

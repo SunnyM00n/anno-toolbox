@@ -48,8 +48,8 @@ def test_the_index_folder_of_a_game_is_its_install_in_the_cache_root_and_without
 def test_an_empty_workspace_falls_back_to_the_data_folder_and_a_relative_one_stays_for_every_reader(
     tmp_path, monkeypatch
 ):
-    from annotoolbox.assetedit import assetgame
     from annotoolbox.converterapp import gamefiles
+    from annotoolbox.gamedata.assets import assetgame
     from annotoolbox.modmgr import archivegames
     from annotoolbox.suite import project
 

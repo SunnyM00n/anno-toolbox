@@ -3,7 +3,7 @@
 ``CLiveLink`` has a method per request (``files_changed``, ``reload``, ``select``, ``jump``, ``read``, ``subscribe``)
 and an ``on_*`` per event; every answer is a ``SReply``. Not connected, it answers ``NOT_CONNECTED`` with the manual
 route as the message. The transport is the extension point ``register_connector``; ``current``/``use`` are the
-registry. docs/live-link.md, "Toolbox side".
+registry. docs/guides/live-link.md, "Toolbox side".
 """
 
 from __future__ import annotations
@@ -19,7 +19,7 @@ from ..infra.i18n import N_, tr
 
 log = logging.getLogger(__name__)
 
-# What can be reloaded (``reload.<kind>``; docs/live-link.md section 4).
+# What can be reloaded (``reload.<kind>``; docs/guides/live-link.md section 4).
 ASSETS, TEXTS, SCENES, AMBIENT = "assets", "texts", "scenes", "ambient"
 MODELS, EFFECTS, BANKS, SESSION = "models", "effects", "banks", "session"
 KINDS = (ASSETS, TEXTS, SCENES, AMBIENT, MODELS, EFFECTS, BANKS, SESSION)
@@ -30,7 +30,7 @@ CAPABILITIES = (*KINDS, DEBUG, VALUES, FOLLOW)  # what a welcome may list; ``fea
 
 # The events of the game and the topics ``subscribe`` takes for them.
 SELECTION, EDIT_REQUEST, RELOAD, SESSION_EVENT, LOG = "selection", "edit.request", "reload", "session", "log"
-SCENE = "ui.scene"  # a UI scene opened or closed (docs/live-link.md section 18); also its topic
+SCENE = "ui.scene"  # a UI scene opened or closed (docs/guides/live-link.md section 18); also its topic
 STALLED = "stalled"  # the game drew no UI frame for a long while after an asset request (always sent, no topic)
 EVENTS = (SELECTION, EDIT_REQUEST, RELOAD, SESSION_EVENT, LOG, SCENE, STALLED)
 
@@ -39,7 +39,7 @@ OK, DONE, SKIPPED, BUSY, UNAVAILABLE, REFUSED, NOT_CONNECTED = (
     "ok", "done", "skipped", "busy", "unavailable", "refused", "not connected",
 )  # fmt: skip
 
-# What a modder does without the link, per kind (docs/live-link.md sections 1 and 6).
+# What a modder does without the link, per kind (docs/guides/live-link.md sections 1 and 6).
 MANUAL = {
     ASSETS: N_("common.press_shift_plus_f3_game"),
     TEXTS: N_("common.press_shift_plus_f3_game"),
@@ -58,7 +58,7 @@ MANUAL_OTHER = {
     "anno1800": {ASSETS: _ASSETS_1800, TEXTS: _ASSETS_1800},
     "anno2205": {ASSETS: _ASSETS_2205, TEXTS: _ASSETS_2205},
 }
-# What an asset reload cannot do and what makes it safer (docs/live-link.md section 5, "Asset reloads").
+# What an asset reload cannot do and what makes it safer (docs/guides/live-link.md section 5, "Asset reloads").
 STALE_NOTE = N_("common.objects_already_placed_keep_data")
 PAUSE_NOTE = N_("common.session_game_paused_reload_set")
 DEBUG_OFF = N_("common.game_takes_no_debug_commands")
@@ -134,7 +134,7 @@ class SLinkStatus:
 
 def check_paths(paths: Iterable[str]) -> str:
     """ "" when every path is relative to a mod folder and made of safe characters, else why not (the link's own rule
-    before anything is sent: docs/live-link.md section 5)."""
+    before anything is sent: docs/guides/live-link.md section 5)."""
     for path in paths:
         if not _SAFE.fullmatch(path) or path.startswith(("/", "./")) or ".." in path.split("/") or ":" in path:
             return tr("common.not_path_inside_mods_folder", path=repr(path))
@@ -178,7 +178,7 @@ class CLiveLink:
     def on_status(self, handler: Callable[[SLinkStatus], None]) -> Callable[[], None]:
         return _add(self._m_status_handlers, handler)
 
-    # requests (docs/live-link.md section 4)
+    # requests (docs/guides/live-link.md section 4)
     def files_changed(self, paths: Iterable[str], mod: str = "") -> SReply:
         """The mod's files at ``paths`` (relative to its folder) were written; the answer says what each needs."""
         paths = list(paths)
@@ -222,7 +222,7 @@ class CLiveLink:
         return self._request("read", _given(guid=guid, object=object, fields=fields), fields)
 
     def ui_values(self, states: Iterable[str], file: str = "") -> SReply:
-        """What the widgets of an open UI scene show now (docs/live-link.md section 17): of the UI ``states`` whose
+        """What the widgets of an open UI scene show now (docs/guides/live-link.md section 17): of the UI ``states`` whose
         scene is open, the widgets of the widget file whose GUID is ``file`` (none: the scene file's own widgets).
         ``SReply.data["scenes"]`` holds per scene its ``state`` and ``widgets``, each with ``guid``, ``crc``, ``name``,
         ``visible`` and, where it shows one, ``text``, ``image`` and ``values`` (its own properties by UniqueId)."""
@@ -257,7 +257,7 @@ class CLiveLink:
 
     def modules_list(self) -> SReply:
         """The game side's modules (``data["modules"]``: each with ``name``, ``class`` - game, dev or experimental -,
-        ``on``, ``switchable`` and ``why`` not); behind the debug commands' switch. docs/live-link.md section 14."""
+        ``on``, ``switchable`` and ``why`` not); behind the debug commands' switch. docs/guides/live-link.md section 14."""
         return self._debug("modules.list", {})
 
     def modules_set(self, module: str, is_enabled: bool) -> SReply:

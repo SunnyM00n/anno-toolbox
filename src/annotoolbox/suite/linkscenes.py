@@ -1,4 +1,4 @@
-"""Which UI states a changed UI file reloads: what the live link's ``reload.scenes`` names (docs/live-link.md, "The scene
+"""Which UI states a changed UI file reloads: what the live link's ``reload.scenes`` names (docs/guides/live-link.md, "The scene
 reload").
 
 A scene file is named after its UI state (``data/ui/studio/generated/maintitlescene`` is the scene of ``MainTitle``), so

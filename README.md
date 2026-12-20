@@ -28,16 +28,16 @@ shared core: the games' file formats, the installs and the mod loader's rules.
 
 It also includes a command-line interface to convert rdm files (models to glTF and back) and to export any game file.
 
-**A ToolOne link recreation**: the release includes an optional link helper that hooks into the game engine (currently Anno
-117 only) to recreate the studio's ToolOne link to the game - reloading assets, UI elements and more on the fly - with
-guards to make sure it doesn't destabilize the engine. Note: the link helper is specific to one game version, and a build
-check makes sure it only runs on the engine build it was made for. Its source is in `native/livelink`,
-and the guide is [`docs/live-link.md`](docs/live-link.md).
+**A game link**: the release includes an optional link helper that runs inside the game (currently Anno
+117 only) and links it to the Toolbox - reloading assets, UI elements and more on the fly - with
+guards to make sure it doesn't destabilize the game. Note: the link helper is specific to one game version, and a build
+check makes sure it only runs on the game build it was made for. Its source is in `native/livelink`,
+and the guide is [`docs/guides/live-link.md`](docs/guides/live-link.md).
 
 The Toolbox needs **your own installs** of the games to work. It carries no game files on its own, and nothing it
 writes contains any. A **project** is one folder per mod. Every app keeps its work there, and one build writes one mod
-with all of it. Guides: [the suite](docs/suite.md), [the asset editor](docs/asset-editor.md) and
-[the island editor](docs/island-editor.md). Some guides name design notes (such as `tool-suite.md`) that belong to
+with all of it. Guides: [the suite](docs/start/suite.md), [the asset editor](docs/apps/asset-editor.md) and
+[the island editor](docs/apps/island-editor.md). Some guides name design notes (such as `tool-suite.md`) that belong to
 the larger project the Toolbox comes from. They are not part of this repository.
 
 ## Games
@@ -50,7 +50,7 @@ the larger project the Toolbox comes from. They are not part of this repository.
 | Anno 2205 | opens the sessions, moves and deletes objects and props, builds an archive and the game's file index |
 | Anno 1404, Anno 1701 | opens the islands with their Granny models, edits objects (1701: also heights and ground), builds an archive |
 
-[`docs/island-editor.md`](docs/island-editor.md) says what was checked in the game and what was not. Only the game
+[`docs/apps/island-editor.md`](docs/apps/island-editor.md) says what was checked in the game and what was not. Only the game
 can confirm that an edit is drawn.
 
 ## Install
@@ -70,8 +70,8 @@ the Toolbox draws its own look through OpenGL (or Vulkan). Please report what do
 The command line has two commands. Use `AnnoToolbox.com` (beside `AnnoToolbox.exe`), or `AnnoToolbox rdm ...` in a terminal:
 
 - `rdm`: the models of the games as glTF 2.0 and back, inspect, diff, validate and relayout
-  ([`docs/rdm-gltf.md`](docs/rdm-gltf.md))
-- `export`: any game file as stored and in a converted form, with an index ([`docs/exporting.md`](docs/exporting.md))
+  ([`docs/guides/rdm-gltf.md`](docs/guides/rdm-gltf.md))
+- `export`: any game file as stored and in a converted form, with an index ([`docs/guides/exporting.md`](docs/guides/exporting.md))
 
 ```bash
 anno-toolbox rdm export model.rdm -o out/ --lods     # .rdm to glTF 2.0 (.glb)

@@ -1,6 +1,6 @@
 """What the status bar says while an island comes into the island window: the steps read off the window's thread,
 the panels being made, then what still loads in the background (the ground materials, the model list, the models
-and textures the view draws). Plan and use: ``docs/island-editor.md`` ("Opening an island").
+and textures the view draws). Plan and use: ``docs/apps/island-editor.md`` ("Opening an island").
 """
 
 from __future__ import annotations

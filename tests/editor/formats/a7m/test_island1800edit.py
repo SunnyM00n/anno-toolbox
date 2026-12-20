@@ -8,11 +8,11 @@ from tests.formats.isdfakes import ISLAND1800_PATH as PATH
 from tests.formats.isdfakes import island1800_files as _island
 
 from annotoolbox.editor import a7mviewer
-from annotoolbox.editor.assetmodels import ASSETS_1800, CAssetModels, CReason
 from annotoolbox.editor.editsession import CEditSession
 from annotoolbox.editor.formats.a7m import edit1800 as a7m_edit1800
 from annotoolbox.editor.formats.a7m import reader as a7m_reader
 from annotoolbox.formats import filedb
+from annotoolbox.gamedata.assetmodels import ASSETS_1800, CAssetModels, CReason
 from annotoolbox.islands import islandedits
 from annotoolbox.othergames import installs
 

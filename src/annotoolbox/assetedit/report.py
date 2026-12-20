@@ -4,7 +4,7 @@ change set changed it, the game's own value; the texts its text values name in o
 balancing table as a printable page. HTML text only: the window prints it (``printing.py``). Stdlib only.
 
 ``effective_rows`` is the values, ``asset_html`` the page, ``asset_texts`` / ``words_of`` the texts and their words,
-``table_html`` a balancing table. ``docs/asset-editor.md``, "Print and word counts".
+``table_html`` a balancing table. ``docs/apps/asset-editor.md``, "Print and word counts".
 """
 
 from __future__ import annotations
@@ -14,11 +14,11 @@ import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from html import escape
 
+from ..gamedata.assets.assetdoc import CAssetDocument
+from ..gamedata.assets.values import CLayers
+from ..gamedata.assets.xmltree import leaves
 from ..infra.i18n import tr
-from .assetdoc import CAssetDocument
 from .balancing import SCell
-from .values import CLayers
-from .xmltree import leaves
 
 
 @dataclass(frozen=True)

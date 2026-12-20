@@ -1,0 +1,14 @@
+{"kind": "unit-quest-roamer", "game_build": "patch9", "assets": 11, "selectors": [{"template": "QuestRoamerUnit", "names": ""}, {"template": "FlyingQuestRoamerUnit", "names": ""}, {"template": "UnderWaterQuestRoamerUnit", "names": ""}], "templates": {"FlyingQuestRoamerUnit": 2, "QuestRoamerUnit": 6, "UnderWaterQuestRoamerUnit": 3}, "template_defaults": {"FlyingQuestRoamerUnit": ["Flying", "KIModule", "Mesh", "Object", "Selection", "Standard", "Walking"], "QuestRoamerUnit": ["KIModule", "Mesh", "Object", "Selection", "Standard", "Walking"], "UnderWaterQuestRoamerUnit": ["Flying", "KIModule", "Mesh", "Object", "Selection", "Standard", "Walking"]},
+ "components": [
+  {"name": "KIModule", "count": 11, "examples": [30049, 30050, 30051]},
+  {"name": "Mesh", "count": 11, "examples": [30049, 30050, 30051]},
+  {"name": "Object", "count": 11, "examples": [30049, 30050, 30051]},
+  {"name": "Selection", "count": 11, "examples": [30049, 30050, 30051]},
+  {"name": "Standard", "count": 11, "examples": [30049, 30050, 30051]},
+  {"name": "Walking", "count": 11, "examples": [30049, 30050, 30051]},
+  {"name": "Flying", "count": 5, "examples": [30048, 30053, 30057]}
+ ],
+ "links": [
+  {"path": "Object/Variations/*/Filename", "ref": "path", "count": 11, "targets": {"file:.cfg": 11}, "examples": [30049, 30050, 30051]}
+ ]
+}

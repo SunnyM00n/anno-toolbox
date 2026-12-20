@@ -1,0 +1,16 @@
+{"kind": "status-effect", "game_build": "1.8.3741.13270 data18", "assets": 24, "selectors": [{"template": "StatusEffect", "names": ""}, {"template": "StatusEffectUpgrade", "names": ""}], "templates": {"StatusEffect": 16, "StatusEffectUpgrade": 8}, "template_defaults": {"StatusEffect": ["Standard", "StatusEffect", "UpgradeStats"], "StatusEffectUpgrade": ["Cost", "Locked", "Standard", "StatusEffectUpgrade", "Text"]},
+ "components": [
+  {"name": "Standard", "count": 24, "examples": [1002125, 1001562, 1002323]},
+  {"name": "StatusEffect", "count": 16, "examples": [1002125, 1001562, 1002323]},
+  {"name": "UpgradeStats", "count": 16, "examples": [1002125, 1001562, 1002323]},
+  {"name": "Cost", "count": 8, "examples": [1002296, 1002297, 1002287]},
+  {"name": "Locked", "count": 8, "examples": [1002296, 1002297, 1002287]},
+  {"name": "StatusEffectUpgrade", "count": 8, "examples": [1002296, 1002297, 1002287]},
+  {"name": "Text", "count": 8, "examples": [1002296, 1002297, 1002287]}
+ ],
+ "links": [
+  {"path": "StatusEffect/StatusEffectType", "ref": "dataset member", "count": 12, "targets": {"key:StatusEffectType": 12}, "examples": [1002125, 1001562, 1002323]},
+  {"path": "Text/LocaText/*", "ref": "dataset member", "count": 8, "targets": {"key:Language": 8}, "examples": [1002296, 1002297, 1002287]},
+  {"path": "UpgradeStats/UpgradeLevels/*/UpgradeAsset", "ref": "guid", "count": 4, "targets": {"asset:StatusEffectUpgrade": 4}, "examples": [1002125, 1001562, 1002323]}
+ ]
+}

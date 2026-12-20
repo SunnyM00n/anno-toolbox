@@ -1,0 +1,11 @@
+{"kind": "ui-minimap-dot", "game_build": "1.8.3741.13270 data18", "assets": 38, "selectors": [{"template": "MinimapDot", "names": ""}], "templates": {"MinimapDot": 38}, "template_defaults": {"MinimapDot": ["MinimapTokenSettings", "Standard"]},
+ "components": [
+  {"name": "MinimapTokenSettings", "count": 38, "examples": [2001534, 2001533, 2001805]},
+  {"name": "Standard", "count": 38, "examples": [2001534, 2001533, 2001805]}
+ ],
+ "links": [
+  {"path": "MinimapTokenSettings/Color", "ref": "dataset member", "count": 38, "targets": {"key:GUIColors": 38}, "examples": [2001534, 2001533, 2001805]},
+  {"path": "MinimapTokenSettings/Tooltip", "ref": "guid", "count": 28, "targets": {"asset:InfoTip": 28}, "examples": [2001534, 2001533, 2001805]},
+  {"path": "MinimapTokenSettings/Visualization", "ref": "dataset member", "count": 9, "targets": {"key:MinimapDotType": 9}, "examples": [2001534, 2001533, 2001840]}
+ ]
+}

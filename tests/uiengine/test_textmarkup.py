@@ -42,7 +42,7 @@ def test_the_markup_is_read_into_runs_line_breaks_and_pictures():
     assert looks["orange"] == (False, False, "#FF8000") and looks[" Hold "] == (False, False, None)
     assert [run.inline for run in markup.runs if run.inline >= 0] == [0, 1]
     assert markup.unknown == ("sigh",)  # a tag outside the known set: the game shows it as written
-    assert textmarkup.parse("<Pfeift 2205-Thema>").plain == "<Pfeift 2205-Thema>"  # a dumped subtitle
+    assert textmarkup.parse("<Pfeift 2205-Thema>").plain == "<Pfeift 2205-Thema>"  # a subtitle the running game showed
     assert textmarkup.parse("no tags").runs == (textmarkup.SRun("no tags"),)
 
 

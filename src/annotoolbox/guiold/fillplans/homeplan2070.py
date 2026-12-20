@@ -1,7 +1,7 @@
 """The fill plan of the main menu's home page (``main_menu_00_home``) and the overlay over it
 (``main_menu_overlay``): which panels show, the offline texts and the title card.
 
-``fill_page`` and ``fill_overlay`` are the entries. Marks [E] rules the game follows, [I] inferred, [M] measured
+``fill_page`` and ``fill_overlay`` are the entries. Marks [R] rules the game follows, [I] inferred, [M] measured
 (docs/ui/old-gui-engine.md, "Fill plans").
 """
 

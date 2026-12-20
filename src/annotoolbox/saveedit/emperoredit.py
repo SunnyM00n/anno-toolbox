@@ -1,4 +1,4 @@
-"""The emperor in the Saves app's Edit tab (docs/save-emperor.md; ``edits`` takes ``EDIT`` with its own rows): ``fields``
+"""The emperor in the Saves app's Edit tab (docs/formats/save-emperor.md; ``edits`` takes ``EDIT`` with its own rows): ``fields``
 gives the rows for a 117 save (the emperor who reigns, each reputation the app may change), ``apply`` checks a change
 against the installed game's emperor and zone assets (``rules_of``) and makes it with ``emperor117`` (the emperor)
 and ``emperorzones`` (a reputation, across a zone border too).
@@ -8,8 +8,8 @@ from __future__ import annotations
 
 import xml.etree.ElementTree as ET
 
-from ..assetedit import assetgame
 from ..formats import savegame117
+from ..gamedata.assets import assetgame
 from ..infra.i18n import N_
 from ..suite import extspecs
 from . import edits, emperor117, emperorzones
@@ -78,7 +78,7 @@ def rules_of(settings) -> emperor117.SRules:
 
 def rules_from_index(index) -> emperor117.SRules:
     """The emperors (template ``Participant 3rdParty Emperor``) with their zone configuration, and the zones'
-    bounds of the ``ReputationFeature`` asset, from an asset index (``assetedit.assetindex``)."""
+    bounds of the ``ReputationFeature`` asset, from an asset index (``gamedata/assets.assetindex``)."""
     assets = list(index.m_by_guid.values())
     emperors = {
         asset.guid: _zones_text(index.element(asset.guid)) for asset in assets if asset.template == EMPEROR_TEMPLATE

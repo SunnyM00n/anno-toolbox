@@ -1,8 +1,9 @@
 name: build
 # One system's program build, called by release.yml and ci.yml. Windows: the Direct3D 12 module, the program, its smoke
-# start, the installer's packages, the link helper. Linux (on the oldest glibc the release supports, Ubuntu 22.04:
+# start, the installer's packages, the link helper
+# (with its data pack). Linux (on the oldest glibc the release supports, Ubuntu 22.04:
 # 2.35): the program, the AppImage (started too), its update feed, the tarball. It publishes nothing: the files go into
-# the artifact "installer" or "installer-linux" (docs/installer.md "Build it").
+# the artifact "installer" or "installer-linux" (docs/start/installer.md "Build it").
 on:
   workflow_call:
     inputs:
@@ -47,6 +48,19 @@ jobs:
           args=(--edition public --smoke --pack)
           if [ "$DELTA" = true ]; then args+=(--delta-from "https://github.com/$GITHUB_REPOSITORY"); fi
           python scripts/build_app.py "${args[@]}"
+      - name: Fetch the game build's data pack of the link helper and check it against the hash the source pins
+        if: runner.os == 'Windows'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # the pack is the asset of the release "data-<update>" (a pre-release that holds only it), found by the name
+        # data.sha256 pins; apply_data.py checks the hash and writes nothing on a mismatch
+        run: |
+          name=$(awk '{print $2}' native/livelink/data.sha256)
+          update=${name#livelink-data-}; update=${update%.zip}
+          mkdir -p out/pack
+          gh release download "data-$update" --pattern "$name" --dir out/pack --clobber
+          python native/livelink/apply_data.py "out/pack/$name"
       - name: Build the link helper (native/livelink/README.md) with the runner's MSVC
         if: runner.os == 'Windows'
         shell: cmd

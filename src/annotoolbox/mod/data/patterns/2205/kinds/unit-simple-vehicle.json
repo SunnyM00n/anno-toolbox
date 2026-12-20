@@ -1,0 +1,26 @@
+{"kind": "unit-simple-vehicle", "game_build": "1.8.3741.13270 data18", "assets": 77, "selectors": [{"template": "SimpleVehicle", "names": ""}], "templates": {"SimpleVehicle": 77}, "template_defaults": {"SimpleVehicle": ["FreeOrientation", "Mesh", "MinimapToken", "Object", "Selection", "SoundEmitter", "Standard", "Text", "Walking"]},
+ "components": [
+  {"name": "FreeOrientation", "count": 77, "examples": [1000165, 1000166, 1000167]},
+  {"name": "Mesh", "count": 77, "examples": [1000165, 1000166, 1000167]},
+  {"name": "MinimapToken", "count": 77, "examples": [1000165, 1000166, 1000167]},
+  {"name": "Object", "count": 77, "examples": [1000165, 1000166, 1000167]},
+  {"name": "Selection", "count": 77, "examples": [1000165, 1000166, 1000167]},
+  {"name": "SoundEmitter", "count": 77, "examples": [1000165, 1000166, 1000167]},
+  {"name": "Standard", "count": 77, "examples": [1000165, 1000166, 1000167]},
+  {"name": "Text", "count": 77, "examples": [1000165, 1000166, 1000167]},
+  {"name": "Walking", "count": 77, "examples": [1000165, 1000166, 1000167]}
+ ],
+ "links": [
+  {"path": "Object/Variations/*/Filename", "ref": "path", "count": 76, "targets": {"file:.cfg": 76}, "examples": [1000165, 1000166, 1000167]},
+  {"path": "Walking/WalkingType", "ref": "dataset member", "count": 67, "targets": {"key:WalkingType": 67}, "examples": [1000165, 1000166, 1000168]},
+  {"path": "Selection/GUIType", "ref": "dataset member", "count": 54, "targets": {"key:GUIType": 54}, "examples": [1000165, 1000166, 1000167]},
+  {"path": "MinimapToken/TokenAsset", "ref": "guid", "count": 21, "targets": {"asset:MinimapDot": 21}, "examples": [1002080, 1002081, 1002082]},
+  {"path": "SoundEmitter/SoundsToPlay/*/AssociatedSoundAsset", "ref": "guid", "count": 21, "targets": {"asset:Audio": 21}, "examples": [1000081, 1002080, 1002081]},
+  {"path": "Mesh/MeshPlacement", "ref": "dataset member", "count": 16, "targets": {"key:MeshPlacement": 16}, "examples": [1003697, 1001455, 1000160]},
+  {"path": "SoundEmitter/SoundsToPlay/*/SoundEmitterTypeChoice", "ref": "dataset member", "count": 16, "targets": {"key:SoundEmitterTypes": 16}, "examples": [1002080, 1002081, 1002082]},
+  {"path": "Object/Type", "ref": "dataset member", "count": 7, "targets": {"key:ObjectType": 7}, "examples": [12000134, 12012883, 12012819]},
+  {"path": "Text/LocaText/*", "ref": "dataset member", "count": 6, "targets": {"key:Language": 6}, "examples": [1003697, 1000004, 1000026]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 3, "targets": {"file:.png": 3}, "examples": [1000120, 1000121, 1000311]},
+  {"path": "Walking/WalkSequence", "ref": "dataset member", "count": 2, "targets": {"key:SequenceType": 2}, "examples": [12000081, 12012887]}
+ ]
+}

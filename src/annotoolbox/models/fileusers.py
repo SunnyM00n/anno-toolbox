@@ -2,7 +2,7 @@
 
 ``asset_at(text, starts, position)`` gives the (GUID, name) of the ``<Asset>`` a position stands in (``ASSET_START``
 matches where each begins); ``SAssetUse`` is one asset's use of a file, as the viewer's "Used by" dock lists it. Who
-names a file is answered by the reference graph (``refgraph.graph.CRefGraph.users``; docs/references.md).
+names a file is answered by the reference graph (``refgraph.graph.CRefGraph.users``; docs/guides/references.md).
 """
 
 from __future__ import annotations

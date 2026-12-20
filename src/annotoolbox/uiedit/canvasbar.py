@@ -4,7 +4,7 @@ Every entry is an entry of View too; the row only puts them within reach.
 
 ``add_view_actions(window, view_menu)`` makes the entries the menu did not have (the two tools, the zoom steps, the
 outlines); ``install(window)`` builds the row (``window.canvas_bar``) from the menu's actions, after ``uiframe.menus``.
-docs/ui-editor.md, "The window".
+docs/apps/ui-editor.md, "The window".
 """
 
 from __future__ import annotations

@@ -34,7 +34,7 @@ int hlib_in_image(const void *p) {
     return (const unsigned char *)p >= s_base && (const unsigned char *)p < s_base + T_BUILD_SIZEOFIMAGE;
 }
 unsigned long long hlib_exe_addr(const void *p) {
-    return hlib_in_image(p) ? 0x140000000ULL + (unsigned long long)((const unsigned char *)p - s_base) : (unsigned long long)(uintptr_t)p;
+    return hlib_in_image(p) ? T_IMAGE_BASE + (unsigned long long)((const unsigned char *)p - s_base) : (unsigned long long)(uintptr_t)p;
 }
 /* set while core_module_asks runs a resolve: which targets that thread asked for */
 static __declspec(thread) unsigned char *t_asked;
@@ -162,7 +162,7 @@ static void fault_where(const FaultNote *n, char *out, int cap) {
     unsigned char *pc = (unsigned char *)n->pc;
     int at;
     if (hlib_in_image(pc)) /* as the file's own address */
-        at = hlib_format(out, cap, " at exe 0x%llX", 0x140000000ULL + (unsigned long long)(pc - s_base));
+        at = hlib_format(out, cap, " at image 0x%llX", hlib_exe_addr(pc));
     else if (in && in == self)
         at = hlib_format(out, cap, " at proxy+0x%llX", (unsigned long long)(pc - (unsigned char *)self));
     else

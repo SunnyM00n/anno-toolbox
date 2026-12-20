@@ -1,0 +1,23 @@
+{"kind": "notification", "game_build": "zz_patchfiles_302.rda", "assets": 457, "selectors": [{"template": "Notification", "names": "^(?!.*(DEPRECATED|OUTDATED))"}], "templates": {"Notification": 457}, "template_defaults": {"Notification": ["Notification", "Standard"]},
+ "components": [
+  {"name": "Notification", "count": 457, "examples": [41869, 41870, 41871]},
+  {"name": "Standard", "count": 457, "examples": [41869, 41870, 41871]}
+ ],
+ "links": [
+  {"path": "Notification/NotificationType/Values/NotificationSubtitle/Subtitle", "ref": "text line", "count": 308, "targets": {"text": 308}, "examples": [41869, 41870, 41871]},
+  {"path": "Notification/NotificationType/Values/BaseNotification/NotificationText", "ref": "text line", "count": 302, "targets": {"text": 302}, "examples": [42549, 81698, 81699]},
+  {"path": "Notification/NotificationType/Values/CharacterNotification/Profile", "ref": "guid", "count": 216, "targets": {"asset:Participant Narrative Character (Can Not Own Objects)": 127, "asset:Participant 3rdParty": 48, "asset:Participant 3rdParty Emperor": 41}, "examples": [71762, 71763, 38869]},
+  {"path": "Notification/NotificationType/Values/SideNotification/IconAsset", "ref": "guid", "count": 147, "targets": {"asset:Icon": 130, "asset:VolcanoPhase": 8, "asset:DiplomacyTreatyAction": 4, "asset:DiplomacyBreakAction": 2, "asset:Season": 2, "asset:Product": 1}, "examples": [500500, 500298, 125869]},
+  {"path": "Notification/NotificationType/Values/CharacterNotification/NotificationTextFemale", "ref": "text line", "count": 42, "targets": {"text": 42}, "examples": [81698, 81699, 81720]},
+  {"path": "Notification/NotificationType/Values/SideNotification/NotificationSideTitle", "ref": "text line", "count": 36, "targets": {"text": 36}, "examples": [500298, 125869, 128466]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 27, "targets": {"file:.png": 27}, "examples": [500674, 501332, 501333]},
+  {"path": "Notification/NotificationType/Values/NotificationSubtitle/SubtitlePool", "ref": "guid", "count": 25, "targets": {"asset:TextPool": 25}, "examples": [502331, 502332, 144416]},
+  {"path": "Notification/NotificationType/Values/MajorNotification/HeadlineIcon", "ref": "guid", "count": 21, "targets": {"asset:Icon": 17, "asset:ConstructionCategory": 2, "asset:Season": 2}, "examples": [500301, 500302, 500303]},
+  {"path": "Notification/NotificationType/Values/MajorNotification/SublineIcon", "ref": "guid", "count": 20, "targets": {"asset:Icon": 12, "asset:VolcanoPhase": 4, "asset:Participant Narrative Character (Can Not Own Objects)": 2, "asset:Season": 2}, "examples": [500301, 500302, 500303]},
+  {"path": "Notification/NotificationType/Values/MajorNotification/SublineText", "ref": "text line", "count": 20, "targets": {"text": 20}, "examples": [500301, 500302, 500303]},
+  {"path": "Notification/NotificationType/Values/MajorNotification/HeadlineText", "ref": "text line", "count": 18, "targets": {"text": 18}, "examples": [500301, 500302, 500303]},
+  {"path": "Notification/NotificationType/Values/CampaignNotification/CampaignNotificationTitle", "ref": "text line", "count": 1, "targets": {"text": 1}, "examples": [500515]},
+  {"path": "Notification/NotificationType/Values/MainNotification/BackgroundAnimation", "ref": "path", "count": 1, "targets": {"file:.bk2": 1}, "examples": [5348]},
+  {"path": "Notification/NotificationType/Values/MainNotification/Title", "ref": "text line", "count": 1, "targets": {"text": 1}, "examples": [5348]}
+ ]
+}

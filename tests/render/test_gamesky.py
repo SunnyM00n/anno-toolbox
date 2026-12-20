@@ -49,7 +49,7 @@ def test_the_ambients_atmosphere_and_the_engines_values():
     assert a["cAtmosphereGroundAlbedo"] == (0.4, 0.7, 0.8) and a["cGroundColorAmbient"] == (0.2, 0.25, 0.3)
     assert a["cAtmosphereMieScaleHeight"] == 1200  # not in the file: the default of the Roman ambient
     assert a["cAtmosphereMoonScatterFactor"] == 0.17 and a["cAtmosphereMoonStrength"] == (0.379, 0.433, 1.097)
-    assert a["cAtmosphereRadiusBottom"] == 6360000.0  # the engine's [E]
+    assert a["cAtmosphereRadiusBottom"] == 6360000.0  # the engine's [R]
     assert gamesky.read_atmosphere("<Ambient></>")["cAtmosphereMieG"] == 0.8  # no block in the file: the default
 
 
@@ -94,10 +94,10 @@ from pathlib import Path
 import numpy as np
 from PySide6.QtWidgets import QApplication
 from annotoolbox.sources.gametree import open_game
-from annotoolbox.viewer import modelscene
-from annotoolbox.viewer.modelfiles import CModelFiles
-from annotoolbox.viewer.modelrender import SViewState
-from annotoolbox.viewer.modelview import CRhiModelView
+from annotoolbox.modelkit import modelscene
+from annotoolbox.modelkit.modelfiles import CModelFiles
+from annotoolbox.modelkit.modelrender import SViewState
+from annotoolbox.modelkit.modelview import CRhiModelView
 app = QApplication([])
 tree = open_game("anno117", Path(sys.argv[1]))
 scene = modelscene.build(tree, "data/base/graphics/library/props/storage/barrels/barrel_01.cfg", "anno117")

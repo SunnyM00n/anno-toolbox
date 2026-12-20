@@ -74,6 +74,8 @@ typedef struct AcBook {
 AcAccount *ac_account(AcBook *b, uint32_t owner, int create); /* NULL when absent and not created, or the table is full */
 void ac_book_zero_sums(AcBook *b);
 double ac_net(const AcAccount *c);                   /* produced + received - sent */
+/* the energy bar's fill: (net - draw) / net in percent, 0 when nothing is produced or the draw is not met */
+double ac_fill(double net, double consumed);
 int ac_warned(const AcAccount *c, int warning_pct);  /* there is demand and the net is under warning_pct of it */
 /* the one link's turn (from's record): the share of the owner's whole surplus there; the target takes only the change
    from what the link carried before, so a target that has no turn now stays right */

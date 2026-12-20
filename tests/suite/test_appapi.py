@@ -1,4 +1,4 @@
-"""Apps other people add to the Toolbox (docs/app-api.md): a fake entry point, an apps folder of manifests, a failing app
+"""Apps other people add to the Toolbox (docs/reference/app-api.md): a fake entry point, an apps folder of manifests, a failing app
 isolated, a too-new API refused, a program started with its placeholders (the process start is mocked)."""
 
 from __future__ import annotations
@@ -409,3 +409,78 @@ def test_an_app_refused_for_a_taken_key_does_not_claim_that_keys_folder(tmp_path
     (part,) = appplugins.parts(found)
     write(tmp_path / "ws" / "ui-edits" / "x.txt", "the UI editor's work")
     assert not part.has_work(project.CProject(tmp_path / "ws"))
+
+
+def optional_point(key="opt", **more):
+    return FakePoint(key, lambda: declared(key, is_default_on=False, summary="An optional app.", **more))
+
+
+def test_an_optional_app_ships_off_until_the_person_switches_it_on(tmp_path):
+    folder = tmp_path / "apps"
+    found = appplugins.discover(folder=folder, entry_points=lambda: [optional_point()])
+    (item,) = found
+    assert item.status == appplugins.DISABLED and not item.is_default_on and item.summary == "An optional app."
+    assert appplugins.specs(found) == [] and appplugins.is_off("entry:opt", False, folder)
+    appplugins.set_disabled("entry:opt", False, folder)  # an explicit on is kept in a file of its own
+    assert appplugins.enabled(folder) == {"entry:opt"} and not appplugins.is_off("entry:opt", False, folder)
+    (item,) = appplugins.discover(folder=folder, entry_points=lambda: [optional_point()])
+    assert item.status == appplugins.OK and item.is_default_on
+    appplugins.set_disabled("entry:opt", True, folder)  # and an explicit off wins again
+    (item,) = appplugins.discover(folder=folder, entry_points=lambda: [optional_point()])
+    assert item.status == appplugins.DISABLED and appplugins.is_off("entry:opt", False, folder)
+
+
+def test_an_app_that_is_on_by_default_stays_off_when_the_person_switched_it_off(tmp_path):
+    folder = tmp_path / "apps"
+    appplugins.set_disabled("entry:demo", True, folder)
+    assert appplugins.is_off("entry:demo", True, folder)
+    assert appplugins.is_off("entry:other", False, folder) and not appplugins.is_off("entry:other", True, folder)
+
+
+def test_a_manifest_can_ship_an_app_off_without_running_its_code(tmp_path):
+    folder = tmp_path / "apps"
+    write(
+        folder / "late" / "app.json",
+        {"api_version": 1, "entry": "boom.py", "is_default_on": False, "summary": "Later."},
+    )
+    write(folder / "late" / "boom.py", "raise RuntimeError('ran')\n")
+    (item,) = appplugins.discover(folder=folder, entry_points=lambda: [])
+    assert item.status == appplugins.DISABLED and not item.is_default_on and item.summary == "Later."
+    assert not appplugins.can_activate(item)  # no declaration was read: it starts at the next start
+    appplugins.set_disabled("folder:late", False, folder)
+    (item,) = appplugins.discover(folder=folder, entry_points=lambda: [])
+    assert item.status == appplugins.FAILED and "ran" in item.error  # on: its code runs now
+
+
+def test_the_enabled_list_is_not_taken_for_a_program(tmp_path):
+    folder = tmp_path / "apps"
+    appplugins.set_disabled("entry:x", False, folder)
+    assert appplugins.discover(folder=folder, entry_points=lambda: []) == []
+
+
+def test_manage_apps_shows_an_optional_app_and_switches_a_window_app_on_without_a_restart(
+    qt, settings, tmp_path, monkeypatch
+):
+    monkeypatch.setenv(appplugins.APPS_ENV, str(tmp_path / "apps"))
+    points = [
+        optional_point("tool", window=True),
+        optional_point("pager"),
+    ]
+    monkeypatch.setattr(appplugins, "_g_found", appplugins.discover(entry_points=lambda: [*points[:1], points[1]]))
+    win = shell.CSuiteWindow([], *settings)
+    dialog = win.open_apps_manager()
+    texts = {dialog.m_table.item(r, 0).text(): dialog.m_table.item(r, 2).text() for r in range(2)}
+    assert texts == {"Tool": "Off (optional)", "Pager": "Off (optional)"}
+    assert dialog.m_table.item(0, 4).text() == "An optional app."  # the one-line description
+    dialog.m_table.selectRow(0)
+    dialog.toggle_selected()
+    assert (
+        "tool" in win.m_window_actions and "tool" in win.m_window_apps and dialog.m_table.item(0, 2).text() == "Loaded"
+    )
+    assert win.m_window_actions["tool"] in win.m_central.m_apps.actions()  # and in Tools > Apps
+    dialog.m_table.selectRow(1)
+    dialog.toggle_selected()  # a page app waits for the next start
+    assert "pager" not in win.m_apps and dialog.m_table.item(1, 2).text() == "Enabled at the next start"
+    assert win.open_app_window("tool").isVisible()  # the switcher's new entry works
+    dialog.close()
+    win.close()

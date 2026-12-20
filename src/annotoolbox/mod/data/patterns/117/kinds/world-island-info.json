@@ -1,0 +1,18 @@
+{"kind": "world-island-info", "game_build": "zz_patchfiles_302.rda", "assets": 146, "selectors": [], "templates": {"a7minfo": 146}, "template_defaults": {"a7minfo": []},
+ "components": [
+  {"name": "ActiveMapGrid", "count": 146, "examples": [1, 2, 3]},
+  {"name": "MapSource", "count": 146, "examples": [1, 2, 3]},
+  {"name": "ObjectMetaInfo", "count": 146, "examples": [1, 2, 3]},
+  {"name": "ObjectMetaInfo/RandomSlotObjects", "count": 146, "examples": [1, 2, 3]},
+  {"name": "ObjectMetaInfo/StartCoastDirection", "count": 146, "examples": [1, 2, 3]},
+  {"name": "Version", "count": 146, "examples": [1, 2, 3]},
+  {"name": "Version/VersionList", "count": 146, "examples": [1, 2, 3]},
+  {"name": "Version/VersionList/#", "count": 146, "examples": [1, 2, 3]},
+  {"name": "ObjectMetaInfo/RandomSlotObjects/#", "count": 95, "examples": [11, 12, 13]},
+  {"name": "AreaTiles", "count": 75, "examples": [2, 14, 29]},
+  {"name": "AreaIndexes", "count": 6, "examples": [25, 57, 85]}
+ ],
+ "links": [
+  {"path": "MapSource/SourceMap", "ref": "path", "count": 146, "targets": {"file:.a7me": 146}, "examples": [1, 2, 3]}
+ ]
+}

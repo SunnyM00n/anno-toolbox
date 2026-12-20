@@ -1,0 +1,14 @@
+{"kind": "actor-inhabitant", "game_build": "zz_patchfiles_302.rda", "assets": 275, "selectors": [{"template": "Inhabitant", "names": ""}], "templates": {"Inhabitant": 275}, "template_defaults": {"Inhabitant": ["DayNightReaction", "Mesh", "Movement", "MovementFeedback", "Object", "Standard"]},
+ "components": [
+  {"name": "DayNightReaction", "count": 275, "examples": [30422, 30426, 144619]},
+  {"name": "Mesh", "count": 275, "examples": [30422, 30426, 144619]},
+  {"name": "Movement", "count": 275, "examples": [30422, 30426, 144619]},
+  {"name": "MovementFeedback", "count": 275, "examples": [30422, 30426, 144619]},
+  {"name": "Object", "count": 275, "examples": [30422, 30426, 144619]},
+  {"name": "Standard", "count": 275, "examples": [30422, 30426, 144619]}
+ ],
+ "links": [
+  {"path": "Object/Variations/*/Filename", "ref": "path", "count": 274, "targets": {"file:.cfg": 274}, "examples": [30422, 30426, 144619]},
+  {"path": "Movement/RotationSpeed", "ref": "guid", "count": 1, "targets": {"asset:PaMSy_Base": 1}, "examples": [28567]}
+ ]
+}

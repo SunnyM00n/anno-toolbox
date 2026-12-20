@@ -3,7 +3,7 @@ of an atlas that ``icons.xml`` gives a GUID (2070, 1404, 1701), decoded once.
 
 ``CIconSource(read)`` takes ``read(path)`` (the game file's bytes, FileNotFoundError or KeyError without it); ``key_of``
 names where an asset's icon is, ``image`` decodes a key (off the window's thread: a ``QImage``), ``icon`` and ``picture``
-make the tree's small icon and the Icons tab's picture. ``use_atlases`` switches the atlas route on (docs/asset-editor.md).
+make the tree's small icon and the Icons tab's picture. ``use_atlases`` switches the atlas route on (docs/apps/asset-editor.md).
 """
 
 from __future__ import annotations
@@ -13,10 +13,10 @@ from collections.abc import Callable
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QIcon, QImage, QPixmap
 
+from ..gamedata.assets.assetdoc import CAssetDocument
 from ..infra.i18n import tr
 from ..models.textures import ddsdecode
 from ..sources import icons2070
-from .assetdoc import CAssetDocument
 
 SIZE = 28  # pixels: the tree row's icon
 SHEET_LONGEST = 1 << 16  # an atlas is decoded at its top level: its tiles keep every texel

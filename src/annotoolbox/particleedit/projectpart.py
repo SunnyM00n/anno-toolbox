@@ -3,7 +3,7 @@ their ModOps patches) it saved, kept under ``particle-edits/<game>/<game path>``
 path.
 
 ``PART`` is what ``suite.apps.parts`` lists; the window saves with ``EDITS.save_announced`` (it also tells the running game
-through the live link). docs/particle-editor.md, "The app".
+through the live link). docs/apps/particle-editor.md, "The app".
 """
 
 from __future__ import annotations

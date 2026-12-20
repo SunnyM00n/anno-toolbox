@@ -1,0 +1,36 @@
+{"kind": "building-third-party", "game_build": "1.8.3741.13270 data18", "assets": 16, "selectors": [{"template": "ThirdPartyObject", "names": ""}, {"template": "PointOfInterestBuilding", "names": ""}], "templates": {"PointOfInterestBuilding": 1, "ThirdPartyObject": 15}, "template_defaults": {"PointOfInterestBuilding": ["Blocking", "FeedbackController", "FreeOrientation", "Infolayer", "Mesh", "MinimapToken", "Object", "QuestObject", "Selection", "Standard", "Text"], "ThirdPartyObject": ["FeedbackController", "FreeOrientation", "Infolayer", "Mesh", "MinimapToken", "Object", "QuestObject", "Selection", "SoundEmitter", "Standard", "Text", "ThirdPartyObject"]},
+ "components": [
+  {"name": "FeedbackController", "count": 16, "examples": [1002084, 1002207, 1002208]},
+  {"name": "FreeOrientation", "count": 16, "examples": [1002084, 1002207, 1002208]},
+  {"name": "Infolayer", "count": 16, "examples": [1002084, 1002207, 1002208]},
+  {"name": "Mesh", "count": 16, "examples": [1002084, 1002207, 1002208]},
+  {"name": "MinimapToken", "count": 16, "examples": [1002084, 1002207, 1002208]},
+  {"name": "Object", "count": 16, "examples": [1002084, 1002207, 1002208]},
+  {"name": "QuestObject", "count": 16, "examples": [1002084, 1002207, 1002208]},
+  {"name": "Selection", "count": 16, "examples": [1002084, 1002207, 1002208]},
+  {"name": "Standard", "count": 16, "examples": [1002084, 1002207, 1002208]},
+  {"name": "Text", "count": 16, "examples": [1002084, 1002207, 1002208]},
+  {"name": "SoundEmitter", "count": 15, "examples": [1002084, 1002207, 1002208]},
+  {"name": "ThirdPartyObject", "count": 15, "examples": [1002084, 1002207, 1002208]},
+  {"name": "Blocking", "count": 1, "examples": [13000108]}
+ ],
+ "links": [
+  {"path": "Object/Variations/*/Filename", "ref": "path", "count": 16, "targets": {"file:.cfg": 16}, "examples": [1002084, 1002207, 1002208]},
+  {"path": "QuestObject/QuestObjectCategory", "ref": "guid", "count": 16, "targets": {"asset:Text": 16}, "examples": [1002084, 1002207, 1002208]},
+  {"path": "Text/LocaText/*", "ref": "dataset member", "count": 16, "targets": {"key:Language": 16}, "examples": [1002084, 1002207, 1002208]},
+  {"path": "Text/LocaText/*/Status", "ref": "dataset member", "count": 16, "targets": {"key:EditingStatus": 16}, "examples": [1002084, 1002207, 1002208]},
+  {"path": "Mesh/MeshPlacement", "ref": "dataset member", "count": 15, "targets": {"key:MeshPlacement": 15}, "examples": [1002084, 1002207, 1002208]},
+  {"path": "ThirdPartyObject/ThirdPartyProfile", "ref": "guid", "count": 15, "targets": {"asset:Profile": 9, "asset:Trader": 6}, "examples": [1002215, 1002773, 1002184]},
+  {"path": "ThirdPartyObject/ThirdPartyWelcomeText/Subtitle", "ref": "guid", "count": 15, "targets": {"asset:AudioTextPool": 15}, "examples": [1002084, 1002207, 1002208]},
+  {"path": "ThirdPartyObject/ThirdPartyWelcomeText/Text", "ref": "guid", "count": 15, "targets": {"asset:TextPool": 14, "asset:Text": 1}, "examples": [1002084, 1002207, 1002208]},
+  {"path": "SoundEmitter/SoundsToPlay/*/AssociatedSoundAsset", "ref": "guid", "count": 13, "targets": {"asset:Audio": 13}, "examples": [1002084, 1002207, 1002208]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 10, "targets": {"file:.png": 10}, "examples": [1002084, 1002207, 1002208]},
+  {"path": "SoundEmitter/SoundsToPlay/*/SoundEmitterTypeChoice", "ref": "dataset member", "count": 9, "targets": {"key:SoundEmitterTypes": 9}, "examples": [1003600, 1003719, 1003720]},
+  {"path": "ThirdPartyObject/ThirdPartyIdleText/Subtitle", "ref": "guid", "count": 9, "targets": {"asset:AudioTextPool": 9}, "examples": [1002084, 1002207, 1002208]},
+  {"path": "ThirdPartyObject/ThirdPartyIdleText/Text", "ref": "guid", "count": 9, "targets": {"asset:TextPool": 9}, "examples": [1002084, 1002207, 1002208]},
+  {"path": "MinimapToken/TokenAsset", "ref": "guid", "count": 6, "targets": {"asset:MinimapDot": 6}, "examples": [1002084, 1002207, 1002208]},
+  {"path": "Selection/GUIType", "ref": "dataset member", "count": 6, "targets": {"key:GUIType": 6}, "examples": [1002084, 1002207, 1002208]},
+  {"path": "Object/DefaultParticipantRole", "ref": "dataset member", "count": 4, "targets": {"key:ParticipantRole": 4}, "examples": [7000151, 7001428, 7001430]},
+  {"path": "Standard/TooltipGUID", "ref": "guid", "count": 3, "targets": {"asset:InfoTip": 3}, "examples": [7000151, 7001428, 7001430]}
+ ]
+}

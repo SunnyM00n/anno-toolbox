@@ -3,7 +3,7 @@ handed to the design view's picker (``previewpick``) or to Play mode.
 
 ``CPreview`` is the widget; it shows ``layout.Frame`` as a picture the GPU or the reference backend makes off the
 window's thread (``previewdraw``), Qt's painter drawing it until then, and reports what the user did as signals in
-the reference space (the window turns them into edits). docs/ui-editor.md, "The preview".
+the reference space (the window turns them into edits). docs/apps/ui-editor.md, "The preview".
 """
 
 from __future__ import annotations

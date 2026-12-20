@@ -1,0 +1,27 @@
+{"kind": "world-map-template", "game_build": "zz_patchfiles_302.rda", "assets": 38, "selectors": [{"template": "MapTemplate", "names": ""}], "templates": {"MapTemplate": 38}, "template_defaults": {"MapTemplate": ["MapTemplate", "Standard"]},
+ "components": [
+  {"name": "MapTemplate", "count": 38, "examples": [240033, 35677, 3377]},
+  {"name": "Standard", "count": 38, "examples": [240033, 35677, 3377]}
+ ],
+ "links": [
+  {"path": "MapTemplate/TemplateFilename", "ref": "path", "count": 38, "targets": {"file:.a7t": 38}, "examples": [240033, 35677, 3377]},
+  {"path": "MapTemplate/HorizonIslands/*/HorizonIslandFile", "ref": "path", "count": 32, "targets": {"file:.cfg": 32}, "examples": [35677, 3377, 44421]},
+  {"path": "MapTemplate/MapTemplateType", "ref": "guid", "count": 32, "targets": {"asset:MapTemplateType": 32}, "examples": [35677, 3377, 44421]},
+  {"path": "MapTemplate/HorizonIslands/*/Position/X", "ref": "guid", "count": 31, "targets": {"asset:Production Field": 31}, "examples": [35677, 3377, 44421]},
+  {"path": "MapTemplate/HorizonIslands/*/Rotation", "ref": "guid", "count": 18, "targets": {"asset:PaMSy_Base": 18}, "examples": [35677, 3377, 44421]},
+  {"path": "MapTemplate/EnlargeDLC", "ref": "guid", "count": 16, "targets": {"asset:UplayProduct": 16}, "examples": [35677, 3377, 44421]},
+  {"path": "MapTemplate/EnlargedAdditionalPreplacedParticipants/*/Profile", "ref": "guid", "count": 16, "targets": {"asset:Participant 3rdParty": 16}, "examples": [35677, 3377, 44421]},
+  {"path": "MapTemplate/EnlargedHorizonIslands/*/HorizonIslandFile", "ref": "path", "count": 16, "targets": {"file:.cfg": 16}, "examples": [35677, 3377, 44421]},
+  {"path": "MapTemplate/EnlargedHorizonIslands/*/Position/X", "ref": "guid", "count": 16, "targets": {"asset:Production Field": 16}, "examples": [35677, 3377, 44421]},
+  {"path": "MapTemplate/EnlargedHorizonIslands/*/Rotation", "ref": "guid", "count": 16, "targets": {"asset:PaMSy_Base": 16}, "examples": [35677, 3377, 44421]},
+  {"path": "MapTemplate/EnlargedTemplateFilename", "ref": "path", "count": 16, "targets": {"file:.a7t": 16}, "examples": [35677, 3377, 44421]},
+  {"path": "MapTemplate/FixedPreplacedParticipants/*/Profile", "ref": "guid", "count": 3, "targets": {"asset:Participant 3rdParty": 3, "asset:Participant 3rdParty Emperor": 1, "asset:Participant3rdPartySectorProject": 1}, "examples": [35677, 38598, 149712]},
+  {"path": "Standard/IconFilename", "ref": "path", "count": 4, "targets": {"file:.png": 4}, "examples": [99159, 99167, 99986]},
+  {"path": "MapTemplate/DiscoveryLinking/*/AutoDiscoverChildren/*/ChildIsland", "ref": "guid", "count": 1, "targets": {"asset:Island": 1}, "examples": [149712]},
+  {"path": "MapTemplate/DiscoveryLinking/*/ParentIsland", "ref": "guid", "count": 1, "targets": {"asset:Island": 1}, "examples": [149712]},
+  {"path": "MapTemplate/ReduceSizeIslands/Large/Island/*/IslandFilename", "ref": "path", "count": 1, "targets": {"file:.a7m": 1}, "examples": [149712]},
+  {"path": "MapTemplate/ReduceSizeIslands/Large/Island/*/ReducedIslandFilename", "ref": "path", "count": 1, "targets": {"file:.a7m": 1}, "examples": [149712]},
+  {"path": "MapTemplate/ReduceSizeIslands/Medium/Island/*/IslandFilename", "ref": "path", "count": 1, "targets": {"file:.a7m": 1}, "examples": [149712]},
+  {"path": "MapTemplate/ReduceSizeIslands/Medium/Island/*/ReducedIslandFilename", "ref": "path", "count": 1, "targets": {"file:.a7m": 1}, "examples": [149712]}
+ ]
+}

@@ -4,7 +4,7 @@ start-up stage shows "done of total" (``render.shaderstart.run``); compiles of a
 bar that only moves. The current compile is the tooltip; nothing compiles, no bar.
 
 ``attach(window)`` makes the bar and puts it into the window's status bar; the window keeps it as ``shader_bar``.
-docs/suite.md "The shader progress bar".
+docs/start/suite.md "The shader progress bar".
 """
 
 from __future__ import annotations

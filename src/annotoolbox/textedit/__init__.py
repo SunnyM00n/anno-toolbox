@@ -10,5 +10,5 @@ Start at ``textwindow.CTextWindow`` (the suite's Texts app). The parts, each one
 - ``render``: what the edits become as files; ``projectpart``: the project's share of a mod
 - ``rowsmodel``, ``detailpanel``, ``textwindow``: the window (Qt)
 
-docs/text-editor.md is the user's guide and the format notes, docs/tool-suite.md section 27 the design.
+docs/apps/text-editor.md is the user's guide and the format notes, docs/tool-suite.md section 27 the design.
 """

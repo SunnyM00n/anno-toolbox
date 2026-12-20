@@ -1,7 +1,7 @@
 """Deep zoom of the preview: past ``previewdraw.MAX_SIDE_PX`` only the part in view is drawn, at the screen's pixels.
 
 ``region_for`` picks the part and its size, ``region_frame`` is a frame holding just it, which every backend draws as
-any other frame. docs/ui-editor.md "The preview".
+any other frame. docs/apps/ui-editor.md "The preview".
 """
 
 from __future__ import annotations

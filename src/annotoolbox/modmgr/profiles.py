@@ -2,7 +2,7 @@
 
 ``CProfileStore(mods_dir)`` lists, reads, saves, creates, copies, renames and deletes profiles and switches the active
 one; a failure is a ``CProfileError`` with a sentence for the person. Files are written whole beside the old one and
-moved over it, so a game that reads the folder never sees half a file. ``docs/mod-manager.md`` "Profiles".
+moved over it, so a game that reads the folder never sees half a file. ``docs/apps/mod-manager.md`` "Profiles".
 """
 
 from __future__ import annotations

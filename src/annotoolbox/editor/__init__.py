@@ -1,4 +1,4 @@
-"""The island editor (docs/island-editor.md): a PC application that shows an island in 3D and edits it by hand.
+"""The island editor (docs/apps/island-editor.md): a PC application that shows an island in 3D and edits it by hand.
 
 ``desktop/`` is the Qt application over ``editorapp`` (settings, island lists, jobs). ``islandeditor`` opens an
 island, ``editsession`` is the edit document the tools work on. ``formats/`` holds each game's own part, by

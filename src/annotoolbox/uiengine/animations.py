@@ -4,7 +4,7 @@ their interpolators) and the value of every track at a time, for the preview and
 ``read(root)`` lists the animations; ``SAnimation.values_at(seconds)`` gives (end index, value) for each track that has
 a value then, ``SAnimation.sample`` the same by widget property (``builtin_targets``). A track drives the end of the
 template's one index space (``bindings``) by its ``AnimatedPropertyIndex``; between two keys the earlier key's
-``InterpolatorType`` shapes the curve (``uimodel.curves.ease``; the numbering is inferred, docs/ui-editor.md "The sequence editor").
+``InterpolatorType`` shapes the curve (``uimodel.curves.ease``; the numbering is inferred, docs/apps/ui-editor.md "The sequence editor").
 """
 
 from __future__ import annotations
