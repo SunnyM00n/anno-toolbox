@@ -23,13 +23,42 @@ on:
 permissions:
   contents: read
 jobs:
+  # The link helper's data pack (native/livelink/README.md) is an asset of the release. When the game update is new, the
+  # maintainer creates the DRAFT of this tag with the pack attached before pushing the tag; this job hands it to the
+  # Windows build as the artifact "livelink-data". With no pack on the draft (the update is not new), nothing is handed over
+  # and the build finds the pack on an earlier published release. The draft is only read here.
+  pack:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write # a draft release is visible to a token that can write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag }}
+      - name: Take the pack the tag's own release carries
+        run: |
+          name=$(awk '{print $2}' native/livelink/data.sha256)
+          mkdir -p pack
+          id=$(gh api "repos/$GITHUB_REPOSITORY/releases" --paginate --jq ".[] | select(.tag_name == \"$TAG\") | .assets[] | select(.name == \"$name\") | .id")
+          if [ -n "$id" ]; then gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$id" > "pack/$name"; else echo "no pack on the release of $TAG"; fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: livelink-data
+          path: pack/
+          if-no-files-found: ignore
+
   windows:
+    needs: pack
     uses: ./.github/workflows/build.yml
     with:
       os: windows
       delta: ${{ github.event_name != 'workflow_dispatch' }}
       ref: ${{ inputs.tag }}
   linux:
+    needs: pack
     uses: ./.github/workflows/build.yml
     with:
       os: linux
@@ -75,6 +104,10 @@ jobs:
             gh release view "$TAG" >/dev/null || { echo "no release of $TAG: nothing is created"; exit 1; }
           else
             gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --draft --verify-tag --generate-notes
+            # a draft made beforehand (it carries the pack) has no notes yet: they are generated only when empty
+            if [ -z "$(gh release view "$TAG" --json body --jq .body)" ]; then
+              gh release edit "$TAG" --notes "$(gh api -X POST "repos/$GITHUB_REPOSITORY/releases/generate-notes" -f tag_name="$TAG" --jq .body)"
+            fi
           fi
           gh release upload "$TAG" dist/* --clobber
           if [ "$UPLOAD_ONLY" != true ]; then gh release edit "$TAG" --draft=false; fi

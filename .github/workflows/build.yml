@@ -48,19 +48,33 @@ jobs:
           args=(--edition public --smoke --pack)
           if [ "$DELTA" = true ]; then args+=(--delta-from "https://github.com/$GITHUB_REPOSITORY"); fi
           python scripts/build_app.py "${args[@]}"
-      - name: Fetch the game build's data pack of the link helper and check it against the hash the source pins
+      - name: The game build's data pack of the link helper, handed over by the release workflow
+        id: handed
+        if: runner.os == 'Windows'
+        continue-on-error: true # a run without a tag (ci.yml) has none: the next step finds it on a release
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: livelink-data
+          path: out/pack
+      - name: Find the data pack on a published release when none was handed over, and check it against the pinned hash
         if: runner.os == 'Windows'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        # the pack is the asset of the release "data-<update>" (a pre-release that holds only it), found by the name
-        # data.sha256 pins; apply_data.py checks the hash and writes nothing on a mismatch
+        # the pack's name and hash are pinned by data.sha256; a release carries the pack of its own update, so the newest
+        # published release that holds an asset of that name has it (reading needs no more than contents: read).
+        # apply_data.py checks the hash either way and writes nothing on a mismatch
         run: |
           name=$(awk '{print $2}' native/livelink/data.sha256)
-          update=${name#livelink-data-}; update=${update%.zip}
           mkdir -p out/pack
-          gh release download "data-$update" --pattern "$name" --dir out/pack --clobber
+          if [ ! -f "out/pack/$name" ]; then
+            for tag in $(gh release list --limit 100 --json tagName,isDraft --jq '.[] | select(.isDraft | not) | .tagName'); do
+              if gh release download "$tag" --pattern "$name" --dir out/pack --clobber 2>/dev/null; then echo "pack $name from $tag"; break; fi
+            done
+          fi
+          test -f "out/pack/$name" || { echo "no data pack $name: not handed over, on no published release"; exit 1; }
           python native/livelink/apply_data.py "out/pack/$name"
+          echo "PACK=$name" >> "$GITHUB_ENV"
       - name: Build the link helper (native/livelink/README.md) with the runner's MSVC
         if: runner.os == 'Windows'
         shell: cmd
@@ -70,7 +84,7 @@ jobs:
         run: |
           mkdir -p out/release
           while IFS= read -r name; do cp "out/installer/public/$name" out/release/; done < out/installer/public/upload-list.txt
-          if [ "$RUNNER_OS" = Windows ]; then cp out/live-link/version.dll out/release/; fi
+          if [ "$RUNNER_OS" = Windows ]; then cp out/live-link/version.dll "out/pack/$PACK" out/release/; fi # each release carries its own pack
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ inputs.os == 'windows' && 'installer' || 'installer-linux' }}

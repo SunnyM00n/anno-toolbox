@@ -49,10 +49,10 @@ python apply_data.py livelink-data-3.0.2.zip
 It checks the zip against the hash in `data.sha256` and writes the three table files (`build117_numbers.h`,
 `build117_rows.h`, `build117_ui.h`; `.gitignore` keeps them out of a commit). Without the pack `build.cmd` stops and says so.
 
-The game's build data comes as a separate release asset: the release `data-<update>` (marked pre-release, it holds only the
-pack) carries `livelink-data-<update>.zip`, and `data.sha256` names the one this source needs. The release workflow fetches
-it by that name, lays it over the folder with `apply_data.py` (the hash check) and builds, so the `version.dll` of a release
-comes from this source and that pack alone.
+The game's build data comes with the release as an asset of its own: every release carries `livelink-data-<update>.zip`
+beside `version.dll`, and `data.sha256` names the one this source needs. A build takes the pack the release workflow hands
+over, else the one on the newest published release that has it, lays it over the folder with `apply_data.py` (the hash
+check) and builds, so the `version.dll` of a release comes from this source and that pack alone.
 
 ```
 build.cmd              the helper: out\version.dll and its map, beside this file
