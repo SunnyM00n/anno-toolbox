@@ -24,6 +24,7 @@ SHOW_MODS = "show_mods"  # (game, [mod ids]): show a game's installed mods in th
 EDIT_EFFECT = "edit_effect"  # (game, path, model config or ""): open an effect file in the particle editor
 TEXT_LINES = "text_lines"  # (project, game) -> {language: {text id: text}}: the project's own text lines
 WRITE_TEXT_LINE = "write_text_line"  # (project, game, language, text id, text or None) -> the project's text before
+SHOW_TEXT_LINE = "show_text_line"  # (game, text id): show a text of a game in the Texts app
 MODE_MOD, MODE_PROFILE = (
     "mod",
     "profile",
@@ -67,6 +68,11 @@ def diff_mods(mode: str, game: str, left: str = "", right: str = "", profile: st
     """Open a question about mods in the Mod diff (``mode``: ``moddiff.jobs.MODES``) and run it; False when no Mod diff is
     there."""
     return bool(follow(DIFF_MODS, mode, game, left, right, profile))
+
+
+def show_text_line(game: str, key: str) -> bool:
+    """Show the text ``key`` of a game in the Texts app; False when no Texts app is there."""
+    return bool(follow(SHOW_TEXT_LINE, game, key))
 
 
 def show_mods(game: str, mod_ids: list[str]) -> bool:

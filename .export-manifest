@@ -270,8 +270,11 @@ src/annotoolbox/flashui/fireplace.py
 src/annotoolbox/flashui/firesource.py
 src/annotoolbox/flashui/firestates.py
 src/annotoolbox/flashui/fonts2205.py
+src/annotoolbox/flashui/gametexts.py
+src/annotoolbox/flashui/linepanel.py
 src/annotoolbox/flashui/projectpart.py
 src/annotoolbox/flashui/stagetext.py
+src/annotoolbox/flashui/textdock.py
 src/annotoolbox/flashui/textpick.py
 src/annotoolbox/flashui/uicommands.py
 src/annotoolbox/flashui/uidoc.py
@@ -383,6 +386,7 @@ src/annotoolbox/gamedata/assets/schema.py
 src/annotoolbox/gamedata/assets/values.py
 src/annotoolbox/gamedata/assets/visibility.py
 src/annotoolbox/gamedata/assets/xmltree.py
+src/annotoolbox/gamedata/texttags.py
 src/annotoolbox/guiold/__init__.py
 src/annotoolbox/guiold/backgrounds.py
 src/annotoolbox/guiold/cards2070.py
@@ -1349,6 +1353,7 @@ src/annotoolbox/othergames/index2205.py
 src/annotoolbox/othergames/installs.py
 src/annotoolbox/othergames/isd1701.py
 src/annotoolbox/othergames/linuxfinder.py
+src/annotoolbox/othergames/texts2205.py
 src/annotoolbox/othergames/ui2205.py
 src/annotoolbox/particleedit/__init__.py
 src/annotoolbox/particleedit/curves.py
@@ -1691,8 +1696,10 @@ src/annotoolbox/suite/shortcuts.py
 src/annotoolbox/suite/splash.py
 src/annotoolbox/suite/storagepage.py
 src/annotoolbox/suite/textlines.py
+src/annotoolbox/suite/texttokens.py
 src/annotoolbox/suite/theme.py
 src/annotoolbox/suite/thumbgrid.py
+src/annotoolbox/suite/tokenbox.py
 src/annotoolbox/suite/toolbox.py
 src/annotoolbox/suite/undo.py
 src/annotoolbox/suite/updatenotice.py
@@ -2049,6 +2056,7 @@ tests/fakes.py
 tests/flashui/abcfakes.py
 tests/flashui/conftest.py
 tests/flashui/flashuifakes.py
+tests/flashui/gametextfakes.py
 tests/flashui/test_firechecks.py
 tests/flashui/test_firepage.py
 tests/flashui/test_fireplace.py
@@ -2059,7 +2067,9 @@ tests/flashui/test_flashui_audit.py
 tests/flashui/test_flashui_docfacade.py
 tests/flashui/test_flashui_export.py
 tests/flashui/test_flashui_render.py
+tests/flashui/test_gametexts.py
 tests/flashui/test_stagetext.py
+tests/flashui/test_textdock.py
 tests/fontfiles.py
 tests/formats/formatfakes.py
 tests/formats/isdfakes.py
@@ -2208,6 +2218,7 @@ tests/islands/test_islandgrid.py
 tests/islands/test_islandinfo.py
 tests/islands/test_islandview.py
 tests/islands/test_objectpath.py
+tests/islands/test_propgrid.py
 tests/islands/test_sessionsettings.py
 tests/islands/test_slotlist.py
 tests/islands/test_terrain2070.py
@@ -2314,6 +2325,7 @@ tests/othergames/test_delivery2205.py
 tests/othergames/test_grid1701.py
 tests/othergames/test_installs.py
 tests/othergames/test_isd1701.py
+tests/othergames/test_texts2205.py
 tests/othergames/test_ui2205.py
 tests/packagesource.py
 tests/particleedit/conftest.py
@@ -2508,7 +2520,9 @@ tests/suite/test_shaderbar.py
 tests/suite/test_splash.py
 tests/suite/test_suite.py
 tests/suite/test_textlines.py
+tests/suite/test_texttokens.py
 tests/suite/test_thumbgrid.py
+tests/suite/test_tokenbox.py
 tests/suite/test_toolbar_names.py
 tests/suite/test_toolbox.py
 tests/suite/test_widgets.py

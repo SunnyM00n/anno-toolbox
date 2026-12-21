@@ -155,6 +155,90 @@ the movie is re-signed `FWS` (below). Read that way:
 `feuabc` reads the byte code's constant pool and changes its strings (the code refers to a string by its number, so a
 longer or shorter string moves nothing else). Changing the code itself is a Flash tool's work.
 
+## Texts, text tags and a screen's data
+
+### The text files
+
+- `data/config/gui/texts_<language>.xml` holds a language's texts: `english`, `french`, `german`, `polish`, `russian`
+  and `spanish`. Each has the same 17,383 entries. `texts_master.xml` (the English master) and `texts_frenglisch.xml`
+  (1,578 entries) are no language of the game.
+- The file is UTF-8 without a signature, with CRLF line ends, 2.1 to 2.6 MB:
+
+  ```
+  <TextExport>
+    <Texts>
+      <Text>
+        <GUID>105203</GUID>
+        <Text>Goods Overview</Text>
+      </Text>
+  ```
+
+- An entry's key is its `GUID`, a positive number. An object's name is the entry whose number is the object's GUID.
+- The text is escaped XML: `&lt;`, `&gt;` and `&amp;`. Markup is therefore stored escaped
+  (`&lt;font [GUI_COLOR GreyLight1]&gt;...&lt;/font&gt;`). The tags found are `font` (299 pairs), `br` (85), `img` (15),
+  `li` (10 pairs) and `u` (1 pair).
+
+### How a movie names a text
+
+| Where | What | On the install |
+|---|---|---|
+| a placed component's parameter `localizationId` (a string of digits, `''` for none) | the text the component shows | 307 instances of the movies' own timelines |
+| its parameter `defaultLocalizationID` | the text a drop-down shows with nothing chosen | 3 |
+| its parameter `tooltipGUID` (a number, `0` for none) | the tooltip | 44 |
+| a default a generated frame's `Create` sets (`Set_LoadingTitle('100115')`, `Set_ProfileSelectionTooltip(102662)`) | the text of a data field until the game sends one | 15 of the frames set defaults |
+| a field of the data the game sends | a text the game has already looked up | every screen |
+
+- The parameters are set in the `__setProp_<instance>_...` methods of the class a timeline belongs to, and
+  `SymbolClass` binds that class to its sprite (the main timeline is id 0). An instance is the placement of that name
+  on that timeline.
+- The 89 movies' own timelines name 245 different text ids this way, in 54 movies; 244 of them have an entry in the
+  English file. They name 23 different tooltip ids, of which 17 have an entry. `corporation_creation.feu` names the
+  most, 51.
+- A text field's own text is never a text id, and no text field of the movies names a variable.
+- The code holds no placeholder of its own: no string constant of the menu controller's movie has the shape of one
+  (`%s`, `{0}`, `[TAG]`).
+
+### Text tags (placeholders)
+
+A text holds **tags** in square brackets, which the game replaces before it shows the text. 3,188 of the 17,383
+English entries hold at least one, 3,725 tags in all.
+
+| Form | Example | Count | Meaning |
+|---|---|---|---|
+| `[TAG]` | `[NOTIFICATION_CHARACTER_NAME]` | 1,625 | a value of the running game |
+| `[TAG <number>]` | `[GUIDNAME 1000157]`, `[MINIMAPDOT_COLOR 2001947]`, `[INLINE_ICON 2001001]` | 1,919 | the number is an object's GUID, an index or an amount |
+| `[TAG <word>]` | `[GUI_COLOR OrangeHighlight]` | 118 | the word is a name of a data set |
+| `[TAG <call>]` | `[KEYBINDING session.selectNextObject(False)]` | 60 | the call names a command |
+| other | `[NEEDS_LOGISTIC_BASE_VALUE -1 -1]`, `[Hums to himself]` | 3 | two arguments; a stage direction of a spoken line |
+
+- **The tags are a data set.** `data/config/game/datasets.xml`, group `TextTags`, data set `Tags` ("Tags used in text
+  strings. The tags are substituted by their current value"), lists 482 names, 215 of them with a `Description`
+  (`GUIDNAME`: "Name of an object with the given GUID"; `KEYBINDING`: "display the name of the key corresponding to
+  this function"; `GUI_COLOR`: "Replaces the gui color name with the color=\"#<COLOR_CODE>\""). The English texts use
+  475 different tag names, 449 of them from the data set. The other 26 are stage directions of spoken lines (`Sigh`,
+  `Hums`), test texts (`DUMMYTAG`) and a few names the data set lacks (`PlayerName`, `TRADE_ITEM_PRICE`).
+- **What the files resolve.** `[GUIDNAME <id>]` is the text of that id (1,701 uses; `[GUIDNAME 1000157]` is
+  "Warehouse"). `[GUI_COLOR <name>]` names one of the 45 colours of the data set `GUIColors`, in the order of the
+  interface's colour table; it stands inside a `font` tag and becomes its `color="#..."` (8 names are used).
+- **What only the running game resolves.** Every tag without an argument (the selected object, the quest, the
+  notification, a counter), `[KEYBINDING ...]` (`data/config/game/shortcuts.txt` binds nothing: the keys are the
+  game's own defaults and the player's settings), `[MINIMAPDOT_COLOR <guid>]` and `[INLINE_ICON <guid>]` (they need
+  the object's asset) and the tags with an index (`[SHIP_REPAIR_TIMER_VALUE 1]`).
+- **Other forms.** One entry holds a date pattern (`%d.%m. %H:%M`, id 108979). No entry holds a `{0}` or a `%s`.
+- **The translations keep the tags.** Of the 17,383 entries, 16 German, 15 French and 17 Russian ones hold other tags
+  than the English entry (a shipped English text with a broken tag, id 114801; a key binding that differs, id 103031).
+
+### A screen's data
+
+- The menu controller's movie `ui_release.feu` carries every screen class once, and its screen table says which
+  screen classes a movie file holds (80 rows).
+- A **generated frame** (`toolone.GeneratedFrames.<Frame>FrameBase`) names each data field, the type it converts the
+  field to (`Boolean`, `int`, `Number`, `String`, `Object`) and, in `Create`, a default: `false`, `0`, `''`, an icon's
+  name or a text id. 15 frames set defaults.
+- A screen's own `UpdateGameData` reads further fields straight off the data. The files give those a name only.
+- No file of the game holds a field's value: the values are the running game's. The defaults are compiled into the
+  movie, so changing one is a change of the code.
+
 ## Editing, by the format
 
 `feuedit` changes the following, each in its own tag, and leaves everything else as stored:

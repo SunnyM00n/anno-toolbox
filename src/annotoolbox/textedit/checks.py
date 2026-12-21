@@ -1,8 +1,8 @@
 """What a translation must keep: placeholders, markup, line breaks, and what is only worth a warning (docs/apps/text-editor.md,
 "What is checked"). Pure functions over two strings, the rest of the app asks ``check`` per text.
 
-``check(source, target, one_line=...)`` returns ``SProblem``s, errors first; ``placeholders`` and ``tags`` are the
-tokens it compares.
+``check(source, target, one_line=...)`` returns ``SProblem``s, errors first. The placeholders are the core's
+(``suite.texttokens``: one parser and one check for every app), ``tags`` the markup it compares.
 """
 
 from __future__ import annotations
@@ -11,11 +11,12 @@ import re
 from collections import Counter
 from dataclasses import dataclass
 
+from ..gamedata.texttags import STextTags
 from ..infra.i18n import tr
+from ..suite import texttokens
 
 ERROR, WARNING, HINT = "error", "warning", "hint"
 _TAG = re.compile(r"</?[A-Za-z][^<>]*>|</>")
-_BRACKET = re.compile(r"\[[^\[\]\r\n]{1,100}\]")
 _VOID = {"br", "img", "hr", "custom-properties", "trigger", "icon"}  # tags that are never closed
 _LONG_FACTOR, _LONG_EXTRA = 1.4, 12
 
@@ -25,33 +26,6 @@ class SProblem:
     severity: str
     kind: str  # placeholder, markup, braces, break, breaks, length, ends
     message: str
-
-
-def braces(text: str) -> tuple[list[str], bool]:
-    """The ``{...}`` groups of a text, nesting kept (117's Lua expressions and holes), and whether all were closed."""
-    out, depth, start, ok = [], 0, 0, True
-    for i, character in enumerate(text):
-        if character == "{":
-            if depth == 0:
-                start = i
-            depth += 1
-        elif character == "}":
-            if depth == 0:
-                ok = False
-                continue
-            depth -= 1
-            if depth == 0:
-                out.append(text[start : i + 1])
-    return out, ok and depth == 0
-
-
-def placeholders(text: str) -> list[str]:
-    """The tokens a translation must carry over unchanged: ``{expression}`` groups and ``[Tags]``."""
-    groups, _ = braces(text)
-    outside = text
-    for group in groups:
-        outside = outside.replace(group, " ")
-    return [*groups, *_BRACKET.findall(outside)]
 
 
 def tags(text: str) -> list[str]:
@@ -100,18 +74,33 @@ def is_too_long(source: str, target: str) -> bool:
     return len(target) > max(len(source) * _LONG_FACTOR, len(source) + _LONG_EXTRA)
 
 
-def check(source: str, target: str, is_one_line: bool = False) -> list[SProblem]:
+def placeholder_problems(source: str, target: str, tags_known: STextTags | None = None) -> list[SProblem]:
+    """What the core's one placeholder check (``suite.texttokens.issues``) finds, in this app's words: a
+    placeholder gone or added and a brace alone are errors, a broken or unknown tag a warning. ``tags_known``: the
+    game's tag names, where its data lists them."""
+    known = tags_known.known if tags_known is not None else None
+    found = texttokens.issues(source, target, known, tags_known.arguments if tags_known is not None else None)
+    out: list[SProblem] = []
+    for issue in found:
+        if issue.kind == texttokens.MISSING:
+            out.append(SProblem(ERROR, "placeholder", tr("texts.missing_token", token=issue.token)))
+        elif issue.kind == texttokens.EXTRA:
+            out.append(SProblem(ERROR, "placeholder", tr("texts.token_not_source", token=issue.token)))
+        elif issue.token in ("{", "}"):
+            out.append(SProblem(ERROR, "braces", tr("texts.brace_no_partner")))
+        elif issue.kind == texttokens.MALFORMED:
+            out.append(SProblem(WARNING, "placeholder", tr("texts.broken_placeholder", token=issue.token)))
+        else:
+            out.append(SProblem(WARNING, "placeholder", tr("texts.unknown_placeholder", token=issue.token)))
+    return out
+
+
+def check(source: str, target: str, is_one_line: bool = False, tags_known: STextTags | None = None) -> list[SProblem]:
     """Everything wrong or doubtful about ``target`` as a translation of ``source``; errors first. ``is_one_line``: the
-    game keeps one text per line, so a real line break would end the text."""
+    game keeps one text per line, so a real line break would end the text. ``tags_known``: the game's tag names."""
     if not target.strip():
         return [SProblem(WARNING, "length", tr("texts.text_empty"))] if source.strip() else []
-    out: list[SProblem] = []
-    _, closed = braces(target)
-    if not closed and braces(source)[1]:
-        out.append(SProblem(ERROR, "braces", tr("texts.brace_no_partner")))
-    missing, extra = _differences(placeholders(source), placeholders(target))
-    out += [SProblem(ERROR, "placeholder", tr("texts.missing_token", token=token)) for token in missing]
-    out += [SProblem(ERROR, "placeholder", tr("texts.token_not_source", token=token)) for token in extra]
+    out = placeholder_problems(source, target, tags_known)
     missing, extra = _differences(_markup(source), _markup(target))
     out += [SProblem(ERROR, "markup", tr("texts.missing_tag_token", token=token)) for token in missing]
     out += [SProblem(ERROR, "markup", tr("texts.tag_not_source", token=token)) for token in extra]

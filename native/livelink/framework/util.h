@@ -222,6 +222,8 @@ enum { HLIB_WORLD_UNKNOWN = 0, HLIB_WORLD_OURS = 1, HLIB_WORLD_VANILLA = 2 };
 
 /* Classify a GUID against an inclusive [first,last] range; 0 (no GUID) stays unknown. */
 int hlib_world_of(uint32_t guid, uint32_t first, uint32_t last);
+/* the same over two spans: ours in either (a family with a second sub-block) */
+int hlib_world_of2(uint32_t guid, uint32_t first, uint32_t last, uint32_t first2, uint32_t last2);
 
 /* Copy a UTF-16 run into an ascii buffer, non-ascii -> '?', always NUL-terminated; returns length. */
 int hlib_u16_to_ascii(const uint16_t *p, size_t n, char *out, int cap);

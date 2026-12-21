@@ -63,6 +63,9 @@ static int ls_first_arg(void *L) { return ls_tag(L, 1) == T_LUA_TAG_TABLE ? 2 : 
    Whoever builds such a frame sets both around the call and puts the previous ones back. */
 extern __declspec(thread) const void *ls_ui_frame;
 extern __declspec(thread) const char *ls_ui_typed;
+/* The buffer the running UI call's string result goes into, and its size and length, 0 none (util.c). */
+extern __declspec(thread) char *ls_ui_out;
+extern __declspec(thread) int ls_ui_out_cap, ls_ui_out_len;
 
 /* The text the library's own UI call passed at index i: a light pointer to it, since its frame holds no script
    strings. Any other state or light pointer is not read. 1 copied into out (cut to cap). */
@@ -75,6 +78,21 @@ static int ls_ui_text(void *L, int i, char *out, int cap) {
     int k = 0;
     for (; k < cap - 1 && s[k]; k++) out[k] = s[k];
     out[k] = 0;
+    return 1;
+}
+
+/* A string a script function pushes while the library's own UI call runs: the frame holds no script strings, so the
+   bytes go into the call's buffer (cut to its size, never inside a UTF-8 character) and a light pointer to it takes
+   the place. -1 not such a frame (the engine's push is the caller's), else 0 failed or 1 taken. */
+static int ls_ui_capture(void *L, const char *s, int len) {
+    if (!ls_ui_out || ls_ui_out_cap < 1 || L != ls_ui_frame) return -1;
+    if (!s || len < 0 || !ls_room(L, 1)) return 0;
+    int n = len < ls_ui_out_cap - 1 ? len : ls_ui_out_cap - 1;
+    while (n < len && n > 0 && ((unsigned char)s[n] & 0xc0) == 0x80) n--; /* the cut fell inside a character */
+    memcpy(ls_ui_out, s, (size_t)n);
+    ls_ui_out[n] = 0;
+    ls_ui_out_len = n;
+    ls_push_lightud(L, ls_ui_out);
     return 1;
 }
 

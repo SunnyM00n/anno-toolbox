@@ -54,6 +54,34 @@ def test_the_level_kept_for_a_step_serves_every_size_of_the_step(pics):
     assert first is later and later.width == 128
 
 
+def _icons(*folders: str) -> CPictures:
+    paths = [f"data/ui/fhd/base/icon_content/{folder}/{folder}_one_0.dds" for folder in folders]
+    return CPictures(SimpleNamespace(m_tree=SimpleNamespace(m_paths=paths), root=lambda _a: None))
+
+
+def test_a_2dholder_slot_takes_the_generic_icons_first_as_the_running_game_drew_them():
+    """Anno 117 3.0.2: 88 of 249 `2DHolder` pictures were generic icons, 11 buildings."""
+    found = _icons("building", "generic")._sample_path("2DHolder_AspectRatio")
+    assert found is not None and "/generic/" in found
+
+
+def test_a_2dholder_slot_named_after_a_good_takes_that_good_from_a_later_folder():
+    paths = [
+        "data/ui/fhd/base/icon_content/generic/generic_one_0.dds",
+        "data/ui/fhd/base/icon_content/production_goods/icon_fish_0.dds",
+    ]
+    pics = CPictures(SimpleNamespace(m_tree=SimpleNamespace(m_paths=paths), root=lambda _a: None))
+    assert "/production_goods/icon_fish" in (pics._sample_path("2DHolder_Fish") or "")
+    assert "/generic/" in (pics._sample_path("2DHolder_AspectRatio") or "")
+
+
+def test_a_cover_or_profile_slot_takes_a_portrait_and_other_2dholders_do_not():
+    pics = _icons("portraits", "generic")
+    assert "/portraits/" in (pics._sample_path("2DHolder_Cover") or "")
+    assert "/portraits/" in (pics._sample_path("Profile") or "")
+    assert "/portraits/" not in (_icons("portraits", "generic")._sample_path("2DHolder_AspectRatio") or "")
+
+
 def test_the_4k_copy_comes_before_the_2k_one():
     assert pictures.candidates("data/ui/2kimages/a/b.png")[0] == "data/ui/4kimages/a/b_0.dds"
     assert pictures.candidates("data\\ui\\fhd\\a.png")[0] == "data/ui/4k/a_0.dds"

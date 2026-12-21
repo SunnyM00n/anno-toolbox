@@ -13,7 +13,9 @@ import threading
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from ..gamedata import texttags
 from ..gamedata.assets.gamefiles import CGameFiles, SLayout
+from ..gamedata.texttags import STextTags
 from ..infra.i18n import N_, tr
 from . import checks, texttable
 from .editfile import CEditFile, SEdit
@@ -95,6 +97,7 @@ class CTextDoc:
         self.m_faces = CFaces(self.m_files, self.m_fonts, self.m_layout.key)
         self.m_voices = CVoices(self.m_files, self.m_layout)
         self.m_glyphs_ready: set[str] = set()
+        self.m_tags: STextTags | None = None  # the game's tag names, read by ``prepare`` (None until then)
         if self.m_source not in self.m_languages and self.m_languages:
             self.m_source = "english" if "english" in self.m_languages else next(iter(self.m_languages))
         if not self.m_target:
@@ -121,12 +124,24 @@ class CTextDoc:
         for language in dict.fromkeys((source, target)):
             self.load(language)
         self.set_languages(source, target)
+        self.tags()
         self.glossary()
         self.m_fonts.load(target)
         self.m_glyphs_ready.add(target)
         if self.m_voices.available:
             for language in dict.fromkeys((source, target)):
                 self.m_voices.load(language)
+
+    def tags(self) -> STextTags:
+        """The tag names the game's data lists for its texts (read once, a file: off the window's thread); empty
+        for a game whose data lists none, which leaves no tag unknown."""
+        if self.m_tags is None:
+            path = self.m_layout.data_sets
+            try:
+                self.m_tags = texttags.read(self.m_files.read(path)) if self.m_files.exists(path) else STextTags()
+            except OSError:
+                self.m_tags = STextTags()
+        return self.m_tags
 
     def table(self, language: str) -> texttable.STable:
         return self.load(language).table
@@ -254,7 +269,7 @@ class CTextDoc:
         found = self.glyph_problems(target, key=key)
         if self.m_source == self.m_target or not (target or self.source_text(key)):
             return found
-        return checks.check(self.source_text(key), target, self.one_line) + found
+        return checks.check(self.source_text(key), target, self.one_line, self.m_tags) + found
 
     def glyph_problems(self, text: str, style: str = "", key: str = "") -> list[checks.SProblem]:
         """The characters of ``text`` the game's fonts do not draw (nothing until ``prepare`` read the target's fonts).

@@ -298,6 +298,7 @@ class CTextWindow(QMainWindow):
             doc.one_line, doc.glossary(), lambda text, style: doc.glyph_problems(text, style, key),
             self._twin_lines(key), self._speaker(voice), doc.playable(key),
             drawn_in=", ".join(doc.linked_names(key)), face=lambda style: doc.face(style, key),
+            tags_known=doc.m_tags,
         ))  # fmt: skip
         if voice is not None and voice.path:
             self._show_lips(key)
@@ -335,6 +336,15 @@ class CTextWindow(QMainWindow):
         self.m_model.refresh(key)
         if key == self.current_key():
             self._show(key)
+
+    def find_line(self, game: str, key: str) -> None:
+        """Another app asks for a text (``links.SHOW_TEXT_LINE``): the search box takes its id, which lists the text
+        and the ones that name it; a game that is not open is opened first, and its rows are filtered when read."""
+        self.m_search.setText(key)
+        if self.m_key != game:
+            self.open_game(game)
+        else:
+            self._refilter()  # at once, not after the typing pause
 
     def next_untranslated(self) -> None:
         """Select the next row whose text is untranslated, looking from the picked row on (off the window's thread)."""

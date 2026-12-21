@@ -176,6 +176,25 @@ def timeline_movie(*tags: STag) -> feuread.SMovie:
     return feuread.read(feuwrite.write(feuread.SMovie(feuread.SIGNATURE, 12, frame, [*tags, STag(feuread.END, b"")])))
 
 
+def texts_movie(abc: bytes) -> bytes:
+    """A movie whose class ``Screen`` (the sprite 6) places a button ``btn`` (the sprite 7) over the text
+    field ``TEXT``, and a second, unnamed field of the same text on the stage; ``abc`` is its code."""
+    end = [STag(feuread.SHOW_FRAME, b""), STag(feuread.END, b"")]
+    tags = [
+        STag(feuread.DEFINE_EDIT_TEXT, feuwrite.encode_edit_text(TEXT)),
+        STag(feuread.DEFINE_SPRITE, struct.pack("<HH", 7, 1), children=[STag(feuread.PLACE_OBJECT2, _place(5, 1)), *end]),
+        STag(feuread.DEFINE_SPRITE, struct.pack("<HH", 6, 1),
+             children=[STag(feuread.PLACE_OBJECT2, _place(7, 1, None, "btn")), *end]),
+        STag(feuread.PLACE_OBJECT2, _place(6, 1, SMatrix(tx=200, ty=100), "mcScreen")),
+        STag(feuread.PLACE_OBJECT2, _place(5, 2, SMatrix(tx=200, ty=1000))),
+        STag(feuread.DO_ABC, struct.pack("<I", 1) + b"\0" + abc),
+        STag(feuread.SYMBOL_CLASS, struct.pack("<HH", 1, 6) + b"Screen\0"),
+        *end,
+    ]  # fmt: skip
+    frame = encode_rect((0, 8000, 0, 4000)) + struct.pack("<HH", 30 << 8, 1)
+    return feuwrite.write(feuread.SMovie(feuread.SIGNATURE, 12, frame, tags))
+
+
 def image_tag(cid: int, path: str, w: int, h: int) -> STag:
     return STag(feuread.IMAGE, feuwrite.encode_image(SExternalImage(cid, w, h, path, 0, 0), feuread.IMAGE))
 

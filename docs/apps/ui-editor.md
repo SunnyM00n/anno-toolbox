@@ -346,8 +346,9 @@ That is, in this order:
 
 - the portrait or emblem of the character its slot names (below, "What the preview assumes about the player");
 - else an icon whose file name shares the longest word with the slot, taken from the folders the game draws for a
-  widget of that name (an `Icon` from the generic and attribute icons, a `2DHolder` from the buildings and goods, a
-  `Portrait` from the portraits);
+  widget of that name, the first of its folders that holds an icon (an `Icon` from the generic and attribute icons, a
+  `2DHolder` from the generic, goods, attribute, religion and building icons, a `Portrait`, a `Profile` or a
+  `2DHolder_Cover` from the portraits);
 - else one picked by the slot's name, always the same.
 
 A slot the binding does not name takes the name of the image it fills.
@@ -944,6 +945,33 @@ What a count or a flag is in a typical state is `placeholders`' and the Preview 
 hover rule, against the state before them: placeholders 15,134 to 12,282, filler texts 917 to 710, stand-in pictures
 666 to 651, draw items 34,168 to 30,487. The object menus' headers sit on their bodies, without the loose entry bars
 three made-up buffs and footer entries drew.
+
+## Interface size
+
+**View > Window shape > Interface size** places the file as the game does at each size of its interface-size option: 88 %, 100 %,
+112.5 % and 137.5 % (the choice is kept; 100 % is the default).
+The preview scales what the game scales: the files that read the option copy it into the scale or the size of their
+widgets, and some bound it (a bar takes the option up to 125 %).
+Texts scale with it, a full-screen scene or a version label does not.
+Window shape and interface size are independent: the shape stretches the whole scene, the size scales single widgets.
+Other sizes the option may offer are not known to the preview.
+
+## Sizes the game computes from its data
+
+Some sizes in a scene are not designed but computed at run time from the data a scene shows.
+The clearest case is an object menu: its header is designed 366 wide, the running game shows it 284 wide, because the
+menu's background reports its width (300) and the header takes that.
+The preview does the same: the controller's write into the header's data reaches the header, so an object menu opened
+as a scene shows the game's header width.
+Open the header file on its own and there is no menu, so it shows the designed width.
+Other cases are the rows of an object menu (buffs, footer, production lines), list item counts, and texts and pictures
+the game fills.
+The preview uses the recorded values of the baseline where it has them, and a sample otherwise.
+Where neither is there, an element keeps its designed size and shows as off in the layout check.
+
+What the preview does not do yet: build sample data shaped like the game's data for each scene (an object menu's
+object, a list's items) and let the bindings compute the count from it.
+Until then, such a count is a sample or a recorded value, and a mismatch there is not a mistake of the file.
 
 ## What the preview fills, and what stays a sample
 

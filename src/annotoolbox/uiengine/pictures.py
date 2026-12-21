@@ -18,9 +18,12 @@ from . import previewdefaults
 ICON_FOLDER = re.compile(r"/(?:icon[a-z_]*|3dicons|icons)/")  # where the games keep their icon pictures
 GENERIC_WORDS = {"icon", "image", "picture", "texture", "dynamic", "sprite"}  # no help in choosing an icon
 # [O] our stand-in for a picture the game fills at run time: per word of the slot's name ("": any other) the icon
-# folders to take it from, in the order the running game drew them most (docs/ui/117/layout.md "Measured, open")
-ICON_FOLDERS = (("portrait", ("/portraits/",)), ("logo", ("/logos/",)), ("emblem", ("/logos/",)),
-    ("2dholder", ("/building/", "/production_goods/")), ("production", ("/production_goods/",)),
+# folders to take it from, as the running game drew them most (docs/ui/117/layout.md "Measured, open"; Anno 117
+# 3.0.2: of 249 `2DHolder` pictures 161 came from these five folders, 23 from the portraits, of which 20 for `2DHolder_Cover`)
+ICON_FOLDERS = (("portrait", ("/portraits/",)), ("profile", ("/portraits/",)), ("holdercover", ("/portraits/",)),
+    ("logo", ("/logos/",)), ("emblem", ("/logos/",)),
+    ("2dholder", ("/generic/", "/production_goods/", "/attributes/", "/religion/", "/building/")),
+    ("production", ("/production_goods/",)),
     ("good", ("/production_goods/",)), ("status", ("/city_status/",)), ("need", ("/building/", "/generic/")),
     ("minimap", ("/hud_minimap/",)), ("", ("/icon_content/generic/", "/icon_content/attributes/")))  # fmt: skip
 
@@ -95,21 +98,23 @@ class CPictures:
         return self._m_icons
 
     def _sample_path(self, slot: str) -> str | None:
-        """An icon for a run-time slot: one sharing the longest word of the slot's name, from the folders the game
-        chooses for such a name (``ICON_FOLDERS``) where they hold one, else from every icon folder."""
+        """An icon for a run-time slot: one sharing the longest word of the slot's name, looked for in the folders the
+        game chooses for such a name in their order (``ICON_FOLDERS``); without a match, one of the first of those
+        folders that holds an icon, else of every icon folder."""
         icons = self._icon_paths()
         if not icons:
             return None
         low = slot.lower().replace("_", "")
         folders = next(folder_name for word, folder_name in ICON_FOLDERS if word in low)
-        icons = [path for path in icons if any(folder_name in path for folder_name in folders)] or icons
+        groups = [hits for hits in ([path for path in icons if name in path] for name in folders) if hits] or [icons]
         words = [
             candidate_word
             for candidate_word in re.findall(r"[A-Z]?[a-z]+|\d+", slot)
             if len(candidate_word) > 3 and candidate_word.lower() not in GENERIC_WORDS
         ]
-        for word in sorted(words, key=len, reverse=True):
-            hits = [path for path in icons if word.lower() in path.rsplit("/", 1)[-1]]
-            if hits:
-                return hits[zlib.crc32(slot.encode()) % len(hits)]
-        return icons[zlib.crc32(slot.encode()) % len(icons)]
+        for group in groups:
+            for word in sorted(words, key=len, reverse=True):
+                hits = [path for path in group if word.lower() in path.rsplit("/", 1)[-1]]
+                if hits:
+                    return hits[zlib.crc32(slot.encode()) % len(hits)]
+        return groups[0][zlib.crc32(slot.encode()) % len(groups[0])]

@@ -286,7 +286,7 @@ class CObjectsSection(CSection):
         self.m_previous.setText("<")
         self.m_next.setText(">")
         self.m_previous.setToolTip(tr("ui.preview_objects_previous"))
-        self.m_next.setToolTip(tr("ui.preview_objects_next"))
+        self.m_next.setToolTip(tr("ui.preview_objects_next").replace("&", ""))  # the key is also a menu entry's
         self.m_previous.clicked.connect(lambda _c=False: self.step(-1))
         self.m_next.clicked.connect(lambda _c=False: self.step(1))
         row.addWidget(self.m_previous)

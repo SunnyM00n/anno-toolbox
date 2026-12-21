@@ -83,6 +83,8 @@ int hlib_lua_pushbool(void *L, int b) {
 
 int hlib_lua_pushstring(void *L, const char *s, int len) {
     PushStr push = (PushStr)hlib_target(T_LUA_PUSHLSTRING);
+    int taken = ls_ui_capture(L, s, len); /* the UI binding's own frame has no script state to push into */
+    if (taken >= 0) return taken;
     if (!push || !s || len < 0 || !room(L, 1)) return 0;
     push(L, s, (unsigned long long)len);
     return 1;

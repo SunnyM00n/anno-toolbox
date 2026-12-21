@@ -10,6 +10,8 @@
 /* here, not in luaapi.c: the frame's builder and its host tests link without the engine side (luastack.h) */
 __declspec(thread) const void *ls_ui_frame;
 __declspec(thread) const char *ls_ui_typed;
+__declspec(thread) char *ls_ui_out;
+__declspec(thread) int ls_ui_out_cap, ls_ui_out_len;
 
 int hlib_vformat(char *out, int cap, const char *fmt, va_list ap) {
     if (!out || cap < 1) return 0;
@@ -125,6 +127,11 @@ int hlib_cmp_u32(const void *a, const void *b) {
 int hlib_world_of(uint32_t guid, uint32_t first, uint32_t last) {
     if (!guid) return HLIB_WORLD_UNKNOWN;
     return (guid >= first && guid <= last) ? HLIB_WORLD_OURS : HLIB_WORLD_VANILLA;
+}
+
+int hlib_world_of2(uint32_t guid, uint32_t first, uint32_t last, uint32_t first2, uint32_t last2) {
+    int w = hlib_world_of(guid, first, last);
+    return w == HLIB_WORLD_VANILLA && guid >= first2 && guid <= last2 ? HLIB_WORLD_OURS : w;
 }
 
 int hlib_kind_is_ai(int kind) { return kind == HLIB_PK_SECOND || kind == HLIB_PK_THIRD; }

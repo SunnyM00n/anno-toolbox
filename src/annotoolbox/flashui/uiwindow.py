@@ -44,7 +44,7 @@ from ..suite import centralmenu, widgets
 from ..suite.background import CBackground
 from ..uiedit import doctimeline, doctree, sourcechecks
 from ..uimodel import sources
-from . import firechecks, firepage, fonts2205, stagetext, uiexportdialog, uirender
+from . import firechecks, firepage, fonts2205, stagetext, textdock, uiexportdialog, uirender
 from .docfacade import CFlashDocument
 from .uidoc import CMovieDoc, SNode
 from .uiproject import CProject, changes
@@ -79,8 +79,11 @@ class CEditorWindow(QMainWindow):
     is_synchronous = False  # a test's: the game folder is indexed, and a build runs, on the caller's thread
     progress_text = Signal(str)  # said by a build or install from its thread
 
-    def __init__(self, game: str = "", edits: str | None = None, is_last_game: bool = True) -> None:
-        """``is_last_game`` False: only ``game`` opens, not the one this window remembers (the suite owns the folders)."""
+    def __init__(
+        self, game: str = "", edits: str | None = None, is_last_game: bool = True, host: textdock.SHost | None = None
+    ) -> None:
+        """``is_last_game`` False: only ``game`` opens, not the one this window remembers (the suite owns the folders).
+        ``host``: the open project and the kept choices, where the Toolbox's window made this one."""
         super().__init__()
         self.m_background = CBackground(self)
         self._m_asked = 0  # the folder asked for last: an older index is dropped
@@ -103,6 +106,7 @@ class CEditorWindow(QMainWindow):
         self._m_atlas_pictures: dict[str, QImage] = {}
         self._build_ui()
         self._build_menu()
+        self.m_game_texts = textdock.CGameTextTools(self, host)  # the game's texts and data of the open movie
         folder = game or (str(self.settings.value("game", "")) if is_last_game else "")
         if folder:
             self.open_game(folder)
@@ -237,6 +241,7 @@ class CEditorWindow(QMainWindow):
         self._close_movie()
         self._m_atlas_pictures.clear()  # cut from the atlases of the folder before
         self.m_fonts = fonts2205.CFonts2205(self.m_ui)
+        self.m_game_texts.game_opened(path)
         self._fill_movies()
         self.statusBar().showMessage(tr("ui.n_ui_movies_path", n=len(self.m_movie_paths), path=path))
 
@@ -260,10 +265,12 @@ class CEditorWindow(QMainWindow):
         self._fill_tree()
         self._fill_frames()
         self._enable_history()
+        self.m_game_texts.movie_opened()
 
     def _close_movie(self) -> None:
         """No movie is open: its tree, properties and picture go."""
         self.doc = self.m_node = self.m_document = self.m_shown = None
+        self.m_game_texts.movie_closed()
         self._fill_tree()
         self._fill_frames()
         self._clear_props()
@@ -305,6 +312,7 @@ class CEditorWindow(QMainWindow):
     def _select(self, item: QTreeWidgetItem | None, _old=None) -> None:
         self.m_shown = doctree.node_of(item)
         self.m_node = self.m_document.row(self.m_shown) if self.m_document is not None and self.m_shown else None
+        self.m_game_texts.selection_changed()
         self._fill_props()
         document, shown = self.m_document, self.m_shown
         self.m_timeline.show_tracks(document.tracks(shown) if document is not None and shown is not None else ())
@@ -352,8 +360,9 @@ class CEditorWindow(QMainWindow):
             self.m_texts = []  # the shared canvas records no text fields
             return
         image, result = uirender.render(
-            self.doc.m_movie, self._owner(), scale, self.picture, QColor(30, 30, 30), choose
-        )
+            self.doc.m_movie, self._owner(), scale, self.picture, QColor(30, 30, 30), choose,
+            self.m_game_texts.stage_lines(self.m_node),
+        )  # fmt: skip
         self.m_preview.setPixmap(QPixmap.fromImage(image))
         self.m_texts = result.m_texts
         notes = []
@@ -396,7 +405,10 @@ class CEditorWindow(QMainWindow):
 
     def _fill_props(self) -> None:
         self._clear_props()
-        if self.doc is None or self.m_node is None:
+        if self.doc is None:
+            return
+        if self.m_node is None:
+            self.m_game_texts.add_props(self.m_form)  # a text picked in the dock
             return
         props = self.doc.properties(self.m_node)
         shown = tuple(prop for prop in self.m_document.properties(self.m_shown) if prop.key not in ("text", "strings"))
@@ -416,6 +428,7 @@ class CEditorWindow(QMainWindow):
             self._place_editor(props)
         elif kind == "code":
             self._strings_editor(props)
+        self.m_game_texts.add_props(self.m_form)
 
     def _button(self, label: str, slot) -> QPushButton:
         button = QPushButton(label)
@@ -562,6 +575,7 @@ class CEditorWindow(QMainWindow):
         if not widgets.may_close(self):
             event.ignore()
             return
+        self.m_game_texts.close()
         super().closeEvent(event)
 
     def _export_swf(self) -> None:

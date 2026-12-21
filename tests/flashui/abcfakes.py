@@ -11,12 +11,14 @@ STRINGS = (
     "UpdateGameData", "Set_Title", "String", "Title", "MenuController", "filenames", "types", "layoutPos", "screen.feu",
     "layoutMain", "gotoAndStop", "closed", "addEventListener", "click", "OnClick", "__setProp_btn_0", "btn", "label",
     "Close", "componentInspectorSetting", "Create", "Object", "ScreenType", "ml",
+    "localizationId", "defaultLocalizationID", "tooltipGUID", "1001", "1002", "1003",
 )  # fmt: skip
 S = {text: index + 1 for index, text in enumerate(STRINGS)}
 # the multinames after the external interface's own (number 1): public QNames in this order, then the rest
 _PUBLIC = ("call", "Name", "Screen", "ScreenFrameBase", "UpdateGameData", "Set_Title", "String", "MenuController",
            "gotoAndStop", "addEventListener", "OnClick", "btn", "label", "componentInspectorSetting", "OnGo", "Create",
-           "filenames", "ScreenType", "Object", "__setProp_btn_0")  # fmt: skip
+           "filenames", "ScreenType", "Object", "__setProp_btn_0", "localizationId", "defaultLocalizationID",
+           "tooltipGUID")  # fmt: skip
 M = {"EI": 1, **{name: index + 2 for index, name in enumerate(_PUBLIC)}}
 M["ml"] = len(M) + 1  # a name taken from the stack
 M["vector"] = len(M) + 1  # Object.<String>
@@ -76,7 +78,16 @@ def _body(method: int, code: bytes) -> bytes:
     return u(method) + u(4) + u(4) + u(0) + u(1) + u(len(code)) + code + u(0) + u(0)
 
 
-def _codes() -> dict[int, bytes]:
+LINES = (("localizationId", "1001"), ("defaultLocalizationID", "1002"), ("tooltipGUID", "1003"))
+
+
+def _codes(has_lines: bool = False) -> dict[int, bytes]:
+    """``has_lines``: the button's parameters name the game texts ``LINES``, and the table names ``Screen``."""
+    named = b"".join(
+        op("getlocal0") + op("getproperty", M["btn"]) + op("pushstring", S[text]) + op("setproperty", M[name])
+        for name, text in (LINES if has_lines else ())
+    )
+    screen_type = M["Screen" if has_lines else "ScreenType"]
     enter = op("getlocal0") + op("pushscope")
     frame_call = op("getlex", M["EI"]) + op("getlocal0") + op("getproperty", M["Name"])
     string = op("pushstring", S["Title"])
@@ -95,9 +106,9 @@ def _codes() -> dict[int, bytes]:
         6: enter + op("returnvoid"),
         7: enter + op("getlocal0") + op("getproperty", M["btn"]) + op("pushstring", S["componentInspectorSetting"])
         + op("pushtrue") + op("setproperty", M["ml"]) + op("getlocal0") + op("getproperty", M["btn"])
-        + op("pushstring", S["Close"]) + op("setproperty", M["label"]) + op("returnvoid"),
+        + op("pushstring", S["Close"]) + op("setproperty", M["label"]) + named + op("returnvoid"),
         8: enter + op("getlocal0") + op("pushstring", S["filenames"]) + op("pushstring", S["screen.feu"])
-        + op("newarray", 1) + op("pushstring", S["types"]) + op("getlex", M["ScreenType"]) + op("newarray", 1)
+        + op("newarray", 1) + op("pushstring", S["types"]) + op("getlex", screen_type) + op("newarray", 1)
         + op("pushstring", S["layoutPos"]) + op("pushstring", S["layoutMain"]) + op("newarray", 1)
         + op("newobject", 3) + op("initproperty", M["filenames"]) + op("returnvoid"),
         9: enter + op("getlocal1") + op("getproperty", M["label"]) + op("pop") + op("returnvoid"),
@@ -106,8 +117,9 @@ def _codes() -> dict[int, bytes]:
     }  # fmt: skip
 
 
-def abc_file() -> bytes:
-    """Classes ``Screen`` (over ``ScreenFrameBase``) and ``MenuController`` whose table names ``ScreenType``."""
+def abc_file(has_lines: bool = False) -> bytes:
+    """Classes ``Screen`` (over ``ScreenFrameBase``) and ``MenuController`` whose table names ``ScreenType``;
+    ``has_lines``: see ``_codes``."""
     out = struct.pack("<HH", 16, 46) + _pool()
     out += u(METHOD_COUNT) + b"".join(_method() for _ in range(METHOD_COUNT)) + u(0)  # no metadata
     screen = _instance("Screen", "ScreenFrameBase", 0, _traits(_trait_method("OnGo", 1), _trait_method("OnClick", 2),
@@ -118,5 +130,5 @@ def abc_file() -> bytes:
     out += u(3) + screen + base + controller
     out += (u(10) + _traits()) * 3
     out += u(1) + u(11) + _traits()
-    bodies = [_body(index, code) for index, code in sorted(_codes().items())]
+    bodies = [_body(index, code) for index, code in sorted(_codes(has_lines).items())]
     return out + u(len(bodies)) + b"".join(bodies)

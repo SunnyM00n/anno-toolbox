@@ -18,6 +18,9 @@ from .previewdraw import EBackend
 
 APP = "ui"
 SAMPLES = "sample_variables"  # View > Sample values for variables, off by default
+INTERFACE_SIZE = "interface_size"  # View > Window shape > Interface size, 1 by default
+# the factors the game's interface-size option offers (0.88, 1, 1.125, 1.375; others [I])
+INTERFACE_SIZES = (0.88, 1.0, 1.125, 1.375)
 BACKENDS = (
     (EBackend.AUTOMATIC, N_("ui.drawing_automatic")),
     (EBackend.GPU, N_("ui.drawing_gpu")),
@@ -49,9 +52,17 @@ def kept_variables(window) -> str:
     return "sample" if kept(window).get(SAMPLES) else "written"
 
 
+def kept_interface_size(window) -> float:
+    """The interface size the preview places in (``CContext.m_ui_scaling``): one of ``INTERFACE_SIZES``, 1 if unknown."""
+    value = kept(window).get(INTERFACE_SIZE)
+    return float(value) if value in INTERFACE_SIZES else 1.0
+
+
 def apply_kept(window) -> None:
-    """The kept View choices a new preview context takes: the window shape and how variables are shown."""
+    """The kept View choices a new preview context takes: the window shape, the interface size and how variables are
+    shown."""
     window.m_source.apply_shape(window.m_ctx, kept_shape(window))
+    window.m_ctx.m_ui_scaling = kept_interface_size(window)
     window.m_ctx.m_variables = kept_variables(window)
 
 
@@ -85,6 +96,16 @@ def install(window, view_menu) -> None:
         action.setChecked(shape == current)
         shapes.addAction(action)
 
+    shape_menu.addSeparator()
+    size_menu = shape_menu.addMenu(tr("ui.interface_size"))  # the options page's factors (layout.md "The space")
+    sizes = QActionGroup(size_menu)
+    for i, factor in enumerate(INTERFACE_SIZES):
+        action = size_menu.addAction(f"&{i + 1} " + tr("ui.interface_size_option", percent=f"{factor * 100:g}"),
+                                     lambda f=factor: set_interface_size(window, f))  # fmt: skip
+        action.setCheckable(True)
+        action.setChecked(factor == kept_interface_size(window))
+        sizes.addAction(action)
+
     def set_variables() -> None:
         if window.m_ctx is not None:
             window._set_view(variables="sample" if samples.isChecked() else "written")
@@ -111,6 +132,13 @@ def set_shape(window, shape: SWindowShape) -> None:
     kept(window)["window_shape"] = shape.name
     if window.m_ctx is not None:
         window._set_view(**window.m_source.view_values(shape))
+
+
+def set_interface_size(window, factor: float) -> None:
+    """Place the open file at the interface size ``factor`` (one of ``INTERFACE_SIZES``) from now on (kept)."""
+    kept(window)[INTERFACE_SIZE] = factor
+    if window.m_ctx is not None:
+        window._set_view(ui_scaling=factor)
 
 
 def save_picture(window, path: str) -> None:

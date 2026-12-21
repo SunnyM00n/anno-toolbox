@@ -184,3 +184,29 @@ def test_a_project_build_looks_for_its_dependencies_in_the_documents_mods_folder
     p.save()
     result = project.build(p, [_part("a", {"data/f.txt": b"x"})], CSettings(mods=""), log=lambda _t: None)
     assert not [t for t in result.problems if "M01" in t]
+
+
+def test_the_project_windows_new_makes_a_project_for_the_game_it_is_asked_for(qt, tmp_path, monkeypatch):
+    from PySide6.QtWidgets import QFileDialog
+
+    from annotoolbox.suite import apps, shell
+    from annotoolbox.suite.projectpanel import CProjectDialog
+
+    settings = CSettings(workspace=str(tmp_path / "ws"))
+    dialog = CProjectDialog(shell.CSuiteWindow([], settings, tmp_path / "settings.json"), apps.parts())
+    picked = iter([tmp_path / "plain", tmp_path / "flash", tmp_path / "flash"])
+    for folder in (tmp_path / "plain", tmp_path / "flash"):
+        folder.mkdir()
+    monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda *_a, **_k: str(next(picked)))
+    default = project.CProject(tmp_path).game
+    dialog.ask_new()  # as the window's own button asks: the default game, as before
+    assert project.CProject.open(tmp_path / "plain").game == default and dialog.m_game.currentData() == default
+    dialog.ask_new("anno2205")  # another app asks for a project of its game
+    made = project.CProject.open(tmp_path / "flash")
+    assert made.defined and made.game == "anno2205" and dialog.m_game.currentData() == "anno2205"
+    assert settings.project == str(tmp_path / "flash")
+    made.game = "anno1800"
+    made.save()
+    monkeypatch.setattr("PySide6.QtWidgets.QMessageBox.information", lambda *_a, **_k: None)
+    dialog.ask_new("anno2205")  # a folder that holds a project is opened as it is
+    assert project.CProject.open(tmp_path / "flash").game == "anno1800"

@@ -406,6 +406,10 @@ the likely model [I]).
   number and time formatters.
 - `toolone.SpecialGUIDs` holds 8,338 constants: the text ids the code itself needs (storage names, trade slot labels,
   session overtake texts ...) and other GUIDs.
+- The text files, how a movie names a text id and the tags in square brackets that the game replaces before a text
+  reaches a movie are in [`anno2205-ui-format.md`](anno2205-ui-format.md), "Texts, text tags and a screen's data". The
+  code of the movies replaces no tag (no string constant has the shape of one), and `GetData` hands a movie the
+  finished text ("`GetData`: the game's data in", above). Whether `Localizer.getText` returns a text with its tags replaced is **[open]**.
 
 ## The colour manager
 
@@ -449,5 +453,7 @@ how a component names a table colour is **[open]**.
 - **[open]** Which `GetData` names are 3D portrait render targets, and how a screen asks for one.
 - **[open]** What the player does with the scaling grids, the cache-as-bitmap bit and the blend modes at draw time.
 - **[open]** The order of `GUIBalancing/Colors/TextColors` against the 45 `GUIColors` names (read as file order [I]).
+  The data set `GUIColors` of `data/config/game/datasets.xml` lists the same 45 names in the order of the movies'
+  constants (`OrangeHighlight` first, `SecurityStateColor4` last).
 
 See also: [Fire movies (`.feu`): the format sheet](anno2205-fire-movie-format.md), [The Flash UI editor for Anno 2205](../apps/flash-ui-editor.md).

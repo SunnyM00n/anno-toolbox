@@ -493,3 +493,34 @@ def test_the_texts_part_writes_the_texts_of_both_apps_once_and_names_the_conflic
     assert "Holzstamm" in german and "Eins" in german and "Balken" not in german
     assert any("-13" in line and "differently" in line for line in logged)
     assert not assetpart.has_work(project)  # a change set that holds texts only has nothing for the assets part
+
+
+def test_the_placeholder_check_is_the_cores_and_flags_what_the_game_does_not_know(tmp_path):
+    from annotoolbox.gamedata.texttags import STextTags
+
+    tags = STextTags({"AMOUNT": "a number", "GUI_COLOR": ""}, ("Red",))
+    said = lambda found: [(p.severity, p.message) for p in found if p.kind == "placeholder"]  # noqa: E731
+    assert checks.check("Win [AMOUNT]", "Gewinne [AMOUNT]", tags_known=tags) == []
+    assert said(checks.check("Win [AMOUNT]", "Gewinne [AMOUNT] [AMUONT]", tags_known=tags)) == [
+        ("error", "[AMUONT] is not in the source"),
+        ("warning", "the game knows no placeholder [AMUONT]"),
+    ]
+    assert said(checks.check("Win [AMOUNT]", "Gewinne [AMOUNT", tags_known=tags)) == [
+        ("error", "missing [AMOUNT]"),
+        ("warning", "[AMOUNT is not a whole placeholder"),
+    ]
+    wrong_color = checks.check("[GUI_COLOR Red]x", "[GUI_COLOR Rde]x", tags_known=tags)
+    assert [p.severity for p in wrong_color if p.kind == "placeholder"] == ["error", "error", "warning"]
+    assert checks.check("a [ODD]", "b [ODD]", tags_known=tags) == []  # the game's own text holds it
+    assert [p.kind for p in checks.check("a", "a [ANY]")] == ["placeholder"]  # no list: only "not in the source"
+    gui = "data/config/gui/"
+    body = "<TextExport><Texts><Text><GUID>1</GUID><Text>Win [AMOUNT]</Text></Text></Texts></TextExport>"
+    sets = "<Group><Name>TextTags</Name><DataSet><Name>Tags</Name><Item><Name>AMOUNT</Name></Item></DataSet></Group>"
+    files = {gui + "texts_english.xml": body, gui + "texts_german.xml": body}
+    with_tags = text_doc(_write(tmp_path / "a", files | {LAYOUTS["anno2205"].data_sets: sets}), "anno2205")
+    with_tags.prepare("english", "german")
+    assert with_tags.m_tags.known == frozenset({"AMOUNT"})
+    found = checks.check("Win [AMOUNT]", "Gewinne [AMOUNT] [NOPE]", tags_known=with_tags.m_tags)
+    assert [p.severity for p in found if p.kind == "placeholder"] == ["error", "warning"]
+    without = text_doc(_write(tmp_path / "b", files), "anno2205")  # an install without the data set file
+    assert without.tags().known is None

@@ -267,3 +267,22 @@ def test_the_tool_bar_holds_the_panels_actions_and_the_counter_warns_of_a_longer
     bar.actions()[0].trigger()
     bar.actions()[2].trigger()
     assert taken == ["Much longer than it"] and panel.m_counter.styleSheet() == ""
+
+
+def test_the_target_box_keeps_placeholders_whole_offers_them_and_marks_the_wrong_ones(window):
+    from annotoolbox.suite.tokenbox import CTokenBox
+
+    window.m_table.selectRow(0)  # "Save & exit {0} <b>now</b>"
+    detail = window.m_detail
+    assert isinstance(detail.m_target_box, CTokenBox)
+    assert [detail.m_picker.itemText(row) for row in range(1, detail.m_picker.count())] == ["{0}"]
+    detail.m_target_box.setPlainText("Speichern ")
+    detail.m_picker.activated.emit(1)
+    assert detail.m_target_box.toPlainText().count("{0}") == 1  # the picked one went in at the caret
+    assert detail.wrong_tokens("Speichern {0} {1}") == ["{1}"] and detail.wrong_tokens("Speichern {0}") == []
+
+
+def test_another_app_asks_for_a_text_and_the_search_lists_it(qt, window):
+    window.find_line("anno117", "-13")
+    settle(qt, window)
+    assert window.m_search.text() == "-13" and window.m_model.m_ids == ["-13"]

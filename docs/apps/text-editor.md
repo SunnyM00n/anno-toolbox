@@ -51,7 +51,7 @@ A translation must keep everything that is not words. The checks compare the tar
 
 | Check | Severity | What it finds |
 |---|---|---|
-| Placeholders | error | A `{expression}` or a bare `{}` hole of 117's texts, a `[Tag]` of 1800's, 2205's and 2070's (`[Conditions QuestCondition X]`, `[CONDITION_..._NAME]`, `[GUIDNAME 123]`), that is missing, extra or changed in the target |
+| Placeholders | error, warning | A `{expression}` or a bare `{}` hole of 117's texts, a `[Tag]` of 1800's, 2205's and 2070's (`[Conditions QuestCondition X]`, `[CONDITION_..._NAME]`, `[GUIDNAME 123]`), that is missing, extra or changed in the target (error); one that is broken or that the game does not know (warning; "Placeholders", below) |
 | Markup | error | The tags of the source (`<b>`, `<i>`, `<br/>`, `<font color='...'>`, `<img ...>`, 2070's `<icon ...>`, `<p>`) missing, extra or changed; a tag left open or closed twice |
 | Braces | error | A `{` without its `}` |
 | Real line break | error | A line break in a text of the games that keep one text per line (2070, 1404, 1701: the break is a tag there) |
@@ -63,6 +63,34 @@ A translation must keep everything that is not words. The checks compare the tar
 
 An error does not stop a save (you decide). The rows with errors have a filter of their own, and the project's build
 lists them.
+
+### Placeholders
+
+A placeholder is what the game fills in when it shows a text: `{expression}` in 117's texts, `[TAG]`, `[TAG 123]`,
+`[TAG word]` and `[TAG call(...)]` in 1800's, 2205's and 2070's. Every app of the Toolbox that edits a game text
+uses the same parser and the same check (`suite/texttokens.py`) and the same text box (`suite/tokenbox.py`): this app's
+target box, the UI editor's box over a label and the Flash UI editor's game text
+([`flash-ui-editor.md`](flash-ui-editor.md), "Game texts and game data").
+
+- **A placeholder is one token.** It is drawn as a chip. Backspace and Delete take it away whole, a selection that
+  cuts one takes it whole, the arrow keys step over it, a click on one selects it, and typing or pasting with the
+  caret inside one puts the text behind it.
+- ***Insert placeholder*** lists the placeholders of the source text first, then the tag names the game's data lists
+  (Anno 2205: the data set `Tags` of `data/config/game/datasets.xml`, with the game's description as the tooltip).
+- **What the check says**, in the problems list and by a wavy line under the token:
+
+  | Finding | Severity | When |
+  |---|---|---|
+  | missing | error | the source has the placeholder and the target has not (as often as the source has it) |
+  | not in the source | error | the target has a placeholder the source has not |
+  | no partner | error | a `{` or a `}` alone |
+  | not a whole placeholder | warning | a tag's `[` that its line never closes, or empty brackets |
+  | unknown | warning | a tag whose name the game's data does not list, or a `[GUI_COLOR <name>]` whose colour it does not list; only for a game whose data lists its tags, and never for a tag the source text itself holds |
+
+  The order of the placeholders is free: a translation may move them. Nothing here stops an edit.
+- **A preview** fills a placeholder as far as the files go (`texttokens.fill`): the app gives what it can resolve,
+  and the rest is a sample by the tag's name. The Flash UI editor's stage does this; this app shows the text as it is
+  written.
 
 ### The glossary
 
@@ -262,6 +290,10 @@ It asks the core (`suite/textlines.py`), and the Texts app answers through two l
 `text_lines` and `write_text_line`; `textedit/linelink.py`).
 The UI editor writes a label's line this way when its text is edited in place
 ([`ui-editor.md`](ui-editor.md), "Editing a text in place").
+The Flash UI editor writes the game text an element of a 2205 movie names, from its stage and its properties
+([`flash-ui-editor.md`](flash-ui-editor.md), "Editing a game text").
+A third link, `show_text_line`, is the other apps' *Open in Texts*: the Texts app opens the game and puts the
+text id into its search box, which lists the text and the ones that name it.
 
 - **Read:** the lines a project holds over a game's, by language and text id.
   With the Texts window open on that game these are its lines, the ones not kept yet too; else the project's file.
@@ -348,7 +380,7 @@ The modules of `textedit/`:
   broken byte kept);
 - `texttable.py`: a language's entries by id, and the metadata;
 - `textdoc.py`: the open game, the two languages, the edits and their undo, the status, the filters and the twins;
-- `checks.py`: the placeholder, markup, length and glossary checks;
+- `checks.py`: the markup, length and glossary checks, and the core's placeholder check in this app's words;
 - `fontcover.py`: the glyph check;
 - `voices.py`: clips;
 - `voicedata.py`: which texts are spoken and by whom, for every game;
@@ -359,6 +391,10 @@ The modules of `textedit/`:
 - `projectpart.py`: the part of the project;
 - `linelink.py`: the project's lines read and one written for another app ("Lines other apps write");
 - `rowsmodel.py`, `detailpanel.py` and `textwindow.py`: the window.
+
+Shared with the other apps: `suite/texttokens.py` (the placeholders: found, compared, checked, filled),
+`suite/tokenbox.py` (the text box and the list of placeholders) and `gamedata/texttags.py` (the tag and colour
+names a game's data lists).
 
 The tests:
 

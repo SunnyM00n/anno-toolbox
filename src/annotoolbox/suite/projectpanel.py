@@ -310,7 +310,9 @@ class CProjectDialog(QDialog):
         if name:
             self.use(Path(name))
 
-    def ask_new(self) -> None:
+    def ask_new(self, game: str = "") -> None:
+        """Ask for an empty folder and make a project there. ``game``: the game the new project is for (another
+        app asks for a project of its game); empty: the default. A folder that holds a project is opened as it is."""
         name = QFileDialog.getExistingDirectory(self, tr("common.empty_folder_new_project"))
         if not name:
             return
@@ -319,6 +321,8 @@ class CProjectDialog(QDialog):
             QMessageBox.information(self, tr("common.project"), tr("common.folder_holds_project_already_opened"))
         else:
             made = projects.CProject.open(folder)
+            if game:
+                made.game = game
             try:
                 made.choose_range(guidranges.OWN, "", made.guid_range, self.m_shell.m_settings)
                 made.save()

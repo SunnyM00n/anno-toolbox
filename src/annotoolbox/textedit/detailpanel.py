@@ -23,8 +23,10 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ..gamedata.texttags import STextTags
 from ..infra.i18n import tr
-from ..suite import theme
+from ..suite import texttokens, theme
+from ..suite.tokenbox import CTokenBox, CTokenPicker
 from . import checks
 from .glossary import SGlossary
 
@@ -50,6 +52,7 @@ class SRowView:
     lips: str = ""  # the lip file of the voice (1404, 1701), one line
     drawn_in: str = ""  # the text styles of the labels that show the text, empty where no UI file names it
     face: Callable[[str], tuple[str | None, str]] | None = None  # picked style -> (the game's font family, why not)
+    tags_known: STextTags | None = None  # the game's tag names, where its data lists them
 
 
 @dataclass
@@ -71,7 +74,9 @@ class CDetailPanel(QWidget):
         self.m_title = QLabel()
         self.m_title.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         self.m_source_box = QPlainTextEdit(readOnly=True)
-        self.m_target_box = QPlainTextEdit()
+        self.m_target_box = CTokenBox()
+        self.m_picker = CTokenPicker(tr("common.insert_placeholder"))
+        self.m_picker.picked.connect(self.m_target_box.insert_token)
         for box in (self.m_source_box, self.m_target_box):
             box.setTabChangesFocus(True)  # Tab goes on to the next control; a text holds no tab
         self.m_counter = QLabel()
@@ -93,6 +98,7 @@ class CDetailPanel(QWidget):
         for combo in ("Ctrl+Return", "Ctrl+Enter"):
             QShortcut(QKeySequence(combo), self.m_target_box, activated=self.apply)
         buttons = QHBoxLayout()  # Apply, Revert and Copy source are the window's tool bar
+        buttons.addWidget(self.m_picker)
         buttons.addWidget(self.m_counter, 1, Qt.AlignmentFlag.AlignRight)
         style = QHBoxLayout()
         style.addWidget(self.m_style_box)
@@ -156,6 +162,8 @@ class CDetailPanel(QWidget):
         for which, button in self.m_play_buttons.items():
             button.setVisible(bool(view.voice))
             button.setEnabled(which in view.playable)
+        names = view.tags_known.names if view.tags_known is not None else {}
+        self.m_picker.set_tokens(texttokens.placeholders(view.source), names)
         self.setEnabled(bool(view.key))
         self._show_face()
         self._live()
@@ -175,7 +183,7 @@ class CDetailPanel(QWidget):
         """The problems of ``text`` as lines (a mark, then the sentence), errors first, then the glyphs and the glossary's
         hints."""
         view = self.m_view
-        found = checks.check(view.source, text, view.is_one_line) + (
+        found = checks.check(view.source, text, view.is_one_line, view.tags_known) + (
             view.glyphs(text, self.m_style_box.currentData() or "") if view.glyphs else []
         )
         found.sort(key=lambda problem: (checks.ERROR, checks.WARNING, checks.HINT).index(problem.severity))
@@ -189,12 +197,21 @@ class CDetailPanel(QWidget):
         self.m_problems.clear()
         if self.m_view.key:
             self.m_problems.addItems(self.checked(text))
+        self.m_target_box.set_flagged(self.wrong_tokens(text))
         self.m_counter.setText(
             tr("texts.target_of_source_characters", target=len(text), source=len(self.m_view.source))
         )
         is_long = self.is_longer(text)  # no limit of the game is known: longer than the source is the hint [I]
         self.m_counter.setStyleSheet(theme.text_style("accent_text", is_bold=True) if is_long else "")
         self.m_counter.setToolTip(tr("texts.longer_than_source") if is_long else "")
+
+    def wrong_tokens(self, text: str) -> list[str]:
+        """The placeholders of `text` the box marks as wrong: not the source's, unknown to the game or broken."""
+        view = self.m_view
+        known = view.tags_known.known if view.tags_known is not None else None
+        arguments = view.tags_known.arguments if view.tags_known is not None else None
+        found = texttokens.issues(view.source, text, known, arguments) if view.key else []
+        return [issue.token for issue in found if issue.kind != texttokens.MISSING]
 
     def is_longer(self, text: str) -> bool:
         """Whether a translation is longer than its source (it may not fit the place the source fits)."""

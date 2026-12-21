@@ -27,11 +27,16 @@ from PySide6.QtGui import (
     QPainterPath,
     QPen,
     QRadialGradient,
+    QTextCharFormat,
+    QTextCursor,
+    QTextDocument,
+    QTextOption,
     QTransform,
 )
 
 from ..formats import feuread, feushape
 from ..formats.feuread import SMatrix, SMovie, STag
+from ..suite.texttokens import utf16_index
 from . import textpick
 
 TWIPS = 20
@@ -43,6 +48,7 @@ ImageLoader = Callable[[feuread.SExternalImage], QImage | None]
 SAME = feuread.SColorTransform()
 SWATCH, LIVE = "swatch", "live"
 TINT = QColor(122, 146, 168)  # 2205's panel blue-grey: the stand-in colour of a swatch the code colours at run time
+MARK = QColor(235, 200, 90, 120)  # [I] the ground of a placeholder drawn as a token: the hatch lines' yellow
 REASONS = {  # why a picture is drawn as a stand-in (the status line and the preview's tooltip)
     SWATCH: "white base pictures that the game colours at run time (tinted blue-grey as a placeholder)",
     LIVE: "pictures the game renders live from its 3D scene (drawn hatched, crossed)",
@@ -226,8 +232,12 @@ def tinted(picture: QImage, color_transform: feuread.SColorTransform) -> QImage:
 class CRenderer:
     """Draws characters of one movie; ``images`` gives the picture of an image tag (None: a grey stand-in)."""
 
-    def __init__(self, movie: SMovie, images: ImageLoader | None = None, fonts=None) -> None:
+    def __init__(
+        self, movie: SMovie, images: ImageLoader | None = None, fonts=None, lines: textpick.SStageLines | None = None
+    ) -> None:
         self.m_movie, self.m_images = movie, images or (lambda _img: None)
+        self.m_lines = lines or textpick.SStageLines()  # the game texts drawn in place of the fields' own
+        self.m_line = self.m_lines.first  # the game text of the instance being drawn, None outside one
         self.m_font_choice = (
             fonts  # ``Fonts2205.choose``: the game's face for a font reference (None: the family's name)
         )
@@ -285,8 +295,11 @@ class CRenderer:
                 painter.setOpacity(painter.opacity() * max(0.0, min(1.0, color_transform.multipliers[3])))
                 self.m_cx = compose(self.m_cx, color_transform)
             self._blend(painter, placement)
+            line_before = self.m_line
+            named = self.m_lines.by_instance.get((owner, placement.name)) if placement.name else None
+            self.m_line = named or line_before  # every text field under the instance shows its game text
             self.draw_character(painter, placement.char_id, level)
-            self.m_cx = before
+            self.m_cx, self.m_line = before, line_before
             painter.restore()
 
     def _blend(self, painter: QPainter, placement: feuread.SPlacement) -> None:
@@ -465,7 +478,8 @@ class CRenderer:
         return self._m_pictures[cid]
 
     def draw_text(self, painter: QPainter, edit_text: feuread.SEditText) -> None:
-        if not edit_text.text:
+        line = self.m_line
+        if not (line.text if line is not None else edit_text.text):
             return
         font_ref = self.m_fonts.get(edit_text.font_id) if edit_text.font_id is not None else None
         min_x, max_x, min_y, max_y = edit_text.bounds
@@ -474,7 +488,7 @@ class CRenderer:
         self.m_texts.append(
             textpick.STextArea(
                 edit_text.char_id, held.left(), held.top(), held.width(), held.height(),
-                bool(edit_text.flags & feuread.EDIT_WORD_WRAP),
+                bool(edit_text.flags & feuread.EDIT_WORD_WRAP), line.key if line is not None else "",
             )
         )  # fmt: skip
         turn = math.degrees(math.atan2(transform.m12(), transform.m11()))
@@ -493,14 +507,19 @@ class CRenderer:
         align = ALIGN.get(edit_text.layout[0] if edit_text.layout else 0, Qt.AlignLeft) | Qt.AlignTop
         if edit_text.flags & feuread.EDIT_WORD_WRAP:
             align |= Qt.TextWordWrap
-        text = _plain(edit_text.text) if edit_text.flags & feuread.EDIT_HTML else edit_text.text
+        own = edit_text.text or ""
+        text = line.text if line is not None else _plain(own) if edit_text.flags & feuread.EDIT_HTML else own
+        color = _color(tint(self.m_cx, edit_text.color or (0, 0, 0, 255)))
         painter.save()
         painter.resetTransform()
         painter.translate(origin)
         painter.rotate(turn)
         painter.setFont(font)
-        painter.setPen(_color(tint(self.m_cx, edit_text.color or (0, 0, 0, 255))))
-        painter.drawText(box, int(align), text)
+        painter.setPen(color)
+        if line is not None and line.marks and not isinstance(painter, _CMeasure):
+            _draw_marked(painter, box, align, line, color)
+        else:
+            painter.drawText(box, int(align), text)
         painter.restore()
 
     def text_font(self, font_ref: feuread.SFontRef | None, pixels: int) -> QFont:
@@ -531,6 +550,33 @@ def _cxform(placement: feuread.SPlacement) -> feuread.SColorTransform | None:
     return feuread.read_cxform(feuread.CBits(placement.tail, 0), has_alpha=True)
 
 
+def _draw_marked(painter: QPainter, box: QRectF, align, line: textpick.SStageLine, color: QColor) -> None:
+    """A game text as it is written, in the painter's font: its placeholders on a marked ground, as tokens."""
+    document = QTextDocument()
+    document.setDocumentMargin(0)
+    document.setDefaultFont(painter.font())
+    flags, sides = int(align), Qt.AlignmentFlag
+    across = sides.AlignLeft | sides.AlignRight | sides.AlignHCenter | sides.AlignJustify
+    option = QTextOption(Qt.AlignmentFlag(flags & across.value))
+    is_wrapping = bool(flags & Qt.TextFlag.TextWordWrap.value)
+    option.setWrapMode(QTextOption.WrapMode.WordWrap if is_wrapping else QTextOption.WrapMode.NoWrap)
+    document.setDefaultTextOption(option)
+    document.setPlainText(line.text)
+    document.setTextWidth(box.width())
+    cursor = QTextCursor(document)
+    cursor.select(QTextCursor.SelectionType.Document)
+    plain_format = QTextCharFormat()
+    plain_format.setForeground(color)
+    cursor.mergeCharFormat(plain_format)
+    marked = QTextCharFormat()
+    marked.setBackground(MARK)
+    for start, end in line.marks:
+        cursor.setPosition(utf16_index(line.text, start))
+        cursor.setPosition(utf16_index(line.text, end), QTextCursor.MoveMode.KeepAnchor)
+        cursor.mergeCharFormat(marked)
+    document.drawContents(painter, QRectF(0, 0, box.width(), max(box.height(), document.size().height())))
+
+
 def _plain(html: str) -> str:
     """The text of an HTML text field without its tags (the preview draws one style per field)."""
     return re.sub(r"<[^>]+>", "", html.replace("<br>", "\n").replace("</p>", "\n")).replace("&amp;", "&").strip()
@@ -557,9 +603,11 @@ def _path(loops, should_close: bool = True) -> QPainterPath:
 
 
 def render(movie: SMovie, owner: int = 0, scale: float = 1.0, images: ImageLoader | None = None,
-           background: QColor | None = None, fonts=None) -> tuple[QImage, CRenderer]:  # fmt: skip
-    """The first frame of the main timeline (``owner`` 0, the stage's size) or of a sprite (its own bounds)."""
-    renderer = CRenderer(movie, images, fonts)
+           background: QColor | None = None, fonts=None,
+           lines: textpick.SStageLines | None = None) -> tuple[QImage, CRenderer]:  # fmt: skip
+    """The first frame of the main timeline (``owner`` 0, the stage's size) or of a sprite (its own bounds).
+    ``lines``: the game texts drawn in the text fields of the instances that name one."""
+    renderer = CRenderer(movie, images, fonts, lines)
     min_x, max_x, min_y, max_y = movie.stage
     if owner:
         min_x, max_x, min_y, max_y = _bounds(renderer, owner)

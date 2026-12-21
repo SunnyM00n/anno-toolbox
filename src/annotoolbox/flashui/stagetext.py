@@ -3,7 +3,8 @@ field and what a commit writes.
 
 ``CStageLabel`` is the preview's label; it tells where a double click landed in the picture. ``begin(window, x, y)``
 opens the editor over the text field there (``textpick.area_at`` over the areas the renderer recorded) and a commit goes
-through the window's own text edit, so it is one undo step of the movie's edit file. docs/apps/ui-editor.md, "Editing a
+through the window's own text edit, so it is one undo step of the movie's edit file; a field that shows a game text edits that text
+(``textdock.CGameTextTools.begin``). docs/apps/ui-editor.md, "Editing a
 text in place".
 """
 
@@ -49,6 +50,8 @@ def begin(window, x: float, y: float) -> bool:
     if area is None:
         window.statusBar().showMessage(tr("ui.no_text_here"))
         return False
+    if area.line:  # the field shows a game text: that text is edited, not the movie's stand-in
+        return window.m_game_texts.begin(area)
     try:
         current = feuread.read_edit_text(window.doc.m_defs[area.char_id]).text or ""
     except (KeyError, feuread.CFeuError, ValueError):

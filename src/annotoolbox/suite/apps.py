@@ -157,11 +157,25 @@ def _ui_phoenix(shell: CSuiteWindow):
 
 
 def _ui_flash(shell: CSuiteWindow):
+    from ..flashui.textdock import SHost
     from ..flashui.uiwindow import CEditorWindow
 
     edits = project.folder_of(shell.m_settings) / project.UI_EDITS / "anno2205.json"
     game = shell.m_settings.anno2205 if shell.m_settings.anno2205 and Path(shell.m_settings.anno2205).is_dir() else ""
-    return CEditorWindow(game, str(edits), is_last_game=False)
+
+    def ask_project(action: str, *arguments: str) -> None:  # the Project window's own New and Open
+        dialog = shell.open_project()
+        if dialog is not None:
+            getattr(dialog, action)(*arguments)
+
+    host = SHost(
+        lambda: project.folder_of(shell.m_settings),
+        shell.m_settings.apps.setdefault("flashui", {}),
+        lambda: shell.m_settings.save(shell.m_settings_path),
+        lambda game: ask_project("ask_new", game),
+        lambda: ask_project("ask_open"),
+    )
+    return CEditorWindow(game, str(edits), is_last_game=False, host=host)
 
 
 def _ui_old(shell: CSuiteWindow):
@@ -297,6 +311,12 @@ def _write_text_line(page, project, game: str, language: str, key: str, text: st
     from ..textedit import linelink
 
     return linelink.write(page, project, game, language, key, text)
+
+
+def _show_text_line(page, game: str, key: str) -> bool:
+    """Show a text of ``game`` in the Texts app (another app's "Open in Texts")."""
+    page.find_line(game, key)
+    return True
 
 
 def _maps(shell: CSuiteWindow):
@@ -446,7 +466,8 @@ BUILTIN = (
     SAppSpec("sound", N_("sound.sound"), "app_sound", N_("common.sound_editor_wwise_banks_anno"),
             _sound),
     SAppSpec("texts", N_("ui.texts"), "app_texts", N_("common.text_editor_games_texts_two"),
-            _texts, links={links.TEXT_LINES: _text_lines, links.WRITE_TEXT_LINE: _write_text_line},
+            _texts, links={links.TEXT_LINES: _text_lines, links.WRITE_TEXT_LINE: _write_text_line,
+                           links.SHOW_TEXT_LINE: _show_text_line},
             quiet_links=frozenset({links.TEXT_LINES, links.WRITE_TEXT_LINE})),  # answered without the page too
     SAppSpec("moddiff", N_("common.mod_diff"), "app_moddiff", N_("common.mod_diff_what_changes_two"),
             _moddiff, links={links.DIFF_MODS: _moddiff_open}),

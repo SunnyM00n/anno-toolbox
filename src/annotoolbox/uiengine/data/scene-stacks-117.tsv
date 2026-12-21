@@ -1,6 +1,6 @@
 # The UI states of Anno 117 (update 3.0) for the offline scene stack (uiengine/scenestack.py): name, id, parent,
 # group and scene file from the state tree (docs/ui/117/ui-states.md), resident 1 where the running game
-# showed the scene open in 95% or more of the 5+ moments its parent was active (212 moments seen).
+# showed the scene open in 95% or more of the 5+ moments its parent was active (227 moments seen).
 # A state without a scene counts as open when one of its children is. Generated; do not edit.
 # name	id	parent	group	scene	resident
 Achievements	0	MetaGame	8	achievementsscene	0

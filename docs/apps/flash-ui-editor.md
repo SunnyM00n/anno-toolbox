@@ -36,6 +36,7 @@ python -m annotoolbox.flashui <command> ...          # the commands below; --gam
   the game, or from the edit file when they were replaced. The format doc, "The preview", says what the preview leaves
   out.
 - **Right**: the selection's properties, and what can be changed:
+  - the game text an element names ("Game texts and game data", below);
   - a text field's text;
   - a picture (*Replace picture...*, any size);
   - an atlas icon (*Replace icon...*, the same size);
@@ -97,7 +98,129 @@ compare.
   between frames is a track of held keys, and the code's data fields and events are slots (`firestates.py`).
 
 Every change goes into the **edit file** (JSON: the edits per movie, the replacing files by game path, the icons),
-never into the game's files. A build applies it to the game's originals each time.
+never into the game's files. A build applies it to the game's originals each time. A game text is the one exception:
+it is a line of the project's text edits ("Game texts and game data", below).
+
+## Game texts and game data
+
+A movie's own text fields hold stand-in texts (`Text`, `asdfasdfg`, `200,000`). What the player reads comes from the
+game: a component of the movie names a **text id**, and the game puts the text of that id into it. The game also hands
+each screen an object of **data fields** (`GetData`). The editor reads both from the installed game when a movie is
+opened, and only what that movie needs. The file facts are in
+[`../formats/anno2205-ui-format.md`](../formats/anno2205-ui-format.md), "Texts, text tags and a screen's data".
+
+### What is read, and when
+
+| What | From | When |
+|---|---|---|
+| The text ids a movie names: the `localizationId`, `defaultLocalizationID` and `tooltipGUID` of the instances its own timelines place | the movie's code | when the movie opens |
+| The data fields of the movie's screens: name, type and the default a generated frame sets | the menu controller's movie `ui_release.feu` (its screen table and screen classes) | with the first movie of an install |
+| The texts of those ids, and of the ids they insert with `[GUIDNAME <id>]` | `data/config/gui/texts_<language>.xml` | when the movie opens, and again when the language changes |
+| The text tags and the colour names | `data/config/game/datasets.xml` (the data sets `Tags` and `GUIColors`) | with the first movie of an install |
+| Which other movies name a text id | every movie's code | once per installed build, after the first movie has opened |
+
+- **Off the window's thread.** The movie's tree and picture show at once, with the stand-in texts. The status bar says
+  what is being read. When the texts are there, the picture is drawn again with them.
+- **Only the wanted entries.** A language's file is one entry of an archive, so it is copied once to the Toolbox's
+  folder for that build of the game, with an index of where each entry lies. From then on only the wanted entries are
+  read from the copy, by their place. Nothing else of the file is decoded.
+- **Kept.** What a movie names, the screens' data fields and the index of a language are kept for the installed build.
+  A second opening of a movie reads its code no more. A game update is another build: everything is read anew, and
+  the old build's files stay until the Toolbox's cache is cleaned.
+- **The other movies.** Looking through all 89 movies takes about half a minute. It runs in the background once per
+  build, and the status bar counts the movies. Until it is done, a text says "the other movies are still being looked
+  through" where it would name them.
+- **Without an install, or without an entry.** A folder that is no Anno 2205 install opens no movie, as before. A text
+  id the language's file has no entry for keeps the stand-in text of its field, and the *Game data* dock lists the id
+  as missing. A language file that cannot be read is said in the status bar, and the movie shows as before.
+
+### The language
+
+The **language box** in the status bar lists the six languages of the install (English, French, German, Polish,
+Russian and Spanish). The choice is kept in the Toolbox's settings, and by the editor itself when it runs alone. It
+is the language of the texts on the stage and of the text an edit writes.
+
+### On the stage
+
+- An instance that names a text id shows that text in its text fields: the project's line where the project has one,
+  else the game's. The preview draws one style per field, so a text's markup (`<font ...>`, `<br />`) is not drawn: a
+  line break breaks the line, the other tags are left out.
+- **Placeholders are filled.** A text tag (`[GUIDNAME 1000157]`, `[NOTIFICATION_CHARACTER_NAME]`) is drawn as what
+  the game would put there:
+
+  | Tag | Drawn as |
+  |---|---|
+  | `[GUIDNAME <id>]` | the text of that id, from the same language file |
+  | every other tag | a sample by the tag's name: a number for an amount, a count, a level, a price or a time; `Name` for a name, an object, a session or a product; the tag's own words otherwise |
+
+  The samples are the editor's, not the game's. The game fills these tags from the running game (the selected object,
+  the quest, the key bindings), which no file holds.
+- **View > Show placeholders** draws the text as it is written instead, each placeholder as a marked token.
+- The first frame shows the texts. A later frame is drawn by the shared canvas, which shows the fields' own texts.
+
+### Editing a game text
+
+- **On the stage:** double-click a text field. Where its instance names a text id, the editor over the field holds
+  that game text, as written, and the line under it says what the edit writes: `Text <id>, <language>, shown in every
+  place that uses it`, and the other movies that name the id. Enter commits a one-line field, Ctrl+Enter a wrapping
+  one, Esc cancels and a click outside commits. A field whose instance names no text id is the movie's own text, as
+  before.
+- **In the properties:** an element that names a text id, and a row picked in the *Game data* dock, show the section
+  **Game text**: the id and the language, where else the id is used, the text, *Insert placeholder*, what is wrong
+  with the text, *Apply*, *Revert to the game's text* and *Open in Texts*.
+- **It is the game's text entry that changes, not a copy in the movie.** One entry can be shown in many places, so the
+  note names them before the edit is applied: the other movies that name the id, and how many other texts insert it
+  with `[GUIDNAME <id>]`. Places outside the interface's movies (a quest, a notification) are not known to the
+  editor, and the note says so.
+- **Where the edit goes.** It is a line of the project's text edits (`text-edits/anno2205.json`), the same file the
+  Texts app keeps ([`text-editor.md`](text-editor.md), "Lines other apps write"). The Texts app shows the line at
+  once, and a line written there shows on the stage at once. The project's build writes the language's whole
+  `texts_<language>.xml` with the line in place. The game's archives are never written.
+- **Only in a project for Anno 2205.** A project builds the texts of its own game, so a line of 2205's texts in
+  another game's project would be kept and never built. With such a project open, or with none, the editor does not
+  save the line and writes nothing into `text-edits/`:
+  - a double-click on the stage opens no editor; the status bar says why, and the properties show the text;
+  - the section **Game text** shows the text read-only, with the reason in its note and the buttons *New project...*
+    and *Open project...* beside it. They are the Project window's own *New* and *Open*, and the new project is
+    made for Anno 2205. There is no dialog in the way;
+  - the texts on the stage, the filled and the written placeholders, the *Game data* dock and *Open in Texts* work as
+    with a 2205 project;
+  - lines an older `text-edits/anno2205.json` of such a project holds are not shown and not changed.
+
+  With a 2205 project open the edit is saved as described above.
+- **Undo and redo** take the line back and write it again. They are steps of the open movie's undo list, and they do
+  not mark the movie's edit file as changed.
+- **Alone in a window of its own** the editor has no Texts app to keep the line. The texts are shown, and an edit says
+  that it needs the Toolbox's window.
+
+### Placeholders while editing
+
+The rules are the Toolbox's own for every app ([`text-editor.md`](text-editor.md), "Placeholders"):
+
+- A placeholder is one token. Backspace and Delete take it away whole, the arrow keys step over it, and typing inside
+  one is not possible.
+- *Insert placeholder* offers the tags of the text itself first (the game's text of the id and its English text),
+  then every tag of the game's data set `Tags` with its description. A screen's data fields are not offered: the game
+  fills the tags, and no code of a movie puts a data field into a text, so a data field is no placeholder of a text.
+- A note, never a dialog, says what is wrong:
+  - a placeholder the game's text has is gone (the game would show the wrong thing);
+  - a tag is in no text of the id and not in the data set `Tags`;
+  - a `[GUI_COLOR <name>]` names a colour the data set `GUIColors` lacks;
+  - a `[` or a `{` has no partner.
+
+  The edit is written all the same.
+- A language other than English is checked against the English text of the id: the same placeholders, in any order.
+
+### The game data
+
+The **Game data** dock, tabbed with the checks, has two lists:
+
+- **Texts**: every text id the movie names, with the instance that names it, what it is used for (the text, the
+  default text or the tooltip) and its text in the chosen language. Picking a row shows the text in the properties.
+- **Data fields**: the fields the movie's screens read from the game, with the type the generated frame converts to,
+  the default the frame sets before the first data and the class that reads it. A default that is a text id shows its
+  text. The list is read only: the values are the running game's, and no file of the game sets them. A field that
+  only a screen's own code reads has no type and no default in the files.
 
 ## The commands
 
@@ -177,6 +300,7 @@ Note: the editor was written, and the list above is as of that date.
 
 The Flash UI editor's windows are in English or German. Choose the language in the settings (General page,
 "Language"). It applies the next time the app starts. Game data (asset and file names, the games' own texts) is shown
-as the game has it. See [the suite's guide](../start/suite.md#language).
+as the game has it. The language of the game's texts on the stage is a choice of its own, the language box in the
+status bar. See [the suite's guide](../start/suite.md#language).
 
 Next: [The mod manager: a user's guide](mod-manager.md). See also: [Anno 2205's UI movies (`.feu`) and the files around them](../formats/anno2205-ui-format.md), [Fire movies (`.feu`): the format sheet](../formats/anno2205-fire-movie-format.md), [Fire runtime: how Anno 2205 plays its interface](../formats/anno2205-fire-runtime.md).
