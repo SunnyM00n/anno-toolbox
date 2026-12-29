@@ -127,6 +127,7 @@ def test_a_worker_start_carries_the_flag():
     assert hidden.other == 5
 
 
+@pytest.mark.skipif(os.name != "nt", reason="console windows are a Windows matter")
 def test_the_spawn_context_hides_the_workers_of_a_pool():
     from multiprocessing import popen_spawn_win32
 
