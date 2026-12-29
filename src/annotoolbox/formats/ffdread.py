@@ -72,7 +72,7 @@ def _unpack(fmt: str, data: bytes, offset: int = 0) -> tuple:
     try:
         return struct.unpack_from(fmt, data, offset)
     except struct.error as error:
-        raise ValueError(f"a font descriptor is cut off: {error}") from None
+        raise CFeuError(f"a font descriptor is cut off: {error}") from None
 
 
 def _font3(swf: bytes) -> _Font3:
@@ -102,7 +102,7 @@ def _pictures(data: bytes, position: int, count: int) -> tuple[tuple[str, ...], 
     for _ in range(count):
         end = data.find(b"\0", position)
         if end < 0:
-            raise ValueError("a picture name has no end")
+            raise CFeuError("a picture name has no end")
         names.append(data[position:end].decode("latin-1"))
         position = end + 1
     return tuple(names), position
@@ -124,24 +124,24 @@ def read(data: bytes) -> SDescriptor:
     try:
         return _read(data)
     except (struct.error, IndexError, CFeuError) as error:
-        raise ValueError(f"a font descriptor does not read: {error}") from None
+        raise CFeuError(f"a font descriptor does not read: {error}") from None
 
 
 def _read(data: bytes) -> SDescriptor:
     if len(data) < HEADER + 4:
-        raise ValueError("a font descriptor is longer than this")
+        raise CFeuError("a font descriptor is longer than this")
     version, size, page_count, count, hash_length = _unpack("<BHBHH", data)
     if version not in VERSIONS:
-        raise ValueError(f"font descriptor version {version}")
+        raise CFeuError(f"font descriptor version {version}")
     position = HEADER + hash_length
     swf_length = _unpack("<I", data, position)[0]
     swf = data[position + 4 : position + 4 + swf_length]
     if len(swf) != swf_length:
-        raise ValueError("the font tag runs past the end")
+        raise CFeuError("the font tag runs past the end")
     font = _font3(swf)
     pictures, start = _pictures(data, position + 4 + swf_length, page_count)
     if len(data) - start - TAIL != count * RECORD:
-        raise ValueError("the glyph records do not fill the rest of the file")
+        raise CFeuError("the glyph records do not fill the rest of the file")
     glyphs = _glyphs(data, start, count, font)
     flag = _unpack("<H", data, len(data) - TAIL)[0]
     return SDescriptor(

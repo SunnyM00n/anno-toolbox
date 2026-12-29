@@ -13,9 +13,9 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
+from ..formats.imagehead import CImageHeadError, SImageHead, kind_of, read_head
 from ..formats.rda import CRdaArchive, CRdaError
 from ..infra import buildcache
-from ..models.textures.imagehead import CImageHeadError, SImageHead, kind_of, read_head
 from .overlay import normalize
 
 ENV = "ANNO_TEXTURE_INTAKE_DIR"

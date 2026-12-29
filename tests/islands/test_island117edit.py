@@ -1,5 +1,6 @@
-"""Edits of a 117 island and its registration (``editor.formats.a7m.edit117``, ``islands.islandedits``)."""
+"""Edits of a 117 island and its registration (``islandkit.formats.a7m.edit117``, ``islands.islandedits``)."""
 
+import re
 import struct
 from pathlib import Path
 
@@ -8,9 +9,10 @@ from tests.fakes import FakeFiles, FakeIslandFiles
 from tests.islands.islandfakes import grid_tag as _grid
 from tests.islands.islandfakes import island117_bytes as _island
 
-from annotoolbox.editor.formats.a7m import edit117 as a7m_edit117
 from annotoolbox.formats import filedb
 from annotoolbox.formats.filedb import SAttrib, STag
+from annotoolbox.infra.i18n import tr
+from annotoolbox.islandkit.formats.a7m import edit117 as a7m_edit117
 from annotoolbox.islands import islandedits
 from annotoolbox.islands.islandgrid import read_bits
 
@@ -84,9 +86,16 @@ def test_building_only_ever_clears_the_mods_own_folder(tmp_path, monkeypatch):
             a7m_edit117.build(FakeFiles({}), tmp_path / "edits", out, "anno117-islands", "name")
             raise AssertionError(f"rebuilt {out}")
         except ValueError as exc:
-            assert "refusing" in str(exc)
+            assert tr("islands.refusing_rebuild_not_absolute_path_lower", out="\0", mod_id="\0").split("\0")[1] in str(
+                exc
+            )
     for mod_id in ("..", "."):  # a path ending in ".." names its parent's parent: the id would pass a name check
-        with pytest.raises(ValueError, match="refusing"):
+        with pytest.raises(
+            ValueError,
+            match=re.escape(
+                tr("islands.refusing_rebuild_not_absolute_path_lower", out="\0", mod_id="\0").split("\0")[1]
+            ),
+        ):
             a7m_edit117.build(FakeFiles({}), tmp_path / "edits", keep / "mods" / mod_id, mod_id, "name")
     (keep / "precious").mkdir()  # a folder of the mod's name that is not the mod
     (keep / "precious" / "notes.txt").write_text("mine", encoding="utf-8")
@@ -150,4 +159,4 @@ def test_herd_tiles_painted_in_a_patch_under_the_minimum_are_named_in_the_report
     edits = {**islandedits.empty(), "herd": {"1,1": 1, "2,1": 1}}
     report = a7m_edit117.apply(files, SOURCE, edits, template=None).report
     assert report["herd tiles"] == 2
-    assert report["unmatched"] == [f"2 herd tiles in patches under {herdareas.HERD_AREA_MIN} tiles were not kept"]
+    assert report["unmatched"] == [f"2 herd tiles in patches under {herdareas.HERD_AREA_MIN} tiles weren't kept"]

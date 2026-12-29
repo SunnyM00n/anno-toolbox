@@ -4,14 +4,14 @@ import json
 import struct
 
 import pytest
-from tests.editor.editorfakes import edit_island
+from tests.islandkit.islandkitfakes import edit_island
 from tests.islands.islandfakes import FakeBuilder
 from tests.islands.islandfakes import prop_tag as _prop
 
 from annotoolbox.editor import selection
-from annotoolbox.editor.editsession import CEditSession
-from annotoolbox.editor.islandeditor import CIslandEditor
 from annotoolbox.formats.filedb import SAttrib, STag
+from annotoolbox.islandkit.editsession import CEditSession
+from annotoolbox.islandkit.islandeditor import CIslandEditor
 from annotoolbox.islands import islandedits
 
 RED = [1.0, 0.0, 0.0, 1.0]

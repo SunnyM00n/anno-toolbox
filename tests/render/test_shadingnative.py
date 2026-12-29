@@ -210,7 +210,7 @@ import json, sys
 sys.path.insert(0, "scripts")
 import native_compare as nc
 from annotoolbox.editor import editorapp
-from annotoolbox.editor.editsession import CEditSession
+from annotoolbox.islandkit.editsession import CEditSession
 app = editorapp.CApp()
 app.open("anno117", nc.island_path(app.files(), "roman_island_small_01"))
 session = CEditSession(json.loads(app.m_editor.island_json()), app.m_editor.edits())
@@ -229,7 +229,7 @@ def test_an_island_is_lit_natively_in_the_island_view():
     native_module()
     if "d3d12" not in render_backends():
         pytest.skip("no Direct3D 12 device")
-    got = run_child(DRAW)
+    got = run_child(DRAW, skip_under_gpu_validation=True)
     assert not got["failed"] and not got["said"], got
     assert got["nodes"]["close"]["shading_native"] == 1, got
 

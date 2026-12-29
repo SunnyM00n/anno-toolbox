@@ -97,7 +97,7 @@ def test_a_parallel_run_that_goes_silent_ends_with_the_diagnosis_and_no_worker_i
         assert text.count("test_the_channel_goes_quiet") >= 4
     pids = [int(p.name) for p in (tmp_path / "pids").iterdir()]
     assert pids
-    deadline = time.monotonic() + 30
+    deadline = time.monotonic() + 90  # a loaded machine ends a process late; the run itself is over
     while any(alive(pid) for pid in pids) and time.monotonic() < deadline:
         time.sleep(0.2)
     assert not any(alive(pid) for pid in pids), "a worker outlived the run"

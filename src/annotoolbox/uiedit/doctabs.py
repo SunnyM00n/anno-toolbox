@@ -13,7 +13,7 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QTabBar
 
 from ..infra.i18n import tr, trn
-from ..suite import widgets
+from ..suite.widgets import widgets
 from ..uiengine import galleryentries
 from . import designselect, startpage, uidocks
 from .uihost import APP
@@ -113,9 +113,27 @@ def install(window) -> None:
     """The tab strip and the visits of ``window``; ``uiframe.build`` puts the strip above the canvas."""
     window.doc_tabs, window.m_visits = CDocTabs(), CVisits()
     window.doc_tabs.hide()
-    window.doc_tabs.picked.connect(lambda key: key and window.open_file(key))
-    window.doc_tabs.close_asked.connect(lambda key: close_file(window, key))
+    window.doc_tabs.picked.connect(lambda key: _picked(window, key))
+    window.doc_tabs.close_asked.connect(lambda key: _close_asked(window, key))
     window.m_mark_followers.append(lambda: refresh(window))  # after every change of a file's unsaved state
+
+
+def _picked(window, key: str) -> None:
+    from . import modeltab
+
+    if key and modeltab.is_tab(key):
+        modeltab.show(window, key)
+    elif key:
+        window.open_file(key)
+
+
+def _close_asked(window, key: str) -> None:
+    from . import modeltab
+
+    if modeltab.is_tab(key):
+        modeltab.close(window, key)
+    else:
+        close_file(window, key)
 
 
 def refresh(window) -> None:
@@ -128,7 +146,10 @@ def refresh(window) -> None:
     for key, doc in window.m_docs.items():
         entry = files.m_entries.get(key)
         shown.append((key, files.title(key), entry.path if entry else key, doc.dirty))
-    window.doc_tabs.show_files(shown, window.doc.m_key if window.doc is not None else None)
+    from . import modeltab
+
+    front = window.m_model_front or (window.doc.m_key if window.doc is not None else None)
+    window.doc_tabs.show_files([*shown, *modeltab.tabs(window)], front)
 
 
 def shown(window, key: str) -> None:
@@ -137,6 +158,9 @@ def shown(window, key: str) -> None:
     kept = window.settings.apps.setdefault(APP, {}).setdefault("recent_files", {})
     recent = kept.get(window.game.m_key)
     kept[window.game.m_key] = galleryentries.used_last(recent if isinstance(recent, list) else [], key, RECENT)
+    from . import modeltab
+
+    modeltab.leave(window)
     window.centre.setCurrentWidget(window.canvas_page)
     uidocks.set_empty(window, False)
 
@@ -168,7 +192,7 @@ def close_file(window, key: str | None = None) -> None:
         return
     name = window.game.m_files.title(key)
     text = trn("ui.file_edits_not_kept_project", 1) + "\n" + name
-    if doc.dirty and not widgets.ask_keep(window, tr("ui.ui_editor"), text, lambda: window._keep(doc)):
+    if doc.dirty and not widgets.ask_keep(window, tr("ui.dialog_title"), text, lambda: window._keep(doc)):
         return
     window._when_idle(lambda: _closed(window, key))
 
@@ -182,6 +206,9 @@ def _closed(window, key: str) -> None:
         window.m_ctx.forget_file(key)  # what the other files placed of its edited tree goes with it
     window.m_entered.discard(key)
     window.m_visits.forget(key)
+    from . import modeltab
+
+    modeltab.forget(window, key)
     if doc is not window.doc:
         window._redraw()  # the open file may place it
         designselect.refresh(window)  # the selection may stand in it: found again, its file decoded again

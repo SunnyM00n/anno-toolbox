@@ -12,11 +12,13 @@ from __future__ import annotations
 import struct
 from bisect import bisect_right
 
+from .errors import CFormatError
+
 _MASK = 0xFFFFFFFF
 _LONG_MATCHES = (128, 192, 256, 512)  # match lengths of the size symbols 61..64
 
 
-class CGrannyCompressionError(ValueError):
+class CGrannyCompressionError(CFormatError):
     """A compressed section that does not decode to its stated size."""
 
 

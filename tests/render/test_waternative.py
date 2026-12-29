@@ -140,7 +140,7 @@ import json, sys
 sys.path.insert(0, "scripts")
 import native_compare as nc
 from annotoolbox.editor import editorapp
-from annotoolbox.editor.editsession import CEditSession
+from annotoolbox.islandkit.editsession import CEditSession
 app = editorapp.CApp()
 app.open("anno117", nc.island_path(app.files(), "roman_island_small_01"))
 session = CEditSession(json.loads(app.m_editor.island_json()), app.m_editor.edits())
@@ -159,7 +159,7 @@ def test_an_islands_sea_draws_natively_in_the_island_view():
     native_module()
     if "d3d12" not in render_backends():
         pytest.skip("no Direct3D 12 device")
-    got = run_child(DRAW)
+    got = run_child(DRAW, skip_under_gpu_validation=True)
     assert not got["failed"] and not got["said"], got
     assert got["nodes"]["whole"]["water_native"] > 0, got  # the sea by the shipped ocean shader
 
@@ -167,7 +167,7 @@ def test_an_islands_sea_draws_natively_in_the_island_view():
 def _keyed_water(is_verified: bool = True):
     """A water backend with only what ``_bytes`` reads (no device): the keyed buffers on."""
     water = object.__new__(waternative.CNativeWater)
-    water.m_is_keyed, water.m_is_verified, water.m_frame = True, is_verified, 0
+    water.m_is_verified, water.m_frame = is_verified, 0
     water._m_held, water._m_layouts = {}, {}
     return water
 
@@ -270,13 +270,6 @@ def test_the_kept_water_buffers_go_after_the_frames_in_flight():
     water.end_frame()
     water.end_frame()
     assert water._m_held == {}
-
-
-def test_the_keyed_water_is_off_unless_asked_for(monkeypatch):
-    monkeypatch.delenv(waternative.KEYED_ENV, raising=False)
-    assert not waternative._is_keyed()
-    monkeypatch.setenv(waternative.KEYED_ENV, "1")
-    assert waternative._is_keyed()
 
 
 def test_a_kept_water_buffer_follows_the_fills_clock_with_the_members_it_moves():

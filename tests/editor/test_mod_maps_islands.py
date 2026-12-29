@@ -17,10 +17,12 @@ from annotoolbox.editor import editorapp
 from annotoolbox.editor import projectpart as islands
 from annotoolbox.islands import islandedits
 from annotoolbox.islands.islandview import CFiles
-from annotoolbox.mapedit import levelfile, mapdoc, pool
+from annotoolbox.mapdata import levelfile, pool
+from annotoolbox.mapedit import mapdoc
 from annotoolbox.mapedit import projectpart as maps
 from annotoolbox.sources import gametree
-from annotoolbox.suite import appfolders, carriedpart, importmeta, modclassify, project, projectimport
+from annotoolbox.suite.apps import appfolders
+from annotoolbox.suite.project import carriedpart, importmeta, modclassify, project, projectimport
 from annotoolbox.suite.settings import CSettings
 
 STEM = "data/base/provinces/roman/templates/pool/t_01/t_01"

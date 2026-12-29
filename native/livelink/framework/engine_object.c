@@ -1,14 +1,22 @@
 /* Engine access to game objects: what an object carries, its components (pause, buffs, factory, residence, health),
    its upgrade, and the lookups by id and by selection. Reads mirror the engine's own, under the caller's SEH. */
 #include "hlib.h"
+#include "areaslots_logic.h"
 #include "health_logic.h"
+#include "pauseclaim_logic.h"
 #include "targets.h"
 #include "util.h"
+#include <string.h>
 
 /* Game objects: GUID, owner, area, id and position at fixed offsets; components through the object's own
    lookup by property id, as every engine system fetches them. */
 uint32_t hlib_obj_guid(const void *obj) { return obj ? *(const uint32_t *)((const char *)obj + T_OFF_OBJ_GUID) : 0; }
 uint32_t hlib_obj_owner(const void *obj) { return obj ? *(const uint32_t *)((const char *)obj + T_OFF_OBJ_OWNER) : 0; }
+int hlib_session_area(const void *obj, int sid) {
+    int area = hlib_obj_area(obj);
+    return asl_in_session(area, sid) ? area : 0;
+}
+
 int hlib_obj_area(const void *obj) { return obj ? *(const unsigned short *)((const char *)obj + T_OFF_OBJ_AREA) : -1; }
 long long hlib_obj_id(const void *obj) {
     return obj ? *(const long long *)((const char *)obj + T_OFF_OBJ_ID) & T_OID_MASK : 0;
@@ -96,6 +104,140 @@ int hlib_set_paused(void *obj, int bit, int on) {
     return 1;
 }
 
+/* The pause arbiter: one table of claims, one lock (the claimants run on different threads). The engine's bit follows it. */
+static PcTable s_claims;
+static PcPending s_pending;         /* engine bits to write again on the simulation thread (a stopped owner's), under the lock */
+static volatile LONG s_dead;        /* owners that stopped or faulted: their claims are refused (hlib_pause_owner_live) */
+static SRWLOCK s_claims_lock = SRWLOCK_INIT;
+
+typedef char pc_owners_match[(int)PC_ENERGY == (int)HLIB_PAUSE_ENERGY && (int)PC_INFLUENCE == (int)HLIB_PAUSE_INFLUENCE && (int)PC_TREES == (int)HLIB_PAUSE_TREES && PC_SLOT_MASK == T_AREA_SESSION_MASK && PC_SLOT_SHIFT == T_OID_AREA_SHIFT ? 1 : -1];
+
+/* a claim is judged only in the session the thread works in: another session's objects are not found from here */
+static int claim_gone(long long oid) {
+    return pc_judged_here(oid, hlib_session_index()) && hlib_obj_by_id(oid) == NULL;
+}
+
+/* The engine's bit is written under the lock, from the mask read in it: two claimants on one building cannot cross.
+   The __finally keeps the lock free when the engine's call faults into the caller's guard. The setter runs under the
+   exclusive lock: no path of the library calls hlib_pause_claim from what the setter fires (nothing layers it, the
+   claimants run in their own passes and events), so it does not re-enter; a new caller from such a handler would deadlock. */
+int hlib_pause_claim(void *obj, int bit, int owner, int on) {
+    long long oid = hlib_obj_id(obj);
+    int r = PC_UNCHANGED, refused = 0;
+    if (!obj || bit < 0 || bit > 11 || (s_dead & owner)) return 0;
+    AcquireSRWLockExclusive(&s_claims_lock);
+    __try {
+        /* a release on another thread sets s_dead before it takes the lock: looked at again here, it cannot be outrun */
+        if (s_dead & owner) {
+            refused = 1;
+        } else {
+            r = pc_claim(&s_claims, oid, bit, owner, on);
+            if (r == PC_FULL && pc_prune(&s_claims, claim_gone)) r = pc_claim(&s_claims, oid, bit, owner, on);
+            int w = pc_write_for(r, pc_mask(&s_claims, oid, bit)); /* asserted on every call */
+            if (w != PC_WRITE_NONE) hlib_set_paused(obj, bit, w == PC_WRITE_ON);
+        }
+    } __finally {
+        ReleaseSRWLockExclusive(&s_claims_lock);
+    }
+    if (refused) return 0;
+    if (r == PC_FULL) { /* no room: the claim is refused, the bit is never set by the old direct rule */
+        static int n_full;
+        hlib_log_n(&n_full, 1, "pause claims: the table is full (%d), a claim is refused", PC_MAX);
+        return 0;
+    }
+    return r == PC_CHANGED;
+}
+
+void hlib_pause_reset(void) {
+    AcquireSRWLockExclusive(&s_claims_lock);
+    pc_reset(&s_claims);
+    s_pending.n = 0;
+    ReleaseSRWLockExclusive(&s_claims_lock);
+}
+
+void hlib_pause_session_over(int slot) {
+    if (slot < 0 || slot > PC_SLOT_MASK) {
+        hlib_pause_reset();
+        return;
+    }
+    AcquireSRWLockExclusive(&s_claims_lock);
+    pc_drop_slot(&s_claims, slot);
+    pc_pending_drop_slot(&s_pending, slot); /* a reloaded session's ids repeat: the old writes must not hit them */
+    ReleaseSRWLockExclusive(&s_claims_lock);
+}
+
+/* an entry the owner left: the table forgets it now, the engine's bit is written on the simulation thread (flush) */
+static void release_apply(long long oid, int bit, int mask, void *ctx) {
+    (void)mask;
+    pc_pending_add((PcPending *)ctx, oid, bit);
+}
+
+/* An owner stopped or faulted (the core calls this from any thread): its claims go and are refused until it is up
+   again; the bits follow at the next game step, per session, in that session's scope. */
+int hlib_pause_release_owner(int owner) {
+    int n;
+    InterlockedOr(&s_dead, owner);
+    AcquireSRWLockExclusive(&s_claims_lock);
+    __try {
+        n = pc_release_owner(&s_claims, owner, release_apply, &s_pending);
+    } __finally {
+        ReleaseSRWLockExclusive(&s_claims_lock);
+    }
+    hlib_logf("pause claims: owner %d stopped, its %d claim(s) are released at the next game step", owner, n);
+    return n;
+}
+
+void hlib_pause_owner_up(int owner) { InterlockedAnd(&s_dead, ~(LONG)owner); }
+int hlib_pause_owner_live(int owner) { return !(s_dead & owner); }
+
+/* one session's share of the release: each pending bit of its objects follows the table's mask, written under the lock
+   (the scope was entered before the lock is taken: entering may end a session, which takes the lock) */
+static PcPending s_flush;
+static void flush_session(int sid, void *ctx) {
+    (void)ctx;
+    for (int i = 0; i < s_flush.n; i++) {
+        void *obj = PC_SLOT(s_flush.oid[i]) == sid ? hlib_obj_by_id(s_flush.oid[i]) : NULL;
+        if (!obj) continue;
+        AcquireSRWLockExclusive(&s_claims_lock);
+        __try {
+            hlib_set_paused(obj, s_flush.bit[i], pc_mask(&s_claims, s_flush.oid[i], s_flush.bit[i]) != 0);
+        } __finally {
+            ReleaseSRWLockExclusive(&s_claims_lock);
+        }
+    }
+}
+
+static void flush_work(void *p) {
+    int area_of[HLIB_SESSION_SLOTS];
+    (void)p;
+    AcquireSRWLockExclusive(&s_claims_lock);
+    memcpy(s_flush.oid, s_pending.oid, sizeof(long long) * (size_t)s_pending.n);
+    memcpy(s_flush.bit, s_pending.bit, (size_t)s_pending.n);
+    s_flush.n = s_pending.n;
+    s_pending.n = 0;
+    ReleaseSRWLockExclusive(&s_claims_lock);
+    pc_pending_areas(&s_flush, area_of);
+    hlib_each_session(area_of, flush_session, NULL);
+    s_flush.n = 0;
+}
+
+/* the game step (one thread at a time), under the fault guard */
+void hlib_pause_flush(void) {
+    if (s_pending.n > 0) hlib_guarded("pause release", flush_work, NULL);
+}
+
+int hlib_energy_pause_bit(void) {
+    return pc_energy_bit(hlib_config_int("balance_pause_bit", 11));
+}
+
+int hlib_pause_claims(void *obj, int bit) {
+    int mask;
+    if (!obj) return 0;
+    AcquireSRWLockShared(&s_claims_lock);
+    mask = pc_mask(&s_claims, hlib_obj_id(obj), bit);
+    ReleaseSRWLockShared(&s_claims_lock);
+    return mask;
+}
 /* The buff component keeps its buffs as 32-byte entries {GUID, pad, source id, ...}; the library's own carry
    T_BUFF_SOURCE, which the engine treats as no effect instance (no merge with an effect's buffs). */
 int hlib_buff_has(void *obj, uint32_t buff) {

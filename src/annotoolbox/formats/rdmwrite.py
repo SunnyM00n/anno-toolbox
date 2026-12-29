@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 
 from .rdmio import RDM_MAGIC
 from .rdmread import NO_INDEX, Box, SAnimation, SExtraStream, SRdmFile, SSkeleton, SVertexElement
+from .toolid import TOOL_ID
 
 
 def _attrs(*rows: tuple[int, int, int, int]) -> tuple[SVertexElement, ...]:
@@ -56,7 +57,7 @@ class SRdmMeshData:
     materials: list[str]
     submeshes: list[SRdmSubmesh]
     bbox: Box
-    export_name: str = "anno-toolbox"
+    export_name: str = TOOL_ID
     export_material: str = "cloth.rmp"
     skeleton: int | None = None  # index into the file's skeletons, None for a static mesh
     bones_per_vertex: int = 0  # the vertex description's word (117 vanilla: 0, 1, 3)

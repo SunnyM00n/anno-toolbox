@@ -1,16 +1,16 @@
 # Anno 1701's effect files (`.efc`)
 
-This page is hand-written. It was read from the History Edition's 208 `.efc` files (`data/graphics/effects/efc/`).
-The reader is `src/annotoolbox/formats/efc1701.py`. The viewer makes its particles from it in
-`src/annotoolbox/render/particles1701.py`. The file format below is what the files hold. **How the game plays the
-values is inferred** from their names, their ranges and what the effects are for (smoke, fire, fountains). Nothing
-here was checked in the game. 2070's `.efc` is XML, a different format.
+This page is read from the History Edition's 208 `.efc` files (`data/graphics/effects/efc/`).
+`src/annotoolbox/formats/efc1701.py` is the reader. The Viewer makes its particles from it in
+`src/annotoolbox/render/particles1701.py`. The file format below is what the files hold. **How the game plays
+the values is inferred** from their names, their ranges and what the effects are for (smoke, fire, fountains). Not
+checked in the game yet. 2070's `.efc` is XML, a different format.
 
 ## Syntax
 
-Plain text (Latin-1, CRLF), indented with tabs. A file is one `Effect` block. A block is a name and its body in
-braces on the lines below. Inside a body, each line is a field or a nested block. A field is a name and its values:
-numbers, or one string in double quotes (`""` for none). Paths in strings use backslashes
+The files are plain text (Latin-1, CRLF), indented with tabs. A file is one `Effect` block. A block is a name, with its
+body in braces on the lines below. Inside a body, each line is a field or a nested block. A field is a name and its
+values: numbers, or one string in double quotes (`""` for none). Paths in strings use backslashes
 (`data\graphics\textures\...`).
 
 ```
@@ -30,10 +30,10 @@ Effect
 			...
 ```
 
-`Effect` holds one block per emitter, each named by its kind. The table lists the kinds and how many emitters of
-each kind the files hold:
+`Effect` holds one block per emitter, named by its kind. The table lists the kinds and how many emitters of each kind the
+files hold:
 
-| Kind | Emitters | The viewer |
+| Kind | Emitters | The Viewer |
 |---|---|---|
 | `ParticleEffect` | 305 | drawn: particles by its graphs |
 | `BillboardEffect` | 150 | drawn: one card by its graphs |
@@ -43,9 +43,9 @@ each kind the files hold:
 | `GrannyEffect` | 20 | not drawn: a `.gr2` (`FileName`) shown by `Size`, `Height`, `Alpha`, `Rotation`, `Color` graphs (a model, not a sprite) |
 | `FireWorxEffect` | 9 | drawn (inferred): a burst of sparks (`CountX2`, `SegCount`, `Size`, `Height`, `Move`, `FadeTime`; `Gravity` not played) |
 | `SuperNovaEffect` | 8 | drawn (inferred): a widening ring of segments (`SegCount`, `Size`, `Spread`, `Move`, `Flat`) |
-| `VolumeChainsEffect` | 4 | not drawn: chains of two textures (`Texture0`, `Texture1`, `Stretch`, `Glow`); how the links move is not in the file |
+| `VolumeChainsEffect` | 4 | not drawn: chains of two textures (`Texture0`, `Texture1`, `Stretch`, `Glow`); how the links move isn't in the file |
 
-Note: the drawing of `FireWorxEffect` and `SuperNovaEffect` was inferred.
+I inferred the drawing of `FireWorxEffect` and `SuperNovaEffect`.
 
 ## Every emitter's header
 
@@ -53,7 +53,7 @@ Note: the drawing of `FireWorxEffect` and `SuperNovaEffect` was inferred.
 |---|---|
 | `Name` | the effect's name (`"ParticleEffect0000"`, `"Copy of ..."`) |
 | `StartDelay`, `Duration`, `Pause` | ms: when the emitter starts after the effect, how long one pass lasts, the pause (always 0) |
-| `Loop` | 1 repeats the pass; the instancing kinds write a second `Loop` further down, the one the viewer takes |
+| `Loop` | 1 repeats the pass; the instancing kinds write a second `Loop` further down, the one the Viewer takes |
 | `StateBlock` | the render state from the engine's state-block file (`ParticleEffect`, `FX_SMOKE`, `FX_FIRE`, `BillboardEffect`, `FireWorks`, ...) |
 | `SrcBlend`, `DestBlend` | Direct3D blend names without `D3DBLEND_` (`""` the state block's own; `ONE` adds) |
 | `Position`, `Rotation`, `ScaleAxis`, `ScaleFactors` | the emitter in the effect: a move (world units, 32 a tile), a quaternion x y z w, an unused axis, a scale per axis |
@@ -75,8 +75,8 @@ Most of a `ParticleEffect`'s and a `BillboardEffect`'s numbers are graph blocks:
 A colour graph (`Color`) is a list of `Color` blocks instead, each `RGBA` (0..1) and `Time` (0..1).
 
 **Inferred:** the emitter's numbers (`Emit`, `LifeTime`, `Spread`, `EmitterRadius`, `Pitch`, `Yaw`, `PitchVar`,
-`YawVar`, `Speed`) run along the emitter's `Duration`. The particle's numbers (`Color`, `Alpha`, `SizeX`, `SizeY`,
-`Spin`, `Acceleration`, `AxisRotation`, `GravityX/Y/Z`) run along its life. The units:
+`YawVar`, `Speed`) run along the emitter's `Duration`. The particle's numbers (`Color`, `Alpha`, `SizeX`, `SizeY`, `Spin`,
+`Acceleration`, `AxisRotation`, `GravityX/Y/Z`) run along its life. The units are:
 
 - `Emit` is particles a second and `LifeTime` is ms.
 - `Speed` is world units a second along the direction given by `Pitch` and `Yaw`, each varied by its `...Var`.
@@ -103,15 +103,15 @@ the camera; 1 and 2 not known: drawn facing it), `TimeScale` (the pace: 1 its ow
 - `Varianz` (a random spread of the start);
 - `Light`, `PPS` (puffs a second), `RPS` (turns a second, `InstancingSlowEffect`) and `EmitterBound`.
 
-`SprayEffect` throws `Particles` puffs from each of `Emitters` points, between `MinDistance` and `MaxDistance` out,
-pulled down by `Gravitation`. **Inferred** as above.
+`SprayEffect` throws `Particles` puffs from each of `Emitters` points, between `MinDistance` and `MaxDistance` out, and
+`Gravitation` pulls them down. **Inferred** as above.
 
-## In the viewer
+## In the Viewer
 
-`efc1701.read_efc(text)` gives the emitters with their header, plain fields, graphs and colour lists.
-`particles1701.bake(emitter, seed)` runs one of the drawn kinds into the sprite tracks that every effect of the
-viewer plays from (30 ticks a second, a loop of whole passes so it repeats without a seam). It uses a fixed random
-seed per emitter, so a view looks the same each time. Where a model's `.mcf` places an effect (class 3), the effect
-plays at that place, scaled with the model (one view unit a tile).
+`efc1701.read_efc(text)` returns the emitters with their header, plain fields, graphs and colour lists.
+`particles1701.bake(emitter, seed)` runs one of the drawn kinds into the sprite tracks that every effect of the Viewer
+plays from (30 ticks a second, a loop of whole passes so it repeats without a seam). It uses a fixed random seed per
+emitter, so a view looks the same each time. Where a model's `.mcf` places an effect (class 3), the effect plays at that
+place, scaled with the model (one view unit a tile).
 
-See also: [The particle editor (the suite's Particles app)](../apps/particle-editor.md), [File formats](README.md).
+See also: [The Particles app](../apps/particle-editor.md), [File formats](README.md).

@@ -12,6 +12,7 @@ import struct
 from dataclasses import dataclass, field
 
 from . import leb128
+from .errors import CFormatError
 
 SIGNATURE = b"UEF"  # the game's; a plain uncompressed Flash movie has b"FWS"
 FLASH_SIGNATURES = (b"UEF", b"FWS")
@@ -41,7 +42,7 @@ NAMES = {
 }  # fmt: skip
 
 
-class CFeuError(ValueError):
+class CFeuError(CFormatError):
     """Not a UI movie, or a tag that does not read."""
 
 

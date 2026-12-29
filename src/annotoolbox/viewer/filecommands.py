@@ -20,7 +20,9 @@ def register(sub: argparse._SubParsersAction) -> None:
         "the textures that do not decode (docs/apps/viewer.md 'How files are found')",
     )
     files_parser.add_argument("game", choices=GAMES)
-    files_parser.add_argument("--folder", default="", help="the install (default: the folder in the suite's settings)")
+    files_parser.add_argument(
+        "--folder", default="", help="the install (default: the folder in the Toolbox's settings)"
+    )
     files_parser.add_argument(
         "--sample", type=int, default=0, help="files check this many configs, picked evenly (default: all)"
     )
@@ -39,12 +41,12 @@ def register(sub: argparse._SubParsersAction) -> None:
 def cmd_viewer_files(args: argparse.Namespace) -> int:
     from ..modelkit import filecheck
     from ..sources import gametree
-    from ..suite import appbus
+    from ..suite.apps import appbus
     from ..suite.settings import installed
 
     settings, folder = installed(args.game, args.folder)
     if folder is None:
-        print(f"viewer-files: no install folder for {args.game} (--folder, or set it in the suite)", file=sys.stderr)
+        print(f"viewer-files: no install folder for {args.game} (--folder, or set it in the Toolbox)", file=sys.stderr)
         return 2
     placed, island_lines = (), []
     if args.islands:  # the island editor answers through the core (service island.check_files)

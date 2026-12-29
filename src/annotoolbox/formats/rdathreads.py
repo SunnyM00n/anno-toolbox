@@ -11,7 +11,8 @@ from collections.abc import Callable, Iterable, Iterator
 from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
 
-from .rda import BLOCK_MEMBERS, FLAG_CONTIGUOUS, CRdaWriter, Member, SStored, _check_flags, _encode
+from .rda import FLAG_CONTIGUOUS, encode
+from .rdawrite import BLOCK_MEMBERS, CRdaWriter, Member, SStored, check_flags
 
 AHEAD_PER_THREAD = 4  # members read per thread before the writer takes them: a bound on the memory held [I]
 
@@ -37,7 +38,7 @@ class CRdaThreadedWriter(CRdaWriter):
         data = source if isinstance(source, bytes | SStored) else Path(source).read_bytes()
         if isinstance(data, SStored) or not data:
             return data, None, None
-        return data, hashlib.blake2b(data, digest_size=16).digest(), _encode(data, flags, level, self.m_version.seed)
+        return data, hashlib.blake2b(data, digest_size=16).digest(), encode(data, flags, level, self.m_version.seed)
 
     def _ordered(self, items: list[tuple[Member, int, int]]) -> Iterator[Prepared]:
         """``_prepare`` of each ``(source, flags, level)`` in order, a few per thread ahead of the consumer."""
@@ -69,7 +70,7 @@ class CRdaThreadedWriter(CRdaWriter):
             return
         chunks: list[tuple[list[tuple[str, Member]], int, Level]] = []
         for members, flags, level in plan:
-            _check_flags(flags)
+            check_flags(flags)
             chunks += [
                 (members[start : start + BLOCK_MEMBERS], flags, level)
                 for start in range(0, len(members), BLOCK_MEMBERS)

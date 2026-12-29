@@ -13,11 +13,11 @@ from PySide6.QtCore import QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import QComboBox, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
-from ..infra.i18n import N_, tr
+from ..infra.i18n import N_, tr, trn
 from ..models import feedbackedit
 from ..models.cfg.cfgdoc import SDoc
 from ..models.feedbackedit import SBar
-from ..suite import theme
+from ..suite.look import theme
 
 EDGE = 5  # pixels: a press this near a bar's right end changes its length
 ROW_H = 26
@@ -187,7 +187,7 @@ class CFeedbackLine(QWidget):
         self.m_item.blockSignals(True)
         self.m_item.clear()
         for item in self.m_items:
-            self.m_item.addItem(tr("objects.n_states", n=item.index, states=len(item.states)), item.index)
+            self.m_item.addItem(trn("objects.n_states", len(item.states), index=item.index), item.index)
         self.m_item.setCurrentIndex(min(max(keep, 0), len(self.m_items) - 1) if self.m_items else -1)
         self.m_item.blockSignals(False)
         for widget in (self.m_add, self.m_remove, self.m_earlier, self.m_later):

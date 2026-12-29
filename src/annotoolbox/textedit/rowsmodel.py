@@ -10,8 +10,9 @@ from __future__ import annotations
 from PySide6.QtCore import QAbstractTableModel, QModelIndex, Qt
 from PySide6.QtGui import QColor
 
+from ..gamedata.texts.textstatus import CHANGED, NEW, OUTDATED, STATUS_NAMES, UNTRANSLATED
 from ..infra.i18n import N_, tr
-from .textdoc import CHANGED, NEW, OUTDATED, STATUS_NAMES, UNTRANSLATED, CTextDoc
+from .textdoc import CTextDoc
 
 COLUMNS = (N_("texts.id"), N_("texts.status"), N_("texts.source"), N_("common.target"))
 TINTS = {UNTRANSLATED: QColor(230, 150, 40, 60), OUTDATED: QColor(220, 200, 40, 70), CHANGED: QColor(70, 170, 90, 55),

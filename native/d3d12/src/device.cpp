@@ -88,11 +88,22 @@ nvrhi::ResourceStates state_named(const std::string& name) {
     return it->second;
 }
 
+// Runs the base release on purpose: a Pipeline's extra release (``making.reset()``) has already run, its member is gone.
 Held::~Held() { release(); }
 
 void Held::release() {
     if (handle && device) device->release_late(handle.Get());
     handle = nullptr;
+}
+
+Draw::~Draw() {
+    if (!held_by) return;
+    try {
+        for (auto& h : held)
+            if (h) held_by->release_late(h.Get());
+    } catch (...) {  // a destructor's call: a failed hold is a set freed early, as ``sync_heaps`` counts for heaps
+        held_by->heap_hold_failures++;
+    }
 }
 
 uint64_t Buffer::gpu_address() const {
@@ -111,41 +122,86 @@ nvrhi::IComputePipeline* Pipeline::compute_pipeline() const {
     return static_cast<nvrhi::IComputePipeline*>(handle.Get());
 }
 
+nvrhi::IBuffer* Buffer::live() const {
+    if (!handle) throw Error("a released buffer");
+    return static_cast<nvrhi::IBuffer*>(handle.Get());
+}
+
+nvrhi::ITexture* Texture::live() const {
+    if (!handle) throw Error("a released texture");
+    return static_cast<nvrhi::ITexture*>(handle.Get());
+}
+
+nvrhi::IStagingTexture* Staging::live() const {
+    if (!handle) throw Error("a released staging texture");
+    return static_cast<nvrhi::IStagingTexture*>(handle.Get());
+}
+
 static void make_nvrhi(Device* d) {
     nvrhi::d3d12::DeviceDesc desc;
     desc.errorCB = &d->log;
     desc.pDevice = d->d3d.Get();
     desc.pGraphicsCommandQueue = d->queue.Get();
-    desc.shaderResourceViewHeapSize = 1 << 18;  // the island's maps and the frame's tables [ours]
+    desc.shaderResourceViewHeapSize = d->view_heap_size;  // the island's maps and the frame's tables [ours]
     desc.samplerHeapSize = 2048;
     desc.enableEnhancedBarriers = false;  // QRhi's list records legacy barriers; keep one kind on a shared queue
     nvrhi::DeviceHandle made = nvrhi::d3d12::createDevice(desc);
     if (!made) throw Error("NVRHI made no device");
     d->native = static_cast<nvrhi::d3d12::IDevice*>(made.Get());
     d->nv = d->debug ? nvrhi::validation::createValidationLayer(made) : made;  // QRhi's device too, when it has one
+    d->view_heap = d->native->getDescriptorHeap(nvrhi::d3d12::DescriptorHeapType::ShaderResourceView)
+                       ->getShaderVisibleHeap();
+    d->sampler_heap = d->native->getDescriptorHeap(nvrhi::d3d12::DescriptorHeapType::Sampler)->getShaderVisibleHeap();
 }
 
 Device* Device::attach(uintptr_t device, uintptr_t queue) {
     if (!device || !queue) throw Error("no device or queue to take over");
-    auto* d = new Device();
+    auto owner = std::make_unique<Device>();  // freed when ``make_nvrhi`` throws
+    Device* d = owner.get();
     d->d3d = reinterpret_cast<ID3D12Device*>(device);  // a reference of our own (ComPtr adds one)
     d->queue = reinterpret_cast<ID3D12CommandQueue*>(queue);
     d->d3d.As(&d->info_queue);  // there when QRhi made the device with the debug layer
     d->debug = d->info_queue != nullptr;
     make_nvrhi(d);
-    return d;
+    return owner.release();
 }
 
-Device* Device::create(bool debug, int adapter) {
-    auto* d = new Device();
-    d->owned = true;
-    if (debug) {
-        ComPtr<ID3D12Debug> layer;
-        if (SUCCEEDED(D3D12GetDebugInterface(IID_PPV_ARGS(&layer)))) {  // only with Windows' Graphics Tools
-            layer->EnableDebugLayer();
-            d->debug = true;
-        }
+// The layer and GPU-based validation are switches of the process that must come before its first device, QRhi's
+// too: a view asks for them here before QRhi makes its device (QRhi has no switch for the validation).
+static std::mutex g_debug_lock;
+static DebugSwitches g_debug_on;
+
+static DebugSwitches enable_debug_state() {
+    std::lock_guard<std::mutex> hold(g_debug_lock);
+    return g_debug_on;
+}
+
+DebugSwitches enable_debug(bool gpu_validation) {
+    std::mutex& lock = g_debug_lock;
+    DebugSwitches& on = g_debug_on;
+    std::lock_guard<std::mutex> hold(lock);
+    ComPtr<ID3D12Debug> layer;
+    if (!on.layer && SUCCEEDED(D3D12GetDebugInterface(IID_PPV_ARGS(&layer)))) {  // only with Windows' Graphics Tools
+        layer->EnableDebugLayer();
+        on.layer = true;
     }
+    ComPtr<ID3D12Debug1> more;
+    if (on.layer && gpu_validation && !on.gpu_validation && SUCCEEDED(D3D12GetDebugInterface(IID_PPV_ARGS(&more)))) {
+        more->SetEnableGPUBasedValidation(TRUE);  // before the device: it checks the GPU's own reads
+        on.gpu_validation = true;
+    }
+    return on;
+}
+
+Device* Device::create(bool debug, int adapter, bool gpu_validation, uint32_t view_heap_size) {
+    auto owner = std::make_unique<Device>();  // freed by any throw below
+    Device* d = owner.get();
+    d->owned = true;
+    d->view_heap_size = view_heap_size;
+    // the layer is the process's: a device made after a debug one has it whatever ``debug`` says
+    DebugSwitches on = debug ? enable_debug(gpu_validation) : enable_debug_state();
+    d->debug = on.layer;
+    d->gpu_validation = on.gpu_validation;
     ComPtr<IDXGIFactory6> factory;
     if (FAILED(CreateDXGIFactory2(0, IID_PPV_ARGS(&factory)))) throw Error("no DXGI factory");
     ComPtr<IDXGIAdapter1> chosen;
@@ -161,23 +217,22 @@ Device* Device::create(bool debug, int adapter) {
         }
     }
     if (!chosen && (adapter >= 0 || adapter == WARP)) {  // an index past the adapters, or no software adapter: not the default one in its place
-        delete d;
         throw Error(adapter == WARP ? "no software adapter" : "no adapter " + std::to_string(adapter));
     }
     HRESULT hr = D3D12CreateDevice(chosen.Get(), D3D_FEATURE_LEVEL_12_0, IID_PPV_ARGS(&d->d3d));
     if (FAILED(hr)) {
-        delete d;
-        throw Error("D3D12CreateDevice failed");
+        char code[32];
+        snprintf(code, sizeof(code), "0x%08x", unsigned(hr));
+        // the layer switched on after a device was made here fails the next ones: it is a switch for the first
+        throw Error(std::string("D3D12CreateDevice failed (") + code + ")" +
+                    (debug ? "; the debug layer must be on before the process's first device" : ""));
     }
     D3D12_COMMAND_QUEUE_DESC q{};
     q.Type = D3D12_COMMAND_LIST_TYPE_DIRECT;
-    if (FAILED(d->d3d->CreateCommandQueue(&q, IID_PPV_ARGS(&d->queue)))) {
-        delete d;
-        throw Error("CreateCommandQueue failed");
-    }
+    if (FAILED(d->d3d->CreateCommandQueue(&q, IID_PPV_ARGS(&d->queue)))) throw Error("CreateCommandQueue failed");
     if (d->debug) d->d3d.As(&d->info_queue);
     make_nvrhi(d);
-    return d;
+    return owner.release();
 }
 
 Device::~Device() {
@@ -188,6 +243,7 @@ Device::~Device() {
     if (nv) nv->waitForIdle();
     std::lock_guard<std::mutex> hold(late_lock);
     late.clear();
+    late_heaps.clear();
     nv = nullptr;
 }
 
@@ -196,11 +252,37 @@ void Device::release_late(nvrhi::IResource* handle) {
     late.emplace_back(frame, handle);
 }
 
+void Device::release_late(ID3D12DescriptorHeap* heap) {
+    std::lock_guard<std::mutex> hold(late_lock);
+    late_heaps.emplace_back(frame, heap);
+    heap_growths++;
+}
+
+void Device::sync_heaps() noexcept {
+    try {
+        // std::addressof: WRL's ``operator&`` releases the pointer it is taken of
+        const std::pair<nvrhi::d3d12::DescriptorHeapType, ComPtr<ID3D12DescriptorHeap>*> held[] = {
+            {nvrhi::d3d12::DescriptorHeapType::ShaderResourceView, std::addressof(view_heap)},
+            {nvrhi::d3d12::DescriptorHeapType::Sampler, std::addressof(sampler_heap)}};
+        for (const auto& [type, mine] : held) {
+            ID3D12DescriptorHeap* now = native->getDescriptorHeap(type)->getShaderVisibleHeap();
+            if (now == mine->Get()) continue;
+            ComPtr<ID3D12DescriptorHeap> old = *mine;
+            *mine = now;
+            if (old) release_late(old.Get());
+        }
+    } catch (...) {  // a destructor's call: a failed hold is a heap freed early, not a second failure
+        heap_hold_failures++;
+    }
+}
+
 void Device::end_frame() {
+    sync_heaps();  // a growth by a call that has no HeapWatch (a clear's UAV descriptor)
     frame++;
     {
         std::lock_guard<std::mutex> hold(late_lock);
         while (!late.empty() && late.front().first + keep_frames <= frame) late.pop_front();
+        while (!late_heaps.empty() && late_heaps.front().first + keep_frames <= frame) late_heaps.pop_front();
     }
     nv->runGarbageCollection();
 }
@@ -260,21 +342,46 @@ void Device::wait_idle() {
     nv->runGarbageCollection();
 }
 
+static const char* layer_severity(D3D12_MESSAGE_SEVERITY severity) {
+    switch (severity) {
+    case D3D12_MESSAGE_SEVERITY_CORRUPTION: return "corruption";
+    case D3D12_MESSAGE_SEVERITY_ERROR: return "error";
+    case D3D12_MESSAGE_SEVERITY_WARNING: return "warning";
+    case D3D12_MESSAGE_SEVERITY_INFO: return "info";
+    default: return "message";
+    }
+}
+
+// The debug layer's stored messages: the corruptions and errors among them counted, each added to ``lines`` (up to
+// 4096 of them) where it is asked for
+static int read_layer(ID3D12InfoQueue* queue, std::vector<std::string>* lines) {
+    int errors = 0;
+    UINT64 n = queue->GetNumStoredMessages();
+    for (UINT64 i = 0; i < n; i++) {
+        SIZE_T size = 0;
+        if (FAILED(queue->GetMessage(i, nullptr, &size)) || size < sizeof(D3D12_MESSAGE)) continue;
+        std::vector<char> raw(size);
+        auto* m = reinterpret_cast<D3D12_MESSAGE*>(raw.data());
+        if (FAILED(queue->GetMessage(i, m, &size))) continue;
+        if (m->Severity <= D3D12_MESSAGE_SEVERITY_ERROR) errors++;
+        if (lines && lines->size() < 4096)  // the description's length counts its NUL
+            lines->push_back(std::string("d3d12 ") + layer_severity(m->Severity) + " #" + std::to_string(int(m->ID)) +
+                             ": " + m->pDescription);
+    }
+    return errors;
+}
+
 std::vector<std::string> Device::messages() {
     std::vector<std::string> out = log.take();
     if (info_queue) {
-        UINT64 n = info_queue->GetNumStoredMessages();
-        for (UINT64 i = 0; i < n && out.size() < 4096; i++) {
-            SIZE_T size = 0;
-            info_queue->GetMessage(i, nullptr, &size);
-            std::vector<char> raw(size);
-            auto* m = reinterpret_cast<D3D12_MESSAGE*>(raw.data());
-            if (SUCCEEDED(info_queue->GetMessage(i, m, &size)))
-                out.push_back(std::string("d3d12: ") + m->pDescription);  // its length counts the NUL
-        }
+        layer_errors += read_layer(info_queue.Get(), &out);
         info_queue->ClearStoredMessages();
     }
     return out;
+}
+
+int Device::error_count() {
+    return log.errors() + layer_errors + (info_queue ? read_layer(info_queue.Get(), nullptr) : 0);
 }
 
 std::string Device::adapter_name() const {
@@ -315,7 +422,7 @@ int Device::shader_model() const {
 
 int Device::binding_tier() const {
     D3D12_FEATURE_DATA_D3D12_OPTIONS o{};
-    d3d->CheckFeatureSupport(D3D12_FEATURE_D3D12_OPTIONS, &o, sizeof(o));
+    if (FAILED(d3d->CheckFeatureSupport(D3D12_FEATURE_D3D12_OPTIONS, &o, sizeof(o)))) return 0;  // 0: unknown
     return int(o.ResourceBindingTier);
 }
 

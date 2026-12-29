@@ -10,7 +10,7 @@ import pytest
 from tests import rdmfiles
 
 from annotoolbox.paths import REPO_ROOT
-from annotoolbox.suite import toolbox
+from annotoolbox.suite import cli, toolbox
 
 SRC = REPO_ROOT / "src"
 
@@ -25,9 +25,9 @@ import annotoolbox.formats.rdmread
 import annotoolbox.mod.modxml
 import annotoolbox.mod.xmlbuild
 import annotoolbox.sources.gametree
-from annotoolbox.suite import toolbox
+from annotoolbox.suite import cli, toolbox
 
-assert toolbox.gui_missing(), "the blocked import must be noticed"
+assert cli.gui_missing(), "the blocked import must be noticed"
 code = toolbox.main(sys.argv[1:])
 sys.exit(code)
 """
@@ -74,7 +74,7 @@ def test_the_window_names_the_extra_to_install_when_the_gui_libraries_are_missin
 
 
 def test_the_groups_are_the_toolboxs_sub_commands(capsys):
-    parser = toolbox.group_parser()
+    parser = cli.group_parser()
     args = parser.parse_args(["rdm", "validate", "model.rdm"])
     assert args.command == "rdm" and args.rdm_command == "validate"
     assert parser.parse_args(["export", "a", "-o", "out"]).command == "export"
@@ -84,7 +84,7 @@ def test_the_groups_are_the_toolboxs_sub_commands(capsys):
     for argv in (["rda", "list", "a.rda"], ["save", "show", "a.a8s"], ["unreferenced", "anno117"],
                  ["viewer-files", "anno117"], ["rdm", "granny", "m.glb"]):  # fmt: skip
         assert parser.parse_args(argv).func.__name__.startswith("cmd_")
-        assert argv[0] in toolbox.GROUPS
+        assert argv[0] in cli.GROUPS
 
 
 def test_the_installed_console_program_started_bare_prints_its_help(monkeypatch, capsys):
@@ -98,8 +98,15 @@ def test_the_installed_console_program_started_bare_prints_its_help(monkeypatch,
 
 
 def test_the_help_names_the_installed_program_and_a_checkout_its_command():
-    assert toolbox.prog_name(is_frozen=True) == toolbox.WINDOW_PROGRAM
-    assert toolbox.prog_name(is_frozen=False) == toolbox.PROG
+    assert cli.prog_name(is_frozen=True) == cli.WINDOW_PROGRAM
+    assert cli.prog_name(is_frozen=False) == cli.PROG
+
+
+def test_a_commands_progress_line_goes_to_stderr_and_an_empty_one_is_dropped(capsys):
+    cli.say_stderr("working")
+    cli.say_stderr("")
+    seen = capsys.readouterr()
+    assert seen.err == "working\n" and seen.out == ""
 
 
 def test_the_window_programs_name_is_the_installers():
@@ -108,7 +115,7 @@ def test_the_window_programs_name_is_the_installers():
     sys.path.insert(0, str(REPO_ROOT / "scripts"))
     import installer_bundle
 
-    assert installer_bundle.PROGRAM == toolbox.WINDOW_PROGRAM
+    assert installer_bundle.PROGRAM == cli.WINDOW_PROGRAM
 
 
 def test_the_rda_group_runs_without_any_gui_library(tmp_path):
@@ -124,7 +131,7 @@ def test_a_command_that_needs_a_library_the_light_install_lacks_names_it_and_the
     done = light(tmp_path, "island", "port", "anno117", "x.a7m", "--to", "anno117:roman", "--out", tmp_path / "out")
     assert done.returncode == 1 and done.stderr.count("\n") == 1, done.stderr
     assert "island needs numpy" in done.stderr and "pip install numpy" in done.stderr and "[gui]" in done.stderr
-    assert toolbox.missing_library("rdm", ModuleNotFoundError("x", name="PIL.Image")).startswith("rdm needs Pillow")
+    assert cli.missing_library("rdm", ModuleNotFoundError("x", name="PIL.Image")).startswith("rdm needs Pillow")
 
 
 def test_an_uncaught_error_of_the_windowed_program_is_logged_and_shown(tmp_path, monkeypatch):
@@ -133,7 +140,7 @@ def test_an_uncaught_error_of_the_windowed_program_is_logged_and_shown(tmp_path,
     monkeypatch.setattr(sys, "excepthook", sys.excepthook)
     monkeypatch.setattr(threading, "excepthook", threading.excepthook)
     shown: list = []
-    toolbox.report_errors(tmp_path / "logs", show=lambda text, log: shown.append((text, log)))
+    cli.report_errors(tmp_path / "logs", show=lambda text, log: shown.append((text, log)))
     try:
         raise KeyError("lost")
     except KeyError:
@@ -153,32 +160,32 @@ def test_the_programs_log_lines_go_into_a_capped_file_and_old_error_reports_go(t
     logs.mkdir()
     for n in range(5):
         (logs / f"error-2026111{n}-000000-000000.log").write_text("x", encoding="utf-8")
-    monkeypatch.setattr(toolbox, "LOG_BYTES", 2000)
-    monkeypatch.setattr(toolbox, "ERRORS_KEPT", 2)
-    ours, theirs = logging.getLogger("annotoolbox.suite.linkclient"), logging.getLogger("some.library")
+    monkeypatch.setattr(cli, "LOG_BYTES", 2000)
+    monkeypatch.setattr(cli, "ERRORS_KEPT", 2)
+    ours, theirs = logging.getLogger("annotoolbox.suite.link.linkclient"), logging.getLogger("some.library")
     try:
-        handler = toolbox.start_log(logs)
-        assert toolbox.start_log(logs) is handler and logging.getLogger().handlers.count(handler) == 1
+        handler = cli.start_log(logs)
+        assert cli.start_log(logs) is handler and logging.getLogger().handlers.count(handler) == 1
         ours.info("live link lost: %s", "closed")
         theirs.info("chatter")
         theirs.warning("a library's warning")
-        text = (logs / toolbox.LOG_FILE).read_text("utf-8")
-        assert "INFO annotoolbox.suite.linkclient: live link lost: closed" in text
+        text = (logs / cli.LOG_FILE).read_text("utf-8")
+        assert "INFO annotoolbox.suite.link.linkclient: live link lost: closed" in text
         assert "a library's warning" in text and "chatter" not in text
         for n in range(200):
             ours.warning("line %03d of a long run", n)
     finally:
-        toolbox.stop_log()
+        cli.stop_log()
     kept = sorted(p.name for p in logs.iterdir())
     assert kept == [f"error-2026111{n}-000000-000000.log" for n in (3, 4)] + [
-        toolbox.LOG_FILE, f"{toolbox.LOG_FILE}.1", f"{toolbox.LOG_FILE}.2"
+        cli.LOG_FILE, f"{cli.LOG_FILE}.1", f"{cli.LOG_FILE}.2"
     ]  # fmt: skip
     assert all((logs / name).stat().st_size <= 2000 for name in kept)
-    assert "line 199" in (logs / toolbox.LOG_FILE).read_text("utf-8")  # the newest lines are the ones kept
-    assert toolbox.start_log(tmp_path / "file" / "x") is not None  # a new folder is made
-    toolbox.stop_log()
+    assert "line 199" in (logs / cli.LOG_FILE).read_text("utf-8")  # the newest lines are the ones kept
+    assert cli.start_log(tmp_path / "file" / "x") is not None  # a new folder is made
+    cli.stop_log()
     (tmp_path / "taken").write_text("", encoding="utf-8")
-    assert toolbox.start_log(tmp_path / "taken") is None  # no folder to write: the program starts without a log
+    assert cli.start_log(tmp_path / "taken") is None  # no folder to write: the program starts without a log
 
 
 def test_an_error_is_one_line_and_exit_one(tmp_path, capsys):
@@ -198,6 +205,6 @@ def test_two_errors_in_the_same_clock_step_keep_two_logs(tmp_path, monkeypatch):
     try:
         raise KeyError("a")
     except KeyError:
-        first = toolbox.write_error_log(tmp_path, *sys.exc_info())
-        second = toolbox.write_error_log(tmp_path, *sys.exc_info())
+        first = cli.write_error_log(tmp_path, *sys.exc_info())
+        second = cli.write_error_log(tmp_path, *sys.exc_info())
     assert first != second and first.is_file() and second.is_file()

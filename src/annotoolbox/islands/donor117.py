@@ -1,7 +1,7 @@
 """What a built island borrows from 117's own islands: the donor island it is built on (one per grid size,
-``DONORS``; the 256x256 ``roman_island_small_01`` is the default; it supplies everything not converted yet: session
-settings, weather, terrain render settings) and the vanilla objects cloned into it (the river, lake and coast line
-editor objects, the decoration object). The island archives are read in memory (``a7mread.members``); the objects of a
+``DONORS``; the 256x256 ``roman_island_small_01`` is the default; it is the frame the files are laid out in, the
+session state is the schema's) and the vanilla objects the Toolbox clones (the river, lake and coast line editor
+objects, the decoration object; a conversion takes the schema's records). The island archives are read in memory (``a7mread.members``); the objects of a
 vanilla island are parsed once per game install."""
 
 from __future__ import annotations

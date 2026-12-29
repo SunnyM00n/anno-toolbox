@@ -10,8 +10,8 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from pathlib import Path
 
+from ..gamedata.texts.editfile import CEditFile, SEdit
 from ..infra.i18n import tr
-from .editfile import CEditFile, SEdit
 
 
 @dataclass(frozen=True)

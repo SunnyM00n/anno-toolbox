@@ -11,7 +11,9 @@ from __future__ import annotations
 
 import json
 import xml.etree.ElementTree as ET
+from collections.abc import Iterable
 from pathlib import Path
+from xml.sax.saxutils import escape
 
 from ..modloader.engine import WARNING, run_text
 from ..modloader.patchdoc import CPatchDoc, close_tags, has_short_close, parse_roots
@@ -133,3 +135,40 @@ def patch_game_file(base: bytes | str, mod_ops: list[str], comment: str = "gener
         raise ValueError("; ".join(problems))
     root = document.roots[0]
     return modops([modop(f"/{root.tag}", ET.tostring(root, encoding="unicode"), "replace")], comment)
+
+
+# The ModOp forms (every op addresses one vanilla asset by GUID)
+def merge_op(guid: int | str, path: str, payload: str) -> str:
+    return f'<ModOp GUID="{guid}" Merge="{path}">\n{payload}\n</ModOp>'
+
+
+def _xpath(guid: int | str, path: str) -> str:
+    return f"//Values[Standard/GUID='{guid}']/{path}"
+
+
+def remove_op(guid: int | str, path: str) -> str:
+    return f'<ModOp Type="remove" Path="{_xpath(guid, path)}" />'
+
+
+def replace_op(guid: int | str, path: str, payload: str) -> str:
+    return f'<ModOp Type="replace" Path="{_xpath(guid, path)}">\n{payload}\n</ModOp>'
+
+
+def append_ops(xml: str, mod_ops: str) -> str:
+    """A ModOps document with ``ops`` added before its closing tag."""
+    head, sep, tail = xml.rpartition("</ModOps>")
+    return head + mod_ops + sep + tail if mod_ops else xml
+
+
+def render_text_ops(lines: Iterable[tuple[int | str, str]], is_document: bool = True) -> str:
+    """The ModOp that adds ``(LineId, text)`` lines to ``/TextExport/Texts`` (in the order given, text escaped); a whole
+    ``ModOps`` document, or with ``is_document`` off the bare ModOp for a file that wraps several."""
+    body = "".join(f"<Text>\n<LineId>{line}</LineId>\n<Text>{escape(words)}</Text>\n</Text>\n" for line, words in lines)
+    op = f'<ModOp Type="add" Path="/TextExport/Texts">\n{body}</ModOp>\n'
+    return f"<ModOps>\n{op}</ModOps>\n" if is_document else op
+
+
+def save_text(path: Path, text: str) -> None:
+    """A text file as UTF-8 with LF line ends, its folder made (the one writer of the mods' files)."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8", newline="\n")

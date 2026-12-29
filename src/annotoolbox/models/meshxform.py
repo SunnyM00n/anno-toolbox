@@ -155,7 +155,7 @@ def column(usage: int, make: Callable[[bytes, int], bytes], matrix: Matrix) -> C
     return make
 
 
-def mirrored(matrix: Matrix) -> bool:
+def is_mirroring(matrix: Matrix) -> bool:
     """Whether ``matrix`` turns the surface inside out, so a triangle's winding (front face) must be reversed."""
     return determinant(matrix) < 0
 

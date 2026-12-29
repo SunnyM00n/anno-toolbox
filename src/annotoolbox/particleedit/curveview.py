@@ -14,7 +14,7 @@ from PySide6.QtGui import QColor, QLinearGradient, QPainter, QPen, QPolygonF
 from PySide6.QtWidgets import QWidget
 
 from ..infra.i18n import tr
-from ..suite import widgets
+from ..suite.widgets import widgets
 from .curves import COLORS
 
 MARGIN = 28  # pixels around the plot

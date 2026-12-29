@@ -11,7 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from . import bnkbase, bnkcurves, bnkgraph, bnkmusic
-from .bnk import SHircObject
+from .bnk import CBnkError, SHircObject
 from .bnkmusic import CReader, SPlaylistNode, SSwitchTree, STransRule
 
 SUB_TRACKS_FROM = 128  # the versions whose track names its sub-tracks after the playlist (read in 135)
@@ -34,14 +34,14 @@ def _head(reader: CReader, version: int) -> list[int]:
 
 def _check(hirc_object: SHircObject, version: int) -> None:
     if bnkgraph.family(version) == bnkgraph.NEW:
-        raise ValueError(f"{hirc_object.type_name} {hirc_object.id}: a bank of version {version} is bnkmusic's")
+        raise CBnkError(f"{hirc_object.type_name} {hirc_object.id}: a bank of version {version} is bnkmusic's")
 
 
 def children(hirc_object: SHircObject, version: int) -> list[int]:
     """The objects a music segment, switch container or playlist container leads to (its child list)."""
     _check(hirc_object, version)
     if hirc_object.type not in (bnkmusic.MUSIC_SEGMENT, bnkmusic.MUSIC_SWITCH_CNTR, bnkmusic.MUSIC_RANSEQ_CNTR):
-        raise ValueError(f"{hirc_object.type_name} {hirc_object.id} is no music container")
+        raise CBnkError(f"{hirc_object.type_name} {hirc_object.id} is no music container")
     return _head(CReader(hirc_object.payload), version)
 
 
@@ -49,7 +49,7 @@ def segment(hirc_object: SHircObject, version: int) -> SOldSegment:
     """A music segment read to its last byte (its markers' names are length-prefixed here, a zero-ended string in 172)."""
     _check(hirc_object, version)
     if hirc_object.type != bnkmusic.MUSIC_SEGMENT:
-        raise ValueError(f"{hirc_object.type_name} {hirc_object.id} is no music segment")
+        raise CBnkError(f"{hirc_object.type_name} {hirc_object.id} is no music segment")
     reader = CReader(hirc_object.payload)
     child_ids = _head(reader, version)
     reader.take(8 + 8 + 4 + 3)  # the meter: grid period and offset, tempo, beats per bar, beat value, flag
@@ -57,7 +57,7 @@ def segment(hirc_object: SHircObject, version: int) -> SOldSegment:
     duration = reader.f64()
     marks = [(reader.u32(), reader.f64(), reader.take(reader.u32())) for _ in range(reader.u32())]
     if not reader.done():
-        raise ValueError(f"segment {hirc_object.id}: {len(hirc_object.payload) - reader.m_pos} unparsed bytes")
+        raise CBnkError(f"segment {hirc_object.id}: {len(hirc_object.payload) - reader.m_pos} unparsed bytes")
     return SOldSegment(child_ids, duration, marks)
 
 
@@ -65,7 +65,7 @@ def track_sources(hirc_object: SHircObject, version: int) -> list[bnkgraph.SSour
     """A music track's sources read to the track's last byte (flag byte, sources, playlist items, node base)."""
     _check(hirc_object, version)
     if hirc_object.type != bnkmusic.MUSIC_TRACK:
-        raise ValueError(f"{hirc_object.type_name} {hirc_object.id} is no music track")
+        raise CBnkError(f"{hirc_object.type_name} {hirc_object.id} is no music track")
     fam = bnkgraph.family(version)
     reader = CReader(hirc_object.payload)
     reader.u8()
@@ -86,7 +86,7 @@ def track_sources(hirc_object: SHircObject, version: int) -> list[bnkgraph.SSour
         reader.take(32)
     reader.take(4)  # look-ahead time
     if not reader.done():
-        raise ValueError(f"track {hirc_object.id}: {len(hirc_object.payload) - reader.m_pos} unparsed bytes")
+        raise CBnkError(f"track {hirc_object.id}: {len(hirc_object.payload) - reader.m_pos} unparsed bytes")
     return sources
 
 
@@ -95,7 +95,7 @@ def _container(hirc_object: SHircObject, version: int, kind: int) -> CReader:
     stingers (the segment's own head up to its duration)."""
     _check(hirc_object, version)
     if hirc_object.type != kind:
-        raise ValueError(
+        raise CBnkError(
             f"{hirc_object.type_name} {hirc_object.id} is no {'music switch' if kind == bnkmusic.MUSIC_SWITCH_CNTR else 'playlist'}"
         )
     reader = CReader(hirc_object.payload)
@@ -135,7 +135,7 @@ def _rules(reader: CReader, version: int) -> list[STransRule]:
 def rules(hirc_object: SHircObject, version: int) -> list[STransRule]:
     """The transition rules of a playlist container or a music switch."""
     if hirc_object.type not in (bnkmusic.MUSIC_SWITCH_CNTR, bnkmusic.MUSIC_RANSEQ_CNTR):
-        raise ValueError(f"{hirc_object.type_name} {hirc_object.id} is no music container")
+        raise CBnkError(f"{hirc_object.type_name} {hirc_object.id} is no music container")
     return _rules(_container(hirc_object, version, hirc_object.type), version)
 
 
@@ -160,7 +160,7 @@ def playlist(hirc_object: SHircObject, version: int) -> list[SPlaylistNode]:
         for _ in range(reader.u32())
     ]
     if not reader.done():
-        raise ValueError(f"playlist {hirc_object.id}: {len(hirc_object.payload) - reader.m_pos} unparsed bytes")
+        raise CBnkError(f"playlist {hirc_object.id}: {len(hirc_object.payload) - reader.m_pos} unparsed bytes")
     return nodes
 
 
@@ -178,5 +178,5 @@ def switch_tree(hirc_object: SHircObject, version: int) -> SSwitchTree:
     start = reader.m_pos
     tree = reader.take(size)
     if not reader.done():
-        raise ValueError(f"switch {hirc_object.id}: {len(hirc_object.payload) - reader.m_pos} unparsed bytes")
+        raise CBnkError(f"switch {hirc_object.id}: {len(hirc_object.payload) - reader.m_pos} unparsed bytes")
     return SSwitchTree(group_ids, start, tree)

@@ -1,10 +1,9 @@
 # Anno 1701 world and island files
 
-This page describes how Anno 1701 (History Edition, data of the 2007 add-on) stores its worlds,
-random-map templates and islands. It was read from the files in the install's archives (`data0.rda`
-and the language archives, "Crypted Resource File V1.1", read by `rda.CRdaArchive`). It is hand-written
-from the files themselves. The counts are over every such file in the archives. Nothing here was
-written back and loaded by the game.
+This page describes how Anno 1701 (History Edition, data of the 2007 add-on) stores its worlds, random-map templates and
+islands. It is read from the files in the install's archives (`data0.rda` and the language archives, "Crypted Resource
+File V1.1", read by `rda.CRdaArchive`). The counts are over every such file in the archives. Nothing is written
+back and loaded in the game yet.
 
 ## The tag tree
 
@@ -15,15 +14,13 @@ island data (`.isd`) share one container, the same one Anno 2070 uses (`isd2070.
   spaces and dots: `Config 0000`, `Player 0000`, `m_DynGridPosition.x`.
 - Text between tags is the node's value: integers, floats with six decimals, names, paths.
 - `CDATA[` + a little-endian uint32 length + that many bytes + `]` is a binary value.
-- There is no header. The tools wrote a line break after some closes and none after others (in a
-  `.isc`, `</position>` has one and the `</>` before it has none). Some hand-made files are indented,
-  and old developer worlds never close their root. `isd2070.parse` keeps the white space after each
-  open and close tag, and an unclosed root. So `isd2070.serialize` writes every one of the 3,046
-  tag-tree files in the archives (`.isd`, `.isc`, `.www`, `.wcf`, `.tww`) back byte for byte. The same
-  change round-trips 618 of 1404's 619 files and keeps 2070's 609 of 609.
+- There is no header. The tools wrote a line break after some closes and none after others (in a `.isc`,
+  `</position>` has one and the `</>` before it has none). Some hand-made files are indented, and old developer worlds
+  never close their root. `isd2070.parse` keeps the white space after each open and close tag, and an unclosed root. So
+  `isd2070.serialize` writes every one of the 3,046 tag-tree files in the archives (`.isd`, `.isc`, `.www`, `.wcf`,
+  `.tww`) back byte for byte. The same change round-trips 618 of 1404's 619 files and keeps 2070's 609 of 609.
 
-Anno 1404's world files (`anno1404-world-format.md`) are the next step of the same layout. Its
-"older files" are 1701's.
+Anno 1404's world files (`anno1404-world-format.md`) are the next step of the same layout. Its "older files" are 1701's.
 
 Lists come in two generations:
 
@@ -49,7 +46,7 @@ Root `WorldConfig`:
 | Node | Value |
 |---|---|
 | `m_Width`, `m_Height` | world size in tiles (192 to 2048) |
-| `m_BaseTexture` | a ground texture id (0, 42 or 82 in the shipped worlds) |
+| `m_BaseTexture` | a ground texture ID (0, 42 or 82 in the shipped worlds) |
 | `MiniMapTexture` | the world's preview picture (`<world>.jpg`) |
 | `m_Name`, `m_Description` | free text |
 | `m_NameTextID`, `m_DescriptionTextID`, `m_PreviewImage` | localised name and description, picture (scenarios) |
@@ -128,7 +125,7 @@ hold 1,291 of them.
 | `ProjectFile` | the palette the island was built with (`data\project\anno3.prj`) |
 | `AreaList`, `CameraList` | named areas and cameras (empty on shipped islands) |
 | `Players` | `count` + `Player NNNN`: `Name`, `Player` (culture), `Color`, `Type`, `ObjectConfigList` |
-| `DefaultResourceConfigList`, `NeutralObjectConfigList`, `HIDObjectConfigs` | property overrides: `count` + `Config NNNN` of `Label`, `Enable`, `GUID` (property id), `Value` |
+| `DefaultResourceConfigList`, `NeutralObjectConfigList`, `HIDObjectConfigs` | property overrides: `count` + `Config NNNN` of `Label`, `Enable`, `GUID` (property ID), `Value` |
 | `CrRecord` | build lists for computer players: `m_Titel`, `m_BuildList` of `m_Action`, `m_GUID`, `m_loc`, `m_Locs`, `m_gridDirection`, `m_variation`, `m_Name` |
 
 A coast or river **point** (`m_Polygon/i`) has three parts:
@@ -138,25 +135,25 @@ A coast or river **point** (`m_Polygon/i`) has three parts:
 - `width`: world units (96, three tiles, is the common coast width);
 - `distance`: the length along the line up to this point (0 throughout in the older files).
 
-The newer generation holds 16,679 coast lines in 339 files and 387 rivers in 101 files. The older one
-(`arraysize` + `i0000`..., in the points too) holds the coasts of 91 files and the rivers of 118.
+The newer generation holds 16,679 coast lines in 339 files and 387 rivers in 101 files. The older one (`arraysize` +
+`i0000`..., in the points too) holds the coasts of 91 files and the rivers of 118.
 
 ### Rivers' blocking lists
 
-`RiverBlockings` holds tiles (`x`, `y`: the tile's column and row). `RiverPathBlockings` holds half-tile cells (two
-int32 in 1/4096 tile at the cell's centre, so `.25` or `.75` of a tile; a cell can be listed twice). Both lie along
-the rivers' ribbons (the points and widths of `Rivers`), with some slack.
+`RiverBlockings` holds tiles (`x`, `y`: the tile's column and row). `RiverPathBlockings` holds half-tile cells: two int32
+in 1/4096 tile at the cell's centre, so `.25` or `.75` of a tile. A cell can be listed twice. Both lists run along the
+rivers' ribbons (the points and widths of `Rivers`), with some slack.
 
-The rule was matched on four islands (`n_g01`, `mis12_n_spieler`, `mis21_asian_m01`, `mis01_s_k07`). The measure is
-the gap between a cell's nearest sample point (a 5 x 5 or 7 x 7 grid in the cell) and the ribbon's edge:
+I matched the rule on four islands (`n_g01`, `mis12_n_spieler`, `mis21_asian_m01`, `mis01_s_k07`). The measure is the gap
+between a cell's nearest sample point (a 5 x 5 or 7 x 7 grid in the cell) and the ribbon's edge:
 
 - A tile is listed when the gap is at most 0 (precision 0.88 to 0.98, recall 0.93 to 1.0 against the file).
 - A path cell is listed when the gap is at most 4 world units (0.82 to 0.98 and 0.96 to 0.99).
 - Every listed tile lies within 4 units of the edge and every path cell within 14 (one outlier of 19).
 
-The game's own rule (a river's mesh, probably) is not read. The editor therefore redraws the lists by what a move
-changes (`editor/formats/isc/blockings.py`). Entries near the old ribbon that the new one does not reach are dropped,
-cells the new ribbon covers are added, and the rest stays.
+The game's own rule isn't read (probably a river's mesh). The editor therefore redraws the lists by what a move
+changes (`islandkit/formats/isc/blockings.py`). It drops entries near the old ribbon that the new one doesn't reach, adds
+cells the new ribbon covers, and leaves the rest.
 
 ## Island data: `.isd`
 
@@ -166,10 +163,9 @@ Root `Terrain` (the render terrain) and `m_GOPManager` (logic and objects).
 `UsedSizeZ`, `TileSize_X`, `TileSize_Z` (32), `ChunkSize` (16), `TextureBaseSize_X/Y` (8),
 `TextureAlphaSize_X/Y` (32), `TextureTiling` (4 or 8).
 
-`Terrain/HeightMap`: (UsedSize + 1)^2 vertices, row by row (rows are z), **32 bytes** each. The
-grid covers `UsedSizeX/Z`, not `Dim`. In 125 of the 407 shipped islands, `Dim` is the next power of two
-above the used size, and the grid still has (UsedSize + 1)^2 vertices. The counts below are over the
-407 islands in `data/levels/islands/`.
+`Terrain/HeightMap`: (UsedSize + 1)^2 vertices, row by row (rows are z), **32 bytes** each. The grid covers
+`UsedSizeX/Z`, not `Dim`. In 125 of the 407 shipped islands, `Dim` is the next power of two above the used size, and the
+grid still has (UsedSize + 1)^2 vertices. The counts below are over the 407 islands in `data/levels/islands/`.
 
 | Offset | Type | Value |
 |---|---|---|
@@ -187,14 +183,13 @@ above the used size, and the grid still has (UsedSize + 1)^2 vertices. The count
 |---|---|---|
 | 0 | float | not decoded: 20.0 in 293 islands, other bytes in the older ones |
 | 4 | uint32 | not decoded: 0 in 345 islands |
-| 8 | uint16 | **ground texture id**: a `TEX_GUID` of the palette (below); 93 ids in use, three of them (28, 65, 74) not in `anno3.prj` |
+| 8 | uint16 | **ground texture ID**: a `TEX_GUID` of the palette (below); 93 IDs in use, three of them (28, 65, 74) not in `anno3.prj` |
 | 10 | uint16 | not decoded: 0, other bytes in 34 older islands |
 | 12 | float x 3 | normal of the tile's first triangle |
 | 24 | float x 3 | normal of the second |
 
-The undecoded words look like uninitialised memory in the older files (the scenario cliff islands):
-read as one uint32, the texture id there comes out above 65,535. There is one texture per tile: 1701
-has no blend weights. `Terrain/m_LakeRects` and `m_CoastRects` (with `m_IslandID`, `m_Type`) are
+The undecoded words look like uninitialised memory in the older files (the scenario cliff islands): read as one uint32,
+the texture ID there comes out above 65,535. There is one texture per tile, because 1701 has no blend weights. `Terrain/m_LakeRects` and `m_CoastRects` (with `m_IslandID`, `m_Type`) are
 rectangles in tiles.
 
 `m_GOPManager/m_GRIDManager` holds:
@@ -211,11 +206,11 @@ rectangles in tiles.
 named by its handle in eight hex digits: `m_GUID`, `m_Variation`, `m_Type`, `m_Position` (fixed
 point), `m_Direction`, `m_GRIDDirection`, `m_GRIDOffsetX/Z`, `m_DynGridSize`,
 `m_DynGridPosition.x/.y`, `m_TerrainState`, `m_IgnoreWater`, `m_BlockDemolition`, `m_OccupiedHID` and
-`m_SetToTerrain`. `m_Position` is x, y (height), z, in either `data` form or `m_x`/`m_y`/`m_z`
-children (a fifth of the objects). `m_Direction` / 4096 and `m_GRIDDirection` x 2 pi / 64 agree to
-within a grid step on all but a handful. The stored height lies on the terrain for objects of
-`m_TerrainState` 0 (87 % within one world unit of the interpolated terrain). For state 1 and 3 it does
-not (median 21 and 8 units off), presumably because the game sets them onto the terrain (not checked).
+`m_SetToTerrain`. `m_Position` is x, y (height), z, in either `data` form or `m_x`/`m_y`/`m_z` children (a fifth of the objects).
+`m_Direction` / 4096 and `m_GRIDDirection` x 2 pi / 64 agree to within a grid step on all but a handful. For objects of
+`m_TerrainState` 0, the stored height lies on the terrain (87 % within one world unit of the interpolated terrain). For
+state 1 and 3 it doesn't (median 21 and 8 units off). I presume the game sets those objects onto the terrain, but I
+haven't checked.
 
 `m_GOPManager/m_PIDManager`: `m_LastPID`, then a second object list by handle:
 `m_GUID`, `m_Variation`, `m_Type`, `m_Position.x/.y/.z` and `m_Size.x/.y/.z` (floats, world units),
@@ -223,18 +218,18 @@ not (median 21 and 8 units off), presumably because the game sets them onto the 
 
 ## The island palette: `.prj`
 
-`data/project/anno3.prj` (and seven personal variants beside it) is text. Its first line is
-`PROJECTFILE V1.7`, and `;` starts a comment. It is made of sections, each followed by a `{ ... }`
-block of `KEY value` lines. Folders nest and end with `[CLOSE]`:
+`data/project/anno3.prj` (and seven personal variants beside it) is text. Its first line is `PROJECTFILE V1.7`, and `;`
+starts a comment. It consists of sections, each followed by a `{ ... }` block of `KEY value` lines. Folders nest and end
+with `[CLOSE]`:
 
 - `[OBJECTFOLDER]`: `OBJ_FOLDER_NAME`, `OBJ_FOLDER_NEUTRAL`, `OBJ_FOLDER_FOR_ALL`,
   `OBJ_FOLDER_USECFGFILE` (TRUE / FALSE), `OBJ_FOLDER_FILENAME` (the folder's property sheet,
   `data\config\worldbuilder\<x>.cfg`).
-- `[OBJECT]`: `OBJ_NAME`, `OBJ_GUID`, `OBJ_RANDOM_VAR` (pick a random variation when placed),
+- `[OBJECT]`: `OBJ_NAME`, `OBJ_GUID`, `OBJ_RANDOM_VAR` (select a random variation when placed),
   `OBJ_RANDOM_ROT` (random turn), `OBJ_USE_CONFIG`, `OBJ_CONFIG_FILENAME`, `OBJ_UPGRADES { }`.
 - `[UPGRADEFOLDER]` (`UPG_FOLDER_NAME`, `UPG_FOLDER_FILENAME`, `UPG_FOLDER_FOR_ALL_PLAYERS`) and
   `[UPGRADE]` (`UPG_NAME`, `UPG_GUID`).
-- `[TEXTURE]`: `TEX_NAME`, `TEX_GUID` (the id in `TileMap`), `TEX_FILENAME`
+- `[TEXTURE]`: `TEX_NAME`, `TEX_GUID` (the ID in `TileMap`), `TEX_FILENAME`
   (`data\graphics\textures\...\ground\*.tga`), `TEX_GROUP_ID`, `TEX_MAP_TO_GUID` (1 = a variant of
   another texture), `TEX_MAPPING_GUID` (that texture, 65535 for none), `TEX_MAPPING_PROFILE`,
   `TEX_BITS` (below), `TEX_MAP_COLOR` (minimap colour, 0x00BBGGRR).
@@ -261,53 +256,49 @@ Three files sit beside it:
 
 ## Archives
 
-The game mounts `data<n>.rda` for n = 0, 1, 2, ... and, where `data<n>.rda` is missing,
-`data<n>_<language>.rda` (`data2_eng`, `data3_eng`), up to the first number with neither. In the
-History Edition these are `data0`, `data1`, `data2_<lang>`, `data3_<lang>`, `data4` and `data5`. When
-two archives hold the same path, **the entry with the newer timestamp wins**, whatever the order (a tie
-keeps the earlier archive). A world packed for play (below) adds its archive under the same rule. No
-path is in two of the shipped archives, so the rule matters only for added archives.
+The game mounts `data<n>.rda` for n = 0, 1, 2, ... and, where `data<n>.rda` is missing, `data<n>_<language>.rda`
+(`data2_eng`, `data3_eng`), up to the first number with neither. In the History Edition these are `data0`, `data1`,
+`data2_<lang>`, `data3_<lang>`, `data4` and `data5`. When two archives hold the same path, **the entry with the newer
+timestamp wins**, whatever the order. A tie keeps the earlier archive. A world packed for play (below) adds its archive
+under the same rule. No path is in two of the shipped archives, so the rule matters only for added archives.
 
-`ahe/a3he0.rda` (V2.2) is the History Edition's own interface (2,043 files: its menus,
-`data/texts.xml`, the same set as 1404's `ahe/a4he0.rda`). It holds no island data and no path of the
-other archives, and its entries are stamped 0. `isd1701.source_tree` reproduces this and reads `a3he0`
-last, as 1404's tree reads `a4he0`. Every shipped island is in `data0.rda`. The History Edition's
-`ahe/file.db` indexes that archive in the new engine's FileDB tree (`othergames/index2205.CArchiveIndex`
-reads it, `filedb.md`).
-
-Note: `isd1701.source_tree` reads `a3he0` last.
+`ahe/a3he0.rda` (V2.2) is the History Edition's own interface (2,043 files: its menus, `data/texts.xml`, the same set as
+1404's `ahe/a4he0.rda`). It holds no island data and no path of the other archives, and its entries are stamped 0.
+`isd1701.source_tree` reproduces this and reads `a3he0` last, as 1404's tree reads `a4he0`. Every shipped island is in
+`data0.rda`. The History Edition's `ahe/file.db` indexes that archive in the new engine's FileDB tree
+(`othergames/index2205.CArchiveIndex` reads it, `filedb.md`).
 
 ## Savegames (`.sww`)
 
-Two developer saves ship in `data/levels/testlevel/`. One is the plain tag tree: the world `WorldConfig`
-with `m_IsSaveGame` 1. `isd2070.parse` reads it and writes it back byte for byte, now that a value's
-trailing blank is kept. The other is packed: `ZZZZ`, a `uint32` size (the unpacked length), then a zlib
-stream (2070's saves pack their parts the same way). The Saves app's reader (`saveedit/container.py`)
-unpacks the second kind and shows either as a tree. Nothing interprets them
-([`../apps/save-editor.md`](../apps/save-editor.md)).
+Two developer saves ship in `data/levels/testlevel/`.
 
-Note: state.
+- One is the plain tag tree: the world `WorldConfig` with `m_IsSaveGame` 1. `isd2070.parse` reads it and writes it back
+  byte for byte, now that it keeps a value's trailing blank.
+- The other is packed: `ZZZZ`, a `uint32` size (the unpacked length), then a zlib stream. 2070's saves pack their parts
+  the same way.
+
+The Saves app's reader (`saveedit/container.py`) unpacks the second kind and shows either as a tree. Nothing interprets
+them ([`../apps/save-editor.md`](../apps/save-editor.md)).
 
 ## A world packed for play
 
-The world editor saves a playable world as an archive "Resource File V1.1" (or the crypted variant)
-named after the world, in a `UserContent` folder. The archive holds `usercontent/<name>.www`, `.wcf`
-and `.jpg`, plus `rda_console.ini`. That file holds one console line, `Load("usercontent/<name>.www")`,
-the console command that starts the world.
+The world editor saves a playable world as an archive "Resource File V1.1" (or the crypted variant) named after the
+world, in a `UserContent` folder. The archive holds `usercontent/<name>.www`, `.wcf` and `.jpg`, plus `rda_console.ini`.
+That file holds one console line, `Load("usercontent/<name>.www")`, the console command that starts the world.
 
 ## The occupation grid
 
 `m_GRIDManager/m_GRID` holds one uint32 per tile (rows are z). A tile that a game object holds has bit 30 set and the
 object's handle (the number of its `m_HIDManager` node name) in the low 28 bits. 10,412 of the tiles sampled in every
 twelfth island are of this kind (the top nibble is 4, or 12 with bit 31). The other words (top nibble 1, 5, 7, 9, 13)
-are other data and are not decoded.
+are other data and aren't decoded.
 
-`m_DynGridSize` is no tile count (size 2 is 4 x 4 for one asset and 7 x 4 for another): a footprint belongs to the
-asset. The footprints were read off the 407 shipped islands (257 assets). An asset's footprint is `w` x `h` tiles. Its
-cells are `[-w // 2, w - w // 2)` round the tile the object's origin stands in (`m_GRIDOffsetX/Z`, in world units,
-shifts the origin into the tile: 16 centres it). The footprint is turned by quarter turns (`m_GRIDDirection` / 16; a
-turn takes (dx, dz) to (-dz, dx)). The rule holds exactly for 20,468 of 21,459 occupied footprints, and for 606 more
-where neighbours overwrote some tiles. `othergames/grid1701` reads the shapes and writes the grid after an edit. What
-the game does with the word on loading is not known.
+`m_DynGridSize` isn't a tile count (size 2 is 4 x 4 for one asset and 7 x 4 for another): a footprint belongs to the
+asset. The footprints are read off the 407 shipped islands (257 assets). An asset's footprint is `w` x `h` tiles. Its cells
+are `[-w // 2, w - w // 2)` around the tile the object's origin stands in. `m_GRIDOffsetX/Z`, in world units, shifts the
+origin into the tile: 16 centres it. Quarter turns turn the footprint (`m_GRIDDirection` / 16; a turn takes (dx, dz) to
+(-dz, dx)). The rule holds exactly for 20,468 of 21,459 occupied footprints, and for 606 more where neighbours
+overwrote some tiles. `othergames/grid1701` reads the shapes and writes the grid after an edit. I don't know what the
+game does with the word on loading.
 
-See also: [Map and world files of the games](map-and-world-files.md), [Island editor: islands and modes](../apps/island-editor-modes.md).
+See also: [Map and world files of the games](map-and-world-files.md), [Islands app: islands and modes](../apps/island-editor-modes.md).

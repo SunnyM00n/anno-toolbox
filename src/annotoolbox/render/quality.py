@@ -17,7 +17,7 @@ import re
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-from ..infra.i18n import N_
+from ..infra.i18n import N_, tr
 from ..sources import gametree
 from .cull import SLodRules
 from .qualitybudgets import CLOTH, INFINITE, PARTICLES, SHADOW, TERRAIN_BAKE, VIEW_DISTANCE
@@ -321,3 +321,20 @@ def remakes(made: SQuality | None, wanted: SQuality | None) -> bool:
     if made is None or wanted is None:
         return (made is None) != (wanted is None)
     return any(getattr(made, k) != getattr(wanted, k) for k in MADE_WITH)
+
+
+PLAYER = "player"  # the entry that follows the player's own settings of the game
+RENDER_SCALES = (1.0, 0.85, 0.75, 0.6, 0.5)  # [ours]: the game has no render scale besides its upscalers
+
+
+def preset_text(name: str) -> str:
+    """A preset's name as the game's options show it (Custom included)."""
+    return tr(PRESETS.get(name, N_("common.quality_custom")))
+
+
+def replace_game(stored_by_game: dict, game: str, stored) -> dict:
+    """``Settings.quality`` with ``stored`` for ``game`` (None: the game's entry taken out, the player's settings)."""
+    out = {key: value for key, value in (stored_by_game or {}).items() if key != game}
+    if stored is not None:
+        out[game] = stored
+    return out

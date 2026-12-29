@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import weakref
 
-from .. import fields
+from ...formats import phoenixfields
 from .core import SComponentKind, SComponentView
 
 IMAGE_SIZE_INFO_GUID = "55991642"
@@ -30,8 +30,8 @@ def sizes(files) -> dict[str, tuple[float, float]]:
         found: dict[str, tuple[float, float]] = {}
         for entry in files.of_kind("IM"):
             root = files.root(entry.key)
-            path = fields.get(root, "ImageId") if root is not None else None
-            size = fields.get(root, "Size") if root is not None else None
+            path = phoenixfields.get(root, "ImageId") if root is not None else None
+            size = phoenixfields.get(root, "Size") if root is not None else None
             if path and size:
                 found.setdefault(normal(str(path)), (float(size[0]), float(size[1])))
         _g_sizes[files] = found

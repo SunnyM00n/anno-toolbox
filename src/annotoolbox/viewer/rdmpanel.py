@@ -119,7 +119,7 @@ class CInspectPanel(QWidget):
 
 
 class CImportDialog(QDialog):
-    """Import a glTF into ``.rdm`` files: pick the file and the options, import, read the report."""
+    """Import a glTF into ``.rdm`` files: select the file and the options, import, read the report."""
 
     def __init__(self, parent=None, state: dict | None = None, start: str = "", project=None, game: str = "") -> None:
         super().__init__(parent)

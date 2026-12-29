@@ -11,6 +11,7 @@ import struct
 from dataclasses import dataclass, field
 
 from . import filedb, fxbind, fxeffect, fxlink
+from .errors import CFormatError
 
 A, Tag = filedb.SAttrib, filedb.STag
 ITEM = "#1"  # the list items' tag (formats.fxo)
@@ -18,7 +19,7 @@ STAGE_TYPES = {"vs": 0, "hs": 1, "ds": 2, "gs": 3, "ps": 6, "cs": 7, "lib": 8, "
 NO_STAGE = 0xFFFFFFFF
 
 
-class CWriteError(ValueError):
+class CWriteError(CFormatError):
     """Something of the effect the writer does not know how the engine writes (the variant is left to the game)."""
 
 

@@ -12,9 +12,8 @@ from __future__ import annotations
 import math
 from typing import TYPE_CHECKING
 
-from ...formats import phoenixedit
+from ...formats import phoenixedit, phoenixfields
 from ...uicore.matrices import apply, invert
-from .. import fields
 from .core import SComponentKind
 from .interaction import value
 
@@ -49,8 +48,8 @@ def relative(hit: SHit, uid: int, point: tuple[float, float]) -> tuple[float, fl
     override = _pair(value(hit, uid, SIZE_OVERRIDE), (0.0, 0.0))
     size = override if override != (0.0, 0.0) else (float(hit.size[0]), float(hit.size[1]))
     node = getattr(hit.element, "node", {})
-    scale = _pair(hit.values.get((SCALE,), fields.get(node, "Scale")), (1.0, 1.0))
-    pivot = _pair(hit.values.get((PIVOT,), fields.get(node, "PivotPoint")), (0.0, 0.0))
+    scale = _pair(hit.values.get((SCALE,), phoenixfields.get(node, "Scale")), (1.0, 1.0))
+    pivot = _pair(hit.values.get((PIVOT,), phoenixfields.get(node, "PivotPoint")), (0.0, 0.0))
     width, height = size[0] * scale[0], size[1] * scale[1]
     if not (width > 0 and height > 0):
         return None

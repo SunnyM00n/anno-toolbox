@@ -13,7 +13,7 @@ from __future__ import annotations
 import struct
 from dataclasses import dataclass
 
-from .bnk import SHircObject
+from .bnk import CBnkError, SHircObject
 
 MUSIC_SEGMENT = 10
 MUSIC_TRACK = 11
@@ -30,7 +30,7 @@ class CReader:
 
     def take(self, byte_count: int) -> bytes:
         if self.m_pos + byte_count > len(self.m_data):
-            raise ValueError(f"read past end at {self.m_pos}+{byte_count} of {len(self.m_data)}")
+            raise CBnkError(f"read past end at {self.m_pos}+{byte_count} of {len(self.m_data)}")
         out = self.m_data[self.m_pos : self.m_pos + byte_count]
         self.m_pos += byte_count
         return out
@@ -62,7 +62,7 @@ class CReader:
     def cstring(self) -> bytes:
         end = self.m_data.find(b"\0", self.m_pos)
         if end < 0:
-            raise ValueError(f"string without its end at {self.m_pos} of {len(self.m_data)}")
+            raise CBnkError(f"string without its end at {self.m_pos} of {len(self.m_data)}")
         out = self.m_data[self.m_pos : end]
         self.m_pos = end + 1
         return out
@@ -228,7 +228,7 @@ def write_meter(meter: SMeterInfo) -> bytes:
 
 def parse_segment(hirc_object: SHircObject) -> CMusicSegment:
     if hirc_object.type != MUSIC_SEGMENT:
-        raise ValueError("not a MusicSegment")
+        raise CBnkError("not a MusicSegment")
     reader = CReader(hirc_object.payload)
     flags = reader.u8()
     base = skip_node_base(reader)
@@ -239,7 +239,7 @@ def parse_segment(hirc_object: SHircObject) -> CMusicSegment:
     duration = reader.f64()
     markers = [SMarker(reader.u32(), reader.f64(), reader.cstring()) for _ in range(reader.u32())]
     if not reader.done():
-        raise ValueError(f"segment {hirc_object.id}: {len(hirc_object.payload) - reader.m_pos} unparsed bytes")
+        raise CBnkError(f"segment {hirc_object.id}: {len(hirc_object.payload) - reader.m_pos} unparsed bytes")
     return CMusicSegment(hirc_object.id, flags, base, children, meter, stingers, duration, markers)
 
 
@@ -300,7 +300,7 @@ class CMusicTrack:
 
 def parse_track(hirc_object: SHircObject) -> CMusicTrack:
     if hirc_object.type != MUSIC_TRACK:
-        raise ValueError("not a MusicTrack")
+        raise CBnkError("not a MusicTrack")
     reader = CReader(hirc_object.payload)
     sources = []
     for _ in range(reader.u32()):
@@ -335,7 +335,7 @@ def parse_track(hirc_object: SHircObject) -> CMusicTrack:
         switch_params = hirc_object.payload[switch_start : reader.m_pos]
     look_ahead = reader.s32()
     if not reader.done():
-        raise ValueError(f"track {hirc_object.id}: {len(hirc_object.payload) - reader.m_pos} unparsed bytes")
+        raise CBnkError(f"track {hirc_object.id}: {len(hirc_object.payload) - reader.m_pos} unparsed bytes")
     return CMusicTrack(
         hirc_object.id,
         sources,
@@ -527,7 +527,7 @@ def rewrite_trans_rules(hirc_object: SHircObject, edit) -> int:
 
 def parse_playlist(hirc_object: SHircObject) -> SMusicPlaylist:
     if hirc_object.type != MUSIC_RANSEQ_CNTR:
-        raise ValueError("not a MusicRanSeqCntr")
+        raise CBnkError("not a MusicRanSeqCntr")
     reader = CReader(hirc_object.payload)
     flags = reader.u8()
     base = skip_node_base(reader)
@@ -556,7 +556,7 @@ def parse_playlist(hirc_object: SHircObject) -> SMusicPlaylist:
             )
         )
     if not reader.done():
-        raise ValueError(f"playlist {hirc_object.id}: {len(hirc_object.payload) - reader.m_pos} unparsed bytes")
+        raise CBnkError(f"playlist {hirc_object.id}: {len(hirc_object.payload) - reader.m_pos} unparsed bytes")
     return SMusicPlaylist(hirc_object.id, flags, base, children, meter, stingers, rules, nodes)
 
 
@@ -617,7 +617,7 @@ class SSwitchTree:
     def _node(self, index: int) -> int:
         """The byte offset of decision tree node ``index``, which must lie inside the tree."""
         if index < 0 or (index + 1) * 12 > len(self.tree):
-            raise ValueError(f"decision tree node {index} lies outside its {len(self.tree)} bytes")
+            raise CBnkError(f"decision tree node {index} lies outside its {len(self.tree)} bytes")
         return index * 12
 
     def leaves(self) -> list[tuple[list[int], int, int]]:

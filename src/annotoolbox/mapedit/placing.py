@@ -9,8 +9,8 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
+from ..gamedata.maptemplates import KIND_FIXED, KIND_START, SElement, snap
 from ..infra.i18n import N_
-from .template import KIND_FIXED, KIND_START, SElement, snap
 
 Box = tuple[int, int, int, int]
 MIRRORS = {

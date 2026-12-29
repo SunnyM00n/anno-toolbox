@@ -1,6 +1,6 @@
-# The particle editor (the suite's Particles app)
+# The Particles app
 
-The Particles app opens a particle effect of any Anno game. It shows the effect's emitters as a tree, with their
+The **Particles** mode of the Toolbox's [Models app](models.md) opens a particle effect of any Anno game. It shows the effect's emitters as a tree, with their
 fields as forms, curves as graphs and colours as pickers, and plays it live in the viewer's 3D view. It saves the
 edited file into the open project, from where the project's build writes it into the mod.  The code is `src/annotoolbox/particleedit/`.
 
@@ -97,7 +97,7 @@ fireplace of 117 (`data/base/graphics/celtic/buildings/ornaments/hall_of_fame/fi
 
 A sequence starts a particle by its index in the list (`Type` 1, `StartTime`, `EndTime`, `ParticleID`).
 
-The object builder edits all of this as config fields. The Particles app shows the block of the effect it opened from a
+The Objects app edits all of this as config fields. The Particles app shows the block of the effect it opened from a
 model, and saves it with the config.
 
 The older games place an effect in the config too:
@@ -131,7 +131,7 @@ values as `<Name>value</Name>` lines (the reader is `models.particles.particles2
 | `Model`, `TexOffset` | a mesh emitter's `.rdm`; its texture's random offset |
 | `RenderTarget`, `LReceiver`, `LEmitter`, `Reflection` / `Reflect`, `Refract`, `Shadow`, `Heat`, `Glow` | the draw's targets and switches (the names; no reader here interprets them) |
 
-Note on `Blending`: I take 1404's numbers to mean the same as 2070's for 0 and 1 (not checked). For this, the viewer's effect reader
+Note on `Blending`: 1404's numbers are taken to mean the same as 2070's for 0 and 1 (not checked). For this, the viewer's effect reader
 (`models.particles.particles2070.parse_efc`) reads `Blending` where an emitter has
 no `Technique`, and 1404's additive emitters draw additive. Its 2 and 3 (15 emitters) are not known, and the viewer
 draws them as alpha blend.
@@ -202,19 +202,19 @@ A kind that is not drawn is named in the viewer's notes with that reason. The tr
 - **2205, 2070, 1404, 1701**: there is no mod loader. A mod is files in an archive that the game reads after its own
   (the project's delivery). The same two ways apply with whole files. One is the
   effect at its own path. The other is a new effect file and the config that names it, replaced whole.
-- **A new effect** is a file at a path of the mod's own. It plays once a config names it (the object builder adds a
+- **A new effect** is a file at a path of the mod's own. It plays once a config names it (the Objects app adds a
   `PARTICLE` or `EFFECT` part for it).
 
 ## The app
 
-- **Open.** File > Open game, then a double-click on an effect file in the game's files (the viewer's file browser),
+- **Open.** Choose a game on the card in the centre (File > Open game does the same; With nothing open the page shows a card: a button for each game whose folder is set, or, when no folder is set, **Set the game folders...** (the settings window, Games and folders page).), then a double-click on an effect file in the game's files (the viewer's file browser),
   or File > Open from a model: a model config of the open game, then one of the effects it places. Another app opens
   an effect through the link `edit_effect` (game, path, model config). Reading the file, building the model's scene
   and the preview's bake run off the window's thread.
 - **The tree.** It shows the file, then one row per emitter (2070, 1404, 1701), or the header, each material and the
   tick data (`.rdp`). When the effect was opened from a model, it also shows the config's block that places the
   effect. Each row's fields are a form on the right: numbers, switches as ticks, the known choices as a list
-  (`EffectType`, `Technique`, `Alignment`, `ViewAligned`), and texture and file names as text. A field's tool tip says
+  (`EffectType`, `Technique`, `Alignment`, `ViewAligned`), and texture and file names as text. A field's tooltip says
   what it does (see the tables above). A typed value is **refused** with its reason when it:
   - is no finite number, or no whole number where one is needed
   - is not 0 or 1 for a switch
@@ -247,14 +247,14 @@ A kind that is not drawn is named in the viewer's notes with that reason. The tr
   started from).
 - **Edition.** The app is part of the public Toolbox.
 
-**From the viewer**: File > Edit the effect in the particle editor opens an effect through `edit_effect`, with the
+**From the viewer**: File > Edit the effect in the Particles app opens an effect through `edit_effect`, with the
 model config that places it (`viewer.effectlink`). It opens one of three things, in this order:
 
 - the effect of the part selected in the Parts panel (a `PARTICLE` or `EFFECT` part)
 - else the only effect of the open model
 - else the effect file itself
 
-The entry shows when the suite provides the Particles app. File > Open from a model does the same inside the app.
+The entry shows when the Toolbox provides the Particles app. File > Open from a model does the same inside the app.
 
 ### New emitters
 
@@ -285,8 +285,6 @@ in every file of the games. In 1701 the emitter's lines are removed.
 
 None of this was tried in a game.
 
-Note: this holds.
-
 - [ ] 117: an `.rdp` edited and saved at its own path (a tint, `MaxScale`, `FrameTime`) shows the change on every model
   that places it.
 - [ ] 117: a copy for one model: the `shared/...cfg.xml` patch points the model at the copy, the other models keep
@@ -302,6 +300,6 @@ Note: this holds.
 - [ ] 1701: a firework (`fireworks_01.efc`) and a ring (`addon01/meteor.efc`) against the preview: the burst's size and
   pace, whether the ring lies flat on the ground and how deep its band is, what `Gravity` and `Stretch` do.
 - [ ] 1701: `GrannyEffect` and `VolumeChainsEffect` as the game draws them, for the day the preview does.
-- [ ] 117: the viewer's File > Edit the effect in the particle editor on a building with an effect opens that effect.
+- [ ] 117: the viewer's File > Edit the effect in the Particles app on a building with an effect opens that effect.
 
-Next: [The sound editor: user's guide](sound-editor.md). See also: [The asset viewer: a user's guide](viewer.md), [Anno 1701's effect files (`.efc`)](../formats/anno1701-effects.md).
+Next: [The Sound app: user's guide](sound-editor.md). See also: [The asset viewer: a user's guide](viewer.md), [Anno 1701's effect files (`.efc`)](../formats/anno1701-effects.md).

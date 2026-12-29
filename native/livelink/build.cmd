@@ -18,7 +18,7 @@ call "%VSDIR%\VC\Auxiliary\Build\vcvars64.bat" >nul
 where cl >nul 2>nul
 if errorlevel 1 goto no_msvc
 :msvc_ready
-if not exist build117_numbers.h (echo the game build's data pack is not applied: python apply_data.py livelink-data-3.0.2.zip, see README.md & exit /b 1)
+if not exist build117_numbers.h (echo the game build's data pack is not applied: python apply_data.py livelink-data-3.0.2-2.zip, see README.md & exit /b 1)
 if "%~1"=="test" goto test
 
 set "GAMEDEF="
@@ -39,7 +39,7 @@ call "%~dp0srclist.cmd" "%LOUT%\obj\sources.rsp" "%LOUT%\obj" framework link cra
 if errorlevel 1 (rmdir /s /q "%LOUT%\obj" 2>nul & echo the link helper build failed: a source list & exit /b 1)
 >>"%LOUT%\obj\sources.rsp" echo link\linkonly.c
 rem /Brepro and a fixed stamp: the same sources and compiler give the same bytes (no time stamp, no __DATE__)
-cl /nologo /MP /I. /Iframework /Ilink /Icrash /O2 /W3 /LD /Brepro %GAMEDEF% /DHLIB_RELEASE=\"0.6.1\" /DHLIB_BUILD_STAMP=\"link-0.6.1\" /Fo"%LOUT%\obj\\" @"%LOUT%\obj\sources.rsp" /Fe:"%LOUT%\version.dll" /link /Brepro /DEF:version.def /MAP:"%LOUT%\version.map" /IMPLIB:"%LOUT%\obj\version.lib" user32.lib kernel32.lib advapi32.lib
+cl /nologo /MP /I. /Iframework /Ilink /Icrash /O2 /W3 /LD /Brepro %GAMEDEF% /DHLIB_RELEASE=\"0.7.0\" /DHLIB_BUILD_STAMP=\"link-0.7.0\" /Fo"%LOUT%\obj\\" @"%LOUT%\obj\sources.rsp" /Fe:"%LOUT%\version.dll" /link /Brepro /DEF:version.def /MAP:"%LOUT%\version.map" /IMPLIB:"%LOUT%\obj\version.lib" user32.lib kernel32.lib advapi32.lib
 set RC=%errorlevel%
 rmdir /s /q "%LOUT%\obj" 2>nul
 if not %RC%==0 (echo the link helper build failed with %RC% & exit /b 1)
@@ -52,22 +52,35 @@ set "UTIL=framework\util.c framework\sessrec.c framework\savebuf.c framework\pat
 call :host crashreport_test "crash\crashreport_test.c crash\mod_crashreport.c crash\crashreport_hang.c crash\crashreport_logic.c %UTIL% advapi32.lib" "/Ilink /Icrash" || exit /b 1
 call :host scriptsets_test "framework\scriptsets_test.c framework\script_api.c" "/Ilink /Icrash" || exit /b 1
 call :host hooks_test "framework\hooks_test.c" "/Ilink /Icrash /O2" || exit /b 1
-call :host framework_test "framework\framework_test.c framework\features_logic.c framework\health_logic.c %UTIL%" "/Ilink /Icrash" || exit /b 1
+call :host framework_test "framework\framework_test.c framework\features_logic.c framework\health_logic.c framework\layercount_logic.c framework\guardedread.c %UTIL%" "/Ilink /Icrash" || exit /b 1
 call :host textscan_test "framework\textscan_test.c %UTIL%" "/Ilink /Icrash" || exit /b 1
 call :host shim_test "framework\shim_test.c %UTIL%" "/Ilink /Icrash" || exit /b 1
 call :host hookpoints_test "framework\hookpoints_test.c" "/Ilink /Icrash" || exit /b 1
 call :host unitwalk_test "framework\unitwalk_test.c framework\unitwalk_logic.c" "/Ilink /Icrash" || exit /b 1
 call :host relay_test "framework\relay_test.c %UTIL%" "/Ilink /Icrash" || exit /b 1
 call :host compwalk_test "framework\compwalk_test.c framework\compwalk_logic.c" "/Ilink /Icrash" || exit /b 1
+call :host areaslots_test "framework\areaslots_test.c framework\areaslots_logic.c" "/Ilink /Icrash" || exit /b 1
 call :host account_test "framework\account_test.c framework\account_logic.c %UTIL%" "/Ilink /Icrash" || exit /b 1
 call :host gamesetup_test "framework\gamesetup_test.c framework\gamesetup_logic.c %UTIL%" "/Ilink /Icrash" || exit /b 1
 call :host logging_test "framework\logging_test.c framework\logging.c %UTIL%" "/Ilink /Icrash" || exit /b 1
 call :host window_test "framework\window_test.c framework\window_logic.c" "/Ilink /Icrash" || exit /b 1
 call :host enginestr_test "framework\enginestr_test.c framework\enginestr_logic.c" "/Ilink /Icrash" || exit /b 1
+call :host bus_test "framework\bus_test.c" "/Ilink /Icrash" || exit /b 1
+call :host luacmd_test "framework\luacmd_test.c" "/Ilink /Icrash" || exit /b 1
+call :host guard_test "framework\guard_test.c framework\guard.c %UTIL%" "/Ilink /Icrash" || exit /b 1
 call :host filewrite_test "framework\filewrite_test.c framework\filewrite.c" "/Ilink /Icrash" || exit /b 1
+call :host pauseclaim_test "framework\pauseclaim_test.c framework\pauseclaim_logic.c" "/Ilink /Icrash" || exit /b 1
+call :host layercount_test "framework\layercount_test.c framework\layercount_logic.c" "/Ilink /Icrash" || exit /b 1
+call :host instance_test "framework\instance_test.c framework\instance_logic.c" "/Ilink /Icrash" || exit /b 1
 call :host uiframe_test "framework\uiframe_test.c framework\locks.c %UTIL%" "/Ilink /Icrash" || exit /b 1
 call :host locks_test "framework\locks_test.c %UTIL%" "/Ilink /Icrash" || exit /b 1
+call :host poolwatch_test "framework\poolwatch_test.c framework\poolwatch_logic.c" "/Ilink /Icrash" || exit /b 1
 call :host lifecycle_test "framework\lifecycle_test.c framework\lifecycle_logic.c" "/Ilink /Icrash" || exit /b 1
+call :host engine_units_test "framework\engine_units_test.c framework\engine_units.c" "/Ilink /Icrash" || exit /b 1
+call :host engine_calls_test "framework\engine_calls_test.c framework\engine_calls.c" "/Ilink /Icrash" || exit /b 1
+call :host hlibbool_test "framework\hlibbool_test.c" "/Ilink /Icrash" || exit /b 1
+call :host callturns_test "framework\callturns_test.c framework\callturns.c framework\sessrec.c" "/Ilink /Icrash" || exit /b 1
+call :host blockchunk_test "framework\blockchunk_test.c framework\blockchunk.c" "/Ilink /Icrash" || exit /b 1
 call :host persist_test "framework\persist_test.c framework\persist_logic.c" "/Ilink /Icrash" || exit /b 1
 call :host mods_test "framework\mods_test.c framework\mods.c framework\mods_logic.c %UTIL%" "/Ilink /Icrash" || exit /b 1
 call :host config_test "framework\config_test.c framework\config_logic.c %UTIL%" "/Ilink /Icrash" || exit /b 1

@@ -152,14 +152,18 @@ def asset_xml(template: str, guid: int, name: str, body: str = "", *, standard: 
     )
 
 
-INSTALL_VARS = {
-    "anno1404": "ANNO1404_DIR",
-    "anno1701": "ANNO1701_DIR",
-    "anno2070": "ANNO2070_DIR",
-    "anno2205": "ANNO2205_DIR",
-    "anno1800": "ANNO1800_DIR",
-    "anno117": "ANNO117_DIR",
-}
+def write(base: Path, rel: str, content: str | bytes = "") -> Path:
+    """The file ``base/rel`` with ``content`` (text as UTF-8 with LF line ends), its folders made; the path comes back."""
+    path = base / rel
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if isinstance(content, bytes):
+        path.write_bytes(content)
+    else:
+        path.write_text(content, encoding="utf-8", newline="\n")
+    return path
+
+
+INSTALL_VARS = {game: installs.env_var(game) for game in installs.GAMES}  # the one rule, ``installs.env_var``
 
 
 def installed(game: str):
@@ -238,11 +242,17 @@ class FakeListedTree(FakeTree):
 
 
 def load_script(name: str):
-    """``scripts/<name>.py`` loaded as a module of that name, for the tests of a script."""
+    """``scripts/<name>.py`` loaded as a module of that name, for the tests of a script; the scripts it imports
+    by bare name (``uipatternkit``) are found beside it, as when it runs."""
+    folder = str(REPO_ROOT / "scripts")
     spec = importlib.util.spec_from_file_location(name, REPO_ROOT / "scripts" / f"{name}.py")
     module = importlib.util.module_from_spec(spec)
     sys.modules.setdefault(name, module)
-    spec.loader.exec_module(module)
+    sys.path.insert(0, folder)
+    try:
+        spec.loader.exec_module(module)
+    finally:
+        sys.path.remove(folder)
     return module
 
 

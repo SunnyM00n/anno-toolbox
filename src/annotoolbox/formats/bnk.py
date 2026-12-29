@@ -13,6 +13,7 @@ import struct
 from dataclasses import dataclass, field
 
 from . import riff
+from .errors import CFormatError
 from .fnv import fnv
 
 PCM_PLUGIN = 0x00010001  # AKCODECID_PCM << 16 | codec plugin type: the source plugin of a PCM .wem
@@ -45,7 +46,7 @@ HIRC_TYPE_NAMES = {
 }
 
 
-class CBnkError(ValueError):
+class CBnkError(CFormatError):
     """A sound bank that is empty, cut short or not shaped as a bank."""
 
 

@@ -4,7 +4,9 @@
    net command with a slot the brush never uses; the brush itself goes to its one owner). Each is one layer, placed
    once its point has a subscriber. */
 #include "framework.h"
+#include "command_logic.h"
 #include "compwalk_logic.h"
+#include "poolwatch_logic.h"
 #include "targets.h"
 
 static HlibBrushFn s_brush;
@@ -42,7 +44,7 @@ static void *(*o_meta)(void *);
 static void *meta_observer(void *mgr) {
     void *r = o_meta(mgr);
     hlib_dispatch(HLIB_AT_META_STEP, meta_run, NULL);
-    if (!hlib_point_live(HLIB_AT_POST_SESSION)) hlib_dispatch(HLIB_AT_GAME_STEP, meta_run, NULL);
+    if (!hlib_point_live(HLIB_AT_POST_SESSION) && hlib_game_step_claim()) hlib_dispatch(HLIB_AT_GAME_STEP, meta_run, NULL);
     return r;
 }
 
@@ -93,10 +95,46 @@ static int upkeep_open(void) {
     return h && *h && *(int *)((char *)*h - 8 + T_OFF_UPKEEP_GATE) != 0;
 }
 
+/* Which pools of an area were empty (poolwatch_logic.h): the engine updates empty pools too, so the observer sees
+   each of the area's two pools every step; it keeps no pointer into them, only whether the list is empty. */
+static PoolWatch g_pw;
+static SRWLOCK g_pw_lock = SRWLOCK_INIT;
+
+static void watch_pool(void *sys, int empty) {
+    if (!*(volatile int *)&g_pw.wanted) return; /* nobody asked yet: no lock, no work on every pool of every step */
+    char *block = hlib_tls_block();
+    const void *area = block ? *(void **)(block + T_TLS_SCOPE) : NULL; /* the area job's own scope */
+    long long now = hlib_session_time_ms();
+    if (!area || now < 0) return;
+    AcquireSRWLockExclusive(&g_pw_lock);
+    pw_report(&g_pw, area, sys, now, empty);
+    ReleaseSRWLockExclusive(&g_pw_lock);
+}
+
+int hlib_upkeep_area_empty(int area_id) {
+    HlibScope sc;
+    if (area_id <= 0 || !hlib_session_ctx_of(area_id & T_AREA_SESSION_MASK) ||
+        !hlib_scope_enter(&sc, T_AREA_SESSION_ONLY | (area_id & T_AREA_SESSION_MASK)))
+        return -1;
+    const void *area = hlib_island_area(area_id);
+    long long now = hlib_session_time_ms();
+    hlib_scope_leave(&sc);
+    if (!area || now < 0) return -1;
+    AcquireSRWLockExclusive(&g_pw_lock);
+    pw_want(&g_pw); /* the first question starts the reports */
+    int r = pw_empty(&g_pw, area, now), known = pw_known(&g_pw, area);
+    ReleaseSRWLockExclusive(&g_pw_lock);
+    static int n_ask;
+    hlib_log_n(&n_ask, 12, "upkeep: area %#x: %d of 2 pools reported, answer %d (1 empty, 0 not, -1 not known)", area_id, known, r);
+    return r;
+}
+
 static long long upkeep_observer(void *sys, int a2) {
     void *const *b = *(void *const **)((char *)sys + T_OFF_UPKEEP_BEGIN);
     void *const *e = *(void *const **)((char *)sys + T_OFF_UPKEEP_END);
-    if (b && e > b && e - b < 1000000 && upkeep_open()) {
+    int open = e >= b && e - b < 1000000 && upkeep_open(); /* only while the gate is open, as the engine itself */
+    if (open) watch_pool(sys, e == b);
+    if (open && e > b) {
         BldCall c = {b, (int)(e - b)};
         hlib_dispatch(HLIB_AT_UPKEEP, bld_run, &c);
     }
@@ -122,7 +160,7 @@ static int job_new_session(const char *job) {
         unsigned long long i = (*(unsigned long long *)(job + T_OFF_JOB_REQ_MAPSIZE) - 1) & *(unsigned long long *)(job + T_OFF_JOB_REQ_OFF);
         const char *req = map ? map[i] : NULL;
         return req ? *(void *const *)(req + T_OFF_REQ_SAVE) == NULL : -1;
-    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    } __except (hlib_fault_filter(GetExceptionCode())) {
         return -1;
     }
 }
@@ -130,7 +168,7 @@ static int job_new_session(const char *job) {
 static uint32_t map_seed(const char *settings) {
     __try {
         return settings ? *(const uint32_t *)(settings + T_OFF_SETTINGS_SEED) : 0;
-    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    } __except (hlib_fault_filter(GetExceptionCode())) {
         return 0;
     }
 }
@@ -202,15 +240,20 @@ typedef void (*NetBeginFn)(void *buf, int group, int id);
 typedef void (*NetHeaderFn)(void *buf);
 typedef void (*NetAppendFn)(void *vec, void *pos, const void *src, size_t n);
 
-/* Queue a command on the lockstep buffer, as the tree brush queues its own: every client runs it on the same
-   step, each listener gets (area, code, arg[0..3]) and the first that knows the code takes it. */
+/* Queue a command on the lockstep buffer, as the tree brush queues its own: every client runs it on the same step,
+   each listener gets (area, code, arg[0..3]) and the first that knows the code takes it. The buffer is the thread's
+   session context's, with no lock, and the engine's getter gives none off the session's lane: that refusal is the
+   check, so a send from another thread returns 0. */
 int hlib_command_send(short area, int32_t code, const int32_t arg[4]) {
     NetBufFn nb = (NetBufFn)hlib_target(T_NET_BUFFER);
     NetBeginFn begin = (NetBeginFn)hlib_target(T_NET_BEGIN);
     NetHeaderFn header = (NetHeaderFn)hlib_target(T_NET_HEADER);
     NetAppendFn app = (NetAppendFn)hlib_target(T_NET_APPEND);
     char *owner = nb ? (char *)nb() : NULL;
-    if (!o_brush || !owner || !begin || !header || !app) return 0;
+    static volatile LONG s_off_lane_told;
+    int gate = hlib_command_gate(owner, o_brush != 0, begin && header && app);
+    if (gate == HLIB_CMD_OFF_LANE) hlib_log_once(&s_off_lane_told, "events: a synced command was sent from a thread off its session's lane: refused");
+    if (gate != HLIB_CMD_OK || !begin || !header || !app) return 0;
     char *buf = owner + T_OFF_NET_BUFFER;
     begin(buf, (int)T_NET_BRUSH_GROUP, (int)T_NET_BRUSH_ID);
     header(buf);

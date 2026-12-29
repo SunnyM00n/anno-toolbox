@@ -7,10 +7,10 @@ from types import SimpleNamespace
 import pytest
 from tests.guiold.guioldfakes import CFakeGame, dialog, find
 
+from annotoolbox.guiold import specialcards2070
 from annotoolbox.guiold.fillplans import registry
 from annotoolbox.guiold.fillplans.planinput import SPlanInput
 from annotoolbox.guiold.valuesstate import state_of
-from annotoolbox.sources import specialcards2070
 
 HEAD = ["NAME", "CATEGORY"]
 STRIP = "WAREHOUSE_INFO_PANEL"

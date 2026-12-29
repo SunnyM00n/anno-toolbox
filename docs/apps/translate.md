@@ -1,6 +1,6 @@
 # Translating the Toolbox
 
-The Toolbox's own interface, every window, menu, tool tip, dialog and message, is in English and German. Anyone can add
+The Toolbox's own interface, every window, menu, tooltip, dialog and message, is in English and German. Anyone can add
 a language or improve one. The **Translate** window shows the interface's texts in several languages side by side, lets
 you edit all of them in place, checks them as you type and writes your own language files. It does not edit a game's
 texts: that is the Texts app ([`text-editor.md`](text-editor.md)).
@@ -10,7 +10,7 @@ texts: that is the Texts app ([`text-editor.md`](text-editor.md)).
 Translate is an **optional app**: it comes with the Toolbox but is off until you switch it on, so it does not clutter
 the switcher for people who never translate.
 
-1. Open **Tools > Apps > Manage apps...** (or *Manage apps* under the app switcher).
+1. Open **Tools > Apps > Manage apps...** (or *Manage apps* in the navigation rail).
 2. Select *Translate*. Its status reads *Off (optional)*, and the last column describes it in one line.
 3. Click the switch button. *Translate* appears in the switcher at once, no restart needed, and stays on from then on.
    Click the button again to switch it off. The change then takes effect at the next start.
@@ -30,11 +30,11 @@ next is the **source language** (English unless you choose another), then the ot
 - **Enter** commits the cell and edits the one below it, **Tab** and **Shift+Tab** go to the next and the previous cell
   you can edit, **Esc** leaves the cell as it was.
 - **Ctrl+F** goes to the search box. The search covers the IDs and the texts of the languages shown.
-- **F3** (*Edit > Next untranslated*) goes to the next empty cell in the languages shown and starts editing it.
+- **F8** (*Edit > Next untranslated*) goes to the next empty cell in the languages shown and starts editing it.
 
 ### What a cell tells you
 
-A cell that needs a look has a tint and a small mark, and its tool tip says why. The mark is there so that the colour is
+A cell that needs a look has a tint and a small mark, and its tooltip says why. The mark is there so that the colour is
 not the only hint.
 
 | Mark | State | Meaning |
@@ -116,10 +116,10 @@ exchange the table in those formats, as the Texts app does. An import fills the 
 
 ## Show a text in the Toolbox
 
-- **Show in the Toolbox** (a button, View, F5) finds the window or menu entry that shows the selected text. It switches
+- **Show in the Toolbox** (a button, View, Ctrl+Shift+T) finds the window or menu entry that shows the selected text. It switches
   to the app, raises its window and flashes an orange outline. A menu entry opens its menu and marks the entry (Esc closes
   it).
-- **Pick** is the other way round. While the window is open, Ctrl+click on any text of the Toolbox does not act: it
+- **Select** is the other way round. While the window is open, Ctrl+click on any text of the Toolbox does not act: it
   selects that text in the table, and clears the filters if they hide it.
 
 The jump finds what is on screen now. A text of a dialog that is not open, of an app whose page was never made or a
@@ -127,4 +127,4 @@ message shown once is not found, and the status line then names the places in th
 again. Two texts with the same words are both candidates, and the first match is shown. A text built from several IDs,
 or a game's own name, is not one of the Toolbox's and is ignored.
 
-Next: [The UI editor: the interface files of every game](ui-editor.md). See also: [The text editor (the Texts app)](text-editor.md), [The app API: add your own app to the Toolbox](../reference/app-api.md).
+Next: [The UI app: the interface files of every game](ui-editor.md). See also: [The Texts app](text-editor.md), [The app API: add your own app to the Toolbox](../reference/app-api.md).

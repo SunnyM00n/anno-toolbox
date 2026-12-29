@@ -22,20 +22,12 @@ TEMPLATES_XML_PATH = "data/base/config/export/templates.xml"
 ASSET_TAG = re.compile(r"</?Asset>")
 
 
-def _newest_archive(config: Path, path: str) -> CRdaArchive:
-    """The archive the game reads ``path`` from: the last patch archive beside ``config.rda`` that ships it, else
-    ``config.rda`` (a game update may ship a new asset list in a patch; engine-notes "Anno 117 archives")."""
-    for patch in sorted(config.parent.glob("zz_patchfiles_*.rda"), reverse=True):
-        archive = CRdaArchive(patch)
-        if any(normalize(stored) == normalize(path) for stored in archive.entries):
-            return archive
-    return CRdaArchive(config)
-
-
 class CAnno117Assets:
     """Random access to ``<Asset>`` blocks of Anno 117's asset list by GUID."""
 
-    def __init__(self, install_root: str | Path) -> None:
+    def __init__(self, install_root: str | Path, files: CAnno117Files | None = None) -> None:
+        """`files`: the install's lookup, which the asset list and the templates are read through (the archive the game
+        reads them from, the map's choice included); made here when the caller holds none."""
         root = Path(install_root)
         config = root / "maindata" / "config.rda"
         if not config.is_file():
@@ -43,7 +35,8 @@ class CAnno117Assets:
         if not config.is_file():
             raise FileNotFoundError(f"config.rda not found under {install_root}")
         self._m_config = config
-        self.m_text = _newest_archive(config, ASSETS_XML_PATH).read(ASSETS_XML_PATH).decode("utf-8", errors="replace")
+        self._m_files = files if files is not None else CAnno117Files(root)
+        self.m_text = self._m_files.read(ASSETS_XML_PATH).decode("utf-8", errors="replace")
         self._m_templates: str | None = None
 
     @property
@@ -55,7 +48,7 @@ class CAnno117Assets:
     def templates_text(self) -> str:
         """``templates.xml``: each template's defaults (read on first use)."""
         if self._m_templates is None:
-            raw = _newest_archive(self._m_config, TEMPLATES_XML_PATH).read(TEMPLATES_XML_PATH)
+            raw = self._m_files.read(TEMPLATES_XML_PATH)
             self._m_templates = raw.decode("utf-8", errors="replace")
         return self._m_templates
 

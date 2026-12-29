@@ -12,6 +12,13 @@ from __future__ import annotations
 import struct
 from dataclasses import dataclass
 
+from .errors import CFormatError
+
+
+class CEnvelopeError(CFormatError):
+    """A file that is no speech envelope."""
+
+
 INTERVAL_MS = 50  # the shipped files' step
 
 
@@ -43,9 +50,9 @@ class SEnvelope:
 def read(data: bytes) -> SEnvelope:
     """The envelope of a ``.sp`` file; ValueError when the size does not fit its count."""
     if len(data) < 12:
-        raise ValueError("not a speech envelope: shorter than its 12 byte frame")
+        raise CEnvelopeError("not a speech envelope: shorter than its 12 byte frame")
     (count,) = struct.unpack_from("<I", data)
     if len(data) != count + 12:
-        raise ValueError(f"not a speech envelope: {count} levels need {count + 12} bytes, the file has {len(data)}")
+        raise CEnvelopeError(f"not a speech envelope: {count} levels need {count + 12} bytes, the file has {len(data)}")
     interval_ms, spare = struct.unpack_from("<II", data, 4 + count)
     return SEnvelope(data[4 : 4 + count], interval_ms, spare)

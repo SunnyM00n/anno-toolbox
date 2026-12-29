@@ -17,9 +17,22 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* a command that did not give a value: the script's own error is "error" with its message, else the runner did not take it */
+void lnk_answer_run_failed(const char *unavailable) {
+    static char msg[300];
+    const char *e = hlib_lua_error();
+    int poisoned = hlib_lua_poisoned();
+    if (!e) {
+        lnk_answer("unavailable", unavailable, NULL);
+        return;
+    }
+    snprintf(msg, sizeof msg, poisoned ? "%s" : "the script raised an error: %s", e); /* a poisoned runner: its own reason */
+    lnk_answer(ll_run_failed_status(poisoned, 1), msg, NULL);
+}
+
 void llq_run_simple(const char *cmd, const char *ok_message) {
-    if (hlib_lua_run(cmd, NULL, 0)) llm_answer("ok", ok_message, NULL);
-    else llm_answer("unavailable", "the game's command runner did not take the command (see the log)", NULL);
+    if (hlib_lua_run(cmd, NULL, 0)) lnk_answer("ok", ok_message, NULL);
+    else lnk_answer_run_failed("the game's command runner did not take the command (see the log)");
 }
 
 /* The live widget values (ui.values; docs/guides/live-link.md section 17): the named states' open scenes only, in them the
@@ -29,69 +42,81 @@ void llq_start_values(const LLRequest *r) {
     uint8_t file[16];
     int unknown = 0, open = 0, got;
     if (r->has_file && !lv_guid_parse(r->file, file)) {
-        llm_answer("refused", "name the open file by its GUID", NULL);
+        lnk_answer("refused", "name the open file by its GUID", NULL);
         return;
     }
-    got = hlib_live_link_values_now(llm_ui, (char(*)[64])r->names, r->nnames, r->has_file ? file : NULL, data, sizeof data,
+    got = hlib_live_link_values_now(lnk_ui, (char(*)[64])r->names, r->nnames, r->has_file ? file : NULL, data, sizeof data,
                                     &unknown, &open);
-    if (got == HLIB_VALUES_BUSY) llm_answer("busy", "the game is working on that screen: ask again", NULL);
-    else if (got < 0) llm_answer("unavailable", "the live widget values are not in place in this game build", NULL);
-    else if (got > 0) llm_answer("ok", strstr(data, "\"cut\":true}") ? "cut at the answer's size" : "", data);
-    else if (unknown == r->nnames) llm_answer("skipped", "none of the names is a UI state of the game", NULL);
-    else if (!open) llm_answer("skipped", "none of the named states has its scene open", NULL);
-    else llm_answer("skipped", "the file is not placed in the open scenes", NULL);
+    if (got == HLIB_VALUES_BUSY) lnk_answer("busy", "the game is working on that screen: ask again", NULL);
+    else if (got < 0) lnk_answer("unavailable", "the live widget values are not in place in this game build", NULL);
+    else if (got > 0) lnk_answer("ok", strstr(data, "\"cut\":true}") ? "cut at the answer's size" : "", data);
+    else if (unknown == r->nnames) lnk_answer("skipped", "none of the names is a UI state of the game", NULL);
+    else if (!open) lnk_answer("skipped", "none of the named states has its scene open", NULL);
+    else lnk_answer("skipped", "the file is not placed in the open scenes", NULL);
 }
 
 /* select by asset GUID: the first object of the asset's group in the current session (the group's shape is unverified) */
 void llq_select_guid(int64_t guid) {
-    static char text[LLM_TEXT_MAX], cmd[512];
-    if (!ll_lua_select_guid(cmd, sizeof cmd, guid)) {
-        llm_answer("refused", "give an asset guid", NULL);
+    static char text[LNK_TEXT_MAX], cmd[512];
+    if (!ll_guid_names_object(guid)) {
+        lnk_answer("refused", "that guid names no game object (a product such as the money asset): select takes the asset of a building, ship or unit", NULL);
+    } else if (!ll_lua_select_guid(cmd, sizeof cmd, guid)) {
+        lnk_answer("refused", "give an asset guid", NULL);
     } else if (!hlib_lua_run(cmd, text, sizeof text)) {
-        llm_answer("unavailable", "the game's command runner did not take the command (see the log)", NULL);
+        lnk_answer_run_failed("the game's command runner did not take the command (see the log)");
     } else if (!text[0]) {
-        llm_answer("skipped", "no object of that asset was found in the current session (or the game gave no text back)", NULL);
+        lnk_answer("skipped", "no object of that asset was found in the current session (or the game gave no text back)", NULL);
     } else {
-        llm_answer("ok", "selected the asset's first object", NULL);
+        lnk_answer("ok", "selected the asset's first object", NULL);
     }
 }
 
 void llq_start_read(const LLRequest *r) {
-    static char cmd[4096], text[LLM_TEXT_MAX], json[LLM_JSON_MAX];
+    static char cmd[4096], text[LNK_TEXT_MAX], json[LNK_JSON_MAX];
     int ok = r->has_object ? ll_lua_read_object(cmd, sizeof cmd, r->object, (char(*)[LL_FIELD_LEN])r->fields, r->nfields)
              : r->has_guid ? ll_lua_read_asset(cmd, sizeof cmd, r->guid, (char(*)[LL_FIELD_LEN])r->fields, r->nfields) : 0;
     if (!ok) {
-        llm_answer("refused", "give an asset guid or an object id, and value paths made of names (an object: its fixed list)", NULL);
+        lnk_answer("refused", "give an asset guid or an object id, and value paths made of names (an object: its fixed list)", NULL);
         return;
     }
     if (!hlib_lua_run(cmd, text, sizeof text) || !text[0]) {
-        llm_answer("unavailable", "the game returned no text for the read (the command runner gives no value in this build, or the name is wrong)", NULL);
+        lnk_answer_run_failed("the game returned no text for the read (the command runner gives no value in this build, or the name is wrong)");
         return;
     }
     ll_values_json(json, sizeof json, (char(*)[LL_FIELD_LEN])r->fields, r->nfields, text);
-    llm_answer("ok", "", json);
+    lnk_answer("ok", "", json);
 }
 
 /* The debug commands (debug.list, debug.run, debug.cheat; switch live_link_commands, a second opt-in): an id of the
-   table of debug_logic.c becomes its fixed Lua template with the typed value put in, run inside pcall so that a method the
-   build does not bind answers "unavailable". Nothing a client sends is Lua. */
+   table of debug_logic.c becomes its fixed Lua template with the typed value put in and run by the game's runner. The
+   script's own error (a method this build does not bind) answers "error" with its message; "unavailable" is a runner that
+   did not take the command or is shut off after a fault. Nothing a client sends is Lua. */
+static int s_run_raised; /* the last debug_run ended in the script's own error */
 static const char *debug_run(const char *cmd, char *text, int cap) {
-    if (!hlib_lua_run(cmd, text, cap)) return "the game's command runner did not take the command (see the log)";
+    static char raised[300];
+    const char *e;
+    s_run_raised = 0;
+    if (!hlib_lua_run(cmd, text, cap)) {
+        if (!(e = hlib_lua_error())) return "the game's command runner did not take the command (see the log)";
+        snprintf(raised, sizeof raised, hlib_lua_poisoned() ? "%s" : "the script raised an error: %s", e);
+        s_run_raised = !hlib_lua_poisoned();
+        return raised;
+    }
     if (text[0] == '1') return NULL;
     return text[0] == '0' ? "the game does not bind that command (it is not in this build)"
                           : "the game gave no text back: the command may not have run";
 }
 
 void llq_start_debug_list(void) {
-    static char cmd[16384], probe[8192], cheats[4096], json[LLM_JSON_MAX];
+    static char cmd[16384], probe[8192], cheats[4096], json[LNK_JSON_MAX];
     if (!dbg_list_lua(cmd, sizeof cmd) || !hlib_lua_run(cmd, probe, sizeof probe) || !probe[0]) {
-        llm_answer("unavailable", "the game gave no text for the probe of its debug commands (see the log)", NULL);
+        lnk_answer("unavailable", "the game gave no text for the probe of its debug commands (see the log)", NULL);
         return;
     }
     cheats[0] = 0;
     if (dbg_cheats_lua(cmd, sizeof cmd)) hlib_lua_run(cmd, cheats, sizeof cheats);
-    if (dbg_list_json(json, sizeof json, probe, cheats) < 0) llm_answer("error", "the list does not fit one answer", NULL);
-    else llm_answer("ok", "", json);
+    if (dbg_list_json(json, sizeof json, probe, cheats) < 0) lnk_answer("error", "the list does not fit one answer", NULL);
+    else lnk_answer("ok", "", json);
 }
 
 void llq_start_debug_run(const LLRequest *r) {
@@ -100,26 +125,26 @@ void llq_start_debug_run(const LLRequest *r) {
     const char *why = "";
     int state = -1;
     if (!c) {
-        llm_answer("refused", "not a debug command of the table", NULL);
+        lnk_answer("refused", "not a debug command of the table", NULL);
         return;
     }
     if (!dbg_call(c, (const char(*)[DBG_NAME_LEN])r->vname, r->vval, r->vbool, r->nvalues, call, sizeof call, &why)) {
-        llm_answer("refused", why, NULL);
+        lnk_answer("refused", why, NULL);
         return;
     }
     hlib_logf("live link: debug command %s: %s", c->id, call);
     if (!dbg_run_lua(call, cmd, sizeof cmd)) {
-        llm_answer("error", "the command does not fit", NULL);
+        lnk_answer("error", "the command does not fit", NULL);
         return;
     }
     why = debug_run(cmd, text, sizeof text);
     if (why) {
-        llm_answer("unavailable", why, NULL);
+        lnk_answer(s_run_raised ? "error" : "unavailable", why, NULL);
         return;
     }
     if (dbg_state_lua(c, cmd, sizeof cmd) && hlib_lua_run(cmd, text, sizeof text)) state = dbg_state_parse(text);
     dbg_state_json(json, sizeof json, state);
-    llm_answer("done", "", json);
+    lnk_answer("done", "", json);
 }
 
 void llq_start_debug_cheat(const LLRequest *r) {
@@ -128,40 +153,41 @@ void llq_start_debug_cheat(const LLRequest *r) {
     cheats[0] = 0;
     if (!dbg_cheat_name_ok(r->cheat) || !dbg_cheats_lua(cmd, sizeof cmd) || !hlib_lua_run(cmd, cheats, sizeof cheats) ||
         !dbg_cheat_listed(cheats, r->cheat)) {
-        llm_answer("refused", "not a cheat the game lists (ask debug.list first)", NULL);
+        lnk_answer("refused", "not a cheat the game lists (ask debug.list first)", NULL);
         return;
     }
     hlib_logf("live link: debug cheat %s", r->cheat);
     if (!dbg_cheat_lua(cmd, sizeof cmd, r->cheat)) {
-        llm_answer("error", "the command does not fit", NULL);
+        lnk_answer("error", "the command does not fit", NULL);
         return;
     }
     why = debug_run(cmd, text, sizeof text);
-    if (why) llm_answer("unavailable", why, NULL);
-    else llm_answer("done", "", NULL);
+    if (why) lnk_answer(s_run_raised ? "error" : "unavailable", why, NULL);
+    else lnk_answer("done", "", NULL);
 }
 
 /* The helper library's modules (modules.list, modules.set; the debug commands' switch): each with its class and
    whether it runs, and the run-time switch of an event-only module (the framework's rules). The pipe thread asks the
-   framework directly: the switch withdraws subscriptions, it runs no engine work. */
+   framework directly: the switch runs the module's bring-up and its own toggle on that thread, under the framework's
+   guard. */
 void llq_start_modules_list(void) {
     static HlibModuleState m[128];
-    static char json[LLM_JSON_MAX];
+    static char json[LNK_JSON_MAX];
     int n = 0;
     for (int i = 0; i < hlib_module_count() && n < (int)(sizeof m / sizeof m[0]); i++) n += hlib_module_state(i, &m[n]);
-    if (ml_list_json(json, sizeof json, m, n) < 0) llm_answer("error", "the list does not fit one answer", NULL);
-    else llm_answer("ok", "", json);
+    if (ml_list_json(json, sizeof json, m, n) < 0) lnk_answer("error", "the list does not fit one answer", NULL);
+    else lnk_answer("ok", "", json);
 }
 
 void llq_start_modules_set(const LLRequest *r) {
     char json[160];
     const char *why = NULL;
     if (!hlib_module_set(r->module, r->on, &why)) {
-        llm_answer("refused", why ? why : "not switched", NULL);
+        lnk_answer("refused", why ? why : "not switched", NULL);
         return;
     }
     ml_set_json(json, sizeof json, r->module, r->on);
-    llm_answer("done", "", json);
+    lnk_answer("done", "", json);
 }
 
 /* The families of requests the library's modules serve (hlib_live_link_serve; docs/guides/live-link.md section 19): added at a
@@ -207,21 +233,21 @@ int llq_ext_start(const LLRequest *r, ULONGLONG now) {
     if (f < 0) return 0;
     s_held = f;
     s_family[f]->start(r, now);
-    if (llm_fl.type[0] && llm_fl.kind != FL_EXT) /* neither answered nor held: the link would stay busy until the client goes */
-        llm_answer("unavailable", "the module neither answered nor held the request", NULL);
+    if (lnk_fl.type[0] && lnk_fl.kind != FL_EXT) /* neither answered nor held: the link would stay busy until the client goes */
+        lnk_answer("unavailable", "the module neither answered nor held the request", NULL);
     return 1;
 }
 
 void llq_ext_progress(ULONGLONG now) {
-    if (s_held < 0 || !s_family[s_held]->progress) llm_answer("error", "the request was held with nothing to carry it on", NULL);
-    else if (ll_waited_out(llm_fl.started, now, LLX_HOLD_MAX_MS)) llm_answer("error", "the module did not answer in time", NULL);
+    if (s_held < 0 || !s_family[s_held]->progress) lnk_answer("error", "the request was held with nothing to carry it on", NULL);
+    else if (ll_waited_out(lnk_fl.started, now, LLX_HOLD_MAX_MS)) lnk_answer("error", "the module did not answer in time", NULL);
     else s_family[s_held]->progress(now);
 }
 
 void hlib_live_link_answer(const char *status, const char *message, const char *data) {
-    if (llm_fl.type[0]) llm_answer(status, message ? message : "", data); /* only while a request is in flight */
+    if (lnk_fl.type[0]) lnk_answer(status, message ? message : "", data); /* only while a request is in flight */
 }
 
 void hlib_live_link_hold(void) {
-    if (llm_fl.type[0]) llm_fl.kind = FL_EXT;
+    if (lnk_fl.type[0]) lnk_fl.kind = FL_EXT;
 }

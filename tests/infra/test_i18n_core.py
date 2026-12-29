@@ -142,6 +142,11 @@ def test_alternatives_join_in_the_languages_word_order():
     assert i18n.alternatives(["Land", "Küste", "Wasser"]) == "Land oder Küste oder Wasser"
 
 
+def test_the_english_text_of_a_count_takes_its_form_from_n(german):
+    assert i18n.english("b.islands", n=1) == "1 island" and i18n.english("b.islands", n=3) == "3 islands"
+    assert i18n.english("b.islands") == "{n} island"
+
+
 def test_the_language_variable_overrides_the_setting(german, monkeypatch):
     monkeypatch.delenv(i18n.ENV_VAR, raising=False)
     assert i18n.use("de") == "de"

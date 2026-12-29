@@ -60,8 +60,6 @@ int hlib_engine_event_live(HlibEngineEvent ev, HlibLane lane);
    preset (1), did not (0), unknown (-1). */
 int hlib_setup_value(int field);
 int hlib_setup_changed(int field);
-uint32_t hlib_setup_preset(void);
-const char *hlib_setup_name(int field);
 void hlib_setup_log(const char *why); /* one line with every choice, for the log */
 
 #endif

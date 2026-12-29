@@ -66,7 +66,7 @@ from annotoolbox.sources.gametree import open_game
 from annotoolbox.modelkit import modelscene
 from annotoolbox.modelkit.modelfiles import CModelFiles
 from annotoolbox.modelkit.modelrender import SViewState
-from annotoolbox.modelkit.modelview import rhi_picture
+from annotoolbox.modelkit.widgets.modelview import rhi_picture
 app = QApplication([])
 tree = open_game("anno117", Path(sys.argv[1]))
 cfg = "data/base/graphics/roman/buildings/ornaments/cultural/ornament_2x2_fountain_01.cfg"
@@ -81,8 +81,11 @@ print(json.dumps({"waves": int((np.abs(out["t0"] - out["flat"]).sum(-1) > 6).sum
 """
 
 
+@pytest.mark.slow
+@pytest.mark.gpu
+@pytest.mark.xdist_group("island_view")  # a D3D12 child that compiles shaders: not beside another one
 @pytest.mark.time_limit(900)  # compiles the game's shaders: minutes under a full run's load
-def test_the_ocean_simulation_moves_a_fountains_water():
+def test_the_ocean_simulation_moves_a_fountains_water(shared_shader_cache):
     import os
     import sys
 

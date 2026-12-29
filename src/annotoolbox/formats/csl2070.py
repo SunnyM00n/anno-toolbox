@@ -13,6 +13,9 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
+from . import fixed2070
+from .errors import CFormatError
+
 TYPES = frozenset({"var", "Pos2D", "Pos3D", "Pos2DDir", "Pos3DDir"})
 _TOKEN = re.compile(
     r"""(?P<space>[ \t\r\n\f]+)
@@ -37,11 +40,8 @@ _BINARY = (  # loosest first
 )
 
 
-class CCslError(ValueError):
+class CCslError(CFormatError):
     """A script the parser cannot read; the message names the line."""
-
-
-# syntax tree
 
 
 @dataclass(frozen=True)
@@ -561,7 +561,7 @@ def read_api(text: str) -> SApi:
 
 # questions
 
-REALINT_ONE = 4096  # ``_REALINT_ONE``: 2070's fixed point, 4096 = one tile / one degree step of the angle unit
+REALINT_ONE = fixed2070.FIXED  # 2070's fixed point: 4096 = one tile / one degree step of the angle unit
 
 
 def _divide(a: int, b: int) -> int:

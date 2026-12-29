@@ -21,7 +21,7 @@ def register(sub: argparse._SubParsersAction) -> None:
         "found in the data - the program may still load the file (docs/guides/references.md)",
     )
     parser.add_argument("game", choices=GAMES)
-    parser.add_argument("--folder", default="", help="the install (default: the folder in the suite's settings)")
+    parser.add_argument("--folder", default="", help="the install (default: the folder in the Toolbox's settings)")
     parser.add_argument("--csv", default="", help="write the unreferenced files here (path, suffix, archive)")
     parser.add_argument("--who", default="", help="list what names this game path, and what it names")
     parser.add_argument("--rebuild", action="store_true", help="read every file again, not the kept graph")
@@ -35,7 +35,7 @@ def cmd_unreferenced(args: argparse.Namespace) -> int:
 
     settings, folder = installed(args.game, args.folder)
     if folder is None:
-        print(f"unreferenced: no install folder for {args.game} (--folder, or set it in the suite)", file=sys.stderr)
+        print(f"unreferenced: no install folder for {args.game} (--folder, or set it in the Toolbox)", file=sys.stderr)
         return 2
     tree = gametree.open_game(args.game, folder, settings.index_dir(args.game))
     cache = graph.cache_file(tree)

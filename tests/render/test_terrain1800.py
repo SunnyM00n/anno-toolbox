@@ -176,8 +176,8 @@ def test_1800s_look_keeps_the_view_drawing_while_its_water_and_clouds_move_or_it
     from types import SimpleNamespace
 
     pytest.importorskip("PySide6")
-    from annotoolbox.editor.desktop.desktopgame1800 import CGameIsland1800
-    from annotoolbox.editor.desktop.desktoprender import SViewOptions
+    from annotoolbox.islandkit.view.desktoprender import SViewOptions
+    from annotoolbox.render.island.desktopgame1800 import CGameIsland1800
 
     look = object.__new__(CGameIsland1800)
     look.m_renderer = SimpleNamespace(game_sea=False, game_inland=False)
@@ -201,7 +201,7 @@ def test_the_game_look_is_offered_for_1800_and_2205_islands(monkeypatch):
 
     monkeypatch.setattr(nativelook, "direct3d_here", lambda: True)  # the Windows behaviour (CI runs on Linux)
     from annotoolbox.editor.desktop.desktopeditor import CIslandDoc
-    from annotoolbox.editor.desktop.desktoprender import SViewOptions
+    from annotoolbox.islandkit.view.desktoprender import SViewOptions
 
     for game, terrain in (("anno1800", True), ("anno2205", False), (None, True)):
         island = {"game": game} if game else {}
@@ -223,16 +223,16 @@ def test_the_game_look_is_offered_for_1800_and_2205_islands(monkeypatch):
 
 
 def test_the_island_view_makes_the_look_of_the_islands_game():
-    from annotoolbox.editor.desktop import desktopgame
+    from annotoolbox.render.island import desktopgame
 
     assert set(desktopgame.LOOKS) == {"anno1800", "anno2205"}
     for game, (module, name) in desktopgame.LOOKS.items():
-        cls = getattr(__import__(f"annotoolbox.editor.desktop.{module}", fromlist=[name]), name)
+        cls = getattr(__import__(f"annotoolbox.render.island.{module}", fromlist=[name]), name)
         assert issubclass(cls, desktopgame.CGameIsland) and cls.GAME == game
 
 
 def test_an_islands_light_is_its_regions_setting():
-    from annotoolbox.editor.desktop.desktopgame1800 import setting_of
+    from annotoolbox.render.island.desktopgame1800 import setting_of
 
     assert setting_of("anno1800", "data/dlc06/sessions/islands/pool/colony02_s_01/x.a7m") == "colony_02"
     assert setting_of("anno1800", "data/sessions/islands/pool/moderate/moderate_s_01/x.a7m") == "moderate_01_day_night"
@@ -257,14 +257,14 @@ import json, os, sys, time
 import numpy as np
 from pathlib import Path
 from PySide6.QtWidgets import QApplication
-from annotoolbox.editor.desktop.desktoprender import CRenderer, SViewOptions
-from annotoolbox.editor.editsession import CEditSession
-from annotoolbox.editor.formats.a7m.reader import CGameFiles
+from annotoolbox.islandkit.view.desktoprender import CRenderer, SViewOptions
+from annotoolbox.islandkit.editsession import CEditSession
+from annotoolbox.islandkit.formats.a7m.reader import CGameFiles
 from annotoolbox.islands.islandview import CFiles
 from annotoolbox.othergames.installs import GAMES
 from annotoolbox.render.camera import COrbitCamera
 from annotoolbox.render.rhiview import CRhiView
-from tests.editor.editorfakes import edit_island
+from tests.islandkit.islandkitfakes import edit_island
 app = QApplication([])
 GAME, ROOT, BACKEND = sys.argv[1], sys.argv[2], sys.argv[3]
 
@@ -354,7 +354,7 @@ def test_2205s_vertex_is_read_by_its_own_semantics():
 def test_2205s_page_reads_follow_the_shown_nodes_and_finish_what_they_began():
     from types import SimpleNamespace
 
-    from annotoolbox.editor.desktop.desktopgame2205 import PAGES_IN_FLIGHT, CGameIsland2205
+    from annotoolbox.render.island.desktopgame2205 import PAGES_IN_FLIGHT, CGameIsland2205
 
     class FakeLoader:
         def __init__(self):
@@ -451,8 +451,8 @@ def test_1800s_tessellated_terrain_and_height_pages_compile_with_the_install():
     root = os.environ.get("ANNO1800_DIR")
     if not root:
         pytest.skip("needs an installed Anno 1800 (ANNO1800_DIR)")
-    from annotoolbox.editor.formats.a7m.reader import CGameFiles
     from annotoolbox.infra.fxc import CFxc
+    from annotoolbox.islandkit.formats.a7m.reader import CGameFiles
     from annotoolbox.islands.islandview import CFiles
     from annotoolbox.othergames.installs import GAMES
     from annotoolbox.render import pages1800
@@ -584,8 +584,8 @@ from annotoolbox.suite.settings import CSettings
 from PySide6.QtWidgets import QApplication
 app = QApplication([])
 from annotoolbox.editor import editorapp
-from annotoolbox.editor.desktop.desktoprender import CRenderer, SViewOptions
-from annotoolbox.editor.editsession import CEditSession
+from annotoolbox.islandkit.view.desktoprender import CRenderer, SViewOptions
+from annotoolbox.islandkit.editsession import CEditSession
 from annotoolbox.render.camera import COrbitCamera
 from annotoolbox.render.rhiview import CRhiView
 ROOT, BACKEND, TMP = sys.argv[1], sys.argv[2], sys.argv[3]

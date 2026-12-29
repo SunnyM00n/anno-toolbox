@@ -15,7 +15,7 @@ from pathlib import Path
 from ..formats import savegame117, savegame2070
 from ..infra import i18n
 from ..infra.i18n import N_, tr
-from ..suite import features
+from ..suite.apps import features
 from . import summary117
 from .container import TAIL, SSaveFile
 
@@ -181,7 +181,7 @@ def target(original: Path) -> Path:
 
 
 def _reserve(original: Path) -> Path:
-    """Take the next free name at once (an empty file), so two writes never pick the same."""
+    """Take the next free name at once (an empty file), so two writes never select the same."""
     while True:
         path = target(original)
         try:
@@ -193,7 +193,7 @@ def _reserve(original: Path) -> Path:
 
 def write_beside(save: SSaveFile, changes: dict[str, str | int], settings: object = None) -> Path:
     """Write the save with ``changes`` (keys of ``fields``) as a new file next to the original; returns its path.
-    ``settings`` (the suite's) go to the values an extension adds, which may check them against the installed game."""
+    ``settings`` (the Toolbox's) go to the values an extension adds, which may check them against the installed game."""
     if save.game not in EDITABLE:
         raise CEditError(f"{save.game}: saves of this game are read only")
     own_keys = {field.key for field in _own_fields(save)}

@@ -13,14 +13,14 @@ from PySide6.QtCore import QRect, Qt, Signal
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPlainTextEdit, QPushButton, QVBoxLayout, QWidget
 
 from ..infra.i18n import tr
-from ..suite.tokenbox import CTokenBox
+from ..suite.widgets.tokenbox import CTokenBox
 
 MIN_WIDTH_PX, MIN_HEIGHT_PX = 160, 26  # [I] the least an editor needs to be typed in, whatever the label's box
 
 
 class _CBox(CTokenBox):
     """The text field: it tells its editor of the keys that end the edit and of the focus leaving. A placeholder
-    of the text is one token in it (``suite.tokenbox``)."""
+    of the text is one token in it (``suite.widgets.tokenbox``)."""
 
     def __init__(self, owner: CTextEditor, text: str) -> None:
         super().__init__(text)

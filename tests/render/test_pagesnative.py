@@ -98,6 +98,21 @@ def test_a_splat_map_goes_up_as_stored_with_its_rows_pitch():
     )
 
 
+def test_a_splat_map_the_file_ends_inside_goes_up_as_its_first_level_not_as_short_blocks():
+    import numpy as np
+
+    from annotoolbox.models.textures.ddsdecode import CUnsupportedDds
+    from annotoolbox.render import bakenative
+
+    def short(level):
+        raise CUnsupportedDds("the file is shorter than its header says")
+
+    info = SimpleNamespace(format="DXT1", faces=1, width_px=8, height_px=8, mips=2, is_srgb=False, depth=1)
+    dds = SimpleNamespace(m_info=info, stored=short, level=lambda level: np.full((8, 8, 4), 7, np.uint8))
+    s = bakenative.CStored(dds)
+    assert s.m_format == "RGBA8_UNORM" and len(s.m_levels) == 1 and s.m_levels[0] == bytes([7]) * 256
+
+
 def _game():
     root = os.environ.get("ANNO117_DIR")
     if not root or sys.platform != "win32":

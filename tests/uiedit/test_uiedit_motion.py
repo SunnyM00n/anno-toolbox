@@ -7,9 +7,10 @@ import pytest
 from tests.ui.uifakes import SCHEMA
 from tests.uiedit.uieditfakes import GEN, KEYED, WIDGET, keyed_file
 
+from annotoolbox.formats import phoenixfields as fields
 from annotoolbox.formats import phoenixread
 from annotoolbox.sources import gametree
-from annotoolbox.uiengine import animations, elements, fields, layout, library, tweens, uidoc, uifiles
+from annotoolbox.uiengine import animations, elements, layout, library, tweens, uidoc, uifiles
 from annotoolbox.uimodel import curves
 
 ALPHA_TWEEN = "09d9ca6f-e3e8-4358-9b10-5ce63b067273"
@@ -93,16 +94,15 @@ def test_tweens_play_in_the_preview(ui_tree, tmp_path):
     assert image.alpha == pytest.approx(0.25)
 
 
-def test_a_playing_animation_stands_still_while_its_picture_is_hidden():
-    """Another app shown in the suite's window hides the preview: a step would lay it out for nobody."""
+def test_a_playing_animation_stands_still_while_its_picture_is_hidden(qt):
+    """Another app shown in the Toolbox's window hides the preview: a step would lay it out for nobody."""
     pytest.importorskip("PySide6")
     from types import SimpleNamespace
 
-    from PySide6.QtWidgets import QApplication, QWidget
+    from PySide6.QtWidgets import QWidget
 
     from annotoolbox.uiedit.panels import CStatesPanel
 
-    QApplication.instance() or QApplication([])
     panel, stage, steps = CStatesPanel(), QWidget(), []
     panel.m_stage = stage
     panel.show_states([SimpleNamespace(name="fade", seconds=1.0, tracks=[], guid="g")], None, str)
@@ -124,7 +124,7 @@ def test_a_playing_animation_stands_still_while_its_picture_is_hidden():
     panel.deleteLater()
 
 
-def test_the_window_shows_the_sequence_and_edits_a_key(ui_tree, tmp_path):
+def test_the_window_shows_the_sequence_and_edits_a_key(qt, ui_tree, tmp_path):
     pytest.importorskip("PySide6")
     from PySide6.QtCore import QEvent, Qt
     from PySide6.QtGui import QKeyEvent
@@ -134,7 +134,6 @@ def test_the_window_shows_the_sequence_and_edits_a_key(ui_tree, tmp_path):
     from annotoolbox.uiedit.uiwindow import CUiWindow, _CGame
 
     (tmp_path / "game" / GEN / KEYED).write_bytes(keyed_file())
-    qt = QApplication.instance() or QApplication([])
     window = CUiWindow(CSettings(workspace=str(tmp_path / "ws"), project=str(tmp_path / "proj")))
     window.m_is_layout_synchronous = True  # an edit is made at once, not queued behind a layout running off the thread
     window._opened("anno117", "", _CGame("anno117", gametree.loose_tree(tmp_path / "game"), None))

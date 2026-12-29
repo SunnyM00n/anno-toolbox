@@ -5,13 +5,19 @@ import pytest
 
 pytest.importorskip("PySide6")
 
-from tests.editor.editorfakes import FakeSignal, edit_island
+from tests.editor.editorfakes import FakeSignal
+from tests.islandkit.islandkitfakes import edit_island
 
 from annotoolbox.editor.desktop.desktopgroup import CGroupTools, edit_menu, start_falloff, start_snap
-from annotoolbox.editor.editlists import CHidden
-from annotoolbox.editor.editsession import CEditSession
 from annotoolbox.infra.i18n import tr
+from annotoolbox.islandkit.editsession import CEditSession
+from annotoolbox.islandkit.hidden import CHidden
 from annotoolbox.suite.settings import CSettings
+
+
+def islands_set(workspace: str = "", **island) -> CSettings:
+    """Settings whose island editor values (``apps["islands"]``) are ``island``."""
+    return CSettings(**({"workspace": workspace} if workspace else {}), apps={"islands": island})
 
 
 class FakeGroupView:
@@ -91,7 +97,7 @@ def test_a_hidden_layer_hides_in_the_view_and_a_locked_one_takes_no_click():
 
 
 def test_a_new_island_starts_from_the_users_settings_and_an_opened_one_keeps_its_state():
-    settings = CSettings(brush_falloff="linear", snap_places="half", snap_turns="quarter", snap_onto_ground=True)
+    settings = islands_set(brush_falloff="linear", snap_places="half", snap_turns="quarter", snap_onto_ground=True)
     first = FakeGroupView(CEditSession(edit_island()))
     first.m_group.m_settings = settings
     first.m_session = CEditSession(edit_island())  # an island the view had not seen
@@ -117,7 +123,7 @@ def test_a_new_island_starts_from_the_users_settings_and_an_opened_one_keeps_its
 
 
 def test_a_setting_that_is_no_curve_mode_or_turn_reads_as_the_default():
-    bad = CSettings(brush_falloff="wavy", snap_places="x", snap_turns="y")
+    bad = islands_set(brush_falloff="wavy", snap_places="x", snap_turns="y")
     assert start_falloff(bad) == "smooth" and start_snap(bad).mode == "off" and start_snap(bad).turn == "off"
 
 
@@ -153,9 +159,9 @@ def test_the_edit_menu_shows_the_open_islands_snap_and_falloff(qt):
 
 def test_the_settings_page_has_a_row_for_each_start_value_and_returns_it(qt, tmp_path):
     from annotoolbox.editor.desktop.desktopeditor import settings_rows
-    from annotoolbox.suite.settingsdialog import CSettingsDialog
+    from annotoolbox.suite.shell.settingsdialog import CSettingsDialog
 
-    settings = CSettings(workspace=str(tmp_path), snap_places="cell")
+    settings = islands_set(workspace=str(tmp_path), snap_places="cell")
     dialog = CSettingsDialog(settings, rows=(settings_rows(),))
     assert dialog.values()["snap_places"] == "cell" and dialog.values()["brush_falloff"] == "smooth"
     dialog.m_choices["snap_onto_ground"].setCurrentIndex(dialog.m_choices["snap_onto_ground"].findData(True))

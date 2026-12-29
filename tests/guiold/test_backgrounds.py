@@ -6,6 +6,7 @@ import pytest
 
 pytest.importorskip("numpy")
 
+from annotoolbox.formats import bkgtiling
 from annotoolbox.guiold import backgrounds, scene
 from annotoolbox.guiold.files import SLook, STile
 
@@ -111,7 +112,7 @@ def test_a_cut_takes_the_source_along_also_of_a_mirrored_quad():
 def test_a_drop_zone_rests_on_its_background_and_not_on_a_drags_highlight():
     names = ("DZ_MatchingHighlight", "DZ_DropOverHighlight", "DZ_Background")
     looks = {name: _look(name) for name in names}
-    assert backgrounds.rest_state(looks).name == "DZ_Background"
+    assert bkgtiling.rest_state(looks).name == "DZ_Background"
     assert backgrounds.shown_look(looks, "Normal").name == "DZ_Background"
     assert "DZ_Background" in scene.STATE_ORDER
 

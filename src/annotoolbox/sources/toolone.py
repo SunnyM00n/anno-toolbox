@@ -12,7 +12,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
-from .assetdb import CAssetDatabase, SAsset, SPropertyDef, STemplate, SValueDef, deep_merge
+from .assetdb import CAssetDatabase, SAsset, SPropertyDef, STemplate, SValueDef, deep_merge, optional_int
 from .overlay import CSourceTree
 
 ASSET_FILE_PATTERNS = (
@@ -48,9 +48,7 @@ def element_to_data(element: ET.Element) -> Any:
 
 
 def _parse_int(text: Any) -> int | None:
-    if isinstance(text, str) and text.strip().lstrip("-").isdigit():
-        return int(text)
-    return None
+    return optional_int(text) if isinstance(text, str) else None
 
 
 def _group_name(group: ET.Element) -> str:

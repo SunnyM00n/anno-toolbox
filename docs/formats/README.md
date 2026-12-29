@@ -1,7 +1,7 @@
 # File formats
 
-The Toolbox's readers and writers follow these descriptions. Each page says what a file holds and how the games read it.
-The apps that work on the files are in [the app guides](../README.md#the-apps).
+The Toolbox reads and writes the files these pages describe. Each page explains what a file holds and how the games read
+it. The apps that work on the files have their own [guides](../README.md#the-apps).
 
 ## Interface and fonts
 
@@ -14,7 +14,7 @@ The apps that work on the files are in [the app guides](../README.md#the-apps).
 ## Scripts and data the game declares
 
 - [`lua-api.md`](lua-api.md): Anno 117's Lua interface, with every class, field and method in `lua-api.json`.
-- [`enums-117.md`](enums-117.md): every enum of Anno 117.
+- [`enums-117.md`](enums-117.md): every enum of Anno 117, with the same data in `enums-117.json`.
 - [`csl.md`](csl.md): Anno 2070's `.csl` scripts.
 
 ## Models, archives and saves
@@ -23,6 +23,7 @@ The apps that work on the files are in [the app guides](../README.md#the-apps).
 - [`rda-format.md`](rda-format.md), [`archive-map.md`](archive-map.md) and [`filedb.md`](filedb.md): archives and the
   file database.
 - [`save-format.md`](save-format.md) and [`save-emperor.md`](save-emperor.md): saves.
+- [`setup-factory.md`](setup-factory.md): Setup Factory 8 and 9 installers, which a community mod can ship as.
 
 ## Islands and worlds
 

@@ -16,6 +16,26 @@ static void test_routes(void) {
     CHECK(psl_route(1, 0, 1) == PSL_ROUTE_NONE); /* an active module that did not register it: no reader, as before */
 }
 
+/* no guard needed: as before; needed with a verdict: the chunks load; needed without one (the hook did not install, or
+   stopped after a fault): every chunk loads as absent */
+static void test_guard(void) {
+    CHECK(!psl_load_unguarded(0, 0, 5) && !psl_load_unguarded(0, 5, 5));
+    CHECK(!psl_load_unguarded(1, 5, 5)); /* the verdict of this load */
+    CHECK(psl_load_unguarded(1, 0, 5));  /* none given */
+    /* two loads in a row, the second without a meta read: the first's verdict (generation 5) does not cover generation 6 */
+    CHECK(!psl_load_unguarded(1, 5, 5) && psl_load_unguarded(1, 5, 6));
+    CHECK(psl_load_unguarded(1, 5, 7)); /* nor after a game's end */
+    /* a save needs no verdict of its own (the meta part is written after the chunks): only the check running. A new game's
+       first save, with no meta event since the game's end, writes its chunks; a dead or absent check writes none; a mode
+       that needs no guard writes as always. A load still needs its generation's verdict. */
+    CHECK(!psl_save_unguarded(1, 1));
+    CHECK(psl_save_unguarded(1, 0) && !psl_save_unguarded(0, 0) && !psl_save_unguarded(0, 1));
+    CHECK(!psl_save_unguarded(1, 1) && psl_load_unguarded(1, 0, 8)); /* the same state: the save writes, the load has no verdict */
+    /* the notice: from the moment the check is down, not only after a loss; none while it runs or is not needed */
+    CHECK(psl_guard_notice(1, 0, 0) && psl_guard_notice(1, 0, 1) && psl_guard_notice(0, 1, 1));
+    CHECK(!psl_guard_notice(1, 1, 0) && !psl_guard_notice(0, 0, 0) && !psl_guard_notice(0, 1, 0));
+}
+
 static void test_store(void) {
     PslStore s = {0};
     int a, b;
@@ -204,9 +224,36 @@ static void test_block_name(void) {
     CHECK(strlen(name) == 62 && !strncmp(name, "SMPLE.x", 7)); /* cut where the saves written so far were cut */
 }
 
+/* a game-wide chunk: every session of a save calls the load with its own block; the first call of a load generation takes
+   its block (or none), a later call only a newer one, an absent one never; a new generation chooses afresh */
+static void test_global_take(void) {
+    PslGlobal g = {0, 0};
+    int first = -1;
+    CHECK(psl_global_take(&g, 1, 100, &first) == 1 && first == 1);  /* the first session's block */
+    CHECK(psl_global_take(&g, 1, 90, &first) == 0 && first == 0);   /* an older one is passed over */
+    CHECK(psl_global_take(&g, 1, -1, &first) == 0 && first == 0);   /* an absent one never takes */
+    CHECK(psl_global_take(&g, 1, 100, &first) == 0 && first == 0);  /* the same stamp is not newer */
+    CHECK(psl_global_take(&g, 1, 250, &first) == 1 && first == 0);  /* a newer block wins */
+    CHECK(psl_global_take(&g, 1, 0, &first) == 0);                  /* a block of a build without stamps is the oldest */
+    CHECK(psl_global_take(&g, 2, -1, &first) == 1 && first == 1);   /* the next load: the first call has no block, so it is told to reset */
+    CHECK(psl_global_take(&g, 2, 0, &first) == 1 && first == 0);    /* a stamp-less block beats an absent one */
+    CHECK(psl_global_take(&g, 3, 7, &first) == 1 && first == 1 && g.best == 7); /* nothing of load 2 stays */
+}
+
+/* a savegame's generation lasts until any game's end moves the load generation on: the next new game is no savegame */
+static void test_savegame_gen(void) {
+    CHECK(psl_savegame_gen(1, 0) == 0);  /* nothing read yet */
+    CHECK(psl_savegame_gen(5, 5) == 5);  /* the marker's read began generation 5 */
+    CHECK(psl_savegame_gen(6, 5) == 0);  /* a game's end (generation 6): a new game is not a savegame load */
+    CHECK(psl_savegame_gen(7, 7) == 7);  /* the next save marker's read */
+}
+
 int main(void) {
+    test_savegame_gen();
+    test_global_take();
     test_block_name();
     test_routes();
+    test_guard();
     test_store();
     test_round_trip();
     test_fault_in_load();

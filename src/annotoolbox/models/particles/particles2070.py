@@ -12,6 +12,8 @@ import math
 import re
 from dataclasses import dataclass, field
 
+from ...sources.assetdb import decimal
+
 PARTICLE, MODEL, BILLBOARD, LINE, MASS, ARROW, FLAME = 1, 2, 3, 4, 5, 6, 7
 KIND_NAMES = {1: "particle", 2: "model", 3: "billboard", 4: "line", 5: "mass", 6: "arrow", 7: "flame"}
 
@@ -99,11 +101,7 @@ class SEffect:
 
 
 def _float(text: str, default: float = 0.0) -> float:
-    try:
-        value = float(text)
-    except ValueError:
-        return default
-    return value if math.isfinite(value) else default
+    return decimal(text, default)
 
 
 def _technique(values: dict[str, str]) -> int:

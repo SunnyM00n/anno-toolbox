@@ -13,7 +13,8 @@ import json
 import re
 from dataclasses import dataclass, field
 
-VERSION = 1
+from ..suite import carry
+
 EDIT_FILE = "gui-edits/anno2070.json"  # where a project keeps the edit (the folder the build writes it to too)
 GAME = "anno2070"
 PROPERTY_NAME = re.compile(r"[A-Z][A-Z0-9_]*")
@@ -231,17 +232,14 @@ def _new_file(value: object, where: str) -> SNewFile:
 
 def read_edit(text: str) -> SGuiEdit:
     """The edit a file's text holds; ``CGuiEditError`` for text that is not an edit of this version."""
-    try:
-        data = json.loads(text)
-    except ValueError as error:
-        raise CGuiEditError(f"the edit file is not JSON: {error}") from error
+    doc = carry.of_text("guiedits2070", text)  # an older file (its number under ``version``) is carried here
+    if doc.state in (carry.DAMAGED, carry.NEWER):
+        raise CGuiEditError(f"the edit file does not read: {doc.reason}")
     data = _object(
-        data, "the edit file", {"version", "game", "changes", "additions", "hidden", "new_files"}, {"version"}
+        doc.data, "the edit file", {"format", "game", "changes", "additions", "hidden", "new_files"}, {"format"}
     )
-    if data["version"] != VERSION or data.get("game", GAME) != GAME:
-        raise CGuiEditError(
-            f"the edit file is version {data['version']!r} of {data.get('game', GAME)!r}, not {VERSION} of {GAME}"
-        )
+    if data.get("game", GAME) != GAME:
+        raise CGuiEditError(f"the edit file is of {data.get('game', GAME)!r}, not {GAME}")
     return SGuiEdit(
         [_change(item, f"changes[{i}]") for i, item in enumerate(_list(data, "changes"))],
         [_addition(item, f"additions[{i}]") for i, item in enumerate(_list(data, "additions"))],
@@ -266,9 +264,9 @@ def _widget_data(spec: SWidgetSpec) -> dict:
     return data
 
 
-def render_edit(edit: SGuiEdit) -> str:
-    """The edit as the file's text (keys in a fixed order, an empty list left out), ending in a line end."""
-    data: dict = {"version": VERSION, "game": GAME}
+def edit_data(edit: SGuiEdit) -> dict:
+    """The edit as the file's object (keys in a fixed order, an empty list left out), without the format number."""
+    data: dict = {"game": GAME}
     if edit.changes:
         data["changes"] = [
             {"file": c.file, "uid": c.uid, **({"path": c.path} if c.path else {}), "set": c.props} for c in edit.changes
@@ -285,4 +283,10 @@ def render_edit(edit: SGuiEdit) -> str:
             {"file": n.file, **({"pool": n.pool} if n.pool else {}), "widget": _widget_data(n.widget)}
             for n in edit.new_files
         ]
+    return data
+
+
+def render_edit(edit: SGuiEdit) -> str:
+    """The edit as the file's text, the format number first, ending in a line end."""
+    data = {"format": carry.current_of("guiedits2070"), **edit_data(edit)}
     return json.dumps(data, indent=2, ensure_ascii=False) + "\n"

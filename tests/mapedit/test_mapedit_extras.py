@@ -14,8 +14,10 @@ from tests.mapedit.mapeditfakes import mapedit_game as _game
 
 from annotoolbox.formats import filedb, rda
 from annotoolbox.formats.filedb import SAttrib, STag
-from annotoolbox.mapedit import mapdoc, mapmod, placing, pool, rules, template, variants, worlds
-from annotoolbox.mapedit.template import KIND_FIXED, KIND_SLOT, KIND_START, SElement
+from annotoolbox.gamedata import maptemplates as template
+from annotoolbox.gamedata.maptemplates import KIND_FIXED, KIND_SLOT, KIND_START, SElement
+from annotoolbox.mapdata import pool
+from annotoolbox.mapedit import mapdoc, mapmod, placing, rules, variants, worlds
 from annotoolbox.sources import gametree
 
 TWW_1701 = (
@@ -116,7 +118,7 @@ def test_the_three_difficulties_are_written_as_new_maps_or_over_the_siblings(tmp
         assert f"data/mods/m/maps/isles_{level}/isles_{level}.a7tinfo" in files and level in findings
     ops = files[pool.ASSET_FILES["anno117"]].decode()
     assert "<GUID>2100000001</GUID>" in ops and ops.count("<ModOp ") == 3
-    assert "<IslandSize>Large</IslandSize>" in ops or "IslandSize" not in _asset()
+    assert "IslandSize" not in _asset() and "IslandSize" not in ops  # the source asset has none: none is invented
     with pytest.raises(ValueError):  # the synthetic map has no vanilla easy and hard beside it
         mapmod.variant_files(doc, mapmod.SChoice(), {})
     for level in ("easy", "hard"):

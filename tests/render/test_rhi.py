@@ -5,12 +5,13 @@ desktop platform; the other tests run Qt offscreen), the viewer's renderer compa
 from __future__ import annotations
 
 import sys
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
 from tests.render.renderfakes import render_backends, run_child
 
-from annotoolbox.render import glslport, shaderbake
+from annotoolbox.render import glslport, nativegpu, shaderbake
 
 VS = """
 #version 330
@@ -241,7 +242,7 @@ import tests.viewer.viewerfakes as tv
 from annotoolbox.modelkit import modelscene
 from annotoolbox.modelkit.modelfiles import CModelFiles
 from annotoolbox.modelkit.modelrender import CModelCamera, CModelRenderer, SViewState
-from annotoolbox.modelkit.modelview import rhi_picture
+from annotoolbox.modelkit.widgets.modelview import rhi_picture
 from annotoolbox.render.ownpass import COwnPass
 app = QApplication([])
 COwnPass.why_not = lambda self: "a forced failure"  # the game's shaders cannot draw: the plain fallback, in their light
@@ -251,7 +252,7 @@ with tempfile.TemporaryDirectory() as tmp:
     scene = modelscene.build(game, tv.VIEWER_HOUSE_CFG, "anno117")
     for look in ("editor", "shaders"):
         state = SViewState(look=look, time=0.5, particles=False)
-        img = rhi_picture(CModelFiles(game), scene, state, (96, 64), "%s")
+        img = rhi_picture(CModelFiles(game), scene, state, (96, 64), "%s", wait_s=120)  # as long as the OpenGL side waits
         rhi = np.array([[img.pixelColor(x, y).getRgb()[:3] for x in range(96)] for y in range(64)], float)
         out[look] = {"std": float(rhi.std())}
         try:
@@ -262,11 +263,23 @@ with tempfile.TemporaryDirectory() as tmp:
         r, cam = CModelRenderer(ctx, CModelFiles(game)), CModelCamera((0, 0, 0), 5.0)
         r.show(scene)
         fbo = ctx.framebuffer([ctx.renderbuffer((96, 64), 4)], ctx.depth_renderbuffer((96, 64)))
-        for _ in range(1500):  # the loaders are threads: a loaded machine needs time, not more spins
+        first = [True]
+        mesh_of = CModelFiles.mesh
+        def mesh_once_failing(self, *args):  # a read that fails under memory pressure, once
+            if first.pop() if first else False:
+                raise OSError(22, "Invalid argument")
+            return mesh_of(self, *args)
+        CModelFiles.mesh = mesh_once_failing
+        deadline = time.monotonic() + 120  # the loaders are threads: a loaded machine needs time, not more spins
+        while time.monotonic() < deadline:
             r.render(fbo, (96, 64), cam, state)
+            for key, future in list(r.m_loader.m_futures.items()):
+                if future.done() and isinstance(future.result(), (OSError, MemoryError)):
+                    r.m_loader.forget(key)  # a failed read is asked again
             if not r.busy() and r.m_box is not None and len(r.m_items) == len(scene.m_parts):
                 break
             time.sleep(0.02)
+        CModelFiles.mesh = mesh_of
         loaded = {k: repr(f.result()) if f.done() else "pending" for k, f in r.m_loader.m_futures.items()}
         assert r.m_box is not None, (look, r.m_messages, loaded)  # a part that did not load says why here
         cam.frame(*r.m_box)
@@ -279,6 +292,7 @@ print(json.dumps(out))
 
 @pytest.mark.slow
 @pytest.mark.gpu
+@pytest.mark.xdist_group("island_view")
 def test_the_viewers_renderer_draws_on_qrhi_as_on_opengl():
     backends = render_backends()
     if "d3d12" not in backends:
@@ -295,9 +309,9 @@ import json, time
 import numpy as np
 from PySide6.QtCore import QPoint
 from PySide6.QtWidgets import QApplication
-from tests.editor.editorfakes import edit_island as island
+from tests.islandkit.islandkitfakes import edit_island as island
 from annotoolbox.editor.desktop.desktoprhiview import CRhiIslandView3D
-from annotoolbox.editor.editsession import CEditSession
+from annotoolbox.islandkit.editsession import CEditSession
 from annotoolbox.render import camera
 app = QApplication([])
 s = CEditSession(island())
@@ -356,6 +370,51 @@ def test_a_gpu_tests_window_is_shown_on_no_screen_and_takes_no_focus():
         pytest.skip("the GPU tests open windows on Windows only")
     pytest.importorskip("PySide6")
     assert run_child(OFF_SCREEN_WINDOW) == {"shown": True, "on_screen": False, "tool": True, "active": False}
+
+
+DEBUG_VIEW = """
+import json
+from PySide6.QtWidgets import QApplication
+from annotoolbox.render import nativegpu
+from annotoolbox.render.rhiview import CRhiView
+app = QApplication([])
+view = CRhiView("d3d12")
+picture = view.picture(32, 32)  # QRhi makes its device here
+own = nativegpu.own_device()  # route B's, after it (a hardware device: a WARP one is not refused)
+print(json.dumps({"debug": own.debug, "gpu": own.gpu_validation, "qrhi": picture is not None and view.rhi() is not None}))
+"""
+
+
+@pytest.mark.slow
+@pytest.mark.gpu
+@pytest.mark.xdist_group("island_view")
+def test_the_debug_layer_is_on_before_qrhis_device_under_the_gpu_switch(monkeypatch):
+    """With ``ANNO_D3D12_DEBUG=gpu`` the view's QRhi gets the debug layer and the GPU-based validation too, so a device
+    of ours made after it is not refused (the layer must be on before the process's first device)."""
+    from tests.render.renderfakes import native_module
+
+    native_module()
+    if "d3d12" not in render_backends():
+        pytest.skip("no Direct3D 12 device")
+    monkeypatch.setenv("ANNO_D3D12_DEBUG", "gpu")
+    got = run_child(DEBUG_VIEW)
+    assert got["qrhi"] and got["debug"] and got["gpu"], got
+
+
+def test_the_debug_switch_is_one_answer_for_every_device(monkeypatch):
+    monkeypatch.setattr(nativegpu, "load", lambda: None)
+    for value, mode in (("", ""), ("1", "1"), ("gpu", "gpu"), ("yes", ""), ("0", "")):
+        monkeypatch.setenv(nativegpu.DEBUG_ENV, value)
+        assert nativegpu.debug_mode() == mode and nativegpu.qrhi_debug_layer() == bool(mode)
+
+
+def test_a_views_debug_layer_is_switched_on_by_the_module_under_one_and_gpu_alike(monkeypatch):
+    asked = []
+    monkeypatch.setattr(nativegpu, "load", lambda: SimpleNamespace(enable_debug=asked.append))
+    for value in ("", "yes", "1", "gpu"):
+        monkeypatch.setenv(nativegpu.DEBUG_ENV, value)
+        nativegpu.qrhi_debug_layer()
+    assert asked == [False, True]
 
 
 HIDDEN_VIEW = """

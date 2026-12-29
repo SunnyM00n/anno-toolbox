@@ -13,10 +13,10 @@ from PySide6.QtCore import QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import QBrush, QColor, QImage, QPainter, QPen
 from PySide6.QtWidgets import QWidget
 
+from ..gamedata.maptemplates import KIND_FIXED, KIND_SLOT, KIND_START, SNAP
 from ..infra.i18n import tr
-from . import pool
+from ..mapdata import pool
 from .placing import complex_of
-from .template import KIND_FIXED, KIND_SLOT, KIND_START, SNAP
 
 SEA, EDGE, MARGIN, LAND = QColor(36, 70, 102), QColor(220, 220, 220), QColor(0, 0, 0, 90), QColor(190, 170, 120)
 TYPE_COLORS = {

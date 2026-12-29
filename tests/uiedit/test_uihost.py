@@ -6,10 +6,11 @@ import pytest
 
 pytest.importorskip("PySide6")
 
-from PySide6.QtWidgets import QApplication, QMainWindow
+from PySide6.QtWidgets import QMainWindow
 from tests.uiedit.uieditfakes import page_kinds
 
-from annotoolbox.suite import apps, buildout
+from annotoolbox.suite.apps import apps
+from annotoolbox.suite.project import buildout, buildparts
 from annotoolbox.suite.settings import CSettings
 from annotoolbox.uiedit import uihost
 from annotoolbox.uiengine import projectpart
@@ -27,8 +28,7 @@ class FakeWindow(QMainWindow):
 
 
 @pytest.fixture
-def host():
-    QApplication.instance() or QApplication([])
+def host(qt):
     made: dict[str, FakeWindow] = {}
 
     def maker(kind: str):
@@ -47,7 +47,7 @@ def test_a_game_opens_in_the_page_of_its_kind(host):
     host.open_game("anno2205")
     assert host.m_current == sources.FLASH and host.windowTitle() == sources.FLASH
     assert host.m_stack.currentWidget() is host.made[sources.FLASH]
-    assert host.m_buttons[sources.FLASH].isChecked()
+    assert not hasattr(host, "m_buttons")  # no switcher row: the game picks the page
 
 
 def test_the_page_last_open_comes_back(host):
@@ -70,21 +70,21 @@ def test_closing_asks_every_page(host):
 
 def test_one_part_covers_both_editors(tmp_path):
     from annotoolbox.flashui import projectpart as flash
-    from annotoolbox.suite.project import CProject
+    from annotoolbox.suite.project.project import CProject
 
-    assert projectpart.UI_PART.key == "ui"
+    assert buildparts.ui_part().key == "ui"
     flash_project = CProject(tmp_path / "flash", mod_id="mine", game="anno2205")
-    assert not projectpart.UI_PART.has_work(flash_project)
+    assert not buildparts.ui_part().has_work(flash_project)
     flash.edit_file(flash_project).parent.mkdir(parents=True)
     flash.edit_file(flash_project).write_text(
         '{"format": 1, "game": "anno2205", "files": {"data/ui/x.png": "x"}}', "utf-8"
     )
-    assert projectpart.UI_PART.has_work(flash_project)
+    assert buildparts.ui_part().has_work(flash_project)
     phoenix_project = CProject(tmp_path / "phoenix", mod_id="mine", game="anno117")
-    assert not projectpart.UI_PART.has_work(phoenix_project)
+    assert not buildparts.ui_part().has_work(phoenix_project)
     projectpart.save_file(phoenix_project, "anno117", "data/ui/a.xml", b"a")
-    assert projectpart.UI_PART.has_work(phoenix_project)
-    assert buildout.read_all(projectpart.UI_PART.render(phoenix_project, None, lambda _m: None)) == {
+    assert buildparts.ui_part().has_work(phoenix_project)
+    assert buildout.read_all(buildparts.ui_part().render(phoenix_project, None, lambda _m: None)) == {
         "data/ui/a.xml": b"a"
     }
 
@@ -160,8 +160,7 @@ def test_the_composition_registers_the_three_sources_again_without_doubling_them
     assert [source.key for source in sources.sources()] == [sources.PHOENIX, sources.FLASH, sources.OLD]
 
 
-def test_the_old_interface_opens_the_game_kept_for_it():
-    QApplication.instance() or QApplication([])
+def test_the_old_interface_opens_the_game_kept_for_it(qt):
     made = FakeWindow("old")
     host = uihost.CUiHost(CSettings(), page_kinds({sources.OLD: lambda: made}))
     host.settings.apps["ui"] = {"kind": sources.OLD}

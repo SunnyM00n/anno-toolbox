@@ -9,8 +9,8 @@ order of ``CATEGORIES``. Each entry names its command's words: the form is made 
 from __future__ import annotations
 
 from ..infra.i18n import N_
-from ..suite import features
-from ..suite.extspecs import SConversion
+from ..suite.apps import features
+from ..suite.apps.extspecs import SConversion
 
 CATEGORIES = {
     "models": N_("convert.cat.models"),
@@ -40,10 +40,8 @@ TEXTS = {
     "audio_wem": (N_("convert.audio_wem"), N_("convert.audio_wem_summary")),
     "movie_video": (N_("convert.movie_video"), N_("convert.movie_video_summary")),
     "phoenix_json": (N_("convert.phoenix_json"), N_("convert.phoenix_json_summary")),
-    "flash_movie": (N_("convert.flash_movie"), N_("convert.flash_movie_summary")),
     "loca_csv": (N_("convert.loca_csv"), N_("convert.loca_csv_summary")),
     "island_maps": (N_("convert.island_maps"), N_("convert.island_maps_summary")),
-    "island_port": (N_("convert.island_port"), N_("convert.island_port_summary")),
     "rda_extract": (N_("convert.rda_extract"), N_("convert.rda_extract_summary")),
     "rda_pack": (N_("convert.rda_pack"), N_("convert.rda_pack_summary")),
     "data_json": (N_("convert.data_json"), N_("convert.data_json_summary")),
@@ -70,18 +68,6 @@ def _rda(sub) -> None:
     from ..exporting import rdacommands
 
     rdacommands.register(sub)
-
-
-def _island(sub) -> None:
-    from ..editor import islandcommands
-
-    islandcommands.register(sub)
-
-
-def _flash(sub) -> None:
-    from ..flashui import uicommands
-
-    uicommands.register(sub)
 
 
 def _own(sub) -> None:
@@ -112,35 +98,6 @@ def entry(key: str, category: str, command: tuple[str, ...], register, words: tu
     return SConversion(key, category, *TEXTS[key], command, register, words, **more)
 
 
-def _flash_movies(settings) -> list[tuple[str, str]]:
-    """2205's UI movies, for the source list (the game's archives are read: off the window's thread)."""
-    from pathlib import Path
-
-    from ..othergames import ui2205
-    from ..othergames.installs import GAMES
-
-    if not settings.anno2205:
-        return []
-    return [(movie, movie) for movie in ui2205.CUiFiles(GAMES["anno2205"].tree(Path(settings.anno2205))).movies()]
-
-
-def _region_ids() -> tuple[str, ...]:
-    from ..islands.ports import regions
-
-    return tuple(region.id for region in regions.every_region())
-
-
-def port_values(settings, values: dict, game: str) -> dict:
-    """The island port's game and installs from the settings: the source game's and the target region's."""
-    from ..islands.ports import regions
-
-    target = next((region for region in regions.every_region() if region.id == values.get("to")), None)
-    out = {"game": game, "src": getattr(settings, game, "")}
-    if target is not None and target.game != game:
-        out["dst"] = getattr(settings, target.game, "")
-    return out
-
-
 def baseline() -> list[SConversion]:
     """This edition's entries, in the order the app lists them within their category."""
 
@@ -164,37 +121,8 @@ def baseline() -> list[SConversion]:
         own("audio_wem", "sounds", ("sound", "wem"), commands.AUDIO),
         exported("movie_video", "videos", "movie", ("mp4", "webm")),
         exported("phoenix_json", "ui", "ui", ("json",), games=("anno117", "anno1800")),
-        entry(
-            "flash_movie",
-            "ui",
-            ("flashui", "extract"),
-            _flash,
-            ("extract",),
-            inputs="movie",
-            output="to",
-            source="values",
-            games=("anno2205",),
-            folders={"game": "anno2205"},
-            output_subfolder=True,
-            candidates=_flash_movies,
-        ),
         exported("loca_csv", "texts", "text", ("csv",)),
         exported("island_maps", "islands", "island", ("json", "csv", "png16", "exr")),
-        entry(
-            "island_port",
-            "islands",
-            ("island", "port"),
-            _island,
-            ("port",),
-            inputs="islands",
-            source="game_paths",
-            suffixes=(".a7m",),
-            games=("anno117", "anno1800"),
-            per_input=False,
-            choices={"to": _region_ids()},
-            hidden=frozenset({"game"}),  # the game chosen above the sources
-            complete=port_values,
-        ),
         entry(
             "rda_extract",
             "archives",

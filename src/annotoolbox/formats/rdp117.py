@@ -13,6 +13,13 @@ import re
 import struct
 from dataclasses import dataclass, field
 
+from .errors import CFormatError
+
+
+class CRdpError(CFormatError):
+    """A baked-particle file that does not hold together, or particle data the engine would not take."""
+
+
 CRLF = b"\r\n"
 BLOBS = ("P_Starts", "P_Ends", "P_Materials", "T_Positions", "T_Rotations", "T_Scales", "T_Colors")
 FRAME_TIME_MS = 33.333336  # 30 frames a second, as every vanilla file
@@ -85,32 +92,32 @@ def validate(rdp: SRdp) -> None:
     """Raise ``ValueError`` for a file the engine would refuse or read wrongly."""
     particle_count = len(rdp.starts)
     if not 1 <= rdp.frame_count <= MAX_FRAMES:
-        raise ValueError(f"frame count {rdp.frame_count} outside 1..{MAX_FRAMES}")
+        raise CRdpError(f"frame count {rdp.frame_count} outside 1..{MAX_FRAMES}")
     if not 1 <= len(rdp.materials) <= MAX_MATERIALS:
-        raise ValueError(f"{len(rdp.materials)} materials; the engine wants 1..{MAX_MATERIALS}")
+        raise CRdpError(f"{len(rdp.materials)} materials; the engine wants 1..{MAX_MATERIALS}")
     for material in rdp.materials:
         if not (0 <= material.order <= 255 and 0 <= material.color_boost <= 255 and 0 <= material.line_type <= 255):
-            raise ValueError("a material's Order, ColorBoost and LineType are bytes")
+            raise CRdpError("a material's Order, ColorBoost and LineType are bytes")
         if material.view_aligned not in (0, 1, 2):
-            raise ValueError(f"ViewAligned {material.view_aligned} is not 0, 1 or 2")
+            raise CRdpError(f"ViewAligned {material.view_aligned} is not 0, 1 or 2")
     if not rdp.texture and not all(material.movie_texture for material in rdp.materials):
-        raise ValueError("no texture path, in the header or on every material")
+        raise CRdpError("no texture path, in the header or on every material")
     if not (len(rdp.ends) == len(rdp.particle_materials) == particle_count):
-        raise ValueError("starts, ends and materials differ in length")
+        raise CRdpError("starts, ends and materials differ in length")
     if any(not 0 <= frame < rdp.frame_count for frame in (*rdp.starts, *rdp.ends)):
-        raise ValueError("a particle starts or ends outside the frames")
+        raise CRdpError("a particle starts or ends outside the frames")
     if any(not 0 <= material < len(rdp.materials) for material in rdp.particle_materials):
-        raise ValueError("a particle names a material the file does not have")
+        raise CRdpError("a particle names a material the file does not have")
     if any(
         previous > following
         for previous, following in zip(rdp.particle_materials, rdp.particle_materials[1:], strict=False)
     ):
-        raise ValueError("particles are not sorted by material; the engine sorts them and misreads the ticks")
+        raise CRdpError("particles are not sorted by material; the engine sorts them and misreads the ticks")
     total = sum(rdp.ticks_of(i) for i in range(particle_count))
     if not (total == len(rdp.positions) == len(rdp.rotations) == len(rdp.scales) == len(rdp.colors)):
-        raise ValueError("the tick tracks do not match the particles' frame ranges")
+        raise CRdpError("the tick tracks do not match the particles' frame ranges")
     if any(not -POSITION_RANGE <= value <= POSITION_RANGE for position in rdp.positions for value in position):
-        raise ValueError("a position is outside the signed 16 bit range")
+        raise CRdpError("a position is outside the signed 16 bit range")
 
 
 def _float_text(value: float) -> str:
@@ -212,18 +219,18 @@ def _split_blobs(data: bytes) -> tuple[bytes, dict[str, bytes]]:
         if match.start() < position:
             continue
         if match.end() + 4 > len(data):
-            raise ValueError(f"{match.group(1).decode()}: blob cut off before its length")
+            raise CRdpError(f"{match.group(1).decode()}: blob cut off before its length")
         (length,) = struct.unpack_from("<I", data, match.end())
         start = match.end() + 4
         if data[start + length : start + length + 1] != b"]":
-            raise ValueError(f"{match.group(1).decode()}: blob does not end at its length")
+            raise CRdpError(f"{match.group(1).decode()}: blob does not end at its length")
         blobs[match.group(1).decode()] = data[start : start + length]
         text += data[position : match.start()]
         position = start + length + 1
     text += data[position:]
     missing = [name for name in BLOBS if name not in blobs]
     if missing:
-        raise ValueError(f"not an .rdp file: no {', '.join(missing)} blob")
+        raise CRdpError(f"not an .rdp file: no {', '.join(missing)} blob")
     return bytes(text), blobs
 
 
@@ -287,7 +294,7 @@ def parse_rdp(data: bytes) -> SRdp:
     flat = _tags(head)
     particle_count = int(flat.get("ParticleCount", "0"))
     if "FrameCount" not in flat:
-        raise ValueError("not an .rdp file: no FrameCount")
+        raise CRdpError("not an .rdp file: no FrameCount")
     return SRdp(
         frame_count=int(flat["FrameCount"]),
         frame_time=float(flat.get("FrameTime", FRAME_TIME_MS)),

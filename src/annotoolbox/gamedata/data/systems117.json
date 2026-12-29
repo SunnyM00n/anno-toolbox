@@ -1,0 +1,3711 @@
+{
+ "game_build": "zz_patchfiles_302.rda",
+ "systems": [
+  {
+   "system": "aqueducts",
+   "area": "aqueducts",
+   "summary": "Aqueducts: the feature, the producers, distributors and connectors, the slots, the ornamental aqueduct and the consumers",
+   "templates": [
+    {
+     "template": "AqueductConnector",
+     "assets": 3
+    },
+    {
+     "template": "AqueductDistributor",
+     "assets": 2
+    },
+    {
+     "template": "AqueductDistributorWithIrrigationSource",
+     "assets": 1
+    },
+    {
+     "template": "AqueductFeature",
+     "assets": 1
+    },
+    {
+     "template": "AqueductProducer",
+     "assets": 1
+    },
+    {
+     "template": "AqueductProducerSlot",
+     "assets": 2
+    },
+    {
+     "template": "OrnamentalAqueductBuilding",
+     "assets": 1
+    }
+   ],
+   "scenes": [
+    {
+     "template": "ObjectmenuAqueduct",
+     "assets": 1
+    }
+   ],
+   "kinds": [],
+   "tags": [
+    {
+     "tag": "AqueductConsumer",
+     "assets": 251
+    },
+    {
+     "tag": "AqueductConsumptionType",
+     "assets": 45
+    },
+    {
+     "tag": "AqueductConsumedWaterSupply",
+     "assets": 46
+    },
+    {
+     "tag": "AqueductConsumptionBuffEffect",
+     "assets": 39
+    },
+    {
+     "tag": "AqueductUpgrade",
+     "assets": 1682
+    },
+    {
+     "tag": "AqueductConsumedWaterUpgrade",
+     "assets": 8
+    },
+    {
+     "tag": "AqueductWaterSupplyUpgrade",
+     "assets": 5
+    },
+    {
+     "tag": "NeedsAqueductConnection",
+     "assets": 5
+    },
+    {
+     "tag": "AqueductProducer",
+     "assets": 3
+    },
+    {
+     "tag": "AqueductDistributor",
+     "assets": 3
+    },
+    {
+     "tag": "AqueductSegment",
+     "assets": 3
+    },
+    {
+     "tag": "BuffAqueductConsumption",
+     "assets": 1
+    },
+    {
+     "tag": "BuffAqueductProduction",
+     "assets": 1
+    }
+   ],
+   "lua_classes": 9,
+   "doc": "reference/system-patterns.md#aqueducts-and-irrigation"
+  },
+  {
+   "system": "build-permits",
+   "area": "permits",
+   "summary": "Build permits: the extra buildings a buff lets the player place",
+   "templates": [
+    {
+     "template": "MetaBuff",
+     "assets": 8
+    }
+   ],
+   "scenes": [],
+   "kinds": [],
+   "tags": [
+    {
+     "tag": "Permit",
+     "assets": 1
+    },
+    {
+     "tag": "AdditionalBuildPermits",
+     "assets": 1
+    },
+    {
+     "tag": "BuffAdditionalPermit",
+     "assets": 1
+    }
+   ],
+   "lua_classes": 0,
+   "doc": "reference/system-patterns.md#build-permits"
+  },
+  {
+   "system": "city-status",
+   "area": "workforce",
+   "summary": "City status: the 105 levels a city reaches, what each does to the attributes, the incident intervals and the military takeover, and what reads the level",
+   "templates": [
+    {
+     "template": "CityStatus",
+     "assets": 105
+    }
+   ],
+   "scenes": [],
+   "kinds": [],
+   "tags": [
+    {
+     "tag": "CityStatus",
+     "assets": 207
+    },
+    {
+     "tag": "CityStatusName",
+     "assets": 105
+    },
+    {
+     "tag": "IncidentInterval",
+     "assets": 105
+    },
+    {
+     "tag": "AssemblySeatPrice",
+     "assets": 105
+    },
+    {
+     "tag": "MilitaryTakeoverResilience",
+     "assets": 105
+    },
+    {
+     "tag": "AttributeEffectsRoman",
+     "assets": 99
+    },
+    {
+     "tag": "AttributeEffectsMixed",
+     "assets": 99
+    },
+    {
+     "tag": "AttributeEffectsRegional",
+     "assets": 99
+    },
+    {
+     "tag": "ConditionCityStatus",
+     "assets": 27
+    },
+    {
+     "tag": "TargetCityStatus",
+     "assets": 27
+    },
+    {
+     "tag": "CityStatusFeature",
+     "assets": 1
+    },
+    {
+     "tag": "CityStatusList",
+     "assets": 3
+    },
+    {
+     "tag": "CityStatusNotificationCooldown",
+     "assets": 1
+    },
+    {
+     "tag": "CityStatusLevel",
+     "assets": 36
+    },
+    {
+     "tag": "NegativeCityStatusAttributes",
+     "assets": 2
+    },
+    {
+     "tag": "SetupNegativeCityStatusAttributes",
+     "assets": 2
+    },
+    {
+     "tag": "MinCityStatus",
+     "assets": 6
+    },
+    {
+     "tag": "MinimumMajorIncidentCityStatus",
+     "assets": 3
+    },
+    {
+     "tag": "CityStatusInfoTip",
+     "assets": 1
+    },
+    {
+     "tag": "IsCityStatusNotification",
+     "assets": 1
+    }
+   ],
+   "lua_classes": 2,
+   "doc": "reference/system-patterns.md#workforce-and-city-status"
+  },
+  {
+   "system": "construction-ai",
+   "area": "ai",
+   "summary": "Construction AI: how the rival builds its cities (the global balancing of placement scores, the construction categories and stamps, the rival's own rules)",
+   "templates": [
+    {
+     "template": "ConstructionAIFeature",
+     "assets": 1
+    },
+    {
+     "template": "ConstructionCategory",
+     "assets": 98
+    },
+    {
+     "template": "ConstructionStampCategory",
+     "assets": 3
+    },
+    {
+     "template": "GlobalConstructionAIBalancing",
+     "assets": 1
+    }
+   ],
+   "scenes": [],
+   "kinds": [],
+   "tags": [
+    {
+     "tag": "ConstructionAI",
+     "assets": 1
+    },
+    {
+     "tag": "EconomyRules",
+     "assets": 1
+    },
+    {
+     "tag": "DesiredMoneyRatio",
+     "assets": 1
+    },
+    {
+     "tag": "TradeRules",
+     "assets": 1
+    },
+    {
+     "tag": "TradeShipRatio",
+     "assets": 1
+    },
+    {
+     "tag": "OptionalNeeds",
+     "assets": 1
+    },
+    {
+     "tag": "TargetNeedSupply",
+     "assets": 1
+    },
+    {
+     "tag": "MilitaryMaintenanceFactor",
+     "assets": 1
+    },
+    {
+     "tag": "LookAndFeel",
+     "assets": 1
+    },
+    {
+     "tag": "PreferredPatron",
+     "assets": 1
+    },
+    {
+     "tag": "CrafterConfiguration",
+     "assets": 1
+    },
+    {
+     "tag": "PlacementScoreTypes",
+     "assets": 1
+    },
+    {
+     "tag": "DefenseByAIFactor",
+     "assets": 58
+    }
+   ],
+   "lua_classes": 3,
+   "doc": "reference/system-patterns.md#ai-players"
+  },
+  {
+   "system": "crafting",
+   "area": "items",
+   "summary": "Crafting: the units and ship modules that are built over time (a crafting time), the counter that counts them",
+   "templates": [
+    {
+     "template": "LandUnit",
+     "assets": 12
+    },
+    {
+     "template": "NavalUnit",
+     "assets": 15
+    },
+    {
+     "template": "ShipModule",
+     "assets": 18
+    }
+   ],
+   "scenes": [],
+   "kinds": [],
+   "tags": [
+    {
+     "tag": "Craftable",
+     "assets": 45
+    },
+    {
+     "tag": "CraftingTime",
+     "assets": 36
+    },
+    {
+     "tag": "ItemCrafted",
+     "assets": 1
+    },
+    {
+     "tag": "CrafterConfiguration",
+     "assets": 1
+    },
+    {
+     "tag": "CrafterConstruction",
+     "assets": 1
+    },
+    {
+     "tag": "CrafterBuilding",
+     "assets": 5
+    }
+   ],
+   "lua_classes": 1,
+   "doc": "reference/system-patterns.md#items"
+  },
+  {
+   "system": "diplomacy-ai",
+   "area": "ai",
+   "summary": "Diplomacy AI: the blocks of participants and diplomacy actions that decide how the computer players answer (the diplomacy block, the rival behaviours of an action, the participant groups)",
+   "templates": [
+    {
+     "template": "DiplomacyParticipantGroup",
+     "assets": 17
+    }
+   ],
+   "scenes": [],
+   "kinds": [],
+   "tags": [
+    {
+     "tag": "Diplomacy",
+     "assets": 19
+    },
+    {
+     "tag": "DiplomacyMessages",
+     "assets": 5
+    },
+    {
+     "tag": "RivalBehaviours",
+     "assets": 21
+    },
+    {
+     "tag": "PirateBehaviours",
+     "assets": 1
+    },
+    {
+     "tag": "DefaultBehaviour",
+     "assets": 70
+    },
+    {
+     "tag": "ActionRivalsCheck",
+     "assets": 29
+    },
+    {
+     "tag": "DiplomacyParticipant",
+     "assets": 138
+    },
+    {
+     "tag": "ParticipantRelation",
+     "assets": 69
+    },
+    {
+     "tag": "ConditionDiplomacyState",
+     "assets": 192
+    },
+    {
+     "tag": "RequestNonAggressionTreaty",
+     "assets": 376
+    }
+   ],
+   "lua_classes": 4,
+   "doc": "reference/system-patterns.md#ai-players"
+  },
+  {
+   "system": "diplomacy",
+   "area": "diplomacy",
+   "summary": "Diplomacy: the states and treaties between participants, the actions a player or an AI takes, the reasons and impacts that move a relation, the conversations and the reputation",
+   "templates": [
+    {
+     "template": "DiplomacyActionGift",
+     "assets": 3
+    },
+    {
+     "template": "DiplomacyActionGroup",
+     "assets": 4
+    },
+    {
+     "template": "DiplomacyBalancing",
+     "assets": 1
+    },
+    {
+     "template": "DiplomacyBreakAction",
+     "assets": 3
+    },
+    {
+     "template": "DiplomacyConversation",
+     "assets": 69
+    },
+    {
+     "template": "DiplomacyImpactMoneyCost",
+     "assets": 4
+    },
+    {
+     "template": "DiplomacyImpactReputationCost",
+     "assets": 70
+    },
+    {
+     "template": "DiplomacyImpactTendency",
+     "assets": 975
+    },
+    {
+     "template": "DiplomacyLoanAction",
+     "assets": 6
+    },
+    {
+     "template": "DiplomacyParticipantGroup",
+     "assets": 17
+    },
+    {
+     "template": "DiplomacyRansomAction",
+     "assets": 1
+    },
+    {
+     "template": "DiplomacyReason",
+     "assets": 1217
+    },
+    {
+     "template": "DiplomacyRenewAction",
+     "assets": 2
+    },
+    {
+     "template": "DiplomacySpecialAction",
+     "assets": 5
+    },
+    {
+     "template": "DiplomacySubjugationAction",
+     "assets": 2
+    },
+    {
+     "template": "DiplomacyTreatyAction",
+     "assets": 6
+    },
+    {
+     "template": "DiplomacyWarAction",
+     "assets": 2
+    },
+    {
+     "template": "ReputationFeature",
+     "assets": 1
+    },
+    {
+     "template": "UIConfigDiplomacy",
+     "assets": 1
+    }
+   ],
+   "scenes": [
+    {
+     "template": "DiplomacyScene",
+     "assets": 1
+    },
+    {
+     "template": "ReputationScene",
+     "assets": 1
+    },
+    {
+     "template": "WarDeclarationScene",
+     "assets": 1
+    }
+   ],
+   "kinds": [],
+   "tags": [
+    {
+     "tag": "Diplomacy",
+     "assets": 19
+    },
+    {
+     "tag": "DiplomacyMessages",
+     "assets": 5
+    },
+    {
+     "tag": "DiplomacyImpact",
+     "assets": 1049
+    },
+    {
+     "tag": "DiplomacyAction",
+     "assets": 46
+    },
+    {
+     "tag": "ConditionDiplomacyState",
+     "assets": 192
+    },
+    {
+     "tag": "ConditionDiplomacyStateChanged",
+     "assets": 2
+    },
+    {
+     "tag": "ConditionDiplomacyActionResolved",
+     "assets": 5
+    },
+    {
+     "tag": "ConditionQuestDiplomacy",
+     "assets": 2
+    },
+    {
+     "tag": "ActionForceDiplomacyRelation",
+     "assets": 2
+    },
+    {
+     "tag": "ActionExecuteDiplomacyAction",
+     "assets": 1
+    },
+    {
+     "tag": "RequiredDiplomacyState",
+     "assets": 7
+    },
+    {
+     "tag": "DefendAlly",
+     "assets": 1
+    },
+    {
+     "tag": "MaxDefendAllyRatio",
+     "assets": 3
+    },
+    {
+     "tag": "TreatyActionToBreak",
+     "assets": 3
+    },
+    {
+     "tag": "TreatyActionToRenew",
+     "assets": 2
+    },
+    {
+     "tag": "VictoryConditionDiplomacy",
+     "assets": 2
+    },
+    {
+     "tag": "BreakOnWar",
+     "assets": 4
+    },
+    {
+     "tag": "WelcomeMessagesPeace",
+     "assets": 2
+    }
+   ],
+   "lua_classes": 39,
+   "doc": "reference/system-patterns.md#diplomacy"
+  },
+  {
+   "system": "economy",
+   "area": "economy",
+   "summary": "The economy: money, the upkeep and the land tax, the income categories, the settlement rights, the statistics and the balance (starting credits, bankruptcy)",
+   "templates": [
+    {
+     "template": "DifficultyBalancing",
+     "assets": 1
+    },
+    {
+     "template": "DifficultySetup",
+     "assets": 5
+    },
+    {
+     "template": "DiplomacyImpactMoneyCost",
+     "assets": 4
+    },
+    {
+     "template": "EconomyFeature",
+     "assets": 1
+    },
+    {
+     "template": "EconomyStatisticFeature",
+     "assets": 1
+    },
+    {
+     "template": "MetaBuff",
+     "assets": 8
+    },
+    {
+     "template": "PlayerCounterConfig",
+     "assets": 1
+    },
+    {
+     "template": "SettlementRight",
+     "assets": 3
+    },
+    {
+     "template": "WinLoseFeature",
+     "assets": 1
+    }
+   ],
+   "scenes": [
+    {
+     "template": "GovernorsBarScene",
+     "assets": 1
+    },
+    {
+     "template": "ObjectmenuSettlementRightsScene",
+     "assets": 1
+    },
+    {
+     "template": "StatisticsMenu",
+     "assets": 1
+    }
+   ],
+   "kinds": [
+    "world-difficulty-preset"
+   ],
+   "tags": [
+    {
+     "tag": "Maintenance",
+     "assets": 504
+    },
+    {
+     "tag": "Maintenances",
+     "assets": 441
+    },
+    {
+     "tag": "MaintenanceUpgrade",
+     "assets": 1872
+    },
+    {
+     "tag": "MaintenanceFactorUpgrade",
+     "assets": 117
+    },
+    {
+     "tag": "WorkforceMaintenanceFactorUpgrade",
+     "assets": 87
+    },
+    {
+     "tag": "AreaMaintenanceUpgrade",
+     "assets": 271
+    },
+    {
+     "tag": "MaintenancePerUnitLength",
+     "assets": 37
+    },
+    {
+     "tag": "LandTax",
+     "assets": 6
+    },
+    {
+     "tag": "LandTaxPerRegion",
+     "assets": 5
+    },
+    {
+     "tag": "MeshGraphUpkeep",
+     "assets": 7
+    },
+    {
+     "tag": "IncomeCategory",
+     "assets": 76
+    },
+    {
+     "tag": "StatisticScreenMoneyCategory",
+     "assets": 9
+    },
+    {
+     "tag": "Money",
+     "assets": 286
+    },
+    {
+     "tag": "AdditionalMoneyIncome",
+     "assets": 1
+    },
+    {
+     "tag": "MetaEconomyBuff",
+     "assets": 8
+    },
+    {
+     "tag": "PassiveTradeProfitModifier",
+     "assets": 6
+    },
+    {
+     "tag": "SettlementRightsCost",
+     "assets": 5
+    },
+    {
+     "tag": "SettlementRightsCostIncreasePercentage",
+     "assets": 5
+    },
+    {
+     "tag": "ConstructionCostInPercent",
+     "assets": 8
+    },
+    {
+     "tag": "ConditionMaintenance",
+     "assets": 1
+    },
+    {
+     "tag": "RisingCosts",
+     "assets": 3
+    }
+   ],
+   "lua_classes": 17,
+   "doc": "reference/system-patterns.md#the-economy"
+  },
+  {
+   "system": "faith",
+   "area": "faith",
+   "summary": "Faith: the belief attribute, the patrons and their devotion, the temples, the religion panel and the quests that set a religion",
+   "templates": [
+    {
+     "template": "Patron",
+     "assets": 11
+    },
+    {
+     "template": "PublicServiceRitualBuilding",
+     "assets": 3
+    },
+    {
+     "template": "ReligionBalancing",
+     "assets": 1
+    },
+    {
+     "template": "ReligionObjectiveComponent",
+     "assets": 6
+    }
+   ],
+   "scenes": [
+    {
+     "template": "ObjectMenuReligionScene",
+     "assets": 1
+    },
+    {
+     "template": "ReligionScene",
+     "assets": 1
+    }
+   ],
+   "kinds": [],
+   "tags": [
+    {
+     "tag": "Belief",
+     "assets": 523
+    },
+    {
+     "tag": "Devotion",
+     "assets": 254
+    },
+    {
+     "tag": "ConditionDominantPatron",
+     "assets": 29
+    },
+    {
+     "tag": "PatronDevotion",
+     "assets": 1
+    },
+    {
+     "tag": "PreferredPatron",
+     "assets": 1
+    },
+    {
+     "tag": "PatronToPriest",
+     "assets": 3
+    },
+    {
+     "tag": "RomanizationValuePerDevotion",
+     "assets": 8
+    },
+    {
+     "tag": "SpeakerInfoPerDevotion",
+     "assets": 3
+    }
+   ],
+   "lua_classes": 17,
+   "doc": "reference/system-patterns.md#faith"
+  },
+  {
+   "system": "festivals",
+   "area": "festivals",
+   "summary": "Festivals: the festival assets, the decisions taken at one, the parades and the wagons, and the festival lists of the beliefs",
+   "templates": [
+    {
+     "template": "Festival",
+     "assets": 21
+    },
+    {
+     "template": "FestivalDecision",
+     "assets": 23
+    },
+    {
+     "template": "FestivalFeature",
+     "assets": 1
+    },
+    {
+     "template": "Parade",
+     "assets": 22
+    }
+   ],
+   "scenes": [],
+   "kinds": [],
+   "tags": [
+    {
+     "tag": "Festivals",
+     "assets": 18
+    },
+    {
+     "tag": "Festival",
+     "assets": 145
+    },
+    {
+     "tag": "DeityFestivals",
+     "assets": 1
+    },
+    {
+     "tag": "ReplaceFestivalByCurrentChosenDeityFestival",
+     "assets": 1
+    },
+    {
+     "tag": "FestivalDecision",
+     "assets": 20
+    },
+    {
+     "tag": "FestivalEffects",
+     "assets": 20
+    },
+    {
+     "tag": "Parade",
+     "assets": 22
+    },
+    {
+     "tag": "ParadeFeedback",
+     "assets": 21
+    },
+    {
+     "tag": "ParadeTrainConfig",
+     "assets": 3
+    },
+    {
+     "tag": "AreaFestivalAttributeUpgrade",
+     "assets": 271
+    },
+    {
+     "tag": "PreventFestivals",
+     "assets": 3
+    },
+    {
+     "tag": "AutoAcceptFestivals",
+     "assets": 1
+    },
+    {
+     "tag": "ConditionFestivalActive",
+     "assets": 1
+    },
+    {
+     "tag": "ActionStartFestival",
+     "assets": 1
+    },
+    {
+     "tag": "MonumentEventStartedFestival",
+     "assets": 1
+    },
+    {
+     "tag": "FestivalEffectDurationPercentageUpgrade",
+     "assets": 2
+    },
+    {
+     "tag": "BuffFestivalDuration",
+     "assets": 1
+    }
+   ],
+   "lua_classes": 3,
+   "doc": "reference/system-patterns.md#festivals"
+  },
+  {
+   "system": "incidents",
+   "area": "incidents",
+   "summary": "Incidents (fire, unrest, disease, tremors), the infections they spread, the city institutions that resolve them and the volcano's phases",
+   "templates": [
+    {
+     "template": "FireIncident",
+     "assets": 131
+    },
+    {
+     "template": "GeneralIncidentConfiguration",
+     "assets": 1
+    },
+    {
+     "template": "IllnessIncident",
+     "assets": 127
+    },
+    {
+     "template": "IncidentCounterMeasure",
+     "assets": 96
+    },
+    {
+     "template": "IncidentInfection",
+     "assets": 8
+    },
+    {
+     "template": "IncidentResolverFeedbackObject",
+     "assets": 1
+    },
+    {
+     "template": "IncidentResolverUnit",
+     "assets": 6
+    },
+    {
+     "template": "RiotIncident",
+     "assets": 130
+    },
+    {
+     "template": "StandaloneIncidentEffectConfiguration",
+     "assets": 30
+    },
+    {
+     "template": "TremoreIncident",
+     "assets": 4
+    },
+    {
+     "template": "VolcanoEruptionManagerBalancing",
+     "assets": 1
+    },
+    {
+     "template": "VolcanoPhase",
+     "assets": 5
+    }
+   ],
+   "scenes": [],
+   "kinds": [
+    "building-institution"
+   ],
+   "tags": [
+    {
+     "tag": "IncidentInfectable",
+     "assets": 333
+    },
+    {
+     "tag": "IncidentResolver",
+     "assets": 10
+    },
+    {
+     "tag": "IncidentInfectableUpgrade",
+     "assets": 1690
+    },
+    {
+     "tag": "IncidentEffectConfiguration",
+     "assets": 38
+    },
+    {
+     "tag": "IncidentParticipantConfig",
+     "assets": 2
+    },
+    {
+     "tag": "ResolverResolveDurationUpgrade",
+     "assets": 7
+    },
+    {
+     "tag": "Tremors",
+     "assets": 204
+    }
+   ],
+   "lua_classes": 13,
+   "doc": "reference/system-patterns.md#incidents"
+  },
+  {
+   "system": "irrigation",
+   "area": "aqueducts",
+   "summary": "Irrigation: the feature, the propagation sources (land and marsh), the consumers and the buffs",
+   "templates": [
+    {
+     "template": "Canal",
+     "assets": 4
+    },
+    {
+     "template": "IrrigationConsumer",
+     "assets": 1
+    },
+    {
+     "template": "IrrigationFeature",
+     "assets": 2
+    },
+    {
+     "template": "IrrigationPropagationSource",
+     "assets": 1
+    },
+    {
+     "template": "IrrigationPropagationSource_Marsh",
+     "assets": 1
+    }
+   ],
+   "scenes": [],
+   "kinds": [],
+   "tags": [
+    {
+     "tag": "IrrigationUpgrade",
+     "assets": 1682
+    },
+    {
+     "tag": "ModuleIrrigation",
+     "assets": 37
+    },
+    {
+     "tag": "IrrigationRequirement",
+     "assets": 10
+    },
+    {
+     "tag": "IrrigationSource",
+     "assets": 5
+    },
+    {
+     "tag": "IrrigationFertilizerType",
+     "assets": 1
+    },
+    {
+     "tag": "ConditionIrrigationPercentage",
+     "assets": 2
+    },
+    {
+     "tag": "BuffIrrigationCapacity",
+     "assets": 1
+    }
+   ],
+   "lua_classes": 2,
+   "doc": "reference/system-patterns.md#aqueducts-and-irrigation"
+  },
+  {
+   "system": "item-sockets",
+   "area": "items",
+   "summary": "Item sockets and storages: the objects that hold items (villas and guest houses with sockets, ships with slots, the island's item storage), what a buff adds, and the pickups that carry an item",
+   "templates": [
+    {
+     "template": "Collectable",
+     "assets": 26
+    },
+    {
+     "template": "GuestHouse",
+     "assets": 3
+    },
+    {
+     "template": "ItemStorage",
+     "assets": 1
+    },
+    {
+     "template": "Specialist",
+     "assets": 2
+    },
+    {
+     "template": "VillaUrban",
+     "assets": 2
+    }
+   ],
+   "scenes": [
+    {
+     "template": "ObjectmenuGovernorVillaScene",
+     "assets": 1
+    },
+    {
+     "template": "ObjectmenuGuesthouseScene",
+     "assets": 1
+    }
+   ],
+   "kinds": [],
+   "tags": [
+    {
+     "tag": "ItemContainer",
+     "assets": 59
+    },
+    {
+     "tag": "ItemContainerUpgrade",
+     "assets": 118
+    },
+    {
+     "tag": "SocketCount",
+     "assets": 3
+    },
+    {
+     "tag": "SocketCountUpgrade",
+     "assets": 1
+    },
+    {
+     "tag": "BuffSocketCountUpgrade",
+     "assets": 1
+    },
+    {
+     "tag": "SocketLocationCount",
+     "assets": 1
+    },
+    {
+     "tag": "UnlimitedSlotCount",
+     "assets": 1
+    },
+    {
+     "tag": "UnlimitedStack",
+     "assets": 1
+    },
+    {
+     "tag": "ItemContainerObjects",
+     "assets": 486
+    },
+    {
+     "tag": "ItemContainerFilter",
+     "assets": 11
+    },
+    {
+     "tag": "SocketSound",
+     "assets": 1
+    }
+   ],
+   "lua_classes": 6,
+   "doc": "reference/system-patterns.md#items"
+  },
+  {
+   "system": "items",
+   "area": "items",
+   "summary": "Items: the item assets (specialists, captains, letters, resource packs, quest items, the profile's trophies), their rarity and niche, the effect they give, the action list of those with a panel, and the pools that hand them out",
+   "templates": [
+    {
+     "template": "Effect",
+     "assets": 1419
+    },
+    {
+     "template": "FlotsamFeature",
+     "assets": 1
+    },
+    {
+     "template": "HallOfFameItem",
+     "assets": 147
+    },
+    {
+     "template": "Item",
+     "assets": 406
+    },
+    {
+     "template": "ItemBalancing",
+     "assets": 1
+    },
+    {
+     "template": "ItemFilter",
+     "assets": 1
+    },
+    {
+     "template": "ItemFilterKeywords",
+     "assets": 1
+    },
+    {
+     "template": "ItemInfotipTextFeature",
+     "assets": 1
+    },
+    {
+     "template": "ItemKeywords",
+     "assets": 1
+    },
+    {
+     "template": "ItemQuest",
+     "assets": 131
+    },
+    {
+     "template": "ItemRacerPreset",
+     "assets": 14
+    },
+    {
+     "template": "ItemSearchConfig",
+     "assets": 1
+    },
+    {
+     "template": "ItemWithBoost",
+     "assets": 140
+    },
+    {
+     "template": "ItemWithUI",
+     "assets": 78
+    },
+    {
+     "template": "RewardPool",
+     "assets": 245
+    }
+   ],
+   "scenes": [],
+   "kinds": [
+    "item-effect",
+    "item-target-pool",
+    "item-ui",
+    "item-quest"
+   ],
+   "tags": [
+    {
+     "tag": "Rarity",
+     "assets": 471
+    },
+    {
+     "tag": "ItemType",
+     "assets": 141
+    },
+    {
+     "tag": "ItemGender",
+     "assets": 324
+    },
+    {
+     "tag": "ItemActions",
+     "assets": 78
+    },
+    {
+     "tag": "ItemRewardPool",
+     "assets": 41
+    },
+    {
+     "tag": "ItemRewards",
+     "assets": 7
+    },
+    {
+     "tag": "ItemLink",
+     "assets": 4998
+    },
+    {
+     "tag": "ItemGroup",
+     "assets": 92
+    },
+    {
+     "tag": "ItemTrader",
+     "assets": 7
+    },
+    {
+     "tag": "ItemSlotUnlocks",
+     "assets": 7
+    },
+    {
+     "tag": "TraderRarityItemRerollCosts",
+     "assets": 7
+    },
+    {
+     "tag": "ItemRacerAttribute",
+     "assets": 80
+    },
+    {
+     "tag": "ItemSourcesText",
+     "assets": 31
+    },
+    {
+     "tag": "ItemTransferHandler",
+     "assets": 1
+    },
+    {
+     "tag": "Flotsam",
+     "assets": 125
+    },
+    {
+     "tag": "BarkPool",
+     "assets": 607
+    }
+   ],
+   "lua_classes": 26,
+   "doc": "reference/system-patterns.md#items"
+  },
+  {
+   "system": "military-ai",
+   "area": "ai",
+   "summary": "Military AI: the strength levels, attack targets and fleets of the participants that fight (the rival, the traders, the pirate, the emperors, the human's own land troops)",
+   "templates": [
+    {
+     "template": "GlobalMilitaryAIBalancing",
+     "assets": 1
+    }
+   ],
+   "scenes": [],
+   "kinds": [],
+   "tags": [
+    {
+     "tag": "MilitaryAI",
+     "assets": 12
+    },
+    {
+     "tag": "NavalMilitaryAI",
+     "assets": 12
+    },
+    {
+     "tag": "LandMilitaryAI",
+     "assets": 12
+    },
+    {
+     "tag": "HumanLandMilitaryAI",
+     "assets": 1
+    },
+    {
+     "tag": "StrengthLevels",
+     "assets": 8
+    },
+    {
+     "tag": "AttackTargetPrio",
+     "assets": 5
+    },
+    {
+     "tag": "AIBehaviorConfig",
+     "assets": 1
+    },
+    {
+     "tag": "AggressiveDetectionRadius",
+     "assets": 13
+    },
+    {
+     "tag": "AggressiveChaseRadius",
+     "assets": 10
+    },
+    {
+     "tag": "ConditionMilitaryAIHasTarget",
+     "assets": 1
+    },
+    {
+     "tag": "ConditionMilitaryAIScared",
+     "assets": 1
+    }
+   ],
+   "lua_classes": 3,
+   "doc": "reference/system-patterns.md#ai-players"
+  },
+  {
+   "system": "military",
+   "area": "military",
+   "summary": "The military, land and naval: troops and ships, their attack types and elements, the ship modules and configurations, recruitment, camps, towers and walls, the buffs and the AI's asset groups",
+   "templates": [
+    {
+     "template": "AttackModifier",
+     "assets": 4
+    },
+    {
+     "template": "AttackType",
+     "assets": 11
+    },
+    {
+     "template": "DefenseBuildingBuff",
+     "assets": 34
+    },
+    {
+     "template": "DetachedElement",
+     "assets": 12
+    },
+    {
+     "template": "GlobalMilitaryAIBalancing",
+     "assets": 1
+    },
+    {
+     "template": "LandUnit",
+     "assets": 12
+    },
+    {
+     "template": "LinkedElement",
+     "assets": 7
+    },
+    {
+     "template": "MilitaryAssetGroup",
+     "assets": 48
+    },
+    {
+     "template": "MilitaryGate",
+     "assets": 2
+    },
+    {
+     "template": "MilitaryTowerUnit",
+     "assets": 9
+    },
+    {
+     "template": "MilitaryTowerUnitSpawner",
+     "assets": 4
+    },
+    {
+     "template": "MilitaryWall",
+     "assets": 22
+    },
+    {
+     "template": "NavalUnit",
+     "assets": 15
+    },
+    {
+     "template": "RecruitmentBuilding",
+     "assets": 13
+    },
+    {
+     "template": "ShipBuff",
+     "assets": 118
+    },
+    {
+     "template": "ShipConfiguration",
+     "assets": 182
+    },
+    {
+     "template": "ShipModule",
+     "assets": 18
+    },
+    {
+     "template": "ShipModuleBuffData",
+     "assets": 4
+    },
+    {
+     "template": "ShipModuleConfig",
+     "assets": 1
+    },
+    {
+     "template": "TroopBuff",
+     "assets": 30
+    },
+    {
+     "template": "UnitCamp",
+     "assets": 9
+    },
+    {
+     "template": "UnitEquivalence",
+     "assets": 24
+    },
+    {
+     "template": "UnitFeature",
+     "assets": 1
+    },
+    {
+     "template": "UnitStatusEffect",
+     "assets": 1
+    }
+   ],
+   "scenes": [
+    {
+     "template": "MilitaryTakeoverScene",
+     "assets": 1
+    },
+    {
+     "template": "ObjectmenuDefensiveBuildingScene",
+     "assets": 1
+    },
+    {
+     "template": "ObjectmenuRecruitmentScene",
+     "assets": 1
+    },
+    {
+     "template": "ObjectmenuUnitScene",
+     "assets": 1
+    },
+    {
+     "template": "ShipModulesScene",
+     "assets": 1
+    },
+    {
+     "template": "UnitBannerScene",
+     "assets": 1
+    }
+   ],
+   "kinds": [
+    "unit-land",
+    "unit-naval-ship",
+    "unit-ship-configuration",
+    "unit-ship-element",
+    "unit-ship-buff",
+    "unit-attack-type",
+    "unit-attack-modifier",
+    "building-tower",
+    "building-harbor-yard"
+   ],
+   "tags": [
+    {
+     "tag": "AttackType",
+     "assets": 23
+    },
+    {
+     "tag": "AttackModifier",
+     "assets": 19
+    },
+    {
+     "tag": "AttackBehavior",
+     "assets": 88
+    },
+    {
+     "tag": "AttackCommand",
+     "assets": 27
+    },
+    {
+     "tag": "ArmorType",
+     "assets": 10
+    },
+    {
+     "tag": "ArmorPiercingType",
+     "assets": 3
+    },
+    {
+     "tag": "Recruitment",
+     "assets": 15
+    },
+    {
+     "tag": "RecruitmentUpgrade",
+     "assets": 1690
+    },
+    {
+     "tag": "ShipModuleOwner",
+     "assets": 15
+    },
+    {
+     "tag": "ShipModulesConfig",
+     "assets": 12
+    },
+    {
+     "tag": "ShipModules",
+     "assets": 164
+    },
+    {
+     "tag": "ShipHullGUID",
+     "assets": 188
+    },
+    {
+     "tag": "MilitaryTower",
+     "assets": 16
+    },
+    {
+     "tag": "MilitaryWall",
+     "assets": 25
+    },
+    {
+     "tag": "MilitaryScoreRating",
+     "assets": 83
+    },
+    {
+     "tag": "MilitaryDefensePoints",
+     "assets": 27
+    },
+    {
+     "tag": "UnitCampAsset",
+     "assets": 12
+    },
+    {
+     "tag": "DefenseUpgrade",
+     "assets": 9
+    },
+    {
+     "tag": "DefenseByAIFactor",
+     "assets": 58
+    },
+    {
+     "tag": "MilitaryAI",
+     "assets": 12
+    },
+    {
+     "tag": "NavalMilitaryAI",
+     "assets": 12
+    },
+    {
+     "tag": "MilitaryStrengthRatio",
+     "assets": 10
+    },
+    {
+     "tag": "AttackTargetPrio",
+     "assets": 5
+    }
+   ],
+   "lua_classes": 42,
+   "doc": "reference/system-patterns.md#the-military-land-and-naval"
+  },
+  {
+   "system": "monument-events",
+   "area": "monuments",
+   "summary": "Monument events: the events a monument starts and the festivals they begin",
+   "templates": [
+    {
+     "template": "MonumentEvent",
+     "assets": 6
+    }
+   ],
+   "scenes": [],
+   "kinds": [],
+   "tags": [
+    {
+     "tag": "MonumentEvent",
+     "assets": 6
+    },
+    {
+     "tag": "MonumentEventBuilding",
+     "assets": 2
+    },
+    {
+     "tag": "MonumentEventStarts",
+     "assets": 1
+    },
+    {
+     "tag": "MonumentEventStartedFestival",
+     "assets": 1
+    },
+    {
+     "tag": "MonumentEventGUID",
+     "assets": 33
+    },
+    {
+     "tag": "MonumentEventsActive",
+     "assets": 16
+    },
+    {
+     "tag": "MonumentEventsFinished",
+     "assets": 1
+    },
+    {
+     "tag": "ConditionMonumentEventsActive",
+     "assets": 20
+    }
+   ],
+   "lua_classes": 0,
+   "doc": "reference/system-patterns.md#monuments-and-their-events"
+  },
+  {
+   "system": "monuments",
+   "area": "monuments",
+   "summary": "Monuments: the unique buildings of a region",
+   "templates": [
+    {
+     "template": "Monument",
+     "assets": 11
+    }
+   ],
+   "scenes": [],
+   "kinds": [
+    "building-monument"
+   ],
+   "tags": [],
+   "lua_classes": 0,
+   "doc": "reference/system-patterns.md#monuments-and-their-events"
+  },
+  {
+   "system": "notifications",
+   "area": "quests",
+   "summary": "Notifications: the messages the game shows (character, main, side, major banners, on-screen text), their types, tones, topics and archive, and who raises them",
+   "templates": [
+    {
+     "template": "Notification",
+     "assets": 460
+    },
+    {
+     "template": "NotificationConfiguration",
+     "assets": 1
+    },
+    {
+     "template": "NotificationFilter",
+     "assets": 21
+    },
+    {
+     "template": "RuinNotificationFeature",
+     "assets": 1
+    }
+   ],
+   "scenes": [
+    {
+     "template": "NeedsUnlockNotificationScene",
+     "assets": 1
+    },
+    {
+     "template": "NotificationsScene",
+     "assets": 1
+    },
+    {
+     "template": "OnlineNotificationScene",
+     "assets": 1
+    },
+    {
+     "template": "SideNotificationsArchiveScene",
+     "assets": 1
+    }
+   ],
+   "kinds": [
+    "notification"
+   ],
+   "tags": [
+    {
+     "tag": "BaseNotification",
+     "assets": 4045
+    },
+    {
+     "tag": "NotificationType",
+     "assets": 460
+    },
+    {
+     "tag": "NotificationTopic",
+     "assets": 2753
+    },
+    {
+     "tag": "NotificationTone",
+     "assets": 525
+    },
+    {
+     "tag": "NotificationPriority",
+     "assets": 1574
+    },
+    {
+     "tag": "NotificationText",
+     "assets": 1373
+    },
+    {
+     "tag": "NotificationSubtitle",
+     "assets": 4025
+    },
+    {
+     "tag": "NotificationSideTitle",
+     "assets": 57
+    },
+    {
+     "tag": "NotificationAudioAsset",
+     "assets": 250
+    },
+    {
+     "tag": "NotificationBlockingTime",
+     "assets": 66
+    },
+    {
+     "tag": "NotificationQueueTimeoutOverwrite",
+     "assets": 81
+    },
+    {
+     "tag": "NotificationChain",
+     "assets": 71
+    },
+    {
+     "tag": "SideNotification",
+     "assets": 212
+    },
+    {
+     "tag": "CharacterNotification",
+     "assets": 3751
+    },
+    {
+     "tag": "CharacterNotificationTrigger",
+     "assets": 3470
+    },
+    {
+     "tag": "CharacterNotificationOnDecisionTaken",
+     "assets": 2595
+    },
+    {
+     "tag": "ActionNotification",
+     "assets": 3079
+    },
+    {
+     "tag": "MainNotification",
+     "assets": 61
+    },
+    {
+     "tag": "DistributionNotification",
+     "assets": 2457
+    },
+    {
+     "tag": "InitNotificationSilent",
+     "assets": 374
+    },
+    {
+     "tag": "OutOfRangeNotification",
+     "assets": 245
+    },
+    {
+     "tag": "UnlockNotification",
+     "assets": 44
+    },
+    {
+     "tag": "AccountUnlockNotification",
+     "assets": 434
+    },
+    {
+     "tag": "ParticipantMessages",
+     "assets": 42
+    }
+   ],
+   "lua_classes": 33,
+   "doc": "reference/system-patterns.md#quests-and-story"
+  },
+  {
+   "system": "participants",
+   "area": "ai",
+   "summary": "Participants: the profile assets of everyone who plays or owns something (the human, the rival, the traders, the pirate, the emperors, the narrative characters), their blocks and their colors",
+   "templates": [
+    {
+     "template": "Participant 2ndParty (Rival)",
+     "assets": 1
+    },
+    {
+     "template": "Participant 3rdParty",
+     "assets": 7
+    },
+    {
+     "template": "Participant 3rdParty Emperor",
+     "assets": 3
+    },
+    {
+     "template": "Participant 3rdParty NoTrader NoInteraction NoDiplomacy",
+     "assets": 6
+    },
+    {
+     "template": "Participant 3rdParty Pirate",
+     "assets": 1
+    },
+    {
+     "template": "Participant Campaign Placeholder",
+     "assets": 1
+    },
+    {
+     "template": "Participant Human",
+     "assets": 1
+    },
+    {
+     "template": "Participant Narrative Character (Can Not Own Objects)",
+     "assets": 39
+    },
+    {
+     "template": "Participant3rdPartySectorProject",
+     "assets": 1
+    },
+    {
+     "template": "ParticipantColor",
+     "assets": 27
+    },
+    {
+     "template": "ParticipantRepresentationFeature",
+     "assets": 1
+    }
+   ],
+   "scenes": [],
+   "kinds": [
+    "world-participant-trader",
+    "world-participant-rival",
+    "world-participant-pirate",
+    "actor-pamsy-base"
+   ],
+   "tags": [
+    {
+     "tag": "Participant",
+     "assets": 156
+    },
+    {
+     "tag": "ThirdParty",
+     "assets": 14
+    },
+    {
+     "tag": "IslandOwner",
+     "assets": 15
+    },
+    {
+     "tag": "ParticipantMessageObject",
+     "assets": 60
+    },
+    {
+     "tag": "ParticipantMessages",
+     "assets": 42
+    },
+    {
+     "tag": "ParticipantMessageArcheType",
+     "assets": 295
+    },
+    {
+     "tag": "TechHandler",
+     "assets": 13
+    },
+    {
+     "tag": "UniqueBuildingHandler",
+     "assets": 2
+    },
+    {
+     "tag": "Trader",
+     "assets": 18
+    },
+    {
+     "tag": "Pirate",
+     "assets": 18
+    },
+    {
+     "tag": "Emperor",
+     "assets": 6
+    },
+    {
+     "tag": "PlayerCounter",
+     "assets": 1606
+    },
+    {
+     "tag": "ParticipantUIColor",
+     "assets": 27
+    },
+    {
+     "tag": "ParticipantInGameColor",
+     "assets": 27
+    },
+    {
+     "tag": "PopulationParticipant",
+     "assets": 14
+    },
+    {
+     "tag": "EmperorParticipant",
+     "assets": 89
+    },
+    {
+     "tag": "EnlargedAdditionalPreplacedParticipants",
+     "assets": 16
+    }
+   ],
+   "lua_classes": 16,
+   "doc": "reference/system-patterns.md#ai-players"
+  },
+  {
+   "system": "population-needs",
+   "area": "population",
+   "summary": "Population and needs: the levels and groups of inhabitants, the residences, the needs a level asks for and the attributes they give, the buffs and conditions that touch them",
+   "templates": [
+    {
+     "template": "Need",
+     "assets": 151
+    },
+    {
+     "template": "NeedAttributeFeature",
+     "assets": 1
+    },
+    {
+     "template": "NeedCategoryConfig",
+     "assets": 1
+    },
+    {
+     "template": "PopulationGroup7",
+     "assets": 3
+    },
+    {
+     "template": "PopulationLevel",
+     "assets": 14
+    },
+    {
+     "template": "ResidenceBuilding",
+     "assets": 14
+    }
+   ],
+   "scenes": [
+    {
+     "template": "NeedsUnlockNotificationScene",
+     "assets": 1
+    },
+    {
+     "template": "ObjectmenuResidenceScene",
+     "assets": 1
+    },
+    {
+     "template": "UIConfigPopulation",
+     "assets": 1
+    }
+   ],
+   "kinds": [
+    "goods-population-level",
+    "goods-population-group",
+    "goods-need",
+    "building-residence"
+   ],
+   "tags": [
+    {
+     "tag": "Residence7",
+     "assets": 14
+    },
+    {
+     "tag": "NeedsList",
+     "assets": 14
+    },
+    {
+     "tag": "NeedConsumptionRate",
+     "assets": 221
+    },
+    {
+     "tag": "UpgradeThreshold",
+     "assets": 14
+    },
+    {
+     "tag": "Need",
+     "assets": 606
+    },
+    {
+     "tag": "NeedAttributes",
+     "assets": 151
+    },
+    {
+     "tag": "NeedProduct",
+     "assets": 151
+    },
+    {
+     "tag": "NeedCategoryType",
+     "assets": 124
+    },
+    {
+     "tag": "NeedCategorys",
+     "assets": 1
+    },
+    {
+     "tag": "SupplyWeight",
+     "assets": 151
+    },
+    {
+     "tag": "PopulationLevel",
+     "assets": 42
+    },
+    {
+     "tag": "PopulationLevels",
+     "assets": 99
+    },
+    {
+     "tag": "PopulationParticipant",
+     "assets": 14
+    },
+    {
+     "tag": "PopulationTier",
+     "assets": 111
+    },
+    {
+     "tag": "PopulationToWorkforceFactor",
+     "assets": 14
+    },
+    {
+     "tag": "ConnectedWorkforce",
+     "assets": 14
+    },
+    {
+     "tag": "Population",
+     "assets": 568
+    },
+    {
+     "tag": "Happiness",
+     "assets": 718
+    },
+    {
+     "tag": "Prestige",
+     "assets": 656
+    },
+    {
+     "tag": "Knowledge",
+     "assets": 482
+    },
+    {
+     "tag": "FireSafety",
+     "assets": 498
+    },
+    {
+     "tag": "AdditionalNeedAttributes",
+     "assets": 106
+    },
+    {
+     "tag": "AdditionalNeedsDemand",
+     "assets": 8
+    },
+    {
+     "tag": "ChangeNeedAttributesOf",
+     "assets": 104
+    },
+    {
+     "tag": "NeedProvidedNeedAttributes",
+     "assets": 106
+    },
+    {
+     "tag": "ProvidedNeed",
+     "assets": 66
+    },
+    {
+     "tag": "ProvidedNeedUpgrade",
+     "assets": 60
+    },
+    {
+     "tag": "ProvidedNeedProduct",
+     "assets": 7
+    },
+    {
+     "tag": "AreaNeedAttributeBuff",
+     "assets": 271
+    },
+    {
+     "tag": "ConditionNeedAttributeCounter",
+     "assets": 130
+    },
+    {
+     "tag": "ConditionNeedCategoryFulfillment",
+     "assets": 58
+    },
+    {
+     "tag": "ConditionNeedFulfillment",
+     "assets": 46
+    },
+    {
+     "tag": "ConditionNeedTrend",
+     "assets": 7
+    },
+    {
+     "tag": "ConditionQuestNeedCategoryFulfillment",
+     "assets": 29
+    },
+    {
+     "tag": "EntryNeedsToBeUnlocked",
+     "assets": 20
+    },
+    {
+     "tag": "RegionalResidenceUpgradeUnlock",
+     "assets": 2
+    },
+    {
+     "tag": "RomanResidenceUpgradeUnlock",
+     "assets": 2
+    },
+    {
+     "tag": "PopulationConsumption",
+     "assets": 1
+    }
+   ],
+   "lua_classes": 24,
+   "doc": "reference/system-patterns.md#population-and-needs"
+  },
+  {
+   "system": "production",
+   "area": "production",
+   "summary": "Production: the factory buildings of every template, the chains that group them, the goods, the fertility and free areas they work on and the buffs that change their cycle",
+   "templates": [
+    {
+     "template": "Fertility",
+     "assets": 37
+    },
+    {
+     "template": "FertilityPool",
+     "assets": 20
+    },
+    {
+     "template": "FertilitySet",
+     "assets": 37
+    },
+    {
+     "template": "Product",
+     "assets": 195
+    },
+    {
+     "template": "Production",
+     "assets": 137
+    },
+    {
+     "template": "Production Area",
+     "assets": 13
+    },
+    {
+     "template": "Production Field",
+     "assets": 30
+    },
+    {
+     "template": "Production Marsh",
+     "assets": 5
+    },
+    {
+     "template": "Production Marsh Area",
+     "assets": 3
+    },
+    {
+     "template": "Production Marsh Pasture",
+     "assets": 2
+    },
+    {
+     "template": "ProductionChain",
+     "assets": 138
+    },
+    {
+     "template": "ProductionEmbankment",
+     "assets": 1
+    },
+    {
+     "template": "ProductionEmbankmentArea",
+     "assets": 3
+    },
+    {
+     "template": "ProductionEmbankmentModuleOwner",
+     "assets": 13
+    },
+    {
+     "template": "ProductionModuleSilo",
+     "assets": 4
+    },
+    {
+     "template": "SlotFactoryBuilding7",
+     "assets": 26
+    }
+   ],
+   "scenes": [
+    {
+     "template": "ObjectmenuProductionScene",
+     "assets": 1
+    },
+    {
+     "template": "OnScreenAreaProductivityScene",
+     "assets": 1
+    }
+   ],
+   "kinds": [
+    "goods-chain",
+    "goods-product",
+    "building-production",
+    "building-farm",
+    "building-field",
+    "building-slot-factory",
+    "building-work-area",
+    "world-fertility",
+    "world-fertility-set"
+   ],
+   "tags": [
+    {
+     "tag": "Factory7",
+     "assets": 264
+    },
+    {
+     "tag": "FactoryBase",
+     "assets": 264
+    },
+    {
+     "tag": "FactoryInputs",
+     "assets": 146
+    },
+    {
+     "tag": "FactoryOutputs",
+     "assets": 233
+    },
+    {
+     "tag": "CycleTime",
+     "assets": 226
+    },
+    {
+     "tag": "IsMainFactory",
+     "assets": 184
+    },
+    {
+     "tag": "MaxTransporterRange",
+     "assets": 109
+    },
+    {
+     "tag": "StorageAmount",
+     "assets": 481
+    },
+    {
+     "tag": "NeedsFuelInput",
+     "assets": 41
+    },
+    {
+     "tag": "ModuleOwner",
+     "assets": 47
+    },
+    {
+     "tag": "FreeAreaProductivity",
+     "assets": 21
+    },
+    {
+     "tag": "FreeAreaType",
+     "assets": 7
+    },
+    {
+     "tag": "NeededArea",
+     "assets": 19
+    },
+    {
+     "tag": "NeededFertility",
+     "assets": 50
+    },
+    {
+     "tag": "NeedsSlot",
+     "assets": 11
+    },
+    {
+     "tag": "ProductivityBuff",
+     "assets": 39
+    },
+    {
+     "tag": "EmbankmentReplacement",
+     "assets": 18
+    },
+    {
+     "tag": "FactoryUpgrade",
+     "assets": 1691
+    },
+    {
+     "tag": "ProductivityUpgrade",
+     "assets": 234
+    },
+    {
+     "tag": "AdditionalOutputCycle",
+     "assets": 70
+    },
+    {
+     "tag": "AddedFertility",
+     "assets": 57
+    },
+    {
+     "tag": "AddedAreaFertility",
+     "assets": 10
+    },
+    {
+     "tag": "FertilityPercent",
+     "assets": 32
+    },
+    {
+     "tag": "ForceProductSameAsFactoryOutput",
+     "assets": 12
+    },
+    {
+     "tag": "ProductionChain",
+     "assets": 138
+    },
+    {
+     "tag": "IsWorkforce",
+     "assets": 14
+    },
+    {
+     "tag": "ConditionFactoryProductivity",
+     "assets": 7
+    },
+    {
+     "tag": "ConditionProductivity",
+     "assets": 5
+    }
+   ],
+   "lua_classes": 39,
+   "doc": "reference/system-patterns.md#production"
+  },
+  {
+   "system": "quest-objectives",
+   "area": "quests",
+   "summary": "Quest objectives: the components a quest asks the player to complete (deliver, go to, destroy, pick up, select, hold a status, set a religion), their conditions, rewards, starters and interaction windows",
+   "templates": [
+    {
+     "template": "DeliveryObjectiveComponent",
+     "assets": 300
+    },
+    {
+     "template": "DestroyObjectiveComponent",
+     "assets": 104
+    },
+    {
+     "template": "GoToObjectiveComponent",
+     "assets": 204
+    },
+    {
+     "template": "Objective",
+     "assets": 1424
+    },
+    {
+     "template": "PickUpObjectiveComponent",
+     "assets": 18
+    },
+    {
+     "template": "QuestInteractionWindow",
+     "assets": 337
+    },
+    {
+     "template": "ReligionObjectiveComponent",
+     "assets": 6
+    },
+    {
+     "template": "SelectObjectiveComponent",
+     "assets": 253
+    },
+    {
+     "template": "Starter",
+     "assets": 222
+    },
+    {
+     "template": "StatusQuoObjectiveComponent",
+     "assets": 156
+    }
+   ],
+   "scenes": [],
+   "kinds": [
+    "quest-objective-goto",
+    "quest-objective-pickup",
+    "quest-objective-delivery",
+    "quest-objective-destroy"
+   ],
+   "tags": [
+    {
+     "tag": "ConditionQuestObjective",
+     "assets": 2688
+    },
+    {
+     "tag": "ConditionQuestDelivery",
+     "assets": 368
+    },
+    {
+     "tag": "ConditionQuestGoTo",
+     "assets": 312
+    },
+    {
+     "tag": "ConditionQuestDestroy",
+     "assets": 182
+    },
+    {
+     "tag": "ConditionQuestSelectObject",
+     "assets": 258
+    },
+    {
+     "tag": "ConditionQuestStatusQuo",
+     "assets": 303
+    },
+    {
+     "tag": "ConditionQuestSustainable",
+     "assets": 355
+    },
+    {
+     "tag": "ConditionQuestEscort",
+     "assets": 57
+    },
+    {
+     "tag": "ConditionQuestFakeObjective",
+     "assets": 326
+    },
+    {
+     "tag": "ConditionQuestStarterObject",
+     "assets": 149
+    },
+    {
+     "tag": "ConditionQuestStarterRequest",
+     "assets": 73
+    },
+    {
+     "tag": "ConditionQuestNeedCategoryFulfillment",
+     "assets": 29
+    },
+    {
+     "tag": "ConditionQuestTutorial",
+     "assets": 297
+    },
+    {
+     "tag": "ConditionObjectiveSignsAndFeedback",
+     "assets": 2201
+    },
+    {
+     "tag": "ConditionTutorialInteraction",
+     "assets": 1170
+    },
+    {
+     "tag": "Reward",
+     "assets": 2611
+    },
+    {
+     "tag": "RewardList",
+     "assets": 427
+    },
+    {
+     "tag": "RewardAssets",
+     "assets": 114
+    },
+    {
+     "tag": "ObjectiveTextHeadline",
+     "assets": 562
+    },
+    {
+     "tag": "ObjectiveTextFull",
+     "assets": 963
+    },
+    {
+     "tag": "ObjectiveTextStep",
+     "assets": 424
+    },
+    {
+     "tag": "ObjectiveTextDisplay",
+     "assets": 525
+    },
+    {
+     "tag": "ObjectiveTimeLimit",
+     "assets": 70
+    },
+    {
+     "tag": "ObjectiveScaling",
+     "assets": 368
+    },
+    {
+     "tag": "ObjectiveQuestTrackerIcon",
+     "assets": 289
+    },
+    {
+     "tag": "QuestEntryObjectivePriority",
+     "assets": 860
+    },
+    {
+     "tag": "QuestEntryObjectiveOperator",
+     "assets": 55
+    },
+    {
+     "tag": "RequiredTrackedQuestEntries",
+     "assets": 77
+    },
+    {
+     "tag": "StarterObjectConfig",
+     "assets": 222
+    },
+    {
+     "tag": "StarterObjectObject",
+     "assets": 148
+    },
+    {
+     "tag": "StarterObjectDockingPlace",
+     "assets": 45
+    },
+    {
+     "tag": "StarterInteractionWindow",
+     "assets": 137
+    },
+    {
+     "tag": "StarterTimeLimit",
+     "assets": 56
+    },
+    {
+     "tag": "NotificationOnStarterSelection",
+     "assets": 97
+    },
+    {
+     "tag": "DeliveryInteractionWindow",
+     "assets": 161
+    },
+    {
+     "tag": "ExecutionPlaceInteractionWindow",
+     "assets": 93
+    },
+    {
+     "tag": "ShowObjectiveText",
+     "assets": 269
+    },
+    {
+     "tag": "InteractionFlow",
+     "assets": 278
+    },
+    {
+     "tag": "ActionEndQuestObjective",
+     "assets": 697
+    },
+    {
+     "tag": "ObjectiveComponent",
+     "assets": 695
+    },
+    {
+     "tag": "ObjectiveOutput",
+     "assets": 321
+    },
+    {
+     "tag": "UseProcessingParticipantAsOwner",
+     "assets": 128
+    },
+    {
+     "tag": "ObjectsBehaviour",
+     "assets": 122
+    }
+   ],
+   "lua_classes": 17,
+   "doc": "reference/system-patterns.md#quests-and-story"
+  },
+  {
+   "system": "quest-sequences",
+   "area": "quests",
+   "summary": "Quest sequences: the timed steps (a cue, a camera, a speech, a character notification, an action) of a story line, and the narrative sequence scene that plays them",
+   "templates": [
+    {
+     "template": "CameraSequence",
+     "assets": 16
+    },
+    {
+     "template": "DummySequenceAsset",
+     "assets": 15
+    },
+    {
+     "template": "Sequence",
+     "assets": 7772
+    },
+    {
+     "template": "SequenceCharNotif",
+     "assets": 1369
+    },
+    {
+     "template": "SequenceSpeechBubble",
+     "assets": 109
+    }
+   ],
+   "scenes": [
+    {
+     "template": "NarrativeSequenceScene",
+     "assets": 1
+    }
+   ],
+   "kinds": [
+    "sequence-sequence",
+    "sequence-speech-bubble"
+   ],
+   "tags": [
+    {
+     "tag": "SequenceActions",
+     "assets": 9084
+    },
+    {
+     "tag": "ActionStartNarrativeSequence",
+     "assets": 668
+    },
+    {
+     "tag": "IsFollowUpNarrativeSequence",
+     "assets": 453
+    },
+    {
+     "tag": "AutoOpenNarrativeSequenceCampaignOnly",
+     "assets": 191
+    },
+    {
+     "tag": "LeftPortraitParticipant",
+     "assets": 2550
+    },
+    {
+     "tag": "RightPortraitParticipant",
+     "assets": 2542
+    },
+    {
+     "tag": "RightParticipantIsTalking",
+     "assets": 859
+    },
+    {
+     "tag": "SequenceAsset",
+     "assets": 43
+    },
+    {
+     "tag": "QuestCategory",
+     "assets": 32
+    },
+    {
+     "tag": "QuestTrackerVisibility",
+     "assets": 118
+    },
+    {
+     "tag": "ActionChangeParticipant",
+     "assets": 92
+    },
+    {
+     "tag": "ActionDiscoverParticipant",
+     "assets": 11
+    },
+    {
+     "tag": "ActionTriggerParticipantMessage",
+     "assets": 49
+    },
+    {
+     "tag": "NewOwnerParticipant",
+     "assets": 73
+    },
+    {
+     "tag": "SetVisualOwnerParticipant",
+     "assets": 45
+    },
+    {
+     "tag": "UseQuestParticipantAsTargetParticipant",
+     "assets": 38
+    },
+    {
+     "tag": "QuestComponentResultObjects",
+     "assets": 87
+    },
+    {
+     "tag": "ItemContainerObjects",
+     "assets": 486
+    }
+   ],
+   "lua_classes": 11,
+   "doc": "reference/system-patterns.md#quests-and-story"
+  },
+  {
+   "system": "research-and-techs",
+   "area": "research",
+   "summary": "Research and techs: the tech tree and its categories, the feature unlocks that gate buildings, needs and options, and the conditions and actions that quests, triggers and buffs use to ask for or give an unlock",
+   "templates": [
+    {
+     "template": "FeatureUnlock",
+     "assets": 109
+    },
+    {
+     "template": "Tech",
+     "assets": 249
+    },
+    {
+     "template": "TechCategory",
+     "assets": 6
+    },
+    {
+     "template": "TechFeatureUnlock",
+     "assets": 50
+    },
+    {
+     "template": "TechsFeature",
+     "assets": 1
+    },
+    {
+     "template": "UiConfigUnlock",
+     "assets": 1
+    },
+    {
+     "template": "UnlockNextList",
+     "assets": 7
+    },
+    {
+     "template": "UnlockableAsset",
+     "assets": 295
+    },
+    {
+     "template": "UnlockableAssetNamed",
+     "assets": 26
+    }
+   ],
+   "scenes": [
+    {
+     "template": "NeedsUnlockNotificationScene",
+     "assets": 1
+    },
+    {
+     "template": "TechTreeScene",
+     "assets": 1
+    }
+   ],
+   "kinds": [],
+   "tags": [
+    {
+     "tag": "TechHandler",
+     "assets": 13
+    },
+    {
+     "tag": "Techs",
+     "assets": 6
+    },
+    {
+     "tag": "TechGuid",
+     "assets": 141
+    },
+    {
+     "tag": "TechState",
+     "assets": 43
+    },
+    {
+     "tag": "ConditionTechResearched",
+     "assets": 144
+    },
+    {
+     "tag": "ConditionUnlocked",
+     "assets": 244
+    },
+    {
+     "tag": "UnlockNeeded",
+     "assets": 243
+    },
+    {
+     "tag": "RequiredUnlock",
+     "assets": 542
+    },
+    {
+     "tag": "ActionUnlockAsset",
+     "assets": 464
+    },
+    {
+     "tag": "UnlockAssets",
+     "assets": 447
+    },
+    {
+     "tag": "UnlockAsset",
+     "assets": 26
+    },
+    {
+     "tag": "Unlocks",
+     "assets": 105
+    },
+    {
+     "tag": "UnlockReward",
+     "assets": 102
+    },
+    {
+     "tag": "KnowledgeNeeded",
+     "assets": 211
+    },
+    {
+     "tag": "TechResearchableTrigger",
+     "assets": 81
+    },
+    {
+     "tag": "TechVisibilityTrigger",
+     "assets": 38
+    },
+    {
+     "tag": "HideAfterResearch",
+     "assets": 26
+    },
+    {
+     "tag": "AutoSelfUnlock",
+     "assets": 3
+    },
+    {
+     "tag": "UnlockTechAsset",
+     "assets": 1
+    },
+    {
+     "tag": "TechOrTechPoolAsset",
+     "assets": 23
+    },
+    {
+     "tag": "IsAnyResearchInProgress",
+     "assets": 2
+    },
+    {
+     "tag": "IsAnyTechResearched",
+     "assets": 1
+    },
+    {
+     "tag": "UnlockToActivateConsumption",
+     "assets": 47
+    },
+    {
+     "tag": "ConstructionMenuAdditionalUnlock",
+     "assets": 4
+    },
+    {
+     "tag": "ItemSlotUnlocks",
+     "assets": 7
+    },
+    {
+     "tag": "AssetUnlocks",
+     "assets": 24
+    },
+    {
+     "tag": "ResearchSpeed",
+     "assets": 7
+    },
+    {
+     "tag": "RequiredTech",
+     "assets": 1
+    },
+    {
+     "tag": "RequiredTechUnlock",
+     "assets": 1
+    }
+   ],
+   "lua_classes": 35,
+   "doc": "reference/system-patterns.md#research-and-techs"
+  },
+  {
+   "system": "romanization",
+   "area": "romanization",
+   "summary": "Romanization: the Roman against the native way of a region, what buildings and patrons add to it and the choice scene",
+   "templates": [],
+   "scenes": [
+    {
+     "template": "RomanizationChoiceScene",
+     "assets": 1
+    }
+   ],
+   "kinds": [],
+   "tags": [
+    {
+     "tag": "Romanization",
+     "assets": 101
+    },
+    {
+     "tag": "RomanizationType",
+     "assets": 46
+    },
+    {
+     "tag": "RomanizationValue",
+     "assets": 38
+    },
+    {
+     "tag": "RomanizationUpgradeType",
+     "assets": 9
+    },
+    {
+     "tag": "RomanizationValuePerDevotion",
+     "assets": 8
+    },
+    {
+     "tag": "ConditionRomanization",
+     "assets": 26
+    },
+    {
+     "tag": "IsRomanizationActive",
+     "assets": 2
+    }
+   ],
+   "lua_classes": 8,
+   "doc": "reference/system-patterns.md#romanization"
+  },
+  {
+   "system": "seasons",
+   "area": "seasons",
+   "summary": "Seasons and weather: the dry and flood seasons, their pool and the region's season config, the wind, and the ambient and rain fields a season shares with the volcano's phases",
+   "templates": [
+    {
+     "template": "Season",
+     "assets": 2
+    },
+    {
+     "template": "SeasonFeature",
+     "assets": 1
+    },
+    {
+     "template": "SeasonPool",
+     "assets": 1
+    },
+    {
+     "template": "WeatherFeature",
+     "assets": 1
+    }
+   ],
+   "scenes": [],
+   "kinds": [],
+   "tags": [
+    {
+     "tag": "SeasonConfig",
+     "assets": 2
+    },
+    {
+     "tag": "SeasonInfotipGuid",
+     "assets": 1
+    },
+    {
+     "tag": "EmbankmentSeasonText",
+     "assets": 1
+    },
+    {
+     "tag": "EmbankmentSeasonProductivityText",
+     "assets": 1
+    },
+    {
+     "tag": "ActionEnableSeasonCycle",
+     "assets": 4
+    },
+    {
+     "tag": "GlobalIncidentType",
+     "assets": 7
+    },
+    {
+     "tag": "Ambients",
+     "assets": 7
+    },
+    {
+     "tag": "PhaseFadeInAmbient",
+     "assets": 2
+    },
+    {
+     "tag": "EnvironmentSettings",
+     "assets": 5
+    },
+    {
+     "tag": "RainDensity",
+     "assets": 2
+    },
+    {
+     "tag": "WindDirection",
+     "assets": 2
+    },
+    {
+     "tag": "SpeedFactorAtFavorableWind_MovingStraight",
+     "assets": 20
+    },
+    {
+     "tag": "BuffFavorableWindAngle",
+     "assets": 11
+    },
+    {
+     "tag": "BuffReduceNegativeWindImpactUpgrade",
+     "assets": 13
+    }
+   ],
+   "lua_classes": 5,
+   "doc": "reference/system-patterns.md#seasons-and-weather"
+  },
+  {
+   "system": "storage-logistics",
+   "area": "production",
+   "summary": "Storage and logistics: the warehouses and harbour warehouses, the logistic node every goods building carries, the transporters, the distribution, the overflow storage and the storage panel",
+   "templates": [
+    {
+     "template": "HarborDepot",
+     "assets": 3
+    },
+    {
+     "template": "HarborWarehouse",
+     "assets": 14
+    },
+    {
+     "template": "HarborWarehouseSlot7",
+     "assets": 2
+    },
+    {
+     "template": "ProductStorageList",
+     "assets": 1
+    },
+    {
+     "template": "Transporter",
+     "assets": 2
+    },
+    {
+     "template": "UiConfigStorage",
+     "assets": 1
+    },
+    {
+     "template": "UiConfigStorageSearch",
+     "assets": 1
+    },
+    {
+     "template": "Warehouse",
+     "assets": 7
+    },
+    {
+     "template": "WarehouseBuff",
+     "assets": 1
+    },
+    {
+     "template": "WarehouseEmbankment",
+     "assets": 6
+    },
+    {
+     "template": "Warehouse_Marsh",
+     "assets": 3
+    }
+   ],
+   "scenes": [
+    {
+     "template": "ObjectmenuKontor",
+     "assets": 1
+    },
+    {
+     "template": "OnScreenTransporterInfoScene",
+     "assets": 1
+    }
+   ],
+   "kinds": [
+    "building-warehouse",
+    "building-harbor-yard",
+    "building-kontor"
+   ],
+   "tags": [
+    {
+     "tag": "LogisticNode",
+     "assets": 435
+    },
+    {
+     "tag": "StorageBase",
+     "assets": 39
+    },
+    {
+     "tag": "CanStoreAllNormalProducts",
+     "assets": 36
+    },
+    {
+     "tag": "Warehouse",
+     "assets": 40
+    },
+    {
+     "tag": "WarehouseStorage",
+     "assets": 23
+    },
+    {
+     "tag": "StorageMax",
+     "assets": 22
+    },
+    {
+     "tag": "StorageCapacityModifier",
+     "assets": 4
+    },
+    {
+     "tag": "ProductStorageList",
+     "assets": 4
+    },
+    {
+     "tag": "OverflowStorageList",
+     "assets": 1
+    },
+    {
+     "tag": "IsStorageConsideredOverflowStorage",
+     "assets": 4
+    },
+    {
+     "tag": "OverflowStorageRiskMultiplier",
+     "assets": 2
+    },
+    {
+     "tag": "OverflowStorageRiskMultiplierUpgrade",
+     "assets": 5
+    },
+    {
+     "tag": "Distribution",
+     "assets": 16
+    },
+    {
+     "tag": "DistributionUpgrade",
+     "assets": 1682
+    },
+    {
+     "tag": "WarehouseUpgrade",
+     "assets": 1691
+    },
+    {
+     "tag": "Transporter7",
+     "assets": 2
+    },
+    {
+     "tag": "TransporterCountMax",
+     "assets": 37
+    },
+    {
+     "tag": "MaxTransporterRange",
+     "assets": 109
+    },
+    {
+     "tag": "StorageAmount",
+     "assets": 481
+    },
+    {
+     "tag": "StorageLevel",
+     "assets": 188
+    },
+    {
+     "tag": "LoadingPier",
+     "assets": 20
+    },
+    {
+     "tag": "PierUpgrade",
+     "assets": 1
+    },
+    {
+     "tag": "ConditionInStorage",
+     "assets": 32
+    },
+    {
+     "tag": "InStorageGoods",
+     "assets": 32
+    },
+    {
+     "tag": "ConditionProductCapacityReached",
+     "assets": 14
+    }
+   ],
+   "lua_classes": 29,
+   "doc": "reference/system-patterns.md#storage-and-logistics"
+  },
+  {
+   "system": "story-lines",
+   "area": "quests",
+   "summary": "Story lines and quest pools: the graph that runs a quest (story line, quest line, quest entry), the pools that start story lines, the triggers that fire them and what they unlock",
+   "templates": [
+    {
+     "template": "QCSideQuestPoolConfig",
+     "assets": 1
+    },
+    {
+     "template": "QuestConfig",
+     "assets": 1
+    },
+    {
+     "template": "QuestEntry",
+     "assets": 245
+    },
+    {
+     "template": "QuestLine",
+     "assets": 516
+    },
+    {
+     "template": "QuestPool",
+     "assets": 41
+    },
+    {
+     "template": "StoryLine",
+     "assets": 402
+    },
+    {
+     "template": "ThirdPersonQuest",
+     "assets": 12
+    },
+    {
+     "template": "Trigger",
+     "assets": 128
+    },
+    {
+     "template": "TriggerIntermediateLevel",
+     "assets": 106
+    },
+    {
+     "template": "TriggerQuest",
+     "assets": 61
+    }
+   ],
+   "scenes": [
+    {
+     "template": "UiConfigQuests",
+     "assets": 1
+    }
+   ],
+   "kinds": [
+    "quest-storyline",
+    "quest-entry",
+    "quest-trigger",
+    "quest-trigger-level",
+    "quest-pool",
+    "quest-infolayer"
+   ],
+   "tags": [
+    {
+     "tag": "QuestComponent",
+     "assets": 20432
+    },
+    {
+     "tag": "QuestComponentConnector",
+     "assets": 10168
+    },
+    {
+     "tag": "StorylineVariables",
+     "assets": 402
+    },
+    {
+     "tag": "StoryLines",
+     "assets": 36
+    },
+    {
+     "tag": "StorylineAsset",
+     "assets": 79
+    },
+    {
+     "tag": "ActionStartStoryline",
+     "assets": 79
+    },
+    {
+     "tag": "IsStorylineLocationMandatory",
+     "assets": 62
+    },
+    {
+     "tag": "UniqueAmongAllParticipants",
+     "assets": 25
+    },
+    {
+     "tag": "MandatoryParticipants",
+     "assets": 11
+    },
+    {
+     "tag": "QuestPool",
+     "assets": 55
+    },
+    {
+     "tag": "TriggerSetup",
+     "assets": 573
+    },
+    {
+     "tag": "TriggerCondition",
+     "assets": 1176
+    },
+    {
+     "tag": "TriggerAction",
+     "assets": 569
+    },
+    {
+     "tag": "TriggerActions",
+     "assets": 353
+    },
+    {
+     "tag": "TriggerAsset",
+     "assets": 165
+    },
+    {
+     "tag": "ActionUpdateQuestEntry",
+     "assets": 1398
+    },
+    {
+     "tag": "TrackQuestEntry",
+     "assets": 352
+    },
+    {
+     "tag": "DeleteQuestEntry",
+     "assets": 127
+    },
+    {
+     "tag": "LinkedQuestEntry",
+     "assets": 1915
+    },
+    {
+     "tag": "QuestSummary",
+     "assets": 886
+    },
+    {
+     "tag": "QuestTrackerEntries",
+     "assets": 324
+    },
+    {
+     "tag": "QuestTrackerStyle",
+     "assets": 33
+    },
+    {
+     "tag": "VisibleInQuestTracker",
+     "assets": 148
+    },
+    {
+     "tag": "LinkObjectLifetimeToStoryline",
+     "assets": 29
+    },
+    {
+     "tag": "LinkEffectLifetimeToStoryline",
+     "assets": 28
+    },
+    {
+     "tag": "ConditionDoesQuestComponentExist",
+     "assets": 75
+    },
+    {
+     "tag": "QuestObject",
+     "assets": 898
+    },
+    {
+     "tag": "DiplomacyReasonQuestCondition",
+     "assets": 591
+    }
+   ],
+   "lua_classes": 46,
+   "doc": "reference/system-patterns.md#quests-and-story"
+  },
+  {
+   "system": "trade-routes",
+   "area": "trade",
+   "summary": "Trade routes: the routes of the player's ships between stations, the trade piers and kontors, the traders of the participants (the active trade) and the goods that sell by themselves (the passive trade)",
+   "templates": [
+    {
+     "template": "KontorFeature",
+     "assets": 1
+    },
+    {
+     "template": "PassiveTradeAllGoods",
+     "assets": 1
+    },
+    {
+     "template": "PassiveTradeFeature",
+     "assets": 1
+    },
+    {
+     "template": "TradeBuilding",
+     "assets": 3
+    },
+    {
+     "template": "TradeRouteFeature",
+     "assets": 1
+    },
+    {
+     "template": "UiConfigActiveTrade",
+     "assets": 1
+    }
+   ],
+   "scenes": [
+    {
+     "template": "ObjectMenuTradePier",
+     "assets": 1
+    },
+    {
+     "template": "TradeRouteScene",
+     "assets": 1
+    },
+    {
+     "template": "TransferGoodsScene",
+     "assets": 1
+    }
+   ],
+   "kinds": [],
+   "tags": [
+    {
+     "tag": "Trader",
+     "assets": 18
+    },
+    {
+     "tag": "ItemTrader",
+     "assets": 7
+    },
+    {
+     "tag": "ShipTrader",
+     "assets": 3
+    },
+    {
+     "tag": "GoodsTrader",
+     "assets": 1
+    },
+    {
+     "tag": "IsBarterTrader",
+     "assets": 1
+    },
+    {
+     "tag": "TradeBudgets",
+     "assets": 10
+    },
+    {
+     "tag": "TradeBudgetsPerDifficulty",
+     "assets": 5
+    },
+    {
+     "tag": "TradeDutySlots",
+     "assets": 6
+    },
+    {
+     "tag": "TradeDutyShipPresets",
+     "assets": 6
+    },
+    {
+     "tag": "TraderDefaultItemRerollCosts",
+     "assets": 7
+    },
+    {
+     "tag": "TradeRules",
+     "assets": 1
+    },
+    {
+     "tag": "TradeShipRatio",
+     "assets": 1
+    },
+    {
+     "tag": "IsAffectedByEmperorTradeEmbargo",
+     "assets": 3
+    },
+    {
+     "tag": "IsAffectedByEmperorRerollEmbargo",
+     "assets": 2
+    },
+    {
+     "tag": "SectorProjectTrader",
+     "assets": 86
+    },
+    {
+     "tag": "TradeRouteVehicle",
+     "assets": 15
+    },
+    {
+     "tag": "TradeShipPoints",
+     "assets": 15
+    },
+    {
+     "tag": "TradeShipUpgrade",
+     "assets": 118
+    },
+    {
+     "tag": "ActiveTradePriceInPercent",
+     "assets": 11
+    },
+    {
+     "tag": "AreaPassiveTradeUpgrade",
+     "assets": 271
+    },
+    {
+     "tag": "PassiveTradeProfitModifier",
+     "assets": 6
+    },
+    {
+     "tag": "PassiveTradeReward",
+     "assets": 10
+    },
+    {
+     "tag": "TradePrice",
+     "assets": 505
+    },
+    {
+     "tag": "CanBeSoldToTrader",
+     "assets": 3
+    },
+    {
+     "tag": "ConditionTradeRouteCount",
+     "assets": 21
+    },
+    {
+     "tag": "ConditionActiveTrade",
+     "assets": 1
+    },
+    {
+     "tag": "TradeRouteCount",
+     "assets": 14
+    },
+    {
+     "tag": "FilterTradeRouteStations",
+     "assets": 4
+    },
+    {
+     "tag": "FilterTradeRouteStationCount",
+     "assets": 1
+    },
+    {
+     "tag": "FilterTradeRouteTransportationType",
+     "assets": 2
+    },
+    {
+     "tag": "FilterTradedGoods",
+     "assets": 1
+    },
+    {
+     "tag": "SetupTraderPassiveTradeBudget",
+     "assets": 5
+    },
+    {
+     "tag": "SetupTraderPassiveTradeStock",
+     "assets": 5
+    },
+    {
+     "tag": "SetupTraderRefillRate",
+     "assets": 2
+    },
+    {
+     "tag": "SetupTraderTraderPrices",
+     "assets": 5
+    },
+    {
+     "tag": "TraderPassiveTradeBudget",
+     "assets": 2
+    },
+    {
+     "tag": "TraderPassiveTradeStock",
+     "assets": 2
+    },
+    {
+     "tag": "TraderRefillRate",
+     "assets": 2
+    },
+    {
+     "tag": "TraderTradePrices",
+     "assets": 2
+    }
+   ],
+   "lua_classes": 90,
+   "doc": "reference/system-patterns.md#trade-routes"
+  },
+  {
+   "system": "workforce",
+   "area": "workforce",
+   "summary": "Workforce: the goods that are people, how a population level connects to one, the buildings that need it, the buffs that change it and the panel's display order",
+   "templates": [
+    {
+     "template": "UIConfigWorkforce",
+     "assets": 1
+    }
+   ],
+   "scenes": [],
+   "kinds": [
+    "goods-product",
+    "goods-population-level"
+   ],
+   "tags": [
+    {
+     "tag": "ConnectedWorkforce",
+     "assets": 14
+    },
+    {
+     "tag": "PopulationToWorkforceFactor",
+     "assets": 14
+    },
+    {
+     "tag": "IsWorkforce",
+     "assets": 14
+    },
+    {
+     "tag": "Workforce",
+     "assets": 45
+    },
+    {
+     "tag": "WorkforceGUID",
+     "assets": 96
+    },
+    {
+     "tag": "AdditionalWorkforces",
+     "assets": 20
+    },
+    {
+     "tag": "ReplaceWorkforce",
+     "assets": 15
+    },
+    {
+     "tag": "OldWorkforce",
+     "assets": 15
+    },
+    {
+     "tag": "NewWorkforce",
+     "assets": 15
+    },
+    {
+     "tag": "WorkforceModifierInPercent",
+     "assets": 32
+    },
+    {
+     "tag": "WorkforceMaintenanceFactorUpgrade",
+     "assets": 87
+    },
+    {
+     "tag": "NeededWorkforceAmount",
+     "assets": 6
+    },
+    {
+     "tag": "ShowLowWorkforceInfolayer",
+     "assets": 5
+    },
+    {
+     "tag": "LoadingSpeedWillBeAffectedByWorkforce",
+     "assets": 3
+    },
+    {
+     "tag": "WorkforceFactor",
+     "assets": 3
+    },
+    {
+     "tag": "WorkforceTotal",
+     "assets": 1
+    },
+    {
+     "tag": "WorkforceDelta",
+     "assets": 1
+    },
+    {
+     "tag": "MissingWorkforce",
+     "assets": 1
+    },
+    {
+     "tag": "WorkforceThresholdInPercent",
+     "assets": 1
+    },
+    {
+     "tag": "EmergencyWorkforceThresholdPercent",
+     "assets": 1
+    },
+    {
+     "tag": "LowWorkforce",
+     "assets": 1
+    }
+   ],
+   "lua_classes": 3,
+   "doc": "reference/system-patterns.md#workforce-and-city-status"
+  },
+  {
+   "system": "world-and-sessions",
+   "area": "world",
+   "summary": "World and sessions: the regions and their sessions, the map templates, the random islands and the island files",
+   "templates": [
+    {
+     "template": "MapTemplate",
+     "assets": 38
+    },
+    {
+     "template": "MapTemplateType",
+     "assets": 6
+    },
+    {
+     "template": "RandomIsland",
+     "assets": 74
+    },
+    {
+     "template": "Region",
+     "assets": 4
+    },
+    {
+     "template": "SessionModerate",
+     "assets": 6
+    }
+   ],
+   "scenes": [],
+   "kinds": [
+    "world-session",
+    "world-region",
+    "world-map-template",
+    "world-map-type",
+    "world-random-island",
+    "world-island-gamedata",
+    "world-island-info",
+    "world-island-rd3d",
+    "world-template-editor",
+    "world-template-gamedata",
+    "world-template-info"
+   ],
+   "tags": [
+    {
+     "tag": "SessionOrRegion",
+     "assets": 425
+    },
+    {
+     "tag": "IslandType",
+     "assets": 74
+    },
+    {
+     "tag": "IslandRegion",
+     "assets": 74
+    },
+    {
+     "tag": "IslandDifficulty",
+     "assets": 74
+    },
+    {
+     "tag": "IslandSize",
+     "assets": 49
+    },
+    {
+     "tag": "MinimapToken",
+     "assets": 1073
+    }
+   ],
+   "lua_classes": 0,
+   "doc": "reference/system-patterns.md#world-and-sessions"
+  }
+ ]
+}

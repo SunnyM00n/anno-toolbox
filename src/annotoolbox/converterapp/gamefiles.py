@@ -19,7 +19,7 @@ FOLDER = "converter"  # the app's folder in the workspace and in a project
 
 
 def open_tree(settings, game: str) -> gametree.CGameTree:
-    """The installed game ``game`` of the settings, with the suite's index of its archives."""
+    """The installed game ``game`` of the settings, with the Toolbox's index of its archives."""
     folder = getattr(settings, game, "")
     if not folder or not Path(folder).is_dir():
         raise FileNotFoundError(folder or game)

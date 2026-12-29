@@ -338,14 +338,12 @@ def replace_values(hit):
 
 
 @pytest.fixture
-def window(tree, tmp_path):
+def window(qt, tree, tmp_path):
     pytest.importorskip("PySide6")
-    from PySide6.QtWidgets import QApplication
 
     from annotoolbox.suite.settings import CSettings
     from annotoolbox.uiedit.uiwindow import CUiWindow, _CGame
 
-    qt = QApplication.instance() or QApplication([])
     w = CUiWindow(CSettings(workspace=str(tmp_path / "ws"), project=str(tmp_path / "proj")))
     w.m_is_layout_synchronous = True
     w._opened("anno117", "", _CGame("anno117", tree, None))

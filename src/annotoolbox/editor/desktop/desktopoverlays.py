@@ -8,10 +8,11 @@ import math
 
 import numpy as np
 
+from ...islandkit import footprints
+from ...islandkit.editsession import SEntry
+from ...render.island.desktopgeometry import outline, ribbon
 from ...render.modellibrary import instance_matrices
-from .. import footprints, placedrules
-from ..editsession import SEntry
-from .desktopgeometry import outline, ribbon
+from .. import placedrules
 
 SHAPE_COLORS = {"build": (0.95, 0.3, 0.25), "camera": (0.3, 0.55, 1.0)}  # blocker shapes: red, blue
 BOX_EDGES = ((0, 1), (2, 3), (4, 5), (6, 7), (0, 2), (1, 3), (4, 6), (5, 7), (0, 4), (1, 5), (2, 6), (3, 7))

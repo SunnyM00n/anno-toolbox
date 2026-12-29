@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Protocol, runtime_checkable
 
-from ..suite.undo import CUndoStack, SCommand
+from ..suite.document.undo import CUndoStack, SCommand
 from ..uicore.drawlist import SFrame
 from ..uicore.matrices import Matrix
 from .edit import EEditOp, SEdit

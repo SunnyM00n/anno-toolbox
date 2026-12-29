@@ -108,6 +108,35 @@ def test_an_older_module_is_refused_with_the_rebuild_as_the_reason(monkeypatch, 
     assert nativegpu.MODULE_VERSION in nativegpu.reason()
 
 
+@pytest.mark.parametrize(
+    ("qt", "off"), [("6.5.3", True), ("6.6.0", False), ("6.12.1", False), ("6.13.0", True), ("7.0.0", True)]
+)
+def test_a_qt_outside_the_versions_the_virtual_table_calls_were_checked_for_switches_the_native_path_off(
+    monkeypatch, caplog, qt, off
+):
+    """``interop.cpp`` calls QRhi's objects through their virtual tables: a Qt that may have moved a slot gets the
+    plain path, with one log line and the reason (not a crash in ``qrhi_texture``)."""
+    pytest.importorskip("PySide6")
+    fake = _fake_module(monkeypatch, nativegpu.MODULE_VERSION)
+    monkeypatch.setattr("PySide6.QtCore.qVersion", lambda: qt)
+    with caplog.at_level("WARNING"):
+        assert (nativegpu.load() is None) == off
+        nativegpu.load()  # asked again: answered from the state, said once
+    assert (not off and nativegpu.load() is fake) or (f"Qt {qt} is outside 6.6 to 6.12" in nativegpu.reason())
+    assert len([r for r in caplog.records if "native path off" in r.getMessage()]) == (1 if off else 0)
+
+
+def test_a_whole_island_draw_is_skipped_under_gpu_validation_and_runs_otherwise(monkeypatch):
+    """Under ``=gpu`` those children take several times the hang guard's limit: the run says skipped, not crashed."""
+    from tests.render.renderfakes import run_child
+
+    monkeypatch.setattr(nativegpu, "debug_mode", lambda: "gpu")
+    with pytest.raises(pytest.skip.Exception, match="several times slower"):
+        run_child("print('{}')", skip_under_gpu_validation=True)
+    monkeypatch.setattr(nativegpu, "debug_mode", lambda: "")
+    assert run_child("print('{}')", skip_under_gpu_validation=True) == {}
+
+
 def test_the_version_the_code_expects_is_the_one_the_module_is_built_with():
     import json
 
@@ -131,7 +160,7 @@ def test_a_view_that_lets_its_device_go_lets_the_native_hold_on_it_go(monkeypatc
     waited = []
     gpu = type("G", (), {"wait_idle": lambda self: waited.append(True), "adapter_id": "1002-73bf-00000000-c1",
                          "pipeline_stats": {"changed": True}, "pipeline_library": lambda self: b"NGPL"})()  # fmt: skip
-    monkeypatch.setattr(nativegpu, "_g_state", {"attached": {7: gpu}, "samplers": {(id(gpu), "linear"): object()}})
+    monkeypatch.setattr(nativegpu, "_g_state", {"attached": {7: gpu}, "samplers": {(gpu, "linear"): object()}})
     monkeypatch.setattr(nativegpu, "qrhi_handles", lambda rhi: (7, 8))
     released = []
     for backend in ("Vulkan", "D3D12"):
@@ -216,6 +245,8 @@ def test_a_foreign_list_refuses_a_released_pipeline_and_a_copy_past_a_buffers_en
     cl.open()
     with pytest.raises(RuntimeError, match="past a buffer's end"):
         module.copy_buffer(cl.native, small.native, 0, large.native, 0, 512)
+    with pytest.raises(RuntimeError, match="past a buffer's end"):  # an offset whose sum with the size wraps
+        module.copy_buffer(cl.native, small.native, 2**64 - 8, large.native, 0, 16)
     module.copy_buffer(cl.native, large.native, 0, small.native, 0, 256)
     cs = gpu.shader("cs", _compute_dxil(), "main")
     layout = gpu.layout([("rwstructured", 0, 1)])
@@ -378,9 +409,90 @@ def test_released_resources_and_bad_arguments_raise_instead_of_crashing_the_proc
         gpu.framebuffer([])
     with pytest.raises(RuntimeError, match="unknown address mode"):
         gpu.sampler(address="bogus")
+    if hasattr(cl, "clear_color"):
+        staging, live = gpu.staging(4, 4, "RGBA8_UNORM"), gpu.texture(4, 4, "RGBA8_UNORM", usage="target")
+        for call in (
+            lambda: cl.clear_color(tex, 0, 0, 0, 0),
+            lambda: cl.clear_depth(tex),
+            lambda: cl.write_texture(tex, bytes(64), 16),
+            lambda: cl.copy_texture(live, tex),
+            lambda: cl.copy_texture(tex, live),
+            lambda: cl.copy_to_staging(staging, tex),
+            lambda: cl.copy_region(live, 0, 0, 0, 0, tex, 0, 0, 1, 1),
+            lambda: cl.clear_uint(buf, 0),
+        ):
+            with pytest.raises(RuntimeError, match="released"):
+                call()
     cl.close()
     with pytest.raises(RuntimeError, match="no adapter"):
         module.Device.create(False, 99)
+
+
+def test_a_binding_naming_a_resource_of_another_kind_raises_instead_of_crashing_the_process():
+    """A buffer in a texture's slot left the texture null, and the view was written through it."""
+    native_module()
+    gpu = nativegpu.own_device(adapter=-2)
+    layout = gpu.layout([("texture", 0, 1), ("rwtexture", 1, 1)])
+    buf = gpu.buffer(64, "structured", stride=16)
+    with pytest.raises(RuntimeError, match="kind texture at slot 0 names no texture"):
+        gpu.binding_set(layout, [("texture", 0, buf), ("rwtexture", 1, None)])
+    with pytest.raises(RuntimeError, match="kind rwtexture at slot 1 names no texture"):
+        gpu.binding_set(layout, [("texture", 0, None), ("rwtexture", 1, buf)])
+
+
+def test_a_write_whose_offset_wraps_the_sum_past_the_buffer_is_refused_like_one_past_its_end():
+    native_module()
+    gpu = nativegpu.own_device(adapter=-2)
+    buf = gpu.buffer(64, "structured", stride=16)
+    cl = gpu.command_list()
+    cl.open()
+    for offset in (61, 2**64 - 4):  # 61 + 8 is past the end; 2**64 - 4 + 8 wraps to 4
+        with pytest.raises(RuntimeError, match="past the buffer's end"):
+            cl.write_buffer(buf, bytes(8), offset)
+    cl.write_buffer(buf, bytes(8), 56)  # the last 8 bytes: allowed
+    cl.close()
+
+
+DEBUG_CHILD = """
+import json
+from annotoolbox.render import nativegpu
+gpu = nativegpu.require().Device.create(True, -2)
+out = {"debug": gpu.debug}
+if gpu.debug:
+    layout = gpu.layout([("texture", 0, 1), ("structured", 1, 1)])
+    out["set"] = gpu.binding_set(layout, [("texture", 0, None), ("structured", 1, None)]) is not None
+    out["errors_set"] = gpu.errors
+    tex = gpu.texture(4, 4, "RGBA8_UNORM", usage="target")
+    cl = gpu.command_list()
+    cl.open()
+    cl.clear_color(tex, 0.5, 0.5, 0.5, 1.0)
+    cl.execute()
+    gpu.wait_idle()
+    out["errors_warning"] = gpu.errors
+    cl.transitions([(tex.native, 0x4, 0xC0)])
+    cl.execute()
+    gpu.wait_idle()
+    out["errors_error"] = gpu.errors
+    out["lines"] = gpu.messages()
+    out["errors_read"] = gpu.errors
+print(json.dumps(out))
+"""
+
+
+def test_the_debug_layer_takes_a_set_that_leaves_a_slot_out_and_names_its_messages_by_severity_and_id():
+    """In a child: the layer must be on before the process's first device. NVRHI's validation layer (on with it) asks
+    every slot of a layout, so the module's null views are made beneath it; a warning is not an error, an error is
+    one and stays counted after ``messages`` read it."""
+    native_module()
+    from tests.render.renderfakes import run_child
+
+    got = run_child(DEBUG_CHILD)
+    if not got["debug"]:
+        pytest.skip("no debug layer (Windows' Graphics Tools)")
+    assert got["set"] and got["errors_set"] == 0 and got["errors_warning"] == 0  # a plain device's way
+    assert got["errors_error"] == 1 and got["errors_read"] == 1  # a transition from a state the texture is not in
+    assert any(line.startswith("d3d12 warning #") for line in got["lines"])
+    assert any(line.startswith("d3d12 error #") and "Before state" in line for line in got["lines"])
 
 
 def test_a_recording_carries_the_states_moves_resources_for_each_step_and_gives_them_back():
@@ -530,6 +642,9 @@ class FakeLibraryDevice:
         self.changed = False
         return b"NGPL library"
 
+    def mark_pipelines_changed(self):
+        self.changed = True
+
     def open_pipeline_library(self, data):
         self.opened.append(data)
         return True
@@ -603,3 +718,223 @@ def test_a_pipeline_made_in_the_background_is_drawn_once_in_and_a_later_start_lo
     made = again.compute_pipeline(again.shader("cs", _compute_dxil(), "main"), [again.layout([("rwstructured", 0, 1)])])
     stats = again.pipeline_stats
     assert made.ready and stats["loaded"] == 1 and stats["made"] == 0 and stats["opened"]
+
+
+def test_the_samplers_and_adapter_id_kept_for_a_device_go_with_it_and_a_views_stay(monkeypatch):
+    """Each cached sampler holds its device alive: a device of our own is let go with ``forget_device``, and
+    ``forget_unattached`` keeps what a view's attached device made."""
+    view, own, other = object(), object(), object()
+    monkeypatch.setattr(
+        nativegpu,
+        "_g_state",
+        {
+            "attached": {7: view},
+            "samplers": {(view, "linear"): 1, (own, "linear"): 2, (own, "point"): 3, (other, "linear"): 4},
+            "adapter_ids": {view: "a", own: "b", other: "c"},
+        },
+    )
+    nativegpu.forget_device(other)
+    assert sorted(key[1] for key in nativegpu._g_state["samplers"] if key[0] is own) == ["linear", "point"]
+    assert other not in nativegpu._g_state["adapter_ids"] and len(nativegpu._g_state["samplers"]) == 3
+    nativegpu.forget_unattached()
+    assert list(nativegpu._g_state["samplers"]) == [(view, "linear")]
+    assert nativegpu._g_state["adapter_ids"] == {view: "a"}
+
+
+def test_a_device_of_our_own_is_not_kept_by_the_sampler_cache_once_it_is_forgotten(monkeypatch):
+    native_module()
+    monkeypatch.setattr(nativegpu, "_g_state", {})
+    gpu = nativegpu.own_device(adapter=-2)
+    plan = SimpleNamespace(samplers={(0, 11): "cLinearClampCmpSampler"})
+    assert nativegpu.samplers(gpu, plan)[(0, 11)] is nativegpu.samplers(gpu, plan)[(0, 11)]
+    assert len(nativegpu._g_state["samplers"]) == 1
+    nativegpu.forget_unattached()
+    assert nativegpu._g_state["samplers"] == {}
+
+
+def test_older_library_bytes_that_arrive_late_do_not_replace_newer_ones(monkeypatch, tmp_path):
+    """A write on a thread of its own can finish after a newer synchronous one: the file keeps the newer bytes."""
+    monkeypatch.setattr(nativegpu, "_g_state", {})
+    path, first_waits, release_first = tmp_path / "lib.bin", threading.Event(), threading.Event()
+    real_lock = nativegpu._WRITE_LOCK
+
+    class GatedLock:
+        """The older thread stops before the lock, so the newer one writes first and the older then arrives late."""
+
+        def __enter__(self):
+            if threading.current_thread().name == "older":
+                first_waits.set()
+                release_first.wait(10)
+            return real_lock.__enter__()
+
+        def __exit__(self, *exc):
+            return real_lock.__exit__(*exc)
+
+    monkeypatch.setattr(nativegpu, "_WRITE_LOCK", GatedLock())
+    device = FakeLibraryDevice()
+    older = threading.Thread(target=nativegpu._write_library, args=(device, path, b"old", 1), name="older")
+    older.start()
+    assert first_waits.wait(10)
+    nativegpu._write_library(device, path, b"new", 2)
+    assert path.read_bytes() == b"new"
+    release_first.set()
+    older.join(10)
+    assert not older.is_alive()
+    assert path.read_bytes() == b"new"
+    assert nativegpu._write_library(device, path, b"old", 1) and path.read_bytes() == b"new"  # dropped, no error
+
+
+def test_a_failed_library_write_marks_the_library_changed_again(monkeypatch, tmp_path):
+    monkeypatch.setattr(nativegpu, "_g_state", {})
+    device = FakeLibraryDevice(changed=False)
+    monkeypatch.setattr(nativegpu.buildcache, "write_atomic", lambda *_args: (_ for _ in ()).throw(OSError(28, "full")))
+    assert not nativegpu._write_library(device, tmp_path / "lib.bin", b"x", 1)
+    assert device.changed
+    assert nativegpu._g_state.get("written", {}) == {}  # the failed bytes are no newer than a later write
+
+
+def test_a_view_heap_that_grows_while_sets_are_made_keeps_the_old_heap_until_its_frames_are_done():
+    """NVRHI replaces a full shader-visible heap at once and frees the old one: the module holds it for
+    ``keep_frames`` more frames, and the layer (with ``ANNO_D3D12_DEBUG``) has no error."""
+    native_module()
+    gpu = nativegpu.own_device(adapter=-2, view_heap_size=64)
+    layout = gpu.layout([("texture", slot, 1) for slot in range(16)])
+    items = [("texture", slot, None) for slot in range(16)]
+    sets = [gpu.binding_set(layout, items) for _ in range(12)]
+    assert gpu.heap_growths >= 1 and len(sets) == 12
+    gpu.wait_idle()
+    for _ in range(gpu.keep_frames + 1):
+        gpu.end_frame()
+    assert gpu.errors == 0, gpu.messages()
+
+
+def test_a_heap_a_clear_replaces_while_a_list_is_in_flight_is_held_until_its_frames_are_done():
+    """A clear of a UAV texture allocates a view with no watch around it; the device's own reference to the heap
+    still keeps the replaced one, and a list submitted before the growth is in flight when it happens."""
+    native_module()
+    gpu = nativegpu.own_device(adapter=-2, view_heap_size=64)
+    if not hasattr(gpu, "late_heaps"):
+        pytest.skip("a module built before the held heaps")
+    cl = gpu.command_list()
+    cl.open()
+    first = gpu.texture(4, 4, "RGBA8_UNORM", usage="uav")
+    cl.clear_color(first, 1, 0, 0, 1)
+    cl.execute()  # not waited for
+    textures = [first]
+    for _ in range(200):
+        textures.append(gpu.texture(4, 4, "RGBA8_UNORM", usage="uav"))
+        cl.clear_color(textures[-1], 0, 1, 0, 1)
+        cl.execute()  # a list a clear: a heap that grows inside one list is a list the layer refuses (NVRHI's limit)
+    gpu.end_frame()
+    assert gpu.late_heaps >= 1, "the replaced heap was dropped at once"
+    cl.execute()
+    cl.close()
+    gpu.wait_idle()
+    for _ in range(gpu.keep_frames + 1):
+        gpu.end_frame()
+    assert gpu.late_heaps == 0
+    # NVRHI's clear takes its UAV descriptor after it set the list's heap: the clear that grows the heap is refused by
+    # the layer (one more reason for a big heap); a heap freed under a list in flight would be another error
+    assert all("ClearUnorderedAccessView" in line for line in gpu.messages() if "error" in line), gpu.messages()
+
+
+def _short_write_device():
+    native_module()
+    gpu = nativegpu.own_device(adapter=-2)
+    cl = gpu.command_list()
+    cl.open()
+    return gpu, cl
+
+
+def test_a_texture_write_whose_bytes_are_fewer_than_the_level_needs_is_refused_before_it_reads_past_them():
+    """NVRHI copies the level's rows from the caller's bytes and checks none of it: a cut-short file read past them."""
+    gpu, cl = _short_write_device()
+    tex = gpu.texture(8, 8, "RGBA8_UNORM", mips=2)
+    cl.write_texture(tex, bytes(8 * 8 * 4), 32)  # level 0, exact
+    cl.write_texture(tex, bytes(4 * 4 * 4), 16, 0, 1)  # level 1
+    with pytest.raises(RuntimeError, match="holds 255 bytes, the level needs 256"):
+        cl.write_texture(tex, bytes(255), 32)
+    with pytest.raises(RuntimeError, match="holds 0 bytes"):
+        cl.write_texture(tex, b"", 32)
+    with pytest.raises(RuntimeError, match="the level needs more than 2"):  # a pitch whose product wraps
+        cl.write_texture(tex, bytes(256), 2**62)
+    with pytest.raises(RuntimeError, match="not in the texture"):
+        cl.write_texture(tex, bytes(4096), 32, 0, 2)
+    with pytest.raises(RuntimeError, match="not in the texture"):
+        cl.write_texture(tex, bytes(4096), 32, 1, 0)
+    block = gpu.texture(8, 8, "BC1_UNORM")  # 2 x 2 blocks of 8 bytes: two rows of 16
+    cl.write_texture(block, bytes(32), 0)
+    with pytest.raises(RuntimeError, match="needs 32"):
+        cl.write_texture(block, bytes(31), 0)
+    cl.close()
+
+
+def test_a_copy_outside_a_texture_and_a_constant_view_past_its_buffer_are_refused():
+    gpu, cl = _short_write_device()
+    small, large = gpu.texture(4, 4, "RGBA8_UNORM", mips=3), gpu.texture(8, 8, "RGBA8_UNORM", mips=3)
+    cl.copy_region(large, 0, 0, 4, 4, small, 0, 0, 4, 4)
+    for args in (
+        (large, 0, 0, 5, 4, small, 0, 0, 4, 4),
+        (large, 0, 3, 0, 0, small, 0, 0, 1, 1),
+        (large, 1, 0, 0, 0, small, 0, 0, 1, 1),
+        (small, 0, 0, 0, 0, large, 0, 0, 8, 8),
+        (large, 0, 0, 2**32 - 1, 0, small, 0, 0, 4, 4),
+    ):
+        with pytest.raises(RuntimeError, match="outside a texture"):
+            cl.copy_region(*args)
+    layout = gpu.layout([("cbuffer", 0, 1)])
+    cb = gpu.buffer(512, "constant")
+    gpu.binding_set(layout, [("cbuffer", 0, cb, {"offset": 256, "range": 256})])
+    for offset, size in ((256, 257), (513, 1), (2**64 - 16, 256)):
+        with pytest.raises(RuntimeError, match="past the buffer's end"):
+            gpu.binding_set(layout, [("cbuffer", 0, cb, {"offset": offset, "range": size})])
+    with pytest.raises(RuntimeError, match="descriptors or bytes"):
+        gpu.layout([("push", 0, 70000)])
+    cl.close()
+
+
+def test_the_sets_of_a_kept_draw_are_released_late_with_the_draw():
+    """A set the draw holds goes through the late releases when the draw goes, as the set's own release does: a list
+    of QRhi's that recorded the draw may still read it for the frames in flight."""
+    module = native_module()
+    gpu = nativegpu.own_device(adapter=-2)
+    if not hasattr(gpu, "late_resources"):
+        pytest.skip("a module built before the late release of a draw's sets")
+    cs = gpu.shader("cs", _compute_dxil(), "main")
+    layout = gpu.layout([("rwstructured", 0, 1)])
+    pipe = gpu.compute_pipeline(cs, [layout])
+    s = gpu.binding_set(layout, [("rwstructured", 0, gpu.buffer(64, "structured,uav", stride=16))])
+    item = module.draw_item(pipe, [s], 3, [gpu.buffer(64, "vertex")])
+    s.release()  # the set's own handle: late, three frames
+    for _ in range(gpu.keep_frames + 1):
+        gpu.end_frame()
+    assert gpu.late_resources == 0
+    del item  # the draw's reference to the set: late as well, not freed at once
+    assert gpu.late_resources >= 1
+    for _ in range(gpu.keep_frames + 1):
+        gpu.end_frame()
+    assert gpu.late_resources == 0
+
+
+def test_two_threads_asking_for_their_first_pipeline_together_both_get_one():
+    native_module()
+    gpu = nativegpu.own_device(adapter=-2)
+    cs = gpu.shader("cs", _compute_dxil(), "main")
+    layout = gpu.layout([("rwstructured", 0, 1)])
+    got, gate = [], threading.Barrier(4)
+
+    def ask(background):
+        gate.wait()
+        got.append(gpu.compute_pipeline(cs, [layout], background=background))
+
+    threads = [threading.Thread(target=ask, args=(i % 2 == 0,)) for i in range(4)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(60)
+    assert len(got) == 4
+    for _ in range(5000):
+        if all(p.ready or p.error for p in got):
+            break
+        time.sleep(0.002)
+    assert all(p.ready and not p.error for p in got)

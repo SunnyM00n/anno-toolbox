@@ -7,7 +7,7 @@ over each source's own document, with no engine, no editor and no Qt. docs/ui/so
 - ``curves``: one easing library (Widget Library names, 2070's curves and handle curves over it)
 - ``evidence``: provenance and the grade of a mapped value; ``records``: nodes, properties, states, motions, bindings,
   resources, scenes and the transfer model ``SUiDoc``
-- ``sources``: the registry of UI sources (``SUiSource``), filled by the suite's composition
+- ``sources``: the registry of UI sources (``SUiSource``), filled by the Toolbox's composition
 - ``transfer``: an open document read whole into ``SUiDoc``
 - ``edit``: the edit operations a source declares; ``protocols``: ``IUiDocument``, ``IPlaySession``, ``IHitArea``
 """

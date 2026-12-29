@@ -2,20 +2,20 @@
 
 To try it, copy this folder into the Toolbox's apps folder (Manage apps > Open the apps folder).
 Start the Toolbox again, and "Hello app" appears in the app switcher.
-docs/app-api.md explains every line.
+docs/reference/app-api.md explains every line.
 """
 
-from annotoolbox.suite.appapi import API_VERSION, AppContext, ExternalApp
+from annotoolbox.suite.appapi import API_VERSION, CAppContext, SExternalApp
 
 
-def make(context: AppContext):
+def make(context: CAppContext):
     from PySide6.QtWidgets import QLabel, QMessageBox, QPushButton, QVBoxLayout, QWidget
 
     class HelloPage(QWidget):
         is_counting = False
 
         def can_close(self) -> bool:
-            # The Toolbox asks every page before it closes any: a False keeps the Toolbox open (docs/app-api.md).
+            # The Toolbox asks every page before it closes any: a False keeps the Toolbox open (docs/reference/app-api.md).
             # A page without this method agrees.
             if not self.is_counting:
                 return True
@@ -50,8 +50,8 @@ def make(context: AppContext):
     return page
 
 
-def register() -> ExternalApp:
-    return ExternalApp(
+def register() -> SExternalApp:
+    return SExternalApp(
         key="hello-app",
         title="Hello app",
         summary="An example app of the Toolbox's app API",

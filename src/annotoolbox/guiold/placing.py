@@ -7,6 +7,7 @@ modes, box and card layouts, autosize and a label that sizes its parent (docs/ui
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from enum import IntEnum
@@ -40,14 +41,17 @@ def screen_space(
     width_px: float, height_px: float, mode: EUiScaleMode = EUiScaleMode.AT_LEAST_REFERENCE, percent: float = 100.0
 ) -> tuple[float, float]:
     """The virtual screen frames are placed on, by ``UIScaleMode`` and ``UIScalePercentage`` (any other mode is taken
-    as ``SCALED``). The factor to screen pixels is ``height_px`` divided by the second value."""
-    if mode == EUiScaleMode.SCREEN:
-        virtual = height_px
+    as ``SCALED``), in whole numbers as the game keeps it. The factor to screen pixels is ``height_px`` divided by the
+    second value."""
+    divisor = max(20.0, percent) / 100.0
+    if mode == EUiScaleMode.SCREEN:  # only seen at 100 %: the percentage is not applied here
+        lines = height_px
     elif mode == EUiScaleMode.AT_LEAST_REFERENCE:
-        virtual = max(height_px, REFERENCE_SIZE[1])
+        lines = max(height_px, REFERENCE_SIZE[1]) / divisor  # the percentage acts here (interface-scaling.md)
     else:
-        virtual = REFERENCE_SIZE[1] * 100.0 / max(20.0, percent)
-    return virtual * width_px / height_px, float(virtual)
+        lines = REFERENCE_SIZE[1] / divisor
+    lines = math.floor(lines + 1e-6)  # 819.2 lines are 819, a width of 2275.55 is 2275
+    return float(math.floor(lines * width_px / height_px + 1e-6)), float(lines)
 
 
 @dataclass(eq=False)
@@ -64,6 +68,7 @@ class SNode:
     font: SFont | None = None
     style: richtext.SStyle | None = None  # the style sheet's class its ``STYLESELECTOR`` names
     selector: str = ""  # that class's name: the outermost element its text's rules see
+    style_align: tuple[str, str] = ("", "")  # the classes' ``text-align`` and ``vertical-align`` (``own_alignment``)
     icon: STile | None = None
     icon_rect: Rect | None = None  # absolute, as ``rect``
     is_sized_by_text: bool = (
@@ -74,6 +79,8 @@ class SNode:
     size_rules: list[sizerules2070.SAssign] = field(default_factory=list)  # its Tick script, read as data
     change_rules: list[sizerules2070.SAssign] = field(default_factory=list)  # its ExtentChanged script
     is_even_sized: bool = False  # its script shares its width among its visible children
+    # how far the virtual screen moves it from the 1280 x 1024 frame (set by a caller that places both)
+    screen_shift: tuple[float, float] = (0.0, 0.0)
 
     @property
     def name(self) -> str:
@@ -120,6 +127,13 @@ def client_size(node: SNode) -> tuple[float, float]:
     return max(0.0, node.local[2] - left - right), max(0.0, node.local[3] - top - bottom)
 
 
+def raw_client_size(node: SNode) -> tuple[float, float]:
+    """``client_size`` without the floor at 0: a parent narrower than its margins leaves a negative area, which a
+    child placed against the far edge follows (measured in the game, 2026-12-21)."""
+    left, top, right, bottom = insets(node)
+    return node.local[2] - left - right, node.local[3] - top - bottom
+
+
 def client(node: SNode) -> Rect:
     """The rectangle a node's children are placed in, absolute."""
     x, y, width, height = node.rect
@@ -145,20 +159,27 @@ def _set(node: SNode, x: float, y: float, width: float, height: float) -> None:
 
 
 def apply_modes(node: SNode, area: tuple[float, float]) -> None:
-    """``LAYOUTMODEH`` / ``V`` against the parent's client area (``area``, from 0,0): fill takes all of it, left / top
-    and right / bottom put the widget against that edge whatever its own place, centre centres it."""
+    """``LAYOUTMODEH`` / ``V`` against the parent's client area (``area``, from 0,0, negative where the parent is
+    narrower than its margins): fill takes all of it, left / top and right / bottom put the widget against that
+    edge whatever its own place, centre centres it."""
     place = list(node.local)
     for axis, name in enumerate(MODES):
         how = prop(node, name)
         if how == FILL:
-            place[axis], place[axis + 2] = 0.0, area[axis]
+            place[axis], place[axis + 2] = 0.0, max(0.0, area[axis])
         elif how == NEAR:
             place[axis] = 0.0
         elif how == CENTRE:
-            place[axis] = (area[axis] - _clamped(node, axis, place[axis + 2])) / 2
+            place[axis] = (max(0.0, area[axis]) - _clamped(node, axis, place[axis + 2])) / 2
         elif how == FAR:
             place[axis] = area[axis] - _clamped(node, axis, place[axis + 2])
     _set(node, *place)
+
+
+def anchor_shift(anchor: object, grown: float) -> float:
+    """How far a frame's edge with the anchor code ``anchor`` moves when the screen grows by ``grown`` over the
+    1280 x 1024 reference space (``place_frame``'s rule: 1 or none stays, 2 the whole growth, 0 half of it)."""
+    return grown * ANCHOR_SHARES.get(str(anchor).strip() if anchor not in (None, "") else "1", 0.0)
 
 
 def place_frame(node: SNode, screen: tuple[float, float]) -> None:
@@ -173,7 +194,7 @@ def place_frame(node: SNode, screen: tuple[float, float]) -> None:
             place[axis], place[axis + 2] = 0.0, screen[axis]
             continue
         grown = screen[axis] - REFERENCE_SIZE[axis]
-        near, far = (grown * ANCHOR_SHARES.get(prop(node, name, "1"), 0.0) for name in names)
+        near, far = (anchor_shift(prop(node, name, "1"), grown) for name in names)
         place[axis], place[axis + 2] = place[axis] + near, max(0.0, place[axis + 2] + far - near)
     _set(node, *place)
 
@@ -210,22 +231,18 @@ def _pass(run: SPass, node: SNode, parent: SNode | None, screen: tuple[float, fl
         _set(node, *run.stored[node])
         place_frame(node, screen)
     else:
-        apply_modes(node, client_size(parent))
-    area = screen if parent is None else client_size(parent)
+        apply_modes(node, raw_client_size(parent))
+    area = screen if parent is None else raw_client_size(parent)
     if node.kind == "CARDLAYOUT":
         _size_cards(run, node)
-    sized: list[SNode] = []
     for child in node.children:  # the hidden ones too: they stand where they would when code shows them
         _pass(run, child, node, screen)
-        if resize_axes(child):
-            sized.append(child)
-            _resize_parent(run, node, sized)
     _apply_size_rules(run, node, node.size_rules)  # the frame's Tick: before the box stacks, after its children's sizes
     if node.is_even_sized:
         _share_width(node)
     if node.kind == "BOXLAYOUT":
         _stack(node)
-    if is_on(node.props, "AUTOSIZE") and node.children:  # [I] a widget without children keeps its stored size
+    if is_on(node.props, "AUTOSIZE"):
         _autosize(node)
         apply_modes(node, area)
         if parent is None:
@@ -313,6 +330,7 @@ def _stack(box: SNode) -> None:
     area = client_size(box)
     along, across = (0, 1) if rows else (1, 0)
     cursor, largest, edge, count = [0.0, 0.0], 0.0, 0.0, 0
+    placed: list[tuple[SNode, list[float]]] = []  # from the left and top; mirrored below
     for child in box.children:
         if not child.is_visible:
             continue
@@ -320,8 +338,7 @@ def _stack(box: SNode) -> None:
         if wraps and count and cursor[along] + size[along] > area[along]:
             cursor[across] = max(edge, cursor[across] + largest) + spacing[across]
             cursor[along], largest, count = 0.0, 0.0, 0
-        place = [area[axis] - cursor[axis] - size[axis] if mirrored[axis] else cursor[axis] for axis in (0, 1)]
-        _set(child, place[0], place[1], size[0], size[1])
+        placed.append((child, list(cursor)))
         edge = max(edge, cursor[across] + size[across])
         largest = max(largest, size[across])
         cursor[along] += size[along] + spacing[along]
@@ -329,6 +346,32 @@ def _stack(box: SNode) -> None:
         if not wraps and count % per == 0:
             cursor[across] += largest + spacing[across]
             cursor[along], largest = 0.0, 0.0
+    for axis in AUTOSIZE_AXES.get(prop(box, "AUTOSIZEORIENTATION"), ()) if is_on(box.props, "AUTOSIZE") else ():
+        if mirrored[axis] and placed:  # a box that fits its content mirrors in the size it will have
+            area = _with_axis(area, axis, _fitted(box, axis, max(p[axis] + c.local[axis + 2] for c, p in placed)))
+    for child, start in placed:
+        size = child.local[2:]
+        place = [area[axis] - start[axis] - size[axis] if mirrored[axis] else start[axis] for axis in (0, 1)]
+        _set(child, place[0], place[1], size[0], size[1])
+
+
+def _with_axis(area: tuple[float, float], axis: int, value: float) -> tuple[float, float]:
+    return (value, area[1]) if axis == 0 else (area[0], value)
+
+
+def _fit(node: SNode, axis: int, content: float) -> float:
+    """The size ``AUTOSIZE`` gives on ``axis`` to content ``content`` long: held between ``MINSIZE`` / ``MAXSIZE``,
+    plus the client margins; no content takes no margins (a panel of nothing is 0 long)."""
+    if content <= 0:
+        return _clamped(node, axis, 0.0)
+    margins = insets(node)
+    return _clamped(node, axis, _clamped(node, axis, content) + margins[axis] + margins[axis + 2])
+
+
+def _fitted(box: SNode, axis: int, content: float) -> float:
+    """The client size on ``axis`` that ``_autosize`` gives a box whose content ends at ``content``."""
+    margins = insets(box)
+    return max(0.0, _fit(box, axis, content) - margins[axis] - margins[axis + 2])
 
 
 def _autosize(node: SNode) -> None:
@@ -336,7 +379,6 @@ def _autosize(node: SNode) -> None:
     width, 1 height, 2 both), held between ``MINSIZE`` / ``MAXSIZE``, plus the widget's own client margins.
     ``AUTOSIZEALIGN_*`` 0 grows to the right or down, 1 to the left or up; another value changes nothing."""
     axes = AUTOSIZE_AXES.get(prop(node, "AUTOSIZEORIENTATION"), ())
-    margins = insets(node)
     place = list(node.local)
     for axis in axes:
         align = prop(node, ("AUTOSIZEALIGN_HORIZONTAL", "AUTOSIZEALIGN_VERTICAL")[axis])
@@ -348,7 +390,7 @@ def _autosize(node: SNode) -> None:
             if child.is_visible and prop(child, MODES[axis]) == "0"
         ]
         content = max([0.0, *(end for _, end in spans)]) - min([0.0, *(start for start, _ in spans)])
-        size = _clamped(node, axis, _clamped(node, axis, content) + margins[axis] + margins[axis + 2])
+        size = _fit(node, axis, content)
         if align == "1":
             place[axis] += place[axis + 2] - size
         place[axis + 2] = size
@@ -386,23 +428,6 @@ def _size_to_text(run: SPass, label: SNode) -> None:
     for axis in axes:
         place[axis + 2] = measured[axis] + margins[axis] + margins[axis + 2]
     _set(label, *place)
-
-
-def _resize_parent(run: SPass, node: SNode, labels: list[SNode]) -> None:
-    """[I] The parent of labels sized to their text ends where a label, at its stored place, ends, plus the margin the
-    dialog stored there; with several, the largest such size (how the game's parent follows is not read)."""
-    margins, own = insets(node), run.stored[node]
-    place = list(node.local)
-    for axis in (0, 1):
-        ends = []
-        for label in labels:
-            if axis in resize_axes(label):
-                stored = run.stored[label]
-                far = max(0.0, own[axis + 2] - (margins[axis] + stored[axis] + stored[axis + 2]))
-                ends.append(margins[axis] + stored[axis] + label.local[axis + 2] + far)
-        if ends:
-            place[axis + 2] = max(ends)
-    _set(node, *place)
 
 
 def _settle(node: SNode, origin_x: float, origin_y: float) -> None:

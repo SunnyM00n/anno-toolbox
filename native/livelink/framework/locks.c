@@ -28,17 +28,24 @@ void hlib_lock_init(HlibLock *k, const char *name) {
     ReleaseSRWLockExclusive(&s_lock_init);
 }
 
+/* A lock died (terminal): its module is faulted, and a pause owner that several modules share through it (energy and
+   eco: one engine, one lock) gives its claims up whichever module the lock names. */
+static void lock_died(HlibLock *k, int module, const char *site) {
+    core_lc_fault(module, site);
+    if (k->pause_owner) hlib_pause_release_owner(k->pause_owner);
+}
+
 int hlib_lock_fault(HlibLock *k, const char *why) {
     if (InterlockedExchange(&k->dead, 1)) return 0;
     hlib_logf("%s: off for this game: %s", k->ready ? k->name : "a module", why);
-    core_lc_fault(k->ready ? k->module : -1, why); /* a lock not made yet names no module */
+    lock_died(k, k->ready ? k->module : -1, why); /* a lock not made yet names no module */
     return 1;
 }
 
 int hlib_chunk_newer(HlibLock *k, const char *name, int version, int max) {
     if (version <= max) return 0;
     hlib_logf("%s: the save's block is version %d, newer than this library; the module stays off", name, version);
-    if (0 == InterlockedExchange(&k->dead, 1)) core_lc_fault(k->module, "a save block newer than this library");
+    if (0 == InterlockedExchange(&k->dead, 1)) lock_died(k, k->ready ? k->module : -1, "a save block newer than this library");
     return 1;
 }
 
@@ -127,7 +134,7 @@ int hlib_locked(HlibLock *k, const char *site, HlibThunk fn, void *ctx) {
     }
     if (!ok && 0 == InterlockedExchange(&k->dead, 1)) {
         hlib_logf("%s: off for this game after a fault in %s", k->name, site);
-        core_lc_fault(k->module, site);
+        lock_died(k, k->module, site);
     }
     return ok;
 }
@@ -171,7 +178,7 @@ int hlib_locked_script(HlibLock *k, HlibScriptFn fn, void *L, HlibOffAnswer off)
     }
     if (InterlockedIncrement(&k->faults) >= HLIB_SCRIPT_MUTE_AFTER && 0 == InterlockedExchange(&k->dead, 1)) {
         hlib_logf("%s: off for this game after %d script faults in a row (last in %s)", k->name, HLIB_SCRIPT_MUTE_AFTER, site);
-        core_lc_fault(k->module, site);
+        lock_died(k, k->module, site);
     }
     return off_answer(L, off);
 }

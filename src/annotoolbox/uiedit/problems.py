@@ -13,8 +13,9 @@ from PySide6.QtWidgets import QMessageBox
 
 from ..formats import phoenixread
 from ..infra.i18n import tr
-from ..suite import dialogs
+from ..suite.widgets import dialogs
 from ..uiengine import crossrefs, innerrefs, projectpart
+from . import buildcheck
 
 
 def cross_issues(window, root: dict) -> list[innerrefs.SIssue]:
@@ -37,18 +38,19 @@ def notes(window) -> list[str]:
 
 
 def show_notes(window) -> None:
-    """The notes of the frame just shown, listed; the title counts them with the layout checks' findings."""
+    """The notes of the frame just shown, listed, and the build rules run again; the title counts them with the findings."""
     found = notes(window)
     window.checks.clear()
     window.checks.addItems(found or [tr("ui.every_reference_open_file_resolves")])
     window.m_note_count = len(found)
     retitle(window)
+    window.build_checks.refresh()  # the build rules follow each shown frame, as the layout checks do
 
 
 def retitle(window) -> None:
-    """Problems (n): the notes and the layout checks' findings together."""
+    """Problems (n): the notes, the layout checks' findings and the build rules' together."""
     findings = [found for found in window.layout_checks.m_findings if found.check != "note"]
-    count = getattr(window, "m_note_count", 0) + len(findings)
+    count = getattr(window, "m_note_count", 0) + len(findings) + len(window.build_checks.m_findings)
     window.docks["Problems"].setWindowTitle(tr("ui.title.problems_n", n=count))
     window.status_parts.set_problems(count)  # the status bar's count: a click shows the dock
 
@@ -62,26 +64,27 @@ def refuse_save(window, doc) -> bool:
     now = [*innerrefs.check(doc.m_root, doc.once_held), *cross_issues(window, doc.m_root)]
     new = innerrefs.introduced(now, [*doc.opened_issues, *cross_issues(window, opened)])
     old = innerrefs.errors(now)
-    if new:
+    built = buildcheck.introduced(doc)
+    if new or built:
         dialogs.show_error(
             window,
-            tr("ui.ui_editor"),
-            tr("ui.save_refused", name=doc.m_key),
-            tr("ui.save_refused_why"),
+            tr("ui.dialog_title"),
+            tr("ui.save_refused", name=doc.m_key) if new else tr("ui.build_refused", name=doc.m_key),
+            tr("ui.save_refused_why") if new else tr("ui.build_refused_why"),
             tr("ui.save_refused_to_do"),
-            "\n".join(issue.text() for issue in new),
+            "\n".join([*(issue.text() for issue in new), *(buildcheck.message_of(row) for row in built)]),
         )
     elif old and doc not in _g_warned:
         _g_warned.add(doc)
         dialogs.show_error(
             window,
-            tr("ui.ui_editor"),
+            tr("ui.dialog_title"),
             tr("ui.save_kept_with_problems", name=doc.m_key),
             tr("ui.save_kept_with_problems_why"),
-            tr("ui.save_kept_with_problems_to_do"),
+            tr("ui.save_kept_with_problems_to_do", revert=tr("ui.revert_file_games").replace("&", "")),
             "\n".join(issue.text() for issue in old),
         )
-    return bool(new)
+    return bool(new or built)
 
 
 _g_warned: weakref.WeakSet = weakref.WeakSet()  # the documents whose problems from before were said already
@@ -95,4 +98,4 @@ def show_reference_check(window) -> None:
     game = window.game
     found = projectpart.check(window.project(), game.m_key, game.m_tree.exists, game.m_files.m_schema)
     shown = "\n".join(found[:40]) if found else tr("ui.every_file_projects_ui_files")
-    QMessageBox.information(window, tr("ui.ui_editor"), shown)
+    QMessageBox.information(window, tr("ui.dialog_title"), shown)

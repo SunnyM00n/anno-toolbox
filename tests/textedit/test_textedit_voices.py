@@ -15,8 +15,8 @@ from tests.textedit.texteditfakes import write_files as _write
 
 from annotoolbox.exporting import banks
 from annotoolbox.gamedata.assets.gamefiles import LAYOUTS, open_files
+from annotoolbox.gamedata.texts.editfile import CEditFile
 from annotoolbox.textedit import lipsync, voicedata
-from annotoolbox.textedit.editfile import CEditFile
 from annotoolbox.textedit.textdoc import CTextDoc, SFilter
 
 TEXTS = "<TextExport><Texts>{}</Texts></TextExport>"

@@ -11,7 +11,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import Enum
 
-from . import elements, fields, uifiles
+from ..formats import phoenixfields
+from . import elements, uifiles
 from .labels import LOCALIZATION_ID, TEXT
 
 
@@ -40,14 +41,14 @@ def target(ctx, node: dict, values: dict | None) -> STextTarget:
     values = values or {}
     if elements.held_for(ctx.m_live_text, elements.SElement(node, "label")) is not None:
         return STextTarget(ETextTarget.BOUND)
-    loca = values[(LOCALIZATION_ID,)] if (LOCALIZATION_ID,) in values else fields.get(node, "LocalizationId")
+    loca = values[(LOCALIZATION_ID,)] if (LOCALIZATION_ID,) in values else phoenixfields.get(node, "LocalizationId")
     loca = loca if isinstance(loca, str) else ""
     line = ctx.m_files.text_of(loca, ctx.m_language) if loca else None
     if line:
         return STextTarget(ETextTarget.LINE, line, uifiles.line_id(loca), ctx.m_language)
     if values.get((TEXT,)) is not None:  # a binding wrote it (an empty text too: it keeps the label empty)
         return STextTarget(ETextTarget.BOUND, str(values[(TEXT,)]))
-    stored = fields.get(node, "Text")
+    stored = phoenixfields.get(node, "Text")
     return STextTarget(ETextTarget.TEXT, stored if isinstance(stored, str) else "")
 
 

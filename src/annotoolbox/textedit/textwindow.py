@@ -1,7 +1,7 @@
 """The Texts window (Qt): a game's texts in two languages side by side, the filters over the rows, the picked text's
 detail with its checks, and the project's translation saved, imported and exported.
 
-``CTextWindow(settings, settings_path)`` is the suite's Texts app; ``open_game`` is the entry point. Everything that
+``CTextWindow(settings, settings_path)`` is the Toolbox's Texts app; ``open_game`` is the entry point. Everything that
 reads a file runs off the window's thread (``suite.background``). docs/apps/text-editor.md is the user's guide.
 """
 
@@ -29,27 +29,27 @@ from PySide6.QtWidgets import (
 
 from ..gamedata.assets import assetgame
 from ..gamedata.assets.gamefiles import LAYOUTS, CGameFiles
-from ..infra.i18n import N_, tr
+from ..gamedata.texts import exchange, texttable
+from ..gamedata.texts.editfile import CEditFile
+from ..gamedata.texts.textstatus import CHANGED, OUTDATED, STATUS_NAMES, STATUSES, UNTRANSLATED
+from ..infra.i18n import N_, tr, trn
 from ..sources import gametree
-from ..suite import centralmenu, gameopen, gamesync, widgets
-from ..suite import project as suite_project
+from ..suite.apps import gamesync
 from ..suite.background import CBackground
-from ..suite.clipplayer import CClipPlayer
-from . import exchange, projectpart
+from ..suite.project import project as suite_project
+from ..suite.shell import accesskeys, centralmenu, gotorows
+from ..suite.widgets import dialogs, emptystate, gameopen, inform, widgets, windowkit
+from ..suite.widgets.clipplayer import CClipPlayer
+from . import projectpart
 from .detailpanel import CDetailPanel, SActions, SRowView
-from .editfile import CEditFile
 from .glossarydialog import CGlossaryDialog
 from .rowsmodel import CRowsModel
-from .textdoc import CHANGED, OUTDATED, STATUS_NAMES, STATUSES, UNTRANSLATED, CTextDoc, SFilter
+from .textdoc import CTextDoc, SFilter
 
 APP = "texts"
 TITLE = N_("texts.text_editor")
 GAMES = dict(gametree.GAMES)
 ALL = ""  # the filters' first entry: no filter
-
-
-def language_title(language: str) -> str:
-    return language.replace("_", " ").title()
 
 
 class CTextWindow(QMainWindow):
@@ -77,7 +77,7 @@ class CTextWindow(QMainWindow):
         self.m_timer = QTimer(self, singleShot=True, interval=250)
         self._build()
         self.setWindowTitle(tr(TITLE))
-        self.statusBar().showMessage(tr("texts.file_gt_open_game_pick"))
+        self.statusBar().showMessage(tr("common.no_game_open"))
 
     # layout
     def _build(self) -> None:
@@ -101,7 +101,9 @@ class CTextWindow(QMainWindow):
         splitter.addWidget(top)
         splitter.addWidget(self.m_detail)
         splitter.setSizes([450, 330])
-        self.setCentralWidget(splitter)
+        card = emptystate.game_card(tr("texts.card_title"), tr("texts.card_text"), GAMES, self.settings, self.open_game)
+        self.m_gate = emptystate.CGated(card, splitter)
+        self.setCentralWidget(self.m_gate)
         self._menus()
         for box in (self.m_status_box, self.m_file_box, self.m_group_box):
             box.currentIndexChanged.connect(lambda _index: self._refilter())
@@ -124,6 +126,7 @@ class CTextWindow(QMainWindow):
         centralmenu.mark(
             menu.addAction(tr("sound.save_to_project"), self.save, QKeySequence.StandardKey.Save), centralmenu.SAVE
         )
+        windowkit.go_to_action(self, menu, tr("common.go_to").rstrip("…"), self._text_rows, self.select_key)
         menu.addSeparator()
         menu.addAction(tr("texts.import_translation_dots"), self.import_file)
         menu.addAction(tr("texts.export_shown_rows"), self.export_file)
@@ -131,11 +134,12 @@ class CTextWindow(QMainWindow):
         menu.addAction(tr("texts.new_text_dots"), self.new_text)
         edit, _undo, _redo = widgets.edit_menu(self, self.undo, self.redo)
         edit.addSeparator()
-        apply = edit.addAction(tr("texts.apply_ctrl_plus_enter"), self.m_detail.apply)
+        apply = edit.addAction(tr("texts.apply"), self.m_detail.apply)
+        apply.setToolTip(tr("texts.tip.apply"))  # the key is in the tip: the detail panel binds it
         revert = edit.addAction(tr("texts.revert_games_text_accel"), self.m_detail.revert)
         copy = edit.addAction(tr("texts.copy_source"), self.m_detail.copy_source)
-        following = edit.addAction(tr("texts.next_untranslated"), self.next_untranslated, QKeySequence("F3"))
-        widgets.assign_access_keys([apply, copy], widgets.menu_groups(edit))
+        following = edit.addAction(tr("texts.next_untranslated"), self.next_untranslated, QKeySequence("F8"))
+        accesskeys.assign_access_keys([apply, copy], accesskeys.menu_groups(edit))
         bar = widgets.fixed_tool_bar(tr("texts.toolbar"), self, "textsBar")  # one row; each entry is in Edit too
         bar.addActions([action for action in (apply, revert, copy, following) if action is not None])
         self.addToolBar(bar)
@@ -149,7 +153,7 @@ class CTextWindow(QMainWindow):
 
     def open_game(self, key: str, is_waiting: bool = False) -> None:
         """Open an installed game (its folder from the settings); its text files are read in the background."""
-        if not gamesync.may_switch(self, key, self.may_leave):  # asks; the suite's other apps follow
+        if not gamesync.may_switch(self, key, self.may_leave):  # asks; the Toolbox's other apps follow
             return
         gameopen.open_installed(
             self,
@@ -183,11 +187,12 @@ class CTextWindow(QMainWindow):
             self.statusBar().showMessage(tr("texts.no_text_files", game=GAMES.get(key, key)))
             return
         self.m_key, self.doc, self.m_model.m_doc = key, doc, doc
+        self.m_gate.show_content()
         saved["game"] = key
         for box in (self.m_source_box, self.m_target_box):
             box.clear()
             for language in doc.m_languages:
-                box.addItem(language_title(language), language)  # i18n: ok (a language's name)
+                box.addItem(texttable.language_title(language), language)  # i18n: ok (a language's name)
         self.m_source_box.setCurrentIndex(self.m_source_box.findData(doc.m_source))
         self.m_target_box.setCurrentIndex(self.m_target_box.findData(doc.m_target))
         self.setWindowTitle(f"{tr(TITLE)} - {GAMES.get(key, key)}")
@@ -331,6 +336,21 @@ class CTextWindow(QMainWindow):
     def current_key(self) -> str:
         return self.m_model.key_at(self.m_table.currentIndex().row())
 
+    def _text_rows(self, query: str) -> list[tuple[str, object]]:
+        """The rows the filters show, those whose id or source text holds every word of ``query``."""
+        if self.doc is None:
+            return []
+        doc = self.doc
+        rows = ((f"{key}  {doc.source_text(key).replace(chr(10), ' ')[:80]}", key) for key in self.m_model.m_ids)
+        return gotorows.by_words(rows, query)
+
+    def select_key(self, key: object) -> None:
+        """Select the row of a text id the filters show (Go to…)."""
+        row = self.m_model.row_of(str(key))
+        if row >= 0:
+            self.m_table.selectRow(row)
+            self.m_table.scrollTo(self.m_model.index(row, 0))
+
     def show_line(self, key: str) -> None:
         """A line of the open game was written by another app (``linelink``): its row and, when picked, its detail."""
         self.m_model.refresh(key)
@@ -379,7 +399,7 @@ class CTextWindow(QMainWindow):
         problems = len([problem for problem in self.doc.problems(key) if problem.severity == "error"])
         self.m_model.refresh(key)
         self.statusBar().showMessage(tr("texts.id_status", id=key, status=tr(STATUS_NAMES[status]))
-                                     + (tr("texts.n_problems", n=problems) if problems else ""))  # fmt: skip
+                                     + (trn("texts.n_problems", problems) if problems else ""))  # fmt: skip
 
     def _revert(self) -> None:
         key = self.current_key()
@@ -440,7 +460,7 @@ class CTextWindow(QMainWindow):
             project = self.project()
             self.doc.m_edits.save(projectpart.edits_path(project, self.m_key))
         except (OSError, ValueError) as exc:
-            QMessageBox.warning(self, tr(TITLE), tr("islands.could_not_save", error=exc))
+            dialogs.save_failed(self, tr(TITLE), exc)
             return False
         self.doc.m_is_dirty = False
         note = "" if self.m_key == project.game else " " + tr("texts.project_builds_kept_not_built", game=project.game)
@@ -483,9 +503,7 @@ class CTextWindow(QMainWindow):
             return
 
         def read():
-            rows = exchange.read(exchange.format_of(path), Path(path).read_bytes())
-            known = set(doc.ids())
-            return rows, sum(1 for row in rows if row.id not in known)
+            return exchange.read_translation(doc, path)
 
         def got(result) -> None:
             if doc is not self.doc:
@@ -527,15 +545,13 @@ class CTextWindow(QMainWindow):
         """The rows the filters show, written to ``path`` (its suffix says the format) off the window's thread."""
         doc, ids, key = self.doc, list(self.m_model.m_ids), self.m_key
         try:
-            fmt = exchange.format_of(path)
+            exchange.format_of(path)  # a suffix that is no format is said at once, not in the background
         except ValueError as exc:
             self.statusBar().showMessage(tr("texts.path_not_written_error", path=path, error=exc))
             return
 
         def work() -> int:
-            rows = exchange.rows_of(doc, ids)
-            Path(path).write_bytes(exchange.write(fmt, rows, key, doc.m_source, doc.m_target))
-            return len(rows)
+            return exchange.write_translation(doc, ids, path, key)
 
         def done(result) -> None:
             if isinstance(result, Exception):
@@ -587,7 +603,12 @@ class CTextWindow(QMainWindow):
             lines = []
             for character, count, other in result[:40]:
                 reason = tr("texts.another_text_style_draws") if other else tr("texts.no_font_game_draws")
-                lines.append(f"U+{ord(character):04X}  {character}  {tr('texts.n_texts', n=count)}  {reason}")
-            QMessageBox.information(self, tr(TITLE), "\n".join(lines) or tr("texts.every_character_glyph"))
+                lines.append(f"U+{ord(character):04X}  {character}  {trn('texts.n_texts', count)}  {reason}")
+            if lines:
+                inform.tell(
+                    self, "texts-glyphs", "warning", trn("texts.n_characters_no_glyph", len(lines)), "\n".join(lines)
+                )
+            else:
+                inform.tell(self, "texts-glyphs", "success", tr("texts.every_character_glyph"))
 
         self.m_background.run(work, done)

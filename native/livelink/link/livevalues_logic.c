@@ -189,8 +189,11 @@ int lv_scene(LvBuf *b, const char *state, const uint8_t *file, const LvReader *r
     put(b, b->scenes ? ",{\"state\":" : "{\"state\":");
     lv_str(b, state);
     put(b, ",\"widgets\":[");
-    if (!b->cut) walk(b, &k, file, r, root, st, &anchor_at);
-    work_free(&k);
+    __try { /* a fault in a reader must not leak the walk's heaps */
+        if (!b->cut) walk(b, &k, file, r, root, st, &anchor_at);
+    } __finally {
+        work_free(&k);
+    }
     if (anchor_at < 0 || (b->cut && !st->answered)) { /* not placed here, or not even the scene's head fitted */
         b->n = head, b->p[head] = 0;
         st->cut = b->cut;

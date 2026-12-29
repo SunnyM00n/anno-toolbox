@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 
 from ...formats.fnv import fnv
 from ...modloader.patchdoc import close_tags
-from ...sources.assetdb import number
+from ...sources.assetdb import decimal, number
 from ...sources.overlay import normalize
 from .. import meshxform
 from .cfgdoc import is_config_tag, strip
@@ -56,10 +56,8 @@ class SNode:
         return default
 
     def number(self, name: str, default: float = 0.0) -> float:
-        try:
-            return float(self.get(name, ""))
-        except ValueError:
-            return default
+        """The number in a field; `default` for none, and for `nan` or `inf`, which no game value means."""
+        return decimal(self.get(name), default)
 
     @property
     def name(self) -> str:

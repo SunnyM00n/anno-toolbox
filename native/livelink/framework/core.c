@@ -1,7 +1,7 @@
-/* Core services: the running-build guard and target resolution, the SEH guard, the module/tick registries, and the
-   watcher that brings a session's work up only on the build it was made for. The module locks are locks.c, the log
-   and the user folder logging.c, the configuration config.c, the session lifecycle session.c. Start at
-   hlib_register_module, then core_install. */
+/* Core services: the running-build guard and target resolution, the module/tick registries, and the watcher that
+   brings a session's work up only on the build it was made for. The module locks are locks.c, the log and the user
+   folder logging.c, the configuration config.c, the session lifecycle session.c. Start at hlib_register_module, then
+   core_install. */
 #include "core_int.h"
 #include "faultfilter_logic.h"
 #include "features_logic.h"
@@ -130,86 +130,6 @@ static void log_unresolved(int id) {
                want);
 }
 
-/* SEH guard */
-int hlib_fault_filter(unsigned long code) { return hlib_fault_verdict(code); }
-
-/* where a fault happened: the code address (in the game's image or this library) and, for an access violation,
-   the access and its address, so the log names the bad read */
-typedef struct {
-    void *pc;
-    ULONG_PTR access, addr;
-    int av;
-} FaultNote;
-
-static int fault_note(EXCEPTION_POINTERS *ep, FaultNote *n) {
-    int r = hlib_fault_filter(ep->ExceptionRecord->ExceptionCode);
-    if (r == EXCEPTION_EXECUTE_HANDLER) {
-        n->pc = ep->ExceptionRecord->ExceptionAddress;
-        n->av = ep->ExceptionRecord->ExceptionCode == 0xC0000005u && ep->ExceptionRecord->NumberParameters >= 2;
-        n->access = n->av ? ep->ExceptionRecord->ExceptionInformation[0] : 0;
-        n->addr = n->av ? ep->ExceptionRecord->ExceptionInformation[1] : 0;
-    }
-    return r;
-}
-
-static void fault_where(const FaultNote *n, char *out, int cap) {
-    HMODULE self = NULL;
-    GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                       (LPCSTR)(void *)&fault_where, &self);
-    HMODULE in = NULL;
-    GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                       (LPCSTR)n->pc, &in);
-    unsigned char *pc = (unsigned char *)n->pc;
-    int at;
-    if (hlib_in_image(pc)) /* as the file's own address */
-        at = hlib_format(out, cap, " at image 0x%llX", hlib_exe_addr(pc));
-    else if (in && in == self)
-        at = hlib_format(out, cap, " at proxy+0x%llX", (unsigned long long)(pc - (unsigned char *)self));
-    else
-        at = hlib_format(out, cap, " at %p", n->pc);
-    if (n->av)
-        hlib_format(out + at, cap - at, ", %s 0x%llX", n->access == 1 ? "writing" : n->access == 8 ? "executing" : "reading",
-                     (unsigned long long)n->addr);
-}
-
-/* one rate per fault site (hashed): a site that faults on every call logs once in a while, with the count held back */
-#define FAULT_RATES 32
-#define FAULT_LOG_MS 5000
-static struct {
-    volatile LONG hash;
-    HlibLogRate rate;
-} s_fault_rate[FAULT_RATES];
-
-static HlibLogRate *fault_rate(const char *site) {
-    LONG h = (LONG)(hlib_fnv1a_text(site) | 1);
-    for (int j = 0; j < FAULT_RATES; j++) {
-        int at = (int)(((unsigned)h + (unsigned)j) % FAULT_RATES);
-        LONG cur = s_fault_rate[at].hash;
-        if (cur == h || (cur == 0 && 0 == InterlockedCompareExchange(&s_fault_rate[at].hash, h, 0))) return &s_fault_rate[at].rate;
-        if (s_fault_rate[at].hash == h) return &s_fault_rate[at].rate;
-    }
-    return &s_fault_rate[(unsigned)h % FAULT_RATES].rate;
-}
-
-int hlib_guarded(const char *site, HlibThunk fn, void *ctx) {
-    HlibScope sc;
-    FaultNote note = {0};
-    int saved = hlib_scope_save(&sc);
-    __try {
-        __try {
-            fn(ctx);
-        } __finally {
-            if (AbnormalTermination() && saved) hlib_scope_leave(&sc); /* a scope switched inside comes back */
-        }
-        return 1;
-    } __except (fault_note(GetExceptionInformation(), &note)) {
-        char where[96];
-        fault_where(&note, where, sizeof(where));
-        hlib_log_every(fault_rate(site), FAULT_LOG_MS, "fault in %s (exception 0x%08lX%s)", site, GetExceptionCode(), where);
-        return 0;
-    }
-}
-
 /* the compile time of this file stands for the build: every rebuild is another library for the digest; a build that
    must give the same bytes each time (the link helper, core/build.cmd) passes a fixed HLIB_BUILD_STAMP */
 #ifndef HLIB_BUILD_STAMP
@@ -276,6 +196,7 @@ int core_module_asks(int i, unsigned char *asked) {
 const char *core_module_off(int i) {
     const char *name = s_modules[i]->name;
     if (s_safe_mode) return "off (safe mode)";
+    if (!mlc_branch_allows(s_modules[i]->branch, core_lc_start_branch())) return "off (another branch)";
     if (!module_on(s_modules[i])) return cfg_pair(name) ? "off (the ini)" : "off (its default)";
     return hlib_branch_retires(name) ? "retired" : NULL;
 }
@@ -365,6 +286,7 @@ static const char *switch_module(int i, int on) {
     const HlibModule *m = s_modules[i];
     HlibPoint missing;
     ToggleCall c = {m->toggle, on, 0};
+    if (on && !mlc_branch_allows(m->branch, core_lc_start_branch())) return "it belongs to another branch than this start's";
     if (on && !s_module_installed[i]) {
         if (m->resolve && !resolve_guarded(m)) return "its targets do not match this build";
         const char *why = bring_up(i);
@@ -385,7 +307,7 @@ static const char *switch_module(int i, int on) {
     }
     if (!hlib_guarded(m->name, toggle_run, &c) || !c.r) {
         withdraw(i, on); /* back as it was */
-        if (on) core_lc_set(i, MLC_SUSPENDED);
+        if (on) s_module_active[i] = 0, core_lc_set(i, MLC_SUSPENDED); /* bring_up set it on before the install */
         return on ? "it could not put its state in place" : "it could not put back what it changed: it stays on";
     }
     InterlockedExchange(&s_module_restoring[i], !on && c.r == HLIB_TOGGLE_LATER);
@@ -420,6 +342,24 @@ int hlib_module_set(const char *name, int on, const char **why) {
     return 1;
 }
 
+/* The warm switch's module set (hub-selector-design 6.3 HB6): every module of branch that stayed off because the start
+   was another's comes up now, in the lifecycle's order, those the ini or safe mode keeps off and the branch's drops
+   not. Returns how many came up; a refusal is logged. */
+int hlib_branch_modules_up(const char *branch) {
+    int up = 0;
+    if (!branch || !*branch || s_safe_mode) return 0;
+    for (int k = 0; k < s_module_count; k++) {
+        int i = core_lc_at(k);
+        const HlibModule *m = s_modules[i];
+        if (!m->branch || strcmp(m->branch, branch) != 0 || s_module_active[i] || !module_on(m) || hlib_branch_retires(m->name)) continue;
+        const char *why = switch_module(i, 1);
+        hlib_logf("module %s: %s with the warm switch to %s%s%s", m->name, why ? "stays off" : "switched on", branch, why ? ": " : "",
+                  why ? why : "");
+        up += why == NULL;
+    }
+    return up;
+}
+
 /* Settle every module whose turn has come: off by switch, active once its targets resolved, and (on
    the final pass) off for good when they did not. A module goes up as soon as its own targets match,
    so a target that never matches delays nobody else. */
@@ -432,6 +372,13 @@ static void settle_modules(int final) {
         if (s_safe_mode || !module_on(m)) {
             hlib_logf("module %s: off (%s, class %s)", m->name, s_safe_mode ? "safe mode" : cfg_pair(m->name) ? "the ini" : "its default",
                        fc_class_name(s_module_class[i]));
+            s_module_settled[i] = 1;
+            core_lc_settled(i);
+            continue;
+        }
+        if (!mlc_branch_allows(m->branch, core_lc_start_branch())) { /* a module of another branch: never resolved */
+            hlib_logf("module %s: off (a module of the %s branch, this start is %s; class %s)", m->name, m->branch,
+                      core_lc_start_branch(), fc_class_name(s_module_class[i]));
             s_module_settled[i] = 1;
             core_lc_settled(i);
             continue;
@@ -483,14 +430,26 @@ void hlib_on_shared_install(void (*fn)(void)) {
 
 /* The shared hooks go in on the pass where their own targets match and a module listens; each installer is
    idempotent and logs a target that never matched on the final pass only. */
+static void st_persist(int final) { hlib_persist_install(final); }
+static void st_tick(int final) { hlib_tick_install(final); }
+static void st_events(int final) { hlib_events_install(final); }
+static void st_lifecycle(int final) { hlib_lifecycle_install(final); }
+static void st_bus(int final) { hlib_bus_install(final); }
+static void st_luaapi_late(int final) { hlib_luaapi_late_install(final); }
+static void shared_run(void *fn) { ((void (*)(void))fn)(); }
+
+/* Each step is guarded alone: a fault in one (the bus's listener add did, at every start of build i3-0g) must not skip the
+   steps after it, the script takeover frame among them. */
 static void install_shared(int final) {
-    hlib_persist_install(final); /* first: the game salt it registers needs the tick, the events and the lifecycle */
-    hlib_tick_install(final);
-    hlib_events_install(final);
-    hlib_lifecycle_install(final);
-    hlib_bus_install(final);
-    for (int i = 0; i < s_shared_install_count; i++) s_shared_installs[i]();
-    hlib_luaapi_late_install(final); /* the late script tables' frame (luaapi.c); nothing with the switch lifecycle off */
+    static const HlibGuardStep head[] = {
+        {"persist install", st_persist}, /* first: the game salt it registers needs the tick, the events and the lifecycle */
+        {"tick install", st_tick},       {"events install", st_events}, {"lifecycle install", st_lifecycle},
+        {"bus install", st_bus},
+    };
+    static const HlibGuardStep tail[] = {{"script late install", st_luaapi_late}}; /* the late script tables' frame (luaapi.c) */
+    hlib_guard_each(head, (int)(sizeof head / sizeof head[0]), final);
+    for (int i = 0; i < s_shared_install_count; i++) hlib_guarded("shared install", shared_run, (void *)s_shared_installs[i]);
+    hlib_guard_each(tail, (int)(sizeof tail / sizeof tail[0]), final);
 }
 
 /* Resolve every target and bring the modules up. Every target with bytes to check is polled (the
@@ -541,21 +500,21 @@ static void resolve_and_bring_up(void) {
 /* The targets by update stability (targets.h g_target_meta): what an update re-finds by itself and the rows the
    runbook's hand check needs (sites, patched bytes, stubs), named. */
 void hlib_targets_report(void) {
-    static const char *const kinds[] = {"?", "entry", "call", "vtable slot", "data", "site", "bytes", "stub"};
-    int by_kind[8] = {0}, by_class[5] = {0}, len = 0;
+    static const char *const kinds[] = {"?", "entry", "call", "vtable slot", "data", "site", "bytes", "stub", "thunk"};
+    int by_kind[TK_THUNK + 1] = {0}, by_class[5] = {0}, len = 0;
     char hand[700];
     hand[0] = 0;
     for (int id = 0; id < T_COUNT; id++) {
         if (hlib_target_is_open(id)) continue;
         const HlibTargetMeta *m = &g_target_meta[id];
-        by_kind[m->kind < 8 ? m->kind : 0]++;
+        by_kind[m->kind <= TK_THUNK ? m->kind : 0]++;
         by_class[m->stability < 5 ? m->stability : 0]++;
         if ((m->kind == TK_SITE || m->kind == TK_BYTES || m->kind == TK_STUB) && len < (int)sizeof(hand) - 40)
             len += hlib_format(hand + len, (int)sizeof(hand) - len, "%s%s", len ? " " : "", g_target_names[id]);
     }
     char line[400];
     int n = hlib_format(line, (int)sizeof(line), "targets by kind:");
-    for (int k = 1; k < 8; k++) n += hlib_format(line + n, (int)sizeof(line) - n, " %s %d", kinds[k], by_kind[k]);
+    for (int k = 1; k <= TK_THUNK; k++) n += hlib_format(line + n, (int)sizeof(line) - n, " %s %d", kinds[k], by_kind[k]);
     hlib_format(line + n, (int)sizeof(line) - n, "; by update stability: high %d, medium %d, low %d, planned %d",
                  by_class[TS_HIGH], by_class[TS_MEDIUM], by_class[TS_LOW], by_class[TS_PLANNED]);
     hlib_log(line);
@@ -744,6 +703,7 @@ static DWORD WINAPI watcher(LPVOID p) {
     Tick t = {0, s_safe_mode}; /* the loader has long written its list by now; a slow one is waited for */
     for (t.i = 1;; t.i++) {   /* stay resident; hooks and ticks log their own work */
         hlib_guarded("watcher", ph_tick, &t);
+        if (s_start_check && s_start_check->tick) s_start_check->tick();
         Sleep(1000);
     }
 }

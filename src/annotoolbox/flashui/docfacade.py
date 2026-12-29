@@ -9,7 +9,7 @@ data fields and events slots (``firestates``).
 from __future__ import annotations
 
 from ..formats import feuedit
-from ..suite.undo import SCommand
+from ..suite.document.undo import SCommand
 from ..uimodel import sources
 from ..uimodel.edit import EEditOp, SEdit
 from ..uimodel.evidence import EEvidence, SEvidence, SProvenance

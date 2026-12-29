@@ -18,7 +18,6 @@ from tests.othergames.othergamesfakes import MOVIE, make_game, ui_files
 
 pytest.importorskip("PySide6")
 
-from PySide6.QtWidgets import QApplication
 
 from annotoolbox.flashui import firepage
 from annotoolbox.formats import feuread, feuwrite
@@ -33,9 +32,7 @@ def _blended() -> feuread.SMovie:
     return one_frame_movie(STag(feuread.DEFINE_SHAPE, rect_shape(1, (255, 0, 0))), STag(PLACE3, body))
 
 
-@pytest.fixture(autouse=True)
-def _application():
-    QApplication.instance() or QApplication([])
+pytestmark = pytest.mark.usefixtures("qt")  # the one QApplication (tests/conftest.py)
 
 
 def test_the_frames_are_listed_with_the_labels_each_starts():

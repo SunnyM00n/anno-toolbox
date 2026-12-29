@@ -30,6 +30,18 @@ static void test_transitions(void) {
 }
 
 /* with the switch off every call passes whatever the state, as before; on, only an active module's */
+static void test_branch(void) {
+    static const char *const starts[] = {"anno2070", "anno117", "anno1800", "anno2205", "", NULL};
+    for (int s = 0; s < 5; s++) { /* a module of no branch, or of the base branch, installs in every start, as before the field */
+        CHECK(mlc_branch_allows(NULL, starts[s]) && mlc_branch_allows("", starts[s]) && mlc_branch_allows("anno2070", starts[s]));
+    }
+    CHECK(mlc_branch_allows(NULL, NULL) && mlc_branch_allows("anno2070", NULL));
+    CHECK(mlc_branch_allows("anno1800", "anno1800") && mlc_branch_allows("anno2205", "anno2205"));
+    CHECK(!mlc_branch_allows("anno1800", "anno2070") && !mlc_branch_allows("anno1800", "anno117"));
+    CHECK(!mlc_branch_allows("anno1800", "anno2205") && !mlc_branch_allows("anno2205", "anno1800"));
+    CHECK(!mlc_branch_allows("anno1800", NULL) && !mlc_branch_allows("anno1800", "") && !mlc_branch_allows("anno1800", "Anno1800"));
+}
+
 static void test_gate(void) {
     for (int s = -1; s <= MLC_STATE_COUNT; s++)
         for (int m = -2; m <= 4; m++) CHECK(mlc_gate_open(0, m, 3, s));
@@ -45,6 +57,28 @@ static void test_gate(void) {
     CHECK(!mlc_lock_open(1, 1, 3, MLC_REGISTERED) && !mlc_lock_open(1, 1, 3, MLC_CONFIGURED));
     CHECK(mlc_lock_open(1, -1, 3, MLC_STOPPED));
     CHECK(!mlc_gate_open(1, 1, 3, MLC_FAULTED)); /* the registrations' callers skip a faulted module */
+}
+
+/* the pause arbiter's owner follows its modules: released at a stop or a fault, claiming again only once no module that
+   names it is stopped or faulted; a module with no owner touches nothing */
+static void pause_owner(void) {
+    const int owners[3] = {1, 1, 0}, none[3] = {0, 0, 0}; /* two modules share owner 1 (energy and eco), one has none */
+    int st[3] = {MLC_ACTIVE, MLC_ACTIVE, MLC_ACTIVE};
+    CHECK(mlc_owner_follow(1, MLC_STOPPED, owners, st, 3) == MLC_OWNER_RELEASE);
+    CHECK(mlc_owner_follow(1, MLC_FAULTED, owners, st, 3) == MLC_OWNER_RELEASE);
+    CHECK(mlc_owner_follow(1, MLC_ACTIVE, owners, st, 3) == MLC_OWNER_UP);
+    CHECK(mlc_owner_follow(1, MLC_SUSPENDED, owners, st, 3) == MLC_OWNER_NONE);
+    CHECK(mlc_owner_follow(1, MLC_CONFIGURED, owners, st, 3) == MLC_OWNER_NONE);
+    st[1] = MLC_FAULTED; /* the sharing part is dead: the other one's start does not give the owner back */
+    CHECK(mlc_owner_follow(1, MLC_ACTIVE, owners, st, 3) == MLC_OWNER_NONE);
+    st[1] = MLC_STOPPED;
+    CHECK(mlc_owner_follow(1, MLC_ACTIVE, owners, st, 3) == MLC_OWNER_NONE);
+    st[1] = MLC_ACTIVE; /* it is up again: the owner may claim */
+    CHECK(mlc_owner_follow(1, MLC_ACTIVE, owners, st, 3) == MLC_OWNER_UP);
+    st[2] = MLC_FAULTED; /* a module that names no owner does not hold it back */
+    CHECK(mlc_owner_follow(1, MLC_ACTIVE, owners, st, 3) == MLC_OWNER_UP);
+    CHECK(mlc_owner_follow(0, MLC_FAULTED, none, st, 3) == MLC_OWNER_NONE && mlc_owner_follow(0, MLC_ACTIVE, none, st, 3) == MLC_OWNER_NONE);
+    CHECK(mlc_owner_follow(2, MLC_STOPPED, owners, st, 3) == MLC_OWNER_RELEASE && mlc_owner_follow(2, MLC_ACTIVE, owners, st, 3) == MLC_OWNER_UP);
 }
 
 static void test_owned(void) {
@@ -198,6 +232,23 @@ static void test_bring_up_order(void) {
     CHECK(refused[0] == MLC_REFUSED_CIRCLE && refused[1] == MLC_REFUSED_CIRCLE && refused[3] == MLC_REFUSED_CIRCLE);
     CHECK(refused[4] == MLC_REFUSED_UNKNOWN && refused[2] == MLC_REFUSED_NONE && refused[5] == MLC_REFUSED_NONE);
     CHECK(mlc_bring_up_order(1, graph, MLC_MAX + 1, order, refused) == 0);
+}
+
+/* the UI-start modules go first with what they need or use; the rest keeps its order */
+static void test_hoist(void) {
+    static const char *const k_uses_s[] = {"s", 0};
+    static const char *const k_needs_s[] = {"s", 0};
+    static const unsigned char k_names[6] = {0, 0, 0, 1, 0, 0}; /* "ui" */
+    const MlcNode g[] = {{"slow", 0, 0}, {"s", 0, 0}, {"mid", 0, 0}, {"ui", 0, k_uses_s}, {"user", k_needs_s, 0}, {"late", 0, 0}};
+    int order[MLC_MAX] = {0, 1, 2, 3, 4, 5};
+    CHECK(mlc_hoist(g, 6, order, 6, k_names) == 2); /* ui and its used s moved before slow and mid */
+    CHECK(order[0] == 1 && order[1] == 3 && order[2] == 0 && order[3] == 2 && order[4] == 4 && order[5] == 5);
+    CHECK(mlc_hoist(g, 6, order, 6, k_names) == 0); /* already first: nothing moves */
+    int part[MLC_MAX] = {0, 1, 2, 3, 4, 5}; /* only the first count entries are placed; the rest stays */
+    CHECK(mlc_hoist(g, 6, part, 4, k_names) == 2 && part[0] == 1 && part[1] == 3 && part[4] == 4 && part[5] == 5);
+    CHECK(mlc_hoist(g, MLC_MAX + 1, order, 6, k_names) == 0 && mlc_hoist(g, 6, order, 6, NULL) == 0);
+    static const unsigned char none[6] = {0};
+    CHECK(mlc_hoist(g, 6, order, 6, none) == 0); /* nothing flagged: nothing moves */
 }
 
 /* the soft edge the start order cuts: the Ark starts before diplomacy, which it uses */
@@ -394,6 +445,54 @@ static void test_late_tables(void) {
 
 /* the creation: off, every active module's table as before; on, a module active but not yet announced (in its start,
    its functions not bound) waits for the late add, which then adds it whole */
+/* the late hand-over by a UI frame: a state the engine made before the library is taken once, whatever the calls did */
+static void test_takeover(void) {
+    CHECK(mlc_takeover(0, 1, 0) == 1);                       /* up first, no call handed it over: the frame takes it */
+    CHECK(mlc_takeover(0, 1, 1) == 0 && mlc_takeover(1, 1, 0) == 0); /* a call took it, or the tables are in */
+    CHECK(mlc_takeover(0, 0, 0) == 0);                       /* no state yet: its creation adds the tables */
+}
+
+/* the frame's environment, faked: the lock counts, the state is a fixed pointer, the registration can fault */
+static int f_poisoned, f_have, f_claimed, f_locks, f_unlocks, f_reg_ok, f_regs, f_has_state;
+static int fk_poisoned(void) { return f_poisoned; }
+static void fk_lock(void) { f_locks++; }
+static void fk_unlock(void) { f_unlocks++; }
+static void *fk_state(void) { return f_has_state ? (void *)&f_has_state : NULL; }
+static int fk_have(void) { return f_have; }
+static int fk_claim(void) { return f_claimed ? 0 : (f_claimed = 1); }
+static void fk_release(void) { f_claimed = 0; }
+static int fk_register(void *L) {
+    (void)L;
+    f_regs++;
+    if (f_reg_ok) f_have = 1;
+    return f_reg_ok;
+}
+
+static void fk_reset(void) { f_poisoned = f_have = f_claimed = f_locks = f_unlocks = f_regs = 0, f_reg_ok = f_has_state = 1; }
+
+static void test_takeover_run(void) {
+    MlcTakeEnv e = {fk_poisoned, 1, fk_lock, fk_unlock, fk_state, fk_have, fk_claim, fk_release, fk_register};
+    int tries = 0;
+    fk_reset(); /* the claim: registered once under the lock, the lock given back */
+    CHECK(mlc_takeover_run(&e, &tries) == MLC_TAKE_DONE && f_regs == 1 && f_locks == 1 && f_unlocks == 1 && f_claimed);
+    CHECK(mlc_takeover_run(&e, &tries) == MLC_TAKE_IDLE && f_regs == 1); /* the tables are in: nothing again */
+    fk_reset(), f_poisoned = 1; /* a poisoned runner: no lock taken, nothing registered */
+    CHECK(mlc_takeover_run(&e, &tries) == MLC_TAKE_POISONED && f_regs == 0 && f_locks == 0 && !f_claimed);
+    fk_reset(), e.locks_ok = 0; /* unresolved lock targets: never registered without the lock */
+    CHECK(mlc_takeover_run(&e, &tries) == MLC_TAKE_NOLOCK && f_regs == 0 && f_locks == 0);
+    e.locks_ok = 1;
+    fk_reset(), f_has_state = 0; /* no state under the lock: the claim is not taken */
+    CHECK(mlc_takeover_run(&e, &tries) == MLC_TAKE_IDLE && f_regs == 0 && !f_claimed && f_locks == 1 && f_unlocks == 1);
+    fk_reset(), f_reg_ok = 0, tries = 0; /* a fault gives the claim back: the next frame retries, three times in all */
+    CHECK(mlc_takeover_run(&e, &tries) == MLC_TAKE_FAULT && !f_claimed && f_unlocks == 1);
+    CHECK(mlc_takeover_run(&e, &tries) == MLC_TAKE_FAULT && f_regs == 2);
+    CHECK(mlc_takeover_run(&e, &tries) == MLC_TAKE_GAVE_UP && f_regs == 3 && f_claimed);
+    CHECK(mlc_takeover_run(&e, &tries) == MLC_TAKE_IDLE && f_regs == 3); /* the claim stays: no fourth try */
+    f_reg_ok = 1;
+    fk_reset(), tries = 0, f_claimed = 1; /* a call path took the claim first: the frame leaves it */
+    CHECK(mlc_takeover_run(&e, &tries) == MLC_TAKE_IDLE && f_regs == 0 && f_unlocks == 1);
+}
+
 static void test_creation_tables(void) {
     MlcScriptTable starting = {0, 1, 0}, started = {1, 1, 0}, off = {1, 0, 0};
     CHECK(mlc_creation_takes(0, 0, &starting) && mlc_creation_takes(0, 0, &started) && !mlc_creation_takes(0, 0, &off));
@@ -430,11 +529,14 @@ static void test_cycle_plan(void) {
 int main(void) {
     test_cycle_plan();
     test_transitions();
+    test_branch();
     test_gate();
+    pause_owner();
     test_owned();
     test_order();
     test_switch();
     test_bring_up_order();
+    test_hoist();
     test_cuts();
     test_steps_cycle();
     test_steps_refusals();
@@ -443,5 +545,7 @@ int main(void) {
     test_run_plan();
     test_late_tables();
     test_creation_tables();
+    test_takeover();
+    test_takeover_run();
     HOSTTEST_END("lifecycle_test");
 }

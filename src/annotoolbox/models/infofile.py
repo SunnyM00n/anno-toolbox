@@ -10,12 +10,12 @@ area, ``footprint`` reads the ``BuildBlocker`` polygons of a file's text (1701's
 from __future__ import annotations
 
 from ..formats import isd2070
+from ..formats.fixed2070 import FIXED
 from ..formats.isd2070 import SNode
 from . import info1701
 from .cfg import cfgdoc
 from .cfg.cfgdoc import SDoc
 
-FIXED = isd2070.FIXED  # the older games' fixed point: units to a tile
 FOOTPRINT = "BuildBlocker"
 Polygons = list[list[tuple[float, float]]]
 

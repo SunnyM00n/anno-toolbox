@@ -13,7 +13,7 @@ import weakref
 from dataclasses import replace
 from typing import Protocol
 
-from ..formats import phoenixedit
+from ..formats import phoenixedit, phoenixfields
 from ..uicore import linebreak, textruns
 from ..uicore.drawlist import SDrawItem
 from ..uicore.matrices import Matrix, mul, scale, translate
@@ -21,7 +21,6 @@ from ..uicore.textstyle import STextStyle
 from . import (
     baseline,
     elements,
-    fields,
     glyphfaces,
     placeholders,
     scopeinfo,
@@ -77,7 +76,7 @@ def label(ctx, node: dict, overrides: dict, host: IPlaces | None = None) -> tupl
         markup = textmarkup.parse(text.replace("\r\n", "\n"))
         style.inline = tuple(inline_size(ctx, node, picture, host) for picture in markup.inline)
         style.runs = text_runs(ctx, markup)
-    width, height = _pair(overrides.get((PLANE,), fields.get(node, "TextPlane")))
+    width, height = _pair(overrides.get((PLANE,), phoenixfields.get(node, "TextPlane")))
     if style.is_wrapping and 0 < width < NARROW * style.size and ctx.m_is_design_view:
         style.is_wrapping, width = False, 0.0  # the game binds the width at run time; one word a line helps no one
     style.plane = (width, height)  # a measure reads the height for the vertical overflow modes
@@ -116,8 +115,8 @@ def _entity(ctx, node: dict, picture: textmarkup.SInline) -> tuple[str, dict, di
     scale of the placing instance in the label's asset group; None where there is none."""
     if picture.kind != "entity":
         return None
-    instance = textmarkup.association(ctx.root, fields.get(node, "LoadableAssetGroup"), picture.name)
-    key = fields.get(instance, "Template") if instance is not None else None
+    instance = textmarkup.association(ctx.root, phoenixfields.get(node, "LoadableAssetGroup"), picture.name)
+    key = phoenixfields.get(instance, "Template") if instance is not None else None
     placed = ctx.root(key) if key else None
     if instance is None or key is None or placed is None:
         return None
@@ -127,7 +126,7 @@ def _entity(ctx, node: dict, picture: textmarkup.SInline) -> tuple[str, dict, di
         for name, value in picture.properties
         if name in declared
     }
-    factors = fields.get(instance, "Scale", (1.0, 1.0, 1.0)) or (1.0, 1.0, 1.0)
+    factors = phoenixfields.get(instance, "Scale", (1.0, 1.0, 1.0)) or (1.0, 1.0, 1.0)
     return key, placed, inputs, (factors[0], factors[1])
 
 
@@ -157,9 +156,9 @@ def font_color(ctx, name: str) -> tuple[int, int, int] | None:
         for entry in ctx.m_files.of_kind("PA"):
             root = ctx.m_files.root(entry.key)
             for color in phoenixedit.objects(root, "Colors") if root is not None else []:
-                label = fields.get(color, "e12ebfee")  # ColorName
+                label = phoenixfields.get(color, "e12ebfee")  # ColorName
                 if isinstance(label, str):
-                    known[label] = (entry.key, int(fields.get(color, "46a17a33", 0) or 0))
+                    known[label] = (entry.key, int(phoenixfields.get(color, "46a17a33", 0) or 0))
     guid, ident = known.get(name, (None, 0))
     return ctx.palette(guid).get(ident) if guid else None
 
@@ -243,7 +242,9 @@ def label_text(ctx, node: dict, overrides: dict) -> str:
     live = elements.held_for(ctx.m_live_text, elements.SElement(node, "label"))
     if live is not None:  # the game's own text, held by an optional panel, in place of the sample value
         return live
-    loca = overrides[(LOCALIZATION_ID,)] if (LOCALIZATION_ID,) in overrides else fields.get(node, "LocalizationId")
+    loca = (
+        overrides[(LOCALIZATION_ID,)] if (LOCALIZATION_ID,) in overrides else phoenixfields.get(node, "LocalizationId")
+    )
     loca = loca if isinstance(loca, str) else ""
     _note_line(ctx, uifiles.line_id(loca))
     line = ctx.m_files.text_of(loca, ctx.m_language) if loca else None
@@ -253,7 +254,7 @@ def label_text(ctx, node: dict, overrides: dict) -> str:
         return expressions(ctx, line)
     text = overrides.get((TEXT,))
     if not text or (isinstance(text, str) and placeholders.is_filler(text)):
-        stored = fields.get(node, "Text") if text is None else None  # a binding that wrote "" keeps it empty
+        stored = phoenixfields.get(node, "Text") if text is None else None  # a binding that wrote "" keeps it empty
         shown = overrides.get(baseline.BASELINE_TEXT)  # set only where the text is a filler or none (``baseline``)
         text = shown if shown is not None else text or stored or (f"[{loca}]" if loca else "")
     # a game object is no text (a list's reference)
@@ -293,9 +294,13 @@ def mode(node: dict, overrides: dict | None, name: str) -> int:
     """One of a label's layout modes (alignment, sizing, overflow): what a binding writes, else what the label stores
     (the text files bind them all from what the placing file sets: layout.md "Labels"); a value outside the mode's
     entries is not one the game would write, the stored one stays."""
-    stored = int(fields.get(node, name, 0) or 0)
+    stored = int(phoenixfields.get(node, name, 0) or 0)
     value = (overrides or {}).get((MODE_IDS[name],))
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 <= value < len(fields.ENUMS[name]):
+    if (
+        isinstance(value, bool)
+        or not isinstance(value, (int, float))
+        or not 0 <= value < len(phoenixfields.ENUMS[name])
+    ):
         return stored
     return int(value)
 
@@ -316,13 +321,16 @@ def _written_colors(ctx, style: STextStyle, overrides: dict) -> None:
 
 def text_style(ctx, node: dict, overrides: dict | None = None) -> STextStyle:
     style = STextStyle()
-    style_root = ctx.root(fields.get(node, "TextStyle"))
+    style_root = ctx.root(phoenixfields.get(node, "TextStyle"))
     if style_root is not None:
-        style.size = float(fields.get(style_root, "Size", 24.0) or 24.0)
+        style.size = float(phoenixfields.get(style_root, "Size", 24.0) or 24.0)
         style.color = ctx.tint(style_root, "BaseColor")
-        style.is_bold, style.is_italic = bool(fields.get(style_root, "Bold")), bool(fields.get(style_root, "Italic"))
-        style.font = fields.get(style_root, "LocalizedFont")
-        style.leading = float(fields.get(style_root, "Leading", 1.2) or 1.2)
+        style.is_bold, style.is_italic = (
+            bool(phoenixfields.get(style_root, "Bold")),
+            bool(phoenixfields.get(style_root, "Italic")),
+        )
+        style.font = phoenixfields.get(style_root, "LocalizedFont")
+        style.leading = float(phoenixfields.get(style_root, "Leading", 1.2) or 1.2)
         if ctx.m_fonts is not None:
             style.family, factor = ctx.m_fonts(style.font, ctx.m_language)
             style.size *= factor
@@ -331,27 +339,30 @@ def text_style(ctx, node: dict, overrides: dict | None = None) -> STextStyle:
             ctx.m_text_sizing if own is None else own
         )  # the label's own factor, else the scene's (textsizing.py)
         style.face = glyphfaces.face(ctx.m_files, style.font, ctx.m_language) if style.font else None
-        style.numbers_style = int(fields.get(style_root, "NumbersStyle", 0) or 0)
-        style.has_standard_ligatures = fields.get(style_root, "StandardLigatures") is not False
-        if fields.get(style_root, "ShadowEnabled"):
-            style.shadow = (ctx.tint(style_root, "ShadowColor"), float(fields.get(style_root, "ShadowAlpha", 1.0)),
-                            float(fields.get(style_root, "ShadowDistance", 2.0)), float(fields.get(style_root, "ShadowAngle", 45.0)))  # fmt: skip
-        if fields.get(style_root, "OutlineEnabled"):
-            style.outline = (ctx.tint(style_root, "OutlineColor"), float(fields.get(style_root, "OutlineAlpha", 1.0)))
+        style.numbers_style = int(phoenixfields.get(style_root, "NumbersStyle", 0) or 0)
+        style.has_standard_ligatures = phoenixfields.get(style_root, "StandardLigatures") is not False
+        if phoenixfields.get(style_root, "ShadowEnabled"):
+            style.shadow = (ctx.tint(style_root, "ShadowColor"), float(phoenixfields.get(style_root, "ShadowAlpha", 1.0)),
+                            float(phoenixfields.get(style_root, "ShadowDistance", 2.0)), float(phoenixfields.get(style_root, "ShadowAngle", 45.0)))  # fmt: skip
+        if phoenixfields.get(style_root, "OutlineEnabled"):
+            style.outline = (
+                ctx.tint(style_root, "OutlineColor"),
+                float(phoenixfields.get(style_root, "OutlineAlpha", 1.0)),
+            )
             style.outline_size = OUTLINE_SIZE
     _written_colors(ctx, style, overrides or {})
     leading = (overrides or {}).get((LEADING,))
     if isinstance(leading, (int, float)) and not isinstance(leading, bool) and leading > 0:
         style.leading = float(leading)
     html = (overrides or {}).get((HTML,))
-    style.is_html = bool(fields.get(node, "Html") if html is None else html)
-    style.align = fields.alignment_index(mode(node, overrides, "AlignmentX"))
+    style.is_html = bool(phoenixfields.get(node, "Html") if html is None else html)
+    style.align = phoenixfields.alignment_index(mode(node, overrides, "AlignmentX"))
     style.valign = mode(node, overrides, "AlignmentY")
     overflow = mode(node, overrides, "HorizontalOverflow")
     style.is_wrapping, style.is_clipping = overflow == 1, overflow in (2, 3, 4)
     style.cut = {3: "character", 4: "ellipsis"}.get(overflow, "")
     # 117 cuts to whole lines in all three modes; its LineSpacing and LetterSpacing change no size (layout.md)
     style.vcut = {1: "ellipsis", 2: "line", 3: "line"}.get(mode(node, overrides, "VerticalOverflow"), "")
-    if fields.get(node, "VerticalSizing") is None:  # an older game's label: its line spacing is still a factor
-        style.leading *= float(fields.get(node, "LineSpacing", 1.0) or 1.0)
+    if phoenixfields.get(node, "VerticalSizing") is None:  # an older game's label: its line spacing is still a factor
+        style.leading *= float(phoenixfields.get(node, "LineSpacing", 1.0) or 1.0)
     return style

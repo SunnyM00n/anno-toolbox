@@ -13,10 +13,11 @@ from dataclasses import dataclass
 
 from PySide6.QtGui import QFont, QFontMetricsF
 
-from ..suite.gamefonts import CFontRegistry
+from ..formats import phoenixfields
+from ..suite.widgets.gamefonts import CFontRegistry
 from ..uicore.linebreak import SLines, SSized
 from ..uicore.textstyle import STextStyle
-from ..uiengine import fields, textmetrics
+from ..uiengine import textmetrics
 
 FALLBACK = "Georgia"  # a system serif where the game's font cannot be read
 
@@ -63,7 +64,7 @@ class CGameFonts:
             family = None
             for entry in self.m_files.of_kind("FT"):
                 font_asset = self.m_files.root(entry.key)
-                path = fields.get(font_asset, "FontId") if font_asset is not None else None
+                path = phoenixfields.get(font_asset, "FontId") if font_asset is not None else None
                 family = self._load(path) if path else None
                 if family:
                     break
@@ -75,7 +76,7 @@ class CGameFonts:
         if ref is None:
             return self.stand_in()
         font_asset = self.m_files.root(ref.font) if ref.font else None
-        path = fields.get(font_asset, "FontId") if font_asset is not None else None
+        path = phoenixfields.get(font_asset, "FontId") if font_asset is not None else None
         family = self._load(path) if path else None
         return SFontFace(family, ref.scale, True) if family else self.stand_in()
 

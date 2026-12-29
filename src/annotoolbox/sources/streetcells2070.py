@@ -1,6 +1,6 @@
-"""How Anno 2070 draws a street tile: the cell of the street type's 4 x 8 sheet its four neighbours pick.
+"""How Anno 2070 draws a street tile: the cell of the street type's 4 x 8 sheet its four neighbours select.
 
-``cells`` gives every tile of a street grid its cell and turn (``pick`` on the neighbour mask), ``sheet_uv`` the place
+``cells`` gives every tile of a street grid its cell and turn (``select`` on the neighbour mask), ``sheet_uv`` the place
 of a point of the tile on the sheet, ``sheets`` the sheet of each street type. The rule and its data are in
 docs/apps/island-editor-view.md, "Streets of 2070 islands".
 """

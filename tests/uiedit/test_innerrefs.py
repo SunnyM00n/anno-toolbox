@@ -26,8 +26,9 @@ from tests.uiedit.uieditfakes import (
 from tests.uiengine.docfakes import add_group
 
 from annotoolbox.formats import phoenix, phoenixedit, phoenixread, phoenixwrite
+from annotoolbox.formats import phoenixfields as fields
 from annotoolbox.mod import modlint
-from annotoolbox.uiengine import bindings, elements, fields, innerrefs, uidoc, uifiles
+from annotoolbox.uiengine import bindings, elements, innerrefs, uidoc, uifiles
 
 CODES = (innerrefs.ERROR, innerrefs.INFO)
 
@@ -111,15 +112,13 @@ def test_a_path_into_a_placed_widget_is_not_followed_and_an_orphaned_group_is_on
     assert innerrefs.errors([issue]) == []
 
 
-def test_the_save_refuses_a_file_with_an_error_and_says_what(ui_tree, tmp_path, monkeypatch):
+def test_the_save_refuses_a_file_with_an_error_and_says_what(qt, ui_tree, tmp_path, monkeypatch):
     pytest.importorskip("PySide6")
-    from PySide6.QtWidgets import QApplication
 
-    from annotoolbox.suite import dialogs
     from annotoolbox.suite.settings import CSettings
+    from annotoolbox.suite.widgets import dialogs
     from annotoolbox.uiedit import uiwindow
 
-    qt = QApplication.instance() or QApplication([])
     window = uiwindow.CUiWindow(CSettings(workspace=str(tmp_path / "ws"), project=str(tmp_path / "proj")))
     window.m_is_layout_synchronous = True
     window._opened("anno117", "", uiwindow._CGame("anno117", ui_tree, None))
@@ -289,7 +288,7 @@ def _broken_bytes(ui_tree) -> bytes:
 
 def test_an_edit_is_refused_only_for_the_errors_it_made(ui_tree, monkeypatch):
     pytest.importorskip("PySide6")
-    from annotoolbox.suite import dialogs
+    from annotoolbox.suite.widgets import dialogs
     from annotoolbox.uiedit import problems
 
     shown: list[tuple] = []
@@ -312,7 +311,7 @@ def test_the_save_refuses_a_self_path_into_a_component_the_root_lacks(ui_tree, m
     pytest.importorskip("PySide6")
     from types import SimpleNamespace
 
-    from annotoolbox.suite import dialogs
+    from annotoolbox.suite.widgets import dialogs
     from annotoolbox.uiedit import problems
 
     shown: list[tuple] = []
@@ -332,8 +331,7 @@ def test_the_phoenix_source_checks_list_what_the_open_file_leads_to_as_reference
     pytest.importorskip("PySide6")
     from types import SimpleNamespace
 
-    from annotoolbox.uiedit import phoenixsource
-    from annotoolbox.uiengine import framecheck
+    from annotoolbox.uiengine import framecheck, phoenixsource
 
     for name in ("frame_findings", "overlap_findings", "recorded_findings"):
         monkeypatch.setattr(framecheck, name, lambda *args: [])  # the layout's checks are not under test
@@ -349,9 +347,16 @@ def test_the_phoenix_source_checks_list_what_the_open_file_leads_to_as_reference
 
 
 def test_introduced_counts_each_old_error_once_and_ignores_where_it_moved():
-    old = innerrefs.SIssue(innerrefs.ERROR, "use_count", (("index", 3), ("stored", 2), ("found", 0)))
-    moved = innerrefs.SIssue(innerrefs.ERROR, "use_count", (("index", 2), ("stored", 2), ("found", 0)))
+    old = innerrefs.SIssue(innerrefs.ERROR, "use_count", (("index", 3), ("stored", 2), ("n", 0)))
+    moved = innerrefs.SIssue(innerrefs.ERROR, "use_count", (("index", 2), ("stored", 2), ("n", 0)))
     other = innerrefs.SIssue(innerrefs.ERROR, "data_object", (("n", 1), ("guid", "g"), ("used", True)))
     assert innerrefs.introduced([moved], [old]) == []
     assert innerrefs.introduced([moved, moved, other], [old]) == [moved, other]
     assert innerrefs.introduced([], [old]) == []
+
+
+def test_a_use_count_finding_names_its_count_in_the_singular_or_the_plural():
+    one = innerrefs.SIssue(innerrefs.ERROR, "use_count", (("index", 3), ("stored", 2), ("n", 1)))
+    many = innerrefs.SIssue(innerrefs.ERROR, "use_count", (("index", 3), ("stored", 2), ("n", 4)))
+    assert one.english().endswith("use it 1 time") and many.english().endswith("use it 4 times")
+    assert one.text().endswith("use it 1 time") and many.text().endswith("use it 4 times")

@@ -7,9 +7,6 @@ edits. ``parse`` reads a typed value from the text a user wrote. docs/apps/ui-ed
 
 from __future__ import annotations
 
-import math
-import re
-
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtGui import QBrush, QColor, QFont
 from PySide6.QtWidgets import (
@@ -30,85 +27,12 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ..formats import phoenixedit
+from ..formats import phoenixfields
 from ..infra.i18n import tr
-from ..uiengine import bindings, fields, viewmodels
+from ..uiengine import bindings, viewmodels
+from ..uiengine.inspectdata import show
 
 ROLE = Qt.ItemDataRole.UserRole
-
-
-def show(value) -> str:
-    """A value as the panels write it (and ``parse`` reads it back)."""
-    if value is None:
-        return ""
-    if isinstance(value, bool):
-        return "true" if value else "false"
-    if isinstance(value, float):
-        return f"{value:g}"
-    if isinstance(value, fields.SColor):
-        return show(value.rgb)
-    if isinstance(value, (tuple, list)):
-        return ", ".join(show(item) for item in value)
-    return str(value)
-
-
-def _is_color(property_type: int, value) -> bool:
-    """Whether a property's row is a colour: by its declared type, or by the colour it holds."""
-    return property_type == phoenixedit.PROPERTY_TYPES["color"] or (
-        isinstance(value, tuple) and isinstance(value[1], fields.SColor)
-    )
-
-
-def parse_color(text: str) -> tuple[int, int, int]:
-    """A typed colour, ``r, g, b`` with each 0 to 255; a palette entry's note after it is dropped."""
-    parts = [part for part in re.split(r"[,\s]+", text.split("(")[0]) if part]
-    channels = tuple(whole(part) for part in parts)
-    if len(channels) != 3 or not all(0 <= channel <= 255 for channel in channels):
-        raise ValueError(f"not a colour: {text}")
-    return channels
-
-
-def whole(text: str) -> int:
-    """A whole number from text ("12", "12.0", "1e3"); ``ValueError`` for anything else, "inf" included."""
-    number = float(text)
-    if not math.isfinite(number):
-        raise ValueError(f"not a number: {text}")
-    return int(number)
-
-
-def real(text: str) -> float:
-    """A float32-sized real from text; ``ValueError`` for nan, inf or what float32 cannot hold (the game reads 32 bits)."""
-    number = float(text or 0)
-    if not math.isfinite(number) or abs(number) > fields.FLOAT32_MAX:
-        raise ValueError(f"not a number the game can hold: {text}")
-    return number
-
-
-def parse(text: str, code: int, names: dict[int, str] | None = None):
-    """A typed value from text: numbers, ``x, y, z``, true/false, a GUID (empty: none), an enum value's name."""
-    text = text.strip()
-    if code == fields.BOOL:
-        return text.lower() in ("true", "1", "yes", "on")
-    if code in (fields.ENUM, fields.U32, fields.U8, fields.U16, fields.I32, fields.I64, fields.U64, fields.KEY):
-        if names:
-            found = next(
-                (value_code for value_code, enum_name in names.items() if enum_name.lower() == text.lower()), None
-            )
-            if found is not None:
-                return found
-        text = text.split()[0] if text else "0"
-        return int(text, 16) if text.lower().startswith("0x") else whole(text)
-    if code == fields.FLOAT:
-        return real(text)
-    if code in (fields.VEC2, fields.VEC3, fields.VEC4):
-        component_count = {fields.VEC2: 2, fields.VEC3: 3, fields.VEC4: 4}[code]
-        parts = [real(part) for part in re.split(r"[,\s]+", text) if part]
-        return tuple((parts + [0.0] * component_count)[:component_count])
-    if code == fields.U32_LIST:
-        return [int(part, 16) for part in re.split(r"[,\s]+", text) if part]
-    if code in fields.REFS or code == fields.ID:
-        return text or None
-    return text
 
 
 def _item(parent, texts: list[str], meta=None, is_editable: bool = False, is_dim: bool = False) -> QTreeWidgetItem:
@@ -305,7 +229,7 @@ class CSamplePanel(QTableWidget):
 
 
 class CStatesPanel(QWidget):
-    """The file's animations on a timeline (pick one, scrub or play it), the design view switch, and the events and
+    """The file's animations on a timeline (select one, scrub or play it), the design view switch, and the events and
     actions the file declares or reacts to."""
 
     animation = Signal(object, float)  # animation GUID or None, seconds
@@ -371,8 +295,8 @@ class CStatesPanel(QWidget):
             if any(
                 source.kind == "path"
                 and source.ids
-                and fields.BUILTIN_BY_ID.get(source.ids[-1], None)
-                and fields.BUILTIN_BY_ID[source.ids[-1]].kind == "event"
+                and phoenixfields.BUILTIN_BY_ID.get(source.ids[-1], None)
+                and phoenixfields.BUILTIN_BY_ID[source.ids[-1]].kind == "event"
                 for source in binding.sources
             ) or binding.operator in ("c32c7054", "130e634e", "599c5545", "a3de9f56"):
                 QTreeWidgetItem(

@@ -15,6 +15,16 @@ from pathlib import Path
 
 from ..paths import format_data
 from . import leb128, phoenixhistory
+from .errors import CFormatError
+
+
+class CPhoenixError(CFormatError):
+    """A Phoenix UI file or edit that does not hold together."""
+
+
+class CPhoenixCutError(CPhoenixError, EOFError):
+    """A Phoenix file that ends before the bytes its structure needs (also an ``EOFError``, as callers expect)."""
+
 
 SCHEMA_PATH = format_data("phoenix-schema.json")  # the package's copy, or the checkout's docs/formats/
 # other games' schemas: their type records are older layout versions of the same types (Anno 1800's)
@@ -117,6 +127,14 @@ ALT_LAYOUTS = {
 
 
 # The schema
+
+
+def generated_files(mod_root: Path) -> dict[str, bytes]:
+    """Every generated widget file of the mod folder `mod_root` by file name (empty without the folder)."""
+    folder = mod_root / GENERATED
+    if not folder.is_dir():
+        return {}
+    return {path.name: path.read_bytes() for path in sorted(folder.glob("*")) if path.is_file()}
 
 
 def load_schema(path=None) -> dict:
@@ -290,8 +308,11 @@ def layout_versions(tables: list[list[tuple[str, str, int]]]) -> dict[str, str]:
 
 def decode_string(raw: bytes) -> str:
     """A stored string (varint length, kind byte, UTF-8)."""
-    length, used = leb128.decode(raw)
-    return raw[used + 1 :].decode("utf-8") if length else ""
+    try:
+        length, used = leb128.decode(raw)
+        return raw[used + 1 :].decode("utf-8") if length else ""
+    except (IndexError, UnicodeDecodeError) as error:
+        raise CPhoenixError(f"a stored string that is cut or not UTF-8: {error}") from error
 
 
 def encode_value(code: int, value) -> bytes:
@@ -319,7 +340,7 @@ def encode_value(code: int, value) -> bytes:
         return uuid.UUID(str(value)).bytes_le
     if code == 0x801:
         return leb128.encode(len(value)) + b"".join(struct.pack("<I", item) for item in value)
-    raise ValueError(f"no encoder for type code {code:#x}")
+    raise CPhoenixError(f"no encoder for type code {code:#x}")
 
 
 def value_size(code: int, raw: bytes, at: int) -> int:
@@ -333,7 +354,7 @@ def value_size(code: int, raw: bytes, at: int) -> int:
         return used + (length + 1 if length else 0)
     if code in (0x4300, 0x4400):
         return 21 if raw[at] else 1
-    raise ValueError(f"no size rule for type code {code:#x}")
+    raise CPhoenixError(f"no size rule for type code {code:#x}")
 
 
 def typed_values(entry: dict) -> list[tuple[int, int, bytes | dict]]:

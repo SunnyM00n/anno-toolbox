@@ -10,7 +10,8 @@ from tests.uiedit.uieditfakes import UIEDIT_VERSIONS as VERSIONS
 from tests.uiedit.uieditfakes import picture_node, root_node, template_container
 
 from annotoolbox.formats import phoenixedit
-from annotoolbox.uiengine import crossrefs, fields, innerrefs
+from annotoolbox.formats import phoenixfields as fields
+from annotoolbox.uiengine import crossrefs, innerrefs
 
 PARENT = str(uuid.uuid5(uuid.NAMESPACE_URL, "cross-parent"))
 CHILD = str(uuid.uuid5(uuid.NAMESPACE_URL, "cross-child"))

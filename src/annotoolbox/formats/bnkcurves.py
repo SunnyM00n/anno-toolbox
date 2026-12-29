@@ -15,7 +15,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 from . import bnkbase, bnkgraph, bnkmusic
-from .bnk import SHircObject
+from .bnk import CBnkError, SHircObject
 from .bnkmusic import CReader
 
 INTERPOLATIONS = 10  # 0 to 9: the curve shapes Wwise knows (4 linear, 9 constant)
@@ -54,19 +54,19 @@ def check_curve(positions: Sequence[float], interpolations: Sequence[int], minim
     """``ValueError`` for a curve's points the engine would not take: under ``minimum`` points, an x that is not
     finite, x going backwards, an interpolation outside 0 to 9 (``INTERPOLATIONS``)."""
     if len(positions) < minimum:
-        raise ValueError(f"a curve has {minimum} point{'s' if minimum != 1 else ''} or more")
+        raise CBnkError(f"a curve has {minimum} point{'s' if minimum != 1 else ''} or more")
     if not all(math.isfinite(x) for x in positions):
-        raise ValueError("a curve's points are finite numbers")
+        raise CBnkError("a curve's points are finite numbers")
     if any(following < previous for previous, following in zip(positions, positions[1:], strict=False)):
-        raise ValueError("a curve's x values do not go backwards")
+        raise CBnkError("a curve's x values do not go backwards")
     if any(not 0 <= i < INTERPOLATIONS for i in interpolations):
-        raise ValueError(f"the interpolation of a point is 0 to {INTERPOLATIONS - 1}")
+        raise CBnkError(f"the interpolation of a point is 0 to {INTERPOLATIONS - 1}")
 
 
 def check_points(points: list[SPoint]) -> None:
     """``check_curve`` of a curve's points (two or more) and their y values finite."""
     if not all(math.isfinite(point.y) for point in points):
-        raise ValueError("a curve's points are finite numbers")
+        raise CBnkError("a curve's points are finite numbers")
     check_curve([point.x for point in points], [point.interp for point in points])
 
 
@@ -123,7 +123,7 @@ def _check_node_end(hirc_object: SHircObject, end: int, children: Sequence[int] 
             f"<{1 + len(children)}I", len(children), *children
         )
     if not is_whole:
-        raise ValueError(
+        raise CBnkError(
             f"the node base of {hirc_object.type_name} {hirc_object.id} does not end where the object goes on"
         )
 
@@ -155,7 +155,7 @@ def read_layers(payload: bytes, offset_bytes: int) -> tuple[list[SLayer], bytes]
         layers.append(SLayer(ident, rtpcs, parameter, kind, curves))
     rest = payload[reader.m_pos :]
     if len(rest) > 1:
-        raise ValueError(f"{len(rest)} bytes follow the layers")
+        raise CBnkError(f"{len(rest)} bytes follow the layers")
     return layers, rest
 
 
@@ -201,7 +201,7 @@ def read_attenuation(hirc_object: SHircObject, version: int) -> SAttenuation:
     curves = [SCurve(reader.u8(), read_points(reader, reader.u16())) for _ in range(reader.u8())]
     out = SAttenuation(height, cone, use, curves, read_rtpcs(reader))
     if not reader.done():
-        raise ValueError(f"{len(hirc_object.payload) - reader.m_pos} bytes follow the attenuation")
+        raise CBnkError(f"{len(hirc_object.payload) - reader.m_pos} bytes follow the attenuation")
     return out
 
 

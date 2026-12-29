@@ -11,13 +11,12 @@ from annotoolbox.uicore.drawlist import EBlend, SPictureRef
 from annotoolbox.uicore.picturedecode import SPicture
 from annotoolbox.uicore.textruns import STextRun
 from annotoolbox.uicore.textstyle import STextStyle
+from annotoolbox.uiedit import phoenixdraw
 from annotoolbox.uiengine import layout
 from annotoolbox.uiengine.glyphcover import CGlyphFace
 from annotoolbox.uiengine.pictures import CPictures
 
 LINEAR_128 = 0.2158605  # the display value 128 in linear light
-
-phoenixdraw = pytest.importorskip("annotoolbox.uiedit.phoenixdraw")
 
 
 @pytest.fixture(scope="module")
@@ -178,3 +177,16 @@ def test_a_picture_is_saved_and_read_back(linearcanvas, tmp_path):
     assert np.array_equal(linearcanvas.load_rgb(path), rgb)
     with pytest.raises(OSError, match="not a picture"):
         linearcanvas.load_rgb(tmp_path / "missing.jpg")
+
+
+def test_a_picture_that_cannot_be_encoded_is_said_and_leaves_no_file(linearcanvas, tmp_path):
+    from PySide6.QtGui import QImage
+
+    from annotoolbox.uiedit import canvas
+
+    with pytest.raises(OSError, match="could not be written"):
+        canvas.save_png(QImage(), tmp_path / "a.png")  # a null image has nothing to encode
+    assert list(tmp_path.iterdir()) == []
+    image = QImage(2, 2, QImage.Format.Format_RGB888)
+    image.fill(0)
+    assert canvas.save_png(image, tmp_path / "sub" / "b.png").read_bytes()[:4] == b"\x89PNG"

@@ -11,9 +11,9 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
-from ..formats import phoenixedit
+from ..formats import phoenixedit, phoenixfields
 from ..uimodel import curves
-from . import animations, bindings, elements, fields, scopevalues
+from . import animations, bindings, elements, scopevalues
 from .library import CLibrary
 
 TWEEN = "a91c68a5-9803-4016-af14-d28b054325d2"  # the base every tween component extends
@@ -129,13 +129,13 @@ def read(root: dict, library: CLibrary, load: Callable[[str], dict | None]) -> l
     for element in elements.tree(root).walk():
         if not element.guid:
             continue
-        given = fields.property_values(element.node)
+        given = phoenixfields.property_values(element.node)
         for component in phoenixedit.objects(element.node, "Components"):
-            template = fields.get(component, "ComponentTemplate") or ""
+            template = phoenixfields.get(component, "ComponentTemplate") or ""
             kind = _kind(library, template)
             if kind is None:
                 continue
-            uid = int(fields.get(component, "UniqueId", 0) or 0)
+            uid = int(phoenixfields.get(component, "UniqueId", 0) or 0)
             tween = STween(
                 kind, element.guid, element.node, uid, f"{element.name}.{phoenixedit.object_name(component) or kind}"
             )
@@ -170,7 +170,7 @@ def sample(tweens: list[STween], time_s: float, eases: dict[int, str]) -> dict[a
     out = {}
     for instance, written in writes(tweens, time_s, eases).items():
         for path, value in written.items():
-            builtin = fields.BUILTIN_BY_ID.get(path[0]) if len(path) == 1 else None
+            builtin = phoenixfields.BUILTIN_BY_ID.get(path[0]) if len(path) == 1 else None
             if builtin is not None:
                 out[animations.STarget(instance, builtin.name)] = value
     return out

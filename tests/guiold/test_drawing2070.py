@@ -10,18 +10,16 @@ pytest.importorskip("numpy")
 
 import numpy as np
 from PySide6.QtGui import QColor, QImage, QPainter
-from PySide6.QtWidgets import QApplication
 
 from annotoolbox.guiold import color2070, drawing2070, placeframe
 from annotoolbox.guiold.backgrounds import SItem
-from annotoolbox.guiold.view import CAtlases, CStage
 from annotoolbox.sources import gametree
 from annotoolbox.uicore.drawlist import SPictureRef
+from annotoolbox.uiedit.oldstage import CAtlases, CStage
 
 
 @pytest.fixture
-def atlases(tmp_path):
-    QApplication.instance() or QApplication([])
+def atlases(qt, tmp_path):
     picture = QImage(8, 4, QImage.Format.Format_ARGB32)
     picture.fill(QColor(200, 100, 50))
     for y in range(4):

@@ -218,7 +218,7 @@ def test_the_island_matrix_turns_x_over_into_the_views_axes():
 
 def test_the_bake_sees_a_node_from_above_its_first_row_at_the_bottom():
     pytest.importorskip("PySide6")
-    from annotoolbox.editor.desktop import desktopgamebake, desktopranges
+    from annotoolbox.render.island import desktopgamebake, desktopranges
 
     m = desktopgamebake.bake_matrix(64.0, 8.0, 16.0, 4.0)
     corner = m @ np.array([64.0 - 8.0, 5.0, 16.0, 1.0])  # the node's corner (x 8, z 16) in the mirrored view
@@ -232,8 +232,8 @@ def test_a_trimmed_stored_mesh_is_baked_over_its_own_rectangle():
     """A stored mesh at the island's edge holds only its part of the node, its u and v over that part (vanilla's
     edge nodes): its slice is baked over the same rectangle, else its far part read unbaked texels."""
     pytest.importorskip("PySide6")
-    from annotoolbox.editor.desktop import desktopgamebake
     from annotoolbox.render import terraindraw
+    from annotoolbox.render.island import desktopgamebake
 
     step, w = 0.5, 17
     heights = np.zeros((w, w), np.float32)
@@ -249,7 +249,7 @@ def test_the_blocks_height_ranges_are_those_of_their_samples_far_edges_included(
     """``block_ranges`` ran a Python loop over every block on the window's thread per height change (0.14 s a
     stroke on a continental island); the array form gives each block's samples as the loop took them."""
     pytest.importorskip("PySide6")
-    from annotoolbox.editor.desktop import desktopranges
+    from annotoolbox.render.island import desktopranges
 
     rng = np.random.default_rng(3)
     for shape, tiles in (((33, 33), 4.0), ((30, 30), 4.0), ((65, 70), 16.0), ((2, 2), 4.0)):
@@ -496,7 +496,7 @@ def test_an_edit_box_past_the_heights_changes_nothing(cells):
 
 def test_a_height_edit_marks_the_blocks_it_touches():
     pytest.importorskip("PySide6")
-    from annotoolbox.editor.desktop import desktopranges
+    from annotoolbox.render.island import desktopranges
 
     base = np.zeros((33, 33), np.float32)  # 16 tiles, 4 blocks of 4 tiles a side
     heights = base.copy()
@@ -511,7 +511,7 @@ def test_the_look_is_busy_while_parts_within_reach_are_still_to_be_made_ahead():
     pytest.importorskip("PySide6")
     from types import SimpleNamespace
 
-    from annotoolbox.editor.desktop import desktopgame
+    from annotoolbox.render.island import desktopgame
 
     game = object.__new__(desktopgame.CGameIsland)
     game.m_renderer = SimpleNamespace(
@@ -537,7 +537,7 @@ def test_the_look_stays_busy_for_the_frame_that_bakes_the_last_nodes():
     from types import SimpleNamespace
     from unittest import mock
 
-    from annotoolbox.editor.desktop import desktopgame
+    from annotoolbox.render.island import desktopgame
 
     game = object.__new__(desktopgame.CGameIsland)
     cache = SimpleNamespace(m_fresh={1, 2}, m_slices={1: 0, 2: 1}, baked=lambda node: cache.m_fresh.discard(node))
@@ -561,8 +561,8 @@ def test_cascades_fitted_for_another_camera_keep_the_view_drawing():
 
     from PySide6.QtCore import QByteArray
 
-    from annotoolbox.editor.desktop import desktopgame
     from annotoolbox.render import gameshadow
+    from annotoolbox.render.island import desktopgame
 
     game = object.__new__(desktopgame.CGameIsland)
     game.m_fit = SimpleNamespace(m_error="", m_readbacks=[], m_read_back=False)
@@ -584,12 +584,12 @@ import json, sys, time
 import numpy as np
 from pathlib import Path
 from PySide6.QtWidgets import QApplication
-from annotoolbox.editor.desktop.desktoprender import CRenderer, SViewOptions
-from annotoolbox.editor.editsession import CEditSession
+from annotoolbox.islandkit.view.desktoprender import CRenderer, SViewOptions
+from annotoolbox.islandkit.editsession import CEditSession
 from annotoolbox.render.camera import COrbitCamera
 from annotoolbox.render.rhiview import CRhiView
 from annotoolbox.sources.anno117 import CAnno117Files
-from tests.editor.editorfakes import edit_island
+from tests.islandkit.islandkitfakes import edit_island
 app = QApplication([])
 
 class Editor:

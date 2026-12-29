@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 import xml.etree.ElementTree as ET
 
-from ..suite import features
+from ..suite.apps import features
 from . import lockscope
 
 Value = str | ET.Element | None
@@ -204,7 +204,11 @@ def gaps(
 
 
 CULTURE = "2070"  # stands where 117 names its culture: "Production Food Roman Porridge"
-FACTIONS = ("Ecos", "Tycoons", "Techs")
+FACTIONS = (
+    "Ecos",
+    "Tycoons",
+    "Techs",
+)  # the one definition: the public editions read it, mod/enumshim/region shares it
 
 
 def words(identifier: str) -> str:
@@ -231,6 +235,10 @@ def ground_up(source, template: str, names: str, *layers: dict, donor: str | Non
     whose set serves, for one no vanilla asset uses); without that extension the layers are the whole asset
     (systems.md, "Written from the ground up")."""
     base = features.extension(features.ASSET_BASE, "contracts")
+    if base is None and features.failure():  # a package that did not load is no edition without the base: stop
+        raise RuntimeError(
+            f"the contract base of ground-up assets is missing, the extensions did not load: {features.failure()}"
+        )
     values = compose(base.values(source, donor or template, names), dict.fromkeys(base.left_out)) if base else {}
     for layer in layers:
         values = compose(values, layer)

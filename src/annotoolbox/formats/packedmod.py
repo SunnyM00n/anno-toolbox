@@ -14,6 +14,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 from . import rda
+from .errors import CFormatError
 
 DESCRIPTOR = "archives.json"  # beside the archives: what the helper library mounts and checks
 FORMAT = 1  # of the descriptor (and of the pack's cache): a change of the pack rules raises it
@@ -40,7 +41,7 @@ def sample_crc(path: Path) -> str:
     return f"{crc:08x}"
 
 
-class CPackError(ValueError):
+class CPackError(CFormatError):
     """The mod cannot be packed as asked (too many archives, a shard over the limit) or its descriptor is damaged."""
 
 

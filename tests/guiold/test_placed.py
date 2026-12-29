@@ -20,7 +20,7 @@ def test_a_scroll_box_shows_what_it_holds_inside_it_only(tmp_path):
 
 
 def test_a_click_on_a_scroll_boxs_border_picks_the_box_not_what_is_cut_away_there():
-    """The drawing cuts what a scroll box holds to its client area; a click there must not pick it either."""
+    """The drawing cuts what a scroll box holds to its client area; a click there must not select it either."""
     kid = scene.SNode(scene.SWidget("PANEL", "", None, []), {}, (0.0, 0.0, 100.0, 200.0))
     look = files.SLook("frame", 1, 1, (), offsets=(0, 10, 0, 10))
     box = scene.SNode(scene.SWidget("SCROLLBOX", "", None, []), {}, (0.0, 0.0, 100.0, 50.0), look=look, children=[kid])

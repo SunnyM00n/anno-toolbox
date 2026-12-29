@@ -3,7 +3,7 @@
 "game": "anno117",
 "build": "391198200",
 "generator": "ui_field_names.py",
-"source": "the game's program file, field descriptors",
+"source": "the game's own field descriptors",
 "names": {
 "15d9cb83": "UnitTypeDataBase",
 "20009d4b": "GroupHeaderText",

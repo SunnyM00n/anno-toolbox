@@ -10,8 +10,8 @@ from dataclasses import dataclass, field
 
 from ..files import COldGui
 from ..gui2070 import SWidget
-from ..values import ESource, SFill
-from ..valuesapply import apply
+from ..values import MEASURED, ESource, SFill
+from ..valuesapply import apply, expanded
 from . import (
     buildmenuplan2070,
     campaignplan2070,
@@ -28,6 +28,7 @@ from . import (
     productionplan2070,
     questplan2070,
     rankingplan2070,
+    referenceplan2070,
     screenplan2070,
     shipplan2070,
     specialplan2070,
@@ -80,11 +81,15 @@ PLANS: dict[str, Callable[[SPlanInput], list[SFill]]] = {
 
 @dataclass(frozen=True)
 class SFilled:
-    """A dialog with its plan's values written, the fills and those that named no window."""
+    """A dialog with its plan's values written, the fills and those that named no window. With the reference sheet:
+    the plan's measured values it replaced (``superseded``) and the lines where it differs from a plan or a file
+    (``disagreements``)."""
 
     dialog: SWidget
     fills: tuple[SFill, ...] = ()
     missed: tuple[SFill, ...] = field(default=())
+    superseded: tuple[SFill, ...] = ()
+    disagreements: tuple[str, ...] = ()
 
     def counts(self) -> dict[str, int]:
         """How many written values come from each source (``ESource`` names)."""
@@ -95,14 +100,45 @@ class SFilled:
         return {name: count for name, count in out.items() if count}
 
 
+def _is_same_window(sheet_path: str, window: str) -> bool:
+    return sheet_path == window or sheet_path.endswith("/" + window)
+
+
+def _with_sheet(
+    sheet: referenceplan2070.SSheetFills, planned: list[SFill]
+) -> tuple[list[SFill], list[SFill], list[str]]:
+    """``(fills, superseded, disagreements)``: the sheet's values under the plan's. A plan value that is not measured
+    stands where it addresses the same window and property (a different sheet value is reported); a plan value that is
+    measured too is replaced by the sheet's (both are measurements)."""
+    fills, superseded, notes = [], [], list(sheet.disagreements)
+    for item in sheet.fills:
+        rivals = [p for p in planned if p.prop == item.prop and _is_same_window(item.window, p.window)]
+        stands = [p for p in rivals if p.mark != MEASURED and p.value is not None]
+        notes += [
+            f"{item.window} {item.prop}: the plan gives {p.value!r}, the game held {item.value!r}"
+            for p in stands
+            if str(p.value) != str(item.value)
+        ]
+        if not stands:
+            fills.append(item)
+        superseded += [p for p in rivals if p.mark == MEASURED and not stands and p not in superseded]
+    return fills + [p for p in planned if p not in superseded], superseded, notes
+
+
 def fill(files: COldGui, name: str, dialog: SWidget, plan: SPlanInput) -> SFilled:
-    """The dialog ``name`` filled by its plan; a dialog without a plan is returned as it is."""
+    """The dialog ``name`` filled by its plan and, where the plan input holds one, the reference sheet; a dialog
+    without either is returned as it is."""
     run = PLANS.get(name)
-    if run is None:
-        return SFilled(dialog)
-    fills = run(plan)
+    planned = run(plan) if run else []
+    if plan.reference is None:
+        if run is None:
+            return SFilled(dialog)
+        tree, missed = apply(files, dialog, planned)
+        return SFilled(tree, tuple(planned), tuple(missed))
+    sheet = referenceplan2070.fills(plan.reference, files, expanded(files, dialog))
+    fills, superseded, notes = _with_sheet(sheet, planned)
     tree, missed = apply(files, dialog, fills)
-    return SFilled(tree, tuple(fills), tuple(missed))
+    return SFilled(tree, tuple(fills), tuple(missed), tuple(superseded), tuple(notes))
 
 
 def describe(filled: SFilled) -> str:

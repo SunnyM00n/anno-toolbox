@@ -1,0 +1,174 @@
+{
+ "source": {
+  "repository": "https://github.com/microsoft/microsoft-ui-xaml",
+  "tag": "winui3/release/2.7.2",
+  "commit": "1b5b1a0ccc05ce5c8b5931dc303666975b57f498",
+  "folder": "src/controls/dev",
+  "license": "MIT",
+  "copyright": "Copyright (c) Microsoft Corporation",
+  "files": {
+   "colors": [
+    "CommonStyles/Common_themeresources_any.xaml",
+    "Materials/Acrylic/AcrylicBrush_themeresources.xaml"
+   ],
+   "measures": [
+    "CommonStyles/CornerRadius_themeresources.xaml",
+    "CommonStyles/TextBlock_themeresources.xaml",
+    "CommonStyles/Button_themeresources.xaml",
+    "CommonStyles/CheckBox_themeresources.xaml",
+    "CommonStyles/ListViewItem_themeresources.xaml",
+    "CommonStyles/ToolTip_themeresources.xaml",
+    "CommonStyles/ScrollBar_themeresources.xaml",
+    "CommonStyles/MenuFlyout_themeresources.xaml",
+    "CommonStyles/ContentDialog_themeresources.xaml",
+    "ComboBox/ComboBox_themeresources.xaml",
+    "TreeView/TreeView_themeresources.xaml",
+    "MenuBar/MenuBar_themeresources.xaml",
+    "TabView/TabView_themeresources.xaml"
+   ],
+   "compact": [
+    "dll/DensityStyles/Compact.xaml"
+   ]
+  }
+ },
+ "colors": {
+  "dark": {
+   "SolidBackgroundFillColorBase": "#202020",
+   "SolidBackgroundFillColorTertiary": "#282828",
+   "SolidBackgroundFillColorQuarternary": "#2C2C2C",
+   "LayerFillColorDefault": "#4C3A3A3A",
+   "ControlFillColorDefault": "#0FFFFFFF",
+   "ControlFillColorSecondary": "#15FFFFFF",
+   "ControlFillColorTertiary": "#08FFFFFF",
+   "ControlFillColorDisabled": "#0BFFFFFF",
+   "ControlFillColorInputActive": "#B31E1E1E",
+   "ControlStrongFillColorDefault": "#8BFFFFFF",
+   "SubtleFillColorSecondary": "#0FFFFFFF",
+   "SubtleFillColorTertiary": "#0AFFFFFF",
+   "ControlStrokeColorDefault": "#12FFFFFF",
+   "ControlStrokeColorSecondary": "#18FFFFFF",
+   "ControlStrongStrokeColorDefault": "#8BFFFFFF",
+   "CardStrokeColorDefault": "#19000000",
+   "CardStrokeColorDefaultSolid": "#1C1C1C",
+   "CardBackgroundFillColorDefault": "#0DFFFFFF",
+   "SurfaceStrokeColorDefault": "#66757575",
+   "SurfaceStrokeColorFlyout": "#33000000",
+   "DividerStrokeColorDefault": "#15FFFFFF",
+   "TextFillColorPrimary": "#FFFFFF",
+   "TextFillColorSecondary": "#C5FFFFFF",
+   "TextFillColorTertiary": "#87FFFFFF",
+   "TextFillColorDisabled": "#5DFFFFFF",
+   "TextOnAccentFillColorPrimary": "#000000",
+   "FocusStrokeColorOuter": "#FFFFFF",
+   "FocusStrokeColorInner": "#B3000000",
+   "SystemFillColorCritical": "#FF99A4",
+   "SystemFillColorCaution": "#FCE100",
+   "SystemFillColorSuccess": "#6CCB5F",
+   "SystemFillColorCriticalBackground": "#442726",
+   "SystemFillColorCautionBackground": "#433519",
+   "AcrylicBackgroundFillColorDefaultFallback": "#2C2C2C"
+  },
+  "light": {
+   "SolidBackgroundFillColorBase": "#F3F3F3",
+   "SolidBackgroundFillColorTertiary": "#F9F9F9",
+   "SolidBackgroundFillColorQuarternary": "#FFFFFF",
+   "LayerFillColorDefault": "#80FFFFFF",
+   "ControlFillColorDefault": "#B3FFFFFF",
+   "ControlFillColorSecondary": "#80F9F9F9",
+   "ControlFillColorTertiary": "#4DF9F9F9",
+   "ControlFillColorDisabled": "#4DF9F9F9",
+   "ControlFillColorInputActive": "#FFFFFF",
+   "ControlStrongFillColorDefault": "#72000000",
+   "SubtleFillColorSecondary": "#09000000",
+   "SubtleFillColorTertiary": "#06000000",
+   "ControlStrokeColorDefault": "#0F000000",
+   "ControlStrokeColorSecondary": "#29000000",
+   "ControlStrongStrokeColorDefault": "#72000000",
+   "CardStrokeColorDefault": "#0F000000",
+   "CardStrokeColorDefaultSolid": "#EBEBEB",
+   "CardBackgroundFillColorDefault": "#B3FFFFFF",
+   "SurfaceStrokeColorDefault": "#66757575",
+   "SurfaceStrokeColorFlyout": "#0F000000",
+   "DividerStrokeColorDefault": "#0F000000",
+   "TextFillColorPrimary": "#E4000000",
+   "TextFillColorSecondary": "#9E000000",
+   "TextFillColorTertiary": "#72000000",
+   "TextFillColorDisabled": "#5C000000",
+   "TextOnAccentFillColorPrimary": "#FFFFFF",
+   "FocusStrokeColorOuter": "#E4000000",
+   "FocusStrokeColorInner": "#B3FFFFFF",
+   "SystemFillColorCritical": "#C42B1C",
+   "SystemFillColorCaution": "#9D5D00",
+   "SystemFillColorSuccess": "#0F7B0F",
+   "SystemFillColorCriticalBackground": "#FDE7E9",
+   "SystemFillColorCautionBackground": "#FFF4CE",
+   "AcrylicBackgroundFillColorDefaultFallback": "#F9F9F9"
+  }
+ },
+ "measures": {
+  "ControlCornerRadius": [
+   4,
+   4,
+   4,
+   4
+  ],
+  "OverlayCornerRadius": [
+   8,
+   8,
+   8,
+   8
+  ],
+  "CaptionTextBlockFontSize": 12,
+  "BodyTextBlockFontSize": 14,
+  "SubtitleTextBlockFontSize": 20,
+  "ButtonPadding": [
+   11,
+   5,
+   11,
+   6
+  ],
+  "CheckBoxSize": 20,
+  "CheckBoxGlyphSize": 12,
+  "ListViewItemMinHeight": 40,
+  "ToolTipContentThemeFontSize": 12,
+  "ToolTipBorderPadding": [
+   9,
+   6,
+   9,
+   8
+  ],
+  "ToolTipMaxWidth": 320,
+  "ScrollBarSize": 12,
+  "MenuFlyoutItemThemePaddingNarrow": [
+   11,
+   4,
+   11,
+   5
+  ],
+  "MenuFlyoutItemMargin": [
+   4,
+   2,
+   4,
+   2
+  ],
+  "ContentDialogPadding": 24,
+  "ContentDialogButtonSpacing": 8,
+  "ComboBoxMinHeight": 32,
+  "TreeViewItemMinHeight": 28,
+  "MenuBarHeight": 40,
+  "MenuBarItemButtonPadding": [
+   10,
+   4,
+   10,
+   4
+  ],
+  "TabViewItemMinHeight": 32,
+  "TabViewItemHeaderFontSize": 12
+ },
+ "compact": {
+  "TextControlThemeMinHeight": 24,
+  "ComboBoxMinHeight": 24,
+  "TreeViewItemMinHeight": 24,
+  "ListViewItemMinHeight": 32
+ }
+}

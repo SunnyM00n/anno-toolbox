@@ -12,8 +12,8 @@ from __future__ import annotations
 import threading
 from dataclasses import dataclass, field, replace
 
-from ..formats import phoenixedit
-from . import animationrun, arrange, fields, gamedata, listlayout, operators
+from ..formats import phoenixedit, phoenixfields
+from . import animationrun, arrange, gamedata, listlayout, operators
 from .components import hitarea
 from .scopevalues import ANIMATION, PASSES, inputs_of
 
@@ -275,7 +275,7 @@ def is_scale_zero(kid) -> bool:
     it, ``layout._child``), else the stored one; a written ``Size`` sets both axes, so its axes stand for them
     (layout.md "Scale is the size")."""
     written = kid.overrides.get((SCALE,))
-    value = written if written is not None else fields.get(kid.element.node, "Scale")
+    value = written if written is not None else phoenixfields.get(kid.element.node, "Scale")
     axes = list(value) if isinstance(value, (tuple, list)) else []
     size = kid.overrides.get((SIZE,))
     if isinstance(size, (tuple, list)) and len(size) >= 2 and written is None:
@@ -510,8 +510,8 @@ def _enum_target(binding, target: int):
     """The enum entry for which an EnumToEvent fires ``target`` (its ``BindingInfos``)."""
     for instance_node in phoenixedit.objects(binding.node, "ConverterInstance")[:1]:
         for binding_info in phoenixedit.objects(instance_node, "BindingInfos"):
-            if int(fields.get(binding_info, "TargetIndex", 0) or 0) == target:
-                return fields.get(binding_info, "EnumValueId")
+            if int(phoenixfields.get(binding_info, "TargetIndex", 0) or 0) == target:
+                return phoenixfields.get(binding_info, "EnumValueId")
     return None
 
 

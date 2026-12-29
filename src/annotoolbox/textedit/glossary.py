@@ -10,8 +10,8 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
+from ..gamedata.texts.texttable import STable
 from ..infra.i18n import tr
-from .texttable import STable
 
 MAX_WORDS, MAX_CHARS, MIN_CHARS = 3, 32, 4
 _WORD = re.compile(r"[^\W\d_][\w'-]*")

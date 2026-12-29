@@ -10,7 +10,7 @@ import shiboken6
 
 from ..infra.i18n import tr
 from ..paths import cache_dir
-from ..suite.clipplayer import CClipPlayer
+from ..suite.widgets.clipplayer import CClipPlayer
 from ..uiengine.components import sound
 
 FOLDER = "ui-sounds"  # under the cache folder: the decoded clips, one per content

@@ -8,8 +8,16 @@ static HlibTarget s_row; /* the bytes the test's site "was resolved on", for eve
 #include <stdio.h>
 
 static unsigned char *g_site;
-void hlib_log(const char *m) { printf("hooks_test log: %s\n", m); }
-void hlib_logf(const char *f, ...) { printf("hooks_test log: %s\n", f); }
+static char g_log[256];
+int hlib_fault_filter(unsigned long code) { return code == EXCEPTION_ACCESS_VIOLATION ? EXCEPTION_EXECUTE_HANDLER : EXCEPTION_CONTINUE_SEARCH; }
+void hlib_log(const char *m) {
+    printf("hooks_test log: %s\n", m);
+    snprintf(g_log + strlen(g_log), sizeof g_log - strlen(g_log), "%s|", m); /* every line since the test reset it */
+}
+void hlib_logf(const char *f, ...) {
+    printf("hooks_test log: %s\n", f);
+    snprintf(g_log + strlen(g_log), sizeof g_log - strlen(g_log), "%s|", f);
+}
 void *hlib_target(int id) {
     (void)id;
     return g_site;
@@ -192,7 +200,8 @@ static int chain_case(unsigned char *mem) {
     void **heap_table = (void **)(mem + 0x800);
     heap_table[0] = (void *)g_foreign_jump;
     int refused = !hlib_slot_chain_wrap(&loose, heap_table, (void *)chain_mine0, "hooks_test no owner") &&
-                  heap_table[0] == (void *)g_foreign_jump && !loose.next;
+                  heap_table[0] == (void *)g_foreign_jump && !loose.next &&
+                  !hlib_slot_chain_wrap(&loose, NULL, (void *)chain_mine0, "hooks_test no slot"); /* a NULL slot: refused */
     /* a slot a slot layer holds: the registry's original is the owner's function, not what the file says */
     static HlibSlotChain layered;
     g_layered_table[0] = (void *)g_foreign_jump;
@@ -211,6 +220,49 @@ static int chain_case(unsigned char *mem) {
         return 0;
     }
     printf("hooks_test: the slot chain passed (two hooks re-patching each other end once in the table's own function)\n");
+    return 1;
+}
+
+/* An exception through next (a C++ exception, code 0xE06D7363, or a fault) must not leave the thread's depth up: a depth
+   left at 1 sends every later entry of the thread to the owner's function, past every other hook. HLIB_SLOT_VIA unwinds. */
+static HlibSlotChain g_boom;
+static __declspec(thread) int t_boom_raw, t_boom_via;
+static int boom_next(int x) {
+    (void)x;
+    RaiseException(0xE06D7363, 0, 0, NULL);
+    return 0;
+}
+static int boom_raw(int x) { /* the pair as it was: a fault between enter and leave skips the leave */
+    int r = ((ChainFn)hlib_slot_chain_enter(&g_boom, &t_boom_raw))(x);
+    hlib_slot_chain_leave(&t_boom_raw);
+    return r;
+}
+static int boom_via(int x) {
+    int r = 0, first = 0;
+    HLIB_SLOT_VIA_FIRST(&t_boom_via, first, r = ((ChainFn)hlib_slot_chain_enter(&g_boom, &t_boom_via))(x))
+    return first ? r : -r;
+}
+static int boom_survives(int (*fn)(int), int x) {
+    __try {
+        return fn(x);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return -1000;
+    }
+}
+
+static int unwind_case(void) {
+    g_boom.next = (void *)boom_next;
+    g_boom.real = (void *)chain_real;
+    int raw_faulted = boom_survives(boom_raw, 1) == -1000, raw_depth = t_boom_raw;
+    int via_faulted = boom_survives(boom_via, 1) == -1000, via_depth = t_boom_via;
+    g_boom.next = (void *)chain_other; /* the next call: a first entry again calls next (x), a stuck depth calls real (x + 2) */
+    int after_via = boom_via(5) == 5 && !g_boom.reentered;
+    if (!raw_faulted || raw_depth != 1 || !via_faulted || via_depth != 0 || !after_via) {
+        printf("FAIL hooks_test unwind: raw depth %d (want 1, the old bug), via depth %d (want 0), later entry %d\n", raw_depth,
+               via_depth, after_via);
+        return 0;
+    }
+    printf("hooks_test: an exception through the chain's next unwinds the depth\n");
     return 1;
 }
 
@@ -372,6 +424,74 @@ static int targets_case(void) {
     return 1;
 }
 
+static int protection_is(const void *at, DWORD want) {
+    MEMORY_BASIC_INFORMATION mbi;
+    return VirtualQuery(at, &mbi, sizeof mbi) && mbi.Protect == want;
+}
+
+/* a write whose source runs into an unreadable page after 4 bytes faults half way: the site must be as it was (a code
+   write held or hot, a value batch, one atomic store), the page's protection back and the lock free */
+static int write_fault_cases(void) {
+    unsigned char *src = (unsigned char *)VirtualAlloc(NULL, 0x2000, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+    unsigned char *pg = (unsigned char *)VirtualAlloc(NULL, 0x1000, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+    static const struct {
+        int offset, n, kind;
+        const char *name;
+    } cases[] = {{0x100, 8, WRITE_CODE, "a hot code write"},
+                 {0x10F, 8, WRITE_CODE, "a held code write"},
+                 {0x180, 20, WRITE_VALUES, "a held value batch"},
+                 {0x200, 8, WRITE_VALUES, "one atomic value store"}};
+    DWORD was;
+    int ok = src && pg;
+    if (!ok) return 0;
+    memset(pg, 0xAA, 0x1000);
+    VirtualProtect(pg, 0x1000, PAGE_EXECUTE_READ, &was);
+    VirtualProtect(src + 0x1000, 0x1000, PAGE_NOACCESS, &was);
+    for (int i = 0; i < 4; i++) {
+        unsigned char before[STOLEN_MAX + 8];
+        Write w = {pg + cases[i].offset, src + 0x1000 - 4, cases[i].n, 0, {0, 0}};
+        memcpy(before, w.at, (size_t)w.n);
+        g_log[0] = 0;
+        if (write_all(&w, 1, cases[i].kind) || memcmp(w.at, before, (size_t)w.n) || !protection_is(pg, PAGE_EXECUTE_READ) ||
+            !TryAcquireSRWLockExclusive(&s_write_lock)) {
+            printf("FAIL hooks_test: %s that faults left the site changed, the page open or the lock held (log: %s)\n", cases[i].name,
+                   g_log);
+            ok = 0;
+            continue;
+        }
+        ReleaseSRWLockExclusive(&s_write_lock);
+        if (!strstr(g_log, "fault")) {
+            printf("FAIL hooks_test: %s that faults did not log the fault (log: %s)\n", cases[i].name, g_log);
+            ok = 0;
+        }
+    }
+    {   /* a site longer than the old bytes kept is refused before a byte is written */
+        Write w = {pg + 0x300, src, STOLEN_MAX + 1, 0, {0, 0}};
+        g_log[0] = 0;
+        if (write_all(&w, 1, WRITE_CODE) || pg[0x300] != 0xAA || !strstr(g_log, "longer than")) {
+            printf("FAIL hooks_test: a site past STOLEN_MAX was not refused (log: %s)\n", g_log);
+            ok = 0;
+        }
+    }
+    VirtualFree(pg, 0, MEM_RELEASE);
+    VirtualFree(src, 0, MEM_RELEASE);
+    return ok;
+}
+/* a value batch that cannot be one atomic store is held-thread written, never as a hot patch (its first two bytes would
+   become a jump to itself in the middle of an instruction); a code write that faults puts the site back as it was and
+   does not leave it spinning; the write lock is free afterwards */
+static int write_cases(unsigned char *mem) {
+    unsigned char big[20], *site = mem + 0x200;
+    for (int i = 0; i < 20; i++) big[i] = (unsigned char)(0x40 + i);
+    Write v = {site, big, 20, 0, {0, 0}};
+    g_log[0] = 0;
+    if (!write_all(&v, 1, WRITE_VALUES) || memcmp(site, big, 20) || !strstr(g_log, "cannot be stored atomically")) {
+        printf("FAIL hooks_test: a non-atomic value write (log: %s)\n", g_log);
+        return 0;
+    }
+    return write_fault_cases();
+}
+
 int main(void) {
     unsigned char *mem = (unsigned char *)VirtualAlloc(NULL, 0x1000, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
     unsigned char *pads = (unsigned char *)VirtualAlloc(NULL, 0x1000, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
@@ -410,7 +530,7 @@ int main(void) {
                g_hooked, after);
         return 1;
     }
-    if (!thunk_case(mem) || !patch_case(mem) || !chain_case(pads) || !patched_case(pads) || !movable_case() || !targets_case()) return 1;
+    if (!write_cases(mem) || !thunk_case(mem) || !patch_case(mem) || !chain_case(pads) || !unwind_case() || !patched_case(pads) || !movable_case() || !targets_case()) return 1;
     printf("hooks_test: all passed (%ld calls, %ld through the redirect)\n", g_calls, g_hooked);
     return 0;
 }

@@ -13,16 +13,17 @@ from tests.uiedit.uieditfakes import FULL, GEN, IMAGE, WIDGET, widget_file
 from tests.uiedit.uieditfakes import UIEDIT_VERSIONS as VERSIONS
 
 from annotoolbox.formats import phoenix, phoenixedit, phoenixread
+from annotoolbox.formats import phoenixfields as fields
+from annotoolbox.infra.i18n import tr
 from annotoolbox.sources import gametree
-from annotoolbox.suite import buildout
-from annotoolbox.suite.project import CProject
+from annotoolbox.suite.project import buildout
+from annotoolbox.suite.project.project import CProject
 from annotoolbox.uicore import framepick
 from annotoolbox.uiengine import (
     animations,
     bindings,
     designpick,
     elements,
-    fields,
     layout,
     library,
     operators,
@@ -257,15 +258,13 @@ def test_real_scenes_place_and_widget_files_keep_their_bytes(tmp_path):
 
 
 @pytest.fixture
-def window(ui_tree, tmp_path):
+def window(qt, ui_tree, tmp_path):
     """The UI editor's window offscreen on the synthetic game; closed without a question afterwards."""
     pytest.importorskip("PySide6")
-    from PySide6.QtWidgets import QApplication
 
     from annotoolbox.suite.settings import CSettings
     from annotoolbox.uiedit.uiwindow import CUiWindow, _CGame
 
-    qt = QApplication.instance() or QApplication([])
     w = CUiWindow(CSettings(workspace=str(tmp_path / "ws"), project=str(tmp_path / "proj")))
     w.m_is_layout_synchronous = True  # the layout runs on this thread: the frame is there at once
     w._opened("anno117", "", _CGame("anno117", ui_tree, None))
@@ -323,7 +322,24 @@ def test_another_game_asks_about_unkept_edits_and_shows_nothing_of_the_game_befo
     window._opened("anno117", "", uiwindow._CGame("anno117", ui_tree, None))
     assert window.doc is None and window.m_top is None and window.m_selected is None and window.m_frame is None
     assert window.element_tree.topLevelItemCount() == 0 and window.preview.m_frame is None
-    assert window.windowTitle() == "UI editor"
+    assert window.windowTitle() == tr("ui.ui_editor")
+
+
+def test_a_refused_project_record_is_said_and_the_file_stays_dirty_and_unwritten(window, monkeypatch):
+    from PySide6.QtWidgets import QMessageBox
+
+    from annotoolbox.uiedit import buildnote
+
+    record = buildnote._record_path(window)
+    record.parent.mkdir(parents=True, exist_ok=True)
+    record.write_text("{not json", encoding="utf-8")  # the builds record does not read: it is not replaced
+    shown: list[str] = []
+    monkeypatch.setattr(QMessageBox, "warning", lambda _w, _t, text, *_a: shown.append(text))
+    monkeypatch.setattr(QMessageBox, "question", lambda *_a, **_k: QMessageBox.StandardButton.Save)
+    _move_picture(window)
+    assert window.save() is False and str(record) in shown[0] and window.doc.dirty
+    assert record.read_text(encoding="utf-8") == "{not json"
+    assert not (Path(window.settings.project) / "ui-edits" / "anno117" / GEN / WIDGET).exists()
 
 
 def test_a_file_that_cannot_be_kept_is_said_and_keeps_the_window_open(window, monkeypatch):
@@ -383,8 +399,9 @@ def test_closing_drops_a_scene_still_being_drawn(window, monkeypatch):
 
 def test_a_number_its_field_does_not_hold_is_said_and_leaves_the_file(window, monkeypatch):
 
-    from annotoolbox.suite import dialogs
-    from annotoolbox.uiedit import panels, timeline
+    from annotoolbox.suite.widgets import dialogs
+    from annotoolbox.uiedit import timeline
+    from annotoolbox.uiengine import inspectdata as panels
 
     shown: list[tuple] = []
     monkeypatch.setattr(
@@ -445,7 +462,7 @@ def test_the_constant_dialog_makes_a_number_or_a_text_and_refuses_what_the_game_
 
 
 def test_a_boxed_float_or_vector_the_game_cannot_hold_is_refused_where_it_is_written():
-    from annotoolbox.uiengine import fields as engine_fields
+    from annotoolbox.formats import phoenixfields as engine_fields
 
     for item in (float("nan"), float("inf"), 4e38, (0.0, float("-inf"))):
         with pytest.raises(ValueError):
@@ -458,7 +475,7 @@ def test_a_boxed_float_or_vector_the_game_cannot_hold_is_refused_where_it_is_wri
 
 @pytest.mark.parametrize("text", ["nan", "inf", "-inf", "1e39", "-4e38"])
 def test_a_float_the_game_cannot_hold_is_refused_where_it_is_typed(text):
-    from annotoolbox.uiedit import panels
+    from annotoolbox.uiengine import inspectdata as panels
 
     with pytest.raises(ValueError):
         panels.parse(text, fields.FLOAT)

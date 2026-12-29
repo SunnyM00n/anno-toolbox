@@ -13,6 +13,7 @@ import struct
 
 from .rdmlayout import direction
 from .rdmread import CRdmReadError, SMesh, read_rdm
+from .toolid import TOOL_ID
 
 FLOAT, USHORT, UINT = 5126, 5123, 5125
 ARRAY_BUFFER, ELEMENT_BUFFER = 34962, 34963
@@ -130,7 +131,7 @@ def write_glb(meshes: list[tuple[str, list, list, list, list]]) -> bytes:
         )
         nodes.append({"name": name, "mesh": len(gltf_meshes) - 1})
     document = {
-        "asset": {"version": "2.0", "generator": "anno-toolbox"},
+        "asset": {"version": "2.0", "generator": TOOL_ID},
         "scene": 0,
         "scenes": [{"nodes": list(range(len(nodes)))}],
         "nodes": nodes,

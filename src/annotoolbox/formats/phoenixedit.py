@@ -15,6 +15,7 @@ import zlib
 from . import leb128
 from .phoenix import (
     SIZES,
+    CPhoenixError,
     boxed,
     chain_records,
     decode_string,
@@ -177,10 +178,10 @@ def set_objects(node: dict, field: str, children: list[dict]) -> None:
         entry["head"], entry["objs"] = leb128.encode(len(children)), list(children)
     elif code in (0x4200, 0x4000):
         if len(children) != 1:
-            raise ValueError(f"{field} holds one object")
+            raise CPhoenixError(f"{field} holds one object")
         entry["head"], entry["objs"] = b"", list(children)
     else:
-        raise ValueError(f"{field} is not an object field")
+        raise CPhoenixError(f"{field} is not an object field")
 
 
 def set_ref(node: dict, field: str, type_hash: str, guid: str) -> None:
@@ -259,7 +260,7 @@ def set_boxed_object(node: dict, field: str, child: dict) -> None:
     object's inline frame (phoenix-scene-format "Colours")."""
     entry = _entry(node, field)
     if int(entry["field"]["code"], 16) != 0x1F00:
-        raise ValueError(f"{field} is not a boxed value")
+        raise CPhoenixError(f"{field} is not a boxed value")
     entry.pop("raw", None)
     entry["head"] = struct.pack("<HI", 0x4000, int(child["schema_type"], 16))
     entry["objs"] = [child]
@@ -268,7 +269,7 @@ def set_boxed_object(node: dict, field: str, child: dict) -> None:
 def insert_object(entry: dict, child: dict, index: int | None = None) -> None:
     """Insert an object into an object-list field entry (0x4201) and update its count."""
     if int(entry["field"]["code"], 16) != 0x4201:
-        raise ValueError(f"{entry['field']['name']} is not an object list")
+        raise CPhoenixError(f"{entry['field']['name']} is not an object list")
     children = entry["objs"]
     children.insert(len(children) if index is None else index, child)
     entry["head"] = leb128.encode(len(children))
@@ -284,7 +285,7 @@ def adopt(target, source, node: dict) -> None:
             if layout_guid is None:
                 continue
             if target.m_guid_of.setdefault(record, layout_guid) != layout_guid:
-                raise ValueError(f"layout version of {record} differs: {target.m_guid_of[record]} vs {layout_guid}")
+                raise CPhoenixError(f"layout version of {record} differs: {target.m_guid_of[record]} vs {layout_guid}")
 
 
 # Constructing
@@ -489,6 +490,34 @@ def unique_id(base: int, *parts: str) -> int:
     return base | (zlib.crc32("/".join(parts).encode("utf-8")) & 0x0FFFFFFF)
 
 
+def data_path(new, steps) -> dict:
+    """A data object path: one step per ``(data mode, instance GUID or None)``, from the root down (a group is mode 5,
+    an instance 0, the widget itself ``DATA_MODE_SELF`` with no GUID). ``new(type_hash)``: makes an object of a type."""
+    items = []
+    for mode, guid in steps:
+        item = new("7e4fae85")
+        set_field(item, "DataMode", mode)
+        if guid is not None:
+            set_raw(item, "b25f63de", ref_bytes(INSTANCE_REF, guid))
+        items.append(item)
+    path = new("b0dd1389")
+    set_objects(path, "15a30137", items)
+    return path
+
+
+def property_steps(new, ids, fields=None) -> list[dict]:
+    """The steps of a property path: one per id, each with its ``PropertyField`` (the axis; ``fields`` runs with
+    ``ids``, None leaves every step whole)."""
+    steps = []
+    for place, uid in enumerate(ids):
+        step = new("6e5a7f0e")
+        set_field(step, "UniqueId", uid)
+        if fields is not None and fields[place] is not None:
+            set_field(step, "PropertyField", fields[place])
+        steps.append(step)
+    return steps
+
+
 class CWidgetFile:
     """A ContainerWidgetTemplate being assembled: custom properties, child instances, data objects, property
     containers, custom property containers and identity bindings, written into the root by ``finish``.
@@ -503,13 +532,15 @@ class CWidgetFile:
         self.m_instances: list[dict] = list(objects(root, "WidgetInstances"))
         self.m_properties: list[dict] = []
         self.m_data_objects: list[dict] = []  # each a b0dd1389 with its path of 7e4fae85 entries
-        self._m_data_object_index: dict[int | str | bytes, int] = {}  # by data mode, "self" or the instance's GUID
+        # by data mode, "self" or (the instance's GUID, mode)
+        self._m_data_object_index: dict[int | str | tuple, int] = {}
         self.m_containers: list[dict] = []  # PropertyContainer
         self.m_self_containers: list[dict] = []  # CustomPropertyContainer
         self.m_constants: list[dict] = []  # ConstantPropertyContainer
         self.m_bindings: list[tuple[tuple | list, tuple[str, int], str]] = []  # source (one end or several), target, op
         self.m_unique_ids: dict[str, int] = {}
         self.m_operator_fields: dict[int, dict] = {}  # binding index -> the stored fields its operator takes
+        self.m_per_item: set[int] = set()  # the property containers that reach a list's item or element (DataMode 3, 4)
 
     def _new(self, type_hash: str) -> dict:
         return new_object(self.m_schema, type_hash, versions=self.m_versions)
@@ -518,10 +549,10 @@ class CWidgetFile:
         """A public custom property of the widget (``kind`` of PROPERTY_TYPES); returns its UniqueId, ``uid`` or the one
         the name gives (a file that a shipped file binds into by the ids of its own properties states them)."""
         if name in self.m_unique_ids:
-            raise ValueError(f"custom property {name} twice")
+            raise CPhoenixError(f"custom property {name} twice")
         identifier = unique_id(0x10000000, name) if uid is None else uid
         if identifier in self.m_unique_ids.values():
-            raise ValueError(f"UniqueId of {name} collides")
+            raise CPhoenixError(f"UniqueId of {name} collides")
         custom_property = self._new("1294a820")
         set_field(custom_property, "UniqueId", identifier)
         set_field(custom_property, "PropertyType", PROPERTY_TYPES[kind])
@@ -543,20 +574,16 @@ class CWidgetFile:
         """The index of the data object for ``instance`` (a direct child; with ``mode`` ``ANIMATION`` one of the
         file's animations), of the widget itself (None), or of a list's element or item widget (``ELEMENT`` /
         ``ITEM``, in a list widget file)."""
-        key = "self" if instance is None else instance if isinstance(instance, int) else instance["guid"]
+        key = "self" if instance is None else instance if isinstance(instance, int) else (instance["guid"], mode)
         if key in self._m_data_object_index:
             return self._m_data_object_index[key]
-        item = self._new("7e4fae85")
         if instance is None:
-            set_field(item, "DataMode", 1)
+            step = (1, None)  # the widget itself
         elif isinstance(instance, int):
-            set_field(item, "DataMode", instance)
+            step = (instance, None)
         else:
-            set_field(item, "DataMode", mode)
-            set_raw(item, "b25f63de", ref_bytes(INSTANCE_REF, instance["guid"]))
-        data_node = self._new("b0dd1389")
-        set_objects(data_node, "15a30137", [item])
-        self.m_data_objects.append(data_node)
+            step = (mode, instance["guid"])
+        self.m_data_objects.append(data_path(self._new, [step]))
         self._m_data_object_index[key] = len(self.m_data_objects) - 1
         return self._m_data_object_index[key]
 
@@ -566,17 +593,14 @@ class CWidgetFile:
         scale or a position). An event at the source fires whatever the target is (an event, an action). With
         ``mode`` ``ANIMATION`` the instance is an animation of the file (``BUILTIN_ANIMATION``'s actions and events)."""
         property_container = self._new("1bb72d66")
-        path_ids = []
-        for i, identifier in enumerate(path):
-            path_id = self._new("6e5a7f0e")
-            set_field(path_id, "UniqueId", identifier)
-            if i == len(path) - 1 and field != 1:
-                set_field(path_id, "PropertyField", field)
-            path_ids.append(path_id)
-        set_objects(property_container, "PropertyPath", path_ids)
+        fields = [None] * (len(path) - 1) + [field if field != 1 else None]
+        set_objects(property_container, "PropertyPath", property_steps(self._new, path, fields))
         set_field(property_container, "a86f2815", self.data_object(instance, mode))
         set_field(property_container, "UseCount", 0)
         self.m_containers.append(property_container)
+        is_list_widget = isinstance(instance, int) and instance in (ELEMENT, ITEM)
+        if is_list_widget or (isinstance(instance, dict) and mode in (ELEMENT, ITEM)):  # an item's own child as well
+            self.m_per_item.add(len(self.m_containers) - 1)
         return ("pc", len(self.m_containers) - 1)
 
     def own(self, name: str) -> tuple[str, int]:
@@ -592,11 +616,24 @@ class CWidgetFile:
         self.m_self_containers.append(custom_container)
         return ("cpc", len(self.m_self_containers) - 1)
 
-    def constant(self, kind: str, value) -> tuple[str, int]:
-        """A binding end: a constant value of ``kind`` (of ``BOXED_CODE``), an operator's second input."""
+    def constant(self, kind: str, value, enum_asset: bytes | None = None) -> tuple[str, int]:
+        """A binding end: a constant value of ``kind`` (of ``BOXED_CODE``), an operator's second input. An ``enum``
+        constant names its enum asset (``enum_asset``: the GUID, or the 21 bytes of a reference to it, as an enum
+        converter's ``EnumAsset`` holds it): the engine builds a constant from the value and that id alone, and with
+        none the value is a plain unsigned number that an enum does not compare equal to (engine-notes "Enum
+        constants")."""
+        if (kind == "enum") != (enum_asset is not None):
+            raise ValueError("an enum constant names its enum asset, and no other kind does")
         container = self._new("fb2cf8c8")
         set_raw(container, "DefaultValue", boxed(BOXED_CODE[kind], value))
         set_field(container, "PropertyType", PROPERTY_TYPES[kind])
+        if enum_asset is not None:
+            if len(enum_asset) == 21 and enum_asset[0] != 1:
+                raise ValueError("a reference of 21 bytes starts with 1 (the reference is set)")
+            guid = bytes(enum_asset[5:21] if len(enum_asset) == 21 else enum_asset)
+            if len(guid) != 16 or not any(guid):
+                raise ValueError(f"an enum asset is a GUID of 16 bytes (or a reference of 21), not {enum_asset!r}")
+            set_raw(container, "EnumAssetId", guid)
         self.m_constants.append(container)
         return ("const", len(self.m_constants) - 1)
 
@@ -624,7 +661,7 @@ class CWidgetFile:
         index_offset = {"pc": 0, "cpc": len(self.m_containers)}
         index_offset["const"] = index_offset["cpc"] + len(self.m_self_containers)  # the constants come last
         holders = {"pc": self.m_containers, "cpc": self.m_self_containers, "const": self.m_constants}
-        binding_nodes = []
+        binding_nodes, dynamic = [], 0
         for k, (source, target_end, operator) in enumerate(self.m_bindings):
             sources = source if isinstance(source, list) else [source]
             binding = self._new("edcf0433")
@@ -635,8 +672,13 @@ class CWidgetFile:
                 else:
                     set_field(operator_node, name, value)
             set_objects(binding, "ConverterInstance", [operator_node])
+            ends = (*sources, target_end)
+            if has_field(binding, "IsDynamic") and any(e[0] == "pc" and e[1] in self.m_per_item for e in ends):
+                set_field(binding, "IsDynamic", True)  # a list's per-item binding: only these run for each item
+                dynamic += 1
             set_field(binding, "28c38074", [index_offset[end[0]] + end[1] for end in sources])
             set_field(binding, "cec4084b", [index_offset[target_end[0]] + target_end[1]])
+            # the salt is never written to the file: another one would only renumber every binding
             set_field(
                 binding, "ProfileID", str(uuid.uuid5(uuid.NAMESPACE_URL, f"anno-toolbox/ui/{salt}/binding/{k}"))
             )
@@ -648,6 +690,8 @@ class CWidgetFile:
         set_objects(self.m_root, "WidgetInstances", self.m_instances)
         set_objects(self.m_root, "18b0dff0", self.m_properties)
         set_objects(self.m_root, "a4336119", binding_nodes)
+        if dynamic and has_field(self.m_root, "DynamicBindingCount"):
+            set_field(self.m_root, "DynamicBindingCount", dynamic)
         set_objects(self.m_root, "8fda299c", self.m_data_objects)
         set_objects(self.m_root, "PropertyContainers", self.m_containers)
         set_objects(self.m_root, "8e4aa971", self.m_constants)

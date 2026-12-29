@@ -1,22 +1,24 @@
-"""The project's build for the games that load archives (editor/archivedelivery.py): the parts' files packed as the game
+"""The project's build for the games that load archives (islandkit/othergames/archivedelivery.py): the parts' files packed as the game
 loads them, installed with the game's own files kept; the islands' and the 2205 UI's parts."""
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
-from tests.editor.editorfakes import ISLE, edits, entries, install_1404
 from tests.formats.isdfakes import SESSION2205_GAMEDATA as GAMEDATA
 from tests.formats.isdfakes import file_db_index
+from tests.islandkit.islandkitfakes import ISLE, edits, entries, install_1404
 
-from annotoolbox.editor import archivedelivery, oldenginebuild
 from annotoolbox.editor import projectpart as islandpart
-from annotoolbox.editor.formats.a7m import edit2205 as a7m_edit2205
-from annotoolbox.editor.formats.isd import build as isd_build
 from annotoolbox.flashui import projectpart as uipart
 from annotoolbox.formats import rda
-from annotoolbox.suite import project
+from annotoolbox.infra.i18n import tr
+from annotoolbox.islandkit.formats.a7m import edit2205 as a7m_edit2205
+from annotoolbox.islandkit.formats.isd import build as isd_build
+from annotoolbox.islandkit.othergames import archivedelivery, oldenginebuild
+from annotoolbox.suite.project import project
 from annotoolbox.suite.settings import CSettings
 
 
@@ -78,7 +80,9 @@ def test_two_apps_writing_one_file_of_an_older_game_differently_is_refused(tmp_p
 
 
 def test_a_build_for_an_older_game_needs_its_delivery(tmp_path: Path):
-    with pytest.raises(ValueError, match="not available"):
+    with pytest.raises(
+        ValueError, match=re.escape(tr("common.building_not_available_edition", game="\0").split("\0")[1])
+    ):
         project.build(_project(tmp_path, "anno1404"), [], CSettings(), lambda _t: None, {})
 
 

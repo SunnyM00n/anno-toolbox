@@ -12,13 +12,14 @@ import struct
 from dataclasses import dataclass, field
 
 from . import leb128
+from .errors import CFormatError
 
 MAGIC = -3
 MAGIC_V2 = -2
 ALIGN = 8
 
 
-class CFileDBError(ValueError):
+class CFileDBError(CFormatError):
     """A document that is not FileDB, is cut short, or an edit that cannot be made to it."""
 
 

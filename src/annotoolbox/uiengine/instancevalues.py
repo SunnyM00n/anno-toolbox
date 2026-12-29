@@ -7,8 +7,8 @@ itself".
 
 from __future__ import annotations
 
-from ..formats import phoenixedit
-from . import baseline, bindings, elements, fields, listlayout
+from ..formats import phoenixedit, phoenixfields
+from . import baseline, bindings, elements, listlayout
 from .arrange import vector
 from .components import indexexposer
 from .layoutrules import settled
@@ -109,8 +109,8 @@ def self_written(placer, element: elements.SElement, scope, given: dict) -> dict
             continue
         kept = given.get(path)
         if kept is None:
-            builtin = fields.BUILTIN_BY_ID.get(path[0])
-            kept = fields.get(element.node, builtin.name) if builtin else None
+            builtin = phoenixfields.BUILTIN_BY_ID.get(path[0])
+            kept = phoenixfields.get(element.node, builtin.name) if builtin else None
         for part in sorted(parts):
             kept = with_axis(kept, part, value[part - 2])
         out[path] = kept

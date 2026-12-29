@@ -95,7 +95,12 @@ class CGamePass(COwnPass):
         self.m_native: nativeholder.CNativeHolder | None = None
 
     def busy(self) -> int:
-        return super().busy() + int(self.m_is_settling)
+        return super().busy() + int(self.m_is_settling) + self._native_pending()
+
+    def _native_pending(self) -> int:
+        """The pipelines the module's workers still make: a frame leaves their parts out, so it is not a quiet one."""
+        device = getattr(getattr(self, "m_native", None), "m_device", None)
+        return int(device.pipeline_stats["pending"]) if device is not None else 0
 
     def _make_source(self, tree) -> shaderview.CShaderSource:
         return shaderview.CShaderSource(tree, dxc.CDxc.find(anno117=getattr(tree, "m_folder", None)))

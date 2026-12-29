@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from . import grannyread as gr
 
 IDENTITY = {3: (0.0, 0.0, 0.0), 4: (0.0, 0.0, 0.0, 1.0), 9: (1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0)}
-# the 16 scale/offset pairs a packed quaternion's components pick by their 4-bit selectors (granny.md "Curves")
+# the 16 scale/offset pairs a packed quaternion's components select by their 4-bit selectors (granny.md "Curves")
 # fmt: off
 _QUAT_SCALES = (1.4142135, 0.70710677, 0.35355338, 0.35355338, 0.35355338, 0.17677669, 0.17677669, 0.17677669,
                 -1.4142135, -0.70710677, -0.35355338, -0.35355338, -0.35355338, -0.17677669, -0.17677669, -0.17677669)

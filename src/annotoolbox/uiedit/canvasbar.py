@@ -13,7 +13,8 @@ from PySide6.QtGui import QAction, QActionGroup
 from PySide6.QtWidgets import QComboBox, QMenu, QToolBar, QToolButton
 
 from ..infra.i18n import N_, tr
-from ..suite import widgets
+from ..suite.shell import accesskeys
+from ..suite.widgets import widgets
 from ..uiengine import gamelanguages
 from .uihost import APP
 
@@ -39,6 +40,7 @@ def add_view_actions(window, view_menu) -> QAction:
     for zoom in ZOOMS:
         step = menu.addAction(zoom_text(zoom), lambda factor=zoom: window.preview.set_zoom(factor))
         window.zoom_menu.addAction(step)
+    menu.addAction(window.fit_action)
     menu.addSeparator()
 
     def outlines_toggled() -> None:
@@ -53,7 +55,7 @@ def add_view_actions(window, view_menu) -> QAction:
     window.hidden_widgets_action = _overlay(window, menu, N_("ui.hidden_widgets"), N_("ui.hidden_widgets_tip"), "hidden_widgets",
                                             lambda is_on: setattr(clicks, "m_shows_hidden", is_on))  # fmt: skip
     window.preview.m_should_show_outlines = window.outlines_action.isChecked()
-    widgets.assign_access_keys(menu.actions(), widgets.menu_groups(menu))
+    accesskeys.assign_access_keys(menu.actions(), accesskeys.menu_groups(menu))
     return menu.menuAction()
 
 

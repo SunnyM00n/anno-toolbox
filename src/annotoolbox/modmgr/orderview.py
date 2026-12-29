@@ -8,9 +8,9 @@ from __future__ import annotations
 from PySide6.QtGui import QBrush, QColor
 from PySide6.QtWidgets import QHeaderView, QTreeWidget, QTreeWidgetItem
 
-from ..infra.i18n import tr
+from ..infra.i18n import tr, trn
+from ..modloader.checks import PROBLEM, SIssue, SPlan
 from ..modloader.loadlog import SLoadLog
-from .checks import PROBLEM, SIssue, SPlan
 
 BAD = QBrush(QColor("#c0392b"))
 
@@ -70,6 +70,17 @@ class CIssueView(QTreeWidget):
             if issue.level == PROBLEM:
                 item.setForeground(0, BAD)
 
+    def select_mod(self, mod_id: str) -> bool:
+        """Select the first row about ``mod_id`` (its own, else one that names it: a pair is listed under one mod);
+        False when there is none."""
+        rows = [r for r in map(self.topLevelItem, range(self.topLevelItemCount())) if r is not None]
+        row = next((r for r in rows if r.text(1) == mod_id), None) or next(
+            (r for r in rows if mod_id in r.text(3)), None
+        )
+        if row is not None:
+            self.setCurrentItem(row)
+        return row is not None
+
 
 class CLogView(QTreeWidget):
     """The last start per mod: loaded or not, the patch time, and each problem line below its mod."""
@@ -98,13 +109,13 @@ class CLogView(QTreeWidget):
                 QTreeWidgetItem(item, [line]).setForeground(0, BAD)
             item.setExpanded(bool(run.problems))
         if log.problems:
-            item = QTreeWidgetItem(self, [tr("mods.no_mod"), "", tr("mods.n_lines", n=len(log.problems)), ""])
+            item = QTreeWidgetItem(self, [tr("mods.no_mod"), "", trn("mods.n_lines", len(log.problems)), ""])
             for line in log.problems:
                 QTreeWidgetItem(item, [line]).setForeground(0, BAD)
             item.setExpanded(True)
         total = tr("mods.patched_seconds_s", seconds=log.seconds) if log.seconds is not None else ""
         counted = (
-            tr("mods.n_mods_enabled", n=log.enabled) if log.enabled is not None else tr("mods.n_mods", n=len(log.mods))
+            trn("mods.n_mods_enabled", log.enabled) if log.enabled is not None else trn("mods.n_mods", len(log.mods))
         )
         self.m_summary = tr(
             "mods.problem_lines_log",

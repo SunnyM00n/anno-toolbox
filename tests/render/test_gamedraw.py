@@ -407,10 +407,9 @@ def _mesh(kind: int, stride: int, offset: int, count: int = 40) -> gamedraw.CMes
 
 
 @pytest.mark.parametrize(("kind", "stride", "offset"), [(7, 32, 12), (7, 24, 0), (6, 16, 2), (6, 20, 6)])
-def test_a_box_read_in_place_equals_the_one_made_from_the_float_positions(monkeypatch, kind, stride, offset):
-    monkeypatch.delenv(gamedraw.BOX_ENV, raising=False)
-    old = _mesh(kind, stride, offset).box()
-    monkeypatch.setenv(gamedraw.BOX_ENV, "1")
+def test_a_box_read_in_place_equals_the_one_made_from_the_float_positions(kind, stride, offset):
+    positions = _mesh(kind, stride, offset).positions()
+    old = (positions.min(axis=0), positions.max(axis=0))
     new = _mesh(kind, stride, offset).box()
     for a, b in zip(old, new, strict=True):
         assert a.dtype == b.dtype == np.float32 and a.tobytes() == b.tobytes()

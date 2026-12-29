@@ -16,14 +16,14 @@ static void test_pick(void) {
     int from = -1, n;
     n = hlib_ini_parse("trees=0\nLicences_cap=40\nfleet=1\n", ini, 3, NULL);
     CHECK(n == 3);
-    CHECK(3 == hlib_ini_parse("trees=1\nlogistics=1\nlicenses_cap=99\n", ovl, 3, NULL));
+    CHECK(3 == hlib_ini_parse("trees=1\nlogistics=1\nmoney_licenses_cap=99\n", ovl, 3, NULL));
     /* the player's line wins, whatever the overlay says */
     CHECK(cfo_pick(ini, 3, ovl, 3, "trees", NULL, &from) == 0 && from == CFO_FROM_INI);
     /* a key only the branch sets */
     CHECK(cfo_pick(ini, 3, ovl, 3, "LOGISTICS", NULL, &from) == 1 && from == CFO_FROM_OVERLAY);
     /* the player's old spelling still wins over the branch's new one */
-    CHECK(cfo_pick(ini, 3, ovl, 3, "licenses_cap", "licences_cap", &from) == 1 && from == CFO_FROM_INI);
-    CHECK(cfo_pick(ini, 2, ovl, 3, "licenses_cap", NULL, &from) == 2 && from == CFO_FROM_OVERLAY);
+    CHECK(cfo_pick(ini, 3, ovl, 3, "money_licenses_cap", "licences_cap", &from) == 1 && from == CFO_FROM_INI);
+    CHECK(cfo_pick(ini, 2, ovl, 3, "money_licenses_cap", NULL, &from) == 2 && from == CFO_FROM_OVERLAY);
     CHECK(cfo_pick(ini, 3, ovl, 3, "nothing", "nothing_old", &from) == -1);
     /* no overlay: the ini alone, as before */
     CHECK(cfo_pick(ini, 3, NULL, 0, "fleet", NULL, &from) == 2 && from == CFO_FROM_INI);

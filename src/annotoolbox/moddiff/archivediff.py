@@ -14,9 +14,9 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from ..assetedit.archiveimport import index_for
 from ..formats.packedmod import CPackedMod, CPackError, packed_folders
 from ..formats.rda import CRdaArchive, CRdaError
+from ..gamedata.assets.archiveimport import index_for
 from ..gamedata.assets.assetgame import CGame
 from ..infra.i18n import tr
 from ..modloader.patchdoc import CPatchDoc

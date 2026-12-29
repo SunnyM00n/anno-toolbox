@@ -6,12 +6,13 @@ import pytest
 
 pytest.importorskip("PySide6")
 
-from tests.editor.editorfakes import edit_island
+from tests.islandkit.islandkitfakes import edit_island
 from tests.islands.islandfakes import vanilla_editor
 
 from annotoolbox.editor import islandprops
 from annotoolbox.editor.desktop import desktopforms
-from annotoolbox.editor.editsession import CEditSession
+from annotoolbox.infra.i18n import tr
+from annotoolbox.islandkit.editsession import CEditSession
 
 
 def dialog(qt, edits=None):
@@ -73,7 +74,7 @@ def test_the_menu_item_opens_nothing_for_an_island_without_settings(qt):
     s = CEditSession(edit_island())
     main.m_doc = SimpleNamespace(m_editor=object(), m_session=s)
     desktopforms.show(main)
-    assert said == ["this island has no settings to change"]
+    assert said == [tr("islands.island_no_settings_change")]
 
 
 def test_the_tint_button_shows_the_color_and_none_for_a_prop_without_one(qt):
@@ -101,7 +102,7 @@ def test_the_session_page_lists_the_games_names_keeps_an_unknown_one_and_names_a
     assert page.m_editors["ambient"].get() == "amb_made_up"  # not in the list: kept, not lost
     page.m_editors["ambient"].set("amb_celtic_01")
     page.m_editors["playable_area"].set([0, 0, 99, 16])
-    assert "must lie inside" in page.m_problems.text()
+    assert tr("islands.playable_area_must_lie_inside", area="\0", grid="\0").split("\0")[2] in page.m_problems.text()
     problems = dlg.write(s)
     assert len(problems) == 1 and s.m_edits["session"]["ambient"] == "amb_celtic_01"
 
@@ -123,7 +124,7 @@ def test_the_slot_list_dialog_shows_listed_standing_and_what_the_generator_keeps
     ]
     said = []
     desktopslots.show(SimpleNamespace(m_doc=SimpleNamespace(m_session=CEditSession(edit_island())), say=said.append))
-    assert said == ["this island lists no slots"]
+    assert said == [tr("common.island_lists_no_slots")]
 
 
 @pytest.mark.parametrize(

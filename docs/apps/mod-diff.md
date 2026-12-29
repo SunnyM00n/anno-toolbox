@@ -1,10 +1,12 @@
 # Mod diff
 
-The Toolbox's Mod diff app shows what a mod really changes in the game.
+The Mod diff shows what a mod really changes in the game.
 It also shows how two versions of a mod differ, where mods collide, and what an old game's archive mod replaces.
+It's the **Compare** page of the Mods app ([`mod-manager.md`](mod-manager.md)), beside Mods and Installs.
 This page is the user's guide and the design in one place.
-The app is the package `moddiff/`.
-You open it from the suite like the other apps (`../start/suite.md`), or from the Mods app (see below).
+The code is the package `moddiff/`.
+Open the Mods app and select its Compare page, or ask a question from the Mods page (see below).
+`python -m annotoolbox --app moddiff` still works: it opens the Mods app.
 
 The question behind every view is the **effective result**.
 The app does not read the mod's patches as text.
@@ -141,10 +143,10 @@ The tree and the conflict table are models (`difftree.CTargetModel`, `tables.CCo
 only when the view asks for it.
 A report of a hundred and sixty thousand targets therefore shows at once, you can reach every one, and there is no
 row limit.
-The game opens in the background as soon as you choose it (its file tree takes about half a minute on 117), so the
+The game opens in the background as soon as you open the page (its file tree takes about half a minute on 117), so the
 first comparison does not pay for that.
 
-**Export** (Report menu, Ctrl+E) writes the open comparison off the window's thread, in one of three forms:
+**Export** (Check > Export the report…, in the Mods app) writes the open comparison off the window's thread, in one of three forms:
 
 - **Markdown, summary** (a report to attach to a bug or a mod page).
   It holds the game, the mods and versions, the counts and the conflicts (the first 300).
@@ -157,14 +159,17 @@ first comparison does not pay for that.
 
 Markdown and CSV are both written line by line (`export.markdown_lines`, `export.csv_iter`).
 
-## From the Mods app
+## From the Mods page
 
-The Mods app's **Check** menu has **Compare the selected mod in Mod diff** and **Compare the mods that are on in Mod
-diff**.
-They ask the suite (`suite.links.DIFF_MODS`, which this app's `open_job` answers), and the suite fills the tool bar
-and runs the question.
-The entries show only where the suite has a Mod diff.
+The Mods app's **Check** menu has **Compare the selected mod** and **Compare the active mods**.
+They select the Compare page, fill its tool bar with the question and run it.
+Another app asks the same way (`suite.link.links.DIFF_MODS`, which the Mods app answers).
 The Mods app passes a mod by its ModID, and a profile by its name (1800: `activations.json`).
+The page follows the game of the Mods app, and the Mods app follows the page when a question needs another game.
+**F5** is Compare while the page is open, and Refresh on the other pages.
+The Check menu also has **Export the report…** and **Select a folder of loose files…**.
+The page's menu bar and status bar are the Mods app's: one status line for the whole app.
+The page is made when you first open it, because it reads the game's files when it starts.
 
 ## Where the data comes from
 
@@ -176,7 +181,7 @@ The Mods app passes a mod by its ModID, and a profile by its name (1800: `activa
   A profile here is therefore the Mods app's profile, with the same dependency rules.
   A mod's file sizes come from its folder's listing (`modloader.mods.walk_sizes`), not from a `stat` per file.
 - The run: `modloader.engine.CSession`, one mod at a time, so each mod's step is known (`moddiff/effect.py`).
-- The Assets app's mod import (`assetedit/modimport.py`) runs the same session over the same files.
+- The Assets app's mod import (`gamedata/assets/modimport.py`) runs the same session over the same files.
   It uses the game's readers (`Game.read_base`, `Game.lazy_ranges`, which `moddiff/base.CGameBase` passes on too), the
   game's loader rules (1800's for a 1800 game) and the added assets kept as bytes.
 
@@ -187,7 +192,8 @@ The Mods app passes a mod by its ModID, and a profile by its name (1800: `activa
   same way as 117's.
 - 2070, 1404 and 1701: archive mods and loose files; texts of the `id=text` kind are compared per id.
 
-A game without installed files cannot be compared (the window says which folder is missing).
+A game without installed files cannot be compared: a bar names the game and offers **Set folder…**, which opens the
+Games and folders page and then runs the question again.
 
 **1800's own rules** differ from 117's in how the set of mods is made, and the report says so.
 The evidence (taken from how the game behaves) and what is inferred:
@@ -244,7 +250,7 @@ Where the time went (a profiled run, one core) and what was done:
 | Plain-path key reads by the element tree's path search (4.5 million) | 15 s | read by hand, a third of it |
 | The same added asset read three times (two data trees, two JSONs) | 16 s | once, kept compressed |
 | A text or data file read as data before and after every step | 4 s | once per file, and again only when an operation reached it |
-| Opening the game's file tree | 27 s | the same, but started when the window opens, not when Compare is pressed |
+| Opening the game's file tree | 27 s | the same, but started when the page is first opened, not when Compare is pressed |
 
 **The peak.**
 A profile of the memory (the process's working set at each stage) found where the 1.1 GB of the run went.
@@ -278,8 +284,6 @@ string.
 On a synthetic set of that size the records took 99 MB instead of 216 MB (`tracemalloc`; the real run was not
 measured again).
 
-The memory profile and the record sizes are.
-
 ## Not built, and not checked in the game
 
 - Only data was compared: no mod was started in the game for this app.
@@ -298,4 +302,4 @@ The memory profile and the record sizes are.
   The community source repeats a `Group` only.
   This is currently unverified.
 
-Next: [The Saves app: a savegame viewer and editor](save-editor.md). See also: [The mod manager: a user's guide](mod-manager.md).
+Next: [The Saves app: a savegame viewer and editor](save-editor.md). See also: [The Mods app: a user's guide](mod-manager.md).

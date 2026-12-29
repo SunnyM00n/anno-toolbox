@@ -1,4 +1,4 @@
-"""Patches of model configs (``models.cfg.cfgpatch``): each one applied with the suite's reproduction of the mod loader
+"""Patches of model configs (``models.cfg.cfgpatch``): each one applied with the Toolbox's reproduction of the mod loader
 must give the edited file; what a patch cannot say is reported; the ways to save follow 117's ``shared/`` rule."""
 
 from __future__ import annotations
@@ -25,7 +25,7 @@ PLAIN = b"\r\n".join([
 
 
 def _applied(base: bytes, patch: str) -> bytes:
-    """The game's file with the patch applied by the mod loader as the suite reproduces it."""
+    """The game's file with the patch applied by the mod loader as the Toolbox reproduces it."""
     doc = CPatchDoc.of(*(cfgpatch.as_element(c) for c in SDoc.read(base).root.children))
     events = run_text(doc, patch)
     assert not [e for e in events if "No matching" in e.line() or "skip" in e.line().lower()], events

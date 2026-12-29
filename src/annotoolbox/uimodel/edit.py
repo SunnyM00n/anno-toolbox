@@ -1,11 +1,12 @@
 """The edits the tools ask of a UI source: what an edit is and which ones a source supports.
 
 A source declares its ``EEditOp`` set (``IUiDocument.capabilities``) and the shell offers only those; ``apply`` turns an
-``SEdit`` into a command for the one undo stack (``suite.undo``).
+``SEdit`` into a command for the one undo stack (``suite.document.undo``).
 """
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 
@@ -49,3 +50,22 @@ class SEdit:
         ):
             raise ValueError(f"{self.op.value}: {count} numbers are expected")
         return tuple(float(part) for part in found)
+
+
+PASTE_OFFSET = 10.0  # a pasted copy stands this far right and down of its original [I]
+
+
+def step_index(count: int, at: int | None, by: int) -> int | None:
+    """The place among ``count`` siblings that Tab (``by`` 1) or Shift+Tab (-1) goes to from place ``at``, round the
+    ends; with no place selected, the first (1) or the last (-1). None where there are no siblings."""
+    if count <= 0:
+        return None
+    if at is None:
+        return 0 if by > 0 else count - 1
+    return (at + by) % count
+
+
+def shifted(position: Sequence[float], dx: float, dy: float) -> tuple[float, float, float]:
+    """A position ``(x, y, z)`` moved by ``dx`` and ``dy``."""
+    x, y, z = position
+    return (x + dx, y + dy, z)

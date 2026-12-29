@@ -1,6 +1,6 @@
-# The sound editor: user's guide
+# The Sound app: a user's guide
 
-The suite's **Sound** app opens a Wwise bank of Anno 117, and of Anno 1800 and Anno 2205 where the layout allows. It
+The Toolbox's **Sound** app opens a Wwise bank of Anno 117, and of Anno 1800 and Anno 2205 where the layout allows. It
 lists the bank's events, containers, sounds and music. It plays a sound, changes how it plays, replaces its audio from
 a WAV or an Ogg file, and adds sounds and events. It keeps the result in the project as the files of a mod. 
 
@@ -11,10 +11,11 @@ A test proves the file format, not that the engine plays it.
 
 ## Using it
 
-1. Choose **File > Open game** and pick a game. Its banks are listed on the left (filter by words of the path).
+1. Select a game on the card (or File > Open game). The card offers the games whose folder is set, or **Set the game folders...** when none is. Its banks are listed on the left (filter by words of the path).
+   If the game's folder isn't set, a bar offers **Set folder…**.
    Double-click a bank. A bank's info file (`<bank>.json` beside it) gives the events' names.
 2. The middle tree has three lists: **Events**, **Sounds and containers** (the hierarchy: containers with their
-   children) and **Music** (segments, tracks, switch and playlist containers). Pick an object, and the top right shows
+   children) and **Music** (segments, tracks, switch and playlist containers). Select an object, and the top right shows
    what it is (kind, parent, children, codec, media, its properties).
 3. Edit with the forms on the right (each is one step on the undo stack, Ctrl+Z / Ctrl+Y):
    - **Apply the settings**: volume (dB), pitch (cents) and the random pitch range of the picked Sound or container.
@@ -22,15 +23,15 @@ A test proves the file format, not that the engine plays it.
      A value the box clamps or rounds stays as the file has it.
    - **Apply the playlist**: a Random/Sequence container's playlist as `child:weight, child:weight` (a child may stand
      twice; the order is the order of a sequence).
-   - **Replace the audio...**: a Sound (or a music track) plays another clip. Pick a WAV, Ogg, MP3 or FLAC file and, in
+   - **Replace the audio...**: a Sound (or a music track) plays another clip. Select a WAV, Ogg, MP3 or FLAC file and, in
      "encode a clip as", the codec.
    - **Add a sound here...**: a new Sound under the picked container (or next to the picked Sound), with a copy of a
-     neighbour's settings and the clip you pick. Under a switch container it joins the first value's branch.
+     neighbour's settings and the clip you select. Under a switch container it joins the first value's branch.
    - **Add an event that plays this...**: a new Event (id = the hash of the name you type, which is how the game posts
      it by name) with its Play action.
    - **Play** plays the picked Sound's clip (Wwise PCM, ADPCM and Vorbis through Qt's player).
-4. **File > Save to the project** writes the changed bank and the loose clips under `sound-edits/<game>/` in the
-   project (with the game's own paths) and tells the game link. The project's build puts them into the mod, and
+4. **File > Save into the project** writes the changed bank and the loose clips under `sound-edits/<game>/` in the
+   project (with the game's own paths) and tells the live link. The project's build puts them into the mod, and
    **Install** copies the mod. The status line says what the game needs (a restart for banks, `../guides/live-link.md`).
 
 Programmatic use: `BankDoc(bytes).do(name, **args)` with the edits of `soundedit/edits.py` and `audioedits.py`
@@ -110,11 +111,11 @@ Memory: PCM is large (a 10 s stereo clip is 1.9 MB), ADPCM is a quarter of that,
 
   A segment that is not this track's length (one with several tracks of different lengths) keeps its length and
   markers; the status line says so.
-- **Markers**: pick a segment and edit "markers (ms)" as `id:ms` (a custom one as `id:ms:name`, or `name:ms`, whose id
+- **Markers**: select a segment and edit "markers (ms)" as `id:ms` (a custom one as `id:ms:name`, or `name:ms`, whose id
   becomes the hash Wwise gives that name), then choose Apply the markers. The entry and exit cues stay, every position
   must lie in 0 to the segment's duration, and ids are unique. The picked track's waveform draws its segment's markers
   as red lines.
-- **Transitions**: pick a Music Playlist or Music Switch container, and its rules are listed in the facts. The rule
+- **Transitions**: select a Music Playlist or Music Switch container, and its rules are listed in the facts. The rule
   number and "fields of the rule" (`sync_type=2, src_fade_time=3000, src=30;31`) change one rule. **Add a rule
   (copy)** makes a new one from the picked rule with the fields changed, and **Remove the rule** deletes it. The fields
   are the source side (`src_fade_time`, `src_fade_curve`, `src_fade_offset`, `sync_type`, `cue_filter`,
@@ -156,7 +157,7 @@ there is reported on Save and left out of the written bank.
 
 ## Curves
 
-Pick an Attenuation, a Layer container, or a Sound or container of Anno 117's banks. The facts list its curves, and
+Select an Attenuation, a Layer container, or a Sound or container of Anno 117's banks. The facts list its curves, and
 the "curve" form offers them: an attenuation's curves with the uses they serve, a layer's curve for each child and its
 RTPC entries, or a node's RTPC entries. Edit the points as `x:y:interpolation, ...` (interpolation 4 is linear, 9 is
 constant, 0 to 9 are the shapes Wwise has) and choose **Apply the curve**. A curve needs two points or more with x not
@@ -221,7 +222,7 @@ them shows a page instead of the bank tree:
   A second clip while the first runs is announced, not started.
   Picking a row never reads its clip: it only asks whether the file exists.
 - A path that an edit would write to must lie inside the game: `..`, a leading slash or a drive refuses the edit.
-- Each change is one undo step (Ctrl+Z, Ctrl+Y). **File > Save to the project** keeps the changed database and the
+- Each change is one undo step (Ctrl+Z, Ctrl+Y). **File > Save into the project** keeps the changed database and the
   clips under `sound-edits/<game>/` in the project's paths, and the project's build packs them with the other parts:
   2070's `patch9.rda`, 1404's last `data` archives, 1701's new `data<n>.rda` (`mod-manager.md`, `island-editor.md`).
 
@@ -270,8 +271,8 @@ Nothing here has been heard in a game. These are not built:
 
 ## Language
 
-The sound editor's windows are in English or German. Choose the language in the settings (General page,
+The Sound app's windows are in English or German. Choose the language in the settings (General page,
 "Language"); it applies the next time the app starts. Game data (asset and file names, the games' own texts) is shown
-as the game has it. See [the suite's guide](../start/suite.md#language).
+as the game has it. See [the Toolbox's guide](../start/suite.md#language).
 
-Next: [The text editor (the Texts app)](text-editor.md). See also: [The asset viewer: a user's guide](viewer.md), [Exporting game files](../guides/exporting.md).
+Next: [The Texts app](text-editor.md). See also: [The asset viewer: a user's guide](viewer.md), [Exporting game files](../guides/exporting.md).

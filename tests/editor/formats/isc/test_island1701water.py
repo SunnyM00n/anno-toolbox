@@ -8,12 +8,12 @@ from tests.formats.isdfakes import isd2070_bytes
 from tests.othergames.othergamesfakes import isd1701_bytes as isd_bytes
 from tests.othergames.othergamesfakes import point, t
 
-from annotoolbox.editor import oldenginebuild
-from annotoolbox.editor.desktop import desktopeditor
-from annotoolbox.editor.formats.isc import edit as isc_edit
-from annotoolbox.editor.formats.isc import water as isc_water
-from annotoolbox.editor.formats.isd import edit as isd_edit
+from annotoolbox.editor import modes
 from annotoolbox.formats import isd2070, rda
+from annotoolbox.islandkit.formats.isc import edit as isc_edit
+from annotoolbox.islandkit.formats.isc import water as isc_water
+from annotoolbox.islandkit.formats.isd import edit as isd_edit
+from annotoolbox.islandkit.othergames import oldenginebuild
 from annotoolbox.islands import islandedits
 from annotoolbox.othergames import isd1701
 from annotoolbox.sources.overlay import CSourceTree
@@ -167,7 +167,7 @@ def test_a_blank_island_of_the_2070_family_has_no_object_or_river_and_keeps_its_
 
 def test_each_games_island_offers_the_tools_its_files_allow():
     def tools(kind: str) -> set[str]:
-        return desktopeditor.modes({"kind": kind}, {})["tools"]
+        return modes.modes_of({"kind": kind}, {})["tools"]
 
     assert {"height", "paint", "water", "spray"} <= tools("anno2205") and not {"forest", "blocker"} & tools("anno2205")
     assert {"spray", "height", "paint"} <= tools("anno1404") and "water" in tools("anno1404")
@@ -176,9 +176,9 @@ def test_each_games_island_offers_the_tools_its_files_allow():
 
 @pytest.mark.parametrize("key", ["anno1701", "anno1404"])
 def test_the_old_games_islands_are_blankable_and_2205_is_not(key):
-    from annotoolbox.editor import editorapp
+    from annotoolbox.islandkit import islandopen
 
-    assert key in editorapp.BLANKABLE and "anno2205" not in editorapp.BLANKABLE
+    assert key in islandopen.BLANKABLE and "anno2205" not in islandopen.BLANKABLE
 
 
 def _installed(key: str):
@@ -221,7 +221,7 @@ def test_an_installed_1701_island_with_rivers_is_edited_and_blanked_and_read_aga
 def test_an_installed_1404_island_is_blanked_and_shaped_into_a_plateau_island():
     import numpy as np
 
-    from annotoolbox.editor import blankisland
+    from annotoolbox.islandkit import blankisland
 
     tree = _installed("anno1404")
     source = "data/levels/islands/north/n_l01.isd"
@@ -256,7 +256,7 @@ def _path_cells(rows: list[tuple[int, int]]) -> bytes:
 def test_a_moved_river_frees_the_tiles_it_left_and_takes_the_tiles_it_covers_and_keeps_the_rest(numbered):
     import numpy as np
 
-    from annotoolbox.editor.formats.isc import blockings
+    from annotoolbox.islandkit.formats.isc import blockings
 
     def ribbon(z: float):
         return np.array([[20.0, z], [230.0, z]]), np.array([20.0, 20.0])

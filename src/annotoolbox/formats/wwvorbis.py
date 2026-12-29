@@ -17,8 +17,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from ..infra import buildcache
-from ..infra.tools import FFMPEG_TIMEOUT_S, NO_WINDOW, find_tool
+from ..infra.processes import NO_WINDOW
+from ..infra.tools import FFMPEG_TIMEOUT_S, find_tool
 from . import riff
+from .errors import CFormatError
 
 CACHE = "vorbis"  # buildcache namespace: ffmpeg's Ogg Vorbis by the PCM, the settings and the ffmpeg build
 
@@ -27,7 +29,7 @@ FMT_TAG = 0xFFFF
 VORB_SIZE = 0x2A  # the vorb block of the 0x42-byte format chunk
 
 
-class CWemError(ValueError):
+class CWemError(CFormatError):
     """The file is not a Wwise Vorbis file this module reads, or the codebooks do not fit the library."""
 
 

@@ -14,8 +14,9 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from functools import cached_property
 
-from ..formats import phoenix, phoenixedit
-from . import fields, operators
+from ..formats import phoenixedit, phoenixfields
+from . import operators
+from .fileinfo import NO_END
 
 CUSTOM_PROPERTIES, BINDINGS, DATA_OBJECTS = "18b0dff0", "a4336119", "8fda299c"
 CONTAINERS, CONSTANTS, OWN = "PropertyContainers", "ConstantPropertyContainers", "CustomPropertyContainers"
@@ -127,8 +128,8 @@ class SGraph:
 def _steps(dobj: dict) -> list[tuple[int, str | None]]:
     out = []
     for item in phoenixedit.objects(dobj, DATA_PATH):
-        ref = fields.get(item, DATA_REF)
-        out.append((int(fields.get(item, "DataMode", 0) or 0), ref))
+        ref = phoenixfields.get(item, DATA_REF)
+        out.append((int(phoenixfields.get(item, "DataMode", 0) or 0), ref))
     return out
 
 
@@ -140,26 +141,26 @@ def read(root: dict) -> SGraph:
     for pc in objects(root, CONTAINERS):
         ids, axis = [], 1
         for pid in phoenixedit.objects(pc, "PropertyPath"):
-            ids.append(int(fields.get(pid, "UniqueId", 0) or 0))
-            axis = int(fields.get(pid, "PropertyField", 1) or 1)
-        di = int(fields.get(pc, DATA_INDEX, 0) or 0)
+            ids.append(int(phoenixfields.get(pid, "UniqueId", 0) or 0))
+            axis = int(phoenixfields.get(pid, "PropertyField", 1) or 1)
+        di = int(phoenixfields.get(pc, DATA_INDEX, 0) or 0)
         steps = dobjs[di] if di < len(dobjs) else []
-        ends.append(SEnd(len(ends), "path", pc, steps, ids, axis, uses=int(fields.get(pc, "UseCount", 0) or 0)))
+        ends.append(SEnd(len(ends), "path", pc, steps, ids, axis, uses=int(phoenixfields.get(pc, "UseCount", 0) or 0)))
     for container in phoenixedit.objects(root, OWN):
-        i = int(fields.get(container, "CustomPropertyIndex", 0) or 0)
-        uid = int(fields.get(props[i], "UniqueId", 0) or 0) if i < len(props) else 0
-        axis = int(fields.get(container, "PropertyField", 1) or 1)
+        i = int(phoenixfields.get(container, "CustomPropertyIndex", 0) or 0)
+        uid = int(phoenixfields.get(props[i], "UniqueId", 0) or 0) if i < len(props) else 0
+        axis = int(phoenixfields.get(container, "PropertyField", 1) or 1)
         ends.append(
-            SEnd(len(ends), "own", container, [], [uid], axis, i, int(fields.get(container, "UseCount", 0) or 0))
+            SEnd(len(ends), "own", container, [], [uid], axis, i, int(phoenixfields.get(container, "UseCount", 0) or 0))
         )
     for container in phoenixedit.objects(root, CONSTANTS):
-        ends.append(SEnd(len(ends), "constant", container, value=fields.get(container, "DefaultValue")))
+        ends.append(SEnd(len(ends), "constant", container, value=phoenixfields.get(container, "DefaultValue")))
     out = []
     for binding in phoenixedit.objects(root, BINDINGS):
         conv = phoenixedit.objects(binding, "ConverterInstance")
         op = f"{conv[0]['type']:08x}" if conv else operators.ASSIGN
-        sources = [ends[i] for i in fields.get(binding, SOURCES, []) or [] if i < len(ends)]
-        targets = [ends[i] for i in fields.get(binding, TARGETS, []) or [] if i < len(ends)]
+        sources = [ends[i] for i in phoenixfields.get(binding, SOURCES, []) or [] if i < len(ends)]
+        targets = [ends[i] for i in phoenixfields.get(binding, TARGETS, []) or [] if i < len(ends)]
         out.append(SBinding(binding, op, sources, targets))
     return SGraph(ends, out, props)
 
@@ -187,11 +188,11 @@ def property_info(prop: dict) -> dict:
     """A custom property as the panels show it: name, UniqueId, type, accessibility, default."""
     return {
         "name": phoenixedit.object_name(prop) or "",
-        "uid": int(fields.get(prop, "UniqueId", 0) or 0),
-        "type": int(fields.get(prop, "PropertyType", 0) or 0),
-        "access": int(fields.get(prop, "PropertyAccessibility", 0) or 0),
-        "default": fields.get(prop, "DefaultValue"),
-        "template": fields.get(prop, "ObjectTemplate"),
+        "uid": int(phoenixfields.get(prop, "UniqueId", 0) or 0),
+        "type": int(phoenixfields.get(prop, "PropertyType", 0) or 0),
+        "access": int(phoenixfields.get(prop, "PropertyAccessibility", 0) or 0),
+        "default": phoenixfields.get(prop, "DefaultValue"),
+        "template": phoenixfields.get(prop, "ObjectTemplate"),
     }
 
 
@@ -241,13 +242,13 @@ class CEditor:
 
     def _shift(self, start: int, by: int) -> None:
         """Every binding index and every animation track's at or after ``start`` moved by ``by`` (a container inserted
-        or taken out before them; a track names its end in the same index space)."""
+        or taken out before them; a track names its end in the same index space). ``NO_END`` stays where it is."""
         for binding in self._list(BINDINGS):
             for key in (SOURCES, TARGETS):
-                indices = fields.get(binding, key, []) or []
-                fields.set_value(binding, key, [i + by if i >= start else i for i in indices])
+                indices = phoenixfields.get(binding, key, []) or []
+                phoenixfields.set_value(binding, key, [i + by if start <= i != NO_END else i for i in indices])
         for track in track_nodes(self.m_root):
-            index = int(fields.get(track, TRACK_INDEX, 0) or 0)
+            index = int(phoenixfields.get(track, TRACK_INDEX, 0) or 0)
             if index >= start:
                 phoenixedit.set_field(track, TRACK_INDEX, index + by)
         self.m_pending[:] = [i + by if i >= start else i for i in self.m_pending]  # the ends of the binding being made
@@ -260,15 +261,7 @@ class CEditor:
         for i, candidate in enumerate(objs):
             if _steps(candidate) == want:
                 return i
-        items = []
-        for mode, guid in want:
-            item = self.m_new("7e4fae85")
-            phoenixedit.set_field(item, "DataMode", mode)
-            if guid is not None:
-                phoenixedit.set_raw(item, DATA_REF, phoenix.ref_bytes(phoenixedit.INSTANCE_REF, guid))
-            items.append(item)
-        dobj = self.m_new("b0dd1389")
-        phoenixedit.set_objects(dobj, DATA_PATH, items)
+        dobj = phoenixedit.data_path(self.m_new, want)
         self._set_list(DATA_OBJECTS, [*objs, dobj])
         return len(objs)
 
@@ -277,13 +270,8 @@ class CEditor:
         pcs, consts, own = self._list(CONTAINERS), self._list(CONSTANTS), self._list(OWN)
         if spec.kind == "path":
             pc = self.m_new("1bb72d66")
-            ids = []
-            for i, uid in enumerate(spec.ids):
-                pid = self.m_new("6e5a7f0e")
-                phoenixedit.set_field(pid, "UniqueId", uid)
-                if i == len(spec.ids) - 1 and spec.field != 1:
-                    phoenixedit.set_field(pid, "PropertyField", spec.field)
-                ids.append(pid)
+            fields = [None] * (len(spec.ids) - 1) + [None if spec.field == 1 else spec.field]
+            ids = phoenixedit.property_steps(self.m_new, spec.ids, fields)
             phoenixedit.set_objects(pc, "PropertyPath", ids)
             phoenixedit.set_field(pc, DATA_INDEX, self.data_object(spec.instance, spec.via))
             _stored(pc, "UseCount", 0)
@@ -293,15 +281,15 @@ class CEditor:
         if spec.kind == "constant":  # the constants come last: nothing after them moves
             container = self.m_new("fb2cf8c8")
             code, value = spec.value
-            fields.set_value(container, "DefaultValue", (code, value))
+            phoenixfields.set_value(container, "DefaultValue", (code, value))
             phoenixedit.set_field(container, "PropertyType", spec.ptype)
             self._set_list(CONSTANTS, [*consts, container])
             return len(pcs) + len(own) + len(consts)
         props = self._list(CUSTOM_PROPERTIES)
         index = next(i for i, prop in enumerate(props) if phoenixedit.object_name(prop) == spec.name)
         for k, container in enumerate(own):
-            same = int(fields.get(container, "CustomPropertyIndex", -1)) == index
-            if same and int(fields.get(container, "PropertyField", 1) or 1) == spec.field:
+            same = int(phoenixfields.get(container, "CustomPropertyIndex", -1)) == index
+            if same and int(phoenixfields.get(container, "PropertyField", 1) or 1) == spec.field:
                 return len(pcs) + k
         container = self.m_new("9df79719")
         phoenixedit.set_field(container, "CustomPropertyIndex", index)
@@ -318,7 +306,7 @@ class CEditor:
     def _use(self, index: int, by: int) -> None:
         container = self._container(index)
         if phoenixedit.get_entry(container, "UseCount") is not None:
-            phoenixedit.set_field(container, "UseCount", max(0, int(fields.get(container, "UseCount", 0)) + by))
+            phoenixedit.set_field(container, "UseCount", max(0, int(phoenixfields.get(container, "UseCount", 0)) + by))
 
     def add(self, sources: list[SEndSpec], targets: list[SEndSpec], op: str = operators.ASSIGN) -> dict:
         """A new binding from ``sources`` through the operator ``op`` to ``targets``; returns its object."""
@@ -329,8 +317,8 @@ class CEditor:
         self.m_pending = []
         binding = self.m_new("edcf0433")
         phoenixedit.set_objects(binding, "ConverterInstance", [self._operator(op, len(source_ends), len(target_ends))])
-        fields.set_value(binding, SOURCES, source_ends)
-        fields.set_value(binding, TARGETS, target_ends)
+        phoenixfields.set_value(binding, SOURCES, source_ends)
+        phoenixfields.set_value(binding, TARGETS, target_ends)
         seed = f"{len(self._list(BINDINGS))}/{source_ends}/{target_ends}/{op}"
         _stored(binding, "ProfileID", str(uuid.uuid5(uuid.NAMESPACE_OID, seed)))
         for i in (*source_ends, *target_ends):
@@ -349,20 +337,21 @@ class CEditor:
 
     def set_operator(self, binding: dict, op: str) -> None:
         """Run the binding through another operator (its ends kept)."""
-        n_in = len(fields.get(binding, SOURCES, []) or [])
-        n_out = len(fields.get(binding, TARGETS, []) or [])
+        n_in = len(phoenixfields.get(binding, SOURCES, []) or [])
+        n_out = len(phoenixfields.get(binding, TARGETS, []) or [])
         phoenixedit.set_objects(binding, "ConverterInstance", [self._operator(op, n_in, n_out)])
 
     def remove(self, binding: dict) -> None:
         """Take a binding out; its ends lose a use, and an end no binding uses any more is removed with it."""
         rest = [other for other in self._list(BINDINGS) if other is not binding]
-        mine = set(fields.get(binding, SOURCES, []) or []) | set(fields.get(binding, TARGETS, []) or [])
+        mine = set(phoenixfields.get(binding, SOURCES, []) or []) | set(phoenixfields.get(binding, TARGETS, []) or [])
+        mine.discard(NO_END)
         self._set_list(BINDINGS, rest)
         for i in mine:
             self._use(i, -1)
-        used = {i for other in rest for key in (SOURCES, TARGETS) for i in fields.get(other, key, []) or []}
+        used = {i for other in rest for key in (SOURCES, TARGETS) for i in phoenixfields.get(other, key, []) or []}
         used |= {
-            int(fields.get(track, TRACK_INDEX, 0) or 0) for track in track_nodes(self.m_root)
+            int(phoenixfields.get(track, TRACK_INDEX, 0) or 0) for track in track_nodes(self.m_root)
         }  # an animated end stays
         for i in sorted(mine - used, reverse=True):
             self._drop_end(i)
@@ -376,15 +365,19 @@ class CEditor:
         for animation in phoenixedit.objects(self.m_root, "AnimationInstances"):
             tracks = list(phoenixedit.objects(animation, "Tracks"))
             dead = [
-                t for t in tracks if (i := int(fields.get(t, TRACK_INDEX, 0) or 0)) < len(ends) and is_dead(ends[i])
+                t
+                for t in tracks
+                if (i := int(phoenixfields.get(t, TRACK_INDEX, 0) or 0)) < len(ends) and is_dead(ends[i])
             ]
             if dead:
                 phoenixedit.set_objects(animation, "Tracks", [t for t in tracks if not any(t is d for d in dead)])
-                gone += [int(fields.get(t, TRACK_INDEX, 0) or 0) for t in dead]
+                gone += [int(phoenixfields.get(t, TRACK_INDEX, 0) or 0) for t in dead]
         for i in set(gone):
             self._use(i, -gone.count(i))
-        used = {i for b in self._list(BINDINGS) for key in (SOURCES, TARGETS) for i in fields.get(b, key, []) or []}
-        used |= {int(fields.get(track, TRACK_INDEX, 0) or 0) for track in track_nodes(self.m_root)}
+        used = {
+            i for b in self._list(BINDINGS) for key in (SOURCES, TARGETS) for i in phoenixfields.get(b, key, []) or []
+        }
+        used |= {int(phoenixfields.get(track, TRACK_INDEX, 0) or 0) for track in track_nodes(self.m_root)}
         for i in sorted(set(gone) - used, reverse=True):
             self._drop_end(i)
         return len(gone)
@@ -393,12 +386,12 @@ class CEditor:
         """Take out the data objects whose path names an instance of ``guids`` and that no end uses any more (the
         instances are gone from the file), and move the ends' data indices down past them."""
         pcs = self._list(CONTAINERS)
-        used = {int(fields.get(pc, DATA_INDEX, 0) or 0) for pc in pcs}
+        used = {int(phoenixfields.get(pc, DATA_INDEX, 0) or 0) for pc in pcs}
         objs = self._list(DATA_OBJECTS)
         drop = [i for i, obj in enumerate(objs) if i not in used and any(g in guids for _m, g in _steps(obj))]
         for i in reversed(drop):
             for pc in pcs:
-                index = int(fields.get(pc, DATA_INDEX, 0) or 0)
+                index = int(phoenixfields.get(pc, DATA_INDEX, 0) or 0)
                 if index > i:
                     phoenixedit.set_field(pc, DATA_INDEX, index - 1)
             objs.pop(i)

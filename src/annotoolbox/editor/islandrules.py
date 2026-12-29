@@ -1,9 +1,9 @@
 """The open island and its edits checked against the game's rules, each finding a sentence a mapper can act on.
 
 ``check(session, game)`` returns ``SFinding`` rows (error: the game drops or breaks it; warning: it loads but likely
-not as meant; info: a readout such as the size class); ``check_files`` adds the model files that do not draw;
-``report`` turns them into the rows of the Checks tab and a status line. ``readout`` is the island's numbers (grid,
-land tiles, size class, active cells). The rules and their sources: island-editor "Full spec"; the units:
+not as meant; info: a readout such as the size class); ``check_files`` adds the model files that do not draw and
+``check_island_file`` the island file's own checks; ``report`` turns them into the rows of the Checks tab and a status
+line. ``readout`` is the island's numbers (grid, land tiles, size class, active cells). The rules and their sources: island-editor "Full spec"; the units:
 island-editor "Ground edits of vanilla islands".
 """
 
@@ -15,13 +15,14 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from ..infra.i18n import N_, number, tr
-from ..islands import sessionsettings
+from ..infra.i18n import N_, number, tr, trn
+from ..islandkit.editsession import CEditSession, SEntry, label_of
+from ..islandkit.sessionterrain import MATERIAL_SLOTS
+from ..islands import islandchecks, sessionsettings
+from ..islands.editmodel import game_of
 from ..islands.islandground import stroke_material
-from ..suite.extspecs import SCheck
+from ..suite.apps.extspecs import SCheck
 from . import placedrules
-from .editsession import CEditSession, SEntry, game_of, label_of
-from .sessionterrain import MATERIAL_SLOTS
 
 NEW_ENGINE = ("117", "1800", "2205")
 GRID_STEP = 64  # a 117 or 1800 island's grid is a multiple of this (its chunk and page pyramid)
@@ -216,7 +217,7 @@ def _water(session: CEditSession) -> list[SFinding]:
         river = session.river(k)
         pts, widths = river.get("points") or [], river.get("widths") or []
         if len(pts) < 2:
-            out.append(SFinding("error", tr("islands.river_points_needs_two_least", k=k, n=len(pts))))
+            out.append(SFinding("error", trn("islands.river_points_needs_two_least", len(pts), k=k)))
             continue
         if any(width <= 0 for width in widths):
             out.append(
@@ -283,8 +284,11 @@ def check(session: CEditSession, game: str = "117") -> list[SFinding]:
     rows = _grid(session, game, numbers) + _heights(session, game) + _objects(session) + _water(session)
     rows += _paint(session) + _slots(session) + _session(session)
     rows += [SFinding(*row) for row in placedrules.check(session)]
-    order = {"error": 0, "warning": 1, "info": 2}
-    return sorted(rows, key=lambda finding: order[finding.level])
+    return sorted(rows, key=_by_level)
+
+
+def _by_level(finding: SFinding) -> int:
+    return {"error": 0, "warning": 1, "info": 2}[finding.level]
 
 
 FILES_LISTED = 200  # missing model files named one by one in the Checks tab; the rest are counted
@@ -297,6 +301,34 @@ def check_files(editor) -> list[SFinding]:
     out = [SFinding("warning", _file_message(name, why, owner)) for name, why, owner in rows[:FILES_LISTED]]
     if len(rows) > FILES_LISTED:
         out.append(SFinding("warning", tr("islands.more_model_files_not_draw", n=len(rows) - FILES_LISTED)))
+    return out
+
+
+FILE_LEVELS = {"FAIL": "error", "WARN": "warning", "INFO": "info"}  # the prefixes of ``islandchecks`` lines
+
+
+def check_island_file(editor) -> list[SFinding]:
+    """The island file's own checks (``islandchecks.PARTS``: compression, materials, LODs, height pages, bounds, rivers,
+    areas, herds) on the open island as it is saved, not with the unsaved edits. A check that cannot run is a warning
+    of its own; the checks that pass are one line."""
+    view = getattr(editor, "m_view", None)
+    if not isinstance(view, islandchecks.CIslandChecks):
+        return []
+    out, passed = [], 0
+    for name in islandchecks.PARTS:
+        try:
+            lines = getattr(view, name)()
+        except Exception as error:  # one unreadable part must not hide the others
+            out.append(SFinding("warning", tr("islands.file_check_not_run", name=name, error=error)))
+            continue
+        for line in lines:
+            word, _, text = line.partition(" ")
+            if word in FILE_LEVELS:
+                out.append(SFinding(FILE_LEVELS[word], text))
+            else:
+                passed += 1
+    if passed:
+        out.append(SFinding("info", tr("islands.file_checks_passed", n=passed)))
     return out
 
 
@@ -314,7 +346,7 @@ def _file_message(name: str, why: str, owner: str | None) -> str:
 
 
 def _level_name(level: str) -> str:
-    return {"error": tr("common.error_lower"), "warning": tr("common.warning_lower"), "info": tr("islands.info")}.get(
+    return {"error": tr("islands.level_error"), "warning": tr("islands.level_warning"), "info": tr("islands.info")}.get(
         level, level
     )
 
@@ -329,12 +361,13 @@ def report(findings: list[SFinding]) -> tuple[list[tuple[str, tuple | None]], st
     warnings = sum(finding.level == "warning" for finding in findings)
     if not errors and not warnings:
         return rows, tr("islands.island_follows_games_rules")
-    return rows, tr("islands.errors_warnings", errors=errors, warnings=warnings)
+    return rows, trn("islands.errors_warnings", errors, where=trn("common.n_warnings", warnings))
 
 
 # the editor's own check in the Checks tab, beside those registered at ``features.CHECKS``
-RULES = SCheck(
-    lambda session, editor: check(session, game_of(session.m_island).removeprefix("anno")) + check_files(editor),
-    report,
-    N_("islands.checking_games_rules"),
-)
+def _run(session, editor) -> list[SFinding]:
+    rows = check(session, game_of(session.m_island).removeprefix("anno")) + check_files(editor)
+    return sorted(rows + check_island_file(editor), key=_by_level)
+
+
+RULES = SCheck(_run, report, N_("islands.checking_games_rules"), background=True)  # the file checks read pages

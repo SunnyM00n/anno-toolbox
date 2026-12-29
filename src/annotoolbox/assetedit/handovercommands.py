@@ -11,6 +11,7 @@ import sys
 from pathlib import Path
 
 from ..infra.i18n import tr
+from ..suite.cli import say_stderr as _say
 
 
 def add_handover(sub: argparse._SubParsersAction) -> None:
@@ -30,14 +31,9 @@ def add_handover(sub: argparse._SubParsersAction) -> None:
     parser.set_defaults(func=cmd_handover)
 
 
-def _say(text: str) -> None:
-    if text:
-        print(text, file=sys.stderr, flush=True)
-
-
 def cmd_handover(args: argparse.Namespace) -> int:
     from ..gamedata.assets.assetgame import open_installed
-    from ..suite import project as projects
+    from ..suite.project import project as projects
     from ..suite.settings import CSettings, settings_file
     from . import handover, layered
 

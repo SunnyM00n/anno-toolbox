@@ -103,7 +103,7 @@ from annotoolbox.sources.gametree import open_game
 from annotoolbox.modelkit import modelscene
 from annotoolbox.modelkit.modelfiles import CModelFiles
 from annotoolbox.modelkit.modelrender import SViewState
-from annotoolbox.modelkit.modelview import rhi_picture
+from annotoolbox.modelkit.widgets.modelview import rhi_picture
 app = QApplication([])
 tree = open_game("anno1800", Path(sys.argv[1]))
 scene = modelscene.build(tree, "data/graphics/buildings/residence/residence_tier01_01/residence_tier01_01.cfg", "anno1800")

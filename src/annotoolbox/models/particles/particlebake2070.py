@@ -32,9 +32,9 @@ ADDITIVE_BOOST = 0
 MAX_PARTICLES = 6939
 MAX_TICKS = 419_204
 BLANK_TICKS = 2  # a particle also has a blank tick before and after its life
-PADDING_FRAMES = 3  # slack a one-shot keeps at the end, a loop between a particle's death and the seam
+PADDING_FRAMES = 3  # [I] slack a one-shot keeps at the end, a loop between a particle's death and the seam
 ALIGN_CAMERA, ALIGN_UPRIGHT, ALIGN_FIXED = 0, 1, 2  # 2070's Alignment
-DEFAULT_PEP_MS = 100
+DEFAULT_PEP_MS = 100  # [I] ours: the pause of an effect that names none
 
 Matrix = tuple[tuple[float, float, float], tuple[float, float, float], tuple[float, float, float]]
 
@@ -298,7 +298,7 @@ def _particle(
     emitter_matrix: Callable[[int], Matrix] | None,
 ) -> SBakedParticle | None:
     life = effect.life_ms
-    random_value = rng.random()
+    random_value = rng.random()  # one draw per particle for every varied attribute, as 2070's emitter does
     dx, dz = rng.random() * 2 - 1, rng.random() * 2 - 1
     norm = math.hypot(dx, dz) or 1.0
     ring = _at(effect, "EmitArea", progress) * _factor(effect.curve("EmitArea"), random_value)
@@ -325,7 +325,7 @@ def _particle(
         )
         half = _at(effect, "Scale", age, 1.0) * scale_f
         if effect.kind == FLAME:
-            width, height = 1.5 * half, 2.0 * half
+            width, height = 1.5 * half, 2.0 * half  # [I] the flame's width to height ratio is ours, no source
             size.append((width, width, height))
             position = (ox, oy + height / 2, oz)
         else:

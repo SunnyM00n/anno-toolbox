@@ -6,6 +6,7 @@
 #include "crashreport.h"
 #include "crashreport_module.h"
 #include "hlib.h"
+#include "targets.h"
 #include "util.h"
 
 #include <tlhelp32.h>
@@ -215,6 +216,25 @@ static void hang_head(CrBuf *b, uint64_t now, int number) {
     cr_hang_head(b, &f);
 }
 
+/* the script engine's lock, read where the library keeps its row (its layout). A hang whose render thread waits on
+   it is named by the owner and depth; the engine's own mod pass returns with no level held, so a level that stays
+   came from a script call that ended in a caught fault. */
+static void lock_section(CrBuf *b) {
+    const unsigned char *m = (const unsigned char *)hlib_target(T_DATA_SCRIPT_LOCK);
+    uint32_t owner = 0xFFFFFFFFu;
+    int depth = 0, readable = 0;
+    if (m) {
+        __try {
+            owner = *(const volatile uint32_t *)(m + T_OFF_SCRIPTLOCK_OWNER);
+            depth = *(const volatile int *)(m + T_OFF_SCRIPTLOCK_COUNT);
+            readable = 1;
+        } __except (hlib_fault_filter(GetExceptionCode())) {
+            readable = 0;
+        }
+    }
+    cr_script_lock_put(b, readable, owner, depth);
+}
+
 /* one report: the head first, then the threads (the heap's part before any suspension), then the rest */
 static int write_hang(uint64_t now, int number, char *name, int cap) {
     CrBuf b;
@@ -228,6 +248,7 @@ static int write_hang(uint64_t now, int number, char *name, int cap) {
         cr_str(&b, "\r\n(the collector faulted in its first section)\r\n");
     }
     crm_flush(h, &b);
+    crm_section(h, &b, lock_section, "script lock");
     gather_threads();
     sort_threads();
     for (int i = 0; i < s_thread_count; i++) {

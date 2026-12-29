@@ -4,8 +4,8 @@ the clips it encodes; the files an edit makes in every language folder. Syntheti
 from __future__ import annotations
 
 import array
+import re
 import struct
-import sys
 
 import pytest
 from tests.formats.formatfakes import NEW_BANK as NEW
@@ -14,14 +14,15 @@ from tests.formats.formatfakes import node_base
 from tests.soundedit.soundeditfakes import BANK_PATH, bank_bytes, bank_window, doc_of, snd, wem
 from tests.soundedit.soundeditfakes import BANK_VERSIONS as VERSIONS
 
-from annotoolbox.exporting import banks
-from annotoolbox.formats import bnk, bnkgraph, bnkmusic, wemadpcm
+from annotoolbox.exporting import banks, clipcodec
+from annotoolbox.formats import bnk, bnkgraph, bnkmusic
 from annotoolbox.infra.i18n import tr
-from annotoolbox.soundedit import clipcodec, containers, nodebase, outputs
+from annotoolbox.soundedit import containers, nodebase, outputs
 from annotoolbox.soundedit.bankdoc import CBankDoc
 from annotoolbox.soundedit.registry import CEditError
 from annotoolbox.sources import gametree
-from annotoolbox.suite import buildout
+from annotoolbox.suite.project import buildout
+from annotoolbox.suite.project.project import SOpened
 
 
 @pytest.mark.parametrize("version", VERSIONS)
@@ -289,60 +290,7 @@ def test_a_music_playlist_entry_and_a_tracks_clip_are_edited():
     assert bnkmusic.parse_segment(doc.hirc_object(30)).m_duration == pytest.approx(2000.0)
 
 
-# the clips
-
-
-def wav(samples: list[int], rate: int = 44100, channels: int = 1, bits: int = 16) -> bytes:
-    if bits == 16:
-        data = struct.pack(f"<{len(samples)}h", *samples)
-    else:  # 24 bit
-        data = b"".join(struct.pack("<i", s << 8)[:3] for s in samples)
-    fmt = struct.pack("<HHIIHH", 1, channels, rate, rate * channels * bits // 8, channels * bits // 8, bits)
-    body = b"WAVE" + b"fmt " + struct.pack("<I", 16) + fmt + b"data" + struct.pack("<I", len(data)) + data
-    return b"RIFF" + struct.pack("<I", len(body)) + body
-
-
-@pytest.mark.parametrize("decoders", [True, False])
-def test_wav_clips_of_16_and_24_bits_are_read_as_16_bit_samples(monkeypatch, decoders):
-    if not decoders:  # the channel count is the reason whether or not ffmpeg or miniaudio is installed
-        monkeypatch.setattr(clipcodec, "find_tool", lambda name: None)
-        monkeypatch.setitem(sys.modules, "miniaudio", None)
-    clip = clipcodec.read_clip(wav([0, 1000, -1000, 32767]), "a.wav")
-    assert clip.samples.tolist() == [0, 1000, -1000, 32767] and (clip.rate, clip.channels) == (44100, 1)
-    assert clipcodec.read_clip(wav([0, 1000, -1000], bits=24), "b.wav").samples.tolist() == [0, 1000, -1000]
-    with pytest.raises(clipcodec.CClipError, match="channels"):
-        clipcodec.read_clip(wav([0] * 6, channels=3), "c.wav")
-
-
-def test_pcm_and_adpcm_clips_decode_to_what_they_were_made_from():
-    import math
-
-    pcm = array.array("h", [round(8000 * math.sin(i / 9)) for i in range(640)])
-    clip = clipcodec.SClip(pcm, 32000, 1)
-    assert bnk.read_pcm_wem(clipcodec.encode(clip, "pcm", NEW))[0] == pcm
-    adpcm = clipcodec.encode(clip, "adpcm", 112)
-    assert banks.wave_info(adpcm)["format"] == "ADPCM" and banks.wave_info(adpcm)["seconds"] == pytest.approx(
-        640 / 32000
-    )
-    decoded, rate, channels = wemadpcm.read(adpcm)
-    assert (rate, channels, len(decoded)) == (32000, 1, 640)
-    assert (
-        max(abs(int(a) - int(b)) for a, b in zip(decoded[16:], pcm[16:], strict=True)) < 700
-    )  # the step has grown by then
-    stereo = clipcodec.SClip(array.array("h", [0, 100] * 128), 44100, 2)
-    assert wemadpcm.read(clipcodec.encode(stereo, "adpcm", NEW))[2] == 2
-
-
-def test_wwise_vorbis_availability_names_what_is_missing_and_codecs_are_checked(monkeypatch):
-    for version in VERSIONS:
-        assert clipcodec.availability(version)["pcm"] == "" == clipcodec.availability(version)["adpcm"]
-    monkeypatch.setattr(clipcodec, "find_tool", lambda name: None)
-    for version in VERSIONS:  # the layout is known in all three: what is missing is the tool
-        assert "ffmpeg is not installed" in clipcodec.availability(version)["vorbis"]
-    with pytest.raises(clipcodec.CClipError, match="vorbis cannot be written"):
-        clipcodec.encode(clipcodec.SClip(array.array("h", [0] * 10), 48000, 1), "vorbis", 135)
-    with pytest.raises(clipcodec.CClipError, match="no codec"):
-        clipcodec.encode(clipcodec.SClip(array.array("h", [0]), 48000, 1), "mp3", NEW)
+# the clips (the codec's own tests: tests/exporting/test_clipcodec.py)
 
 
 def test_wem_plugin_names_the_codec_of_a_file():
@@ -402,8 +350,8 @@ def test_saving_keeps_the_files_in_the_project_and_announces_banks(tmp_path):
     from tests.fakegame import FakeLink
 
     from annotoolbox.soundedit import projectpart
-    from annotoolbox.suite import livelink
-    from annotoolbox.suite.project import CProject
+    from annotoolbox.suite.link import livelink
+    from annotoolbox.suite.project.project import CProject
 
     project = CProject(tmp_path, mod_id="m")
     link = FakeLink()
@@ -413,7 +361,7 @@ def test_saving_keeps_the_files_in_the_project_and_announces_banks(tmp_path):
     finally:
         livelink.use(livelink.CNotConnected())
     assert link.names == [] and notice.text.startswith(
-        "saved in the project: build and install"
+        tr("common.saved_project_build_install", how="\0").split("\0")[0]
     )  # sent with the install
     assert projectpart.PART.has_work(project) and buildout.read_all(
         projectpart.PART.render(project, None, lambda _t: None)
@@ -520,6 +468,73 @@ def test_a_save_after_undoing_everything_takes_the_earlier_files_out_of_the_proj
     assert projectpart.EDITS.saved_files(project) == {}
 
 
+def test_a_save_after_undoing_everything_keeps_the_bank_an_earlier_session_saved(sound_window, monkeypatch, tmp_path):
+    from annotoolbox.soundedit import projectpart
+    from annotoolbox.suite.project.project import CProject
+
+    earlier_session = bank_bytes(172) + b"saved yesterday"
+    target = projectpart.EDITS.folder(CProject(tmp_path, mod_id="m"), "anno117").joinpath(*BANK_PATH.split("/"))
+    target.parent.mkdir(parents=True)
+    target.write_bytes(earlier_session)
+    window = bank_window(sound_window, monkeypatch, 172, tmp_path)
+    window._edit("set_props", id=11, props={0: -4.0})
+    window.save()
+    assert target.read_bytes() != earlier_session
+    window.undo()
+    window.save()
+    assert target.read_bytes() == earlier_session  # not deleted: the project held it before this session
+
+
+def test_a_project_switch_never_lets_a_save_touch_the_other_projects_file(sound_window, monkeypatch, tmp_path):
+    from annotoolbox.soundedit import projectpart
+    from annotoolbox.suite.project.project import CProject
+
+    project_a, project_b = CProject(tmp_path / "a", mod_id="a"), CProject(tmp_path / "b", mod_id="b")
+    held = projectpart.EDITS.folder(project_b, "anno117").joinpath(*BANK_PATH.split("/"))
+    held.parent.mkdir(parents=True)
+    held.write_bytes(b"project b's bank")
+    window = bank_window(sound_window, monkeypatch, 172, tmp_path / "a")
+    window._edit("set_props", id=11, props={0: -4.0})
+    window.save()  # bank X saved in project A
+    monkeypatch.setattr(window, "project", lambda: project_b)  # the switch to project B
+    window.undo()
+    window.save()
+    assert held.read_bytes() == b"project b's bank"
+    assert projectpart.EDITS.saved_files(project_a) != {}
+
+
+def test_an_outside_edit_since_the_session_saved_is_kept_when_everything_is_undone(tmp_path):
+    from annotoolbox.soundedit import projectpart
+    from annotoolbox.suite.project.project import CProject
+
+    project = CProject(tmp_path, mod_id="m")
+    target = projectpart.EDITS.folder(project, "anno117") / "a.bnk"
+    target.parent.mkdir(parents=True)
+    target.write_bytes(b"before")
+    opened = SOpened()
+    projectpart.save(project, "anno117", {"a.bnk": b"session"}, set(), opened)
+    target.write_bytes(b"edited by hand")
+    projectpart.save(project, "anno117", {}, {"a.bnk"}, opened)
+    assert target.read_bytes() == b"edited by hand" and "a.bnk" in opened.take_notes()
+    assert opened.take_notes() == ""
+
+
+def test_a_save_made_of_nothing_new_leaves_the_files_the_project_held_and_takes_only_its_own_away(tmp_path):
+    from annotoolbox.soundedit import projectpart
+    from annotoolbox.suite.project.project import CProject
+
+    project = CProject(tmp_path, mod_id="m")
+    folder = projectpart.EDITS.folder(project, "anno117")
+    (folder / "held.bnk").parent.mkdir(parents=True)
+    (folder / "held.bnk").write_bytes(b"project's")
+    opened = SOpened()
+    projectpart.save(project, "anno117", {"held.bnk": b"a", "mine.bnk": b"b"}, set(), opened)
+    projectpart.save(project, "anno117", {"held.bnk": b"c"}, {"held.bnk", "mine.bnk"}, opened)
+    assert not (folder / "mine.bnk").exists() and (folder / "held.bnk").read_bytes() == b"c"
+    projectpart.save(project, "anno117", {}, {"held.bnk"}, opened)
+    assert (folder / "held.bnk").read_bytes() == b"project's"  # the copy from before the session, not this session's
+
+
 def test_the_files_a_save_made_are_remembered_per_game_not_per_bank_path(sound_window, monkeypatch, tmp_path):
     from annotoolbox.soundedit import projectpart
 
@@ -580,14 +595,6 @@ def test_a_media_file_a_music_track_plays_counts_its_player():
     assert doc.media_users(77) == [31]
 
 
-def test_a_clip_is_cut_to_whole_frames_and_refuses_samples_that_are_not_numbers():
-    stereo = struct.pack("<4h", 1, 2, 3, 4) + b"\x05\x00"  # a cut last frame
-    assert list(clipcodec._to_16(stereo, 1, 16, 2)) == [1, 2, 3, 4]
-    bad = array.array("f", [0.5, float("nan")]).tobytes()
-    with pytest.raises(clipcodec.CClipError):
-        clipcodec._to_16(bad, 3, 32, 1)
-
-
 def test_media_the_index_lists_but_cannot_be_read_is_reported_not_dropped_silently():
     doc = doc_of(NEW)
     doc.m_bank.media.append(bnk.SMediaEntry(5555, 10**6, 40))  # past the end of the data
@@ -623,21 +630,33 @@ def test_the_edit_checks_say_what_failed_and_pass_an_edit_error_through():
 
     from annotoolbox.soundedit.registry import CEditError, check_byte, check_index, check_u32, reading
 
-    with pytest.raises(CEditError, match=r"the layers of 5 does not read \(bad\)"), reading("the layers of 5"):
+    with (
+        pytest.raises(CEditError, match=re.escape(tr("sound.what_not_read_exc", what="the layers of 5", exc="bad"))),
+        reading("the layers of 5"),
+    ):
         raise ValueError("bad")
-    with pytest.raises(CEditError, match="the node base does not read"), reading("the node base"):
+    with (
+        pytest.raises(
+            CEditError, match=re.escape(tr("sound.what_not_read_exc", what="the node base", exc="\0").split("\0")[0])
+        ),
+        reading("the node base"),
+    ):
         struct.unpack("<I", b"")
     with pytest.raises(CEditError, match="^own words$"), reading("the node base"):
         raise CEditError("own words")
     assert check_index([1, 2], 1, "curves") == 1
-    with pytest.raises(CEditError, match="there are 2 curves, none at 2"):
+    with pytest.raises(
+        CEditError, match=re.escape(tr("common.count_what_none_index", what="curves", index=2, count=2))
+    ):
         check_index([1, 2], 2, "curves")
-    with pytest.raises(CEditError, match="there are 0 curves, none at -1"):
+    with pytest.raises(
+        CEditError, match=re.escape(tr("common.count_what_none_index", what="curves", index=-1, count=0))
+    ):
         check_index([], -1, "curves")
     assert check_u32(2**32 - 1, "an id") == 2**32 - 1 and check_u32(0, "an id") == 0
-    with pytest.raises(CEditError, match="an id is a 32-bit number"):
+    with pytest.raises(CEditError, match=re.escape(tr("sound.32_bit_number", what="an id"))):
         check_u32(0, "an id", is_zero=False)
-    with pytest.raises(CEditError, match="an id is a 32-bit number"):
+    with pytest.raises(CEditError, match=re.escape(tr("sound.32_bit_number", what="an id"))):
         check_u32(2**32, "an id")
     assert check_byte(255, "the scaling") == 255
     with pytest.raises(CEditError, match="the scaling is a number from 0 to 255"):
@@ -724,16 +743,13 @@ def test_a_new_group_cancelled_at_any_question_asks_no_more_and_adds_nothing(sou
     window.close()
 
 
-def test_the_played_clips_go_into_the_workspace_cache_not_the_temp_folder(monkeypatch, tmp_path):
+def test_the_played_clips_go_into_the_workspace_cache_not_the_temp_folder(qt, monkeypatch, tmp_path):
     pytest.importorskip("PySide6")
-    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
-    from PySide6.QtWidgets import QApplication
 
     from annotoolbox.gamedata.assets import assetgame
     from annotoolbox.soundedit.soundwindow import CSoundWindow
     from annotoolbox.suite.settings import CSettings
 
-    QApplication.instance() or QApplication([])
     window = CSoundWindow(CSettings(workspace=str(tmp_path / "workspace")))
     try:
         folder = assetgame.cache_dir(tmp_path / "workspace") / "sounds"  # the folder the other apps' clips share
@@ -760,6 +776,26 @@ def test_a_bank_that_does_not_read_is_said_in_the_status_line_whatever_the_reade
     message = sound_window.statusBar().currentMessage()
     assert BANK_PATH in message and message != tr("sound.reading_bank", path=BANK_PATH)
     assert sound_window.m_doc is None
+
+
+def test_a_card_stands_until_a_game_is_open_and_ctrl_p_lists_the_banks_by_words(sound_window, tmp_path):
+    from annotoolbox.soundedit import soundwindow
+
+    card = sound_window.m_gate.m_card
+    assert sound_window.m_gate.is_card_shown()
+    for key in soundwindow.GAMES:
+        setattr(sound_window.m_settings, key, str(tmp_path))
+    card.refresh()
+    assert len(card.m_buttons) == len(soundwindow.GAMES)  # the games whose folder is set
+    assert sound_window._bank_rows("music") == []  # no game: no banks
+    files = {"a/windows/Music.bnk": b"", "a/windows/Voices.bnk": b"", "a/readme.txt": b""}
+    sound_window.m_tree = gametree.CGameTree("t", lambda p: files[p], files, lambda p: "t")
+    assert sound_window._bank_rows("MUS") == [
+        ("music.bnk", "a/windows/music.bnk")
+    ]  # the tree keeps paths in lower case
+    assert [name for name, _path in sound_window._bank_rows("")] == ["music.bnk", "voices.bnk"]
+    sound_window.m_gate.show_content()
+    assert not sound_window.m_gate.is_card_shown()
 
 
 def test_the_window_has_one_status_line_and_no_second_label_for_it(sound_window):

@@ -3,8 +3,8 @@ engine family's 1701 dialect of the tag tree that ``isd2070.parse`` reads.
 
 The layout is in ``docs/formats/anno1701-world-format.md``. Units follow ``isd2070.CIsland``: x and z
 in tiles, heights in world units (``TILE`` per tile); widths along coasts and rivers in tiles. ``CIsland1701.write``
-gives the bytes back; the editor's changes are ``editor/formats/isc/edit``, ``archive_name`` and ``CTree1701`` the
-archive rule an edited island goes into (``editor/oldenginebuild``).
+gives the bytes back; the editor's changes are ``islandkit/formats/isc/edit``, ``archive_name`` and ``CTree1701`` the
+archive rule an edited island goes into (``islandkit/othergames/oldenginebuild``).
 """
 
 from __future__ import annotations
@@ -323,7 +323,7 @@ def source_tree(
 ) -> CTree1701:
     """The files of a 1701 install as the game sees them, the History Edition's ``ahe/a3he0.rda`` (its menus and
     texts, no path of the others) included. ``replace``: archive file -> the file to read instead, or None to leave
-    it out (an archive of the island editor's: ``editor/oldenginebuild``). ``place``: where its list is kept
+    it out (an archive of the island editor's: ``islandkit/othergames/oldenginebuild``). ``place``: where its list is kept
     (``installs.SGame.place``)."""
     files = archives(install, language)
     files += [file for file in [Path(install) / "ahe" / "a3he0.rda"] if file.is_file()]

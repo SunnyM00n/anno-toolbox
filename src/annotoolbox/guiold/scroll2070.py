@@ -46,6 +46,8 @@ class CScroll:
         bottom = max((child.rect[1] + child.rect[3] for child in node.children), default=y)
         self.m_content = (max(width, right - x), max(height, bottom - y))
         self.m_offset = [0.0, 0.0]  # [horizontal, vertical]
+        for bar, name in (("horz", "SCROLLX"), ("vert", "SCROLLY")):  # where a fill left the box scrolled
+            self._set(bar, decimal(node.props.get(name), 0.0))
 
     def reach(self, bar: str) -> float:
         """How far the content can move along a bar's axis."""

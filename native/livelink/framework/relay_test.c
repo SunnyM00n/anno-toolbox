@@ -5,6 +5,14 @@
 #include <windows.h>
 #include "hosttest.h"
 
+/* test word [rax], imm: F7 /0 takes a 4-byte immediate, 2 under the 66 prefix; F6 /0 one byte */
+static void decoder_tests(void) {
+    int rip, rel;
+    CHECK(hlib_x64_len((const unsigned char *)"\xF7\x00\x01\x02\x03\x04", 6, &rip, &rel) == 6);
+    CHECK(hlib_x64_len((const unsigned char *)"\x66\xF7\x00\x01\x02\x03", 6, &rip, &rel) == 5);
+    CHECK(hlib_x64_len((const unsigned char *)"\xF6\x00\x01\x02", 4, &rip, &rel) == 3);
+}
+
 /* ---- hook relays, on real machine code ---- */
 static void relay_tests(void) {
     unsigned char *mem = (unsigned char *)VirtualAlloc(NULL, 0x1000, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
@@ -65,6 +73,7 @@ static void relay_tests(void) {
 }
 
 int main(void) {
+    decoder_tests();
     relay_tests();
     HOSTTEST_END("relay_test");
 }

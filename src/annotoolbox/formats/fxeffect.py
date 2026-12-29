@@ -15,6 +15,7 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
+from .errors import CFormatError
 from .fxmaterial import SMaterialFields, material_header
 
 # the shader setters of a pass -> (profile stage, shader model); the models are the game's (shader-compile.md)
@@ -66,7 +67,7 @@ _STATE_RE = re.compile(r"(\w+(?:\[\d+\])?)\s*=\s*([\w.]+)\s*;")
 Read = Callable[[str], bytes | None]
 
 
-class CEffectError(ValueError):
+class CEffectError(CFormatError):
     pass
 
 

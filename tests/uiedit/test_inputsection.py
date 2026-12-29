@@ -1,4 +1,4 @@
-"""The UI editor's "Visibility and input" (``uiedit.clickrules``, ``inputsection``, ``clickview``), offscreen on
+"""The UI editor's "Visibility and input" (``uiengine.clickrules``, ``inputsection``, ``clickview``), offscreen on
 synthetic files: the "Takes clicks?" verdict rule by rule with its mark, the flags that show a widget and their
 preview-only toggle, the HitArea's shape as an edit, and the preview's two overlays."""
 
@@ -16,11 +16,12 @@ from PySide6.QtWidgets import QApplication
 from tests.uiedit.uieditfakes import SCENE, image_node, open_scene, scene_instance, settle_window, title_element
 
 from annotoolbox.formats import phoenixedit
-from annotoolbox.suite import inspectorkit
+from annotoolbox.formats import phoenixfields as fields
+from annotoolbox.suite.widgets import inspectorkit
 from annotoolbox.uicore.framepick import SSelection
-from annotoolbox.uiedit import clickrules, inputsection, inspector
-from annotoolbox.uiedit.clickrules import NO, OURS, PART, RULE, YES, SFound
-from annotoolbox.uiengine import elements, fields, playinput
+from annotoolbox.uiedit import inputsection, inspector
+from annotoolbox.uiengine import clickrules, elements, playinput
+from annotoolbox.uiengine.clickrules import NO, OURS, PART, RULE, YES, SFound
 from annotoolbox.uiengine.components import hitarea
 from annotoolbox.uiengine.playstate import SHit
 

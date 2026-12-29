@@ -10,6 +10,7 @@ from __future__ import annotations
 import re
 import struct
 
+from .errors import CFormatError
 from .rdmread import LETTERS, TYPE_SIZES, SVertexElement
 
 # Packed four-byte vectors (type 5): the subtype by usage, as the shipped files have them (rdm.md "Vertices").
@@ -53,7 +54,7 @@ KNOWN: dict[str, str] = {
 _TOKEN = re.compile(r"([PNGBTCWI])(\d)([hfsbc])")
 
 
-class CLayoutError(ValueError):
+class CLayoutError(CFormatError):
     """A layout name that does not describe RDM vertex elements."""
 
 

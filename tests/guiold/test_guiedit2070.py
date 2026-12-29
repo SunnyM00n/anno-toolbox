@@ -32,20 +32,25 @@ def test_numbers_in_properties_are_kept_as_text():
     assert edits.read_edit(text).changes[0].props == {"ALPHA": "0.5", "ZORDER": "3"}
 
 
+def test_an_edit_file_of_the_earlier_shape_holding_its_number_under_version_is_carried():
+    old = json.dumps({"version": 1, "hidden": [{"file": "f.dlg", "uid": 1}]})
+    assert edits.read_edit(old).hidden == edits.read_edit(_edit_text()).hidden
+    assert json.loads(edits.render_edit(edits.read_edit(old)))["format"] == 2
+
+
 def _edit_text(**overrides) -> str:
-    base = {"version": 1, "hidden": [{"file": "f.dlg", "uid": 1}]}
+    base = {"format": 2, "hidden": [{"file": "f.dlg", "uid": 1}]}
     return json.dumps({**base, **overrides})
 
 
 @pytest.mark.parametrize(
     ("text", "reason"),
     [
-        ("{", "not JSON"),
-        ("[]", "object is expected"),
-        (_edit_text(version=2), "version"),
+        ("{", "does not read"),
+        ("[]", "does not read"),
+        (_edit_text(format=9), "newer"),
         (_edit_text(game="anno1404"), "anno1404"),
         (_edit_text(extra=1), "unknown key extra"),
-        (json.dumps({}), "missing key version"),
         (_edit_text(hidden={"file": "f"}), "a list is expected"),
         (_edit_text(hidden=[{"file": "f.dlg", "uid": 0}]), "UNIQUEID"),
         (_edit_text(hidden=[{"file": "f.dlg", "uid": True}]), "UNIQUEID"),

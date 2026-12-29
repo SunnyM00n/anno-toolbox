@@ -11,6 +11,8 @@ from __future__ import annotations
 import struct
 from dataclasses import dataclass, field
 
+from .errors import CFormatError
+
 _ON_CURVE, _X_SHORT, _Y_SHORT, _REPEAT, _X_SAME, _Y_SAME = 1, 2, 4, 8, 16, 32
 _ARGS_WORDS, _ARGS_XY, _SCALE, _MORE, _XY_SCALE, _TWO_BY_TWO = 1, 2, 8, 32, 64, 128
 MAX_DEPTH = 8  # composite glyphs nested deeper than this are refused (a loop in a damaged file)
@@ -21,7 +23,7 @@ Segment = tuple[
 ]  # start, control (None: a line), end
 
 
-class CTrueTypeError(ValueError):
+class CTrueTypeError(CFormatError):
     """A file that is not a TrueType font with ``glyf`` outlines, or a damaged one."""
 
 

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from ..gamedata.assets.gamefiles import CGameFiles
 from ..infra.i18n import tr
-from ..suite.gamefonts import CFontRegistry
+from ..suite.widgets.gamefonts import CFontRegistry
 from .fontcover import CFontCheck
 
 DEFAULTS = {  # the font the game draws its ordinary text with (docs/apps/ui-editor.md, "Fonts")

@@ -54,6 +54,17 @@ int core_lc_lock_open(const HlibLock *k) {
     return k->ready && !k->dead && mlc_lock_open(s_enabled, k->module, s_module_count, state_of(k->module));
 }
 
+/* A claimant's pauses end with it: the arbiter's owner of the module is released when it stops or faults, and lets
+   the owner claim again only once no module that shares it is stopped or faulted (the energy and eco parts share one). */
+static void pause_owner_follow(int module, int to) {
+    int owner = s_modules[module]->pause_owner, owners[MAX_MODULES], states[MAX_MODULES], act;
+    if (!owner) return;
+    for (int j = 0; j < s_module_count && j < MAX_MODULES; j++) owners[j] = s_modules[j]->pause_owner, states[j] = (int)s_state[j];
+    act = mlc_owner_follow(owner, to, owners, states, s_module_count < MAX_MODULES ? s_module_count : MAX_MODULES);
+    if (act == MLC_OWNER_RELEASE) hlib_pause_release_owner(owner);
+    else if (act == MLC_OWNER_UP) hlib_pause_owner_up(owner);
+}
+
 int core_lc_set(int module, int to) {
     if (module < 0 || module >= s_module_count) return 0;
     for (;;) {
@@ -64,7 +75,10 @@ int core_lc_set(int module, int to) {
                           mlc_state_name(to));
             return 0;
         }
-        if (InterlockedCompareExchange(&s_state[module], to, from) == from) return 1;
+        if (InterlockedCompareExchange(&s_state[module], to, from) == from) {
+            pause_owner_follow(module, to);
+            return 1;
+        }
     }
 }
 
@@ -184,6 +198,11 @@ void core_lc_order(void) {
         if (!l && s_enabled) hlib_logf("module %s: registered without its lifecycle record: no needs or uses", s_nodes[i].name);
     }
     int placed = mlc_bring_up_order(s_enabled, s_nodes, s_module_count, s_order, s_refused);
+    /* the modules that join the game's UI states install first: a slow install before them (logistics read the archives
+       the engine is loading, 15-30 s) let the UI start pass, and their states were refused (round i3-0h) */
+    unsigned char first[MLC_MAX] = {0};
+    for (int i = 0; i < s_module_count && i < MLC_MAX; i++) first[i] = record_of(i) && record_of(i)->early;
+    if (s_enabled) mlc_hoist(s_nodes, s_module_count, s_order, placed, first);
     if (s_enabled) log_order(placed);
 }
 
@@ -252,16 +271,31 @@ static int op_attach(void *ctx, int m) {
     return core_install(m) ? MLC_DONE : MLC_FAULT;
 }
 
-/* the branch the load reads: the start mode's (the descriptor's), its main document from the data place */
+/* the branch of this start: the start mode's (the descriptor's), "anno117" for a start without one */
+static char s_start_branch[40]; /* a pick in the hub's start: the picked branch's id, "" none */
+
+void hlib_start_branch_set(const char *id) {
+    if (id && *id && strlen(id) < sizeof s_start_branch) {
+        memcpy(s_start_branch, id, strlen(id) + 1);
+        hlib_logf("lifecycle: the start's branch is now %s", s_start_branch);
+    }
+}
+
+const char *core_lc_start_branch(void) {
+    const HlibStartMode *mode = hlib_edition()->mode;
+    if (s_start_branch[0]) return s_start_branch;
+    return mode && mode->branch ? mode->branch : "anno117";
+}
+
+/* the branch the load reads, its main document from the data place */
 static int op_load(void *ctx, int m) {
     static MdsPlace place;
-    const HlibStartMode *mode = hlib_edition()->mode;
     HlibBranch b;
     StepCall c = {record_of(m), &b, MLC_DONE};
     (void)ctx;
     if (!c.l || !c.l->load) return MLC_DONE;
     hlib_mods_place(&place);
-    b.id = mode && mode->branch ? mode->branch : "anno117";
+    b.id = core_lc_start_branch();
     b.main_document = place.main_document;
     if (step_guarded(m, "load", load_run, &c) != MLC_DONE) return MLC_FAULT;
     /* off, a load that found nothing keeps its module active and idle, as its install did before (digest the same) */

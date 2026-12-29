@@ -1,0 +1,6 @@
+# Blank issues stay on: Help > Report a crash... opens a new issue with its own text.
+blank_issues_enabled: true
+contact_links:
+  - name: Questions, ideas and what you made
+    url: https://github.com/SunnyM00n/anno-toolbox/discussions
+    about: Ask, suggest and show things in the Discussions, so the issues stay for what is broken.

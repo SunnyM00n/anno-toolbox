@@ -8,6 +8,7 @@
 #include "core_int.h"
 #include "framework.h"
 #include "lifecycle_logic.h"
+#include "luacmd.h"
 #include "targets.h"
 #include "luastack.h"
 #include "script_api.h"
@@ -120,23 +121,76 @@ typedef struct {
     int decl;
     HlibScriptFn fn;
     volatile LONG dead;
-    int module; /* its table's module (the lifecycle's gate), -1 none (HelperLibrary, HelperLink) */
+    int module; /* the function's own gate (script_api.h: its module, else its table's), -1 none (HelperLibrary, HelperLink) */
 } Bound;
 static Bound s_bound[MAX_BOUND];
-static int s_nbound;
+static volatile int s_nbound;
+static volatile LONG s_bound_lock; /* a bind and a registration both add entries */
 #define MAX_TABLES HLIB_SCRIPT_TABLES_MAX /* the declarations' check fails above this (script_api.c) */
 static volatile LONG s_revision[MAX_TABLES];
 
-/* the registry index of each table's module, -1 for the core's own; the registry is complete before the first ask */
-static int table_module(int t) {
-    static int s_index[MAX_TABLES];
+/* the modules that gate each table's functions, as registry indexes; the registry is complete before the first ask */
+typedef struct {
+    int n, core; /* core: a function without a gate, so the table is always there */
+    int module[HLIB_SCRIPT_GATES_MAX];
+} Gates;
+
+static const Gates *table_gates(int t) {
+    static Gates s_gates[MAX_TABLES];
     static volatile LONG s_done;
     if (!s_done) {
-        for (int i = 0; i < hlib_script_table_count(); i++)
-            s_index[i] = hlib_script_table(i)->module ? hlib_module_index(hlib_script_table(i)->module) : -1;
+        for (int i = 0; i < hlib_script_table_count() && i < MAX_TABLES; i++) {
+            const char *names[HLIB_SCRIPT_GATES_MAX];
+            int core = 0, n = hlib_script_table_modules(i, names, HLIB_SCRIPT_GATES_MAX, &core);
+            s_gates[i].n = n < HLIB_SCRIPT_GATES_MAX ? n : HLIB_SCRIPT_GATES_MAX; /* the check refuses more */
+            s_gates[i].core = core;
+            for (int k = 0; k < s_gates[i].n; k++) s_gates[i].module[k] = hlib_module_index(names[k]);
+        }
         InterlockedExchange(&s_done, 1);
     }
-    return t >= 0 && t < MAX_TABLES ? s_index[t] : -1;
+    return t >= 0 && t < MAX_TABLES ? &s_gates[t] : NULL;
+}
+
+/* the per-call gate of a table's Revision: open when the table has an ungated function or any of its modules is open */
+static int table_open(int t) {
+    const Gates *g = table_gates(t);
+    if (!g || g->core) return 1;
+    for (int k = 0; k < g->n; k++)
+        if (hlib_module_open(g->module[k])) return 1;
+    return 0;
+}
+
+static int table_uses(int t, int module) {
+    const Gates *g = table_gates(t);
+    for (int k = 0; g && k < g->n; k++)
+        if (g->module[k] == module) return 1;
+    return 0;
+}
+
+static void bound_lock(void) {
+    while (InterlockedCompareExchange(&s_bound_lock, 1, 0)) Sleep(0);
+}
+static void bound_unlock(void) { InterlockedExchange(&s_bound_lock, 0); }
+
+/* the entry of a declaration, made when there is none (its function unset); call under bound_lock */
+static Bound *bound_of(int decl) {
+    for (int i = 0; i < s_nbound; i++)
+        if (s_bound[i].decl == decl) return &s_bound[i];
+    if (s_nbound >= MAX_BOUND) return NULL;
+    const char *m = hlib_script_fn_module(decl);
+    s_bound[s_nbound].decl = decl;
+    s_bound[s_nbound].fn = NULL;
+    s_bound[s_nbound].module = m ? hlib_module_index(m) : -1;
+    Bound *made = &s_bound[s_nbound];
+    MemoryBarrier(); /* the entry is written before the count shows it: hlib_script_find reads the count without the lock */
+    s_nbound = s_nbound + 1;
+    return made;
+}
+
+int hlib_script_bind_rows(const char *table, const HlibScriptRow *rows, size_t n) {
+    int bound = 0;
+    for (size_t i = 0; i < n; i++) bound += hlib_script_bind(table, rows[i].name, rows[i].fn);
+    return bound;
 }
 
 int hlib_script_bind(const char *table, const char *name, HlibScriptFn fn) {
@@ -145,19 +199,11 @@ int hlib_script_bind(const char *table, const char *name, HlibScriptFn fn) {
         hlib_logf("script: %s.%s is not declared (script_api.h), not bound", table, name);
         return 0;
     }
-    for (int i = 0; i < s_nbound; i++)
-        if (s_bound[i].decl == d) {
-            s_bound[i].fn = fn;
-            return 1;
-        }
-    if (s_nbound >= MAX_BOUND) return 0;
-    int t = hlib_script_table_index(table);
-    s_bound[s_nbound].decl = d;
-    s_bound[s_nbound].fn = fn;
-    const char *m = t >= 0 ? hlib_script_table(t)->module : NULL;
-    s_bound[s_nbound].module = m ? hlib_module_index(m) : -1;
-    s_nbound++;
-    return 1;
+    bound_lock();
+    Bound *b = bound_of(d);
+    if (b) b->fn = fn;
+    bound_unlock();
+    return b != NULL;
 }
 
 void hlib_script_changed(const char *table) {
@@ -165,11 +211,10 @@ void hlib_script_changed(const char *table) {
     if (t >= 0 && t < MAX_TABLES) InterlockedIncrement(&s_revision[t]);
 }
 
-/* as a script sees it: the function only while its table's module runs, none once it was muted */
+/* as a script sees it: the function only while its own module runs, none once it was muted */
 HlibScriptFn hlib_script_find(const char *table, const char *name) {
-    int t = hlib_script_table_index(table), d = hlib_script_fn_index(table, name);
-    const char *m = t >= 0 ? hlib_script_table(t)->module : NULL;
-    if (d < 0 || (m && !hlib_module_active(m))) return NULL;
+    int d = hlib_script_fn_index(table, name);
+    if (d < 0 || !hlib_script_fn_exposed(d, hlib_module_active)) return NULL;
     for (int i = 0; i < s_nbound; i++)
         if (s_bound[i].decl == d) return s_bound[i].dead || !hlib_module_open(s_bound[i].module) ? NULL : s_bound[i].fn;
     return NULL;
@@ -215,7 +260,7 @@ static int call_bound(void *L) {
 /* a stopped module's table stays in the state and answers nothing, its Revision too (the gate, open with the switch off) */
 static int call_revision(void *L) {
     volatile LONG *r = (volatile LONG *)upvalue_1(L);
-    if (!r || !hlib_module_open(table_module((int)(r - s_revision)))) return 0;
+    if (!r || !table_open((int)(r - s_revision))) return 0;
     return hlib_lua_pushnumber(L, (double)*r);
 }
 
@@ -270,9 +315,9 @@ static volatile LONG s_announced[MAX_TABLES]; /* its module came up, its functio
 
 /* at a state's creation: whether table t goes in now (mlc_creation_takes) */
 static int creation_takes(int t) {
-    const char *m = hlib_script_table(t)->module;
-    MlcScriptTable s = {t < MAX_TABLES && s_announced[t], m && hlib_module_active(m), 0};
-    return mlc_creation_takes(hlib_lifecycle_enabled(), !m, &s);
+    const Gates *g = table_gates(t);
+    MlcScriptTable s = {t < MAX_TABLES && s_announced[t], hlib_script_table_exposed(t, hlib_module_active), 0};
+    return mlc_creation_takes(hlib_lifecycle_enabled(), !g || g->core, &s);
 }
 
 static int register_table(void *L, int t) {
@@ -284,12 +329,17 @@ static int register_table(void *L, int t) {
     }
     if (!new_table(L, 8)) return 0;
     add_closure(L, HLIB_SCRIPT_REVISION, (void *)call_revision, (void *)&s_revision[t]);
+    const Gates *gates = table_gates(t);
+    int shared = gates && gates->n + gates->core > 1; /* several modules fill it: one may bind after the table went in */
     for (int i = 0; i < hlib_script_fn_count(); i++) {
         if (lstrcmpA(hlib_script_fn(i)->table, d->table) != 0) continue;
         Bound *b = NULL;
+        bound_lock();
         for (int k = 0; k < s_nbound; k++)
             if (s_bound[k].decl == i) b = &s_bound[k];
-        if (!b || !b->fn) {
+        if (!b && shared) b = bound_of(i); /* its closure answers nothing until the module binds it */
+        bound_unlock();
+        if (!b || (!b->fn && !shared)) {
             missing++;
             continue;
         }
@@ -363,7 +413,7 @@ static void *script_engine(void) {
     __try {
         char *mgr = g && *g ? (char *)*g - T_OFF_SCRIPTMGR_HOLDER : NULL;
         engine = mgr ? *(void **)(mgr + T_OFF_SCRIPTMGR_ENGINE) : NULL;
-    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    } __except (hlib_fault_filter(GetExceptionCode())) {
         engine = NULL;
     }
     return engine;
@@ -373,7 +423,7 @@ static void *current_state(void) {
     void *engine = script_engine(), *L = NULL;
     __try {
         L = engine_state(engine);
-    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    } __except (hlib_fault_filter(GetExceptionCode())) {
         L = NULL;
     }
     return L;
@@ -400,7 +450,7 @@ static long long init_observer(void *engine) {
     void *L = NULL;
     __try {
         L = engine_state(engine);
-    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    } __except (hlib_fault_filter(GetExceptionCode())) {
         L = NULL;
     }
     if (!L) {
@@ -422,9 +472,42 @@ static long long init_observer(void *engine) {
 /* The late path: a binding's validity check runs inside a script call, so its argument is the running
    state; it hands over the state once, and only when the engine's creation was missed. */
 static volatile LONG s_late_claimed;
+static int s_takeover_wanted;
 static void late_claim(void *L) {
     if (L && !s_state && 0 == InterlockedCompareExchange(&s_late_claimed, 1, 0))
         register_all(L, "met in a script call (it existed before the library was up), adding the tables", 0);
+}
+
+/* The frame path: the validity checks run only for scripts of their classes, so a branch start that never ran one (LINK-0,
+   start 2) had no tables. A UI frame, outside a script call, takes the state under the script lock as the late add does
+   (the rule: lifecycle_logic.c mlc_takeover; one claim with the call path). */
+static void take_lock(void) { ((MtxFn)hlib_target(T_MTX_LOCK))(hlib_target(T_DATA_SCRIPT_LOCK)); }
+static void take_unlock(void) { ((MtxFn)hlib_target(T_MTX_UNLOCK))(hlib_target(T_DATA_SCRIPT_LOCK)); }
+static int take_have(void) { return s_state != NULL; }
+static int take_claim(void) { return 0 == InterlockedCompareExchange(&s_late_claimed, 1, 0); }
+static void take_release(void) { InterlockedExchange(&s_late_claimed, 0); }
+static int take_register(void *L) {
+    int ok = 1;
+    __try {
+        register_all(L, "taken on a UI frame (the engine's state existed before the library), adding the tables", 1);
+    } __except (hlib_fault_filter(GetExceptionCode())) {
+        ok = 0;
+        hlib_log("script: a fault while the tables were added to the state taken on a UI frame");
+    }
+    return ok;
+}
+
+static void takeover_frame(void *ui) {
+    static ULONGLONG s_retry_at;
+    static int s_tries, s_said;
+    (void)ui;
+    if (s_state || InterlockedCompareExchange(&s_late_claimed, 0, 0) || GetTickCount64() < s_retry_at) return;
+    s_retry_at = GetTickCount64() + 500;
+    MlcTakeEnv env = {hlib_lua_poisoned, hlib_target(T_DATA_SCRIPT_LOCK) && hlib_target(T_MTX_LOCK) && hlib_target(T_MTX_UNLOCK),
+                      take_lock, take_unlock, current_state, take_have, take_claim, take_release, take_register};
+    int r = mlc_takeover_run(&env, &s_tries);
+    if (r == MLC_TAKE_NOLOCK && 0 == s_said++) hlib_log("script: the engine's script lock is not resolved: the state taken over by a UI frame is left alone");
+    if (r == MLC_TAKE_GAVE_UP) hlib_log("script: the tables could not be added to the state taken on a UI frame (three faults); this start has none");
 }
 
 #define CAPTURE(n)                        \
@@ -444,7 +527,7 @@ static int engine_now(void) {
     int st = 0;
     __try {
         st = !engine ? 0 : engine_state(engine) ? 2 : 1;
-    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    } __except (hlib_fault_filter(GetExceptionCode())) {
         st = 0;
     }
     return st;
@@ -479,6 +562,7 @@ int hlib_luaapi_install(int final) {
                                 {T_LUA_CAPTURE_1, HLIB_BEFORE, (void *)cap1, (void **)&o_cap1, 0},
                                 {T_LUA_CAPTURE_2, HLIB_BEFORE, (void *)cap2, (void **)&o_cap2, 0},
                                 {T_LUA_CAPTURE_3, HLIB_BEFORE, (void *)cap3, (void **)&o_cap3, 0}};
+    s_takeover_wanted = 1; /* hlib_luaapi_late_install subscribes the frame */
     int ok = 1;
     for (int i = 0; i < 4; i++) ok &= hlib_target_ok(late[i].target);
     if (ok && hlib_layers("script", late, 4))
@@ -500,7 +584,7 @@ void hlib_script_module_started(int module) {
     int any = 0;
     if (!hlib_lifecycle_enabled() || module < 0) return;
     for (int t = 0; t < hlib_script_table_count(); t++)
-        if (table_module(t) == module) InterlockedExchange(&s_announced[t], 1), any = 1;
+        if (table_uses(t, module)) InterlockedExchange(&s_announced[t], 1), any = 1;
     if (any) InterlockedIncrement(&s_late_asked);
 }
 
@@ -510,9 +594,13 @@ static int late_plan(int lock, unsigned char *add, int *count, const char **why)
     MlcLateFacts f = {hlib_lifecycle_enabled(), s_state != NULL, hlib_sessions_live() > 0, lock};
     int n = hlib_script_table_count(); /* never past MAX_TABLES */
     for (int i = 0; i < n; i++) {
-        int m = table_module(i);
+        const Gates *g = table_gates(i);
         t[i].announced = s_announced[i] != 0;
-        t[i].active = m >= 0 && m < s_module_count && s_module_active[m];
+        t[i].active = 0; /* any module of the table runs */
+        for (int k = 0; g && k < g->n; k++) {
+            int m = g->module[k];
+            t[i].active |= m >= 0 && m < s_module_count && s_module_active[m];
+        }
         t[i].present = s_present[i];
     }
     return mlc_late_tables(&f, t, n, add, count, why);
@@ -553,7 +641,12 @@ static void late_frame(void *ui) {
 }
 
 void hlib_luaapi_late_install(int final) {
-    static int s_tried;
+    static int s_tried, s_take_tried;
+    if (s_takeover_wanted && !s_take_tried && (hlib_target_ok(T_UI_FRAME) || final)) {
+        s_take_tried = 1;
+        if (!hlib_on_ui_frame("script takeover", takeover_frame))
+            hlib_log("script: the UI frame is not in place, so only a script call hands over the state that existed before the library");
+    }
     if (s_tried || !hlib_lifecycle_enabled()) return;
     if (!hlib_target_ok(T_UI_FRAME) && !final) return; /* its target is still polled */
     s_tried = 1; /* once: a second call would subscribe twice */

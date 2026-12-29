@@ -1,13 +1,12 @@
 """The fill plan of the special building menu (``objectmenu_special``): the card the building has, its picture, the
 number beside it and the production ring (docs/ui/2070/object-menus-1.md, "What the preview fills").
 
-``fill`` is the entry; ``sources.specialcards2070`` says which card a building shows.
+``fill`` is the entry; ``guiold.specialcards2070`` says which card a building shows.
 """
 
 from __future__ import annotations
 
-from ...sources import specialcards2070
-from .. import measured
+from .. import measured, specialcards2070
 from ..values import FILES, INFERRED, ESource, SFill, measured_fill, placeholder, shown
 from .objectmenuplan2070 import head_fills
 from .planinput import SPlanInput

@@ -1,0 +1,77 @@
+name: Bug report
+description: Something in the Toolbox or the link helper does not work as the guides say
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Questions, ideas and what you made with the Toolbox go to the [Discussions](https://github.com/SunnyM00n/anno-toolbox/discussions), not here.
+        One problem per report. A screenshot or the text of an error helps more than a description.
+  - type: input
+    id: version
+    attributes:
+      label: Toolbox version
+      description: In the program, Help > About the Toolbox..., or run `anno-toolbox --version`.
+      placeholder: "0.7.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How you installed it
+      options:
+        - Setup.exe (Windows installer)
+        - AppImage (Linux)
+        - tar.gz (Linux)
+        - From a checkout (Python)
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: Operating system
+      options:
+        - Windows 11
+        - Windows 10
+        - Linux
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: game
+    attributes:
+      label: Game involved
+      options:
+        - Anno 117 - Pax Romana
+        - Anno 1800
+        - Anno 2205
+        - Anno 2070
+        - Anno 1701
+        - Anno 1404
+        - None
+    validations:
+      required: true
+  - type: input
+    id: game-version
+    attributes:
+      label: Game version
+      description: The game's own version or update number, if you know it (the link helper supports one game build per release).
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what you expected
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to make it happen again
+      description: The app, the file you opened (not the game's files themselves), and the clicks.
+  - type: textarea
+    id: crash
+    attributes:
+      label: Crash report
+      description: |
+        If the game crashed with the link helper running, attach the newest `crash-<date>-<time>.txt` from the game's `log` folder
+        (for Anno 117, `<Documents>/Anno 117 - Pax Romana/log`). Help > Report a crash... shows it and opens that folder.
+        Read it first: your user and computer names are already replaced, but it is yours to check.

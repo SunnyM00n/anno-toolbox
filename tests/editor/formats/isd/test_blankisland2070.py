@@ -5,17 +5,18 @@ from tests.fakes import FakeTree
 from tests.formats.isdfakes import install
 
 from annotoolbox.editor import editorapp
-from annotoolbox.editor.formats.isd import blank as isd_blank
-from annotoolbox.editor.formats.isd import build as isd_build
-from annotoolbox.editor.formats.isd import edit as isd_edit
 from annotoolbox.formats import isd2070
+from annotoolbox.islandkit import islandopen
+from annotoolbox.islandkit.formats.isd import blank as isd_blank
+from annotoolbox.islandkit.formats.isd import build as isd_build
+from annotoolbox.islandkit.formats.isd import edit as isd_edit
 from annotoolbox.islands import islandedits
 from annotoolbox.suite.settings import CSettings
 
 
 def test_the_name_the_path_and_the_sizes_the_game_form_allows():
     assert isd_blank.name(128) == "new128" and isd_blank.source(128).endswith("/normal/new128.isd")
-    assert isd_blank.source(128).startswith(editorapp.ISLANDS_2070)
+    assert isd_blank.source(128).startswith(islandopen.ISLANDS_2070)
     assert isd_blank.size_of("new160") == 160 and isd_blank.size_of("new100") is None
     assert isd_blank.size_of("n_l03") is None and isd_blank.size_of("new") is None
     assert isd_blank.SIZES[0] == 64 and isd_blank.SIZES[-1] == 256

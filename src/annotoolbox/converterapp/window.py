@@ -1,7 +1,7 @@
 """The Converter app's window: the entries by category on the left; on the right the chosen entry's sources, target and
 options (its command's own, as a form), Start and Stop, the progress and the log.
 
-``CConverterWindow`` is the page; ``make(shell)`` is what the suite calls. A page an extension registers at
+``CConverterWindow`` is the page; ``make(shell)`` is what the Toolbox calls. A page an extension registers at
 ``features.CONVERTER_PAGES`` is a tab beside the entries. The run is ``runner.run`` on a background thread; the form is
 ``commandform``. docs/apps/converter-app.md, "The window".
 """
@@ -25,7 +25,6 @@ from PySide6.QtWidgets import (
     QMainWindow,
     QMessageBox,
     QPlainTextEdit,
-    QProgressBar,
     QPushButton,
     QScrollArea,
     QSplitter,
@@ -38,9 +37,11 @@ from PySide6.QtWidgets import (
 
 from ..infra.i18n import N_, tr, trn
 from ..sources import gametree
-from ..suite import features, project
-from ..suite.background import CBackground
-from ..suite.widgets import pick_from_list
+from ..suite.apps import features
+from ..suite.background import CBackground, emitter
+from ..suite.project import project
+from ..suite.widgets import windowkit
+from ..suite.widgets.widgets import pick_from_list
 from . import catalogue, commandform, gamefiles, runner
 from .form import COptionsForm
 
@@ -84,6 +85,7 @@ class CConverterWindow(QMainWindow):
         self.m_talk_qt.said.connect(self._log)
         self.m_talk_qt.stepped.connect(self._step)
         self.m_talk: runner.STalk | None = None
+        self.m_task: int | None = None  # the run, as a job of the window (`suite.widgets.notify`)
         self.m_entries = {conversion.key: conversion for conversion in catalogue.entries()}
         self.m_change = None
         self.m_tree_cache: dict[str, object] = {}
@@ -199,10 +201,7 @@ class CConverterWindow(QMainWindow):
         self.m_start_button = self._button(row, N_("convert.start"), self.start)
         self.m_stop_button = self._button(row, N_("convert.stop"), self.stop)
         self.m_stop_button.setEnabled(False)
-        self.m_progress = QProgressBar(textVisible=False)
-        self.m_progress.setRange(0, 1)
-        self.m_progress.setValue(0)
-        row.addWidget(self.m_progress, 1)
+        row.addStretch(1)
         return row
 
     @staticmethod
@@ -384,7 +383,7 @@ class CConverterWindow(QMainWindow):
             self.m_out.setText(name)
 
     def from_game(self) -> None:
-        """Pick sources from the chosen game: its files (copied out as stored), its paths, or the entry's own list."""
+        """Select sources from the chosen game: its files (copied out as stored), its paths, or the entry's own list."""
         change, game = self.m_change, self.m_game_box.currentData() or ""
         if change is None or self.m_talk is not None:
             return
@@ -466,12 +465,11 @@ class CConverterWindow(QMainWindow):
             return False
         self.state["out"] = self.m_out.text().strip()
         lines = self.lines()
-        self.m_talk = runner.STalk(self.m_talk_qt.said.emit, self.m_talk_qt.stepped.emit)
+        self.m_talk = runner.STalk(emitter(self.m_talk_qt, "said"), emitter(self.m_talk_qt, "stepped"))
         talk, parser = self.m_talk, commandform.parser_of(change)
         self.m_start_button.setEnabled(False)
         self.m_stop_button.setEnabled(True)
-        self.m_progress.setRange(0, 0)
-        self.statusBar().showMessage(tr("convert.running"))
+        self.m_task = windowkit.tasks_of(self).begin(tr("convert.running"), self.stop, in_place_s=0.0, stop_s=0.0)
         self.m_background.run(lambda: runner.run(change, parser, lines, talk, program()), self._finished)
         return True
 
@@ -494,15 +492,16 @@ class CConverterWindow(QMainWindow):
 
     def _step(self, done: int, total: int) -> None:
         if total > 1:
-            self.m_progress.setRange(0, total)
-            self.m_progress.setValue(done)
+            if self.m_task is not None:
+                windowkit.tasks_of(self).update(self.m_task, done / total)
 
     def _finished(self, outcome) -> None:
         self.m_talk = None
         self.m_start_button.setEnabled(True)
         self.m_stop_button.setEnabled(False)
-        self.m_progress.setRange(0, 1)
-        self.m_progress.setValue(1)
+        if self.m_task is not None:
+            windowkit.tasks_of(self).end(self.m_task)
+            self.m_task = None
         if isinstance(outcome, BaseException):
             message = tr("convert.job_failed", error=outcome)
         elif outcome.is_stopped:
@@ -532,9 +531,9 @@ class CConverterWindow(QMainWindow):
 
 
 def program() -> str:
-    from ..suite import toolbox
+    from ..suite import cli
 
-    return toolbox.PROG
+    return cli.PROG
 
 
 def make(shell) -> CConverterWindow:

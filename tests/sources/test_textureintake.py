@@ -8,7 +8,7 @@ from tests.ddsfiles import make_bc7_dds, make_dxt1_dds, rgba8_dds
 from tests.formats.formatfakes import write_rda
 from tests.intakefakes import enlarged
 
-from annotoolbox.models.textures.imagehead import SImageHead
+from annotoolbox.formats.imagehead import SImageHead
 from annotoolbox.sources import textureintake, textureintake2070
 from annotoolbox.sources.overlay import CSourceTree
 from annotoolbox.sources.textureintake import CIntakeError, CTextureIntake, check_heads, scale_box

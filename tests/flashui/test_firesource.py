@@ -4,11 +4,11 @@ source reads whole into the transfer model."""
 from __future__ import annotations
 
 import pytest
+from tests import qtapp
 from tests.flashui.flashuifakes import animated_movie, movie_bytes
 
 pytest.importorskip("PySide6")
 
-from PySide6.QtWidgets import QApplication
 
 from annotoolbox.flashui import fireplace, firesource
 from annotoolbox.flashui.docfacade import CFlashDocument
@@ -21,7 +21,7 @@ from annotoolbox.uimodel.records import EMotionTrigger
 
 
 def _document() -> CFlashDocument:
-    QApplication.instance() or QApplication([])
+    qtapp.application()
     return CFlashDocument(CMovieDoc("test.feu", feuwrite.write(animated_movie()), CProject()))
 
 

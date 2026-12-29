@@ -1,0 +1,223 @@
+{
+ "recipes": [
+  {
+   "name": "label",
+   "title": "Label",
+   "what": "a text line whose text is a property of the widget",
+   "guid_prefix": "widgets",
+   "params": [],
+   "steps": [
+    {
+     "op": "root",
+     "tag": "inferred",
+     "reason": "a plain widget file: no widget type, so a scene places it as a container"
+    },
+    {
+     "op": "instance",
+     "name": "Text",
+     "type_hash": "41a404e5",
+     "tag": "inferred",
+     "reason": "the label type's instance; its style is chosen in the Inspector, since a style is a font the game holds"
+    },
+    {
+     "op": "property",
+     "name": "Line",
+     "kind": "string",
+     "tag": "inferred",
+     "reason": "the text a scene gives the label"
+    },
+    {
+     "op": "bind",
+     "sources": [
+      {
+       "own": "Line"
+      }
+     ],
+     "target": {
+      "instance": "Text",
+      "path": [
+       "Text"
+      ]
+     },
+     "tag": "inferred",
+     "reason": "the property is the label's text"
+    },
+    {
+     "op": "finish",
+     "salt": "widgets/label",
+     "tag": "inferred",
+     "reason": "writes the instances, properties, bindings and containers into the root"
+    }
+   ]
+  },
+  {
+   "name": "listitem",
+   "title": "List item",
+   "what": "a row of a list: a background picture and a text line",
+   "guid_prefix": "widgets",
+   "params": [
+    "picture"
+   ],
+   "steps": [
+    {
+     "op": "root",
+     "tag": "inferred",
+     "reason": "a plain widget file; a list places it once per entry"
+    },
+    {
+     "op": "instance",
+     "name": "Background",
+     "type_hash": "c19f99dd",
+     "image": "picture",
+     "tag": "inferred",
+     "reason": "the row's background"
+    },
+    {
+     "op": "instance",
+     "name": "Text",
+     "type_hash": "41a404e5",
+     "tag": "inferred",
+     "reason": "the row's text; its style is chosen in the Inspector"
+    },
+    {
+     "op": "property",
+     "name": "Line",
+     "kind": "string",
+     "tag": "inferred",
+     "reason": "the text a list gives the row"
+    },
+    {
+     "op": "bind",
+     "sources": [
+      {
+       "own": "Line"
+      }
+     ],
+     "target": {
+      "instance": "Text",
+      "path": [
+       "Text"
+      ]
+     },
+     "tag": "inferred",
+     "reason": "the property is the row's text"
+    },
+    {
+     "op": "finish",
+     "salt": "widgets/listitem",
+     "tag": "inferred",
+     "reason": "writes the instances, properties, bindings and containers into the root"
+    }
+   ]
+  },
+  {
+   "name": "textfield",
+   "title": "Text field",
+   "what": "a field the keyboard types into, built as the shipped text fields are",
+   "guid_prefix": "widgets",
+   "params": [
+    "picture"
+   ],
+   "steps": [
+    {
+     "op": "root",
+     "type_hash": "17afa8e7",
+     "guid": "9e09a49e-9a9d-4ce5-a9ac-fa0ae0ab67de",
+     "tag": "read",
+     "reason": "the text field widget type (TextField, under InputText): what makes the file a text field; 6 of 6 shipped fields carry it"
+    },
+    {
+     "op": "component",
+     "template": "9c262e49-4a0e-49a5-8630-64037274cd92",
+     "name": "Focus",
+     "uid": 2142114734,
+     "tag": "carried",
+     "reason": "the Focus component (the navigation focus, not the text focus): 5 of 6 shipped fields carry it; the text focus needs none"
+    },
+    {
+     "op": "component",
+     "template": "b94942af-232e-4c8a-b0a6-32d8db10afe8",
+     "name": "UIScaling",
+     "uid": 2076939899,
+     "tag": "carried",
+     "reason": "the UIScaling component: 4 of 6 shipped fields carry it"
+    },
+    {
+     "op": "instance",
+     "name": "ui_selection",
+     "type_hash": "c19f99dd",
+     "image": "picture",
+     "tag": "read",
+     "reason": "ui_selection: the engine finds the child by this name and hides it at set-up; 6 of 6 shipped fields have it (a picture; ours is the given one)"
+    },
+    {
+     "op": "instance",
+     "name": "ui_caret",
+     "type_hash": "c19f99dd",
+     "image": "picture",
+     "tag": "read",
+     "reason": "ui_caret: found by name, hidden at set-up; 6 of 6 shipped fields have it"
+    },
+    {
+     "op": "instance",
+     "name": "ui_textInput",
+     "type_hash": "41a404e5",
+     "tag": "read",
+     "reason": "ui_textInput: found by name and kept only when it is a label, which the field draws its text into; 6 of 6 shipped fields have it. Its style is chosen in the Inspector"
+    },
+    {
+     "op": "property",
+     "name": "TextPlane",
+     "kind": "vec2",
+     "tag": "inferred",
+     "reason": "the size of the text plane, set by the file that places the field (the shipped fields take it from a size property)"
+    },
+    {
+     "op": "bind",
+     "sources": [
+      {
+       "own": "TextPlane"
+      }
+     ],
+     "target": {
+      "instance": "ui_textInput",
+      "path": [
+       "TextPlane"
+      ]
+     },
+     "tag": "carried",
+     "reason": "the plane of the label is the field's size: bound by 6 of 6 shipped fields, in two parts there; the engine does not need it, the files' convention"
+    },
+    {
+     "op": "bind",
+     "operator": "bba41a31",
+     "when_versions": [
+      "bba41a31"
+     ],
+     "sources": [
+      {
+       "instance": null,
+       "path": [
+        839071411
+       ]
+      }
+     ],
+     "target": {
+      "instance": "ui_textInput",
+      "path": [
+       "Text"
+      ]
+     },
+     "tag": "carried",
+     "reason": "the field's DisplayedText and the label's text both ways: 5 of 6 shipped fields (the engine draws into the label itself, so this is the files' convention)"
+    },
+    {
+     "op": "finish",
+     "salt": "widgets/textfield",
+     "tag": "read",
+     "reason": "writes the instances, properties, bindings and containers into the root"
+    }
+   ]
+  }
+ ]
+}

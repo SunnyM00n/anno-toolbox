@@ -13,6 +13,8 @@ import xml.etree.ElementTree as ET
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 
+from ...sources.assetdb import decimal, number
+
 Vec3 = tuple[float, float, float]
 Vec4 = tuple[float, float, float, float]
 ColorKey = tuple[float, float, float, float, float]  # a colour graph's key: time 0..1, r, g, b, a
@@ -51,18 +53,13 @@ def _text(element: ET.Element, tag: str, default: str = "") -> str:
 
 
 def child_float(element: ET.Element, tag: str, default: float = 0.0) -> float:
-    """The number in a child element's text, ``default`` when the child or a number is missing."""
-    try:
-        return float(_text(element, tag, str(default)))
-    except ValueError:
-        return default
+    """The number in a child element's text, ``default`` when the child or a number is missing (``nan`` and ``inf``
+    are no number a game value holds)."""
+    return decimal(_text(element, tag), default)
 
 
 def _int(element: ET.Element, tag: str, default: int = 0) -> int:
-    try:
-        return int(_text(element, tag, str(default)))
-    except ValueError:
-        return default
+    return number(element.findtext(tag), default)
 
 
 def _vec2(element: ET.Element, prefix: str) -> tuple[float, float]:
@@ -207,6 +204,13 @@ class SColorTransform:
         if not self.applies(is_shown):
             return True
         return not self.does_override and (is_shown or self.does_multiply)
+
+
+def linear_channel(channel: float) -> float:
+    """A colour channel (a gamma-space multiplier in 2070) as 117's linear factor: ``channel ** 2.2`` (a product of
+    gamma values is the product of their powers). The game's own files hold 0 to 1 only; a modded negative channel is
+    clamped to 0, as a real power of it would be complex."""
+    return max(channel, 0.0) ** 2.2
 
 
 def object_color(

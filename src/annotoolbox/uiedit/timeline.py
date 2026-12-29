@@ -27,15 +27,16 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ..infra.i18n import tr
-from ..uiengine import animations, fields
+from ..formats import phoenixfields
+from ..infra.i18n import tr, trn
+from ..uiengine import animations
+from ..uiengine.inspectdata import parse, real, show, whole
 from ..uiengine.tweens import TARGETS
-from .panels import parse, real, show, whole
 
 LABEL_W, ROW_H, KEY_R = 170.0, 20.0, 5.0
-VALUE_CODES = {"e613cfd0": fields.FLOAT, "e86c4065": fields.VEC2, "7563a113": fields.VEC3, "10ae0bd3": fields.VEC4,
-               "7ab8a12e": fields.BOOL, "21fb1be8": fields.I32, "fc284752": fields.U32, "dda23f23": fields.U32,
-               "5da1d9a7": fields.STRING, "eabeeed5": fields.I64, "376db26f": fields.U64}  # fmt: skip
+VALUE_CODES = {"e613cfd0": phoenixfields.FLOAT, "e86c4065": phoenixfields.VEC2, "7563a113": phoenixfields.VEC3, "10ae0bd3": phoenixfields.VEC4,
+               "7ab8a12e": phoenixfields.BOOL, "21fb1be8": phoenixfields.I32, "fc284752": phoenixfields.U32, "dda23f23": phoenixfields.U32,
+               "5da1d9a7": phoenixfields.STRING, "eabeeed5": phoenixfields.I64, "376db26f": phoenixfields.U64}  # fmt: skip
 COLOR_TRACK = "ab390ed2"
 DELETE_KEYS = (Qt.Key.Key_Delete, Qt.Key.Key_Backspace)
 TWEEN_COLUMNS = 8  # Tween, Start, End, Duration, Delay, Ease, Loops, Yoyo (named by ``_tween_headers``)
@@ -51,7 +52,7 @@ def parse_key_value(kind: str, text: str):
     if kind == COLOR_TRACK:
         parts = [whole(piece) for piece in text.replace(",", " ").split()]
         return tuple((parts + [255, 255, 255])[:3])
-    return parse(text, VALUE_CODES.get(kind, fields.FLOAT))
+    return parse(text, VALUE_CODES.get(kind, phoenixfields.FLOAT))
 
 
 class CKeyCanvas(QWidget):
@@ -217,7 +218,7 @@ class CSequenceEditor(QWidget):
         self.m_animation = animation
         tracks = animation.tracks if animation is not None else []
         self.m_canvas.set_tracks(tracks, [describe(track) for track in tracks], animation.seconds if animation else 1.0)
-        self.m_hint.setText(tr("ui.tracks_s_double_click_track", name=animation.name, n=len(tracks), seconds=animation.seconds)
+        self.m_hint.setText(trn("ui.tracks_s_double_click_track", len(tracks), name=animation.name, seconds=animation.seconds)
                           if animation else
                           tr("ui.pick_animation_states_events_double"))  # fmt: skip
         self._show_key()
@@ -300,7 +301,7 @@ class CSequenceEditor(QWidget):
         if self._m_is_filling or not name or item.row() >= len(self.m_tween_list):
             return
         tween = self.m_tween_list[item.row()]
-        code = fields.TYPE_CODES.get(tween.types.get(name, 3), fields.FLOAT)
+        code = phoenixfields.TYPE_CODES.get(tween.types.get(name, 3), phoenixfields.FLOAT)
         try:
             value = parse(item.text(), code)
         except ValueError:

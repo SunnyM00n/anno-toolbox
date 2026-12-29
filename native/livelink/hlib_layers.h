@@ -50,5 +50,7 @@ typedef struct {
 } HlibPatch;
 int hlib_site_jump(const char *owner, int target, int kind, void *to, void **back, const char *why);
 int hlib_site_bytes(const char *owner, const HlibPatch *patches, int count, int kind, const char *why);
+/* A patch site's own code counts one run of its target (the live target check, target_check=live; otherwise it does nothing). */
+void hlib_hit(int target);
 
 #endif

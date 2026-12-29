@@ -14,8 +14,8 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from ..formats import isd2070
+from ..gamedata.maptemplates import KIND_FIXED, KIND_SLOT, KIND_START, SElement
 from ..sources.assetdb import optional_int
-from .template import KIND_FIXED, KIND_SLOT, KIND_START, SElement
 
 NEW = {"x": "PositionX", "z": "PositionZ", "w": "Width", "h": "Height", "rot": "Direction", "file": "Filename",
        "name": "Name", "type": "Type"}  # fmt: skip

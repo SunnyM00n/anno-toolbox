@@ -9,7 +9,9 @@ import warnings
 from collections.abc import Callable, Iterator
 from xml.etree.ElementTree import ParseError
 
-BASE = "data/config/game/properties.xml"  # the base game's balancing
+from . import toolone
+
+BASE = toolone.PROPERTY_FILE  # the base game's balancing
 ADDON = "addondata/config/balancing/addon_01_assets.xml"  # the add-on's, over it
 FILES = (BASE, ADDON)
 OPTIONAL = "addondata/"  # an install without the add-on has none of these: not worth a warning
@@ -47,6 +49,12 @@ def read_text_or_empty(tree, path: str, warn: Callable[[str], None] | None = Non
         if left_out:
             say(warn, f"{path} is not in the install: {left_out}")
         return ""
+
+
+def read_files(tree, files: dict[str, str], warn: Callable[[str], None] | None, left_out: str) -> dict[str, str]:
+    """The text of each file of ``files`` (key -> path), "" for one the install lacks; each such file is said through
+    ``warn`` with what ``left_out`` names."""
+    return {key: read_text_or_empty(tree, path, warn, left_out) for key, path in files.items()}
 
 
 def load[T](

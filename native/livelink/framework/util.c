@@ -29,7 +29,7 @@ int64_t hlib_id_of(double v) { return !(v == v) ? 0 : v >= 9.2e18 ? INT64_C(9200
 
 uint32_t hlib_u32_of(double v) { return !(v == v) || v <= 0 ? 0 : v >= 4294967295.0 ? 0xFFFFFFFFu : (uint32_t)v; }
 
-int hlib_format(char *out, int cap, const char *fmt, ...) {
+int hlib_format(char *out, int cap, HLIB_FMT const char *fmt, ...) {
     va_list ap;
     va_start(ap, fmt);
     int n = hlib_vformat(out, cap, fmt, ap);

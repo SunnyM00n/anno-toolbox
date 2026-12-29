@@ -13,7 +13,7 @@ from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPen
 
 from ..infra.i18n import tr, trn
-from ..suite import widgets
+from ..suite.widgets import widgets
 from ..uiengine import infotipplace
 from ..uiengine.components import interactions, tipshow
 from ..uiengine.infotips import SCard, SRow, SShown
@@ -133,7 +133,7 @@ class CTipView:
 
 
 def install(window, view_menu, app: str) -> None:
-    """The window's info tip: View > Show the info tip of the selected element (kept, off by default; the design view's
+    """The window's info tip: View > Zoom and tools > Show the info tip of the selected element (kept, off by default; the design view's
     way to see a tip, redrawn when the selection changes)."""
     window.design_tip = CTipView()
     window.preview.m_design_tip = window.design_tip

@@ -11,9 +11,9 @@ from __future__ import annotations
 from collections.abc import Iterable
 
 from ..infra.i18n import tr
-from ..suite.undo import SCommand
-from .editchange import copy_json
-from .editsession import CEditSession, SEntry
+from ..islandkit.editsession import CEditSession, SEntry
+from ..islands.editmodel import copy_json
+from ..suite.document.undo import SCommand
 
 
 class CEditLayers:

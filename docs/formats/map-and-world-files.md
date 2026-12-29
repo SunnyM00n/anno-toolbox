@@ -1,14 +1,16 @@
 # Map and world files of the games
 
-The files that hold a game's session maps and worlds, and how each game loads and mods them: Anno 117's and Anno 1800's map templates, Anno 2205's session maps, and the worlds and random-map templates of Anno 2070, Anno 1404 and Anno 1701. The editor that works on them is [the map editor](../apps/map-editor.md).
+This page covers the files that hold a game's session maps and worlds, and how each game loads and mods them. They are
+Anno 117's and Anno 1800's map templates, Anno 2205's session maps, and the worlds and random-map templates of Anno 2070,
+Anno 1404 and Anno 1701. [The Maps app](../apps/map-editor.md) works on them.
 
 ## The files per game
 
 ### Anno 117 and Anno 1800: map templates
 
-A session's map is a **map template**, three files side by side.
-They were read from the 51 templates of 117 and the 93 of 1800.
-FileDB is described in [`filedb.md`](filedb.md).
+A session's map is a **map template**: three files side by side.
+They are read from the 51 templates of 117 and the 93 of 1800.
+[`filedb.md`](filedb.md) describes FileDB.
 
 | File | What | Layout |
 |---|---|---|
@@ -36,7 +38,7 @@ The three kinds of element:
 | 1 | a **random slot**: the map generator puts a pool island there | `Position`, `Size` (absent Small, 1 Medium, 2 Large, 3 XL), `Difficulty`, `Config/Type/id` (absent Normal), 117 `Locked` | 1,024 / 1,498 |
 | 2 | a **start position**: where a player's ships start | `Position` only (117 `Locked`) | 87 / 234 |
 
-Island types (`IslandType`, the same ids in both games, [`enums-117.md`](enums-117.md)): 0 Normal, 1 Starter, 2 Decoration, 3 Third party, 4 Pirate, 5 Cliff island, 6 Reserved for a player, 7 Volcanic (117).
+Island types (`IslandType`, the same IDs in both games, [`enums-117.md`](enums-117.md)): 0 Normal, 1 Starter, 2 Decoration, 3 Third party, 4 Pirate, 5 Cliff island, 6 Reserved for a player, 7 Volcanic (117).
 
 The size classes and their largest island come from the game's `MapGenerator` asset (2002538).
 117 has Small 256, Medium 320, Large and XL 432, and Continental 2048.
@@ -47,10 +49,9 @@ They carry `FilePath`, `IslandRegion`, `IslandDifficulty`, `IslandType` and, in 
 A placed island's own size is its `.a7minfo`'s `MapSize`.
 Its pictures are the `_gamedata/<name>/` PNGs beside the `.a7m` (`mapimage.png`, `gamemapimage.png`, `activemapimage.png`, 117's `provincemapimage.png`).
 
-Third parties and pirates are islands of their type (a fixed island with its file, or a slot of type 3 or 4).
+Third parties and pirates are islands of their type: a fixed island with its file, or a slot of type 3 or 4.
 The characters who own them are the `MapTemplate` asset's `FixedPreplacedParticipants` (117) or the session's setup (1800).
-The `MapTemplate` asset ties it together.
-Its fields are:
+The `MapTemplate` asset ties it together. Its fields are:
 
 - `TemplateFilename` (the `.a7t`; the other two are found beside it)
 - `EnlargedTemplateFilename` with `EnlargeDLC`
@@ -62,15 +63,15 @@ Its fields are:
 ### Anno 2205: session maps
 
 A 2205 session is one baked map (`<name>.a6m`, [`anno2205-map-format.md`](anno2205-map-format.md)).
-The islands are part of its terrain, not placed by a template, and the session asset lists its areas by name.
+The islands are part of its terrain. A template doesn't place them, and the session asset lists its areas by name.
 There is nothing to place, so the Maps app shows 2205 sessions read only (the session's picture, its areas).
 The Islands app edits them.
 
 ### Anno 2070, 1404 and 1701: world files
 
-A map is a world file (`.www`, the tagged text of [`anno1404-world-format.md`](anno1404-world-format.md)
-and [`anno1701-world-format.md`](anno1701-world-format.md), read and written byte for byte by
-`isd2070`). Root `WorldConfig`:
+A map is a world file (`.www`). It is the tagged text of [`anno1404-world-format.md`](anno1404-world-format.md) and
+[`anno1701-world-format.md`](anno1701-world-format.md), and `isd2070` reads and writes it byte for byte. The root is
+`WorldConfig`:
 
 | Game | Size | Islands | Start places |
 |---|---|---|---|
@@ -86,9 +87,8 @@ An island added or swapped takes the file's own `Width`.
 ### Anno 2070, 1404 and 1701: random-map templates
 
 The random maps of these games are `.tww` files.
-They use the same tagged text, read and written byte for byte: 54 of 2070, 72 of 1404 and 170 of 1701.
-The root is `RandomMapTemplate`.
-Its fields are:
+They use the same tagged text, which the Toolbox reads and writes byte for byte: 54 files of 2070, 72 of 1404 and 170 of
+1701. The root is `RandomMapTemplate`. Its fields are:
 
 - `Name`, `Width`, `Height`
 - `IslandTemplates` (`k` / `v` / `Island`)
@@ -107,24 +107,28 @@ An `Island` is a placeholder the game fills with an island of its size and clima
 | `Cultures`, `Fertilities`, `Resources` | 1701 only, bits | edited as numbers; a new placeholder takes the ones of the entry it copies |
 
 The Maps app shows each placeholder as a random slot whose size is one of the game's edges.
-The panel edits its edge, type and climate bits, and for 1701 its culture, fertility and resource bits (what each bit stands for was not read).
-Start places are 1701's `PlayerPositions` (the easy mode's list is kept as read).
+The panel edits its edge, type and climate bits. For 1701 it also edits the culture, fertility and resource bits. I
+haven't read what each bit stands for.
+Start places are 1701's `PlayerPositions`. The Toolbox keeps the easy mode's list as it read it.
 
 ## How a map is loaded and modded
 
 - **117 and 1800.**
   A new game takes a session's `MapTemplate`.
-  That is a random one of those with `IsUsedByMapGenerator` of the session's region, size and type, or the one a session names.
+  That is a random one of those with `IsUsedByMapGenerator` of the session's region, size and type, or the one a session
+  names.
   The generator puts the fixed islands where the template says.
-  It fills each random slot with a pool island of its size and type that is not used yet.
+  It fills each random slot with a pool island of its size and type that isn't used yet.
   It starts the ships at the start positions.
-  A mod can change a map in two ways, both read by the mod loader.
-  **A file at the vanilla path** replaces the template for every new game (TAMPER's and the Community Map Editor's way).
+  A mod can change a map in two ways, and the mod loader reads both.
+  **A file at the vanilla path** replaces the template for every new game (the way TAMPER and the Community Map Editor
+  work).
   **A new path plus a `MapTemplate` asset** added by ModOps adds a map beside the vanilla ones.
   Savegames keep their islands, and only a new game reads the template.
 - **2070, 1404 and 1701.**
-  The world file is read when the scenario or map starts.
+  The game reads the world file when the scenario or map starts.
   There is no mod loader.
-  A changed world goes into an archive that wins over the game's own (the suite's project build does it: [`../start/suite.md`](../start/suite.md), "Build and install").
+  A changed world goes into an archive that wins over the game's own. The Toolbox's project build does this
+  ([`../start/suite.md`](../start/suite.md), "Build and install").
 
-See also: [The map editor: a user's guide and the files behind it](../apps/map-editor.md), [FileDB, the tree format of the new engine's level files](filedb.md), [Anno 2205 session maps (`.a6m`)](anno2205-map-format.md).
+See also: [The Maps app: a user's guide and the files behind it](../apps/map-editor.md), [FileDB, the tree format of the new engine's level files](filedb.md), [Anno 2205 session maps (`.a6m`)](anno2205-map-format.md).

@@ -3,7 +3,7 @@ events a window listens to, builds ahead of use, and an earlier build shown whil
 
 ``fetch`` is ``keptstore.fetch`` with the in-process wait and the ``cache.updated`` event; ``build_ahead`` runs the
 jobs the apps registered (``register_ahead``) for a game in the background; ``previous`` reads an entry of an earlier
-build for a kind that may be shown stale. Plain Python: the window turns the events into signals (``suite/cachestatus``).
+build for a kind that may be shown stale. Plain Python: the window turns the events into signals (``suite/shell/cachestatus``).
 """
 
 from __future__ import annotations

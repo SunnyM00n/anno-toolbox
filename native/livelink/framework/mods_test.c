@@ -1,6 +1,7 @@
 /* Host test of the mods index: its pure parts (mods_logic.c: the walk's rules, the index table built anew and freed,
    the branch's data place read from a branch record) and its engine side (mods.c, the engine stubbed: the index
    built again on its own thread while readers read). build.cmd test. */
+#include "faultfilter_logic.h"
 #include "framework.h"
 #include "mods_logic.h"
 #include <stdio.h>
@@ -181,7 +182,11 @@ int hlib_lifecycle_enabled(void) { return 1; }
 void hlib_data_replaced(void) { InterlockedIncrement(&g_invalidated); }
 int hlib_guarded(const char *site, HlibThunk fn, void *ctx) {
     (void)site;
-    fn(ctx);
+    __try { /* the real guard's verdicts: a C++ exception is passed on */
+        fn(ctx);
+    } __except (hlib_fault_verdict(GetExceptionCode())) {
+        return 0;
+    }
     return 1;
 }
 
@@ -275,7 +280,11 @@ static void test_game_entries(void) {
 
 /* the branch's tables through a stand-in of the game's read: indexed first, read on demand */
 static const char *const k_tables[] = {"data/r/t.json", "data/r/assets.xml", "data/r/skip.txt"};
-static int tables_count(void) { return 3; }
+static volatile LONG g_tables_boom; /* the provider raises while the index is built: 1 a fault, 2 a C++ exception */
+static int tables_count(void) {
+    if (g_tables_boom) RaiseException(g_tables_boom == 1 ? EXCEPTION_ACCESS_VIOLATION : 0xE06D7363, 0, 0, NULL);
+    return 3;
+}
 static const char *tables_path(int i) { return k_tables[i]; }
 static char *tables_read(const char *game, size_t *len) {
     char *t = (char *)HeapAlloc(GetProcessHeap(), 0, 64);
@@ -300,6 +309,61 @@ static void test_tables(void) {
     remove_tree();
 }
 
+/* A fault in a callback leaves neither the readers' lock nor the build lock held: the next build still swaps in. */
+static void boom_path(const char *path, void *ctx) {
+    (void)path, (void)ctx;
+    RaiseException(EXCEPTION_ACCESS_VIOLATION, 0, 0, NULL);
+}
+static void boom_file(const char *path, const char *text, size_t len, void *ctx) {
+    (void)path, (void)text, (void)len, (void)ctx;
+    RaiseException(EXCEPTION_ACCESS_VIOLATION, 0, 0, NULL);
+}
+static int survives_paths(void) {
+    __try {
+        hlib_mods_paths("*.json", boom_path, NULL);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return 1;
+    }
+    return 0;
+}
+static int survives_each(void) {
+    __try {
+        hlib_mods_each("*.json", boom_file, NULL);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return 1;
+    }
+    return 0;
+}
+static int rebuilt_within(uint32_t from, int ms) {
+    for (int i = 0; i < ms / 10 && hlib_mods_generation() == from; i++) Sleep(10);
+    return hlib_mods_generation() != from;
+}
+static void test_lock_on_fault(void) {
+    uint32_t gen;
+    if (!make_tree()) {
+        CHECK(!"the test's temp folder");
+        return;
+    }
+    hlib_mods_index();
+    CHECK(survives_paths() && survives_each());
+    gen = hlib_mods_generation();
+    CHECK(hlib_mods_reindex_later("a callback fault") && rebuilt_within(gen, 3000)); /* a leaked reader keeps the swap out */
+    for (int i = 0; i < 500 && hlib_mods_reindex_pending(); i++) Sleep(10);
+    hlib_mods_tables_set(&k_provider);
+    gen = hlib_mods_generation();
+    for (LONG kind = 1; kind <= 2; kind++) { /* a fault (the guard takes it), then a C++ exception (the worker's own handler) */
+        g_tables_boom = kind;
+        CHECK(hlib_mods_reindex_later("a provider fault"));
+        for (int i = 0; i < 500 && hlib_mods_reindex_pending(); i++) Sleep(10);
+        g_tables_boom = 0;
+        CHECK(hlib_mods_generation() == gen && !hlib_mods_reindex_pending());
+    }
+    CHECK(hlib_mods_reindex_later("after the fault") && rebuilt_within(gen, 3000)); /* a build lock never released would wait for ever */
+    for (int i = 0; i < 500 && hlib_mods_reindex_pending(); i++) Sleep(10);
+    hlib_mods_tables_set(NULL);
+    remove_tree();
+}
+
 int main(void) {
     test_branch_names();
     test_names();
@@ -310,5 +374,6 @@ int main(void) {
     test_library_member();
     test_reader_beside_rebuild();
     test_tables();
+    test_lock_on_fault();
     HOSTTEST_END("mods_test");
 }

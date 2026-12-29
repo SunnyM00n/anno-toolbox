@@ -3,8 +3,16 @@
 #include "util.h"
 #include "build117.h"
 
+int hlib_game_wide_pass(HlibGamePass *g, int sid, long long sec) {
+    if (!g || sid < 0 || sid >= HLIB_GW_SESSIONS || sec <= 0) return 0;
+    g->last[sid] = sec;
+    for (int i = 0; i < sid; i++)
+        if (g->last[i] > 0 && sec - g->last[i] <= HLIB_GW_WINDOW) return 0;
+    return 1;
+}
+
 /* per-session records */
-int hlib_sess_slot(const HlibSessTable *t, void *key, int create, int *reused) {
+int hlib_sess_slot_mode(const HlibSessTable *t, void *key, int mode, int *reused) {
     unsigned char *r = (unsigned char *)t->records;
     size_t stride = t->stride;
     int *n = t->n, max = t->max;
@@ -15,15 +23,34 @@ int hlib_sess_slot(const HlibSessTable *t, void *key, int create, int *reused) {
     for (int i = 0; i < *n; i++) {
         HlibSessHead *h = (HlibSessHead *)(r + (size_t)i * stride);
         if (h->key == key) {
-            h->used = ++*clock;
+            if (mode != HLIB_SESS_FIND) h->used = ++*clock;
             return i;
         }
         if (lru < 0 || h->used < ((HlibSessHead *)(r + (size_t)lru * stride))->used) lru = i;
     }
-    if (!create || max < 1) return -1;
+    if (mode != HLIB_SESS_CREATE && mode != HLIB_SESS_CREATE_NO_TAKEOVER) return -1;
+    if (max < 1) return -1;
     if (*n < max) return (*n)++;
+    if (mode == HLIB_SESS_CREATE_NO_TAKEOVER) /* only a place no live session holds */
+        return ((HlibSessHead *)(r + (size_t)lru * stride))->key ? -1 : lru;
     if (reused) *reused = 1;
     return lru;
+}
+
+int hlib_sess_slot(const HlibSessTable *t, void *key, int create, int *reused) {
+    return hlib_sess_slot_mode(t, key, create ? HLIB_SESS_CREATE : HLIB_SESS_USE, reused);
+}
+int hlib_sess_take(const HlibSessTable *t, void *key, int mode, int *reused) {
+    int again = 0, i = hlib_sess_slot_mode(t, key, mode, &again);
+    if (reused) *reused = again;
+    if (i < 0) return -1;
+    HlibSessHead *h = (HlibSessHead *)((unsigned char *)t->records + (size_t)i * t->stride);
+    if (h->key != key) {
+        if (t->reset) t->reset(h, again);
+        h->key = key;
+        h->used = ++*t->clock;
+    }
+    return i;
 }
 
 void hlib_keys_note(void **keys, int max, void *key) {

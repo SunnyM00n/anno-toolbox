@@ -10,6 +10,12 @@ import array
 import struct
 
 from . import riff
+from .errors import CFormatError
+
+
+class CWemAdpcmError(CFormatError):
+    """A Wwise ADPCM file that is no RIFF/WAVE or has no usable format chunk."""
+
 
 # fmt: off
 STEPS = (
@@ -33,11 +39,11 @@ def read(data: bytes):
     chunks = riff.chunks(data)
     format_chunk = chunks.get(b"fmt ", b"")
     if len(format_chunk) < 16:
-        raise ValueError("no format chunk")
+        raise CWemAdpcmError("no format chunk")
     _tag, channels, rate, _per_second, align = struct.unpack_from("<HHIIH", format_chunk)
     sub = align // max(channels, 1)
     if not channels or align != SUB_BLOCK_BYTES * channels:  # the format's one block size, as ``write`` sets it
-        raise ValueError(f"ADPCM block of {align} bytes for {channels} channels")
+        raise CWemAdpcmError(f"ADPCM block of {align} bytes for {channels} channels")
     body = chunks.get(b"data", b"")
     if len(body) < align:  # no whole block: nothing to decode
         return np.empty(0, np.int16), rate, channels

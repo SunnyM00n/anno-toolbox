@@ -18,8 +18,8 @@ from dataclasses import dataclass
 
 from ..formats import ttfread
 from ..gamedata.assets.gamefiles import CGameFiles
+from ..gamedata.texts.checks import HINT, WARNING, SProblem
 from ..infra.i18n import tr
-from .checks import HINT, WARNING, SProblem
 from .fontchain import CFontChain, SStyleFaces
 
 _SILENT = {"Cc", "Cf", "Zs", "Zl", "Zp"}  # drawn as nothing in any font

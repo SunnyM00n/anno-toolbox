@@ -11,6 +11,7 @@ from tests.sound.soundfakes import DB, tree_of
 from tests.sound.soundfakes import wav_bytes as wav
 
 from annotoolbox.formats import sndtimeline, spenvelope
+from annotoolbox.infra.i18n import tr
 from annotoolbox.soundedit import olddoc, projectpart
 
 FILES = {
@@ -46,21 +47,22 @@ def test_the_viewer_shows_a_database_a_timeline_and_an_envelope(qt, tmp_path):
     assert "not a sound database" in view.m_summary.text()
 
 
-def test_a_timeline_reads_its_database_off_the_window_thread_and_a_later_page_wins(qt, tmp_path):
+def test_a_timeline_reads_its_database_off_the_window_thread_and_a_later_page_wins(qt, tmp_path, monkeypatch):
     import threading
 
+    from annotoolbox.gamedata import sounds
     from annotoolbox.viewer.sounddb import CSoundDbView
 
     view, tree = CSoundDbView(cache=tmp_path), tree_of(FILES)
     release, reading = threading.Event(), []
-    real = view._database_of
+    real = sounds.database_of
 
     def slow(files):
         reading.append(threading.current_thread())
         assert release.wait(30)
         return real(files)
 
-    view._database_of = slow
+    monkeypatch.setattr(sounds, "database_of", slow)
     view.show_timeline("data/graphics/mill.snd", FILES["data/graphics/mill.snd"], tree)
     assert view.m_tables["Timeline"].rowCount() == 0 and "2 sounds placed" in view.m_summary.text()  # shown at once
     release.set()
@@ -80,7 +82,7 @@ def test_a_timeline_reads_its_database_off_the_window_thread_and_a_later_page_wi
 
 def test_the_editor_page_edits_replaces_a_clip_and_keeps_the_files_in_the_project(qt, tmp_path):
     from annotoolbox.soundedit.soundwindow import CSoundWindow
-    from annotoolbox.suite import project as suite_project
+    from annotoolbox.suite.project import project as suite_project
     from annotoolbox.suite.settings import CSettings
 
     settings = CSettings(workspace=str(tmp_path))
@@ -115,7 +117,7 @@ def test_a_save_into_a_folder_that_takes_no_file_is_said_and_keeps_the_edit(qt, 
     from PySide6.QtWidgets import QMessageBox
 
     from annotoolbox.soundedit.soundwindow import CSoundWindow
-    from annotoolbox.suite import project as suite_project
+    from annotoolbox.suite.project import project as suite_project
     from annotoolbox.suite.settings import CSettings
 
     window = CSoundWindow(CSettings(workspace=str(tmp_path)))
@@ -135,13 +137,14 @@ def test_a_save_into_a_folder_that_takes_no_file_is_said_and_keeps_the_edit(qt, 
 
 
 def test_the_clip_player_says_why_a_clip_cannot_play(qt, tmp_path):
-    from annotoolbox.suite.clipplayer import CClipPlayer
+    from annotoolbox.suite.widgets.clipplayer import CClipPlayer
 
     player = CClipPlayer()
-    assert "cannot play" in player.play("x.wem", b"not a riff file", tmp_path)
-    assert "no cache folder" in player.play("x.mp3", b"ID3", None)
+    cannot_play = tr("common.cannot_play_error", error="\0").split("\0")[0]
+    assert cannot_play in player.play("x.wem", b"not a riff file", tmp_path)
+    assert tr("viewer.no_cache_folder_play") in player.play("x.mp3", b"ID3", None)
     (tmp_path / "taken").write_bytes(b"")  # a file where the cache folder would be: it cannot be written into
-    assert "cannot play" in player.play("x.mp3", b"ID3", tmp_path / "taken")  # said, as the others: it was raised
+    assert cannot_play in player.play("x.mp3", b"ID3", tmp_path / "taken")  # said, as the others: it was raised
 
 
 def _panel(qt, tmp_path):
@@ -258,7 +261,7 @@ def test_a_weight_that_is_no_number_changes_no_list(qt, tmp_path):
     panel.m_members.item(0, 2).setText("45")
     panel.m_members.item(1, 2).setText("many")
     panel.apply_weights()
-    assert not panel.m_doc.changed and said[-1] == "a weight is a whole number"
+    assert not panel.m_doc.changed and said[-1] == tr("sound.weight_whole_number")
     panel.m_members.item(1, 2).setText("55")
     panel.apply_weights()
     assert panel.m_doc.db.lists[40].events[4][0] == (1, 45) and panel.m_doc.db.lists[98000].events[-1] == [(1, 55)]

@@ -13,8 +13,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
-from ..infra import i18n
-from ..infra.i18n import Entry
+from ..infra import buildcache, i18n, langrenames
+from ..infra.i18n import Entry, tr, trn
 from . import langcheck
 
 CHECKOUT, INSTALLED = "checkout", "installed"
@@ -40,6 +40,21 @@ class Applied:
     unchanged: int = 0
     unknown: int = 0
     empty: int = 0
+
+
+@dataclass(frozen=True)
+class SSaved:
+    """What a save did: whether it did, the line to show, and the files written."""
+
+    is_saved: bool
+    message: str
+    written: list[Path]
+
+
+def undo_label(can: bool, what: str, plain_key: str, named_key: str) -> str:
+    """The text of Undo or Redo: it says what it undoes when there is something (``named_key`` takes ``what``),
+    else the plain word."""
+    return tr(named_key, what=what) if can and what else tr(plain_key)
 
 
 class LangDoc:
@@ -83,7 +98,7 @@ class LangDoc:
         codes |= {i18n.DEFAULT}
         for code in codes:
             shipped = self._read(self.lang_dir, code)
-            over = self._read(self.override_dir, code) if self.mode == INSTALLED else {}
+            over = langrenames.carried(self._read(self.override_dir, code)) if self.mode == INSTALLED else {}
             self.sections[code] = shipped
             self.names[code] = over.get(i18n.META, {}).get("name") or shipped.get(i18n.META, {}).get("name") or code
             self.shipped[code] = i18n.flatten(shipped)
@@ -170,6 +185,32 @@ class LangDoc:
 
     def used_at(self, ident: str) -> list[str]:
         return list(self.sites.get(ident, ())) if self.sites is not None else []
+
+    def counts_line(self, code: str, shown: int) -> str:
+        """The status line of the table: the rows shown, and the missing, unused, changed and wrong ones of ``code``."""
+        counts = self.counts(code)
+        return tr(
+            "translate.counts", shown=shown, missing=counts[MISSING], unused=counts[UNUSED],
+            changed=counts[CHANGED], problems=counts[PROBLEMS],
+        )  # fmt: skip
+
+    def id_labels(self, source: str, ids: list[str]) -> list[tuple[str, str]]:
+        """``(label, id)`` per id: the id and the start of its text in ``source``, what a Go to list searches."""
+        return [(f"{ident}  {self.text_line(source, ident)[:80]}", ident) for ident in ids]
+
+    def places_prompt(self, wrong: list[tuple[str, str]]) -> str:
+        """The question before a save that would write texts whose places or shape differ from English's."""
+        return trn("translate.save_bad_places", len(wrong), ids=", ".join(ident for _c, ident in wrong[:6]))
+
+    def save_all(self) -> SSaved:
+        """Write every language with edits and reload the program's own texts; an ``OSError`` is the message of a
+        save that did not happen (the edits stay)."""
+        try:
+            written = self.save()
+        except OSError as error:
+            return SSaved(False, tr("translate.save_failed", error=error), [])
+        i18n.reload()
+        return SSaved(True, tr("translate.saved", files=", ".join(path.name for path in written) or "-"), written)
 
     def counts(self, code: str) -> dict[str, int]:
         ids = self.all_ids()
@@ -348,9 +389,7 @@ class LangDoc:
                 path.unlink(missing_ok=True)
             else:
                 path.parent.mkdir(parents=True, exist_ok=True)
-                temp = path.with_name(path.name + ".part")
-                temp.write_text(self.file_text(code), encoding="utf-8", newline="\n")
-                os.replace(temp, path)
+                buildcache.write_atomic(path, self.file_text(code).encode("utf-8"))
                 written.append(path)
             self.saved[code] = dict(self.work[code])
             if self.mode == CHECKOUT:

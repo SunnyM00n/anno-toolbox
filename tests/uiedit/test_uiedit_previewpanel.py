@@ -76,11 +76,11 @@ def section(panel, cls):
 
 def test_every_tab_is_built_with_tool_tips_and_no_access_key_twice(qt, tmp_path):
     panel = panel_for(tmp_path)
-    from annotoolbox.suite import widgets
+    from annotoolbox.suite.shell import accesskeys
 
     assert panel.m_tabs.count() == len(previewpanel.TABS) and not panel.m_is_loading
     for s in panel.m_sections:
-        letters = widgets.access_letters([panel.m_tabs.tabText(i) for i in range(panel.m_tabs.count())]
+        letters = accesskeys.access_letters([panel.m_tabs.tabText(i) for i in range(panel.m_tabs.count())]
                                          + [panel.m_keep.text(), panel.m_reset_all.text(), panel.m_reset_played.text()]
                                          + [w.text() for w in s.m_keyed])  # fmt: skip
         assert len(letters) == len(set(letters))

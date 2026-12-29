@@ -14,9 +14,9 @@ from collections.abc import Callable
 
 import numpy as np
 
-from ..formats import phoenixedit
+from ..formats import phoenixedit, phoenixfields
 from ..uicore import lightspace
-from . import bindings, fields
+from . import bindings
 
 # an effect template is known by the names of its properties (the shipped templates are unnamed files)
 KINDS = (
@@ -65,11 +65,11 @@ def read(node: dict, overrides: dict, load: Callable[[str], dict | None]) -> dic
     """The instance's effects by kind, each with its values by property name."""
     out: dict[str, dict[str, object]] = {}
     for effect in phoenixedit.objects(node, "Effects"):
-        tpl = fields.get(effect, "EffectTemplate")
+        tpl = phoenixfields.get(effect, "EffectTemplate")
         root = load(tpl) if tpl else None
         if root is None:
             continue
-        uid = int(fields.get(effect, "UniqueId", 0) or 0)
+        uid = int(phoenixfields.get(effect, "UniqueId", 0) or 0)
         values = {}
         for property in bindings.custom_properties(root):
             property_data = bindings.property_info(property)

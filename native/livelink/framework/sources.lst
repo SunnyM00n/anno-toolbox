@@ -1,10 +1,16 @@
 # The sources of the library that live in this folder, one per line, relative to it. The builds read it.
 account_logic.c
+blockchunk.c
 bus.c
+areaslots_logic.c
+callturns.c
+engine_calls.c
+engine_units.c
 compwalk_logic.c
 config.c
 config_logic.c
 core.c
+guard.c
 detmath.c
 dispatch.c
 engine_assets.c
@@ -22,11 +28,15 @@ gamesetup_logic.c
 health_logic.c
 hookpoints.c
 hooks.c
+instance_logic.c
 layer.c
+layercount_logic.c
 ledger.c
 lifecycle.c
 lifecycle_logic.c
 locks.c
+pauseclaim_logic.c
+poolwatch_logic.c
 logging.c
 luaapi.c
 luacmd.c
@@ -43,6 +53,7 @@ savebuf.c
 script_api.c
 session.c
 sessrec.c
+guardedread.c
 shim.c
 textscan.c
 tick.c

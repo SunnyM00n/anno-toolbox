@@ -123,6 +123,7 @@ INSTALLS = {
 }
 
 
+@pytest.mark.installs
 @pytest.mark.parametrize("key", INSTALLS)
 def test_every_shipped_database_timeline_and_envelope_reads_and_writes_back(key, tmp_path):
     variable, databases = INSTALLS[key]

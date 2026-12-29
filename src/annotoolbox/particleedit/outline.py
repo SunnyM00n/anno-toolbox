@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 
 from ..formats import efc1701edit
 from ..formats.efc1701edit import CBraceDoc, SEntry, SGroup, SLine
-from ..infra.i18n import tr
+from ..infra.i18n import tr, trn
 from ..models.cfg import cfgdoc, cfgparts
 from ..models.particles.particles2070 import KIND_NAMES
 from . import curves, fieldinfo
@@ -74,11 +74,24 @@ def outline(effect: CEffectDoc) -> list[SItem]:
     return items
 
 
+def selection_key(items: list[SItem], keep: str | None) -> str | None:
+    """The key of the item to select after the tree was filled again: ``keep`` while an item still has it, else the
+    first item (None for an empty tree)."""
+    if keep is not None and any(found.key == keep for item in items for found in item.walk()):
+        return keep
+    return items[0].key if items else None
+
+
+def _bytes_text(field: cfgdoc.SField) -> str:
+    size = len(field.node.data or b"")
+    return trn("viewer.n_bytes", size, shown=size)
+
+
 def _tag_row(field: cfgdoc.SField, syntax: str) -> SRow:
     found = fieldinfo.info(syntax, field.name)
     if field.binary:
         found = SInfo(FIXED, found.meaning)
-    value = tr("viewer.n_bytes", n=len(field.node.data)) if field.binary else cfgdoc.shown(field.value)
+    value = _bytes_text(field) if field.binary else cfgdoc.shown(field.value)
     return SRow(field.name, value, found, field.node, syntax)
 
 
@@ -89,7 +102,7 @@ def _config_row(field: cfgdoc.SField) -> SRow:
     field_info = SInfo(FIXED) if field.binary else SInfo(found.get(kind, TEXT))
     return SRow(
         field.name,
-        cfgdoc.shown(field.value) if not field.binary else tr("viewer.n_bytes", n=len(field.node.data)),
+        cfgdoc.shown(field.value) if not field.binary else _bytes_text(field),
         field_info,
         field.node,
         RDP,

@@ -141,7 +141,7 @@ def test_each_node_casts_by_the_shadow_technique_of_its_kind():
 
 
 def test_paint_strokes_go_into_the_maps_and_an_undo_gives_the_files_back():
-    from annotoolbox.editor.desktop.desktopgamebake import CPaintedMaps
+    from annotoolbox.render.island.desktopgamebake import CPaintedMaps
 
     g = _ground(16.0)
     base = g.alphas.copy(), g.ids.copy()
@@ -165,7 +165,7 @@ def test_paint_strokes_go_into_the_maps_and_an_undo_gives_the_files_back():
 def test_an_undone_stroke_puts_its_own_box_back_without_reading_the_file():
     """An undo read the island's maps from the file and painted every stroke again over the whole island (50 to 496 ms
     on the window's thread, performance.md 6, item 7): the words under the undone stroke come back, only its box."""
-    from annotoolbox.editor.desktop.desktopgamebake import CPaintedMaps
+    from annotoolbox.render.island.desktopgamebake import CPaintedMaps
 
     g = _ground(16.0)
     base = g.alphas.copy(), g.ids.copy()
@@ -186,7 +186,7 @@ def test_an_undone_stroke_puts_its_own_box_back_without_reading_the_file():
 
 
 def test_the_maps_let_go_on_the_device_come_back_from_the_file_at_the_first_stroke():
-    from annotoolbox.editor.desktop.desktopgamebake import CPaintedMaps
+    from annotoolbox.render.island.desktopgamebake import CPaintedMaps
 
     g = _ground(16.0)
     base = g.alphas.copy(), g.ids.copy()
@@ -208,7 +208,7 @@ def test_the_maps_let_go_on_the_device_come_back_from_the_file_at_the_first_stro
 def test_a_stroke_after_the_maps_went_with_strokes_in_them_paints_over_the_committed_maps():
     """A session opened with paint strokes has them in the maps before the bake's first run lets the maps go: the
     next stroke wrote into the let-go maps and failed."""
-    from annotoolbox.editor.desktop.desktopgamebake import CPaintedMaps
+    from annotoolbox.render.island.desktopgamebake import CPaintedMaps
 
     g = _ground(16.0)
     base = g.alphas.copy(), g.ids.copy()
@@ -231,8 +231,8 @@ import json, os, time
 import numpy as np
 from PySide6.QtWidgets import QApplication
 from annotoolbox.editor import editorapp
-from annotoolbox.editor.desktop.desktoprender import CRenderer, SViewOptions
-from annotoolbox.editor.editsession import CEditSession
+from annotoolbox.islandkit.view.desktoprender import CRenderer, SViewOptions
+from annotoolbox.islandkit.editsession import CEditSession
 from annotoolbox.render import gameextras
 from annotoolbox.render.camera import COrbitCamera
 from annotoolbox.render.rhiview import CRhiView

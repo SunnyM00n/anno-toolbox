@@ -8,15 +8,15 @@ from __future__ import annotations
 import re
 import struct
 import zlib
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 
-from ..formats import filedb
+from ..formats import a7mread, filedb
 from ..formats.rda import FLAG_COMPRESSED
-from . import gameterrain
+from . import areatiles, gameterrain
 from .bridgelength import BANK_TILES, count_crossings, read_bridge_length
 from .donor117 import area_keys
 from .islandgrid import (
@@ -34,6 +34,36 @@ PAGE_AGREE = 0.05  # world units: the drawn ground may stand this far off the co
 # (99.9% of its points; vanilla's islands: 0.02-0.03, island-terrain "Pages and the coarse heightmap")
 
 
+# the methods ``check`` runs, in order; the editor's Checks tab runs them one by one (``editor.islandrules``)
+PARTS = (
+    "check_compression",
+    "check_materials",
+    "check_lod_meshes",
+    "check_lod_coverage",
+    "check_height_pages",
+    "check_page_agreement",
+    "check_river_mouths",
+    "check_node_bounds",
+    "check_displacement",
+    "check_coast_area",
+    "check_area_ids",
+    "check_area_records",
+    "check_rivers",
+    "check_herds",
+)
+
+
+def folder_ids(tag: filedb.STag | None) -> set[int]:
+    """The ``FolderID`` of every folder in an area's ``ObjectGroupFilterCollection`` tree, nested ones too."""
+    found: set[int] = set()
+    for child in tag.children if tag is not None else []:
+        if isinstance(child, filedb.STag):
+            found |= folder_ids(child)
+        elif child.name == "FolderID":
+            found.add(child.u32())
+    return found
+
+
 def _in_game(files, path: str) -> bool:
     try:
         files.m_game.read(path.replace("\\", "/").lower())
@@ -48,27 +78,16 @@ class CIslandChecks:
     files: Any  # ``islandview.CFiles``
     game_session_manager: Any  # the island's ``GameSessionManager`` tag
     m_branch_bridge: Mapping[str, object] | None = None  # a mod's bridge lengths (``min``/``max``); None: the game's
+    a7minfo: Any  # the island's ``.a7minfo`` document
+    size: Any  # the island's grid in tiles
+    splines: Callable[[], list]  # rivers, lakes and coast lines as (kind, points, widths)
 
     # Checks: one method per trap found in game so far; each returns its report lines (OK, WARN, FAIL, INFO)
     def check(self) -> list[str]:
         """Consistency checks; lines start with OK, WARN or FAIL."""
         rep: list[str] = []
-        for part in (
-            self.check_compression,
-            self.check_materials,
-            self.check_lod_meshes,
-            self.check_lod_coverage,
-            self.check_height_pages,
-            self.check_page_agreement,
-            self.check_river_mouths,
-            self.check_node_bounds,
-            self.check_displacement,
-            self.check_coast_area,
-            self.check_area_ids,
-            self.check_rivers,
-            self.check_herds,
-        ):
-            rep.extend(part())
+        for name in PARTS:
+            rep.extend(getattr(self, name)())
         return rep
 
     def check_compression(self) -> list[str]:
@@ -401,6 +420,51 @@ class CIslandChecks:
         if lacking:
             return ["FAIL area ids without an area record: " + ", ".join(f"{i:#x}" for i in lacking)]
         return [f"OK area ids {', '.join(f'{i:#x}' for i in sorted(found))} all have an area record"]
+
+    def check_area_records(self) -> list[str]:
+        """The island's files agree about its areas: ``AreaTiles`` counts what ``AreaIDs`` holds by kind, an island of
+        448 tiles or more has it, every object's folder is one its area lists, and an island with a coast line says
+        where its start coast faces (otherwise the world turns it at random)."""
+        keys = area_keys(self.game_session_manager)
+        rep = []
+        if areatiles.lacks(self.a7minfo, self.size):
+            rep.append(
+                f"FAIL a {self.size}-tile island has no AreaTiles in its .a7minfo (islands of {areatiles.MIN_GRID}+ do)"
+            )
+        elif keys and (wrong := areatiles.mismatch(self.a7minfo, keys, self.island_area())):
+            rep.append(f"FAIL AreaTiles of the .a7minfo do not match AreaIDs: {wrong}")
+        else:
+            rep.append("OK AreaTiles agree with AreaIDs by area kind")
+        rep += self._folder_lines()
+        rep += self._start_coast_lines()
+        return rep
+
+    def _folder_lines(self) -> list[str]:
+        """Objects that name a folder their area's folder tree does not list (the game's own islands never do; an island
+        copied from another may). Areas without a folder tree are not judged."""
+        dangling: dict[int, int] = {}
+        for _area, document in a7mread.area_docs(self.game_session_manager):
+            held = folder_ids(document.path("AreaObjectManager/ObjectGroupFilterCollection"))
+            if not held:
+                continue
+            for group in ("GameObject", "EditorObject"):
+                block = a7mread.area_objects(document, group)
+                for child in block.children if block is not None else []:
+                    folder = child.find("ObjectFolderID") if isinstance(child, filedb.STag) else None
+                    if folder is not None and (folder_id := folder.u32()) and folder_id not in held:  # 0: no folder
+                        dangling[folder_id] = dangling.get(folder_id, 0) + 1
+        if not dangling:
+            return ["OK every object's folder is one its area lists"]
+        named = ", ".join(f"{folder:#x} ({count})" for folder, count in sorted(dangling.items()))
+        return [f"WARN objects name folders their area does not list: {named} (whether the game minds is not known)"]
+
+    def _start_coast_lines(self) -> list[str]:
+        tag = self.a7minfo.path("ObjectMetaInfo/StartCoastDirection")
+        if tag is None or tag.find("value") is not None:
+            return []
+        if not any(kind == "CoastLine" for kind, *_ in self.splines()):
+            return []
+        return ["INFO the island has coast lines but no StartCoastDirection: the world turns it at random"]
 
     def check_herds(self) -> list[str]:
         """117 spawns wildlife inside roaming areas: one ``HerdGrid`` bit per tile and one

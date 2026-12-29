@@ -15,9 +15,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, cast
 
-from ..formats import phoenixedit
+from ..formats import phoenixedit, phoenixfields
 from ..uicore.matrices import bounds
-from . import fields
 
 if TYPE_CHECKING:  # ``placeholders`` imports this module, and the Play state reaches the placeholders
     from .elements import SElement
@@ -67,18 +66,18 @@ def _content(frame, panel, is_marked: Callable[[SHit], bool] = lambda _hit: Fals
     named = next((hit for hit in kids if hit.element.name == CONTENT_NAME), None)
     if named is not None:
         return named
-    masked = [hit for hit in kids if fields.get(hit.element.node, phoenixedit.RECEIVES_MASK)]
+    masked = [hit for hit in kids if phoenixfields.get(hit.element.node, phoenixedit.RECEIVES_MASK)]
     return masked[0] if len(masked) == 1 else None
 
 
 def _position(hit) -> tuple:
-    value = hit.values.get((POSITION,), fields.get(hit.element.node, "Position", (0.0, 0.0, 0.0)))
+    value = hit.values.get((POSITION,), phoenixfields.get(hit.element.node, "Position", (0.0, 0.0, 0.0)))
     return tuple(float(part) for part in (*value, 0.0, 0.0)[:3])
 
 
 def _units(content) -> tuple[float, float]:
     """The reference pixels in one unit of the content's parent, per axis (what the content's own scale leaves)."""
-    scale = content.values.get((SCALE,), fields.get(content.element.node, "Scale", (1.0, 1.0)))
+    scale = content.values.get((SCALE,), phoenixfields.get(content.element.node, "Scale", (1.0, 1.0)))
 
     def unit(axis: int) -> float:
         return math.hypot(content.matrix[2 * axis], content.matrix[2 * axis + 1]) / (abs(float(scale[axis])) or 1.0)
@@ -108,7 +107,7 @@ def measure(frame, panel, is_marked: Callable[[SHit], bool] = lambda _hit: False
     units = _units(content)
     if units[axis] <= 0:
         return None
-    stored = fields.get(content.element.node, "Position", (0.0, 0.0, 0.0))
+    stored = phoenixfields.get(content.element.node, "Position", (0.0, 0.0, 0.0))
     now = _position(content)
     sizes = [
         ((box[2 + a] - box[a]) / units[a] + _margin(panel, a), (viewport[2 + a] - viewport[a]) / units[a])
@@ -147,7 +146,7 @@ def moved(state: SPanelScroll, offset: float) -> tuple:
     """The Play value (trail, path, position) that stands the content ``offset`` past its stored place."""
     position = list(_position(state.content))
     element = cast("SElement", state.content.element)
-    stored = fields.get(element.node, "Position", (0.0, 0.0, 0.0))
+    stored = phoenixfields.get(element.node, "Position", (0.0, 0.0, 0.0))
     position[state.axis] = float(stored[state.axis]) - min(state.limit, max(0.0, offset))
     return state.content.trail, (POSITION,), tuple(position)
 

@@ -1,6 +1,6 @@
-# The UI editor: the interface files of every game
+# The UI app: the interface files of every game
 
-The suite's **UI** app has one page for each kind of interface file, with a switcher on top (**Interface files of:**).
+The Toolbox's **UI** app has one page for each kind of interface file, chosen by the game that is opened.
 The first page, described here, opens the Phoenix files that Anno 117 and Anno 1800 build their interface from (scenes
 and widget files in `data/ui/studio/generated/`).
 It previews them with sample values in place of the game's.
@@ -21,28 +21,28 @@ through it (a group's children), the animation tracks on it, the ends and data o
 other instances hold that name it (an infotip's button), and keeps the other tracks on their ends. Taking a component or
 an effect off an instance takes the bindings, tracks and values on its properties the same way. A paste into another
 file leaves off the values that name instances of the file it came from. The Mods app's mod lint runs the same check as rule `U07`. An orphaned group template is only noted.
-The planned rework is a widget constructor, the contract view and the goal meters.
+The widget constructor, the contract view and the goal meters are built. What is planned is a way of working that
+follows how Phoenix is built: the interface table, the arrange commands, a component's creation and the compare dock
+([What is planned](#what-is-planned)).
 Anno 2205's Flash interface is the app's other page: [The Anno 2205 page](#the-anno-2205-page).
 The format of the files, their bindings and their binding operators is in
 [`../formats/phoenix-scene-format.md`](../formats/phoenix-scene-format.md); the glyph data of the fonts they use is in
 [`../formats/slug-font-format.md`](../formats/slug-font-format.md); the Lua classes their game objects come from are in
 [`../formats/lua-api.md`](../formats/lua-api.md).
 
-**Nothing the UI editor writes has been loaded by a game yet.**
+**Nothing the UI app writes has been loaded by a game yet.**
 The codec's output is known to load (changed files and new widget files).
 The editor's edits on top of it are currently unverified.
 
-Note: the codec's output was loaded in the game; the editor's status is.
-
 ## Starting it
 
-- `anno-toolbox --app ui` starts the suite's window on it.
-  In the suite it is **UI** in the app switcher (Ctrl+4).
-  The switcher on top of the app changes the page, and the app opens on the page it had last.
-- File > Open game takes the game's folder from the suite's settings (File > Settings, the Games and folders page).
+- `anno-toolbox --app ui` starts the Toolbox's window on it.
+  In the Toolbox it is **UI** in the app switcher (Ctrl+4).
+  The page follows the game that is opened, and the app opens on the page it had last.
+- The start page has a button for each game whose folder is set, or **Set the game folders...** (the settings window, Games and folders page). File > Open game takes the game's folder from the Toolbox's settings (File > Settings, the Games and folders page).
   The first opening indexes the game's UI files (117: about 6 seconds).
   The index is kept in the game build's folder of the cache root; the one install folder `Settings.index_dir` names is
-  used by every app of the suite per game.
+  used by every app of the Toolbox per game.
   The workspace's `game-index/<game>/ui/field-names.json` is still where a newer table of field names is read from.
   The editor then reads in the background which instance names each widget file, so the file list can show widget
   files by those names.
@@ -53,7 +53,7 @@ Note: the codec's output was loaded in the game; the editor's status is.
 The second page, **Anno 2205**, is the Flash UI editor.
 It lists Anno 2205's interface movies (`data/ui/*.feu`) and opens them as a tree of their elements with a preview.
 It edits texts, pictures, icons, fonts and positions, saves the edit file, and builds or installs a mod.
-It opens the 2205 folder of the suite's settings and keeps its edit file in the open project
+It opens the 2205 folder of the Toolbox's settings and keeps its edit file in the open project
 (`ui-edits/anno2205.json`); the project's build adds the files it changes.
 Its window, commands (`python -m annotoolbox.flashui`), edit file and build are in
 [`flash-ui-editor.md`](flash-ui-editor.md).
@@ -78,7 +78,7 @@ Eight docks stand in three regions round the canvas; an edition with the compari
 | Right, **Data sources** | the view models: what the file can bind to (below) |
 | Bottom, **Bindings** | the bindings as a node graph (below) |
 | Bottom, **Animation** | two panels side by side: States and events (the timeline of the file's animations and of its tweens, the design view switch, the events and actions) and the Sequence editor (the open animation's keys on a timeline, the file's tweens, below) |
-| Bottom, **Problems (n)** | two panels side by side: References (what the preview could not resolve: a widget file or picture the game does not have, fonts that did not load, how many values are placeholders) and the Layout checks (texts past their box, pictures past the frame, pieces over each other, with the preview's picture; [Layout checks](#layout-checks)); the title counts both |
+| Bottom, **Problems (n)** | three panels side by side: References (what the preview could not resolve: a widget file or picture the game does not have, fonts that did not load, how many values are placeholders) the Layout checks (texts past their box, pictures past the frame, pieces over each other, with the preview's picture; [Layout checks](#layout-checks)) and the Build rules ([Build rules](#build-rules)); the title counts all three |
 
 The docks before the merge map like this: Elements is the Outline, Properties the Inspector, View models the Data
 sources; Sample values and Preview settings are the Preview data; States and events and Sequence are the Animation;
@@ -116,7 +116,7 @@ The older names still stand in this guide where a section describes one panel.
 
 The code is `uiedit/uidocks.py` (the docks, their sizes, the hints), `uiedit/doctabs.py` (the tabs, the visits,
 closing a file), `uiedit/canvasbar.py` (the toolbar), `uiedit/startpage.py` (the two start pages), `uiedit/problems.py`
-(the Problems dock's notes and count) and the core's `suite/docklayout.py` and `suite/emptystate.py`
+(the Problems dock's notes and count) and the core's `suite/widgets/docklayout.py` and `suite/widgets/emptystate.py`
 
 Note: built and tried offscreen only, in the tests. Not seen on a real screen: the widths there, the
 folded group's look, the dimmed picture. The test platform's font draws the Preview settings' footer wider than 360
@@ -197,15 +197,15 @@ submenu holds the five commands below): a still of a 3D scene is laid behind the
 The scene is one of four things:
 
 - a made-up **stand-in** (sky, sea, an island with roofs);
-- **a picture you pick** (View > Scene behind the UI > Pick a picture for it: a game screenshot, the viewer's "Save the
-  picture", the island editor's view);
+- **a picture you select** (View > Scene behind the UI > Select a picture for it: a game screenshot, the viewer's "Save the
+  picture", the Islands app's view);
 - **a model of the game the renderer draws** (View > Scene behind the UI > Draw it from a model of the game...).
   This is a building's or a ship's config, drawn offscreen by the game's own shaders as the viewer draws it, with no
   file in between.
   It needs a Direct3D or OpenGL device;
-- **an island of the game the island editor's renderer draws** (View > Scene behind the UI > Draw it from an island of
+- **an island of the game the Islands app's renderer draws** (View > Scene behind the UI > Draw it from an island of
   the game...).
-  The island file is opened read only as the island editor opens it, and drawn by its view in the game's look.
+  The island file is opened read only as the Islands app opens it, and drawn by its view in the game's look.
   The first picture of an island takes minutes.
 
 View > Scene behind the UI > Use the stand-in scene goes back.
@@ -262,7 +262,7 @@ The root stretches to the window's ratio, and the cancel modes that keep a widge
 So a 16:9 window larger than 1080 pixels changes those widgets too .
 
 **Fonts** (the same on every page of the app and in the Texts app).
-Every font is read from the install at run time and registered with Qt for the session (`suite/gamefonts.py`).
+Every font is read from the install at run time and registered with Qt for the session (`suite/widgets/gamefonts.py`).
 This happens once per file content, and a font is never copied into a project, the repository or the tests.
 Where one cannot be read, the page draws a system font and says why.
 The 117 and 1800 pages say it in the Checks list, and the 2205 and old-interface pages in a tooltip on the preview.
@@ -334,7 +334,7 @@ A scale or size a binding sets to zero is left as stored.
 A wrap width below two font sizes (the game binds the real one at run time) does not wrap.
 Switch it off to see the file as it starts in the game.
 
-**The timeline**: pick one of the open file's animations, or "the file's tweens, started together", and scrub or play
+**The timeline**: select one of the open file's animations, or "the file's tweens, started together", and scrub or play
 it.
 Its tracks write their values as the game's animator would, each key easing to the next by its interpolator.
 
@@ -470,14 +470,14 @@ The code is `uiengine/animationclock.py` (the time) and `uiengine/animationrun.p
 The preview runs what the opening starts: `AddedToScene`, a flag it starts from through `Assign`, `IfTrueAssign` or
 `IfFalseAssign`, and the scene's show event.
 It plays at most 10 s [I], so a Timer of that length has fired.
-These rules are ours [I]:
+These rules are the Toolbox's own [I]:
 
 - A change from false to true of a flag the preview made up starts nothing.
 - A value that hides (an alpha of 0, `Visible` off) is left out where an animation that did not run shows the same
   property again: a game event is still to come.
 - An animation or Timer that has run through once does not start again, and an endless Timer fires once.
 
-Checked against the game,039 elements of 2,081 files: 370 shown alphas differed
+Checked against the game's own state over 2,081 files: 370 shown alphas differed
 before and 359 after, and 679 own visibilities before and 680 after.
 The one new difference is a preload picture that a 1 s Timer hides in the preview and the game shows.
 
@@ -494,7 +494,10 @@ it, in the window shape the View menu sets:
 - **overlap**: two pieces of one screen over each other where neither holds the other (two placed widget files, a
   placed file and a label, two labels, or a label and a picture), a picture judged where its pixels show;
 - **reference**: what the open file's bindings and properties lead to in the files around it (`uiengine/crossrefs`, see
-  the start of this page).
+  the start of this page);
+- **loader**: a child of an object loader that has no game object class, which the game is likely not to build, and a
+  child made for the same class as another child of that loader, of which only one is likely to be built. The row names
+  the child.
 
 A text the preview made up ("Lorem ipsum") is not judged.
 Run the checks with the dock's button, or tick "After each change" to run them after every layout (kept in the
@@ -504,6 +507,40 @@ The findings stand beside the preview's picture, with what each judged outlined 
 Picking a finding outlines its rectangles in yellow, on the dock's picture and in the preview.
 
 An extension of the Toolbox can add checks of its own; their findings follow these, under their own kind.
+
+## Build rules
+
+The Build rules panel (in the Problems dock, beside the Layout checks) runs the rules that stop a scene from loading
+without a message: the game accepts the file and the scene fails. They read the open file and the game's schema only,
+run after each edit off the window's thread, and list each finding with its rule and what would happen:
+
+- **B1**: a value written onto the wrong type (a float onto a whole vector, a text onto a whole number);
+- **B2**: an operator given types it does not take (a division of a float by a vector);
+- **B3**: an operator given more or fewer inputs than it takes, or a stored input count that differs from the
+  binding's. Only an operator whose input range the game's own files hold (48 of 64 are measured over them) is judged;
+  for the others a binding outside the guessed range is a note, which never stops a save;
+- **B4**: an enum constant that names no enum asset;
+- **B5**: a data provider that does not resolve (a step of a list item reached through the wrong mode);
+- **B6**: a typed list without its element class, a binding through a list's item or element without the dynamic
+  flag, a dynamic count that differs from the flagged bindings;
+- **B7**: a path into a component the file's root lacks (run where the game's components are known);
+- **B8**: a `ValueChange` binding onto a target that is no event, beyond the ones the opened file already had;
+- **B9**: the file itself: its lists and binding ends are in range (the "no end" marker some of the game's files hold
+  in a binding is no end and is left alone), no object GUID twice, no place beyond any screen. That a file decodes and
+  writes back byte for byte, and that none places itself, are checked by the mod build, not by the panel.
+
+A finding with a fix shows it in its row. **Apply the fix** (Edit > Apply the fix of the finding, Ctrl+.) makes the
+edit as one step, which Undo takes back whole. The title of the Problems dock counts the findings.
+Saving a file into the project is refused, with the findings named, when an edit of the session brought a rule that
+stops a scene; what the file came with is said and kept. A finding is told from the opened file's by its rule, file and
+subject, not by the words of its message.
+
+Tried over all 3,377 files of the installed game: none is refused, and none stops a scene. A file that passes every
+rule can still fail in the game; no rule here has been checked against the game's own loader beyond what its files
+show.
+
+Note: built and tried offscreen on synthetic files only. A file that passes every rule can still fail in the game; no
+rule here has been checked against the game's own loader beyond what its files show.
 
 ## Bindings
 
@@ -613,7 +650,7 @@ The same coherent state follows these rules:
 - A label's shown text and its size are read as laid out.
 - A list's `ValueCompare` gives every item the smallest and largest value of all items (the widest tab).
 - An enum nobody knows reads its first entry (a popup closed), as a placeholder: it is kept with the samples under the
-  binding's source and marked as generated, and a value written there is used instead [ours].
+  binding's source and marked as generated, and a value written there is used instead [I].
 - An intro animation has run.
   A panel that slides in stands at its end, and an animation the scene's show event or opening starts is run where it
   fires, with what its events then start ("Animations, their events and Timers").
@@ -623,9 +660,8 @@ The same coherent state follows these rules:
 
 Values held from a running game win over all of it.
 
-Note: the typical state and its rules were added.
-List lengths by evidence (before: three), no made-up flags (before: `true`) and the pointer's own events in the hover
-rule were added.
+The typical state holds these rules: list lengths by evidence (not a fixed three), no made-up flags (not `true`) and the
+pointer's own events in the hover rule.
 
 ## Numbers and variables in the preview
 
@@ -658,7 +694,7 @@ The sample digits are fixed: `123,456`, `1,234.5`, `45%`, `12:34:56`. Each conve
 | Clock | `HH:MM:SS`, as the `Time` format is described |
 | Digit limits and signs | the format's name, as `UIConfigTextStyles` defines it |
 | Decimal mark | no text shows it: the mark the grouping leaves free, else a point for English and the Asian languages and a comma for the others [I] |
-| The blank between two duration units | ours [I] |
+| The blank between two duration units | the Toolbox's own choice [I] |
 
 **Numbers the baseline recorded.** A plain number the recordings hold for a label is never shown. The preview keeps its
 shape: as many digits and decimals (up to six), its signs and marks (`/`, `:`, `%`), written as the language writes
@@ -786,7 +822,7 @@ A list shows as many entries as the data holds, up to what the list shows.
   A run-time value (money, a patron's belief) comes from the Preview settings or from a typical value of the game's
   data.
   
-- It reads the game's asset index (the asset editor's, built once and kept in the workspace) off the window's thread
+- It reads the game's asset index (the Assets app's, built once and kept in the workspace) off the window's thread
   when a game opens.
   The preview lays out again once it is there.
   A scene with game data places more of its parts apart (a quick tools wheel about 5 s, the options scene about 40 s,
@@ -812,8 +848,7 @@ None is of update 3.0.2.
 A game update changes texts, pictures and visibilities, so where at least two recordings of the newest build hold a
 value, that build alone decides it, and the older recordings count only where the newest has too few.
 
-Note: the recordings were made. The newest build was added.
-Held out on that day against the newest recordings, the build rule raised the texts the baseline gets right from 106 to 156 of 295
+Held out against the newest recordings, the build rule raised the texts the baseline gets right from 106 to 156 of 295
 and its wrong pictures fell from 619 to 482 of 10,421 (see "Measured" below).
 
 **What it holds** (references and plain values, no game content: a text id is not its text, a picture is a path, no
@@ -948,13 +983,17 @@ three made-up buffs and footer entries drew.
 
 ## Interface size
 
-**View > Window shape > Interface size** places the file as the game does at each size of its interface-size option: 88 %, 100 %,
-112.5 % and 137.5 % (the choice is kept; 100 % is the default).
+**View > Window shape > Interface size** places the file as the game does at each size of its interface-size option (the
+choice is kept; 100 % is the default). The sizes are the presets of the game's own scaling asset, listed by name with their
+factor, read from the opened game and not built into the editor. The game has six; a size cannot be added, and the menu
+says so. The game's options menu has an entry for five of them, so the last one is marked as not offered there.
+**Take a mod's size changes** reads the operations of a mod folder over that asset by the mod loader's rules and shows the
+changed factors, with the game's own beside them and the mod that set each. The kept size follows the preset it was
+chosen as, so a changed factor moves the preview. Whether the game applies a mod's change this way is inferred.
 The preview scales what the game scales: the files that read the option copy it into the scale or the size of their
 widgets, and some bound it (a bar takes the option up to 125 %).
 Texts scale with it, a full-screen scene or a version label does not.
 Window shape and interface size are independent: the shape stretches the whole scene, the size scales single widgets.
-Other sizes the option may offer are not known to the preview.
 
 ## Sizes the game computes from its data
 
@@ -975,7 +1014,7 @@ Until then, such a count is a sample or a recorded value, and a mismatch there i
 
 ## What the preview fills, and what stays a sample
 
-I counted this offscreen over every scene of the installs (117: 195 scenes; 1800: 303), in English, with the default
+Counted offscreen over every scene of the installs (117: 195 scenes; 1800: 303), in English, with the default
 preview settings and no recording.
 A **filler** is a text the preview makes up ("Lorem ipsum ...").
 A **picture slot** is a picture the game names at run time, which the preview stands in for with an icon of the game
@@ -1080,8 +1119,7 @@ Open (not built): a plan for the scenes whose lists are assets (the goods, the r
 Also open: 1800's field table.
 Its fields stay unnamed, so a filler there takes its kind from the target alone.
 
-Note: counted; "before" is the state.
-The rule about text ids was seen in the game.
+The counts above were taken before the changes listed with them. The rule about text ids was seen in the game.
 
 **Held against the game.**
 18 of the most seen scenes were placed in German (the HUD bars, the construction menu, six object menus, the
@@ -1357,23 +1395,23 @@ A rule of our own is marked [I] with its reason.
   `AreaOffset` shifts the box and `AreaSizeAddition` grows it [I].
   A tip with none of these names hangs below and right of the pointer.
   The tip is kept inside the preview [I].
-  The look of the card is ours [I]: the game's tip scene draws with its own pictures and styles.
+  The look of the card is the Toolbox's own [I]: the game's tip scene draws with its own pictures and styles.
 - **In the design view.**
-  View > Show the info tip of the selected element (off by default, the choice is kept) shows the tip of the selected
+  View > Zoom and tools > Show the info tip of the selected element (off by default, the choice is kept) shows the tip of the selected
   widget beside its box, the same way.
 - **The sounds.**
   Each `Sound` component whose `Play` turns true while Play mode runs posts the `Audio` asset `SoundGUID` names.
   The list in the preview's bottom left corner shows the last twelve: the widget, the asset's name and its Wwise event id
   from the game's data.
   With View > Play the UI sounds on (off by default) the first clip of the event in the game's banks is decoded off the
-  window's thread and played through the suite's clip player.
+  window's thread and played through the Toolbox's clip player.
   A sound the data does not name, one no bank holds, a clip the editor cannot decode and a missing audio module each
   say so in the status bar.
   The event is played as one plain clip [I]: the game's switches, states and mixing are not run.
 - **What it needs.**
   The tips and sound names need the game's data (View > Fill from the game's data).
-  The code is `uiengine/infotipdefs.py`, `infotips.py`, `infotipplace.py`, `components/infotiparea.py`, `tipshow.py` and
-  `sound.py`, and `uiedit/tipcard.py` and `soundplay.py` for the window's side.
+  The code is `uiengine/infotipdefs.py`, `infotips.py`, `infotipplace.py`, `components/infotiparea.py`, `components/tipshow.py`
+  and `components/sound.py`, and `uiedit/tipcard.py` and `soundplay.py` for the window's side.
 
 ### The backdrop a scene asks for
 
@@ -1397,7 +1435,7 @@ The choices are read from the game's assets off the window's thread.
 Until they are there, the panel says so and offers the campaign's own.
 A small reset button beside each value puts that value back to the campaign's (it is off while the value is not
 changed).
-Every control has a tool tip.
+Every control has a tooltip.
 The labels have access keys, and no two of them clash (the tabs and the buttons below take theirs first).
 The tabs are:
 
@@ -1514,10 +1552,19 @@ It offers only what the game's files and the project's hold; no entry and no cat
 | Widget files by use | the same files, the ones most scenes show first | the index of who places which file: a scene counts when it shows the file through any chain of files that place it |
 | In this project | the widget files the project holds a copy of or added | the project's `ui-edits/<game>/` |
 | Recently used | the widget files added last from the Gallery, the newest first (20 at most [I]) | a tool feature, kept in the settings |
-| Basic elements | image, label, container, video | each is added as a copy of an instance the game ships: the first one of that kind in the file it is added to, else in the first widget file (by GUID) that has one; the tile's tool tip names that file of the game once it is looked up, and the status bar names the file used after the add |
+| Basic elements | image, label, container, video | each is added as a copy of an instance the game ships: the first one of that kind in the file it is added to, else in the first widget file (by GUID) that has one; the tile's tooltip names that file of the game once it is looked up, and the status bar names the file used after the add |
 | Components, Widget types, Effects, Enums, Game objects | the Widget Library's items with their descriptions | `data/ui/pwl/` |
 
 A group that would be empty is not offered.
+
+- **Layers.** The Gallery says which layer an entry belongs to: the shared library, the game's own, or the Toolbox's own.
+  A library item's tile starts with `[L1]`, its group header ends with "Library", and the first line of a tooltip names the layer.
+  The layer list under the group list shows one layer or all.
+  A widget file counts as the game's unless the library describes its GUID.
+  The layer comes from the library's descriptions in the game's files, never from a path or an id.
+  A library item that extends another lists its parent chain in its tooltip, each link with its layer.
+  The Toolbox layer stays empty until the catalogue of Toolbox items exists.
+
 The widget-type grouping waits for the type reference to be read from the files; until then a file's widget type is
 searched, not grouped by.
 
@@ -1550,11 +1597,11 @@ searched, not grouped by.
 - **A tile's menu** (widget files): Open; Show the scenes that use it (a list to open one from); Copy GUID.
 
 The Gallery's own numbers are tool choices [I], since no game file gives one: the tile's size, the 80 ms of rest, the
-20 files of "Recently used", the 12 scenes a tool tip names before it counts the rest, the 60 % at which a dragged
+20 files of "Recently used", the 12 scenes a tooltip names before it counts the rest, the 60 % at which a dragged
 picture is seen through, and the 4,096 units past which a thumbnail shows the file's own size instead of what it draws.
 
 The code is `uiengine/galleryentries.py` (the entries, the groups, the search), `uiedit/gallerythumbs.py` (the
-pictures and what keeps them), `uiedit/gallery.py` (the dock and the adding) and the core's `suite/thumbgrid.py` (the
+pictures and what keeps them), `uiedit/gallery.py` (the dock and the adding) and the core's `suite/widgets/thumbgrid.py` (the
 grid and the cache, for any app).
 
 Note: on Anno 117's 3,182 widget files (one run on one machine) the entries were made in 0.03 s and the
@@ -1586,7 +1633,7 @@ What the edit writes follows what the label shows, in the order the preview deci
 - **A line is global.** Every label that names the line shows the new words, in this scene and in every other.
   Other languages keep their texts: only the preview's language is written (View > Preview settings picks it).
   A text shown in another language is edited by switching the preview's language first; the chip names the language.
-- **The line is the Texts app's.** The UI editor asks the core for it and never reads the Texts app's file itself
+- **The line is the Texts app's.** The UI app asks the core for it and never reads the Texts app's file itself
   ([`text-editor.md`](text-editor.md), "Lines other apps write").
   The line is in the project's file at once, and the Texts app shows the changed row at once when it has the game open.
   A line typed back to the game's own words takes the project's line away.
@@ -1608,7 +1655,7 @@ What the edit writes follows what the label shows, in the order the preview deci
 
 The preview shows the project's lines over the game's from the moment a game is opened, also the ones the Texts app
 wrote.
-A line another app writes while the UI editor is open is shown after one layout.
+A line another app writes while the UI app is open is shown after one layout.
 The editor's least size (160 x 26 pixels) is the editor's own choice [I].
 The code is `uiengine/labeledit.py` (the decision), `uiedit/textoverlay.py` (the editor and the note),
 `uiedit/textinplace.py` (the window's side) and `suite/textlines.py` (the lines).
@@ -1642,18 +1689,22 @@ The Inspector shows the selected element (with nothing selected, the file itself
 - **Editors by type.** A number opens a number box, a whole number a box with its type's range, a vector one box
   for each number, a yes-or-no and an enum whose values are named a list, a text a line. A colour and a reference
   the editor can list files for open a line with a button beside it: the colour dialog, or the list of files.
+- **`AspectRatio`** carries a note in its row's tooltip that says what the chosen value does: 0 keeps the stored scale
+  however the window is shaped, 1 keeps the proportions by the window's smaller side (the value the game's own files
+  use), 2 follows the width factor and 3 the height factor, one scale on both axes in the last two.
 - **A wrong value** is not written: a line over the rows says what was typed, for which kind of value and why it
   was not taken, and the editor opens again on what was typed. Esc keeps the old value.
 - **The filter** over the rows shows only the rows whose name or value holds every word typed, with their
   headings; a heading that matches keeps all its rows. It stays while the selection changes.
 - **Changed values.** A stored value that is not the one the game's own copy of the file holds has its name in
-  bold; its tool tip names the game's value, and "Revert" at the end of the row (or in the row's menu) writes it
+  bold; its tooltip names the game's value, and "Revert" at the end of the row (or in the row's menu) writes it
   back as one undo step. The mark compares with the game's file, not with the project's copy; a file only the
   project has is not marked. Where the game's copy does not store the field there is no "Revert" (writing a value
   would not make the field absent again).
 
-The code is `uiedit/inspector.py` (the rows and the edits), `uiedit/inspectorsections.py` (the section table, the
-editor of each type, the game's copies) and the core's `suite/inspectorkit.py`.
+The code is `uiedit/inspector.py` (the rows and the edits), `uiengine/inspectdata.py` (the section table, the
+editor of each type, the game's copies, the files a reference field lists) and the core's `suite/widgets/inspectorkit.py`
+(the widgets) with `suite/document/inspectormodel.py` (what a row says about its editor).
 
 Note: built and tried offscreen only, in the tests. Not seen on a real screen: the editors' look
 inside the rows, the swatch, the width of the "Revert" column.
@@ -1667,7 +1718,7 @@ Built and tried offscreen only.
 
 ### The marks
 
-A line that states a rule or a value carries a mark in the Inspector's third column, with a tool tip that says
+A line that states a rule or a value carries a mark in the Inspector's third column, with a tooltip that says
 what it means (the marks are the project's evidence rule):
 
 | Mark | Meaning |
@@ -1763,7 +1814,7 @@ flips and the tilt of the old interface's engine); each row shows its mark.
 
 The rows are read only, as the old interface's Inspector is.
 
-The code is `uiedit/clickrules.py` (the verdict, the flags; no Qt), `uiedit/inputsection.py` (the section's rows
+The code is `uiengine/clickrules.py` (the verdict, the flags; no Qt), `uiedit/inputsection.py` (the section's rows
 and the preview's toggle), `uiedit/clickview.py` (the two overlays of the preview) and `guiold/inspectrows2070.py`.
 
 Note: built and tried offscreen only, in the tests. Not seen on a real screen: the marks' column,
@@ -1780,10 +1831,11 @@ not seen in a run of the game.
 | F2 | rename the selected element in the Outline; on a label, edit its text | the canvas, the Outline |
 | Del, Ctrl+D | remove, duplicate the selected element | the canvas, the Outline |
 | Ctrl+C, Ctrl+X, Ctrl+V | copy, cut, paste elements | the canvas, the Outline |
-| F | fit the file into the view | the window |
+| F | fit the file into the view (View > Zoom and tools > Fit the preview also works from anywhere) | the canvas |
 | Wheel, Space+drag, middle drag, Alt+drag | zoom; move the view | the canvas |
 | F5, Shift+F5 | Play, Design | the window |
 | Ctrl+P | go to a scene or a widget file by its name (a list with a search) | the window |
+| Ctrl+. | apply the fix of the picked finding of the Build rules | the window |
 | Ctrl+S, Ctrl+Shift+S | save the open file into the project; save every file with edits | the window |
 | Ctrl+W, Ctrl+Tab, Ctrl+Shift+Tab, Alt+Left, Alt+Right | close the file; the next and previous tab; back and forward | the window |
 | Alt+PgUp, Alt+PgDown | an object menu's previous and next object | the window |
@@ -1797,8 +1849,9 @@ not seen in a run of the game.
   pasted into another file; where that file stores one of its types in another layout version the paste is
   refused and the status bar says so. Cut is Copy and Remove: the bindings that name the element go with it and do
   not come back with a paste.
-- **Not bound.** The design's Ctrl+0 (fit) and Ctrl+1 (100 %) are the Toolbox's keys for switching apps, so they
-  stay those; fit is F, and the zoom steps are in the canvas toolbar and View > Zoom and tools.
+- **Not bound.** Ctrl+1 switches apps, so it is no key for 100 %; fit is F, and the zoom steps are in the canvas
+  toolbar and View > Zoom and tools. Ctrl+0 is the Toolbox's key to reset the zoom of a view and no app takes it for
+  anything else.
 - "Save preview picture" has no key any more: Ctrl+Shift+S saves all.
 
 The code is `uiedit/editkeys.py`; the canvas' own keys are in `uiedit/previewpick.py` and `uiedit/preview.py`.
@@ -1820,7 +1873,7 @@ The window's title shows `*` while the open file or an entered one has edits the
   "Components".
   A value the instance does not set yet is added.
 - **Colours**: type `r, g, b` (each 0 to 255), or press the button beside the line (or right-click the row >
-  **Pick a colour**) for the system's colour dialog. A colour's row shows its colour as a small square.
+  **Select a colour**) for the system's colour dialog. A colour's row shows its colour as a small square.
   This works for a colour field, a colour property's value, a custom property's default and, with the file's own
   element selected, a binding's colour constant ("Colour constants of the bindings").
   A boxed colour is written back as the files store it.
@@ -1874,7 +1927,7 @@ The Sequence dock shows the animation picked in States and events.
 It has one row per track (named after the binding end it drives), its keys as diamonds, and the play head at the
 timeline's time.
 
-- **Pick** a key: its time, value and interpolator show below.
+- **Select** a key: its time, value and interpolator show below.
   Change them and Apply.
 - **Drag** a key along its row to move it in time; the keys stay in time order.
 - **Double-click** a track's row where it has no key to add one there, with the value the track has at that time.
@@ -1889,16 +1942,166 @@ timeline's time.
 
 Every change is an edit on the undo stack and is written with the file.
 
+## Recipes
+
+A recipe is a record that says how to make one kind of widget file from nothing: the root and its widget type, the
+instances, the components, the custom properties and the bindings, in the order they are made.
+Every step carries a tag and a reason.
+The tag says how well the step is known: **read** (read from the game's own files), **carried** (carried by N of M of
+the game's files of the type) or **inferred**.
+
+- A recipe runs on a new document and gives the same file each time; the same recipe on the same game gives the same bytes.
+- A recipe that is checked before it runs lists what is wrong with it: an unknown step or tag, a step with no reason, a name used twice, a binding that names an instance or property not yet made, a parameter that is not declared, no final step.
+- A step may run only where the install knows the types it uses, so an install without them leaves it out instead of failing.
+- The first recipes are the button, the button with a right click, the dragged button, the picture holder and the tooltip.
+  The label and the list item come with the editor: plain widget files with a text property bound to the text, every step
+  marked inferred.
+- The text field is built as the shipped ones are: the game's text field type at the root, the Focus and UIScaling
+  components, and the three children the engine looks up by name (`ui_selection`, `ui_caret`, `ui_textInput`, the last a
+  label that the field draws into). Each step says whether it was read from the game or only agrees across the shipped fields
+  ("carried by N of 6"); the style of the label is chosen in the Inspector.
+- Two checks run when a new file is saved. A file that takes input (it declares an event or an action) and holds no Focus
+  component is reported, since the pad and the highlight cannot reach it (inferred); the text focus needs no component. A
+  binding that asks a field for the focus (its own `RequestFocus`) with nothing tying it to the field being shown is reported:
+  the game refuses to focus a field that is not in the scene yet. Another widget's or a game object's `RequestFocus` is not
+  checked.
+  They write the same files, byte for byte, as the code they replace.
+- The steps are: the root (with a widget type where it has one), an instance (a child, its fields and its picture, which
+  is a parameter the caller gives), a component on the root, a custom property, a binding (one or more sources and a
+  target; an end is an own property, a constant or a property path of the root or an instance) and the final step that
+  writes everything into the root.
+- With a game open and no file shown, the start page lists the recipes under "Make a new widget". A recipe's button
+  says what it makes and what its steps rest on. Choosing it asks for the new file's name and the recipe's parameters,
+  saves the file into the project and opens it.
+- **File > New widget from a recipe…** offers the same recipes with a file open, and **File > A new Toolbox item…**
+  (Ctrl+Shift+N) starts the path to a new item.
+- Once a file made from a recipe is in the project, it is checked for a scene call whose answer the scene never
+  writes (the screen is likely never to finish) and for a list file that places other than one item (the game draws a
+  list from exactly one). What is found is told in a message; the file is kept. These checks run on files a recipe has
+  made only, not on files edited and saved afterwards.
+- Rules registered by an extension run over the new file once it is saved. What they find is told in a message.
+- The preview marks a widget that carries a component whose value only the running game decides. The amber square sits at
+  the widget's corner and names the component and what the preview keeps in its place.
+- A recipe stays marked inferred until a start of the game has shown that its file loads and works.
+
+## Flow of the bindings
+
+**View > Show the bindings as a flow** turns the Bindings dock into a flow: events, states, animations, timers and flags
+as boxes, and the bindings between them as curves, left to right. It is read from the file's bindings and animations and
+changes nothing.
+
+- A box is an event (a pointer event or a custom property of the event type), a state (a custom property that holds a
+  value), an animation, a timer (a component of the library named as one), a flag (a widget's visibility) or a plain value.
+- A curve is one source of a binding to one target, named by its operator. An animation has a curve to each property it
+  animates. A plain value with one curve in and one out is folded into a single curve that names it.
+- The flow shows what the selection touches, with everything those boxes lead to and come from. **Show all bindings**
+  shows the whole file. A box's menu shows **everything this starts**, **the path to this flag** (what leads to the
+  widget's visibility) or everything; the choice lasts until another element is selected.
+- A file may hold hundreds of bindings, so at most sixty boxes are drawn and the dock says how many were left out.
+- Clicking a box selects its binding. Editing stays in the Bindings graph and the sequence editor.
+- What starts an animation is not drawn yet: the flow shows an animation only with the properties it animates.
+
+## The game build of a file
+
+A UI file kept in the project notes the game build it was saved against, in a file beside the project's UI files. When the
+game's data has been read at a later open, the status bar says how many kept files were saved against another build, so
+you know which of them a game update may have changed. Where the build cannot be told, nothing is noted and nothing is said.
+
+## The Contract dock
+
+**Window > Contract**, beside Problems, shows what the game asks of the open scene and how much of it the scene carries. A
+scene of the game is not only its picture: the game's state writes fields into it and waits for answers, shows lists over
+arrays and reads values. The dock holds the open scene against the scene the game ships under the same name.
+
+- A section each for **writes**, **reads**, **lists**, what the **items of a list** read and write, and the scene's own
+  **answers**, with how many the open scene carries of how many the original has.
+- A missing write, a missing list or a missing item write is a **refusal**: the game waits for it, or a data source has no
+  one to show it. A missing read is only **available, unused**, never missing.
+- A group at the top, **The engine waits for these**, lists the missing writes that make the engine likely to wait:
+  `GlobalPosition`, `GlobalPopupPosition` and `DropSuccessful`, which come back as fields of the scene's files.
+- The first line says whether the scene carries the whole contract.
+- It reads the scene again only after it changed, and only while the dock is open. A file that is not a scene, a game
+  with no contract provider and a contract that cannot be read are each said in a line.
+- What triggers each write is not shown yet, and neither is a write marked as carried in form only.
+
+## View model and signals
+
+The Data sources dock has three tabs. **Data sources** lists the game's data classes as before. **View model** lists the
+fields of the Toolbox's own, the ones a screen binds to before the game writes them, and **Signals** lists the readouts of the script
+list you loaded.
+
+- **Declare a field** adds a custom property to the open file and records the field, its type and the signal that should
+  set it. The editor never writes the helper library: **Copy the request** puts a line on the clipboard to hand over.
+- A field is **declared** (a sample stands in), **wired** (its signal is in the loaded script list) or **seen working** (you
+  marked it, with the game's build and the date). A field the game fills itself is shown as **game data**.
+- **Keep the values as a set** names the sample values of the open file; **Use set** puts a set under the open file, so a
+  screen is judged before its data exists, and a set from one file stands in for another of the same shape.
+- **New binding** offers the game's own fields in the scene's context first, then the file's own properties. **New field…**
+  beside the list opens the same questions as the View model tab's declare, with the path you typed as the name, and selects
+  the field once it is declared.
+- **Open in its own tab** (right-click in the View model tab) shows the view model alone beside the open files, with no
+  preview: you can declare a field into its file, copy a request or remove a field, and nothing else. The tab closes with
+  its file.
+- Wiring states from the script list are inferred; the library's own manifest is not read yet.
+
+## The goal meter and Replace with our own
+
+The **Goal** tab of the Contract dock counts the files of the game that the open file still reaches, through the files of
+yours it places. They are grouped by kind, each with the file that names it.
+
+- The count of files covers references to files. Beneath it, the texts, pictures (by id) and sounds (by asset) the file
+  names by value are listed by kind with the widget that holds each, for those the game's own data holds. A text you wrote
+  over is not the game's. Names a start builds at run time cannot be seen, and the first line says so, so the figure is a
+  lower bound.
+- A file of the game that is a widget file has **Replace with our own** in its menu. It swaps the containers of the open file
+  that place it for a file of yours, one edit that can be undone.
+- The choice lists the table's pick, your items and the widget files of the project, those that fit first. A file fits when
+  every property id the open file uses on the container, every binding path that goes through it and every value given to it
+  exist in it with the same type. One that does not fit is refused with the reasons; a value that still fits stays.
+- The containers must be in the open file: open the file that names it first. No replacement table is mapped yet.
+- **Count the whole project** (in the tab's menu) counts every scene and widget file of your project together, each file and name once, with the open file as it is now.
+
+## Toolbox items
+
+A Toolbox item is a template or a composition of shared parts that Phoenix lacks. It lives in the project and is the
+only layer you can edit; the library and the game's files stay as they are.
+
+- Every item has a manifest: its name and GUID, one sentence on what it adds, the gap search made before it, the shared
+  parts it is made of, what it needs of the helper library (recorded as a request), the UI sources it serves, the
+  evidence tag of its recipe and the dated result of a start of the game once one is entered.
+- The manifests of a project and game are kept in one file in the project. A GUID that the library, the game or another
+  item holds is refused, and so is a manifest with no gap search or no sentence on what it adds.
+- **A new Toolbox item** on the start page starts the path. You say what the item adds. The editor lists what the library,
+  the game's files and your own items already offer for it. If one fits, the path ends there and nothing is made. If none
+  fits, you choose a recipe, the new file is made and opened, and the item is registered with its manifest.
+- The Gallery lists the files of your items in the group **Toolbox items**. They carry the layer L3, their tooltip says what
+  they add, and the layer filter can show them alone.
+- Items made before manifests existed are offered by an extension and carry no gap search; they say so.
+- The used-in index lists the files that place an item.
+- A recipe stays marked inferred until a start of the game has shown that its file works.
+
+## Provenance
+
+A widget file has no place to say which node of another game's screen an instance came from. A conversion therefore keeps
+a **provenance sidecar** beside the converted scene: for each instance, its name, the source's key, the source's file and
+the node in it, and how well the link is known.
+
+- The sidecar answers both ways: the source node of an instance, and the instances made from a source node (one node can
+  become more than one instance).
+- A node with no provenance gets no link. A scene with no sidecar, a damaged sidecar or one of another layout has no
+  links, and what reads it links nothing.
+- The sidecar is kept outside the mod, so it never ships.
+
 ## Saving and the mod
 
 - **File > Save into the project** (Ctrl+S) keeps the open file whole under `<project>/ui-edits/<game>/<game path>`.
   A file without edits is written as its original bytes.
   An edited one goes through the codec, which writes every shipped 117 file byte for byte (and 93 % of 1800's; the
   status line says when the open file is one of the others).
-- **File > Revert the file to the game's** deletes the project's copy.
-- **File > Check the project's references**: every file the project's UI files name must be in the project or the game
+- **File > Revert file to the game's version** deletes the project's copy.
+- **File > Check project references**: every file the project's UI files name must be in the project or the game
   (the game fails a whole scene over one missing file).
-- **The mod**: the suite's Project window builds every app's share into `build/<mod id>/`.
+- **The mod**: the Toolbox's Project window builds every app's share into `build/<mod id>/`.
   The UI files go in as loose files at their game paths.
   After a build the loader lint (rule `U01`) repeats the check for the files the mod names, and `mod lint` (rule `U07`)
   checks the references inside each file without a 117 install.
@@ -1933,7 +2136,7 @@ Every answer taken is recorded on this computer, per game and per file (`ui-valu
 project or the mod).
 Taking the values again replaces the recording.
 With no game linked, opening the file fills the preview from its recording.
-**File > Use the recorded values** reads it again.
+**File > Use recorded values** reads it again.
 When the file changed since, the status bar says how many recorded widgets no longer match an element (stale).
 Those keep their sample values, and the rest still fill.
 **File > Clear the recorded values of this file** and **Clear all recorded values...** delete them.
@@ -1983,18 +2186,18 @@ The editor's own window stays as it is: following never changes the file open in
 - **The status line** says `following the game: <scene>` with the scene opened last, or `paused`, or why it cannot
   follow (no game linked, a game that does not send scene events).
 
-**Push edits to the game** (an option of the mirror, off by default) closes the loop of live editing:
+**Send edits to the game** (an option of the mirror, off by default) closes the loop of live editing:
 
 1. edit a scene or a widget file in the editor that a scene the game has open shows;
-2. after a moment with no further edit (1.5 seconds), or at once with **Push now**, the file is kept in the project as
+2. after a moment with no further edit (1.5 seconds), or at once with **Send now**, the file is kept in the project as
    **Save** keeps it and written into the installed copy of the project's mod, and the game is asked to reload the
    scenes that show it (`reload.scenes`);
 3. the game reloads the scene;
 4. the mirror takes that scene's values again and shows the result, in the game's layering.
 
-A push writes only into the project and into the project's own mod folder in the mods folder.
+Sending writes only into the project and into the project's own mod folder in the mods folder.
 It writes there only when that folder holds the project's mod, so install the project once first.
-A scene the game does not have open is not pushed.
+A scene the game does not have open is not sent.
 A refused or failed reload (the game is busy, the scene is not open, a widget file is missing) is said on the status
 line, and the mirror shows the game's scene as it is.
 A reload of a scene the player is using resets its state (the scroll, a typed text).
@@ -2076,7 +2279,7 @@ Such a binding therefore reads the type's default, or the value passed in, inste
 ## The old interface
 
 For 2070, 1404 and 1701 the third tab, **Old interface**, is a read-only page.
-Its game box picks 2070, 1404 or 1701, and follows the suite's game choice where that is one of them.
+Its game box picks 2070, 1404 or 1701, and follows the Toolbox's game choice where that is one of them.
 The page shows the dialogs, templates and backgrounds of the game, a dialog drawn with its pictures and texts, and an
 inspector for the widget picked.
 The dialog is drawn through the same drawing the other pages use, and the page has the Layout checks dock with
@@ -2160,6 +2363,65 @@ values.
 A value set under an element's key separates that element.
 A sample value set by hand places again only what read it, and a changed view switch starts over.
 
+## What is planned
+
+Not built yet. The editor is to learn how Phoenix's own developers build a component: a base from the shared library or
+the game's layer, public inputs and outputs named by direction, hidden helper operators, a fractional pivot, a backing
+that follows its content. The plan is in ten steps, in this order; each one comes with its tests and none has been tried
+in a game.
+
+- **An Interface table.**
+  One table of a component's inputs and outputs, with the direction read from the dash naming, the three groups
+  (inputs, outputs, helpers) and a warning for an input nothing reads.
+  A calculation chain is made with its helper operators hidden.
+- **Arrange commands.**
+  Commands that give a selection the structure Phoenix uses (a plate behind a content, a stack with padding and
+  alignment), each checked afterwards, each one undo step.
+  The pivot is set in fractions; a component can be shown at rest and open.
+- **Layer chips everywhere.**
+  The layer of an item (shared library, the game's own, yours) shows on every Outline row and on a type's parent chain,
+  an instance has an Inputs table with a reset, "Make our own copy" copies a read-only item into the project, and an edit
+  of a placed library file is refused with the reason.
+- **Make a list.**
+  One command builds a typed list with its template, one item, the list's providers, the flagged bindings and the
+  matching count, and a hand-made per-item binding is badged.
+- **New component.**
+  A dialog that asks for the component's purpose, shows the base tree with the layer chips and the use counts, writes
+  the scene skeleton and refuses a GUID that belongs to the library or the game.
+- **Compare shapes.**
+  A strip that shows the screen in the four default window shapes side by side with the scale each one gives the root.
+  A structure check on the `AspectRatio` value follows Anno 117's own convention.
+  A command makes a component grow with the interface size by writing the two bindings it needs.
+- **A Compare dock.**
+  The old interface's screen and the Phoenix result in the same state and window shape, in four modes (side by side,
+  blinking, overlaid, the difference picture), with a linked selection, a list of differences and differences accepted
+  with a reason that stay in the project until the element changes.
+- **Verdicts.**
+  An extension can register a verdict for a screen (converted, compared, to check in the game, seen working); the dock
+  shows it as a chip and says so when none is registered.
+- **A Build guide.**
+  A short checklist of the steps of building a component that ticks itself from the findings, first-run cards, and a
+  command and palette entry for everything above.
+- **The scene area.**
+  Screens are laid out in a centred 16:9 area, so a 21:9 window shows one uniform scale.
+
+Also open:
+
+- **Old-engine quirks.**
+  The check exists in the engine but no panel shows it yet.
+  It flags a value or a mechanism that exists only because the source game's engine worked as it did (a value only its
+  arithmetic produced, a timeline replayed frame by frame, a per-frame script, a patched effect).
+  It only warns; each finding offers to drop it, to say it in Phoenix's own means, or to make it an item of yours.
+- **Two views of one screen as a tab.**
+  The source page and the preview are shown in separate places today; a tab that holds both at the same state with
+  picking linked is planned as the Compare dock above.
+- **Smaller additions.**
+  An edit that changes, removes or duplicates the id of an element that other data points at (a tutorial hint, another
+  file) warns first and names who refers to it; copy and move keep ids.
+
+All of it works the same for every source game that has the concept: where a source has none (a game with no shared
+library, an engine with no live signals), the part says so and shows what the source has.
+
 ## What a person should try
 
 1. Open Anno 117, and open `maintitlescene`, `loadingscreenscene`, `romanizationchoicescene` and a widget file of the
@@ -2181,9 +2443,9 @@ A sample value set by hand places again only what read it, and a changed view sw
    Play "the file's tweens" of a file with an Animator and change a tween's end value.
 7. Open Anno 1800 and a scene of it.
 8. Drag an image from the Gallery into the preview.
-   Right-click its `Image` field > Choose and pick a picture.
+   Right-click its `Image` field > Choose and select a picture.
    Set a label's `TextStyle` the same way.
-9. View > Scene behind the UI > Show the 3D scene, then Draw it from a model of the game... and pick
+9. View > Scene behind the UI > Show the 3D scene, then Draw it from a model of the game... and select
    a residence.
    Open `statisticsscene` or `blurscene` and compare the blurred glass with the game's over a city.
 10. View > Scene behind the UI > Draw it from an island of the game... with a pool island.
@@ -2197,9 +2459,9 @@ A sample value set by hand places again only what read it, and a changed view sw
 
 ## Language
 
-The UI editor's windows are in English or German.
+The UI app's windows are in English or German.
 Choose the language in the settings (General page, "Language"); it applies the next time the app starts.
 Game data (asset and file names, the games' own texts) is shown as the game has it.
-See [the suite's guide](../start/suite.md#language).
+See [the Toolbox's guide](../start/suite.md#language).
 
 Next: [The Flash UI editor for Anno 2205](flash-ui-editor.md). See also: [Anno 117 UI files (Phoenix, `data/ui/studio/generated`)](../formats/phoenix-scene-format.md), [Anno 117's glyph data files (Slug fonts)](../formats/slug-font-format.md), [Anno 117 Lua interface](../formats/lua-api.md).

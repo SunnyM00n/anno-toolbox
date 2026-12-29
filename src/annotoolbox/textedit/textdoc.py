@@ -15,10 +15,18 @@ from pathlib import Path
 
 from ..gamedata import texttags
 from ..gamedata.assets.gamefiles import CGameFiles, SLayout
+from ..gamedata.texts import checks, texttable
+from ..gamedata.texts.editfile import CEditFile, SEdit
+from ..gamedata.texts.textstatus import (
+    CHANGED,
+    NEW,
+    OUTDATED,
+    STATUSES,
+    TRANSLATED,
+    UNTRANSLATED,
+)
 from ..gamedata.texttags import STextTags
-from ..infra.i18n import N_, tr
-from . import checks, texttable
-from .editfile import CEditFile, SEdit
+from ..infra.i18n import tr
 from .fontcover import CFontCheck
 from .glossary import SGlossary, game_terms
 from .stylelinks import CStyleLinks
@@ -26,18 +34,7 @@ from .textfont import CFaces
 from .voicedata import SVoice
 from .voices import CVoices
 
-REVIEW = "\x00needs review"  # the source an imported "needs review" translation claims to have been written against
-
-UNTRANSLATED, TRANSLATED, CHANGED, OUTDATED, NEW = "untranslated", "translated", "changed", "outdated", "new"
 STYLE_ANY = "*"  # the style picker's entry for every text style
-STATUSES = (UNTRANSLATED, OUTDATED, CHANGED, NEW, TRANSLATED)
-STATUS_NAMES = {
-    UNTRANSLATED: N_("texts.untranslated"),
-    TRANSLATED: N_("texts.translated"),
-    CHANGED: N_("common.changed"),
-    OUTDATED: N_("texts.outdated"),
-    NEW: N_("assets.new"),
-}
 
 
 def _locked(method):

@@ -18,9 +18,10 @@ from tests.uiedit.uieditfakes import (
 )
 
 from annotoolbox.formats import phoenix, phoenixedit
+from annotoolbox.formats import phoenixfields as fields
 from annotoolbox.sources import gametree
 from annotoolbox.uicore import linebreak, textstyle
-from annotoolbox.uiengine import fields, labels, layout, placeholders, textmarkup, textmetrics, uifiles, viewmodels
+from annotoolbox.uiengine import labels, layout, placeholders, textmarkup, textmetrics, uifiles, viewmodels
 
 KEY, LIBRARY = (str(uuid.uuid5(uuid.NAMESPACE_URL, name)) for name in ("textmarkup/key", "textmarkup/library"))
 KEY_CAP = '<custom-entity tag="DefaultKey"> <custom-properties KeyText="Shift"/> </custom-entity>'
@@ -131,7 +132,7 @@ def test_a_font_color_is_a_palette_entrys_name_or_hex_and_the_paint_darkens_it(m
     files = SimpleNamespace(of_kind=lambda kind: [SimpleNamespace(key="pal")], root=lambda key: {"Colors": [entry]})
     ctx = SimpleNamespace(m_files=_Weak(files), palette=lambda guid: {3: (0xE4, 0xD9, 0xCC)})
     monkeypatch.setattr(labels.phoenixedit, "objects", lambda root, name: root[name])
-    monkeypatch.setattr(labels.fields, "get", lambda node, name, default=None: node.get(name, default))
+    monkeypatch.setattr(labels.phoenixfields, "get", lambda node, name, default=None: node.get(name, default))
     labels.reset_color_names()
     runs = labels.text_runs(ctx, textmarkup.parse(
         "<font color='Anno117_TextIcon_Light'><b>a</b></font><font color='#FF8000'>b</font><font color='No'>c</font>"

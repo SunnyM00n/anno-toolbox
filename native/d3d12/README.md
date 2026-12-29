@@ -150,7 +150,58 @@ tests; the release workflow builds it before the program.
 
 ## Debugging
 
-`ANNO_D3D12_DEBUG=1` turns the Direct3D 12 debug layer on for a device the module makes itself. The debug layer is
-Windows' optional "Graphics Tools" feature, and without it the switch does nothing. A device taken over from QRhi has
-the layer when QRhi made it with one. `Device.messages()` returns NVRHI's and the debug layer's messages since the
-last call. `ANNO_NATIVE_GPU=0` keeps the module from loading at all.
+`ANNO_D3D12_DEBUG=1` turns the Direct3D 12 debug layer on for a device the module makes itself, and NVRHI's validation
+layer over it. `ANNO_D3D12_DEBUG=gpu` adds the debug layer's checks on the GPU's timeline (`SetEnableGPUBasedValidation`:
+bad descriptors and states a shader reads; the tests run several times slower). The debug layer is Windows' optional
+"Graphics Tools" feature, and without it the switches do nothing (`Device.debug` says whether it is on). The layer has
+to be on before the process's first device: switched on after another device was made, Direct3D refuses every device
+after it (`Device.create` says so in its error). A device taken
+over from QRhi has the layer when QRhi made it with one: a view asks for it through `nativegpu.qrhi_debug_layer()`,
+which under `gpu` first calls the module's `enable_debug(True)` (QRhi has no switch for the validation), so one answer,
+`nativegpu.debug_mode()`, holds for QRhi's devices and ours.
+
+NVRHI replaces a full shader-visible heap at once and frees the old one. The device holds a reference to
+the current view and sampler heaps; a replaced one (from `binding_set`, `descriptor_table` or a clear of a UAV
+texture or buffer) goes to the late releases at the next of those calls or `end_frame`, and is held for `keep_frames`
+more frames (`Device.heap_growths` counts them, `Device.late_heaps` the ones still held), so a list in flight does not
+bind a freed heap. A clear, copy or texture write of a released resource raises `Error` (one checked getter,
+`live()`). The heap starts at 2^18 views (`Device.create(view_heap_size=...)` lets a test make it grow). A list that
+NVRHI records and that is open while the heap grows still binds the old heap for its remaining draws; a UAV clear that
+grows the heap inside one list therefore draws the debug layer's "descriptor handle not from the heap currently set"
+error (NVRHI takes the clear's descriptor after it set the list's heap). Rare at 2^18 views; the tests submit one list
+per growing clear.
+
+A kept draw or step (`draw_item`, `step`) holds its binding sets and tables; when it goes, they go to the same late
+releases (`Device.late_resources` counts the ones held), not at once, so a list of QRhi's that recorded the draw may still
+read them. Where Python gives bytes or ranges the module reads, it checks them first and raises: a texture write whose
+bytes are fewer than the level needs (it reads the level's rows from them), a level or layer the texture lacks, a copy
+past either texture, a constant buffer's range past its buffer, a vertex or index offset past its buffer, a layout item
+of more than 65535. A draw or dispatch of a pipeline a worker still makes sleeps with the GIL let go until the worker is
+done, and the first two threads asking for a pipeline meet one set of workers.
+
+The tests that draw on the whole island view take about 70 s each and several times that with `=gpu`, which the hang guard
+of their child process does not allow: they skip under `gpu`, and the rest of the native tests (the tone map's draw on
+both routes of step zero among them, with GPU-based validation on) pass in it.
+
+`Device.messages()` returns NVRHI's and the debug layer's messages since the last call; a message of the layer reads
+`d3d12 <severity> #<id>: <text>`, the id being `D3D12_MESSAGE_ID`'s number. `Device.errors` counts NVRHI's errors and the
+layer's errors and corruptions, those read already included: the native tests assert it is 0, so a run with the layer on
+fails on one. `ANNO_NATIVE_GPU=0` keeps the module from loading at all.
+
+The module's own tests under AddressSanitizer: configure a second build folder with `/DWIN32 /D_WINDOWS /EHsc
+/fsanitize=address` in `CMAKE_CXX_FLAGS` (CMake's own defaults are replaced by the setting), make the sanitizer's runtime
+(`clang_rt.asan_dynamic-x86_64`, in the MSVC tools' `bin/Hostx64/x64` folder) loadable (`os.add_dll_directory` in
+Python, the path for the test program) and load that build's module in place of the package's; the layer's test
+program runs with it as it is.
+
+## Static analysis
+
+`python scripts/build_native.py --analyze` builds the module's sources with MSVC `/analyze` into `build/native/analyze/`
+(the package's module is left alone), runs Visual Studio's clang-tidy (`clang-analyzer-*`, `bugprone-*`, `cert-*`
+without the style checks listed in `scripts/static_analysis.py`) over the same files, and writes the raw output and
+`native-summary.txt` to `out/static-analysis/`. A warning is known when [`analysis-baseline.json`](analysis-baseline.json)
+holds it (tool, file name, check and message, without line numbers, with a count and a `verdict`: `fp`, `harmless`,
+`defect` or `untriaged`, with a note); the run fails (exit 1) for a new warning and for a known one still `untriaged`.
+Read a new one, fix it or give its entry a verdict and note in the file; `--analyze --update-baseline` merges a run into
+it (verdicts stay, new keys come in `untriaged`, gone ones drop). Run it for every change of `src/`, together with the layer's tests under `ANNO_D3D12_DEBUG=gpu`
+(Debugging) and, for what a frame does on the GPU, a capture in Microsoft PIX.

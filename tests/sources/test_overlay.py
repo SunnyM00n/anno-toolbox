@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 import pytest
@@ -44,6 +45,7 @@ def test_the_tools_folders_follow_localappdata_or_the_xdg_folders_and_the_cache_
     from annotoolbox.infra.buildcache import cache_base
 
     monkeypatch.delenv("ANNO2070_CACHE", raising=False)
+    monkeypatch.delenv("ANNO_LOCAL_DATA_DIR", raising=False)  # the tests set it; this test follows the variables
     app = "anno-toolbox"
     if paths.os.name == "nt":
         monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
@@ -64,6 +66,15 @@ def test_the_tools_folders_follow_localappdata_or_the_xdg_folders_and_the_cache_
     assert paths.local_data_dir() == tmp_path / ".local/share" / app
     assert paths.config_dir() == tmp_path / ".config" / app
     assert paths.cache_dir() == tmp_path / ".cache" / app
+
+
+def test_an_absolute_local_data_dir_variable_names_the_data_folder_itself(tmp_path: Path, monkeypatch):
+    from annotoolbox import paths
+
+    monkeypatch.setenv("ANNO_LOCAL_DATA_DIR", str(tmp_path / "profile"))
+    assert paths.local_data_dir() == tmp_path / "profile"
+    monkeypatch.setenv("ANNO_LOCAL_DATA_DIR", "relative/profile")  # a relative one is ignored
+    assert paths.local_data_dir() != Path("relative/profile")
 
 
 def test_the_documents_folder_on_linux_comes_from_the_user_dirs_file(tmp_path: Path, monkeypatch):
@@ -189,10 +200,13 @@ def test_files_directly_in_skips_subfolders_and_sorts_by_name():
     assert list(got) == ["a", "b"] and got["a"] == "data/x/a.isd"
 
 
-def test_an_archive_path_that_leaves_the_cache_is_not_extracted(tmp_path: Path):
-    from annotoolbox.formats import rda
+def test_an_archive_path_that_leaves_the_cache_is_not_extracted(tmp_path: Path, monkeypatch):
+    from annotoolbox.formats import rda, rdawrite
 
     rda_path = tmp_path / "data0.rda"
+    monkeypatch.setattr(
+        rdawrite, "archive_path", lambda path: path
+    )  # the writer refuses such a path: build the hostile file
     rda_path.write_bytes(rda.write_v22({"data/ok.txt": b"x", "../../escape.txt": b"y"}))
     tree = CSourceTree.from_archives([rda_path], tmp_path / "cache")
     assert tree.resolve("data/ok.txt").read_bytes() == b"x"
@@ -279,6 +293,42 @@ def test_a_held_extracted_file_is_waited_for_and_said_once(rda_root: Path, tmp_p
         tree.resolve("data/graphics/m/m.cfg")
 
 
+def test_a_kept_file_from_an_earlier_run_is_not_opened_to_check_it(rda_root: Path, tmp_path: Path, monkeypatch):
+    tree = CSourceTree(rda_root, cache_dir=tmp_path / "cache")
+    path = tree.resolve("data/graphics/m/m.cfg")
+    real_open, opened = Path.open, []
+
+    def counting_open(self, *args, **kwargs):
+        opened.append(self.name)
+        return real_open(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", counting_open)
+    assert tree.resolve("data/graphics/m/m.cfg") == path and "m.cfg" in opened  # just written: a scanner may hold it
+    opened.clear()
+    monkeypatch.setattr(overlay, "HELD_YOUNG_S", -1.0)  # every kept file is old now
+    assert tree.resolve("data/graphics/m/m.cfg") == path and "m.cfg" not in opened
+
+
+def test_trees_over_one_install_share_each_archive_object_and_an_edited_archive_is_another(
+    rda_root: Path, tmp_path: Path, monkeypatch
+):
+    first = CSourceTree(rda_root, cache_dir=tmp_path / "cache")
+    second = CSourceTree(rda_root, cache_dir=tmp_path / "cache")
+    rdas = {a.name: a.rda for a in first.m_archives if a.rda is not None}
+    assert rdas and all(a.rda is rdas[a.name] for a in second.m_archives if a.rda is not None)  # one index load each
+    other = CSourceTree(rda_root, cache_dir=tmp_path / "other")
+    assert all(a.rda is not rdas[a.name] for a in other.m_archives if a.rda is not None)  # its own index folder
+    name = next(iter(rdas))
+    path = rdas[name].m_path
+    then = path.stat().st_mtime_ns + 5_000_000_000
+    os.utime(path, ns=(then, then))  # replaced by an update
+    third = CSourceTree(rda_root, cache_dir=tmp_path / "cache")
+    assert next(a.rda for a in third.m_archives if a.name == name) is not rdas[name]
+    monkeypatch.setattr(overlay, "ARCHIVES_KEPT", 1)
+    overlay.shared_archive(path, tmp_path / "cache" / "index")
+    assert len(overlay._g_archives) == 1  # the oldest go first
+
+
 def test_an_extraction_never_replaces_a_copy_another_process_made(rda_root: Path, tmp_path: Path, monkeypatch):
     tree = CSourceTree(rda_root, cache_dir=tmp_path / "cache")
     dest = tmp_path / "cache" / "files" / "patch1" / "data" / "graphics" / "m" / "m.cfg"
@@ -349,3 +399,30 @@ def test_an_extracted_file_older_than_its_archive_is_extracted_again(tmp_path: P
     got.write_bytes(b"2222")  # stale content of the same size, as a replaced archive would leave
     os.utime(got, (1, 1))
     assert tree.resolve("data/x.txt").read_bytes() == b"1111"
+
+
+def _install_with_packs(tmp_path: Path, *names: str) -> Path:
+    for name in names:
+        (tmp_path / name / "data").mkdir(parents=True)
+        (tmp_path / name / "data" / f"{name}.txt").write_text(name, encoding="utf-8")
+    return tmp_path
+
+
+def test_an_install_with_one_other_language_pack_uses_that_pack(tmp_path: Path):
+    root = _install_with_packs(tmp_path, "data0", "ger0")
+    assert overlay.installed_languages(root) == ["ger"]
+    with pytest.warns(RuntimeWarning, match="only the 'ger' language pack"):  # the switch is said, not silent
+        assert overlay.language_for(root, "eng") == "ger"  # --lang is the default "eng": the install's only pack
+    assert overlay.language_for(root, "ger") == "ger"
+
+
+def test_an_install_with_several_other_packs_and_none_asked_for_stops_and_names_them(tmp_path: Path):
+    root = _install_with_packs(tmp_path, "data0", "ger0", "fra0", "addon_ger0")
+    with pytest.raises(overlay.CLanguageError, match="no language pack 'eng'.*fra, ger"):
+        overlay.language_for(root, "eng")
+    assert overlay.language_for(root, "fra") == "fra"  # the one asked for is used
+
+
+def test_an_install_without_any_language_pack_keeps_the_language_asked_for(tmp_path: Path):
+    assert overlay.language_for(_install_with_packs(tmp_path, "data0"), "eng") == "eng"
+    assert overlay.language_for(tmp_path / "no such install", "eng") == "eng"

@@ -147,7 +147,7 @@ class SPlacedLight:
 @dataclass
 class SPlacedDecal:
     """A DECAL: a rectangle of half sizes ``extents`` (x, z) laid on the ground under its place, drawn with its
-    material over what is below, in the pass its ``Type`` and ``OnStreets`` pick (``render.decalmesh.pass_of``); its
+    material over what is below, in the pass its ``Type`` and ``OnStreets`` select (``render.decalmesh.pass_of``); its
     states (as ``SPart``)."""
 
     node: str
@@ -290,8 +290,8 @@ def _new_engine(
             if node.get("FileName"):
                 scene.note(
                     tr(
-                        "viewer.where_file_not_files",
-                        where=f"{prefix}{node.path}",
+                        "viewer.part_file_missing",
+                        where=where_words(f"{prefix}{node.path}"),
                         file=configtree.mesh_file(node),
                     )
                 )
@@ -336,6 +336,15 @@ def _new_engine(
     _nested(tree, parent_steps, prefix, scene, depth, follow, (read, options.shared))
 
 
+def where_words(path: str) -> str:
+    """A part's place in words, the innermost first: ``Models/0/Files/1`` as "Files, entry 1, in Models, entry 0"."""
+    parts = path.split("/")
+    if len(parts) % 2 or not all(index.isdigit() for index in parts[1::2]):
+        return path  # not a list/entry path (a mesh alone): as it is
+    pairs = [tr("viewer.part_where", list=parts[i], index=parts[i + 1]) for i in range(0, len(parts), 2)]
+    return tr("viewer.part_in").join(reversed(pairs))
+
+
 def _nested(tree: SNode, parent_steps: tuple, prefix: str, scene: CScene, depth: int, follow, owner: tuple) -> None:
     """The configs a newer game's config nests, each looked up (``owner``: the config read and whether the game reads
     the baked copies) and, with ``follow``, drawn at its place."""
@@ -357,7 +366,7 @@ def _nested(tree: SNode, parent_steps: tuple, prefix: str, scene: CScene, depth:
             scene.note(
                 tr(
                     "viewer.where_file_not_read_kind",
-                    where=f"{prefix}{node.path}",
+                    where=where_words(f"{prefix}{node.path}"),
                     file=name,
                     kind=type(exc).__name__,
                     error=exc,
@@ -368,9 +377,9 @@ def _nested(tree: SNode, parent_steps: tuple, prefix: str, scene: CScene, depth:
 def _not_followed(scene: CScene, where: str, name: str, found: str) -> None:
     """Say why a nested config is not drawn: not in the files, or nested too deep."""
     if found:
-        scene.note(tr("viewer.nests_too_deep", where=where, file=name))
+        scene.note(tr("viewer.nests_too_deep", where=where_words(where), file=name))
     else:
-        scene.note(tr("viewer.where_file_not_files", where=where, file=name))
+        scene.note(tr("viewer.part_file_missing", where=where_words(where), file=name))
 
 
 def _materials(model: SNode, level: int, prefix: str, resolve: CResolver, owner: str) -> dict[int, SMaterial]:
@@ -490,7 +499,7 @@ def _part2070(
     resolve = scene.m_resolve
     mesh = resolve.mesh(model.filename, path, node)
     if not mesh:
-        scene.note(tr("viewer.where_file_not_files", where=node, file=normalize(model.filename)))
+        scene.note(tr("viewer.part_file_missing", where=where_words(node), file=normalize(model.filename)))
         return None
     surfaces = modelread.surfaces(model.materials, texture)
     _other_slots2070(model.materials, resolve, path, node)
@@ -666,7 +675,7 @@ def _mcf1701(files, path: str, scene: CScene) -> None:
         node, piece = f"Models/{k}", item.piece
         mesh = scene.m_resolve.mesh(piece.mesh, path, node)
         if not mesh:
-            scene.note(tr("viewer.where_file_not_files", where=node, file=piece.mesh))
+            scene.note(tr("viewer.part_file_missing", where=where_words(node), file=piece.mesh))
             continue
         part = SPart(node, mesh, matrix(piece.place), when=when(item.conditions))
         part.materials = {

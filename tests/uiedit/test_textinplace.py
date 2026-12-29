@@ -19,13 +19,15 @@ from tests.uiedit.uieditfakes import GEN, IMAGE, image_file, scene_instance, tem
 from tests.uiedit.uieditfakes import UIEDIT_VERSIONS as VERSIONS
 
 from annotoolbox.formats import phoenixedit
+from annotoolbox.formats import phoenixfields as fields
+from annotoolbox.gamedata.texts.editfile import CEditFile
 from annotoolbox.sources import gametree
-from annotoolbox.suite import links, textlines
+from annotoolbox.suite import textlines
+from annotoolbox.suite.link import links
 from annotoolbox.textedit import linelink, projectpart
-from annotoolbox.textedit.editfile import CEditFile
 from annotoolbox.uicore.framepick import SSelection
 from annotoolbox.uiedit import textoverlay
-from annotoolbox.uiengine import fields, layout
+from annotoolbox.uiengine import layout
 
 SCENE, GAME = "textscene", "anno117"
 INFO = str(uuid.uuid5(uuid.NAMESPACE_URL, "textinplace-info"))

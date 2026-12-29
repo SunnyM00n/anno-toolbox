@@ -1,8 +1,10 @@
 # The sources of the library that live in this folder, one per line, relative to it. The builds read it.
 debug_logic.c
+livelink_banks.c
 livelink_log_logic.c
 livelink_logic.c
 livelink_lua_logic.c
+livelink_poll.c
 livelink_reload.c
 livelink_requests.c
 livelink_session.c

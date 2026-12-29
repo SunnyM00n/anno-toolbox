@@ -14,15 +14,16 @@ from PySide6.QtCore import QObject, Qt
 from PySide6.QtGui import QKeySequence
 from PySide6.QtWidgets import QDockWidget, QMessageBox
 
-from ..infra.i18n import number, tr
-from ..modelkit.browser import KINDS, PATH_ROLE, matches
-from ..modelkit.exportdialog import CExportDialog, CExportRun
+from ..infra.i18n import number, tr, trn
+from ..modelkit.filelist import KINDS, matches
+from ..modelkit.widgets.browser import PATH_ROLE
+from ..modelkit.widgets.exportdialog import CExportDialog, CExportRun
 from .rdmpanel import CImportDialog, CInspectPanel
 
 
 def project_of(settings):
-    """The suite's open project (where an imported model can be kept), None when the settings name no folder."""
-    from ..suite import project
+    """The Toolbox's open project (where an imported model can be kept), None when the settings name no folder."""
+    from ..suite.project import project
 
     try:
         return project.current(settings) if project.folder_of(settings) != Path() else None
@@ -30,7 +31,7 @@ def project_of(settings):
         return None
 
 
-STATE = "viewer"  # the window's key in the suite's settings (viewerwindow.APP)
+STATE = "viewer"  # the window's key in the Toolbox's settings (viewerwindow.APP)
 BIG_EXPORT = 2000  # an export of more files than this asks first
 
 
@@ -48,7 +49,7 @@ class CExportTools(QObject):
         self.m_runs: list[CExportRun] = []
 
     def add_actions(self, file_menu) -> None:
-        file_menu.addSeparator()
+        """The export entries of ``file_menu`` (the Export submenu of the window's File menu)."""
         file_menu.addAction(tr("viewer.export"), self.export_open, QKeySequence("Ctrl+E"))
         file_menu.addAction(tr("viewer.export_selection_folder"), self.export_selection)
         file_menu.addAction(tr("viewer.export_files_filter_shows_dots"), self.export_filter)
@@ -110,7 +111,7 @@ class CExportTools(QObject):
         answer = QMessageBox.question(
             self.m_window,
             tr("common.export"),
-            tr("viewer.files_match_export_all", count=number(count)),
+            trn("viewer.files_match_export_all", count, shown=number(count)),
             defaultButton=QMessageBox.StandardButton.No,
         )
         return answer == QMessageBox.StandardButton.Yes

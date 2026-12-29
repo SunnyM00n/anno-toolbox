@@ -8,8 +8,8 @@ written. docs/apps/text-editor.md, "Lines other apps write".
 
 from __future__ import annotations
 
+from ..gamedata.texts.editfile import CEditFile, SEdit
 from . import projectpart
-from .editfile import CEditFile, SEdit
 
 
 def _open_doc(page, game: str):

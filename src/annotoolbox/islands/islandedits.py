@@ -9,7 +9,6 @@ that no longer finds its object is reported, not lost. Format: ``docs/apps/islan
 
 from __future__ import annotations
 
-import json
 import math
 import struct
 import warnings
@@ -17,8 +16,8 @@ from pathlib import Path
 
 from ..formats import filedb
 from ..formats.a7mread import area_objects
-from ..infra.buildcache import write_atomic
-from ..infra.i18n import tr
+from ..infra.i18n import tr, trn
+from ..suite import carry
 from . import herdareas, objectedits, objectpath, sessionsettings, slotlist
 from .islandgrid import (
     AREA_ISLAND,
@@ -36,7 +35,7 @@ from .islandground import stroke_material
 from .islandwater import clone_object, last_serial
 from .propgrid import append_props
 
-VERSION = 1
+VERSION = carry.current_of("islandedits")
 
 
 def key(cfg: str, position) -> str:
@@ -51,7 +50,7 @@ SHAPE_EDITS = "blocker_shapes"  # {"build": {"k": {"points": ...}}, "camera": {.
 
 def empty() -> dict:
     return {
-        "version": VERSION,
+        "format": VERSION,
         "objects": {},
         "added_objects": [],
         "props": {},
@@ -72,13 +71,25 @@ def empty() -> dict:
 def load(path: Path | None) -> dict:
     if path is None or not Path(path).is_file():
         return empty()
-    data = json.loads(Path(path).read_text(encoding="utf-8"))
-    return {**empty(), **data}
+    doc = carry.open("islandedits", Path(path))
+    if doc.state == carry.DAMAGED:
+        raise carry.CProjectFileError(doc.reason)  # never read as empty
+    return {**empty(), **doc.data}  # a newer Toolbox's file is read to show; ``save`` refuses it
+
+
+def note(path: Path | None) -> str:
+    """Why the edits at ``path`` are shown but never saved ("" when they can be): a newer Toolbox's file."""
+    if path is None:
+        return ""
+    doc = carry.open("islandedits", Path(path))
+    return doc.reason if doc.is_read_only else ""
 
 
 def save(path: Path, edits: dict) -> None:
-    text = json.dumps({**empty(), **edits}, indent=1, sort_keys=True) + "\n"
-    write_atomic(path, text.encode("utf-8"))  # hours of hand work: never half written
+    """Hours of hand work: whole or not at all; an older file is kept as ``.bak`` first, a damaged one is set aside,
+    a newer Toolbox's is refused (``carry.CProjectFileError``)."""
+    over = carry.open("islandedits", Path(path))
+    carry.save(path, {**empty(), **edits}, over=over, should_set_aside=True, should_keep_unknown=False, is_sorted=True)
 
 
 def _yaw(rotation) -> float:
@@ -386,9 +397,9 @@ def apply(builder, edits: dict, template: filedb.STag | None = None, editor_samp
         report["unmatched"] += herd["unmatched"]
         if herd.get("dropped"):  # painted, but a patch under the minimum is no herd area (island-editor "Herd areas")
             report["unmatched"].append(
-                tr(
+                trn(
                     "islands.herd_tiles_patches_under_not",
-                    n=herd["dropped"],
+                    herd["dropped"],
                     m=herdareas.HERD_AREA_MIN,
                 )
             )

@@ -40,7 +40,7 @@ static const DbgCommand TABLE[] = {
     {"fps_view", S "ToggleFpsView()", DBG_NO_ARG, "", "", 0},
     {"debug_ui", S "ToggleDebugUI()", DBG_NO_ARG, "", "", 0},
     {"version_label", S "ToggleVersionLabel()", DBG_NO_ARG, "", "", 0},
-    /* the game's debug pages: the buttons whose action is one script call (suite/debugpages.py, the same rows) */
+    /* the game's debug pages: the buttons whose action is one script call (suite/link/console/debugpages.py, the same rows) */
     {"tech_visible_all", "TechHandler:CheatVisibleAll()", DBG_NO_ARG, "", "", 0},
     {"tech_researchable_all", "TechHandler:CheatResearchableAll()", DBG_NO_ARG, "", "", 0},
     {"tech_research_all", "TechHandler:CheatResearchAll()", DBG_NO_ARG, "", "", 0},

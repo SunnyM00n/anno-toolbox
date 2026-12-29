@@ -10,32 +10,30 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from ..formats import phoenixedit
-from . import fields
-from .scopevalues import ENUM_BOOLEAN, ENUM_CONVERTERS
+from ..formats import phoenixedit, phoenixfields
+from .scopevalues import ENUM_BOOLEAN
 
 ENUM_EVENT = "5e3ef09a"
-ENUM_OPERATORS = (*ENUM_CONVERTERS, ENUM_EVENT)
 
 
 def _targets(instance: dict) -> dict[int, object]:
     """The entry each target index stands for (``BindingInfos``: ``TargetIndex`` -> ``EnumValueId``)."""
     return {
-        int(fields.get(info, "TargetIndex", 0) or 0): fields.get(info, "EnumValueId")
+        int(phoenixfields.get(info, "TargetIndex", 0) or 0): phoenixfields.get(info, "EnumValueId")
         for info in phoenixedit.objects(instance, "BindingInfos")
     }
 
 
 def _value_of(instance: dict, entry: int, root_of: Callable[[object], dict | None]):
     """The value the instance's enum asset gives ``entry`` under the rule ``RuleId``; None where it has none."""
-    asset = root_of(fields.get(instance, "EnumAsset"))
-    rule = fields.get(instance, "RuleId")
+    asset = root_of(phoenixfields.get(instance, "EnumAsset"))
+    rule = phoenixfields.get(instance, "RuleId")
     for record in phoenixedit.objects(asset, "ConversionRules") if asset is not None else []:
-        if fields.get(record, "RuleId") != rule:
+        if phoenixfields.get(record, "RuleId") != rule:
             continue
         for value in phoenixedit.objects(record, "ConversionValues"):
-            if fields.get(value, "EnumEntryUniqueId") == entry:
-                got = fields.get(value, "Value")
+            if phoenixfields.get(value, "EnumEntryUniqueId") == entry:
+                got = phoenixfields.get(value, "Value")
                 return got[1] if isinstance(got, tuple) else got
     return None
 

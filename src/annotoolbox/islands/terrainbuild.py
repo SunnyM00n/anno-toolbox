@@ -11,7 +11,7 @@ import struct
 import zlib
 
 from ..formats import filedb
-from . import islandfog, islandsurf
+from . import islandfog
 from .islandgrid import HEIGHT_UNITS
 
 
@@ -23,7 +23,6 @@ def build_terrain(
     bounds and the stored LOD meshes, with ``has_pages`` the height pages. Returns the new ``_gamedata`` files."""
     island.apply_heights()
     island.apply_water_maps()
-    islandsurf.apply(island)  # the coast-wave byte from 2070's surf lines (the sea map's byte 1)
     islandfog.apply(island)  # 2070's fog banks, kept as records (117's placed bank is not known yet)
     out: dict[str, bytes] = {}
     if should_build_levels:

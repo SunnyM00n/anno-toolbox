@@ -24,8 +24,8 @@ from ..uicore.drawlist import EBlend, SDrawItem, SFrame
 from ..uicore.interfaces import IPictureSource, SDrawing
 from ..uicore.picturedecode import SPicture, missing_tint
 from ..uicore.textstyle import STextStyle
-from .canvas import CPainterCanvas, draw, pixel_array, qtransform
-from .worldscene import CScene
+from ..uicore.worldscene import CScene
+from .canvas import CPainterCanvas, draw, pixel_array, qtransform, save_png
 
 LINEAR_FORMAT = QImage.Format.Format_RGBA32FPx4_Premultiplied
 # a box without a picture: white texels, tinted (two by two: Qt fills a one-texel picture in eight bits)
@@ -64,6 +64,8 @@ class CLinearCanvas(CPainterCanvas):
     shader do (a painter's opacity has eight bits); ``render_target`` draws without antialiasing."""
 
     LAYER_FORMAT = LINEAR_FORMAT
+    _m_images: dict[str, QImage]  # the kept pictures are plain dicts here (`CKept`), not the base's `CLru`
+    _m_tinted: dict[tuple, QImage]
 
     def __init__(self, painter: QPainter, drawing: SDrawing, kept: CKept | None = None) -> None:
         super().__init__(painter, drawing)
@@ -251,11 +253,7 @@ def save_rgb(rgb: np.ndarray, path: Path) -> Path:
     rgb = np.ascontiguousarray(rgb, np.uint8)
     height, width = rgb.shape[:2]
     image = QImage(rgb.tobytes(), width, height, rgb.strides[0], QImage.Format.Format_RGB888)
-    part = path.with_name(path.name + ".part.png")  # the suffix names the format
-    if not image.save(str(part)):
-        raise OSError(f"{part}: the picture could not be written")
-    part.replace(path)
-    return path
+    return save_png(image, path)
 
 
 def load_rgb(path: Path) -> np.ndarray:

@@ -4,16 +4,20 @@ mod's own assets are operations on top of the mod, and it coexists with the net 
 
 from __future__ import annotations
 
+import re
+
 import pytest
 from tests.sources.sourcesfakes import asset_game, fake_mod
 
-from annotoolbox.assetedit import handover, layered, modimport
+from annotoolbox.assetedit import handover, layered
 from annotoolbox.assetedit import projectpart as assets_part
+from annotoolbox.gamedata.assets import modimport
 from annotoolbox.gamedata.assets.assetgame import open_game
-from annotoolbox.gamedata.assets.changeset import CChangeSet
+from annotoolbox.gamedata.assets.changeset import CChangeSet, change_set_path
 from annotoolbox.gamedata.assets.origins import GAME, MOD_CHANGED, MOD_NEW, PERSON
-from annotoolbox.suite import carriedpart, importmeta, projectimport
-from annotoolbox.suite import project as projects
+from annotoolbox.infra.i18n import english, tr
+from annotoolbox.suite.project import carriedpart, importmeta, projectimport
+from annotoolbox.suite.project import project as projects
 from annotoolbox.suite.settings import CSettings
 from annotoolbox.textedit import projectpart as texts_part
 
@@ -72,7 +76,7 @@ def edit(proj, game, change):
     base = layered.open_layered(proj, game)
     changes = CChangeSet(proj.game)
     change(changes, base)
-    changes.save(assets_part.change_set_path(proj))
+    changes.save(change_set_path(proj))
     return base
 
 
@@ -84,7 +88,8 @@ def test_the_plan_reads_the_layer_and_changes_nothing(tmp_path, game):
     assert plan.layer.added == {100500} and plan.layer.changed == {1001} and not plan.layer.removed
     assert plan.kept == ["data/base/config/export/templates.xml"]
     text = "\n".join(plan.lines())
-    assert "1 assets added, 1 changed and 0 removed" in text and INCLUDE in text and "templates.xml" in text
+    head, tail = tr("assets.layered_base", mods="\0", added=1, changed=1, removed=0).split("\0")
+    assert head in text and tail in text and INCLUDE in text and "templates.xml" in text
     assert carriedpart.files_of(carriedpart.carried_root(proj)) == before
     assert layered.state(proj) is None and not (proj.folder / "layered.json").exists()
 
@@ -200,11 +205,11 @@ def test_the_undo_names_what_it_drops_and_the_build_is_identical_again(tmp_path,
     mod, proj = imported(tmp_path)
     layer_on(proj, game)
     edit(proj, game, lambda c, base: c.change(1001).set.update({"Product/Price": "30"}))
-    with pytest.raises(layered.CLayerRefused, match="drops them"):
+    with pytest.raises(layered.CLayerRefused, match=re.escape(tr("assets.layered_edited"))):
         layered.undo(proj)
     assert layered.state(proj) is not None and layered.has_edits(proj)
     assert layered.undo(proj, should_discard=True) and layered.state(proj) is None
-    assert not assets_part.change_set_path(proj).exists()
+    assert not change_set_path(proj).exists()
     build(proj, settings)
     assert carriedpart.compare_trees(mod, proj.build_dir).identical
     layered.take(proj, layered.plan(proj, game))  # and it can be taken again
@@ -215,20 +220,20 @@ def test_layering_and_the_hand_over_exclude_each_other(tmp_path, game):
     assert layered.can_take(proj) and handover.can_take(proj)
     layer_on(proj, game)
     assert not layered.can_take(proj) and not handover.can_take(proj)
-    with pytest.raises(handover.CHandoverRefused, match="layered"):
+    with pytest.raises(handover.CHandoverRefused, match=re.escape(tr("assets.handover_layered"))):
         handover.plan(proj, game)
-    with pytest.raises(layered.CLayerRefused, match="already"):
+    with pytest.raises(layered.CLayerRefused, match=re.escape(tr("assets.layered_already"))):
         layered.plan(proj, game)
     layered.undo(proj)
     handover.take(proj, handover.plan(proj, game))
     assert not layered.can_take(proj)
-    with pytest.raises(layered.CLayerRefused, match="hand-over"):
+    with pytest.raises(layered.CLayerRefused, match=re.escape(tr("assets.layered_handed_over"))):
         layered.plan(proj, game)
 
 
 def test_edits_already_in_the_change_set_refuse_layering(tmp_path, game):
     _mod, proj = imported(tmp_path)
-    path = assets_part.change_set_path(proj)
+    path = change_set_path(proj)
     path.parent.mkdir(parents=True, exist_ok=True)
     held = CChangeSet("anno117")
     held.change(1001).set["Product/Price"] = "5"
@@ -251,7 +256,7 @@ def test_a_patch_file_without_a_closing_tag_or_without_the_asset_patch_is_refuse
         layered.plan(proj, game)
     only = fake_mod(tmp_path / "m2", "only-models", {"data/graphics/x.rdm": b"rdm"})
     projectimport.import_mod(only, tmp_path / "proj2")
-    with pytest.raises(layered.CLayerRefused, match="no patch"):
+    with pytest.raises(layered.CLayerRefused, match=re.escape(tr("assets.layered_no_patch", path=ASSETS))):
         layered.plan(projects.CProject.open(tmp_path / "proj2"), game)
 
 
@@ -278,7 +283,7 @@ def test_the_texts_part_and_the_layered_assets_part_write_one_file_each(tmp_path
 
 
 def test_a_reimport_is_refused_while_layered(tmp_path, game):
-    from annotoolbox.suite import reimport
+    from annotoolbox.suite.project import reimport
 
     mod, proj = imported(tmp_path)
     layer_on(proj, game)
@@ -303,20 +308,23 @@ def test_the_command_line_reports_and_takes_and_undoes(tmp_path, game_dir, setti
     assert handovercommands.cmd_handover(args) == 0 and layered.state(proj) is None
 
 
-def test_the_window_offers_both_ways_and_the_tree_marks_the_mods_assets(tmp_path, game, settings):
+def test_the_window_offers_both_ways_and_the_tree_marks_the_mods_assets(qt, tmp_path, game, settings):
     pytest.importorskip("PySide6")
-    from PySide6.QtWidgets import QApplication
 
     from annotoolbox.assetedit.assettree import CAssetTree
-    from annotoolbox.suite import apps, shell
-    from annotoolbox.suite.projectpanel import CProjectDialog
+    from annotoolbox.suite.apps import apps
+    from annotoolbox.suite.project.projectpanel import CProjectDialog
+    from annotoolbox.suite.shell import shell
 
-    app = QApplication.instance() or QApplication([])
+    app = qt
     _mod, proj = imported(tmp_path)
     settings.project = str(proj.folder)
     dialog = CProjectDialog(shell.CSuiteWindow([], settings, tmp_path / "settings.json"), apps.parts())
-    take, undo = dialog.m_buttons["Edit on top of the mod (Assets)…"], dialog.m_buttons["Undo the layered editing"]
-    hand = dialog.m_buttons["Hand the patch files to the Assets app…"]
+    take, undo = (
+        dialog.m_buttons[english("common.layered_button")],
+        dialog.m_buttons[english("common.layered_undo_button")],
+    )
+    hand = dialog.m_buttons[english("common.handover_button")]
     assert take.isEnabled() and hand.isEnabled() and not undo.isEnabled()
     dialog.take_handover("assets+1", is_waiting=True, confirm=lambda _p, _lines: False)
     assert "Nothing was handed over" in dialog.m_log.toPlainText() and layered.state(proj) is None

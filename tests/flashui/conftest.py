@@ -8,15 +8,13 @@ import pytest
 
 
 @pytest.fixture
-def editor(tmp_path: Path, monkeypatch):
+def editor(qt, tmp_path: Path, monkeypatch):
     """``editor(game folder or "")``: the Flash page's window offscreen, its settings under ``tmp_path``."""
     pytest.importorskip("PySide6")
     from PySide6.QtCore import QSettings
-    from PySide6.QtWidgets import QApplication
 
-    from annotoolbox.flashui.uiwindow import CEditorWindow
+    from annotoolbox.uiedit.flash.window import CEditorWindow
 
-    QApplication.instance() or QApplication([])
     QSettings.setPath(QSettings.IniFormat, QSettings.UserScope, str(tmp_path / "settings"))  # not the user's
     monkeypatch.setattr(CEditorWindow, "is_synchronous", True)  # the folder indexed on the test's thread
     made = []

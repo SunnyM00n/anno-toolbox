@@ -12,9 +12,9 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 
-from ..formats import phoenixedit
+from ..formats import phoenixedit, phoenixfields
 from ..uicore.drawlist import SLOT
-from . import fields, fieldtypes, operators, previewdefaults, scrollpanel, textnumbers
+from . import fieldtypes, operators, previewdefaults, scrollpanel, textnumbers
 from .measured import listrules
 
 PICTURE = SLOT  # a DynamicImageId the canvas draws as a named stand-in
@@ -238,7 +238,7 @@ def by_game_type(value, names: list[str]):
 
 def target_kind(uid: int) -> tuple[str, str]:
     """(value type, name) of a built-in property a binding writes (``fields.BUILTINS``)."""
-    builtin = fields.BUILTIN_BY_ID.get(uid)
+    builtin = phoenixfields.BUILTIN_BY_ID.get(uid)
     return (builtin.vtype, builtin.name) if builtin is not None else ("value", "")
 
 

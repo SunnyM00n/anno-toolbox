@@ -14,7 +14,7 @@ from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QDialog, QLabel, QListWidget, QListWidgetItem, QVBoxLayout
 
 from ..infra.i18n import tr
-from ..suite.widgets import ok_cancel, pick_from_list, pick_qcolor
+from ..suite.widgets.widgets import ok_cancel, pick_from_list, pick_qcolor
 
 
 def pick_file(parent, name: str, hint: str, find: Callable[[str], list[str]], current: str) -> str | None:

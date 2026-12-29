@@ -42,9 +42,8 @@ class CShadowCull(nativecompute.CTold):
     marks, as on Intel [O]) and the camera records it reads."""
 
     def __init__(self, device, natives) -> None:
-        self.m_device, self.m_module = device, nativegpu.require()
-        self.m_list = device.command_list()
-        self.m_list.open()
+        self.m_module = nativegpu.require()  # before the list opens: a missing module leaves nothing open
+        self._begin(device)
         self.m_stand_ins = nativeforeign.CStandIns(device, self.m_list)
         found = shaders(natives)
         self.m_kernels = {key: nativeforeign.CForeignKernel(device, shader, natives.reflection(shader), self.m_stand_ins)
@@ -58,8 +57,6 @@ class CShadowCull(nativecompute.CTold):
         self.m_let_go: list = []  # the frame grew out of these since take_let_go; the casters' sets go too
         self._m_camera_sent = b""
         self._m_frame: tuple | None = None  # (what the dispatches bind, their constants, the counts): ``prepare``
-        self.m_error = ""
-        self.m_messages, self.m_foreign = [], []
 
     def _fit(self, held, size_bytes: int, usage: str, stride: int, name: str):
         """``held`` when it holds ``size_bytes``, else a buffer of the next power of two (the old one let go late)."""

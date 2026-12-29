@@ -41,7 +41,10 @@ class SFill:
     """
 
     window: str
-    prop: str  # VISIBLE, TEXT, TEXTGUID, ICONGUID, TEMPLATE, STATE, ALPHA, WIDTH, LEFT, BACKGROUND, CARD
+    # VISIBLE, TEXT, TEXTGUID, ICONGUID, TEMPLATE, STATE, ALPHA, WIDTH, LEFT, BACKGROUND, CARD, TOGGLED, SCALEX, SCALEY,
+    # SCALEFIXED, SCROLLX, SCROLLY, ORDER (the children's keys in their order, ``valuesapply.child_keys``), PAGE (a card
+    # layout's page first, the other cards kept: ``CARD`` drops them)
+    prop: str
     value: object
     source: ESource
     mark: str = INFERRED  # FILES, GAME_RULE, INFERRED or MEASURED: how the rule is known

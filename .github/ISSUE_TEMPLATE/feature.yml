@@ -1,0 +1,42 @@
+name: Feature request
+description: Something the Toolbox could do that it does not yet
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        An idea you are still thinking about, or a question, fits the [Discussions](https://github.com/SunnyM00n/anno-toolbox/discussions) better.
+        A request here should say what you want to do, so it can be weighed against the apps' other work.
+  - type: dropdown
+    id: app
+    attributes:
+      label: Which app
+      options:
+        - Islands (island editor)
+        - Assets (asset editor)
+        - Viewer
+        - UI editors
+        - Mods
+        - Texts and translation
+        - Link helper
+        - The command line
+        - Installer or updates
+        - Not sure
+    validations:
+      required: true
+  - type: textarea
+    id: goal
+    attributes:
+      label: What you want to do
+      description: The task, not the button. What do you do now, and where does it stop?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How you imagine it
+  - type: input
+    id: game
+    attributes:
+      label: Game
+      description: Which game this is for, if it is for one.

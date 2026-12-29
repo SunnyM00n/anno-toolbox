@@ -1,7 +1,7 @@
 # The Flash UI editor for Anno 2205
 
-The Flash UI editor is the **Anno 2205 page** of the suite's UI app ([`ui-editor.md`](ui-editor.md)). It is
-a PC application of its own, and a set of commands. It opens Anno 2205's UI movies (`data/ui/*.feu`) from an installed
+The Flash UI editor is the **Anno 2205 page** of the Toolbox's UI app ([`ui-editor.md`](ui-editor.md)). It is
+also a set of commands. It opens Anno 2205's UI movies (`data/ui/*.feu`) from an installed
 game, and shows their elements and a preview. It edits texts, pictures, icons, fonts, positions and the code's
 strings. It builds the result into the game's archive layout.
 
@@ -20,12 +20,13 @@ the code itself has to change.
 
 ## Start
 
-The editor needs Python 3.12+ and the `desktop` extra (PySide6) for the window, and Pillow for pictures and icons.
+The editor needs Python 3.12+ and the `gui` extra (PySide6) for the window, and Pillow for pictures and icons.
 
 ```
-python -m annotoolbox.flashui editor [edits.json] --game "<Anno 2205 folder>"
 python -m annotoolbox.flashui <command> ...          # the commands below; --game or ANNO2205_DIR names the game
 ```
+
+The window is the Anno 2205 page of the Toolbox's UI app, on the Toolbox's game folder and the open project's edit file.
 
 ## The window
 
@@ -283,8 +284,8 @@ because the preview applied a colour transform's alpha only.
 ## How the game gets the files, and what it must confirm
 
 The build appends our archive to the game's archive index and points the changed files' entries at it, in the same way
-the island editor does for 2205's maps (format doc, "Getting a changed file into the game"). Install keeps the replaced
-index, and uninstall gives it back. If the island editor's map edits are installed too, take them out in the reverse
+the Islands app does for 2205's maps (format doc, "Getting a changed file into the game"). Install keeps the replaced
+index, and uninstall gives it back. If the Islands app's map edits are installed too, take them out in the reverse
 order.
 
 These points are not confirmed in the game yet:
@@ -294,13 +295,11 @@ These points are not confirmed in the game yet:
 - a movie saved from a Flash tool runs;
 - the launcher's file check may put the original `file.db` back: install again after a repair.
 
-Note: the editor was written, and the list above is as of that date.
-
 ## Language
 
 The Flash UI editor's windows are in English or German. Choose the language in the settings (General page,
 "Language"). It applies the next time the app starts. Game data (asset and file names, the games' own texts) is shown
 as the game has it. The language of the game's texts on the stage is a choice of its own, the language box in the
-status bar. See [the suite's guide](../start/suite.md#language).
+status bar. See [the Toolbox's guide](../start/suite.md#language).
 
-Next: [The mod manager: a user's guide](mod-manager.md). See also: [Anno 2205's UI movies (`.feu`) and the files around them](../formats/anno2205-ui-format.md), [Fire movies (`.feu`): the format sheet](../formats/anno2205-fire-movie-format.md), [Fire runtime: how Anno 2205 plays its interface](../formats/anno2205-fire-runtime.md).
+Next: [The Mods app: a user's guide](mod-manager.md). See also: [Anno 2205's UI movies (`.feu`) and the files around them](../formats/anno2205-ui-format.md), [Fire movies (`.feu`): the format sheet](../formats/anno2205-fire-movie-format.md), [Fire runtime: how Anno 2205 plays its interface](../formats/anno2205-fire-runtime.md).

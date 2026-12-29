@@ -3,7 +3,7 @@ Widget Library's items, by group and search; a tile is dragged into the preview 
 
 ``CGalleryPanel`` is the dock's widget; ``install(window)`` wires it, ``game_opened`` fills it and starts the
 thumbnails, ``add_entry`` adds what a tile stands for (no question is asked). The entries are
-``uiengine.galleryentries``, the pictures ``gallerythumbs``, the grid the core's ``suite.thumbgrid``.
+``uiengine.galleryentries``, the pictures ``gallerythumbs``, the grid the core's ``suite.widgets.thumbgrid``.
 docs/apps/ui-editor.md, "The Gallery".
 """
 
@@ -15,20 +15,19 @@ from PySide6.QtCore import QMimeData, Signal
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QComboBox, QLineEdit, QMenu, QVBoxLayout, QWidget
 
-from ..formats import phoenixedit
-from ..infra.i18n import tr, trn
-from ..suite import widgets
-from ..suite.thumbgrid import CThumbGrid, STile
+from ..formats import phoenixedit, phoenixfields
+from ..infra.i18n import tr
+from ..suite.widgets import widgets
+from ..suite.widgets.thumbgrid import CThumbGrid, STile
 from ..uicore import framepick
 from ..uicore.framepick import SSelection
-from ..uiengine import designpick, elements, fields, gamelanguages, projectpart, uidoc, uifiles
+from ..uiengine import designpick, elements, gallerydata, gamelanguages, projectpart, uidoc, uifiles
 from ..uiengine import galleryentries as entries_of
 from ..uiengine.galleryentries import SEntry
 from . import designselect, gallerythumbs, palettemime, startpage
 from .uihost import APP
 
 RECENT = 20  # [I] how many widget files "Recently used" keeps
-SCENES_SHOWN = 12  # [I] how many using scenes a tile's tool tip names before it says how many more
 
 
 class CGalleryPanel(QWidget):
@@ -43,6 +42,10 @@ class CGalleryPanel(QWidget):
         super().__init__()
         self.m_search = QLineEdit(placeholderText=tr("ui.gallery_search"))
         self.m_group = QComboBox()
+        self.m_layer = QComboBox()
+        self.m_layer.setToolTip(tr("ui.layer_filter_tip"))
+        for choice in gallerydata.FILTER_CHOICES:
+            self.m_layer.addItem(gallerydata.layer_label(choice) or tr("ui.layer_all"), choice)
         self.m_grid = CThumbGrid()
         self.m_entries: list[SEntry] = []
         self.m_recent: list[str] = []
@@ -50,10 +53,11 @@ class CGalleryPanel(QWidget):
         self.m_title: Callable[[str], str] = str  # a file's name as the game's instances give it (the window's)
         column = QVBoxLayout(self)
         column.setContentsMargins(0, 0, 0, 0)
-        for part in (self.m_search, self.m_group, self.m_grid):
+        for part in (self.m_search, self.m_group, self.m_layer, self.m_grid):
             column.addWidget(part)
         self.m_search.textChanged.connect(lambda _text: self._refill())
         self.m_group.activated.connect(lambda _row: self._refill())
+        self.m_layer.activated.connect(lambda _row: self._refill())
         self.m_grid.chosen.connect(lambda entry: self.add.emit(entry.what, entry.which))
         self.m_grid.menu_asked.connect(self._menu)
         self.m_grid.m_mime = _mime
@@ -64,20 +68,20 @@ class CGalleryPanel(QWidget):
         picked = self.m_group.currentData()
         self.m_group.clear()
         for group in entries_of.groups(found, self.m_recent):
-            self.m_group.addItem(tr(entries_of.GROUP_TITLES[group.key], n=len(group.entries)), group.key)
+            self.m_group.addItem(gallerydata.group_title(group), group.key)
         self.m_group.setCurrentIndex(max(0, self.m_group.findData(picked)))
         self._refill()
 
     def shown(self) -> list[SEntry]:
-        """The entries of the picked group that the search keeps, in the group's order."""
-        groups = {group.key: group for group in entries_of.groups(self.m_entries, self.m_recent)}
-        group = groups.get(self.m_group.currentData())
-        return entries_of.search(group.entries, self.m_search.text()) if group is not None else []
+        """The entries of the picked group that the layer filter and the search keep, in the group's order."""
+        return gallerydata.visible(self.m_entries, self.m_recent, self.m_group.currentData(),
+                                   self.m_layer.currentData() or gallerydata.ALL_LAYERS, self.m_search.text())  # fmt: skip
 
     def _refill(self) -> None:
         sources = {kind: self.m_title(key) for kind, key in self.m_sources.items()}
-        self.m_grid.set_tiles([STile(f"{entry.what}|{entry.which}", entry.title, tip_of(entry, sources), entry,
-                                     entry.is_file) for entry in self.shown()])  # fmt: skip
+        self.m_grid.set_tiles([STile(f"{entry.what}|{entry.which}", gallerydata.tile_title(entry),
+                                     gallerydata.tip_of(entry, sources), entry, entry.is_file)
+                               for entry in self.shown()])  # fmt: skip
 
     def menu_actions(self, entry: SEntry) -> list[tuple[str, Callable[[], None]]]:
         """A tile's menu: (text, what it does); a widget file's only."""
@@ -97,24 +101,6 @@ class CGalleryPanel(QWidget):
         for text, action in actions:
             menu.addAction(text, action)
         menu.exec(point)
-
-
-def tip_of(entry: SEntry, sources: dict[str, str] | None = None) -> str:
-    """A tile's tool tip: a widget file's GUID, widget type and the scenes that show it; a basic kind's meaning and
-    where its copy comes from (``sources``: the game's file per kind, once it is looked up); a library item's
-    description."""
-    if entry.what == entries_of.INSTANCE:
-        what = dict(entries_of.BASIC_KINDS)[entry.which]
-        source = (sources or {}).get(entry.which)
-        named = tr("ui.gallery_basic_source", file=source) if source else ""
-        return "\n".join(part for part in (tr(what), tr("ui.gallery_basic_tip"), named) if part)
-    if not entry.is_file:
-        return entry.note
-    scenes = list(entry.scenes[:SCENES_SHOWN])
-    if len(entry.scenes) > SCENES_SHOWN:
-        scenes.append(tr("ui.gallery_more", n=len(entry.scenes) - SCENES_SHOWN))
-    used = trn("ui.gallery_used_scenes", len(entry.scenes))
-    return "\n".join(part for part in (entry.title, entry.which, entry.note, used, ", ".join(scenes)) if part)
 
 
 def _mime(tile: STile, image):
@@ -184,7 +170,7 @@ def refill(window) -> None:
     if window.game is None:
         return
     recent = window.settings.apps.setdefault(APP, {}).get("gallery_recent", [])
-    found = entries_of.entries(window.game.m_files, window.game.m_library)
+    found = entries_of.entries(window.game.m_files, window.game.m_library, window.game.m_items.m_items)
     window.gallery.show_entries(found, recent if isinstance(recent, list) else [])
 
 
@@ -239,11 +225,11 @@ def _add_instance(window, what: str, which: str, point: tuple[float, float] | No
     node = doc.new_instance(kind, name)  # a copy of one the game ships
     copied_from = doc.m_copied_from
     if what == entries_of.FILE:
-        fields.set_value(node, "Template", which)
+        phoenixfields.set_value(node, "Template", which)
     for field, value in (("AnchorPoint", 0), ("PivotPoint", (0.0, 0.0, 0.0))):  # the point is the top left corner's
         if phoenixedit.has_field(node, field):
-            fields.set_value(node, field, value)
-    fields.set_value(node, "Position", (float(x), float(y), 0.0))
+            phoenixfields.set_value(node, field, value)
+    phoenixfields.set_value(node, "Position", (float(x), float(y), 0.0))
     guid = elements.SElement(node, kind).guid
 
     def add(edited) -> None:

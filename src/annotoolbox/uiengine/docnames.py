@@ -9,8 +9,8 @@ from __future__ import annotations
 
 import zlib
 
-from ..formats import phoenixedit
-from . import elements, fields
+from ..formats import phoenixedit, phoenixfields
+from . import elements
 
 
 def used_guids(node: dict) -> set[bytes]:
@@ -23,7 +23,7 @@ def used_unique_ids(root: dict) -> set[int]:
     found: set[int] = set()
     for item in phoenixedit.walk(root):
         if phoenixedit.has_field(item, "UniqueId"):
-            value = fields.get(item, "UniqueId")
+            value = phoenixfields.get(item, "UniqueId")
             if value:
                 found.add(int(value))
     return found
@@ -51,7 +51,7 @@ def unique_name(root: dict, base: str, own: dict | None = None) -> str:
         name = phoenixedit.object_name(element.node)
         if name:
             names.add(name)
-        crc = fields.get(element.node, "NameCrc") if phoenixedit.has_field(element.node, "NameCrc") else None
+        crc = phoenixfields.get(element.node, "NameCrc") if phoenixedit.has_field(element.node, "NameCrc") else None
         if crc:
             crcs.add(int(crc) & 0xFFFFFFFF)
     candidate, number = base, 1

@@ -9,8 +9,8 @@ import pytest
 from tests.islands.islandfakes import CELLS, GRID, island_files
 from tests.islands.islandfakes import ISLAND117_SOURCE as SOURCE
 
-from annotoolbox.editor.formats.a7m import edit117 as a7m_edit117
 from annotoolbox.formats import filedb
+from annotoolbox.islandkit.formats.a7m import edit117 as a7m_edit117
 from annotoolbox.islands import islandedits, islandinfo
 from annotoolbox.islands.islandgrid import read_bits
 

@@ -15,9 +15,9 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from ..formats import phoenixedit
+from ..formats import phoenixedit, phoenixfields
 from ..uicore.linebreak import INLINE, INLINE_MAX
-from . import fields, measured
+from . import measured
 from .measured import textrules
 
 _TAG = re.compile(r"<\s*(/?)\s*([A-Za-z][\w-]*)((?:[^>'\"]|'[^']*'|\"[^\"]*\")*?)(/?)\s*>")
@@ -171,7 +171,7 @@ def association(root_of: Callable[[str | None], dict | None], group: str | None,
     (``Associations``); None where the label names no group or the group no such tag."""
     library = root_of(group) if group else None
     for entry in phoenixedit.objects(library, "Associations") if library is not None else []:
-        if fields.get(entry, "Tag") == tag:
+        if phoenixfields.get(entry, "Tag") == tag:
             instances = phoenixedit.objects(entry, "WidgetInstance")
             return instances[0] if instances else None
     return None

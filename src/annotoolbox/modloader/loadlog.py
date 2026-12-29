@@ -13,6 +13,8 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
+from . import logmarkers
+
 LOG_FILE = "mod-loader.log"
 LINE = re.compile(r"^\[(?P<time>[^\]]*)\]\s*\[(?P<level>[^\]]*)\]\s?(?P<text>.*)$")
 ENABLED = re.compile(r"^Enabled mod: (?P<path>.*?)\s+\((?P<id>[^@()]*)@(?P<version>[^)]*)\)\s*$")
@@ -21,12 +23,7 @@ COUNT = re.compile(r"^Enabled mods: (?P<n>\d+)(?: \(plus (?P<nested>\d+) nested\
 DONE = re.compile(r"^Patching completed in (?P<seconds>[\d.]+)\s*s")
 SEARCHED = re.compile(r'^Path: "(?P<path>.*)"')
 POSITION = re.compile(r"\([\w./\\-]+\.xml:\d+\)")
-SUSPECT = re.compile(
-    r"No matching node|doesn't match|Can't find file|Failed to parse|Unknown ModOp|Include file|is disabled"
-    r"|not the correct game version|Doesn't contain|Failed to get root|is missing|is incompatible|not found"
-    r"|Cannot specify|Invalid ModID|Nothing matches|needs attribute",
-    re.IGNORECASE,
-)
+SUSPECT = logmarkers.pattern()  # every phrase of the one list
 TIME_FORMAT = "%Y-%m-%d %H:%M:%S.%f"
 
 

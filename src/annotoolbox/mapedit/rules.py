@@ -10,9 +10,9 @@ from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
+from ..gamedata.maptemplates import KIND_FIXED, KIND_SLOT, KIND_START, SIZE_CONTINENTAL, SIZES, TYPES, SElement
 from ..infra.i18n import N_, tr
 from .placing import overlap
-from .template import KIND_FIXED, KIND_SLOT, KIND_START, SIZE_CONTINENTAL, SIZES, TYPES, SElement
 
 ERROR, WARNING = N_("common.error_lower"), N_("common.warning_lower")
 MODDED_GAMES = ("anno117", "anno1800")  # the games with map templates

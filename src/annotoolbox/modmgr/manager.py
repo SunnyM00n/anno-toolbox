@@ -1,9 +1,10 @@
 """The mod manager's logic behind one object, with no window: ``CModManager`` for one game's mods folder.
 
-It scans the folders the loader searches, reads and writes the profiles, builds the load order and its problems,
-reads the last start's log, installs and removes mods, and knows whether the game runs. The window
-(``window.CModManagerWindow``) only shows what this returns and calls what this does; tests use it on a synthetic
-mods folder. ``docs/apps/mod-manager.md``.
+``modloader.modlist.CModList`` scans the folders the loader searches, reads the profiles, builds the load order and its
+problems and reads the last start's log; this adds what changes a mod or a profile: it installs and removes mods, tells
+the running game (the live link) and knows whether the game runs. The window (``window.CModManagerWindow``) only shows
+what this returns and calls what this does; tests use it on a synthetic mods folder.
+``docs/apps/mod-manager.md``.
 """
 
 from __future__ import annotations
@@ -12,20 +13,16 @@ from collections.abc import Callable
 from pathlib import Path
 
 from ..infra.i18n import tr
-from ..modloader import loadlog
-from ..modloader.mods import GAME_NUMBER, loader_roots
-from ..modloader.profilefile import CProfileText
-from ..sources import gametree
-from ..suite import linkannounce, livelink
-from . import catalog, checks, gameguard, install
-from .profiles import CProfileError, CProfileStore
-
-GAMES = {key: gametree.GAMES[key] for key in ("anno117", "anno1800")}  # the games with a mod manager: title
+from ..modloader import catalog, install, modlist
+from ..modloader.modlist import GAMES, CModList
+from ..modloader.profiles import CProfileError
+from ..suite.link import linkannounce, livelink
+from . import gameguard
 
 
-class CModManager:
-    """One game's mods: ``mods_dir`` is the Documents ``mods`` folder (profiles, ``profile.txt``, the log live there),
-    ``game_dir`` the install (its ``mods`` folders are searched too), ``public_dir`` where mod.io keeps its mods."""
+class CModManager(CModList):
+    """One game's mods and what changes them: the parameters are ``CModList``'s, with ``lister`` (the running
+    processes, a seam for tests) and ``trash`` (where a removed mod goes)."""
 
     def __init__(
         self,
@@ -37,22 +34,10 @@ class CModManager:
         lister: Callable[[], set[str]] | None = None,
         trash: install.Trash = install.recycle,
     ) -> None:
-        if game not in GAMES:
-            raise ValueError(f"no mod manager for {game}: one of {', '.join(GAMES)}")
-        self.m_game, self.m_mods_dir = game, Path(mods_dir)
-        self.m_game_dir = Path(game_dir) if game_dir else None
-        self.m_cache, self.m_lister, self.m_trash = cache, lister, trash
-        self.m_roots = loader_roots(game, self.m_game_dir, self.m_mods_dir, public_dir)
-        self.m_anno = GAME_NUMBER.get(game)
-        self.m_store = CProfileStore(self.m_mods_dir)
-        self.m_catalog = catalog.SCatalog(self.m_roots)
-        self.m_stamp: tuple | None = None  # the folders' change times at the last scan
+        super().__init__(game, mods_dir, game_dir, public_dir, cache)
+        self.m_lister, self.m_trash = lister, trash
         self.m_notice = ""  # the live link's sentence for the last removal
         self.m_deferred: tuple | None = None  # (background, say): announce off the window's thread, say it later
-
-    @property
-    def name(self) -> str:
-        return GAMES[self.m_game]
 
     # the mods
 
@@ -64,28 +49,6 @@ class CModManager:
         background, say = self.m_deferred
         linkannounce.announce_in_background(background, say, call)
         return ""
-
-    def scan(self) -> catalog.SCatalog:
-        self.m_stamp = self._stamp()
-        self.m_catalog = catalog.scan(self.m_roots, self.m_anno)
-        return self.m_catalog
-
-    def _stamp(self) -> tuple:
-        """The change times of the mods folders: an install or a removal changes the folder that holds the mod."""
-        stamp = []
-        for root in self.m_roots:
-            try:
-                stamp.append(root.path.stat().st_mtime_ns)
-            except OSError:
-                stamp.append(None)
-        return tuple(stamp)
-
-    def rescan_if_changed(self) -> bool:
-        """Scan again when a mods folder changed since the last scan (a stat per folder, no listing); True if it did."""
-        if self.m_stamp == self._stamp():
-            return False
-        self.scan()
-        return True
 
     def install(
         self,
@@ -119,18 +82,6 @@ class CModManager:
 
     # the profiles
 
-    def profile_names(self) -> list[str]:
-        return self.m_store.names()
-
-    def active(self) -> str:
-        return self.m_store.active()
-
-    def read(self, name: str) -> CProfileText | None:
-        """A profile's text; None for the empty name (no profile: no mods) or a profile whose file is missing."""
-        if not name or not self.m_store.exists(name):
-            return None
-        return self.m_store.read(name)
-
     def set_mod(self, name: str, mod_id: str, is_on: bool) -> str:
         """Switch a mod on or off in a profile (its line changed, or added). Returns the live link's sentence for the
         status line: what the running game needs for it (nothing changed: "")."""
@@ -147,40 +98,6 @@ class CModManager:
         self.m_store.save(name, text)
         return self._announce(lambda: linkannounce.announce((livelink.ASSETS, livelink.TEXTS)))
 
-    def create_profile(self, name: str, from_name: str = "", should_enable_new: bool = False) -> Path:
-        """A new profile: a copy of ``from_name``, else an empty one (nothing listed; ``should_enable_new`` for
-        ``EnableNewMods``)."""
-        if from_name:
-            return self.m_store.copy(from_name, name)
-        return self.m_store.create(name, should_enable_new=should_enable_new)
-
-    # the order and what is wrong
-
-    def plan(self, name: str) -> checks.SPlan:
-        return checks.plan_profile(self.m_catalog, self.read(name), name)
-
-    def deep_check(self, name: str, progress: Callable[[str], None] | None = None) -> list[checks.SIssue]:
-        """The slow checks (``checks.deep_check``) with the game's files when the install is known."""
-        say = progress or (lambda _t: None)
-        plan = self.plan(name)
-        tree = None
-        if self.m_game_dir is not None and self.m_game_dir.is_dir():
-            say(tr("mods.opening_game_files", game=self.name))
-            try:
-                tree = gametree.open_game(self.m_game, self.m_game_dir, self.m_cache)
-            except (OSError, ValueError, KeyError) as error:
-                say(tr("mods.game_files_not_opened_patches_not_applied", error=error))
-        read_base = None if tree is None else (lambda path: tree.read(path) if tree.exists(path) else None)
-        has_base = None if tree is None else tree.exists
-        return checks.deep_check(
-            plan, self.m_mods_dir, read_base, has_base, progress, should_lint=self.m_anno is not None
-        )
-
-    # the last start
-
-    def log(self) -> loadlog.SLoadLog | None:
-        return loadlog.read_log(self.m_mods_dir)
-
     # the game
 
     def game_state(self) -> gameguard.SGameState:
@@ -191,19 +108,11 @@ class CModManager:
         return gameguard.change_warning(self.game_state(), editing, self.active())
 
 
-MODS_FIELD = {"anno117": "mods", "anno1800": "mods1800"}  # the setting of each game's Documents ``mods`` folder
-
-
 def for_settings(settings, game: str, **kwargs) -> CModManager:
-    """The manager of ``game`` for the suite's settings (``suite.settings.CSettings``): the install, the mods folder
+    """The manager of ``game`` for the Toolbox's settings (``suite.settings.CSettings``): the install, the mods folder
     (the Documents folder's standard place when the setting is empty) and a cache inside the workspace."""
-    mods = str(getattr(settings, MODS_FIELD[game], "") or "").strip() or str(gametree.user_dir(game) / "mods")
-    installed = str(getattr(settings, game, "") or "").strip()
-    workspace = str(getattr(settings, "workspace", "") or "").strip()
-    cache = Path(workspace) / "mods-cache" / game if workspace else None
-    return CModManager(
-        game, Path(mods), Path(installed) if installed else None, catalog.public_folder(), cache, **kwargs
-    )
+    mods, installed, cache = modlist.folders_for_settings(settings, game)
+    return CModManager(game, mods, installed, catalog.public_folder(), cache, **kwargs)
 
 
 __all__ = ["GAMES", "CModManager", "CProfileError", "for_settings"]

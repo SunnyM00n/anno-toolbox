@@ -8,11 +8,14 @@ import os
 
 import numpy as np
 import pytest
+from tests import qtapp
 
 from annotoolbox.models.textures import mipchain
+from annotoolbox.uicore import worldscene
 from annotoolbox.uicore.picturedecode import SPicture
-from annotoolbox.uiedit import phoenixsource, worldfx, worldscene
+from annotoolbox.uiedit import phoenixdraw, worldimage
 from annotoolbox.uiengine import effects, layout
+from annotoolbox.uiengine.world import worldfx
 
 
 def _scene(left=(200, 40, 40), right=(40, 40, 200), size=(40, 20)) -> worldscene.CScene:
@@ -60,11 +63,11 @@ def test_a_scene_is_read_from_a_picture_file_and_a_bad_file_is_refused(tmp_path)
     img = QImage(8, 4, QImage.Format.Format_RGB32)
     img.fill(QColor(10, 200, 30))
     img.save(str(tmp_path / "shot.png"))
-    scene = worldscene.load(tmp_path / "shot.png", (16, 8))
+    scene = worldimage.load(tmp_path / "shot.png", (16, 8))
     assert scene.m_srgb.shape == (8, 16, 3) and tuple(scene.m_srgb[3, 5]) == (10, 200, 30)
     (tmp_path / "bad.png").write_bytes(b"nothing")
     with pytest.raises(ValueError):
-        worldscene.load(tmp_path / "bad.png")
+        worldimage.load(tmp_path / "bad.png")
 
 
 def test_the_background_blur_shows_the_blurred_scene_where_the_picture_has_alpha():
@@ -156,13 +159,11 @@ def test_the_island_shading_draws_the_border_in_ink_and_open_land_in_paper():
     assert mid.min() < paper8.min() and mid.max() > ink8.max()  # in between the strokes show
 
 
-def test_a_scene_effect_is_drawn_only_where_there_is_a_scene():
+def test_a_scene_effect_is_drawn_only_where_there_is_a_scene(qt):
     pytest.importorskip("PySide6")
-    from PySide6.QtWidgets import QApplication
 
     from annotoolbox.uiedit import canvas, phoenixdraw
 
-    QApplication.instance() or QApplication([])
     frame = layout.SFrame((40.0, 20.0), [layout.SDrawItem("image", layout.IDENTITY, (20.0, 20.0), effects={
         "background_blur": {}, "world_darken": {"Color": (0.0, 0.0, 0.0), "Intensity": 1.0}})])  # fmt: skip
     over = canvas.render(frame, None, phoenixdraw.DRAWING, 1.0, world=_scene())
@@ -178,14 +179,12 @@ def test_a_scene_effect_is_drawn_only_where_there_is_a_scene():
     assert bare.pixelColor(5, 5) == bare.pixelColor(35, 5)
 
 
-def test_the_preview_shows_a_scene_behind_the_frame_and_takes_it_away():
+def test_the_preview_shows_a_scene_behind_the_frame_and_takes_it_away(qt):
     pytest.importorskip("PySide6")
-    from PySide6.QtWidgets import QApplication
 
     from annotoolbox.uiedit.preview import CPreview
 
-    QApplication.instance() or QApplication([])
-    view = CPreview(phoenixsource.registered())
+    view = CPreview(phoenixdraw.registered())
     view.resize(120, 80)
     view.show_frame(layout.SFrame((40.0, 20.0), []), None)
     view.set_world(_scene())
@@ -253,11 +252,9 @@ def _drawn(monkeypatch, view=_FakeView, size=(64, 36)):
     from types import SimpleNamespace
 
     pytest.importorskip("PySide6")
-    from PySide6.QtWidgets import QApplication
-
     from annotoolbox.uiedit import worldrender
 
-    qt = QApplication.instance() or QApplication([])
+    qt = qtapp.application()
     monkeypatch.setattr(worldrender.modelscene, "build", lambda tree, path, game: SimpleNamespace(path=path))
     monkeypatch.setattr(worldrender, "CModelFiles", lambda tree: None)
     got = []
@@ -302,7 +299,7 @@ class _FakeIslandView(_FakeView):
     """Stands in for the island editor's view: ``load`` an island, its renderer made with the first frame."""
 
     def __init__(self, backend: str) -> None:
-        from annotoolbox.editor.desktop.desktoprender import SViewOptions
+        from annotoolbox.islandkit.view.desktoprender import SViewOptions
 
         super().__init__(backend)
         self.m_opts, self.m_renderer, self.loaded, self.closed = SViewOptions(scheme="dark"), None, None, 0
@@ -318,17 +315,15 @@ class _FakeIslandView(_FakeView):
         self.closed += 1
 
 
-def test_an_island_is_drawn_by_the_island_view_in_the_games_look_without_the_editors_markers(monkeypatch):
+def test_an_island_is_drawn_by_the_island_view_in_the_games_look_without_the_editors_markers(qt, monkeypatch):
     """The island is read off the window's thread by the island editor's own route, read only, then drawn."""
     import time
     from types import SimpleNamespace
 
     pytest.importorskip("PySide6")
-    from PySide6.QtWidgets import QApplication
 
     from annotoolbox.uiedit import worldrender
 
-    qt = QApplication.instance() or QApplication([])
     session = SimpleNamespace(m_island={}, m_anno2070_editing=False)
     island = worldrender.CIsland(None, "anno117", "data/x/islands/a.a7m", _FakeIslandView, lambda: ("editor", session))
     got = []
@@ -476,8 +471,7 @@ from pathlib import Path
 import numpy as np
 from PySide6.QtWidgets import QApplication
 from annotoolbox.sources.gametree import open_game
-from annotoolbox.uiedit import phoenixsource
-from annotoolbox.uiedit import worldfx, worldrender
+from annotoolbox.uiedit import worldrender
 app = QApplication([])
 tree = open_game("anno117", Path(sys.argv[1]))
 cfg = "data/base/graphics/roman/buildings/residences/residence_tier01_estate06/residence_tier01_estate06.cfg"
@@ -519,7 +513,6 @@ from pathlib import Path
 from PySide6.QtWidgets import QApplication
 from annotoolbox.sources.gametree import open_game
 from annotoolbox.suite.settings import CSettings
-from annotoolbox.uiedit import phoenixsource
 from annotoolbox.uiedit import worldrender
 app = QApplication([])
 settings = CSettings(anno117=sys.argv[1], workspace=sys.argv[2], project="")
@@ -573,3 +566,24 @@ def test_the_installed_games_default_camera_step(variable, game, step):
     from annotoolbox.uiedit import worldrender
 
     assert worldrender.game_camera(open_game(game, Path(root))) == worldrender.SGameCamera(*step)
+
+
+def test_the_previews_island_reader_is_kept_per_game_and_settings(monkeypatch):
+    """The list and every picture of a game made a new reader (and re-read its files); one is kept per settings."""
+    from types import SimpleNamespace
+
+    from annotoolbox.uiedit import worldrender
+
+    made = []
+    monkeypatch.setattr(
+        worldrender, "CIslandReader", lambda settings, games: made.append((settings, games)) or object()
+    )
+    monkeypatch.setattr(worldrender, "apply_hardware", lambda hardware: None)
+    monkeypatch.setattr(worldrender.nativegpu, "want", lambda value: None)
+    monkeypatch.setattr(worldrender, "_READERS", {})
+    settings = SimpleNamespace(hardware=None, native_shaders=False)
+    first = worldrender.reader(settings, "anno117")
+    assert worldrender.reader(settings, "anno117") is first and len(made) == 1
+    assert worldrender.reader(settings, "anno1800") is not first and len(made) == 2
+    assert worldrender.reader(SimpleNamespace(hardware=None, native_shaders=False), "anno117") is not first
+    assert len(made) == 3

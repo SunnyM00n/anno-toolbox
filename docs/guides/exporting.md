@@ -1,41 +1,39 @@
-# Exporting game files
+# Export game files
 
-Any file of an installed game can be exported.
-It is always exported **as stored** (the bytes the game holds, under the same path).
-Where one exists, it is also exported in a **made form** that other tools read.
+You can export any file of an installed game, and the Toolbox always writes it **as stored**: the bytes the game holds,
+under the same path. Where a converted form exists that other tools read, it writes that too.
 
-The viewer's **File > Export** works on the open file, the file browser's selection, a folder or a filter.
-The other apps reach the same export for what they show (an asset's icon, a model, a UI file's pictures, an island's
-maps).
-The code is the `exporting` package, with no window in it.
+In the Viewer, **File > Export** works on the open file, the file browser's selection, a folder or a filter. The other
+apps reach the same export for what they show (an asset's icon, a model, a UI file's pictures, an island's maps). The
+code is the `exporting` package, which has no window in it.
 
 ```python
 from pathlib import Path
 from annotoolbox.exporting import run
 
-source = run.CFolderSource(Path("unpacked/game"))          # or a game tree opened by the suite
+source = run.CFolderSource(Path("unpacked/game"))          # or a game tree opened by the Toolbox
 entries = run.export_many(source, ["data/ui/a.dds", "data/graphics/house.rdm"], {"png", "glb"}, Path("out"))
 ```
 
 `export_path` exports one file.
 `export_many` exports a list and writes the index.
-A file that cannot be exported is an entry with status `failed` and the reason.
+A file that can't be exported is an entry with status `failed` and the reason.
 The stored file is still written, and the batch goes on.
 Files that exist are left alone unless `Options.force` is set (the entry says so).
 
 **Safety of the output folder.** Every file is written by name below the output folder:
 
-- A name that would land outside it is not written, and the entry is `failed` with the name.
+- A name that would land outside it isn't written, and the entry is `failed` with the name.
   Such a name has `..` or a drive prefix.
   An island archive member or a config's mesh reference may carry one.
 - A write error is the entry's failure, not the batch's.
   Examples are a directory in the way and a name Windows refuses.
   The index is written even when a run stops part way.
 - A file is written whole or not at all.
-- Two sources that make one output name in a batch do not overwrite each other.
+- Two sources that make one output name in a batch don't overwrite each other.
   For example, `a.tga` and `a.png` both give `a.png`, and `x.xml` and `x.ifo` both give `x.json`.
   The later one is `failed`, naming the source that made the name first.
-- In a bank export, two media or two events of one name get their id added to the name.
+- In a bank export, two media or two events of one name get their ID added to the name.
 - Device names (`CON`, `NUL`) get a leading underscore.
 
 A model config exports the meshes its `MODEL` and `CLOTH` parts name as the game loads them.
@@ -44,7 +42,7 @@ A 117 config names the source `.fbx`, and the game ships the `.rdm`; a 1404 conf
 ## A config's parts in one glTF
 
 `assembly.assemble(source, placed, target, options)` writes several meshes as one glTF, each at its place.
-The object builder's **File > Export > As a 3D model** uses it ([`../apps/object-builder.md`](../apps/object-builder.md), "Export").
+The Objects app's **File > Export > As a 3D model** uses it ([`../apps/object-builder.md`](../apps/object-builder.md), "Export").
 
 - A `SPlaced` is a part's name, the game path of its `.rdm` or `.gr2`, its 4x4 placement and the textures that replace
   the ones the mesh file names (material number and game path).
@@ -56,21 +54,21 @@ The object builder's **File > Export > As a 3D model** uses it ([`../apps/object
 - A mesh placed twice is two copies in the file.
 - A texture is bound to the materials of its own mesh file.
   Two files that name a material alike keep their own pictures.
-- A mesh that cannot be read, is not in the files or is refused by the toolchain is left out with a note naming it.
+- A mesh that can't be read, isn't in the files or is refused by the toolchain is left out with a note naming it.
   The rest is written.
   With no mesh left the result has the status `failed` and no files.
 
-Joints a part hangs on, animations and everything that is not a mesh (particles, lights, decals, areas) are not carried.
+Joints a part hangs on, animations and everything that isn't a mesh (particles, lights, decals, areas) aren't carried.
 The caller lists them in its report.
 
 ## What each kind exports
 
 The keys are the same for every kind, so one choice applies to a whole selection.
-Each file takes the keys its kind knows, and a key a kind does not know is ignored.
+Each file takes the keys its kind knows, and a key a kind doesn't know is ignored.
 
 | Kind (suffixes) | Forms | Notes |
 |---|---|---|
-| Texture (`.dds`) | `png`, `png16`, `exr`, `hdr` | BC1 to BC7, BC6H, the plain and float layouts, cubes and arrays (numpy). A float texture's 8-bit PNG is sRGB at `exposure` stops. The 16-bit PNG holds the linear values clipped to 0..1. `exr` keeps half or float values. `hdr` is Radiance RGBE. Level 0 by default, `all_mips` writes every level (`_mipN`), cube faces and array slices are `_faceN` / `_sliceN` (`all_faces`, `all_slices`). With both `exr` and `hdr` asked, `hdr_form` picks one. A volume texture is exported as stored only. |
+| Texture (`.dds`) | `png`, `png16`, `exr`, `hdr` | BC1 to BC7, BC6H, the plain and float layouts, cubes and arrays (numpy). A float texture's 8-bit PNG is sRGB at `exposure` stops. The 16-bit PNG holds the linear values clipped to 0..1. `exr` keeps half or float values. `hdr` is Radiance RGBE. Level 0 by default, `all_mips` writes every level (`_mipN`), cube faces and array slices are `_faceN` / `_sliceN` (`all_faces`, `all_slices`). With both `exr` and `hdr` asked, `hdr_form` selects one. A volume texture is exported as stored only. |
 | Picture (`.png .tga .jpg .bmp .gif`) | `png` | A PNG is already one. TGA is read here (no library). JPEG, GIF and BMP need Pillow. |
 | Movie (`.bik .bk2 .webm .mp4 ...`) | `mp4`, `webm` | Through ffmpeg. ffmpeg reads Bink 1 (`.bik`) but not Bink 2 (`.bk2`). A `.bk2` is decoded by a game's `bink2w64.dll` (the opened game's install, or `ANNO_BINK_DLLS`; a folder of loose files is never searched for one), and ffmpeg only encodes it. Without that DLL the note names RAD Video Tools, with which a plain video has to be made first. |
 | Sound (`.wem .wav .mp3 .ogg`) | `wav`, `ogg` | A PCM or Wwise ADPCM `.wem` becomes a WAV with no tool. Wwise Vorbis becomes Ogg Vorbis with the codebook file of the ww2ogg tool. Its WAV, any Ogg made from PCM, and `.mp3` / `.ogg` into WAV need ffmpeg as well. |
@@ -91,8 +89,8 @@ Each file takes the keys its kind knows, and a key a kind does not know is ignor
   `.gr2` animations of `anims_folder` (1701 divided by 32: [`rdm-gltf.md`](rdm-gltf.md), "Granny models").
 - A 1404 config names `.gr2` files: each one with a mesh is a glTF of its own, with the config's animation files that
   move it.
-- A config's parts, joints and sequences are not in the glTF of a single mesh.
-  The object builder's export places a config's parts in one glTF (below).
+- A config's parts, joints and sequences aren't in the glTF of a single mesh.
+  The Objects app's export places a config's parts in one glTF (below).
 - The `rdm` form (".gr2 to .rdm") writes the mesh file and an animation file for each clip.
   It is written for the game `rdm_target` names (`anno2070`, `anno2205`, `anno1800`, `anno117`).
   The `anims_folder` clips are included, with no glTF between ([`rdm-gltf.md`](rdm-gltf.md), "Granny to RDM").
@@ -109,7 +107,7 @@ Each file takes the keys its kind knows, and a key a kind does not know is ignor
   quaternion, scale and the object's own config.
 - They are read from the archive alone (`formats/a7mread`).
 - The stored height map is the render map.
-  The game's own gameplay heights in `gamedata.data` are not exported.
+  The game's own gameplay heights in `gamedata.data` aren't exported.
 
 ## Options
 
@@ -128,7 +126,7 @@ Each file takes the keys its kind knows, and a key a kind does not know is ignor
 
 The tools are optional and never shipped.
 The stored file is always exported.
-A form that needs a missing tool is not made.
+A form that needs a missing tool isn't made.
 The entry's status is then `tool-missing`.
 Its note says which tool it is and where it goes (the tools folder, the path, or the variable `ANNO_FFMPEG` /
 `ANNO_WW_CODEBOOKS`).
@@ -136,7 +134,7 @@ Its note says which tool it is and where it goes (the tools folder, the path, or
 
 | Tool | Needed for |
 |---|---|
-| ffmpeg | `mp4`, `webm`; sound forms that are not already the form (Ogg from PCM, WAV from Ogg or MP3, WAV of Wwise Vorbis) |
+| ffmpeg | `mp4`, `webm`; sound forms that aren't already the form (Ogg from PCM, WAV from Ogg or MP3, WAV of Wwise Vorbis) |
 | the ww2ogg codebook file (`packed_codebooks_aoTuV_603.bin`) | Ogg and WAV of Wwise Vorbis sounds |
 | a game's `bink2w64.dll` | Bink 2 movies (decoded from the user's own install, never copied) |
 | RAD Video Tools | Bink 2 movies when no such DLL is found: a plain video is made with it first (not driven by the export) |
@@ -164,12 +162,12 @@ The index is then written as `export-index.json` and `export-index.csv`.
 | Item | Estimate |
 |---|---|
 | OBJ as a second model form (only if asked; glTF stays the default) | 2 hours |
-| The viewer's and the batch export's config form as one assembled glTF (the object builder has it: `assembly`), and the joints a part hangs on in it | 1 day |
-| Bink 2 when no tool reads it: the note names RAD Video Tools; a driven run of it is not part of the export | open |
+| The Viewer's and the batch export's config form as one assembled glTF (the Objects app has it: `assembly`), and the joints a part hangs on in it | 1 day |
+| Bink 2 when no tool reads it: the note names RAD Video Tools; a driven run of it isn't part of the export | open |
 
 The assembled glTF is tested on synthetic meshes (`tests/exporting/test_assembly.py`): the nodes and their matrices,
 the textures kept apart, the meshes left out with a note.
-It is not yet opened in Blender.
+It isn't yet opened in Blender.
 
 Checked (`tests/exporting/test_export_tools.py`, `tests/exporting/test_export_data.py`):
 
@@ -178,7 +176,7 @@ Checked (`tests/exporting/test_export_tools.py`, `tests/exporting/test_export_da
   to MP4 (`ANNO117_DIR`, `ANNO2070_DIR`, read only).
 
 Each test skips without its tool or install.
-A Granny file is tested from the synthetic writer of `tests/editor/test_granny.py` (plain and Oodle-compressed).
+A Granny file is tested from the synthetic writer of `tests/islandkit/test_granny.py` (plain and Oodle-compressed).
 A damaged Granny file is a failed entry.
 The island forms are tested on a synthetic archive.
 

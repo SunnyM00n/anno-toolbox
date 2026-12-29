@@ -44,6 +44,15 @@ def roots_with(first_names: set[str]) -> list[str]:
     return sorted(found, key=lambda name: len(types()[name]))[:1]
 
 
+def roots_most_of(first_names: set[str]) -> list[str]:
+    """The one class that holds more of ``first_names`` than any other and at least two of them, as a list of at most
+    one: for a scene whose data has fields the Lua interface leaves out (``roots_with`` then finds none)."""
+    counts = sorted(((len(first_names & fields.keys()), name) for name, fields in types().items()), reverse=True)
+    if len(counts) < 2 or counts[0][0] < 2 or counts[0][0] == counts[1][0]:
+        return []
+    return [counts[0][1]]
+
+
 def kind_of(roots: list[str], names: tuple[str, ...]) -> str | None:
     """How a field is carried, by walking ``names`` down the classes ``roots``: ``bool``, ``number`` (integers, numbers and
     enums, which are numbers in the data) or ``string``; None where a class or a field is not in the tables or the field

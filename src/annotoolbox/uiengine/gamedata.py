@@ -19,8 +19,8 @@ from importlib import resources
 from importlib.resources.abc import Traversable
 from pathlib import Path
 
-from ..formats import phoenixedit
-from . import bindings, fields, gameplans, placeholders, previewdefaults
+from ..formats import phoenixedit, phoenixfields
+from . import bindings, gameplans, placeholders, previewdefaults
 from .scopeinfo import root_info
 from .scopevalues import SGameObjectRef
 
@@ -83,6 +83,11 @@ class CFieldTable:
 
     def name(self, uid: int) -> str:
         return self.m_names.get(uid, "")
+
+    def uid(self, name: str) -> int | None:
+        """The one field id called ``name``; None where the table has none or several (the name alone does not say)."""
+        found = [uid for uid, known in self.m_names.items() if known == name]
+        return found[0] if len(found) == 1 else None
 
 
 def _read_table(path: Traversable | None) -> dict:
@@ -279,6 +284,7 @@ class CGameData:
         self.m_scene = ""
         self.m_own_names: dict[int, str] = {}  # the widget files' own property names (data side), as scopes see them
         self.m_lists: dict[str, list | None] = {}  # an array's key -> its elements (cleared with ``attach``)
+        self.m_build: str | None = None  # the installed game's build, where it could be told (the files' record)
         self.m_groups: dict[str, bool] = {}  # ``stub_groups``: which side-by-side child object comes first
         self.m_classes: dict[str, frozenset[str]] = {}  # ``class_fields``: each data class's field names
         self.m_data_classes: dict = {}  # the data classes themselves, for a field's declared type (``textnumbers``)
@@ -586,7 +592,7 @@ def _target_type(scope, end) -> int | None:
     if end.kind != "path" or len(end.ids) != 1 or end.ids[0] >= 0x80000000:
         return None
     node = scope.m_children.get(scope.target_of(end) or "")
-    placed = scope.m_ctx.root(fields.get(node, "Template")) if node is not None else None
+    placed = scope.m_ctx.root(phoenixfields.get(node, "Template")) if node is not None else None
     if placed is None:
         return None
     prop_info = next(
@@ -779,7 +785,7 @@ def fields_read(ctx, root: dict | None, uid: int, child: str | None = None, dept
                 and child in (None, target.instance)
             ):
                 node = file_info.children.get(target.instance or "")
-                placed = ctx.root(fields.get(node, "Template")) if node is not None else None
+                placed = ctx.root(phoenixfields.get(node, "Template")) if node is not None else None
                 out |= fields_read(ctx, placed, target.ids[0], None, depth_levels - 1)
     out.discard("")
     return out

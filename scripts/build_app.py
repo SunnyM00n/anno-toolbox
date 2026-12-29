@@ -19,6 +19,7 @@ from pathlib import Path
 
 import installer_bundle as bundle
 import installer_linux as linux
+from nowindow import NO_WINDOW, NO_WINDOW_ECHO
 
 try:  # the edition's rules need the source checkout's layers; an exported tree needs none
     import installer_edition as rules
@@ -144,7 +145,9 @@ def native_module(tree: Path, edition: bundle.Edition) -> Path:
     sources = [path for path in (tree / "native" / "d3d12").rglob("*") if path.is_file()]
     newest = max((path.stat().st_mtime for path in sources), default=0.0)
     if not target.is_file() or target.stat().st_mtime < newest:
-        subprocess.run([sys.executable, str(tree / "scripts" / "build_native.py")], check=True, cwd=tree)
+        subprocess.run(
+            [sys.executable, str(tree / "scripts" / "build_native.py")], check=True, cwd=tree, **NO_WINDOW_ECHO
+        )
     return target
 
 
@@ -175,7 +178,7 @@ def baker_problems(app: Path) -> list[str]:
     qsb = app / "_internal" / "PySide6" / exe_name("qsb")
     if not qsb.is_file():
         return [f"Qt's shader baker missing: {qsb.relative_to(app)} (the 3D views would draw nothing)"]
-    done = subprocess.run([str(qsb), "--version"], capture_output=True, text=True, timeout=60, check=False)
+    done = subprocess.run([str(qsb), "--version"], capture_output=True, text=True, timeout=60, check=False, **NO_WINDOW)
     return [] if done.returncode == 0 else [f"Qt's shader baker does not start: exit {done.returncode}"]
 
 
@@ -187,14 +190,14 @@ def run_pyinstaller(tree: Path, edition: bundle.Edition, work: Path, dist: Path)
     spec.write_text(spec_text(launcher, tree / "src", edition), encoding="utf-8", newline="\n")
     command = [sys.executable, "-m", "PyInstaller", str(spec), "--noconfirm", "--clean"]
     command += ["--distpath", str(dist), "--workpath", str(work / "pyi")]
-    subprocess.run(command, check=True, cwd=work, env=pyinstaller_env(tree / "src"))
+    subprocess.run(command, check=True, cwd=work, env=pyinstaller_env(tree / "src"), **NO_WINDOW_ECHO)
     if WINDOWS:  # the devenv way: AnnoToolbox.exe and AnnoToolbox.com, so a terminal's PATHEXT picks the console build
         (dist / bundle.PROGRAM / f"{bundle.CONSOLE_BUILD}.exe").replace(dist / bundle.PROGRAM / console_name())
     return dist / bundle.PROGRAM
 
 
 def smoke_toolbox(app: Path, edition: bundle.Edition) -> list[str]:
-    """The console exe: its version, an rdm help, and every app of the suite started once (own settings folder)."""
+    """The console exe: its version, an rdm help, and every app of the Toolbox started once (own settings folder)."""
     return run_smoke([str(app / console_name())], app, console_name())
 
 
@@ -219,7 +222,9 @@ def run_smoke(command: list[str], cwd: Path, label: str) -> list[str]:
     with tempfile.TemporaryDirectory(prefix="toolbox-smoke-", ignore_cleanup_errors=True) as settings:
         env = smoke_env(settings)
         for argv in (["--version"], ["rdm", "--help"], ["--app", "islands", "--smoke"]):
-            done = subprocess.run([*command, *argv], capture_output=True, text=True, timeout=600, env=env, cwd=cwd)
+            done = subprocess.run(
+                [*command, *argv], capture_output=True, text=True, timeout=600, env=env, cwd=cwd, **NO_WINDOW
+            )
             print(f"{label} {' '.join(argv)} -> exit {done.returncode}")
             print(done.stdout.strip())
             if done.returncode != 0:
@@ -236,7 +241,7 @@ def find_vpk() -> Path | None:
     """The installer's packer: ``ANNO_VPK``, ``tools/vpk/vpk.exe`` (``dotnet tool install vpk --tool-path tools/vpk``),
     then PATH."""
     options = [Path(os.environ["ANNO_VPK"])] if os.environ.get("ANNO_VPK") else []
-    options.append(ROOT / "tools" / "vpk" / exe_name("vpk"))
+    options += [folder / "vpk" / exe_name("vpk") for folder in bundle.checkout_tools()]
     if on_path := shutil.which("vpk"):
         options.append(Path(on_path))
     return next((path for path in options if path.is_file()), None)
@@ -284,14 +289,22 @@ def pack(app: Path, tree: Path, edition: bundle.Edition, out: Path, arguments) -
     version = bundle.package_version(tree / "src" / edition.package)
     if arguments.delta_from:
         token = os.environ.get("GITHUB_TOKEN", "")
-        done = subprocess.run(download_command(str(vpk), arguments.delta_from, out, token), check=False)
+        done = subprocess.run(
+            download_command(str(vpk), arguments.delta_from, out, token), check=False, **NO_WINDOW_ECHO
+        )
         print("earlier release:", "downloaded" if done.returncode == 0 else "none found (no delta this time)")
     if LINUX:
         icon = arguments.icon or linux.write_icon(out / "build" / linux.ICON)
-        subprocess.run(linux.pack_command(str(vpk), edition, version, app, out, icon, arguments.notes), check=True)
+        subprocess.run(
+            linux.pack_command(str(vpk), edition, version, app, out, icon, arguments.notes),
+            check=True,
+            **NO_WINDOW_ECHO,
+        )
         return []
     subprocess.run(
-        pack_command(str(vpk), edition, version, app, out, arguments.icon, arguments.notes, arguments.sign), check=True
+        pack_command(str(vpk), edition, version, app, out, arguments.icon, arguments.notes, arguments.sign),
+        check=True,
+        **NO_WINDOW_ECHO,
     )
     return release_files(out, edition, version)
 
@@ -306,7 +319,7 @@ def sign_commands(template: str, paths: list[str]) -> list[list[str]]:
 
 def sign(template: str, paths: list[str]) -> None:
     for argv in sign_commands(template, paths):
-        subprocess.run(argv, check=True)
+        subprocess.run(argv, check=True, **NO_WINDOW_ECHO)
 
 
 def build_toolbox(arguments) -> int:

@@ -10,9 +10,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from ..formats import phoenixedit
+from ..formats import phoenixedit, phoenixfields
 from ..uicore.matrices import Bounds, Matrix
-from . import fields
 
 STACK, ALIGN, PADDING, BACKGROUND = "d5481210", "b973e271", "60a1f9fe", "33ee79a6"  # components, first GUID part
 STACK_ORIENTATION, STACK_SPACE, VERTICAL = 2086100441, 2115500691, 1410225626
@@ -54,8 +53,8 @@ def components(node: dict) -> dict[str, int]:
     """The instance's components: the first part of the template GUID -> the instance's component id."""
     out = {}
     for component in phoenixedit.objects(node, "Components"):
-        template = fields.get(component, "ComponentTemplate") or ""
-        out[template[:8]] = int(fields.get(component, "UniqueId", 0) or 0)
+        template = phoenixfields.get(component, "ComponentTemplate") or ""
+        out[template[:8]] = int(phoenixfields.get(component, "UniqueId", 0) or 0)
     return out
 
 

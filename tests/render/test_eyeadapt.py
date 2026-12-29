@@ -89,7 +89,7 @@ from annotoolbox.sources.gametree import open_game
 from annotoolbox.modelkit import modelscene
 from annotoolbox.modelkit.modelfiles import CModelFiles
 from annotoolbox.modelkit.modelrender import SViewState
-from annotoolbox.modelkit.modelview import CRhiModelView
+from annotoolbox.modelkit.widgets.modelview import CRhiModelView
 app = QApplication([])
 tree = open_game("anno117", Path(sys.argv[1]))
 scene = modelscene.build(tree, "data/base/graphics/library/props/storage/barrels/barrel_01.cfg", "anno117")

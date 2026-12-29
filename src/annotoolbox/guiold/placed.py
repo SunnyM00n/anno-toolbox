@@ -2,7 +2,7 @@
 rectangle it is cut to, its alpha, scale and rotation (docs/ui/old-gui.md "Placing"). Qt-free.
 
 ``frame_of(root)`` is the entry, on a tree ``scene.build`` placed; ``stack(roots)`` orders several frames, and
-``pick(entries, x, y)`` finds the widget drawn on top at a point. Within a widget the painter draws ``LAYERS`` in that
+``select(entries, x, y)`` finds the widget drawn on top at a point. Within a widget the painter draws ``LAYERS`` in that
 order; its children follow as entries of their own.
 """
 

@@ -257,13 +257,7 @@ class CShaderSource:
         found = self._m_digests.get(path)
         if found is None:  # once, whichever threads ask first: each would read and join the same files
 
-            def make() -> tuple[str, bool]:
-                text = self.source(path, [])
-                return buildcache.digest(text), self._frame(text)
-
             def kept() -> tuple[str, bool]:
-                if not openkept.is_on(openkept.DIGEST_ENV):
-                    return make()
                 digest, is_marked = openkept.kept_digest(
                     self._read,
                     path,
@@ -287,7 +281,7 @@ class CShaderSource:
         return self._m_header
 
     def _compile_all(self, path: str, source: str, what: str) -> dict[str, bytes]:
-        """Preprocess, pick the pass shaders ``what`` names (``gbuffer``, or ``<technique>/<function>``), adapt
+        """Preprocess, select the pass shaders ``what`` names (``gbuffer``, or ``<technique>/<function>``), adapt
         and compile each (``_compiled``): the stages' record the build cache keeps for the variant."""
         text, _messages = self._call("preprocess", source, ["-HV", "2021"], name=path)
         found = fxeffect.split_effect(text)
@@ -471,7 +465,10 @@ class CShaderSource:
                 texture = fileresolve.texture_file(written, maps_from.exists) if written else ""
                 if texture:
                     try:
-                        maps[name] = gamemaps.smaller(ddsdecode.CDdsFile(maps_from.read(texture)), dropped_levels)
+                        dds = ddsdecode.CDdsFile(maps_from.read(texture))
+                        if dds.cut_short():  # a GPU upload reads every level whole: the map is left out, as a bad one
+                            continue
+                        maps[name] = gamemaps.smaller(dds, dropped_levels)
                     except ddsdecode.CUnsupportedDds:
                         continue
                     paths[name] = texture

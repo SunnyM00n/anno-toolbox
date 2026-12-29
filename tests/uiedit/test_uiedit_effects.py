@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 from annotoolbox.formats import phoenixedit
-from annotoolbox.uiedit import phoenixsource
+from annotoolbox.uiedit import phoenixdraw
 from annotoolbox.uiengine import effects, layout
 
 
@@ -111,14 +111,12 @@ def test_a_frame_says_whether_a_picture_in_it_moves():
     assert not canvas.moves(frame(whiten={"Enable": True}), effects) and not canvas.moves(frame(), effects)
 
 
-def test_the_preview_runs_its_clock_only_for_a_frame_with_a_moving_effect_while_playing():
+def test_the_preview_runs_its_clock_only_for_a_frame_with_a_moving_effect_while_playing(qt):
     pytest.importorskip("PySide6")
-    from PySide6.QtWidgets import QApplication
 
     from annotoolbox.uiedit.preview import CPreview
 
-    QApplication.instance() or QApplication([])
-    view = CPreview(phoenixsource.registered())
+    view = CPreview(phoenixdraw.registered())
 
     def frame(**fx):
         return layout.SFrame((10.0, 10.0), [layout.SDrawItem("image", layout.IDENTITY, (10.0, 10.0), effects=fx)])

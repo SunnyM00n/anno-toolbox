@@ -13,8 +13,9 @@ from PySide6.QtCore import QEventLoop, QTimer
 from PySide6.QtWidgets import QApplication, QInputDialog, QMessageBox
 
 from ...infra.i18n import N_, tr
-from ...suite import features, widgets
-from .. import archivedelivery
+from ...islandkit.othergames import archivedelivery
+from ...suite.apps import features
+from ...suite.widgets import widgets
 
 JOB_STATES = {
     "running": N_("islands.running"),
@@ -72,8 +73,8 @@ class CJobRunner:
 
     def convert_region(self, key: str, path: str) -> None:
         """Ask what the island becomes (``islandconvert.targets``) and whether to install it, then convert it."""
+        from ...islandkit.ports.islandconvert import targets
         from ...islands.ports.regions import generation
-        from ..islandconvert import targets
 
         offered = targets(key, path)
         if not offered:

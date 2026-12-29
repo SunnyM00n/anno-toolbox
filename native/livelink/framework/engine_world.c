@@ -1,5 +1,6 @@
 /* The engine's world, under the caller's SEH: areas and their components, deposits (`LimitedLode`), the map, the
    camera, sounds, water and heights, and a unit's move order. Start at hlib_area. */
+#include "engine_calls.h"
 #include "hlib.h"
 #include "compwalk_logic.h"
 #include "enginestr_logic.h"
@@ -90,9 +91,7 @@ long long hlib_unit_move_order(long long oid, float x, float z) {
 }
 
 int hlib_camera_look(float *x, float *z) {
-    void **h = (void **)hlib_target(T_DATA_SESSION_TABLE);
-    unsigned char *meta = h && *h ? (unsigned char *)*h - 8 : NULL;
-    unsigned char *ctx = meta ? *(unsigned char **)(meta + T_OFF_META_ACTIVE_CTX) : NULL;
+    unsigned char *ctx = (unsigned char *)hlib_viewed_ctx();
     unsigned char *mgr = ctx ? *(unsigned char **)(ctx + T_OFF_CTX_CAMERA) : NULL;
     unsigned char *view = mgr ? *(unsigned char **)(mgr + T_OFF_CAM_VIEW) : NULL;
     if (!view) return 0;
@@ -202,7 +201,7 @@ static int components_walk(int area_id, uint16_t prop, HlibCompFn fn, void *ctx)
 int hlib_area_components_ok(int area_id, uint16_t prop, HlibCompFn fn, void *ctx) {
     __try {
         return components_walk(area_id, prop, fn, ctx);
-    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    } __except (hlib_fault_filter(GetExceptionCode())) {
         return -1;
     }
 }
@@ -214,10 +213,7 @@ int hlib_area_components(int area_id, uint16_t prop, HlibCompFn fn, void *ctx) {
 
 /* the island component's file name: a std::wstring or std::string, ascii either way */
 int hlib_island_stem(int area_id, char *out, int cap) {
-    void *(*imgr)(void) = (void *(*)(void))hlib_target(T_SESSION_ISLANDMGR);
-    void *(*find)(void *, short) = (void *(*)(void *, short))hlib_target(T_ISLANDMGR_FIND);
-    void *m = imgr && area_id > 0 ? imgr() : NULL;
-    char *isle = m && find ? (char *)find(m, (short)((area_id >> T_AREA_ISLAND_SHIFT) & T_AREA_ISLAND_MASK)) : NULL;
+    char *isle = area_id > 0 ? hlib_island_record(hlib_area_island(area_id)) : NULL;
     char *comp = isle ? *(char **)(isle + T_OFF_ISLAND_COMP) : NULL;
     char name[260];
     if (!comp || cap < 2) return 0;

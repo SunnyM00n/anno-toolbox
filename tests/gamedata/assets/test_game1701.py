@@ -123,11 +123,9 @@ def test_a_removed_object_takes_its_row_out_of_the_table(game):
     assert out[game1701.TABLE] == TABLE.replace("4000\tHütte\t100\t7,5\r\n", "").encode("latin-1")
 
 
-def test_the_asset_window_shows_the_forms_and_icons_of_1701(game, tmp_path, qt_app=None):
+def test_the_asset_window_shows_the_forms_and_icons_of_1701(qt, game, tmp_path, qt_app=None):
     pytest.importorskip("PySide6")
-    from PySide6.QtWidgets import QApplication
 
-    QApplication.instance() or QApplication([])
     from annotoolbox.assetedit.assetwindow import CAssetWindow
     from annotoolbox.suite.settings import CSettings
 

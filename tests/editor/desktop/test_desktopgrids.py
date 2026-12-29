@@ -8,10 +8,9 @@ import pytest
 
 pytest.importorskip("PySide6")
 
-from PySide6.QtWidgets import QApplication
 
 from annotoolbox.editor.desktop import desktopgrids, desktopslotlinks
-from annotoolbox.editor.slotkinds import SSlotAsset
+from annotoolbox.islandkit.slotkinds import SSlotAsset
 
 SESSION = SimpleNamespace(m_size_tiles=16.0, height_at=lambda x, z: 0.5 * x)
 
@@ -42,8 +41,8 @@ def test_no_cells_have_no_outline():
     assert desktopgrids.outline(SESSION, np.zeros((4, 4), bool), 2, (1, 0, 0, 1)).shape == (0, 7)
 
 
-def test_the_slot_links_list_survives_an_object_without_a_guid():
-    app = QApplication.instance() or QApplication([])
+def test_the_slot_links_list_survives_an_object_without_a_guid(qt):
+    app = qt
     asset = SSlotAsset(7, "Slot", "WorkAreaSlot", "iron")
     used = Counter({None: 2, 7: 1})
     dialog = desktopslotlinks.CSlotLinksDialog(None, "anno117", used, {7: asset}, {}, {}, {}, "links.json")

@@ -74,7 +74,7 @@ def profile_conflicts(
     progress: Progress = None,
     notes: list[str] | None = None,
 ) -> SReport:
-    """The mods a profile switches on (``order``: ``modmgr.checks.SPlan.order``), run as the loader runs them;
+    """The mods a profile switches on (``order``: ``modloader.checks.SPlan.order``), run as the loader runs them;
     ``notes``: what the caller knows about how the set was made (1800's activations, ``.zip`` mods)."""
     effect = run_set(game, order, mods_dir, progress)
     report = _report(effect, tr("mods.profile_name", name=profile), tr("ui.game"), profile)

@@ -70,6 +70,7 @@ def _source(compiler: FakeDxc, effect: bytes = EFFECT) -> shaderview.CShaderSour
     source.m_files, source.m_compiler, source.m_frame_instances = shaderview._CFiles(files), compiler, False
     source.m_graphics, source.m_descriptions, source._m_install = (("SHADER_AA_SAMPLES", "1"),), [], files.files.get
     source._m_texts, source._m_bodies, source._m_digests, source._m_memo = {}, {}, {}, {}
+    source._m_header = None
     source._m_lock, source._m_serial = threading.Lock(), threading.Lock()
     return source
 
@@ -89,16 +90,12 @@ def test_the_keys_hold_what_decides_the_compile_and_nothing_of_the_machine_or_th
 
 def test_a_kept_digest_is_the_made_one_and_the_text_is_not_expanded_again(monkeypatch):
     made = _source(FakeDxc())
-    made._m_header = None
-    made_digest = made._digest(FX)
-    monkeypatch.setenv(openkept.DIGEST_ENV, "1")
+    made_digest = (buildcache.digest(made.source(FX, [])), made._frame(made.source(FX, [])))  # as the text makes it
     first, later = _source(FakeDxc()), _source(FakeDxc())
-    first._m_header = later._m_header = None
     assert first._digest(FX) == made_digest and first._m_bodies  # made, and kept
     assert later._digest(FX) == made_digest and not later._m_bodies  # kept: no include was expanded
     monkeypatch.setenv(openkept.VERIFY_ENV, "1")
     again = _source(FakeDxc())
-    again._m_header = None
     assert again._digest(FX) == made_digest  # verified against the made one
 
 

@@ -44,6 +44,51 @@ def test_a_view_needs_a_name_and_columns_and_a_damaged_file_is_an_empty_store(tm
     assert CViewStore.load(tmp_path / "missing.json").names == []
 
 
+def test_a_damaged_views_file_is_never_saved_over_and_an_older_one_is_kept_beside(tmp_path):
+    damaged = tmp_path / "v.json"
+    damaged.write_text("{not json", encoding="utf-8")
+    store = CViewStore.load(damaged)
+    store.put("x", ["A/B"])
+    with pytest.raises(ValueError):
+        store.save()
+    assert damaged.read_text(encoding="utf-8") == "{not json"
+    older = tmp_path / "w.json"
+    older.write_text(json.dumps({"views": [{"name": "ok", "columns": ["A/B"]}]}), encoding="utf-8")
+    again = CViewStore.load(older)
+    again.put("more", ["C/D"])
+    again.save()
+    assert (tmp_path / "w.json.v0.bak").is_file() and CViewStore.load(older).names == ["more", "ok"]
+
+
+def test_a_views_file_changed_since_it_was_loaded_is_read_again_and_the_views_merge_by_name(tmp_path):
+    path = tmp_path / "v.json"
+    store = CViewStore(path)
+    store.put("mine", ["A/B"])
+    store.put("gone", ["G/H"])
+    store.save()
+    loaded = CViewStore.load(path)  # a long-lived store: its read of the file is old by the next save
+    other = [{"name": "other", "columns": ["C/D"]}, {"name": "gone", "columns": ["G/H"]}]
+    path.write_text(json.dumps({"format": 1, "views": other}), encoding="utf-8")  # another program
+    loaded.remove("gone")
+    loaded.put("more", ["E/F"])
+    loaded.save()  # the unsaved views are kept: no refusal, and the next save works again
+    assert CViewStore.load(path).names == ["mine", "more", "other"]  # "gone" stays removed
+    loaded.put("again", ["I/J"])
+    loaded.save()
+    assert CViewStore.load(path).names == ["again", "mine", "more", "other"]
+
+
+def test_a_newer_views_file_is_shown_read_only_and_never_saved(tmp_path):
+    path = tmp_path / "v.json"
+    path.write_text(json.dumps({"format": 9, "views": [{"name": "future", "columns": ["A/B"]}]}), encoding="utf-8")
+    store = CViewStore.load(path)
+    assert store.names == ["future"] and store.is_read_only and "9" in store.note
+    store.put("x", ["C/D"])
+    with pytest.raises(ValueError):
+        store.save()
+    assert json.loads(path.read_text(encoding="utf-8"))["format"] == 9
+
+
 @pytest.fixture
 def doc(tmp_path):
     return open_game("anno117", asset_game(tmp_path / "117"), tmp_path / "cache").document()
@@ -59,12 +104,10 @@ def test_a_cell_the_change_set_changed_remembers_the_games_value(doc):
     assert balancing.grid(doc, [2002], ["Building/Upkeep"])[0][2][0].was is None  # back to the game's value
 
 
-def test_the_panel_offers_saves_and_forgets_views(tmp_path, doc):
-    from PySide6.QtWidgets import QApplication
+def test_the_panel_offers_saves_and_forgets_views(qt, tmp_path, doc):
 
     from annotoolbox.assetedit.assettabs import CBalancingPanel
 
-    QApplication.instance() or QApplication([])
     panel = CBalancingPanel()
     assert not panel.m_save_button.isEnabled()  # no game open: nothing to save to
     panel.set_store(CViewStore.load(tmp_path / "views" / "anno117.json"))
@@ -146,12 +189,26 @@ def test_the_page_of_an_asset_and_of_a_table_are_html_with_the_values_and_texts(
     assert "Big Hut (2002)" in table and "2 assets" in table and "<th>Building/Upkeep</th>" in table
 
 
-def test_the_print_dialog_is_asked_through_one_seam_and_never_opened_offscreen(tmp_path, monkeypatch):
-    from PySide6.QtWidgets import QApplication
-
+def test_no_printer_is_made_for_a_pdf_or_offscreen_so_no_system_printer_is_contacted(qt, tmp_path, monkeypatch):
     from annotoolbox.assetedit import printing
 
-    QApplication.instance() or QApplication([])
+    class NoPrinter:
+        PrinterMode = printing.QPrinter.PrinterMode
+
+        def __init__(self, *_a):
+            raise AssertionError("a QPrinter was made: Windows would contact the default printer")
+
+    monkeypatch.setattr(printing, "QPrinter", NoPrinter)
+    target = tmp_path / "page.pdf"
+    assert printing.print_html(None, "<h1>Hut</h1><p>x</p>", target) is True
+    assert target.read_bytes().startswith(b"%PDF") and target.stat().st_size > 500
+    assert printing.print_html(None, "<p>x</p>") is False  # offscreen: nothing is asked and no printer is made
+
+
+@pytest.mark.slow
+def test_the_print_dialog_is_asked_through_one_seam_and_never_opened_offscreen(qt, tmp_path, monkeypatch):
+
+    from annotoolbox.assetedit import printing
 
     class NoDialog:
         def __init__(self, *_a):
@@ -163,13 +220,12 @@ def test_the_print_dialog_is_asked_through_one_seam_and_never_opened_offscreen(t
     assert printing.print_html(None, "<p>x</p>") is False
 
 
-def test_the_window_prints_an_asset_and_a_table_into_pdf_files(tmp_path):
-    from PySide6.QtWidgets import QApplication
+@pytest.mark.slow
+def test_the_window_prints_an_asset_and_a_table_into_pdf_files(qt, tmp_path):
 
     from annotoolbox.assetedit.assetwindow import CAssetWindow
     from annotoolbox.suite.settings import CSettings
 
-    QApplication.instance() or QApplication([])
     settings = CSettings(anno117=str(asset_game(tmp_path / "117")), workspace=str(tmp_path / "ws"))
     window = CAssetWindow(settings, tmp_path / "settings.json")
     assert not window.print_asset(should_write_pdf=True, pdf=tmp_path / "none.pdf")  # no game open yet
@@ -191,12 +247,10 @@ def test_the_window_prints_an_asset_and_a_table_into_pdf_files(tmp_path):
     window.close()
 
 
-def test_a_cell_edit_goes_to_the_column_shown_not_to_the_line_being_typed(doc):
-    from PySide6.QtWidgets import QApplication
+def test_a_cell_edit_goes_to_the_column_shown_not_to_the_line_being_typed(qt, doc):
 
     from annotoolbox.assetedit.assettabs import CBalancingPanel
 
-    QApplication.instance() or QApplication([])
     panel = CBalancingPanel()
     panel.m_columns.setText("Building/Upkeep")
     panel.present(doc, [2001])

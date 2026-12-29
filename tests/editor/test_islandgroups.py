@@ -1,6 +1,7 @@
-"""How the island lists are grouped (``editor.islandgroups``)."""
+"""How the island lists are grouped (``islandkit.islandgroups``)."""
 
-from annotoolbox.editor import editlists, islandgroups
+from annotoolbox.editor import editlists
+from annotoolbox.islandkit import islandgroups
 
 ASSETS_1800 = (
     b"<Asset><Template>RandomIsland</Template><Values><RandomIsland>"

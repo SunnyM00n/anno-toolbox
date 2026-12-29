@@ -18,6 +18,8 @@ from enum import Enum
 from pathlib import Path
 from typing import BinaryIO
 
+from .errors import CFormatError
+
 SIGNATURE = bytes(byte for value in range(0xE0, 0xE8) for byte in (value, value))  # Setup Factory 8 and later
 SCRIPT_NAME = "irsetup.dat"
 FILE_CLASS = b"CSetupFileData"
@@ -28,7 +30,7 @@ SCRIPT_ENGINE_NAME = "lua5.1.dll"  # the name the open-source readers give that 
 _MANIFEST_VERSION = re.compile(rb'<assemblyIdentity[^>]*?version="(\d+)\.(\d+)\.\d+\.\d+"', re.DOTALL)
 
 
-class CSetupFactoryError(ValueError):
+class CSetupFactoryError(CFormatError):
     """The file is no Setup Factory 8/9 installer, is cut short, or holds a compression this reader lacks."""
 
 

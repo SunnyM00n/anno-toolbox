@@ -20,7 +20,7 @@ int mds_is_indexed(const char *name) { return mds_name_matches(name, "assets.xml
 
 MdsFile *mds_index_add(MdsIndex *x, const char *path, int name_at) {
     size_t n = strlen(path);
-    if (name_at < 0 || (size_t)name_at > n || !hlib_grow((void **)&x->f, &x->cap, x->n + 1, sizeof(MdsFile))) return NULL;
+    if (name_at < 0 || (size_t)name_at > n || !HLIB_GROW(x->f, &x->cap, x->n + 1)) return NULL;
     char *copy = (char *)malloc(n + 1);
     if (!copy) return NULL;
     memcpy(copy, path, n + 1);
@@ -35,7 +35,7 @@ MdsFile *mds_index_add(MdsIndex *x, const char *path, int name_at) {
 
 MdsFile *mds_index_add_game(MdsIndex *x, const char *label, const char *root, const char *game) {
     size_t a = strlen(label), r = strlen(root), g = strlen(game), n = a + 1 + (g - r);
-    if (g <= r || strncmp(game, root, r) || !hlib_grow((void **)&x->f, &x->cap, x->n + 1, sizeof(MdsFile))) return NULL;
+    if (g <= r || strncmp(game, root, r) || !HLIB_GROW(x->f, &x->cap, x->n + 1)) return NULL;
     char *copy = (char *)malloc(n + 1 + g + 1);
     if (!copy) return NULL;
     memcpy(copy, label, a);

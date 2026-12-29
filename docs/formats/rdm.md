@@ -1,8 +1,8 @@
 # RDM: the mesh and animation container of Anno 2070 and Anno 117
 
-This page is hand-written. It was read from 2070's own reader and writer and checked against every `.rdm` the
-2070 Complete Edition ships (3,836 files) and against Anno 117's own files. The reader is `rdmread.py` and the
-writer is `rdmwrite.py`. Nothing here was seen in a game unless it says so.
+This page is written from 2070's own reader and writer, and checked against every `.rdm` the 2070 Complete Edition ships
+(3,836 files) and against Anno 117's own files. `rdmread.py` is the reader and `rdmwrite.py` is the writer. None
+of it is seen in a game unless the text says so.
 
 ## Container
 
@@ -14,19 +14,24 @@ blocks form a tree that starts at header1.
 Reading rules (the game's, 2070 and 117 alike):
 
 - A reference `<= 8`, or at or past the end of the file, means "absent" (count 0). It is never an error.
-- Each item is copied into a zeroed struct of the engine's own size: `min(item size, struct size)` bytes. A shorter
-  item reads as zeros at the end, and a longer one is cut. The reader then steps by the file's item size. So records
-  may grow at the end without breaking old readers, and the early 68-byte mesh record reads with a zero box.
-- A string is a block of item size 1, `count` bytes, no terminator (shipped files sometimes include a NUL in the count).
-- Byte order: byte 3 of the file is 1 for little-endian. Anything else is big-endian, and every record is then
-  byte-swapped field by field by a layout description of that record (types below). 97 of 2070's files are
-  big-endian (most stones, the mountain boulders, the pearl reef and the kids' animations). Both games read them, and
-  so does `rdmread`.
-- The writer appends blocks depth-first in this order: header1, export info and its two strings, the mesh records and
-  then each mesh's own blocks (name, vertex description and elements, index format, submeshes, vertices, indices),
-  the material references and each material with its strings, the skeletons with their joints and joint names, the
-  animations with their tracks, keys and names, and the extra streams. Shipped files follow this order, so every
-  reference points forward, but no reader depends on it.
+- The reader copies each item into a zeroed struct of the engine's own size: `min(item size, struct size)` bytes. A
+  shorter item reads as zeros at the end, and a longer one is cut. The reader then steps by the file's item size. So
+  records may grow at the end without breaking old readers, and the early 68-byte mesh record reads with a zero box.
+- A string is a block of item size 1 with `count` bytes and no terminator. Shipped files sometimes include a NUL in the
+  count.
+- Byte order: byte 3 of the file is 1 for little-endian. Anything else is big-endian, and a layout description of each
+  record (types below) then byte-swaps every record field by field. 97 of 2070's files are big-endian (most stones, the
+  mountain boulders, the pearl reef and the kids' animations). Both games read them, and so does `rdmread`.
+- The writer appends blocks depth-first in this order:
+  1. header1, export info and its two strings;
+  2. the mesh records, then each mesh's own blocks (name, vertex description and elements, index format, submeshes,
+     vertices, indices);
+  3. the material references, and each material with its strings;
+  4. the skeletons with their joints and joint names;
+  5. the animations with their tracks, keys and names;
+  6. the extra streams.
+
+  Shipped files follow this order, so every reference points forward, but no reader depends on it.
 
 ### Field types
 
@@ -80,18 +85,18 @@ animations move the mill, the log and the plank).
 
 ## Vertices
 
-The vertex description lists the elements in the order they lie in a vertex. The stride is the sum of
-`type size x count`, and the vertex block's item size equals it in every shipped file (the engine copies
-`count x item size` and draws with the stride, so a mismatch would shift every vertex). The vertex count is the
-vertex block's count, and the index count is the index block's.
+The vertex description lists the elements in the order they appear in a vertex. The stride is the sum of
+`type size x count`, and the vertex block's item size equals it in every shipped file. The engine copies
+`count x item size` and draws with the stride, so a mismatch would shift every vertex. The vertex count is the vertex
+block's count, and the index count is the index block's.
 
 | Usage | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
 |---|---|---|---|---|---|---|---|---|
 | Letter | P position | N normal | G tangent | B bitangent | T texcoord | C colour | W weights | I bone indices |
 
-The format name the configs use is letter, count and kind per element, joined with `_`. Type 6 is `h` (half), 7 is
-`f` (float) and 2 is `s` (16-bit integer). Type 5 is a **packed four-byte vector** written with count 1 and always
-named `4b`, or `4c` when the subtype is 3 to 5. The subtype tells the packed kinds apart:
+The configs name a format by letter, count and kind for each element, joined with `_`. Type 6 is `h` (half), 7 is `f`
+(float) and 2 is `s` (16-bit integer). Type 5 is a **packed four-byte vector**, written with count 1 and always named
+`4b`, or `4c` when the subtype is 3 to 5. The subtype tells the packed kinds apart:
 
 - 6: a signed direction stored as unsigned bytes (`x * 2 - 1`; normals, tangents, bitangents);
 - 4: a colour;
@@ -137,9 +142,9 @@ meshes are skinned, and no mesh has more than 65,535 vertices.
 
 ## 2070 and 117
 
-The two games read the same container with the same records, field types and element vocabulary. 117 reads 2070's
-files as they are (both byte orders, the short mesh record with a zero box). What differs is what the 117 materials
-and skeleton code ask of the content:
+The two games read the same container with the same records, field types and element vocabulary. 117 reads 2070's files
+as they are (both byte orders, the short mesh record with a zero box). The difference is what 117's materials and
+skeleton code ask of the content:
 
 - the layouts above;
 - three weights summing to 255 with `W4b`;
@@ -150,10 +155,10 @@ and skeleton code ask of the content:
 
 ## 117 conventions
 
-This section says what 117's own files do, measured over the 16,441 vanilla `.rdm` files
-against the 2070 files, and what `relayout` does. Layouts and headers were measured on all files. Geometry,
-skeletons and animations were measured on every 6th file (4,555 files). One shipped file is truncated and
-unreadable. "Same" means both corpora measured alike, so the copy needs no transformation.
+This section says what 117's own files do, measured over the 16,441 vanilla `.rdm` files against the 2070 files, and what
+`relayout` does. Layouts and headers are measured on all files, and geometry, skeletons and animations on every 6th file
+(4,555 files). One shipped file is truncated and unreadable. "Same" means both corpora measured alike, so the copy needs
+no transformation.
 
 | Convention | 117 vanilla | 2070 | relayout | Checked on |
 |---|---|---|---|---|
@@ -164,7 +169,7 @@ unreadable. "Same" means both corpora measured alike, so the copy needs no trans
 | UV | v not flipped (the tangent test ties the sign to v); v outside [0,1] in 546 of 3,255 (tiling) | 70 of 1,552 | none | same |
 | Normals | packed bytes, x * 2 - 1, unit length in 3,248 of 3,270 meshes | 1,552 of 1,591 | copied exactly | same |
 | Element types | `P4h` half4, `N4b`/`G4b`/`B4b` subtype 6, `T2h`, `C4b` subtype 2 (second colour 6), `C4c` subtype 4, `I4b` subtype 0, `W4b` subtype 2 | same vocabulary | the layouts it writes are all vanilla's, element for element | `validate --layouts-from` |
-| Vertex colour | C4b subtype 2 on 600 meshes, two on 290 (reed, lavender), cloth C4c (simulation weights) | `C4c` subtype 4 on 94 meshes | bytes copied into `C4b`; whether 2070's bytes mean what 117's `C4b` means (order, gamma) is not known | open, game |
+| Vertex colour | C4b subtype 2 on 600 meshes, two on 290 (reed, lavender), cloth C4c (simulation weights) | `C4c` subtype 4 on 94 meshes | bytes copied into `C4b`; whether 2070's bytes mean what 117's `C4b` means (order, gamma) isn't known | open, game |
 | Index format | type 3 below 65,536 vertices, type 5 in 52 meshes | type 3 | type 3, type 5 beyond 65,535 vertices | all |
 | Submeshes | contiguous from 0 over all indices in every mesh; materials in range; not sorted by material in 304 | all sorted | unchanged | all |
 | Box | stored box = the vertices' in 3,071 of 3,270 meshes (the rest within 0.035), zero in 1 | zero in 155 (early record) | computed from the half-float positions, per mesh | all |
@@ -176,7 +181,7 @@ unreadable. "Same" means both corpora measured alike, so the copy needs no trans
 | Animations | records 48 / 24 / 32 bytes; rates 15 (2,158 of 2,183), 24, 10, 5, 6, 25, 45, 100; first key at time 0 and last key = duration in all 2,183; unit rotations; name field empty or a short name | rates 15, 25, 30, 50, 60; same records, same time rules in 1,351 of 1,351 | rate and duration kept; name field kept (`..._lod0`) | `/anim*/` |
 | Units | metres; building footprints on the 1 m grid | same | none | in game |
 
-Open, only the game answers: whether 117 plays 30, 50 and 60 fps records (vanilla ships none), whether it
-reads four weights, and what a `C4b` colour means for the plant shader.
+Only the game can answer these open questions: whether 117 plays 30, 50 and 60 fps records (vanilla ships none),
+whether it reads four weights, and what a `C4b` colour means for the plant shader.
 
 See also: [Granny 2 (`.gr2`): the meshes of Anno 1404 and Anno 1701](granny.md), [RDM and glTF: the mapping, the rule, the choice of format](../guides/rdm-gltf.md), [File formats](README.md).

@@ -2,7 +2,7 @@
 other, two versions of a mod, two mods, an archive or loose files against the game), run off the window's thread, and
 the answer in three tabs: the changes as a tree, the conflicts, what the loader would drop.
 
-``CModDiffWindow(settings, settings_path)`` is the suite's Mod diff app. All logic is in
+``CModDiffWindow(settings, settings_path)`` is the Toolbox's Mod diff app. All logic is in
 ``jobs`` and ``compare``; this module shows it. ``docs/apps/mod-diff.md`` is the guide.
 """
 
@@ -19,7 +19,6 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QMainWindow,
-    QMessageBox,
     QPlainTextEdit,
     QPushButton,
     QSplitter,
@@ -34,8 +33,9 @@ from PySide6.QtWidgets import (
 from ..gamedata.assets import assetgame
 from ..infra.i18n import N_, tr
 from ..sources import gametree
-from ..suite import emptystate, gamesync, widgets, windowkit
-from ..suite.background import CBackground
+from ..suite.apps import gamesync
+from ..suite.background import CBackground, emitter
+from ..suite.widgets import emptystate, gamefolder, inform, widgets
 from . import export, jobs
 from .difftree import CDiffTree
 from .model import SReport
@@ -110,8 +110,8 @@ class CModDiffWindow(QMainWindow):
         self.m_fields: dict[str, tuple[QLabel, QComboBox, QToolButton]] = {}
         self.m_zip_actions: list[QAction] = []
         bar.addWidget(self.m_mode_box)
-        game_parts = [bar.addWidget(QLabel("  " + tr("common.game") + " ")), bar.addWidget(self.m_game_box)]
-        self.m_game_choice = windowkit.CCentralChoice(self, game_parts)  # in the Toolbox: File > Open game
+        self.m_game_box.setParent(self)  # holds the game; it is chosen in File > Open game (alone too: `suite.shell`)
+        self.m_game_box.hide()
         self.m_profile_label = QLabel("  " + tr("mods.profile") + " ")
         self.m_profile_label_action = bar.addWidget(self.m_profile_label)
         self.m_profile_action = bar.addWidget(self.m_profile_box)
@@ -260,13 +260,13 @@ class CModDiffWindow(QMainWindow):
             not self.m_has_warmed and key not in self.m_games
         ):  # the game of the last session opens now: its file tree takes
             self.m_has_warmed = True  # half a minute to make; the games chosen after it open when a question needs them
-            self.m_background.run(
-                lambda: self._game(key, self.progress_text.emit), self._warmed, is_waiting=self.m_is_synchronous
-            )
+            say = emitter(self, "progress_text")
+            self.m_background.run(lambda: self._game(key, say), self._warmed, is_waiting=self.m_is_synchronous)
 
     def _warmed(self, result) -> None:
         if isinstance(result, Exception):
-            self.statusBar().showMessage(str(result))
+            if not gamefolder.report_error(self, self.m_settings, result, self._game_chosen):
+                self.statusBar().showMessage(str(result))
         elif not self.m_is_running:
             self.statusBar().showMessage(self.m_trouble)
 
@@ -335,7 +335,7 @@ class CModDiffWindow(QMainWindow):
         self.m_is_running = True
         self.m_run_button.setEnabled(False)
         self.statusBar().showMessage(tr("moddiff.comparing"))
-        say = self.progress_text.emit
+        say = emitter(self, "progress_text")
 
         def work():
             game = self._game(job.game, say)
@@ -346,14 +346,16 @@ class CModDiffWindow(QMainWindow):
                 manager.rescan_if_changed()
             return jobs.run_job(job, game, manager, say)
 
-        self.m_background.run(work, self._done, is_waiting=self.m_is_synchronous)
+        self.m_background.run(work, lambda result: self._done(result, job), is_waiting=self.m_is_synchronous)
 
-    def _done(self, result) -> None:
+    def _done(self, result, job: jobs.SJob) -> None:
         self.m_is_running = False
         self.m_run_button.setEnabled(True)
         if isinstance(result, Exception):
+            if gamefolder.report_error(self, self.m_settings, result, lambda: self.run(job)):
+                return
             self.statusBar().showMessage(str(result))
-            QMessageBox.warning(self, tr(TITLE), str(result))
+            inform.tell(self, "moddiff-run", "error", str(result))
             return
         self.show_report(result)
 
@@ -415,7 +417,7 @@ class CModDiffWindow(QMainWindow):
 
     def _exported(self, path: str, result) -> None:
         if isinstance(result, Exception):
-            QMessageBox.warning(self, tr(TITLE), str(result))
+            inform.tell(self, "moddiff-export", "error", str(result))
             self.statusBar().showMessage(str(result))
         else:
             self.statusBar().showMessage(tr("moddiff.report_written_to", path=path))

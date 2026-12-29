@@ -15,7 +15,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from .modlint import SFinding
+from .modlintfinding import SFinding
 
 SHOWN = 3  # the assets or scripts a file's finding names
 SCRIPT = re.compile(r"<ScriptFileName>\s*([^<]+?)\s*</ScriptFileName>")

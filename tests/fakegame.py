@@ -9,9 +9,9 @@ import threading
 import time
 from pathlib import Path
 
-from annotoolbox.suite import linkprotocol as proto
-from annotoolbox.suite import livelink
-from annotoolbox.suite.linkclient import CChannelClosed, CPipeChannel, CPipeLink
+from annotoolbox.suite.link import linkprotocol as proto
+from annotoolbox.suite.link import livelink
+from annotoolbox.suite.link.linkclient import CChannelClosed, CPipeChannel, CPipeLink
 
 TOKEN = "0123456789abcdef0123456789abcdef"
 

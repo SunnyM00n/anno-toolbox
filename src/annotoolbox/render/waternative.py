@@ -24,7 +24,6 @@ from .objectsnative import pass_state
 from .terrainnative import CONSTANT_SLOT, LIT_FORMATS, UNORDERED, CBridge, camera_buffer
 
 ENV = WATER_ENV  # "0": the water and the transparent parts by the current path, to hold the two against each other
-KEYED_ENV = "ANNO_WATER_KEYED"  # "1": a draw's constant buffers kept while their inputs stand, only changes written
 VERIFY_ENV = "ANNO_WATER_VERIFY"  # "1": a kept buffer is made afresh too and the two compared (raises on a difference)
 SEA, INLAND, WAVES, FLOW = "water_ocean", "water_inland_water", "water_physical_waves", "water_cluster_flow"
 WAVES_ENTRY = "csPhysicalWaves"
@@ -41,11 +40,6 @@ KEEP_FRAMES = 4  # frames a mesh's or a draw's buffers outlive their last use (Q
 SETS = 256  # binding sets kept for the resources they were made with [O]
 SKIPPED = ("sampler", "push")
 _NONE = object()  # a path no value was written to
-
-
-def _is_keyed() -> bool:
-    """Whether a draw's constant buffers are kept while their inputs stand (``KEYED_ENV``)."""
-    return os.environ.get(KEYED_ENV) == "1"
 
 
 def is_enabled() -> bool:
@@ -163,7 +157,7 @@ class CNativeWater(CTold):
         self._m_buffers = nativegpu.CKeptBuffers(device, CONSTANT_SLOT)  # the draws' constant buffers
         self._m_sets = nativegpu.CSetCache(SETS)
         self._m_coast: STechnique | None = None
-        self.m_is_keyed, self.m_is_verified = _is_keyed(), os.environ.get(VERIFY_ENV) == "1"
+        self.m_is_verified = os.environ.get(VERIFY_ENV) == "1"
         self._m_held: dict[tuple, _SHeld] = {}  # (draw, buffer name) -> its bytes as last made (``_bytes``)
         self.m_frame = 0
         self.m_error = ""
@@ -281,10 +275,9 @@ class CNativeWater(CTold):
 
     def _bytes(self, slot: tuple, constant_buffer, draw: tuple, fills: list, values: dict | None) -> bytes:
         """One constant buffer's bytes: the ones kept while its stamp stands with the changed values written into
-        them (``ANNO_WATER_KEYED``), else made afresh. ``ANNO_WATER_VERIFY`` makes a kept one afresh too and raises
-        where they differ."""
+        them, else made afresh. ``ANNO_WATER_VERIFY`` makes a kept one afresh too and raises where they differ."""
         camera, model, place = draw  # the draw's camera, model and place (`_constants`)
-        stamp = self._stamp(camera, fills, place) if self.m_is_keyed else None
+        stamp = self._stamp(camera, fills, place)
         clock = tuple(getattr(fill, "frame_clock", None) for fill in fills)
         held = self._m_held.get(slot)
         if stamp is not None and held is not None and held.buffer is constant_buffer and held.stamp == stamp:
@@ -304,7 +297,7 @@ class CNativeWater(CTold):
     ) -> dict:
         """The constant buffers and the camera records a draw's technique reads, by name (``_bytes``)."""
         out, place = {}, None
-        if model is not None and self.m_is_keyed:  # the draw's place, once for its buffers (``_stamp``)
+        if model is not None:  # the draw's place, once for its buffers (``_stamp``)
             palette = None if model.m_palette is None else gs.value_key(np.asarray(model.m_palette))
             place = (gs.value_key(np.asarray(model.m_world)), palette)
         draw = (camera, model, place)

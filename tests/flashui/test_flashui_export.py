@@ -14,6 +14,7 @@ from annotoolbox.flashui import uiexport
 from annotoolbox.flashui.uidoc import CMovieDoc
 from annotoolbox.flashui.uiproject import CProject
 from annotoolbox.formats import feuassets, feuread, imagewrite
+from annotoolbox.infra.i18n import tr
 from annotoolbox.othergames import ui2205
 
 PIXELS = bytes(i % 256 for i in range(4 * 4 * 4))  # a 4 x 4 atlas, every byte different
@@ -97,7 +98,7 @@ def test_the_export_command_runs_in_a_batch(tmp_path: Path, monkeypatch, capsys)
     monkeypatch.setenv("ANNO2205_DIR", str(game))
     out = tmp_path / "pics"
     assert flashui_main.main(["export-images", "--to", str(out), "--movie", "test_menu", "--shared"]) == 0
-    assert "pictures written" in capsys.readouterr().out
+    assert tr("ui.ok_pictures_written", ok="\0").split("\0")[0] in capsys.readouterr().out
     assert (out / "test_menu/icons/icon_a.png").is_file() and (out / "shared/uiassets/unused.png").is_file()
     assert (out / "atlases/icons/icons/icon_a.png").is_file() and (out / "index.csv").is_file()
     assert flashui_main.main(["export-images", "--to", str(out)]) == 2
@@ -111,15 +112,14 @@ def test_a_tree_row_knows_its_picture():
     assert doc.picture_ref(root.children[0]) is None and doc.picture_ref(None) is None
 
 
-def test_the_window_offers_the_export_and_writes_one_picture(tmp_path: Path, monkeypatch):
+def test_the_window_offers_the_export_and_writes_one_picture(qt, tmp_path: Path, monkeypatch):
     pytest.importorskip("PySide6")
     from PySide6.QtCore import QSettings
-    from PySide6.QtWidgets import QApplication, QFileDialog
+    from PySide6.QtWidgets import QFileDialog
 
-    from annotoolbox.flashui import uiexportdialog
-    from annotoolbox.flashui.uiwindow import CEditorWindow
+    from annotoolbox.uiedit.flash import exportdialog
+    from annotoolbox.uiedit.flash.window import CEditorWindow
 
-    QApplication.instance() or QApplication([])
     QSettings.setPath(QSettings.IniFormat, QSettings.UserScope, str(tmp_path / "settings"))
     monkeypatch.setattr(CEditorWindow, "is_synchronous", True)  # the folder indexed on the test's thread
     window = CEditorWindow(str(make_game(tmp_path, export_files())), str(tmp_path / "edits.json"))
@@ -128,9 +128,9 @@ def test_the_window_offers_the_export_and_writes_one_picture(tmp_path: Path, mon
     window.m_tree.setCurrentItem(images.child(0))
     target = tmp_path / "one.png"
     monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *a, **k: (str(target), ""))
-    assert uiexportdialog.export_one(window, window.doc.picture_ref(window.m_node)) == target
+    assert exportdialog.export_one(window, window.doc.picture_ref(window.m_node)) == target
     assert uiexport.png_size(target.read_bytes()) == (4, 2)
-    dialog = uiexportdialog.CExportDialog(window)
+    dialog = exportdialog.CExportDialog(window)
     assert dialog.m_boxes["selected"].isChecked()
     assert [i.name for i in dialog.items(uiexport.CExporter(window.m_ui))] == ["selected/button_up.png"]
     window.close()

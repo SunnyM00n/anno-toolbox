@@ -5,7 +5,7 @@ be put back.
 
 ``CPropertyPanel`` shows what the window gives it (``show_node``, then ``show_origins`` and ``show_bindings``) and
 reports a wish as a signal; the window turns wishes into ``uidoc`` edits. The section table is ``inspectorsections``,
-the editors are the core's ``suite.inspectorkit``. docs/apps/ui-editor.md, "The Inspector".
+the editors are the core's ``suite.widgets.inspectorkit``. docs/apps/ui-editor.md, "The Inspector".
 """
 
 from __future__ import annotations
@@ -16,14 +16,14 @@ from PySide6.QtCore import QTimer, Signal
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QHeaderView, QMenu, QTreeWidget, QTreeWidgetItem
 
-from ..formats import phoenixedit
-from ..infra.i18n import N_, tr
-from ..suite import inspectorkit, widgets
-from ..uiengine import bindings, fields, library
+from ..formats import phoenixedit, phoenixfields
+from ..infra.i18n import N_, tr, trn
+from ..suite.widgets import inspectorkit, widgets
+from ..uiengine import bindings, clickrules, library
+from ..uiengine import inspectdata as sections
 from ..uiengine.components import hitarea
-from . import clickrules, pickers
-from . import inspectorsections as sections
-from .panels import ROLE, _is_color, _item, parse, parse_color, show
+from ..uiengine.inspectdata import is_color, parse, parse_color, show
+from .panels import ROLE, _item
 
 TITLES = {sections.LAYOUT: N_("ui.section_layout"), sections.VISIBILITY: N_("ui.section_visibility"),
           sections.APPEARANCE: N_("ui.section_appearance"), sections.TEXT_SECTION: N_("ui.section_text")}  # fmt: skip
@@ -120,8 +120,8 @@ class CPropertyPanel(QTreeWidget):
     def _sections(self, node: dict) -> None:
         """Layout, Appearance, Text: the object's fields the section table names, in the table's order; a section
         none of whose fields the object has is left out."""
-        placed: dict[str, list[fields.SField]] = {}
-        for field_row in fields.fields_of(node):
+        placed: dict[str, list[phoenixfields.SField]] = {}
+        for field_row in phoenixfields.fields_of(node):
             section = sections.section_of(field_row.name)
             if section is not None:
                 placed.setdefault(section, []).append(field_row)
@@ -139,25 +139,29 @@ class CPropertyPanel(QTreeWidget):
     def _fields(self, node: dict) -> None:
         """All fields: every field of the object's layout as the file stores it, closed until it is asked for."""
         top = _item(self, [tr("ui.fields"), "", node.get("schema_type", "")])
-        for field_row in fields.fields_of(node):
+        for field_row in phoenixfields.fields_of(node):
             self._field_row(top, node, field_row)
 
-    def _field_row(self, top, node: dict, field_row: fields.SField) -> None:
-        name = fields.label(field_row)
-        if field_row.code == fields.EMBEDDED and field_row.objs and field_row.objs[0]["schema_type"] == "33d396c1":
-            found = fields.color_of(node, field_row.schema["name"] or field_row.schema["hash"])
+    def _field_row(self, top, node: dict, field_row: phoenixfields.SField) -> None:
+        name = phoenixfields.label(field_row)
+        if (
+            field_row.code == phoenixfields.EMBEDDED
+            and field_row.objs
+            and field_row.objs[0]["schema_type"] == "33d396c1"
+        ):
+            found = phoenixfields.color_of(node, field_row.schema["name"] or field_row.schema["hash"])
             palette, entry, rgb = found or (None, 0, (0, 0, 0))
             text = show(rgb) + (tr("ui.palette_entry", entry=entry) if palette else "")
             item = _item(top, [name, text, tr("common.colour_lower")], ("color", node, name), is_editable=True)
             item.setData(1, inspectorkit.EDITOR_ROLE, sections.COLOUR)
             inspectorkit.set_swatch(item, rgb)
             return
-        if field_row.objs or field_row.code in (fields.OBJECTS, fields.OBJECT, fields.EMBEDDED):
+        if field_row.objs or field_row.code in (phoenixfields.OBJECTS, phoenixfields.OBJECT, phoenixfields.EMBEDDED):
             _item(
-                top, [name, tr("ui.n_objects", n=len(field_row.objs)), field_row.kind], is_dim=not field_row.is_present
+                top, [name, trn("ui.n_objects", len(field_row.objs)), field_row.kind], is_dim=not field_row.is_present
             )
             return
-        names = fields.enum_names(name)
+        names = phoenixfields.enum_names(name)
         value = field_row.value
         text = (
             sections.choice_text(value, names)
@@ -168,6 +172,8 @@ class CPropertyPanel(QTreeWidget):
                      field_row.editable, is_dim=not field_row.is_present)  # fmt: skip
         if field_row.editable:
             item.setData(1, inspectorkit.EDITOR_ROLE, sections.editor_of(field_row, names))
+        if note := sections.note_of(field_row.name, value):
+            item.setToolTip(1, tr(note))
         is_changed, theirs = sections.differs(field_row, self.m_game_node)
         if is_changed:
             shown = tr("ui.not_stored") if theirs is None else show(theirs)
@@ -181,24 +187,28 @@ class CPropertyPanel(QTreeWidget):
         """The shape of the widget's ``HitArea`` as a list (None among them: no pointer reaches it); a widget without
         the component says that its whole rectangle takes the pointer."""
         component = next((found for found in phoenixedit.objects(node, "Components")
-                          if (fields.get(found, "ComponentTemplate") or "")[:8] == hitarea.GUID), None)  # fmt: skip
+                          if (phoenixfields.get(found, "ComponentTemplate") or "")[:8] == hitarea.GUID), None)  # fmt: skip
         if component is None:
             item = _item(top, [tr("ui.hit_area"), tr("ui.hit_area_absent"), ""], is_dim=True)
             item.setToolTip(1, tr("ui.hit_area_absent_tip"))
             return
-        path = [int(fields.get(component, "UniqueId", 0) or 0), hitarea.SHAPE]
-        given = {tuple(fields.get(value, "PropertyIdPath", []) or []): fields.get(value, "Value")
+        path = [int(phoenixfields.get(component, "UniqueId", 0) or 0), hitarea.SHAPE]
+        given = {tuple(phoenixfields.get(value, "PropertyIdPath", []) or []): phoenixfields.get(value, "Value")
                  for value in phoenixedit.objects(node, "PropertyValues")}.get(tuple(path))  # fmt: skip
-        declared = self.m_namer.template(fields.get(component, "ComponentTemplate")) if self.m_namer is not None else {}
+        declared = (
+            self.m_namer.template(phoenixfields.get(component, "ComponentTemplate")) if self.m_namer is not None else {}
+        )
         ptype = int(declared.get(hitarea.SHAPE, ("", -1))[1])
-        code = given[0] if isinstance(given, tuple) else fields.TYPE_CODES.get(ptype)
+        code = given[0] if isinstance(given, tuple) else phoenixfields.TYPE_CODES.get(ptype)
         value = given[1] if isinstance(given, tuple) else hitarea.RECT  # unsaid: a rectangle (the engine's reading)
         item = _item(top, [tr("ui.hit_area"), clickrules.SHAPES.get(value, show(value)), "enum"],
                      ("shape", node, path, code), code is not None, is_dim=given is None)  # fmt: skip
         item.setData(
             1, inspectorkit.EDITOR_ROLE, inspectorkit.SEditor(inspectorkit.CHOICE, tuple(clickrules.SHAPES.values()))
         )
-        theirs = fields.property_values(self.m_game_node).get(tuple(path)) if self.m_game_node is not None else None
+        theirs = (
+            phoenixfields.property_values(self.m_game_node).get(tuple(path)) if self.m_game_node is not None else None
+        )
         if self.m_game_node is not None and theirs != (given[1] if isinstance(given, tuple) else None):
             named = clickrules.SHAPES.get(theirs) if isinstance(theirs, int) else None
             shown = named or (tr("ui.not_stored") if theirs is None else show(theirs))
@@ -231,11 +241,11 @@ class CPropertyPanel(QTreeWidget):
         inspectorkit.filter_rows(self, self.m_filter)
 
     def _template_values(self, node: dict, namer: library.CNamer) -> None:
-        template = fields.get(node, "Template")
+        template = phoenixfields.get(node, "Template")
         properties = namer.template(template)
         if not properties:
             return
-        given = {tuple(fields.get(property_value, "PropertyIdPath", []) or []): fields.get(property_value, "Value")
+        given = {tuple(phoenixfields.get(property_value, "PropertyIdPath", []) or []): phoenixfields.get(property_value, "Value")
                  for property_value in phoenixedit.objects(node, "PropertyValues")}  # fmt: skip
         top = _item(self, [tr("ui.widget_files_properties"), "", template or ""])
         top.setExpanded(True)
@@ -244,10 +254,10 @@ class CPropertyPanel(QTreeWidget):
 
     def _value_row(self, parent, node: dict, name: str, ptype: int, path: list[int], value) -> None:
         """One property an instance gives or leaves at its default; a colour is edited as a boxed colour."""
-        code = fields.TYPE_CODES.get(ptype)
+        code = phoenixfields.TYPE_CODES.get(ptype)
         text = show(value[1]) if isinstance(value, tuple) else tr("ui.its_default")
-        kind = fields.ENUMS["PropertyType"].get(ptype, str(ptype))
-        if _is_color(ptype, value):
+        kind = phoenixfields.ENUMS["PropertyType"].get(ptype, str(ptype))
+        if is_color(ptype, value):
             item = _item(parent, [name, text, kind], ("boxed", node, path), is_editable=True, is_dim=value is None)
             item.setData(1, inspectorkit.EDITOR_ROLE, sections.COLOUR)
             inspectorkit.set_swatch(item, value[1].rgb if isinstance(value, tuple) else None)
@@ -258,13 +268,13 @@ class CPropertyPanel(QTreeWidget):
         components = phoenixedit.objects(node, "Components")
         if not components:
             return
-        given = {tuple(fields.get(property_value, "PropertyIdPath", []) or []): fields.get(property_value, "Value")
+        given = {tuple(phoenixfields.get(property_value, "PropertyIdPath", []) or []): phoenixfields.get(property_value, "Value")
                  for property_value in phoenixedit.objects(node, "PropertyValues")}  # fmt: skip
         top = _item(self, [tr("ui.components"), "", str(len(components))])
         top.setExpanded(True)
         for component in components:
-            template = fields.get(component, "ComponentTemplate") or ""
-            uid = int(fields.get(component, "UniqueId", 0) or 0)
+            template = phoenixfields.get(component, "ComponentTemplate") or ""
+            uid = int(phoenixfields.get(component, "UniqueId", 0) or 0)
             item = namer.m_library.m_items.get(template)
             head = _item(top, [phoenixedit.object_name(component) or tr("ui.component_in_brackets"), item.name if item else template[:8], f"{uid:08x}"],
                          ("component", node, component))  # fmt: skip
@@ -278,13 +288,13 @@ class CPropertyPanel(QTreeWidget):
         top = _item(self, [tr("ui.custom_properties"), "", str(len(properties))])
         for custom_property in properties:
             details = bindings.property_info(custom_property)
-            access = fields.ENUMS["PropertyAccessibility"].get(details["access"], str(details["access"]))
+            access = phoenixfields.ENUMS["PropertyAccessibility"].get(details["access"], str(details["access"]))
             default = show(details["default"][1]) if isinstance(details["default"], tuple) else ""
-            is_color = _is_color(details["type"], details["default"])
-            kind = f"{fields.ENUMS['PropertyType'].get(details['type'], details['type'])} {access}"
-            item = _item(top, [details["name"], default, kind], ("boxed", custom_property, None) if is_color else None,
-                         is_editable=is_color)  # fmt: skip
-            if is_color:
+            is_colour = is_color(details["type"], details["default"])
+            kind = f"{phoenixfields.ENUMS['PropertyType'].get(details['type'], details['type'])} {access}"
+            item = _item(top, [details["name"], default, kind], ("boxed", custom_property, None) if is_colour else None,
+                         is_editable=is_colour)  # fmt: skip
+            if is_colour:
                 item.setData(1, inspectorkit.EDITOR_ROLE, sections.COLOUR)
                 inspectorkit.set_swatch(item, details["default"][1].rgb)
 
@@ -293,14 +303,14 @@ class CPropertyPanel(QTreeWidget):
         held = [
             (index, node)
             for index, node in enumerate(bindings.objects(root, bindings.CONSTANTS))
-            if fields.boxed_color_object(node, "DefaultValue") is not None
+            if phoenixfields.boxed_color_object(node, "DefaultValue") is not None
         ]
         if not held:
             return
         top = _item(self, [tr("ui.constant_colours"), "", str(len(held))])
         top.setExpanded(True)
         for index, node in held:
-            color = fields.get(node, "DefaultValue")[1]
+            color = phoenixfields.get(node, "DefaultValue")[1]
             item = _item(
                 top, [str(index), show(color), tr("common.colour_lower")], ("boxed", node, None), is_editable=True
             )
@@ -312,7 +322,7 @@ class CPropertyPanel(QTreeWidget):
         if effects:
             top = _item(self, [tr("common.effects"), "", str(len(effects))])
             for effect in effects:
-                _item(top, [phoenixedit.object_name(effect) or tr("ui.effect_in_brackets"), fields.get(effect, "EffectTemplate") or ""],
+                _item(top, [phoenixedit.object_name(effect) or tr("ui.effect_in_brackets"), phoenixfields.get(effect, "EffectTemplate") or ""],
                       ("effect", node, effect))  # fmt: skip
 
     def show_origins(self, rows: list[tuple[str, str, str]]) -> None:
@@ -340,7 +350,7 @@ class CPropertyPanel(QTreeWidget):
 
     def _builtins(self, kind: str) -> None:
         top = _item(self, [tr("ui.built_properties_binding_ends"), "", ""])
-        for builtin in fields.builtins_of(kind):
+        for builtin in phoenixfields.builtins_of(kind):
             _item(
                 top,
                 [builtin.name, f"{builtin.uid:08x}", f"{builtin.owner} {builtin.kind} {builtin.vtype}"],
@@ -357,7 +367,7 @@ class CPropertyPanel(QTreeWidget):
             return None
         if meta[0] == "field":
             _, node, field_row = meta
-            names = fields.enum_names(fields.label(field_row))
+            names = phoenixfields.enum_names(phoenixfields.label(field_row))
             if names:  # an enum's row reads "value  Name": the name is no part of an edit
                 text = text.split("  ")[0]
             return "edit_field", (
@@ -439,7 +449,7 @@ class CPropertyPanel(QTreeWidget):
             self.choose_color(item)
         elif meta[0] == "field":
             name = meta[2].schema["name"] or meta[2].schema["hash"]
-            kinds = pickers.kind_of_field(name)
+            kinds = sections.kind_of_field(name)
             if kinds:
                 self.pick_reference.emit(meta[1], name, kinds)
 
@@ -463,7 +473,7 @@ class CPropertyPanel(QTreeWidget):
             menu.addAction(tr("assets.pick_colour"), lambda: self.choose_color(item))
         elif meta and meta[0] == "field":
             name = meta[2].schema["name"] or meta[2].schema["hash"]
-            kinds = pickers.kind_of_field(name) if meta[2].code in fields.REFS else None
+            kinds = sections.kind_of_field(name) if meta[2].code in phoenixfields.REFS else None
             if kinds:
                 menu.addAction(
                     tr("ui.choose_the_name", name=name), lambda: self.pick_reference.emit(meta[1], name, kinds)

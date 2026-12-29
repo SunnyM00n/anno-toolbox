@@ -18,11 +18,12 @@ from tests.uiedit.uieditfakes import GEN, IMAGE, WIDGET, guids_of, image_file, s
 from tests.uiedit.uieditfakes import UIEDIT_VERSIONS as VERSIONS
 
 from annotoolbox.formats import leb128, phoenix, phoenixedit, phoenixread, phoenixwrite
+from annotoolbox.formats import phoenixfields as fields
 from annotoolbox.sources import gametree
 from annotoolbox.uiengine import (
     bindings,
     elements,
-    fields,
+    fileinfo,
     labels,
     layout,
     library,
@@ -64,6 +65,15 @@ def test_the_files_are_listed_by_name_and_a_scene_has_no_suffix(history):
     assert set(files.m_entries) == {"mainmenu", WIDGET, IMAGE}
     assert files.m_entries["mainmenu"].kind == "SC" and files.m_entries["mainmenu"].path == GAMEDATA + "mainmenu.scene"
     assert files.root("mainmenu") is not None  # the codec reads the scene as it reads 117's
+
+
+def test_the_components_of_the_games_files_are_read_once_across_all_of_them(history):
+    files = uifiles.CUiFiles(gametree.loose_tree(history))
+    expected = set()
+    for entry in files.of_kind("WI", "SC"):
+        expected |= fileinfo.component_ids(files.root(entry.key))
+    found = files.game_components()
+    assert found == frozenset(expected) and files.game_components() is found
 
 
 def test_a_projects_copy_of_a_scene_goes_over_the_games_by_the_same_name(history):

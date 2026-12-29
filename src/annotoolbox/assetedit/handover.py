@@ -7,8 +7,6 @@ request: a project without a hand-over builds byte-identical to the mod.
 
 from __future__ import annotations
 
-import hashlib
-import json
 import os
 import posixpath
 import re
@@ -17,17 +15,18 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
+from ..gamedata.assets import modimport
 from ..gamedata.assets.assetgame import CGame
-from ..gamedata.assets.changeset import CChangeSet
-from ..infra.buildcache import write_atomic
+from ..gamedata.assets.changeset import CChangeSet, change_set_path
+from ..gamedata.texts.editfile import FOLDER as TEXT_EDITS
+from ..infra.buildcache import file_sha
 from ..infra.i18n import N_, number, tr
 from ..modloader.mods import GAME_NUMBER, MODINFO_NAMES, CMod, CVariables, find_mods, read_mod
 from ..modloader.resolve import resolve
-from ..suite import appfolders, carriedpart, importmeta
-from ..suite import project as projects
-from ..textedit.editfile import FOLDER as TEXT_EDITS
-from . import modimport
-from .projectpart import change_set_path
+from ..suite import carry
+from ..suite.apps import appfolders
+from ..suite.project import carriedpart, importmeta
+from ..suite.project import project as projects
 
 RECORD = "handover.json"  # in the project folder: what was taken (absent: nothing was)
 STORE = "handover"  # the originals' folder: ``handover/<game>/<mod path>``, and the change set that was there before
@@ -85,7 +84,7 @@ class SRecord:
     change_set_sha: str = ""
     texts_sha: str = ""  # of the Texts app's own edit file when the hand-over was made ("" absent)
     had_change_set: bool = False  # an empty change set file was there: kept as ``BEFORE``
-    format: int = 1
+    format: int = carry.current_of("handover")
 
 
 def names(paths: list[str]) -> str:
@@ -94,7 +93,7 @@ def names(paths: list[str]) -> str:
 
 
 def _sha(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else ""
+    return file_sha(path) if path.is_file() else ""
 
 
 def record_path(project: projects.CProject) -> Path:
@@ -111,17 +110,26 @@ def text_edits_path(project: projects.CProject) -> Path:
 
 def mods_folders(settings, game: str) -> list[Path]:
     """The folders that may hold the mods an imported mod requires: the game's mods folder, when set."""
-    folder = settings.mods if game == "anno117" else getattr(settings, "mods1800", "") if game == "anno1800" else ""
-    return [Path(folder)] if folder else []
+    folder = projects.mods_folder_of(game, settings)
+    return [folder] if folder else []
 
 
 def state(project: projects.CProject) -> SRecord | None:
     """The hand-over the project holds, None when none was taken."""
-    try:
-        data = json.loads(record_path(project).read_text(encoding="utf-8"))
-        return SRecord(**{k: value for k, value in data.items() if k in SRecord.__dataclass_fields__})
-    except (OSError, ValueError, TypeError):
+    doc = carry.open("handover", record_path(project))
+    if not doc.is_trusted:
         return None
+    try:
+        return SRecord(**{k: value for k, value in doc.data.items() if k in SRecord.__dataclass_fields__})
+    except TypeError:
+        return None
+
+
+def note(project: projects.CProject) -> str:
+    """Why the hand-over record cannot be used ("" when it can, or there is none): a newer Toolbox's file, or one that
+    does not read."""
+    doc = carry.open("handover", record_path(project))
+    return doc.reason if doc.state in (carry.NEWER, carry.DAMAGED) else ""
 
 
 def can_take(project: projects.CProject) -> bool:
@@ -329,6 +337,15 @@ def _language_of(layout, relative_path: str) -> str:
 
 
 # taking and undoing
+def _write_record(project: projects.CProject, record: SRecord) -> None:
+    path = record_path(project)
+    data = {key: value for key, value in asdict(record).items() if key != "format"}
+    try:
+        carry.save(path, data, over=carry.open("handover", path))
+    except carry.CProjectFileError as error:
+        raise CHandoverRefused(str(error)) from error
+
+
 def _move(source: Path, destination: Path) -> None:
     destination.parent.mkdir(parents=True, exist_ok=True)
     os.replace(source, destination)
@@ -363,7 +380,7 @@ def take(project: projects.CProject, made: SPlan) -> SRecord:
         target.parent.mkdir(parents=True, exist_ok=True)
         changes.save(target)
         record.change_set_sha, record.texts_sha = _sha(target), _sha(text_edits_path(project))
-        write_atomic(record_path(project), (json.dumps(asdict(record), indent=1) + "\n").encode("utf-8"))
+        _write_record(project, record)
     except BaseException:
         for relative_path in moved:
             _move(store / relative_path, root / relative_path)

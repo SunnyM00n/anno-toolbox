@@ -85,6 +85,47 @@ def paint_of(
     return SPaint(shader, (rgb[0] / 255.0, rgb[1] / 255.0, rgb[2] / 255.0), alpha)
 
 
+def alpha_byte(value: object, default: float = 1.0) -> float:
+    """A stored ``ALPHA`` as the game keeps it: one byte, the low 8 bits of int(``ALPHA`` x 255), as a fraction. A value
+    above 1 wraps (6 gives 250 / 255) and is never clamped or brightened (docs/ui/old-gui-engine.md). Every writer
+    that reads an ``ALPHA`` goes through this."""
+    number = decimal(value, default)
+    try:
+        return (int(number * 255.0) & 0xFF) / 255.0
+    except (ValueError, OverflowError):  # nan, inf
+        return default
+
+
+def literal_color(value: object) -> tuple[int, int, int] | None:
+    """A colour written as a number (``0xRRGGBB`` or ARGB) or ``HSV;h;s;v``; None for none, 0 and a known colour's name
+    (which needs the install: ``files.COldGui.color``)."""
+    from .files import hsv_rgb
+    from .gui2070 import argb_rgb, parse_color
+
+    parsed = parse_color(str(value).strip()) if value not in (None, "") else None
+    if isinstance(parsed, int):
+        return argb_rgb(parsed) if parsed else None
+    if isinstance(parsed, tuple):
+        hue, saturation, brightness = (list(parsed[1]) + [100.0, 100.0])[:3]
+        return tuple(min(255, round(c * 255)) for c in hsv_rgb(hue, saturation / 100, brightness / 100))  # type: ignore[return-value]
+    return None
+
+
+def spec_paint(color: ColorReader | None, props: dict) -> SPaint | None:
+    """The paint a widget's own ``COLOROPERATION``, ``RGBCOLOR`` and ``COLOR`` give its picture, None where the picture
+    stays as it is. ``color``: the install's reader (``files.COldGui.color``), else only literal colours read. The alpha
+    is not in it (``alpha_byte`` is the picture's alpha)."""
+    paint = paint_of(color or literal_color, props)
+    return None if paint.is_plain else paint
+
+
+def painted_color(rgba: tuple[int, int, int, int], paint: SPaint) -> tuple[int, int, int, int]:
+    """One straight RGBA colour (0 to 255) through ``paint``: what a flat piece's tint is once the operation is in it."""
+    texel = np.array([[[channel / 255.0 for channel in rgba]]])
+    shaded = np.round(shade(texel, paint) * 255.0)[0, 0]
+    return int(shaded[0]), int(shaded[1]), int(shaded[2]), int(shaded[3])
+
+
 def rgb_to_hsv(rgb: np.ndarray) -> np.ndarray:
     """The shader's own conversion (hue, saturation, value as fractions) of an ``(..., 3)`` array."""
     low, high = rgb.min(axis=-1), rgb.max(axis=-1)

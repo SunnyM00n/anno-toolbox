@@ -79,7 +79,7 @@ uintptr_t qrhi_buffer(uintptr_t buffer, int slot) {
     if (!b || b->resource_type() != QRHI_BUFFER) throw Error("not a QRhiBuffer");
     if (slot < 0) throw Error("a frame slot is not negative");
     NativeBuffer n = b->native_buffer();
-    if (n.slot_count <= 0) throw Error("the QRhiBuffer has no native buffer");
+    if (n.slot_count <= 0 || n.slot_count > 3) throw Error("the QRhiBuffer has no native buffer");  // three slots at most
     const void* at = n.objects[slot % n.slot_count];
     ID3D12Resource* r = checked(at);
     if (!r && at) r = checked(*static_cast<void* const*>(at));  // a pointer to the resource's pointer

@@ -1,5 +1,5 @@
 """Decals laid on the terrain and sent to their pass (``render.decalmesh``), read from a config by the island editor
-(``editor.modelparts``) and the viewer (``modelkit.modelscene``)."""
+(``islandkit.modelparts``) and the viewer (``modelkit.modelscene``)."""
 
 from __future__ import annotations
 
@@ -51,7 +51,7 @@ def test_the_island_views_height_sampler_reads_x_mirrored():
 
 
 def test_the_island_editor_reads_a_configs_decals_with_their_pass():
-    from annotoolbox.editor.modelparts import model_parts
+    from annotoolbox.islandkit.modelparts import model_parts
 
     decals = model_parts(CFG)["decals"]
     assert [(d["kind"], d["on_streets"], d["extents"]) for d in decals] == [

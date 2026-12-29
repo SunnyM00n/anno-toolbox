@@ -21,7 +21,7 @@ from PySide6.QtWidgets import (
 )
 
 from ...infra.i18n import N_, tr
-from .. import slotlinks
+from ...islandkit import slotlinks
 
 if TYPE_CHECKING:
     from .desktopeditor import CIslandDoc
@@ -58,6 +58,9 @@ class CSlotLinksDialog(QDialog):
         )  # (an object without a GUID counts under None: no asset)
         layout = QVBoxLayout(self)
         layout.addWidget(QLabel(tr("islands.slot_links_intro"), wordWrap=True))
+        newer = slotlinks.note(path)  # a newer Toolbox's links file: shown, never saved
+        if newer:
+            layout.addWidget(QLabel(newer, wordWrap=True))
         heads = (
             N_("islands.slot_kind"),
             N_("common.name"),
@@ -88,6 +91,7 @@ class CSlotLinksDialog(QDialog):
         layout.addWidget(reset)
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Close)
         buttons.button(QDialogButtonBox.StandardButton.Save).setText(tr("common.save"))
+        buttons.button(QDialogButtonBox.StandardButton.Save).setEnabled(not newer)
         buttons.button(QDialogButtonBox.StandardButton.Close).setText(tr("common.close"))
         buttons.accepted.connect(self.save)
         buttons.rejected.connect(self.reject)
@@ -118,7 +122,12 @@ class CSlotLinksDialog(QDialog):
             box.setCurrentIndex(max(0, box.findData(self.m_suggested.get(guid))))
 
     def save(self) -> None:
-        slotlinks.save(self.m_path, slotlinks.merge_saved(slotlinks.load(self.m_path), self.chosen(), self.m_suggested))
+        try:
+            saved = slotlinks.load(self.m_path)
+            slotlinks.save(self.m_path, slotlinks.merge_saved(saved, self.chosen(), self.m_suggested))
+        except (OSError, ValueError) as exc:  # a file that does not read stays as it is
+            QMessageBox.warning(self, tr("islands.slot_links"), str(exc))  # the file and the reason
+            return
         self.accept()
 
 
@@ -142,8 +151,11 @@ def show(document: CIslandDoc) -> None:
         source_assets, mine, target_assets, theirs = got
         suggested = slotlinks.suggest(source_assets, target_assets, mine, theirs)
         path = slotlinks.path_for(app.workspace, game, OTHER_GAME[game])
-        CSlotLinksDialog(
-            document.m_shell, game, used, source_assets, target_assets, suggested, slotlinks.load(path), path
-        ).exec()
+        try:
+            saved = slotlinks.load(path)
+        except (OSError, ValueError) as exc:  # not opened over a file that does not read: its links would be lost
+            QMessageBox.warning(document.m_shell, tr("islands.slot_links"), str(exc))  # the file and the reason
+            return
+        CSlotLinksDialog(document.m_shell, game, used, source_assets, target_assets, suggested, saved, path).exec()
 
     document.m_background.run(lambda: read_sides(app, game), done)

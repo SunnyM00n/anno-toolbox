@@ -8,25 +8,26 @@ is the truth. docs/ui/source-layers.md, "The three levels".
 
 from __future__ import annotations
 
-from ..suite.undo import SCommand
+from ..formats import phoenixfields
+from ..suite.document.undo import SCommand
 from ..uimodel import sources
 from ..uimodel.edit import EEditOp, SEdit
 from ..uimodel.evidence import EEvidence, SEvidence, SProvenance
 from ..uimodel.records import SDataSlot, SKey, SNode, SProperty, SState, STrack
 from ..uimodel.roles import ERole
 from ..uimodel.values import EValueKind
-from . import animations, elements, fields
+from . import animations, elements
 from .uidoc import CUiDoc
 
 ROOT_ID = "template"  # the file's own root has no GUID of its own to name it by
 ROLES = {"template": ERole.SCENE_ROOT, "image": ERole.PLAIN_IMAGE, "group": ERole.LAYOUT_GROUP}
 KINDS = {
-    fields.BOOL: EValueKind.BOOL, fields.ENUM: EValueKind.ENUM, fields.STRING: EValueKind.TEXT,
-    fields.ID: EValueKind.REFERENCE, fields.VEC2: EValueKind.VECTOR, fields.VEC3: EValueKind.VECTOR,
-    fields.VEC4: EValueKind.VECTOR, fields.FLOAT: EValueKind.NUMBER, fields.I32: EValueKind.NUMBER,
-    fields.U8: EValueKind.NUMBER, fields.U16: EValueKind.NUMBER, fields.U32: EValueKind.NUMBER,
-    fields.I64: EValueKind.NUMBER, fields.U64: EValueKind.NUMBER, fields.KEY: EValueKind.NUMBER,
-    **dict.fromkeys(fields.REFS, EValueKind.REFERENCE),
+    phoenixfields.BOOL: EValueKind.BOOL, phoenixfields.ENUM: EValueKind.ENUM, phoenixfields.STRING: EValueKind.TEXT,
+    phoenixfields.ID: EValueKind.REFERENCE, phoenixfields.VEC2: EValueKind.VECTOR, phoenixfields.VEC3: EValueKind.VECTOR,
+    phoenixfields.VEC4: EValueKind.VECTOR, phoenixfields.FLOAT: EValueKind.NUMBER, phoenixfields.I32: EValueKind.NUMBER,
+    phoenixfields.U8: EValueKind.NUMBER, phoenixfields.U16: EValueKind.NUMBER, phoenixfields.U32: EValueKind.NUMBER,
+    phoenixfields.I64: EValueKind.NUMBER, phoenixfields.U64: EValueKind.NUMBER, phoenixfields.KEY: EValueKind.NUMBER,
+    **dict.fromkeys(phoenixfields.REFS, EValueKind.REFERENCE),
 }  # fmt: skip
 EDITS = frozenset({EEditOp.SET_PROPERTY, EEditOp.MOVE, EEditOp.RENAME, EEditOp.REMOVE, EEditOp.SET_KEY})
 KEY_EPSILON_S = 1e-6  # two key times this close are one key
@@ -89,7 +90,7 @@ class CPhoenixDocument:
     def properties(self, node: SNode) -> tuple[SProperty, ...]:
         """The plain fields the file stores for an element, typed; the others are not shown."""
         found = []
-        for field in fields.fields_of(self._element(node.id).node):
+        for field in phoenixfields.fields_of(self._element(node.id).node):
             kind = KINDS.get(field.code)
             if not field.is_present or kind is None:
                 continue
@@ -143,7 +144,7 @@ class CPhoenixDocument:
         element = self._element(edit.node_id)
         if edit.op is EEditOp.SET_PROPERTY:
             new = tuple(edit.value) if isinstance(edit.value, list) else edit.value
-            if fields.get(element.node, edit.key) == new:
+            if phoenixfields.get(element.node, edit.key) == new:
                 return  # the value the field has: nothing to set, so nothing is pushed
             doc.set_field(element.node, edit.key, edit.value)
         elif edit.op is EEditOp.MOVE:

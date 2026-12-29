@@ -14,9 +14,9 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
-from ..formats import phoenixedit
+from ..formats import phoenixedit, phoenixfields
 from ..infra.i18n import tr
-from . import bindings, elements, fields
+from . import bindings, elements
 
 PWL = "data/ui/pwl/"
 STUDIO = "data/ui/studio/"  # the History Editions ship the same descriptions beside their files, among others
@@ -132,9 +132,9 @@ def template_properties(root: dict) -> dict[int, tuple[str, int]]:
     component, a widget type), from the file itself."""
     out = {}
     for template_property in bindings.custom_properties(root):
-        out[int(fields.get(template_property, "UniqueId", 0) or 0)] = (
+        out[int(phoenixfields.get(template_property, "UniqueId", 0) or 0)] = (
             phoenixedit.object_name(template_property) or "",
-            int(fields.get(template_property, "PropertyType", 0) or 0),
+            int(phoenixfields.get(template_property, "PropertyType", 0) or 0),
         )
     return out
 
@@ -158,7 +158,7 @@ class CNamer:
             root = self.m_load(guid)
             props = template_properties(root) if root is not None else {}
             if root is not None:  # a widget file's type adds its properties
-                wtype = fields.get(root, "WidgetType")
+                wtype = phoenixfields.get(root, "WidgetType")
                 for uid, (name, template_property) in self.template(wtype).items() if wtype and wtype != guid else ():
                     props.setdefault(uid, (name, template_property))
             for library_property in self.m_library.properties_of(guid):
@@ -168,7 +168,7 @@ class CNamer:
 
     def uid(self, uid: int) -> str:
         """A lone id: a built-in, a described property, a user's name, else its hex."""
-        builtin = fields.BUILTIN_BY_ID.get(uid)
+        builtin = phoenixfields.BUILTIN_BY_ID.get(uid)
         if builtin is not None:
             return builtin.name
         if uid in self.m_names:
@@ -184,18 +184,18 @@ class CNamer:
         words, rest, first = [], list(ids), ids[0]
         if instance is not None:
             comps = {
-                int(fields.get(component, "UniqueId", 0) or 0): component
+                int(phoenixfields.get(component, "UniqueId", 0) or 0): component
                 for component in phoenixedit.objects(instance, "Components")
             }
             if first in comps and len(rest) > 1:
                 comp = comps[first]
-                tpl = fields.get(comp, "ComponentTemplate")
+                tpl = phoenixfields.get(comp, "ComponentTemplate")
                 words.append(phoenixedit.object_name(comp) or self.uid(first))
                 props = self.template(tpl)
                 words.append(props.get(rest[1], (self.uid(rest[1]), 0))[0])
                 rest = rest[2:]
                 return ".".join(words + [self.uid(i) for i in rest])
-        tpl = fields.get(instance, "Template") if instance is not None else None
+        tpl = phoenixfields.get(instance, "Template") if instance is not None else None
         props = {**(self.template(tpl) if tpl else {}), **(own or {})}
         if first in props:
             words.append(props[first][0])

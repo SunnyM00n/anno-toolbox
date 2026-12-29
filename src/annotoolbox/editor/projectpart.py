@@ -1,7 +1,7 @@
-"""The island editor's share of a project's mod (``suite.project.SPart``): every island with an edit file in the
+"""The island editor's share of a project's mod (``suite.project.project.SPart``): every island with an edit file in the
 project, for the project's game (117: replaced in place or added as new islands; 1800: replaced in place; the older
 games: the edited files, which ``archivedelivery`` packs). An imported 117 mod's islands lie under
-``island-edits/anno117/<game path>`` (``suite.appfolders``) as the base the edit files are made against: an island
+``island-edits/anno117/<game path>`` (``suite.apps.appfolders``) as the base the edit files are made against: an island
 with no edit is written as it is, an edited one is built over its base. docs/tool-suite.md, C4; docs/mod-import.md 13.
 """
 
@@ -11,13 +11,13 @@ import tempfile
 from collections.abc import Callable
 from pathlib import Path
 
-from ..infra.i18n import N_, tr
+from ..infra.i18n import N_, trn
+from ..islandkit.formats.a7m import edit117 as a7m_edit117
+from ..islandkit.formats.a7m import edit1800 as a7m_edit1800
+from ..islandkit.othergames import archivedelivery
 from ..islands import islandedits
-from ..suite.islandguids import CProjectIslandGuids
-from ..suite.project import ARCHIVE_GAMES, CFileRef, CProject, SEditsFolder, SPart
-from . import archivedelivery
-from .formats.a7m import edit117 as a7m_edit117
-from .formats.a7m import edit1800 as a7m_edit1800
+from ..suite.project.islandguids import CProjectIslandGuids
+from ..suite.project.project import ARCHIVE_GAMES, CFileRef, CProject, SEditsFolder, SPart
 
 PREFIXES = {
     "anno117": a7m_edit117.EDIT_PREFIX,
@@ -26,7 +26,7 @@ PREFIXES = {
 }
 BASES = SEditsFolder("island-edits", ("anno117",))  # an imported mod's island files, the base of the edit files
 POOL_ASSETS = "data/base/config/export/assets.xml"  # what the island build writes its pool registrations to
-EDIT_KEYS = ("name", "source", "target", "registration", "game", "version")  # what an edit file holds besides edits
+EDIT_KEYS = ("name", "source", "target", "registration", "game", "format")  # what an edit file holds besides edits
 
 
 def base_folder(project: CProject) -> Path:
@@ -66,8 +66,8 @@ def _files(project: CProject, settings):
 
         root = base_folder(project) if has_base(project) else None
         return CFiles(CAnno117Files(Path(settings.anno117)), root)
+    from ..islandkit.formats.a7m.reader import CGameFiles
     from ..othergames import installs
-    from .formats.a7m.reader import CGameFiles
 
     return CGameFiles(installs.GAMES["anno1800"].tree(Path(settings.anno1800)))
 
@@ -83,7 +83,7 @@ def _built(project: CProject, settings, log: Callable[[str], None]) -> dict[str,
             )
         else:
             written = a7m_edit1800.build(*build_arguments)
-        log(tr("islands.islands_n_written", n=len(written)))
+        log(trn("islands.islands_n_written", len(written)))
         return {
             path.relative_to(out).as_posix(): path.read_bytes() for path in sorted(out.rglob("*")) if path.is_file()
         }
@@ -108,8 +108,8 @@ def render(project: CProject, settings, log: Callable[[str], None]) -> dict[str,
         for path, saved_file in BASES.saved_files(project).items()
         if path.lower() not in written
     }
-    log(tr("islands.imported_files_n", n=len(base)))
+    log(trn("islands.imported_files_n", len(base)))
     return {**base, **edited}
 
 
-PART = SPart("islands", N_("common.islands"), has_work, render)
+PART = SPart("islands", N_("common.islands"), has_work, render, deliveries=archivedelivery.DELIVERIES)

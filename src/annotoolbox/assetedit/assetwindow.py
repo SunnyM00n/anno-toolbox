@@ -3,20 +3,18 @@ SBalancingView, TextView, Icons, Templates and Usage on the right, the check's f
 to open a game and a change set, import a mod or a profile, save, build the mod or write the game's own files, check,
 and move tables of values and texts out and in.
 
-``CAssetWindow(settings, path)`` is the window (a page of the suite's shell, or alone with ``run``); the game folders
-come from the suite's settings, the change set of each game lives in the workspace (``asset-edits/<game>.json``).
+``CAssetWindow(settings, path)`` is the window (a page of the Toolbox's shell, or alone with ``run``); the game folders
+come from the Toolbox's settings, the change set of each game lives in the workspace (``asset-edits/<game>.json``).
 Use: ``docs/tool-suite.md``, "The asset editor".
 """
 
 from __future__ import annotations
 
-import sys
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import (
-    QApplication,
     QComboBox,
     QDockWidget,
     QFileDialog,
@@ -30,32 +28,28 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ..gamedata.assets import assetgame
+from ..gamedata.assets import assetgame, modops
 from ..gamedata.assets.assetdoc import CAssetDocument
 from ..gamedata.assets.assetgame import CGame
 from ..gamedata.assets.changeset import CChangeSet
 from ..gamedata.assets.gamefiles import LAYOUTS
-from ..infra.i18n import N_, number, tr
+from ..gamedata.icons import CIconSource
+from ..infra.i18n import N_, tr, trn
 from ..othergames import installs
-from ..suite import (
-    centralmenu,
-    docklayout,
-    gamesync,
-    guidrangedialog,
-    linkannounce,
-    links,
-    livelink,
-    project,
-    theme,
-    widgets,
-)
+from ..suite import texthygiene
+from ..suite.apps import gamesync
 from ..suite.background import CBackground
-from ..suite.settings import CSettings, settings_file
-from . import checks, compare, handover, layered, modops, native
+from ..suite.carry import CProjectFileError
+from ..suite.link import linkannounce, links, livelink
+from ..suite.look import theme
+from ..suite.project import guidrangedialog, project
+from ..suite.settings import CSettings
+from ..suite.shell import accesskeys, centralmenu
+from ..suite.widgets import dialogs, docklayout, emptystate, gamefolder, inform, widgets, windowkit
+from . import assetrows, assetsession, checks, compare, handover, layered, native
 from .assetform import CAssetForm
 from .assettabs import CBalancingPanel, CFindingsList, CHistoryList, CIconPanel, CTemplatePanel, CTextPanel, CUsagePanel
 from .assettree import CAssetTree
-from .icons import CIconSource
 from .views import ASSET_VIEWS, CViewStore
 from .windowexchange import TITLE, CExchangeActions
 
@@ -78,8 +72,7 @@ class CAssetWindow(CExchangeActions, QMainWindow):
         self.m_guid: int | None = None
         self.m_opening = ""  # the game being opened in the background
         self.m_working = ""  # what a build, write or check does off this thread (one at a time)
-        self.m_pending: tuple[str, int] | None = None  # the asset a link asked for before its game was open
-        self.m_clipboard: tuple[list[int], bool] | None = None  # assets cut or copied: (GUIDs, cut)
+        self.m_session = assetsession.CAssetSession()  # the clipboard and the asset a link asked for
         self.m_last_import = None  # the summary of the last import (``modimport.SImported``)
         self.m_background = CBackground(self)
         self.setWindowTitle(tr(TITLE))
@@ -102,6 +95,9 @@ class CAssetWindow(CExchangeActions, QMainWindow):
         self.m_tree.picked.connect(self.show_asset)
         for jumper in (self.m_form, self.m_usage, self.m_findings):
             jumper.jump.connect(self.go_to)
+        self.m_status_parts = windowkit.CStatusParts(self)  # the findings' count; a click shows the Checks
+        self.m_findings.counted.connect(self.m_status_parts.set_problems)
+        self.m_status_parts.problems_asked.connect(self._show_checks)
         self.m_tabs.currentChanged.connect(lambda _i: self._fill_tab())
         self._m_refresh = QTimer(self, singleShot=True, interval=0, timeout=self._changed_now)
         self._m_touched: set = set()
@@ -119,7 +115,10 @@ class CAssetWindow(CExchangeActions, QMainWindow):
         row.addWidget(self.m_template_box, 1)
         layout.addLayout(row)
         self._build_tabs(layout)
-        self.setCentralWidget(right)
+        games = {key: game_layout.name for key, game_layout in LAYOUTS.items()}
+        card = emptystate.game_card(tr("assets.card_title"), tr("assets.card_text"), games, self.m_settings, self.open)
+        self.m_gate = emptystate.CGated(card, right)
+        self.setCentralWidget(self.m_gate)
         self._build_docks()
 
     def _build_tabs(self, layout: QVBoxLayout) -> None:
@@ -143,6 +142,10 @@ class CAssetWindow(CExchangeActions, QMainWindow):
         self.tabifyDockWidget(self.m_docks["Checks"], self.m_docks["History"])
         self.m_docks["Checks"].raise_()
         self.m_layout = docklayout.for_app(self, self.m_settings, "assets", self._dock_sizes)  # kept between starts
+
+    def _show_checks(self) -> None:
+        self.m_docks["Checks"].show()
+        self.m_docks["Checks"].raise_()
 
     def _dock_sizes(self) -> None:
         self.resizeDocks([self.m_docks["Assets"]], [420], Qt.Orientation.Horizontal)
@@ -179,7 +182,16 @@ class CAssetWindow(CExchangeActions, QMainWindow):
         add(file, "import_profile", tr("assets.import_profile"), self.import_profile)
         add(file, "import_archive", tr("assets.import_archive_mod"), self.import_archive)
         file.addSeparator()
-        add(file, "mod", tr("assets.build_mod_modops"), self.build_mod, "Ctrl+B")
+        action = windowkit.go_to_action(
+            self,
+            file,
+            tr("common.go_to").rstrip("…"),
+            lambda query: assetrows.go_to_rows(self.m_doc, query),
+            self.go_to,
+        )
+        action.setData(True)  # needs a document (sync)
+        self.m_acts["go_to"] = action
+        add(file, "mod", tr("assets.build_mod_modops"), self.build_mod, "Ctrl+Shift+B")
         add(file, "native", tr("assets.write_games_own_files"), self.write_native)
         file.addSeparator()
         add(file, "csv_out", tr("assets.export_balancing_table_csv"), self.export_csv)
@@ -187,7 +199,7 @@ class CAssetWindow(CExchangeActions, QMainWindow):
         add(file, "texts_out", tr("assets.export_texts_csv"), self.export_texts)
         add(file, "texts_in", tr("assets.import_texts_csv"), self.import_texts)
         file.addSeparator()
-        add(file, "print", tr("assets.print_asset"), lambda: self.print_asset(), "Ctrl+P")
+        add(file, "print", tr("assets.print_asset"), lambda: self.print_asset(), "Ctrl+Alt+P")  # Ctrl+P goes to an item
         add(file, "print_pdf", tr("assets.print_asset_pdf_file"), lambda: self.print_asset(should_write_pdf=True))
         add(file, "print_table", tr("assets.print_balancing_table"), lambda: self.print_table())
 
@@ -204,13 +216,18 @@ class CAssetWindow(CExchangeActions, QMainWindow):
         add(edit, "child", tr("assets.new_asset_one_base"), lambda: self.new_from(is_base=True))
         add(edit, "copy", tr("assets.copy_asset"), lambda: self.new_from(is_base=False), "Ctrl+D")
         add(edit, "rename", tr("assets.rename"), self.rename)
-        add(edit, "cut", tr("assets.cut_selected_assets"), lambda: self.clip(is_cut=True), "Ctrl+Shift+X")
-        add(edit, "copy_sel", tr("assets.copy_selected_assets"), lambda: self.clip(is_cut=False), "Ctrl+Shift+C")
-        add(edit, "paste", tr("assets.paste_assets_after_selected_one"), self.paste, "Ctrl+Shift+V")
+        add(edit, "cut", tr("assets.cut_selected_assets"), lambda: self.clip(is_cut=True), "Ctrl+X")
+        add(edit, "copy_sel", tr("assets.copy_selected_assets"), lambda: self.clip(is_cut=False), "Ctrl+C")
+        add(edit, "paste", tr("assets.paste_assets_after_selected_one"), self.paste, "Ctrl+V")
+        for key in ("cut", "copy_sel", "paste"):  # only with the tree in focus: a text box keeps its own clipboard
+            self.m_acts[key].setShortcutContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+            self.m_tree.addAction(self.m_acts[key])
         add(edit, "delete", tr("assets.delete_asset"), self.delete, QKeySequence.StandardKey.Delete)
         edit.addSeparator()
         add(edit, "range", tr("assets.guid_range"), self.set_range)
-        add(edit, "place", tr("assets.place_open_island"), self.place_on_island, "Ctrl+Shift+P")
+        add(
+            edit, "place", tr("assets.place_open_island"), self.place_on_island
+        )  # no key: Ctrl+Shift+P is the palette's
         self.m_acts["place"].setVisible(links.available(links.PLACE_ASSET))  # alone, the asset editor has no island
 
     def _view_menu(self, view) -> None:
@@ -232,55 +249,31 @@ class CAssetWindow(CExchangeActions, QMainWindow):
             action.toggled.connect(lambda is_on, flag=flag: self._form_flag(flag, is_on))
         for dock in self.m_docks.values():
             view.addAction(dock.toggleViewAction())
-        widgets.assign_access_keys([docklayout.add_reset(view, self.m_layout)], widgets.menu_groups(view))
+        accesskeys.assign_access_keys([docklayout.add_reset(view, self.m_layout)], accesskeys.menu_groups(view))
 
     def clip(self, is_cut: bool) -> None:
         """Remember the selected assets (several: select a group's rows) for Paste; a cut asset of the change set moves
         with its GUID, a cut game asset is copied and removed (its GUID changes)."""
         guids = self.m_tree.selected_assets() or ([self.m_guid] if self.m_guid is not None else [])
-        self.m_clipboard = (guids, is_cut)
-        self.say(
-            tr("assets.assets_cut_pick_asset_paste", n=len(guids))
-            if is_cut
-            else tr("assets.assets_copied_pick_asset_paste", n=len(guids))
-        )
+        self.say(self.m_session.clip(guids, is_cut))
 
     def paste(self) -> None:
-        if not self.m_clipboard or self.m_doc is None or self.m_guid is None:
-            return self.say(tr("assets.nothing_paste_no_asset_picked"))
-        guids, cut = self.m_clipboard
-        made = self._made(
-            lambda: self.m_doc.paste([guid for guid in guids if self.m_doc.exists(guid)], self.m_guid, cut)
-        )
-        if not made:
+        pasted = self._made(lambda: self.m_session.paste(self.m_doc, self.m_guid))
+        if pasted is None:
             return
-        if cut:
-            self.m_clipboard = (list(made), False)
-        group = self.m_doc.group_range(self.m_guid)
-        self.say(
-            tr("assets.assets_pasted_guids_groups_range", n=len(made), lo=group[0], hi=group[1])
-            if group
-            else tr("assets.n_assets_pasted", n=len(made))
-        )
-        self.go_to(made[0])
+        if pasted.message:
+            self.say(pasted.message)
+        if pasted.made:
+            self.go_to(pasted.made[0])
 
     def sync(self) -> None:
         has = self.m_doc is not None
         for action in self.m_acts.values():
             action.setEnabled(has or not action.data())
-        if has:
-            self.m_acts["undo"].setEnabled(self.m_doc.m_undo.m_index > 0)
-            self.m_acts["redo"].setEnabled(self.m_doc.m_undo.m_index < len(self.m_doc.m_undo.m_commands))
-            outputs = self.m_game.m_layout.outputs
-            self.m_acts["mod"].setEnabled("modops" in outputs)
-            self.m_acts["import"].setEnabled("modops" in outputs)
-            self.m_acts["import_profile"].setEnabled(self.m_game.m_layout.key == "anno117")
-            self.m_acts["import_archive"].setEnabled("native" in outputs and "modops" not in outputs)
-            picked = self.m_guid is not None and self.m_doc.exists(self.m_guid)
-            for key in ("child", "copy", "rename", "delete", "cut", "copy_sel", "paste"):
-                self.m_acts[key].setEnabled(picked)
-        title = tr(TITLE) if not has else f"{self.m_game.m_layout.name}{' *' if self.m_doc.dirty else ''} · {tr(TITLE)}"
-        self.setWindowTitle(title)
+        state = assetsession.action_state(self.m_game, self.m_doc, self.m_guid, tr(TITLE))
+        for key, is_enabled in state.enabled.items():
+            self.m_acts[key].setEnabled(is_enabled)
+        self.setWindowTitle(state.title)
 
     def say(self, text: str) -> None:
         self.statusBar().showMessage(text, 20000)
@@ -314,32 +307,29 @@ class CAssetWindow(CExchangeActions, QMainWindow):
         """Show the asset ``guid`` of the game ``key`` (a link from another app, the game's edit request): "shown", or
         "pending" when that game is not open yet - it opens in the background and the asset is shown when it is in
         (a later request replaces the pending one); "missing" when the open game has no such asset."""
-        if self.m_game is not None and self.m_game.m_layout.key == key:
-            if self.m_doc is None or not self.m_doc.exists(int(guid)):
-                return "missing"
-            self.go_to(int(guid))
-            return "shown"
-        self.m_pending = (key, int(guid))
-        if not self.m_opening:
-            self.open(key)
-        return "pending"
+        request = self.m_session.ask(key, guid, self.m_game, self.m_doc, bool(self.m_opening))
+        if request.go_to is not None:
+            self.go_to(request.go_to)
+        if request.open_key:
+            self.open(request.open_key)
+        return request.result
+
+    def open_game(self, key: str, *_opened) -> None:
+        """The Toolbox's way to hand an app a game (``shell.run``'s ``opening``): the same as ``open``."""
+        self.open(key)
 
     def open(self, key: str, folder: Path | None = None, is_waiting: bool = False) -> None:
         """Open the game ``key`` (from its folder in the settings, or ``folder``) in the background; ``is_waiting``: in
         this thread (a test, the screenshots)."""
-        if not gamesync.may_switch(self, key, self.confirm_close):  # asks; the suite's other apps follow
-            self.m_pending = None
+        if not gamesync.may_switch(self, key, self.confirm_close):  # asks; the Toolbox's other apps follow
+            self.m_session.take_link_ask()
             return
         named = folder or getattr(self.m_settings, key, "") or ""
         folder = Path(named)
         if not str(named).strip() or not folder.is_dir():  # an empty name is no folder (Path("") is the current one)
-            asked_by_link = self.m_pending is not None  # a link never opens a dialog over the user's work
-            self.m_pending = None
-            text = tr("assets.set_folder_first_islands_games", game=LAYOUTS[key].name)
-            if asked_by_link:
-                self.say(text)
-            else:
-                QMessageBox.warning(self, tr(TITLE), text)
+            self.m_session.take_link_ask()  # the bar is no dialog over the user's work: a link gets it too
+            if not gamefolder.report(self, self.m_settings, key, lambda: self.open(key)):  # a folder given, not found
+                self.say(tr("gamefolder.not_found", game=LAYOUTS[key].name, folder=str(folder)))
             return
         donor_key = LAYOUTS[key].donor
         donor = assetgame.installed_folder(self.m_settings, donor_key) if donor_key else None
@@ -362,19 +352,9 @@ class CAssetWindow(CExchangeActions, QMainWindow):
         self.m_opening = ""
         self.m_open_menu.setEnabled(True)
         if isinstance(result, Exception):
-            asked_by_link, self.m_pending = self.m_pending is not None, None
-            text = f"{type(result).__name__}: {result}"
-            if asked_by_link:
-                self.say(text)
-            else:
-                QMessageBox.warning(self, tr(TITLE), text)
+            self.m_session.take_link_ask()  # an InfoBar is no box over the work: a link's request gets it too
+            inform.tell(self, "assets-open", "error", f"{type(result).__name__}: {result}")
             return
-        if self.m_game is not None and not self.m_working:  # (a running job still reads the game it started on)
-            self.m_game.m_index.close()
-        self.m_game = result
-        self.m_icon_source.use_atlases(*result.m_icon_data)
-        self.m_background.run(lambda: result.m_files.tree, lambda _opened: None)  # the archives open off this thread
-        self.m_texts.set_languages(result.m_layout.language_names)
         path = self.edits_path(key)
         try:
             changes = (
@@ -382,13 +362,25 @@ class CAssetWindow(CExchangeActions, QMainWindow):
                 if path.is_file()
                 else CChangeSet.for_project(key, project.current(self.m_settings), self.m_settings)
             )
-        except (OSError, ValueError, TypeError) as error:
+        except (CProjectFileError, OSError) as error:
+            # a change set that is there but does not read (or this game's elsewhere): never replaced by an empty
+            # one that a save would write over it
+            result.m_index.close()
+            QMessageBox.warning(self, tr(TITLE), str(error))
+            return
+        except (ValueError, TypeError) as error:  # no change set yet, and the project's range could not be taken
             QMessageBox.warning(
                 self,
                 tr(TITLE),
                 tr("assets.change_set_not_read_starting", path=path, exc=error),
             )
             changes = CChangeSet(key)
+        if self.m_game is not None and not self.m_working:  # (a running job still reads the game it started on)
+            self.m_game.m_index.close()
+        self.m_game = result
+        self.m_icon_source.use_atlases(*result.m_icon_data)
+        self.m_background.run(lambda: result.m_files.tree, lambda _opened: None)  # the archives open off this thread
+        self.m_texts.set_languages(result.m_layout.language_names)
         self._attach(self.m_game.document(changes, path))
         self.state["game"] = key
         notes = "; ".join(self.m_game.m_notes)
@@ -403,19 +395,16 @@ class CAssetWindow(CExchangeActions, QMainWindow):
     def _show_pending(self, opened: str) -> None:
         """Serve the asset a link asked for while the game ``opened`` opened - once, here, never through the link again:
         the asset when it is of that game, else (a request for another game came in meanwhile) that game opens next."""
-        wanted, self.m_pending = self.m_pending, None
-        if wanted is None:
-            return
-        if wanted[0] == opened:
-            if self.m_doc is not None and self.m_doc.exists(wanted[1]):
-                self.go_to(wanted[1])
-        else:
-            self.m_pending = wanted
-            self.open(wanted[0])
+        step = self.m_session.served(opened, self.m_doc)
+        if step.go_to is not None:
+            self.go_to(step.go_to)
+        if step.open_key:
+            self.open(step.open_key)
 
     def _attach(self, doc: CAssetDocument) -> None:
         self.m_doc, self.m_guid = doc, None
-        self.m_clipboard = None  # its GUIDs are the document's that was open
+        self.m_gate.show_content()
+        self.m_session.forget_clipboard()  # its GUIDs are the document's that was open
         self.m_icon_source.m_edits = doc.m_changes.m_icons
         doc.m_listeners.append(self._changed)
         doc.m_undo.m_listeners.append(self.sync)
@@ -532,26 +521,22 @@ class CAssetWindow(CExchangeActions, QMainWindow):
         self._fill_tab()
 
     def set_range(self) -> None:
-        """Edit > GUID range: own, publicly declared or typed in (``suite.guidrangedialog``); new assets take
+        """Edit > GUID range: own, publicly declared or typed in (``suite.project.guidrangedialog``); new assets take
         their numbers from it, assets made before keep theirs."""
         changes = self.m_doc.m_changes
-        others = project.other_ranges(self.m_settings, project.folder_of(self.m_settings), changes.m_game)
+        try:
+            others = project.other_ranges(self.m_settings, project.folder_of(self.m_settings), changes.m_game)
+        except CProjectFileError as error:  # a change set that does not read: its range is unknown
+            QMessageBox.warning(self, tr(TITLE), str(error))
+            return
         now = guidrangedialog.SSelection(changes.m_guid_choice, changes.m_guid_source, tuple(changes.m_guid_range))
         picked = guidrangedialog.ask(self, changes.m_game, self.m_settings, others, now, self.m_doc.m_index.m_by_guid)
         if picked is None:
             return
-        self.m_doc.set_guid_range(picked.span, picked.choice, picked.source)
+        notes = assetsession.apply_range(self.m_doc, picked.span, picked.choice, picked.source)
         self.m_settings.save(self.m_settings_path)  # the own reserve is made on first use
-        self.say(
-            tr(
-                "assets.guid_range_new_assets",
-                lo=number(picked.span[0]),
-                hi=number(picked.span[1]),
-                choice=picked.choice,
-            )
-        )
-        if changes.outside_range():
-            self.say(tr("assets.new_assets_made_earlier_lie", n=len(changes.outside_range())))
+        for note in notes:
+            self.say(note)
 
     # saving and building
     def save(self) -> bool:
@@ -561,9 +546,10 @@ class CAssetWindow(CExchangeActions, QMainWindow):
         if doc.m_path is None:  # a change set that has no file yet: ask for one
             return self.save_as()
         try:
+            texthygiene.require_clean(doc.m_changes.to_data())  # control characters are never written
             path = doc.save()
-        except OSError as error:
-            QMessageBox.warning(self, tr(TITLE), tr("assets.could_not_save", exc=error))
+        except (OSError, ValueError) as error:  # a file that changed on disk since it was read is said, not replaced
+            dialogs.save_failed(self, tr(TITLE), error)
             return False
         self.say(tr("common.saved_path", path=path))
         self.sync()
@@ -594,17 +580,17 @@ class CAssetWindow(CExchangeActions, QMainWindow):
         try:
             changes = CChangeSet.load(Path(name))
         except (OSError, ValueError, TypeError) as error:
-            return QMessageBox.warning(self, tr(TITLE), tr("assets.not_change_set", exc=error))
+            return inform.tell(self, "assets-change-set", "warning", tr("assets.not_change_set", exc=error))
         if changes.m_game != self.m_game.m_layout.key:
-            return QMessageBox.warning(self, tr(TITLE), tr("assets.change_set_game", game=changes.m_game))
+            return inform.tell(self, "assets-change-set", "warning", tr("assets.change_set_game", game=changes.m_game))
         self.state.setdefault("edits", {})[changes.m_game] = name
         self._attach(self.m_game.document(changes, Path(name)))
 
     def mods_folder(self) -> Path | None:
         key = self.m_doc.m_changes.m_game
-        folder = self.m_settings.mods if key == "anno117" else self.m_settings.mods1800 if key == "anno1800" else ""
+        folder = project.mods_folder_of(key, self.m_settings)
         if folder:
-            return Path(folder)
+            return folder
         name = QFileDialog.getExistingDirectory(
             self, tr("assets.title_mods_folder_game", title=tr(TITLE), game=self.m_game.m_layout.name)
         )
@@ -627,7 +613,7 @@ class CAssetWindow(CExchangeActions, QMainWindow):
         return True
 
     def _failed(self, error: Exception) -> None:
-        QMessageBox.warning(self, tr(TITLE), tr("islands.failed_error", error=f"{type(error).__name__}: {error}"))
+        inform.tell(self, "assets-job", "error", tr("islands.failed_error", error=f"{type(error).__name__}: {error}"))
 
     def build_mod(self, mods: Path | None = None, is_waiting: bool = False) -> Path | None:
         """The ModOps mod into the game's mods folder (after the check), both off the window's thread; ``is_waiting``: here,
@@ -648,7 +634,7 @@ class CAssetWindow(CExchangeActions, QMainWindow):
                 self.m_findings.present(errors)
                 self.m_docks["Checks"].raise_()
                 answer = QMessageBox.question(
-                    self, tr(TITLE), tr("assets.check_found_errors_build_anyway", n=len(errors))
+                    self, tr(TITLE), trn("assets.check_found_errors_build_anyway", len(errors))
                 )
                 if answer != QMessageBox.StandardButton.Yes:
                     return
@@ -734,7 +720,7 @@ class CAssetWindow(CExchangeActions, QMainWindow):
             found.extend(result)
             self.m_findings.present(result)
             self.m_docks["Checks"].raise_()
-            self.say(tr("assets.n_findings", n=len(result)))
+            self.say(trn("assets.n_findings", len(result)))
 
         mods = self.mods_folder() if is_final and "modops" in self.m_game.m_layout.outputs else None
         doc = self.m_doc.snapshot()  # the window goes on editing the document while the check reads
@@ -765,18 +751,3 @@ class CAssetWindow(CExchangeActions, QMainWindow):
         if self.m_game is not None:
             self.m_game.m_index.close()
         super().closeEvent(event)
-
-
-def run(game: str | None = None, settings_path: Path | None = None) -> int:
-    """The asset editor alone (the suite's shell holds it as a page otherwise)."""
-    application = QApplication.instance() or QApplication([sys.argv[0]])
-    path = settings_path or settings_file()
-    settings = CSettings.load(path)
-    theme.use_look(settings.look, has_backdrop=False)
-    window = CAssetWindow(settings, path)
-    window.show()
-    if game:
-        QTimer.singleShot(0, lambda: window.open(game))
-    code = application.exec()
-    window.m_settings.save(path)
-    return code

@@ -229,7 +229,7 @@ def test_save_all_writes_every_changed_language_at_once(window, folders):
 
 
 def test_a_save_asks_before_writing_a_text_with_other_places(window, folders, monkeypatch):
-    from annotoolbox.suite import widgets
+    from annotoolbox.suite.widgets import widgets
 
     window.model.setData(cell(window, "a.saved", "de"), "{wrong} gespeichert")
     asked = []

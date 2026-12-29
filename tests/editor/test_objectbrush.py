@@ -3,10 +3,10 @@
 import math
 
 import pytest
-from tests.editor.editorfakes import edit_island as island
+from tests.islandkit.islandkitfakes import edit_island as island
 
-from annotoolbox.editor.editsession import CEditSession
 from annotoolbox.editor.objectbrush import CObjectBrush
+from annotoolbox.islandkit.editsession import CEditSession
 from annotoolbox.islands import islandedits
 
 PICK = {"cfg": "data/base/tree_pine.cfg"}

@@ -64,14 +64,12 @@ def test_a_placeholder_writes_nothing_and_an_ambiguous_window_is_missed(tmp_path
     assert "TEXT" not in find(tree, "C").props
 
 
-def test_the_pages_pictures_use_a_widgets_filled_state(tmp_path, monkeypatch):
+def test_the_pages_pictures_use_a_widgets_filled_state(qt, tmp_path, monkeypatch):
     pytest.importorskip("PySide6")
-    from PySide6.QtWidgets import QApplication
 
     from annotoolbox.guiold import pictures2070
-    from annotoolbox.guiold.view import CAtlases, CStage
+    from annotoolbox.uiedit.oldstage import CAtlases, CStage
 
-    QApplication.instance() or QApplication([])
     game = CFakeGame(tmp_path)
     fills = [_fill("A", "STATE", "Normal+Disabled")]
     tree, _ = valuesapply.apply(game.m_files, game.parse(dialog(["A", "B"])), fills)
@@ -91,3 +89,30 @@ def test_a_card_keeps_only_the_chosen_window(tmp_path):
         game.m_files, game.parse(dialog(["TITLES/A", "TITLES/B"])), [_fill("TITLES", "CARD", "B")]
     )
     assert [child.path_id for child in find(tree, "TITLES").children] == ["B"]
+
+
+def test_a_page_fill_shows_its_card_first_and_keeps_the_others_placed(tmp_path):
+    game = CFakeGame(tmp_path)
+    tree, _ = valuesapply.apply(
+        game.m_files, game.parse(dialog(["TITLES/A", "TITLES/B"])), [_fill("TITLES", "PAGE", "B")]
+    )
+    assert [child.path_id for child in find(tree, "TITLES").children] == ["B", "A"]
+
+
+def test_a_page_fill_leaves_one_card_shown_though_the_file_stores_both_visible(tmp_path):
+    game = CFakeGame(tmp_path)
+    tree, _ = valuesapply.apply(
+        game.m_files, game.parse(dialog(["TITLES/A", "TITLES/B"])), [_fill("TITLES", "PAGE", "A")]
+    )
+    shown = {node.name: node.is_visible for node in scene.build(game.m_files, tree).walk() if node.name in "AB"}
+    assert shown == {"A": True, "B": False}  # the file's last visible card (B) would have won without the fill
+
+
+def test_children_take_the_named_order_in_the_places_the_named_ones_held(tmp_path):
+    game = CFakeGame(tmp_path)
+    source = game.parse(dialog(["A", "B", "C"]))
+    source.children.append(source.children[1])  # a second B: told apart by its number
+    assert valuesapply.child_keys(source.children) == ["A#1", "B#1", "C#1", "B#2"]
+    ordered = valuesapply.ordered(source.children, ["C#1", "A#1", "GONE#1"])
+    assert [child.path_id for child in ordered] == ["C", "B", "A", "B"]  # the others keep their places
+    assert valuesapply.ordered(source.children, ["A#1"]) == source.children

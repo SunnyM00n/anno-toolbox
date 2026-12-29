@@ -66,6 +66,8 @@ def test_reference_marks_fixed_enums_and_escapes_cells():
     assert "| `Roman` | 7 | 1 | the Roman one |" in md
     assert "not exported in main;dlc01" in md
     assert "a \\| b" in md
+    assert md.splitlines()[-1].startswith("See also: [Anno 117 Lua interface](lua-api.md)")
+    assert "scripts/enums117.py" not in md and "`data/base/config/game/datasets.xml`" in md
     assert "### datasets.Hull" in md and "| `On` | 0x54A9BBE6 |" in md
     data = enums117.to_json(datasets, rest, engine, "test build")
     assert data["datasets"][0]["fixed"] and not data["datasets"][1]["fixed"]

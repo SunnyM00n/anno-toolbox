@@ -11,6 +11,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, replace
 
+from ..gamedata.assets import assetblocks
 from ..gamedata.assets.gamefiles import CGameFiles, SLayout, asset_files
 
 SPEECH_FILES = {
@@ -24,7 +25,7 @@ OWNER_FILES = {  # 1701: the files that say which text a speech file belongs to
 GROUPS_2205 = "data/config/game/asset/audio_texts.xml"
 _PREFIX = re.compile(r"(?:ADDON\d+|DLC\d+|GGJ)$", re.I)
 _GROUP = re.compile(r"<Group>\s*<Name>([^<]*)</Name>(?:(?!<Group>).)*?<FileName>([^<]*)</FileName>", re.S)
-_AUDIO_TEXT, _AUDIO = "<Template>AudioText</Template>", "<Template>Audio</Template>"
+_AUDIO_TEXT, _AUDIO = "AudioText", "Audio"
 _WWISE = re.compile(r"<Wwise(?:Sound)?ID>(\d+)</Wwise(?:Sound)?ID>")
 _GUID = re.compile(r"<GUID>(\d+)</GUID>")
 _NAME = re.compile(r"<Name>([^<]*)</Name>")
@@ -108,8 +109,8 @@ def read_audio_texts(files: CGameFiles, layout: SLayout) -> dict[str, SVoice]:
             continue
         text = raw.decode("utf-8", "replace")
         events |= _audio_events(text)
-        for block in _blocks(text, _AUDIO_TEXT):
-            key, asset = _field(block, "GUID"), _ASSET.search(block)
+        for block in assetblocks.blocks(text, _AUDIO_TEXT):
+            key, asset = assetblocks.field(block, "GUID"), _ASSET.search(block)
             if key and asset:
                 name = _NAME.search(block)
                 speaker = groups.get(path) or (_speaker_1800(name.group(1)) if name else "")
@@ -117,25 +118,10 @@ def read_audio_texts(files: CGameFiles, layout: SLayout) -> dict[str, SVoice]:
     return {key: SVoice(speaker, event=events.get(asset, 0)) for key, asset, speaker, _ in pending}
 
 
-def _blocks(text: str, marker: str):
-    """The assets of a template, each from its template line to its end."""
-    start = text.find(marker)
-    while start >= 0:
-        end = text.find("</Asset>", start)
-        yield text[start:end]
-        start = text.find(marker, end)
-
-
-def _field(block: str, name: str) -> str:
-    """The value of ``<name>`` in a block (an AudioText's ``GUID``)."""
-    match = re.search(rf"<{name}>(-?\d+)</{name}>", block)
-    return match.group(1) if match else ""
-
-
 def _audio_events(text: str) -> dict[str, int]:
     """Audio asset GUID -> Wwise event id."""
     out: dict[str, int] = {}
-    for block in _blocks(text, _AUDIO):
+    for block in assetblocks.blocks(text, _AUDIO):
         guid, event = _GUID.search(block), _WWISE.search(block)
         if guid and event:
             out[guid.group(1)] = int(event.group(1))

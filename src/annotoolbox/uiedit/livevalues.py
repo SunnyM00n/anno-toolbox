@@ -14,8 +14,9 @@ from datetime import datetime
 from PySide6.QtWidgets import QDialog, QLabel, QMessageBox, QTreeWidget, QTreeWidgetItem, QVBoxLayout
 
 from ..infra.i18n import N_, tr, trn
-from ..suite import linkscenes, livelink, widgets
+from ..suite.link import linkscenes, livelink
 from ..suite.settings import usable_workspace
+from ..suite.widgets import widgets
 from ..uiengine import elements, gamedata, liverecord, pictures
 
 SETTING = "live_values"  # the View switch, in the app's settings

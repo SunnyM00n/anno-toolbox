@@ -7,7 +7,7 @@ widgets they name on it.
 from __future__ import annotations
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QKeySequence
+from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import (
     QLineEdit,
     QListWidget,
@@ -19,28 +19,35 @@ from PySide6.QtWidgets import (
 )
 
 from ..infra.i18n import N_, tr
-from ..suite import centralmenu, dialogs, features, widgets, windowkit
+from ..suite.apps import features
+from ..suite.shell import accesskeys, centralmenu
+from ..suite.widgets import dialogs, widgets, windowkit
 from ..uiengine import backdrop, layout, tweens, uifiles
 from . import (
+    buildcheck,
     canvasbar,
     checkdock,
+    contractdock,
     designselect,
     doctabs,
     editkeys,
+    flowmode,
     gallery,
     gamedataview,
+    itempath,
     livevalues,
-    phoenixsource,
+    modelpage,
+    phoenixdraw,
     playmode,
     previewmenus,
     previewpanel,
     problems,
+    recipemaker,
     startpage,
     textinplace,
     tipcard,
     uidocks,
 )
-from .graphview import CBindingGraph
 from .inspector import CPropertyPanel
 from .panels import CSamplePanel, CStatesPanel, CViewModelPanel
 from .preview import CPreview
@@ -82,19 +89,19 @@ def layout_job(window, doc, ctx):
 
 def say_not_opened(window, name: str, error: Exception) -> None:
     """A file did not decode: what, why and what to do, the exception behind "Details"."""
-    dialogs.show_error(window, tr("ui.ui_editor"), tr("ui.file_not_opened", name=name), tr("ui.file_not_opened_why"),
+    dialogs.show_error(window, tr("ui.dialog_title"), tr("ui.file_not_opened", name=name), tr("ui.file_not_opened_why"),
                        tr("ui.file_not_opened_do"), dialogs.error_details(error))  # fmt: skip
 
 
 def say_not_made(window, error: Exception) -> None:
     """An edit raised: the file is as it was; the reason as the edit gave it, the exception behind "Details"."""
-    dialogs.show_error(window, tr("ui.ui_editor"), tr("ui.edit_not_made_what"), str(error), tr("ui.edit_not_made_do"),
+    dialogs.show_error(window, tr("ui.dialog_title"), tr("ui.edit_not_made_what"), str(error), tr("ui.edit_not_made_do"),
                        dialogs.error_details(error))  # fmt: skip
 
 
 def build(window) -> None:
     """The window's widgets: the preview in the centre, the panels as docks around it; then ``wire``."""
-    window.m_source = phoenixsource.registered()  # what the shell takes of the files' engine
+    window.m_source = phoenixdraw.registered()  # what the shell takes of the files' engine
     window.preview = CPreview(window.m_source)
     window.props = CPropertyPanel()
     designselect.install(window)  # the breadcrumb over the preview, the note over the Inspector's rows
@@ -118,14 +125,17 @@ def build(window) -> None:
     window.element_tree.setEditTriggers(QTreeWidget.EditTrigger.EditKeyPressed)  # F2 renames, a click only selects
     gallery.install(window)  # the widget files as thumbnails, the basic kinds, the Widget Library
     window.vm, window.sample_panel, window.states = CViewModelPanel(), CSamplePanel(), CStatesPanel()
-    window.graph = CBindingGraph()
+    modelpage.install(window)  # the view model and signals tabs beside the data sources
+    flowmode.pages(window)  # the bindings' graph and their flow
     window.checks = QListWidget()
+    contractdock.install(window)
     compare = features.extension(features.UI_COMPARE, "game")  # None in an edition without it
     window.compare = compare if compare is not None and window.m_source.key in compare.kinds else None
     window.compare_panel = window.compare.make_panel() if window.compare else None
     window.sequence = CSequenceEditor()
     previewpanel.install(window)  # what the preview assumes of the player's game
     checkdock.install(window)  # the layout checks on the open file
+    buildcheck.install(window)  # the build rules on the open file
     window.m_tween_list: list[tweens.STween] = []
     uidocks.build(window, files)  # eight docks in three regions, closed until a game is open
     startpage.show(window)  # no game yet: the card that opens one
@@ -166,10 +176,10 @@ def wire(window) -> None:
     window.graph.picked.connect(window._binding_picked)
     window.graph.change.connect(lambda b, op: window._edit(lambda document: document.set_operator(b, op)))
     window.graph.remove.connect(lambda b: window._edit(lambda document: document.remove_binding(b)))
-    window.vm.name_id.connect(window._name_id)
-    window.vm.bind.connect(window._bind_read)
-    window.vm.add_readout.connect(window._add_readout)
-    window.vm.load_scripts.connect(window._load_scripts)
+    window.vm.name_id.connect(lambda uid, name: modelpage.name_id(window, uid, name))
+    window.vm.bind.connect(lambda path: modelpage.bind_read(window, path))
+    window.vm.add_readout.connect(lambda readout: modelpage.add_readout(window, readout))
+    window.vm.load_scripts.connect(lambda: modelpage.load_scripts(window))
     window.sample_panel.changed.connect(window._sample_changed)
     window.sample_panel.reset.connect(lambda key: window._sample_changed(key, None))
     window.props.pick_reference.connect(window._pick_reference)
@@ -186,6 +196,7 @@ def wire(window) -> None:
     window.preview.rename_asked.connect(lambda: designselect.rename_selected(window))
     window.element_tree.itemChanged.connect(lambda item, column: designselect.renamed(window, item, column))
     window.layout_checks.counted.connect(lambda: problems.retitle(window))
+    window.build_checks.counted.connect(lambda: problems.retitle(window))
     window.status_parts = windowkit.CStatusParts(window)
     window.status_parts.problems_asked.connect(lambda: window.show_dock("Problems"))
     window.states.animation.connect(window._animation)
@@ -207,6 +218,24 @@ def _open_mirror(window) -> None:
     mirror.open_mirror(window)
 
 
+def _new_entries(window, file) -> list:
+    """File > New widget file, New widget from a recipe and A new item of ours: the last two with a file open too, not only from the start page."""
+    file.addAction(tr("ui.new_widget_file"), window.new_widget_file, QKeySequence("Ctrl+N"))
+    return [
+        file.addAction(tr("ui.new_from_recipe"), lambda: recipemaker.choose(window)),
+        file.addAction(tr("ui.item_start"), lambda: itempath.start(window), QKeySequence("Ctrl+Shift+N")),
+    ]
+
+
+def _fit_action(window) -> None:
+    """The F key fits the preview; the action is listed in View > Zoom and tools, with the zoom steps."""
+    window.fit_action = QAction(tr("ui.fit_preview"), window)
+    window.fit_action.triggered.connect(lambda: (setattr(window.preview, "m_is_fit", True), window.preview.fit_view()))
+    window.fit_action.setShortcut(QKeySequence("F"))
+    window.fit_action.setShortcutContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)  # the letter acts in the view
+    window.preview.addAction(window.fit_action)
+
+
 def menus(window) -> None:
     """The menu bar (File, Edit, View, Window), each entry a method of the window."""
     file = window.menuBar().addMenu(tr("common.menu.file"))
@@ -214,7 +243,7 @@ def menus(window) -> None:
     for key, name in GAMES.items():
         games.addAction(name, lambda k=key: window.open_game(k))
     file.addAction(tr("common.open_folder_loose_files"), window._open_folder)
-    file.addAction(tr("ui.new_widget_file"), window.new_widget_file, QKeySequence("Ctrl+N"))
+    made = _new_entries(window, file)
     file.addSeparator()
     centralmenu.mark(
         file.addAction(tr("ui.save_project"), window.save, QKeySequence.StandardKey.Save), centralmenu.SAVE
@@ -227,7 +256,7 @@ def menus(window) -> None:
     livevalues.add_file_actions(window, file)
     if window.compare:
         window.compare.add_file_actions(window, file)
-    widgets.assign_access_keys([close], widgets.menu_groups(file))
+    accesskeys.assign_access_keys([close, *made], accesskeys.menu_groups(file))
     edit, window.undo_action, window.redo_action = widgets.edit_menu(window, window.undo, window.redo)
     edit.addSeparator()
     window.duplicate_action = edit.addAction(tr("ui.duplicate_element"), window.duplicate, QKeySequence("Ctrl+D"))
@@ -236,17 +265,12 @@ def menus(window) -> None:
     edit.addAction(tr("ui.new_custom_property"), window.new_property)
     edit.addSeparator()
     keyed = editkeys.add_actions(window, edit, file)  # copy, cut, paste; go to a file; save all
-    widgets.assign_access_keys(keyed, [*widgets.menu_groups(edit), *widgets.menu_groups(file)])
+    accesskeys.assign_access_keys(keyed, [*accesskeys.menu_groups(edit), *accesskeys.menu_groups(file)])
     view = window.menuBar().addMenu(tr("common.menu.view"))
-    window.fit_action = view.addAction(
-        tr("ui.fit_preview"),
-        lambda: (setattr(window.preview, "m_is_fit", True), window.preview.fit_view()),
-        QKeySequence("F"),
-    )
+    _fit_action(window)
     tools = canvasbar.add_view_actions(window, view)  # Select and Pan, the zoom steps, the outlines
     view.addSeparator()
-    window.all_bindings = view.addAction(tr("ui.show_all_bindings_not_only"), window._show_graph)
-    window.all_bindings.setCheckable(True)
+    flowmode.add_view_actions(window, view)
     fill = tr("ui.fill_unbound_data_placeholders")
     window.fill_action = widgets.kept_switch(window, view, fill, window._fill_toggled, (APP, "placeholders"))
     window.baseline_action = widgets.kept_switch(
@@ -263,7 +287,7 @@ def menus(window) -> None:
     window.live_action = window.compare.add_view_action(window, view, APP) if window.compare else None
     window.hidden_action = view.addAction(tr("ui.show_layers_hidden_editor_designer"), window._hidden_toggled)
     window.hidden_action.setCheckable(True)
-    tipcard.install(window, view, APP)
+    tipcard.install(window, window.tools_menu, APP)  # an overlay of the preview: with the other overlays
     previewmenus.install(window, view)  # Drawing and Window shape
     play = tr("ui.play_effects_over_time_scroll")
     window.play_action = widgets.kept_switch(window, view, play, window._play_toggled, (APP, "play_effects"))
@@ -288,9 +312,9 @@ def menus(window) -> None:
     view.addSeparator()
     window.mirror_action = view.addAction(tr("ui.mirror_open"), lambda: _open_mirror(window))
     playmode.install(window, view)  # the Design / Play switch
-    keyed = [window.settings_action, window.mirror_action, window.design_mode_action, window.play_mode_action,
+    keyed = [window.settings_action, window.mirror_action, window.flow_action, window.design_mode_action, window.play_mode_action,
              window.reset_play_action, *window.step_actions, scene.menuAction(), tools]  # fmt: skip
-    widgets.assign_access_keys(keyed, widgets.menu_groups(view))  # a key no other entry has
+    accesskeys.assign_access_keys(keyed, accesskeys.menu_groups(view))  # a key no other entry has
     _window_menu(window)
     canvasbar.install(window)  # the row above the canvas, from the entries made here
 
@@ -298,7 +322,7 @@ def menus(window) -> None:
 def _window_menu(window) -> None:
     """Window: the docks, Reset layout, and the open files (back and forward, the tabs in order)."""
     windows = window.menuBar().addMenu(tr("common.menu.window"))
-    widgets.add_docks(windows, window.docks.values())
+    accesskeys.add_docks(windows, window.docks.values())
     windows.addSeparator()
     added = [windows.addAction(tr("islands.reset_layout"), lambda: uidocks.reset(window))]
     windows.addSeparator()  # the open files: back and forward through the ones visited, the tabs in order
@@ -307,4 +331,4 @@ def _window_menu(window) -> None:
                             (N_("ui.file_next"), lambda: doctabs.step(window, 1), "Ctrl+Tab"),
                             (N_("ui.file_previous"), lambda: doctabs.step(window, -1), "Ctrl+Shift+Tab")):  # fmt: skip
         added.append(windows.addAction(tr(text), slot, QKeySequence(key)))
-    widgets.assign_access_keys(added, widgets.menu_groups(windows))
+    accesskeys.assign_access_keys(added, accesskeys.menu_groups(windows))

@@ -11,6 +11,10 @@ from ...formats import isd2070
 from ..islandgrid import dist_to_polygon, point_in_polygon
 from .riverlook2070 import read_point
 
+# Sources of the values below (docs/stopgaps.md, "Tuned values"), each a stopgap where 2070 has no rule:
+# [I] RIVER_SEA_FALL, RIVER_SIDE_DROP, RIVER_MOUTH_SEA: tuned in game (rounds of 2026-10-23 to 11-06, n_l03 and n_l17)
+# [I] RIVER_END_WATER, RIVER_MOUTH_WATER, LAKE_INLET, LAKE_WIDEN, LAKE_RISE: fitted to vanilla 117's river ends and lakes
+# RIVER_MOUTH_CUT: 2070 data (n_l17's flat lowland beds lie within 0.2 of the sea level)
 RIVER_JOIN = 2.5  # tiles: 2070 river pieces whose ends meet within this are one 117 river
 RIVER_STEP = 0.25  # a drop of the water this big from one 2070 point to the next is a step: kept sharp
 RIVER_STEEP = 1.0  # drop per tile of run: a step this steep is a fall whether or not 2070 hangs one there
@@ -375,6 +379,31 @@ def _join_pieces(pieces: list, falls=(), ends: dict | None = None) -> list:
     return pieces
 
 
+def _by_sea_test(course):
+    """At the sea: over ground under it that joins the open sea (None before the beds measured it)."""
+    mouth_sea = getattr(course, "mouth_sea_distance", None)
+    if "mouth-estuary" in getattr(course, "archived", ()) and getattr(course, "sea_distance", None) is not None:
+        return lambda x, z: course._sea_distance_at(x, z) <= RIVER_ESTUARY
+    if mouth_sea is not None:
+        corner_count = mouth_sea.shape[0]
+        return lambda x, z: (
+            mouth_sea[min(corner_count - 1, max(0, round(z))), min(corner_count - 1, max(0, round(x)))]
+            <= RIVER_MOUTH_SEA
+        )
+    return None
+
+
+def _cap_at_junction(water: list[float], end: tuple, joined_points: list, joined_levels: list[float]) -> None:
+    """A side river's last water level ends at most at the level of the river it joins, at the junction nearest
+    ``end`` (in place)."""
+    junction = min(
+        range(len(joined_points)),
+        key=lambda i: math.hypot(end[0] - joined_points[i][0], end[1] - joined_points[i][1]),
+    )
+    if water[-1] - joined_levels[junction] < RIVER_SIDE_DROP:  # its own water, ending at most at the junction
+        water[-1] = min(water[-1], joined_levels[junction])
+
+
 def _orient(points, widths, ground, lake_at, fall_ends: dict | None = None) -> tuple:
     """A river with its source first: an end over the sea is the mouth; else the higher water is the source (a
     river falling into a lake, taken to leave it, was held at the lake's level all along: n_l16, 8 under 2070's
@@ -652,16 +681,7 @@ class CRiverCourseMixin:
             oriented.append(tuple(river))
             in_lake.append((head, tail))
         order, joins = _downstream_order(oriented)
-        by_sea = None  # at the sea: over ground under it that joins the open sea (None before the beds measured it)
-        mouth_sea = getattr(self, "mouth_sea_distance", None)
-        if "mouth-estuary" in getattr(self, "archived", ()) and getattr(self, "sea_distance", None) is not None:
-            by_sea = lambda x, z: self._sea_distance_at(x, z) <= RIVER_ESTUARY  # noqa: E731
-        elif mouth_sea is not None:
-            corner_count = mouth_sea.shape[0]
-            by_sea = lambda x, z: (  # noqa: E731
-                mouth_sea[min(corner_count - 1, max(0, round(z))), min(corner_count - 1, max(0, round(x)))]
-                <= RIVER_MOUTH_SEA
-            )
+        by_sea = _by_sea_test(self)
         done: dict[int, list[float]] = {}
         result = []
         left_out = []  # the pieces that make no river, by where they start
@@ -675,16 +695,7 @@ class CRiverCourseMixin:
                 for fall_x, fall_z in self.falls
             )
             if j is not None and j in done and not falls_in:
-                joined_points, joined_levels = oriented[j][0], done[j]
-                end = points[-1]
-                junction = min(
-                    range(len(joined_points)),
-                    key=lambda i: math.hypot(end[0] - joined_points[i][0], end[1] - joined_points[i][1]),
-                )
-                if (
-                    water[-1] - joined_levels[junction] < RIVER_SIDE_DROP
-                ):  # its own water, ending at most at the junction
-                    water[-1] = min(water[-1], joined_levels[junction])
+                _cap_at_junction(water, points[-1], oriented[j][0], done[j])
             if not in_lake[k][0] and not stays(points[0]) and not near_fall(points[0]):
                 points, water = fork_start(points, water, oriented, done, (k, j))
             points, widths, water = _river_end(points, widths, water, in_lake[k][0], ground, self.falls, by_sea)

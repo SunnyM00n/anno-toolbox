@@ -1,8 +1,8 @@
 """The asset viewer's window: a game's files on the left, the file in the middle (a model in 3D, a texture, a sound
 bank or clip, a data file), its parts, fields and sequences around it.
 
-``CViewerWindow(settings, settings_path)`` is the entry (the suite's ``Viewer`` app, or ``run`` alone); ``open_game``
-and ``open_path`` are what another app calls to show a file. The game folders are the suite's settings.
+``CViewerWindow(settings, settings_path)`` is the entry (the Toolbox's ``Viewer`` app, or ``run`` alone); ``open_game``
+and ``open_path`` are what another app calls to show a file. The game folders are the Toolbox's settings.
 docs/tool-suite.md "The viewer" has the user's guide.
 """
 
@@ -14,82 +14,61 @@ from pathlib import Path
 import numpy as np
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QActionGroup, QKeySequence
-from PySide6.QtWidgets import QDockWidget, QFileDialog, QLabel, QMainWindow, QMessageBox, QStackedWidget
+from PySide6.QtWidgets import QDockWidget, QFileDialog, QLabel, QMainWindow, QStackedWidget
 
-from ..exporting import banks
 from ..infra.i18n import N_, number, tr
 from ..modelkit import modelscene, states
-from ..modelkit.browser import KINDS, CFileBrowser, folder_index
+from ..modelkit.filelist import KINDS
 from ..modelkit.modelfiles import CModelFiles
 from ..modelkit.modelscene import CScene, SPlacedEffect
-from ..modelkit.modelview import CWindowModelView, make_view, save_picture
-from ..modelkit.panels import NODE_ROLE, CChecksPanel, CPartsPanel, CPropertiesPanel, CSequencePanel, CUsersPanel
-from ..modelkit.renderingmenu import CRenderingMenu, toggle_action
-from ..models import fileresolve
+from ..modelkit.widgets import viewactions
+from ..modelkit.widgets.browser import CFileBrowser
+from ..modelkit.widgets.modelview import CWindowModelView, make_view, save_picture
+from ..modelkit.widgets.panels import (
+    NODE_ROLE,
+    CChecksPanel,
+    CPartsPanel,
+    CPropertiesPanel,
+    CSequencePanel,
+    CUsersPanel,
+)
+from ..modelkit.widgets.renderingmenu import CRenderingMenu, toggle_action
 from ..models.cfg import configtree
 from ..render import nativelook, rhiview, rhiwindow
 from ..sources import gametree
-from ..sources.overlay import normalize
-from ..suite import centralmenu, docklayout, gamesync, links, widgets, windowkit
-from ..suite.background import CBackground, CLatest, long_lived, release_long_lived
-from ..suite.gameopen import open_installed
+from ..suite.apps import gamesync
+from ..suite.background import CBackground, CLatest, release_long_lived
+from ..suite.link import links
 from ..suite.settings import usable_workspace
+from ..suite.shell import accesskeys, centralmenu
+from ..suite.widgets import docklayout, emptystate, inform, widgets
+from ..suite.widgets.gameopen import open_installed
 from .dataview import CDataView
 from .effectlink import effect_to_edit
 from .exporttools import CExportTools
 from .referencetools import CReferenceTools
 from .sounddb import CSoundDbView
 from .soundview import CSoundView
-from .textureview import CTextureView, describe
+from .textureview import CTextureView
+from .viewsession import (
+    APP,
+    failed_facts,
+    file_facts,
+    game_file,
+    open_error_text,
+    popped_history,
+    pushed_history,
+    remember_file,
+    remember_game,
+    warmed_origins,
+    with_index,
+)
 
-APP = "viewer"  # the key of its remembered state in the settings
 TITLE = N_("common.viewer")
-HISTORY = 30  # files to go back through
-
-
-def with_index(tree, game: str | None = None) -> tuple:
-    """``(tree, its folder index)``, the work of the thread that opens a game: the browser's index of hundreds of
-    thousands of paths takes about a second. ``game`` names a loose folder's game."""
-    if game is not None:
-        tree.m_game = game
-    return tree, folder_index(tree.m_paths)
-
-
-def game_file(tree, name: str) -> str:
-    """The file the game loads for a name an asset or a config writes: as it is, else by the rules of
-    ``fileresolve`` (a texture's ``_0.dds``, a mesh's ``.rdm``; the name as a game path when nothing is there)."""
-    return fileresolve.loaded_file(name, tree.exists, tree.m_game) or normalize(name, should_cut_studio_path=True)
-
-
-def warmed_origins(tree) -> None:
-    """Make the tree's archive tables (what the first ``origins`` call builds), kept out of the cycle collector."""
-    with long_lived():
-        tree.origins(tree.m_paths[0])
-
-
-def file_facts(tree, path: str) -> list[tuple[str, str]]:
-    """The rows of the properties panel for a file: where it is read from, its size and what its kind's reader says
-    (a worker's job: it reads the whole file)."""
-    data = tree.read(path)
-    found = tree.origins(path)
-    rows = [(tr("common.path"), path), (tr("viewer.read_from"), found[0] if found else "-")]
-    rows += [(tr("viewer.also_overridden"), ", ".join(found[1:]))] if len(found) > 1 else []
-    rows.append((tr("viewer.size"), tr("viewer.n_bytes", n=number(len(data)))))
-    if path.endswith(KINDS["Textures"]):
-        rows += describe(data)
-    elif path.endswith((".wem", ".wav")):
-        try:
-            rows += [(k, str(value)) for k, value in banks.wave_info(data).items()]
-        except banks.CUnplayable as exc:
-            rows.append((tr("viewer.format"), str(exc)))
-    shared = configtree.shared_config(path) if path.endswith(".cfg") else ""
-    if shared and tree.exists(shared):
-        rows.append((tr("viewer.baked_copy"), tr("viewer.game_reads_one", path=shared)))
-    return rows
 
 
 class CViewerWindow(QMainWindow):
-    """``is_gl_host``: the window also holds OpenGL views (the suite's), so the 3D view composes with OpenGL."""
+    """``is_gl_host``: the window also holds OpenGL views (the Toolbox's), so the 3D view composes with OpenGL."""
 
     def __init__(self, settings, settings_path: Path | None = None, is_gl_host: bool = False) -> None:
         super().__init__()
@@ -114,9 +93,20 @@ class CViewerWindow(QMainWindow):
         self.m_sound = CSoundView(cache=self.m_cache)
         self.m_sounddb = CSoundDbView(cache=self.m_cache)
         self.m_data = CDataView()
-        self.m_message = QLabel(tr("viewer.file_gt_open_game_pick"), alignment=Qt.AlignmentFlag.AlignCenter)
+        self.m_message = QLabel(alignment=Qt.AlignmentFlag.AlignCenter)  # which file to select, or why one is not shown
+        self.m_card = emptystate.game_card(
+            tr("viewer.card_title"), tr("viewer.card_text"), gametree.GAMES, settings, self.open_game
+        )
         self.m_pages = QStackedWidget()
-        for page in (self.m_message, self.m_model, self.m_texture, self.m_sound, self.m_sounddb, self.m_data):
+        for page in (
+            self.m_card,
+            self.m_message,
+            self.m_model,
+            self.m_texture,
+            self.m_sound,
+            self.m_sounddb,
+            self.m_data,
+        ):
             self.m_pages.addWidget(page)
         self.setCentralWidget(self.m_pages)
         self.m_parts, self.m_props, self.m_sequences = CPartsPanel(), CPropertiesPanel(), CSequencePanel()
@@ -155,17 +145,22 @@ class CViewerWindow(QMainWindow):
         file.addAction(tr("common.open_folder_loose_files"), self._open_folder)
         file.addAction(tr("viewer.lay_mod_folder_over_game"), self._lay_mod)
         file.addSeparator()
-        file.addAction(tr("viewer.back"), self.back, QKeySequence(QKeySequence.StandardKey.Back))
-        file.addAction(tr("viewer.who_uses_file"), self.find_users, QKeySequence("Ctrl+U"))
         self.m_place_action = file.addAction(tr("viewer.place_open_island"), self._place)
         self.m_place_action.setVisible(links.available(links.PLACE_MODEL))  # alone, the viewer has no island editor
         self.m_edit_action = file.addAction(tr("viewer.edit_object_builder"), self._edit_object)
         self.m_edit_action.setVisible(links.available(links.EDIT_OBJECT))
         self.m_effect_action = file.addAction(tr("viewer.edit_effect_particle_editor"), self._edit_effect)
         self.m_effect_action.setVisible(links.available(links.EDIT_EFFECT))
-        file.addAction(tr("common.save_picture_dots"), self._save_picture, QKeySequence("Ctrl+Shift+S"))
         self.m_references.add_actions(file)
-        self.m_exports.add_actions(file)
+        file.addSeparator()
+        export = centralmenu.reach(file.addMenu(tr("viewer.menu.export")))
+        self.m_exports.add_actions(export)
+        picture_key = QKeySequence("Ctrl+Shift+E")  # beside Ctrl+E, export; Ctrl+Shift+S is Save all
+        picture = export.addAction(tr("common.save_picture_dots"), self._save_picture, picture_key)
+        centralmenu.on_bar(picture, 2, "picture")
+        go = self.menuBar().addMenu(tr("viewer.menu.go"))  # moving about in the files: apart from File
+        go.addAction(tr("viewer.back"), self.back, QKeySequence(QKeySequence.StandardKey.Back))
+        go.addAction(tr("viewer.who_uses_file"), self.find_users, QKeySequence("Ctrl+U"))
         view = self.menuBar().addMenu(tr("common.menu.view"))
         rendering = view.addMenu(tr("common.menu.rendering"))
         self.m_rendering = CRenderingMenu(self, rendering)
@@ -197,13 +192,16 @@ class CViewerWindow(QMainWindow):
         self.m_shared_action = toggle_action(
             view, tr("common.read_baked_shared_copy_game"), True, lambda is_on: self._reload_model(shared=is_on)
         )
-        frame = view.addAction(tr("common.frame_model"), lambda: self.m_model.frame_model(), QKeySequence("F"))
-        self.m_view_bar = windowkit.view_bar(
-            self, "viewerViewBar", tr("common.menu.view").replace("&", ""), (frame, lods, rendering)
+        frame = view.addAction(
+            tr("common.frame_model"), lambda: self.m_model.frame_model(keep_angle=True), QKeySequence("F")
         )
+        centralmenu.on_bar(frame, 1, "focus")  # Level of detail and Rendering stay in this menu only
+        looks, reset = viewactions.add_camera_actions(view, lambda: self.m_model)
+        centralmenu.on_bar(reset, 3, "reset")
+        accesskeys.assign_access_keys([looks, reset], accesskeys.menu_groups(view))
         windows = self.menuBar().addMenu(tr("common.menu.window"))
-        widgets.add_docks(windows, self.m_docks.values())
-        widgets.assign_access_keys([docklayout.add_reset(windows, self.m_layout)], widgets.menu_groups(windows))
+        accesskeys.add_docks(windows, self.m_docks.values())
+        accesskeys.assign_access_keys([docklayout.add_reset(windows, self.m_layout)], accesskeys.menu_groups(windows))
 
     def _wire(self) -> None:
         widgets.find_key(self, self.m_browser.m_search)
@@ -273,7 +271,7 @@ class CViewerWindow(QMainWindow):
     # games and files
     def open_game(self, key: str, then: str = "", is_waiting: bool = False) -> None:
         """Open an installed game (its folder from the settings) in the background; ``then``: a file to show."""
-        if not gamesync.may_switch(self, key):  # the suite's other apps follow (suite.md "One game")
+        if not gamesync.may_switch(self, key):  # the Toolbox's other apps follow (suite.md "One game")
             return
         release_long_lived()  # the game before goes; the new one is frozen when its build ends
         open_installed(
@@ -294,13 +292,11 @@ class CViewerWindow(QMainWindow):
 
     def _opened(self, opened, key: str, then: str) -> None:
         if isinstance(opened, Exception):
-            self.statusBar().showMessage(
-                tr("common.game_not_open_error", game=gametree.GAMES.get(key, key), error=opened)
-            )
+            self.statusBar().showMessage(open_error_text(key, opened))
             return
         self.set_tree(*opened)
         self._warm_origins(opened[0])
-        self.m_settings.apps.setdefault(APP, {})["game"] = key
+        remember_game(self.m_settings, key)
         if then:
             self.open_path(then)
 
@@ -359,7 +355,7 @@ class CViewerWindow(QMainWindow):
 
     def _lay_mod(self) -> None:
         if self.m_tree is None:
-            QMessageBox.information(self, tr(TITLE), tr("viewer.open_game_first_sentence"))
+            inform.tell(self, "viewer-open-game", "info", tr("viewer.open_game_first_sentence"))
             return
         folder = QFileDialog.getExistingDirectory(self, tr("viewer.mod_folder_files_win_over"))
         if folder:
@@ -377,14 +373,14 @@ class CViewerWindow(QMainWindow):
         self.set_tree(*laid)
 
     def open_file(self, game: str, path: str) -> None:
-        """Show a file of a game, opening that game first when another is open (the suite's ``view_file``)."""
+        """Show a file of a game, opening that game first when another is open (the Toolbox's ``view_file``)."""
         if self.m_tree is not None and self.m_tree.m_game == game:
             self.open_path(path)
         else:
             self.open_game(game, path)
 
     def export_files(self, game: str, paths: list[str]) -> bool:
-        """Export game files for another app (the suite's ``export_files``): the export dialog of the open game; when
+        """Export game files for another app (the Toolbox's ``export_files``): the export dialog of the open game; when
         another game is open, that one opens first (its files are then exported with File > Export)."""
         if self.m_tree is None or self.m_tree.m_game != game:
             self.open_game(game, paths[0] if paths else "")
@@ -400,8 +396,8 @@ class CViewerWindow(QMainWindow):
         if not self.m_tree.exists(path):
             self.statusBar().showMessage(tr("viewer.path_not_files", path=path), 8000)
             return
-        if should_remember and self.m_current and self.m_current != path:
-            self.m_history = [*self.m_history, self.m_current][-HISTORY:]
+        if should_remember:
+            self.m_history = pushed_history(self.m_history, self.m_current, path)
         self.m_current = path
         self.m_browser.reveal(path)
         try:
@@ -410,7 +406,7 @@ class CViewerWindow(QMainWindow):
             self._could_not_show(path, exc)
         self.m_exports.file_shown(path)
         self.m_references.file_shown(path)
-        self.m_settings.apps.setdefault(APP, {})["file"] = path
+        remember_file(self.m_settings, path)
 
     def find_users(self) -> None:
         """Who names the open file: the reference graph (one read of every file, ``viewer.referencetools``) answers
@@ -523,8 +519,8 @@ class CViewerWindow(QMainWindow):
             self._build_model(self.m_current, self._options(**change))
 
     def back(self) -> None:
-        if self.m_history:
-            path, self.m_history = self.m_history[-1], self.m_history[:-1]
+        path, self.m_history = popped_history(self.m_history)
+        if path:
             self.open_path(path, should_remember=False)
 
     # the panels
@@ -537,7 +533,7 @@ class CViewerWindow(QMainWindow):
 
     def _facts_read(self, path: str, rows) -> None:
         if isinstance(rows, Exception):  # a file the readers do not take: the panel says so, the view is not held up
-            rows = [(tr("common.path"), path), (tr("viewer.format"), f"{type(rows).__name__}: {rows}")]
+            rows = failed_facts(path, rows)
         self.m_props.show_rows(rows)
 
     def _node_picked(self, path) -> None:
@@ -630,11 +626,3 @@ class CViewerWindow(QMainWindow):
         self.m_model.release()
         release_long_lived()  # nothing of this window's builds is kept out of the collections any more
         super().closeEvent(event)
-
-
-def run(game: str | None = None, path: str = "") -> int:
-    """The viewer alone in a window of its own, on the suite's settings."""
-    from ..render.glformat import prepare
-
-    prepare()
-    return widgets.run_alone(CViewerWindow, APP, (1600, 980), game, path)

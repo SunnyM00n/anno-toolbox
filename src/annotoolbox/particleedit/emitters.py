@@ -165,6 +165,42 @@ def add_donor(effect: CEffectDoc, donor: SDonor) -> cfgdoc.SEdit | str:
     return add_from(effect, other, donor.k)
 
 
+@dataclass(frozen=True)
+class SEmitterChange:
+    """What adding or removing an emitter does: the edit to apply (None when it cannot be done), the reason when it
+    cannot, and the outline key to select once the edit shows."""
+
+    edit: cfgdoc.SEdit | None
+    refusal: str = ""
+    wanted_key: str = ""
+
+
+def _change(found: cfgdoc.SEdit | str, wanted_key: str) -> SEmitterChange:
+    return SEmitterChange(None, found) if isinstance(found, str) else SEmitterChange(found, "", wanted_key)
+
+
+def planned_add(effect: CEffectDoc, current_key: str | None, like: int | None = None) -> SEmitterChange:
+    """Appending a copy of emitter ``like`` (default: the one the outline's current key stands for, else the first);
+    the new emitter is the one to select."""
+    if like is None:
+        like = emitter_index(current_key) if current_key is not None else None
+        like = 0 if like is None else like
+    return _change(add_like(effect, like), f"emitter/{count(effect)}")
+
+
+def planned_remove(effect: CEffectDoc, current_key: str | None, k: int | None = None) -> SEmitterChange:
+    """Removing emitter ``k`` (default: the one the current key stands for); the one before it is to be selected."""
+    if k is None:
+        k = emitter_index(current_key) if current_key is not None else None
+    found = remove(effect, -1 if k is None else k)
+    return _change(found, f"emitter/{max(k - 1, 0) if k is not None else 0}")
+
+
+def planned_donor(effect: CEffectDoc, donor: SDonor) -> SEmitterChange:
+    """Appending a copy of a donor's emitter; the new emitter is the one to select."""
+    return _change(add_donor(effect, donor), f"emitter/{count(effect)}")
+
+
 def _unused(name: str, taken: set[str]) -> str:
     named, copy_number = COPY_OF + name, 2
     while named in taken:

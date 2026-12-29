@@ -53,7 +53,7 @@ def mesh(document: SDoc, node: int, materials: list[int], skins: list[SSkin]) ->
         space = rigmath.multiply(space, document.world(node))
     elements, from_tags = _layout(document, mesh_tags, gathered, skin is not None, name, who)
     linear = tuple(tuple(space[i][j] for j in range(3)) for i in range(3))
-    indices = meshxform.reversed_winding(gathered.indices) if meshxform.mirrored(linear) else gathered.indices
+    indices = meshxform.reversed_winding(gathered.indices) if meshxform.is_mirroring(linear) else gathered.indices
     columns = _CColumns(document, gathered, elements, from_tags, mesh_tags, space, indices, skin, who)
     rows = [columns.element(k) for k in range(len(elements))]
     vertices = b"".join(b"".join(rows[k][i] for k in range(len(elements))) for i in range(gathered.count))

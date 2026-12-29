@@ -14,7 +14,7 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import rda
+from . import rda, rdawrite
 
 FORMAT = 1
 LEVELS = (1, 6, 9, 0, 2, 3, 4, 5, 7, 8)  # tried in this order when the level of an archive is looked for
@@ -181,17 +181,19 @@ def read_layout(archive: rda.CRdaArchive, name_of: Namer | None = None) -> SLayo
 @dataclass
 class SOriginal:
     """The archive a project was made from, to take what nobody changed from: its entries by layout path and its
-    directories (keyed as ``rda.CRdaWriter`` looks them up)."""
+    directories (keyed as ``rdawrite.CRdaWriter`` looks them up)."""
 
     archive: rda.CRdaArchive
     entries: dict[str, rda.SRdaEntry]
-    reuse: dict[tuple[str, bytes, int], bytes]  # directories and resident blobs, as ``rda.CRdaWriter`` looks them up
+    reuse: dict[
+        tuple[str, bytes, int], bytes
+    ]  # directories and resident blobs, as ``rdawrite.CRdaWriter`` looks them up
 
-    def stored(self, path: str, flags: int) -> rda.SStored | None:
+    def stored(self, path: str, flags: int) -> rdawrite.SStored | None:
         """The member as the archive stores it, when it lies there in a block of ``flags`` (not resident)."""
         entry = self.entries.get(path)
         return (
-            rda.SStored(self.archive, entry)
+            rdawrite.SStored(self.archive, entry)
             if entry is not None and not entry.contiguous and entry.flags == flags
             else None
         )
@@ -227,20 +229,20 @@ def pack(
     known = set(layout.live)  # a path of a deleted block that has a member again is a new member
     fresh = sorted(member for member in members if member not in known)
 
-    def take(path: str, flags: int) -> tuple[str, rda.Member]:
+    def take(path: str, flags: int) -> tuple[str, rdawrite.Member]:
         return path, (original and unchanged(path) and original.stored(path, flags)) or members[path]
 
     if version is rda.V1_1:
         flags = int(layout.default_flags != rda.V1_FLAGS_STORED)
         keep = [member for member in layout.live if member in members] + fresh
-        return rda.write_v11_file(
+        return rdawrite.write_v11_file(
             destination, [take(member, flags) for member in keep], times, should_compress=bool(flags)
         )
     resident = any(block_flags & rda.FLAG_CONTIGUOUS for block_flags, _n in layout.blocks) or bool(
         layout.default_flags & rda.FLAG_CONTIGUOUS
     )
     reuse = original.reuse if original else None
-    with rda.CRdaWriter(
+    with rdawrite.CRdaWriter(
         destination,
         version,
         times,

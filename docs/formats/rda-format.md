@@ -2,13 +2,13 @@
 
 Every Anno since 1404 keeps its data in `.rda` archives, in one of three versions: "Resource File V2.0" (1404, 2070),
 "Resource File V2.2" (the History Editions' own archives, 2205, 1800, 117) and "Crypted Resource File V1.1" (1701).
-V2.0 and V2.2 share one layout. They differ only in integer width, magic encoding and the encryption seed. All
-integers are little endian.
+V2.0 and V2.2 share one layout. They differ only in integer width, magic encoding and the encryption seed. All integers
+are little-endian.
 
 The references are RDAExplorer (`ext-tools/RDAExplorer`) and the AnnoRDA library by Lysann Schlegel (MIT).
 
-Every statement below about the games was checked against the installed archives (read only). What the installed games
-do not contain is marked.
+Every statement below about the games is checked against the installed archives (read only). Where the installed games
+don't contain something, the text says so.
 
 ## The variants
 
@@ -18,13 +18,13 @@ do not contain is marked.
 | V2.0 | `Resource File V2.0` as UTF-16LE (36 bytes) | 32 bit | 1404: `maindata`, `addon` (17 archives); 2070: `maindata` (106 archives) | 1404: 0 (43), 2 (5), 3 (43), 7 (4); 2070: 0 (377), 2 (9), 3 (649), 7 (36), 8 (92) |
 | V2.2 | `Resource File V2.2` as UTF-8 (18 bytes) | 64 bit | 1404 `ahe/a4he0.rda` and 1701 `ahe/a3he0.rda` (flags 0 only); 2205 (39 archives); 1800 (36); 117 (40) | 2205: 0 (714), 1 (3), 2 (7), 4 (15), 8 (62,222); 1800: 0 (5,161), 4 (4), 8 (606,981); 117: 0 (772), 8 (23,247) |
 
-Two files of 2070's `maindata`, `checksums.rda` and `addon_checksums.rda`, are not archives. They are text lists of
-`<32 hex digits> maindata/<name>.rda` lines. The game reads them .
+Two files of 2070's `maindata`, `checksums.rda` and `addon_checksums.rda`, aren't archives. They are text lists of
+`<32 hex digits> maindata/<name>.rda` lines. The game reads them.
 
-The digest is not the MD5 of the installed archives, which patches replaced, and was not traced further. No archive
+The digest isn't the MD5 of the installed archives, which patches replaced, and this isn't traced further. No archive
 carries a checksum or digest of its own: every field of the three headers below is accounted for.
 
-The block flags found in the wild, by value (the bits are the next section):
+These are the block flags found in the installed archives, by value (the bits are in the next section):
 
 | Flags | Meaning | Found in |
 |---|---|---|
@@ -36,9 +36,9 @@ The block flags found in the wild, by value (the bits are the next section):
 | 7 | resident, compressed, encrypted | 1404, 2070 (`addon0`: model configs) |
 | 8 | deleted | 2070, 1800, 2205, 117 |
 
-No installed archive has V2.2 with flags 3 or 7, V2.0 with flags 1 or 4, flags 5 or 6, or a resident block that is
-also deleted. `rda.py` reads and writes all of them (tests build each on synthetic data). Only the combinations above
-are confirmed on the games' own files.
+No installed archive has V2.2 with flags 3 or 7, V2.0 with flags 1 or 4, flags 5 or 6, or a resident block that is also
+deleted. `rda.py` reads and writes all of them (tests build each on synthetic data). Only the combinations above are
+confirmed on the games' own files.
 
 ## Layout
 
@@ -60,9 +60,9 @@ block header (at offset O; uint = uint32 in V2.0, uint64 in V2.2):
     uint   next_block_offset   the last block points at the end of the file
 ```
 
-The blocks follow each other in file order in every archive checked, the last block header ends the file, and the
+In every archive checked, the blocks follow each other in file order, the last block header ends the file, and the
 chain never loops. A block can hold no files (1404 has such blocks with flags 0, 2 and 3; 2205 ships archives with no
-files at all). Readers skip it.
+files at all). Readers skip such a block.
 
 The file headers sit *before* their block header. They start at `O - compressed_headers_size`. After decryption /
 decompression they are `num_files` records of 520 + 5 × sizeof(uint) bytes:
@@ -88,20 +88,20 @@ comes before inflation, as in the game.
 Flags 1 and 2 apply to the file headers as well as to the data. There is no archive with a compressed directory and
 stored data.
 
-A deleted block (flag 8, found alone, never with other bits) lists paths the archive does not have. Its directory is
+A deleted block (flag 8, found alone, never with other bits) lists paths the archive doesn't have. Its directory is
 stored (sizes equal), every entry has offset, sizes and timestamp 0, and there is no data.
 
-2070 groups many paths in a block (92 blocks, 3,104 paths in 17 archives, one block with 370). 1800, 2205 and 117 write
-one block per path (2205 repeats some paths: 62,222 blocks name 30,044 paths). No path is both live and deleted within
-one archive.
+2070 groups many paths in a block (92 blocks, 3,104 paths in 17 archives, one block with 370). 1800, 2205 and 117 write one
+block per path (2205 repeats some paths: 62,222 blocks name 30,044 paths). No path is both live and deleted within one
+archive.
 
-The game keeps the paths of a deleted block as "no such file". 117's archive map (`archive-map.md`) flags
-them deleted, and a path that an older archive still holds is not found. The map has 22,836 entries on the installed
-3.0 build, against 23,247 deleted blocks in the five archives that have them. The difference is not traced.
+The game treats the paths of a deleted block as "no such file". 117's archive map (`archive-map.md`) flags them
+deleted, and the game doesn't find a path that an older archive still holds. The map has 22,836 entries on the installed
+3.0 build, against 23,247 deleted blocks in the five archives that have them. The difference isn't traced.
 
-`CRdaArchive.deleted` returns these paths, and `entries` lacks them. Applying them to older archives is the caller's
-job: `sources.anno117` does it through the archive map, and `overlay.CSourceTree` for 2070 does not yet. No 2070
-archive was checked for a deleted path that an earlier archive holds.
+`CRdaArchive.deleted` returns these paths, and `entries` lacks them. Applying them to older archives is the caller's job.
+`sources.anno117` does it through the archive map. `overlay.CSourceTree` doesn't do it for 2070 yet, and no 2070 archive
+is checked for a deleted path that an earlier archive holds.
 
 ## Nested archives
 
@@ -151,12 +151,11 @@ Anno 2070 loads these archives, in this order:
 5. `addon0..1.rda` and `addon_<lang>0..1.rda`;
 6. last, `patch9.rda`.
 
-A file in a later archive replaces the same path from an earlier one. `patch1..8` are mounted only when
-`checksums.rda` lists them, and `patch9` unconditionally . `overlay.CSourceTree`
-reproduces that order. `tests/formats/test_rda.py` checks the reader against archives written by
-a small test writer.
+A file in a later archive replaces the same path from an earlier one. The game mounts `patch1..8` only when
+`checksums.rda` lists them, and `patch9` unconditionally. `overlay.CSourceTree` reproduces that order.
+`tests/formats/test_rda.py` checks the reader against archives written by a small test writer.
 
-Where the shipped archives overlap across these groups, the order picks the newer copy. The 15 `guidata` UI files come
+Where the shipped archives overlap across these groups, the order selects the newer copy. The 15 `guidata` UI files come
 from `exedata` (2012) over `patch3` (2011). The two credits texts come from `patch9` (2022) over `eng2` and
 `addon_eng1`.
 
@@ -182,9 +181,10 @@ smallest two members of every flags kind (`ANNO1404_DIR`, `ANNO1701_DIR`, `ANNO2
 
 ## Limits on damaged files
 
-A file or table is inflated no further than the size it states, and a stated size over 8 GiB (`inflate.MAX_INFLATED_BYTES`)
-or a stream that holds more than it states raises `CRdaError`; a V1.1 directory whose entry count does not fit its file
-is refused before it is read. The cap is **[M]** (measured read-only on the six installs):
+The reader inflates a file or table no further than the size it states. A stated size over 8 GiB
+(`inflate.MAX_INFLATED_BYTES`) or a stream that holds more than it states raises `CRdaError`. The reader refuses a V1.1
+directory whose entry count doesn't fit its file before it reads it. The cap is **[M]** (measured read-only on the six
+installs):
 
 | Game | Largest member | Largest compressed member |
 |---|---|---|
@@ -195,7 +195,7 @@ is refused before it is read. The cap is **[M]** (measured read-only on the six 
 | Anno 1404 | 173 MB (a stored video) | 19.9 MB |
 | Anno 1701 | 195 MB (a stored video) | 79.8 MB |
 
-The cap is 4.2 times the largest member (it was 2 GiB, 1.06 times) and 100 times the largest compressed one; an index
+The cap is 4.2 times the largest member (it was 2 GiB, 1.06 times) and 100 times the largest compressed one. An index
 table inflates to 3.0 MB at most (2205). The kept archive lists carry this reading's code in their digest
 (`tests/sources/test_listformats.py`).
 
@@ -204,7 +204,7 @@ table inflates to 3.0 MB at most (2205). The kept archive lists carry this readi
 The writers:
 
 - `rda.write_v22` writes 117's island `.a7m` layout (one block per file, flag 1, zlib level 1).
-- `rda.write_v22_stored` writes the same with nothing compressed or encrypted (flags 0), as 117's savegames are
+- `rda.write_v22_stored` writes the same with nothing compressed or encrypted (flags 0), like 117's savegames
   (`save-format.md`).
 - `rda.write_v20` writes 2070's `patch9.rda` layout (one block per file, flags 3: compressed, then encrypted with
   the V2.0 key stream).
@@ -224,10 +224,10 @@ and 2205's block kind). All read back through `CRdaArchive` (`tests/formats/test
 - `add_deleted(paths)` writes a deleted block.
 - `allow_resident=True` also allows flag 4: a block's members become one blob (flags 4, 5, 6, 7; built in memory, so
   a block is cut at 64 MiB of members) with the layout above. Without it flag 4 is refused, because 117's game
-  refuses resident members (read from its code on 3.0).
+  refuses resident members (on 3.0).
 - A V2.0 archive stops with an error where an offset would pass 4 GiB (1404's largest archive is 1.4 GB).
 
-`rda.archive_path` refuses what the game cannot find (read from its code on 3.0):
+On 3.0, `rda.archive_path` refuses what the game can't find:
 
 - a path with a capital letter or a backslash;
 - a leading `./` or `/`;
@@ -237,21 +237,18 @@ and 2205's block kind). All read back through `CRdaArchive` (`tests/formats/test
 Only the looked-up path is normalised, never the stored one. An empty member is refused too (a size of 0 is never
 found). The directory sits right before its block header, and the last block points at the end of the file.
 
-`rda.write_v11_file` writes V1.1 to disk the same whole-or-nothing way (the directory comes first, so it takes the
-members as a list). The round trips through `CRdaArchive` are in `tests/formats/test_rda.py` and
-`tests/formats/test_rda_variants.py`.
-
-Note: `rda.CRdaWriter` was added.
+`rda.write_v11_file` writes V1.1 to disk the same whole-or-nothing way. The directory comes first, so it takes the members
+as a list. `tests/formats/test_rda.py` and `tests/formats/test_rda_variants.py` hold the round trips through
+`CRdaArchive`.
 
 ### Writing an archive again as it was
 
-`formats/rdalayout.py` keeps what a reader drops and writes the archive back. It
-offers three functions:
+`formats/rdalayout.py` keeps what a reader drops and writes the archive back. It offers three functions:
 
 - `read_layout` (version, blocks with flags and counts, member order, times, zlib level, shared copies; deleted and
   empty blocks included);
 - `pack(layout, members, dest, original=...)`;
-- `differences` (names what a rebuild does not keep).
+- `differences` (names what a rebuild doesn't keep).
 
 It rests on four additions to `rda.py`:
 
@@ -260,7 +257,7 @@ It rests on four additions to `rda.py`:
   include them.
 - `CRdaWriter(allow_empty=True)`: members of size 0 are written (the shipped archives hold a few, with offset 0 and no
   stored bytes); without it they stay refused.
-- `rda.SStored(archive, entry)`: a member taken as it lies in another archive. The games' tool does not compress like
+- `rda.SStored(archive, entry)`: a member taken as it is stored in another archive. The games' tool doesn't compress like
   zlib (no level 0 to 9 reproduced a member), so a rebuilt archive keeps its stored bytes only this way. A `Stored`
   member shares a copy only as it did in its archive.
 - `CRdaWriter(reuse=...)`: when a directory or a resident block's blob decodes to what the original stored, the writer
@@ -269,12 +266,12 @@ It rests on four additions to `rda.py`:
 
 With these, every 2070 archive tried was written again to **the same bytes** from its members alone (read only). The
 archives are `Data0` to `Data5`, `addon0`, `addon1`, `eng2`, `eng7`, `exedata` and `patch1` to `patch9`. Two of 1404's
-and two of 2205's were written again the same way. `tests/formats/test_rdalayout.py` has the same on synthetic archives, and
-`tests/suite/test_archivemod.py` one shipped archive behind `ANNO2070_DIR`.
+and two of 2205's came back the same way. `tests/formats/test_rdalayout.py` does the same on synthetic archives, and
+`tests/suite/project/test_archivemod.py` does it on one shipped archive behind `ANNO2070_DIR`.
 
 ## The command line
 
-`anno-toolbox rda list|info|extract|pack`  wraps the reader and the writers.
+`anno-toolbox rda list|info|extract|pack` wraps the reader and the writers.
 
 - `list` and `info` detect the version.
 - `extract` refuses a member whose path leaves the target folder.

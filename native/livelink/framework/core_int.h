@@ -9,7 +9,7 @@
 #include "util.h"
 
 #define MAX_INI 160
-#define MAX_MODULES 128 /* check_build_numbers.py fails when the registration sites outgrow it */
+#define MAX_MODULES 160 /* check_build_numbers.py fails when the registration sites outgrow it */
 
 void core_resolve_documents(void); /* logging.c: the shell's Documents folder, once, from the watcher */
 extern int s_safe_mode;
@@ -31,6 +31,7 @@ int cfg_unused_count(void);
 /* the module states (lifecycle.c): the switch read once, a transition (1 moved; refused ones logged with the switch
    on), a fault, a module's state line once it settled, and the start's totals */
 void core_lc_begin(void);
+const char *core_lc_start_branch(void); /* the branch of this start: the start mode's, else "anno117" */
 int core_lc_lock_open(const HlibLock *k); /* hlib_locked's gate: ready, not dead, its module not stopped */
 int core_lc_set(int module, int to);
 void core_lc_fault(int module, const char *site);
@@ -55,6 +56,7 @@ typedef struct {
     int (*wanted)(void);
     void (*run)(void);
     const char *reason; /* the dormant line's */
+    void (*tick)(void); /* optional: called every watcher turn, for the live check's snapshots (target_check=live), NULL none */
 } CoreStartCheck;
 void core_start_check_set(const CoreStartCheck *check);
 void core_force_dormant(const char *reason); /* config.c: this start is dormant whatever the start mode said */

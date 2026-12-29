@@ -10,6 +10,7 @@
 char *rl_log_utf8(const char *log, size_t len, unsigned ansi, const char **how);
 
 /* folder is UTF-8 (as rl_log_utf8 gives the log's), rel a path below it */
+int rl_accepting(long on, long lock_dead); /* the module takes a request: on, and its lock not dead */
 int rl_file_ok(const char *folder, const char *rel);                    /* there, a file and not empty */
 char *rl_file_text(const char *folder, const char *rel, size_t *len);   /* its bytes, NUL-terminated, to be freed */
 void rl_walk(RLSnap *s, int mod, const char *folder);                   /* every file below it into the scan */

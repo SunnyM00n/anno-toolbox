@@ -26,14 +26,7 @@ def folder() -> Path:
 def files_signature(files: Iterable[Path | str], *extra: object) -> str:
     """What changes when any of ``files`` does or one is added or removed: each one's path, size and time, then
     ``extra`` (a setting, the language). A file that cannot be read counts as missing."""
-    parts: list[object] = list(extra)
-    for path_text in sorted(str(path) for path in files):
-        try:
-            st = os.stat(path_text)
-            parts.append(f"{path_text}:{st.st_size}:{st.st_mtime_ns}")
-        except OSError:
-            parts.append(f"{path_text}:-")
-    return buildcache.digest(*parts)
+    return buildcache.stat_stamp(files, *extra)
 
 
 def folder_signature(root: Path | str, *extra: object, suffixes: tuple[str, ...] = ()) -> str:

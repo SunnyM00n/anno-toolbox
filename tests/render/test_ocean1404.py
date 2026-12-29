@@ -103,7 +103,7 @@ def test_the_trapezoid_and_the_constants_by_name():
 
 
 def test_the_island_sea_draws_on_1404_islands_only():
-    from annotoolbox.editor.desktop import desktopsea1404, desktopsea1701, desktopsea2070
+    from annotoolbox.render.island import desktopsea1404, desktopsea1701, desktopsea2070
 
     def renderer(game: str, backend: str = "D3D12"):
         ctx = SimpleNamespace(m_rhi=SimpleNamespace(backendName=lambda: backend), native_pass=lambda fn: None)

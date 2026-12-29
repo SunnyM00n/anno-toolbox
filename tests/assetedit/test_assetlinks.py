@@ -102,12 +102,10 @@ def test_the_scan_of_files_without_links_is_as_before(tmp_path):
     assert found == []
 
 
-def test_the_tree_nests_the_groups_and_selecting_opens_the_way(game):
-    from PySide6.QtWidgets import QApplication
+def test_the_tree_nests_the_groups_and_selecting_opens_the_way(qt, game):
 
     from annotoolbox.assetedit.assettree import GUID_ROLE, CAssetTree
 
-    QApplication.instance() or QApplication([])
     tree = CAssetTree()
     tree.set_doc(game.document())
     tops = [tree.m_tree.topLevelItem(i).text(0) for i in range(tree.m_tree.topLevelItemCount())]

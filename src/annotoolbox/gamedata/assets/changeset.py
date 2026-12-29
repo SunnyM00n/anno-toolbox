@@ -13,12 +13,18 @@ import json
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-from ...infra.buildcache import write_atomic
 from ...infra.i18n import tr
-from ...suite.guidranges import CUSTOM, OWN, PUBLIC, resolve
-from ...suite.project import DEFAULT_RANGE, other_ranges
+from ...suite import carry
+from ...suite.project.guidranges import CUSTOM, OWN, PUBLIC, resolve
+from ...suite.project.project import DEFAULT_RANGE, CProject, other_ranges
 
-FORMAT = 2  # the change set file's version (2: imported mods, ``whole``, ``xml``, ``place``, ``carry``)
+FORMAT = carry.current_of("changeset")
+_NOT_STORED = ("m_unknown", "m_source")  # the record's own fields, not the file's
+
+
+def change_set_path(project: CProject) -> Path:
+    """The project's change set file (`<asset edits>/<game>.json`): the Assets app writes it, the Texts app reads its texts."""
+    return project.asset_edits / f"{project.game}.json"
 
 
 @dataclass
@@ -60,7 +66,7 @@ class CChangeSet:
     m_mod_name: str = "My asset mod"
     m_version: str = "0.1.0"
     m_guid_range: tuple[int, int] = DEFAULT_RANGE
-    m_guid_choice: str = CUSTOM  # own, public or custom (``suite.guidranges``); the numbers are ``guid_range``
+    m_guid_choice: str = CUSTOM  # own, public or custom (``suite.project.guidranges``); the numbers are ``guid_range``
     m_guid_source: str = ""  # a public choice's key
     m_assets: dict[int, SAssetChange] = field(default_factory=dict)
     m_new: dict[int, SNewAsset] = field(default_factory=dict)
@@ -70,6 +76,8 @@ class CChangeSet:
     m_icons: dict[int, list[list[int]]] = field(default_factory=dict)  # GUID -> by icon: [atlas id, tile], [] unchanged
 
     m_requires: list[str] = field(default_factory=list)  # ModIDs of the mods an import needed: ``Dependencies.Require``
+    m_unknown: dict = field(default_factory=dict)  # top-level fields this version does not know: written back
+    m_source: carry.SDoc | None = field(default=None, repr=False, compare=False)  # the file as ``load`` read it
 
     def change(self, guid: int) -> SAssetChange:
         return self.m_assets.setdefault(guid, SAssetChange())
@@ -95,16 +103,25 @@ class CChangeSet:
         min_guid, max_guid = self.m_guid_range
         return sorted(guid for guid, added in self.m_new.items() if not added.xml and not min_guid <= guid <= max_guid)
 
-    def to_json(self) -> str:
-        data = {name.removeprefix("m_"): value for name, value in asdict(self).items()}  # the file's keys are plain
+    def to_data(self) -> dict:
+        """The file's content as an object: the known fields, over the unknown ones of a newer version."""
+        known = {name.removeprefix("m_"): value for name, value in asdict(self).items() if name not in _NOT_STORED}
+        data = {**self.m_unknown, **known}  # the file's keys are plain
         data["format"] = FORMAT
         data["assets"] = {str(guid): asdict(change) for guid, change in self.m_assets.items() if not change.empty}
         data["new"] = {str(guid): asdict(added) for guid, added in self.m_new.items()}
-        return json.dumps(data, indent=1, ensure_ascii=False) + "\n"
+        return data
+
+    def to_json(self) -> str:
+        return json.dumps(self.to_data(), indent=1, ensure_ascii=False) + "\n"
 
     @classmethod
     def from_json(cls, text: str) -> CChangeSet:
-        data = json.loads(text)
+        return cls.from_data(json.loads(text))
+
+    @classmethod
+    def from_data(cls, parsed: dict) -> CChangeSet:
+        data = dict(parsed)
         if data.get("format", FORMAT) > FORMAT:
             raise ValueError(
                 tr(
@@ -124,19 +141,38 @@ class CChangeSet:
             int(guid): [[int(value) for value in tile] for tile in tiles]
             for guid, tiles in data.get("icons", {}).items()
         }
-        known = cls.__dataclass_fields__
-        return cls(**{f"m_{k}": value for k, value in data.items() if f"m_{k}" in known})
+        known = {name for name in cls.__dataclass_fields__ if name not in _NOT_STORED}
+        found = cls(**{f"m_{k}": value for k, value in data.items() if f"m_{k}" in known})
+        found.m_unknown = {key: value for key, value in data.items() if f"m_{key}" not in known}
+        return found
 
     def save(self, path: Path) -> None:
-        write_atomic(path, self.to_json().encode("utf-8"))
+        """Write the file whole or not at all (``carry.save``): an older file is kept as ``.bak`` first,
+        the fields this version does not know stay, and a file that changed on disk since ``load`` is refused
+        (``CProjectFileChanged``). A save to another path or of a new set is judged by what lies there now."""
+        source = self.m_source
+        is_same_file = source is not None and source.path == path
+        over = source if is_same_file and source is not None else carry.open("changeset", path)
+        carry.save(path, self.to_data(), over=over, should_keep_unknown=is_same_file, is_ascii=False)
+        self.m_source = carry.open("changeset", path)
 
     @classmethod
     def load(cls, path: Path) -> CChangeSet:
-        return cls.from_json(path.read_text(encoding="utf-8"))
+        """The change set in the file. A file that does not read, or a newer editor's, raises ``CProjectFileError``
+        (never an empty change set to be saved over it); ``OSError`` when it cannot be opened."""
+        doc = carry.open("changeset", path)
+        if doc.state in (carry.DAMAGED, carry.NEWER):
+            raise carry.CProjectFileError(doc.reason)
+        try:
+            loaded = cls.from_data(doc.data)
+            loaded.m_source = doc
+            return loaded
+        except (ValueError, TypeError, KeyError, AttributeError) as error:  # rows that are no change set
+            raise carry.CProjectFileError(tr("common.project_file_not_read", path=path, error=error)) from error
 
     @classmethod
     def for_project(cls, game: str, project, settings=None) -> CChangeSet:
-        """A new change set for ``game`` in a project (``suite.project``): the project's mod and GUID range when it
+        """A new change set for ``game`` in a project (``suite.project.project``): the project's mod and GUID range when it
         defines them. A workspace from before projects keeps the defaults, or with ``settings`` takes the user's
         own range (the default one belongs to another modder in the community registry)."""
         if not project.defined:

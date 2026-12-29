@@ -11,7 +11,7 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from ..infra.i18n import tr
-from . import links
+from .link import links
 
 Listener = Callable[[str, str, str], None]  # (game, language, text id): that line of the open project changed
 

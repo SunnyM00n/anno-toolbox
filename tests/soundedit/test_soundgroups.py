@@ -9,7 +9,7 @@ import pytest
 
 from annotoolbox.exporting.banks import SBankInfo
 from annotoolbox.formats import bnk, bnkgraph, bnkstmg
-from annotoolbox.infra.i18n import N_
+from annotoolbox.infra.i18n import N_, tr
 from annotoolbox.soundedit import groupedits, outline
 from annotoolbox.soundedit.bankdoc import CBankDoc
 from annotoolbox.soundedit.registry import CEditError
@@ -154,9 +154,9 @@ def test_a_new_group_is_planned_as_an_edit_or_named_with_its_ids():
         and other.m_bank_info.groups[bnk.fnv1_32("st_other")].name == "st_other"
     )
     assert groupedits.plan_group(other, "switch", "sw_x", ["on"], "speed", [(0.0, "on", 9)]).startswith(
-        "the switch group"
+        tr("common.switch_group_needs_no_definition", name="sw_x", id="\0", ids="\0").split("\0")[0]
     )
-    assert groupedits.plan_group(init, "state", " ", []) == "a group needs a name"
+    assert groupedits.plan_group(init, "state", " ", []) == tr("common.group_needs_name")
     assert other.m_bank_info.group_label(bnk.fnv1_32("st_other")) == "st_other"
     assert other.m_bank_info.group_label(bnk.fnv1_32("st_other"), bnk.fnv1_32("a")) == "a"
     assert other.m_bank_info.group_label(5, 6) == "6"

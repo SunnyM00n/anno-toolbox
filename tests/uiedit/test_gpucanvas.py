@@ -10,11 +10,10 @@ from annotoolbox.uicore import uvmap
 from annotoolbox.uicore.drawlist import SPictureRef
 from annotoolbox.uicore.picturedecode import SPicture
 from annotoolbox.uicore.textstyle import STextStyle
+from annotoolbox.uiedit import gpucanvas, phoenixdraw
 from annotoolbox.uiengine.layout import SClip, SDrawItem, SFrame
 
 moderngl = pytest.importorskip("moderngl")
-gpucanvas = pytest.importorskip("annotoolbox.uiedit.gpucanvas")
-phoenixdraw = pytest.importorskip("annotoolbox.uiedit.phoenixdraw")
 qt_core, qt_gui = pytest.importorskip("PySide6.QtCore"), pytest.importorskip("PySide6.QtGui")
 WHITE = SPicture("white", np.full((4, 4, 4), 255, np.uint8))
 

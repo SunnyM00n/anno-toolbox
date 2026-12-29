@@ -12,10 +12,10 @@ from __future__ import annotations
 import uuid
 from dataclasses import dataclass, field
 
-from ..formats import phoenixedit
+from ..formats import phoenixedit, phoenixfields
 from ..infra.i18n import tr
 from ..uimodel import curves
-from . import bindings, fields
+from . import bindings
 
 EVENT_TRACKS = {"4fe03177", "45432180", "217350a0"}  # events and actions fire at a key, they hold no value
 STEPPED = {"7ab8a12e", "fc284752", "dda23f23", "21fb1be8", "eabeeed5", "376db26f", "5da1d9a7"}  # no blending
@@ -129,7 +129,7 @@ def builtin_targets(graph: bindings.SGraph) -> dict[int, STarget]:
     track that drives the end changes on the widget (a component's property or a data field is left out)."""
     out = {}
     for end in graph.ends:
-        builtin = fields.BUILTIN_BY_ID.get(end.ids[0]) if end.kind == "path" and len(end.ids) == 1 else None
+        builtin = phoenixfields.BUILTIN_BY_ID.get(end.ids[0]) if end.kind == "path" and len(end.ids) == 1 else None
         if builtin is None or builtin.kind != "property":
             continue
         if end.mode == bindings.CHILD and end.instance:
@@ -143,13 +143,18 @@ def key_value(key: dict):
     """A key's value (a colour key's as RGB)."""
     color = phoenixedit.objects(key, "Value")
     if color:  # a colour key holds a ColorType
-        found = fields.color_of(key, "Value")
+        found = phoenixfields.color_of(key, "Value")
         return found[2] if found else None
-    return fields.get(key, "Value")
+    return phoenixfields.get(key, "Value")
 
 
 def read_key(k: dict) -> SKey:
-    return SKey(float(fields.get(k, "Time", 0.0) or 0.0), key_value(k), int(fields.get(k, INTERPOLATOR, 1) or 0), k)
+    return SKey(
+        float(phoenixfields.get(k, "Time", 0.0) or 0.0),
+        key_value(k),
+        int(phoenixfields.get(k, INTERPOLATOR, 1) or 0),
+        k,
+    )
 
 
 def read(root: dict) -> list[SAnimation]:
@@ -160,9 +165,14 @@ def read(root: dict) -> list[SAnimation]:
         for node in phoenixedit.objects(animation, "Tracks"):
             keys = [read_key(k) for k in phoenixedit.objects(node, "Track")]
             tracks.append(
-                STrack(int(fields.get(node, "AnimatedPropertyIndex", 0) or 0), f"{node['type']:08x}", keys, node)
+                STrack(int(phoenixfields.get(node, "AnimatedPropertyIndex", 0) or 0), f"{node['type']:08x}", keys, node)
             )
         guid = str(uuid.UUID(bytes_le=animation["guid"])) if animation.get("guid") else None
-        out.append(SAnimation(animation, phoenixedit.object_name(animation) or tr("ui.animation"), guid,
-                             int(fields.get(animation, "Duration", 0) or 0), int(fields.get(animation, "FrameRate", 60) or 60), tracks))  # fmt: skip
+        duration = int(phoenixfields.get(animation, "Duration", 0) or 0)
+        frame_rate = int(phoenixfields.get(animation, "FrameRate", 60) or 60)
+        out.append(
+            SAnimation(
+                animation, phoenixedit.object_name(animation) or tr("ui.animation"), guid, duration, frame_rate, tracks
+            )
+        )
     return out

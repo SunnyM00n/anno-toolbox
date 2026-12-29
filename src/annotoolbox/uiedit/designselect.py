@@ -13,11 +13,12 @@ from collections.abc import Callable
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QLineEdit, QToolButton, QTreeWidgetItem, QVBoxLayout, QWidget
 
+from ..formats import phoenixfields
 from ..infra.i18n import tr, trn
-from ..suite import windowkit
+from ..suite.widgets import windowkit
 from ..uicore.framepick import SSelection
-from ..uiengine import bindings, designpick, elements, fields, library, uidoc
-from . import gamedataview, inputsection, inspectorsections
+from ..uiengine import bindings, constructor, designpick, elements, inspectdata, library, uidoc
+from . import badgeview, contractdock, flowmode, gamedataview, inputsection, modelpage
 
 ROLE = Qt.ItemDataRole.UserRole
 PATH_ROLE = Qt.ItemDataRole.UserRole + 1  # an Outline item's path: the GUIDs from the open file down
@@ -130,6 +131,8 @@ def refresh(window) -> None:
     _follow_outline(window)
     _show_inspector(window)
     window._show_graph()
+    contractdock.show(window)
+    modelpage.refresh(window)
     show_marks(window)
 
 
@@ -137,6 +140,7 @@ def frame_shown(window) -> None:
     """A new frame: the preview takes its areas; the selection's path finds its element in them again."""
     window.preview.m_pick.set_areas(designpick.areas(window.m_frame, window.m_top))
     window.preview.m_clicks.m_markers = inputsection.markers_of(window)
+    window.preview.m_badges.set_marks(badgeview.marks_of(window, constructor.node_badges))
     window.preview.select(window.m_selection)
     if window.doc is None or window.m_edited is None or window.m_selected is None:
         return
@@ -210,7 +214,7 @@ def _add_rows(window, parent, element: elements.SElement, above: tuple, is_place
         item.setData(0, PATH_ROLE, tuple((guid, None) for guid in path))
         item.setFlags(item.flags() | Qt.ItemFlag.ItemIsEditable)  # F2 renames (``renamed``)
         window.m_outline[path] = item
-    if is_placed or not fields.get(element.node, "Visible", True):
+    if is_placed or not phoenixfields.get(element.node, "Visible", True):
         item.setForeground(0, window.palette().placeholderText())
     for child in element.children:
         _add_rows(window, item, child, above, is_placed)
@@ -235,7 +239,7 @@ def _follow_outline(window) -> None:
     entered = tuple(guid for guid, _index in selection.level)
     palette = window.palette()
     for path, item in window.m_outline.items():
-        if len(path) > 1 and fields.get(item.data(0, ROLE).node, "Visible", True):
+        if len(path) > 1 and phoenixfields.get(item.data(0, ROLE).node, "Visible", True):
             is_entered = path[:-1] == entered[: len(path) - 1]
             item.setForeground(0, palette.text() if is_entered else palette.placeholderText())
     item = window.m_outline.get(guids) if selection.path else None
@@ -280,7 +284,7 @@ def _show_inspector(window) -> None:
     is_own = key == window.doc.m_key
     node = (element or top).node if is_own or key in window.m_docs else None  # an entered file still being decoded
     if window.m_game_copies is None or window.m_game_copies.m_files is not files:
-        window.m_game_copies = inspectorsections.CGameCopies(files)
+        window.m_game_copies = inspectdata.CGameCopies(files)
     window.props.m_game_node = _game_node(window, key, element) if node is not None else None
     say_inspector(window, "")
     window.props.show_node(node, element.kind if element else "template", window.m_namer)
@@ -312,13 +316,11 @@ def _game_node(window, key: str, element) -> dict | None:
 
 
 def _binding_rows(window, element) -> list[tuple[str, str, str]]:
-    """The bindings that name ``element`` (none for the file itself), as (operator, sources, targets)."""
+    """The bindings that name `element` (none for the file itself), as (operator, sources, targets)."""
     if element is None or not element.guid:
         return []
     root, describe = graph_of(window)
-    found = bindings.read(root).touching(element.guid)
-    return [(binding.op_name, ", ".join(describe(end) for end in binding.sources),
-             ", ".join(describe(end) for end in binding.targets)) for binding in found]  # fmt: skip
+    return designpick.binding_rows(root, describe, element.guid)
 
 
 def say_inspector(window, why: str) -> None:
@@ -343,6 +345,8 @@ def show_graph(window) -> None:
         return
     root, describe = graph_of(window)
     graph = bindings.read(root)
+    if flowmode.show(window, root, describe, graph):
+        return
     guid = None if window.all_bindings.isChecked() or window.m_selected is None else window.m_selected.guid
     shown = graph.touching(guid)
     window.graph.m_empty_text = tr("ui.no_binding_names_element") if guid else tr("ui.file_no_bindings")

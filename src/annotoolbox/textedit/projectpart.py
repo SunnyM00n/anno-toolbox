@@ -1,5 +1,5 @@
-"""The Texts app's share of a project's mod (``suite.project.SPart``): the project's ``text-edits/<game>.json`` as the
-game's text files (``render``). ``PART`` is what ``suite.apps.parts`` lists. docs/apps/text-editor.md, "How a mod adds or
+"""The Texts app's share of a project's mod (``suite.project.project.SPart``): the project's ``text-edits/<game>.json`` as the
+game's text files (``render``). ``PART`` is what ``suite.apps.apps.parts`` lists. docs/apps/text-editor.md, "How a mod adds or
 overrides a text".
 """
 
@@ -9,20 +9,17 @@ from collections.abc import Callable
 from pathlib import Path
 
 from ..gamedata.assets import assetgame
+from ..gamedata.assets.changeset import change_set_path
 from ..gamedata.assets.gamefiles import LAYOUTS, open_files
+from ..gamedata.texts import render as render_texts
+from ..gamedata.texts.editfile import FOLDER, CEditFile
 from ..infra.i18n import N_
-from ..suite.project import CProject, SPart
+from ..suite.project.project import CProject, SPart
 from . import merged
-from . import render as render_texts
-from .editfile import FOLDER, CEditFile
 
 
 def edits_path(project: CProject, game: str | None = None) -> Path:
     return project.folder / FOLDER / f"{game or project.game}.json"
-
-
-def change_set_path(project: CProject) -> Path:
-    return project.asset_edits / f"{project.game}.json"
 
 
 def project_edits(project: CProject) -> tuple[CEditFile, list[merged.SConflict]]:

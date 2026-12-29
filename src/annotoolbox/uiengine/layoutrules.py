@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import math
 
-from ..formats import phoenixedit
+from ..formats import phoenixedit, phoenixfields
 from ..uicore import uvmap
 from ..uicore.drawlist import (
     EBlend,
@@ -16,7 +16,7 @@ from ..uicore.drawlist import (
 )
 from ..uicore.matrices import apply
 from ..uicore.uvmap import SUv
-from . import arrange, effects, fields
+from . import arrange, effects
 from .layouttypes import SPaint
 from .scope import CScope
 from .scopeinfo import component_default, pointer_hidden
@@ -55,7 +55,7 @@ def picture_ref(ctx, asset: str | None, image_id: str | None) -> SPictureRef | N
     if not asset and not image_id:
         return None
     root = ctx.root(asset) if asset and not image_id else None
-    return SPictureRef(image_id or (fields.get(root, "ImageId") if root is not None else None) or "", asset)
+    return SPictureRef(image_id or (phoenixfields.get(root, "ImageId") if root is not None else None) or "", asset)
 
 
 def scalar(value, default: float) -> float:
@@ -117,8 +117,8 @@ def nine_slice(ctx, image: str | None) -> tuple[float, float, float, float] | No
     found = phoenixedit.objects(image_root, "NineSliceScaling") if image_root is not None else []
     if not found:
         return None
-    top_left = fields.get(found[0], "TopLeft", (0.0, 0.0))
-    bottom_right = fields.get(found[0], "BottomRight", (1.0, 1.0))
+    top_left = phoenixfields.get(found[0], "TopLeft", (0.0, 0.0))
+    bottom_right = phoenixfields.get(found[0], "BottomRight", (1.0, 1.0))
     if tuple(top_left) == (0.0, 0.0) and tuple(bottom_right) == (1.0, 1.0):
         return None
     return (top_left[0], top_left[1], 1.0 - bottom_right[0], 1.0 - bottom_right[1])
@@ -127,7 +127,7 @@ def nine_slice(ctx, image: str | None) -> tuple[float, float, float, float] | No
 def drawn_alpha(ctx, scope: CScope, element, overrides: dict) -> float:
     """An instance's alpha as drawn. In the design view one stored at 0 that the file fades in (``fades_in``) shows,
     unless only a pointer's animation does (a hover overlay). One an animation that ran left at 0 stays there."""
-    alpha = scalar(overrides.get((ALPHA,), fields.get(element.node, "AlphaTint", 1.0)), 1.0)
+    alpha = scalar(overrides.get((ALPHA,), phoenixfields.get(element.node, "AlphaTint", 1.0)), 1.0)
     if not ctx.m_is_design_view or alpha >= FADED or element.guid in scope.m_run_alpha:
         return alpha
     never = pointer_hidden(ctx, scope.m_root) if getattr(scope, "m_root", None) is not None else frozenset()
@@ -147,9 +147,9 @@ def follow_scale(graph, element, overrides: dict, placed: tuple[float, float]) -
     layout, which the game's values include (clipping-and-masks.md "A picture's part")."""
     if graph is None or element.kind != "image" or not element.guid:
         return overrides
-    sign = arrange.vector(overrides.get((SCALE,), fields.get(element.node, "Scale")), (1.0, 1.0))
+    sign = arrange.vector(overrides.get((SCALE,), phoenixfields.get(element.node, "Scale")), (1.0, 1.0))
     scale = [math.copysign(axis, own) for axis, own in zip(placed, sign, strict=True)]
-    uv = list(arrange.vector(overrides.get((UV_SCALE,), fields.get(element.node, "UVScale")), (1.0, 1.0)))
+    uv = list(arrange.vector(overrides.get((UV_SCALE,), phoenixfields.get(element.node, "UVScale")), (1.0, 1.0)))
     is_followed = False
     for binding in graph.touching(element.guid):
         if binding.op_name != "Assign" or len(binding.sources) != 1:
@@ -171,13 +171,13 @@ def uv_part(ctx, node: dict, overrides: dict) -> SUv:
     """The part of its picture a widget shows and what lies past the picture's edge (``uvmap.uv_map``: ``UVOffset``,
     ``UVScale``, ``UVRotation``, ``UVApplyRotationAfterScale``, ``TextureAddressingMode``), as written or stored: a
     mask's as a picture's."""
-    offset = arrange.vector(overrides.get((UV_OFFSET,), fields.get(node, "UVOffset")), (0.0, 0.0))
-    scale = arrange.vector(overrides.get((UV_SCALE,), fields.get(node, "UVScale")), (1.0, 1.0))
-    rotation = scalar(overrides.get((UV_ROTATION,), fields.get(node, "UVRotation", 0.0)), 0.0)
-    is_after = overrides.get((UV_AFTER_SCALE,), fields.get(node, "UVApplyRotationAfterScale", True))
-    address = overrides.get((ADDRESS_MODE,), fields.get(node, "TextureAddressingMode"))
-    asset = ctx.root(fields.get(node, "Image"))  # the offset is in the picture's units
-    size = fields.get(asset, "Size", (64.0, 64.0)) if asset is not None else (64.0, 64.0)
+    offset = arrange.vector(overrides.get((UV_OFFSET,), phoenixfields.get(node, "UVOffset")), (0.0, 0.0))
+    scale = arrange.vector(overrides.get((UV_SCALE,), phoenixfields.get(node, "UVScale")), (1.0, 1.0))
+    rotation = scalar(overrides.get((UV_ROTATION,), phoenixfields.get(node, "UVRotation", 0.0)), 0.0)
+    is_after = overrides.get((UV_AFTER_SCALE,), phoenixfields.get(node, "UVApplyRotationAfterScale", True))
+    address = overrides.get((ADDRESS_MODE,), phoenixfields.get(node, "TextureAddressingMode"))
+    asset = ctx.root(phoenixfields.get(node, "Image"))  # the offset is in the picture's units
+    size = phoenixfields.get(asset, "Size", (64.0, 64.0)) if asset is not None else (64.0, 64.0)
     mode = uvmap.CLAMP if address is None else ADDRESS_MODES.get(int(address), uvmap.CLAMP)
     return uvmap.uv_map(offset, scale, rotation, bool(True if is_after is None else is_after), size, mode)
 
@@ -203,23 +203,23 @@ def info_tips(ctx, in_file: list) -> list[tuple]:
 
 
 def is_mask_widget(node: dict) -> bool:
-    return int(fields.get(node, "MaskMode", 0) or 0) != 0
+    return int(phoenixfields.get(node, "MaskMode", 0) or 0) != 0
 
 
 def zindex_of(kid) -> int:
     """A child's ``ZIndex`` as placed: what a binding or its own file wrote, else its stored one."""
     value = kid.overrides.get((ZINDEX,))
-    return int((fields.get(kid.element.node, "ZIndex", 0) if value is None else value) or 0)
+    return int((phoenixfields.get(kid.element.node, "ZIndex", 0) if value is None else value) or 0)
 
 
 def mask_mode_of(node: dict) -> EMaskMode:
     """The draw list's mask mode of a mask widget's file value (``MASK_MODES``)."""
-    return MASK_MODES.get(int(fields.get(node, "MaskMode", 0) or 0), EMaskMode.INTERSECTS)
+    return MASK_MODES.get(int(phoenixfields.get(node, "MaskMode", 0) or 0), EMaskMode.INTERSECTS)
 
 
 def is_intersecting(node: dict) -> bool:
     """Whether a mask widget is one of mode 7 (file value 1 or 7): its covered widgets show only through it."""
-    return int(fields.get(node, "MaskMode", 0) or 0) in (1, 7)  # a file's 1 is an alias of 7
+    return int(phoenixfields.get(node, "MaskMode", 0) or 0) in (1, 7)  # a file's 1 is an alias of 7
 
 
 def is_undrawn(ctx, scope: CScope, kid) -> bool:

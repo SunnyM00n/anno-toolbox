@@ -49,7 +49,7 @@ void ll_pass_scan(const char *text, size_t len, LLPass *p) {
         else {
             int problem = 0;
             if (strstr(line, "[warning]")) p->warnings++, problem = 1;
-            if (strstr(line, "[error]")) p->errors++, problem = 1;
+            if (strstr(line, "[error]") || strstr(line, "[critical]")) p->errors++, problem = 1; /* spdlog's two failing levels */
             if (strstr(line, "No matching node")) p->no_matching_node++, problem = 1;
             if (strstr(line, "Can't find file to patch")) p->missing_file++, problem = 1;
             if (problem && !p->first_problem[0]) {

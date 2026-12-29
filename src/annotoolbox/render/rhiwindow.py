@@ -10,7 +10,6 @@ each frame's GPU work before its paint event ends (docs/rendering/performance.md
 from __future__ import annotations
 
 import math
-import os
 import statistics
 import struct
 import sys
@@ -33,10 +32,10 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QWidget
 
-from . import rhipass
+from . import nativegpu, rhipass
 from .nativepass import CComposite
 from .rhidevice import CFramebuffer, CRhiContext, CTexture
-from .rhiview import DEBUG_ENV, CRhiView
+from .rhiview import CRhiView
 
 OWN_WINDOW = "own_window"  # the key of the settings switch in ``Settings.view_switches``
 VSYNC_OFF = "vsync_off"  # settings-only switches for a bench: VSync off, and the frame cap (``FRAME_CAP_FPS``)
@@ -403,7 +402,7 @@ class CRhiWindowView(QWidget):
             from PySide6.QtGui import QRhiD3D12InitParams  # Qt's Windows builds only
 
             params = QRhiD3D12InitParams()
-            params.enableDebugLayer = os.environ.get(DEBUG_ENV, "") == "1"
+            params.enableDebugLayer = nativegpu.qrhi_debug_layer()
             rhi = QRhi.create(QRhi.Implementation.D3D12, params, QRhi.Flag(0), None)
             if rhi is None:
                 raise RuntimeError("no Direct3D 12 device for the view's window")
@@ -475,8 +474,6 @@ class CRhiWindowView(QWidget):
             self._release_rest(ctx)
 
     def _release_rest(self, ctx: CRhiContext) -> None:
-        from . import nativegpu  # Windows only
-
         nativegpu.detach(self._m_rhi)  # the native backend's hold on the device goes before the device
         if self._m_present is not None:
             self._m_present.release()

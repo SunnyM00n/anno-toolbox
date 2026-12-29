@@ -12,6 +12,8 @@ from __future__ import annotations
 
 import contextlib
 import ctypes
+import itertools
+import logging
 import os
 import sys
 import threading
@@ -24,17 +26,20 @@ from ..infra.buildcache import cache_base
 from . import nativelayout
 
 MODULE = "_nativegpu"
-MODULE_VERSION = "0.3.0"  # the module's API this code calls: native/d3d12/deps.json says the same (a test checks)
+MODULE_VERSION = "0.3.3"  # the module's API this code calls: native/d3d12/deps.json says the same (a test checks)
 ENV = "ANNO_NATIVE_GPU"  # "0": never use the module (the current path draws everything)
-DEBUG_ENV = "ANNO_D3D12_DEBUG"  # "1": the debug layer on an own device, where Windows' Graphics Tools are installed
+DEBUG_ENV = "ANNO_D3D12_DEBUG"  # "1": the debug layer on an own device (where Windows' Graphics Tools are installed), "gpu": and its GPU checks
 DEFER_ENV = "ANNO_NATIVE_DEFER"  # "0": every native part submits its own list (a bench's way to compare)
 # QRhiD3D12NativeHandles: dev (0), minimumFeatureLevel, adapterLuidLow, adapterLuidHigh, commandQueue (24)
 DEVICE_AT, QUEUE_AT = 0, 24
+QT_CHECKED = ((6, 6), (6, 12))  # the Qt versions whose qrhi.h the module's virtual-table calls were laid out for
 PIPELINES_DIR = "pipelines"  # the cache's folder of the pipeline libraries, one file per adapter
 SAVE_AFTER_S = 10.0  # a changed library is written once no worker made a pipeline for this long [O]
 POOL_BLOCK_BYTES = 4 << 20  # one buffer of a ``CBufferPool`` [I: ours, about 300 of an island's meshes]
 POOL_ALIGN = 256  # a piece's start: a constant buffer view's alignment, so every usage can share a pool
 _g_state: dict = {}
+_g_generations = itertools.count()  # which library bytes are newer, for ``_write_library``
+_WRITE_LOCK = threading.Lock()
 
 
 def load():
@@ -56,8 +61,27 @@ def load():
             if built != MODULE_VERSION:  # an older build lacks what the parts call: they would raise in every pass
                 why = f"the module is version {built or 'unknown'}, this program needs {MODULE_VERSION}: rebuild the native module (scripts/build_native.py)"
                 module = None
+            elif unchecked := qt_unchecked():
+                why, module = unchecked, None
     _g_state["module"], _g_state["reason"] = module, why
+    if module is None and why.startswith("Qt "):  # one line, said where the answer is first made
+        logging.getLogger(__name__).warning("native path off: %s", why)  # i18n: ok (a log line)
     return module
+
+
+def qt_unchecked() -> str:
+    """Why the Qt in use is outside ``QT_CHECKED`` ("" inside it, or with no PySide6): the module reaches QRhi's
+    objects through their virtual tables (native/d3d12 README), whose layout was checked for these versions only."""
+    try:
+        from PySide6.QtCore import qVersion
+    except ImportError:  # no Qt: no view that calls QRhi
+        return ""
+    version = qVersion()
+    found = tuple(int(part) for part in version.split(".")[:2])
+    if QT_CHECKED[0] <= found <= QT_CHECKED[1]:
+        return ""
+    first, last = (".".join(map(str, bound)) for bound in QT_CHECKED)
+    return f"Qt {version} is outside {first} to {last}, the versions the native path's calls into QRhi were checked against"
 
 
 def require() -> Any:
@@ -177,11 +201,26 @@ def detach(rhi) -> None:
     found = held.pop(device, None)
     if found is not None:
         save_pipelines(found)
-        _g_state.get("adapter_ids", {}).pop(found, None)
-        made = _g_state.get("samplers", {})
-        for key in [k for k in made if k[0] == id(found)]:
-            del made[key]
+        forget_device(found)
         found.wait_idle()
+
+
+def forget_device(device) -> None:
+    """The samplers and the adapter id kept for ``device`` dropped: each sampler holds its device alive, so a device
+    of our own (``own_device``) stays in memory until this is called for it."""
+    _g_state.get("adapter_ids", {}).pop(device, None)
+    made = _g_state.get("samplers", {})
+    for key in [key for key in made if key[0] is device]:
+        del made[key]
+
+
+def forget_unattached() -> None:
+    """``forget_device`` for every device that is not a view's (a test's own devices)."""
+    views = list(_g_state.get("attached", {}).values())
+    known = {*_g_state.get("adapter_ids", {}), *(key[0] for key in _g_state.get("samplers", {}))}
+    for device in known:
+        if not any(device is view for view in views):
+            forget_device(device)
 
 
 @contextlib.contextmanager
@@ -208,12 +247,33 @@ def deferred(rhi):
         device.defer_submits(False)
 
 
-def own_device(adapter: int = -1):
-    """A device of our own (route B; ``adapter`` -2: Windows' software rasteriser, for the tests)."""
+def own_device(adapter: int = -1, view_heap_size: int = 1 << 18):
+    """A device of our own (route B; ``adapter`` -2: Windows' software rasteriser, for the tests; ``view_heap_size``:
+    the view heap's descriptors at the start, a test's to make it grow)."""
     module = load()
     if module is None:
         raise RuntimeError(reason())
-    return module.Device.create(debug=os.environ.get(DEBUG_ENV, "") == "1", adapter=adapter)
+    mode = debug_mode()
+    return module.Device.create(
+        debug=bool(mode), adapter=adapter, gpu_validation=mode == "gpu", view_heap_size=view_heap_size
+    )
+
+
+def debug_mode() -> str:
+    """What ``ANNO_D3D12_DEBUG`` asks: "" (nothing), "1" (the debug layer) or "gpu" (and its GPU-based validation);
+    any other value is nothing. Every device of the process, ours and QRhi's, follows this one answer."""
+    mode = os.environ.get(DEBUG_ENV, "")
+    return mode if mode in ("1", "gpu") else ""
+
+
+def qrhi_debug_layer() -> bool:
+    """Whether a view's QRhi is made with the debug layer. Under "1" and "gpu" alike the module switches the layer on
+    first (and under "gpu" the GPU-based validation), as both have to be on before the process's first device (QRhi has
+    no switch for the validation, and a device of ours made after QRhi's would meet a layer that came too late)."""
+    mode = debug_mode()
+    if mode and (module := load()) is not None:
+        module.enable_debug(mode == "gpu")
+    return bool(mode)
 
 
 def layout(device, spec: nativelayout.SLayoutSpec):
@@ -234,7 +294,7 @@ def samplers(device, plan: nativelayout.SBindingPlan) -> dict:
     made = _g_state.setdefault("samplers", {})
     out = {}
     for where, name in plan.samplers.items():
-        key = (id(device), name)
+        key = (device, name)
         if key not in made:
             made[key] = device.sampler(**nativelayout.sampler_state(name))
         out[where] = made[key]
@@ -290,20 +350,30 @@ def save_pipelines(device, is_background: bool = False) -> bool:
     all (``buildcache.write_atomic``); ``is_background``: the file written on a thread of its own."""
     if not buildcache.enabled() or not device.pipeline_stats["changed"]:
         return False
-    data, path = device.pipeline_library(), library_path(device)
+    data, path, generation = device.pipeline_library(), library_path(device), next(_g_generations)
     if not data:
         return False
     if is_background:
-        threading.Thread(target=_write_library, args=(path, data), name="pipeline-library", daemon=True).start()
+        threading.Thread(
+            target=_write_library, args=(device, path, data, generation), name="pipeline-library", daemon=True
+        ).start()
         return True
-    return _write_library(path, data)
+    return _write_library(device, path, data, generation)
 
 
-def _write_library(path: Path, data: bytes) -> bool:
-    try:
-        buildcache.write_atomic(path, data)
-    except OSError:  # a full disk or a folder that cannot be written: made again at the next start
-        return False
+def _write_library(device, path: Path, data: bytes, generation: int) -> bool:
+    """One library file written; older bytes that arrive after newer ones are dropped, and a failed write leaves the
+    library marked as changed, so the next ``keep_pipelines`` writes it again."""
+    with _WRITE_LOCK:
+        written = _g_state.setdefault("written", {})
+        if generation < written.get(path, -1):
+            return True
+        try:
+            buildcache.write_atomic(path, data)
+        except OSError:  # a full disk or a folder that cannot be written
+            device.mark_pipelines_changed()
+            return False
+        written[path] = generation
     return True
 
 

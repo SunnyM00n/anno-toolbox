@@ -8,6 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from .. import measured
+from ..reference2070 import CReference
 from ..values import GAME_RULE, ESource, SFill, measured_fill, placeholder
 from ..valuesdata import CGameData
 from ..valuesstate import SGameState
@@ -19,9 +20,12 @@ HIT_POINT_TAGS = ((0.5, 1810002), (0.1, 1810006), (0.0, 1810000))
 
 @dataclass(frozen=True)
 class SPlanInput:
+    """The game's data and state, the language and, where the caller wants the measured state at rest, the sheet."""
+
     data: CGameData
     state: SGameState
     language: str = "ger"
+    reference: CReference | None = None
 
     def number(self, value: int, is_signed: bool = False) -> str:
         """A whole number as the game groups it: thousands by "." in German, "," elsewhere [I]."""

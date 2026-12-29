@@ -41,7 +41,11 @@ def _xdg(variable: str, fallback: str) -> Path:
 
 def local_data_dir() -> Path:
     """The tool's own folder for registries, logs and install state: ``anno-toolbox`` under ``%LOCALAPPDATA%``
-    (``~/AppData/Local`` on Windows without it); on Linux ``$XDG_DATA_HOME`` (``~/.local/share``)."""
+    (``~/AppData/Local`` on Windows without it); on Linux ``$XDG_DATA_HOME`` (``~/.local/share``). An absolute
+    ``ANNO_LOCAL_DATA_DIR`` names the folder itself, on either system: a second or portable profile."""
+    chosen = os.environ.get("ANNO_LOCAL_DATA_DIR", "")
+    if chosen and os.path.isabs(chosen):
+        return Path(chosen)
     if os.name != "nt":
         return _xdg("XDG_DATA_HOME", ".local/share") / APP_FOLDER
     base = os.environ.get("LOCALAPPDATA")

@@ -22,7 +22,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..infra.i18n import tr
-from ..suite import theme
+from ..suite.look import theme
 from ..uiengine import bindings, operators
 
 BINDING = 0  # the data role of an operator's box: its binding

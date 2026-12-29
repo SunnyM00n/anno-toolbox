@@ -12,6 +12,7 @@
 #include "reload_logic.h"
 #include "targets.h"
 #include "util.h"
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -28,9 +29,12 @@ static HlibLock g_lock;
 static SRWLOCK s_qlock = SRWLOCK_INIT;
 static RLQueue s_q;                     /* under s_qlock; only the render point pops */
 static volatile LONG s_queued, s_on, s_mods_ready, s_scan_busy, s_batch;
+
+/* a fault at the render-safe point switches the module off (hlib_locked): its entry points must not queue what nothing runs */
+static int accepting(void) { return rl_accepting(s_on, g_lock.dead); }
 static RLMods s_mods;                   /* written once before s_mods_ready */
 static RLSnap s_last;                   /* the scan thread's */
-static int s_have_baseline, s_models = 1, s_effects = 1, s_key = 'R', s_poll_ms = 500, s_wait = 600;
+static int s_have_baseline, s_models = 1, s_effects = 1, s_textures = 1, s_key = 'R', s_poll_ms = 500, s_wait = 600;
 static int n_wait, n_vt;
 /* the gate for the render thread, written on the UI frame (gate_ask) */
 static volatile LONG64 s_gate_ms; /* when it was asked; 0 none since the last request came */
@@ -151,6 +155,24 @@ static int find_effects(const char *path, int *in_use, uint16_t *spell, int *sle
     return found;
 }
 
+/* the texture manager's path map holds the texture for a path: walked by the textures' own (normalised) paths, so no
+   hash is rebuilt; the list head at the map's +8 and the node layout are read from LoadTexture [I, not run]; 0 when
+   not loaded */
+static unsigned char *find_texture(const char *path) {
+    unsigned char *mgr = (unsigned char *)held(T_DATA_TEXTURE_MANAGER), *head, *node;
+    if (!mgr || !(head = *(unsigned char **)(mgr + T_OFF_TEXMGR_PATHS + T_OFF_TEXMAP_HEAD))) return NULL;
+    node = *(unsigned char **)head;
+    for (int k = 0; node && node != head && k < T_MODELS_WALK_MAX; k++, node = *(unsigned char **)node) {
+        unsigned char *tex = *(unsigned char **)(node + T_OFF_TEXMAP_NODE_TEXTURE);
+        int n;
+        const uint16_t *w = tex ? wchars(tex + T_OFF_TEX_PATH, &n) : NULL;
+        if (w && weq(w, n, path)) return tex;
+        w = tex ? wchars(tex + T_OFF_TEX_RESOLVED_PATH, &n) : NULL;
+        if (w && weq(w, n, path)) return tex;
+    }
+    return NULL;
+}
+
 static int file_ok(int mod, const char *rel) { return rl_file_ok(s_mods.mod[mod].folder, rel); }
 
 /* the engine's handler on a made-up event; a C++ throw (the file read's "Can't open the file") is caught here, any
@@ -181,19 +203,61 @@ static double ms_since(LARGE_INTEGER t0) {
 
 static const char *mod_id(int mod) { return mod >= 0 && mod < s_mods.n ? s_mods.mod[mod].id : "?"; }
 
+typedef int64_t (*TextureFillFn)(void *mgr, void *texture, const void *data, size_t size, int a, int b);
+
+/* a texture refilled in place from the mod's file: the file read, its header checked against the texture's mip drop,
+   the engine's own refill from memory called on the render-safe point; the description words (+0x90, u16 width
+   first) are logged before and after */
+static void reload_texture(const RLRequest *r, unsigned char *tex) {
+    size_t size = 0;
+    if (r->mod < 0 || r->mod >= s_mods.n) { /* an archive path: only effects come with one */
+        result_add(r->batch, r->kind, r->path, HLIB_RELOAD_REFUSED, 0, "a texture is reloaded from a mod folder only");
+        return;
+    }
+    unsigned char *data = (unsigned char *)rl_file_text(s_mods.mod[r->mod].folder, r->path, &size);
+    int drop = *(tex + T_OFF_TEX_MIP_SKIP), check = rl_texture_file_check(data, size, drop);
+    unsigned char *mgr = (unsigned char *)held(T_DATA_TEXTURE_MANAGER);
+    TextureFillFn fill = (TextureFillFn)hlib_target(T_TEXTURE_LOAD_FROM_MEMORY);
+    const uint16_t *before = (const uint16_t *)(tex + T_OFF_TEX_DESC);
+    uint16_t was[3] = {before[0], before[1], before[2]};
+    LARGE_INTEGER t0;
+    if (!data || check != RL_RUN || !mgr || !fill) {
+        const char *why = !data || check == RL_REFUSE_HEADER ? rl_decision_name(RL_REFUSE_HEADER)
+                          : check != RL_RUN                  ? rl_decision_name(check)
+                                                             : "the texture manager or its refill is not resolved";
+        hlib_logf("live reload: texture %s of %s (request %u): %s (drop %d)", r->path, mod_id(r->mod), r->batch, why, drop);
+        result_add(r->batch, r->kind, r->path, HLIB_RELOAD_REFUSED, 0, why);
+        free(data);
+        return;
+    }
+    QueryPerformanceCounter(&t0);
+    fill(mgr, tex, data, size, 0, 0);
+    double ms = ms_since(t0);
+    free(data);
+    hlib_logf("live reload: texture %s of %s (request %u): refilled in place in %.1f ms by the engine's refill from memory "
+               "(mip drop %d; description words %u %u %u before, %u %u %u after; the image info of the path stays the old "
+               "one)", r->path, mod_id(r->mod), r->batch, ms, drop, was[0], was[1], was[2], before[0], before[1], before[2]);
+    result_add(r->batch, r->kind, r->path, HLIB_RELOAD_DONE, ms, "");
+}
+
 /* one request: decide, run, log; 1 when it leaves the queue */
 static int run_request(RLRequest *r) {
     uint16_t w[RL_PATH_MAX];
     int len = rl_widen(r->path, w, RL_PATH_MAX), threw = 0, in_use = 0, ok = 0;
-    unsigned char *model = NULL;
+    unsigned char *model = NULL, *texture = NULL;
     void *listener = NULL;
     const char *busy = s_gate_busy;
-    RLState st = {s_gate_humans > 1, loading(), file_ok(r->mod, r->path), 1, 0, r->tries, s_wait, busy != NULL};
+    RLState st = {s_gate_humans > 1, loading(), r->mod < 0 || file_ok(r->mod, r->path), 1, 0, r->tries, s_wait, busy != NULL};
     LARGE_INTEGER t0;
     if (r->kind == RL_MODEL) {
         model = find_model(r->path, w, &len);
         st.found = model != NULL;
         st.streaming = model && *(model + T_OFF_MODEL_LOADING);
+    } else if (r->kind == RL_TEXTURE) {
+        texture = find_texture(r->path);
+        st.found = texture != NULL;
+        st.streaming = texture && rl_texture_busy(*(texture + T_OFF_TEX_BUSY), *(texture + T_OFF_TEX_UPGRADE_PENDING),
+                                                  *(uint32_t *)(texture + T_OFF_TEX_REFS));
     }
     int d = rl_decide(&st);
     if (d == RL_WAIT) {
@@ -207,6 +271,10 @@ static int run_request(RLRequest *r) {
                                                   : rl_decision_name(d);
         hlib_logf("live reload: %s %s of %s (request %u): %s", rl_kind_name(r->kind), r->path, mod_id(r->mod), r->batch, why);
         result_add(r->batch, r->kind, r->path, d == RL_SKIP_NOT_LOADED ? HLIB_RELOAD_NOT_LOADED : HLIB_RELOAD_REFUSED, 0, why);
+        return 1;
+    }
+    if (r->kind == RL_TEXTURE) {
+        reload_texture(r, texture);
         return 1;
     }
     if (len <= 0) {
@@ -236,10 +304,14 @@ static int run_request(RLRequest *r) {
         hlib_logf("live reload: %s %s of %s (request %u): the engine refused the file (its read threw); the old one stays",
                    rl_kind_name(r->kind), r->path, mod_id(r->mod), r->batch);
     else if (!ok) hlib_logf("live reload: %s %s: the event could not be made", rl_kind_name(r->kind), r->path);
-    else if (r->kind == RL_MODEL)
+    else if (r->kind == RL_MODEL) {
+        uint16_t again[RL_PATH_MAX]; /* the handler may have replaced the model's object: find it again, never read `model` */
+        int again_len = 0;
+        model = find_model(r->path, again, &again_len);
         hlib_logf("live reload: model %s of %s (request %u): reloaded in %.1f ms by the engine's model handler, its "
                    "objects rebound%s", r->path, mod_id(r->mod), r->batch, ms,
-                   *(model + T_OFF_MODEL_LOADING) ? "; a level of detail still loads" : "");
+                   model && *(model + T_OFF_MODEL_LOADING) ? "; a level of detail still loads" : "");
+    }
     else if (r->kind == RL_CONFIG)
         hlib_logf("live reload: config %s of %s (request %u): handed to the engine's config handler, %.1f ms (it re-applies "
                    "a config it has loaded and says nothing otherwise)", r->path, mod_id(r->mod), r->batch, ms);
@@ -283,12 +355,13 @@ static int64_t begin_frame_layer(void *env, int64_t target, float a, float b) {
 /* the queue's entry */
 
 static int queue_items(RLRequest *items, int n, const char *source, uint32_t batch) {
-    int counts[RL_INCLUDE + 1] = {0}, q;
+    int counts[RL_TEXTURE + 1] = {0}, q;
     for (int i = 0; i < n; i++) {
-        int off = ((items[i].kind == RL_MODEL || items[i].kind == RL_CONFIG) && !s_models) || (items[i].kind == RL_EFFECT && !s_effects);
+        int off = ((items[i].kind == RL_MODEL || items[i].kind == RL_CONFIG) && !s_models) ||
+                  (items[i].kind == RL_EFFECT && !s_effects) || (items[i].kind == RL_TEXTURE && !s_textures);
         if (off) {
             result_add(batch, items[i].kind, items[i].path, HLIB_RELOAD_REFUSED, 0,
-                       "switched off by live_reload_models / live_reload_effects");
+                       "switched off by live_reload_models / live_reload_effects / live_reload_textures");
             items[i].kind = RL_NONE;
         }
         counts[items[i].kind]++;
@@ -298,9 +371,9 @@ static int queue_items(RLRequest *items, int n, const char *source, uint32_t bat
     q = rl_queue_batch(&s_q, items, n, batch);
     InterlockedExchange(&s_queued, s_q.n);
     ReleaseSRWLockExclusive(&s_qlock);
-    hlib_logf("live reload: request %u (%s): %d model(s), %d config(s), %d effect(s) changed, %d queued%s", batch, source,
-               counts[RL_MODEL], counts[RL_CONFIG], counts[RL_EFFECT], q,
-               counts[RL_NONE] ? " (some switched off by live_reload_models / live_reload_effects)" : "");
+    hlib_logf("live reload: request %u (%s): %d model(s), %d config(s), %d effect(s), %d texture(s) changed, %d queued%s", batch,
+               source, counts[RL_MODEL], counts[RL_CONFIG], counts[RL_EFFECT], counts[RL_TEXTURE], q,
+               counts[RL_NONE] ? " (some switched off by live_reload_models / live_reload_effects / live_reload_textures)" : "");
     return q;
 }
 
@@ -317,17 +390,49 @@ int hlib_live_reload_batch(const char *id, const char *const *paths, int n, cons
     int k, nr = 0, q;
     uint32_t number;
     if (batch) *batch = 0;
-    if (!s_on || !s_mods_ready) return -1;
+    if (!accepting() || !s_mods_ready) return -1;
     number = (uint32_t)InterlockedIncrement(&s_batch);
     if (batch) *batch = number;
     AcquireSRWLockExclusive(&lock);
-    k = rl_plan_batch(&(RLBatch){&s_mods, id, paths, n, number, has_file, NULL}, items, refused, CHANGES_MAX, &nr);
-    for (int i = 0; i < nr; i++) {
-        hlib_logf("live reload: %s (%s) refused: %s", refused[i].path, source, refused[i].why);
-        result_add(number, RL_NONE, refused[i].path, HLIB_RELOAD_REFUSED, 0, refused[i].why);
+    __try { /* released on a fault too: the UI thread would take it again and wait on itself */
+        k = rl_plan_batch(&(RLBatch){&s_mods, id, paths, n, number, has_file, NULL}, items, refused, CHANGES_MAX, &nr);
+        for (int i = 0; i < nr; i++) {
+            hlib_logf("live reload: %s (%s) refused: %s", refused[i].path, source, refused[i].why);
+            result_add(number, RL_NONE, refused[i].path, HLIB_RELOAD_REFUSED, 0, refused[i].why);
+        }
+        q = k ? queue_items(items, k, source, number) : 0;
+    } __finally {
+        ReleaseSRWLockExclusive(&lock);
     }
-    q = k ? queue_items(items, k, source, number) : 0;
-    ReleaseSRWLockExclusive(&lock);
+    return q;
+}
+
+/* effect files of the game's own archives (a branch's, mounted after the start): no mod folder holds them, so the mod
+   check is skipped; any other kind is refused. The same queue and answers as hlib_live_reload_batch. */
+int hlib_live_reload_archive_files(const char *const *paths, int n, const char *source, uint32_t *batch) {
+    static RLRequest items[CHANGES_MAX];
+    static SRWLOCK lock = SRWLOCK_INIT;
+    int k = 0, q;
+    uint32_t number;
+    if (batch) *batch = 0;
+    if (!accepting()) return -1;
+    number = (uint32_t)InterlockedIncrement(&s_batch);
+    if (batch) *batch = number;
+    AcquireSRWLockExclusive(&lock);
+    __try {
+        for (int i = 0; i < n && k < CHANGES_MAX; i++) {
+            if (rl_kind_of(paths[i]) != RL_EFFECT || strlen(paths[i]) >= RL_PATH_MAX) {
+                result_add(number, RL_NONE, paths[i], HLIB_RELOAD_REFUSED, 0, "only an effect (.fx) file of an archive is reloaded");
+                continue;
+            }
+            items[k] = (RLRequest){RL_EFFECT, -1, 0, number, {0}};
+            snprintf(items[k].path, sizeof items[k].path, "%s", paths[i]);
+            k++;
+        }
+        q = k ? queue_items(items, k, source, number) : 0;
+    } __finally {
+        ReleaseSRWLockExclusive(&lock);
+    }
     return q;
 }
 
@@ -381,7 +486,7 @@ static void scan_work(void *source) {
     for (int m = 0; m < s_mods.n; m++) rl_walk(&now, m, s_mods.mod[m].folder);
     rl_snap_sort(&now);
     if (!s_have_baseline) {
-        hlib_logf("live reload: %d model, config and effect file(s) of %d enabled mod(s) noted in %.0f ms; a change after "
+        hlib_logf("live reload: %d model, config, effect and texture file(s) of %d enabled mod(s) noted in %.0f ms; a change after "
                    "this is reloaded on Ctrl+Shift+R or when %s is saved", now.n, s_mods.n, ms_since(t0), TRIGGER_FILE);
         rl_snap_move(&s_last, &now);
         s_have_baseline = 1;
@@ -401,7 +506,7 @@ static DWORD WINAPI scan_thread(void *source) {
 }
 
 int hlib_live_reload_scan(const char *source) {
-    if (!s_on || !s_mods_ready) return -1;
+    if (!accepting() || !s_mods_ready) return -1;
     if (InterlockedCompareExchange(&s_scan_busy, 1, 0)) return 0;
     HANDLE h = CreateThread(NULL, 0, scan_thread, (void *)source, 0, NULL);
     if (!h) {
@@ -452,7 +557,8 @@ static void trigger_file(void) {
     static uint64_t seen;
     static int first = 1;
     static Lines l;
-    char path[MAX_PATH], text[16384];
+    static char text[16384]; /* like `l`: the UI frame is the one caller, and 16 KB stays off its stack */
+    char path[MAX_PATH];
     WIN32_FILE_ATTRIBUTE_DATA a;
     if (!hlib_user_path(path, TRIGGER_FILE) || !GetFileAttributesExA(path, GetFileExInfoStandard, &a)) {
         first = 0; /* a file made later triggers */
@@ -513,7 +619,8 @@ static void frame_listener(void *ui) {
 
 static const int g_need[] = {T_RENDER_BEGIN_FRAME, T_DATA_RENDER_ENGINE, T_DATA_MODEL_MANAGER,
                              T_DATA_SESSION_LOADER_OWNER, T_DATA_SHADER_MANAGER, T_MODEL_FILE_EVENT,
-                             T_CONFIG_FILE_EVENT, T_SHADER_FILE_EVENT, T_UI_FRAME, T_DATA_LOCAL_PLAYER};
+                             T_CONFIG_FILE_EVENT, T_SHADER_FILE_EVENT, T_UI_FRAME, T_DATA_LOCAL_PLAYER,
+                             T_DATA_TEXTURE_MANAGER, T_TEXTURE_LOAD_FROM_MEMORY};
 
 /* the dormant start: the live link brings the reload up beside it when both are switched on */
 const int *hlib_live_reload_targets(int *n) {
@@ -536,6 +643,7 @@ int hlib_live_reload_install(void) {
     hlib_lock_init(&g_lock, "live_reload");
     s_models = hlib_config_int("live_reload_models", 1);
     s_effects = hlib_config_int("live_reload_effects", 1);
+    s_textures = hlib_config_int("live_reload_textures", 1);
     s_key = hlib_config_int("live_reload_key", 'R');
     s_poll_ms = hlib_config_int("live_reload_poll_ms", 500);
     s_wait = hlib_config_int("live_reload_wait_frames", 600);

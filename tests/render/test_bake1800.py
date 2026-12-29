@@ -189,7 +189,7 @@ def test_every_mip_level_of_the_stored_targets_goes_to_the_nodes_place():
 
 
 def test_1800s_look_bakes_with_the_four_maps_its_bake_reads():
-    from annotoolbox.editor.desktop import desktopgame1800
+    from annotoolbox.render.island import desktopgame1800
 
     look = object.__new__(desktopgame1800.CGameIsland1800)
     view = SimpleNamespace(material_set="set.xml", files=SimpleNamespace(read=mock.Mock(side_effect=KeyError)))
@@ -210,7 +210,8 @@ def test_1800s_look_bakes_with_the_four_maps_its_bake_reads():
 
 
 def test_1800s_look_hands_the_shown_objects_baked_decals_to_its_bake_and_the_views_layer_leaves_them_out():
-    from annotoolbox.editor.desktop import desktopframe, desktopgame1800
+    from annotoolbox.islandkit.view import desktopframe
+    from annotoolbox.render.island import desktopgame1800
 
     crack, drawn = _decal(), _decal("Terrain", "1")
     batch = SimpleNamespace(
@@ -224,7 +225,7 @@ def test_1800s_look_hands_the_shown_objects_baked_decals_to_its_bake_and_the_vie
                              _layer_on=lambda b, opts: True, baked_decal=None)  # fmt: skip
     look.m_bake = SimpleNamespace(m_extra={"decal": 1}, set_decals=mock.Mock(return_value=[(1.0, 2.0, 3.0, 4.0)]))
     look.m_terrain, look._m_decal_key, look.GAME = SimpleNamespace(m_cache=mock.Mock()), None, "anno1800"
-    with mock.patch("annotoolbox.editor.desktop.desktopobjects1800.part_maps",
+    with mock.patch("annotoolbox.render.island.desktopobjects1800.part_maps",
                     side_effect=lambda files, maps, game: {"map": (maps["map"], "dds:" + maps["map"])}):  # fmt: skip
         look._bake_decals(None)
         look._bake_decals(None)  # nothing moved: gathered once
@@ -243,7 +244,7 @@ def test_1800s_look_hands_the_shown_objects_baked_decals_to_its_bake_and_the_vie
 
 
 def test_2205s_look_bakes_into_each_nodes_textures_with_the_session_unturned():
-    from annotoolbox.editor.desktop.desktopgame2205 import CGameIsland2205
+    from annotoolbox.render.island.desktopgame2205 import CGameIsland2205
 
     look = object.__new__(CGameIsland2205)
     look.m_renderer, look._m_bake_stages, look.m_quality = SimpleNamespace(m_ctx="ctx"), {"vs": 1}, None
@@ -267,8 +268,8 @@ def test_the_games_splat_bake_compiles_with_the_install(game, variable):
     root = os.environ.get(variable)
     if not root:
         pytest.skip(f"needs an installed {game} ({variable})")
-    from annotoolbox.editor.formats.a7m.reader import CGameFiles
     from annotoolbox.infra.fxc import CFxc
+    from annotoolbox.islandkit.formats.a7m.reader import CGameFiles
     from annotoolbox.islands.islandview import CFiles
     from annotoolbox.othergames.installs import GAMES
 

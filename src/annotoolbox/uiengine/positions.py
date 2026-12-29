@@ -13,9 +13,8 @@ import math
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
-from ..formats import phoenixedit
+from ..formats import phoenixedit, phoenixfields
 from ..uicore.matrices import Matrix, apply, invert
-from . import fields
 from .components import positioning
 from .components.core import SComponentView, components_of
 from .scopevalues import SGivenObject
@@ -149,7 +148,7 @@ def _pivot(node: dict, overrides: Mapping) -> tuple[float, float]:
     """The widget's pivot point in its own units, as written or stored [I: a container's proportional pivot is not
     taken into account]."""
     point = overrides.get((PIVOT,))
-    point = point if point is not None else fields.get(node, "PivotPoint", (0.0, 0.0, 0.0))
+    point = point if point is not None else phoenixfields.get(node, "PivotPoint", (0.0, 0.0, 0.0))
     point = tuple(point) if isinstance(point, (tuple, list)) else ()
     x, y = (float(point[i]) if i < len(point) and isinstance(point[i], (int, float)) else 0.0 for i in range(2))
     return (x, y) if math.isfinite(x) and math.isfinite(y) else (0.0, 0.0)

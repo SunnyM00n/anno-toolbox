@@ -2,7 +2,7 @@
 only effect there is. No Qt.
 
 ``effect_to_edit(scene, node)`` gives the effect's file and the model config that places it (the link ``edit_effect``
-of ``suite.links``). docs/apps/particle-editor.md, "The app".
+of ``suite.link.links``). docs/apps/particle-editor.md, "The app".
 """
 
 from __future__ import annotations

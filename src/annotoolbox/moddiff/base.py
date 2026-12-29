@@ -11,7 +11,7 @@ from __future__ import annotations
 import xml.etree.ElementTree as ET
 from collections.abc import Callable
 
-from ..assetedit.assetdiff import text_entries
+from ..gamedata.assets.assetdiff import text_entries
 from ..gamedata.assets.assetgame import TEXT_KEYS, CGame
 from ..modloader.patchdoc import CPatchDoc
 from .elementdata import asset_facts
@@ -83,7 +83,7 @@ class CGameBase:
         return self._m_docs[path]
 
     def language_of(self) -> Callable[[str], str | None]:
-        from ..assetedit.archiveimport import text_matcher
+        from ..gamedata.assets.archiveimport import text_matcher
 
         return text_matcher(self.m_layout)
 

@@ -13,13 +13,14 @@ import math
 import struct
 from dataclasses import dataclass
 
+from .errors import CFormatError
 from .slugwrite import BAND_FORMAT, CURVE_FORMAT, FONT_HEADER, GLYPH_RECORD, HEADER
 
 _SIGNATURE = b"guls"
 MAX_KEYS = 64  # the shipped files have 11 to 14
 
 
-class CSlugError(ValueError):
+class CSlugError(CFormatError):
     """Not a glyph data file, or a damaged one."""
 
 

@@ -16,9 +16,11 @@ from tests.objbuild.objbuildfakes import window_on
 from annotoolbox.exporting import assembly
 from annotoolbox.formats import gltf
 from annotoolbox.infra import i18n
+from annotoolbox.infra.i18n import trn
 from annotoolbox.models.cfg import cfgdoc
 from annotoolbox.objbuild import objexport
 from annotoolbox.suite.background import CStopped
+from annotoolbox.suite.widgets import inform
 
 SHARED_CFG = "shared/base/house/house.cfg"
 
@@ -42,9 +44,9 @@ def settle(window, qt, until, seconds: float = 20.0) -> None:
 
 @pytest.fixture
 def reports(monkeypatch):
-    """The report window's texts, not shown."""
+    """The export report (the details of the InfoBar), not posted."""
     seen: list[str] = []
-    monkeypatch.setattr(QMessageBox, "information", lambda _parent, _title, text: seen.append(text))
+    monkeypatch.setattr(inform, "tell", lambda _window, _key, _severity, _text, detail="": seen.append(detail))
     return seen
 
 
@@ -64,7 +66,7 @@ def test_the_object_is_one_gltf_as_edited_with_a_report(qt, game, tmp_path, monk
     assert {node["matrix"][13] for node in meshes if "matrix" in node} == {2.5}  # the edit, y is not mirrored
     assert "house.glb" in window.statusBar().currentMessage()
     (report,) = reports
-    assert "sequences" in report and "info file" in report and "feedback file" in report
+    assert trn("objects.export_not_sequences", 1) in report and "info file" in report and "feedback file" in report
     assert "wall.psd" in report  # the texture the files do not hold
     assert window.m_settings.apps["objects"]["export_folder"] == str(target.parent)
     window.m_object_doc.m_undo.mark_clean()
@@ -200,7 +202,8 @@ def test_the_export_entries_have_access_keys_of_their_own_in_the_file_menu(qt, g
         window = window_on(game, tmp_path)
         file_menu = window.menuBar().actions()[0].menu()
         export = next(a.menu() for a in file_menu.actions() if a.menu() is not None and "xport" in a.text())
-        texts = [a.text() for a in export.actions()]
+        assert len(export.actions()) == 3  # the two exports and Save picture, which sits under Export too
+        texts = [a.text() for a in export.actions()][:2]
         keys = [text.split("&", 1)[1][0].lower() for text in texts]
         assert (
             len(texts) == 2

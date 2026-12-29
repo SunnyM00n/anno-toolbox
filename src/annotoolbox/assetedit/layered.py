@@ -18,18 +18,20 @@ from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
+from ..gamedata.assets import modimport, modops
 from ..gamedata.assets.assetgame import CGame, layered_game, open_installed
-from ..gamedata.assets.changeset import CChangeSet
+from ..gamedata.assets.changeset import CChangeSet, change_set_path
 from ..gamedata.assets.origins import SLayer
 from ..infra.buildcache import write_atomic
 from ..infra.i18n import number, tr
 from ..modloader.mods import GAME_NUMBER, find_mods
 from ..modloader.patchdoc import CPatchDoc
-from ..suite import appfolders, carriedpart, importmeta
-from ..suite import project as projects
-from ..suite.buildout import CFileRef
-from . import handover, modimport, modops
-from .projectpart import change_set_path
+from ..suite import carry
+from ..suite.apps import appfolders
+from ..suite.project import carriedpart, importmeta
+from ..suite.project import project as projects
+from ..suite.project.buildout import CFileRef
+from . import handover
 
 SUPPORTED = handover.SUPPORTED
 LAYERS = "layers"  # in the asset cache: one folder per layer, the patched asset file and ``layer.json``
@@ -275,7 +277,13 @@ def take(project: projects.CProject, made: SPlan) -> dict:
     if state(project) is not None or handover.state(project) is not None:
         raise CLayerRefused(tr("assets.layered_already"))
     record = {"format": FORMAT, "game": project.game, "patch": made.patch, "include": made.include}
-    write_atomic(project.folder / appfolders.LAYERED_RECORD, (json.dumps(record, indent=1) + "\n").encode("utf-8"))
+    path = project.folder / appfolders.LAYERED_RECORD
+    try:
+        carry.save(
+            path, {key: value for key, value in record.items() if key != "format"}, over=carry.open("layered", path)
+        )
+    except carry.CProjectFileError as error:
+        raise CLayerRefused(str(error)) from error
     return record
 
 

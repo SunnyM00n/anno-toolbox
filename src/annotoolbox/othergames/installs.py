@@ -78,6 +78,20 @@ def _index_2070(folder: Path, cache: Path | None, replace=None):
 OLD, NEW = "old", "new"  # engine families: tagged-text islands / FileDB level data
 
 
+def env_var(game: str) -> str:
+    """The environment variable that names a game's install: ``ANNO117_DIR``, ``ANNO2070_DIR`` ... (the one name
+    every command, script and test reads)."""
+    return f"ANNO{game.removeprefix('anno').upper()}_DIR"
+
+
+def install_from(given, game: str) -> Path | None:
+    """The install folder ``given`` (a flag), else the one the game's variable names; None when neither is set."""
+    if given:
+        return Path(given)
+    named = os.environ.get(env_var(game))
+    return Path(named) if named else None
+
+
 def family(engine: int) -> str:
     return OLD if engine <= 5 else NEW
 
@@ -131,7 +145,7 @@ class SGame:
     def index(self, folder: Path, cache: Path | None = None, replace=None):
         """The game's files as it sees them: 117's archive map, 2070's overlay, the others' archives in order.
         ``replace``: archive file -> the file to read instead, or None to leave it out (the archives the island
-        editor wrote are read as the game's own: ``editor/oldenginebuild``); ``cache`` where an index is kept."""
+        editor wrote are read as the game's own: ``islandkit/othergames/oldenginebuild``); ``cache`` where an index is kept."""
         folder = Path(folder)
         if self.opener is not None:
             return self.opener(folder, cache, replace)
@@ -164,7 +178,7 @@ class SGame:
 
 
 # The key order of ``sources.gametree.GAMES``. 117 and 2070 are the editor's own games: their ``editor`` is the
-# kind of its own island editor, not a viewer of ``editor.gameviewers``.
+# kind of its own island editor, not a viewer of ``islandkit.othergames.gameviewers``.
 GAMES = {
     g.key: g
     for g in (
@@ -191,7 +205,7 @@ GAMES = {
             _archives_numbered,
             ("data/",),  # data/sessions/islands and the DLCs' data/dlcNN/...
             ".a7m",
-            "a7m",  # FileDB, all three layouts (filedb, editor.formats.a7m.reader)
+            "a7m",  # FileDB, all three layouts (filedb, islandkit.formats.a7m.reader)
             documents="Anno 1800",
             is_mod_loader=True,
         ),
@@ -203,7 +217,7 @@ GAMES = {
             _archives_numbered,
             ("data/",),
             ".a6m",
-            "a6m",  # whole session maps (editor.formats.a7m.session): terrain, ground and objects
+            "a6m",  # whole session maps (islandkit.formats.a7m.session): terrain, ground and objects
             documents="Anno 2205",  # config, log and accounts (the live link's session file goes beside them)
         ),
         SGame(

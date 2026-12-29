@@ -27,7 +27,7 @@ class CFieldForm(QTreeWidget):
         super().__init__(parent)
         self.m_is_read_only = False
         self.setColumnCount(2)
-        self.setHeaderLabels([tr("common.field"), tr("common.value_lower")])
+        self.setHeaderLabels([tr("common.field"), tr("common.value")])
         self.setRootIsDecorated(False)
         self.header().setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
         self.header().setStretchLastSection(True)

@@ -1,7 +1,7 @@
 """The model view's renderer (no Qt): one ``modelscene.CScene`` by the game's own shaders (``gamepass``), with our
 plain look as the fallback for what they do not draw (``plainshading``; or as a look of its own, the editor's), sun
 shadows on a ground plane, skins posed on the GPU (``gpu_skin``), parts that spin or hang on joints (``modelposes``),
-the effects, the selection, ``pick``.
+the effects, the selection, ``select``.
 
 ``CModelRenderer(ctx, files)`` is the entry: ``show(scene)``, then ``render(fbo, size_px, camera, state)`` per frame;
 files load in the background (``busy``). ``scripts/editor_shots.py viewer`` renders it offscreen. What differs from
@@ -10,7 +10,6 @@ the game: docs/tool-suite.md "The viewer", "Drawn as the game draws".
 
 from __future__ import annotations
 
-import math
 import time
 from dataclasses import dataclass, replace
 
@@ -21,7 +20,7 @@ from ..models import skinning
 from ..render import decalmesh, nativelook, picking, viewcolors
 from ..render import shaders as S
 from ..render.blocktexture import SBlockMap, block_texture
-from ..render.camera import MIRROR, COrbitCamera, gl, perspective
+from ..render.camera import MIRROR, COrbitCamera, gl
 from ..render.gameframe import SLight
 from ..render.gamelight import SSky
 from ..render.gamepass import make_pass
@@ -30,6 +29,7 @@ from ..render.modellibrary import banner_arrays
 from ..render.particledraw import CParticleDrawer, SPlaced, collect
 from . import modellut, motion, plainshading
 from .clothplay import CClothPlayer, flush
+from .modelcamera import CModelCamera as CModelCamera  # the tests and scripts import it from here
 from .modelfiles import CModelFiles
 from .modellights import NIGHT, SHADERS, CModelLights, under
 from .modelposes import CModelPoses
@@ -79,30 +79,6 @@ class _SFrame:
     shadow: object = None
 
 
-class CModelCamera(COrbitCamera):
-    """The island view's orbit camera, for models of a few units: closer, and a far plane by the distance."""
-
-    MIN_DISTANCE = 0.05
-    PAN_NEAR = 0.0
-
-    def planes(self) -> tuple[float, float]:
-        """The near and far plane."""
-        return max(0.005, self.m_distance_m / 200), self.m_distance_m * 40 + 10
-
-    def proj(self, aspect: float) -> np.ndarray:
-        return perspective(self.m_fov_rad, aspect, *self.planes())
-
-    def zoom(self, steps: float, towards=None) -> None:
-        self.m_distance_m = min(500.0, max(self.MIN_DISTANCE, self.m_distance_m * 0.88**steps))
-
-    def frame(self, min_bounds: np.ndarray, max_bounds: np.ndarray) -> None:
-        """Look at a box (view space) from where it fills the view."""
-        self.m_target = ((min_bounds + max_bounds) / 2).astype("f4")
-        radius = max(float(np.linalg.norm(max_bounds - min_bounds)) / 2, 0.05)
-        self.m_distance_m = radius / math.sin(self.m_fov_rad / 2) * 1.1
-        self.m_yaw_rad, self.m_pitch_rad = math.radians(-145), math.radians(25)
-
-
 class CModelRenderer(CModelLights, CModelPoses, CModelShadow):
     """Draws one scene at a time; ``files`` is the ``CModelFiles`` its parts load from."""
 
@@ -143,6 +119,7 @@ class CModelRenderer(CModelLights, CModelPoses, CModelShadow):
         self.m_failed: dict[str, str] = {}  # a texture file that did not load -> why (the Checks panel lists it)
         self.m_messages: list[str] = []
         self.m_box: tuple[np.ndarray, np.ndarray] | None = None
+        self.m_part_boxes: dict[str, tuple[np.ndarray, np.ndarray]] = {}  # a part's node -> its box, for the pivot
         self.m_particles = CParticleDrawer(ctx)
         self._m_dummy = ctx.texture((1, 1), 4, bytes([128, 128, 128, 255]))
         self._m_dummy_3d = ctx.texture3d((2, 2, 2), 3, np.zeros(24, "f4").tobytes(), dtype="f4")
@@ -171,6 +148,7 @@ class CModelRenderer(CModelLights, CModelPoses, CModelShadow):
         """Draw this scene from now on; its files start loading."""
         self.release_scene()
         self.m_scene, self.m_box, self._m_did_game_draw = scene, None, False
+        self.m_part_boxes = {}
         self._m_shadow_taken = None
         self.m_failed = {}  # what this scene fails to load: the textures that failed before are tried again
         self.m_textures = {k: v for k, v in self.m_textures.items() if v is not None}
@@ -342,6 +320,7 @@ class CModelRenderer(CModelLights, CModelPoses, CModelShadow):
     def _grow_box(self, part: SPart, mesh) -> None:
         found = part_bounds(part, mesh, part.matrix)
         if found is not None:
+            self.m_part_boxes[part.node] = found
             min_bounds, max_bounds = found
             self.m_box = (
                 (min_bounds, max_bounds)

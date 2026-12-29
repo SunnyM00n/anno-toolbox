@@ -1,18 +1,18 @@
 """The editor window's remembered layout, and its look (theme, scale) - offscreen, on a synthetic settings file."""
 
 import pytest
+from tests import qtapp
 
 pytest.importorskip("PySide6")
 
 from annotoolbox.editor import editorapp
 from annotoolbox.editor.desktop import workbench
+from annotoolbox.infra.i18n import tr
 from annotoolbox.suite.settings import CSettings
 
 
 def _window(path):
-    from PySide6.QtWidgets import QApplication
-
-    QApplication.instance() or QApplication([])
+    qtapp.application()
     return workbench.CMainWindow(editorapp.CApp(path))
 
 
@@ -29,24 +29,24 @@ def test_the_layout_is_remembered_between_runs_and_reset_forgets_it(tmp_path):
     window.resize(700, 520)
     size = (window.width(), window.height())  # the docks' minimum may widen it past 700
     window.close()
-    assert set(CSettings.load(path).layout) == {"geometry", "state"}
+    assert set(CSettings.load(path).value("layout")) == {"geometry", "state"}
 
     again = _window(path)
     assert again.m_docks["Properties"].isHidden() and not again.m_docks["Islands"].isHidden()
     assert (again.width(), again.height()) == size
     again.reset_layout()
     assert not again.m_docks["Properties"].isHidden()
-    assert CSettings.load(path).layout == {}
+    assert CSettings.load(path).value("layout") == {}
     again.m_should_persist_layout = False
     again.m_docks["Properties"].hide()
     again.close()
-    assert CSettings.load(path).layout == {}  # a window that does not persist writes nothing
+    assert CSettings.load(path).value("layout") == {}  # a window that does not persist writes nothing
 
 
 def test_a_damaged_remembered_layout_leaves_the_default(tmp_path):
     path = _settings(tmp_path)
     settings = CSettings.load(path)
-    settings.m_layout = {"geometry": "!!", "state": "bm90IGEgc3RhdGU="}
+    settings.set_value("layout", {"geometry": "!!", "state": "bm90IGEgc3RhdGU="})
     settings.save(path)
     window = _window(path)
     assert not window.m_docks["Islands"].isHidden()
@@ -55,7 +55,7 @@ def test_a_damaged_remembered_layout_leaves_the_default(tmp_path):
 
 
 def test_the_views_own_colors_follow_the_scheme_but_the_games_do_not():
-    from annotoolbox.editor.desktop import desktoprender
+    from annotoolbox.islandkit.view import desktoprender
     from annotoolbox.render import light as looks
     from annotoolbox.render import viewcolors
 
@@ -67,13 +67,11 @@ def test_the_views_own_colors_follow_the_scheme_but_the_games_do_not():
     assert old[0]["sky"] == old[1]["sky"] and old[0]["fogColor"] == old[1]["fogColor"]  # 2070's look is 2070's
 
 
-def test_an_island_list_greys_what_cannot_be_picked_and_says_why_one_did_not_open():
+def test_an_island_list_greys_what_cannot_be_picked_and_says_why_one_did_not_open(qt):
     from PySide6.QtCore import Qt
-    from PySide6.QtWidgets import QApplication
 
     from annotoolbox.editor.desktop import desktopislands
 
-    QApplication.instance() or QApplication([])
     rows = [("a.isd", "x/a", "x/a"), ("b.isd  ·  cannot be converted", "x/b", "a level's own island")]
     lst = desktopislands.CIslandList(rows, [], group_of=lambda v: "G", disabled=["x/b"])
     items = [lst.m_list.item(i) for i in range(lst.m_list.count())]
@@ -86,7 +84,10 @@ def test_an_island_list_greys_what_cannot_be_picked_and_says_why_one_did_not_ope
         for i in range(lst.m_list.count())
         if lst.m_list.item(i).data(Qt.ItemDataRole.UserRole) == "x/a"
     )
-    assert "cannot be opened: ValueError: no heights" in row.text() and row.toolTip() == "ValueError: no heights"
+    assert (
+        tr("islands.text_cannot_opened_reason", text="\0", reason="ValueError: no heights").split("\0")[1] in row.text()
+        and row.toolTip() == "ValueError: no heights"
+    )
 
 
 def test_the_rendering_quality_is_kept_per_game_and_set_on_the_view(tmp_path):
@@ -95,7 +96,7 @@ def test_the_rendering_quality_is_kept_per_game_and_set_on_the_view(tmp_path):
     from types import SimpleNamespace
 
     from annotoolbox.editor.desktop.desktopeditor import CIslandDoc
-    from annotoolbox.editor.desktop.desktoprender import SViewOptions
+    from annotoolbox.islandkit.view.desktoprender import SViewOptions
 
     path = _settings(tmp_path)
     window = _window(path)

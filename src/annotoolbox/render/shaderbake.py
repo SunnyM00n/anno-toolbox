@@ -22,7 +22,7 @@ from pathlib import Path
 import numpy as np
 
 from ..infra import buildcache
-from ..infra.tools import NO_WINDOW
+from ..infra.processes import NO_WINDOW
 from .glslport import SPorted
 
 ENV_QSB = "ANNO_QSB"  # the baker's path, when it is not beside PySide6

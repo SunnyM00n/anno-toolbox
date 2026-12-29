@@ -26,13 +26,13 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ...assetedit.icons import CIconSource
-from ...infra.i18n import alternatives, tr
+from ...gamedata.icons import CIconSource
+from ...infra.i18n import alternatives, tr, trn
+from ...islandkit import footprints, placeables, snapping
+from ...islands.editmodel import game_of, yaw_quat
+from ...render.island.desktopgeometry import outline
 from ...sources import icons2070
-from .. import footprints, placeables, placedrules, snapping
-from ..editchange import yaw_quat
-from ..editsession import game_of
-from .desktopgeometry import outline
+from .. import placedrules
 
 MIME = "application/x-anno-placeable"  # a row dragged from the list onto the view: its GUID
 SHOWN = 600  # rows listed at once (the search narrows the rest)
@@ -59,7 +59,7 @@ class CPlaceTool:
         self.m_polygons, self.m_problems, self.m_spot = None, [], None
 
     def picked(self, pick: dict | None) -> None:
-        """A new pick: its footprint from the pick or the island's table, the turn onto the game's steps."""
+        """A new select: its footprint from the pick or the island's table, the turn onto the game's steps."""
         self.reset()
         if not pick:
             return
@@ -310,7 +310,12 @@ class CPlaceablesPanel(QWidget):
                 shown += 1
             top.setExpanded(query and len(groups) <= 12)
         self.m_count.setText(
-            tr("islands.found_total_groups", found=len(found), total=len(self.m_rows), groups=len(groups))
+            trn(
+                "islands.found_total_groups",
+                len(found),
+                total=len(self.m_rows),
+                where=trn("common.n_groups", len(groups)),
+            )
         )
 
     def _set_icon(self, item: QTreeWidgetItem, row: placeables.SPlaceable) -> None:
@@ -345,7 +350,7 @@ class CPlaceablesPanel(QWidget):
         return next((row.guid for row in self.m_rows if row.cfg.lower() == key), None)
 
     def choose(self, guid: int) -> str:
-        """Pick the asset ``guid`` for the Place tool (its model made drawable first); "" or why not."""
+        """Select the asset ``guid`` for the Place tool (its model made drawable first); "" or why not."""
         row = self.m_by_guid.get(int(guid))
         if row is None:
             return (

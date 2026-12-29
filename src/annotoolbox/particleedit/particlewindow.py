@@ -1,7 +1,7 @@
 """The particle editor's window: the game's effect files and the emitter tree on the left, the viewer's 3D view with the
 play bar in the middle, the selected row's fields on the right and its curve below.
 
-``CParticleWindow(settings, settings_path)`` is the entry (the suite's ``Particles`` app);
+``CParticleWindow(settings, settings_path)`` is the entry (the Toolbox's ``Particles`` app);
 ``open_effect(game, path, model)`` is what another app calls. Opening a file, reading a model's config and building
 its scene run off the window's thread; the preview's bake runs on the view's loading threads. The guide is
 docs/apps/particle-editor.md; the design docs/tool-suite.md section 31.
@@ -9,10 +9,8 @@ docs/apps/particle-editor.md; the design docs/tool-suite.md section 31.
 
 from __future__ import annotations
 
-from dataclasses import replace
 from pathlib import Path
 
-import numpy as np
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QColor, QKeySequence
 from PySide6.QtWidgets import (
@@ -20,7 +18,6 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QInputDialog,
     QMainWindow,
-    QMessageBox,
     QPushButton,
     QTreeWidget,
     QTreeWidgetItem,
@@ -28,22 +25,26 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ..infra.i18n import N_, number, tr
+from ..infra.i18n import N_, number, tr, trn
 from ..modelkit import modelscene
-from ..modelkit.browser import CFileBrowser
 from ..modelkit.modelfiles import CModelFiles
-from ..modelkit.modelscene import CScene, SPlacedEffect
-from ..modelkit.modelview import make_view
-from ..modelkit.renderingmenu import CRenderingMenu, toggle_action
-from ..models.cfg.cfgdoc import SDoc
+from ..modelkit.modelscene import CScene
+from ..modelkit.widgets import viewactions
+from ..modelkit.widgets.browser import CFileBrowser
+from ..modelkit.widgets.modelview import make_view
+from ..modelkit.widgets.renderingmenu import CRenderingMenu, toggle_action
 from ..render import rhiview
 from ..sources import gametree
 from ..sources.overlay import normalize
-from ..suite import appfolders, centralmenu, docklayout, gameopen, gamesync, links, project, widgets, windowkit
+from ..suite.apps import appfolders, gamesync
 from ..suite.background import CBackground
-from . import emitters, outline, projectpart, rdptools
+from ..suite.link import links
+from ..suite.project import project
+from ..suite.shell import accesskeys, centralmenu
+from ..suite.widgets import dialogs, docklayout, emptystate, gameopen, widgets
+from . import effectdoc, emitters, outline, projectpart, rdptools
 from .curveview import CCurveView
-from .effectdoc import EFFECT_ENDINGS, RDP, CEffectDoc, config_read_path
+from .effectdoc import EFFECT_ENDINGS, RDP, CEffectDoc
 from .fieldform import CFieldForm
 from .playbar import CPlayBar
 from .savedialog import CSaveDialog
@@ -55,7 +56,7 @@ KEY = Qt.ItemDataRole.UserRole + 1
 
 
 class CParticleWindow(QMainWindow):
-    """``is_gl_host``: the window also holds OpenGL views (the suite's), so the 3D view composes with OpenGL; ``sync``:
+    """``is_gl_host``: the window also holds OpenGL views (the Toolbox's), so the 3D view composes with OpenGL; ``sync``:
     the work that runs off the window's thread runs at once (tests)."""
 
     def __init__(
@@ -99,7 +100,11 @@ class CParticleWindow(QMainWindow):
         lay.setContentsMargins(0, 0, 0, 0)
         lay.addWidget(self.m_view, 1)
         lay.addWidget(self.m_play)
-        self.setCentralWidget(middle)
+        self.m_card = emptystate.game_card(
+            tr("particles.card_title"), tr("particles.card_text"), gametree.GAMES, self.m_settings, self.open_game
+        )
+        self.m_gate = emptystate.CGated(self.m_card, middle)  # the card until an effect is open
+        self.setCentralWidget(self.m_gate)
         fields = QWidget()
         box = QVBoxLayout(fields)
         box.setContentsMargins(0, 0, 0, 0)
@@ -135,13 +140,17 @@ class CParticleWindow(QMainWindow):
         games = centralmenu.mark(file.addMenu(tr("common.menu.open_game")), centralmenu.GAME)
         for key, name in gametree.GAMES.items():
             games.addAction(name, lambda k=key: self.open_game(k))
-        file.addAction(tr("objects.open_file_path"), self._ask_path, QKeySequence("Ctrl+O"))
-        file.addAction(tr("particles.open_model"), self._ask_model, QKeySequence("Ctrl+M"))
-        centralmenu.mark(
-            file.addAction(tr("objects.save_project"), self.save, QKeySequence.StandardKey.Save), centralmenu.SAVE
+        centralmenu.on_bar(
+            file.addAction(tr("objects.open_file_path"), self._ask_path, QKeySequence("Ctrl+O")), 1, "open"
         )
+        file.addAction(tr("particles.open_model"), self._ask_model, QKeySequence("Ctrl+M"))
+        save = file.addAction(tr("objects.save_project"), self.save, QKeySequence.StandardKey.Save)
+        centralmenu.mark(save, centralmenu.SAVE)
+        centralmenu.on_bar(save, 2, "save")
         file.addAction(tr("objects.show_viewer"), self._to_viewer)
         edit, self.m_undo_action, self.m_redo_action = widgets.edit_menu(self, self.undo, self.redo)
+        centralmenu.on_bar(self.m_undo_action, 3, "undo")
+        centralmenu.on_bar(self.m_redo_action, 4, "redo")
         edit.addSeparator()
         self.m_add_like_action = edit.addAction(
             tr("particles.add_emitter_like_selected_one"), lambda: self.add_emitter()
@@ -155,15 +164,18 @@ class CParticleWindow(QMainWindow):
         self.m_with_model = toggle_action(view, tr("particles.show_model"), True, lambda _is_on: self._redraw())
         toggle_action(view, tr("particles.ground"), True, lambda is_on: self._set_state(ground=is_on))
         toggle_action(view, tr("common.shadows"), True, lambda is_on: self._set_state(shadows=is_on))
-        frame = view.addAction(tr("particles.frame_effect"), lambda: self.m_view.frame_model(), QKeySequence("F"))
+        frame = view.addAction(
+            tr("particles.frame_effect"), lambda: self.m_view.frame_model(keep_angle=True), QKeySequence("F")
+        )
         rendering = view.addMenu(tr("common.menu.rendering"))
         self.m_rendering = CRenderingMenu(self, rendering)
-        self.m_view_bar = windowkit.view_bar(
-            self, "particlesViewBar", tr("common.menu.view").replace("&", ""), (frame, rendering)
-        )
+        centralmenu.on_bar(frame, 5, "focus")  # Rendering stays in this menu only
+        looks, reset = viewactions.add_camera_actions(view, lambda: self.m_view)
+        centralmenu.on_bar(reset, 6, "reset")
+        accesskeys.assign_access_keys([looks, reset], accesskeys.menu_groups(view))
         windows = self.menuBar().addMenu(tr("common.menu.window"))
-        widgets.add_docks(windows, self.m_docks.values())
-        widgets.assign_access_keys([docklayout.add_reset(windows, self.m_layout)], widgets.menu_groups(windows))
+        accesskeys.add_docks(windows, self.m_docks.values())
+        accesskeys.assign_access_keys([docklayout.add_reset(windows, self.m_layout)], accesskeys.menu_groups(windows))
 
     def _wire(self) -> None:
         widgets.find_key(self, self.m_browser.m_search)
@@ -195,7 +207,7 @@ class CParticleWindow(QMainWindow):
     # games and files
     def open_game(self, key: str, then: str = "", model: str = "", is_waiting: bool = False) -> None:
         """Open an installed game in the background; ``then``: an effect to open in it (from the config ``model``)."""
-        if not gamesync.may_switch(self, key, self.confirm_discard):  # asks; the suite's other apps follow
+        if not gamesync.may_switch(self, key, self.confirm_discard):  # asks; the Toolbox's other apps follow
             return
 
         def opened(tree) -> None:
@@ -222,7 +234,21 @@ class CParticleWindow(QMainWindow):
         self.m_items = {}
         self._picked()
         self.m_view.clear()
+        self._show_card()
         self.setWindowTitle(tr(TITLE))
+
+    @staticmethod
+    def _effect_count(tree) -> int:
+        return sum(1 for path in tree.m_paths if path.endswith(EFFECT_ENDINGS))
+
+    def _show_card(self) -> None:
+        """No effect open: the card, with the games to open, or with what to select once a game is open."""
+        tree = self.m_tree
+        files = (
+            tr("particles.card_files_text", name=tree.m_name, count=number(self._effect_count(tree))) if tree else ""
+        )
+        self.m_card.show_files(files)
+        self.m_gate.show_card()
 
     def set_tree(self, tree) -> None:
         """Browse ``tree`` (a ``sources.gametree.CGameTree``) and edit its effects."""
@@ -232,7 +258,9 @@ class CParticleWindow(QMainWindow):
         if index >= 0:
             self.m_browser.m_kind.setCurrentIndex(index)
         self.m_rendering.apply()
-        count = sum(1 for path in tree.m_paths if path.endswith(EFFECT_ENDINGS))
+        if self.m_effect is None:
+            self._show_card()
+        count = self._effect_count(tree)
         self.statusBar().showMessage(
             tr("particles.effect_files_double_click_one", name=tree.m_name, count=number(count))
         )
@@ -283,7 +311,8 @@ class CParticleWindow(QMainWindow):
 
     def set_effect(self, effect: CEffectDoc, model_scene: CScene | None = None) -> None:
         self.m_effect, self.m_model_scene, self.m_files = effect, model_scene, CModelFiles(effect.m_files)
-        self._m_model_drawn = effect.m_model.doc.to_bytes() if effect.m_model is not None else None
+        self.m_gate.show_content()
+        self._m_model_drawn = effectdoc.model_bytes(effect)
         effect.m_listeners.append(self._changed)
         effect.m_undo.m_listeners.append(self._title)
         self.m_settings.apps.setdefault(APP, {})["file"] = effect.m_path
@@ -291,10 +320,7 @@ class CParticleWindow(QMainWindow):
         self.m_play.set_length(effect.seconds())
         self._redraw(should_frame=True)
         self._title()
-        said = list(effect.m_notes)
-        if not effect.m_exact:
-            said.append(tr("particles.read_only_file_not_back"))
-        self.statusBar().showMessage("; ".join(said) or tr("particles.edit_field_curve", path=effect.m_path), 12000)
+        self.statusBar().showMessage(effectdoc.opening_text(effect), 12000)
 
     def confirm_discard(self) -> bool:
         if self.m_effect is None or not self.m_effect.m_undo.dirty:
@@ -322,7 +348,7 @@ class CParticleWindow(QMainWindow):
         cfg, is_accepted = QInputDialog.getText(self, tr(TITLE), tr("particles.model_config_game_data_name"))
         if is_accepted and cfg.strip():
             tree, cfg = self.m_tree, normalize(cfg.strip())
-            self.m_background.run(lambda: effects_of_model(tree, tree.m_game, cfg), lambda found: self._pick_effect(cfg, found),
+            self.m_background.run(lambda: effectdoc.effects_of_model(tree, tree.m_game, cfg), lambda found: self._pick_effect(cfg, found),
                                 is_waiting=self.m_is_synchronous)  # fmt: skip
 
     def _pick_effect(self, cfg: str, found) -> None:
@@ -351,16 +377,20 @@ class CParticleWindow(QMainWindow):
         self.m_emitters.blockSignals(True)
         self.m_emitters.clear()
         self.m_items = {}
-        select = None
-        for item in outline.outline(self.m_effect):
-            node = self._tree_item(item)
-            self.m_emitters.addTopLevelItem(node)
-            select = select or node
+        items = outline.outline(self.m_effect)
+        for item in items:
+            self.m_emitters.addTopLevelItem(self._tree_item(item))
         self.m_emitters.expandToDepth(0)
-        for k in range(self.m_emitters.topLevelItemCount()):
-            for found in _walk(self.m_emitters.topLevelItem(k)):
-                if found.data(0, KEY) == keep:
-                    select = found
+        chosen = outline.selection_key(items, keep)
+        select = next(
+            (
+                found
+                for k in range(self.m_emitters.topLevelItemCount())
+                for found in _walk(self.m_emitters.topLevelItem(k))
+                if found.data(0, KEY) == chosen
+            ),
+            None,
+        )
         self.m_emitters.blockSignals(False)
         if select is not None:
             self.m_emitters.setCurrentItem(select)
@@ -421,16 +451,15 @@ class CParticleWindow(QMainWindow):
         """Append a copy of emitter ``like`` (default: the selected one, else the first) to the effect and select it."""
         if self.m_effect is None:
             return
-        if like is None:
-            item = self.current_item()
-            like = emitters.emitter_index(item.key) if item is not None else None
-            like = 0 if like is None else like
-        found = emitters.add_like(self.m_effect, like)
-        if isinstance(found, str):
-            self.statusBar().showMessage(found, 8000)
+        item = self.current_item()
+        self._change_emitters(emitters.planned_add(self.m_effect, item.key if item is not None else None, like))
+
+    def _change_emitters(self, change: emitters.SEmitterChange) -> None:
+        if change.edit is None:
+            self.statusBar().showMessage(change.refusal, 8000)
             return
-        self._m_wanted = f"emitter/{emitters.count(self.m_effect)}"
-        self._apply(found)
+        self._m_wanted = change.wanted_key
+        self._apply(change.edit)
 
     def _fill_kinds(self) -> None:
         self.m_add_kind_menu.clear()
@@ -441,15 +470,8 @@ class CParticleWindow(QMainWindow):
         """Remove emitter ``k`` (default: the selected one) and select the one before it."""
         if self.m_effect is None:
             return
-        if k is None:
-            item = self.current_item()
-            k = emitters.emitter_index(item.key) if item is not None else None
-        found = emitters.remove(self.m_effect, -1 if k is None else k)
-        if isinstance(found, str):
-            self.statusBar().showMessage(found, 8000)
-            return
-        self._m_wanted = f"emitter/{max(k - 1, 0)}"
-        self._apply(found)
+        item = self.current_item()
+        self._change_emitters(emitters.planned_remove(self.m_effect, item.key if item is not None else None, k))
 
     def game_kinds(self) -> list | None:
         """The first emitter of each kind in the open game's effect files, None while they are read (in the
@@ -485,12 +507,10 @@ class CParticleWindow(QMainWindow):
 
     def add_donor(self, donor: emitters.SDonor) -> None:
         """Append a copy of the first emitter of a kind the file lacks, from the game file that has it."""
-        found = emitters.add_donor(self.m_effect, donor) if self.m_effect is not None else ""
-        if isinstance(found, str):
-            self.statusBar().showMessage(found, 8000)
+        if self.m_effect is None:
+            self.statusBar().showMessage("", 8000)
             return
-        self._m_wanted = f"emitter/{emitters.count(self.m_effect)}"
-        self._apply(found)
+        self._change_emitters(emitters.planned_donor(self.m_effect, donor))
 
     def tint(self, rgba: tuple[float, float, float, float] | None = None) -> None:
         """Every tick's colour times a picked colour (``rgba`` 0..1, else the colour dialog asks)."""
@@ -514,8 +534,7 @@ class CParticleWindow(QMainWindow):
     def _changed(self) -> None:
         self._fill_tree()
         self.m_play.set_length(self.m_effect.seconds())
-        model = self.m_effect.m_model
-        drawn = model.doc.to_bytes() if model is not None else None
+        drawn = effectdoc.model_bytes(self.m_effect)
         if self.m_model_scene is not None and drawn != self._m_model_drawn:
             self._m_model_drawn = drawn
             self._rebuild_model_scene()
@@ -527,8 +546,9 @@ class CParticleWindow(QMainWindow):
             return
         mark = " *" if self.m_effect.m_undo.dirty else ""
         self.setWindowTitle(tr("common.title.name_title", name=self.m_effect.title + mark, title=tr(TITLE)))
-        self.m_undo_action.setEnabled(self.m_effect.m_undo.m_index > 0)
-        self.m_redo_action.setEnabled(self.m_effect.m_undo.m_index < len(self.m_effect.m_undo.m_commands))
+        can_undo, can_redo = effectdoc.can_undo_redo(self.m_effect)
+        self.m_undo_action.setEnabled(can_undo)
+        self.m_redo_action.setEnabled(can_redo)
 
     # the preview
     def _rebuild_model_scene(self) -> None:
@@ -544,13 +564,7 @@ class CParticleWindow(QMainWindow):
 
     def preview_scene(self) -> CScene:
         """The scene the view draws: the effect alone, or its model with the effect's file under its preview name."""
-        effect = self.m_effect
-        shown = effect.preview_path()
-        if self.m_model_scene is not None and self.m_with_model.isChecked():
-            effects = [replace(scene_effect, file=shown) if normalize(scene_effect.file) == effect.m_path else scene_effect
-                       for scene_effect in self.m_model_scene.m_effects]  # fmt: skip
-            return replace(self.m_model_scene, m_effects=effects)
-        return CScene(shown, effect.m_game, shown, m_effects=[SPlacedEffect("", shown, np.identity(4))])
+        return effectdoc.preview_scene(self.m_effect, self.m_model_scene, self.m_with_model.isChecked())
 
     def _redraw(self, should_frame: bool = False) -> None:
         if self.m_effect is None or self.m_files is None:
@@ -577,12 +591,12 @@ class CParticleWindow(QMainWindow):
         try:
             notice = projectpart.EDITS.save_announced(current, self.m_effect.m_game, plan.files, plan.stale)
         except OSError as exc:  # the project's folder takes no file: the edits stay unsaved
-            QMessageBox.warning(self, tr(TITLE), tr("islands.could_not_save", error=exc))
+            dialogs.save_failed(self, tr(TITLE), exc)
             return
         self.m_effect.m_undo.mark_clean()
         self.statusBar().showMessage(
-            tr("particles.saved_count_files_folder_text", count=len(plan.files), folder=current.folder.name,
-               text=notice.text), 15000)  # fmt: skip
+            trn("particles.saved_count_files_folder_text", len(plan.files), folder=current.folder.name,
+                text=notice.text), 15000)  # fmt: skip
 
     def can_close(self) -> bool:
         """The Toolbox's first step of closing: the question about unsaved edits, nothing released."""
@@ -601,17 +615,3 @@ def _walk(node: QTreeWidgetItem):
     yield node
     for k in range(node.childCount()):
         yield from _walk(node.child(k))
-
-
-def effects_of_model(files, game: str, cfg: str) -> list[str]:
-    """The effect files a model config names (as the game reads it) that the game has, in file order."""
-    read = config_read_path(files, game, cfg)
-    if not files.exists(read):
-        return []
-    doc = SDoc.read(files.read(read), read)
-    found = []
-    for node in doc.root.iter():
-        name = normalize(node.text) if not node.children and node.text else ""
-        if name.endswith(EFFECT_ENDINGS) and name not in found and files.exists(name):
-            found.append(name)
-    return found

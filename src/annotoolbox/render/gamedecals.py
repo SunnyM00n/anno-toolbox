@@ -4,7 +4,7 @@ engine's ``cDecalInstanceData``: five rows a decal).
 
 ``decal_looks(placed)`` groups an island's decals by material and shape; ``decal_grid`` is the mesh of a shape and
 ``decal_rows`` the rows of its decals; a ``CDecalDraw`` is one draw. The island view compiles a look and makes the
-draws (``editor.desktop.desktopgamedecals``). docs/rendering/island-117-view.md "Phase 5", "Config decals".
+draws (``render.island.desktopgamedecals``). docs/rendering/island-117-view.md "Phase 5", "Config decals".
 """
 
 from __future__ import annotations

@@ -7,8 +7,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from ..formats import phoenixedit
-from . import animations, bindings, elements, fields, placeholders
+from ..formats import phoenixedit, phoenixfields
+from . import animations, bindings, elements, placeholders
 from .scopevalues import pointer_ends
 
 
@@ -51,7 +51,9 @@ def root_info(ctx, root: dict) -> SRootInfo:
             infos.append(property_entry)
     atoms: dict[int, int] = {}
     for entry in props:  # and its own of an atom id over its type's, as above
-        atoms.setdefault(int(fields.get(entry, "AtomPropertyId", 0) or 0), int(fields.get(entry, "UniqueId", 0) or 0))
+        atoms.setdefault(
+            int(phoenixfields.get(entry, "AtomPropertyId", 0) or 0), int(phoenixfields.get(entry, "UniqueId", 0) or 0)
+        )
     atoms.pop(0, None)
     root_record = SRootInfo(root, top, graph, by_node, {e.guid: e.node for e in by_node.values() if e.guid}, infos,
                     atoms=atoms, types=types)  # fmt: skip
@@ -86,7 +88,7 @@ def feeds_picture(ctx, root: dict, uid: int, depth: int = 3) -> bool:
             if target.ids[-1] in placeholders.PICTURE_IDS:
                 return True
             node = root_data.children.get(target.instance or "") if depth > 0 and len(target.ids) == 1 else None
-            placed = ctx.root(fields.get(node, "Template")) if node is not None else None
+            placed = ctx.root(phoenixfields.get(node, "Template")) if node is not None else None
             if placed is not None and feeds_picture(ctx, placed, target.ids[0], depth - 1):
                 return True
     return False
@@ -95,14 +97,14 @@ def feeds_picture(ctx, root: dict, uid: int, depth: int = 3) -> bool:
 def widget_types(ctx, root: dict) -> tuple[tuple[tuple[str, int], ...], list[dict]]:
     """The widget type files of a widget file (its ``WidgetType`` and that type's parents) and the custom properties
     they declare, which every widget of the type has as its own (bindings read them by their UniqueId)."""
-    types, props, key = [], [], fields.get(root, "WidgetType")
+    types, props, key = [], [], phoenixfields.get(root, "WidgetType")
     while isinstance(key, str) and key not in {k for k, _ in types}:
         tree = ctx.root(key)
         if tree is None:
             break
         types.append((key, id(tree)))
         props += bindings.custom_properties(tree)
-        key = fields.get(tree, "ParentWidgetType")
+        key = phoenixfields.get(tree, "ParentWidgetType")
     return tuple(types), props
 
 
@@ -113,8 +115,8 @@ def component_default(ctx, node: dict, path: tuple[int, ...]):
     if len(path) != 2:
         return None
     for component in phoenixedit.objects(node, "Components"):
-        if int(fields.get(component, "UniqueId", 0) or 0) == path[0]:
-            root = ctx.root(fields.get(component, "ComponentTemplate"))
+        if int(phoenixfields.get(component, "UniqueId", 0) or 0) == path[0]:
+            root = ctx.root(phoenixfields.get(component, "ComponentTemplate"))
             property_entry = (
                 next((candidate for candidate in root_info(ctx, root).props if candidate["uid"] == path[1]), None)
                 if root

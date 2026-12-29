@@ -10,6 +10,7 @@ from __future__ import annotations
 import re
 
 from . import filedb, fxeffect
+from .errors import CFormatError
 
 A, Tag = filedb.SAttrib, filedb.STag
 
@@ -62,7 +63,7 @@ _ASSIGN_RE = re.compile(r"(\w+)\s*(?:\[\s*(\d+)\s*\])?\s*=\s*([^;]+?)\s*;")
 _NUMBER_RE = re.compile(r"[0-9a-fA-FxX|&()<+ -]+")
 
 
-class CStateError(ValueError):
+class CStateError(CFormatError):
     """A state or value the tables do not know (the block cannot be encoded)."""
 
 

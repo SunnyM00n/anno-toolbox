@@ -13,7 +13,7 @@ from PySide6.QtCore import QRect
 
 from ..infra.i18n import tr
 from ..suite import textlines
-from ..suite.undo import SCommand
+from ..suite.document.undo import SCommand
 from ..uiengine import gamelanguages, labeledit, labels
 from ..uiengine.labeledit import ETextTarget, STextTarget
 from . import designselect, textoverlay

@@ -11,11 +11,17 @@ import pytest
 
 pytest.importorskip("PySide6")
 
+import re
+
 from PySide6.QtWidgets import QLabel
 from tests.sources.sourcesfakes import asset_game
 
-from annotoolbox.suite import appapi, appplugins, appprograms, project, shell
+from annotoolbox.infra.i18n import tr
+from annotoolbox.suite import appapi
+from annotoolbox.suite.apps import appplugins, appprograms
+from annotoolbox.suite.project import project
 from annotoolbox.suite.settings import CSettings
+from annotoolbox.suite.shell import shell
 
 
 @pytest.fixture
@@ -85,7 +91,7 @@ def test_the_window_lists_added_apps_and_a_failed_page_shows_its_error(qt, setti
     points = [FakePoint("good", lambda: declared("good")), FakePoint("bad", ValueError("boom"))]
     found = appplugins.discover(folder=tmp_path / "none", entry_points=lambda: points)
     window = shell.CSuiteWindow(appplugins.specs(found), *settings)
-    assert [a.text() for a in window.m_switcher.actions() if a.text()][:2] == ["Good", "bad"]
+    assert [a.text() for a in window.m_switcher.actions() if a.text()][2:4] == ["Good", "bad"]
     assert window.show_app("good").text() == "hello good"
     failed = window.show_app("bad")
     assert failed.objectName() == shell.FAILED and "boom" in failed.text()
@@ -168,7 +174,9 @@ def test_an_apps_project_part_joins_the_build_and_a_failing_one_names_its_app(se
     assert parts["good"].has_work(mod) and parts["good"].render(mod, s, print) == {"data/demo/x.txt": b"1"}
     with pytest.raises(RuntimeError, match="Bad.*ZeroDivisionError"):
         parts["bad"].render(mod, s, print)
-    with pytest.raises(RuntimeError, match="not a path inside the mod"):
+    with pytest.raises(
+        RuntimeError, match=re.escape(tr("appapi.part_bad_path", title="\0", path="\0").split("\0")[-1].strip())
+    ):
         parts["esc"].render(mod, s, print)
 
 
@@ -287,7 +295,7 @@ def test_a_program_has_a_page_in_the_window_that_starts_it(qt, settings, tmp_pat
 
 
 def test_the_manage_window_lists_added_apps_and_switches_one_off(qt, settings, tmp_path, monkeypatch):
-    from annotoolbox.suite import appmanage
+    from annotoolbox.suite.apps import appmanage
 
     monkeypatch.setenv(appplugins.APPS_ENV, str(tmp_path / "apps"))
     write(tmp_path / "apps" / "prog.json", {"api_version": 1, "command": ["prog"]})
@@ -299,7 +307,7 @@ def test_the_manage_window_lists_added_apps_and_switches_one_off(qt, settings, t
     assert dialog.m_table.item(1, 2).text() == "Refused" and "newer" in dialog.m_table.item(1, 4).text()
     dialog.m_table.selectRow(0)
     dialog.toggle_selected()
-    assert appplugins.disabled() == {"file:prog"} and dialog.m_table.item(0, 2).text() == "Disabled"
+    assert appplugins.disabled() == {"file:prog"} and dialog.m_table.item(0, 2).text() == tr("appapi.status_disabled")
     dialog.toggle_selected()
     assert appplugins.disabled() == set()
     dialog.close()
@@ -307,7 +315,7 @@ def test_the_manage_window_lists_added_apps_and_switches_one_off(qt, settings, t
 
 
 def test_the_built_in_listing_adds_what_the_folder_holds(tmp_path, monkeypatch):
-    from annotoolbox.suite import apps
+    from annotoolbox.suite.apps import apps
 
     monkeypatch.setenv(appplugins.APPS_ENV, str(tmp_path / "apps"))
     write(tmp_path / "apps" / "extra.json", {"api_version": 1, "command": ["prog"]})
@@ -386,7 +394,10 @@ def test_an_app_that_does_not_import_stops_the_build_only_when_the_project_holds
     project.build(mod, [part], s, lambda _t: None)  # nothing of it: built without a word
     write(mod.folder / "gone-edits" / "x.txt", "work")
     assert part.has_work(mod)
-    with pytest.raises(ValueError, match="gone.*did not load.*ImportError: no module named thing"):
+    with pytest.raises(
+        ValueError,
+        match=re.escape(tr("appapi.part_not_loaded", title="gone", error="ImportError: no module named thing")),
+    ):
         project.build(mod, [part], s, lambda _t: None)
 
 
@@ -480,7 +491,17 @@ def test_manage_apps_shows_an_optional_app_and_switches_a_window_app_on_without_
     assert win.m_window_actions["tool"] in win.m_central.m_apps.actions()  # and in Tools > Apps
     dialog.m_table.selectRow(1)
     dialog.toggle_selected()  # a page app waits for the next start
-    assert "pager" not in win.m_apps and dialog.m_table.item(1, 2).text() == "Enabled at the next start"
+    assert "pager" not in win.m_apps and dialog.m_table.item(1, 2).text() == tr("appapi.status_next_start")
     assert win.open_app_window("tool").isVisible()  # the switcher's new entry works
     dialog.close()
     win.close()
+
+
+def test_a_page_asks_the_context_before_it_closes(settings, qt):
+    s, path = settings
+    context = appapi.CAppContext("demo", s, path)
+    page = QLabel("page")
+    page.can_close = lambda: False
+    assert context.may_close(page) is False  # no yes from the Toolbox: the page's own question
+    page.setProperty("close_agreed", True)
+    assert context.may_close(page) is True and context.may_close(page) is False  # the yes is used once

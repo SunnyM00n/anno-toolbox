@@ -16,10 +16,12 @@ from collections import defaultdict
 import numpy as np
 
 from ..gamedata import assetmodels
-from ..infra.i18n import N_, alternatives, tr
-from . import buildground, footprints
-from .editsession import CEditSession, SEntry, game_of, label_of
-from .placeables import turn_step
+from ..infra.i18n import N_, alternatives, tr, trn
+from ..islandkit import footprints
+from ..islandkit.editsession import CEditSession, SEntry, label_of
+from ..islandkit.placeables import turn_step
+from ..islands.editmodel import game_of
+from . import buildground
 
 Row = tuple[str, str, tuple[float, float, float] | None]
 CELL = 8  # tiles: the buckets footprints are looked up in
@@ -48,7 +50,7 @@ def unresolved(session: CEditSession) -> list[Row]:
     rows = []
     for (why, name), found in sorted(groups.items()):
         level = "warning" if any(word in why for word in SERIOUS) else "info"
-        message = tr("islands.x_drawn_pin", n=len(found), name=name, why=assetmodels.describe(why))
+        message = trn("islands.x_drawn_pin", len(found), name=name, why=assetmodels.describe(why))
         rows.append((level, message, _place(found[0])))
     return rows
 

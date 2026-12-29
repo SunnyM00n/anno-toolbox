@@ -1,9 +1,9 @@
-"""The UI app: one page for each kind of interface file, a switcher over them.
+"""The UI app: one page for each kind of interface file; the game that is opened picks the page.
 
 ``CUiHost(settings, kinds)`` holds the pages of the kinds ``page_kinds`` derives from the registered UI sources
 (``SPageKind``: its games, how its page is made) in one window, the way the island editor holds every game; a page is made (its modules imported) the
 first time it is shown. ``open_game`` is the entry other code calls: the game's own kind of page comes to the front.
-``suite/apps.py`` is where the kinds are put together; docs/apps/ui-editor.md.
+``suite/apps/apps.py`` is where the kinds are put together; docs/apps/ui-editor.md.
 """
 
 from __future__ import annotations
@@ -15,11 +15,7 @@ from typing import Any
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
-    QButtonGroup,
-    QHBoxLayout,
-    QLabel,
     QMainWindow,
-    QPushButton,
     QStackedWidget,
     QVBoxLayout,
     QWidget,
@@ -27,7 +23,6 @@ from PySide6.QtWidgets import (
 
 from ..infra.i18n import tr
 from ..sources import gametree
-from ..suite import gamesync
 from ..uimodel import sources
 
 APP = "ui"  # the key of the UI app's remembered state in the settings
@@ -69,7 +64,9 @@ def kind_of(kinds: Sequence[SPageKind], game: str) -> str:
 class CUiHost(QWidget):
     """The switcher on top, the open kind's editor below it."""
 
-    menus_changed = Signal()  # another kind came to the front: its menus stand for the page (``suite.centralmenu``)
+    menus_changed = (
+        Signal()
+    )  # another kind came to the front: its menus stand for the page (``suite.shell.centralmenu``)
 
     def __init__(self, settings, kinds: Sequence[SPageKind]) -> None:
         super().__init__()
@@ -78,27 +75,14 @@ class CUiHost(QWidget):
         self.m_pages: dict[str, QMainWindow] = {}
         self.m_current: str | None = None
         self.m_stack = QStackedWidget()
-        self.m_buttons: dict[str, QPushButton] = {}
-        group = QButtonGroup(self, exclusive=True)
-        bar = QHBoxLayout()
-        bar.setContentsMargins(6, 4, 6, 4)
-        bar.addWidget(QLabel(tr("ui.interface_files")))
-        for key, kind in self.m_kinds.items():
-            button = QPushButton(tr(kind.label), checkable=True, toolTip=tr(kind.tip))
-            button.clicked.connect(lambda _on=False, k=key: self.pick_kind(k))
-            group.addButton(button)
-            bar.addWidget(button)
-            self.m_buttons[key] = button
-        bar.addStretch(1)
-        lay = QVBoxLayout(self)
+        lay = QVBoxLayout(self)  # no switcher row: the kind of page follows the game that is opened
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(0)
-        lay.addLayout(bar)
         lay.addWidget(self.m_stack, 1)
         self.setWindowTitle(tr("ui.ui_editor"))
 
     def menu_window(self) -> QMainWindow | None:
-        """The editor in front: the window whose menus the suite's menu bar shows."""
+        """The editor in front: the window whose menus the Toolbox's menu bar shows."""
         return self.m_pages.get(self.m_current)
 
     def page_of(self, kind: str) -> QMainWindow:
@@ -132,21 +116,10 @@ class CUiHost(QWidget):
         open_game = getattr(self.m_pages.get(kind.key), "game", None)
         return (open_game.m_key or "") if open_game is not None else ""
 
-    def pick_kind(self, kind: str) -> None:
-        """A click on the switcher: the page comes to the front and the suite's other apps follow its game; a
-        question cancelled in one of them leaves the page in front where it is."""
-        game = self._game_of(kind)
-        if game and not gamesync.may_switch(self, game):
-            if self.m_current:
-                self.m_buttons[self.m_current].setChecked(True)
-            return
-        self.show_kind(kind)
-
     def show_kind(self, kind: str) -> QMainWindow:
         page = self.page_of(kind)
         self.m_current = kind
         self.m_stack.setCurrentWidget(page)
-        self.m_buttons[kind].setChecked(True)
         self.settings.apps.setdefault(APP, {})["kind"] = kind
         self._title(kind)
         self.menus_changed.emit()

@@ -1,8 +1,8 @@
 /* The live link's debug commands, the pure part (mod_livelink.c is the engine side): the closed table that maps a
-   command id to its fixed Lua template (the same ids and templates as the suite's suite/debugcommands.py;
-   pipe_run.py compares them), the check of a request's typed values, the Lua the game side runs (every one of them
-   inside pcall, so a method the build does not bind answers "unavailable" and never crashes), and the answers' data.
-   No engine call, no Windows call. */
+   command id to its fixed Lua template (the same ids and templates as the suite's
+   suite/link/console/debugcommands.py; pipe_run.py compares them), the check of a request's typed values, the Lua
+   the game side runs (every one of them inside pcall, so a method the build does not bind answers "unavailable" and
+   never crashes), and the answers' data. No engine call, no Windows call. */
 #ifndef DEBUG_LOGIC_H
 #define DEBUG_LOGIC_H
 

@@ -2,7 +2,7 @@
 choose to show, all editable in place at the same time, with checks as you type, one undo history, and every changed
 language file saved at once (the checkout's language files, or the user's override files).
 
-``LangWindow(shell=None, settings=None)`` is the window; the suite opens it from the switcher ("Translate").
+``LangWindow(shell=None, settings=None)`` is the window; the Toolbox opens it from the switcher ("Translate").
 The cell table is ``langmodel`` and ``langtable``, the files are ``langfiles``, the jump into the running Toolbox is
 ``showin``. docs/apps/translate.md is the user's guide.
 """
@@ -27,13 +27,14 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ..gamedata.texts.checks import ERROR, HINT
 from ..infra import i18n
 from ..infra.i18n import N_, tr
-from ..suite import widgets
 from ..suite.background import CBackground
-from ..textedit.checks import ERROR, HINT
+from ..suite.shell import gotorows
+from ..suite.widgets import widgets, windowkit
 from . import langcheck, langfiles, showin
-from .langdoc import ALL, CHANGED, FILTERS, MISSING, PROBLEMS, SAME, TOO_LONG, UNUSED, LangDoc
+from .langdoc import ALL, CHANGED, FILTERS, MISSING, PROBLEMS, SAME, TOO_LONG, UNUSED, LangDoc, undo_label
 from .langmodel import LangModel
 from .langtable import CCellEdit, CLangTable
 from .locate import Index
@@ -152,6 +153,7 @@ class LangWindow(QMainWindow):
         file = self.menuBar().addMenu(tr("common.menu.file"))
         self.save_action = file.addAction(tr("translate.save_all"), self.save)
         self.save_action.setShortcuts([QKeySequence(QKeySequence.StandardKey.Save), QKeySequence("Ctrl+Shift+S")])
+        windowkit.go_to_action(self, file, tr("common.go_to").rstrip("…"), self._id_rows, self.select_id)
         file.addSeparator()
         file.addAction(tr("translate.new_language"), self.new_language)
         file.addAction(tr("translate.import_file"), self.import_file)
@@ -166,7 +168,7 @@ class LangWindow(QMainWindow):
         edit.addSeparator()
         copy = edit.addAction(tr("translate.copy_source"), self.copy_source, QKeySequence("Ctrl+Shift+C"))
         revert = edit.addAction(tr("translate.revert_cell"), self.revert_cell)
-        following = edit.addAction(tr("translate.next_untranslated"), self.next_untranslated, QKeySequence("F3"))
+        following = edit.addAction(tr("translate.next_untranslated"), self.next_untranslated, QKeySequence("F8"))
         view = self.menuBar().addMenu(tr("common.menu.view"))
         self.languages_menu = view.addMenu(tr("translate.languages"))
         self.edit_source_action = view.addAction(tr("translate.edit_source"))
@@ -175,7 +177,7 @@ class LangWindow(QMainWindow):
         self.edit_source_action.toggled.connect(self._source_editable)
         if (toggle := self.dock.toggleViewAction()) is not None:
             view.addAction(toggle)
-        view.addAction(tr("translate.show_in_toolbox"), self.show_in_toolbox, QKeySequence("F5"))
+        view.addAction(tr("translate.show_in_toolbox"), self.show_in_toolbox, QKeySequence("Ctrl+Shift+T"))
         bar = widgets.fixed_tool_bar(tr("translate.toolbar"), self, "translateBar")  # each entry is in a menu too
         languages = QToolButton()
         languages.setText(tr("translate.languages"))
@@ -208,7 +210,7 @@ class LangWindow(QMainWindow):
             ),
         ):
             action.setEnabled(can)
-            action.setText(tr(named, what=text) if can and text else tr(plain))
+            action.setText(undo_label(can, text, plain, named))
 
     # the controls
     def _fill_controls(self) -> None:
@@ -312,11 +314,7 @@ class LangWindow(QMainWindow):
             header.setSectionResizeMode(column, header.ResizeMode.Stretch)
 
     def _counts(self, shown: int) -> None:
-        counts = self.doc.counts(self.code())
-        self.statusBar().showMessage(
-            tr("translate.counts", shown=shown, missing=counts[MISSING], unused=counts[UNUSED],
-               changed=counts[CHANGED], problems=counts[PROBLEMS])
-        )  # fmt: skip
+        self.statusBar().showMessage(self.doc.counts_line(self.code(), shown))
 
     def select_id(self, ident: str, code: str = "") -> bool:
         """Select an id's cell (in ``code``'s column, else the first language that is not the source); the filters are
@@ -335,6 +333,10 @@ class LangWindow(QMainWindow):
         self.table.scrollTo(index)
         self._show(ident)
         return True
+
+    def _id_rows(self, query: str) -> list[tuple[str, object]]:
+        """The ids the filters show, those whose id or source text holds every word of ``query``."""
+        return gotorows.by_words(self.doc.id_labels(self.source, self.model.ids), query)
 
     def _moved(self, current) -> None:
         self._show(self.model.ident_at(current.row()))
@@ -494,9 +496,8 @@ class LangWindow(QMainWindow):
         if not wrong:
             return True
         first_code, first = wrong[0]
-        text = tr("translate.save_bad_places", count=len(wrong), ids=", ".join(ident for _c, ident in wrong[:6]))
         choice = widgets.ask_choice(
-            self, tr(TITLE), text,
+            self, tr(TITLE), self.doc.places_prompt(wrong),
             [("save", tr("translate.save_anyway"), QMessageBox.ButtonRole.AcceptRole),
              ("fix", tr("translate.go_to_first"), QMessageBox.ButtonRole.RejectRole)],
             "fix", "fix",
@@ -512,21 +513,17 @@ class LangWindow(QMainWindow):
             return True
         if not self._confirm_places():
             return False
-        try:
-            written = self.doc.save()
-        except OSError as error:
-            self.statusBar().showMessage(tr("translate.save_failed", error=error))
+        saved = self.doc.save_all()
+        if not saved.is_saved:
+            self.statusBar().showMessage(saved.message)
             return False
-        i18n.reload()
         self.index = Index()
         self.finder.index = self.index
         self.undo_stack.setClean()
         self._fill_controls()
         self._refilter()
         self._marked()
-        self.statusBar().showMessage(
-            tr("translate.saved", files=", ".join(written_file.name for written_file in written) or "-")
-        )
+        self.statusBar().showMessage(saved.message)
         return True
 
     def may_leave(self) -> bool:

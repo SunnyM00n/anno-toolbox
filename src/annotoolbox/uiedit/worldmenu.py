@@ -11,7 +11,8 @@ from __future__ import annotations
 from PySide6.QtWidgets import QFileDialog, QInputDialog, QMessageBox
 
 from ..infra.i18n import tr
-from . import worldscene
+from ..uicore import worldscene
+from . import worldimage
 from .uiframe import APP
 
 CHOICES = ("world_picture", "world_model", "world_island")  # what the scene is: one of them, else the stand-in
@@ -66,7 +67,7 @@ class CWorldMenu:
         """The game's files of a kind, listed off the window's thread, one of them picked as the scene."""
         window, game = self.m_window, self.m_window.game
         if game is None:
-            window.statusBar().showMessage(tr("ui.file_gt_open_game_first"))
+            window.statusBar().showMessage(tr("ui.open_game_first"))
             return
 
         def got(names) -> None:
@@ -106,7 +107,7 @@ class CWorldMenu:
             return
         name = settings.get("world_picture")
         try:
-            scene = worldscene.load(name) if name else worldscene.stand_in()
+            scene = worldimage.load(name) if name else worldscene.stand_in()
         except ValueError as error:
             QMessageBox.warning(window, window.windowTitle(), str(error))
             settings.pop("world_picture", None)

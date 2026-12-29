@@ -10,7 +10,6 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 
-FALLBACK_ENV = "ANNO_NATIVE_OBJECTS_COMPILE"  # "0": a variant the game does not ship stays on the current path
 CUTOUT_ENV = "ANNO_NATIVE_CUTOUTS"  # "0": the cut-out volumes by the current path (their stencil passes)
 WATER_ENV = "ANNO_NATIVE_WATER"  # "0": the transparent parts by the current path too (``waternative.ENV``)
 # a part's roles (``desktopgameobjects._CPart``'s passes) -> the technique kind the engine names (shaderview.TECHNIQUES)
@@ -66,8 +65,7 @@ class SNativeStages:
 
 
 def part_variant(natives, stem: str, values: dict):
-    """A part's variant by its effect, vertex format and material switches (``CNativeError`` without one, or for a
-    variant not shipped while ``FALLBACK_ENV`` is 0)."""
+    """A part's variant by its effect, vertex format and material switches (``CNativeError`` without one)."""
     from ..models.shaders import shadercache
 
     effect_info = natives.m_game.read_info(stem)
@@ -79,8 +77,6 @@ def part_variant(natives, stem: str, values: dict):
     variant = natives.variant(
         stem, vertex_format, shadercache.material_switches(effect_info.references, natives.m_game.m_materials, values)
     )
-    if os.environ.get(FALLBACK_ENV, "") == "0" and not natives.shipped(variant):
-        raise CNativeError(f"{stem}: the variant is not shipped")
     return variant, effect_info.references
 
 
@@ -167,7 +163,7 @@ def cutout_shaders(natives, stem: str, values: dict, own_ps, is_water: bool) -> 
 def part_shaders(natives, stem: str, values: dict) -> SPartShaders:
     """In the background: the shipped shaders of a part's passes (``role_calls``), found by the variant's name, with
     no compile of the current path; a variant the game does not ship is compiled from the unmodified source
-    (``NativeShaders.fallback``) unless ``FALLBACK_ENV`` is 0. ``SPartShaders.stages`` holds them by role."""
+    (``NativeShaders.fallback``). ``SPartShaders.stages`` holds them by role."""
     variant, refs = part_variant(natives, stem, values)
     try:
         roles, state = role_calls(natives, variant)

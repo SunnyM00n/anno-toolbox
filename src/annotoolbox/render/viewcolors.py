@@ -1,6 +1,6 @@
 """The 3D view's own colours in the Light and the Dark theme: the editor look's sky and fog, the empty view, and
 the overlays drawn over the island (brush ring, selection, the gizmo's active handle). No Qt, so the renderer
-and ``scripts/editor_shots.py`` use it without a window; the window picks the scheme (``suite.theme.scheme``).
+and ``scripts/editor_shots.py`` use it without a window; the window picks the scheme (``suite.look.theme.scheme``).
 
 The game-look modes (the game's light, 2070's look) keep the game's colours whatever the theme; so do the
 colours that say what a thing is - the gizmo's axes, the markers' kinds, the water tool's lines.

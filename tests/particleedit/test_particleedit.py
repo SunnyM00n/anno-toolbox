@@ -24,12 +24,13 @@ from tests.particleedit.particleeditfakes import particle_game as game  # noqa: 
 from annotoolbox.formats import efc1701
 from annotoolbox.formats.efc1701edit import CBraceDoc, field_text
 from annotoolbox.formats.rdp117 import parse_rdp
+from annotoolbox.infra.i18n import tr
 from annotoolbox.models.particles.particles2070 import parse_efc
 from annotoolbox.particleedit import outline, projectpart, rdptools, saving
 from annotoolbox.particleedit.curves import COLORS, SBraceColors, SBraceGraph, SXmlCurve
 from annotoolbox.particleedit.effectdoc import BRACE, RDP, XML, CEffectDoc
-from annotoolbox.suite import buildout
-from annotoolbox.suite.project import CProject
+from annotoolbox.suite.project import buildout
+from annotoolbox.suite.project.project import CProject
 
 
 def test_each_syntax_reads_and_writes_back_byte_for_byte(tree117, tree2070, tree1701):  # noqa: F811
@@ -230,7 +231,7 @@ def test_the_window_edits_an_effect_and_undoes_it(qt, tree117, tmp_path):  # noq
     window._redraw()
     assert window.m_scene.m_effects[0].file != RDP_PATH and window.current_item().key == "header"
     window.m_form.edited.emit(next(r for r in window.current_item().rows if r.name == "FrameTime"), "abc")
-    assert "no number" in window.statusBar().currentMessage()
+    assert tr("assets.text_no_number", text="abc") in window.statusBar().currentMessage()
     window.tint((1.0, 0.0, 0.0, 1.0))
     window.undo()
     window.undo()
@@ -255,8 +256,8 @@ def test_a_curve_drawn_in_the_graph_is_one_undo_step(qt, tree2070, tmp_path):
 
 
 def test_an_effect_opened_from_a_model_plays_in_it_and_saves_a_copy(qt, tree117, tmp_path):  # noqa: F811
-    from annotoolbox.particleedit.particlewindow import effects_of_model
-    from annotoolbox.suite import project
+    from annotoolbox.particleedit.effectdoc import effects_of_model
+    from annotoolbox.suite.project import project
 
     assert effects_of_model(tree117, "anno117", CFG) == [RDP_PATH]
     window = window_on(tree117, tmp_path)
@@ -327,7 +328,7 @@ def test_a_save_the_project_cannot_take_is_said_and_stays_unsaved(qt, tree117, t
     from PySide6.QtWidgets import QMessageBox
 
     from annotoolbox.particleedit.saving import SPlan
-    from annotoolbox.suite.project import SEditsFolder
+    from annotoolbox.suite.project.project import SEditsFolder
 
     def refuse(*_args, **_kwargs):
         raise PermissionError("no room")

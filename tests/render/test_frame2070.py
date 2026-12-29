@@ -293,7 +293,7 @@ from annotoolbox.sources import gametree
 from annotoolbox.modelkit import modelscene
 from annotoolbox.modelkit.modelfiles import CModelFiles
 from annotoolbox.modelkit.modelrender import SViewState
-from annotoolbox.modelkit.modelview import rhi_picture
+from annotoolbox.modelkit.widgets.modelview import rhi_picture
 app = QApplication([])
 root, shots = sys.argv[1], json.loads(sys.argv[2])
 tree = gametree.open_game("anno2070", Path(root))

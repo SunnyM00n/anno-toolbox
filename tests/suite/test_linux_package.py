@@ -1,5 +1,5 @@
 """The Linux download: the packer's command, the release's files, the tarball, the desktop entry, the AppImage's place,
-what Linux reads of a release (scripts/installer_linux.py, suite/install.py, suite/shortcuts.py, suite/updates.py)."""
+what Linux reads of a release (scripts/installer_linux.py, suite/update/install.py, suite/shell/shortcuts.py, suite/update/updates.py)."""
 
 import json
 import sys
@@ -7,12 +7,10 @@ import tarfile
 
 import pytest
 
-from annotoolbox.paths import REPO_ROOT
-from annotoolbox.suite import install, installevents, shortcuts, updates
-
-sys.path.insert(0, str(REPO_ROOT / "scripts"))
 import installer_bundle as bundle
 import installer_linux as linux
+from annotoolbox.suite.shell import shortcuts
+from annotoolbox.suite.update import install, installevents, updates
 
 EDITION = bundle.EDITIONS["public"]
 

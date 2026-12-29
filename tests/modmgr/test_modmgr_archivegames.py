@@ -5,11 +5,13 @@ from __future__ import annotations
 
 import dataclasses
 import os
+import re
 import subprocess
 from pathlib import Path
 
 import pytest
 
+from annotoolbox.infra.i18n import tr
 from annotoolbox.modmgr import archivegames as ag
 from annotoolbox.othergames import delivery2205
 from annotoolbox.suite.settings import CSettings
@@ -45,9 +47,9 @@ def loose(tmp_path: Path, **kw) -> ag.CLooseGame:
 def test_loose_actions_stay_off_until_the_owner_confirms_the_game(tmp_path):
     g = loose(tmp_path)
     assert not g.confirmed and g.switch_state() is False
-    with pytest.raises(ag.CLooseError, match="not confirmed"):
+    with pytest.raises(ag.CLooseError, match=re.escape(tr("common.loose_files_not_confirmed_game"))):
         g.set_switch(True)
-    with pytest.raises(ag.CLooseError, match="not confirmed"):
+    with pytest.raises(ag.CLooseError, match=re.escape(tr("common.loose_files_not_confirmed_game"))):
         g.install_mod(make_mod(tmp_path))
     assert (tmp_path / "engine.ini").read_text(encoding="utf-8") == INI
     ag.LOOSE_CONFIRMED["anno2205"] = "2026-11-13"
@@ -67,7 +69,7 @@ def test_the_switch_changes_only_the_value_and_keeps_the_games_file_once(tmp_pat
     assert (g.m_root / ag.INI_KEPT).read_text(encoding="utf-8") == INI  # the first state, not a later one
     assert ag.with_flag("PreferLocalFiles = 0\n", True) == "PreferLocalFiles = 1\n"
     assert ag.with_flag("<PreferLocalFiles>1</PreferLocalFiles>", False) == "<PreferLocalFiles>0</PreferLocalFiles>"
-    with pytest.raises(ag.CLooseError, match="does not name"):
+    with pytest.raises(ag.CLooseError, match=re.escape(tr("common.engine_ini_not_name_preferlocalfiles"))):
         ag.with_flag("{}", True)
 
 
@@ -103,7 +105,7 @@ def test_two_mods_never_share_a_path_and_paths_stay_inside_the_game(tmp_path):
             ag._safe(bad)
     with pytest.raises(ag.CLooseError, match="plain name"):
         g.install_mod(make_mod(tmp_path, "ok"), name="../evil")
-    with pytest.raises(ag.CLooseError, match="holds no files"):
+    with pytest.raises(ag.CLooseError, match=re.escape(tr("common.holds_no_files", folder="\0").split("\0")[1])):
         (tmp_path / "empty").mkdir()
         g.install_mod(tmp_path / "empty")
 
@@ -181,7 +183,7 @@ def test_the_switch_keeps_the_encoding_and_puts_the_file_back_when_it_does_not_t
     ini.write_bytes(ini.read_bytes() + b"; added by hand\r\n")
     mine = ini.read_bytes()
     monkeypatch.setattr(ag, "prefer_local", lambda _p: None)
-    with pytest.raises(ag.CLooseError, match="did not take"):
+    with pytest.raises(ag.CLooseError, match=re.escape(tr("common.engine_ini_not_take_change"))):
         g.set_switch(False)
     assert ini.read_bytes() == mine  # as this call found it, not the first kept state
     assert (g.m_root / ag.INI_KEPT).read_bytes() == raw
@@ -207,7 +209,7 @@ def test_the_rows_say_per_game_what_is_installed(tmp_path):
 
 
 def test_restore_is_the_deliverys_own(tmp_path, monkeypatch):
-    from annotoolbox.editor import archivedelivery as ad
+    from annotoolbox.islandkit.othergames import archivedelivery as ad
 
     seen = []
     fake = dataclasses.replace(ad.ISLAND_DELIVERIES["anno2070"], restore=lambda settings, log: seen.append(1) or True)
@@ -229,15 +231,13 @@ def test_installed_games_are_only_read(key, tmp_path):
 
 
 @pytest.fixture
-def installs_page(tmp_path):
+def installs_page(qt, tmp_path):
     """``installs_page(**settings)`` makes the Installs page offscreen for those settings (a workspace is given)."""
     pytest.importorskip("PySide6")
-    from PySide6.QtWidgets import QApplication
 
     from annotoolbox.modmgr.installspage import CInstallsPage
     from annotoolbox.suite.background import CBackground
 
-    qt = QApplication.instance() or QApplication([])
     yield lambda **kw: CInstallsPage(
         CSettings(workspace=str(tmp_path / "ws"), **kw), CBackground(), is_synchronous=True
     )

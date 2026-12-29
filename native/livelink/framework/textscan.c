@@ -79,14 +79,6 @@ void hlib_pools_free(HlibPools *ps) {
     memset(ps, 0, sizeof(*ps));
 }
 
-int hlib_in_asset_list(const char *xml, const char *p) {
-    for (const char *q = p; q > xml + 11; q--) { /* the nearest list tag before p: an opening one means inside */
-        if (q[-1] == '>' && q - xml >= 12 && !memcmp(q - 12, "</AssetList>", 12)) return 0;
-        if (q[-1] == '>' && q - xml >= 11 && !memcmp(q - 11, "<AssetList>", 11)) return 1;
-    }
-    return 0;
-}
-
 static int span_add(HlibListSpans *s, const char *b, const char *e) {
     if (s->n == s->cap) {
         int cap = s->cap ? s->cap * 2 : 64;
@@ -210,6 +202,27 @@ long long hlib_xml_int(const char *b, const char *e) {
 long long hlib_xml_num(const char *p, const char *e, const char *tag, long long dflt) {
     const char *b, *te;
     return hlib_xml_span(p, e, tag, &b, &te) ? hlib_xml_int(b, te) : dflt;
+}
+
+int hlib_xml_double(const char *p, const char *end, const char *tag, double *out) {
+    const char *b, *e;
+    char buf[48];
+    if (!hlib_xml_span(p, end, tag, &b, &e) || e - b > 40) return 0;
+    memcpy(buf, b, (size_t)(e - b));
+    buf[e - b] = 0;
+    const char *stop;
+    double v = hlib_strtod(buf, &stop);
+    if (stop == buf) return 0;
+    *out = v;
+    return 1;
+}
+
+int hlib_xml_text(const char *p, const char *end, const char *tag, char *out, int cap) {
+    const char *b, *e;
+    if (!hlib_xml_span(p, end, tag, &b, &e) || e - b >= cap) return 0;
+    memcpy(out, b, (size_t)(e - b));
+    out[e - b] = 0;
+    return 1;
 }
 
 int hlib_xml_item(const char **p, const char *e, const char **b, const char **ie) {
@@ -369,6 +382,8 @@ const char *hlib_json_elem(const char *p, const char *e, const char **v) {
 
 long long hlib_json_num(const char *obj, const char *e, const char *key, long long dflt) {
     const char *v = hlib_json_value(obj, e, key);
+    if (v && e - v >= 4 && !strncmp(v, "true", 4)) return 1; /* a JSON boolean is a number here, not the default */
+    if (v && e - v >= 5 && !strncmp(v, "false", 5)) return 0;
     return v && (*v == '-' || (*v >= '0' && *v <= '9')) ? hlib_json_int(v, e) : dflt;
 }
 
@@ -431,8 +446,9 @@ static uint32_t digits_at(const char *p, const char *end, const char **after) {
     return q == p || v > 4294967295ULL ? 0 : (uint32_t)v;
 }
 
-uint32_t hlib_name_source(const char *name, const char *prefix) {
-    const char *end = name + 64, *after;
+/* the name ends at end (the caller's own bound: a buffer's end, never a guessed length) */
+static uint32_t name_source_to(const char *name, const char *end, const char *prefix) {
+    const char *after;
     if (!starts_at(name, end, prefix)) return 0;
     uint32_t v = digits_at(name + strlen(prefix), end, &after);
     return v && after < end && *after == '_' ? v : 0;
@@ -451,7 +467,7 @@ int hlib_scan_sources(const char *text, size_t len, const char *prefix, HlibSour
         if (!ours || !starts_at(p, end, "</GUID>")) continue;
         p = skip_space(p + 7, end);
         if (!starts_at(p, end, "<Name>")) continue;
-        uint32_t source = hlib_name_source(p + 6, prefix);
+        uint32_t source = name_source_to(p + 6, end, prefix);
         if (source) {
             out[n].ours = ours;
             out[n].source = source;

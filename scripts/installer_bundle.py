@@ -18,6 +18,8 @@ import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 
+import repofiles
+
 ROOT = Path(__file__).resolve().parents[1]
 PROGRAM = (
     "AnnoToolbox"  # the program's name: AnnoToolbox.exe (the window) and, on Windows, AnnoToolbox.com (the console)
@@ -86,6 +88,12 @@ THIRD_PARTY_FIXED = (
     ("Python", "PSF-2.0", "the interpreter and its standard library"),
     ("Qt", "LGPL-3.0", "the Qt libraries are separate files in _internal/PySide6 and can be replaced"),
     ("PyInstaller", "GPL-2.0-with-exception", "the boot loader; the exception allows bundled programs of any license"),
+    (
+        "WinUI theme values",
+        "MIT",
+        "colours and measures of Microsoft's WinUI 3 in suite/data/winui3-values.json, with its notice "
+        "winui3-values.LICENSE.txt",
+    ),
     ("texconv", "MIT", "Microsoft DirectXTex, in tools/"),
     (
         "ww2ogg codebooks",
@@ -165,11 +173,17 @@ def package_data_missing(package_dir: Path, bundled: Path) -> list[str]:
     return out
 
 
+def checkout_tools() -> list[Path]:
+    """The checkout's ``tools/`` and, in a linked worktree, the main checkout's (the programs are untracked)."""
+    main = repofiles.main_checkout(ROOT)
+    return [ROOT / "tools", *([main / "tools"] if main else [])]
+
+
 def find_texconv(tree: Path, environ: dict[str, str]) -> Path | None:
     """texconv: ``ANNO_TEXCONV``, the tree's ``tools/``, the checkout's, then PATH."""
     explicit = environ.get("ANNO_TEXCONV")
     options = [Path(explicit)] if explicit else []
-    options += [tree / "tools" / "texconv.exe", ROOT / "tools" / "texconv.exe"]
+    options += [tree / "tools" / "texconv.exe", *(folder / "texconv.exe" for folder in checkout_tools())]
     if on_path := shutil.which("texconv"):
         options.append(Path(on_path))
     return next((option for option in options if option.is_file()), None)
@@ -179,7 +193,7 @@ def find_codebooks(tree: Path, environ: dict[str, str]) -> Path | None:
     """The Vorbis codebook file: ``ANNO_WW_CODEBOOKS``, the tree's ``tools/``, then the checkout's."""
     explicit = environ.get("ANNO_WW_CODEBOOKS")
     options = [Path(explicit)] if explicit else []
-    options += [tree / "tools" / CODEBOOKS, ROOT / "tools" / CODEBOOKS]
+    options += [tree / "tools" / CODEBOOKS, *(folder / CODEBOOKS for folder in checkout_tools())]
     return next((option for option in options if option.is_file()), None)
 
 
@@ -223,11 +237,8 @@ def folder_files(folder: Path) -> list[str]:
 
 
 def sha256_file(path: Path) -> str:
-    digest = hashlib.sha256()
     with path.open("rb") as handle:
-        for block in iter(lambda: handle.read(1 << 20), b""):
-            digest.update(block)
-    return digest.hexdigest()
+        return hashlib.file_digest(handle, "sha256").hexdigest()
 
 
 def sums_text(root: Path, rel_paths: list[str]) -> str:

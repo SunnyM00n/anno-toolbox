@@ -5,7 +5,7 @@ from __future__ import annotations
 import struct
 
 from annotoolbox.infra import i18n
-from annotoolbox.suite import apps
+from annotoolbox.suite.apps import apps
 from annotoolbox.suite.settings import CSettings
 from annotoolbox.uimodel import sources
 
@@ -136,7 +136,6 @@ APPS = (
     "sound",
     "mods",
     "maps",
-    "moddiff",
     "saves",
     "particles",
     "converter",

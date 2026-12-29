@@ -10,7 +10,7 @@ import re
 from dataclasses import dataclass, replace
 
 from ..formats import phoenixedit
-from . import fields
+from ..formats import phoenixfields as fields
 from .viewmodels import CSamples
 
 ENUM_BOOLEAN, ENUM_VALUE = "d7ef3d58", "6c4a2404"  # the enum operators that read an enum asset

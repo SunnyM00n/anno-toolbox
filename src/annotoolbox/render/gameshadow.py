@@ -34,7 +34,8 @@ CASTER_NAMES = SHADOW_NAMES | {"cLgtDirection", "cModelPerFrameDataOffset", "cMo
 
 
 def poisson_disc(count: int = 16, seed: int = 117) -> np.ndarray:
-    """``cShadowSampleOffsets``: Poisson-disc offsets in -1..1 (the engine's own table is not read: ours, fixed)."""
+    """``cShadowSampleOffsets``: Poisson-disc offsets in -1..1 (the engine's own table is not read: ours, fixed). It
+    takes 50 ms, so the view reads ``SAMPLES``, the table it gives for its defaults (a test says they stay equal)."""
     rng = np.random.default_rng(seed)
     points: list[np.ndarray] = []
     min_spacing = 0.5
@@ -49,7 +50,27 @@ def poisson_disc(count: int = 16, seed: int = 117) -> np.ndarray:
     return np.asarray(points[:count])
 
 
-SAMPLES = poisson_disc()
+# poisson_disc() with its defaults, stored: made at every import it cost 50 ms of each renderer user's start [ours]
+SAMPLES = np.asarray(
+    [
+        (0.20812228050773496, -0.2790674577371359),
+        (-0.6373934916239397, 0.11515316524607733),
+        (0.7238221118011849, -0.36945783637506624),
+        (-0.05139741387981367, -0.8007055739718765),
+        (0.41104155558741917, 0.5016445096899023),
+        (-0.6128007193105935, -0.42867445798765136),
+        (-0.6578369689600849, 0.7354613290060112),
+        (-0.10314314896789334, 0.8613004505026476),
+        (-0.12774617361477802, 0.3228602226626427),
+        (0.9592522451305274, 0.11471940428635219),
+        (0.5085989417248866, -0.8403555319272156),
+        (-0.2431534699130944, -0.14952450432581488),
+        (-0.4827196395458466, -0.8257513713484792),
+        (0.5380081066452886, 0.06935050283833899),
+        (0.3720505132145997, 0.9173243592923321),
+        (-0.9475492514002493, -0.17783579145838124),
+    ]
+)
 
 
 @dataclass(frozen=True)

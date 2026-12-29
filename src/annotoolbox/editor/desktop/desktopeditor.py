@@ -12,17 +12,20 @@ from PySide6.QtCore import QObject, Qt
 from PySide6.QtGui import QIcon, QImage, QPixmap
 from PySide6.QtWidgets import QListWidget, QListWidgetItem, QMessageBox
 
-from ...infra.i18n import N_, tr
+from ...infra.i18n import N_, tr, trn
+from ...islandkit import terraintools
+from ...islandkit.sessionopen import open_session
+from ...islands.editmodel import game_of
 from ...render import nativelook, quality, rhiwindow
-from ...suite import features
-from ...suite.extspecs import SSettingsRows
-from .. import islandrules, terraintools
-from ..editsession import CEditSession, game_of
+from ...suite.apps import features
+from ...suite.apps.extspecs import SSettingsRows
+from ...suite.background import emit_named
+from ...suite.widgets import dialogs
+from .. import islandrules
+from ..modes import BRUSHES, modes_of
 from .desktopgroup import new_island_choices
 from .desktoppanels import CLibraryPanel, CMaterialGallery, CObjectsPanel, CPropertiesPanel
 from .desktopplace import CPlaceablesPanel
-from .desktopslotstab import SLOT_GAMES
-from .desktopview import BRUSHES, TOOLS
 from .minimappanel import CMinimapPanel
 
 LOOKS = (
@@ -80,22 +83,11 @@ GAME_OCCLUSION_GAMES = ("anno1800", "anno2205")  # the game look makes an ambien
 GAME_LOOK_DEVICES = {"anno1800": ("d3d12", "d3d11"), "anno2205": ("d3d12", "d3d11")}
 DEVICE_NAMES = {"d3d12": "Direct3D 12", "d3d11": "Direct3D 11", "vulkan": "Vulkan", "gl": "OpenGL", "opengl": "OpenGL"}
 GAME_TERRAIN = ("anno1800",)  # other games whose islands have the game's near terrain (height pages) for the view
-NO_TOOLS = {
-    "anno117": {"blocker"},
-    "anno2070": {"active", "surf"},
-    "anno1404": {"forest", "active", "surf"},  # trees are objects: the spray places them
-    "anno1701": {"forest", "blocker", "active", "surf"},
-    "anno1800": {"forest", "blocker"},
-    "anno2205": {"forest", "blocker", "active", "surf"},  # trees are props; no active map or surf in a session map
-    "built": {"blocker", "active", "surf"},
-    "file": {"blocker", "active", "surf"},
-}
 CHECK_NAMES = {
     "rules": N_("islands.rules"),
     "slots": N_("islands.slots"),
     "falls": N_("islands.falls"),
 }  # the checks of the Grid tab
-OTHER_NO_TOOLS = {"water", "forest", "place", "blocker", "spray", "active", "surf"}  # an island of another game
 
 
 def is_own_window(settings) -> bool:
@@ -157,26 +149,6 @@ def set_shipped(shell, is_on: bool) -> None:
     shell.sync()
 
 
-def game_tools(games: tuple[str, ...] | None) -> set[str]:
-    """The tools any island of these games (None: all) offers."""
-    kinds = games or tuple(NO_TOOLS)
-    return set().union(*(set(TOOLS) - NO_TOOLS.get(k, OTHER_NO_TOOLS) for k in kinds))
-
-
-def modes(island_info: dict, island: dict) -> dict:
-    """What an opened island (``editorapp.CApp.island``) may do: its tools and how it is saved and built."""
-    kind = island_info.get("kind")
-    tools = set(TOOLS) - NO_TOOLS.get(kind, OTHER_NO_TOOLS)
-    if not island_info.get("editable", True):
-        tools = {"select"}
-    game = island.get("game_name") or ("Anno 2070" if island.get("mode") == "2070" else "Anno 117")
-    return {
-        "tools": tools,
-        "game": game,
-        "buildable": island_info.get("buildable", kind in ("built", "anno117", "anno2070")),
-    }
-
-
 class CChecksPanel(QListWidget):
     """The checks' results (the view tab "Checks"); a click flies to the place."""
 
@@ -233,24 +205,6 @@ class CHistoryPanel(QListWidget):
             pass
 
 
-def open_session(editor, island_info: dict) -> tuple:
-    """(editor, island, session): the opened island's data and its edit session, made off the window's thread when
-    the island is large (``workbench.CMainWindow._load``)."""
-    from . import desktopgame  # noqa: F401  # imported here, not by the window's thread when the look is chosen (1.4 s)
-
-    island = editor.island_data()
-    island["readonly"] = not island_info.get("editable", True)  # the app decides (the island's JSON is cached)
-    session = CEditSession(island, editor.edits(), is_readonly=not island_info.get("editable", True))
-    session.finish_loading()
-    prime = getattr(editor, "slot_assets", None)
-    if prime is not None and game_of(island, kind=str(island_info.get("kind", ""))) in SLOT_GAMES:
-        try:  # the Slots list reads the game's asset files: here, not on the window's thread
-            prime()
-        except Exception:  # the list says why itself when it asks again
-            pass
-    return editor, island, session
-
-
 class CIslandDoc(QObject):
     """One island open in the workbench: its edit session and panels, and what the ribbon's buttons do to it.
     The workbench's view is loaded with it and emptied again by ``close``. ``info``: what the app opened
@@ -262,7 +216,7 @@ class CIslandDoc(QObject):
         self.m_view, self.m_background = shell.m_view, shell.m_background
         self.m_is_alive = True
         self.m_editor, island, self.m_session = prepared or open_session(shell.m_app.m_editor, island_info)
-        self.m_modes = modes(island_info, island)
+        self.m_modes = modes_of(island_info, island)
         self.m_own_materials: list[dict] = []
         self.m_view.load(self.m_session, self.m_editor)
         self.apply_quality()
@@ -310,12 +264,15 @@ class CIslandDoc(QObject):
         renderer = getattr(self.m_view, "m_renderer", None)
         left = renderer.busy() if renderer is not None else 0
         if left:
-            parts.append(tr("islands.loading_n_models_textures", n=left))
+            parts.append(trn("islands.loading_n_models_textures", left))
         return ", ".join(parts)
 
     def report_notes(self) -> None:
         """What the island's reader left out (``IslandEditor.notes``): into the Log, the first in the status bar."""
-        notes = getattr(self.m_editor, "m_notes", None) or []
+        notes = [
+            *([self.m_session.m_island["edit_note"]] if self.m_session.m_island.get("edit_note") else []),
+            *(getattr(self.m_editor, "m_notes", None) or []),
+        ]
         for note in notes:
             self.m_shell.m_log.appendPlainText(note)
         if notes:
@@ -358,7 +315,7 @@ class CIslandDoc(QObject):
         """An island of a game with a look of its own shaders other than 117's (``desktopgame.LOOKS``: 1800, 2205)
         opens in it where the view draws on Direct3D (12, the default, or 11), 1800's with the game's terrain (the
         rule for 117 of 2026-11-13: the editor's look is the fallback; island-1800-2205-view.md 4)."""
-        from .desktopgame import LOOKS as GAME_LOOKS
+        from ...render.island.desktopgame import LOOKS as GAME_LOOKS
 
         game = self.m_session.m_island.get("game")
         if game in GAME_LOOKS and getattr(self.m_view, "m_backend", "gl") in ("d3d12", "d3d11"):
@@ -412,7 +369,7 @@ class CIslandDoc(QObject):
         """Per look and ``shadows``: (enabled, checked). 117's rules are for 117's islands, built or vanilla, and the
         game's own shaders also for the games with a look of theirs (with the game's terrain where the island has
         it); the 2070 look for islands edited for 2070."""
-        from .desktopgame import LOOKS as GAME_LOOKS
+        from ...render.island.desktopgame import LOOKS as GAME_LOOKS
 
         island, options = self.m_session.m_island, self.m_view.m_opts
         game = island.get("game")
@@ -500,8 +457,9 @@ class CIslandDoc(QObject):
         self.m_shell.sync()
 
     def set_tool(self, action: str) -> None:
-        """A tool button (``tool_raise``, ``tool_plant``, ``tool_paint``, ...): the tool, and its brush mode."""
-        name, brush = action.removeprefix("tool_"), self.m_view.m_brush
+        """A palette button (``pick_height``, ...: the tool as it was) or a tool variant (``tool_raise``,
+        ``tool_plant``, ...): the tool, and its brush mode."""
+        name, brush = action.removeprefix("pick_").removeprefix("tool_"), self.m_view.m_brush
         if name in ("raise", "lower", "flatten", "smooth", *terraintools.MODES):
             brush["mode"], name = name, "height"
         elif name in ("plant", "clear"):
@@ -571,7 +529,7 @@ class CIslandDoc(QObject):
         try:
             self.m_session.save(self.m_editor)
         except Exception as exc:
-            QMessageBox.warning(self.m_shell, tr("common.save"), tr("islands.could_not_save", error=exc))
+            dialogs.save_failed(self.m_shell, tr("common.save"), exc)
             return False
         self.say(tr("common.saved_path", path=self.m_editor.m_edits_path))
         return True
@@ -679,12 +637,12 @@ class CIslandDoc(QObject):
         def side():
             own = editor.materials()
             problems, vanilla, library = [], [], {}
-            if "paint" in tools:
+            if "paint" in tools and self.m_is_alive:  # a closed island's side data is not read for nobody
                 try:
                     vanilla = editor.vanilla_materials()
                 except Exception as exc:
                     problems.append(tr("islands.no_117_ground_materials", error=f"{type(exc).__name__}: {exc}"))
-            if "place" in tools:
+            if "place" in tools and self.m_is_alive:
                 try:
                     library = editor.library()
                 except Exception as exc:
@@ -727,12 +685,14 @@ class CIslandDoc(QObject):
         def load():
             out = {}
             for number, material in enumerate(materials, 1):
+                if not self.m_is_alive:  # the island was closed: its textures are not made for nobody
+                    break
                 try:
                     out[material["diffuse"]] = editor.swatch_rgb(material["diffuse"], 44)
                 except Exception:  # a texture that does not load keeps the plain entry (the Checks tab says why)
                     pass
                 if number % batch == 0 and out:
-                    self.m_background.done.emit(show, out)
+                    emit_named(self.m_background, "done", show, out)
                     out = {}
             return out
 

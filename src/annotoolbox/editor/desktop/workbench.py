@@ -1,34 +1,31 @@
 """The island editor as a PC application (Qt, PySide6): one workbench window over ``editorapp.CApp``, laid out
-as a ribbon of tabs (``desktopribbon``), the 3D view (``desktopview``) with a
-row of view tabs above it, an Islands dock on the left (per game its Native, Edited and From-other-games islands,
-``desktopislands``), the Material Gallery, Object Groups, Properties and the object tree on the
-right, and a status bar with the camera and the mode. "Edit" loads an island into the window (one at a time);
-the window never starts again. Plan and use: ``docs/apps/island-editor.md``.
+as a tool-options bar (``desktoptools``) over the 3D view (``desktopview``) with the tool palette at its edge and the
+viewport bar (``desktopviewbar``) under it, a row of view tabs, an Islands dock on the left (per game its Native, Edited
+and From-other-games islands, ``desktopislands``), the Material Gallery, Object Groups, Properties and the object tree
+on the right, and a status bar with the mode. "Edit" loads an island into the window (one at a time); the window never
+starts again. Plan and use: ``docs/apps/island-editor.md``.
 
     anno-toolbox
 """
 
 from __future__ import annotations
 
+import gc
 import json
 import sys
 import time
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QTimer
-from PySide6.QtGui import QAction, QGuiApplication, QKeySequence
+from PySide6.QtGui import QAction, QGuiApplication, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
-    QComboBox,
     QDockWidget,
-    QDoubleSpinBox,
-    QFileDialog,
-    QInputDialog,
+    QHBoxLayout,
     QLabel,
     QMainWindow,
     QMessageBox,
     QPlainTextEdit,
-    QSlider,
     QStackedWidget,
     QTabBar,
     QTabWidget,
@@ -37,44 +34,40 @@ from PySide6.QtWidgets import (
 )
 
 from ...infra.i18n import N_, tr
-from ...islands.donor117 import GRID_SIZES
+from ...islandkit.othergames import archivedelivery
+from ...islandkit.sessionopen import open_session
 from ...render import quality, rhiview
-from ...suite import centralmenu, docklayout, features, gamesync, icons, qualitydialog, settingsdialog, theme, widgets
-from ...suite.background import CBackground, long_lived, release_long_lived
-from ...suite.extspecs import SIslandStart
-from .. import archivedelivery, editorapp
-from . import flycamera
+from ...suite.apps import features, gamesync
+from ...suite.apps.extspecs import SIslandStart
+from ...suite.background import CBackground, collect_on_gui_thread, long_lived, release_long_lived
+from ...suite.look import theme
+from ...suite.shell import accesskeys, centralmenu, settingsdialog
+from ...suite.widgets import docklayout, emptystate, icons, qualitydialog, widgets
+from .. import editorapp
+from ..actionstate import checked_states
+from ..modes import MODES, TOOLS, available, game_tools, mode_of, tool_action
+from ..toolitems import items_for
+from . import desktopmenus, desktopopen
 from .desktopeditor import (
-    LOOKS,
     LOOKS_2070,
     CIslandDoc,
-    game_tools,
     is_own_window,
     look_blocker,
-    open_session,
-    set_shipped,
     settings_rows,
     shipped_state,  # fmt: skip
 )
 from .desktopforms import edit_menu as forms_menu
 from .desktopgroup import edit_menu
-from .desktopislands import CGameTab, open_at_start, tab_title
+from .desktopislands import CGameTab, open_at_start, tab_title, totals_text
 from .desktopjobs import CANCEL, STOP, WAIT, CJobRunner
+from .desktopkeys import show_keys
 from .desktopprogress import COpenProgress
 from .desktoprhiview import make_island_view
-from .desktopribbon import (
-    MODES,
-    CRibbon,
-    available,
-    items,
-    make_actions,
-    mode_of,
-    one_line,
-    tabs_for,
-    tool_action,
-)
+from .desktopstrips import CStaleStrips
+from .desktoptools import COptions, CPalette, make_actions
+from .desktopviewbar import CViewportBar, shown_menu
 
-TITLE = "Anno Island Editor"
+TITLE = desktopopen.TITLE
 PAGES = {
     "Viewport": N_("islands.viewport"),
     "Checks": N_("common.checks"),
@@ -93,7 +86,6 @@ DOCK_TITLES = {
 }
 LAYOUT_VERSION = 2  # the state version: raise it when docks change, an older remembered layout is then ignored
 SMOKE_MIN_S, SMOKE_WAIT_S = 4.0, 90.0  # seconds: before ``--smoke`` looks, and how long it waits for the island to draw
-HELP = N_("islands.left_drag_orbits_middle_pans")
 # How long Python lets one thread run before it hands the interpreter lock on (the default is 5 ms). The island's
 # reads run in worker threads in Python; with the default the window's thread waited up to a second for its turn
 # between two events while three of them ran (known-issues "Island editor held the window while an island opened").
@@ -125,13 +117,6 @@ def request_name(request: tuple) -> str:
     return str(listed_name(request)).replace("\\", "/").rsplit("/", 1)[-1]
 
 
-def gizmo_action(gizmo) -> str:
-    """The ribbon button of the view's gizmo mode."""
-    if gizmo.m_mode == "rotate":
-        return "gizmo_tilt" if gizmo.m_can_tilt else "gizmo_turn"
-    return "gizmo_scale" if gizmo.m_mode == "scale" else "gizmo_move"
-
-
 class CHolder(QWidget):
     """The slot of a dock or view page: an island's panel, or a note while no island is open."""
 
@@ -155,6 +140,11 @@ class CHolder(QWidget):
 
 
 class CMainWindow(CJobRunner, QMainWindow):
+    m_look_actions: dict[str, QAction]  # the View menu's looks, set by ``desktopmenus``
+    m_look_tips: dict[str, str]
+    m_shipped_action: QAction
+    m_target_actions: list[QAction]
+
     def __init__(
         self, app: editorapp.CApp | None = None, games: tuple[str, ...] | None = None, should_wait_for_list: bool = True
     ) -> None:
@@ -176,31 +166,33 @@ class CMainWindow(CJobRunner, QMainWindow):
         self.m_is_closing = False  # the window waits for its workers before it closes (``finish_work``)
         self.m_background = CBackground(self)
         self.setWindowTitle(self.m_title)
-        tabs = tabs_for(self.m_app.m_games, game_tools(self.m_app.m_games))
-        self.m_needs = {item.id: item.requirement for item in items(tabs)}
-        self.m_icon_names = {item.id: item.icon for item in items(tabs)}
+        items = items_for(self.m_app.m_games, game_tools(self.m_app.m_games))
+        self.m_needs = {item.id: item.requirement for item in items}
+        self.m_icon_names = {item.id: item.icon for item in items}
         # The one 3D view lives from the start: a second one added to the shown window made Qt recreate it.
         settings = self.m_app.m_settings
         self.m_view = make_island_view(rhiview.chosen(settings.renderer), self, is_own_window(settings))
         self.m_view.status.connect(self.say)
         self.m_view.m_group.m_settings = self.m_app.m_settings  # the start values of a new island
-        self.m_actions = make_actions(self, tabs)
+        self.m_actions = make_actions(self, items)
         self.apply_theme()
         hints = QGuiApplication.styleHints()
         if hints is not None:  # the system's light or dark, live (the setting "system")
             hints.colorSchemeChanged.connect(self.system_scheme_changed)
         self._bind_actions()
-        self.m_ribbon = CRibbon(self.m_actions, tabs)
-        self.m_ribbon.fieldChanged.connect(self._field)
+        self.m_palette = CPalette(self.m_actions, items)
+        self.m_options = COptions(self.m_actions, items, TOOLS)
+        self.m_options.fieldChanged.connect(self._field)
+        self.m_viewbar = CViewportBar(
+            next((item for item in items if item.id == "goto"), None),
+            shown_menu(self, self.m_actions, desktopmenus.SHOWN_IDS),
+        )
+        self._wire_viewbar()
         self._toolbars()
         self._pages()
         self.resize(*window_size(self.screen().availableGeometry().size().toTuple()))
         self._docks()
-        self._menus()
-        bar = self.menuBar()
-        self.m_ribbon.set_access_keys(
-            widgets.access_letters(action.text() for action in bar.actions()), widgets.menu_groups(bar)
-        )
+        self._menus(next((item for item in items if item.id == "target"), None))
         self._status()
         self.m_progress = COpenProgress(self)
         self._m_default_layout = self.saveState(LAYOUT_VERSION)
@@ -236,14 +228,14 @@ class CMainWindow(CJobRunner, QMainWindow):
     def restore_layout(self) -> None:
         """The window size, place and docks of the last run (settings ``layout``); a state this window cannot
         take (docks that are gone) leaves the default."""
-        layout = self.m_app.m_settings.layout
+        layout = self.m_app.m_settings.value("layout")
         if self.m_should_persist_layout and layout:
             docklayout.restore(self, layout, LAYOUT_VERSION)
 
     def remember_layout(self) -> None:
-        """The docks, and the window's place unless it is a page of another window (the suite's shell)."""
+        """The docks, and the window's place unless it is a page of another window (the Toolbox's shell)."""
         if self.m_should_persist_layout:
-            geometry = self.m_app.m_settings.layout.get("geometry", "")
+            geometry = self.m_app.m_settings.value("layout").get("geometry", "")
             self.m_app.save_layout(docklayout.encode(self, LAYOUT_VERSION, geometry))
 
     def reset_layout(self) -> None:
@@ -252,11 +244,19 @@ class CMainWindow(CJobRunner, QMainWindow):
         if self.m_should_persist_layout:
             self.m_app.save_layout({})
 
+    def _wire_viewbar(self) -> None:
+        bar = self.m_viewbar
+        bar.modeChanged.connect(lambda mode: self.m_view.set_camera_mode(mode))
+        bar.fovChanged.connect(lambda degrees: self.m_view.set_fov(degrees))
+        bar.speedChanged.connect(lambda value: self.m_view.set_speed(value))
+        bar.fieldChanged.connect(self._field)
+
     def _toolbars(self) -> None:
-        bar = widgets.fixed_tool_bar(tr("islands.ribbon"), self, "islandsRibbon")
-        bar.addWidget(self.m_ribbon)
+        bar = widgets.fixed_tool_bar(tr("islands.tool_options"), self, "islandsToolOptions")
+        bar.addWidget(self.m_options)
         self.addToolBar(Qt.ToolBarArea.TopToolBarArea, bar)
         self.addToolBarBreak()
+        self.addToolBar(Qt.ToolBarArea.BottomToolBarArea, self.m_viewbar)
         self.m_view_tabs = QTabBar(drawBase=False, expanding=False)
         for title in PAGES.values():
             self.m_view_tabs.addTab(tr(title))
@@ -271,7 +271,13 @@ class CMainWindow(CJobRunner, QMainWindow):
             "History": CHolder(tr("islands.islands_changes_appear_here_once")),
         }
         self.m_log = QPlainTextEdit(readOnly=True)
-        self.m_pages.addWidget(self.m_view)
+        self.m_stage = QWidget()  # the viewport page: the tool palette at the view's edge, then the view
+        stage = QHBoxLayout(self.m_stage)
+        stage.setContentsMargins(0, 0, 0, 0)
+        stage.setSpacing(0)
+        stage.addWidget(self.m_palette)
+        stage.addWidget(self.m_view, 1)
+        self.m_pages.addWidget(self.m_stage)
         for name in list(PAGES)[1:]:
             self.m_pages.addWidget(self.m_holders.get(name) or self.m_log)
         self.setCentralWidget(self.m_pages)
@@ -294,6 +300,7 @@ class CMainWindow(CJobRunner, QMainWindow):
             dock.setObjectName(name)
             dock.setWidget(widget)
             self.m_docks[name] = dock
+        self.m_stale_strips = CStaleStrips(self)
         area = Qt.DockWidgetArea
         docks = self.m_docks
         self.addDockWidget(area.LeftDockWidgetArea, docks["Islands"])
@@ -316,12 +323,13 @@ class CMainWindow(CJobRunner, QMainWindow):
             docks["Material Gallery"].hide()
             docks["Object Groups"].raise_()
 
-    def _menus(self) -> None:
+    def _menus(self, target) -> None:
+        """The menu bar; ``target``: the item of File > Save 117 island as (None: no 117 island here)."""
         bar = self.menuBar()
         file = bar.addMenu(tr("common.menu.file"))
-        for id in ("save", "build"):
-            self._menu_item(file, id)
+        file.addActions([self.m_actions["save"], self.m_actions["build"]])
         centralmenu.mark(self.m_actions["save"], centralmenu.SAVE)
+        desktopmenus.target_menu(self, file, target)
         file.addSeparator()
         file.addAction(tr("islands.open_island_mod"), self.open_from_mod)
         file.addAction(tr("islands.open_island_project"), self.open_from_project)
@@ -331,94 +339,48 @@ class CMainWindow(CJobRunner, QMainWindow):
         file.addSeparator()
         centralmenu.mark(file.addAction(tr("islands.quit"), self.close), centralmenu.QUIT)
         edit = bar.addMenu(tr("common.menu.edit"))
-        for id in ("undo", "redo"):
-            self._menu_item(edit, id)
+        edit.addActions([self.m_actions["undo"], self.m_actions["redo"]])
         edit.addSeparator()
-        for id in ("delete", "duplicate", "deselect"):
-            self._menu_item(edit, id)
+        edit.addActions([self.m_actions[id] for id in ("delete", "duplicate", "deselect")])
         edit_menu(self, edit)
         forms_menu(self, edit)
-        rendering = bar.addMenu(tr("common.menu.rendering"))
-        self.m_look_actions: dict[str, QAction] = {}
-        self.m_look_tips: dict[str, str] = {}
-        looks = LOOKS if self.m_app.m_games is None else ()  # the rules and looks are 117's and 2070's
-        basics = (
-            ("shadows", N_("islands.shadows"), N_("islands.sun_shadows_following_camera")),
-            (
-                "particles",
-                N_("islands.particles"),
-                N_("islands.particle_effects_models_steam_smoke"),
-            ),
-            ("particles_frozen", N_("islands.freeze_particles"), N_("islands.hold_particle_effects_they")),
-        )
-        for key, label, tip in (*basics, *looks):
-            action = rendering.addAction(tr(label))
-            action.setCheckable(True)
-            action.setToolTip(tr(tip))
-            action.triggered.connect(lambda is_checked, key=key: self.m_doc and self.m_doc.set_look(key, is_checked))
-            self.m_look_actions[key] = action
-            self.m_look_tips[key] = action.toolTip()
-            if key == "particles_frozen":
-                rendering.addSeparator()
-        self.m_shipped_action = rendering.addAction(tr("islands.shipped_shaders"))
-        self.m_shipped_action.setCheckable(True)
-        self.m_shipped_action.triggered.connect(lambda is_checked: set_shipped(self, is_checked))
-        self._quality_menu(rendering)
+        desktopmenus.view_menu(self)
         shown = [id for id in ("road_pieces", "check_rules", "check_slots", "check_falls") if id in self.m_actions]
         if shown:
             tools = bar.addMenu(tr("common.menu.tools"))
-            for id in shown:
-                self._menu_item(tools, id)
+            tools.addActions([self.m_actions[id] for id in shown])
         layout = centralmenu.mark(bar.addMenu(tr("islands.menu.layout")), centralmenu.WINDOW)
         for dock in self.m_docks.values():
             layout.addAction(dock.toggleViewAction())
         layout.addSeparator()
         layout.addAction(tr("islands.reset_layout"), self.reset_layout)
-        bar.addMenu(tr("islands.help")).addAction(
-            tr("islands.controls"), lambda: QMessageBox.information(self, self.m_title, tr(HELP))
+        bar.addMenu(tr("islands.help")).addAction(tr("islands.keys.menu"), lambda: show_keys(self))
+        self.m_help_key = QShortcut(QKeySequence(Qt.Key.Key_F1), self)  # the shell has no runner for F1 (shell.help)
+        self.m_help_key.activated.connect(lambda: show_keys(self))
+        shared = set(self.m_actions.values())  # the commands the bars and the menus have in common
+        accesskeys.assign_access_keys(
+            [action for group in accesskeys.menu_groups(bar) for action in group if action in shared],
+            accesskeys.menu_groups(bar),
+            accesskeys.access_letters(action.text() for action in bar.actions()),
         )
-
-    def _menu_item(self, menu, id: str) -> None:
-        """A ribbon button in a menu: the action itself, or (for a two-line label) a one-line twin that follows it."""
-        action = self.m_actions[id]
-        if "\n" not in action.text():
-            menu.addAction(action)
-            return
-        twin = menu.addAction(action.icon(), one_line(action.text()), lambda: action.trigger())
-        twin.setEnabled(action.isEnabled())
-        action.changed.connect(lambda: twin.setEnabled(action.isEnabled()))
 
     def _status(self) -> None:
         bar = self.statusBar()
         self.m_badge = QLabel()
-        self.m_fov = QSlider(Qt.Orientation.Horizontal, minimum=20, maximum=90, value=45, fixedWidth=110)
-        self.m_fov_label = QLabel("45°")
-        self.m_speed = QDoubleSpinBox(minimum=0.25, maximum=4.0, singleStep=0.25, value=1.0, decimals=2)
         self.m_mode_label = QLabel(objectName="modeLabel")
-        self.m_camera_mode = QComboBox()
-        self.m_camera_mode.addItems([tr(label) for label in flycamera.LABELS.values()])
-        self.m_camera_mode.setToolTip(tr("islands.tip.orbit_about_pivot_fly_freely"))
-        self.m_camera_mode.currentIndexChanged.connect(lambda k: self.m_view.set_camera_mode(flycamera.MODES[k]))
-        self.m_fov.valueChanged.connect(self._fov)
-        self.m_speed.valueChanged.connect(self.m_view.set_speed)
-        for widget in (
-            self.m_badge,
-            QLabel(" " + tr("islands.camera")),
-            self.m_camera_mode,
-            QLabel(" " + tr("islands.fov")),
-            self.m_fov,
-            self.m_fov_label,
-            QLabel(" " + tr("islands.speed")),
-            self.m_speed,
-            self.m_mode_label,
-        ):
+        for widget in (self.m_badge, self.m_mode_label):
             bar.addPermanentWidget(widget)
 
-    def _fov(self, degrees: int) -> None:
-        self.m_fov_label.setText(f"{degrees}°")
-        self.m_view.set_fov(degrees)
+    # the commands
+    def target_picked(self, index: int) -> None:
+        """File > Save 117 island as: the choice (0 replaces the original, 1 a new island)."""
+        if self.m_doc is not None:
+            self.m_doc.set_target(index)
 
-    # the ribbon's buttons
+    def _show_target(self, index: int) -> None:
+        for k, action in enumerate(self.m_target_actions):
+            action.setChecked(k == index)
+
     def _bind_actions(self) -> None:
         def on_doc(name: str):
             return lambda _=False: self.m_doc is not None and getattr(self.m_doc, name)()
@@ -446,7 +408,7 @@ class CMainWindow(CJobRunner, QMainWindow):
         }
         handlers = {id: handler for id, handler in handlers.items() if id in self.m_actions}
         for id in self.m_actions:
-            if id.startswith("tool_"):
+            if id.startswith(("pick_", "tool_")):
                 handlers[id] = lambda _=False, id=id: self.m_doc is not None and self.m_doc.set_tool(id)
             elif id.startswith("gizmo_"):
                 handlers[id] = lambda _=False, id=id: self.m_doc is not None and self.m_doc.set_gizmo(id)
@@ -460,23 +422,17 @@ class CMainWindow(CJobRunner, QMainWindow):
                 )
         missing = [id for id in self.m_actions if id not in handlers]
         if missing:
-            raise KeyError(f"ribbon buttons without a handler: {missing}")
+            raise KeyError(f"commands without a handler: {missing}")
         for id, action in self.m_actions.items():
             action.triggered.connect(handlers[id])
         shortcuts = {
             "undo": [QKeySequence.StandardKey.Undo],
             "redo": [QKeySequence.StandardKey.Redo, QKeySequence("Ctrl+Y")],
             "save": [QKeySequence.StandardKey.Save],
+            "build": [QKeySequence("Ctrl+Shift+B")],  # the key the shell's command bar shows Build by
         }
         for id, keys in shortcuts.items():
             self.m_actions[id].setShortcuts(keys)
-
-    def _quality_menu(self, rendering) -> None:
-        """Rendering > Rendering quality: the game's own settings, the presets and Custom of ``render.quality`` for
-        the open island's game (117 and 1800; the older games draw at their best), kept per game in the settings."""
-        menu = rendering.addMenu(tr("islands.menu.rendering_quality"))
-        menu.setToolTip(tr("islands.tip.how_much_view_draws_117"))
-        self.m_quality_actions = qualitydialog.add_actions(menu, self.set_quality)
 
     def set_quality(self, key: str) -> None:
         """The open island's game drawn as the menu's entry ``key`` sets it from now on (Custom: as its window
@@ -487,7 +443,7 @@ class CMainWindow(CJobRunner, QMainWindow):
         game = doc.game_key()
         is_set, stored = qualitydialog.choose(self, game, key, doc.m_view.m_opts.quality)
         if is_set:
-            kept = qualitydialog.replace_game(getattr(self.m_app.m_settings, "quality", {}), game, stored)
+            kept = quality.replace_game(getattr(self.m_app.m_settings, "quality", {}), game, stored)
             self.m_app.set_settings({"quality": kept})
             doc.apply_quality()
         self.sync()
@@ -497,9 +453,7 @@ class CMainWindow(CJobRunner, QMainWindow):
             return
         if id in ("radius", "strength", "spacing", "zone", "areakind", "tint"):
             self.m_doc.set_brush(id, value)
-            self.m_ribbon.set_field(id, value)  # the same brush on another tab
-        elif id == "target":
-            self.m_doc.set_target(value)
+            self.m_options.set_field(id, value)  # the same brush in another tool's row
         elif id == "goto":
             self.m_doc.goto(value)
 
@@ -517,21 +471,14 @@ class CMainWindow(CJobRunner, QMainWindow):
         self.statusBar().showMessage(text, 15000 if text else 1)
 
     def sync(self) -> None:
-        """The ribbon, the menus and the status bar follow the island's state."""
+        """The palette, the tool options, the viewport bar, the menus and the status bar follow the island's state."""
         doc, view = self.m_doc, self.m_view
         state = doc.state() if doc else {}
         for id, action in self.m_actions.items():
             action.setEnabled(available(self.m_needs[id], state))
         want = tool_action(view.m_tool, view.m_brush) if doc else None
-        for id, action in self.m_actions.items():
-            if id.startswith("tool_"):
-                action.setChecked(id == want)
-            elif id.startswith("gizmo_"):
-                action.setChecked(doc is not None and id == gizmo_action(view.m_gizmo))
-            elif id.startswith("layer_"):
-                action.setChecked(not doc or view.m_opts.layers.get(id[6:], True))
-            elif id.startswith("perf_"):
-                action.setChecked(not doc or getattr(view.m_opts, id[5:], True))
+        for id, is_on in checked_states(self.m_actions, doc, view, want).items():
+            self.m_actions[id].setChecked(is_on)
         self.m_actions["foliage"].setChecked(bool(doc) and view.m_hidden.m_is_foliage_hidden)
         looks = doc.look_state() if doc else {}
         offers_2070 = bool(doc) and doc.offers_2070_looks()
@@ -546,7 +493,11 @@ class CMainWindow(CJobRunner, QMainWindow):
         self.m_shipped_action.setChecked(is_on)
         self.m_shipped_action.setToolTip(why or tr("islands.tip.shipped_shaders"))
         qualitydialog.check_actions(getattr(self, "m_quality_actions", {}), doc.m_view.m_opts.quality if doc else None)
-        self.m_ribbon.apply_state(state)
+        self.m_options.show_tool(view.m_tool if doc else None)
+        self.m_options.apply_state(state)
+        self.m_viewbar.apply_state(state)
+        for action in self.m_target_actions:
+            action.setEnabled(available("kind117", state))
         self.m_close_island_action.setEnabled(doc is not None)
         mode = mode_of(view.m_tool if doc else None, bool(doc) and doc.m_session.m_readonly)
         bar = self.statusBar()
@@ -591,7 +542,7 @@ class CMainWindow(CJobRunner, QMainWindow):
             self.statusBar().showMessage(tr("islands.island_lists_not_read", error=got))
             return
         current = self.m_tabs.tabText(self.m_tabs.currentIndex()) if self.m_tabs.count() else ""
-        self.m_tabs.blockSignals(True)  # refilling the tabs is no pick of a game (``_game_tab_shown``)
+        self.m_tabs.blockSignals(True)  # refilling the tabs is no select of a game (``_game_tab_shown``)
         try:
             self._fill_game_tabs(current, got)
         finally:
@@ -601,7 +552,7 @@ class CMainWindow(CJobRunner, QMainWindow):
             self.show_game(key)
 
     def _game_tab_shown(self, index: int) -> None:
-        """A game's tab of the Islands panel was turned to: the suite's other apps follow that game. The
+        """A game's tab of the Islands panel was turned to: the Toolbox's other apps follow that game. The
         panel lists every game, so the tab stays turned whatever they answer (suite.md "One game")."""
         key = getattr(self.m_tabs.widget(index), "m_key", "")
         if key:
@@ -627,7 +578,9 @@ class CMainWindow(CJobRunner, QMainWindow):
         self.m_tabs.clear()
         if problems:
             self.statusBar().showMessage("; ".join(problems))
-            self.m_tabs.addTab(QLabel(tr("islands.set_game_folders_file_gt")), tr("islands.setup"))
+            card = emptystate.CCard(tr("islands.setup"), "; ".join(problems))
+            card.add_button(tr("common.card_set_folders"), self.edit_settings)
+            self.m_tabs.addTab(card, tr("islands.setup"))
             return
         for key, entry in catalogue.items():
             self.m_tabs.addTab(CGameTab(self, key, entry), tab_title(entry["name"]))
@@ -639,12 +592,13 @@ class CMainWindow(CJobRunner, QMainWindow):
         if current in names:
             self.m_tabs.setCurrentIndex(names.index(current))
         total = sum(len(entry["native"]) for entry in catalogue.values())
-        self.statusBar().showMessage(tr("islands.total_islands_games", total=total, games=len(catalogue)))
+        self.statusBar().showMessage(totals_text(total, len(catalogue)))
 
-    def open(self, kind: str, name: str, is_waiting: bool = True) -> None:
+    def open(self, kind: str, name: str, is_waiting: bool = False) -> None:
         """Load an island of the lists into this window (the open one is closed first, asking to save its
-        edits); the island that is already open is only shown. ``is_waiting`` False: read off the window's thread, the
-        window stays responsive and the island appears when it is read (the lists' Edit)."""
+        edits); the island that is already open is only shown. The island is read off the window's thread: the
+        window stays responsive and the island appears when it is read. ``is_waiting`` True: read here (a script that
+        must have the island at once)."""
         self._load((kind, name), lambda: self.m_app.open(kind, name), is_waiting)
 
     def open_blank(self, key: str, name: str, is_shaped: bool = False) -> None:
@@ -654,73 +608,37 @@ class CMainWindow(CJobRunner, QMainWindow):
 
     def open_blank117(self, grid_tiles: int | None = None) -> None:
         """A new 117 island from scratch at a grid size (asked for when not given; ``CApp.open_blank117``)."""
-        if grid_tiles is None:
-            sizes = [str(grid_size) for grid_size in GRID_SIZES]
-            text, is_accepted = QInputDialog.getItem(
-                self, TITLE, tr("islands.grid_size_new_island_tiles"), sizes, 2, False
-            )
-            if not is_accepted:
-                return
-            grid_tiles = int(text)
-        self._load(("blank117", grid_tiles), lambda: self.m_app.open_blank117(grid_tiles))
+        grid_tiles = grid_tiles or desktopopen.grid_tiles(self)
+        if grid_tiles:
+            self._load(("blank117", grid_tiles), lambda: self.m_app.open_blank117(grid_tiles))
 
     def open_blank2070(self, size_tiles: int | None = None) -> None:
         """A new 2070 island from scratch at a size (asked for when not given; ``CApp.open_blank2070``)."""
-        if size_tiles is None:
-            text, is_accepted = QInputDialog.getItem(
-                self,
-                TITLE,
-                tr("islands.size_new_island_tiles"),
-                [str(new_size) for new_size in editorapp.NEW_SIZES],
-                0,
-                False,
-            )
-            if not is_accepted:
-                return
-            size_tiles = int(text)
-        self._load(("blank2070", size_tiles), lambda: self.m_app.open_blank2070(size_tiles))
+        size_tiles = size_tiles or desktopopen.size_tiles(self)
+        if size_tiles:
+            self._load(("blank2070", size_tiles), lambda: self.m_app.open_blank2070(size_tiles))
 
     def open_from_mod(self) -> None:
-        """Pick a mod folder, then one of the islands it holds, loose or packed in its archives, and load it."""
-        start = self.m_app.m_settings.mods or ""
-        folder = QFileDialog.getExistingDirectory(self, tr("islands.mod_folder"), start)
-        if not folder:
-            return
-        try:
-            islands = self.m_app.mod_islands(Path(folder))
-        except Exception as error:  # the reason, not a crash
-            QMessageBox.warning(self, TITLE, f"{type(error).__name__}: {error}")
-            return
-        if not islands:
-            QMessageBox.information(self, TITLE, tr("islands.no_island_a7m_loose_archive", folder=folder))
-            return
-        island, is_accepted = QInputDialog.getItem(
-            self, TITLE, tr("islands.islands_of_name", name=Path(folder).name), islands, 0, False
-        )
-        if is_accepted:
-            self.open_file(island, Path(folder))
+        """Select a mod folder, then one of the islands it holds, loose or packed in its archives, and load it."""
+        if chosen := desktopopen.mod_island(self):
+            self.open_file(*chosen)
 
     def open_from_project(self) -> None:
-        """Pick one of the islands of the mod the open project imported and load it: the project's file is the base."""
-        islands = self.m_app.project_islands()
-        if not islands:
-            QMessageBox.information(self, TITLE, tr("islands.project_holds_no_islands"))
-            return
-        island, is_accepted = QInputDialog.getItem(self, TITLE, tr("islands.islands_of_project"), islands, 0, False)
-        if is_accepted:
+        """Select one of the islands of the mod the open project imported and load it: the project's file is the base."""
+        if island := desktopopen.project_island(self):
             self.open_project_island(island)
 
-    def open_project_island(self, island: str, is_waiting: bool = True) -> None:
+    def open_project_island(self, island: str, is_waiting: bool = False) -> None:
         self._load(("project", island), lambda: self.m_app.open_project_island(island), is_waiting)
 
     def open_file(
-        self, island: str, mod: Path | None = None, edits: Path | None = None, is_waiting: bool = True
+        self, island: str, mod: Path | None = None, edits: Path | None = None, is_waiting: bool = False
     ) -> None:
-        """Load an island file of a mod folder or the game (the ``desktop ISLAND`` command line); ``is_waiting`` as in
-        ``open``."""
+        """Load an island file of a mod folder or the game (the ``desktop ISLAND`` command line); read as ``open``
+        reads."""
         self._load(("file", island, mod, edits), lambda: self.m_app.open_path(island, mod, edits), is_waiting)
 
-    def _load(self, request: tuple, opener, is_waiting: bool = True) -> None:
+    def _load(self, request: tuple, opener, is_waiting: bool = False) -> None:
         """Open what ``opener`` opens: the island's files read and its edit session made (off the window's thread
         unless ``is_waiting``), then its panels; one open at a time."""
         if self.m_doc is not None and self.m_doc.m_opened == request:
@@ -743,7 +661,7 @@ class CMainWindow(CJobRunner, QMainWindow):
         """The island read (``got``: (info, prepared) or the exception): its document attached, or the reason."""
         self.m_loading = None
         if self.m_is_closing:  # read for a window that is closing: let go of unseen
-            return
+            return self.m_progress.end()  # the open's progress is ended too
         try:
             if isinstance(got, Exception):
                 raise got
@@ -766,7 +684,7 @@ class CMainWindow(CJobRunner, QMainWindow):
         self.m_progress.follow(doc)
 
     def _attach(self, doc: CIslandDoc) -> None:
-        """Put the island's panels into the docks and view pages, and the brush and save settings on the ribbon."""
+        """Put the island's panels into the docks and view pages, and the brush and save settings on the bars."""
         self.m_doc = doc
         panels = {
             "Material Gallery": doc.m_gallery,
@@ -781,9 +699,9 @@ class CMainWindow(CJobRunner, QMainWindow):
         for name, panel in panels.items():
             (self.m_dock_holders.get(name) or self.m_holders[name]).set(panel)
         brush = self.m_view.m_brush
-        self.m_ribbon.set_field("radius", brush["radius"])
-        self.m_ribbon.set_field("strength", brush["strength"])
-        self.m_ribbon.set_field("target", 1 if doc.m_session.m_edits.get("target") == "new" else 0)
+        self.m_options.set_field("radius", brush["radius"])
+        self.m_options.set_field("strength", brush["strength"])
+        self._show_target(1 if doc.m_session.m_edits.get("target") == "new" else 0)
         self.show_page("Viewport")
         self.sync()
 
@@ -803,6 +721,7 @@ class CMainWindow(CJobRunner, QMainWindow):
         self.m_progress.end()
         doc.close()
         release_long_lived()
+        gc.collect()  # the closed island's cycles: left, the next open's freeze would keep them for the whole session
         for holder in (*self.m_dock_holders.values(), *self.m_holders.values()):
             holder.set(None)
         self.sync()
@@ -847,7 +766,7 @@ class CMainWindow(CJobRunner, QMainWindow):
 
     def settings_changed(self) -> None:
         """The settings were saved (here, or in the Toolbox's settings window): the theme and the island lists again, and
-        the open island follows its Performance switches; the menus and the ribbon show the new state."""
+        the open island follows its Performance switches; the menus and the bars show the new state."""
         self.apply_theme()
         self.reload(is_waiting=False)
         if self.m_doc is not None:
@@ -862,7 +781,7 @@ def smoke_report(window: CMainWindow, started: float) -> dict | None:
         return None
     return {
         "title": window.windowTitle(),
-        "ribbon": window.m_ribbon.tab_names(),
+        "tools": window.m_palette.m_ids,
         "games": [window.m_tabs.tabText(k) for k in range(window.m_tabs.count())],
         "island": doc.m_title if doc else None,
         "entries": len(doc.m_session.m_entries) if doc else 0,
@@ -872,43 +791,40 @@ def smoke_report(window: CMainWindow, started: float) -> dict | None:
     }
 
 
-def run(
+def run_smoke(
+    smoke: Path,
     island: str | None = None,
     mod: Path | None = None,
     edits: Path | None = None,
     games: tuple[str, ...] | None = None,
-    smoke: Path | None = None,
 ) -> int:
-    """The application; ``island`` (a game path, in ``mod`` or the game, with its edit file ``edits``) is opened
-    as soon as the window shows. ``games``: the only games it deals with (``--games``), None for all. ``smoke``:
-    write what came up (``smoke_report``) to that JSON file once the island has drawn, and quit."""
+    """The build's start-up check (``--smoke``): the window alone, ``island`` (a game path, in ``mod`` or the game,
+    with its edit file ``edits``) opened as soon as it shows; once the island has drawn, what came up
+    (``smoke_report``) is written to the JSON file ``smoke`` and the program quits. ``games``: the only games it deals
+    with. A person's start is the Toolbox's window (``cli/desktop``)."""
     from ...render.glformat import prepare
 
     prepare()
     application = QApplication.instance() or QApplication([sys.argv[0]])
     application.setApplicationName(TITLE)
-    application.setStyle("Fusion")  # the native style ignores parts of the dark palette
+    collect_on_gui_thread(application)
+    theme.use_look(theme.TOOLBOX, has_backdrop=False)  # a window made under the system's style ignores the palette
     window = CMainWindow(games=games, should_wait_for_list=False)
-    if theme.use_look(window.m_app.m_settings.look, has_backdrop=False) != theme.TOOLBOX:
+    if not theme.is_toolbox(theme.use_look(window.m_app.m_settings.look, has_backdrop=False)):
         window.apply_theme()  # the look of the settings the window read
     window.show()
     open_at_start(window, SIslandStart(island, mod, edits, games))
-    if smoke is not None:
-        started = time.monotonic()
-        timer = QTimer(window, interval=500)
+    started = time.monotonic()
+    timer = QTimer(window, interval=500)
 
-        def check() -> None:
-            report = smoke_report(window, started) if time.monotonic() - started > SMOKE_MIN_S else None
-            if report is not None:
-                smoke.write_text(json.dumps(report, indent=1), encoding="utf-8", newline="\n")
-                timer.stop()
-                window.close()
-                application.quit()
+    def check() -> None:
+        report = smoke_report(window, started) if time.monotonic() - started > SMOKE_MIN_S else None
+        if report is not None:
+            smoke.write_text(json.dumps(report, indent=1), encoding="utf-8", newline="\n")
+            timer.stop()
+            window.close()
+            application.quit()
 
-        timer.timeout.connect(check)
-        timer.start()
+    timer.timeout.connect(check)
+    timer.start()
     return application.exec()
-
-
-if __name__ == "__main__":
-    sys.exit(run())

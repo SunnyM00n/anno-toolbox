@@ -27,7 +27,7 @@ def install(tmp_path):
 
 
 def page_of(tmp_path):
-    from annotoolbox.guiold.view import COldGuiPage
+    from annotoolbox.uiedit.oldstage import COldGuiPage
 
     page = COldGuiPage(install(tmp_path))
     page.m_is_synchronous = True
@@ -87,7 +87,7 @@ def menu_install(tmp_path):
 
 
 def test_the_main_menu_pages_go_forward_and_back_by_the_dialogs_own_calls(qt, tmp_path):
-    from annotoolbox.guiold.view import COldGuiPage
+    from annotoolbox.uiedit.oldstage import COldGuiPage
 
     page = COldGuiPage(menu_install(tmp_path))
     page.m_is_synchronous = True
@@ -113,7 +113,7 @@ def test_the_main_menu_pages_go_forward_and_back_by_the_dialogs_own_calls(qt, tm
 
 
 def test_a_page_called_fades_in_and_the_keys_that_leave_it_wait_for_the_fade(qt, tmp_path, monkeypatch):
-    from annotoolbox.guiold.view import COldGuiPage
+    from annotoolbox.uiedit.oldstage import COldGuiPage
 
     page = COldGuiPage(menu_install(tmp_path))
     page.m_is_synchronous = True

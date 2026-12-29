@@ -12,14 +12,15 @@ from tests.objbuild.objbuildfakes import SHARED_HOUSE_CFG as SHARED
 from tests.objbuild.objbuildfakes import objbuild_game as game  # noqa: F401
 from tests.objbuild.objbuildfakes import window_on
 
-from annotoolbox.modelkit import objdoc
+from annotoolbox.infra.i18n import tr
 from annotoolbox.modelkit.modelscene import SOptions
-from annotoolbox.modelkit.objdoc import CObjectDoc
-from annotoolbox.models.cfg import cfgdoc, cfgparts
-from annotoolbox.objbuild import projectpart, shapes, writeback
+from annotoolbox.models.cfg import cfgdoc, cfgparts, editedfiles
+from annotoolbox.objbuild import objdoc, projectpart, shapes, writeback
+from annotoolbox.objbuild.objdoc import CObjectDoc
 from annotoolbox.sources import gametree
-from annotoolbox.suite import buildout, livelink
-from annotoolbox.suite.project import CProject
+from annotoolbox.suite.link import livelink
+from annotoolbox.suite.project import buildout
+from annotoolbox.suite.project.project import CProject
 
 
 def _position(obj: CObjectDoc) -> cfgdoc.SNode:
@@ -136,7 +137,11 @@ def test_a_second_session_keeps_the_edits_of_the_first(game, tmp_path, way):  # 
 def test_what_the_project_holds_and_cannot_be_read_is_said_not_applied(game):  # noqa: F811
     held = {SHARED: b"not a config", HOUSE + ".xml": b"<ModOps/>"}
     obj = CObjectDoc.open(game, HOUSE, "anno117", held=lambda p: held.get(p))
-    assert obj.m_restored == {} and "does not open" in obj.m_notes[0] and not obj.dirty()
+    assert (
+        obj.m_restored == {}
+        and tr("objects.project_not_open", path="\0", error="\0").split("\0")[1] in obj.m_notes[0]
+        and not obj.dirty()
+    )
     stale = {SHARED + ".xml": b"<ModOps><ModOp Type='remove' Path='/Config/Nothing'/></ModOps>"}
     obj = CObjectDoc.open(game, HOUSE, "anno117", held=lambda p: stale.get(p))
     assert (
@@ -158,7 +163,11 @@ def test_a_games_config_that_does_not_read_blocks_the_save_with_a_translated_pro
     monkeypatch.setattr(obj, "base_bytes", lambda role: b"the game's file")
     monkeypatch.setattr(writeback.SDoc, "read", staticmethod(refuse_the_games_file))
     found = writeback.plan(obj, writeback.REPLACE)
-    assert any(SHARED in problem and "does not read" in problem for problem in found.problems)
+    assert any(
+        SHARED in problem
+        and tr("objects.games_config_does_not_read", path="\0", problem="\0").split("\0")[1] in problem
+        for problem in found.problems
+    )
 
 
 def test_a_changed_list_of_parts_saves_the_baked_data_file_that_follows_it(game, tmp_path):  # noqa: F811
@@ -520,7 +529,7 @@ def test_a_1701_object_config_gives_the_objects_origin_to_its_cells():
 def test_a_save_the_project_cannot_take_is_said_and_stays_unsaved(qt, game, tmp_path, monkeypatch):  # noqa: F811
     from PySide6.QtWidgets import QMessageBox
 
-    from annotoolbox.suite.project import SEditsFolder
+    from annotoolbox.suite.project.project import SEditsFolder
 
     def refuse(*_args, **_kwargs):
         raise PermissionError("no room")
@@ -611,7 +620,7 @@ def test_the_figures_menu_reads_the_asset_list_once_per_game_not_once_per_opened
 
     class FakeOpened:  # an object's own CEditedFiles is new at every open
         def __init__(self, base, game):  # noqa: F811
-            self.m_files, self.m_game = objdoc.CEditedFiles(base), game
+            self.m_files, self.m_game = editedfiles.CEditedFiles(base), game
 
     base = FakeGame()
     first = menu.units(FakeOpened(base, "anno117"))

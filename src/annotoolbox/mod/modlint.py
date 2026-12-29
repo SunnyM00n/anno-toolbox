@@ -1,8 +1,9 @@
 """Static lint of a built mod: what the 117 mod loader would silently ignore or drop (engine-modloader "Everything that fails").
 
 ``lint_mod(folder)`` reads ``modinfo.json`` and every ``.xml`` below it as the loader does and returns findings; a
-finding is a warning, never an error. Rules marked ``unverified`` come from the reference's static reading and were
-not seen in the game. Start at ``lint_mod``; ``mod lint`` and the end of ``mod build`` run it.
+finding has a level (``error``, ``warning`` or ``info``), and every one but an ``info`` makes ``SLintResult.ok``
+false. Rules marked ``unverified`` come from the reference's static reading and were not seen in the game.
+Start at ``lint_mod``; ``mod lint`` and the end of ``mod build`` run it.
 """
 
 from __future__ import annotations
@@ -10,14 +11,22 @@ from __future__ import annotations
 import functools
 import json
 import re
-from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from xml.parsers import expat
 
 from ..modloader.engine import CASE_BLIND_ATTRS, MODOP_ATTRS, OPS_CHILDREN, ROOT, SHORTHANDS, TYPE_NAMES, spelled
 from ..modloader.mods import DEPENDENCY_KINDS, read_mod, strip_jsonc
+from .guidrange import SBandTable
+from .modlintbands import lint_bands
+from .modlintblocks import lint_blocks, lint_scripts, read_files
+from .modlintdeps import lint_dependencies
+from .modlintfinding import SFinding, SLintResult
+from .modlintinclude import lint_includes
+from .modlintlog import lint_loader_log
+from .modlintscope import lint_scope
+from .phxrefs import missing_refs
 
 TARGET_ATTRS = ("Path", "GUID", "Property", "Template")
 FALSE_LOOKING = frozenset({"", "0", "false", "no", "off"})
@@ -59,43 +68,6 @@ PLACEMENT_GATES = ("AllowWaterPlacement", "AllowCoastPlacement")
 VANILLA_REGION_TECHS = frozenset({"81491"})  # Latium's research opens open water to every Water;Coast building
 SLOT_MENU_TEMPLATE = "objectmenuslotbuilding"
 QUEST_POOL = "QuestPool"
-
-
-@dataclass(frozen=True)
-class SFinding:
-    code: str
-    where: str  # a path inside the mod, with ``:line`` for an operation
-    message: str
-    is_unverified: bool = False  # the reference read it in the code but never saw it in the game
-    level: str = "warning"  # "info": harmless by the reading of the loader, listed for completeness
-
-    def line(self) -> str:
-        note = " (not verified in game)" if self.is_unverified else ""
-        tag = "info " if self.level == "info" else ""
-        return f"{tag}{self.code} {self.where}: {self.message}{note}"
-
-
-@dataclass
-class SLintResult:
-    files: int = 0  # ModOps documents read
-    op_count: int = 0
-    findings: list[SFinding] = field(default_factory=list)
-    notes: list[str] = field(default_factory=list)  # checks that could not run
-
-    @property
-    def ok(self) -> bool:
-        return all(finding.level == "info" for finding in self.findings)
-
-    def lines(self, per_code: int = 5) -> list[str]:
-        """A summary: the count per rule, then the first ``per_code`` findings of each."""
-        out = [f"{self.files} ModOps files, {self.op_count} operations: {len(self.findings)} finding(s)", *self.notes]
-        counts = Counter(finding.code for finding in self.findings)
-        for code, count in sorted(counts.items()):
-            shown = [finding for finding in self.findings if finding.code == code][:per_code]
-            out += [f"  {finding.line()}" for finding in shown]
-            if count > per_code:
-                out.append(f"  {code}: ... and {count - per_code} more")
-        return out
 
 
 def lint_modinfo(mod: Path) -> list[SFinding]:
@@ -251,10 +223,6 @@ class _CPatchLint:
     def include(self, file: str | None) -> None:
         if not file:
             self.add("X05", "<Include> without File: nothing is included", is_unverified=True)
-            return
-        base = self.mod if file.startswith(("/", "\\")) else (self.mod / self.rel).parent
-        if not (base / file.lstrip("/\\")).is_file():
-            self.add("X05", f"Include {file!r} is not a file here (the path rules were not tried)", is_unverified=True)
 
     def modop(self, attributes: dict[str, str]) -> None:
         self.ops += 1
@@ -488,6 +456,7 @@ def lint_mod(
     profile: Path | None = None,
     has_short_close: Callable[[str], bool] | None = None,
     templates_text: str | None = None,
+    guid_bands: Sequence[SBandTable] = (),
 ) -> SLintResult:
     """Lint a built mod folder. ``has_base(path)`` says whether the game has a file at that mod-relative path (117's
     files); ``slot_types`` are slot types the game takes beyond its own list for this mod (a caller that widens it).
@@ -495,26 +464,41 @@ def lint_mod(
     (the mods folders) and ``profile`` switch on the dependency checks (``modlintdeps``). ``has_short_close(path)``
     says whether the game's file has ``</>`` (P03: a patch below the root of such a file finds nothing).
     ``templates_text`` (117's ``templates.xml``) switches on T01, a block the asset's template lacks; ``has_base`` T02,
-    a script no file backs."""
-    from .modlintblocks import lint_blocks, lint_scripts, read_files
-    from .modlintdeps import lint_dependencies
-    from .modlintscope import lint_scope
+    a script no file backs. ``guid_bands`` (a project's ``guidbands.project_bands``) and the band tables registered at
+    ``features.GUID_RANGES`` switch on G10, an asset outside the band of its system."""
+    from ..suite.apps import (
+        features,  # layer: the registered band tables and lints are the app layer's (open: pass them in)
+    )
 
     result = _lint_tree(mod, has_base, slot_types, has_short_close=has_short_close)
     result.findings += lint_scope(mod)  # S01: an asset the mod adds must not be locked account-wide
+    registered = [item for item in features.extensions(features.GUID_RANGES).values() if isinstance(item, SBandTable)]
+    result.findings += lint_bands(mod, [*registered, *guid_bands])  # G10: advice, held tighter for a registered table
     files = read_files(mod) if templates_text or has_base is not None else []
     if templates_text:
         result.findings += lint_blocks(mod, templates_text, files)
     if has_base is not None:
         result.findings += lint_scripts(mod, has_base, files)
-    from ..suite import features
-
     for check in features.extensions(features.MOD_LINTS).values():  # the checks the extensions add for their own mods
         result.findings += check(mod)
+    result.findings = _without_replaced(result.findings)
     found, notes = lint_dependencies(mod, folders, profile)
     result.findings += found
     result.notes += notes
+    logged, log_notes = lint_loader_log(mod, folders)  # O01: what the loader said at its last start
+    result.findings += logged
+    result.notes += log_notes
     return result
+
+
+def _without_replaced(findings: list[SFinding]) -> list[SFinding]:
+    """``findings`` without those another one stands for (``SFinding.replaces``: same place, code and text in it)."""
+    replaced = [(item.where, code, text) for item in findings for code, text in item.replaces]
+    return [
+        item
+        for item in findings
+        if not any(item.where == where and item.code == code and text in item.message for where, code, text in replaced)
+    ]
 
 
 def _lint_tree(
@@ -525,6 +509,7 @@ def _lint_tree(
     has_short_close: Callable[[str], bool] | None = None,
 ) -> SLintResult:
     """The findings of ``mod`` and, below it, of each nested mod (``where``: the nested mod's folder in the one linted)."""
+
     result = SLintResult()
     result.findings += [replace(finding, where=where + finding.where) for finding in lint_modinfo(mod)]
     modinfo, _ = read_mod(mod)
@@ -532,6 +517,9 @@ def _lint_tree(
     if not where:
         result.findings += _top_checks(result, mod, has_base, slot_types)
     inside = {child.m_folder.resolve() for child in nested}
+    result.findings += [
+        replace(finding, where=where + finding.where) for finding in lint_includes(mod, inside, has_base)
+    ]
     for path in sorted(
         candidate for candidate in mod.rglob("*") if candidate.suffix.lower() == ".xml" and candidate.is_file()
     ):
@@ -579,6 +567,5 @@ def _top_checks(
         result.notes.append(f"slot types this mod adds, accepted: {', '.join(sorted(slot_types))}")
     if has_base is None:
         return []
-    from .phxrefs import missing_refs
 
     return [SFinding("U01", file, message) for file, message in missing_refs(mod, has_base)]

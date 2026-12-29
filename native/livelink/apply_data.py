@@ -1,6 +1,6 @@
 """Lay the game build's data pack over this folder, so the helper can find what it patches.
 
-    python apply_data.py livelink-data-<update>.zip
+    python apply_data.py livelink-data-<update>-<revision>.zip
 
 The source here holds the names of the game's numbers and an empty target table: built as it is, the helper answers the
 handshake and ping only. The pack (a release asset of the same version) holds the numbers of the supported game build;

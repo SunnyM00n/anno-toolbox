@@ -13,23 +13,14 @@ import math
 from collections.abc import Callable
 from dataclasses import dataclass
 
-import numpy as np
 from PySide6.QtCore import QEvent, QObject, QPointF, Qt, Signal
 from PySide6.QtGui import QColor, QPainter, QPen, QPolygonF
 
 from ..infra.i18n import tr
-from ..othergames import installs
-from ..render import picking
-from . import areaedit, handles
+from . import areaedit, handlemath, handles, objedits
 from .handledrag import CPartDrag, CVertexDrag
 from .overlay import project
 
-MODES = ("off", "move", "rotate", "scale")
-GRAB = 9.0  # pixels: a press this near a handle is the tool's
-RING_POINTS = 48
-REACH = 0.16  # the gizmo's size: this part of the distance from the eye to the pivot
-SCALE_RING = 70.0  # pixels: the scale handle's circle about the pivot
-OLD_GAMES = installs.keys(lambda game: game.family == installs.OLD)  # their info files are in fixed point
 COLORS = ("#e05050", "#6cc04a", "#4f9fd9")  # x, y, z
 HOT, SQUARE = "#ffd040", 4.0
 
@@ -44,17 +35,9 @@ class SHost:
     say: Callable[[str], None]
 
 
-def _polyline_distance(point: QPointF, points: list[QPointF | None]) -> float:
-    sides = [
-        (start, end) for start, end in zip(points, points[1:], strict=False) if start is not None and end is not None
-    ]
-    return min(
-        (
-            picking.on_segment((point.x(), point.y()), (start.x(), start.y()), (end.x(), end.y()))[2]
-            for start, end in sides
-        ),
-        default=math.inf,
-    )
+def _xy(points: list[QPointF | None]) -> list[tuple[float, float] | None]:
+    """Screen points as plain ``(x, y)`` pairs (None where a point is behind the eye)."""
+    return [None if point is None else (point.x(), point.y()) for point in points]
 
 
 class CHandleTool(QObject):
@@ -77,20 +60,12 @@ class CHandleTool(QObject):
     # what is selected
     def select(self, row) -> None:
         """The row now selected in the object tree (None for none): a part or a polygon to grab."""
-        object_doc = self.m_host.object_doc()
-        self.m_target, self.m_area, self.m_vertex = None, None, None
-        document = (
-            object_doc.document(row.role) if object_doc is not None and row is not None and row.kind == "part" else None
-        )
-        if document is not None and document.is_exact:
-            if row.role == "ifo":
-                self.m_area = areaedit.area_at(document, row.path, object_doc.m_game in OLD_GAMES)
-            elif row.role == "cfg":
-                self.m_target = handles.part_target(document, row.role, row.path)
+        self.m_area, self.m_target = objedits.grab_target(self.m_host.object_doc(), row)
+        self.m_vertex = None
         self.m_overlay.update()
 
     def set_mode(self, mode: str) -> None:
-        self.m_mode = mode if mode in MODES else "off"
+        self.m_mode = mode if mode in handlemath.MODES else "off"
         self.m_overlay.update()
 
     def draw_footprint(self, is_drawn: bool) -> None:
@@ -116,85 +91,34 @@ class CHandleTool(QObject):
         return max(1.0, math.hypot(position.x() - centre.x(), position.y() - centre.y())) if centre is not None else 1.0
 
     def _ground(self, position: QPointF, is_free: bool) -> tuple[float, float] | None:
-        hit = picking.ray_plane(self._ray(position), (0.0, 0.0, 0.0), (0.0, 1.0, 0.0))
-        if hit is None:
-            return None
-        x, z = float(hit[0]), float(hit[2])
-        return (x, z) if is_free else (areaedit.snap(x), areaedit.snap(z))
+        return handlemath.ground_point(self._ray(position), is_free)
 
     def _gizmo(self) -> dict[str, list[QPointF | None]]:
         """The handles of the part's gizmo as screen polylines by name: ``axis0..2`` and ``plane`` (move), ``ring0..2``
         (rotate), ``scale``."""
         pivot, camera, size_px = self.m_target.pivot, self._camera(), self._size()
-        eye = camera.eye()
-        reach = REACH * float(np.linalg.norm(np.array([-eye[0], eye[1], eye[2]]) - pivot))
-
-        def line(points) -> list[QPointF | None]:
-            return project([tuple(point) for point in points], camera, size_px)
-
-        out: dict[str, list[QPointF | None]] = {}
-        if self.m_mode == "move":
-            out |= {f"axis{k}": line([pivot, pivot + handles.AXES[k] * reach]) for k in range(3)}
-            inner, outer = 0.25 * reach, 0.55 * reach
-            out["plane"] = line(
-                [
-                    pivot + np.array([corner_x, 0, corner_z])
-                    for corner_x, corner_z in (
-                        (inner, inner),
-                        (outer, inner),
-                        (outer, outer),
-                        (inner, outer),
-                        (inner, inner),
-                    )
-                ]
-            )
-        elif self.m_mode == "rotate":
-            angles = np.linspace(0, 2 * math.pi, RING_POINTS + 1)
-            for k in range(3):
-                first_axis, second_axis = handles.AXES[(k + 1) % 3], handles.AXES[(k + 2) % 3]
-                out[f"ring{k}"] = line(
-                    [
-                        pivot + reach * (math.cos(corner_x) * first_axis + math.sin(corner_x) * second_axis)
-                        for corner_x in angles
-                    ]
-                )
-        elif self.m_mode == "scale":
-            centre = line([pivot])[0]
+        reach = handlemath.gizmo_reach(camera.eye(), pivot)
+        out = {
+            name: project([tuple(point) for point in points], camera, size_px)
+            for name, points in handlemath.gizmo_polylines(pivot, self.m_mode, reach).items()
+        }
+        if self.m_mode == "scale":
+            centre = project([tuple(pivot)], camera, size_px)[0]
             if centre is not None:
-                out["scale"] = [
-                    centre + QPointF(math.cos(corner_x), math.sin(corner_x)) * SCALE_RING
-                    for corner_x in np.linspace(0, 2 * math.pi, RING_POINTS + 1)
-                ]
+                out["scale"] = [QPointF(x, y) for x, y in handlemath.scale_ring((centre.x(), centre.y()))]
         return out
 
     def _handle_at(self, position: QPointF) -> str | None:
         if self.m_target is None or self.m_mode == "off" or self._camera() is None:
             return None
-        best, found = GRAB, None
-        for key, points in self._gizmo().items():
-            inside = (
-                key == "plane"
-                and None not in points
-                and QPolygonF(points).containsPoint(position, Qt.FillRule.OddEvenFill)
-            )
-            near = 0.0 if inside else _polyline_distance(position, points)
-            if near < best:
-                best, found = near, key
-        return found
+        lines = {key: _xy(points) for key, points in self._gizmo().items()}
+        return handlemath.nearest_handle((position.x(), position.y()), lines)
 
     def _vertex_at(self, position: QPointF) -> int | None:
         if self.m_area is None or self._camera() is None:
             return None
-        pts = project([(x, 0.0, z) for x, z in self.m_area.points()], self._camera(), self._size())
-        near = min(
-            (
-                (math.hypot(point.x() - position.x(), point.y() - position.y()), k)
-                for k, point in enumerate(pts)
-                if point is not None
-            ),
-            default=(math.inf, None),
-        )
-        return near[1] if near[0] <= GRAB else None
+        points = project([(x, 0.0, z) for x, z in self.m_area.points()], self._camera(), self._size())
+        return handlemath.nearest_vertex((position.x(), position.y()), _xy(points))
 
     # the mouse
     def eventFilter(self, object_doc, event) -> bool:
@@ -244,7 +168,10 @@ class CHandleTool(QObject):
         ground = self._ground(position, True)
         points = self.m_area.points()
         shown = project([(x, 0.0, z) for x, z in points], self._camera(), self._size())
-        if ground is None or _polyline_distance(position, [*shown, shown[0]]) > GRAB:
+        if (
+            ground is None
+            or handlemath.polyline_distance((position.x(), position.y()), _xy([*shown, shown[0]])) > handlemath.GRAB
+        ):
             return False
         index, x, z, _distance_to_side = areaedit.nearest_side(points, *ground)
         x, z = (x, z) if is_free else (areaedit.snap(x), areaedit.snap(z))
@@ -265,20 +192,14 @@ class CHandleTool(QObject):
         return True
 
     def _finish_footprint(self) -> None:
-        object_doc, points = self.m_host.object_doc(), self.m_draft
+        points = self.m_draft
         self.m_drawing, self.m_draft = False, []
         self.drawing_changed.emit(False)
-        document = object_doc.document("ifo") if object_doc is not None else None
-        if object_doc is not None and document is None:
-            self.m_host.say(tr("common.object_no_info_file_draw"))
-        elif document is not None and self.m_area is None and areaedit.has_footprint(document):
-            self.m_host.say(tr("common.object_footprint_select_draw_again"))
-        elif document is not None and len(points) >= areaedit.MIN_POINTS:
-            if self.m_area is not None:
-                self.m_host.apply("ifo", *areaedit.replace_points(self.m_area, points))
-            else:
-                edit = areaedit.new_footprint(document, points, object_doc.m_game in OLD_GAMES)
-                self.m_host.apply("ifo", *([edit] if edit is not None else []))
+        result = objedits.finished_footprint(self.m_host.object_doc(), self.m_area, points)
+        if result.say:
+            self.m_host.say(tr(result.say))
+        elif result.edits is not None:
+            self.m_host.apply("ifo", *result.edits)
         self.m_overlay.update()
 
     def _move(self, event) -> bool:

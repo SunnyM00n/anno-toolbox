@@ -26,7 +26,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..infra.i18n import N_, tr, trn
-from ..suite import features
+from ..suite.apps import features
 from ..suite.background import CBackground
 from ..uicore.framerules import SFrameFinding
 from ..uimodel.sources import SUiSource
@@ -39,8 +39,8 @@ ROLE = Qt.ItemDataRole.UserRole
 
 
 def run_checks(source: SUiSource, ctx, files, key: str, root: dict, frame, settings) -> list[SFrameFinding]:
-    """Every check of a placed file: the source's own (for Phoenix files the layout's: ``framecheck``), then each
-    one ``features.UI_CHECKS`` holds for the source; one of those that fails is a "failed" row."""
+    """Every check of a placed file: the source's own (for Phoenix files the layout's: ``framecheck`` and the loader
+    rules), then each one ``features.UI_CHECKS`` holds for the source; one of those that fails is a "failed" row."""
     found = source.checks(ctx, files, key, frame, root) if source.checks else []
     for spec in features.extensions(features.UI_CHECKS).values():
         if source.key not in spec.kinds:
@@ -118,10 +118,10 @@ class CLayoutChecks(QWidget):
         request = previewdraw.SDrawRequest(
             frame, window.m_pictures, size_px, window.m_source.drawing, world=window.preview.m_world
         )
-        backend = window.preview.m_backend
+        backend, source = window.preview.m_backend, window.m_source
 
         def work():
-            found = run_checks(window.m_source, ctx, files, key, root, frame, settings)
+            found = run_checks(source, ctx, files, key, root, frame, settings)
             return found, previewdraw.draw(request, backend)[0], frame.size
 
         window._when_idle(lambda: self._m_background.run(work, self._done, window.m_is_layout_synchronous))

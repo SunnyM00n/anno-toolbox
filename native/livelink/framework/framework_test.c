@@ -2,9 +2,20 @@
    primitives and the guard stood in; the feature classes and the run-time switch (features_logic.c); the direct
    hit's damage record (health_logic.c); and the target table's update-stability rows (targets.h) against the build's
    rows. build.cmd test. Start at main. */
+#include <windows.h>
+/* the counting pool: a small stub cap, and an allocation the test can refuse */
+#define LY_STUB_CAP 6
+static int g_alloc_fail;
+static void *test_alloc(void *at, size_t n, DWORD type, DWORD protect) {
+    return g_alloc_fail ? NULL : VirtualAlloc(at, n, type, protect);
+}
+#define LY_ALLOC test_alloc
 #include "layer.c"
 #include "dispatch.c"
 #include "ledger.c"
+#include "movelog_logic.h"
+#include "tick_logic.h"
+#include "command_logic.h"
 #include "features_logic.h"
 #include "health_logic.h"
 #include "util.h"
@@ -23,6 +34,8 @@ static struct {
     int amount;
 } g_adds[16];
 int hlib_session_index(void) { return g_sid; }
+static void *g_key;
+void *hlib_session_key(void) { return g_key; }
 int hlib_meta_add(uint32_t p, uint32_t product, int amount) {
     if (g_nadds < 16) g_adds[g_nadds].p = p, g_adds[g_nadds].product = product, g_adds[g_nadds++].amount = amount;
     return 1;
@@ -92,7 +105,8 @@ static void *g_class_table[4];
 static int g_slot_writes, g_slot_fail_at = -1; /* the write that fails */
 static void *(*g_knows)(void *const *slot);
 unsigned char *hlib_image_base(void) { return g_image; }
-void *hlib_target(int id) { return id == T_AREA_TICK ? (void *)g_class_table : NULL; }
+static void *g_site; /* the stand-in of a patch site's code, set by the test that reads it */
+void *hlib_target(int id) { return id == T_AREA_TICK ? (void *)g_class_table : id == T_SESSION_GSM ? g_site : NULL; }
 int hlib_redirect_slot_at(void **slot, void *replacement, void **previous) {
     if (g_slot_writes++ == g_slot_fail_at) return 0;
     if (previous) *previous = *slot;
@@ -116,6 +130,9 @@ static void test_slot_layers(void) {
     CHECK(!hlib_slot_layers("s", 0, "test", two, 2));
     HlibSlotLayer gone = {T_UPKEEP_PASS, 0, 8, &g_ours_a, &g_next_a};
     CHECK(!hlib_slot_layers("s", HLIB_REPLACES, "test", &gone, 1)); /* its table is not resolved */
+    HlibSlotLayer unknown[2] = {{-1, 0, 8, &g_ours_a, &g_next_a}, {T_COUNT, 0, 8, &g_ours_a, &g_next_a}};
+    CHECK(!hlib_slot_layers("s", HLIB_REPLACES, "test", &unknown[0], 1)); /* the log names no table out of range */
+    CHECK(!hlib_slot_layers("s", HLIB_REPLACES, "test", &unknown[1], 1));
     HlibSlotLayer twice[2] = {two[0], two[0]};
     CHECK(!hlib_slot_layers("s", HLIB_REPLACES, "test", twice, 2) && s_nrows == rows);
     /* the second write fails: the first is put back */
@@ -254,6 +271,9 @@ static void test_dispatch(void) {
     hlib_dispatch(HLIB_AT_UI_FRAME, run_tick, NULL);
     hlib_dispatch(HLIB_AT_UI_FRAME, run_tick, NULL);
     CHECK(g_boom_calls == 3); /* the frame does not mute */
+    uint64_t totals[HLIB_AT_COUNT];
+    CHECK(hlib_dispatch_totals(totals, HLIB_AT_COUNT) == HLIB_AT_COUNT && totals[HLIB_AT_AREA_STEP] == 2 && totals[HLIB_AT_UI_FRAME] == 2);
+    CHECK(hlib_dispatch_totals(totals, 1) == 1);  /* a short buffer is cut, not overrun */
     CHECK(hlib_subscribe("two", HLIB_AT_COMMAND, HLIB_SIM, (void *)take_2));
     CHECK(hlib_subscribe("any", HLIB_AT_COMMAND, HLIB_SIM, (void *)take_any));
     int32_t code = 2;
@@ -263,6 +283,7 @@ static void test_dispatch(void) {
     for (int i = 0; i < DP_MAX + 2; i++) hlib_subscribe("many", HLIB_AT_META_STEP, HLIB_SIM, (void *)tick_1);
     CHECK(hlib_subscribers(HLIB_AT_META_STEP) == DP_MAX);
     hlib_dispatch_report();
+    CHECK(hlib_dispatch_totals(totals, HLIB_AT_COUNT) > 0 && totals[HLIB_AT_AREA_STEP] == 2); /* the report resets the run counters, not these */
 }
 
 /* the deferred meta storage changes: at once until the post-session step is live, then summed per session, player
@@ -297,6 +318,97 @@ static void test_ledger(void) {
     hlib_meta_later_flush(2);
     CHECK(g_nadds == 4 && g_adds[3].amount == 100);
     hlib_dispatch_budget(60); /* the budget line over what the dispatch measured */
+
+    /* a session's unpaid sums go with the session: the next game's session of the same index is not paid them */
+    static int key_a, key_b;
+    g_nadds = 0, g_sid = 4, g_key = &key_a;
+    hlib_meta_add_later(9, 1, 50);
+    g_sid = 5, g_key = &key_b;
+    hlib_meta_add_later(9, 1, 60);
+    hlib_meta_later_drop(&key_a, 4);
+    hlib_meta_later_flush(4);
+    CHECK(g_nadds == 0);
+    hlib_meta_later_flush(5);
+    CHECK(g_nadds == 1 && g_adds[0].amount == 60); /* another session's rows stay */
+    g_nadds = 0, g_sid = 6;
+    hlib_meta_add_later(9, 1, 70);
+    hlib_meta_later_drop(NULL, -1); /* a load: every session's */
+    hlib_meta_later_flush(6);
+    CHECK(g_nadds == 0);
+    /* the next game's session of the same index is not touched by the end of an older key, and keeps its own rows */
+    g_nadds = 0, g_sid = 4, g_key = &key_a;
+    hlib_meta_add_later(9, 1, 11);
+    g_key = &key_b;
+    hlib_meta_add_later(9, 1, 22);
+    hlib_meta_later_drop(&key_a, 4);
+    hlib_meta_later_flush(4);
+    CHECK(g_nadds == 1 && g_adds[0].amount == 22);
+    g_key = NULL;
+}
+
+/* a synced command is written only into a buffer the engine gave this thread: off the lane there is none */
+static void test_command_gate(void) {
+    int buffer;
+    CHECK(hlib_command_gate(&buffer, 1, 1) == HLIB_CMD_OK);
+    CHECK(hlib_command_gate(NULL, 1, 1) == HLIB_CMD_OFF_LANE);
+    CHECK(hlib_command_gate(&buffer, 0, 1) == HLIB_CMD_NO_CARRIER && hlib_command_gate(&buffer, 1, 0) == HLIB_CMD_NO_TARGETS);
+}
+
+/* the arguments of a synced command: an object id in four 12-bit arguments, a 32-bit id in three slots of 12, 12 and 8 bits */
+static void test_command_args(void) {
+    int32_t arg[4] = {0};
+    long long oid = 0x123456789abcLL;
+    hlib_oid_args(oid, arg);
+    CHECK(arg[0] == 0xabc && arg[1] == 0x789 && arg[2] == 0x456 && arg[3] == 0x123 && hlib_oid_of(arg) == oid);
+    memset(arg, 0, sizeof arg);
+    hlib_u32_args(0xdeadbeefu, arg, 0, 1, 2); /* the layout of the disaster and session commands */
+    CHECK(arg[0] == 0xeef && arg[1] == 0xadb && arg[2] == 0xde && arg[3] == 0 && (hlib_u32_from_args(arg, 0, 1, 2) == 0xdeadbeefu));
+    arg[2] = 7, arg[3] = 0;
+    hlib_u32_args(0x01234567u, arg, 0, 1, 3); /* the layout of the item and propaganda commands: slot 2 is theirs */
+    CHECK(arg[2] == 7 && arg[3] == 0x01 && (hlib_u32_from_args(arg, 0, 1, 3) == 0x01234567u));
+    arg[0] = 0x1fff, arg[1] = -1, arg[3] = 0x1ff; /* a wider value is cut to its field: no bit lands in another's */
+    CHECK((hlib_u32_from_args(arg, 0, 1, 3) == (0xfffu | 0xfffu << 12 | 0xffu << 24)));
+}
+
+/* an island area id and the placement record it is read from: parts masked, the transform in the engine's order */
+static void test_area_ids_and_placement(void) {
+    int a = hlib_area_make(5, 2);
+    CHECK(a == (T_AREA_ISLAND_FLAG | 5 << T_AREA_ISLAND_SHIFT | 2) && hlib_area_island(a) == 5 && hlib_area_sid(a) == 2);
+    CHECK(hlib_area_make(0x7f + 1, 64) == T_AREA_ISLAND_FLAG); /* out of range: no bit lands in another field */
+    unsigned char rec[0x80] = {0};
+    float f[7] = {1, 2, 3, 4, 5, 6, 0.5f}, e[3] = {7, 8, 9};
+    memcpy(rec + T_OFF_PLACE_POS, f, sizeof f);
+    memcpy(rec + T_OFF_PLACE_EXTRA, e, sizeof e);
+    *(int16_t *)(rec + T_OFF_PLACE_ISLAND) = 9, *(int16_t *)(rec + T_OFF_PLACE_SESSION) = 3;
+    HlibPlace pl;
+    hlib_place_read(rec, &pl);
+    CHECK(pl.island == 9 && pl.session == 3 && pl.area == hlib_area_make(9, 3));
+    CHECK(pl.pos[2] == 3 && pl.pivot[0] == 4 && pl.angle == 0.5f && pl.extra[1] == 8);
+}/* the game step runs once per simulation step whichever carrier asks first, in either order, and again at the next step */
+static void test_game_step_once(void) {
+    HlibStepMark m = {0, 0};
+    CHECK(hlib_step_claim(&m, 5000) && !hlib_step_claim(&m, 5000)); /* the meta step first, the post-session step skips */
+    CHECK(hlib_step_claim(&m, 5100) && !hlib_step_claim(&m, 5100)); /* the post-session step first, the meta step skips */
+    CHECK(hlib_step_claim(&m, 5200));
+    CHECK(hlib_step_claim(&m, -1) && hlib_step_claim(&m, -1)); /* an unknown time cannot be told apart: it runs */
+    CHECK(hlib_step_claim(&m, 5200)); /* after an unknown time the mark is clear */
+    CHECK(!hlib_step_claim(&m, 5200));
+    hlib_step_reset(&m); /* the same save read again, at the same step: its first step runs */
+    CHECK(hlib_step_claim(&m, 5200) && !hlib_step_claim(&m, 5200));
+}
+
+/* the move log keeps 16 pairs, the oldest goes first, and a repeated pair (either way round) is told once */
+static void test_movelog(void) {
+    HlibMoveLog log;
+    int key;
+    memset(&log, 0, sizeof log);
+    CHECK(hlib_movelog_new(&log, &key, 0, 1) && !hlib_movelog_new(&log, &key, 1, 0));
+    for (int i = 2; i < 2 + HLIB_MOVELOG_N - 1; i++) CHECK(hlib_movelog_new(&log, &key, 0, i)); /* the ring is full */
+    CHECK(!hlib_movelog_new(&log, &key, 0, 1)); /* the first pair is still held */
+    CHECK(hlib_movelog_new(&log, &key, 0, 40)); /* a new pair overwrites the oldest, not slot 0 over and over */
+    CHECK(hlib_movelog_new(&log, &key, 0, 41));
+    CHECK(hlib_movelog_new(&log, &key, 0, 1)); /* the oldest two went: told again */
+    CHECK(!hlib_movelog_new(&log, &key, 0, 41) && !hlib_movelog_new(&log, &key, 0, 40)); /* later ones were not overwritten */
 }
 
 /* the stability table against the build's rows: every target classed, planned ones without an address, patched
@@ -306,7 +418,7 @@ static void test_target_meta(void) {
     int planned = 0, hand = 0;
     for (int id = 0; id < T_COUNT; id++) {
         const HlibTargetMeta *m = &g_target_meta[id];
-        CHECK(m->kind >= TK_ENTRY && m->kind <= TK_STUB);
+        CHECK(m->kind >= TK_ENTRY && m->kind <= TK_THUNK);
         CHECK(m->stability >= TS_HIGH && m->stability <= TS_PLANNED);
         if (m->stability == TS_PLANNED) {
             planned++;
@@ -319,6 +431,9 @@ static void test_target_meta(void) {
         if (m->kind == TK_SITE || m->kind == TK_BYTES || m->kind == TK_STUB) {
             hand++;
             CHECK(m->stability == TS_LOW);
+        }
+        if (m->kind == TK_THUNK && !hlib_target_is_open(id)) { /* a `jmp rel32` the thunk layer re-points, no entry redirect */
+            CHECK(!g_targets[id].is_entry_hook && g_targets[id].verify_len == 5 && g_targets[id].verify[0] == 0xe9);
         }
         if (m->kind == TK_DATA) CHECK(!g_targets[id].is_entry_hook); /* a pinned read-only value may carry bytes */
         if (m->kind == TK_ENTRY && m->stability != TS_PLANNED && !hlib_target_is_open(id)) CHECK(g_targets[id].is_entry_hook);
@@ -487,8 +602,162 @@ static void test_link_guards(void) {
     CHECK(hlib_reload_holds(1, 0, 5000, 1000, 90000));           /* a clock read before the begin: still held */
 }
 
+/* target_check=live: the entry and what is forwarded to the original are counted, the same result with counting on, the
+   placement is judged, hlib_hit counts only while counting; a refused install, a short pool and a failed allocation leave
+   the layers working uncounted */
+static int (*n_ca)(int), (*n_cb)(int);
+static int count_a(int x) { return n_ca(x) + 1; }
+static int count_b(int x) { return n_cb(x) * 2; }
+#define EXTRA_LAYER(name)               \
+    static int (*name##_next)(int);     \
+    static int name(int x) { return name##_next(x) + 1; }
+EXTRA_LAYER(ex_a)
+EXTRA_LAYER(ex_b)
+EXTRA_LAYER(ex_c)
+EXTRA_LAYER(ex_d)
+EXTRA_LAYER(ex_e)
+EXTRA_LAYER(ex_f)
+
+static LcntRow g_rows[LY_MAX];
+static const LcntRow *row_of(const char *owner, int *count) {
+    int n = hlib_layers_snapshot(g_rows, LY_MAX);
+    if (count) *count = n;
+    for (int i = 0; i < n; i++)
+        if (!strcmp(g_rows[i].owner, owner)) return &g_rows[i];
+    return NULL;
+}
+
+static void counting_when_the_pool_is_missing(void) {
+    HlibLayer l = {T_LUA_PUSHLSTRING, HLIB_BEFORE, (void *)ex_a, (void **)&ex_a_next, 0};
+    g_alloc_fail = 1;
+    CHECK(hlib_layers("nopool", &l, 1) && s_nstubs == 0 && !s_pool); /* placed, uncounted */
+    CHECK(g_entry(1) == 3); /* orig_add(1) = 2, the layer adds 1 */
+    const LcntRow *r = row_of("nopool", NULL);
+    CHECK(r && !r->is_counted);
+    g_alloc_fail = 0;
+}
+
+static void counting_judges_and_counts(void) {
+    uint64_t hits[T_COUNT];
+    HlibLayer two[2] = {{T_LODE_GET_CURRENT, HLIB_BEFORE, (void *)count_a, (void **)&n_ca, 0},
+                        {T_LODE_GET_CURRENT, HLIB_AFTER, (void *)count_b, (void **)&n_cb, 0}};
+    CHECK(hlib_layers("count", two, 2));
+    g_orig_calls = 0;
+    CHECK(g_entry(3) == 9 && g_entry(1) == 5 && g_orig_calls == 2); /* the same answers as without counting */
+    int n, first = -1;
+    row_of("count", &n);
+    for (int i = 0; i < n; i++)
+        if (!strcmp(g_rows[i].owner, "count") && first < 0) first = i;
+    CHECK(first >= 0 && first + 1 < n);
+    if (first < 0 || first + 1 >= n) return;
+    CHECK(g_rows[first].is_counted && g_rows[first].entered == 2 && g_rows[first].forwarded == 2);
+    CHECK(g_rows[first + 1].is_counted && g_rows[first + 1].entered == 2 && g_rows[first + 1].forwarded == 0);
+    CHECK(g_rows[first].is_first && !g_rows[first + 1].is_first); /* only the row that placed the site counts the forwarding */
+    CHECK(g_rows[first + 1].state == LCNT_OURS);     /* the first layer's next is this one */
+    CHECK(g_rows[first].state == LCNT_UNREADABLE);   /* the stand-in has no site to read */
+    void *held = *s_rows[first].next; /* the chain was changed behind our back */
+    *s_rows[first].next = (void *)orig_add;
+    hlib_layers_snapshot(g_rows, LY_MAX);
+    CHECK(g_rows[first + 1].state == LCNT_CHANGED);
+    *s_rows[first].next = held;
+    hlib_hit(T_AREA_TICK);
+    hlib_hit(T_AREA_TICK);
+    hlib_hits_read(hits, T_COUNT);
+    CHECK(hits[T_AREA_TICK] == 2);
+}
+
+static void a_refused_install_gives_its_stubs_back(void) {
+    HlibLayer l = {T_LUA_SETTABLE_TOP, HLIB_BEFORE, (void *)ex_b, (void **)&ex_b_next, 0};
+    int stubs = s_nstubs, rows = s_nrows;
+    g_install_ok = 0;
+    CHECK(!hlib_layers("refused", &l, 1) && s_nstubs == stubs && s_nrows == rows);
+    HlibLayer t = {T_LUA_REGISTER_CFUNCTION, HLIB_BEFORE, (void *)ex_c, (void **)&ex_c_next, 0};
+    CHECK(!hlib_thunk_layer("refused", &t) && s_nstubs == stubs && s_nrows == rows);
+    g_install_ok = 1;
+}
+
+static void a_thunk_layer_is_counted(void) {
+    HlibLayer t = {T_LUA_REGISTER_CFUNCTION, HLIB_BEFORE, (void *)ex_c, (void **)&ex_c_next, 0};
+    CHECK(hlib_thunk_layer("thunk", &t));
+    CHECK(g_thunk(2) == 4); /* orig_add(2) = 3, the layer adds 1: the thunk now reaches the counting stub */
+    const LcntRow *r = row_of("thunk", NULL);
+    CHECK(r && r->is_counted && r->entered == 1 && r->forwarded == 1 && r->state == LCNT_UNCHECKED);
+}
+
+static void the_placement_walk_names_a_takeover(void) {
+    unsigned char site[16] = {0xFF, 0x25};
+    void *mine = (void *)layer_a, *other = (void *)layer_b;
+    const char *owner = "j"; /* test_layers placed a jump on this target, with layer_a */
+    CHECK(row_of(owner, NULL));
+    memcpy(site + 6, &mine, sizeof(mine));
+    g_site = site;
+    const LcntRow *r = row_of(owner, NULL);
+    CHECK(r && r->state == LCNT_OURS);
+    memcpy(site + 6, &other, sizeof(other));
+    r = row_of(owner, NULL);
+    CHECK(r && r->state == LCNT_TAKEN && r->landing == (uint64_t)(uintptr_t)other); /* a real landing */
+    site[0] = 0xE9; /* not a jump of ours any more */
+    r = row_of(owner, NULL);
+    CHECK(r && r->state == LCNT_CHANGED);
+    g_site = (void *)(uintptr_t)8; /* unmapped: unreadable, not a fault */
+    r = row_of(owner, NULL);
+    CHECK(r && r->state == LCNT_UNREADABLE);
+    g_site = NULL;
+}
+
+static void a_slot_is_ours_taken_or_withdrawn(void) {
+    static int g_slot_ours;
+    static void *g_slot_next;
+    g_class_table[3] = g_image + 24;
+    HlibSlotLayer one = {T_AREA_TICK, 3 * sizeof(void *), 24, &g_slot_ours, &g_slot_next};
+    CHECK(hlib_slot_layers("slotwalk", HLIB_BEFORE, "test", &one, 1));
+    const LcntRow *r = row_of("slotwalk", NULL);
+    CHECK(r && r->state == LCNT_OURS);
+    void *mine = g_class_table[3];
+    g_class_table[3] = (void *)g_image; /* another tool wrote the slot */
+    r = row_of("slotwalk", NULL);
+    CHECK(r && r->state == LCNT_TAKEN && r->landing == (uint64_t)(uintptr_t)g_image);
+    g_class_table[3] = mine;
+    for (int i = 0; i < s_nrows; i++)
+        if (s_rows[i].placed == PLACED_SLOT && !strcmp(s_rows[i].owner, "slotwalk")) s_rows[i].withdrawn = 1;
+    r = row_of("slotwalk", NULL);
+    CHECK(r && r->state == LCNT_UNCHECKED); /* its original is back: nothing to judge */
+    g_slot_writes = 0;                      /* the slot tests after this count their own writes */
+}
+
+static void a_short_pool_leaves_later_layers_uncounted(void) {
+    HlibLayer l[3] = {{T_LUA_CHECKSTACK, HLIB_BEFORE, (void *)ex_d, (void **)&ex_d_next, 0},
+                      {T_LUA_CREATETABLE, HLIB_BEFORE, (void *)ex_e, (void **)&ex_e_next, 0},
+                      {T_LUA_INDEX2ADR, HLIB_BEFORE, (void *)ex_f, (void **)&ex_f_next, 0}};
+    for (int i = 0; i < 3; i++) CHECK(hlib_layers("fill", &l[i], 1)); /* each takes two stubs while the cap lasts */
+    CHECK(s_nstubs <= LY_STUB_CAP);
+    int counted = 0, n;
+    row_of("fill", &n);
+    for (int i = 0; i < n; i++) counted += !strcmp(g_rows[i].owner, "fill") && g_rows[i].is_counted;
+    CHECK(counted >= 1 && counted < 3); /* the pool ran out: a layer or two run uncounted, none refused */
+}
+
+static void test_counting(void) {
+    uint64_t hits[T_COUNT];
+    hlib_hit(T_AREA_TICK);
+    hlib_hits_read(hits, T_COUNT);
+    CHECK(hits[T_AREA_TICK] == 0); /* not counting: nothing counted */
+    hlib_layers_counting(1);
+    counting_when_the_pool_is_missing();
+    counting_judges_and_counts();
+    a_refused_install_gives_its_stubs_back();
+    a_thunk_layer_is_counted();
+    the_placement_walk_names_a_takeover();
+    a_slot_is_ours_taken_or_withdrawn();
+    a_short_pool_leaves_later_layers_uncounted();
+    hlib_layers_counting(0);
+    hlib_hit(T_AREA_TICK);
+    hlib_hits_read(hits, T_COUNT);
+    CHECK(hits[T_AREA_TICK] == 2);
+}
 int main(void) {
     test_layers();
+    test_counting();
     test_slot_layers();
     test_link_guards();
     test_keys();
@@ -500,5 +769,10 @@ int main(void) {
     test_damage_record();
     test_target_meta();
     test_vslots();
+    test_movelog();
+    test_game_step_once();
+    test_command_gate();
+    test_command_args();
+    test_area_ids_and_placement();
     HOSTTEST_END("framework_test");
 }

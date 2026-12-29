@@ -6,6 +6,7 @@ Shared by the island editor's drawing, its edits and the island build, so a tile
 
 from __future__ import annotations
 
+from ..formats import isd2070
 from .objects2070 import TREE_TEMPLATE
 
 FOREST_KINDS = 6  # the island's commonest trees a planted tile picks from
@@ -15,7 +16,7 @@ def forest_kinds(island, types: dict) -> list[tuple[int, int]]:
     """The trees the forest brush plants, (GUID, variation), commonest first: the island's own, or
     2070's first tree assets on an island without trees. The page draws the same list."""
     counts: dict[tuple[int, int], int] = {}
-    for placed in island.objects():
+    for placed in isd2070.placed_objects(island):
         tree_type = types.get(placed.guid)
         variation = placed.variation or 0
         if tree_type is not None and tree_type.template == TREE_TEMPLATE and variation < len(tree_type.variations):
@@ -26,7 +27,7 @@ def forest_kinds(island, types: dict) -> list[tuple[int, int]]:
 
 
 def tile_pick(x: int, z: int) -> int:
-    """A tile's fixed pick of tree and turn, the page's (forest drawing) to the bit."""
+    """A tile's fixed select of tree and turn, the page's (forest drawing) to the bit."""
     return ((x * 73856093) ^ (z * 19349663)) & 0xFFFFFFFF
 
 

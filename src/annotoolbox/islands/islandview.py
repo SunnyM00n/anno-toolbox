@@ -9,11 +9,13 @@ area in red) and ``report.txt`` (``check``: the traps found in game so far). For
 
 from __future__ import annotations
 
+import functools
 import os
 import re
 import struct
 import tempfile
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
@@ -153,21 +155,55 @@ class CIslandView(CIslandChecks):
         raw = files.read(self.path)
         self.raw_a7m = raw
         self.archive = CRdaArchive.from_bytes(raw, self.path)
-        gamedata, rd3d = a7mread.members(self.archive, "gamedata.data", "rd3d.data")
-        self.gamedata, self.rd3d = filedb.read(gamedata), filedb.read(rd3d)
         self.a7minfo = filedb.read(files.read(self.folder + self.name + ".a7minfo"))
-        self.game_session_manager = self.gamedata.path("GameSessionManager")
-        terrain = self.rd3d.path("Terrain")
-        coarse_width, steps = a7mread.coarse_steps(self.rd3d)
-        self.height_map = (
-            np.frombuffer(steps, np.int16).reshape(coarse_width, coarse_width).astype(np.float32) / a7mread.HEIGHT_STEPS
-        )
-        self.size = (coarse_width - 1) // 2
-        self.texels = terrain.find("MaterialMapWidth").u32() // self.size
-        self.land = land_tiles(self.game_session_manager)
-        self.material_set = terrain.find("MaterialSetFileName").data.decode("utf-16-le").replace("\\", "/")
         self._tex_cache: dict[str, np.ndarray] = {}
         self._lod_cache: dict[int, tuple[np.ndarray, np.ndarray]] = {}
+
+    # The island file's two documents and what is read from them are parsed on first use: an open that is answered
+    # from the editor's cache (the file's hash) never parses them.
+    @staticmethod
+    def _tag(document: filedb.STag, path: str) -> Any:
+        tag = document.path(path)
+        assert tag is not None, path
+        return tag
+
+    def _terrain(self) -> filedb.STag:
+        return self._tag(self.rd3d, "Terrain")
+
+    @functools.cached_property
+    def gamedata(self) -> filedb.STag:
+        return filedb.read(a7mread.members(self.archive, "gamedata.data")[0])
+
+    @functools.cached_property
+    def rd3d(self) -> filedb.STag:
+        return filedb.read(a7mread.members(self.archive, "rd3d.data")[0])
+
+    @functools.cached_property
+    def game_session_manager(self) -> Any:
+        return self._tag(self.gamedata, "GameSessionManager")
+
+    @functools.cached_property
+    def height_map(self) -> np.ndarray:
+        coarse_width, steps = a7mread.coarse_steps(self.rd3d)
+        return (
+            np.frombuffer(steps, np.int16).reshape(coarse_width, coarse_width).astype(np.float32) / a7mread.HEIGHT_STEPS
+        )
+
+    @functools.cached_property
+    def size(self) -> int:
+        return (self.height_map.shape[0] - 1) // 2
+
+    @functools.cached_property
+    def texels(self) -> int:
+        return self._terrain().find("MaterialMapWidth").u32() // self.size
+
+    @functools.cached_property
+    def land(self):
+        return land_tiles(self.game_session_manager)
+
+    @functools.cached_property
+    def material_set(self) -> str:
+        return self._terrain().find("MaterialSetFileName").data.decode("utf-16-le").replace("\\", "/")
 
     # Materials
     def materials(self) -> dict[int, dict]:

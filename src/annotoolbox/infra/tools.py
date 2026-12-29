@@ -1,14 +1,13 @@
 """Locate and run the external tools (texconv, ffmpeg and the Vorbis codebooks, all optional: tools/README.md),
 and the number of parallel jobs of a run.
 
-Search order for each tool: its environment variable, the checkout's ``tools/`` folder (recursively), then PATH.
+Search order for each tool: its environment variable, the checkout's ``tools/`` folder (recursively; a linked
+worktree's own holds none of them, so the main checkout's is searched too), then PATH.
 ``candidates`` is that search for any program or library (the shader compilers and the Bink DLLs use it too).
 """
 
 from __future__ import annotations
 
-import csv
-import io
 import os
 import shutil
 import subprocess
@@ -16,12 +15,36 @@ import tempfile
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
 
 from ..paths import REPO_ROOT
+from . import processes
 from .buildcache import file_digest
+from .processes import NO_WINDOW
+
+
+def main_checkout(root: Path = REPO_ROOT) -> Path | None:
+    """The main checkout's folder when ``root`` is a linked worktree (its ``.git`` is a file that names the common git
+    folder), else None."""
+    git_file = root / ".git"
+    if not git_file.is_file():
+        return None
+    try:
+        gitdir = Path(git_file.read_text(encoding="utf-8").split("gitdir:", 1)[1].strip())
+        common = (gitdir / (gitdir / "commondir").read_text(encoding="utf-8").strip()).resolve()
+    except (OSError, IndexError):
+        return None
+    return common.parent if common.parent != root.resolve() else None
+
 
 REPO_TOOLS_DIR = REPO_ROOT / "tools"
+
+
+def repo_tools_dirs() -> list[Path]:
+    """Where the checkout's programs are looked for: its ``tools/`` and, in a linked worktree, the main checkout's too.
+    The programs are untracked but ``tools/README.md`` is not, so a worktree's own folder exists and holds none of them."""
+    main = main_checkout(REPO_TOOLS_DIR.parent)
+    return [REPO_TOOLS_DIR, *([main / "tools"] if main and (main / "tools").is_dir() else [])]
+
 
 # name -> (environment variable, file names to look for)
 _TOOL_SPECS = {
@@ -41,45 +64,16 @@ WHERE_TO_GET = {
 # (neither tool names a limit)
 FFMPEG_TIMEOUT_S = 600.0
 TEXCONV_TIMEOUT_S = 600.0
-KILL_TIMEOUT_S = 30.0  # [I] taskkill or pkill that hangs this long is given up: the stop must not hang with it
 RAD_ENV = "RAD_VIDEO"
 RAD_DEFAULT = r"C:\Program Files (x86)\RADVideo\radvideo64.exe"
 
 JOBS_ENV = "ANNO2070_JOBS"
 MAX_DEFAULT_JOBS = 12  # a worker holds an island's grids and runs tools of its own: more cores than this thrash
 GB_PER_JOB = 5  # free memory one worker needs: 17 GB free ran 3 island workers, 4 ran out of memory (2026-11-04)
-# a windowed program (the packaged editor) would open a console window for every tool it starts
-NO_WINDOW: dict[str, Any] = {"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {}
 
 
 class CToolError(RuntimeError):
     pass
-
-
-def free_memory_gb() -> float | None:
-    """The memory free right now in GB: the less of the physical memory and the commit limit left (None: unknown)."""
-    try:
-        import ctypes
-
-        class SStatus(ctypes.Structure):
-            _fields_ = [("length", ctypes.c_ulong), ("load", ctypes.c_ulong)] + [
-                (field_name, ctypes.c_ulonglong)
-                for field_name in ("total", "avail", "ptotal", "pavail", "vtotal", "vavail", "ext")
-            ]
-
-        status = SStatus()
-        status.length = ctypes.sizeof(SStatus)
-        if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):
-            return min(status.avail, status.pavail) / 2**30  # the commit limit ends a worker too
-    except (AttributeError, OSError):
-        pass
-    try:
-        for line in Path("/proc/meminfo").read_text().splitlines():
-            if line.startswith("MemAvailable:"):
-                return int(line.split()[1]) / 2**20
-    except (OSError, ValueError):
-        pass
-    return None
 
 
 def jobs(gb_per_job: float = GB_PER_JOB) -> int:
@@ -92,34 +86,13 @@ def jobs(gb_per_job: float = GB_PER_JOB) -> int:
     if job_count > 0:
         return job_count
     job_count = min(MAX_DEFAULT_JOBS, os.cpu_count() or 1)
-    free = free_memory_gb()
+    free = processes.free_memory_gb()
     return job_count if free is None else max(1, min(job_count, int(free // gb_per_job)))
 
 
 def set_jobs(job_count: int) -> None:
     """For this process and the ones it starts."""
     os.environ[JOBS_ENV] = str(max(1, job_count))
-
-
-def process_names() -> set[str]:
-    """The image names of the running processes, in lower case; empty when the system cannot say."""
-    try:
-        if os.name == "nt":
-            out = subprocess.run(
-                ["tasklist", "/FO", "CSV", "/NH"], capture_output=True, text=True, timeout=15, **NO_WINDOW
-            ).stdout
-            return {row[0].lower() for row in csv.reader(io.StringIO(out)) if row}
-        out = subprocess.run(
-            ["ps", "-A", "-o", "comm="], capture_output=True, text=True, timeout=15, **NO_WINDOW
-        ).stdout
-        return {line.strip().rsplit("/", 1)[-1].lower() for line in out.splitlines() if line.strip()}
-    except (OSError, subprocess.SubprocessError):
-        return set()
-
-
-def running(exe: str) -> bool:
-    """Whether a process of that program runs now (``exe``: its name or a path to it, any case)."""
-    return Path(exe).name.lower() in process_names()
 
 
 def tool_id(name: str) -> str:
@@ -175,11 +148,13 @@ def candidates(
                     add(place)
             else:
                 add(place / name)
-    if should_search_repo_tools and REPO_TOOLS_DIR.is_dir():
+    if should_search_repo_tools:
         for name in names:
-            add(REPO_TOOLS_DIR / name)
-            for hit in sorted(REPO_TOOLS_DIR.rglob(name)):
-                add(hit)
+            for folder in repo_tools_dirs():
+                if folder.is_dir():
+                    add(folder / name)
+                    for hit in sorted(folder.rglob(name)):
+                        add(hit)
     if should_search_path:
         for name in names:
             if hit := shutil.which(name):
@@ -196,7 +171,7 @@ def find_tool(name: str) -> Path | None:
     env_var, names = _TOOL_SPECS[name]
     if os.name != "nt":  # a Windows program in tools/ does not run here (the variable may still name any file)
         names = tuple(candidate for candidate in names if not candidate.lower().endswith(".exe"))
-    key = (name, os.environ.get(env_var, ""), os.environ.get("PATH", ""), str(REPO_TOOLS_DIR))
+    key = (name, os.environ.get(env_var, ""), os.environ.get("PATH", ""), *map(str, repo_tools_dirs()))
     hit = _g_found.get(key)
     if hit is not None and hit.is_file():
         return hit
@@ -228,12 +203,41 @@ def require_tool(name: str) -> Path:
     return path
 
 
+# where the installer of RAD Video Tools writes its folder (read on this machine, 2026-12-24): the machine-wide key of
+# the 32-bit view, and the user's own key
+RAD_KEYS = (
+    ("HKLM", r"SOFTWARE\WOW6432Node\RAD Game Tools\RADVideo", "InstallDir"),
+    ("HKCU", r"Software\RAD Game Tools\RAD Video Tools", "Path"),
+)
+
+
+HIVES = {"HKLM": lambda reg: reg.HKEY_LOCAL_MACHINE, "HKCU": lambda reg: reg.HKEY_CURRENT_USER}
+
+
+def rad_registry_folders() -> list[Path]:
+    """The install folders the registry names for RAD Video Tools (none off Windows or without the keys)."""
+    try:
+        import winreg
+    except ImportError:
+        return []
+    found: list[Path] = []
+    for hive, subkey, value in RAD_KEYS:
+        try:
+            with winreg.OpenKey(HIVES[hive](winreg), subkey) as key:
+                text, _ = winreg.QueryValueEx(key, value)
+        except OSError:
+            continue
+        if isinstance(text, str) and text.strip():
+            found.append(Path(text.strip()))
+    return found
+
+
 def find_rad() -> Path | None:
-    """RAD Video Tools' ``radvideo64.exe`` (``RAD_VIDEO``, else its usual install folder), None when absent."""
+    """RAD Video Tools' ``radvideo64.exe``: ``RAD_VIDEO``, else the folder the registry names, else its usual install
+    folder; None when absent."""
     names = [Path(RAD_DEFAULT).name]
-    return next(
-        iter(candidates(names, env=RAD_ENV, extra=[Path(RAD_DEFAULT)], should_search_explicit_files=True)), None
-    )
+    extra = [folder / names[0] for folder in rad_registry_folders()] + [Path(RAD_DEFAULT)]
+    return next(iter(candidates(names, env=RAD_ENV, extra=extra, should_search_explicit_files=True)), None)
 
 
 def missing_tools(needs: dict[str, bool]) -> list[str]:
@@ -265,16 +269,6 @@ def run_tool(exe: Path, arguments: list[str], cwd: Path | None = None, timeout_s
     except subprocess.TimeoutExpired:
         return SToolResult(-1, "", f"{exe.name} timed out after {timeout_s} s", is_timed_out=True)
     return SToolResult(completed.returncode, completed.stdout, completed.stderr)
-
-
-def run_kill(command: list[str]) -> bool:
-    """Run a command that ends processes (taskkill, pkill) quietly; False when it failed, is not there or hung past
-    ``KILL_TIMEOUT_S``."""
-    try:
-        done = subprocess.run(command, capture_output=True, check=False, timeout=KILL_TIMEOUT_S, **NO_WINDOW)
-    except (subprocess.TimeoutExpired, OSError):
-        return False
-    return done.returncode == 0
 
 
 def _last_line(text: str) -> str:

@@ -1,7 +1,7 @@
 """The Toolbox's interface language: ``tr`` shows the text of a string id, ``trn`` a count's, ``N_`` marks an id that
 is shown later, ``number`` formats a number. Pure Python, no Qt, so the apps and the command line share it.
 
-``use(code)`` selects the language (the suite settings' ``language``; ``ANNO_TOOLBOX_LANG`` overrides it). A language
+``use(code)`` selects the language (the Toolbox settings' ``language``; ``ANNO_TOOLBOX_LANG`` overrides it). A language
 is one file, ``infra/lang/<code>.json``: sections by app, each a sorted list of id -> text; an id a language lacks is
 shown in English. A user's override folder (``override_dir``) holds files of the same shape that win over the shipped
 ones, entry by entry; ``reload`` re-reads them. The design is in ``docs/tool-suite.md`` section 25; ``scripts/check_i18n.py`` compares the files
@@ -16,6 +16,8 @@ import re
 import string
 from collections.abc import Sequence
 from pathlib import Path
+
+from . import langrenames
 
 DEFAULT = "en"
 LANG_DIR = Path(__file__).with_name("lang")
@@ -68,7 +70,9 @@ def read_override(code: str) -> dict[str, dict]:
         sections = read_path(override_dir() / f"{code}.json")
     except (ValueError, OSError):
         return {}
-    return {k: value for k, value in sections.items() if isinstance(value, dict)} if isinstance(sections, dict) else {}
+    if not isinstance(sections, dict):
+        return {}
+    return langrenames.carried({k: value for k, value in sections.items() if isinstance(value, dict)})
 
 
 def _is_plural(value: object) -> bool:
@@ -221,7 +225,11 @@ def english(ident: str, /, **fields: object) -> str:
     if _g_catalog is None:
         _load(_g_active)
     found = _g_english.get(ident, ident)
-    shown = found if isinstance(found, str) else found[0]
+    if isinstance(found, list):
+        count = fields.get("n")
+        shown = found[0] if count in (None, 1) else found[1]
+    else:
+        shown = found
     return shown.format(**fields) if fields else shown
 
 
@@ -231,6 +239,12 @@ def alternatives(items: Sequence[str]) -> str:
     for item in items:
         joined = tr("common.a_or_b", a=joined, b=item) if joined else item
     return joined
+
+
+def capitalized(text: str) -> str:
+    """``text`` with a capital first letter: a lowercase text made to follow ``...: `` shown where it starts a line, a
+    cell or a sentence."""
+    return text[:1].upper() + text[1:]
 
 
 def N_(ident: str) -> str:

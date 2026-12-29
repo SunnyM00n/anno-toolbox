@@ -262,6 +262,24 @@ SPECIAL = ui_node(  # the dialog behind the generic object menu (objectmenus2070
     + ui_node("BUTTON", "OBJECT_BUTTON", ext(7, 6, 34, 34)),
     ALIGNMENT_LEFTHORIZONTAL=2,  # fixed to the right edge, as the shipped object menus are
 )
+# a frame whose head's right piece autosizes to a box of buttons (the warehouse's): the box ends at 393, its padding is 6
+AUTOHEAD = SPECIAL.replace("OBJECTMENU_SPECIAL", "OBJECTMENU_AUTOHEAD").replace(
+    ui_node(
+        "PANEL", "HEAD_RIGHT", ext(54, 0, 101, 50), BACKGROUND=BKG_DIR + "general_frames/general_menu_head_right.bkg"
+    ),
+    ui_node(
+        "PANEL",
+        "HEAD_RIGHT",
+        ext(190, 0, 151, 50)
+        + ui_node(
+            "PANEL",
+            "HEAD_RIGHT_BOX",
+            ext(12, 6, 36, 50) + ui_node("PANEL", "SPACER", ext(188, 0, 3, 50)),
+            PADDINGRIGHT=6,
+        ),
+        BACKGROUND=BKG_DIR + "general_frames/general_menu_head_right.bkg",
+    ),
+)
 # the same frame playing the merchant's sounds as it shows and hides, as 2070's warehouse menu does
 MERCHANT = SPECIAL.replace(
     "<PATHID>OBJECTMENU_SPECIAL</PATHID>",
@@ -399,6 +417,7 @@ def _write_install2070(base: Path) -> Path:
         GUI + "menudefinitions/objectmenu_statisticbuilding.dlg": SPECIAL,  # the statistics centre's, as a plain one
         GUI + "menudefinitions/objectmenu_resource.dlg": SPECIAL,  # a free slot's menu, as a plain one
         GUI + "menudefinitions/objectmenu_merchant.dlg": MERCHANT,  # a menu with show and hide sounds
+        GUI + "menudefinitions/objectmenu_autohead.dlg": AUTOHEAD,  # a menu whose head's right piece autosizes
         **{
             BKG_DIR + p: bkg(2)
             for p in (

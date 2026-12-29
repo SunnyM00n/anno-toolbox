@@ -63,7 +63,7 @@ def corners(shape: SShape) -> tuple[float, float, float, float]:
 
 
 def polygon(shape: SShape) -> list[tuple[float, float]]:
-    """The unturned footprint as a polygon (the corners, tiles from the origin) as ``editor.footprints`` takes it."""
+    """The unturned footprint as a polygon (the corners, tiles from the origin) as ``islandkit.footprints`` takes it."""
     x0, z0, x1, z1 = corners(shape)
     return [(x0, z0), (x1, z0), (x1, z1), (x0, z1)]
 

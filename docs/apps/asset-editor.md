@@ -1,11 +1,11 @@
-# The asset editor: a user's guide
+# The Assets app: a user's guide
 
-The asset editor opens a game's assets in a tree.
-It shows the values of the asset you pick in forms made from the game's own schema: the same properties, data sets,
+The Assets app opens a game's assets in a tree.
+It shows the values of the asset you select in forms made from the game's own schema: the same properties, data sets,
 templates and limits that the game's data tools use.
 Your edits are a **change set**, which is kept apart from the game's files.
 It is written as a ModOps mod for the mod loader, or as the game's own files.
-The asset editor is an app of [the suite](../start/suite.md).
+The Assets app is an app of [the Toolbox](../start/suite.md).
 It also starts on its own: `python -m annotoolbox --app assets`.
 
 It needs your own install of the game to work.
@@ -28,8 +28,9 @@ Later openings therefore take under a second.
 
 ## The window
 
-**File > Open game** picks the game.
-The game folders are set in the settings window (File > Settings, Ctrl+,).
+**File > Open game** picks the game, as the card in the centre does. With nothing open the page shows a card: a button for each game whose folder is set, or, when no folder is set, **Set the game folders...** (the settings window, Games and folders page).
+The game folders are set in the settings window (File > Settings, Ctrl+,). A game whose folder isn't set or isn't there
+opens nothing: a bar names the game and offers **Set folder…**, which opens that page and then opens the game.
 
 - **The tree** (left) lists the assets by file group, or by template (117 has no groups).
   The groups are nested, and a group shows its own assets and its subgroups' under it.
@@ -101,15 +102,17 @@ The game folders are set in the settings window (File > Settings, Ctrl+,).
   Inside a project it is the project's range, and choosing it is one undoable step.
   Where the game's file gives a group its own range (Anno 2205's `GUIDRangeMin` and `GUIDRangeMax`), a new asset
   beside an asset of that group takes its number from there.
+  The head of the asset form says which published GUID range an asset's number falls in, where a program or add-on
+  has registered one.
 - **Rename** and **Delete asset** work on any asset, the game's too.
   The file only records the change.
-- **Edit > Cut / Copy / Paste** (Ctrl+Shift+X, C, V) work on the selected assets and paste after the asset you pick,
-  in its group.
+- **Edit > Cut / Copy / Paste** (Ctrl+X, C, V while the asset tree has the focus, so a text box keeps its own) work on the selected assets and paste
+  after the asset you select, in its group.
   Pasting makes copies with new GUIDs.
   Cutting an asset of your own change set moves it and keeps its GUID.
   Cutting one of the game's assets copies it and deletes the original, so its GUID changes.
   Whatever names it must be pointed at the new one.
-- **Edit > Place this on the open island** (Ctrl+Shift+P; in the suite's window only) hands the asset to the island
+- **Edit > Place this on the open island** (in the Toolbox's window only) hands the asset to the island
   editor's Place tool: its model under the cursor on its build grid, on the island of the same game
   (island-editor-tools "Placing buildings").
 - **Check > Sanity check** (F7) looks at what you touched.
@@ -124,10 +127,17 @@ The game folders are set in the settings window (File > Settings, Ctrl+,).
   - new GUIDs outside the range or used by another mod in the mods folder;
   - a reference to an asset without any of the allowed properties;
   - a variable marked as such with no name;
-  - a script or text group id that is no whole number; and
-  - an asset of a template the game no longer has.
+  - a script or text group id that is no whole number;
+  - an asset of a template the game no longer has; and
+  - the resident view's character list on the feature asset (found by its content, under either block name the
+    game versions use): the list is empty, an entry is no `ThirdPersonCharacter` or is listed twice, or an
+    entry's female variation is itself or no other `ThirdPersonCharacter`.
 
   **Final check** renders the patches too and compares with the other mods.
+  It also finds a GUID that two assets of your mod define (a new asset and an imported mod's file, or two imported
+  files): the game may keep only the first and drop the rest without a word.
+  A new asset based on one of the game's assets gets a warning: it inherits every value you leave unset, the game's
+  texts, icons, sounds and costs included.
 - **The work runs off the window.**
   The checks, Build mod and Write the game's own files each run on a thread, under a line in the status bar
   ("checking...", "writing the mod...").
@@ -142,7 +152,10 @@ The game folders are set in the settings window (File > Settings, Ctrl+,).
 
 ## Print and word counts
 
-**File > Print this asset...** (Ctrl+P) prints a page of the asset.
+**File > Go to...** (Ctrl+P) lists the open game's assets by name, GUID or template and picks one. Before a game is open the
+window shows a card with one button per game.
+
+**File > Print this asset...** (Ctrl+Alt+P) prints a page of the asset.
 The page has its name, GUID, template and base asset.
 It also has every value the asset has, with where it comes from (own, base, template, default).
 Where the change set changed a value, the game's own value is printed too.
@@ -154,7 +167,7 @@ separated by white space.
 
 ## Write
 
-- **File > Build mod (ModOps)** (Ctrl+B) writes a mod for the mod loader.
+- **File > Build mod (ModOps)** (Ctrl+Shift+B) writes a mod for the mod loader.
   Each changed value is one `merge` below the asset's `Values`.
   A replaced list is one `replace`, and a reset is one `remove`.
   A new asset is one `addNextSibling` beside its anchor, and a removed asset is one `remove`.
@@ -300,10 +313,10 @@ Then open the multiplayer lobby.
 
 ## Language
 
-The asset editor's windows are in English or German.
+The Assets app's windows are in English or German.
 Choose the language in the settings (General page, "Language").
 It applies the next time the app starts.
 Game data (asset and file names, the games' own texts) is shown as the game has it.
-See [the suite's guide](../start/suite.md#language).
+See [the Toolbox's guide](../start/suite.md#language).
 
-Next: [The asset viewer: a user's guide](viewer.md). See also: [Asset patterns](../reference/asset-patterns.md), [Anno 1701's asset data: `property.ini`, the balancing table, `gamevalues.xml`, `icons.xml`](../formats/anno1701-property-ini.md), [The text editor (the Texts app)](text-editor.md), [Mod diff](mod-diff.md).
+Next: [The asset viewer: a user's guide](viewer.md). See also: [Asset patterns](../reference/asset-patterns.md), [Anno 1701's asset data: `property.ini`, the balancing table, `gamevalues.xml`, `icons.xml`](../formats/anno1701-property-ini.md), [The Texts app (the Texts app)](text-editor.md), [Mod diff](mod-diff.md).

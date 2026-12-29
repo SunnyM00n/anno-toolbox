@@ -1,20 +1,22 @@
 # Anno 117's glyph data files (Slug fonts)
 
-This is a hand-written description of the glyph data that 117's user interface draws its text from.
-It was read from the shipped files of update 3.0.1 (the 14 font data assets of `data/ui/studio/generated`), from the game's text shader `data/shaders/include/functions_slug.fxh` and from the public user manual of the Slug Library (version 6.5), whose file format the data is.
+This page describes the glyph data that 117's user interface draws its text from.
+It is read from three sources: the shipped files of update 3.0.1 (the 14 font data assets of `data/ui/studio/generated`),
+the game's text shader `data/shaders/include/functions_slug.fxh`, and the public user manual of the Slug Library
+(version 6.5), whose file format the data is.
 The game names the library itself: its assets are `SlugFontAsset` and `SlugTextStyleAsset`, and its credits carry the library's logo.
 `formats/slugread.py` reads the format and `slugwrite.py` writes it from a TrueType font (`ttfread.py`).
 
 ## Where it sits
 
-A localized font (`PHXLF`) names a font (`PHXFT`, `SlugFontAsset`) and a font data asset (`PHXFD`, `FontDescriptorAsset`, type `5fa8c936`).
+A localised font (`PHXLF`) names a font (`PHXFT`, `SlugFontAsset`) and a font data asset (`PHXFD`, `FontDescriptorAsset`, type `5fa8c936`).
 The font data asset has two fields: `AssetType` (15) and one unnamed field (`dd9db274`) that holds the glyph data as a byte string.
 The string is stored as a LEB128 length and the bytes; the Phoenix codec reads and writes it as it reads any field (all 14 files round-trip byte for byte).
 The bytes are one `.slug` file.
 
 Ten of the 14 assets hold a `.slug` file.
 They are AlbertusNova (643 glyphs), LisboaSans (604), the hieroglyphs (49), four Asian faces (DFP King Gothic JP1, DFPYuanW5-A, Noto Sans KR and Noto Sans TC, 6,365 to 22,907) and three subsets: Meta Serif with 6 and 35 glyphs and Salford Sans with 7.
-The other four hold a different blob with the tag `GFOF` that nothing here reads.
+The other four hold a different blob with the tag `GFOF`, which the Toolbox doesn't read.
 
 ## The file
 
@@ -82,13 +84,13 @@ The data of each key follows the table in the entries' order, each padded to 4 b
 | `BBOX` | the union of the glyph boxes (x and y minimum, x and y maximum), then the same for combining marks (zero) | `glyf` |
 | `SUBS`, `SUPS` | scale x, y and offset x, y of a subscript and a superscript | `OS/2` |
 | `CLAS`, `SLNT` | weight and width class, the slant angle | the hieroglyphs only |
-| `NAME`, `SNAM` | the family and the style name, UTF-8 with a terminating zero | `name` (ids 1 and 2) |
+| `NAME`, `SNAM` | the family and the style name, UTF-8 with a terminating zero | `name` (IDs 1 and 2) |
 | `UNDR`, `STRK` | thickness, bottom edge, then the decoration's place in the band texture (two 16-bit numbers) | `post` underline, `OS/2` strikeout |
 | `POLY` | the most vertices of a glyph's bounding polygon (4), the interior edge factor (1.0) | |
 
 ### The glyph record
 
-128 bytes; the fields that are not listed are zero in every glyph the writer makes.
+128 bytes; the fields that aren't listed are zero in every glyph the writer makes.
 
 | Offset | Field |
 |---|---|
@@ -97,7 +99,7 @@ The data of each key follows the table in the entries' order, each padded to 4 b
 | 20 | the vertical and the horizontal band count (16-bit); zero for a glyph without curves |
 | 24 | band scale x, y: the band count over the box's width and height |
 | 32 | contour curve count (16-bit, 0), polygon code (16-bit) |
-| 40 | the bounding polygon's vertices (when the polygon code is not 0) |
+| 40 | the bounding polygon's vertices (when the polygon code isn't 0) |
 | 72 | advance width (em) |
 | 80 | the box's top (em) |
 | 100 | kerning: the count in the high 12 bits, the offset into the kerning table in the low 20 |
@@ -112,7 +114,7 @@ Every shipped glyph with curves carries a polygon.
 
 Font header word 14 points at the kerning table: 8-byte entries of a glyph number (32-bit) and a distance in em
 (float).
-A glyph's word at offset 100 picks its entries: the count is in the high 12 bits, and the low 20 bits are the
+A glyph's word at offset 100 selects its entries: the count is in the high 12 bits, and the low 20 bits are the
 index of the first entry.
 Each entry is a pair that **ends** in that glyph: the entry's glyph is the one before it, and the distance is added
 between the two (negative: closer).
@@ -121,12 +123,12 @@ AlbertusNova's `A` has 236 entries and LisboaSans' 34.
 With these pairs a text measures as the font file through Qt measures it (within Qt's rounding to whole pixels),
 and as the game's text probe reports it (`slugread.kerning`).
 
-Note: read from LisboaSans and AlbertusNova (update 3.0.1).
+Read from LisboaSans and AlbertusNova (update 3.0.1).
 
 ### The ligature table
 
 Font header word 16 points at the ligature table, a run of records of 32-bit words.
-A glyph's word at offset 108 picks the records of the ligatures that start with it, longest first.
+A glyph's word at offset 108 selects the records of the ligatures that start with it, longest first.
 
 | Word | Field |
 |---|---|
@@ -147,7 +149,7 @@ The meaning of the feature values is inferred from these counts.
 
 Font header word 17 points at the substitution table: 8-byte entries of a feature code (32-bit) and a glyph number
 (32-bit).
-A glyph's word at offset 112 picks its entries.
+A glyph's word at offset 112 selects its entries.
 Each entry names the glyph's form under one feature.
 
 | Feature code | Form | Known from |
@@ -158,7 +160,7 @@ Each entry names the glyph's form under one feature.
 The figures of LisboaSans have ten entries each.
 Entry 0x01000200 of a figure names the figure itself.
 
-Note: read from LisboaSans (update 3.0.1); the counts are the shown labels of the game's 5,181 interface snapshots.
+Read from LisboaSans (update 3.0.1); the counts are the shown labels of the game's 5,181 interface snapshots.
 
 ## The textures
 
@@ -192,19 +194,19 @@ The shipped files put them first, at band texels 0 and 6 and curve texels 0 and 
 `slugwrite.write(font)` writes version 0x720 and the 11 keys of LisboaSans.
 It writes no kerning, sequences, alternates or carets.
 Every glyph gets the polygon code 0, so it is drawn over its bounding box.
-The band counts are chosen per glyph, up to 16 each way, for the fewest curves in the fullest band, a band costing a quarter of a curve (an `[I]` rule: the library's own choice is not documented).
-A curve within 1/4096 em of a band is put into it, for the rounding of the 16-bit floats (`[I]`).
+It chooses the band counts per glyph, up to 16 each way, for the fewest curves in the fullest band, with a band costing a quarter of a curve (an `[I]` rule: the library's own choice isn't documented).
+It puts a curve within 1/4096 em of a band into that band, to allow for the rounding of the 16-bit floats (`[I]`).
 
 `slugread` reads every field above and evaluates a glyph's coverage at a point as the shader does (`coverage`), which the tests use to check that a written glyph covers its outline.
 It reads the kerning pairs of a glyph (`kerning`), and with `textures=False` it leaves the textures unread for a measure.
 
-Open:
+Still open:
 
 - whether the game draws a glyph with polygon code 0 (the manual says so; no shipped glyph has one);
 - what the written fonts lose without a kerning table (it is read, not written);
 - the meaning of font header word 8 and of the table of word 16; and
 - the `GFOF` blob of the other four font data assets.
 
-Note: read from the files and the shader (update 3.0.1); not seen in game.
+Read from the files and the shader (update 3.0.1); not seen in the game yet.
 
-See also: [Anno 117 UI files (Phoenix, `data/ui/studio/generated`)](phoenix-scene-format.md), [The UI editor: the interface files of every game](../apps/ui-editor.md).
+See also: [Anno 117 UI files (Phoenix, `data/ui/studio/generated`)](phoenix-scene-format.md), [The UI app: the interface files of every game](../apps/ui-editor.md).

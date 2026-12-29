@@ -8,9 +8,10 @@ pytest.importorskip("PySide6")
 
 from tests.mapedit.mapeditfakes import TWW_2070
 
-from annotoolbox.mapedit import mapdoc, pool, worlds
+from annotoolbox.gamedata.maptemplates import KIND_SLOT, TYPES, SElement
+from annotoolbox.mapdata import pool
+from annotoolbox.mapedit import mapdoc, worlds
 from annotoolbox.mapedit.mappanel import CMapPanel
-from annotoolbox.mapedit.template import KIND_SLOT, TYPES, SElement
 
 
 def test_a_type_without_a_name_is_shown_and_applied_as_it_is(qt):

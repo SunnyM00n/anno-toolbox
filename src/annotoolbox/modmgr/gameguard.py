@@ -3,8 +3,8 @@
 The loader reads the profile when the game starts and again at a hot reload; a hot reload (Shift+F3 with the hot
 reload mod) takes the **active** profile and the game rewrites that file, so a change made to another profile does
 nothing there and a change to the active one can be written over. ``state`` finds the game by its process (and the
-live link), ``change_warning`` says it, ``reload_in_game`` asks the running game to reload through the suite's live
-link (``suite.livelink``). ``docs/apps/mod-manager.md`` "The game is running"; ``docs/engine-modloader.md`` "Reloading while
+live link), ``change_warning`` says it, ``reload_in_game`` asks the running game to reload through the Toolbox's live
+link (``suite.link.livelink``). ``docs/apps/mod-manager.md`` "The game is running"; ``docs/engine-modloader.md`` "Reloading while
 the game runs". Stdlib only besides the link.
 """
 
@@ -13,10 +13,10 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from ..infra import tools
+from ..infra import processes
 from ..infra.i18n import tr
 from ..sources.gametree import EXES, GAMES
-from ..suite import livelink
+from ..suite.link import livelink
 
 
 @dataclass(frozen=True)
@@ -37,7 +37,7 @@ class SGameState:
 def system_lister() -> set[str]:
     """The running processes by the system's own list (a ``tasklist`` call of about half a second). Tests replace this
     seam (``tests/conftest.py``) so none of them runs it; the window calls it off its thread."""
-    return tools.process_names()
+    return processes.process_names()
 
 
 def state(game: str, lister: Callable[[], set[str]] | None = None) -> SGameState:

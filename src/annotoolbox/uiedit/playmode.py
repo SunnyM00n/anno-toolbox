@@ -16,7 +16,7 @@ from PySide6.QtGui import QColor, QPen
 from PySide6.QtWidgets import QTreeWidget, QTreeWidgetItem
 
 from ..infra.i18n import N_, tr
-from ..suite import widgets
+from ..suite.widgets import widgets
 from ..uiengine import (
     animationrun,
     animations,
@@ -24,6 +24,7 @@ from ..uiengine import (
     bindings,
     focus,
     playinput,
+    playsession,
     playstate,
     previewdefaults,
     textentry,
@@ -73,9 +74,8 @@ class CPlayController(CPlayTyping, QObject):
         self._m_ages = QTimer(self, interval=STEP_MS)  # the animations a change started, played over time
         self._m_ages.timeout.connect(self._age_step)
         self._m_still = None  # the latest change whose animations were found standing still
-        self._m_is_waiting, self._m_longest = False, {}  # a layout asked for while one runs; each file's play span
-        self._m_has_timer = False
-        self._m_keys: tuple = (None, set())  # the files the shown frame placed
+        self._m_is_waiting = False  # a layout asked for while one runs
+        self.m_spans = playsession.CSpanCache()  # each file's play span, and the files the shown frame placed
         self.m_drag: playinput.SDrag | None = None  # a scroll bar's handle or a draggable button being dragged
         self.m_session = interactions.SSession()  # the interaction components' state for the session
         self.m_carry: interactions.SCarry | None = None  # a press on a ``Drag`` widget
@@ -136,14 +136,7 @@ class CPlayController(CPlayTyping, QObject):
     def _apply(self, outcome: SOutcome | None = None) -> None:
         """Lay the preview out with what the input set (only the placings it reaches are placed again)."""
         if outcome is not None:
-            before = self.m_state.entries(self.file())
-            for trail, path, value in outcome.kept:
-                self.m_state.keep(self.file(), trail, path, value)
-            for trail, first in outcome.scrolls:
-                self.m_state.scroll(self.file(), trail, first)
-            for trail, shown in outcome.removals:
-                self.m_state.remove(self.file(), trail, shown)
-            self.m_state.touch(self.file(), before, self.m_state.entries(self.file()), time.monotonic())
+            playsession.keep_outcome(self.m_state, self.file(), outcome, time.monotonic())
         if self.m_active:
             self._lay_out(is_whole=outcome is not None and bool(outcome.choices))
         store = self.m_store
@@ -157,15 +150,12 @@ class CPlayController(CPlayTyping, QObject):
 
     def _set_passing(self, passing: dict) -> None:
         """Take the hover values the input passes now and time the changes."""
-        before = self.m_state.entries(self.file())
-        self.m_state.m_passing = passing
-        self.m_state.touch(self.file(), before, self.m_state.entries(self.file()), time.monotonic())
+        playsession.pass_values(self.m_state, self.file(), passing, time.monotonic())
 
     def _trees(self) -> dict:
         """Play mode's values for the next layout, timed: the animations a change started play from then."""
         now, longest = time.monotonic(), self._longest_animation()
-        latest = max(self.m_state.m_since.get(self.file(), {}).values(), default=None)
-        if self.m_state.running(self.file(), now, longest) and latest != self._m_still:
+        if playsession.clock_should_run(self.m_state, self.file(), now, longest, self._m_still):
             self._m_ages.start()
         else:
             self._m_ages.stop()
@@ -204,13 +194,8 @@ class CPlayController(CPlayTyping, QObject):
         """A replay is done (``(frame, backdrop items)`` or an error): shown as any layout; a step of the clock that
         changed nothing stops the clock until the next change (no animation is playing), unless a Timer may be waiting
         to fire."""
-        if (
-            is_tick
-            and not self._m_has_timer
-            and not isinstance(result, Exception)
-            and _drawn(result[0]) == _drawn(before)
-        ):
-            self._m_still = max(self.m_state.m_since.get(self.file(), {}).values(), default=None)
+        if playsession.is_still(is_tick, self.m_spans.m_has_timer, result, before):
+            self._m_still = playsession.latest_change(self.m_state, self.file())
             self._m_ages.stop()
         self.m_window._placed(doc, result)
 
@@ -226,18 +211,9 @@ class CPlayController(CPlayTyping, QObject):
     def _longest_animation(self) -> float:
         """How long the changes' animations, chains and Timers may play in the files the preview shows
         (``animationrun.play_span``); ``_m_has_timer`` says whether one of them has a Timer."""
-        frame, files = self.m_window.m_frame, self.m_window.game.m_files if self.m_window.game is not None else None
-        if self._m_keys[0] is not frame:  # the files a frame placed, once per frame
-            self._m_keys = (
-                frame,
-                {span.key for span in playstate.walk_spans(frame.spans if frame is not None else ())},
-            )
-        keys = {self.file(), *self._m_keys[1]}
-        for key in keys - set(self._m_longest):
-            root, ctx = files.root(key) if files is not None else None, self.m_window.m_ctx
-            self._m_longest[key] = (0.0, False) if root is None or ctx is None else animationrun.play_span(ctx, root)
-        self._m_has_timer = any(self._m_longest.get(k, (0.0, False))[1] for k in keys)
-        return max((self._m_longest.get(k, (0.0, False))[0] for k in keys), default=0.0)
+        window = self.m_window
+        files = window.game.m_files if window.game is not None else None
+        return self.m_spans.longest(window.m_frame, files, window.m_ctx, self.file())
 
     def reset_choices(self) -> None:
         """Back to the design state: the choices kept in the Preview settings and what this session set."""
@@ -260,11 +236,7 @@ class CPlayController(CPlayTyping, QObject):
         if store is not self.m_store:
             return
         new_choices = previewdefaults.play_choices(defaults)
-        changed = {
-            choice_name
-            for choice_name in {*new_choices, *self.m_choices}
-            if new_choices.get(choice_name) != self.m_choices.get(choice_name)
-        }
+        changed = playsession.changed_choices(new_choices, self.m_choices)
         if not changed:
             return
         self.m_choices = new_choices
@@ -284,56 +256,14 @@ class CPlayController(CPlayTyping, QObject):
 
     def _hits(self) -> list:
         """The widgets under the pointer, none without one."""
-        frame = self.m_window.m_frame
-        if self.m_pointer is None:
-            return []
-        return playinput.under(frame, self.m_pointer.x(), self.m_pointer.y(), self.m_window.m_ctx)
+        return playsession.hits(self.m_window.m_frame, self.m_window.m_ctx, playsession.pointer_of(self.m_pointer))
 
     def _passing(self) -> dict:
         """The hover (and the press held) on what the pointer is over, the keyboard's widget and a wheel's segment."""
-        ctx, frame, out = self.m_window.m_ctx, self.m_window.m_frame, {}
-        for hit in self._hits():
-            values = playinput.hover_values(ctx, hit)
-            if values:
-                out[hit.trail] = values
-        focused = playinput.by_trail(frame, self.m_focus) if self.m_focus is not None else None
-        if focused is not None:
-            out.setdefault(focused.trail, {}).update(playinput.hover_values(ctx, focused))
-        if self.m_pointer is not None:
-            wheel = playinput.wheel_focus(ctx, frame, (self.m_pointer.x(), self.m_pointer.y()))
-            if wheel is not None:
-                out.setdefault(wheel[0].trail, {})[(playinput.FOCUSED,)] = wheel[1]
-        if self.m_pressed is not None and self.m_pressed in out:
-            held = playinput.by_trail(frame, self.m_pressed)
-            if held is not None:
-                out[self.m_pressed].update(playinput.press_values(ctx, held, False))
-        if self.m_drag is not None and self.m_drag.kind == "draggable":  # its DragStarted while the drag lasts
-            out.setdefault(self.m_drag.trail, {})[(playinput.DRAG_STARTED,)] = True
-        for trail, values in self._component_values(ctx, frame).items():
-            out.setdefault(trail, {}).update(values)
-        return out
-
-    def _component_values(self, ctx, frame) -> dict:
-        """What the interaction components hold now: a ``Zoom`` under the pointer, the press's ``Close``, a drag's and
-        the drop zones' flags, the pad cursor's state (pad mode)."""
-        found: dict = {trail: dict(values) for trail, values in self.m_press_values.items()}
-        for trail, values in self.m_pulse.items():
-            found.setdefault(trail, {}).update(values)
-        pointer = self.m_pointer
-        point = (pointer.x(), pointer.y()) if pointer is not None else None
-        sources = []
-        if point is not None:
-            under = self._hits()
-            sources.append(interactions.hovering(ctx, under, point))
-            if self.m_carry is not None:
-                sources.append(interactions.carry_values(ctx, frame, self.m_session, self.m_carry, under, point))
-        if self.m_is_pad:
-            sources.append(interactions.pad_values(ctx, frame, self.m_session))
-        sources.append(interactions.buttons(ctx, frame, self.m_session, *self.m_down))
-        for source in sources:
-            for trail, values in source.items():
-                found.setdefault(trail, {}).update(values)
-        return found
+        state = playsession.SInput(self.m_focus, self.m_pressed, self.m_drag, self.m_press_values, self.m_pulse,
+                                   self.m_carry, self.m_session, self.m_is_pad, self.m_down)  # fmt: skip
+        pointer = playsession.pointer_of(self.m_pointer)
+        return playsession.passing_values(self.m_window.m_ctx, self.m_window.m_frame, pointer, state)
 
     def _follow(self) -> None:
         """Lay the preview out again when what the pointer and the focus pass has changed."""
@@ -463,8 +393,15 @@ class CPlayController(CPlayTyping, QObject):
         return time.monotonic() - self._m_zero
 
     def _pace(self) -> None:
-        """The clock steps at the animations' frame while a zoom glides, else at the heartbeat."""
+        """The clock steps at the animations' frame while a zoom glides, else at the heartbeat, and stops while the
+        shown frame has nothing that needs it (each shown frame asks again, so a change starts it)."""
+        ctx, frame = self.m_window.m_ctx, self.m_window.m_frame
+        if not self.m_active or ctx is None or frame is None or not interactions.is_timed(ctx, frame, self.m_session):
+            self._m_beat.stop()
+            return
         self._m_beat.setInterval(STEP_MS if self.m_session.glides else BEAT_MS)
+        if not self._m_beat.isActive():
+            self._m_beat.start()
 
     def frame_shown(self) -> None:
         """A layout was shown (``uiwindow._show_frame``): the events that fired in it act (a focus restored, an address
@@ -770,15 +707,6 @@ class CPlayController(CPlayTyping, QObject):
         if self._m_intro is not None:
             self._m_intro = None
             self.m_window._set_view(animation=None)
-
-
-def _drawn(frame) -> list:
-    """What a frame draws, to tell whether a step of the animations' clock moved anything."""
-    return (
-        [(item.kind, item.matrix, item.size, item.alpha, item.color, item.picture, item.text) for item in frame.items]
-        if frame
-        else []
-    )
 
 
 class CPlayedList(QTreeWidget):

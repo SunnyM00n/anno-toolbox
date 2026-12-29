@@ -24,6 +24,41 @@ def test_a_test_runs_in_its_own_folder_so_a_relative_path_never_reaches_the_chec
     assert (tmp_path / "asset-cache").is_dir() and not os.path.samefile(Path.cwd(), Path(__file__).parents[1])
 
 
+def test_shell_redirect_junk_is_no_leftover(tmp_path):
+    before = rootguard.snapshot(tmp_path)
+    (tmp_path / "$null").write_text("", encoding="utf-8")
+    (tmp_path / "nullable").write_text("", encoding="utf-8")  # only the bare name is junk
+    assert rootguard.left(tmp_path, before, pause_s=0) == ["nullable"]
+    assert rootguard.is_tool_file("NUL") and rootguard.is_tool_file("nul")  # a device name cannot be made on Windows
+
+
+def test_a_name_gone_after_the_pause_is_no_leftover(tmp_path, monkeypatch):
+    before = rootguard.snapshot(tmp_path)
+    (tmp_path / "other-process.tmp").write_text("x", encoding="utf-8")
+    (tmp_path / "kept").mkdir()
+    monkeypatch.setattr(rootguard.time, "sleep", lambda _s: (tmp_path / "other-process.tmp").unlink())
+    assert rootguard.left(tmp_path, before) == ["kept"]
+
+
+def test_a_lock_file_under_data_is_no_change(tmp_path):
+    (tmp_path / "data").mkdir()
+    before = rootguard.data_snapshot(tmp_path)
+    (tmp_path / "data" / "keys.lock").write_text("", encoding="utf-8")
+    assert rootguard.data_changed(tmp_path, before) == []
+
+
+def test_a_registry_file_that_changed_in_content_is_named(tmp_path):
+    guids = tmp_path / "data" / "guids"
+    guids.mkdir(parents=True)
+    (guids / "a.json").write_text("{1}", encoding="utf-8")
+    before = rootguard.guid_digest(tmp_path)
+    assert rootguard.guid_changes(tmp_path, before) == []
+    (guids / "a.json").write_text("{2}", encoding="utf-8")  # the same size
+    (guids / "b.json").write_text("{}", encoding="utf-8")
+    assert rootguard.guid_changes(tmp_path, before) == ["a.json", "b.json"]
+    assert rootguard.guid_digest(tmp_path / "none") == {}
+
+
 def test_a_name_removed_during_the_test_is_no_leftover(tmp_path):
     (tmp_path / "gone.txt").write_text("x", encoding="utf-8")
     before = rootguard.snapshot(tmp_path)

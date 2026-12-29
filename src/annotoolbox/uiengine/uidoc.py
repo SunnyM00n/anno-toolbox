@@ -1,4 +1,4 @@
-"""The open UI file: its bytes, its decoded tree, its edits as commands on the suite's undo stack, and its bytes
+"""The open UI file: its bytes, its decoded tree, its edits as commands on the Toolbox's undo stack, and its bytes
 again - the original ones while nothing changed, the codec's when something did.
 
 ``CUiDoc(files, key, data)`` is the entry; every edit (``set_field``, ``add_instance``, ``add_binding`` ...) records
@@ -13,10 +13,10 @@ import zlib
 from collections.abc import Callable, Sequence
 from functools import cached_property
 
-from ..formats import phoenix, phoenixedit, phoenixread, phoenixwrite
+from ..formats import phoenix, phoenixedit, phoenixfields, phoenixread, phoenixwrite
 from ..infra.i18n import tr
-from ..suite.undo import CUndoStack, SCommand
-from . import animations, bindings, docnames, elements, fields, galleryentries, groupcopy, innerrefs, valuerefs
+from ..suite.document.undo import CUndoStack, SCommand
+from . import animations, bindings, docnames, elements, galleryentries, groupcopy, innerrefs, valuerefs
 
 INSTANCE_TYPES = {"container": "0f561333", "image": "c19f99dd", "label": "41a404e5", "video": "8eeb57e6"}
 _LISTS = (bindings.BINDINGS, bindings.CONTAINERS, bindings.OWN, bindings.CONSTANTS, bindings.DATA_OBJECTS)
@@ -60,6 +60,9 @@ class CUiDoc:
         self.m_counter = 0  # makes the GUIDs of new instances distinct and stable
         self.m_copied_from = ""  # the file ``new_instance`` copied its last instance from
         self.m_listeners: list[Callable[[], None]] = []
+        self.m_generation = (
+            0  # counts every change of the tree (an edit, an undo, a redo); a cached result is keyed on it
+        )
         self.m_undo.m_listeners.append(self._changed)
 
     @property
@@ -71,6 +74,7 @@ class CUiDoc:
         return self.m_undo.dirty
 
     def _changed(self) -> None:
+        self.m_generation += 1
         for listener in list(self.m_listeners):
             listener()
 
@@ -136,7 +140,7 @@ class CUiDoc:
         """``_refuse_cycles_of`` for the file every container under ``nodes`` places."""
         for node in nodes:
             for item in phoenixedit.walk(node):
-                target = fields.get(item, "Template") if elements.kind_of(item) == "container" else None
+                target = phoenixfields.get(item, "Template") if elements.kind_of(item) == "container" else None
                 if target:
                     self._refuse_cycles_of(target)
 
@@ -172,7 +176,7 @@ class CUiDoc:
         if field == "Template" and value and elements.kind_of(node) == "container":
             self.set_template(node, value)
             return
-        self.change(f"set {field}", [node], lambda: fields.set_value(node, field, value))
+        self.change(f"set {field}", [node], lambda: phoenixfields.set_value(node, field, value))
 
     def set_template(self, node: dict, key: str) -> None:
         """Place another widget file in a container: refused where that would place this file in itself; the values
@@ -180,31 +184,44 @@ class CUiDoc:
         self._refuse_cycles_of(key)
 
         def place() -> None:
-            if key != fields.get(node, "Template") and phoenixedit.objects(node, "PropertyValues"):
+            if key != phoenixfields.get(node, "Template") and phoenixedit.objects(node, "PropertyValues"):
                 phoenixedit.set_objects(node, "PropertyValues", [])
-            fields.set_value(node, "Template", key)
+            phoenixfields.set_value(node, "Template", key)
 
         self.change("set Template", [node], place)
+
+    def place_over(self, nodes: list[dict], key: str, keep: Callable[[dict], bool]) -> None:
+        """Place the widget file `key` in each container as one edit; a value the container gave the old file's properties stays
+        where `keep` accepts it (refused where that would place this file in itself)."""
+        self._refuse_cycles_of(key)
+
+        def place() -> None:
+            for node in nodes:
+                values = [value for value in phoenixedit.objects(node, "PropertyValues") if keep(value)]
+                phoenixedit.set_objects(node, "PropertyValues", values)
+                phoenixfields.set_value(node, "Template", key)
+
+        self.change("set Template", nodes, place)
 
     def set_color(self, node: dict, field: str, rgb, palette: str | None = None, entry: int = 0) -> None:
         objs = phoenixedit.objects(node, field)
         self.change(f"set {field}", [node, *objs, *(color for color_object in objs for color in phoenixedit.objects(color_object, "Color"))],
-                    lambda: fields.set_color(node, field, rgb, palette, entry))  # fmt: skip
+                    lambda: phoenixfields.set_color(node, field, rgb, palette, entry))  # fmt: skip
 
     def set_boxed_color(self, node: dict, field: str, rgb) -> None:
         """A boxed colour field (a custom property's or a constant's default) to a plain colour."""
-        held = fields.boxed_color_object(node, field)
+        held = phoenixfields.boxed_color_object(node, field)
         touched = [node, *([held, *phoenixedit.objects(held, "Color")] if held else [])]
         self.change(f"set {field}", touched,
-                    lambda: fields.set_boxed_color(node, field, rgb, lambda: self.new(fields.COLOR_TYPE)))  # fmt: skip
+                    lambda: phoenixfields.set_boxed_color(node, field, rgb, lambda: self.new(phoenixfields.COLOR_TYPE)))  # fmt: skip
 
     def set_property_value(self, instance: dict, path: list[int], code: int, value) -> None:
         """An instance's own value of a template's or component's property (``path`` of UniqueIds)."""
         found = self._property_value(instance, path)
         if found is not None:
-            self.change("set a property value", [found], lambda: fields.set_value(found, "Value", (code, value)))
+            self.change("set a property value", [found], lambda: phoenixfields.set_value(found, "Value", (code, value)))
             return
-        self._add_property_value(instance, path, lambda added: fields.set_value(added, "Value", (code, value)))
+        self._add_property_value(instance, path, lambda added: phoenixfields.set_value(added, "Value", (code, value)))
 
     def set_property_color(self, instance: dict, path: list[int], rgb) -> None:
         """An instance's own colour value of a property, in the files' boxed colour form."""
@@ -215,7 +232,9 @@ class CUiDoc:
         self._add_property_value(
             instance,
             path,
-            lambda added: fields.set_boxed_color(added, "Value", rgb, lambda: self.new(fields.COLOR_TYPE)),
+            lambda added: phoenixfields.set_boxed_color(
+                added, "Value", rgb, lambda: self.new(phoenixfields.COLOR_TYPE)
+            ),
         )
 
     def _property_value(self, instance: dict, path: list[int]) -> dict | None:
@@ -223,7 +242,7 @@ class CUiDoc:
             (
                 property_value
                 for property_value in phoenixedit.objects(instance, "PropertyValues")
-                if list(fields.get(property_value, "PropertyIdPath", []) or []) == list(path)
+                if list(phoenixfields.get(property_value, "PropertyIdPath", []) or []) == list(path)
             ),
             None,
         )
@@ -316,7 +335,7 @@ class CUiDoc:
             except ValueError:  # stored in another layout version than this file's: build it instead
                 continue
             self._plain(copy, kind)
-            fields.set_value(copy, "Position", (0.0, 0.0, 0.0))
+            phoenixfields.set_value(copy, "Position", (0.0, 0.0, 0.0))
             self.m_copied_from = key
             return copy
         return self.new(INSTANCE_TYPES[kind], guid=self.fresh_guid(name))
@@ -423,7 +442,7 @@ class CUiDoc:
     def remove_object(self, node: dict, field: str, item: dict) -> None:
         """Take a component or an effect off an instance, with the bindings, animation tracks and property values on
         its properties (a path that starts with its UniqueId)."""
-        guid, unique_id = valuerefs.guid_text(node), int(fields.get(item, "UniqueId", 0) or 0)
+        guid, unique_id = valuerefs.guid_text(node), int(phoenixfields.get(item, "UniqueId", 0) or 0)
         is_dead = bindings.on_component(guid or "", unique_id)
         gone = [b.node for b in bindings.read(self.m_root).where(is_dead)] if guid and unique_id else []
         pointing = valuerefs.of_component(node, unique_id) if unique_id else []
@@ -450,15 +469,17 @@ class CUiDoc:
 
     def _write_key(self, track: dict, key: dict, time: float | None, value, interpolator: int | None) -> None:
         if time is not None:
-            fields.set_value(key, "Time", max(0.0, float(time)))
+            phoenixfields.set_value(key, "Time", max(0.0, float(time)))
         if interpolator is not None:
-            fields.set_value(key, animations.INTERPOLATOR, int(interpolator))
+            phoenixfields.set_value(key, animations.INTERPOLATOR, int(interpolator))
         if value is not None:
             if phoenixedit.objects(key, "Value"):  # a colour key
-                fields.set_color(key, "Value", tuple(int(component) for component in value)[:3])
+                phoenixfields.set_color(key, "Value", tuple(int(component) for component in value)[:3])
             else:
-                fields.set_value(key, "Value", value)
-        keys = sorted(phoenixedit.objects(track, "Track"), key=lambda k: float(fields.get(k, "Time", 0.0) or 0.0))
+                phoenixfields.set_value(key, "Value", value)
+        keys = sorted(
+            phoenixedit.objects(track, "Track"), key=lambda k: float(phoenixfields.get(k, "Time", 0.0) or 0.0)
+        )
         phoenixedit.set_objects(track, "Track", keys)
 
     def add_key(self, track: dict, time: float, value, interpolator: int = 1) -> dict:
@@ -509,7 +530,7 @@ class CUiDoc:
             phoenixedit.set_field(property_node, "UniqueId", unique_id)
             phoenixedit.set_field(property_node, "PropertyType", property_type)
             if code:
-                fields.set_value(property_node, "DefaultValue", (code, default))
+                phoenixfields.set_value(property_node, "DefaultValue", (code, default))
             phoenixedit.set_field(property_node, "PropertyNameCrc", zlib.crc32(name.encode("utf-8")))
             phoenixedit.set_field(property_node, phoenixedit.NAME_FIELD, name)
             listed = bindings.list_name(self.m_root, bindings.CUSTOM_PROPERTIES)  # 117's field, or the older games'

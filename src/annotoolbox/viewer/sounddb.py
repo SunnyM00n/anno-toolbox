@@ -22,41 +22,42 @@ from PySide6.QtWidgets import (
 )
 
 from ..formats import sndtimeline, sounddb, spenvelope
+from ..gamedata import sounds
 from ..infra.i18n import N_, tr
 from ..suite.background import CBackground
-from ..suite.clipplayer import CClipPlayer
-from ..suite.widgets import ROLE, add_row, read_only_table
+from ..suite.widgets.clipplayer import CClipPlayer
+from ..suite.widgets.widgets import ROLE, add_row, read_only_table
 
 TABLES = {
     "Sounds": (
         N_("ui.id"),
-        N_("common.file_lower"),
+        N_("common.file"),
         N_("viewer.kind"),
         N_("common.volume"),
         N_("viewer.at_once"),
         N_("viewer.zoom_range"),
-        N_("common.group_lower"),
+        N_("common.group"),
     ),
     "Lists": (
         N_("viewer.list"),
         N_("viewer.event"),
         N_("viewer.sound"),
         N_("common.weight"),
-        N_("common.file_lower"),
+        N_("common.file"),
     ),
     "Ambients": (
         N_("viewer.ambient"),
-        N_("common.name_lower"),
-        N_("viewer.channel_lower"),
+        N_("common.name"),
+        N_("viewer.channel"),
         N_("viewer.pause_ms"),
-        N_("viewer.sounds_lower"),
+        N_("viewer.sounds"),
     ),
     "Timeline": (
         N_("viewer.sequence"),
         N_("viewer.length_ms"),
         N_("viewer.at_ms"),
         N_("viewer.sound"),
-        N_("common.file_lower"),
+        N_("common.file"),
     ),
 }
 TABLE_TITLES = {
@@ -138,8 +139,7 @@ class CSoundDbView(QWidget):
         self.m_status.setText("")
 
     def _file_of(self, sound: int) -> str:
-        found = self.m_db.sounds.get(sound)
-        return found.filename if found else tr("viewer.not_database")
+        return sounds.file_of(self.m_db, sound)
 
     # what is shown
     def show_database(self, path: str, data: bytes, files) -> None:
@@ -154,19 +154,13 @@ class CSoundDbView(QWidget):
             tr("viewer.sounds_lists_ambients_groups", path=path,
                sounds=len(database.sounds), lists=len(database.lists), ambients=len(database.ambients), groups=len(database.groups))
         )  # fmt: skip
-        for sound_id, sound in database.sounds.items():
-            self._row("Sounds", [str(sound_id), sound.filename, tr(sounddb.TYPES.get(sound.number("SoundType"), "")),
-                                     str(sound.number("MasterVolume")), str(sound.number("MaxCount")),
-                                     f"{sound.number('MinDistance')}-{sound.number('MaxDistance')}", str(sound.number("SoundGroupID"))], sound_id)  # fmt: skip
-        for list_id, entry in database.lists.items():
-            for event, members in entry.events.items():
-                for sound_id, weight in members:
-                    self._row("Lists", [str(list_id), "" if event == sounddb.NO_EVENT else str(event), str(sound_id),
-                                            str(weight), self._file_of(sound_id)], sound_id)  # fmt: skip
-        for ambient_id, ambient in database.ambients.items():
-            for k, channel in enumerate(ambient.channels):
-                self._row("Ambients", [str(ambient_id), ambient.name, str(k), f"{channel.min_pause}-{channel.max_pause}",
-                                           ", ".join(f"{sound} ({w})" for sound, w in channel.members)])  # fmt: skip
+        for name, rows in (
+            ("Sounds", sounds.sound_rows(database)),
+            ("Lists", sounds.list_rows(database)),
+            ("Ambients", sounds.ambient_rows(database)),
+        ):
+            for cells, sound_id in rows:
+                self._row(name, cells, sound_id)
         for table in self.m_tables.values():
             table.resizeColumnsToContents()
         self.m_tabs.setCurrentIndex(0)
@@ -187,7 +181,7 @@ class CSoundDbView(QWidget):
                 self.m_db = database if isinstance(database, sounddb.SSoundDb) else sounddb.SSoundDb()
                 self._timeline_rows(timeline)
 
-        self.m_background.run(lambda: self._database_of(files), fill, is_waiting)
+        self.m_background.run(lambda: sounds.database_of(files), fill, is_waiting)
         placed = sum(len(rows) for rows in timeline.placements.values())
         self.m_summary.setText(
             tr("viewer.sequences_sounds_placed", path=path,
@@ -198,13 +192,8 @@ class CSoundDbView(QWidget):
         self.m_tabs.setCurrentWidget(self.m_tables["Timeline"])
 
     def _timeline_rows(self, timeline: sndtimeline.STimeline) -> None:
-        for seq in sorted(set(timeline.durations) | set(timeline.placements)):
-            length = str(timeline.durations.get(seq, ""))
-            for place in timeline.placements.get(seq) or [None]:
-                start = "" if place is None else (tr("viewer.whole_sequence") if place.at_ms < 0 else str(place.at_ms))
-                sound = "" if place is None else str(place.sound)
-                self._row("Timeline", [str(seq), length, start, sound, self._file_of(place.sound) if place else ""],
-                          place.sound if place else None)  # fmt: skip
+        for cells, sound_id in sounds.timeline_rows(timeline, self.m_db):
+            self._row("Timeline", cells, sound_id)
         self.m_tables["Timeline"].resizeColumnsToContents()
 
     def show_speech(self, path: str, data: bytes, files) -> None:
@@ -225,18 +214,7 @@ class CSoundDbView(QWidget):
                 seconds=envelope.seconds,
             )  # fmt: skip
         )
-        self._m_speech = path[: -len(".sp")] + ".mp3"
-
-    def _database_of(self, files) -> sounddb.SSoundDb:
-        """The game's database for a timeline's ids: the add-on's where the game has one, else the base game's."""
-        for path in sorted(
-            (file_path for file_path in files.m_paths if file_path.endswith("/sounddatabase.xml")), reverse=True
-        ):
-            try:
-                return sounddb.read(files.read(path))
-            except (ValueError, OSError):
-                continue
-        return sounddb.SSoundDb()
+        self._m_speech = sounds.speech_clip(path)
 
     # playing
     def _selected_file(self) -> str:

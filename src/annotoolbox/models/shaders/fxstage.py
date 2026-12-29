@@ -278,7 +278,7 @@ class CFxcSource:
         if mine:
             try:
                 got.set_result(self._preprocess(fx, defines))
-            except BaseException as error:  # not kept: asked again, it is made again
+            except BaseException as error:  # pattern: ok (handed to the waiting threads through the future; not kept)
                 with self._m_lock:
                     self._m_effects.pop((fx, defines), None)
                 got.set_exception(error)
@@ -295,7 +295,7 @@ class CFxcSource:
     ) -> SEntry:
         """One entry as the compiler gets it: cut from the program (``text``: the source and entry when the game's
         source makes its own), the vertex inputs renamed, ``profile`` the game's for the call unless given;
-        ``samplers``: the states to pick the used ones from (the effect's by default)."""
+        ``samplers``: the states to select the used ones from (the effect's by default)."""
         hlsl, entry = text or built.program.entry_source(call)
         inputs = []
         if call.stage == "vs":

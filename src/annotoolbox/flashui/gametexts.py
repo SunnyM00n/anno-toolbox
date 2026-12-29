@@ -17,12 +17,14 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from ..formats import feuabcread, feuedit, feuread, feuscreens
+from ..gamedata.texts import texttokens
 from ..infra import buildcache
 from ..othergames import texts2205, ui2205
-from ..suite import texttokens
+from ..othergames.installs import GAMES
 from .textpick import SStageLine, SStageLines
 
 GAME = "anno2205"
+FOLDER = "flash-texts"  # what is kept of an installed build, in the Toolbox's folder for it
 RELEASE = ui2205.UI + "ui_release.feu"  # the menu controller's movie: every screen class and the screen table
 LINE, DEFAULT_LINE, TOOLTIP = "text", "default", "tooltip"
 PARAMETERS = {"localizationId": LINE, "defaultLocalizationID": DEFAULT_LINE, "tooltipGUID": TOOLTIP}
@@ -207,6 +209,30 @@ def stage_lines(texts: SMovieTexts, shown: Callable[[str], str | None], is_raw: 
             continue
         found[place] = SStageLine(key, text, texttokens.spans(text)) if is_raw else SStageLine(key, filled(text, shown))
     return SStageLines(found)
+
+
+def store_for(ui_files: ui2205.CUiFiles, folder: Path) -> CGameTexts:
+    """The texts of the install in ``folder``, kept in the Toolbox's folder for its installed build (nothing on disk
+    where the build is not known)."""
+    place = GAMES[GAME].place(folder)
+    cache = place.build_folder / FOLDER if place is not None else None
+    return CGameTexts(ui_files, cache, place.build if place is not None else "")
+
+
+def is_changed(project, path: str) -> bool:
+    """Whether the project replaces or edits the movie ``path``: it is then read as the editor has it, and what it
+    names is not kept."""
+    return path in project.m_files or bool(project.m_edits.get(path))
+
+
+def instance_of(doc, node) -> tuple[int, str] | None:
+    """(timeline, instance name) of a placement's tree row, None for another row or a placement without a name."""
+    if node is None or doc is None or node.kind != "place":
+        return None
+    owner, index = node.key
+    tags = doc.m_movie.tags if owner == 0 else doc.m_defs[owner].children
+    name = feuread.read_placement(tags[index]).name
+    return (owner, name) if name else None
 
 
 @dataclass

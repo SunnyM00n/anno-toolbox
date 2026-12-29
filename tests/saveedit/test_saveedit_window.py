@@ -13,10 +13,12 @@ from tests.saveedit.saveeditfakes import damaged_117, fake_save117, fake_save207
 from tests.sources.sourcesfakes import fake_mod
 
 from annotoolbox.formats import savegame117
+from annotoolbox.infra.i18n import tr, trn
 from annotoolbox.saveedit import locations, shipdelete117
 from annotoolbox.saveedit.savewindow import CSavesWindow
-from annotoolbox.suite import links
+from annotoolbox.suite.link import links
 from annotoolbox.suite.settings import CSettings
+from annotoolbox.suite.widgets import inform
 
 
 @pytest.fixture
@@ -46,9 +48,9 @@ def opened(window):
 
 @pytest.fixture
 def warnings(monkeypatch) -> list[str]:
-    """The texts of the warning boxes shown (none is opened)."""
+    """The texts of the warnings told as InfoBars (the window has no Toolbox around it: nothing is posted)."""
     shown: list[str] = []
-    monkeypatch.setattr(QMessageBox, "warning", lambda *a, **_k: shown.append(a[2]))
+    monkeypatch.setattr(inform, "tell", lambda _window, _key, _severity, text, *_a: shown.append(text))
     return shown
 
 
@@ -60,6 +62,13 @@ def no_save(tmp_path):
     bad = tmp_path / "bad.a8s"
     bad.write_bytes(b"Resource File V2.2" + bytes(100))
     return bad
+
+
+def test_the_right_pane_shows_a_card_with_the_open_button_until_a_save_is_read(window):
+    assert window.m_gate.is_card_shown() and window.m_gate.m_card is window.m_card
+    assert [button.text() for button in window.m_card.m_buttons] == [tr("saves.open_file").replace("&", "")]
+    window._picked(first_save(window))
+    assert not window.m_gate.is_card_shown() and window.m_gate.currentWidget() is window.m_tabs
 
 
 def test_the_saves_of_the_game_are_listed_and_one_opens(window):
@@ -81,7 +90,7 @@ def test_a_change_is_written_beside_the_save(opened, warnings):
     written = w.m_save.path.with_name("Autosave 0 (edited).a8s")
     back = savegame117.read(written)
     assert savegame117.read_participant(back)["header.a7s"].name == "Julia" and savegame117.read_money(back) == 123
-    assert "written" in w.statusBar().currentMessage()
+    assert tr("saves.written_path", path="\0").split("\0")[0] in w.statusBar().currentMessage()
     group = first_save(w).parent()
     assert "Autosave 0 (edited)" in [group.child(i).text(0) for i in range(group.childCount())]  # listed again
     w.m_inputs["money:41"].setText("lots")
@@ -97,7 +106,10 @@ def test_the_mods_it_needs_and_the_link_to_the_mods_app(window):
         window._picked(first_save(window))
         table = window.m_mods_table
         states = {table.item(r, 0).text(): table.item(r, 3).text() for r in range(table.rowCount())}
-        assert states == {"m-one": "installed", "m-two": "missing"}
+        assert states == {
+            "m-one": tr("common.installed"),
+            "m-two": tr("saves.state_missing"),
+        }  # cells start with a capital
         assert window.m_mods_button.isEnabled()
         table.setCurrentCell(1, 0)
         window.show_in_mods()
@@ -215,7 +227,9 @@ def test_a_save_whose_world_state_is_damaged_still_opens_read_only(window, warni
     window.open_path(damaged_117(tmp_path / "damaged.a8s"), "anno117")
     assert not warnings and window.m_save is not None and window.m_tree_model.rowCount() == 4
     text = window.m_summary_view.toPlainText()
-    assert "data.a7s" in text and "read only" in text and "Tester" in text  # the notes, and the header's rows
+    assert (
+        "data.a7s" in text and tr("saves.values_not_read", error="\0").split("\0")[0] in text and "Tester" in text
+    )  # the notes, and the header's rows
     assert not window.m_write_button.isEnabled() and window.m_inputs == {}
 
 
@@ -256,20 +270,26 @@ def test_the_ships_tab_lists_the_ships_and_deletes_the_chosen_one_after_asking(w
     panel = window.m_ships_panel
     assert panel.m_table.rowCount() == 0  # read when the tab is shown
     panel.read_ships()
-    assert panel.m_table.rowCount() == 3 and "3 ship(s) found" in panel.m_note.text()
+    assert panel.m_table.rowCount() == 3 and trn("saves.ships_found", 3) == panel.m_note.text()
     assert not panel.m_delete_button.isEnabled()  # no ship chosen yet
     asked = []
     monkeypatch.setattr(QMessageBox, "exec", lambda box: asked.append(box.text()) or QMessageBox.StandardButton.Cancel)
     panel.m_table.selectRow(1)  # the ship waiting at a harbor: refused, said, nothing written
     panel.delete_chosen()
-    assert "cannot be deleted" in asked[-1] and not path.with_name("s (edited).a8s").exists()
+    assert (
+        tr("saves.ship_cannot_delete", name="\0").split("\0")[1].split(":")[0] in asked[-1]
+        and not path.with_name("s (edited).a8s").exists()
+    )
     panel.m_table.selectRow(0)
     panel.delete_chosen()  # asked, and cancelled
     assert asked[-1].startswith("Delete") and not path.with_name("s (edited).a8s").exists()
     monkeypatch.setattr(panel, "confirm", lambda _ship, planned: not planned.refused)
     panel.m_table.selectRow(0)
     panel.delete_chosen()
-    assert path.with_name("s (edited).a8s").exists() and "written" in window.statusBar().currentMessage()
+    assert (
+        path.with_name("s (edited).a8s").exists()
+        and tr("saves.written_path", path="\0").split("\0")[0] in window.statusBar().currentMessage()
+    )
 
 
 def test_a_delete_confirmed_while_another_job_runs_writes_nothing_and_says_so(window, monkeypatch, tmp_path):
@@ -282,7 +302,7 @@ def test_a_delete_confirmed_while_another_job_runs_writes_nothing_and_says_so(wi
     window.m_is_busy = True  # a write or a read that started while the delete was planned
     panel._planned(window.m_save, panel.chosen(), shipdelete117.plan(window.m_save, panel.chosen()))
     assert not path.with_name("s (edited).a8s").exists() and window.m_is_busy
-    assert "wait for it to finish" in window.statusBar().currentMessage()
+    assert tr("saves.tip.write_busy") == window.statusBar().currentMessage()
 
 
 def test_the_ships_tab_says_that_other_games_have_none(window):

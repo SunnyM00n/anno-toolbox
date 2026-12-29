@@ -1,4 +1,5 @@
 import io
+import re
 from pathlib import Path
 
 import pytest
@@ -60,7 +61,14 @@ def test_a_build_writes_the_edited_movie_the_picture_its_size_and_the_icon(tmp_p
     pixel = lambda x, y: atlas[(y * w + x) * 4 : (y * w + x) * 4 + 4]  # noqa: E731
     assert (w, h) == (4, 4) and pixel(1, 1) == bytes([0, 255, 0, 255]) and pixel(0, 0) == bytes(4)
     (tmp_path / "icon.png").write_bytes(_png((3, 3), (0, 0, 0, 255)))
-    with pytest.raises(ValueError, match="3x3"):
+    with pytest.raises(
+        ValueError,
+        match=re.escape(
+            tr("ui.x_icon", file="icon.png", width=3, height=3, name="\0", icon_width="\0", icon_height="\0").split(
+                "\0"
+            )[0]
+        ),
+    ):
         changes(project, ui2205.CUiFiles(FakeFiles(files)))
 
 
@@ -158,14 +166,12 @@ def test_a_replacement_file_is_kept_by_the_path_it_has_from_the_working_folder(t
     assert project.source(project.m_icons["icon_a"]).read_bytes() == b"png"
 
 
-def test_the_preview_draws_the_stage_and_a_sprite_offscreen():
+def test_the_preview_draws_the_stage_and_a_sprite_offscreen(qt):
     pytest.importorskip("PySide6")
     from PySide6.QtGui import QColor, QImage
-    from PySide6.QtWidgets import QApplication
 
     from annotoolbox.flashui import uirender
 
-    QApplication.instance() or QApplication([])  # widgets: a later test opens the window in the same process
     movie = feuread.read(ui_files()[MOVIE])
     red = QImage(4, 2, QImage.Format_ARGB32)
     red.fill(QColor(255, 0, 0))
@@ -304,13 +310,13 @@ def test_an_install_without_a_game_folder_and_an_export_that_cannot_be_written_s
     window = editor()
     for command in (window.install, window.uninstall):
         command()
-        assert shown == [] and window.statusBar().currentMessage() == "open a game folder first"
+        assert shown == [] and window.statusBar().currentMessage() == tr("ui.open_game_folder_first")
         window.statusBar().clearMessage()
     window = editor(str(make_game(tmp_path, ui_files())))
     window.open_movie(MOVIE)
-    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *_a, **_k: (str(tmp_path / "none" / "m.swf"), ""))
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *_a, **_k: (str(tmp_path), ""))  # a folder: no file
     window._export_swf()
-    assert len(shown) == 1 and "m.swf" in shown[0]
+    assert len(shown) == 1 and str(tmp_path) in shown[0]
 
 
 def test_an_edit_file_is_written_whole_and_a_bom_reads(tmp_path: Path, monkeypatch):
@@ -350,7 +356,7 @@ def test_an_install_runs_off_the_window_thread_with_its_progress_and_blocks_a_se
     QApplication.processEvents()
     assert threads[0] is not threading.main_thread() and window.statusBar().currentMessage() == "copying the archive"
     window.uninstall()  # one job at a time
-    assert window.statusBar().currentMessage() == "a build or install is still running"
+    assert window.statusBar().currentMessage() == tr("ui.job_running")
     window.show()
     assert not window.close() and window.isVisible()  # not while the archives are being written
     release.set()
@@ -365,4 +371,4 @@ def test_a_build_of_an_edit_file_that_changes_nothing_says_so(tmp_path, monkeypa
     window = editor(str(make_game(tmp_path, ui_files())))
     monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda *_a, **_k: str(tmp_path / "build"))
     window.build()
-    assert window.statusBar().currentMessage() == "the edit file changes nothing" and not window._m_is_job_running
+    assert window.statusBar().currentMessage() == tr("ui.edit_file_changes_nothing") and not window._m_is_job_running

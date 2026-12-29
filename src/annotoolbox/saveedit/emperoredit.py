@@ -11,7 +11,7 @@ import xml.etree.ElementTree as ET
 from ..formats import savegame117
 from ..gamedata.assets import assetgame
 from ..infra.i18n import N_
-from ..suite import extspecs
+from ..suite.apps import extspecs
 from . import edits, emperor117, emperorzones
 
 GAME = "anno117"
@@ -66,7 +66,7 @@ def apply(save, parsed: savegame117.SSave, changes: dict, settings) -> savegame1
 
 
 def rules_of(settings) -> emperor117.SRules:
-    """The rules of the installed 117 of the suite's settings (its asset index, the shared cache)."""
+    """The rules of the installed 117 of the Toolbox's settings (its asset index, the shared cache)."""
     try:
         game = assetgame.open_installed(settings, GAME)
     except (OSError, ValueError) as asset:

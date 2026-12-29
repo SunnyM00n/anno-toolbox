@@ -36,7 +36,7 @@ from PySide6.QtGui import (
 
 from ..formats import feuread, feushape
 from ..formats.feuread import SMatrix, SMovie, STag
-from ..suite.texttokens import utf16_index
+from ..gamedata.texts.texttokens import utf16_index
 from . import textpick
 
 TWIPS = 20

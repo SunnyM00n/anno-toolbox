@@ -5,7 +5,7 @@
 A cell counts from the grid point at the object's tile corner and skips 0 (cell 1 is the first past it, -1 the
 first before it), at ``GridResolution`` cells a tile; the object's own origin is the ``.ocf``'s ``XOffset`` /
 ``ZOffset`` world units past that point (32 a tile). ``read_info`` is the entry, ``footprint`` the polygons the
-island editor takes (``editor.footprints``). docs/formats/granny.md "1701's info files".
+island editor takes (``islandkit.footprints``). docs/formats/granny.md "1701's info files".
 """
 
 from __future__ import annotations

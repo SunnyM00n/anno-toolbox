@@ -1,16 +1,16 @@
 # Anno 1404 world and random-map template files
 
-This page describes how Anno 1404 (History Edition) stores a world: which islands lie where on the sea,
-how they are turned, and which fertilities, deposits and natives they have, plus the script areas and the
-players. It also covers the random-map templates that the game fills with islands. The format was read
-from the shipped files (103 worlds and templates of the current writer, 35 older test worlds) and from
-what the History Edition's world editor reads and writes. It is not yet checked by loading a written file
-in the game. Anno 2070's worlds use the same layout with additions (last section).
+This page describes how Anno 1404 (History Edition) stores a world: which islands are where on the sea, how they are
+turned, which fertilities, deposits and natives they have, and the script areas and the players. It also covers the
+random-map templates that the game fills with islands. The format is read from the shipped files (103 worlds and
+templates of the current writer, 35 older test worlds) and from what the History Edition's world editor reads and writes.
+Not yet checked by loading a written file in the game. Anno 2070's worlds use the same layout with additions
+(last section).
 
 ## Container
 
-The files are the tagged text that islands (`.isd`) use. `isd2070.parse` / `serialize` read and write
-them, byte for byte for the current writer's files.
+The files are the tagged text that islands (`.isd`) use. `isd2070.parse` / `serialize` read and write them, byte for
+byte for the current writer's files.
 
 - `<Tag>` opens a node and `</Tag>` closes it. The text between them is the value. Lines end in CRLF.
 - A binary value is `CDATA[`, a little-endian uint32 length, that many bytes, `]`.
@@ -19,19 +19,19 @@ them, byte for byte for the current writer's files.
   (`m_Name`, `m_GOPFilename`, `m_IslandDirection`, `m_XPosition`, `m_ZPosition`, `m_Fertility`). Readers
   accept both.
 - Reading: whitespace (space, tab, CR, LF) before a token is skipped, and text runs to the next `<`.
-  `<Tag/>` is an empty node and `<!--...-->` is a comment. Attributes are not parsed (all text up to `>`
+  `<Tag/>` is an empty node and `<!--...-->` is a comment. Attributes aren't parsed (all text up to `>`
   is the tag). There are no entities, except that some string values store `<` and `>` as `&lt;` and
   `&gt;` (`&` stays as is). A tag is looked up as the first child of that exact name.
 - Some readers also take a value's members as children: a 2D point as `<m_x>`, `<m_z>` (the int64 in
   decimal), and a list of integers as `<arraysize>` plus one `<i>` per element.
-- The same tree has a binary form. Anno 2070 writes its save games in it; these files never use it. It
-  starts with `BIN `. Each node follows as an int32 tag number (from 1) and an int32 length (-1: a
-  NUL-terminated string follows, above 0: that many bytes, 0: no value), then its child nodes. Every node,
-  a leaf too, is closed by an int32 -1. Then come `MAP `, the tag count, per tag a uint8 name length
-  (with the NUL), the name and its int32 number, and last `END ` and the offset of `MAP `.
-  `formats/bintree.py` reads and writes it byte for byte ([`../apps/save-editor.md`](../apps/save-editor.md)).
+- The same tree has a binary form. Anno 2070 writes its save games in it, and these files never use it. It starts with
+  `BIN `. Each node follows as an int32 tag number (from 1) and an int32 length (-1: a NUL-terminated string follows,
+  above 0: that many bytes, 0: no value), then its child nodes. An int32 -1 closes every node, a leaf too. Then come
+  `MAP `, the tag count, and for each tag a uint8 name length (with the NUL), the name and its int32 number. The last
+  parts are `END ` and the offset of `MAP `. `formats/bintree.py` reads and writes it byte for byte
+  ([`../apps/save-editor.md`](../apps/save-editor.md)).
 
-Note: the binary form was read from a 2070 save.
+The binary form is read from a 2070 save.
 
 Value encodings:
 
@@ -62,7 +62,7 @@ Root `WorldConfig`, in this order:
 | `Width`, `Height` | world size in tiles; square (256 to 1536 in the shipped worlds) |
 | `Areas` | list of optional records: `m_Name` and `m_Shape` (a shape in world tiles); named areas for scripts and quests |
 | `WorldLightProfiles` | `North`, `South`: light profile names (keys of `data/config/engine/SAmbientMap.xml`), empty for the default |
-| `Islands` | map from island id (1, 2, ...; a new island takes the lowest free id) to an optional `IslandConfig` |
+| `Islands` | map from island ID (1, 2, ...; a new island takes the lowest free ID) to an optional `IslandConfig` |
 | `CGameData` | `PlayerInfos`: map from player 0..7 to `m_Type` (1 human, 2 computer), `m_Profile` (AI profile GUID) and `m_Color` (colour) |
 
 `IslandConfig`:
@@ -75,9 +75,9 @@ Root `WorldConfig`, in this order:
 | `PositionX`, `PositionZ` | world tile of the island's top-left corner; multiples of 16 in every shipped world |
 | `Width`, `Height` | the island's size; written for reference, a reader takes the size from the island file |
 | `Type` | 0 regular, 1 main, 2 start harbor, 3 corsair, 4 decoration, 5 Venetian, 6 volcano; missing means 0 |
-| `Fertility` | list of fertility ids (the game's `Fertility` data set: 3 Dates, 4 Spices, 5 Cider, 6 Hemp, 7 Wheat, 8 Herbs, 9 Grape, 10 Bees, 11 Clay, 12 Rose, 13 Coffee, 14 Indigo, 15 Silk, 16 Almond, 17 Sugarcane, 18 wildcard, one entry per wildcard); 0 and ids above 18 are ignored |
+| `Fertility` | list of fertility IDs (the game's `Fertility` data set: 3 Dates, 4 Spices, 5 Cider, 6 Hemp, 7 Wheat, 8 Herbs, 9 Grape, 10 Bees, 11 Clay, 12 Rose, 13 Coffee, 14 Indigo, 15 Silk, 16 Almond, 17 Sugarcane, 18 wildcard, one entry per wildcard); 0 and IDs above 18 are ignored |
 | `LightProfile` | the island's own light profile, or empty |
-| `ObjectConfigs` | map from an object id on the island to `<IntValues>`, a map of integers: 0 resource type (0 Stone, 1 Quartz, 2 Brine, 3 Coal, 4 Copper, 5 Iron, 6 Gold, 7 Pearls, 8 Fur animals; Venice 9 Custom), 1 amount in kg, 2 refill maximum in kg; campaign worlds also carry 3 and 4 (meaning unknown) |
+| `ObjectConfigs` | map from an object ID on the island to `<IntValues>`, a map of integers: 0 resource type (0 Stone, 1 Quartz, 2 Brine, 3 Coal, 4 Copper, 5 Iron, 6 Gold, 7 Pearls, 8 Fur animals; Venice 9 Custom), 1 amount in kg, 2 refill maximum in kg; campaign worlds also carry 3 and 4 (meaning unknown) |
 | `NativeSlotConfigs` | map from the index of a native slot of the island to the GUID of the native settlement placed there |
 | `AutoBuildConfig` | `PlayerID`, `IslandType`, `BuildingList` (pairs of building GUID and count): a computer player's starting town; present only when set |
 
@@ -104,7 +104,7 @@ world point
 | 2 | left + w/2 - dx | top + h/2 - dz |
 | 3 | left + w/2 + dz | top + h/2 - dx |
 
-Width and height are not swapped by a turn. A world point belongs to the island when, mapped back into
+Width and height aren't swapped by a turn. A world point belongs to the island when, mapped back into
 the island, its 16-tile chunk is set in the island's `UsedChunks`. The world editor keeps islands on the
 16-tile grid and inside the world, and never lets two islands claim the same chunk. Their rectangles may
 overlap where the chunks are unused.
@@ -119,11 +119,9 @@ overlap where the chunks are unused.
   `GatePosition`, `GateDirection`; older files `ThirdPartySlots`);
 - `<island>.png` beside the file, the top view a world editor draws.
 
-The tag tree of 1404's hand-made benchmark world (`data/levels/benchmark/basic/benchmark.www`) writes
-empty elements XML's way, `<Areas/>`. `isd2070.parse` keeps them (`Node.empty`), so all 66 worlds, 72
-templates and 481 islands read and write back byte for byte.
-
-Note: `isd2070.parse` keeps the empty elements.
+The tag tree of 1404's hand-made benchmark world (`data/levels/benchmark/basic/benchmark.www`) writes empty elements the
+XML way, `<Areas/>`. `isd2070.parse` keeps them (`Node.empty`), so all 66 worlds, 72 templates and 481 islands read and
+write back byte for byte.
 
 ## User-content map (`.rdu`)
 
@@ -151,7 +149,7 @@ Root `RandomMapTemplate`:
 |---|---|
 | `Name` | empty in the shipped templates |
 | `Width`, `Height` | world size; a template serves the world size whose width it has |
-| `IslandTemplates` | map from slot id (from 1) to an optional `<Island>`: `Type` (0 regular, 1 main, 2 start harbor, 3 corsair, 5 Venetian), `Rect` (rectangle in world tiles, on the 16-tile grid; 112, 160 or 208 square for small, medium, large), `Climes` (1 north, 2 south, 3 either) |
+| `IslandTemplates` | map from slot ID (from 1) to an optional `<Island>`: `Type` (0 regular, 1 main, 2 start harbor, 3 corsair, 5 Venetian), `Rect` (rectangle in world tiles, on the 16-tile grid; 112, 160 or 208 square for small, medium, large), `Climes` (1 north, 2 south, 3 either) |
 | `ResourceProfiles` | three strings, empty |
 | `PlayerPositions`, `PlayerPositionsEasymode` | lists of points, empty |
 | `WorldLightProfiles` | `North`, `South`, empty |
@@ -168,8 +166,8 @@ slot of 112 (Venice adds a Venetian one), with 13 to 42 slots in all. The genera
 
 ## Anno 2070
 
-2070's worlds (`data/levels/.../*.www`) have the same root and island records. The shipped scenarios show
-these additions: `ArkSlots` (points), the `UnderwaterNorth` and `UnderwaterSouth` light profiles, and per
-island `MissionID`, `m_Resources` and `m_Fertility`. Their meaning in 2070 is not worked out yet.
+2070's worlds (`data/levels/.../*.www`) have the same root and island records. The shipped scenarios add `ArkSlots`
+(points), the `UnderwaterNorth` and `UnderwaterSouth` light profiles, and per island `MissionID`, `m_Resources` and
+`m_Fertility`. What they mean in 2070 isn't worked out yet.
 
-See also: [Map and world files of the games](map-and-world-files.md), [Island editor: islands and modes](../apps/island-editor-modes.md).
+See also: [Map and world files of the games](map-and-world-files.md), [Islands app: islands and modes](../apps/island-editor-modes.md).

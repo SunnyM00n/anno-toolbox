@@ -1,7 +1,7 @@
 """The checksum files of a release, written once over the files of every system (the release workflow's publish job).
 
-``SHA256SUMS`` lists every file the release carries, then the packages of the earlier releases. The two other names are
-for installed versions that still ask for them; ``docs/start/installer.md`` "What SHA256SUMS lists" says until when.
+``SHA256SUMS`` lists every file the release carries, then the packages of the earlier releases. ``live-link-SHA256SUMS``
+is for installed versions that still ask for it; ``docs/start/installer.md`` "What SHA256SUMS lists" says until when.
 
     python scripts/release_sums.py FOLDER [--earlier-from REPO_URL]
 """
@@ -10,17 +10,16 @@ from __future__ import annotations
 
 import argparse
 import os
-import shutil
 import sys
 from pathlib import Path
 
 import installer_bundle as bundle
 
 SUMS = "SHA256SUMS"
-LINUX_SUMS = "SHA256SUMS-linux"  # Toolbox 0.2.2 to 0.4.1 on Linux refuses a release without it: a copy of SUMS
+LINUX_SUMS = "SHA256SUMS-linux"  # not written any more; earlier releases carry it, their packages are read from it
 HELPER_SUMS = "live-link-SHA256SUMS"  # Toolbox 0.2.0 to 0.4.1 on Windows reads the helper's hash from it
 HELPER = "version.dll"
-NAMES = (SUMS, LINUX_SUMS, HELPER_SUMS)
+NAMES = (SUMS, HELPER_SUMS)
 
 
 def earlier_texts(repo_url: str, token: str = "", get=bundle.http_get) -> list[str]:
@@ -48,11 +47,9 @@ def write(folder: Path, earlier: list[str] | None = None) -> list[Path]:
     if HELPER not in names:
         raise SystemExit(f"{folder}: no {HELPER} among the release's files")
     sums = bundle.write_sums_file(folder, SUMS, names, earlier)
-    linux = folder / LINUX_SUMS
-    shutil.copyfile(sums, linux)
     helper = folder / HELPER_SUMS
     helper.write_text(bundle.sums_text(folder, [HELPER]), encoding="utf-8", newline="\n")
-    return [sums, linux, helper]
+    return [sums, helper]
 
 
 def main(argv=None) -> int:

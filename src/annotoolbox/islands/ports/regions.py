@@ -43,7 +43,7 @@ def register(game: str, found: tuple[SRegion, ...], words: tuple[str, ...]) -> N
 
 
 def generation() -> tuple[str, ...]:
-    """The games with regions: an island moves between them (``editor.gametransfer``)."""
+    """The games with regions: an island moves between them (``islandkit.ports.gametransfer``)."""
     return tuple(_g_regions)
 
 

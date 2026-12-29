@@ -14,7 +14,7 @@ import struct
 from dataclasses import dataclass, field
 
 from . import bnkmusic
-from .bnk import EVENT_HEADER, SHircObject
+from .bnk import EVENT_HEADER, CBnkError, SHircObject
 from .bnkmusic import CReader
 from .wwvorbis import CHANNEL_CONFIG
 
@@ -175,7 +175,7 @@ def read_event(hirc_object: SHircObject, version: int) -> list[int]:
         at = bank_layout.event_head + struct.calcsize(bank_layout.action_count)
         return list(struct.unpack_from(f"<{count}I", hirc_object.payload, at))
     except struct.error as error:
-        raise ValueError(f"event {hirc_object.id}: its action list is cut short") from error
+        raise CBnkError(f"event {hirc_object.id}: its action list is cut short") from error
 
 
 # a node base's head up to the parent id: the override flag, the effect list, the metadata list (117), the bus
@@ -207,7 +207,7 @@ def base_start(hirc_object: SHircObject, version: int) -> int:
         return 0
     if hirc_object.type in MUSIC_BASE and bank_family == NEW:
         return 1
-    raise ValueError(f"{hirc_object.type_name} {hirc_object.id} has no node base read in a bank of version {version}")
+    raise CBnkError(f"{hirc_object.type_name} {hirc_object.id} has no node base read in a bank of version {version}")
 
 
 def parent_of(hirc_object: SHircObject, version: int) -> int:
@@ -238,7 +238,7 @@ def read_prop_lists(reader: CReader) -> tuple[dict[int, bytes], dict[int, bytes]
     ranged_ids = list(reader.take(reader.u8()))
     ranged = {i: reader.take(8) for i in ranged_ids}
     if len(singles) != len(ids) or len(ranged) != len(ranged_ids):
-        raise ValueError("a property twice in the node base")
+        raise CBnkError("a property twice in the node base")
     return singles, ranged
 
 

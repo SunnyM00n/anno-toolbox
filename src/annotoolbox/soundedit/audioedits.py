@@ -13,11 +13,11 @@ from dataclasses import replace
 from typing import TYPE_CHECKING
 
 from ..exporting.banks import wave_info
+from ..exporting.clipcodec import ADPCM_PLUGIN
 from ..formats import bnk, bnkgraph, bnkmusic, bnksfx
 from ..formats.bnk import SHircObject
 from ..infra.i18n import N_, tr
 from . import edits, musicedits
-from .clipcodec import ADPCM_PLUGIN
 from .registry import CEditError, check_index, edit
 
 if TYPE_CHECKING:

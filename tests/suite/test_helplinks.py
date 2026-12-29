@@ -8,7 +8,8 @@ import pytest
 
 pytest.importorskip("PySide6")
 
-from annotoolbox.suite import setuppage, updates
+from annotoolbox.suite.shell import setuppage
+from annotoolbox.suite.update import updates
 
 REPO = Path(__file__).resolve().parents[2]
 

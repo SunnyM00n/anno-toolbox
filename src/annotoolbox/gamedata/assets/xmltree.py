@@ -7,6 +7,7 @@ properties) or directly (templates, data sets), and each group may carry a ``Nam
 
 from __future__ import annotations
 
+import math
 import xml.etree.ElementTree as ET
 from collections.abc import Iterator
 
@@ -41,9 +42,10 @@ def number(element: ET.Element | None, child: str) -> float | None:
     """The number in ``child``, None when absent or no number."""
     raw = text(element, child)
     try:
-        return float(raw) if raw else None
+        value = float(raw) if raw else None
     except ValueError:
         return None
+    return value if value is None or math.isfinite(value) else None
 
 
 def walk_groups(root: ET.Element, path: tuple[str, ...] = ()) -> Iterator[tuple[ET.Element, tuple[str, ...]]]:

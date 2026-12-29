@@ -3,7 +3,7 @@
 ``CMovieDoc`` keeps the movie as the game has it and the working copy with the edit file's edits on top
 (``uiproject.CProject``); ``tree`` is what the editor's element tree shows (the timeline with its named instances,
 then images, atlas icons, fonts, texts, code), ``properties`` what its property panel shows for one element,
-``edit`` / ``undo`` / ``redo`` change it (the suite's undo stack, one command per edit of the edit file). No Qt here:
+``edit`` / ``undo`` / ``redo`` change it (the Toolbox's undo stack, one command per edit of the edit file). No Qt here:
 the window (``uiwindow``) and the commands share it.
 """
 
@@ -12,9 +12,9 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from ..formats import feuabc, feuedit, feuread, feuwrite
-from ..infra.i18n import number, tr
+from ..infra.i18n import number, tr, trn
 from ..othergames import ui2205
-from ..suite.undo import CUndoStack, SCommand
+from ..suite.document.undo import CUndoStack, SCommand
 from .uiproject import CProject
 
 
@@ -142,12 +142,7 @@ class CMovieDoc:
         for block, tag in enumerate(feuedit.abc_tags(self.m_movie)):
             abc = feuread.read_abc(tag)
             strings = feuabc.strings(abc.abc)
-            label = tr(
-                "ui.code_block_bytes_strings",
-                block=block,
-                size=number(len(abc.abc)),
-                strings=number(len(strings)),
-            )
+            label = trn("ui.code_block_bytes_strings", len(strings), block=block, size=number(len(abc.abc)))
             out.append(SNode("code", label, (block,)))
         return out
 

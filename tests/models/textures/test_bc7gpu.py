@@ -99,6 +99,28 @@ def test_the_adapters_are_probed_once_and_handed_to_the_workers(monkeypatch):
     assert bc7gpu.os.environ[bc7gpu.ADAPTERS_ENV] == "0,2"  # a worker started now inherits it
 
 
+def test_a_later_process_reads_the_kept_probe_until_it_is_old_or_texconv_or_the_cache_changes(monkeypatch, tmp_path):
+    texconv = tmp_path / "texconv.exe"
+    texconv.write_bytes(b"build 1")
+    monkeypatch.setenv("ANNO2070_CACHE", str(tmp_path / "cache"))
+    monkeypatch.setattr(bc7gpu, "_texconv", lambda: texconv)
+    probes = []
+    monkeypatch.setattr(bc7gpu, "probe", lambda: (probes.append(1), "0,2")[1])
+    assert bc7gpu.probed() == "0,2" and bc7gpu.probed() == "0,2"
+    assert probes == [1]  # the second asker is another process in a build: it reads the file
+    monkeypatch.setattr(bc7gpu, "PROBE_KEPT_S", -1.0)
+    bc7gpu.probed()
+    assert probes == [1, 1]  # an old answer is probed again
+    monkeypatch.setattr(bc7gpu, "PROBE_KEPT_S", 3600.0)
+    texconv.write_bytes(b"build 2")
+    bc7gpu.probed()
+    assert probes == [1, 1, 1]  # another texconv build
+    monkeypatch.setenv("ANNO2070_NO_CACHE", "1")
+    bc7gpu.probed()
+    bc7gpu.probed()
+    assert probes == [1, 1, 1, 1, 1]  # a bypassed cache keeps nothing
+
+
 def fake_adapters(monkeypatch, cards: dict):
     """``run_encode`` on made-up adapters: index -> (name, a list of the bytes its successive runs write)."""
     monkeypatch.setattr(bc7gpu, "_texconv", lambda: bc7gpu.Path("texconv.exe"))

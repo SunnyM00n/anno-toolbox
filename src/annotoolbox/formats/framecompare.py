@@ -12,15 +12,16 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import filedb, rda
+from .a7mread import GAMEDATA
+from .errors import CFormatError
 
 SUFFIXES = (".a7t", ".a7tinfo", ".a7te")
-GAMEDATA = "gamedata.data"
 NESTED = "AreaManagerData/#1/Data"  # the attribute that holds a FileDB document of its own (a path's end)
 ONLY_OLD, ONLY_NEW, VALUE, ORDER = "only old", "only new", "value", "order"
 PREVIEW_BYTES = 24
 
 
-class CTemplateCompareError(ValueError):
+class CTemplateCompareError(CFormatError):
     """A template file that holds no document to compare."""
 
 

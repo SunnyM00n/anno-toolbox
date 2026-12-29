@@ -1,4 +1,4 @@
-"""The sound editor's list of a model's ``.snd`` timelines for the older games (Qt): pick a file, see per animation
+"""The sound editor's list of a model's ``.snd`` timelines for the older games (Qt): select a file, see per animation
 sequence its length and the sounds placed on it, change the numbers, add or remove a placement.
 
 ``CTimelinePanel(say, changed)`` is the widget; ``open_document(doc)`` hands it the ``olddoc.COldSoundDoc`` whose game's
@@ -25,7 +25,7 @@ from PySide6.QtWidgets import (
 
 from ..formats import sndtimeline
 from ..infra.i18n import N_, tr
-from ..suite.widgets import ROLE, read_only_table
+from ..suite.widgets.widgets import ROLE, read_only_table
 from . import olddoc
 
 COLUMNS = (N_("viewer.sequence"), N_("viewer.length_ms"), N_("viewer.at_ms"), N_("viewer.sound"))

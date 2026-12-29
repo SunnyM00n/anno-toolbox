@@ -10,7 +10,6 @@ The rules: docs/tool-suite.md section 21, "The game-shader path".
 
 from __future__ import annotations
 
-import os
 import re
 from dataclasses import dataclass, field
 
@@ -39,7 +38,6 @@ from .gamepool import stand_in
 from .gametextures import BLOCK_FORMATS, CTextureTable, stored_levels
 from .renderstates import GBUFFER_STATE, SPassState
 
-BOX_ENV = "ANNO_OPEN_MESH_BOX"  # =1: a mesh's box is read from its stored positions in place (``CMesh.box``)
 Binding = QRhiShaderResourceBinding
 TextureFormat = QRhiTexture.Format
 # an effect's address mode words -> QRhi's (the engine's fixed samplers make the same record: ``sampler_named``)
@@ -275,11 +273,7 @@ class CMesh:
     def box(self) -> tuple[np.ndarray, np.ndarray]:
         """The corners (min, max) of the box the positions span (worked out once while the vertices are here)."""
         if self.m_box is None:
-            if os.environ.get(BOX_ENV, "") == "1":
-                self.m_box = self._strided_box()
-            else:
-                positions = self.positions()
-                self.m_box = (positions.min(axis=0), positions.max(axis=0))
+            self.m_box = self._strided_box()
         return self.m_box
 
     def _strided_box(self) -> tuple[np.ndarray, np.ndarray]:

@@ -11,11 +11,11 @@ import pytest
 
 pytest.importorskip("PySide6")
 
-from annotoolbox.editor.desktop import desktopsea2070
 from annotoolbox.models.shaders import fxstage
 from annotoolbox.render import coast2070
 from annotoolbox.render import gameshader as gs
 from annotoolbox.render.camera import MIRROR_Y, look_at, oblique_near, perspective
+from annotoolbox.render.island import desktopsea2070
 
 
 def _camera(eye, target):

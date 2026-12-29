@@ -7,11 +7,13 @@ from __future__ import annotations
 
 import struct
 
+from .errors import CFormatError
+
 LARGE, SMALL = "StrgLrg", "StrgSmll"
-MONEY_GOOD = 1010017  # the money's key in a participant's meta storage
+MONEY_GOOD = 1010017  # the money's key in a participant's meta storage (``mod/vanilla117.MONEY``: a test ties them)
 
 
-class CStorageError(ValueError):
+class CStorageError(CFormatError):
     pass
 
 

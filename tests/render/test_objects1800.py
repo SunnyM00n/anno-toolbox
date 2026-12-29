@@ -1,5 +1,5 @@
 """Anno 1800's objects in the island view by its own model shaders (``render.objects1800``,
-``editor.desktop.desktopobjects1800``): the instance words and matrices against the shaders' reads, the level of
+``render.island.desktopobjects1800``): the instance words and matrices against the shaders' reads, the level of
 detail by 1800's ``LODDistances``, the draws of a mesh sharing their first one's pipeline and buffers, a part's runs
 cut at the words a draw holds; installed (ANNO1800_DIR): a part of a building compiled with its caster and maps.
 docs/rendering/island-1800-2205-view.md section 12."""
@@ -137,7 +137,7 @@ def test_a_further_draw_waits_while_its_first_draw_is_not_made():
 
 
 def test_a_parts_instances_are_cut_into_runs_of_the_words_a_draw_holds():
-    from annotoolbox.editor.desktop import desktopobjects1800 as d
+    from annotoolbox.render.island import desktopobjects1800 as d
 
     part = d.CPart1800.__new__(d.CPart1800)
     mesh = SimpleNamespace()
@@ -171,7 +171,7 @@ def test_a_cast_draws_a_copy_per_instance_and_cascade_and_the_frames_values_go_i
 
 
 def test_an_1800_island_looks_objects_are_drawn_by_1800s_model_shaders_and_a_2205_sessions_by_2205s():
-    from annotoolbox.editor.desktop import desktopgame1800, desktopgame2205
+    from annotoolbox.render.island import desktopgame1800, desktopgame2205
 
     def made(cls):
         island = object.__new__(cls)
@@ -217,12 +217,12 @@ def test_a_buildings_part_compiles_by_1800s_model_shaders_with_its_caster_levels
     root = os.environ.get("ANNO1800_DIR")
     if not root:
         pytest.skip("needs an installed Anno 1800 (ANNO1800_DIR)")
-    from annotoolbox.editor import modelparts
-    from annotoolbox.editor.desktop import desktopobjects1800 as d
-    from annotoolbox.editor.formats.a7m.reader import CGameFiles
     from annotoolbox.infra.fxc import CFxc
+    from annotoolbox.islandkit import modelparts
+    from annotoolbox.islandkit.formats.a7m.reader import CGameFiles
     from annotoolbox.islands.islandview import CFiles
     from annotoolbox.othergames.installs import GAMES
+    from annotoolbox.render.island import desktopobjects1800 as d
 
     files = CFiles(CGameFiles(GAMES["anno1800"].index(Path(root), None)))
     compiler = CFxc.find(Path(root))
@@ -299,8 +299,8 @@ def test_the_props_casters_are_declared_at_the_most_a_constant_buffer_holds():
 
 
 def test_a_prp_part_compiles_by_its_types_prop_shader_and_its_runs_hold_the_props_data():
-    from annotoolbox.editor.desktop import desktopobjects1800 as d
-    from annotoolbox.editor.formats.a7m import reader as a7m_reader
+    from annotoolbox.islandkit.formats.a7m import reader as a7m_reader
+    from annotoolbox.render.island import desktopobjects1800 as d
 
     text = "<Prop><Type>Plant</>\n<MeshFileName>a/tree.rdm</>\n<DIFFUSE_ENABLED>1</>\n<cAlphaRef>0.3</>\n</>"
     part = a7m_reader.prop_parts(text)["parts"][0]
@@ -470,7 +470,7 @@ def test_a_further_draw_with_the_frames_rows_draws_by_its_leads_set_or_at_its_ow
 
 
 def test_a_still_frame_places_no_rows_again():
-    from annotoolbox.editor.desktop import desktopobjects1800 as d
+    from annotoolbox.render.island import desktopobjects1800 as d
 
     objects = d.CObjects1800.__new__(d.CObjects1800)
     objects.m_device = SimpleNamespace(rows=_rows())
@@ -489,11 +489,11 @@ def test_a_tree_prop_compiles_by_1800s_plant_shader_with_its_caster():
     root = os.environ.get("ANNO1800_DIR")
     if not root:
         pytest.skip("needs an installed Anno 1800 (ANNO1800_DIR)")
-    from annotoolbox.editor.desktop import desktopobjects1800 as d
-    from annotoolbox.editor.formats.a7m import reader as a7m_reader
     from annotoolbox.infra.fxc import CFxc
+    from annotoolbox.islandkit.formats.a7m import reader as a7m_reader
     from annotoolbox.islands.islandview import CFiles
     from annotoolbox.othergames.installs import GAMES
+    from annotoolbox.render.island import desktopobjects1800 as d
 
     files = CFiles(a7m_reader.CGameFiles(GAMES["anno1800"].index(Path(root), None)))
     compiler = CFxc.find(Path(root))
@@ -513,7 +513,7 @@ def test_1800s_objects_take_the_frames_shared_buffers_from_the_look():
     """1800's object parts read the look's shared buffers by their old name (``shared``): every 1800 island showed
     "The view cannot draw" instead of its objects."""
     pytest.importorskip("PySide6")
-    from annotoolbox.editor.desktop import desktopobjects1800 as desktop_objects
+    from annotoolbox.render.island import desktopobjects1800 as desktop_objects
 
     view = object.__new__(desktop_objects.CObjects1800)
     view.m_parts, view.m_jobs, view.m_keys, view.m_files, view.m_device = {}, {}, {}, "files", None

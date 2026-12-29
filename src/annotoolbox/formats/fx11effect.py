@@ -14,6 +14,7 @@ import re
 from dataclasses import dataclass, field
 
 from . import fxeffect
+from .errors import CFormatError
 from .fxeffect import STAGES, SShaderCall, split_arguments
 
 # the setter of a stage -> the profile prefix the effect names (SetHullShader(CompileShader(hs_5_0, ...)))
@@ -65,7 +66,7 @@ class SEffect:
         return next((candidate for candidate in self.techniques if candidate.name == name), None)
 
 
-class CFx11Error(ValueError):
+class CFx11Error(CFormatError):
     pass
 
 

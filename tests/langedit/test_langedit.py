@@ -7,6 +7,7 @@ from __future__ import annotations
 import pytest
 
 from annotoolbox.infra import i18n
+from annotoolbox.infra.i18n import trn
 from annotoolbox.langedit import langcheck, langdoc
 from annotoolbox.langedit.locate import Index
 
@@ -195,17 +196,17 @@ def test_importing_a_json_file_that_is_no_language_file_is_said_not_raised(qt, f
 
 
 def test_an_export_to_a_folder_that_takes_no_file_is_said_not_raised(qt, folders, monkeypatch, tmp_path):
-    from pathlib import Path
-
     from PySide6.QtWidgets import QFileDialog, QMessageBox
+
+    from annotoolbox.langedit import langfiles
 
     window = LangWindow(doc=doc_of(folders, langdoc.INSTALLED))
     said = []
 
-    def refuse(self, data):
+    def refuse(path, data):
         raise PermissionError("read-only")
 
-    monkeypatch.setattr(Path, "write_bytes", refuse)
+    monkeypatch.setattr(langfiles, "write_atomic", refuse)
     monkeypatch.setattr(QMessageBox, "warning", lambda *a, **k: said.append(a))
     monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.Yes)
     for name, export in (
@@ -264,6 +265,58 @@ def test_show_in_the_toolbox_finds_a_label_a_menu_entry_and_a_tab_and_pick_goes_
     assert "&Open" in showin.widget_texts(entry)
     window.close()
     shell.close()
+
+
+@pytest.fixture
+def said(monkeypatch):
+    """``tr`` as the key and its values, so a test sees which message the document chose."""
+    monkeypatch.setattr(langdoc, "tr", lambda key, **values: key + "".join(f" {k}={v}" for k, v in values.items()))
+
+
+def test_undo_and_redo_say_what_they_undo_only_when_there_is_something(said):
+    assert langdoc.undo_label(False, "edit", "common.undo", "common.undo_what") == "common.undo"
+    assert langdoc.undo_label(True, "", "common.undo", "common.undo_what") == "common.undo"
+    assert langdoc.undo_label(True, "edit", "common.undo", "common.undo_what") == "common.undo_what what=edit"
+
+
+def test_the_counts_line_lists_the_rows_shown_and_the_cells_of_one_language(folders, said):
+    doc = doc_of(folders, langdoc.CHECKOUT)
+    line = "translate.counts shown=3 missing=1 unused=1 changed=0 problems=0"
+    assert doc.counts_line("de", 3) == line
+    doc.set_text("de", "a.only_en", "Nur Englisch")
+    assert doc.counts_line("de", 3) == "translate.counts shown=3 missing=0 unused=1 changed=1 problems=0"
+
+
+def test_a_go_to_list_labels_each_id_with_the_start_of_its_source_text(folders):
+    doc = doc_of(folders, langdoc.CHECKOUT)
+    labels = doc.id_labels("en", ["a.open", "a.saved"])
+    assert labels == [("a.open  &Open", "a.open"), ("a.saved  Saved {name}", "a.saved")]
+    assert doc.id_labels("en", []) == []
+
+
+def test_the_question_before_a_bad_save_names_the_count_and_the_first_six_ids(folders, said):
+    doc = doc_of(folders, langdoc.CHECKOUT)
+    wrong = [("de", f"a.id{k}") for k in range(8)]
+    text = doc.places_prompt(wrong)
+    assert text == trn("translate.save_bad_places", 8, ids=", ".join(f"a.id{k}" for k in range(6)))
+
+
+def test_a_save_says_what_it_wrote_reloads_the_texts_and_reports_a_folder_it_cannot_write(folders, said, monkeypatch):
+    doc = doc_of(folders, langdoc.CHECKOUT)
+    doc.set_text("de", "a.only_en", "Nur Englisch")
+    saved = doc.save_all()
+    assert saved.is_saved and [p.name for p in saved.written] == ["de.json"]
+    assert saved.message == "translate.saved files=de.json"
+    assert doc.save_all().message == "translate.saved files=-"  # nothing left to write
+    doc.set_text("de", "a.only_en", "Anders")
+
+    def refuse(code):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(doc, "target_path", refuse)
+    failed = doc.save_all()
+    assert failed.is_saved is False and failed.written == [] and "disk full" in failed.message
+    assert doc.dirty() == ["de"]  # the edit is still there
 
 
 def test_the_repository_file_is_the_merged_whole_file_in_the_checks_layout(folders):

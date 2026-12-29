@@ -8,13 +8,12 @@ package, and any host program use the same); each ``cmd_*`` is one subcommand. T
 from __future__ import annotations
 
 import argparse
-import os
 import sys
 import zlib
 from pathlib import Path
 
 from ..formats import feuabc, feuedit, feuread, feuwrite
-from ..othergames import ui2205
+from ..othergames import installs, ui2205
 from ..othergames.installs import GAMES
 from . import uiexport
 from .uiproject import CProject, changes
@@ -26,7 +25,7 @@ def _fail(message: str) -> int:
 
 
 def game_folder(args: argparse.Namespace) -> Path:
-    folder = getattr(args, "game", None) or os.environ.get("ANNO2205_DIR")
+    folder = installs.install_from(getattr(args, "game", None), "anno2205")
     if not folder:
         raise SystemExit("error: no game folder: --game <Anno 2205 folder> or the ANNO2205_DIR environment variable")
     path = Path(folder)
@@ -210,13 +209,6 @@ def cmd_uninstall(args: argparse.Namespace) -> int:
     return 0
 
 
-def cmd_editor(args: argparse.Namespace) -> int:
-    from .uiwindow import run
-
-    folder = getattr(args, "game", None) or os.environ.get("ANNO2205_DIR") or ""
-    return run(folder, args.edits)
-
-
 def register(sub) -> None:
     """The subcommands, into an ``add_subparsers`` group."""
 
@@ -258,5 +250,3 @@ def register(sub) -> None:
             parser.add_argument("edits")
             parser.add_argument("--loose", action="store_true", help="loose files instead of the archive")
         parser.add_argument("--out", required=True, help="the folder the build goes into")
-    parser = add("editor", cmd_editor, "the editor window")
-    parser.add_argument("edits", nargs="?", help="an edit file to open")

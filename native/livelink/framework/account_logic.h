@@ -19,7 +19,6 @@ typedef struct {
     uint32_t a, b; /* the area id, the session's key, or the two parties of a pair (b 0 otherwise) */
 } AcScope;
 AcScope ac_scope(int kind, uint32_t a, uint32_t b);
-int ac_scope_eq(AcScope x, AcScope y);
 
 /* ---- registry: the objects an account sees, by object id; the facts every account of that scope shares ---- */
 
@@ -102,7 +101,6 @@ int ac_band(double pct, const int *edges, int n);
 
 /* ranges[i] = {lo, hi}, state 0 the highest; a value above the top is state 0, under the bottom the last */
 int ac_range_index(double v, const int (*ranges)[2], int n);
-int ac_range_has(double v, int lo, int hi); /* lo <= v <= hi */
 double ac_normalized(double v, double lo, double hi); /* -100 .. 100 across the span, 0 on a flat one */
 /* a session's value from its scopes': the sum of their values (the sum held to +-cap) against the sum of their spans
    (lo..hi each, times span_factor), normalised; 0 without scopes or span */

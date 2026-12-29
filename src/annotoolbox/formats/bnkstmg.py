@@ -11,6 +11,7 @@ import struct
 from dataclasses import dataclass, field
 
 from . import bnkgraph
+from .bnk import CBnkError
 from .bnkmusic import CReader
 
 PARAMETER_SIZE = 21  # a game parameter: its id and 17 bytes (default, interpolation, attack, release)
@@ -65,7 +66,7 @@ def read(data: bytes, version: int) -> SStateManager:
         )
     rest = data[reader.m_pos :]
     if len(rest) < 4 or len(rest) != 4 + struct.unpack_from("<I", rest)[0] * PARAMETER_SIZE + layout.stmg_tail:
-        raise ValueError("the game parameters do not fill the state manager")
+        raise CBnkError("the game parameters do not fill the state manager")
     return SStateManager(head, states, switches, rest)
 
 

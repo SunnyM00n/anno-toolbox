@@ -11,6 +11,7 @@ from tests.objbuild.objbuildfakes import HOUSE_CFG as HOUSE
 from tests.objbuild.objbuildfakes import SHARED_HOUSE_CFG as SHARED
 from tests.objbuild.objbuildfakes import objbuild_game as game  # noqa: F401
 
+from annotoolbox.infra.i18n import tr
 from annotoolbox.models.cfg import cfgdoc
 
 
@@ -207,7 +208,10 @@ def test_a_footprint_is_drawn_on_the_grid(window):
     for x, z in ((0, 0), (1, 0), (1, 1)):
         _mouse(window.m_view, QEvent.Type.MouseButtonPress, _ground(window, x, z))
     key(Qt.Key.Key_Return)
-    assert "select it" in window.statusBar().currentMessage() and not window.m_object_doc.dirty()
+    assert (
+        tr("common.object_footprint_select_draw_again") == window.statusBar().currentMessage()
+        and not window.m_object_doc.dirty()
+    )
     window.m_footprint_action.trigger()
     key(Qt.Key.Key_Escape)
     assert not window.m_tool.m_drawing

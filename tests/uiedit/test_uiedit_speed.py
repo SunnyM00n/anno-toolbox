@@ -7,7 +7,8 @@ import threading
 
 from tests.uiedit.uieditfakes import INNER, open_scene, settle_window, title_element
 
-from annotoolbox.uiengine import designpick, elements, fields, layout, uidoc
+from annotoolbox.formats import phoenixfields as fields
+from annotoolbox.uiengine import designpick, elements, layout, uidoc
 
 
 def _matrices(frame: layout.SFrame) -> list[tuple]:

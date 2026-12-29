@@ -1,36 +1,25 @@
 """The object tree: the config's lists and parts with the studio's titles, then the info file's boxes and areas and
 the feedback file's dummies; the lists a part may hold but has not yet are rows too, so a first part can be added.
 
-``CObjectTree.show_object(object_doc)`` fills it; ``picked`` gives the selected row as a ``SRow``; ``select(role, path)``
+``CObjectTree.show_object(object_doc)`` fills it; ``picked`` gives the selected row as a ``objedits.SRow``; ``select(role, path)``
 makes a part current. docs/tool-suite.md section 23, "The window".
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QTreeWidget, QTreeWidgetItem
 
 from ..infra.i18n import N_, tr
-from ..modelkit.objdoc import CObjectDoc
+from ..modelkit.widgets.panels import kind_name, sequence_name
 from ..models.cfg import cfgmcf, cfgparts
 from ..models.cfg.cfgdoc import SPart, is_config
+from .objdoc import CObjectDoc
+from .objedits import SRow
 
 ROW = Qt.ItemDataRole.UserRole + 1
 ROLE_TITLES = {"cfg": N_("objects.config"), "ifo": N_("objects.info"), "fc": N_("objects.feedback")}
 EXPAND = 12  # a list with more parts starts folded
-
-
-@dataclass(frozen=True)
-class SRow:
-    """What a row stands for: a ``part`` (its path), a ``list`` (the list's path, ``section``) or an ``empty`` list
-    the part at ``path`` may hold; ``role`` the file."""
-
-    role: str
-    kind: str
-    path: str
-    section: str = ""
 
 
 def label(part: SPart, is_mcf: bool = False) -> str:
@@ -39,7 +28,9 @@ def label(part: SPart, is_mcf: bool = False) -> str:
     if found:
         return found
     name = part.name
-    return f"{part.kind}  {name}".rstrip() if part.kind != name else part.kind
+    if part.kind == "SEQUENCE" and name.isdigit():
+        return sequence_name(name)  # the files carry only its number
+    return f"{kind_name(part.kind)}  {name}".rstrip() if part.kind != name else kind_name(part.kind)
 
 
 class CObjectTree(QTreeWidget):

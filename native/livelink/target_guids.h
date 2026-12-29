@@ -16,10 +16,10 @@ typedef struct {
     HlibGuidSpan addon_buildings, addon_islands;
 } HlibGuids;
 #define T_GUIDS_MOD                                                                                                     \
-    {0, "", {520000000u, 520999999u}, 520200000u, 520200001u, 520200633u, {520001000u, 520089999u},            \
-     {520201000u, 520279999u}, {520200108u, 520200207u}, {520200027u, 520200066u}, {520200067u, 520200106u}, \
-     {520200011u, 520200026u}, {520000105u, 520000120u}, {T_SLOTMARK_ICON_FIRST, T_SLOTMARK_ICON_LAST}, \
-     {520450000u, 520479999u}, {520485000u, 520487999u}}
+    {0, "", {520000000u, 520999999u}, 520180000u, 520180001u, 520180392u, {520010000u, 520049999u},            \
+     {520201000u, 520279999u}, {520110198u, 520110297u}, {520110117u, 520110156u}, {520110157u, 520110196u}, \
+     {520180011u, 520180026u}, {520160000u, 520160015u}, {T_SLOTMARK_ICON_FIRST, T_SLOTMARK_ICON_LAST}, \
+     {520401000u, 520430999u}, {520436000u, 520438999u}}
 const HlibGuids *hlib_guids(void);
 static inline int hlib_guid_is_building(uint32_t g) {
     const HlibGuids *t = hlib_guids();

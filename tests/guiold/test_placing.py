@@ -18,6 +18,7 @@ OFFSETS = (
     "<IconList/></i></BackgroundInfo></BackgroundLayout>"
 )
 FRAME = "<FRAME><PATHID>F</PATHID><EXTENT><WIDTH>400</WIDTH><HEIGHT>300</HEIGHT></EXTENT>{}</FRAME>"
+AUTOSIZE_BOTH = "<AUTOSIZE>1</AUTOSIZE><AUTOSIZEORIENTATION>2</AUTOSIZEORIENTATION>"
 
 
 def test_a_resizing_labels_text_wraps_at_its_box_its_maximum_or_nowhere():
@@ -66,14 +67,37 @@ def _entries(root: scene.SNode) -> dict[str, placed.SPlaced]:
     ("screen", "mode", "percent", "virtual"),
     [
         ((1920, 1080), 2, 100, (1920.0, 1080.0)),  # 1:1 from 1024 lines up
-        ((1280, 720), 2, 100, (1820.444, 1024.0)),  # below: 1024 lines
-        ((1920, 1080), 1, 100, (1820.444, 1024.0)),
-        ((1920, 1080), 1, 80, (2275.556, 1280.0)),
+        ((1280, 720), 2, 100, (1820.0, 1024.0)),  # below: 1024 lines, whole numbers
+        ((1920, 1080), 1, 100, (1820.0, 1024.0)),
+        ((1920, 1080), 1, 80, (2275.0, 1280.0)),
         ((1920, 1080), 0, 100, (1920.0, 1080.0)),
+        # the dump headers of the running game (2026-12-22, M1a-M3): the percentage acts in both modes
+        ((1920, 1080), 2, 80, (2400.0, 1350.0)),
+        ((1920, 1080), 2, 125, (1536.0, 864.0)),
+        ((2560, 1440), 2, 80, (3200.0, 1800.0)),
+        ((2560, 1440), 2, 125, (2048.0, 1152.0)),
+        ((1920, 1080), 1, 125, (1456.0, 819.0)),
+        ((2560, 1440), 1, 80, (2275.0, 1280.0)),
+        ((2560, 1440), 1, 125, (1456.0, 819.0)),
+        ((1600, 900), 2, 100, (1820.0, 1024.0)),
     ],
 )
 def test_the_virtual_screen_follows_the_scale_mode(screen, mode, percent, virtual):
-    assert placing.screen_space(*screen, mode, percent) == pytest.approx(virtual, abs=0.001)
+    assert placing.screen_space(*screen, mode, percent) == virtual
+
+
+@pytest.mark.parametrize(
+    ("virtual", "half_x", "whole_x", "half_y", "whole_y"),
+    [((2400, 1350), 560, 1120, 163, 326), ((1536, 864), 128, 256, -80, -160), ((1820, 1024), 270, 540, 0, 0)],
+)
+def test_the_anchor_shares_are_the_virtual_screens_surplus_over_the_reference_space(
+    virtual, half_x, whole_x, half_y, whole_y
+):
+    """The header's anchor offsets: half and the whole of the growth, negative where the screen is smaller."""
+    grown_x, grown_y = virtual[0] - 1280.0, virtual[1] - 1024.0
+    assert placing.anchor_shift(0, grown_x) == half_x and placing.anchor_shift(2, grown_x) == whole_x
+    assert placing.anchor_shift(0, grown_y) == pytest.approx(half_y, abs=0.5)
+    assert placing.anchor_shift(2, grown_y) == whole_y
 
 
 @pytest.mark.parametrize(
@@ -92,6 +116,22 @@ def test_a_frames_edge_anchors_move_each_edge(tmp_path, anchors, rect):
     )
     dialog = f"<FRAME><PATHID>F</PATHID><EXTENT><LEFT>900</LEFT><TOP>700</TOP><WIDTH>380</WIDTH><HEIGHT>324</HEIGHT></EXTENT>{written}</FRAME>"
     assert _build(tmp_path, dialog, screen=(1920.0, 1080.0)).rect == rect
+
+
+@pytest.mark.parametrize("screen", [(1920.0, 1080.0), (2560.0, 1440.0), (1280.0, 1024.0)])
+@pytest.mark.parametrize("anchor", [0, 1, 2])
+def test_the_anchor_shift_is_what_the_placing_gives_a_frame_on_both_axes(tmp_path, screen, anchor):
+    """``anchor_shift`` is the rule ``place_frame`` applies, and the one the UI build's panels use to hang from an edge
+    (``ui.dialogs2070.screen_place``): the same share of the growth over 1280 x 1024, left and top alike."""
+    written = "".join(f"<ALIGNMENT_{name}>{anchor}</ALIGNMENT_{name}>" for name in ("LEFTHORIZONTAL", "TOPVERTICAL"))
+    dialog = f"<FRAME><PATHID>F</PATHID><EXTENT><LEFT>900</LEFT><TOP>700</TOP><WIDTH>380</WIDTH><HEIGHT>324</HEIGHT></EXTENT>{written}</FRAME>"
+    rect = _build(tmp_path, dialog, screen=screen).rect
+    assert rect[0] == pytest.approx(900 + placing.anchor_shift(anchor, screen[0] - 1280))
+    assert rect[1] == pytest.approx(700 + placing.anchor_shift(anchor, screen[1] - 1024))
+
+
+def test_no_anchor_stays_and_the_shares_are_none_half_and_whole():
+    assert [placing.anchor_shift(a, 640.0) for a in (None, "", 1, "1", 0, 2)] == [0.0, 0.0, 0.0, 0.0, 320.0, 640.0]
 
 
 def test_a_client_area_is_less_the_backgrounds_offsets_and_the_paddings_times_the_scale(tmp_path):
@@ -170,6 +210,45 @@ def test_autosize_with_another_alignment_leaves_the_edges(tmp_path):
     assert node.rect == (5.0, 5.0, 90.0, 80.0)
 
 
+def test_autosize_of_nothing_is_nothing_and_takes_no_margins(tmp_path):
+    """Measured in the game, 2026-12-21: a box of hidden children, a panel of none and one whose only child is 0 wide
+    are 0 long on the autosize axes, whatever their padding; only the bounds hold."""
+    pads = "<PADDINGLEFT>4</PADDINGLEFT><PADDINGTOP>2</PADDINGTOP><PADDINGRIGHT>3</PADDINGRIGHT>"
+    grows = AUTOSIZE_BOTH + pads
+    body = (
+        _widget("PANEL", "HIDDEN", (0, 0, 50, 50), grows, _widget("PANEL", "H", (0, 0, 30, 10), "<VISIBLE>0</VISIBLE>"))
+        + _widget("PANEL", "EMPTY", (0, 60, 50, 50), grows)
+        + _widget("PANEL", "THIN", (0, 120, 50, 50), grows, _widget("PANEL", "T", (0, 0, 0, 0)))
+        + _widget("PANEL", "HELD", (0, 180, 50, 50), grows + "<MINSIZE>10; 0</MINSIZE>")
+        + _widget("PANEL", "FULL", (0, 240, 50, 50), grows, _widget("PANEL", "F", (0, 0, 20, 10)))
+    )
+    nodes = _nodes(tmp_path, body)
+    assert [nodes[name].rect[2:] for name in ("HIDDEN", "EMPTY", "THIN")] == [(0.0, 0.0)] * 3
+    assert nodes["HELD"].rect[2:] == (10.0, 0.0)
+    assert nodes["FULL"].rect[2:] == (27.0, 12.0)
+
+
+def test_a_box_that_stacks_from_the_bottom_and_autosizes_stacks_in_the_size_it_takes(tmp_path):
+    """Measured in the game, 2026-12-21 (the home page's check list): the first child stands at the bottom of the
+    box's own fitted height, not at the bottom of its stored one."""
+    column = "<LINE_ORDER>0</LINE_ORDER><TOP_TO_BOTTOM>0</TOP_TO_BOTTOM>"
+    nodes = _nodes(tmp_path, _box(column + "<AUTOSIZE>1</AUTOSIZE><AUTOSIZEORIENTATION>1</AUTOSIZEORIENTATION>", 2))
+    assert nodes["B"].rect[2:] == (100.0, 45.0)
+    assert [nodes[f"K{i}"].rect[:2] for i in range(2)] == [(10.0, 35.0), (10.0, 10.0)]
+
+
+def test_a_far_edge_mode_follows_a_client_area_narrower_than_its_margins(tmp_path):
+    """Measured in the game, 2026-12-21 (the info bar's resource strip): a parent of 0 width with a right margin of 4
+    leaves an area of -4, and a child against the far edge stands at -4 less its width."""
+    child = "<LAYOUTMODEH>4</LAYOUTMODEH>"
+    inner = _widget("PANEL", "C", (0, 0, 50, 10), child) + _widget(
+        "PANEL", "FILL", (0, 20, 5, 10), "<LAYOUTMODEH>1</LAYOUTMODEH>"
+    )
+    nodes = _nodes(tmp_path, _widget("PANEL", "P", (100, 0, 0, 30), "<PADDINGRIGHT>4</PADDINGRIGHT>", inner))
+    assert nodes["C"].rect[0] == 100.0 - 4.0 - 50.0
+    assert nodes["FILL"].rect[2] == 0.0
+
+
 def test_a_card_page_without_a_stored_size_takes_the_cards(tmp_path):
     page = "<PANEL><PATHID>PAGE</PATHID><EXTENT><LEFT>2</LEFT></EXTENT></PANEL>"
     nodes = _nodes(tmp_path, _widget("CARDLAYOUT", "C", (10, 10, 100, 50), "", page))
@@ -244,24 +323,44 @@ def test_a_label_takes_the_axes_of_its_text_that_resizeparentwindow_names(tmp_pa
     )
     nodes = _nodes(
         tmp_path,
-        _widget("PANEL", "BOX", (10, 0, 100, 30), "", label),
+        _widget("PANEL", "BOX", (10, 0, 100, 30), AUTOSIZE_BOTH, label),
         measure=lambda text, font, width, style: (150.0, 18.0),
     )
     assert nodes["NAME"].rect[2:] == size
-    assert nodes["BOX"].rect[2:] == (100.0 + size[0] - 80.0, 30.0 + size[1] - 20.0)  # [I] the stored margins kept
+    assert nodes["BOX"].rect[2:] == (5.0 + size[0], size[1])  # the parent's autosize follows the label
 
 
-def test_the_largest_of_several_labels_sizes_the_parent_not_the_last(tmp_path):
+def test_a_label_sizes_only_a_parent_that_autosizes(tmp_path):
+    """Measured in the game, 2026-12-21: the quick-start buttons of the home page keep their stored 352 x 56 whatever
+    their description label's text; a parent that autosizes follows it."""
+    label = _widget(
+        "LABEL",
+        "NAME",
+        (5, 0, 80, 20),
+        "<TEXT>a name</TEXT><TEXTSETTING><RESIZEPARENTWINDOW>1</RESIZEPARENTWINDOW></TEXTSETTING>",
+    )
+    nodes = _nodes(
+        tmp_path,
+        _widget("PANEL", "STORED", (10, 0, 100, 30), "", label)
+        + _widget("PANEL", "GROWS", (10, 100, 100, 30), AUTOSIZE_BOTH, label.replace("NAME", "NAME2")),
+        measure=lambda text, font, width, style: (150.0, 18.0),
+    )
+    assert nodes["NAME"].rect[2:] == (150.0, 18.0)
+    assert nodes["STORED"].rect[2:] == (100.0, 30.0)
+    assert nodes["GROWS"].rect[2:] == (155.0, 18.0)
+
+
+def test_the_largest_of_several_labels_sizes_an_autosize_parent_not_the_last(tmp_path):
     setting = "<TEXTSETTING><RESIZEPARENTWINDOW>1</RESIZEPARENTWINDOW></TEXTSETTING>"
     labels = _widget("LABEL", "WIDE", (0, 0, 80, 20), "<TEXT>wide</TEXT>" + setting) + _widget(
         "LABEL", "NARROW", (0, 0, 80, 20), "<TEXT>narrow</TEXT>" + setting
     )
     nodes = _nodes(
         tmp_path,
-        _widget("PANEL", "BOX", (10, 0, 100, 30), "", labels),
+        _widget("PANEL", "BOX", (10, 0, 100, 30), AUTOSIZE_BOTH, labels),
         measure=lambda text, font, width, style: (150.0, 40.0) if text == "wide" else (90.0, 25.0),
     )
-    assert nodes["BOX"].rect[2:] == (170.0, 50.0)
+    assert nodes["BOX"].rect[2:] == (150.0, 40.0)
 
 
 def test_a_placing_that_still_moves_in_its_last_pass_says_so(tmp_path):
@@ -297,14 +396,13 @@ def test_the_design_size_placing_keeps_a_widgets_stored_place_where_the_games_sn
     assert design.children[0].rect == (7.0, 9.0, 40.0, 20.0)
 
 
-def test_the_page_lays_a_widgets_text_out_in_its_client_area(tmp_path, monkeypatch):
+def test_the_page_lays_a_widgets_text_out_in_its_client_area(qt, tmp_path, monkeypatch):
     pytest.importorskip("PySide6")
     from PySide6.QtGui import QImage, QPainter
-    from PySide6.QtWidgets import QApplication
 
-    from annotoolbox.guiold.view import CAtlases, CStage
+    from annotoolbox.uiedit.oldstage import CAtlases, CStage
 
-    app = QApplication.instance() or QApplication([])
+    app = qt
     pads = "<TEXT>Load</TEXT><PADDINGLEFT>30</PADDINGLEFT><PADDINGRIGHT>10</PADDINGRIGHT>"
     flat = "<TEXT>flat</TEXT>"
     root = _build(
@@ -342,7 +440,7 @@ def test_a_box_layout_stacks_its_children_and_a_card_layout_shows_one_page(tree)
     assert box["A"][:2] == (cx, cy) and box["B"][:2] == (cx + 30 + 4, cy)  # two to a line, 4 apart
     assert box["C"][:2] == (cx, cy + 12 + 6)  # the next line below the taller of the first
     pages = {n.name: n.is_visible for n in root.walk() if n.name in ("P1", "P2")}
-    assert pages == {"P1": True, "P2": False}
+    assert pages == {"P1": False, "P2": True}  # both stored visible: the last one added stays current
 
 
 def test_autosize_is_bounded_and_can_grow_upwards(styled):
@@ -395,12 +493,12 @@ def test_an_instance_is_drawn_with_its_component(tmp_path):
 
 def test_a_label_resizes_its_parent_to_its_text(tmp_path):
     nodes = placed_nodes(tmp_path, """<FRAME><PATHID>F</PATHID><EXTENT><WIDTH>400</WIDTH><HEIGHT>300</HEIGHT></EXTENT>
-<PANEL><PATHID>BOX</PATHID><EXTENT><LEFT>10</LEFT><WIDTH>100</WIDTH><HEIGHT>30</HEIGHT></EXTENT>
+<PANEL><PATHID>BOX</PATHID><AUTOSIZE>1</AUTOSIZE><EXTENT><LEFT>10</LEFT><WIDTH>100</WIDTH><HEIGHT>30</HEIGHT></EXTENT>
 <LABEL><PATHID>NAME</PATHID><TEXT>a longer name</TEXT><TEXTSETTING><RESIZEPARENTWINDOW>1</RESIZEPARENTWINDOW>
 </TEXTSETTING><EXTENT><LEFT>5</LEFT><WIDTH>80</WIDTH><HEIGHT>20</HEIGHT></EXTENT></LABEL></PANEL></FRAME>""",
                     measure=lambda text, font, width, style: (150.0, 18.0))  # fmt: skip
     assert nodes["NAME"].rect[2:] == (150.0, 18.0)  # both axes: 1
-    assert nodes["BOX"].rect[2] == 5.0 + 150.0 + 15.0  # the label's place, its text, the stored margin of 15
+    assert nodes["BOX"].rect[2] == 5.0 + 150.0  # the label's place and its text: the parent's autosize follows
     w, h = scene.estimate("one two", None, 0.0)
     assert w > 0 and h == 14.0 * 1.25 and scene.estimate("one two three four", None, 30.0)[1] > h
 
@@ -495,3 +593,35 @@ def test_the_children_follow_a_size_their_parents_autosize_gives_by_their_modes(
     assert nodes["CARD"].rect[3] == 40.0  # the text's extent: the background and the edge pieces do not make it
     assert nodes["BACK"].rect[3] == 40.0 and nodes["EDGE"].rect[1] == 50.0 - 20.0  # fill, and what it holds follows
     assert nodes["CLOSE"].rect[1] == 40.0 - 10.0 and nodes["MID"].rect[1] == (40.0 - 10.0) / 2  # snapped
+
+
+def test_the_design_size_placing_stacks_a_box_from_its_right_edge_with_left_to_right_0(tmp_path):
+    rows = _widget("PANEL", "A", (0, 0, 40, 20)) + _widget("PANEL", "B", (0, 0, 40, 20))
+    box = _widget(
+        "BOXLAYOUT", "BOX", (0, 0, 200, 100), "<LINE_ORDER>0</LINE_ORDER><LINECOLUMNCOUNT>20</LINECOLUMNCOUNT>", rows
+    )
+    box_mirrored = box.replace("<LINE_ORDER>", "<LEFT_TO_RIGHT>0</LEFT_TO_RIGHT><LINE_ORDER>")
+    for name, text, first_is_left in (("a", box, True), ("b", box_mirrored, False)):
+        _build(tmp_path / name, FRAME.format(text))
+        old = files.COldGui(gametree.loose_tree(tmp_path / name / "game"))
+        design = {n.name: n for n in scene.build_design(old, old.dialog(GUI + "menudefinitions/one.dlg")).walk()}
+        assert (design["A"].rect[0] < design["B"].rect[0]) is first_is_left
+
+
+def test_the_design_size_placing_mirrors_inside_the_paddings_and_in_the_size_an_autosizing_box_will_have(tmp_path):
+    rows = _widget("PANEL", "A", (0, 0, 40, 20)) + _widget("PANEL", "B", (0, 0, 40, 20))
+    base = "<LINE_ORDER>0</LINE_ORDER><LINECOLUMNCOUNT>20</LINECOLUMNCOUNT><LEFT_TO_RIGHT>0</LEFT_TO_RIGHT>"
+    cases = {
+        "padded": (
+            "<PADDINGLEFT>10</PADDINGLEFT>",
+            (160.0, 115.0),
+        ),  # the padding stays on the left: 10 + 190 - rel - 40
+        "fitted": ("<AUTOSIZE>1</AUTOSIZE><AUTOSIZEORIENTATION>2</AUTOSIZEORIENTATION>", (45.0, 0.0)),  # not 200 wide
+    }
+    for name, (extra, expected) in cases.items():
+        text = FRAME.format(_widget("BOXLAYOUT", "BOX", (0, 0, 200, 100), base + extra, rows))
+        _build(tmp_path / name, text)
+        old = files.COldGui(gametree.loose_tree(tmp_path / name / "game"))
+        design = {n.name: n for n in scene.build_design(old, old.dialog(GUI + "menudefinitions/one.dlg")).walk()}
+        got = tuple(design[k].rect[0] - design["BOX"].rect[0] for k in ("A", "B"))
+        assert got == expected, name

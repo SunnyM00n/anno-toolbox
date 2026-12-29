@@ -12,14 +12,14 @@ import numpy as np
 import pytest
 from tests.fakes import FakeFiles, FakeTree
 
-from annotoolbox.editor import islandprops
-from annotoolbox.editor.formats.a7m.edit117 import CVanillaEditor
 from annotoolbox.formats import filedb, isd2070
 from annotoolbox.formats.filedb import SAttrib
 from annotoolbox.formats.filedb import STag as STag_filedb
 from annotoolbox.formats.isd2070 import SNode
 from annotoolbox.formats.rda import write_v22
+from annotoolbox.islandkit.formats.a7m.edit117 import CVanillaEditor
 from annotoolbox.islands.islandterrain import TMC_VERTEX
+from annotoolbox.sources.anno117 import ASSETS_XML_PATH
 
 
 def u32_bytes(v):
@@ -337,7 +337,7 @@ PROPS_ASSETS = (
 
 def vanilla_editor() -> CVanillaEditor:
     files = island_files()
-    files.files[islandprops.ASSETS_117] = PROPS_ASSETS.encode()
+    files.files[ASSETS_XML_PATH] = PROPS_ASSETS.encode()
     editor = CVanillaEditor.__new__(CVanillaEditor)
     editor.m_files, editor.m_a7m_path = files, ISLAND117_SOURCE
     editor.m_view = type("View", (), {"a7minfo": filedb.read(files.read(ISLAND117_SOURCE[:-4] + ".a7minfo"))})()

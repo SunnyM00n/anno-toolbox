@@ -12,7 +12,7 @@ from collections.abc import Callable
 from dataclasses import replace
 from types import SimpleNamespace
 
-from ..formats import phoenixedit
+from ..formats import phoenixedit, phoenixfields
 from ..infra.i18n import tr
 from ..uicore.drawlist import SBox, SClip, SDrawItem, SFrame, SGhost
 from ..uicore.matrices import (
@@ -33,7 +33,6 @@ from . import (
     bindings,
     effects,
     elements,
-    fields,
     gamedata,
     instancevalues,
     labels,
@@ -127,13 +126,13 @@ class CPlacer(CListPlacing):
         if is_size(size_px):
             return float(size_px[0]), float(size_px[1])
         if element.kind == "image":
-            image = self.m_ctx.root(fields.get(node, "Image"))
-            return tuple(fields.get(image, "Size", (64.0, 64.0))) if image is not None else (64.0, 64.0)
+            image = self.m_ctx.root(phoenixfields.get(node, "Image"))
+            return tuple(phoenixfields.get(image, "Size", (64.0, 64.0))) if image is not None else (64.0, 64.0)
         if element.kind == "label":
             return labels.label(self.m_ctx, node, overrides, self)[2]
         if element.kind == "video":  # its asset's Resolution, not the frames' size (layout.md "Scale is the size")
-            video = self.m_ctx.root(fields.get(node, "Video"))
-            return tuple(fields.get(video, "Resolution", VIDEO_SIZE)) if video is not None else VIDEO_SIZE
+            video = self.m_ctx.root(phoenixfields.get(node, "Video"))
+            return tuple(phoenixfields.get(video, "Resolution", VIDEO_SIZE)) if video is not None else VIDEO_SIZE
         if element.kind == "container":
             root = self.m_ctx.root(element.template)
             return (
@@ -144,8 +143,8 @@ class CPlacer(CListPlacing):
         return (0.0, 0.0)
 
     def template_size(self, root: dict, key: str, inputs: dict, owner: str | None = None) -> tuple[float, float]:
-        reference_size = tuple(fields.get(root, "ReferenceSize", (1920.0, 1080.0)))
-        if fields.get(root, FIXED_SIZE):
+        reference_size = tuple(phoenixfields.get(root, "ReferenceSize", (1920.0, 1080.0)))
+        if phoenixfields.get(root, FIXED_SIZE):
             return reference_size
         return self.measure(key, root, inputs, owner)[0]
 
@@ -170,13 +169,13 @@ class CPlacer(CListPlacing):
         """Where a widget file's measured box starts from its origin: the smallest corner of what counts, before or
         after the origin (the options tab's content stands above it: layout.md "ConsiderSize and the size of a
         container")."""
-        if fields.get(root, FIXED_SIZE):
+        if phoenixfields.get(root, FIXED_SIZE):
             return (0.0, 0.0)
         return self._measured(key, root, inputs, owner)[2]
 
     def _measured(self, key: str, root: dict, inputs: dict, owner: str | None = None) -> tuple:
         """``measure`` with ``start_of``: (size, own values, start)."""
-        reference_size = tuple(fields.get(root, "ReferenceSize", (1920.0, 1080.0)))
+        reference_size = tuple(phoenixfields.get(root, "ReferenceSize", (1920.0, 1080.0)))
         if self._cut(key):
             return reference_size, {}, (0.0, 0.0)
         owner = owner if listlayout.list_kind(self.m_ctx, root) is not None else None  # only a list's size is its own
@@ -251,7 +250,7 @@ class CPlacer(CListPlacing):
             return float(overrides[(SIZE,)][0]), float(overrides[(SIZE,)][1])
         if element.kind == "group":
             size_px = self.group_size(
-                element, scope, tuple(fields.get(scope.m_root, "ReferenceSize", (1920.0, 1080.0)))
+                element, scope, tuple(phoenixfields.get(scope.m_root, "ReferenceSize", (1920.0, 1080.0)))
             )
         else:
             size_px = self.natural_size(element, overrides, inputs_of(overrides, node), f"{scope.m_key}:{element.guid}")
@@ -267,7 +266,7 @@ class CPlacer(CListPlacing):
             and isinstance(value, (tuple, list))
             and any(isinstance(component, (int, float)) and abs(component) < 1e-6 for component in value[:2])
         ):
-            return fields.get(node, "Scale")
+            return phoenixfields.get(node, "Scale")
         return value
 
     def outputs(self, node: dict, scope: CScope) -> dict[int, object]:
@@ -299,7 +298,7 @@ class CPlacer(CListPlacing):
             return {}
         overrides = self.own(element, scope)
         text, style, _ = labels.label(self.m_ctx, node, overrides, self)
-        scale_x, scale_y = vector(overrides.get((SCALE,), fields.get(node, "Scale")), (1.0, 1.0))
+        scale_x, scale_y = vector(overrides.get((SCALE,), phoenixfields.get(node, "Scale")), (1.0, 1.0))
         return {DISPLAYED_TEXT: text, DISPLAYED_SIZE: (style.shown[0] * scale_x, style.shown[1] * scale_y)}
 
     def placed_scope(self, node: dict, scope: CScope) -> CScope | None:
@@ -372,7 +371,7 @@ class CPlacer(CListPlacing):
 
         def value_of(name, default):  # the built-in property and the stored field share the name
             value = overrides.get((phoenixedit.BUILTIN[name],))
-            value = value if value is not None else fields.get(node, name, default)
+            value = value if value is not None else phoenixfields.get(node, name, default)
             return vector(value, default) if isinstance(default, tuple) else value
 
         position = value_of("Position", (0.0, 0.0, 0.0))
@@ -385,7 +384,7 @@ class CPlacer(CListPlacing):
             scale_vector = (*stretch, 1.0)
         elif is_size(overrides.get((SIZE,))) and (SCALE,) not in overrides:  # a bound size is the size itself
             scale_vector = (1.0, 1.0, 1.0)
-        modes = fields.anchor_fields(node)  # 117's own, or what the History Editions' anchor constraints say
+        modes = phoenixfields.anchor_fields(node)  # 117's own, or what the History Editions' anchor constraints say
         position, scale_vector = cancel(modes, position, scale_vector, ancestors, self.m_parent_scale)
         angle_deg = scalar(value_of("RotationAngle", 0.0), 0.0)
         anchor = modes["AnchorPoint"]
@@ -409,7 +408,7 @@ class CPlacer(CListPlacing):
         listed = self._list(SListFile(key, root, inputs, owner_key, bool(run.stack)), data_owner)
         scope = listed.scope if listed else self.scope(key, root, inputs, owner_key, is_kept=bool(run.stack))
         self.m_frame.notes.extend(note for note in scope.m_notes if note not in self.m_frame.notes)
-        size_px = tuple(fields.get(root, "ReferenceSize", (1920.0, 1080.0)))
+        size_px = tuple(phoenixfields.get(root, "ReferenceSize", (1920.0, 1080.0)))
         top = file_info.top
         loader = loaders.loader_kind(self.m_ctx, root)
         if loader is not None:  # a loader instantiates one of its children
@@ -460,7 +459,7 @@ class CPlacer(CListPlacing):
         world, shown = mul(mul(matrix, kid.slot.local), translate(*kid.origin)), kid.slot.size
         root = self.m_ctx.root(item.template) if min(shown) <= 0 and item.kind == "container" else None
         if root is not None:  # a template that measures nothing (all hidden): its stored size, so it can be picked
-            shown = tuple(fields.get(root, "ReferenceSize", shown))
+            shown = tuple(phoenixfields.get(root, "ReferenceSize", shown))
         self.m_frame.ghosts.append(
             SGhost(matrix, size_px, world, shown, owner if owner is not None else id(item.node), item.name)
         )
@@ -470,7 +469,7 @@ class CPlacer(CListPlacing):
         stored size where what it holds measures nothing."""
         start, size_px = run.box or ((0.0, 0.0), (0.0, 0.0))
         if min(size_px) <= 0:
-            start, size_px = (0.0, 0.0), tuple(fields.get(root, "ReferenceSize", (1920.0, 1080.0)))
+            start, size_px = (0.0, 0.0), tuple(phoenixfields.get(root, "ReferenceSize", (1920.0, 1080.0)))
         owner = run.owner if isinstance(run.owner, int) else id(root)  # an element's id, as the boxes' keys
         self._outline(mul(matrix, translate(*start)), size_px, owner, run.name)
 
@@ -543,13 +542,15 @@ class CPlacer(CListPlacing):
                 del overrides[(SCALE,)]
         visible = overrides.get((VISIBLE,))
         if visible is None:  # a layer the author hid in the editor (designer helpers) starts hidden
-            visible = bool(fields.get(element.node, "Visible", True))
-            is_hidden = fields.get(element.node, "IsHidden") and measured.value("layout.editor_hidden_starts_hidden")
+            visible = bool(phoenixfields.get(element.node, "Visible", True))
+            is_hidden = phoenixfields.get(element.node, "IsHidden") and measured.value(
+                "layout.editor_hidden_starts_hidden"
+            )
             visible = visible and (self.m_ctx.m_should_draw_editor_hidden or not is_hidden)
         visible = bool(visible)
         inputs = inputs_of(overrides, element.node)
         counts = overrides.get((CONSIDER_SIZE,))
-        counts = bool(fields.get(element.node, "ConsiderSize", True) if counts is None else counts)
+        counts = bool(phoenixfields.get(element.node, "ConsiderSize", True) if counts is None else counts)
         if not visible and not is_sized and not (is_room_needed and counts):
             return self._hidden(element, overrides, inputs, parent_size)
         origin = (0.0, 0.0)
@@ -616,7 +617,7 @@ class CPlacer(CListPlacing):
         for tip, reference in tips:
             arrange.hang(tip.slot, reference.slot)
             tip.origin = (0.0, 0.0)
-        kids = draw_order(in_file, lambda k: is_mask_widget(k.element.node), lambda k: bool(fields.get(k.element.node, phoenixedit.RECEIVES_MASK)),
+        kids = draw_order(in_file, lambda k: is_mask_widget(k.element.node), lambda k: bool(phoenixfields.get(k.element.node, phoenixedit.RECEIVES_MASK)),
                           zindex_of)  # fmt: skip
         masks: list[SClip | None] = []  # None: the nearest intersecting mask is not drawn
         has_previous_mask = False
@@ -650,7 +651,7 @@ class CPlacer(CListPlacing):
             if is_undrawn(self.m_ctx, scope, kid):
                 masks.append(None)
         # "receives the mask" (clipping-and-masks.md)
-        receives = bool(fields.get(element.node, phoenixedit.RECEIVES_MASK))
+        receives = bool(phoenixfields.get(element.node, phoenixedit.RECEIVES_MASK))
         if not kid.is_visible or (receives and not is_mask and None in masks):
             if not is_mask and not receives:
                 masks.clear()
@@ -687,9 +688,9 @@ class CPlacer(CListPlacing):
         if is_mask and element.kind in MASK_KINDS:  # only a picture or a vector shape clips (layout.md "Draw order")
             soft = effect_values.get("soft_mask")
             soft = soft if soft is not None and soft.get("Enabled", True) else None
-            dynamic_image = overrides.get((IMAGE_ID,), fields.get(element.node, "DynamicImageId")) or None
+            dynamic_image = overrides.get((IMAGE_ID,), phoenixfields.get(element.node, "DynamicImageId")) or None
             image = dynamic_image if isinstance(dynamic_image, str) else None
-            ref = picture_ref(self.m_ctx, fields.get(element.node, "Image"), image)
+            ref = picture_ref(self.m_ctx, phoenixfields.get(element.node, "Image"), image)
             clip = SClip(world, size_px, ref, soft, mask_mode_of(element.node))
             masks[:] = joined([*masks, replace(clip, uv=uv_part(self.m_ctx, element.node, overrides))])
         if element.kind == "container":
@@ -771,10 +772,10 @@ class CPlacer(CListPlacing):
     def _emit(self, element, world, size_px, paint: SPaint, owner, overrides, is_mask, effect_values=None) -> None:
         node = element.node
         color, alpha, clips = paint.color, paint.alpha, list(paint.clips)
-        blend = blend_of(fields.get(node, "BlendingMode"))
+        blend = blend_of(phoenixfields.get(node, "BlendingMode"))
         if element.kind == "image":
-            image = fields.get(node, "Image")
-            dynamic_image = overrides.get((IMAGE_ID,), fields.get(node, "DynamicImageId")) or None
+            image = phoenixfields.get(node, "Image")
+            dynamic_image = overrides.get((IMAGE_ID,), phoenixfields.get(node, "DynamicImageId")) or None
             dynamic_image = dynamic_image if isinstance(dynamic_image, str) else None
             # what a container passes down, then the picture's own
             effect_values = effects.drawn({**paint.effects, **(effect_values or {})})
@@ -805,7 +806,7 @@ def place(key: str, root: dict, ctx: CContext, inputs: dict | None = None) -> SF
     if ctx.m_epoch != ctx.conditions():  # the view changed: nothing kept holds
         ctx.forget()
         ctx.m_epoch = ctx.conditions()
-    size_px = tuple(fields.get(root, "ReferenceSize", (1920.0, 1080.0)))
+    size_px = tuple(phoenixfields.get(root, "ReferenceSize", (1920.0, 1080.0)))
     if elements.kind_of(root) != "template":
         return SFrame(size_px, notes=[tr("ui.only_widget_files_scenes_preview")])
     matrix = IDENTITY

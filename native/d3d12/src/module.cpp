@@ -100,6 +100,15 @@ static Draw draw_of(Pipeline& pipeline, const nb::list& bindings, uint32_t count
     return d;
 }
 
+// A pipeline a worker still makes, waited for with the GIL let go (the loaders' Python threads go on meanwhile); the
+// draw or dispatch that follows then finds it made. ``making`` is copied before: another thread may take it in.
+static void await_pipeline(Pipeline& p) {
+    std::shared_ptr<PipelineMaking> making = p.making;
+    if (!making) return;
+    nb::gil_scoped_release unlocked;
+    Pipeline::await(making);
+}
+
 static PipelineState state_of(const nb::dict& s) {
     PipelineState p;
     auto get = [&](const char* k) { return s.contains(k) ? nb::handle(s[k]) : nb::handle(); };
@@ -182,18 +191,47 @@ NB_MODULE(_nativegpu, m) {
         .def_ro("count", &Draw::count)
         .def_prop_ro("indexed", [](Draw& d) { return d.index_buffer != nullptr; });
 
+    m.def(
+        "enable_debug",
+        [](bool gpu_validation) {
+            DebugSwitches on = enable_debug(gpu_validation);
+            return nb::make_tuple(on.layer, on.gpu_validation);
+        },
+        "gpu_validation"_a = false,
+        "the debug layer (and the GPU-based validation) on for the process's devices, QRhi's too: before the first "
+        "one; returns (layer on, validation on), switches stay on once on");
+
     nb::class_<Device>(m, "Device")
         .def_static("attach", &Device::attach, "device"_a, "queue"_a, nb::rv_policy::take_ownership,
                     "NVRHI on a device and queue someone else made (QRhi's: rhinative.handles)")
-        .def_static("create", &Device::create, "debug"_a = false, "adapter"_a = -1, nb::rv_policy::take_ownership,
-                    "a device of our own (the debug layer where Windows' Graphics Tools are installed)")
+        .def_static("create", &Device::create, "debug"_a = false, "adapter"_a = -1, "gpu_validation"_a = false,
+                    "view_heap_size"_a = 1u << 18, nb::rv_policy::take_ownership,
+                    "a device of our own (the debug layer where Windows' Graphics Tools are installed; "
+                    "gpu_validation: and the layer's checks on the GPU's timeline, which is slow; "
+                    "view_heap_size: the shader-visible view heap's descriptors at the start, a test's to make it grow)")
+        .def_ro("heap_growths", &Device::heap_growths, "how often NVRHI replaced a shader-visible heap")
+        .def_prop_ro(
+            "late_heaps",
+            [](Device& d) {
+                std::lock_guard<std::mutex> hold(d.late_lock);
+                return d.late_heaps.size();
+            },
+            "the replaced heaps still held for frames in flight")
+        .def_prop_ro(
+            "late_resources",
+            [](Device& d) {
+                std::lock_guard<std::mutex> hold(d.late_lock);
+                return d.late.size();
+            },
+            "the released resources still held for frames in flight")
         .def_ro("owned", &Device::owned)
         .def_ro("debug", &Device::debug)
+        .def_ro("gpu_validation", &Device::gpu_validation)
         .def_prop_ro("adapter", &Device::adapter_name)
         .def_prop_ro("shader_model", &Device::shader_model)
         .def_prop_ro("binding_tier", &Device::binding_tier)
         .def_prop_ro("video_memory", &Device::video_memory)
-        .def_prop_ro("errors", [](Device& d) { return d.log.errors(); })
+        .def_prop_ro("errors", &Device::error_count, "NVRHI's errors and the debug layer's, read by ``messages`` or not")
         .def_prop_ro("native", [](Device& d) { return uintptr_t(d.d3d.Get()); })
         .def_rw("keep_frames", &Device::keep_frames)
         .def("messages", &Device::messages)
@@ -270,6 +308,7 @@ NB_MODULE(_nativegpu, m) {
         .def(
             "compute_pipeline",
             [](Device& d, Shader& cs, const std::vector<Layout*>& layouts, bool background) {
+                nb::gil_scoped_release unlocked;  // the driver may compile for a while, as graphics_pipeline's
                 return compute_pipeline(d, cs, layouts, background);
             },
             "cs"_a, "layouts"_a, "background"_a = false, nb::keep_alive<0, 1>(), nb::rv_policy::take_ownership)
@@ -287,6 +326,8 @@ NB_MODULE(_nativegpu, m) {
                  return nb::bytes(out.data(), out.size());
              },
              "the pipeline library's bytes to keep (empty where the driver offers none)")
+        .def("mark_pipelines_changed", [](Device& d) { mark_pipelines_changed(d); },
+             "the library as changed again: the write of ``pipeline_library``'s bytes failed")
         .def_prop_ro("pipeline_stats",
                      [](Device& d) {
                          PipelineStats s = pipeline_stats(d);
@@ -372,6 +413,7 @@ NB_MODULE(_nativegpu, m) {
                const nb::bytes& push, std::tuple<float, float, float, float> viewport) {
                 Draw d = draw_of(p, bindings, count, instances, first, base_vertex, first_instance, vertex_buffers,
                                  index_buffer, index32, index_offset, push);
+                await_pipeline(p);
                 auto [x, y, w, h] = viewport;
                 c.draw(fb, d, !index_buffer.is_none(), x, y, w, h);
             },
@@ -384,6 +426,7 @@ NB_MODULE(_nativegpu, m) {
             [](CommandList& c, Pipeline& p, const nb::list& bindings, uint32_t x, uint32_t y, uint32_t z,
                const nb::bytes& push) {
                 Draw d = draw_of(p, bindings, 0, 1, 0, 0, 0, nb::list(), nb::none(), true, 0, push);
+                await_pipeline(p);
                 c.dispatch(d, x, y, z);
             },
             "pipeline"_a, "bindings"_a, "x"_a, "y"_a = 1, "z"_a = 1, "push"_a = nb::bytes(""))
@@ -418,6 +461,7 @@ NB_MODULE(_nativegpu, m) {
             auto* d = new Draw(
                 draw_of(p, bindings, count, 1, 0, 0, 0, vertex_buffers, index_buffer, index32, index_offset, push));
             // its sets' objects held: a set let go while the draw is kept would leave it a freed pointer
+            d->held_by = p.device;
             for (nb::handle h : bindings)
                 d->held.push_back(nb::isinstance<Set>(h) ? nb::cast<Set*>(h)->handle : nb::cast<Table*>(h)->handle);
             return d;
@@ -457,6 +501,7 @@ NB_MODULE(_nativegpu, m) {
            uint32_t> groups) {
             Draw d = draw_of(p, bindings, 0, 1, 0, 0, 0, nb::list(), nb::none(), true, 0, nb::bytes(""));
             auto [x, y, z] = groups;
+            await_pipeline(p);
             record_dispatch(device, list, d, x, y, z);
         },
         "device"_a, "list"_a, "pipeline"_a, "bindings"_a, "groups"_a,
@@ -468,6 +513,7 @@ NB_MODULE(_nativegpu, m) {
             auto* s = new Step();
             s->draw = draw_of(p, bindings, 0, 1, 0, 0, 0, nb::list(), nb::none(), true, 0, nb::bytes(""));
             // its sets' objects held, as a kept draw's are
+            s->draw.held_by = p.device;
             for (nb::handle h : bindings)
                 s->draw.held.push_back(nb::isinstance<Set>(h) ? nb::cast<Set*>(h)->handle : nb::cast<Table*>(h)->handle);
             s->uses = uses;

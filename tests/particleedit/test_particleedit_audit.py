@@ -27,6 +27,7 @@ from tests.particleedit.particleeditfakes import particle_game as game  # noqa: 
 from annotoolbox.formats import efc1701
 from annotoolbox.formats.efc1701edit import CBraceDoc
 from annotoolbox.formats.rdp117 import parse_rdp
+from annotoolbox.infra.i18n import tr
 from annotoolbox.modelkit.modelscene import CScene, SPlacedEffect
 from annotoolbox.models.cfg import cfgpatch
 from annotoolbox.models.cfg.cfgdoc import SDoc
@@ -53,13 +54,19 @@ def test_a_typed_value_outside_its_range_or_with_a_line_break_is_refused(tree117
     rdp = CEffectDoc.open(tree117, "anno117", RDP_PATH)
     material = outline.outline(rdp)[1].rows
     order = next(r for r in material if r.name == "Order")
-    assert "outside 0 to 255" in outline.set_row(rdp, order, "300")
-    assert "outside 0 to 255" in outline.set_row(rdp, order, "-1")
+    assert tr("particles.value_outside_least_to_most", value="\0", least=0, most=255).split("\0")[1] in outline.set_row(
+        rdp, order, "300"
+    )
+    assert tr("particles.value_outside_least_to_most", value="\0", least=0, most=255).split("\0")[1] in outline.set_row(
+        rdp, order, "-1"
+    )
     assert not isinstance(outline.set_row(rdp, order, "255"), str)
     frame = rows_of(rdp)["FrameTime"]
-    assert "outside 1 to" in outline.set_row(rdp, frame, "0")
-    assert "no number a file can hold" in outline.set_row(rdp, frame, "nan")
-    assert "no number a file can hold" in outline.set_row(rdp, frame, "inf")
+    assert tr("particles.value_outside_least_to_most", value="\0", least=1, most="\0").split("\0")[
+        1
+    ] in outline.set_row(rdp, frame, "0")
+    assert tr("particles.no_number_file_hold", value="\0").split("\0")[1] in outline.set_row(rdp, frame, "nan")
+    assert tr("particles.no_number_file_hold", value="\0").split("\0")[1] in outline.set_row(rdp, frame, "inf")
     assert "control character" in outline.set_row(rdp, rows_of(rdp)["TexturePath"], "a\nb")
     fx = CEffectDoc.open(tree2070, "anno2070", EFC)
     assert "is below 0" in outline.set_row(fx, rows_of(fx)["LifeTime"], "-5")
@@ -73,7 +80,7 @@ def test_a_typed_value_outside_its_range_or_with_a_line_break_is_refused(tree117
 def test_a_bare_ampersand_breaks_a_tagged_file_but_not_a_1701_one(tree117, tree1701):
     rdp = CEffectDoc.open(tree117, "anno117", RDP_PATH)
     path = rows_of(rdp)["TexturePath"]
-    assert "bare &" in outline.set_row(rdp, path, "a&b.psd")
+    assert outline.set_row(rdp, path, "a&b.psd") == tr("particles.bare_break_file_write_amp")
     assert not isinstance(outline.set_row(rdp, path, "a&amp;b.psd"), str)
     brace = CEffectDoc.open(tree1701, "anno1701", EFC1701)
     assert not isinstance(outline.set_row(brace, rows_of(brace)["Name"], "a&b"), str)
@@ -286,7 +293,7 @@ def test_a_new_file_cannot_leave_the_games_folder_or_take_the_games_files(tree20
 
 def test_a_2070_emitter_is_copied_to_the_end_with_a_name_of_its_own_and_undone(tree2070):
     effect = CEffectDoc.open(tree2070, "anno2070", EFC)
-    assert emitters.count(effect) == 1 and emitters.kinds(effect) == [("particles", 0)]
+    assert emitters.count(effect) == 1 and emitters.kinds(effect) == [(tr("particles.particles"), 0)]
     for name, value in (("Delay", "250"), ("OffsetX", "3.5")):
         effect.apply(outline.set_row(effect, rows_of(effect)[name], value))
     before = effect.to_bytes()
@@ -340,7 +347,7 @@ def test_the_window_adds_an_emitter_and_selects_it(qt, tree2070, tmp_path):
     window.remove_emitter()
     assert window.m_emitters.topLevelItemCount() == 1 and window.current_item().key == "emitter/0"
     window._fill_other_kinds()  # the game's other effects are read once (here at once: the window is synchronous)
-    assert [d.kind for d in window.game_kinds()] == ["particles"]
+    assert [d.kind for d in window.game_kinds()] == [tr("particles.particles")]
     assert window.m_add_other_menu.actions()[0].text() == "(the game has no other kind)"
     window.m_effect.m_undo.mark_clean()
     window.close()
@@ -387,13 +394,13 @@ def test_a_kind_the_file_lacks_comes_from_another_effect_of_the_game(game):
     tree = game("anno2070", {EFC: EFC_TEXT, rock: mesh, EFC1701: BRACE_TEXT})
     effect = CEffectDoc.open(tree, "anno2070", EFC)
     donors = emitters.game_kinds(tree, "anno2070", list(tree.m_paths))
-    assert sorted((d.kind, d.syntax) for d in donors) == [
-        ("BillboardEffect", "brace"),
-        ("a mesh", "xml"),
-        ("particles", "xml"),
-    ]
+    assert sorted((d.kind, d.syntax) for d in donors) == sorted(
+        [("BillboardEffect", "brace"), (tr("particles.a_mesh"), "xml"), (tr("particles.particles"), "xml")]
+    )
     missing = emitters.lacking(effect, donors)
-    assert [(d.kind, d.path) for d in missing] == [("a mesh", rock)]  # a 1701 kind does not fit a 2070 file
+    assert [(d.kind, d.path) for d in missing] == [
+        (tr("particles.a_mesh"), rock)
+    ]  # a 1701 kind does not fit a 2070 file
     effect.apply(emitters.add_donor(effect, missing[0]))
     read = parse_efc(effect.to_bytes().decode())
     assert [e.name for e in read] == ["RenameMe0", "Copy of Rock"] and read[1].delay_ms == 0.0

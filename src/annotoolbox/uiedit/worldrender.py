@@ -1,4 +1,4 @@
-"""The 3D scene behind the UI preview drawn by the suite's renderers: a model of the game drawn offscreen as the viewer
+"""The 3D scene behind the UI preview drawn by the Toolbox's renderers: a model of the game drawn offscreen as the viewer
 draws it, or an island as the island editor's view draws it (the game's own shaders on a QRhi device), handed to the
 preview as a ``worldscene.CScene``.
 
@@ -19,19 +19,23 @@ from dataclasses import dataclass, replace
 
 from PySide6.QtCore import QObject, QTimer
 
-from ..editor import editorapp, islandfiles
-from ..editor.desktop.desktopeditor import open_session
-from ..editor.desktop.desktoprender import SViewOptions
-from ..editor.desktop.desktoprhiview import CRhiIslandView3D
 from ..infra.i18n import tr
+from ..islandkit import islandfiles
+from ..islandkit.islandopen import CIslandReader
+from ..islandkit.sessionopen import open_session
+from ..islandkit.view.desktoprender import SViewOptions
+from ..islandkit.widgets.islandrhiview import CReadOnlyIslandView3D
 from ..modelkit import modelscene
 from ..modelkit.modelfiles import CModelFiles
 from ..modelkit.modelrender import SViewState
-from ..modelkit.modelview import CRhiModelView
-from ..render import rhiview
+from ..modelkit.widgets.modelview import CRhiModelView
+from ..render import nativegpu, rhiview
 from ..render.camera import COrbitCamera
+from ..render.nativelook import apply_hardware
 from ..suite.background import CBackground
-from . import worldscene
+from ..suite.settings import CSettings, settings_file
+from ..uicore import worldscene
+from . import worldimage
 
 TICK_MS = 20  # the renderers load their files a few per frame: frames often, small ones
 PROBE = (320, 180)  # the frames drawn while the files load: small, the window's thread draws them
@@ -93,9 +97,27 @@ def configs(tree) -> list[str]:
     return sorted(path for path in tree.m_paths if path.endswith(".cfg") and "/graphics/" in path)
 
 
+_READERS: dict[str, tuple[object, CIslandReader]] = {}  # per game: the settings it was made for, its reader
+
+
+def reader(settings, game: str) -> CIslandReader:
+    """What opens ``game``'s islands for the preview: the settings as the island editor takes them (hardware
+    acceleration, the game's shipped shaders), the one game's files. One reader per game and settings object, so the
+    list and every picture share the files it has read; other settings make a new one."""
+    kept = _READERS.get(game)
+    if settings is not None and kept is not None and kept[0] is settings:
+        return kept[1]
+    settings = settings or CSettings.load(settings_file())
+    apply_hardware(settings.hardware)  # "Hardware acceleration": read when a window makes its 3D device
+    nativegpu.want(settings.native_shaders)  # View > Rendering > The game's shipped shaders
+    opener = CIslandReader(settings, (game,))
+    _READERS[game] = (settings, opener)
+    return opener
+
+
 def islands(settings, game: str) -> list[str]:
     """The island files of a game as the island editor lists them (its install folder from ``settings``)."""
-    return islandfiles.island_paths(game, editorapp.CApp(settings=settings, games=(game,)).island_tree(game))
+    return islandfiles.island_paths(game, reader(settings, game).island_tree(game))
 
 
 def device() -> str | None:
@@ -156,13 +178,13 @@ class CIsland:
         camera = game_camera(self.m_tree) if self.m_tree is not None else None
         if self._m_open is not None:
             return (*self._m_open(), camera)
-        app = editorapp.CApp(settings=self.m_settings, games=(self.m_game,))
-        opened = {**app.open(self.m_game, self.m_path), "editable": False}  # nothing is saved from here
-        editor, _island, session = open_session(app.m_editor, opened)
+        opener = reader(self.m_settings, self.m_game)
+        opened = {**opener.open(self.m_game, self.m_path), "editable": False}  # nothing is saved from here
+        editor, _island, session = open_session(opener.m_editor, opened)
         return editor, session, camera
 
     def view(self, backend: str):
-        return (self._m_view or (lambda backend_name: CRhiIslandView3D(backend=backend_name)))(backend)
+        return (self._m_view or (lambda backend_name: CReadOnlyIslandView3D(backend=backend_name)))(backend)
 
     def show(self, view, opened: tuple) -> None:
         """Load the island and point the camera before the first frame: the view loads what is near its camera first."""
@@ -243,7 +265,7 @@ class CStill(QObject):
             if self.m_subject.ready(self.m_view):
                 self.m_subject.frame(self.m_view)
                 self.m_view.picture(*self.m_size_px)  # what loaded during the framing frame is drawn in the next
-                self._finish(worldscene.from_image(self.m_view.picture(*self.m_size_px), self.m_subject.m_key))
+                self._finish(worldimage.from_image(self.m_view.picture(*self.m_size_px), self.m_subject.m_key))
             elif time.monotonic() - self.m_started > self.m_subject.m_wait:
                 raise RuntimeError(tr("ui.scenes_files_not_come_within", n=round(self.m_subject.m_wait / 60)))
         except (RuntimeError, ValueError) as error:

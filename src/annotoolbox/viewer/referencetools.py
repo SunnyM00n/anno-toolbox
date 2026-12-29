@@ -13,17 +13,17 @@ from pathlib import Path
 from PySide6.QtCore import QObject, Qt, Signal
 from PySide6.QtWidgets import (
     QDockWidget,
-    QFileDialog,
     QHeaderView,
     QTreeWidget,
     QTreeWidgetItem,
 )
 
-from ..infra.i18n import N_, number, tr
-from ..modelkit.browser import PATH_ROLE  # the game path an item opens
+from ..infra.i18n import N_, number, tr, trn
+from ..modelkit.widgets.browser import PATH_ROLE  # the game path an item opens
 from ..refgraph import graph as refgraph
 from ..refgraph import scan
 from ..suite.background import long_lived
+from ..suite.widgets import dialogs
 
 
 def _judged(tree, graph):
@@ -43,7 +43,7 @@ class CReferencePanel(QTreeWidget):
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
-        self.setHeaderLabels([tr("common.file_lower"), tr("viewer.asset")])
+        self.setHeaderLabels([tr("common.file"), tr("viewer.asset")])
         self.header().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
         self.itemDoubleClicked.connect(lambda item, _col: self._open(item))
         self.note(tr("viewer.file_gt_find_unreferenced_files"))
@@ -154,9 +154,10 @@ class CReferenceTools(QObject):
     def _show(self) -> None:
         self.m_window.m_browser.set_unreferenced(self.m_unreferenced)
         self.m_window.statusBar().showMessage(
-            tr(
+            trn(
                 "viewer.files_named_no_file_use",
-                count=number(len(self.m_window.m_browser.m_unreferenced)),
+                len(self.m_window.m_browser.m_unreferenced),
+                shown=number(len(self.m_window.m_browser.m_unreferenced)),
             ),
             10000,
         )
@@ -173,16 +174,14 @@ class CReferenceTools(QObject):
             self.m_window.statusBar().showMessage(tr("viewer.find_unreferenced_files_first"), 8000)
             return
         proposal = f"{tree.m_game or 'game'}-unreferenced.csv"
-        name, _ = QFileDialog.getSaveFileName(  # i18n: ok
-            self.m_window, tr("viewer.export_unreferenced_files"), proposal, "CSV (*.csv)"
+        status, graph = self.m_window.statusBar(), self.m_graph
+        path = dialogs.export_to(
+            self.m_window,
+            tr("viewer.export_unreferenced_files"),
+            proposal,
+            "CSV (*.csv)",
+            lambda: refgraph.unreferenced_csv(tree, graph, self.m_verdicts).encode("utf-8"),
+            lambda path, exc: status.showMessage(tr("viewer.could_not_write_name", name=path, error=exc), 12000),
         )
-        if not name:
-            return
-        try:
-            Path(name).write_text(
-                refgraph.unreferenced_csv(tree, self.m_graph, self.m_verdicts), encoding="utf-8", newline="\n"
-            )
-        except OSError as exc:  # open in a spreadsheet, a folder that takes no files
-            self.m_window.statusBar().showMessage(tr("viewer.could_not_write_name", name=name, error=exc), 12000)
-            return
-        self.m_window.statusBar().showMessage(tr("viewer.wrote_name", name=name), 8000)
+        if path is not None:
+            status.showMessage(tr("viewer.wrote_name", name=path), 8000)

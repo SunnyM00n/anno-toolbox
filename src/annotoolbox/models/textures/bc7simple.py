@@ -13,11 +13,12 @@ from __future__ import annotations
 import numpy as np
 
 from .bc7encode import dds_header
+from .blockaxis import principal_axis
 
-SETTINGS_VERSION = 1  # bumped when the fit changes what comes out
+SETTINGS_VERSION = 2  # bumped when the fit changes what comes out (2: the axis of a block across the start)
 ROUNDS = 3
 CHUNK = 8192  # blocks fitted at once: the working arrays stay a few tens of MB
-ALPHA_WEIGHT = 4.0  # the shared p-bit is chosen against alpha too: opaque must stay 255, not 254
+ALPHA_WEIGHT = 4.0  # [I] the shared p-bit is chosen against alpha too: opaque must stay 255, not 254
 WEIGHTS = np.array([0, 4, 9, 13, 17, 21, 26, 30, 34, 38, 43, 47, 51, 55, 60, 64], np.float64)  # the 4-bit indices
 _MIDS = (WEIGHTS[1:] + WEIGHTS[:-1]) / 2
 _CHANNEL_WEIGHT = np.array([1.0, 1.0, 1.0, ALPHA_WEIGHT])
@@ -35,17 +36,6 @@ def _blocks(rgba: np.ndarray) -> np.ndarray:
         rgba = np.pad(rgba, ((0, padded_height - height), (0, padded_width - width), (0, 0)), mode="edge")
     tiled = rgba.reshape(padded_height // 4, 4, padded_width // 4, 4, 4).transpose(0, 2, 1, 3, 4)
     return tiled.reshape(-1, 16, 4).astype(np.float64)
-
-
-def _axis(texels: np.ndarray, mean: np.ndarray) -> np.ndarray:
-    """Each block's main axis in RGBA: power iteration on the covariance, started on the bounding diagonal."""
-    centred = texels - mean
-    cov = np.einsum("nti,ntj->nij", centred, centred)
-    axis = texels.max(axis=1) - texels.min(axis=1) + 1e-3
-    for _ in range(4):
-        axis = np.einsum("nij,nj->ni", cov, axis)
-        axis /= np.linalg.norm(axis, axis=1, keepdims=True) + 1e-12
-    return axis
 
 
 def _quantise(target: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -66,7 +56,7 @@ def _quantise(target: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
 
 
 def _assign(texels: np.ndarray, first_endpoint: np.ndarray, second_endpoint: np.ndarray) -> np.ndarray:
-    """The nearest of the sixteen levels for each texel, ``(n, 16)`` (the levels lie on one line: project, then pick)."""
+    """The nearest of the sixteen levels for each texel, ``(n, 16)`` (the levels lie on one line: project, then select)."""
     span = second_endpoint - first_endpoint
     length = (span * span).sum(axis=1)
     positions = np.einsum("nti,ni->nt", texels - first_endpoint[:, None, :], span) / np.maximum(length, 1e-9)[:, None]
@@ -99,7 +89,7 @@ def _refit(
 def _fit(texels: np.ndarray) -> tuple[np.ndarray, ...]:
     """(q0, p0, q1, p1, index) of the best round for each block."""
     mean = texels.mean(axis=1, keepdims=True)
-    axis = _axis(texels, mean)
+    axis = principal_axis(texels)
     positions = np.einsum("nti,ni->nt", texels - mean, axis)
     first_endpoint = np.clip(mean[:, 0] + axis * positions.min(axis=1)[:, None], 0, 255)
     second_endpoint = np.clip(mean[:, 0] + axis * positions.max(axis=1)[:, None], 0, 255)

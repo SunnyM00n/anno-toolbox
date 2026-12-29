@@ -11,6 +11,7 @@ editor (its element tree, properties, edits and undo), ``uiproject`` the edit fi
 - ``fireplace``: a frame placed into the shared draw list; ``firedraw``: its pictures, colour transforms and text
 - ``firechecks``: the source's own checks of a movie; ``firesource``: the registered source
 - ``firepage``: what the Flash page does through the shared core (frames, checks, comparison)
+- ``flashsession``: the window's work on its documents without Qt (read an install, open a movie, check, build)
 - ``gametexts``: the game's texts and data a movie names, read on demand; ``textdock``: them in the window, a text
   written as a line of the project's text edits; ``linepanel``: a text's section of the properties
 

@@ -82,7 +82,7 @@ def _from_granny(subparsers) -> None:
 
 def _model_options() -> list:
     """What an extension adds to the model commands (the ``--reskin`` option; none in the public edition)."""
-    from ..suite import features
+    from ..suite.apps import features
 
     try:
         return list(features.extensions(features.MODEL_OPTIONS).values())

@@ -25,7 +25,7 @@ def test_the_island_catalogue_opens_the_2070_tree_through_its_method(monkeypatch
 
 
 def test_a_texture_that_did_not_load_reaches_the_checks_tabs_list():
-    from annotoolbox.editor.islandeditor import CIslandEditor
+    from annotoolbox.islandkit.islandeditor import CIslandEditor
 
     editor = object.__new__(CIslandEditor)
     editor._m_resolver = SimpleNamespace(missing=lambda: [])

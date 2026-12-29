@@ -1,6 +1,6 @@
 [project]
 name = "anno-toolbox"
-version = "0.6.1"
+version = "0.7.0"
 description = "A toolbox for the Anno games (117, 1800, 2205, 2070, 1701, 1404): island editor, asset editor, viewer, UI editors, and the model, texture and sound exports"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -28,6 +28,7 @@ packages = ["src/annotoolbox"]
 [tool.hatch.build.targets.wheel.force-include]  # the readers' data files inside the package (paths.FORMAT_DATA)
 "docs/formats/phoenix-schema.json" = "annotoolbox/formats/data/phoenix-schema.json"
 "docs/formats/phoenix-schema-1800.json" = "annotoolbox/formats/data/phoenix-schema-1800.json"
+"docs/formats/enums-117.json" = "annotoolbox/formats/data/enums-117.json"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

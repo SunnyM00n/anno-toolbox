@@ -1,4 +1,4 @@
-"""The viewer builds a model's scene, a bank's tables and a game's folder index off the window's thread: a newer pick
+"""The viewer builds a model's scene, a bank's tables and a game's folder index off the window's thread: a newer select
 supersedes an older one, so a stale scene or table never lands, and a big table fills in chunks."""
 
 from __future__ import annotations
@@ -16,11 +16,13 @@ pytest.importorskip("PySide6")
 from PySide6.QtWidgets import QApplication
 
 from annotoolbox.exporting import banks
-from annotoolbox.modelkit import browser, modelscene
+from annotoolbox.modelkit import filelist, modelscene
+from annotoolbox.modelkit.widgets import browser
 from annotoolbox.suite.background import CBackground, CLatest
 from annotoolbox.suite.settings import CSettings
 from annotoolbox.viewer import soundview
-from annotoolbox.viewer.viewerwindow import CViewerWindow, with_index
+from annotoolbox.viewer.viewerwindow import CViewerWindow
+from annotoolbox.viewer.viewsession import with_index
 
 WALL = "data/base/graphics/walls/wall_diff_0.dds"
 
@@ -186,7 +188,7 @@ def test_a_folder_opened_while_another_is_read_wins_even_when_the_older_read_end
 
 def test_the_index_built_on_the_worker_is_the_one_the_browser_keeps(qt, game, tmp_path):  # noqa: F811
     tree, index = with_index(game)
-    assert tree is game and index == browser.folder_index(game.m_paths)
+    assert tree is game and index == filelist.folder_index(game.m_paths)
     window = viewer_window(tmp_path, game)
     window.set_tree(tree, index)
     assert window.m_browser.m_index is index

@@ -1,14 +1,14 @@
 """The active map in the editing session: the cell brush, the edit file's ``active`` key, the island JSON, the overlay."""
 
 import numpy as np
-from tests.editor.editorfakes import edit_island
+from tests.islandkit.islandkitfakes import edit_island
 
-from annotoolbox.editor import cellbrush
 from annotoolbox.editor.desktop import desktopgrids
 from annotoolbox.editor.desktop.desktopbrush import CBrushTools
-from annotoolbox.editor.editsession import CEditSession
-from annotoolbox.editor.islandeditor import CIslandEditor
 from annotoolbox.formats.filedb import SAttrib, STag
+from annotoolbox.islandkit import cellbrush
+from annotoolbox.islandkit.editsession import CEditSession
+from annotoolbox.islandkit.islandeditor import CIslandEditor
 from annotoolbox.islands import islandedits
 from annotoolbox.islands.islandgrid import write_bits
 
@@ -203,10 +203,11 @@ def test_an_island_editor_gives_the_ford_and_river_grids_to_the_json():
     assert editor.ford_grid() == {}
 
 
-def test_the_ribbon_names_the_cell_button_of_the_grid_being_edited():
-    from annotoolbox.editor.desktop.desktopribbon import items, tool_action
+def test_the_tool_options_name_the_cell_button_of_the_grid_being_edited():
+    from annotoolbox.editor.modes import tool_action
+    from annotoolbox.editor.toolitems import ITEMS
 
-    ids = {item.id for item in items()}
+    ids = {item.id for item in ITEMS}
     assert {"tool_cell_on", "tool_ford_on", "tool_ford_off"} <= ids
     assert tool_action("active", {"plant": True}) == "tool_cell_on"
     assert tool_action("active", {"plant": False, "grid": "ford"}) == "tool_ford_off"
@@ -279,11 +280,12 @@ def test_an_island_editor_gives_the_environment_zones_to_the_json():
     assert editor.environment_grid() == {}
 
 
-def test_the_ribbon_offers_the_zone_box_and_names_its_button():
-    from annotoolbox.editor.desktop.desktopribbon import items, tool_action
-    from annotoolbox.editor.islandgrids import ZONES as NAMES
+def test_the_tool_options_offer_the_zone_box_and_name_its_button():
+    from annotoolbox.editor.modes import tool_action
+    from annotoolbox.editor.toolitems import ITEMS
+    from annotoolbox.islandkit.islandgrids import ZONES as NAMES
 
-    box = next(item for item in items() if item.id == "zone")
+    box = next(item for item in ITEMS if item.id == "zone")
     assert box.kind == "combo" and len(box.choices) == len(NAMES) and box.choices[0] == "islands.meadow"
     assert tool_action("active", {"plant": True, "grid": "environment"}) == "tool_zone"
 

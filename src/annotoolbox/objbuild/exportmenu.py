@@ -2,7 +2,7 @@
 its assembled meshes or as its files into a folder.
 
 ``CExportMenu(window, menu)`` is the entry; the window gives the menu. The scene is built from a snapshot of the edits,
-the glTF by ``exporting.assembly`` and the files by ``modelkit.exportdialog.CExportRun``, all off the window's thread, with
+the glTF by ``exporting.assembly`` and the files by ``modelkit.widgets.exportdialog.CExportRun``, all off the window's thread, with
 progress on the status line or a progress dialog; what a glTF cannot carry is in the report the run ends with.
 docs/apps/object-builder.md "Export".
 """
@@ -12,14 +12,14 @@ from __future__ import annotations
 from collections.abc import Callable
 from pathlib import Path
 
-from PySide6.QtWidgets import QFileDialog, QMessageBox
+from PySide6.QtWidgets import QFileDialog
 
 from ..exporting import assembly, run
 from ..infra.buildcache import write_atomic
-from ..infra.i18n import N_, number, tr
-from ..modelkit.exportdialog import CExportRun
-from ..suite import widgets
+from ..infra.i18n import N_, number, tr, trn
+from ..modelkit.widgets.exportdialog import CExportRun
 from ..suite.background import CJobTalk, CStopped
+from ..suite.widgets import inform, widgets
 from . import objexport
 
 APP = "objects"  # the key of the remembered folder in the settings
@@ -145,13 +145,13 @@ class CExportMenu:
         elif report:
             self._say(tr("objects.export_model_notes", count=number(count), path=target, notes=number(len(report))))
         else:
-            self._say(tr("objects.export_model_done", count=number(count), path=target))
+            self._say(trn("objects.export_model_done", count, shown=number(count), path=target))
         if report:
             self.show_report("\n".join(report))
 
     def show_report(self, text: str) -> None:
         """The notes of an export: what was left out and why."""
-        QMessageBox.information(self.m_window, tr(TITLE), text)
+        inform.tell(self.m_window, "objects-export", "warning", tr("objects.export_left_out"), text)
 
     # the files
     def export_files(self) -> None:
@@ -188,6 +188,6 @@ class CExportMenu:
         self._end_job()
         written = sum(len(entry.files) for entry in finished.m_entries)
         if finished.m_entries:
-            self._say(tr("objects.export_files_done", count=number(written), folder=folder))
+            self._say(trn("objects.export_files_done", written, shown=number(written), folder=folder))
         else:
             self._say(tr("objects.export_files_none"))

@@ -21,18 +21,10 @@ static HlibIniPair s_overlay[2][CFO_MAX];
 static int s_noverlay[2];
 static volatile LONG s_overlay_at;
 
-/* The player's ini line first, then the branch's. Some keys were spelled differently in the released ini (the
-   "licences" spelling): an old file is read once more under the old spelling, the new key wins when both are there. */
+/* The player's ini line first, then the branch's. */
 HlibIniPair *cfg_pair(const char *key) {
-    char old[64];
-    const char *old_key = NULL;
     int at = (int)s_overlay_at, from;
-    if (0 == strncmp(key, "licenses", 8) && lstrlenA(key) < (int)sizeof(old)) {
-        lstrcpyA(old, "licences");
-        lstrcpyA(old + 8, key + 8);
-        old_key = old;
-    }
-    int i = cfo_pick(s_ini, s_nini, s_overlay[at], s_noverlay[at], key, old_key, &from);
+    int i = cfo_pick(s_ini, s_nini, s_overlay[at], s_noverlay[at], key, NULL, &from);
     if (i < 0) return NULL;
     HlibIniPair *p = from == CFO_FROM_INI ? &s_ini[i] : &s_overlay[at][i];
     p->used = 1;
@@ -274,6 +266,7 @@ static struct {
     volatile LONG *off;
 } s_diff[MAX_DIFF];
 static volatile LONG s_ndiff, s_diff_pending;
+static SRWLOCK s_diff_lock = SRWLOCK_INIT; /* the diff list: written by a load (any session's thread), read by the first step */
 
 static void config_save(HlibSaver *sv, int version) {
     char text[DIGEST_CAP];
@@ -313,6 +306,7 @@ static void config_compare(const char *saved, uint32_t len) {
     memcpy(was, saved, len);
     was[len] = 0;
     hlib_config_digest(now, DIGEST_CAP);
+    AcquireSRWLockExclusive(&s_diff_lock);
     for (const char *p = was; *p;) {
         const char *e = p, *eq = p;
         while (*e && *e != ' ') e++;
@@ -338,18 +332,18 @@ static void config_compare(const char *saved, uint32_t len) {
     }
     s_ndiff = n;
     InterlockedExchange(&s_diff_pending, n > 0);
+    ReleaseSRWLockExclusive(&s_diff_lock);
     free(was);
     free(now);
 }
 
 static void config_load(HlibSaver *sv, int version) {
-    static uint32_t last;
+    static volatile LONG last;
     const void *data;
     uint32_t len;
     if (version < 1 || !hlib_saver_get(sv, &data, &len)) return;
     uint32_t h = hlib_fnv1a_bytes(HLIB_FNV_OFFSET, data, len);
-    if (h == last && s_diff_pending) return; /* every session of one load carries the same block */
-    last = h;
+    if ((LONG)h == InterlockedExchange(&last, (LONG)h) && s_diff_pending) return; /* every session of one load carries the same block */
     config_compare((const char *)data, len);
 }
 
@@ -360,6 +354,7 @@ void config_check_pending(void) {
     int humans = 0;
     if (!s_diff_pending || 0 == InterlockedExchange(&s_diff_pending, 0)) return;
     hlib_guarded("config check", count_humans, &humans);
+    AcquireSRWLockExclusive(&s_diff_lock);
     for (int i = 0; i < s_ndiff; i++) {
         if (humans > 1) {
             InterlockedExchange(s_diff[i].off, 1);
@@ -371,6 +366,7 @@ void config_check_pending(void) {
                        s_diff[i].key, s_diff[i].saved, s_diff[i].now);
         }
     }
+    ReleaseSRWLockExclusive(&s_diff_lock);
 }
 
 /* persist.c registers it with the first chunk of a module */

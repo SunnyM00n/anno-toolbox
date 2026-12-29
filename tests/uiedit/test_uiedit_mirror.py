@@ -12,7 +12,8 @@ import pytest
 from tests import fakegame
 from tests.uiedit.uieditfakes import INNER, LIST, OUTER, open_scene, settle_window, title_element
 
-from annotoolbox.suite import linkprotocol, livelink
+from annotoolbox.infra.i18n import tr
+from annotoolbox.suite.link import linkprotocol, livelink
 from annotoolbox.uiengine import follow
 
 KINDS = (*livelink.KINDS, livelink.VALUES, livelink.FOLLOW)
@@ -147,7 +148,7 @@ def test_the_mirror_follows_the_scenes_the_game_opens_and_closes(window):
         game.push(livelink.SCENE, opened("Composed", 1, scene="composed", window=[1280, 720]))
         assert _until(window, lambda: "Composed" in m.m_images and m.m_list.topLevelItemCount() == 1)
         assert m.m_scenes.m_window == (1280, 720) and m.m_images["Composed"].width() == 1280
-        assert "following the game: composed" in m.statusBar().currentMessage()
+        assert tr("ui.mirror_following", scene="composed") in m.statusBar().currentMessage()
         title = None
         open_scene(window, "composed")
         settle_window(window)
@@ -267,7 +268,7 @@ def test_paused_or_switched_off_the_game_is_asked_nothing(window):
         asked = len(game.requests)
         for now in (100.0, 101.0, 102.0):
             m.tick(now)
-        assert len(game.requests) == asked and "paused" in m.statusBar().currentMessage()
+        assert len(game.requests) == asked and tr("ui.mirror_paused") in m.statusBar().currentMessage()
         assert "Composed" in m.m_images  # the last picture stays
         m.toggle_pause()  # resumed: every open scene again
         assert _until(window, lambda: livelink.SCENE in game.topics) and not m.m_scenes.m_scenes
@@ -308,7 +309,7 @@ def test_an_edit_goes_into_the_game_and_the_mirror_shows_the_result(window, tmp_
         path = window.game.m_files.m_entries["composed"].path
         assert args["mod"] == "proj" and args["paths"] == [path] and "Composed" in args["states"]
         assert (folder / path).read_bytes() == window.game.m_files.m_extra["composed"]  # into the installed mod only
-        assert "pushed" in m.statusBar().currentMessage()
+        assert tr("ui.mirror_pushed", states="\0").split("\0")[0] in m.statusBar().currentMessage()
         _answer(game, {"guid": title.guid, "text": "AFTER"})
         m.tick(time.monotonic() + 5)  # the reloaded scene is asked again at once
         assert m.m_held[follow.SPart("Composed")].texts()[title.guid] == "AFTER"
@@ -333,7 +334,7 @@ def test_no_push_without_an_installed_mod_or_an_open_scene(window, tmp_path):
         game.push(livelink.SCENE, opened("Composed", 1, scene="composed"))
         assert _until(window, lambda: "Composed" in m.m_images)
         m.push_now()
-        assert "not installed" in m.statusBar().currentMessage()
+        assert tr("ui.mirror_push_install_first") in m.statusBar().currentMessage()
         assert not any(name == "reload.scenes" for name in game.names())
     finally:
         m.close()

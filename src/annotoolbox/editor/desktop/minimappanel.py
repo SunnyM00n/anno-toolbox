@@ -48,6 +48,11 @@ class CMinimapPanel(QLabel):
         if change.heights is not None:
             self._m_timer.start()
 
+    def settled(self) -> bool:
+        """Whether no paint is due or running (the pause after a change, the paint off the thread, the one queued behind it
+        have all ended and their result is shown): what a test waits on, not a time."""
+        return not (self._m_timer.isActive() or self._m_is_painting or self._m_should_repaint)
+
     def repaint_map(self) -> None:
         """Paint the minimap from the session's current heights (off the window's thread with a background; one
         paint at a time, the last change painted after the one running)."""

@@ -9,8 +9,8 @@ the copies go is ``measured.listrules`` (docs/ui/117/lists-grids-tabs-pages.md).
 
 from __future__ import annotations
 
-from ..formats import phoenixedit
-from . import bindings, fields
+from ..formats import phoenixedit, phoenixfields
+from . import bindings
 from .scopevalues import DATA_SOURCE
 from .viewmodels import CSamples
 
@@ -49,12 +49,12 @@ TAB_ELEMENT, TAB_SELECTED = "f36d9167", 0x7F7463C9  # the TabElement component o
 
 def type_chain(files, root: dict) -> list[str]:
     """The first parts of the GUIDs of a widget file's widget type and the types it extends, its own first."""
-    wtype, seen, out = fields.get(root, "WidgetType"), set(), []
+    wtype, seen, out = phoenixfields.get(root, "WidgetType"), set(), []
     while wtype and wtype not in seen:
         seen.add(wtype)
         out.append(wtype[:8])
         type_root = files.root(wtype)
-        wtype = fields.get(type_root, "ParentWidgetType") if type_root is not None else None
+        wtype = phoenixfields.get(type_root, "ParentWidgetType") if type_root is not None else None
     return out
 
 
@@ -68,7 +68,7 @@ def declared_counts(files, root: dict) -> dict[int, float]:
     """The visible column and row counts the widget type of a grid file (or a type it extends) declares as its
     defaults, by property id: what a grid without a count of its own is packed by. A type wins over its parent."""
     out: dict[int, float] = {}
-    wtype, seen = fields.get(root, "WidgetType"), set()
+    wtype, seen = phoenixfields.get(root, "WidgetType"), set()
     while wtype and wtype not in seen:
         seen.add(wtype)
         type_root = files.root(wtype)
@@ -79,7 +79,7 @@ def declared_counts(files, root: dict) -> dict[int, float]:
             default = info["default"][1] if isinstance(info["default"], tuple) else None
             if info["uid"] in (GRID_COLUMNS, GRID_ROWS) and isinstance(default, (int, float)):
                 out.setdefault(info["uid"], default)
-        wtype = fields.get(type_root, "ParentWidgetType")
+        wtype = phoenixfields.get(type_root, "ParentWidgetType")
     return out
 
 
@@ -112,9 +112,9 @@ def radial_groups(node: dict, values: dict, default) -> list[tuple]:
     order) from ``values``, else ``default((uid, field))``; sorted by ``BeginIndex``. A wheel may hold several."""
     out = []
     for component in phoenixedit.objects(node, "Components"):
-        if (fields.get(component, "ComponentTemplate") or "")[:8] != RADIAL_GROUP:
+        if (phoenixfields.get(component, "ComponentTemplate") or "")[:8] != RADIAL_GROUP:
             continue
-        uid = int(fields.get(component, "UniqueId", 0) or 0)
+        uid = int(phoenixfields.get(component, "UniqueId", 0) or 0)
         found = [values.get((uid, pid)) for pid in GROUP_FIELDS]
         out.append(
             tuple(
@@ -131,7 +131,7 @@ def preview_values(top, key: str) -> dict[str, object]:
     for element in top.walk():
         if not element.guid:
             continue
-        for path, value in fields.property_values(element.node).items():
+        for path, value in phoenixfields.property_values(element.node).items():
             if len(path) > 2 and path[0] == 0x30000001 and value is not None:
                 out[CSamples.key(f"{key}:{element.guid}", path)] = value
     return out

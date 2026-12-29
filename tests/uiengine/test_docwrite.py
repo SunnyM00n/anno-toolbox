@@ -6,7 +6,8 @@ from __future__ import annotations
 import pytest
 
 from annotoolbox.formats import phoenix, phoenixedit, phoenixread, phoenixwrite
-from annotoolbox.uiengine import docwrite, elements, fields, uifiles
+from annotoolbox.formats import phoenixfields as fields
+from annotoolbox.uiengine import docwrite, elements, uifiles
 from annotoolbox.uimodel.records import EResourceKind, SNode, SProperty, SResource, SScene, SUiDoc
 from annotoolbox.uimodel.roles import ERole
 from annotoolbox.uimodel.values import EValueKind

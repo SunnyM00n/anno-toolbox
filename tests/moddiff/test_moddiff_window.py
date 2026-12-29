@@ -10,13 +10,16 @@ pytest.importorskip("PySide6")
 
 from PySide6.QtWidgets import QFileDialog, QMessageBox
 from tests.sources.sourcesfakes import asset_game, fake_mod
+from tests.suite.widgets.toolboxfakes import FakeToolbox, seat
 
 from annotoolbox.formats.rda import write_v22
 from annotoolbox.gamedata.assets import assetgame
+from annotoolbox.infra.i18n import tr, trn
 from annotoolbox.moddiff import jobs
 from annotoolbox.moddiff.window import CModDiffWindow
-from annotoolbox.modmgr.manager import CModManager
+from annotoolbox.modloader.modlist import CModList
 from annotoolbox.suite.settings import CSettings
+from annotoolbox.suite.widgets import gamefolder, inform
 
 ASSETS = "data/base/config/export/assets.xml"
 
@@ -57,7 +60,20 @@ def test_the_window_lists_the_mods_and_answers_a_question(win):
     assert win.m_report is not None and win.m_report.title == "b-mod against the game"
     model = win.m_tree.m_model
     assert model.rowCount() == 2  # the asset file and the carried files
-    assert "1 target(s)" in win.m_summary.text() and win.m_export_action.isEnabled()
+    assert (
+        tr(
+            "moddiff.targets_values_files_conflicts_overlaps",
+            title="\0",
+            targets=1,
+            values="\0",
+            files="\0",
+            conflicts="\0",
+            overlaps="\0",
+            dropped="\0",
+        ).split("\0")[1]
+        in win.m_summary.text()
+        and win.m_export_action.isEnabled()
+    )
     top = model.index(0, 0)
     assert text(model, top) == ASSETS and model.rowCount(top) == 1
     target = model.index(0, 0, top)
@@ -94,7 +110,7 @@ def test_a_profile_shows_the_conflicts_and_a_row_opens_its_target(win):
         text(win.m_conflicts.m_model, win.m_conflicts.m_model.index(r, 1))
         for r in range(win.m_conflicts.m_model.rowCount())
     ]
-    assert "same value" in kinds and "same file" in kinds
+    assert tr("moddiff.same_value") in kinds and tr("moddiff.same_file") in kinds
     win.m_filter.setText("zzz")
     win.m_conflicts.opened.emit(ASSETS, "1001")
     current = win.m_tree.currentIndex()
@@ -130,7 +146,7 @@ def test_an_archive_question_and_the_export(win, setup, monkeypatch):
 
 def test_a_run_that_fails_says_why(win, monkeypatch):
     said = []
-    monkeypatch.setattr(QMessageBox, "warning", lambda _w, _t, text: said.append(text))
+    monkeypatch.setattr(inform, "tell", lambda _w, _k, _s, text, *_a: said.append(text))
     win.m_fields["a"][1].setEditText("no-such-mod")
     win.run()
     assert said and "no-such-mod" in said[0] and win.m_run_button.isEnabled()
@@ -139,10 +155,29 @@ def test_a_run_that_fails_says_why(win, monkeypatch):
     assert "first" in win.statusBar().currentMessage()
 
 
+def test_a_question_without_the_games_folder_is_a_bar_with_set_folder_and_the_action_runs_it(qt, setup, monkeypatch):
+    settings, tmp_path = setup
+    game = settings.anno117
+    settings.anno117 = ""
+    toolbox = FakeToolbox(settings, {"anno117": game})
+    window = seat(CModDiffWindow(settings, is_synchronous=True), toolbox)
+    boxes = []
+    monkeypatch.setattr(QMessageBox, "warning", lambda *_a: boxes.append(_a))
+    window.m_fields["a"][1].setEditText("b-mod")
+    window.run()
+    note = toolbox.bar(gamefolder.note_key("anno117"))
+    assert note is not None and "Anno 117" in note.text and "anno117" not in note.text and boxes == []
+    assert window.m_run_button.isEnabled() and window.m_report is None
+    note.on_action()
+    assert toolbox.opened == ["games"] and toolbox.bar(gamefolder.note_key("anno117")) is None
+    assert window.m_report is not None  # the question was asked again with the folder set
+    window.close()
+
+
 def test_the_jobs_find_mods_by_id_and_by_folder(setup):
     settings, tmp_path = setup
     manager = jobs.manager_for(settings, "anno117")
-    assert isinstance(manager, CModManager) and jobs.manager_for(settings, "anno2070") is None
+    assert isinstance(manager, CModList) and jobs.manager_for(settings, "anno2070") is None
     assert jobs.find_mod("a-mod", manager, "anno117").m_mod_id == "a-mod"
     assert jobs.find_mod(str(tmp_path / "mods" / "b-mod"), None, "anno117").m_mod_id == "b-mod"
     with pytest.raises(ValueError):
@@ -180,35 +215,6 @@ def test_two_archives_are_a_question_of_their_own(win, setup):
     assert (wood.m_key, wood.m_kind) == ("1001", "differs") and [(c.before, c.after) for c in wood.m_changes] == [
         ("50", "60")
     ]
-
-
-def test_the_mods_app_asks_the_mod_diff(qt, tmp_path):
-    from tests.modmgr.modmgrfakes import make_mods_folder
-
-    from annotoolbox.modmgr import window as mw
-    from annotoolbox.suite import links, livelink
-
-    livelink.reset()
-    mods = make_mods_folder(tmp_path)
-    settings = CSettings(anno117="", mods=str(mods), workspace=str(tmp_path / "ws"), mods1800=str(tmp_path / "m1800"))
-    asked = []
-    handler = lambda *args: asked.append(args) or True  # noqa: E731
-    links.withdraw(links.DIFF_MODS)
-    window = mw.CModManagerWindow(settings, None, is_synchronous=True, lister=set)
-    try:
-        window._diff_actions()
-        assert not window.m_diff_mod_action.isVisible() and not window.m_diff_profile_action.isVisible()  # no Mod diff
-        links.provide(links.DIFF_MODS, handler)
-        window.m_tree.setCurrentItem(window.m_tree.topLevelItem(0))
-        window._diff_actions()
-        assert window.m_diff_mod_action.isVisible() and window.m_diff_mod_action.isEnabled()
-        window.diff_mod()
-        window.diff_profile()
-        assert asked[0][:3] == (jobs.MOD, "anno117", window.m_tree.current_card().mod_id)
-        assert asked[1] == (jobs.PROFILE, "anno117", "", "", "default")
-    finally:
-        links.withdraw(links.DIFF_MODS, handler)
-        window.close()
 
 
 def test_no_row_is_left_out_of_a_large_report(qt):
@@ -266,18 +272,26 @@ def test_mods_that_cannot_be_read_are_said_not_swallowed(qt, setup, monkeypatch)
 
 
 @pytest.mark.parametrize(
-    ("language", "values", "decided"),
-    [
-        ("en", "a: added; b: removed; c: set a value; d: 3 value(s); e: 12 bytes; f: -", "late phase"),
-        ("de", "a: hinzugefügt; b: entfernt; c: Wert gesetzt; d: 3 Wert(e); e: 12 Byte; f: -", "späte Phase"),
-    ],
+    "language",
+    ["en", "de"],
 )
-def test_a_conflicts_notes_are_shown_in_the_interface_language_and_the_games_data_as_it_is(language, values, decided):
+def test_a_conflicts_notes_are_shown_in_the_interface_language_and_the_games_data_as_it_is(language):
     from annotoolbox.infra import i18n
     from annotoolbox.moddiff import model
     from annotoolbox.moddiff.tables import cells
 
     i18n.use(language)
+    values = "; ".join(
+        [
+            f"a: {tr('moddiff.added')[:1].lower()}{tr('moddiff.added')[1:]}",  # after "mod: " a word starts lowercase
+            f"b: {tr('moddiff.removed')[:1].lower()}{tr('moddiff.removed')[1:]}",
+            f"c: {tr('moddiff.set_value')[:1].lower()}{tr('moddiff.set_value')[1:]}",
+            f"d: {trn('moddiff.n_values', 3, shown='3')}",
+            f"e: {trn('viewer.n_bytes', 12, shown='12')}",
+            "f: -",
+        ]
+    )
+    decided = tr("moddiff.late_phase")
     who = ("a", "b", "c", "d", "e", "f")
     notes = ("added", "removed", "set a value", "3 value(s)", "12 bytes", None)
     noted = model.SConflict(model.GONE, model.CONFLICT, "f.xml", "5", "", "", who, notes, "f", model.LATE_PHASE)

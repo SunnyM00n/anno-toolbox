@@ -89,10 +89,14 @@ def keep_off_screen(window) -> None:
     window.move(OFF_SCREEN_PX, OFF_SCREEN_PX)
 
 
-def run_child(code: str, timeout: float = 300) -> dict:
+def run_child(code: str, timeout: float = 300, *, skip_under_gpu_validation: bool = False) -> dict:
     """Run ``code`` in a child and return its last JSON line. The child ends itself when this process is gone or
     its time is up (tests/childguard.py); the time is cut to stay under the hang guard's limit, so a hung child
-    fails the test with its output before the guard ends the whole run."""
+    fails the test with its output before the guard ends the whole run. ``skip_under_gpu_validation``: a draw of a
+    whole island view (about 70 s) takes several times that under ``ANNO_D3D12_DEBUG=gpu``, more than the limit
+    allows: the test is skipped there (native README, "Debugging" says which tests that run covers)."""
+    if skip_under_gpu_validation and nativegpu.debug_mode() == "gpu":
+        pytest.skip("GPU-based validation runs this draw several times slower than the hang guard's limit")
     timeout = min(timeout, max(30.0, hangguard.limit() - childguard.MARGIN))
     paths = [str(ROOT / "src"), str(ROOT), str(ROOT / "tests")]
     env = {

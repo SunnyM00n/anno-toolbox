@@ -2,8 +2,8 @@
 and how to take it out (``rows``, ``restore``), and loose-file mods through ``engine.ini`` ``PreferLocalFiles``
 (``CLooseGame``: the switch, the install of a folder of loose files, its removal).
 
-These games have no mod folder; the island delivery (``editor.archivedelivery``) rewrites or adds an archive and keeps
-the game's own file. Loose files are the alternative that touches no archive; whether each game reads them is
+These games have no mod folder; the island delivery (the service ``project.deliveries``, answered by the island
+editor) rewrites or adds an archive and keeps the game's own file. Loose files are the alternative that touches no archive; whether each game reads them is
 **not confirmed**, so ``LOOSE_CONFIRMED`` is empty and the window offers the actions only for a game listed there
 (docs/apps/mod-manager.md "Installs and loose files" says what to check). Stdlib only.
 """
@@ -24,6 +24,7 @@ from pathlib import Path
 from ..infra import buildcache
 from ..infra.i18n import N_, tr
 from ..paths import documents_dir
+from ..suite.apps import appbus
 from ..suite.settings import usable_workspace
 
 Log = Callable[[str], None]
@@ -70,67 +71,37 @@ class SInstallRow:
         return self.state == "installed"
 
 
-def _target(key: str, settings) -> Path:
-    """The folder the editor writes into: 2205 has its own setting, the others use their install."""
-    from ..editor import archivedelivery
-
-    return archivedelivery.target_2205(settings) if key == "anno2205" else Path(getattr(settings, key))
-
-
-def _ours_and_kept(key: str, settings) -> tuple[list[Path], list[Path]]:
-    from ..editor import archivedelivery as ad
-    from ..editor import oldenginebuild
-    from ..editor.formats.a7m import edit2205 as a7m_edit2205
-    from ..editor.formats.isd import build as isd_build
-
-    folder = _target(key, settings)
-    if key == "anno2070":
-        return [folder / isd_build.PATCH], [ad.patch_backup(settings)]
-    if key == "anno2205":
-        return [folder / a7m_edit2205.ARCHIVE, folder / "maindata" / "file.db"], [ad.index_backup(settings)]
-    ours = [file for file in oldenginebuild.last_archives(key, folder) if oldenginebuild.is_ours(file)]
-    backups = [ad.old_engine_backups(settings, key) / oldenginebuild.backup_name(key, file) for file in ours]
-    return ours, backups
+def _settings_payload(settings) -> dict:
+    """The settings the islands app's delivery reads, as plain values for the service."""
+    keys = (*GAMES, "patch2205", "workspace")
+    return {key: str(getattr(settings, key, "") or "") for key in keys}
 
 
 def rows(settings) -> list[SInstallRow]:
     """One row per archive game: whether an archive of the editor is installed, which files, which copies of the game's
-    own are kept (the restore needs them)."""
-    from ..editor import archivedelivery
-
-    out = []
-    for key in GAMES:
-        delivery = archivedelivery.ISLAND_DELIVERIES[key]
-        folder = str(getattr(settings, key, "") or "").strip()
-        if not folder or not delivery.game.is_install(Path(folder)):
-            out.append(SInstallRow(key, "no folder"))
-            continue
-        try:
-            ours = delivery.is_ours(settings)
-        except (OSError, ValueError, RuntimeError):
-            ours = False
-        if not ours:
-            out.append(SInstallRow(key, "clean", tr(delivery.what)))
-            continue
-        files, backups = _ours_and_kept(key, settings)
-        out.append(
-            SInstallRow(
-                key,
-                "installed",
-                tr(delivery.what),
-                files,
-                [backup for backup in backups if backup.is_file()],
-                tr(delivery.restore_label),
-            )
+    own are kept (the restore needs them). Asked of the islands app through ``project.deliveries``."""
+    answer = appbus.query(
+        "project.deliveries", {"action": "rows", "games": list(GAMES), "settings": _settings_payload(settings)}
+    )
+    return [
+        SInstallRow(
+            row["key"],
+            row["state"],
+            row["what"],
+            [Path(file) for file in row["files"]],
+            [Path(file) for file in row["kept"]],
+            row["restore_label"],
         )
-    return out
+        for row in answer["rows"]
+    ]
 
 
-def restore(settings, key: str, log: Log = print) -> bool:
-    """Put the game's own files back (the editor's own restore); False when nothing of ours was installed."""
-    from ..editor import archivedelivery
-
-    return bool(archivedelivery.ISLAND_DELIVERIES[key].restore(settings, log))
+def restore(settings, key: str) -> bool:
+    """Put the game's own files back (the islands app's own restore); False when nothing of ours was installed."""
+    answer = appbus.query(
+        "project.deliveries", {"action": "restore", "games": [key], "settings": _settings_payload(settings)}
+    )
+    return answer["restored"]
 
 
 # engine.ini and PreferLocalFiles
@@ -389,7 +360,7 @@ def _prune(folder: Path, stop: Path) -> None:
 
 
 def loose_for(settings, key: str, **kwargs) -> CLooseGame:
-    """The loose-file mods of ``key`` for the suite's settings."""
+    """The loose-file mods of ``key`` for the Toolbox's settings."""
     return CLooseGame(key, Path(getattr(settings, key, "") or "."), usable_workspace(settings.workspace), **kwargs)
 
 

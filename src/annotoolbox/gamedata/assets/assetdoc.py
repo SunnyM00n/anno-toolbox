@@ -2,7 +2,7 @@
 undo stack, and every edit the window offers (set, reset, replace a list, new from a template, copy, remove, rename).
 
 ``CAssetDocument.layers(guid)`` gives an asset's values in their layers with the edits applied, ``asset(guid)`` the
-edited ``<Asset>``; each edit is one ``suite.undo.SCommand``. The window (``assetwindow``) draws it, the tests drive it
+edited ``<Asset>``; each edit is one ``suite.document.undo.SCommand``. The window (``assetwindow``) draws it, the tests drive it
 on synthetic files. Plan: ``docs/tool-suite.md`` A3-A5.
 """
 
@@ -13,7 +13,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from ...infra.i18n import tr
-from ...suite.undo import CUndoStack, SCommand
+from ...suite.document.undo import CUndoStack, SCommand
 from .assetindex import CAssetIndex
 from .changeset import CChangeSet, SAssetChange, SNewAsset
 from .origins import GAME, PERSON

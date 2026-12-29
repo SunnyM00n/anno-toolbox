@@ -3,16 +3,13 @@ layout's own findings stand."""
 
 from __future__ import annotations
 
-import pytest
-
-from annotoolbox.suite import extspecs, features
+from annotoolbox.suite.apps import extspecs, features
 from annotoolbox.uicore.framerules import SFrameFinding
-from annotoolbox.uiedit import phoenixsource
+from annotoolbox.uiedit import checkdock, phoenixdraw
 from annotoolbox.uiengine import framecheck
 from annotoolbox.uimodel.sources import SUiSource
 
-checkdock = pytest.importorskip("annotoolbox.uiedit.checkdock")
-SOURCE = phoenixsource.registered()
+SOURCE = phoenixdraw.registered()
 
 
 def test_a_failing_registered_check_is_a_row_and_the_layouts_findings_stand(monkeypatch):

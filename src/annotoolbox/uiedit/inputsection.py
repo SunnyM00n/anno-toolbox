@@ -1,19 +1,19 @@
 """The window's side of the Inspector's section "Visibility and input": what the "Takes clicks?" verdict reads of
 the selection and the last frame, the lines the section shows, and a flag turned over for the preview.
 
-``lines_of(window)`` gives the section's read-only lines for the selected widget (``inspectorsections.SLine``);
+``lines_of(window)`` gives the section's read-only lines for the selected widget (``inspectdata.SLine``);
 ``markers_of(window)`` the hidden and unreachable widgets the preview can outline. The rules are ``clickrules``.
 docs/apps/ui-editor.md, "Visibility and input".
 """
 
 from __future__ import annotations
 
+from ..formats import phoenixfields
 from ..infra.i18n import N_, tr
 from ..uicore.framepick import SSelection
-from ..uiengine import bindings, designpick, elements, fields, layout, playstate
-from . import clickrules
+from ..uiengine import bindings, clickrules, designpick, elements, layout, playstate
+from ..uiengine.inspectdata import SLine
 from .clickview import SMarker
-from .inspectorsections import SLine
 
 MARKER_UNITS = 48.0  # the side of a hidden widget's outline where it stores no size [I]
 ANSWERS = {clickrules.YES: N_("ui.clicks_answer_yes"), clickrules.NO: N_("ui.clicks_answer_no"),
@@ -111,7 +111,7 @@ def markers_of(window) -> list[SMarker]:
 
 def _stored_size(element: elements.SElement) -> tuple[float, float]:
     """A hidden widget's stored ``Size`` where it has one, else the marker's square [I]."""
-    stored = fields.get(element.node, "Size")
+    stored = phoenixfields.get(element.node, "Size")
     if isinstance(stored, (tuple, list)) and len(stored) >= 2 and min(stored[:2]) > 0:
         return (float(stored[0]), float(stored[1]))
     return (MARKER_UNITS, MARKER_UNITS)

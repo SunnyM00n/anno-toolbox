@@ -7,7 +7,7 @@ import struct
 from annotoolbox.formats import filedb, rda
 from annotoolbox.formats.filedb import SAttrib
 from annotoolbox.formats.filedb import STag as STag_filedb
-from annotoolbox.mapedit import levelfile, pool
+from annotoolbox.mapdata import levelfile, pool
 from annotoolbox.sources import gametree
 
 STEM = "data/base/provinces/roman/templates/pool/t_01/t_01"

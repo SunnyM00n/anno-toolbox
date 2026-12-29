@@ -1,6 +1,6 @@
 """The preview's controls: play and pause, a slider to scrub through one pass of the effect, loop on or off, the pace.
 
-``CPlayBar(view)`` drives a viewer 3D view (``modelkit.modelview``: its ``playing``, ``speed``, ``set_time`` and
+``CPlayBar(view)`` drives a viewer 3D view (``modelkit.widgets.modelview``: its ``playing``, ``speed``, ``set_time`` and
 ``state.time``); ``set_length(seconds)`` is one pass; ``follow()`` moves the slider with the view's clock and, with loop
 off, stops at the end. docs/apps/particle-editor.md, "The app".
 """

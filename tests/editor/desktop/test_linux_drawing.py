@@ -6,7 +6,8 @@ import pytest
 pytest.importorskip("PySide6")
 
 from annotoolbox.render import nativelook, rhiview, vulkanprobe
-from annotoolbox.suite import linuxnotice, updates
+from annotoolbox.suite.shell.help import linuxnotice
+from annotoolbox.suite.update import updates
 
 
 @pytest.fixture

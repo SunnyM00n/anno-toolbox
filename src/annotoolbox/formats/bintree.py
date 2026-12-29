@@ -9,13 +9,14 @@ from __future__ import annotations
 import struct
 from dataclasses import dataclass, field
 
+from .errors import CFormatError
 from .isd2070 import SNode
 
 MAGIC, MAP, END = b"BIN ", b"MAP ", b"END "
 TEXT, CLOSE = -1, -1  # a length of -1: a NUL-terminated text follows; a tag number of -1 closes a node
 
 
-class CBinTreeError(ValueError):
+class CBinTreeError(CFormatError):
     pass
 
 

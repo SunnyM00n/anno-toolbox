@@ -13,7 +13,8 @@ import struct
 from dataclasses import dataclass, field
 
 from . import bnk, bnkgraph, bnkmusic
-from .bnkgraph import ACTION, ATTENUATION, EVENT, MIXER, RANSEQ, SOUND
+from .bnkgraph import ACTION, ATTENUATION, EVENT, MIXER, RANSEQ, SOUND, SWITCH
+from .errors import CFormatError
 
 BANK_VERSION = 172  # the bank version the builders write
 IN_MEMORY, PREFETCHED, STREAMED = 0, 1, 2  # media in the bank's DATA / its start there and the rest loose / all loose
@@ -32,7 +33,7 @@ MEDIA_ALIGN = 16  # the shipped banks' media offsets are multiples of this (the 
 DONOR_SOUND, DONOR_MIXER, DONOR_RANSEQ = 351248216, 1069446043, 565123793
 
 
-class CDonorError(ValueError):
+class CDonorError(CFormatError):
     """The donor bank lacks an object the builders clone."""
 
 
@@ -222,7 +223,7 @@ def _attenuation_curves(payload: bytes) -> tuple[int, list[tuple[int, int]]] | N
             spans = []
             for _ in range(curve_count):
                 if reader.u8() > 4:  # scaling
-                    raise ValueError
+                    raise bnk.CBnkError
                 count = reader.u16()
                 spans.append((reader.m_pos, count))
                 reader.take(12 * count)
@@ -551,7 +552,7 @@ def event_actions(hirc_object: bnk.SHircObject) -> list[int]:
 
 # a bank of our own
 
-_RANK = {ATTENUATION: 0, SOUND: 1, RANSEQ: 2, MIXER: 3, ACTION: 4, EVENT: 5}  # children first, as the shipped banks
+_RANK = {ATTENUATION: 0, SOUND: 1, RANSEQ: 2, SWITCH: 3, MIXER: 4, ACTION: 5, EVENT: 6}  # children first, as shipped
 
 
 def header(donor: bnk.SSoundBank, name: str, bank_id: int, language: int = BKHD_LANGUAGE) -> bytes:

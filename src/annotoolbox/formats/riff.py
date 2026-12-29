@@ -8,12 +8,18 @@ from __future__ import annotations
 
 import struct
 
+from .errors import CFormatError
+
+
+class CRiffError(CFormatError):
+    """A file that is no RIFF container, or whose chunks run past its end."""
+
 
 def spans(data: bytes, form: bytes = b"WAVE") -> dict[bytes, tuple[int, int]]:
     """Where each chunk's body is: ``tag -> (offset, stated size)``, the first of each tag winning. ``ValueError`` when
     ``data`` is no RIFF of that form."""
     if data[:4] != b"RIFF" or data[8:12] != form:
-        raise ValueError(f"not a RIFF/{form.decode('ascii', 'replace')} file")
+        raise CRiffError(f"not a RIFF/{form.decode('ascii', 'replace')} file")
     offset, out = 12, {}
     while offset + 8 <= len(data):
         tag, size_bytes = data[offset : offset + 4], struct.unpack_from("<I", data, offset + 4)[0]

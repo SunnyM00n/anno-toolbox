@@ -139,7 +139,6 @@ const char *ll_files_status(const LLFileResult *f, int n, const char **message);
 enum { LL_TOPIC_SELECTION = 1, LL_TOPIC_RELOAD = 2, LL_TOPIC_SESSION = 4, LL_TOPIC_LOG = 8 };
 enum { LL_TOPIC_SCENE = 16 }; /* "ui.scene": the open scenes followed (docs/guides/live-link.md section 18) */
 int ll_topic_bit(const char *name); /* 0 when it is not a topic */
-const char *ll_topic_name(int bit);
 
 /* the request rate: a bucket of LL_RATE_BURST requests refilled at LL_RATE_PER_S a second */
 #define LL_RATE_BURST 20
@@ -180,6 +179,10 @@ int ll_lua_jump_object(char *cmd, int cap, int64_t object);
 int ll_lua_jump_session(char *cmd, int cap, const char *session, const double *pos); /* pos: 3 numbers or NULL */
 #define LL_SESSION_SAVE "livelink" /* the save the session reload writes and loads again: <profile>/livelink.a8s */
 int ll_lua_select_guid(char *cmd, int cap, int64_t guid);
+/* 0 for a guid that names no game object, which select refuses (the asset is no object, and the engine faulted on one: the\n   product range 1010000..1019999, money among them [I: only this range is known, the rest waits for the binding's reading]) */
+int ll_guid_names_object(int64_t guid);
+/* the answer's status of a run that gave no value: "error" for a script's own error, else "unavailable" (a poisoned runner,\n   one that did not take the command) */
+const char *ll_run_failed_status(int poisoned, int has_error);
 int ll_lua_save_session(char *cmd, int cap);
 int ll_lua_load_session(char *cmd, int cap);
 int ll_lua_selection(char *cmd, int cap);                                              /* "id,guid,session" or "" */
@@ -251,5 +254,7 @@ int ll_names_json(char *out, size_t cap, const char *key, char (*names)[160], in
 
 /* the in-flight request's age against its limit, from the clock: 1 when it has waited out */
 int ll_waited_out(uint64_t started_ms, uint64_t now_ms, uint64_t limit_ms);
+/* a shared resource marked held at since_ms is still in use: held, and not so long that its holder never gave it back */
+int ll_hold_active(int held, uint64_t since_ms, uint64_t now_ms, uint64_t stale_ms);
 
 #endif

@@ -4,7 +4,8 @@
 
 from __future__ import annotations
 
-from .. import fields, listlayout
+from ...formats import phoenixfields
+from .. import listlayout
 from .core import components_of
 
 UPDATER, EXPOSER = "3346b986", "339a34b3"
@@ -37,7 +38,7 @@ def item_values(scope, element, slot, settings: dict) -> dict[tuple[int, ...], o
     if all(template != UPDATER for template, _ in components_of(scope.m_root)):
         return {}
     found = [uid for template, uid in components_of(element.node) if template == EXPOSER]
-    placed = scope.m_ctx.root(fields.get(element.node, "Template")) if element.kind == "container" else None
+    placed = scope.m_ctx.root(phoenixfields.get(element.node, "Template")) if element.kind == "container" else None
     if placed is not None:
         found += [uid for template, uid in components_of(placed) if template == EXPOSER]
     if not found:

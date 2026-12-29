@@ -121,3 +121,14 @@ def test_a_level_without_materials_lists_none_and_a_blank_number_reads_as_0():
     assert ct.material_lods(model) == [[1, 0], [], []]
     assert [n.name for n in ct.materials_at(model, 0).values()] == ["b", "a"]
     assert [n.name for n in ct.materials_at(model, 1).values()] == ["a", "b"]  # none given: the numbers in order
+
+
+def test_nan_and_inf_are_no_number_of_a_cfg_field_or_child():
+    from xml.etree import ElementTree as ET
+
+    from annotoolbox.models.cfg.cfg2070 import child_float
+
+    node = ct.SNode("MAIN", fields=[("A", "nan"), ("B", "inf"), ("C", "-inf"), ("D", "2.5")])
+    assert [node.number(name, 7.0) for name in "ABCD"] == [7.0, 7.0, 7.0, 2.5]
+    element = ET.fromstring("<X><A>nan</A><B>inf</B><C>3</C></X>")
+    assert [child_float(element, tag, 9.0) for tag in "ABC"] == [9.0, 9.0, 3.0]

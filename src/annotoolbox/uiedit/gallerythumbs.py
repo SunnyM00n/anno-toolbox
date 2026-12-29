@@ -18,10 +18,11 @@ from PySide6.QtGui import QImageWriter
 from ..infra import buildcache, keptstore
 from ..infra.i18n import tr
 from ..sources import gameplace
-from ..suite.thumbgrid import MARK, TILE_PX, CThumbCache
+from ..suite.widgets.thumbgrid import MARK, TILE_PX, CThumbCache
+from ..uicore import regiondraw
 from ..uiengine import layout, playstate, uifiles, viewmodels
 from ..uiengine.pictures import CPictures
-from . import canvas, fonts, phoenixdraw, regiondraw
+from . import canvas, fonts, phoenixdraw
 
 VERSION = 1  # of how a thumbnail is drawn: raised when the drawing changes, so kept pictures are made again
 MAX_SIDE = 4096.0  # [I] the largest side of what a thumbnail shows, in the file's units: past it, the file's own size

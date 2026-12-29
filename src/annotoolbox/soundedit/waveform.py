@@ -8,8 +8,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from ..exporting.clipcodec import CClipError, SClip, read_wem
 from ..infra.i18n import tr
-from .clipcodec import CClipError, SClip, read_wem
 
 MAX_BYTES = 40_000_000  # a larger file is not decoded for a picture
 

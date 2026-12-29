@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from . import fields
+from ..formats import phoenixfields
 from .layoutrules import UV_SCALE, uv_part
 
 OWN_SIZE, KEEP_ASPECT, COVER = 0, 1, 2  # ``FillMode``: the halo enum's names fit Stretch, KeepAspectRatio, Cover [I]
@@ -55,8 +55,8 @@ def quad(fill: int, box: tuple[float, float], first: tuple[float, float], pictur
 def _picture_size(ctx, node: dict) -> tuple[float, float] | None:
     """The size of the ``Image`` asset the widget holds. A ``DynamicImageId`` picture never replaces that asset (it
     goes to the draw job), so it has no say here."""
-    asset = ctx.root(fields.get(node, "Image"))
-    size = fields.get(asset, "Size") if asset is not None else None
+    asset = ctx.root(phoenixfields.get(node, "Image"))
+    size = phoenixfields.get(asset, "Size") if asset is not None else None
     return (float(size[0]), float(size[1])) if size else None
 
 
@@ -70,9 +70,9 @@ def resize(ctx, key: tuple, item, node: dict, overrides: dict, scale: tuple[floa
     if picture is None:
         return
     first = ctx.m_first_pictures.setdefault(key, picture)
-    if picture == first or int(fields.get(node, "DynamicImageSizing", ON) or 0) != ON:
+    if picture == first or int(phoenixfields.get(node, "DynamicImageSizing", ON) or 0) != ON:
         return
-    fill = int(fields.get(node, "FillMode", OWN_SIZE) or 0)
+    fill = int(phoenixfields.get(node, "FillMode", OWN_SIZE) or 0)
     found = quad(fill, item.size, first, picture, scale, world_scale)
     item.size = found.size
     if found.offset != (0.0, 0.0):
@@ -80,5 +80,5 @@ def resize(ctx, key: tuple, item, node: dict, overrides: dict, scale: tuple[floa
         item.matrix = (*matrix[:4], matrix[4] + matrix[0] * found.offset[0] + matrix[2] * found.offset[1],
                        matrix[5] + matrix[1] * found.offset[0] + matrix[3] * found.offset[1])  # fmt: skip
     if found.crop != (1.0, 1.0):
-        stored = overrides.get((UV_SCALE,), fields.get(node, "UVScale")) or (1.0, 1.0)
+        stored = overrides.get((UV_SCALE,), phoenixfields.get(node, "UVScale")) or (1.0, 1.0)
         item.uv = uv_part(ctx, node, {**overrides, (UV_SCALE,): (stored[0] * found.crop[0], stored[1] * found.crop[1])})

@@ -1,6 +1,6 @@
 """The registry of UI sources: each game's interface as one registered layer the UI tools ask.
 
-``register_source`` adds a ``SUiSource`` (the suite's composition does, ``suite/apps.py``); ``sources()`` lists them in
+``register_source`` adds a ``SUiSource`` (the Toolbox's composition does, ``suite/apps/apps.py``); ``sources()`` lists them in
 the order registered and ``source(key)`` finds one. ``add_action`` is the one place that takes a menu entry for a
 source's window (the Flash editor's Tools menu), ``actions_of`` lists them. A field the source does not provide is
 None. docs/ui/source-layers.md, "The source record".

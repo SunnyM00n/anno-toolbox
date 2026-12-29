@@ -13,10 +13,12 @@ import struct
 import uuid
 from collections import Counter
 from dataclasses import dataclass
+from typing import Any
 
-from ..formats import phoenix, phoenixedit, phoenixread
-from ..infra.i18n import N_, english, tr
-from . import bindings, elements, fields, valuerefs
+from ..formats import phoenix, phoenixedit, phoenixfields, phoenixread
+from ..infra.i18n import N_, english, tr, trn
+from . import bindings, elements, valuerefs
+from .fileinfo import NO_END
 
 ERROR, WARNING, INFO = "error", "warning", "info"
 KINDS = (b"PHXWI", b"PHXSC")  # a widget file, a scene: the files that hold instances, bindings and animations
@@ -24,7 +26,7 @@ KINDS = (b"PHXWI", b"PHXSC")  # a widget file, a scene: the files that hold inst
 TRACK_VALUES = {"e613cfd0": "float", "7563a113": "vec3", "ab390ed2": "color", "7ab8a12e": "bool"}
 OTHER_FILE_MODES = (3, 4)  # DataMode WidgetItem and DataItem: made from the list's item file (phoenix-scene-format.md)
 COMPONENT_RANGE = 7  # the top nibble of a component's or effect's UniqueId (0x7xxxxxxx; built-ins are 0x8, custom 0x1)
-NO_END = 0xFFFFFFFF  # a binding's end index that names no end (the shipped files hold it; the game skips it)
+USE_COUNT = "use_count"  # the one finding whose text is a count's (trn, so not in TEXTS)
 MOVING = ("n", "index", "count", "stored", "found", "used")  # an issue's fields that name a place, not a thing
 SINGLE_AXIS = (2, 3, 4, 5)  # a track on one coordinate (``PropertyField``) is a float whatever the property is
 
@@ -37,7 +39,6 @@ TEXTS = {
     "track_end": N_("ui.check_track_end"),
     "track_instance": N_("ui.check_track_instance"),
     "track_property": N_("ui.check_track_property"),
-    "use_count": N_("ui.check_use_count"),
     "orphan_group": N_("ui.check_orphan_group"),
     "end_component": N_("ui.check_end_component"),
     "value_component": N_("ui.check_value_component"),
@@ -68,11 +69,14 @@ class SIssue:
 
     def text(self) -> str:
         """The finding in the interface's language."""
-        return tr(TEXTS[self.code], **dict(self.params))
+        params: dict[str, Any] = dict(self.params)
+        if self.code == USE_COUNT:
+            return trn("ui.check_use_count", int(params.pop("n")), **params)
+        return tr(TEXTS[self.code], **params)
 
     def english(self) -> str:
         """The finding in English (what the lint prints)."""
-        return english(TEXTS[self.code], **dict(self.params))
+        return english("ui.check_use_count" if self.code == USE_COUNT else TEXTS[self.code], **dict(self.params))
 
 
 def _issue(level: str, code: str, **params: object) -> SIssue:
@@ -99,7 +103,7 @@ def _lost(steps: list[tuple[int, str | None]], held: dict[str, dict]) -> set[str
         node = held.get(guid)
         if node is None:
             return {guid}
-        if elements.kind_of(node) == "container" and fields.get(node, "Template"):
+        if elements.kind_of(node) == "container" and phoenixfields.get(node, "Template"):
             return set()
     return set()
 
@@ -118,7 +122,7 @@ def _data_objects(root: dict, held: dict[str, dict], used: set[int]) -> tuple[li
 def _containers(root: dict, n_data: int) -> tuple[list[SIssue], set[int]]:
     out, used = [], set()
     for i, pc in enumerate(bindings.objects(root, bindings.CONTAINERS)):
-        index = int(fields.get(pc, bindings.DATA_INDEX, 0) or 0)
+        index = int(phoenixfields.get(pc, bindings.DATA_INDEX, 0) or 0)
         used.add(index)
         if index >= n_data:
             out.append(_issue(ERROR, "container_data", n=i, index=index, count=n_data))
@@ -138,13 +142,13 @@ def _bindings(root: dict, missing: dict[int, set[str]]) -> list[SIssue]:
     for n, binding in enumerate(bindings.objects(root, bindings.BINDINGS)):
         lost: set[str] = set()
         for key in (bindings.SOURCES, bindings.TARGETS):
-            for end in fields.get(binding, key, []) or []:
+            for end in phoenixfields.get(binding, key, []) or []:
                 if end == NO_END:
                     continue
                 if end >= total:
                     out.append(_issue(ERROR, "binding_end", n=n, index=end, count=total))
                 elif end < len(pcs):
-                    lost |= missing.get(int(fields.get(pcs[end], bindings.DATA_INDEX, 0) or 0), set())
+                    lost |= missing.get(int(phoenixfields.get(pcs[end], bindings.DATA_INDEX, 0) or 0), set())
         if lost:
             out.append(_issue(ERROR, "binding_path", n=n, guid=", ".join(sorted(lost))))
     return out
@@ -156,10 +160,10 @@ def _track_value(root: dict, pc: dict) -> str | None:
     if not steps:
         return None
     last = steps[-1]
-    builtin = fields.BUILTIN_BY_ID.get(int(fields.get(last, "UniqueId", 0) or 0))
+    builtin = phoenixfields.BUILTIN_BY_ID.get(int(phoenixfields.get(last, "UniqueId", 0) or 0))
     if builtin is None or builtin.vtype == "value":  # no type known: the table lacks it, as it lacked a shipped bool
         return None
-    if int(fields.get(last, "PropertyField", 1) or 1) in SINGLE_AXIS:
+    if int(phoenixfields.get(last, "PropertyField", 1) or 1) in SINGLE_AXIS:
         return "float"
     return builtin.vtype
 
@@ -172,14 +176,14 @@ def _tracks(root: dict, missing: dict[int, set[str]]) -> list[SIssue]:
     for animation in phoenixedit.objects(root, "AnimationInstances"):
         name = phoenixedit.object_name(animation) or ""
         for track in phoenixedit.objects(animation, "Tracks"):
-            index = int(fields.get(track, bindings.TRACK_INDEX, 0) or 0)
+            index = int(phoenixfields.get(track, bindings.TRACK_INDEX, 0) or 0)
             if index >= n_path + n_own:
                 out.append(_issue(ERROR, "track_end", animation=name, index=index, count=n_path + n_own))
                 continue
             if index >= n_path:
                 continue  # one of the widget's own custom properties: its type is the property's, not read here
             pc = pcs[index]
-            lost = missing.get(int(fields.get(pc, bindings.DATA_INDEX, 0) or 0))
+            lost = missing.get(int(phoenixfields.get(pc, bindings.DATA_INDEX, 0) or 0))
             if lost:
                 out.append(_issue(ERROR, "track_instance", animation=name, index=index, guid=", ".join(sorted(lost))))
             value, wanted = _track_value(root, pc), TRACK_VALUES.get(f"{track['type']:08x}")
@@ -194,16 +198,17 @@ def _uses(root: dict) -> list[SIssue]:
     counted: dict[int, int] = {}
     for binding in bindings.objects(root, bindings.BINDINGS):
         for key in (bindings.SOURCES, bindings.TARGETS):
-            for end in fields.get(binding, key, []) or []:
+            for end in phoenixfields.get(binding, key, []) or []:
                 counted[end] = counted.get(end, 0) + 1
     for track in bindings.track_nodes(root):
-        index = int(fields.get(track, bindings.TRACK_INDEX, 0) or 0)
+        index = int(phoenixfields.get(track, bindings.TRACK_INDEX, 0) or 0)
         counted[index] = counted.get(index, 0) + 1
     ends = [*bindings.objects(root, bindings.CONTAINERS), *bindings.objects(root, bindings.OWN)]
     return [
-        _issue(ERROR, "use_count", index=i, stored=int(fields.get(end, "UseCount")), found=counted.get(i, 0))
+        _issue(ERROR, USE_COUNT, index=i, stored=int(phoenixfields.get(end, "UseCount")), n=counted.get(i, 0))
         for i, end in enumerate(ends)
-        if phoenixedit.get_entry(end, "UseCount") is not None and int(fields.get(end, "UseCount")) != counted.get(i, 0)
+        if phoenixedit.get_entry(end, "UseCount") is not None
+        and int(phoenixfields.get(end, "UseCount")) != counted.get(i, 0)
     ]
 
 
@@ -217,14 +222,14 @@ def is_plain(node: dict) -> bool:
     names by UniqueId are its own; a placing instance's paths and values go on into what it places."""
     kind = elements.kind_of(node)
     if kind == "container":
-        return not fields.get(node, "Template")
-    return kind in elements.KINDS.values() and not (kind == "group" and fields.get(node, "GroupTemplate"))
+        return not phoenixfields.get(node, "Template")
+    return kind in elements.KINDS.values() and not (kind == "group" and phoenixfields.get(node, "GroupTemplate"))
 
 
 def unique_ids(node: dict) -> list[int]:
     """The UniqueIds of an instance's components and effects."""
     return [
-        int(fields.get(item, "UniqueId", 0) or 0)
+        int(phoenixfields.get(item, "UniqueId", 0) or 0)
         for name in ("Components", "Effects")
         for item in phoenixedit.objects(node, name)
     ]
@@ -239,9 +244,9 @@ def _end_components(root: dict, held: dict[str, dict]) -> list[SIssue]:
     out = []
     objs = bindings.objects(root, bindings.DATA_OBJECTS)
     for i, pc in enumerate(bindings.objects(root, bindings.CONTAINERS)):
-        index = int(fields.get(pc, bindings.DATA_INDEX, 0) or 0)
+        index = int(phoenixfields.get(pc, bindings.DATA_INDEX, 0) or 0)
         steps = bindings._steps(objs[index]) if index < len(objs) else []
-        ids = [int(fields.get(step, "UniqueId", 0) or 0) for step in phoenixedit.objects(pc, "PropertyPath")]
+        ids = [int(phoenixfields.get(step, "UniqueId", 0) or 0) for step in phoenixedit.objects(pc, "PropertyPath")]
         if not ids or not is_component_id(ids[0]) or any(mode in OTHER_FILE_MODES for mode, _ in steps):
             continue
         node = held.get(steps[-1][1] or "") if steps else None
@@ -255,7 +260,7 @@ def _values(root: dict, held: dict[str, dict], was: set[str] | frozenset[str]) -
     (one it held when opened, or a component's value naming a GUID that no object of the file has)."""
     out = []
     for owner, value in valuerefs.values_of(root):
-        ids = [int(i) for i in fields.get(value, "PropertyIdPath") or []]
+        ids = [int(i) for i in phoenixfields.get(value, "PropertyIdPath") or []]
         guid, plain = valuerefs.named(value), is_plain(owner)
         by_component = bool(ids) and is_component_id(ids[0])
         if plain and by_component and ids[0] not in unique_ids(owner):
@@ -271,8 +276,8 @@ def _groups(root: dict) -> list[SIssue]:
     templates = elements.groups_of(root)
     shown: dict[str, int] = {}
     for node in phoenixedit.walk(root):
-        if elements.kind_of(node) == "group" and fields.get(node, "GroupTemplate"):
-            template = str(fields.get(node, "GroupTemplate"))
+        if elements.kind_of(node) == "group" and phoenixfields.get(node, "GroupTemplate"):
+            template = str(phoenixfields.get(node, "GroupTemplate"))
             shown[template] = shown.get(template, 0) + 1
     return [
         *(_issue(ERROR, "group_template", guid=template) for template in shown if template not in templates),
@@ -297,7 +302,7 @@ def _identity(root: dict) -> list[SIssue]:
     out += [_issue(ERROR, "guid_repeated", guid=guid, n=n) for guid, n in count.items() if n > 1]
     names: dict[int, list[str]] = {}
     for element in elements.tree(root).walk():
-        crc = int(fields.get(element.node, "NameCrc", 0) or 0) if element.kind != "template" else 0
+        crc = int(phoenixfields.get(element.node, "NameCrc", 0) or 0) if element.kind != "template" else 0
         if crc:
             names.setdefault(crc, []).append(phoenixedit.object_name(element.node) or "")
     return [

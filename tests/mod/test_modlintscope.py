@@ -6,9 +6,9 @@ from pathlib import Path
 import pytest
 
 from annotoolbox.mod import modlint, modlintscope
-from annotoolbox.suite import features
+from annotoolbox.suite.apps import features
 
-BRANCH_GUID = 520_000_100  # in the range the fixture registers
+BRANCH_GUID = 520_110_096  # in the range the fixture registers
 MOD_GUID = 2_070_000_100
 OTHER_GUID = 1_500_000_100  # in no registered range: only an adding operation counts it
 ACCOUNT = "<Locked><Scope>Account</Scope></Locked>"

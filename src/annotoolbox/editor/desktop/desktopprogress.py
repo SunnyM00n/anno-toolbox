@@ -9,6 +9,7 @@ from PySide6.QtCore import QObject, QTimer, Signal
 from PySide6.QtWidgets import QProgressBar
 
 from ...infra.i18n import tr
+from ...suite.background import emit_named
 
 STEP_MS = 250  # how often the status bar looks at what still loads
 
@@ -36,7 +37,7 @@ class COpenProgress(QObject):
 
     def reading(self, name: str) -> None:
         """Said by the reading thread when the island's file is open and its data are made."""
-        self.step.emit(tr("islands.opening_name_reading", name=name))
+        emit_named(self, "step", tr("islands.opening_name_reading", name=name))
 
     def building(self, name: str) -> None:
         """The island is read; the window makes its panels (this blocks the window's thread for a moment)."""

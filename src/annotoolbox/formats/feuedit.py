@@ -11,10 +11,11 @@ import dataclasses
 from dataclasses import dataclass
 
 from . import feuabc, feuread, feuwrite
+from .errors import CFormatError
 from .feuread import ATLAS_IMAGE, DEFINE_EDIT_TEXT, DO_ABC, FONT, IMAGE, PLACE_OBJECT2, PLACE_OBJECT3, SMovie, STag
 
 
-class CEditError(ValueError):
+class CEditError(CFormatError):
     """An edit that names something the movie does not have."""
 
 

@@ -7,11 +7,12 @@ path. Nothing here lays out. docs/apps/ui-editor.md, "Selecting in the preview".
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from ..uicore.framepick import EMPTY, Path, SArea, SAreas, SSelection
 from ..uicore.matrices import Matrix, bounds, invert
-from . import elements
+from . import bindings, elements
 from .playstate import SHit
 
 
@@ -109,3 +110,18 @@ def resolve(files, key: str, top: elements.SElement, selection: SSelection):
     crumb, top = way[-1]
     guid = selection.path[-1][0] if selection.path else None
     return crumb.key, top, elements.by_guid(top, guid) if guid else None
+
+
+def binding_rows(root: dict, describe: Callable, guid: str | None) -> list[tuple[str, str, str]]:
+    """The bindings of a file's graph that name the element `guid` (none for the file itself), as (operator, sources,
+    targets), each end named by `describe`."""
+    if not guid:
+        return []
+    return [
+        (
+            binding.op_name,
+            ", ".join(describe(end) for end in binding.sources),
+            ", ".join(describe(end) for end in binding.targets),
+        )
+        for binding in bindings.read(root).touching(guid)
+    ]

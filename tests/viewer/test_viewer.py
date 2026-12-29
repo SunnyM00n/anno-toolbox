@@ -19,14 +19,16 @@ from tests.viewer.viewerfakes import viewer_game as game  # noqa: F401
 
 from annotoolbox.exporting import banks
 from annotoolbox.formats.rdmread import SAnimation, SJoint, SKeyframe, SSkeleton, STrack
-from annotoolbox.modelkit import browser, modelscene, panels
+from annotoolbox.infra.i18n import tr
+from annotoolbox.modelkit import filelist, modelscene
 from annotoolbox.modelkit.modelfiles import CModelFiles
+from annotoolbox.modelkit.widgets import browser, panels
 from annotoolbox.models import fileresolve, skinning
 from annotoolbox.models.cfg.configtree import SNode, fnv1a32
 from annotoolbox.models.rdmmesh import read_meshes
 from annotoolbox.models.textures.mipchain import exposed_srgb8
 from annotoolbox.sources import gametree
-from annotoolbox.suite import buildout
+from annotoolbox.suite.project import buildout
 from annotoolbox.viewer import dataview
 
 # meshes and skins
@@ -163,7 +165,7 @@ def test_clips_become_playable_files_or_say_why_not():
 
 
 def test_texture_channels_data_kinds_and_the_browsers_index():
-    from annotoolbox.viewer.textureview import channel_image, describe
+    from annotoolbox.models.textures.textureinfo import channel_image, describe
 
     px = np.array([[[10, 20, 30, 0], [10, 20, 30, 255]]], np.uint8)
     assert channel_image(px, "G")[0, 0].tolist() == [20, 20, 20] and channel_image(px, "A")[0, 1].tolist() == [255] * 3
@@ -171,17 +173,22 @@ def test_texture_channels_data_kinds_and_the_browsers_index():
     assert ("mip levels", "2") in describe(wall_texture())
     assert dataview.display_kind("a.xml", b"<a/>") == "text" and dataview.display_kind("a.bin", bytes(64)) == "bytes"
     assert dataview.hex_lines(b"AB\x00").startswith("00000000  41 42 00")
-    index = browser.folder_index(["a/b/c.cfg", "a/d.dds", "e.txt"])
+    index = filelist.folder_index(["a/b/c.cfg", "a/d.dds", "e.txt"])
     assert index[""] == ({"a"}, ["e.txt"]) and index["a/"] == ({"b"}, ["d.dds"]) and index["a/b/"] == (set(), ["c.cfg"])
-    assert browser.matches(["a/house_x.cfg", "a/house_y.dds"], "HOUSE cfg", ()) == ["a/house_x.cfg"]
-    assert browser.matches(["a/house_x.cfg", "a/house_y.dds"], "house", (".dds",)) == ["a/house_y.dds"]
+    assert filelist.matches(["a/house_x.cfg", "a/house_y.dds"], "HOUSE cfg", ()) == ["a/house_x.cfg"]
+    assert filelist.matches(["a/house_x.cfg", "a/house_y.dds"], "house", (".dds",)) == ["a/house_y.dds"]
 
 
 def test_a_fields_file_name_links_to_the_file_the_game_loads():
     assert panels.file_link("cModelDiffTex", "data\\x_diff.psd") == "data/x_diff_0.dds"
     assert panels.file_link("FileName", "data/a/b.fbx") == "data/a/b.rdm"
     assert panels.file_link("Name", "wall") == ""
-    assert panels.node_label(SNode("MODEL", fields=[("FileName", "data/a/rdm/b_lod0.rdm")])) == "MODEL  b_lod0.rdm"
+    assert panels.node_label(SNode("MODEL", fields=[("FileName", "data/a/rdm/b_lod0.rdm")])) == "Model  b_lod0.rdm"
+    assert panels.kind_name("ORIENTATION_TRANSFORM") == "Orientation transform"
+    assert panels.node_label(SNode("SEQUENCE", fields=[("SequenceID", "7")])) == "Sequence 7"  # a name, not a bare 7
+    assert [tr("common.field"), tr("common.value")] == ["Field", "Value"]
+    assert modelscene.where_words("Models/0/Files/1") == "Files, entry 1, in Models, entry 0"
+    assert modelscene.where_words("mesh.rdm") == "mesh.rdm"
 
 
 # the window and the renderer
@@ -275,32 +282,40 @@ def test_a_picture_that_does_not_read_says_so_in_its_facts_and_a_list_that_canno
 ):
     from PySide6.QtWidgets import QFileDialog
 
-    from annotoolbox.viewer import referencetools, textureview
+    from annotoolbox.models.textures import textureinfo
+    from annotoolbox.viewer import referencetools
 
-    assert textureview.describe(b"no picture")[0][0] == "format" and len(textureview.describe(b"")) == 1
+    assert textureinfo.describe(b"no picture")[0][0] == tr("viewer.format") and len(textureinfo.describe(b"")) == 1
     monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *a, **k: (str(tmp_path), ""))  # a folder: no file
     monkeypatch.setattr(referencetools.refgraph, "unreferenced_csv", lambda *a: "path")
     window.m_references.m_graph = object()
     window.m_references.export_csv()
-    assert "was not written" in window.statusBar().currentMessage()
+    assert (
+        tr("viewer.could_not_write_name", name="\0", error="\0").split("\0")[0] in window.statusBar().currentMessage()
+    )
     window.statusBar().clearMessage()
     window.m_model.resize(8, 8)
     window.m_pages.setCurrentWidget(window.m_model)
     window._save_picture()
-    assert "was not written" in window.statusBar().currentMessage()
+    assert (
+        tr("viewer.could_not_write_name", name="\0", error="\0").split("\0")[0] in window.statusBar().currentMessage()
+    )
 
 
 def test_another_app_opens_a_file_in_the_viewer_through_the_suite(qt, game, tmp_path):  # noqa: F811
-    from annotoolbox.suite import apps, shell
+    from annotoolbox.suite.apps import apps
     from annotoolbox.suite.settings import CSettings
+    from annotoolbox.suite.shell import shell
 
     window = shell.CSuiteWindow(list(apps.BUILTIN), CSettings(workspace=str(tmp_path / "ws")), tmp_path / "s.json")
-    viewer = window.show_app("viewer")
+    models = window.show_app("viewer")  # the older key of the Viewer: the Models app on its View mode
+    viewer = models.page_of("view")
     viewer.m_is_waiting = True
     viewer.set_tree(game)
     window.show_app("assets")
     assert window.view_file("anno117", "data/base/graphics/walls/wall_diff_0.dds")
-    assert window.m_current == "viewer" and viewer.m_pages.currentWidget() is viewer.m_texture
+    assert (window.m_current, models.m_current) == ("models", "view")
+    assert viewer.m_pages.currentWidget() is viewer.m_texture
     window.close()
 
 
@@ -482,7 +497,8 @@ def test_a_2070_light_with_a_spin_keeps_its_motion():
 def test_an_hdr_cube_shows_at_an_exposure_and_as_a_cross(qt):
     from tests.ddsfiles import dx10, header
 
-    from annotoolbox.viewer.textureview import CTextureView, cube_cross
+    from annotoolbox.models.textures.textureinfo import cube_cross
+    from annotoolbox.viewer.textureview import CTextureView
 
     assert exposed_srgb8(np.array([[[0.25, 1.0, 4.0, 2.0]]], np.float32), 1.0).tolist() == [[[188, 255, 255, 255]]]
     faces = [np.full((2, 2, 4), k, np.uint8) for k in range(6)]
@@ -638,7 +654,7 @@ def test_condition_bits_are_held_by_hand_from_the_view_menu(window, game):  # no
 
 
 def test_a_model_config_opens_in_the_object_builder_from_the_files_menu(qt, game, tmp_path, monkeypatch):  # noqa: F811
-    from annotoolbox.suite import links
+    from annotoolbox.suite.link import links
 
     monkeypatch.setattr(links, "_g_providers", {})  # what an earlier test's suite shell provided is not here
     alone = viewer_window(tmp_path)
@@ -662,7 +678,7 @@ def test_a_model_config_opens_in_the_object_builder_from_the_files_menu(qt, game
 
 
 def test_imported_models_are_kept_whole_in_the_project_and_go_into_the_mod(tmp_path):
-    from annotoolbox.suite.project import CProject
+    from annotoolbox.suite.project.project import CProject
     from annotoolbox.viewer import projectpart
 
     project = CProject(tmp_path / "proj", mod_id="my-mod")
@@ -692,8 +708,8 @@ def test_the_offscreen_picture_waits_only_for_the_parts_the_state_shows(qt, monk
     from concurrent.futures import Future
     from types import SimpleNamespace as N
 
-    from annotoolbox.modelkit import modelview
     from annotoolbox.modelkit.modelrender import CModelRenderer, SViewState
+    from annotoolbox.modelkit.widgets import modelview
 
     def part(node: str, when=()):
         return N(node=node, when=when, times=())
@@ -741,6 +757,9 @@ def test_the_offscreen_picture_waits_only_for_the_parts_the_state_shows(qt, monk
     image = modelview.rhi_picture(None, scene, state, (8, 8), "d3d11", wait_s=30.0)
     assert framed == [True] and image == ("picture", 1) and time.monotonic() - start < 5.0
     assert drawn == [0, 0, 1, 1]  # a frame loading, the framing frame, then two quiet ones
+    r.busy = lambda: 1  # never quiet: the time runs out, and that is said instead of the last picture handed back
+    with pytest.raises(TimeoutError, match="not quiet after 0.3 s"):
+        modelview.rhi_picture(None, scene, state, (8, 8), "d3d11", wait_s=0.3)
 
 
 def test_a_folder_of_loose_files_is_listed_off_the_windows_thread(qt, window, tmp_path, monkeypatch):

@@ -8,7 +8,7 @@ from __future__ import annotations
 from PySide6.QtCore import QAbstractTableModel, QModelIndex, Qt, Signal
 from PySide6.QtWidgets import QAbstractItemView, QPlainTextEdit, QTableView
 
-from ..infra.i18n import N_, tr
+from ..infra.i18n import N_, tr, trn
 from .model import (
     ADDED,
     ASSET,
@@ -43,7 +43,7 @@ DECIDED = {
     ORDER: N_("moddiff.load_order"),
 }
 NOTE_WORDS = {ADDED: N_("moddiff.added"), REMOVED: N_("moddiff.removed"), SET_VALUE: N_("moddiff.set_value")}
-NOTE_COUNTS = {VALUES: N_("moddiff.n_values"), BYTES: N_("viewer.n_bytes")}
+NOTE_UNITS = (VALUES, BYTES)
 HEADERS = (
     N_("common.level"),
     N_("ui.kind"),
@@ -63,9 +63,14 @@ def shown_value(kind: str, value: str | None) -> str:
     if kind not in NOTED:
         return value
     if value in NOTE_WORDS:
-        return tr(NOTE_WORDS[value])
+        word = tr(NOTE_WORDS[value])  # the table's own capital is dropped: the value follows ``mod: ``
+        return word[:1].lower() + word[1:]
     count, _, unit = value.partition(" ")
-    return tr(NOTE_COUNTS[unit], n=count) if unit in NOTE_COUNTS and count.isdigit() else value
+    if unit not in NOTE_UNITS or not count.isdigit():
+        return value
+    if unit == VALUES:
+        return trn("moddiff.n_values", int(count), shown=count)
+    return trn("viewer.n_bytes", int(count), shown=count)
 
 
 def values_text(conflict: SConflict) -> str:

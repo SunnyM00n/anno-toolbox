@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from annotoolbox.gamedata.assets.gamefiles import LAYOUTS, folder_files
-from annotoolbox.textedit.editfile import CEditFile
+from annotoolbox.gamedata.texts.editfile import CEditFile
 from annotoolbox.textedit.fontchain import SStyleFaces
 from annotoolbox.textedit.textdoc import CTextDoc
 

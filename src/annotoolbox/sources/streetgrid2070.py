@@ -44,7 +44,7 @@ class SRun:
 
 def read(island: CIsland) -> SStreetGrid | None:
     """The island's stored streets; None when it stores no street grid, an empty grid when no tile has a street."""
-    node = island.m_root.path(GRID)
+    node = island.m_root.only(GRID)
     if node is None or node.data is None:
         return None
     width_tiles, height_tiles = island.m_width, island.m_height

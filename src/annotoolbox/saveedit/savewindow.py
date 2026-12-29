@@ -2,14 +2,13 @@
 tree, a form of the values that may be changed, its ships (``shipspanel``) and the mods it needs; a change is written
 as a new file next to it.
 
-``CSavesWindow(settings, settings_path)`` is the suite's Saves app. Every read and write is off
+``CSavesWindow(settings, settings_path)`` is the Toolbox's Saves app. Every read and write is off
 the window's thread. The logic is in ``container``, ``summary``, ``edits`` and ``needed``; ``docs/apps/save-editor.md``.
 """
 
 from __future__ import annotations
 
 import html
-import struct
 from datetime import datetime
 from pathlib import Path
 
@@ -22,7 +21,6 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QMainWindow,
-    QMessageBox,
     QPlainTextEdit,
     QPushButton,
     QScrollArea,
@@ -39,11 +37,13 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ..infra.i18n import N_, tr
+from ..infra.i18n import N_, tr, trn
 from ..sources import gametree
-from ..suite import gamesync, links, widgets, windowkit
-from ..suite.background import CBackground, CJobTalk, CStopped
-from . import container, edits, locations, names, needed, nodes, summary
+from ..suite.apps import gamesync
+from ..suite.background import CBackground, CJobTalk, CStopped, emit_named
+from ..suite.link import links
+from ..suite.widgets import emptystate, inform, widgets
+from . import container, edits, locations, names, needed, nodes, saveopen, summary
 from .records import CSummary, SSection, shown
 from .savetree import CSaveTreeModel
 from .shipspanel import CShipsPanel
@@ -52,9 +52,9 @@ APP = "saves"  # the key of its remembered state in the settings
 TITLE = N_("saves.saves")
 PATH_ROLE = Qt.ItemDataRole.UserRole
 STATES = {
-    needed.INSTALLED: N_("common.installed_lower"),
+    needed.INSTALLED: N_("common.installed"),
     needed.OTHER: N_("saves.another_version_installed"),
-    needed.MISSING: N_("ui.missing"),
+    needed.MISSING: N_("saves.state_missing"),
 }
 
 
@@ -100,8 +100,8 @@ class CSavesWindow(QMainWindow):
         self.m_game_box = QComboBox()
         for key in locations.LOCATIONS:
             self.m_game_box.addItem(gametree.GAMES.get(key, key), key)
-        game_parts = [bar.addWidget(QLabel(tr("common.game") + " ")), bar.addWidget(self.m_game_box)]
-        self.m_game_choice = windowkit.CCentralChoice(self, game_parts)  # in the Toolbox: File > Open game
+        self.m_game_box.setParent(self)  # holds the game; it is chosen in File > Open game (alone too: `suite.shell`)
+        self.m_game_box.hide()
         refresh = QPushButton(tr("saves.look_again"))
         refresh.clicked.connect(lambda _checked=False: self.open_game(self.m_game_box.currentData()))
         opener = QPushButton(tr("saves.open_file"))
@@ -128,12 +128,17 @@ class CSavesWindow(QMainWindow):
         self.m_ships_panel = CShipsPanel(self)  # before the Edit tab: the write state covers its button
         self.m_tabs.addTab(self._summary_tab(), tr("saves.summary"))
         self.m_tabs.addTab(self._tree_tab(), tr("saves.tree"))
-        self.m_tabs.addTab(self._edit_tab(), tr("common.edit"))
+        self.m_tabs.addTab(self._edit_tab(), tr("saves.values"))
         self.m_tabs.addTab(self.m_ships_panel, tr("saves.ships"))
         self.m_tabs.addTab(self._mods_tab(), tr("common.mods"))
         split = QSplitter(Qt.Orientation.Horizontal)
         split.addWidget(left)
-        split.addWidget(self.m_tabs)
+        self.m_card = emptystate.CCard(tr("saves.card_title"), tr("saves.card_text"))
+        self.m_card.add_button(
+            tr("saves.open_file").replace("&", ""), self.browse
+        )  # no second Alt key for the same action
+        self.m_gate = emptystate.CGated(self.m_card, self.m_tabs)  # the card until a save is read
+        split.addWidget(self.m_gate)
         split.setStretchFactor(0, 2)
         split.setStretchFactor(1, 5)
         self.setCentralWidget(split)
@@ -238,7 +243,7 @@ class CSavesWindow(QMainWindow):
             item = QTreeWidgetItem(group, [ref.name, f"{ref.size_bytes:,}", when])
             item.setData(0, PATH_ROLE, str(ref.path))
         self.m_list.resizeColumnToContents(0)
-        self.statusBar().showMessage(message or tr("saves.n_saves_found", n=len(refs)))
+        self.statusBar().showMessage(message or trn("saves.n_saves_found", len(refs)))
 
     def _picked(self, item: QTreeWidgetItem, _column: int = 0) -> None:
         path = item.data(0, PATH_ROLE)
@@ -272,11 +277,7 @@ class CSavesWindow(QMainWindow):
         )
 
         def work() -> tuple[container.SSaveFile, CSummary, list[edits.SField]]:
-            save = container.open_file(path, game)
-            talk.say()  # between the steps: where a stopped read ends
-            found = summary.summarize(save)
-            talk.say()
-            return save, found, _fields_or_note(save, found)
+            return saveopen.read_save(path, game, talk.say)  # ``talk.say`` between the steps: where a stopped read ends
 
         self.m_background.run(
             work, lambda result: self._opened(result) if talk is self.m_talk else None, self.m_is_synchronous
@@ -303,9 +304,10 @@ class CSavesWindow(QMainWindow):
         if isinstance(result, Exception):
             self._write_state()  # the save shown before is still the open one
             self.statusBar().showMessage(str(result))
-            QMessageBox.warning(self, tr(TITLE), str(result))
+            inform.tell(self, "saves-job", "error", str(result))
             return
         self.m_save, self.m_summary, self.m_fields = result
+        self.m_gate.show_content()
         self.m_names = None
         self.show_summary()
         self.m_tree_model.set_roots(nodes.roots(self.m_save))
@@ -359,15 +361,12 @@ class CSavesWindow(QMainWindow):
 
     def say(self, text: str, **places) -> None:
         """A job's progress on the status line (a string id and its places; any thread)."""
-        self.progress_text.emit(tr(text, **places))
+        emit_named(self, "progress_text", tr(text, **places))
 
     def _islands(self, save: container.SSaveFile, section: SSection | Exception | None) -> None:
         if save is not self.m_save or self.m_summary is None:
             return
-        if isinstance(section, Exception):
-            self.m_summary.note(N_("saves.sessions_islands_not_read"), error=str(section))
-        elif section is not None:
-            self.m_summary.m_sections.insert(len(self.m_summary.m_sections) - 1, section)
+        saveopen.add_sessions(self.m_summary, section)
         self.show_summary()
         self._apply_names()
         self.statusBar().showMessage(tr("saves.name_read", name=save.path.name))
@@ -391,7 +390,7 @@ class CSavesWindow(QMainWindow):
         if item.m_error:
             lines.append(item.m_error)
         if data is not None:
-            lines.append(tr("viewer.n_bytes", n=len(data)))
+            lines.append(trn("viewer.n_bytes", len(data), shown=len(data)))
             lines += [f"{label}: {text}" for label, text in nodes.readings(data)]
         self.m_value_view.setPlainText("\n".join(lines))
 
@@ -452,10 +451,8 @@ class CSavesWindow(QMainWindow):
     def _name_form(self) -> None:
         """The form's labels and lists with the names of the GUIDs they show, once the game's names are read."""
         name = self.m_names.asset if self.m_names is not None else None
-        ware = getattr(self.m_names, "ware", None)
         for field in self.m_fields:
-            who = edits.who_text(field, name, ware)
-            self.m_form_labels[field.key].setText(tr(field.label, who=who) if who else tr(field.label))
+            self.m_form_labels[field.key].setText(saveopen.form_label(field, self.m_names))
             box = self.m_inputs[field.key]
             if isinstance(box, QComboBox):
                 for i in range(box.count()):
@@ -475,7 +472,7 @@ class CSavesWindow(QMainWindow):
         try:
             change = self.changes()
         except ValueError as e:
-            QMessageBox.warning(self, tr(TITLE), tr("saves.not_number_error", error=str(e)))
+            inform.tell(self, "saves-value", "warning", tr("saves.not_number_error", error=str(e)))
             return
         save = self.m_save
         settings = self.m_settings
@@ -498,7 +495,7 @@ class CSavesWindow(QMainWindow):
         self._write_state()
         if isinstance(result, Exception):
             self.statusBar().showMessage(str(result))
-            QMessageBox.warning(self, tr(TITLE), str(result))
+            inform.tell(self, "saves-job", "error", str(result))
             return
         said = tr("saves.written_path", path=result)
         self.statusBar().showMessage(said)
@@ -515,7 +512,7 @@ class CSavesWindow(QMainWindow):
             self.m_mods_button.setEnabled(False)
             return
         mods, game, save = list(summary_data.m_mods), self.m_save.game, self.m_save
-        self.m_mods_note.setText(tr("saves.mods_save_looking_installed", n=len(mods)))
+        self.m_mods_note.setText(trn("saves.mods_save_looking_installed", len(mods)))
         self.m_background.run(
             lambda: needed.check(mods, needed.installed_mods(self.m_settings, game)),
             lambda result: self._needs(save, result),
@@ -533,11 +530,10 @@ class CSavesWindow(QMainWindow):
         for row, need in enumerate(result):
             for column, text in enumerate((need.mod_id, need.version, need.installed, tr(STATES[need.state]))):
                 self.m_mods_table.setItem(row, column, QTableWidgetItem(text))
-        missing = sum(entry.state != needed.INSTALLED for entry in result)
         self.m_mods_note.setText(
             tr("saves.save_made_without_mods")
             if not result
-            else tr("saves.mods_save_not_installed_version", n=len(result), missing=missing)
+            else trn("saves.mods_save_not_installed_version", len(result), missing=saveopen.missing_count(result))
         )
         self.m_mods_button.setEnabled(links.available(links.SHOW_MODS))
 
@@ -551,16 +547,6 @@ class CSavesWindow(QMainWindow):
             ids.insert(0, ids.pop(row))
         if not links.show_mods(self.m_save.game, ids):
             self.statusBar().showMessage(tr("saves.mods_app_not_part_window"))
-
-
-def _fields_or_note(save: container.SSaveFile, found: CSummary) -> list[edits.SField]:
-    """The save's editable values; a save whose values do not read is shown read only, with the reason as a note
-    of its summary ``found`` (its summary and tree still open)."""
-    try:
-        return edits.fields(save)
-    except (ValueError, struct.error) as e:
-        found.note(N_("saves.values_not_read"), error=str(e))
-        return []
 
 
 def _section_html(section: SSection) -> str:

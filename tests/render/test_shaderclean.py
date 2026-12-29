@@ -85,17 +85,16 @@ def test_a_compile_is_filed_under_its_phase():
     assert shaderclean.phase_of("data/shaders/fx/terrain.fx", "Unknown/vsUnknown") == shaderclean.OTHER
 
 
-def test_the_help_menu_offers_the_cleanup(monkeypatch):
+def test_the_help_menu_offers_the_cleanup(qt):
     pytest.importorskip("PySide6")
-    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from types import SimpleNamespace
 
-    from PySide6.QtWidgets import QApplication, QMainWindow
+    from PySide6.QtWidgets import QMainWindow
 
     from annotoolbox.infra.i18n import tr
-    from annotoolbox.suite import shadercleanup
+    from annotoolbox.suite.shell import shadercleanup
 
-    app = QApplication.instance() or QApplication([])
+    app = qt
     window = QMainWindow()
     window.m_settings = SimpleNamespace(apps={})
     cleanup = shadercleanup.attach(window, "", should_ask=True)  # no install: nothing searched at start
@@ -106,17 +105,16 @@ def test_the_help_menu_offers_the_cleanup(monkeypatch):
     app.processEvents()
 
 
-def test_the_question_has_its_three_choices_and_closing_it_is_not_now(monkeypatch):
+def test_the_question_has_its_three_choices_and_closing_it_is_not_now(qt, monkeypatch):
     pytest.importorskip("PySide6")
-    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     from types import SimpleNamespace
 
-    from PySide6.QtWidgets import QApplication, QMainWindow, QMessageBox
+    from PySide6.QtWidgets import QMainWindow, QMessageBox
 
     from annotoolbox.infra.i18n import tr
-    from annotoolbox.suite import shadercleanup
+    from annotoolbox.suite.shell import shadercleanup
 
-    app = QApplication.instance() or QApplication([])
+    app = qt
     window = QMainWindow()
     window.m_settings = SimpleNamespace(apps={})
     cleanup = shadercleanup.attach(window, "", should_ask=False)

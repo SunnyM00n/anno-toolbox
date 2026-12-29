@@ -18,7 +18,6 @@ from tests.flashui.flashuifakes import (
 pytest.importorskip("PySide6")
 pytest.importorskip("numpy")
 
-from PySide6.QtWidgets import QApplication
 
 from annotoolbox.flashui import firedraw, fireplace, uirender
 from annotoolbox.formats import feuread, feuwrite
@@ -31,9 +30,7 @@ from annotoolbox.uiedit import canvas
 RED, GREEN = (255, 0, 0), (0, 255, 0)
 
 
-@pytest.fixture(scope="module", autouse=True)
-def _application():
-    return QApplication.instance() or QApplication([])
+pytestmark = pytest.mark.usefixtures("qt")  # the one QApplication (tests/conftest.py)
 
 
 def _shape(cid: int, rgb=RED) -> STag:

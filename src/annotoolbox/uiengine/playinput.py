@@ -13,10 +13,10 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field
 
-from ..formats import phoenixedit
+from ..formats import phoenixedit, phoenixfields
 from ..infra.i18n import tr
 from ..uicore.framepick import in_clips, is_inside
-from . import arrange, bindings, fields, listlayout, scrollpanel, textentry
+from . import arrange, bindings, listlayout, scrollpanel, textentry
 from .components import gamepad, hitarea
 from .components.interaction import SCROLL_GROUP
 from .layout import apply, invert
@@ -461,7 +461,7 @@ def begin_drag(ctx, frame, hits: list[SHit], point: tuple[float, float]) -> SDra
         if "scrollbar" in k:
             return SDrag("scrollbar", hit.trail, point)
         if "draggable" in k:
-            position = hit.values.get((POSITION,), fields.get(hit.element.node, "Position", (0.0, 0.0, 0.0)))
+            position = hit.values.get((POSITION,), phoenixfields.get(hit.element.node, "Position", (0.0, 0.0, 0.0)))
             return SDrag("draggable", hit.trail, point, (float(position[0]), float(position[1])))
     return None
 
@@ -480,9 +480,11 @@ def drag_to(ctx, frame, drag: SDrag, point: tuple[float, float], scrolls: dict) 
     end_x, end_y = apply(invert(hit.matrix), *point)
     scale_x, scale_y = (
         float(component)
-        for component in tuple(hit.values.get((SCALE,), fields.get(hit.element.node, "Scale", (1.0, 1.0))))[:2]
+        for component in tuple(hit.values.get((SCALE,), phoenixfields.get(hit.element.node, "Scale", (1.0, 1.0))))[:2]
     )
-    turn = math.radians(float(hit.values.get((ROTATION,), fields.get(hit.element.node, "RotationAngle", 0.0)) or 0.0))
+    turn = math.radians(
+        float(hit.values.get((ROTATION,), phoenixfields.get(hit.element.node, "RotationAngle", 0.0)) or 0.0)
+    )
     # the move in the parent's units: the widget's own scale and turn
     delta_x, delta_y = (end_x - start_x) * scale_x, (end_y - start_y) * scale_y
     x = drag.origin[0] + delta_x * math.cos(turn) - delta_y * math.sin(turn)
@@ -499,7 +501,7 @@ def drag_to(ctx, frame, drag: SDrag, point: tuple[float, float], scrolls: dict) 
             min(max(x, float(min_position[0])), float(max_position[0])),
             min(max(y, float(min_position[1])), float(max_position[1])),
         )
-    old = hit.values.get((POSITION,), fields.get(hit.element.node, "Position", (0.0, 0.0, 0.0)))
+    old = hit.values.get((POSITION,), phoenixfields.get(hit.element.node, "Position", (0.0, 0.0, 0.0)))
     write(ctx, frame, hit, (POSITION,), (x, y, float(old[2]) if len(old) > 2 else 0.0), out)
     return out
 
@@ -512,7 +514,9 @@ def _scroll_bar(ctx, frame, bar: SHit, point, scrolls: dict, out: SOutcome) -> N
     span = (bar.size[0] if across else bar.size[1]) - ((handle.size[0] if across else handle.size[1]) if handle else 0)
     fraction = min(1.0, max(0.0, fraction_x if across else fraction_y))
     if handle is not None and span > 0:  # the engine places the handle: inferred, along the bar from its start
-        position = tuple(handle.values.get((POSITION,), fields.get(handle.element.node, "Position", (0.0, 0.0, 0.0))))
+        position = tuple(
+            handle.values.get((POSITION,), phoenixfields.get(handle.element.node, "Position", (0.0, 0.0, 0.0)))
+        )
         moved = (fraction * span, float(position[1])) if across else (float(position[0]), fraction * span)
         out.kept.append((handle.trail, (POSITION,), (*moved, float(position[2]) if len(position) > 2 else 0.0)))
     listed = scrolled_by(frame, bar)

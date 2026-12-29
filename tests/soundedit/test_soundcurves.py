@@ -11,6 +11,7 @@ from tests.formats.formatfakes import container
 from tests.formats.formatfakes import sound_object as sound
 
 from annotoolbox.formats import bnk, bnkcurves, bnkgraph, bnkmusic
+from annotoolbox.infra.i18n import tr
 from annotoolbox.soundedit import curveedits
 from annotoolbox.soundedit.bankdoc import CBankDoc
 from annotoolbox.soundedit.registry import CEditError
@@ -254,7 +255,10 @@ def test_the_panel_parses_points_and_the_window_edits_a_curve_through_it(sound_w
     window.m_curves.m_points.setText("0:70")  # one point: said, the bank untouched
     before = bnk.write(window.m_doc.m_bank)
     window.m_curves._apply()
-    assert "cannot" in window.statusBar().currentMessage() and bnk.write(window.m_doc.m_bank) == before
+    assert (
+        tr("common.curve_points_x_y_interpolation", exc="\0").split("\0")[0] in window.statusBar().currentMessage()
+        and bnk.write(window.m_doc.m_bank) == before
+    )
     window._select(11)  # a Sound of 117: its RTPC entry, and a new one
     assert window.m_curves.m_which.count() == 1
     window.m_curves.m_parameter.setText("123")

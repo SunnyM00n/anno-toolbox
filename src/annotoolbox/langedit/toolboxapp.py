@@ -1,7 +1,7 @@
 """The translation window as an app of the Toolbox, plugged in through the app API like an outside app.
 
 The ``pyproject.toml`` declares it as an entry point of the group ``anno_toolbox.apps`` (the public edition's too);
-``suite.appplugins`` finds it at the start. It is a window of its own (``window=True``): it stays open beside the apps
+``suite.apps.appplugins`` finds it at the start. It is a window of its own (``window=True``): it stays open beside the apps
 it points into. Its "Show in the Toolbox" jump uses the window and its pages directly (``showin``), which the API
 does not promise.
 """

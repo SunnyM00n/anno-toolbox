@@ -21,7 +21,8 @@ from PySide6.QtWidgets import (
 )
 
 from ...infra.i18n import tr
-from ...suite import theme, widgets
+from ...suite.look import theme
+from ...suite.widgets import widgets
 from .. import islandprops
 from ..islandprops import SField, SSection
 from . import desktopslots
@@ -178,7 +179,7 @@ class CIslandPropertiesDialog(QDialog):
             tabs.addTab(page, page.m_section.title)
         layout.addWidget(tabs)
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
-        buttons.button(QDialogButtonBox.StandardButton.Ok).setText(tr("islands.ok"))
+        buttons.button(QDialogButtonBox.StandardButton.Ok).setText(tr("islands.apply"))
         buttons.button(QDialogButtonBox.StandardButton.Cancel).setText(tr("common.cancel"))
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)

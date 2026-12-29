@@ -3,7 +3,7 @@
 ``read`` returns every named set (``North``, ``Underwater_Void``, ``Night`` ...) with its three variants and the
 world's areas; a ``SSetting`` holds the file's numbers as they are and the few products the shaders form from them (a
 colour times its power: rendering-2070 "4.1 Where the values come from"). Which variant a session shows (the eco
-balance, rendering-2070 4.1) is not in the data; callers pick one. ``read_light`` is the fallback light of
+balance, rendering-2070 4.1) is not in the data; callers select one. ``read_light`` is the fallback light of
 ``light.xml``. Nothing here guesses a value: a missing tag raises ``KeyError`` naming it.
 """
 

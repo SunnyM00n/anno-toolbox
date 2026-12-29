@@ -10,10 +10,10 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from ..uicore.drawlist import SFrame
-from ..uicore.matrices import Bounds, bounds
-from ..uicore.overlapcheck import clipped
-from ..uicore.pixelcompare import SCompareBox
+from .drawlist import SFrame
+from .matrices import Bounds, bounds
+from .overlapcheck import clipped
+from .pixelcompare import SCompareBox
 
 
 def _shown(item) -> Bounds | None:

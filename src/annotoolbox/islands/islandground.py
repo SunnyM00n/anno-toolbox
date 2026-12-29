@@ -10,55 +10,20 @@ import warnings
 from ..formats import filedb
 from .islandterrain import bilinear, replace_dds_pixels, set_bytes
 from .rivers.riverbed2070 import lay_river_bed
+from .terrain2070 import OBJECT_LAYERS
 
 BASE_TEXTURE = 0  # the 2070 ground texture every chunk lays under everything else at full alpha
 # (n_water, the sea floor): what the layers' paint curve leaves of a texel shows it, as in 2070 (island-build "The ground")
 
 ALPHA_BAND_TEXELS = 1 << 19  # texels encoded at once: the [6, texels] float arrays of a band take about 200 MB
 
+# MATERIAL_BLEND: 2070 data, measured against its stored ground on n_l03 (docs/stopgaps.md, "Tuned values")
 MATERIAL_BLEND = 0.5  # tiles: how far ground textures fade into each other. 2070 paints one alpha
 # value per tile (117 paints 8 per tile), which came out as hard tile-sized patches; the alphas are
 # sampled bilinearly, so this only takes the last of the edge off. Measured against 2070's own
 # ground (scripts/island_compare.py): 2070 changes texture between neighbouring tiles on 12.6% of
 # n_l03, a blend of 0.5 keeps 8.7% and 83% of the tiles on 2070's texture, 2.0 leaves 4.9% and
 # 74% - a blurred island is a featureless one, and the fading belongs to AlphaSharpness in-engine
-
-
-# Stage 1 of the terrain materials: 2070 ground texture GUIDs (data/config/engine/GroundTextures.xml)
-# -> materials of the vanilla Roman material set (roman_materialset_02.xml), until the 2070 textures
-# are ported as an own set. Grass/bush object layers (94-104) are not textures.
-ROMAN_MATERIAL_OF = {
-    0: 19,  # water (sea bed) -> sand_01
-    77: 7,
-    78: 11,
-    79: 6,
-    83: 3,
-    93: 3,  # beach_00..04 -> beach_04, beach_05, beach_03, beach_02
-    75: 1,
-    52: 13,
-    71: 5,
-    72: 22,
-    29: 1,  # gras_00, gras_01..03, gras_detail -> grass variants
-    18: 24,
-    76: 0,  # earth_01, earth_02 -> dirt_01, mud_01
-    74: 14,
-    80: 10,
-    86: 2,
-    87: 4,
-    82: 15,
-    85: 9,
-    81: 2,
-    84: 15,  # mountains -> cliffs, rock
-    5: 9,
-    61: 9,
-    10: 19,
-    15: 19,
-    108: 19,
-    21: 20,
-    41: 20,
-    27: 9,
-    105: 9,  # underwater set
-}
 
 
 def stroke_material(stroke: dict) -> int:
@@ -84,10 +49,13 @@ def painted_layers(weights, material_ids: list[int], strokes: list[dict]):
     )
 
 
-def paint_strokes(weights, material_ids: list[int], strokes: list[dict], texels_per_tile: int):
+def paint_strokes(
+    weights, material_ids: list[int], strokes: list[dict], texels_per_tile: int, report: dict | None = None
+):
     """Hand-painted ground over the composited weights: each stroke (``material``, ``radius`` and
     ``points`` in tiles, ``strength``) lays its material over what is there with a soft round brush,
-    in the order the strokes were painted. A material outside the island's set is skipped and reported."""
+    in the order the strokes were painted. A material outside the island's set is skipped and reported (warned, and
+    in ``report`` where the builder gives one)."""
 
     index = {material_id: slot for slot, material_id in enumerate(material_ids)}
     skipped: set[int] = set()
@@ -100,6 +68,8 @@ def paint_strokes(weights, material_ids: list[int], strokes: list[dict], texels_
         weights *= 1.0 - cover
         weights[slot] += cover
     if skipped:
+        if report is not None:
+            report["painted strokes outside the ground's set"] = sorted(skipped)
         warnings.warn(
             f"painted strokes of materials {sorted(skipped)} match nothing: the island's ground has {sorted(material_ids)}",
             RuntimeWarning,
@@ -151,6 +121,8 @@ def stroke_cover(stroke: dict, texel_count: int, texels_per_tile: float):
     return cover * float(stroke.get("strength", 1.0))
 
 
+# [I] the five beach numbers are fitted to vanilla 117's islands: the beach byte is 117's own, 2070 has no counterpart
+# (docs/stopgaps.md, "Tuned values")
 BEACH_GENTLE, BEACH_STEEP = 0.3, 0.8  # shore slope (world units per tile): a beach below, a cliff above
 BEACH_LAND, BEACH_SEA, BEACH_FADE = 4.0, 4.0, 4.0  # tiles of beach on either side of the waterline
 
@@ -279,6 +251,8 @@ def top_slots(block_weights, rows: int):
 class CGroundMixin:
     """The methods of ``CIslandBuilder`` that build the ground."""
 
+    report: dict[str, object]  # the builder's report
+
     # Terrain materials
     def _composite_chunks(self, texels_per_tile: int, material_of: dict[int, int], index: dict[int, int]):
         """The 2070 layers composited per 16x16-tile chunk, each chunk in its own layer order over a full-coverage
@@ -291,6 +265,7 @@ class CGroundMixin:
         weights = np.zeros((len(index), texel_count, texel_count), dtype=np.float32)
         remaining = np.ones((texel_count, texel_count), dtype=np.float32)
         curves = self.paint_curves
+        dropped: dict[int, int] = {}  # texture GUID -> texels of a layer that had no material
         for chunk_x, chunk_z, tiles_per_chunk, layers in self.island.texture_chunks():
             first_x = (
                 chunk_x * tiles_per_chunk + self.pad_x
@@ -316,6 +291,9 @@ class CGroundMixin:
             for k, (texture_id, grid) in reversed(list(enumerate(layers))):  # top layer first: it takes its share first
                 material = material_of.get(texture_id)
                 if material is None or texture_id == BASE_TEXTURE:  # foliage layers and the sea bed underneath
+                    # a texture of no material (not foliage, not the sea bed): the layer below shows
+                    if material is None and texture_id != BASE_TEXTURE and texture_id not in OBJECT_LAYERS:
+                        dropped[texture_id] = dropped.get(texture_id, 0) + (end_x - start_x) * (end_z - start_z)
                     continue
                 alpha = bilinear(np.asarray(grid, dtype=np.float32) / 255.0, sample_x, sample_z)
                 if k and texture_id in curves:  # as 2070 lays it on over the chunk's first, opaque layer
@@ -324,6 +302,10 @@ class CGroundMixin:
                 weights[index[material], start_z:end_z, start_x:end_x] += take
                 uncovered -= take
             remaining[start_z:end_z, start_x:end_x] = uncovered
+        if dropped:
+            self.report["ground layers outside the set (texels)"] = {
+                f"texture {t}": n for t, n in sorted(dropped.items())
+            }
         return weights, remaining
 
     def material_weights(self, texels_per_tile: int, material_of: dict[int, int]):
@@ -343,7 +325,7 @@ class CGroundMixin:
         weights = lay_river_bed(self, material_ids, weights, texels_per_tile, material_of)  # per texel, not per tile
         if self.paint:
             material_ids, weights = painted_layers(weights, material_ids, self.paint)
-            weights = paint_strokes(weights, material_ids, self.paint, texels_per_tile)
+            weights = paint_strokes(weights, material_ids, self.paint, texels_per_tile, self.report)
         return material_ids, weights
 
     def encode_materials(
@@ -486,7 +468,7 @@ class CGroundMixin:
                         node.data = struct.pack("<I", mask)
                         changed = True
                 if changed:
-                    out[key] = filedb.write(doc, *name_ids)
+                    out[key] = filedb.write(doc, *name_ids, version=filedb.version(data))
         self.report["materials"] = sorted(used)
         return out
 

@@ -9,9 +9,10 @@ from types import SimpleNamespace
 import pytest
 from tests.fakes import asset_xml
 
-from annotoolbox.editor import gametransfer, slotkinds, slotlinks
 from annotoolbox.formats.filedb import SAttrib, STag
 from annotoolbox.gamedata.assetmodels import CAssetModels
+from annotoolbox.islandkit import slotkinds, slotlinks
+from annotoolbox.islandkit.ports import gametransfer
 
 
 def slot(template, guid, name, slot_type="", product=0, becomes=()):
@@ -142,8 +143,33 @@ def test_the_persons_links_win_and_only_their_differences_are_kept(tmp_path):
     slotlinks.save(path, {5: None, 1: 7})
     assert slotlinks.load(path) == {1: 7, 5: None}
     assert slotlinks.load(tmp_path / "missing.json") == {}
-    path.write_text("not json", encoding="utf-8")
-    assert slotlinks.load(path) == {}
+
+
+def test_slot_links_that_do_not_read_are_refused_and_never_saved_over(tmp_path):
+    path = slotlinks.path_for(tmp_path, "anno1800", "anno117")
+    path.parent.mkdir(parents=True)
+    for text in ("not json", '{"format": 1, "links": {"x": 1}}'):
+        path.write_text(text, encoding="utf-8")
+        with pytest.raises(ValueError):
+            slotlinks.load(path)
+        with pytest.raises(ValueError):
+            slotlinks.save(path, {9: 9})
+        assert path.read_text(encoding="utf-8") == text  # the person's links are still there
+    path.write_text('{"links": {"1": 2}}', encoding="utf-8")  # an older file, no format key: read and carried
+    assert slotlinks.load(path) == {1: 2}
+    slotlinks.save(path, {1: 2, 3: None})
+    assert path.with_name(path.name + ".v0.bak").is_file() and slotlinks.load(path) == {1: 2, 3: None}
+
+
+def test_a_newer_links_file_is_read_and_noted_but_never_saved(tmp_path):
+    path = slotlinks.path_for(tmp_path, "anno1800", "anno117")
+    path.parent.mkdir(parents=True)
+    path.write_text('{"format": 2, "links": {"1": 2}, "extra": true}', encoding="utf-8")
+    assert slotlinks.load(path) == {1: 2} and "2" in slotlinks.note(path)
+    with pytest.raises(ValueError):
+        slotlinks.save(path, {9: 9})
+    assert '"extra"' in path.read_text(encoding="utf-8")
+    assert slotlinks.note(tmp_path / "missing.json") == ""
 
 
 def test_the_links_go_into_the_object_table_and_slots_without_one_are_listed():
@@ -188,11 +214,9 @@ def test_a_port_writes_the_links_into_its_tables_and_reports_what_it_left_out(mo
     )
 
 
-def test_the_slots_tab_lists_filters_and_selects_like_the_objects_list(monkeypatch):
-    widgets = pytest.importorskip("PySide6.QtWidgets")
+def test_the_slots_tab_lists_filters_and_selects_like_the_objects_list(qt, monkeypatch):
     from annotoolbox.editor.desktop.desktopslotstab import CSlotsPanel
 
-    app = widgets.QApplication.instance() or widgets.QApplication([])
     picked = []
     view = SimpleNamespace(
         m_tool="select", select=lambda e: picked.append(("select", e)), focus_on=lambda es: picked.append(("focus", es))
@@ -215,4 +239,3 @@ def test_the_slots_tab_lists_filters_and_selects_like_the_objects_list(monkeypat
     doc.game_key = lambda: "anno2070"
     panel.fill()
     assert panel.m_tree.topLevelItemCount() == 0 and panel.m_note.text() and not panel.m_links.isVisibleTo(panel)
-    del app

@@ -31,6 +31,31 @@ enum { PSL_ROUTE_MODULE = 0, PSL_ROUTE_KEEP, PSL_ROUTE_NONE };
    its owners is active, else it has no reader (an active module that did not register it, as before). */
 int psl_route(int enabled, int registered, int any_owner_open);
 
+/* 1 when a chunk must load as absent (its module keeps its defaults): a guard is needed for this load (a mode that refuses
+   saves of another kind) and has given no verdict on this load: the verdict is the load generation it was given for
+   (0 none), so one load's verdict never covers the next, and none is given when its check is not running. */
+int psl_load_unguarded(int guard_needed, int verdict_gen, int load_gen);
+/* The same for a save: the meta part is written after the chunks, so a save needs no verdict of its own, only the check
+   running (hook installed and not dead). A new game's first save is guarded the same as any other. */
+int psl_save_unguarded(int guard_needed, int check_running);
+/* Whether the UI shows its notice: from the moment the check is down (needed, not running: it stays down until a restart),
+   and once a save or load lost the library's data (tripped). */
+int psl_guard_notice(int guard_needed, int check_running, int tripped);
+
+/* A game-wide chunk's choice among the sessions' blocks of one load. Every session of a save carries the block; the load
+   hands each session's call here: the call that is the first of this load generation takes its block (found or not; stamp
+   -1 for none) and is told so (*first: a module resets its state on that call when it has no block), a later call takes its
+   block only when it is newer than the best so far; an absent block is never newer. */
+typedef struct {
+    long long best; /* the newest stamp delivered in this load */
+    long gen;       /* the load generation it belongs to, 0 none */
+} PslGlobal;
+int psl_global_take(PslGlobal *g, long gen, long long stamp, int *first);
+
+/* The load generation of a savegame's load: the generation the save marker's read began (save_gen), while it is still the
+   current one (load_gen); 0 after any game's end moved load_gen on (a new game, a session loaded at run time). */
+long psl_savegame_gen(long load_gen, long save_gen);
+
 /* The kept blocks: one per chunk and session, each a copy of the attribute the save held (its size and bytes). */
 typedef struct {
     char chunk[PSL_NAME_CAP];

@@ -6,7 +6,7 @@ import pytest
 
 from annotoolbox.mod import asset117, lockscope
 
-OURS = 520_000_100
+OURS = 520_110_096
 
 
 def _is_ours(guid: int) -> bool:
@@ -116,7 +116,7 @@ def test_scan_does_not_parse_a_text_without_a_guid_of_ours():
 
 def test_scan_raises_its_own_error_for_text_that_is_not_xml():
     with pytest.raises(lockscope.CLockScopeError):
-        lockscope.scan(b"<ModOps><Asset><GUID>520000100</GUID>", _is_ours)
+        lockscope.scan(b"<ModOps><Asset><GUID>520110096</GUID>", _is_ours)
 
 
 def test_the_participant_scope_rule():

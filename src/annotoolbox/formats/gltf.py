@@ -15,6 +15,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import quote, unquote
 
+from .errors import CFormatError
+
 BYTE, UBYTE, SHORT, USHORT, UINT, FLOAT = 5120, 5121, 5122, 5123, 5125, 5126
 ARRAY_BUFFER, ELEMENT_BUFFER = 34962, 34963
 COMPONENTS = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT2": 4, "MAT3": 9, "MAT4": 16}
@@ -27,7 +29,7 @@ DATA_URI = "data:application/octet-stream;base64,"
 MAX_COUNT = 1 << 24  # [I] elements of one accessor (~5.6 M triangles); a tuple each, so no more (rdm-gltf "Limits")
 
 
-class CGltfError(ValueError):
+class CGltfError(CFormatError):
     """Not a glTF 2.0 file, or one this reader cannot take (the message says what)."""
 
 

@@ -20,7 +20,7 @@ static const unsigned char *live_prop(uint32_t *preset) {
         prop = *(const unsigned char *const *)(holder + T_OFF_SETUP_PROP);
         if (preset) *preset = *(const uint32_t *)(holder + T_OFF_SETUP_PRESET);
         if (prop) (void)*(volatile const unsigned short *)(prop + T_SETUP_VOLCANO_ACTIVE); /* readable to its end */
-    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    } __except (hlib_fault_filter(GetExceptionCode())) {
         hlib_log_n(&n_log, 2, "gamesetup: the setup manager's layout is not as expected, no setup is read");
         return NULL;
     }
@@ -31,16 +31,10 @@ int hlib_setup_value(int field) {
     int v = -1;
     __try {
         v = gs_pick(live_prop(NULL), field);
-    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    } __except (hlib_fault_filter(GetExceptionCode())) {
         v = -1;
     }
     return v;
-}
-
-uint32_t hlib_setup_preset(void) {
-    uint32_t g = 0;
-    live_prop(&g);
-    return g;
 }
 
 /* the player changed the choice from the preset's: 1, 0 the same, -1 when either is unknown */
@@ -53,13 +47,11 @@ int hlib_setup_changed(int field) {
         void *p = asset ? hlib_prop(asset, T_PROP_DIFFICULTY_SETUP) : NULL;
         live = gs_pick(prop, field);
         base = gs_pick(p, field);
-    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    } __except (hlib_fault_filter(GetExceptionCode())) {
         return -1;
     }
     return live < 0 || base < 0 ? -1 : live != base;
 }
-
-const char *hlib_setup_name(int field) { return gs_field_name(field); }
 
 void hlib_setup_log(const char *why) {
     char line[512];

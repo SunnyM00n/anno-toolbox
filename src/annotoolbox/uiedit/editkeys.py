@@ -8,36 +8,21 @@ docs/apps/ui-editor.md, "Keys".
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QAction, QKeySequence
 
-from ..formats import phoenixedit
+from ..formats import phoenixedit, phoenixfields
 from ..infra.i18n import tr, trn
-from ..suite import windowkit
+from ..suite.widgets import windowkit
 from ..uicore.framepick import SSelection
-from ..uiengine import elements, fields, groupcopy, layout, uifiles
-from . import designselect, pickers
-
-PASTE_OFFSET = 10.0  # a pasted copy stands this far right and down of its original [I]
-
-
-@dataclass
-class SClip:
-    """What Copy holds: an element's object as it was, the decoder of the file it came from, its name and the group
-    templates its group instances show (by GUID, as they were)."""
-
-    node: dict
-    decoder: object
-    name: str
-    kind: str
-    groups: dict[str, dict]
+from ..uiengine import elements, groupcopy, inspectdata, layout, uifiles
+from ..uimodel import edit as edits
+from . import designselect
 
 
 def install(window) -> None:
     """The preview's keys: the arrows move the selected element, Tab goes to its next sibling."""
-    window.m_clip = None  # the element copied last (``SClip``)
+    window.m_clip = None  # the element copied last (``groupcopy.SClip``)
     window.preview.nudged.connect(lambda dx, dy: nudge(window, dx, dy))
     window.preview.sibling_asked.connect(lambda by: step_sibling(window, by))
 
@@ -61,6 +46,7 @@ def add_actions(window, edit_menu, file_menu) -> list[QAction]:
         _scoped(
             window, edit_menu.addAction(tr("ui.paste_element"), lambda: paste(window), QKeySequence.StandardKey.Paste)
         ),
+        edit_menu.addAction(tr("ui.apply_fix_action"), window.build_checks.apply_picked, QKeySequence("Ctrl+.")),
         file_menu.addAction(tr("ui.go_to_file"), lambda: go_to_file(window), QKeySequence(windowkit.GO_TO_KEY)),
         file_menu.addAction(tr("ui.save_all"), lambda: save_all(window), QKeySequence("Ctrl+Shift+S")),
     ]
@@ -77,8 +63,9 @@ def nudge(window, delta_x: float, delta_y: float) -> None:
     node = element.node
 
     def move(doc) -> None:  # read when it is made: presses that waited for a layout add up
-        x, y, z = layout.vector(fields.get(node, "Position"), (0.0, 0.0, 0.0))
-        doc.move(node, (x + delta_x, y + delta_y, z))
+        doc.move(
+            node, edits.shifted(layout.vector(phoenixfields.get(node, "Position"), (0.0, 0.0, 0.0)), delta_x, delta_y)
+        )
 
     window._edit(move)
 
@@ -97,7 +84,7 @@ def step_sibling(window, by: int) -> None:
     at = next(
         (index for index, child in enumerate(beside) if selected is not None and child.node is selected.node), None
     )
-    chosen = beside[(at + by) % len(beside)] if at is not None else beside[0 if by > 0 else -1]
+    chosen = beside[edits.step_index(len(beside), at, by) or 0]
     level = window.m_selection.level
     designselect.apply(window, SSelection(level, (*level, (chosen.guid, None))))
 
@@ -109,7 +96,9 @@ def copy(window) -> bool:
         window.statusBar().showMessage(tr("ui.select_element_preview_list_first"))
         return False
     held = phoenixedit.clone_object(element.node, is_fresh=False, salt="")
-    window.m_clip = SClip(held, doc.m_decoder, element.name, element.kind, groupcopy.held(doc.m_root, element.node))
+    window.m_clip = groupcopy.SClip(
+        held, doc.m_decoder, element.name, element.kind, groupcopy.held(doc.m_root, element.node)
+    )
     window.statusBar().showMessage(tr("ui.copied_element", name=element.name), 4000)
     return True
 
@@ -140,8 +129,8 @@ def paste(window) -> None:
     selected = window.m_selected
     parent = selected.parent if selected is not None and selected.parent is not None else top
     if phoenixedit.has_field(node, "Position"):
-        x, y, z = layout.vector(fields.get(node, "Position"), (0.0, 0.0, 0.0))
-        fields.set_value(node, "Position", (x + PASTE_OFFSET, y + PASTE_OFFSET, z))
+        start = layout.vector(phoenixfields.get(node, "Position"), (0.0, 0.0, 0.0))
+        phoenixfields.set_value(node, "Position", edits.shifted(start, edits.PASTE_OFFSET, edits.PASTE_OFFSET))
     guid, level = elements.SElement(node, clip.kind).guid, window.m_selection.level
 
     def add(edited) -> None:
@@ -160,7 +149,7 @@ def go_to_file(window) -> None:
     files, kinds = window.game.m_files, tuple(sorted(uifiles.EDITABLE))
 
     def rows(text: str) -> list[tuple[str, object]]:
-        return [(name if name == key else f"{name}  ({key})", key) for name, key in pickers.entries(files, kinds, text)]
+        return list(inspectdata.file_rows(files, kinds, text))
 
     key = windowkit.go_to(window, tr("ui.go_to_file").rstrip("…"), rows, tr("ui.filter_name_guid"))
     if key:

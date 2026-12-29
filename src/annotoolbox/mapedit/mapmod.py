@@ -9,15 +9,18 @@ difficulties from one map".
 
 from __future__ import annotations
 
-import json
 import re
 from dataclasses import dataclass, replace
 from pathlib import Path
 
+from ..gamedata import maptemplates
+from ..infra.buildcache import write_atomic
 from ..infra.i18n import tr
+from ..mapdata import pool
 from ..mod import modxml, xmlbuild
-from ..suite import islandguids
-from . import grow, pool, rules, template, variants
+from ..suite import carry
+from ..suite.project import islandguids
+from . import grow, rules, variants
 from .mapdoc import CMapDoc
 
 NEW_FOLDER = "data/mods/{mod}/maps/{name}/{name}"
@@ -92,7 +95,7 @@ def variant_files(
     ops = []
     base = doc.render()
     for level in variants.LEVELS:
-        map_template = template.read(base)
+        map_template = maptemplates.read(base)
         map_template.elements = variants.derive(map_template.elements, level.key, doc.m_maps.m_classes)
         findings[level.key] = rules.check(doc.facts(map_template.elements))
         if choice.is_as_new:
@@ -141,11 +144,11 @@ def new_asset_op(doc: CMapDoc, choice: SChoice, a7t: str, island_size: str = "")
 def taken_guids(project) -> set[int]:
     """The GUIDs the project's other work holds: its islands' numbers and the asset editor's new assets."""
     taken = set(islandguids.held(project.island_guids))
+    doc = carry.open("changeset", project.asset_edits / f"{project.game}.json")
     try:
-        data = json.loads((project.asset_edits / f"{project.game}.json").read_text(encoding="utf-8"))
-        taken |= {int(guid) for guid in data.get("new", {})}
-    except (OSError, ValueError, AttributeError, TypeError):
-        pass
+        taken |= {int(guid) for guid in doc.require().get("new", {})}
+    except (ValueError, AttributeError, TypeError) as exc:  # a GUID check must not pass on a file it could not read
+        raise carry.CProjectFileError(tr("common.project_file_not_read", path=doc.path, error=exc)) from exc
     return taken
 
 
@@ -172,19 +175,24 @@ def guid_problem(guid: int, project_range: tuple[int, int], taken: set[int], kep
     return tr("maps.guid_belongs_new_map", guid=guid, name=other) if other else ""
 
 
-def read_guids(folder: Path) -> dict[str, int]:
-    path = folder / GUIDS
+def _guids_of(doc: carry.SDoc) -> dict[str, int]:
     try:
-        return {str(k): int(guid) for k, guid in json.loads(path.read_text(encoding="utf-8")).items()}
-    except (OSError, ValueError, AttributeError, TypeError):  # no file, or one that is no list of GUIDs
-        return {}
+        return {str(k): int(guid) for k, guid in doc.require().get("guids", {}).items()}
+    except (ValueError, TypeError) as exc:  # a file that is no table of GUIDs
+        raise carry.CProjectFileError(tr("common.project_file_not_read", path=doc.path, error=exc)) from exc
+
+
+def read_guids(folder: Path) -> dict[str, int]:
+    """The GUIDs kept for new maps ({} when there is no file); raises ``CProjectFileError`` for one that does not read."""
+    return _guids_of(carry.open("mapguids", folder / GUIDS))
 
 
 def keep_guid(folder: Path, name: str, guid: int) -> None:
-    kept = read_guids(folder)
+    """Keep ``guid`` for map ``name``; a file that does not read is refused, never written over."""
+    doc = carry.open("mapguids", folder / GUIDS)
+    kept = _guids_of(doc)
     kept[name] = guid
-    folder.mkdir(parents=True, exist_ok=True)
-    (folder / GUIDS).write_text(json.dumps(kept, indent=1, sort_keys=True), encoding="utf-8", newline="\n")
+    carry.save(folder / GUIDS, {"guids": kept}, over=doc, is_sorted=True)
 
 
 def write_mod(folder: Path, files: dict[str, bytes], mod_id: str, title: str, report: str = "") -> Path:
@@ -192,8 +200,7 @@ def write_mod(folder: Path, files: dict[str, bytes], mod_id: str, title: str, re
     mod folder (``<mod_id>.grow.json``: not a file of the mod); returns the mod folder."""
     out = folder / mod_id
     if report:
-        folder.mkdir(parents=True, exist_ok=True)
-        (folder / f"{mod_id}.grow.json").write_text(report, encoding="utf-8", newline="\n")
+        write_atomic(folder / f"{mod_id}.grow.json", report.encode("utf-8"))
     for path, data in files.items():
         dest = out / path
         dest.parent.mkdir(parents=True, exist_ok=True)

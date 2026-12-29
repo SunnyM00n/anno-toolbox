@@ -12,7 +12,7 @@ import struct
 from dataclasses import dataclass, field
 
 from . import bnkmusic as bm
-from .bnk import SHircObject
+from .bnk import CBnkError, SHircObject
 
 TREE_NODE = 12  # bytes of a decision tree node
 WEIGHT, PROBABILITY = 50, 100  # a node's weight and probability: the defaults of an authored tree
@@ -43,7 +43,7 @@ class SMusicSwitch:
 def parse_switch(hirc_object: SHircObject) -> SMusicSwitch:
     """The whole music switch container; ``ValueError`` for another object or a cut payload."""
     if hirc_object.type != bm.MUSIC_SWITCH_CNTR:
-        raise ValueError(f"object {hirc_object.id} is no MusicSwitchCntr")
+        raise CBnkError(f"object {hirc_object.id} is no MusicSwitchCntr")
     reader = bm.CReader(hirc_object.payload)
     flags = reader.u8()
     base = bm.skip_node_base(reader)
@@ -78,7 +78,7 @@ def build_tree(leaves: list[tuple[list[int], int]], depth: int) -> bytes:
     """The decision tree of ``leaves`` ((one state or switch id per group, the node id; 0: nothing plays), all of
     ``depth`` ids). The root is node 0; the children of a node lie together, sorted by key, level by level."""
     if depth < 1 or any(len(path) != depth for path, _node in leaves):
-        raise ValueError(f"every leaf needs {depth} ids")
+        raise CBnkError(f"every leaf needs {depth} ids")
     nodes: list[tuple[int, int, int]] = [(0, 0, 0)]  # (key, first child or audio node, child count)
     level: list[tuple[int, list[tuple[list[int], int]]]] = [(0, leaves)]  # (index in nodes, the leaves below it)
     for step in range(depth):
@@ -94,7 +94,7 @@ def build_tree(leaves: list[tuple[list[int], int]], depth: int) -> bytes:
     for index, below in level:
         picked = {node for _path, node in below}
         if len(picked) != 1:
-            raise ValueError(f"the path {below[0][0]} reaches {len(picked)} different nodes")
+            raise CBnkError(f"the path {below[0][0]} reaches {len(picked)} different nodes")
         nodes[index] = (nodes[index][0], picked.pop(), 0)
     out = b""
     for key, target, count in nodes:

@@ -12,16 +12,18 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable
+from pathlib import Path
 from typing import cast
 
 import numpy as np
-from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtCore import QBuffer, QByteArray, QIODevice, QPointF, QRectF, Qt
 from PySide6.QtGui import (
     QBrush,
     QColor,
     QFont,
     QFontMetricsF,
     QImage,
+    QImageWriter,
     QPainter,
     QPainterPath,
     QPen,
@@ -29,6 +31,7 @@ from PySide6.QtGui import (
     QTransform,
 )
 
+from ..infra import buildcache
 from ..uicore import textruns, uvmap
 from ..uicore.drawlist import EBlend, SClip, SDrawItem, SFrame
 from ..uicore.interfaces import ICanvas, IEffects, IPictureSource, SDrawing
@@ -38,8 +41,8 @@ from ..uicore.maskcut import drawn_size, masked
 from ..uicore.matrices import Matrix, apply, bounds
 from ..uicore.picturedecode import SPicture, missing_tint
 from ..uicore.textstyle import STextStyle
-from . import worldscene
-from .worldscene import CScene
+from ..uicore.worldscene import CScene
+from . import worldimage
 
 BLENDS = {EBlend.ADD: QPainter.CompositionMode.CompositionMode_Plus,
           EBlend.MULTIPLY: QPainter.CompositionMode.CompositionMode_Multiply}  # fmt: skip
@@ -357,6 +360,16 @@ class _CImagePixels(np.ndarray):
         self.m_image = getattr(obj, "m_image", None)
 
 
+def save_png(image: QImage, path: Path) -> Path:
+    """``image`` as a PNG file at ``path``, whole or not at all: encoded in memory, then written atomically."""
+    png = QBuffer()
+    png.open(QIODevice.OpenModeFlag.WriteOnly)
+    if not QImageWriter(png, QByteArray(b"PNG")).write(image):
+        raise OSError(f"{path}: the picture could not be written")
+    buildcache.write_atomic(path, bytes(png.data().data()))
+    return path
+
+
 def pixel_array(image: QImage) -> np.ndarray:
     """A 32-bit or a float premultiplied picture's pixels as ``(h, w, 4)`` (a view of its rows, without the padding;
     it keeps the image alive)."""
@@ -524,7 +537,7 @@ def render(
     painter.setRenderHint(QPainter.RenderHint.Antialiasing)
     painter.scale(zoom, zoom)
     if world is not None:
-        painter.drawImage(QRectF(0, 0, frame.size[0], frame.size[1]), worldscene.to_qimage(world))
+        painter.drawImage(QRectF(0, 0, frame.size[0], frame.size[1]), worldimage.to_qimage(world))
     draw(frame, CPainterCanvas(painter, drawing), pictures, drawing, seconds, world, zoom)
     painter.end()
     return image

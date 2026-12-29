@@ -14,10 +14,11 @@ pytest.importorskip("PySide6")
 
 from PySide6.QtCore import QPoint, QSize, Qt
 from PySide6.QtGui import QRhi, QRhiSwapChain
-from PySide6.QtWidgets import QApplication, QLabel, QMenu, QWidget
+from PySide6.QtWidgets import QLabel, QMenu, QWidget
 from tests.render.renderfakes import render_backends, run_child
 
-from annotoolbox.editor.desktop import desktoprhiview, desktopview
+from annotoolbox.editor.desktop import desktoprhiview
+from annotoolbox.islandkit.widgets import islandview
 from annotoolbox.render import rhiwindow
 
 
@@ -30,8 +31,7 @@ def test_pictures_stack_one_under_the_other_and_rectangles_follow_the_pixel_rati
     assert len(packed) == 32 and packed[16:] == bytes(16)
 
 
-def test_the_mirror_draws_the_visible_children_but_the_container_and_again_only_on_a_change():
-    QApplication.instance() or QApplication([])
+def test_the_mirror_draws_the_visible_children_but_the_container_and_again_only_on_a_change(qt):
     view = QWidget()
     view.resize(300, 200)
     container = QWidget(view)
@@ -52,10 +52,9 @@ def test_the_mirror_draws_the_visible_children_but_the_container_and_again_only_
     view.close()
 
 
-def test_the_mirror_leaves_out_a_child_window_such_as_the_views_context_menu():
+def test_the_mirror_leaves_out_a_child_window_such_as_the_views_context_menu(qt):
     """The view's context menu is its child but a window of its own, placed on the screen: it was drawn into the
     frame too, a copy of the open menu at its screen position."""
-    QApplication.instance() or QApplication([])
     view = QWidget()
     view.resize(300, 200)
     label = QLabel("12 fps", view)
@@ -133,10 +132,9 @@ def _fake_device(view, rhi: FakeRhi) -> list[str]:
 
 
 @pytest.mark.parametrize("lost_at", ["begin", "end"])
-def test_a_lost_device_lets_everything_of_it_go_and_the_next_frame_makes_a_new_one(lost_at, monkeypatch):
+def test_a_lost_device_lets_everything_of_it_go_and_the_next_frame_makes_a_new_one(qt, lost_at, monkeypatch):
     """A driver reset ends a frame with the device lost: the view kept the dead device and drew nothing from then on
     (a ``QRhiWidget`` makes a new one on its own)."""
-    QApplication.instance() or QApplication([])
     view = rhiwindow.CRhiWindowView()
     lost, fine = QRhi.FrameOpResult.FrameOpDeviceLost, QRhi.FrameOpResult.FrameOpSuccess
     rhi = FakeRhi(lost, fine) if lost_at == "begin" else FakeRhi(fine, lost)
@@ -176,8 +174,7 @@ def test_the_frame_cap_waits_the_difference_of_the_weighted_work_times_of_the_la
     assert pacing.m_next_at_s == 11.0
 
 
-def test_every_frame_times_its_begin_frame(monkeypatch):
-    QApplication.instance() or QApplication([])
+def test_every_frame_times_its_begin_frame(qt, monkeypatch):
     view = rhiwindow.CRhiWindowView()
 
     class SlowRhi(FakeRhi):
@@ -196,8 +193,7 @@ def test_every_frame_times_its_begin_frame(monkeypatch):
         view.deleteLater()
 
 
-def test_vsync_off_is_a_swap_chain_flag_made_with_the_next_chain():
-    QApplication.instance() or QApplication([])
+def test_vsync_off_is_a_swap_chain_flag_made_with_the_next_chain(qt):
     view = rhiwindow.CRhiWindowView()
     flags: list = []
 
@@ -235,8 +231,7 @@ def test_vsync_off_is_a_swap_chain_flag_made_with_the_next_chain():
         view.deleteLater()
 
 
-def test_a_capped_view_asks_for_its_next_frame_with_one_precise_timer_and_an_uncapped_one_at_once():
-    QApplication.instance() or QApplication([])
+def test_a_capped_view_asks_for_its_next_frame_with_one_precise_timer_and_an_uncapped_one_at_once(qt):
     view = rhiwindow.CRhiWindowView()
     try:
         view.update()  # no cap: the zero timer, as before
@@ -254,8 +249,7 @@ def test_a_capped_view_asks_for_its_next_frame_with_one_precise_timer_and_an_unc
         view.deleteLater()
 
 
-def test_a_frame_texture_the_device_refuses_is_kept_as_the_reason_not_raised():
-    QApplication.instance() or QApplication([])
+def test_a_frame_texture_the_device_refuses_is_kept_as_the_reason_not_raised(qt):
     view = rhiwindow.CRhiWindowView()
     _fake_device(view, FakeRhi())
     try:
@@ -274,10 +268,10 @@ def _refusing_device(view, why: str) -> None:
     view._make_device = refuse
 
 
-def test_a_device_that_cannot_start_makes_the_view_a_widget_before_its_first_frame_and_says_why():
+def test_a_device_that_cannot_start_makes_the_view_a_widget_before_its_first_frame_and_says_why(qt):
     """A remote desktop, a driver or a hybrid card can refuse the window's device or swap chain: the view then stayed
     empty for good. It becomes a ``QRhiWidget`` (the event that found the failure is done first) and tells the owner."""
-    app = QApplication.instance() or QApplication([])
+    app = qt
     view = desktoprhiview.CWindowIslandView3D(None)
     said = []
     view.status.connect(said.append)
@@ -295,8 +289,8 @@ def test_a_device_that_cannot_start_makes_the_view_a_widget_before_its_first_fra
         view.deleteLater()
 
 
-def test_a_swap_chain_that_cannot_be_made_again_is_a_start_failure_but_not_after_a_frame_was_shown():
-    app = QApplication.instance() or QApplication([])
+def test_a_swap_chain_that_cannot_be_made_again_is_a_start_failure_but_not_after_a_frame_was_shown(qt):
+    app = qt
     refused = QRhi.FrameOpResult.FrameOpError
     view = rhiwindow.CRhiWindowView()
     reasons = []
@@ -320,22 +314,20 @@ def test_a_swap_chain_that_cannot_be_made_again_is_a_start_failure_but_not_after
         shown.deleteLater()
 
 
-def test_the_island_views_window_frames_count_for_its_rest_after_a_slow_frame(monkeypatch):
+def test_the_island_views_window_frames_count_for_its_rest_after_a_slow_frame(qt, monkeypatch):
     """Its frames are no paint events: a slow one was never followed by the rest the widget takes (performance.md
     6, item 2), so an island that loads in the window kept the thread busy."""
-    QApplication.instance() or QApplication([])
     view = desktoprhiview.CWindowIslandView3D(None)
     monkeypatch.setattr(view, "_swap_frame", lambda _grab: time.sleep(0.12))
     try:
         view._m_input_at = time.monotonic() - 10.0
         view.frame_now()
-        assert view._m_paint_s > desktopview.SLOW_FRAME_S and view._resting(time.monotonic())
+        assert view._m_paint_s > islandview.SLOW_FRAME_S and view._resting(time.monotonic())
     finally:
         view.deleteLater()
 
 
-def test_the_own_window_is_made_only_with_direct3d_12_on_windows_own_platform():
-    QApplication.instance() or QApplication([])
+def test_the_own_window_is_made_only_with_direct3d_12_on_windows_own_platform(qt):
     assert not rhiwindow.is_possible("d3d12")  # the tests' offscreen platform makes no native windows
     assert not rhiwindow.is_possible("vulkan")
     view = desktoprhiview.make_island_view("d3d12", None, is_own_window=True)
@@ -351,10 +343,10 @@ import numpy as np
 from PySide6.QtCore import QEvent, QObject, QPoint, Qt
 from PySide6.QtGui import QRhiSwapChain
 from PySide6.QtWidgets import QApplication, QDockWidget, QMainWindow, QTextEdit
-from tests.editor.editorfakes import edit_island as island
+from tests.islandkit.islandkitfakes import edit_island as island
 from tests.render.renderfakes import keep_off_screen
 from annotoolbox.editor.desktop.desktoprhiview import CWindowIslandView3D, make_island_view
-from annotoolbox.editor.editsession import CEditSession
+from annotoolbox.islandkit.editsession import CEditSession
 from annotoolbox.render import camera
 app = QApplication([])
 window = QMainWindow()

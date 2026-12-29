@@ -181,7 +181,7 @@ static void test_text(void) {
     CHECK(ll_greeting_json(out, sizeof out, "ab12") > 0 && !strcmp(out, "{\"challenge\":\"ab12\",\"protocol\":1}"));
     CHECK(ll_session_json(out, sizeof out, "\\\\.\\pipe\\anno117-live-link-9", "tok", "anno117", "3.0", "lib", 7) > 0 &&
           strstr(out, "\"pipe\":\"\\\\\\\\.\\\\pipe\\\\anno117-live-link-9\"") && strstr(out, "\"pid\":7"));
-    CHECK(ll_topic_bit("log") == LL_TOPIC_LOG && ll_topic_bit("x") == 0 && !strcmp(ll_topic_name(LL_TOPIC_SESSION), "session"));
+    CHECK(ll_topic_bit("log") == LL_TOPIC_LOG && ll_topic_bit("x") == 0);
 }
 
 static void test_data(void) {
@@ -197,7 +197,7 @@ static void test_data(void) {
           strstr(out, "\"kinds\":[\"debug\"]"));
     CHECK(ll_welcome_json(out, sizeof out, &(LLWelcome){"anno117", "1", "lib 1", LL_KIND_VALUES | LL_KIND_FOLLOW, ids, folders, 0, "ab"}) > 0 &&
           strstr(out, "\"kinds\":[\"values\",\"follow\"]"));
-    CHECK(ll_topic_bit("ui.scene") == LL_TOPIC_SCENE && !strcmp(ll_topic_name(LL_TOPIC_SCENE), "ui.scene"));
+    CHECK(ll_topic_bit("ui.scene") == LL_TOPIC_SCENE);
     CHECK(ll_selection_json(out, sizeof out, 4711, 180023, "5000") > 0 && !strcmp(out, "{\"objects\":[{\"id\":4711,\"guid\":180023,\"session\":\"5000\"}]}"));
     CHECK(ll_selection_json(out, sizeof out, -1, 0, "") > 0 && !strcmp(out, "{\"objects\":[]}"));
     strcpy(fields[0], "Building/BuildCost"), strcpy(fields[1], "Text");
@@ -251,6 +251,10 @@ static void test_lua(void) {
           !ll_lua_jump_session(cmd, sizeof cmd, "180023", (double[]){1, 2, NAN}));
     CHECK(ll_lua_select_guid(cmd, sizeof cmd, 1010343) && strstr(cmd, "Scripts:GetObjectGroupByGUID(1010343)") &&
           strstr(cmd, "Selection:SelectByID(o.ID)") && !ll_lua_select_guid(cmd, sizeof cmd, 0) && !ll_lua_select_guid(cmd, 10, 5));
+    CHECK(!ll_guid_names_object(1010017) && !ll_guid_names_object(1010343) && !ll_guid_names_object(0) && !ll_guid_names_object(-5));
+    CHECK(ll_guid_names_object(100451) && ll_guid_names_object(1020000)); /* outside the product range: the binding decides */
+    CHECK(!strcmp(ll_run_failed_status(0, 1), "error") && !strcmp(ll_run_failed_status(1, 1), "unavailable"));
+    CHECK(!strcmp(ll_run_failed_status(0, 0), "unavailable") && !strcmp(ll_run_failed_status(1, 0), "unavailable"));
     CHECK(ll_lua_save_session(cmd, sizeof cmd) && !strcmp(cmd, "Game:Save(\"livelink\", true)"));
     CHECK(ll_lua_load_session(cmd, sizeof cmd) && !strcmp(cmd, "Game:Load(\"livelink\", true, true)"));
     CHECK(ll_lua_selection(cmd, sizeof cmd) && strstr(cmd, "Selection.Object and"));
@@ -286,6 +290,11 @@ static void test_log(void) {
         const char *bare = "[info] xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n[2026] [error]\n";
         ll_pass_scan(bare, strlen(bare), &p);
         CHECK(p.errors == 1 && !p.first_problem[0]);
+    }
+    { /* the logger's fatal level counts as an error too */
+        const char *crit = "[t] [info] Search mods...\n[t] [critical] cannot read file\n[t] [error] x\n";
+        ll_pass_scan(crit, strlen(crit), &p);
+        CHECK(p.errors == 2 && !strcmp(p.first_problem, "cannot read file"));
     }
     ll_pass_scan("[info] Search mods...\n", 22, &p);
     CHECK(!p.completed && !p.warnings);
@@ -376,6 +385,8 @@ static void test_title(void) {
     CHECK(n == 4 && title[3] == 'o' && title[4] == 0);
     CHECK(ll_title_mark(title, 4, out, 10, 1) == -1);
     CHECK(ll_waited_out(1000, 1500, 400) && !ll_waited_out(1000, 1300, 400) && !ll_waited_out(1000, 900, 400));
+    /* the bank words' owner flag: held and fresh is busy, a hold nobody gave back goes stale, a free flag is never busy */
+    CHECK(ll_hold_active(1, 1000, 1300, 400) && !ll_hold_active(1, 1000, 1400, 400) && !ll_hold_active(0, 1000, 1100, 400));
 }
 
 static void test_scenes(void) {

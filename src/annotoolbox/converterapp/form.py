@@ -30,6 +30,15 @@ from . import commandform
 STATE_APP = "converter"  # the settings' ``apps`` entry the window keeps its own state in
 # options the form shows under their own name and remembers between runs (dest -> its label and tooltip texts)
 REMEMBERED = {"reskin": (N_("convert.reskin"), N_("convert.reskin_tip"))}
+# flags whose own words read as a label only to someone who knows the command line (flag -> label text)
+FLAG_WORDS = {
+    "--force": N_("convert.opt_force"),
+    "--form": N_("convert.opt_form"),
+    "--anim": N_("convert.opt_anim"),
+    "--anims": N_("convert.opt_anims"),
+    "--lods": N_("convert.opt_lods"),
+    "--texture": N_("convert.opt_texture"),
+}
 
 
 class COptionsForm(QObject):
@@ -133,6 +142,9 @@ def _label(field: commandform.SField) -> QLabel:
     name = field.flag or field.dest
     if field.dest in REMEMBERED:
         label = QLabel(tr(REMEMBERED[field.dest][0]))
+    elif name in FLAG_WORDS:
+        shown = tr(FLAG_WORDS[name])
+        label = QLabel(f"{shown} *" if field.is_required else shown)
     else:  # the flag's words are English: in another interface language the flag itself stays the label
         shown = words_of(name) if i18n.current() == "en" else name
         label = QLabel(f"{shown} *" if field.is_required else shown)

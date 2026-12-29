@@ -90,7 +90,7 @@ def cmd_bc7(args: argparse.Namespace) -> int:
 
 
 def cmd_wem(args: argparse.Namespace) -> int:
-    from ..soundedit import clipcodec
+    from ..exporting import clipcodec
 
     def make(source: Path, target: Path) -> None:
         clip = clipcodec.read_clip(source.read_bytes(), source.name)

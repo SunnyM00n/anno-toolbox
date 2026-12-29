@@ -27,6 +27,15 @@ def test_the_class_is_the_one_that_has_every_first_name():
     assert T.roots_with({"NoSuchFieldAnywhere"}) == [] and T.roots_with(set()) == []
 
 
+def test_a_scene_with_fields_the_lua_interface_lacks_takes_the_class_that_holds_most_of_the_names():
+    assert T.roots_most_of({"MajorNotificationData", "IsMetaMenu", "NotInTheInterface"}) == ROOT
+    assert T.roots_most_of({"IsMetaMenu", "NotInTheInterface"}) == []  # one name is no evidence
+    assert T.roots_most_of({"NoSuchFieldAnywhere", "NorThis"}) == [] and T.roots_most_of(set()) == []
+    portrait = T.roots_most_of({"LeftPortraitData", "RightPortraitData", "ChromaKeyColor", "SkipMovie"})
+    assert portrait == ["rdgs.CPortraitSceneData"]
+    assert T.kind_of(portrait, ("RightPortraitData", "Portrait3D", "PortraitGUID")) == "number"  # an asset's GUID
+
+
 def test_a_sample_follows_the_games_type_of_its_field_over_the_guess_from_its_name():
     from annotoolbox.uiengine import placeholders
 

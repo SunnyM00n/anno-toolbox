@@ -12,14 +12,13 @@ from __future__ import annotations
 from pathlib import Path
 
 from ..formats.rda import write_v20
-from ..gamedata.assets import game1701
+from ..gamedata.assets import game1701, modops
 from ..gamedata.assets.assetdoc import CAssetDocument
 from ..gamedata.assets.gamefiles import LAYOUTS
 from ..gamedata.assets.xmltree import to_text
+from ..gamedata.texts import render as textrender
+from ..gamedata.texts import textfiles, texttable
 from ..sources import icons2070
-from ..textedit import render as textrender
-from ..textedit import textfiles, texttable
-from . import modops
 
 
 def placements(doc: CAssetDocument) -> tuple[dict[int, list[int]], dict[int, list[int]], list[int]]:

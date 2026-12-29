@@ -3,7 +3,7 @@ templates' and its component's), its text, its background and, once placed, its 
 
 ``build(files, dialog, state, screen, measure)`` is the entry: a ``SNode`` tree in one of the ``STATES`` on one of
 the ``SCREENS``, placed by ``placing.layout``; ``placed.frame_of`` gives what a painter draws. What is inferred (a
-card layout's first page, the text colours) is in docs/ui/old-gui.md; the game's rules are docs/ui/2070/layout.md.
+card layout's rest page, the text colours) is in docs/ui/old-gui.md; the game's rules are docs/ui/2070/layout.md.
 """
 
 from __future__ import annotations
@@ -12,8 +12,9 @@ import math
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
+from ..formats import bkgtiling
 from ..uicore.matrices import Rect
-from . import backgrounds, designplacing, eventscripts2070, measured, pictures2070, placing, richtext, sizerules2070
+from . import designplacing, eventscripts2070, measured, pictures2070, placing, richtext, sizerules2070
 from .files import COldGui, SFont, SLook
 from .gui2070 import REFERENCE_SIZE, CTemplates, SWidget, is_on, text_setting
 from .placing import Measure, SNode
@@ -24,7 +25,7 @@ from .values import CLiteralText
 SCREENS = {"5:4": (1280.0, 1024.0), "4:3": (1365.0, 1024.0), "16:10": (1638.0, 1024.0), "16:9": (1820.0, 1024.0),
            "21:9": (2389.0, 1024.0), "1920x1080 1:1": placing.screen_space(1920, 1080),
            "2560x1440 1:1": placing.screen_space(2560, 1440)}  # fmt: skip
-STATE_ORDER = backgrounds.REST  # the state drawn at rest, the first found
+STATE_ORDER = bkgtiling.REST  # the state drawn at rest, the first found
 STATES = ("Normal", "Normal+MouseOver", "Normal+MouseButtonDown", "Normal+Disabled", "Checked", "Checked+MouseOver",
           "Checked+MouseButtonDown", "Checked+Disabled")  # fmt: skip
 
@@ -126,6 +127,7 @@ def _tree(run: SPlacing, dialog: SWidget) -> SNode:
     root = _node(run, dialog, None)
     root.is_visible = True  # the game shows a frame when it opens one: the preview is that moment
     _fill(run, root, dialog)
+    _follow_groups(root)
     return root
 
 
@@ -169,12 +171,13 @@ def _node(run: SPlacing, widget: SWidget, parent: SNode | None) -> SNode:
     node.font = files.fonts.get(str(text_setting(props).get("FONT") or props.get("FONT") or ""))
     node.selector = str(text_setting(props).get("STYLESELECTOR") or props.get("STYLESELECTOR") or "").strip()
     node.style = run.sheet.get(node.selector)
+    node.style_align = run.sheet.own_alignment(node.selector)
     if node.style is not None and node.style.is_upper_case:
         node.text = node.text.upper()
     node.icon = files.icon(props.get("ICONGUID")) if str(props.get("ICONGUID", "-1")).strip() != "-1" else None
     node.is_sized_by_text = run.should_size_to_text
     rest = eventscripts2070.rest_scale(widget.events)
-    if rest is not None and not is_on(props, "TOGGLED"):
+    if rest is not None and not is_on(props, "TOGGLED") and not is_on(props, "SCALEFIXED"):
         node.props = {**node.props, "SCALEX": str(rest), "SCALEY": str(rest)}
     node.size_rules = sizerules2070.rules_of(widget.events, files.size_functions)
     node.change_rules = sizerules2070.rules_of(widget.events, files.size_functions, sizerules2070.ON_CHANGE)
@@ -185,18 +188,44 @@ def _node(run: SPlacing, widget: SWidget, parent: SNode | None) -> SNode:
 
 
 def _fill(run: SPlacing, node: SNode, widget: SWidget, seen: tuple = ()) -> None:
-    """The node's children, in ``ZORDER`` (stable: ties keep the file's order); a card layout shows its first."""
+    """The node's children, in ``ZORDER`` (stable: ties keep the file's order); a card layout rests on one page
+    (``_rest_page``)."""
     kids = [
         (_node(run, child, node), child)
         for child in (_resolved(run, widget)[1] if widget not in seen else ())  # a component in itself is not followed
     ]
+    if node.kind == "CARDLAYOUT":
+        _rest_page([kid for kid, _ in kids])  # the file's order: the cards as they are added
     kids.sort(key=lambda kc: _zorder(kc[0]))
     node.children = [k for k, _ in kids]
-    if node.kind == "CARDLAYOUT":
-        for kid, _ in kids[1:]:
-            kid.is_visible = False  # one page shows
     for kid, child in kids:
         _fill(run, kid, child, (*seen, widget))
+
+
+def _rest_page(cards: list[SNode]) -> None:
+    """A card layout at rest (docs/ui/2070/layout.md, "The card at rest"): as the cards are added each one whose
+    ``VISIBLE`` is on becomes the current one and the others are hidden, so the last visible card in the file's order
+    stays; with none visible none shows."""
+    last = next((card for card in reversed(cards) if card.is_visible), None)
+    for card in cards:
+        card.is_visible = card is last
+
+
+def _follow_groups(root: SNode) -> None:
+    """A card layout whose ``BUTTONGROUP`` names a container of buttons shows, on every layout pass, the card at the
+    place of the first toggled button among that container's buttons; with none toggled the card stays. A page a fill
+    chose (``PAGEFROM``) is the game's own reading and stays."""
+    containers = {node.widget.uid: node for node in root.walk() if node.widget.uid is not None}
+    for layout in root.walk():
+        group = str(layout.props.get("BUTTONGROUP") or "").strip()
+        container = containers.get(int(group)) if layout.kind == "CARDLAYOUT" and group.lstrip("-").isdigit() else None
+        if container is None or "PAGEFROM" in layout.props:
+            continue
+        buttons = [kid for kid in container.children if kid.kind == "BUTTON"]
+        place = next((i for i, button in enumerate(buttons) if is_on(button.props, "TOGGLED")), None)
+        if place is not None and place < len(layout.children):
+            for index, card in enumerate(layout.children):
+                card.is_visible = index == place
 
 
 def _zorder(node: SNode) -> int:

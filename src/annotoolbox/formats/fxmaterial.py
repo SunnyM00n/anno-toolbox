@@ -13,8 +13,10 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
+from .errors import CFormatError
 
-class CMaterialError(ValueError):
+
+class CMaterialError(CFormatError):
     pass
 
 

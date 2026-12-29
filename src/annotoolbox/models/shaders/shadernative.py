@@ -147,7 +147,9 @@ class CNativeShaders:
             return found.result() if isinstance(found, Future) else found
         try:
             made = make()
-        except BaseException as exc:
+        except (
+            BaseException
+        ) as exc:  # pattern: ok (handed to the waiting threads through the future, then raised again)
             with self._m_lock:
                 del table[key]
             found.set_exception(exc)

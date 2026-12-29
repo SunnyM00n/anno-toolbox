@@ -83,7 +83,7 @@ def test_shared_parts_may_differ():
 
 
 def test_a_new_branch_guid_fails_and_an_old_one_does_not():
-    guid = 520_000_123
+    guid = 520_170_002
     with_guid = account(extra=(guid,))
     new = accountdiff.compare(account(), with_guid, RANGE)
     assert [hit.guid for hit in new.new_guids] == [guid]
@@ -94,7 +94,7 @@ def test_a_new_branch_guid_fails_and_an_old_one_does_not():
 
 
 def test_range_guids_in_the_asset_watcher_are_counted_on_their_own_line_and_never_fail():
-    result = accountdiff.compare(account(), account(watched=(520_000_001, 520_000_002, 5)), RANGE)
+    result = accountdiff.compare(account(), account(watched=(520_002_001, 520_002_002, 5)), RANGE)
     assert result.watcher_guids == 2 and not result.new_guids and not result.old_guids
     assert accountdiff.exit_code(result) == 0
     line = next(line for line in accountdiff.format_report(result) if line.startswith("asset watcher GUIDs: 2"))
@@ -102,7 +102,7 @@ def test_range_guids_in_the_asset_watcher_are_counted_on_their_own_line_and_neve
 
 
 def test_the_watcher_exception_does_not_cover_the_unlock_states():
-    result = accountdiff.compare(account(), account(extra=(520_000_001,), watched=(520_000_002,)), RANGE)
+    result = accountdiff.compare(account(), account(extra=(520_002_001,), watched=(520_002_002,)), RANGE)
     assert result.watcher_guids == 1 and len(result.new_guids) == 1
     assert accountdiff.exit_code(result) == 1
 
@@ -146,7 +146,7 @@ def test_the_command_exit_codes(tmp_path, capsys):
     assert commands.cmd_account_diff(_args(before, changed)) == 1
     assert "CHANGED    unlocks" in capsys.readouterr().out
     with_guid = tmp_path / "guid.a8s"
-    with_guid.write_bytes(account(extra=(520_000_005,)))
+    with_guid.write_bytes(account(extra=(520_110_001,)))
     assert commands.cmd_account_diff(_args(before, with_guid, "520,000,000-520,999,999")) == 1
     assert commands.cmd_account_diff(_args(before, with_guid, "x-y")) == 2
     assert commands.cmd_account_diff(_args(before, tmp_path / "missing.a8s")) == 2

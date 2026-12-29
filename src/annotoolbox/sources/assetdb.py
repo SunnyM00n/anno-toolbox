@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+import warnings
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from typing import Any, overload
@@ -49,13 +51,23 @@ def optional_int(value: Any, default: int | None = None) -> int | None:
         return default
 
 
+def _finite(found: float, value: Any, default):
+    """``found`` when it is a number a game value can hold; ``default`` for ``nan`` and ``inf``, with a warning that
+    names the value (a file that holds one is a damaged file, which is said, not hidden)."""
+    if math.isfinite(found):
+        return found
+    warnings.warn(f"{value!r} is no number a game value holds; {default!r} is used", RuntimeWarning, stacklevel=3)
+    return default
+
+
 def number(value: Any, default: int = 0) -> int:
     """The whole number a ToolOne value holds (``"4096"``, ``"1.0"``); ``default`` when it is absent, empty or
-    no number."""
+    no number (``nan`` and ``inf`` warn)."""
     try:
-        return int(float(value)) if value not in (None, "") else default
+        found = float(value) if value not in (None, "") else None
     except (TypeError, ValueError):
         return default
+    return default if found is None else int(_finite(found, value, default))
 
 
 def goods_tons(kilos: int) -> int:
@@ -66,11 +78,13 @@ def goods_tons(kilos: int) -> int:
 
 
 def decimal(value: Any, default: float = 0.0) -> float:
-    """The number a ToolOne value holds (``"0.5"``); ``default`` when it is absent, empty or no number."""
+    """The number a ToolOne value holds (``"0.5"``); ``default`` when it is absent, empty or no number (``nan`` and
+    ``inf`` warn)."""
     try:
-        return float(value) if value not in (None, "") else default
+        found = float(value) if value not in (None, "") else None
     except (TypeError, ValueError):
         return default
+    return default if found is None else _finite(found, value, default)
 
 
 def dig(data: Any, path: str) -> Any:

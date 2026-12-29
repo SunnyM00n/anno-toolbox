@@ -1,7 +1,7 @@
 """The window side of the two ways an imported mod's patch files meet the Assets app (docs/mod-import.md, "Phase 2 as
 built" and "Phase 6 as built"): the report to confirm, the change and its undo, their results said in the Project
 window's log. ``HANDOVER`` (the net change set, ``handover.py``) and ``LAYERED`` (edits on top of the mod,
-``layered.py``) are the records the Assets part carries (``suite.handovers``); a ``SWay`` is what the two differ in.
+``layered.py``) are the records the Assets part carries (``suite.project.handovers``); a ``SWay`` is what the two differ in.
 """
 
 from __future__ import annotations
@@ -14,9 +14,9 @@ from PySide6.QtWidgets import QMessageBox, QWidget
 
 from ..gamedata.assets.assetgame import open_installed
 from ..infra.i18n import N_, tr
-from ..suite import project as projects
 from ..suite.background import CBackground
-from ..suite.handovers import SHandover
+from ..suite.project import project as projects
+from ..suite.project.handovers import SHandover
 from . import handover, layered
 
 Say = Callable[[str], None]

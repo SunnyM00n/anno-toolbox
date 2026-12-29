@@ -129,6 +129,13 @@ def coast_distance(heights: np.ndarray, cell_count: int, size_tiles: float) -> n
     return out
 
 
+def sea_maps(editor) -> tuple[bytes, bytes]:
+    """The island's ``WaterInfos`` and ``WaterFlow`` maps as raw RGBA bytes (b"" for one the file lacks)."""
+    view_renderer = getattr(getattr(editor, "m_view", None), "rd3d", None)
+    flow = view_renderer.path("WaterFlow") if view_renderer is not None else None
+    return editor.water_infos(), flow.find("map").data if flow is not None else b""
+
+
 def coast_for(infos: bytes, heights: np.ndarray, size_tiles: float) -> np.ndarray:
     """The coast's distance ``set_island`` takes for these water maps: on the cells of their info map (a distance
     pass over the island: seconds on a large one, so made where the window's thread does not wait for it)."""

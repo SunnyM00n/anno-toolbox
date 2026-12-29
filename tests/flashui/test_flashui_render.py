@@ -16,12 +16,11 @@ LIVE = "ExtractedFireFiles\\pngs\\rtt_PortraitHome.png"
 
 
 @pytest.fixture(scope="module")
-def qt():
+def qt(qt):
     pytest.importorskip("PySide6")
-    from PySide6.QtWidgets import QApplication
 
     # a widgets application: a later test in the same worker builds widgets on whatever instance stands
-    app = QApplication.instance() or QApplication([])
+    app = qt
     from annotoolbox.flashui import uirender
 
     return uirender, app

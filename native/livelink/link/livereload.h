@@ -12,6 +12,9 @@
    log. How many were queued; -1 when the module is not running. */
 int hlib_live_reload_files(const char *mod_id, const char *const *paths, int n, const char *source);
 /* The same with the batch it was queued under (0 when nothing was queued or refused), and what each of its files came to. */
+/* Effect files of the game's archives (a mounted branch's) by their archive path; no mod folder is checked. Only .fx
+   files; the others are refused in the results. As hlib_live_reload_batch otherwise. */
+int hlib_live_reload_archive_files(const char *const *paths, int n, const char *source, uint32_t *batch);
 int hlib_live_reload_batch(const char *mod_id, const char *const *paths, int n, const char *source, uint32_t *batch);
 enum { HLIB_RELOAD_DONE = 1, HLIB_RELOAD_HANDED, HLIB_RELOAD_NOT_LOADED, HLIB_RELOAD_REFUSED };
 typedef struct {

@@ -4,6 +4,8 @@
 
 #include <d3d12/d3d12-backend.h>  // NVRHI's own types: the root signature and tables a foreign list is given
 
+#include <algorithm>
+#include <climits>
 #include <cstring>
 
 namespace gpu {
@@ -41,9 +43,10 @@ void CommandList::execute() {
 
 void CommandList::write_buffer(Buffer& b, const std::string& data, uint64_t offset) {
     if (!b.handle) throw Error("a write to a released buffer");
-    if (offset + data.size() > b.size) throw Error("a write past the buffer's end");
+    if (offset > b.size || data.size() > b.size - offset) throw Error("a write past the buffer's end");  // no sum: it wraps
     if (b.get()->getDesc().cpuAccess == nvrhi::CpuAccessMode::Write) {  // an upload buffer: written at once
         auto* p = static_cast<uint8_t*>(device_.nv->mapBuffer(b.get(), nvrhi::CpuAccessMode::Write));
+        if (!p) throw Error("the upload buffer could not be mapped");  // a removed device
         std::memcpy(p + offset, data.data(), data.size());
         device_.nv->unmapBuffer(b.get());
         return;
@@ -51,37 +54,86 @@ void CommandList::write_buffer(Buffer& b, const std::string& data, uint64_t offs
     rec()->writeBuffer(b.get(), data.data(), data.size(), offset);
 }
 
+// D3D12CalcSubresource of plane 0
+static UINT calc_subresource(uint32_t mip, uint32_t layer, const D3D12_RESOURCE_DESC& desc) {
+    return mip + layer * desc.MipLevels;
+}
+
 void CommandList::write_texture(Texture& t, uint32_t layer, uint32_t mip, const std::string& data, size_t row_pitch,
                                 size_t depth_pitch) {
-    rec()->writeTexture(t.get(), layer, mip, data.data(), row_pitch, depth_pitch);
+    nvrhi::ITexture* texture = t.live();
+    auto* resource = reinterpret_cast<ID3D12Resource*>(t.native());
+    if (!resource) throw Error("the texture has no Direct3D 12 resource");
+    const D3D12_RESOURCE_DESC desc = resource->GetDesc();
+    uint32_t layers = desc.Dimension == D3D12_RESOURCE_DIMENSION_TEXTURE3D ? 1u : desc.DepthOrArraySize;
+    if (mip >= desc.MipLevels || layer >= layers) throw Error("write_texture: the level or layer is not in the texture");
+    // NVRHI copies numRows rows of min(row pitch, row size) bytes for each depth slice from ``data`` and checks
+    // nothing: the bytes the copy reads must all be there
+    UINT rows = 0;
+    UINT64 row_size = 0, total = 0;
+    D3D12_PLACED_SUBRESOURCE_FOOTPRINT footprint;
+    device_.d3d->GetCopyableFootprints(&desc, calc_subresource(mip, layer, desc), 1, 0, &footprint, &rows, &row_size,
+                                       &total);
+    uint64_t pitch = row_pitch ? uint64_t(row_pitch) : row_size;
+    uint64_t depth = footprint.Footprint.Depth;
+    uint64_t last_row = std::min<uint64_t>(pitch, row_size);
+    uint64_t need = 0;
+    bool wraps = false;
+    auto sum = [&](uint64_t a, uint64_t b) {  // no wrapping: a sum past 2^64 is more than any data holds
+        wraps = wraps || a > UINT64_MAX - b;
+        return a + b;
+    };
+    auto product = [&](uint64_t a, uint64_t b) {
+        wraps = wraps || (a && b > UINT64_MAX / a);
+        return a * b;
+    };
+    if (rows && depth)
+        need = sum(sum(product(uint64_t(depth_pitch), depth - 1), product(pitch, rows - 1)), last_row);
+    if (wraps || need > data.size())
+        throw Error("write_texture: the data holds " + std::to_string(data.size()) + " bytes, the level needs " +
+                    (wraps ? std::string("more than 2^64") : std::to_string(need)));
+    rec()->writeTexture(texture, layer, mip, data.data(), row_pitch, depth_pitch);
 }
 
 void CommandList::clear_color(Texture& t, float r, float g, float b, float a) {
-    rec()->clearTextureFloat(t.get(), nvrhi::AllSubresources, nvrhi::Color(r, g, b, a));
+    rec()->clearTextureFloat(t.live(), nvrhi::AllSubresources, nvrhi::Color(r, g, b, a));
 }
 
 void CommandList::clear_depth(Texture& t, float depth, uint32_t stencil) {
+    nvrhi::ITexture* texture = t.live();
     bool has_stencil = nvrhi::getFormatInfo(t.desc.format).hasStencil;
-    rec()->clearDepthStencilTexture(t.get(), nvrhi::AllSubresources, true, depth, has_stencil, uint8_t(stencil));
+    rec()->clearDepthStencilTexture(texture, nvrhi::AllSubresources, true, depth, has_stencil, uint8_t(stencil));
 }
 
-void CommandList::clear_uint(Buffer& b, uint32_t value) { rec()->clearBufferUInt(b.get(), value); }
+void CommandList::clear_uint(Buffer& b, uint32_t value) { rec()->clearBufferUInt(b.live(), value); }
 
 void CommandList::copy_to_staging(Staging& s, Texture& t) {
-    rec()->copyTexture(s.get(), nvrhi::TextureSlice(), t.get(), nvrhi::TextureSlice());
+    nvrhi::IStagingTexture* to = s.live();
+    rec()->copyTexture(to, nvrhi::TextureSlice(), t.live(), nvrhi::TextureSlice());
 }
 
 void CommandList::copy_texture(Texture& dst, Texture& src) {
-    rec()->copyTexture(dst.get(), nvrhi::TextureSlice(), src.get(), nvrhi::TextureSlice());
+    nvrhi::ITexture* to = dst.live();
+    rec()->copyTexture(to, nvrhi::TextureSlice(), src.live(), nvrhi::TextureSlice());
 }
 
 void CommandList::copy_region(Texture& dst, uint32_t dst_layer, uint32_t dst_mip, uint32_t x, uint32_t y,
                               Texture& src, uint32_t src_layer, uint32_t src_mip, uint32_t width, uint32_t height) {
+    // a copy outside either texture is a device removal outside the debug layer, not an error it reports in time
+    auto inside = [](const Texture& t, uint32_t layer, uint32_t mip, uint64_t x0, uint64_t y0, uint64_t w, uint64_t h) {
+        const auto& d = t.desc;
+        if (mip >= d.mipLevels || layer >= std::max(1u, d.arraySize)) return false;
+        uint64_t mip_w = std::max(1u, d.width >> mip), mip_h = std::max(1u, d.height >> mip);
+        return x0 <= mip_w && w <= mip_w - x0 && y0 <= mip_h && h <= mip_h - y0;
+    };
+    if (!inside(dst, dst_layer, dst_mip, x, y, width, height) || !inside(src, src_layer, src_mip, 0, 0, width, height))
+        throw Error("copy_region outside a texture");
     nvrhi::TextureSlice to;
     to.setArraySlice(dst_layer).setMipLevel(dst_mip).setOrigin(x, y, 0).setSize(width, height, 1);
     nvrhi::TextureSlice from;
     from.setArraySlice(src_layer).setMipLevel(src_mip).setOrigin(0, 0, 0).setSize(width, height, 1);
-    rec()->copyTexture(dst.get(), to, src.get(), from);
+    nvrhi::ITexture* dst_live = dst.live();
+    rec()->copyTexture(dst_live, to, src.live(), from);
 }
 
 void CommandList::transitions(const std::vector<std::tuple<uintptr_t, int, int>>& items) {
@@ -115,6 +167,10 @@ void CommandList::draw(Framebuffer& fb, const Draw& d, bool indexed, float x, fl
     for (const auto& v : d.vertex_buffers)
         if (!v.first || !v.first->handle) throw Error("a released buffer in a draw");
     if (d.index_buffer && !d.index_buffer->handle) throw Error("a released buffer in a draw");
+    for (const auto& v : d.vertex_buffers)
+        if (v.second > v.first->size) throw Error("a buffer offset past the buffer's end");
+    if (d.index_buffer && (d.index_offset > d.index_buffer->size || d.index_offset > UINT32_MAX))
+        throw Error("a buffer offset past the buffer's end");
     nvrhi::GraphicsState state;
     state.pipeline = d.pipeline->graphics();
     state.framebuffer = fb.get();
@@ -296,6 +352,7 @@ void bind_root(const Root& set, const nvrhi::d3d12::RootSignature* root, const H
 std::pair<uint64_t, UINT> span_of(const Buffer* b, uint64_t at) {
     if (!b || !b->get()) throw Error("a released buffer in a draw");
     if (at > b->size) throw Error("a buffer offset past the buffer's end");
+    if (b->size - at > UINT_MAX) throw Error("a buffer view of more than 4 GiB in a draw");
     return {b->gpu_address() + at, UINT(b->size - at)};
 }
 
@@ -450,8 +507,9 @@ void copy_buffer(uintptr_t list_ptr, uintptr_t dst, uint64_t dst_offset, uintptr
     auto* to = reinterpret_cast<ID3D12Resource*>(dst);
     auto* from = reinterpret_cast<ID3D12Resource*>(src);
     // a copy past either end is a device removal, not an error the debug layer reports in time
-    if (dst_offset + size > to->GetDesc().Width || src_offset + size > from->GetDesc().Width)
-        throw Error("copy_buffer past a buffer's end");
+    uint64_t to_end = to->GetDesc().Width, from_end = from->GetDesc().Width;
+    if (dst_offset > to_end || size > to_end - dst_offset || src_offset > from_end || size > from_end - src_offset)
+        throw Error("copy_buffer past a buffer's end");  // no sums: they wrap
     foreign(list_ptr)->CopyBufferRegion(to, dst_offset, from, src_offset, size);
 }
 

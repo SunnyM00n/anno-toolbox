@@ -5,9 +5,11 @@
    its kind and why: logged when placed, listed in the start's report. Slots of class tables go in as a batch of
    their own (hlib_slot_layers). */
 #include "framework.h"
+#include "layercount_logic.h"
 #include "targets.h"
+#include "guardedread.h"
 
-#define LY_MAX 192
+#define LY_MAX LCNT_MAX_ROWS
 #define LY_BATCH 16
 #define LY_SLOT_BATCH 64
 
@@ -22,6 +24,10 @@ typedef struct {
     void **slot;
     unsigned offset;
     int module, withdrawn;
+    /* target_check=live: what the engine is given instead of fn (a stub that counts the entry), and the counters (index
+       + 1, 0 none): entered for this row, forwarded on the row that first took the target */
+    void *placed_fn;
+    int entered_ctr, forwarded_ctr;
 } Row;
 
 static Row s_rows[LY_MAX];
@@ -77,6 +83,93 @@ static void declare(const Row *r) {
                    g_target_names[r->target], r->why ? r->why : "no reason given");
 }
 
+/* Counting (target_check=live, design 4.2): the engine is given a stub that counts the entry and jumps to the layer, and the
+   first layer's next goes through one that counts what reaches the original. Stubs and counters are one allocation, so
+   the counters are always in reach of the stubs; it is never freed. All of it under the lock. */
+#define POOL_SIZE 65536
+#define POOL_COUNTERS 32768 /* the counters start here: entered by row, forwarded by LY_MAX + the first row */
+#ifndef LY_STUB_CAP
+#define LY_STUB_CAP (POOL_COUNTERS / LCNT_STUB_BYTES)
+#endif
+#ifndef LY_ALLOC
+#define LY_ALLOC VirtualAlloc
+#endif
+
+/* the pool holds every stub two rows can need, the counters are page aligned, and the stub's rel32 reaches them */
+typedef char pool_holds_the_counters[2 * LY_MAX * 8 <= POOL_SIZE - POOL_COUNTERS ? 1 : -1];
+typedef char pool_counters_are_page_aligned[POOL_COUNTERS % 4096 == 0 ? 1 : -1];
+typedef char pointers_are_eight_bytes[sizeof(void *) == 8 ? 1 : -1];
+
+static int s_counting, s_nstubs;
+static unsigned char *s_pool;
+static volatile LONG64 s_hits[T_COUNT];
+
+void hlib_layers_counting(int on) { s_counting = on; }
+
+void hlib_hit(int target) {
+    if (s_counting && target >= 0 && target < T_COUNT) InterlockedIncrement64(&s_hits[target]);
+}
+
+int hlib_hits_read(uint64_t *out, int cap) {
+    int n = cap < T_COUNT ? cap : T_COUNT;
+    for (int i = 0; i < n; i++) out[i] = (uint64_t)s_hits[i];
+    return n;
+}
+
+static volatile LONG64 *counter(int index) { return (volatile LONG64 *)(s_pool + POOL_COUNTERS) + index; }
+
+/* the stubs' half executable and read-only, the counters' half writable and never executable; NULL when memory is short */
+static unsigned char *pool_open(void) {
+    unsigned char *p = (unsigned char *)LY_ALLOC(NULL, POOL_SIZE, MEM_RESERVE, PAGE_NOACCESS);
+    if (!p) return NULL;
+    if (VirtualAlloc(p, POOL_COUNTERS, MEM_COMMIT, PAGE_EXECUTE_READ) &&
+        VirtualAlloc(p + POOL_COUNTERS, POOL_SIZE - POOL_COUNTERS, MEM_COMMIT, PAGE_READWRITE))
+        return p;
+    VirtualFree(p, 0, MEM_RELEASE);
+    return NULL;
+}
+
+/* a stub that counts and goes to target; NULL when counting cannot be set up (the caller then goes uncounted). Its page
+   goes to read-write-execute for the write and back to read-execute: never non-executable, other stubs on it may run. */
+static void *make_stub(void *target, int index) {
+    DWORD old;
+    if (!s_pool) s_pool = pool_open();
+    if (!s_pool || s_nstubs >= LY_STUB_CAP) return NULL;
+    unsigned char *at = s_pool + s_nstubs * LCNT_STUB_BYTES, *page = s_pool + (size_t)(at - s_pool) / 4096 * 4096;
+    if (!VirtualProtect(page, 4096, PAGE_EXECUTE_READWRITE, &old)) return NULL;
+    int ok = lcnt_stub(at, (const void *)counter(index), target);
+    VirtualProtect(page, 4096, PAGE_EXECUTE_READ, &old);
+    if (!ok) return NULL;
+    FlushInstructionCache(GetCurrentProcess(), at, LCNT_STUB_BYTES);
+    s_nstubs++;
+    return at;
+}
+/* what the engine or the layer in front calls for this row */
+static void *ours(const Row *r) { return r->placed_fn ? r->placed_fn : r->fn; }
+
+/* row at index idx: its entry counted; is_first: it places the site of its target, so it also counts what is forwarded */
+static void arm(Row *r, int idx, int is_first) {
+    r->placed_fn = NULL;
+    r->entered_ctr = r->forwarded_ctr = 0;
+    if (!s_counting || !splices(r->placed)) return;
+    void *stub = make_stub(r->fn, idx);
+    if (!stub) {
+        hlib_logf("layers: counting: no stub for a layer of %s, it runs uncounted", r->owner);
+        return;
+    }
+    r->placed_fn = stub;
+    r->entered_ctr = idx + 1;
+    if (is_first) r->forwarded_ctr = LY_MAX + idx + 1;
+}
+
+/* the first layer's next (the relay) goes through a counting stub; what a later layer takes as its next is that stub */
+static void count_forwarded(Row *r) {
+    if (!r->forwarded_ctr) return;
+    void *stub = make_stub(*r->next, r->forwarded_ctr - 1);
+    if (stub) InterlockedExchangePointer((void *volatile *)r->next, stub);
+    else r->forwarded_ctr = 0;
+}
+
 /* the batch's first row on a target no layer holds yet places the site */
 static int places_site(const Row *in, int i) {
     if (innermost(in[i].target) >= 0) return 0;
@@ -99,18 +192,24 @@ int hlib_layers(const char *owner, const HlibLayer *layers, int count) {
     }
     AcquireSRWLockExclusive(&s_lock);
     const char *bad = check(rows, count);
+    int stubs = s_nstubs; /* a refused install gives its stubs back */
     if (!bad) {
-        for (int i = 0; i < count; i++)
-            if ((site[i] = places_site(rows, i)) != 0) {
-                HlibEntry e = {rows[i].target, rows[i].fn, rows[i].next};
+        for (int i = 0; i < count; i++) {
+            site[i] = places_site(rows, i);
+            arm(&rows[i], s_nrows + i, site[i]);
+            if (site[i]) {
+                HlibEntry e = {rows[i].target, ours(&rows[i]), rows[i].next};
                 entries[ne++] = e;
             }
+        }
         ok = !ne || hlib_install_entry_observers(entries, ne);
+        if (!ok) s_nstubs = stubs;
         for (int i = 0; ok && i < count; i++) {
-            if (!site[i]) { /* behind the innermost: its next first, then the innermost calls it */
+            if (site[i]) count_forwarded(&rows[i]);
+            else { /* behind the innermost: its next first, then the innermost calls it */
                 void **prev = s_rows[innermost(rows[i].target)].next;
                 *rows[i].next = *prev;
-                InterlockedExchangePointer((void *volatile *)prev, rows[i].fn);
+                InterlockedExchangePointer((void *volatile *)prev, ours(&rows[i]));
             }
             s_rows[s_nrows++] = rows[i];
             declare(&rows[i]);
@@ -129,12 +228,15 @@ int hlib_thunk_layer(const char *owner, const HlibLayer *l) {
     const char *bad = check(&r, 1);
     if (!bad) {
         int in = innermost(r.target);
-        if (in < 0) {
-            ok = hlib_thunk_retarget(r.target, r.fn, r.next);
+        int stubs = s_nstubs;
+        arm(&r, s_nrows, in < 0);        if (in < 0) {
+            ok = hlib_thunk_retarget(r.target, ours(&r), r.next);
+            if (ok) count_forwarded(&r);
+            else s_nstubs = stubs;
         } else {
             void **prev = s_rows[in].next;
             *r.next = *prev;
-            InterlockedExchangePointer((void *volatile *)prev, r.fn);
+            InterlockedExchangePointer((void *volatile *)prev, ours(&r));
             ok = 1;
         }
         if (ok) {
@@ -260,8 +362,9 @@ int hlib_slot_layers(const char *owner, int kind, const char *why, const HlibSlo
         hlib_slot_chain_knows(hlib_slot_layer_original);
         hlib_logf("layers: %s: %d slot(s) redirected, %s (%s)", owner, count, kind_name(kind), why ? why : "no reason given");
     } else if (at >= 0) {
+        int table = slots[at].table; /* slot_check may have refused exactly an unknown one */
         hlib_logf("layers: %s: slot 0x%X of %s: %s, nothing redirected", owner, slots[at].offset,
-                  g_target_names[slots[at].table], bad);
+                  table >= 0 && table < T_COUNT ? g_target_names[table] : "an unknown target", bad);
     } else {
         hlib_logf("layers: %s: %s, nothing redirected", owner, bad);
     }
@@ -314,6 +417,67 @@ int hlib_layer_on(int target) {
     int on = innermost(target) >= 0;
     ReleaseSRWLockShared(&s_lock);
     return on;
+}
+
+/* a jump written at site goes to expected: the site's bytes read with the guarded read (a fault must not leave the lock
+   held), judged as our absolute jump; a takeover is the landing of whatever else is there */
+static int jump_state(const void *site, const void *expected, uint64_t *landing) {
+    unsigned char code[16];
+    if (!hlib_read_guarded(code, site, sizeof(code))) return LCNT_UNREADABLE;
+    return lcnt_judge_jump(code, sizeof(code), expected, landing);
+}
+/* the earlier row of the same target that a layer was spliced behind, -1 none */
+static int before(int i) {
+    for (int j = i - 1; j >= 0; j--)
+        if (s_rows[j].target == s_rows[i].target && splices(s_rows[j].placed)) return j;
+    return -1;
+}
+
+/* design 2.3: is what this row wrote still there? Under the lock. */
+static int row_state(int i, uint64_t *landing) {
+    const Row *r = &s_rows[i];
+    *landing = 0;
+    switch (r->placed) {
+    case PLACED_LAYER:
+    case PLACED_THUNK: {
+        int prev = before(i);
+        if (prev >= 0) return *s_rows[prev].next == ours(r) ? LCNT_OURS : LCNT_CHANGED;
+        return r->placed == PLACED_LAYER ? jump_state(hlib_target(r->target), ours(r), landing) : LCNT_UNCHECKED;
+    }
+    case PLACED_JUMP:
+        return jump_state(hlib_target(r->target), r->fn, landing);
+    case PLACED_SLOT: {
+        if (r->withdrawn) return LCNT_UNCHECKED;
+        void *held;
+        if (!hlib_read_guarded((void *)&held, (const void *)r->slot, sizeof(held))) return LCNT_UNREADABLE;
+        *landing = (uint64_t)(uintptr_t)held;
+        return held == r->fn ? LCNT_OURS : LCNT_TAKEN;
+    }
+    default:
+        return LCNT_UNCHECKED; /* patched bytes: the report's window of the target is the check */
+    }
+}
+
+int hlib_layers_snapshot(LcntRow *out, int cap) {
+    int n = 0;
+    AcquireSRWLockShared(&s_lock);
+    for (int i = 0; i < s_nrows && n < cap; i++, n++) {
+        const Row *r = &s_rows[i];
+        LcntRow *o = &out[n];
+        memset(o, 0, sizeof(*o));
+        o->owner = r->owner, o->target = g_target_names[r->target], o->how = placed_name(r->placed), o->kind = kind_name(r->kind);
+        o->state = row_state(i, &o->landing);
+        if (r->entered_ctr) {
+            o->is_counted = 1;
+            o->entered = (uint64_t)*counter(r->entered_ctr - 1);
+            if (r->forwarded_ctr) {
+                o->is_first = 1;
+                o->forwarded = (uint64_t)*counter(r->forwarded_ctr - 1);
+            }
+        }
+    }
+    ReleaseSRWLockShared(&s_lock);
+    return n;
 }
 
 /* One summary line and one line per declared replace, skip and patch: the start's list for the audit. */

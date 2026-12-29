@@ -59,7 +59,7 @@ def pack_command(
     icon: Path | None = None, notes: Path | None = None,
 ) -> list[str]:  # fmt: skip
     """``vpk pack`` on Linux: an AppImage of the program folder with deltas against the earlier packages in ``out``. The
-    packer has no shortcut option here (the program writes its own .desktop entry, ``suite/shortcuts.py``)."""
+    packer has no shortcut option here (the program writes its own .desktop entry, ``suite/shell/shortcuts.py``)."""
     command = [
         vpk, "pack", "--packId", edition.pack_id, "--packVersion", bundle.semver(version), "--packDir", str(app),
         "--mainExe", bundle.PROGRAM, "--packTitle", edition.product, "--packAuthors", "Anno Toolbox",

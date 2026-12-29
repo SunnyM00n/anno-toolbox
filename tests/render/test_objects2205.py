@@ -1,4 +1,4 @@
-"""2205's objects by its own model and prop shaders (``render.objects2205``, ``editor.desktop.desktopobjects2205``):
+"""2205's objects by its own model and prop shaders (``render.objects2205``, ``render.island.desktopobjects2205``):
 the words a draw's instances read, the props' rows, the frame's matrices by index, the parts' runs, and with an
 installed game (``ANNO2205_DIR``) a tree prop and a model compile. docs/rendering/island-1800-2205-view.md 18."""
 
@@ -57,7 +57,7 @@ def test_a_model_run_puts_its_words_into_a_slot_its_caster_shares():
 
 
 def test_a_2205_part_runs_its_games_draws_and_holds_a_draws_words():
-    from annotoolbox.editor.desktop import desktopobjects2205 as d
+    from annotoolbox.render.island import desktopobjects2205 as d
 
     assert d.CPart2205.RUN is o.CRun2205 and d.CPart2205.PROP_RUN is o.CPropRun2205 and d.CPart2205.chunk(4) == o.CHUNK
     assert d.CObjects2205.GAME == "anno2205" and o.CObjectSource2205.PROPS["Plant"][1] == "PlantDefault"
@@ -75,7 +75,7 @@ def test_the_height_map_the_grass_stands_on_is_a_texel_a_world_unit_in_the_views
 def test_a_2205_part_hands_its_props_the_sessions_height_map_made_again_when_the_heights_change():
     from types import SimpleNamespace
 
-    from annotoolbox.editor.desktop import desktopobjects2205 as d
+    from annotoolbox.render.island import desktopobjects2205 as d
 
     objs = object.__new__(d.CObjects2205)
     rhi = mock.MagicMock()
@@ -104,8 +104,8 @@ def test_installed_2205s_tree_prop_and_a_model_compile_by_its_shaders():
     folder = os.environ.get("ANNO2205_DIR")
     if not folder:
         pytest.skip("needs an installed Anno 2205 (ANNO2205_DIR)")
-    from annotoolbox.editor.formats.a7m import reader as a7m_reader
     from annotoolbox.infra.fxc import CFxc
+    from annotoolbox.islandkit.formats.a7m import reader as a7m_reader
     from annotoolbox.sources import gametree
 
     files = gametree.open_game("anno2205", Path(folder))

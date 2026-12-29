@@ -11,10 +11,12 @@ from __future__ import annotations
 from collections import Counter
 from dataclasses import dataclass, field
 
+from ..gamedata import maptemplates
+from ..gamedata.maptemplates import KIND_FIXED, KIND_SLOT, SElement, SMapTemplate
 from ..infra.i18n import tr
-from . import grow, placing, pool, rules, template, worlds
+from ..mapdata import pool
+from . import grow, placing, rules, worlds
 from .references import KEPT, MOVED, CReport
-from .template import KIND_FIXED, KIND_SLOT, SElement, SMapTemplate
 
 TEMPLATE_GAMES = ("anno117", "anno1800")
 WORLD_GAMES = ("anno2070", "anno1404", "anno1701")
@@ -25,7 +27,7 @@ SUFFIXES = {
     "anno2205": (".a6m",),
 }
 UNDO_DEPTH = 200
-COPY_OFFSET = template.SNAP * 4  # a duplicate lies this far east of what it copies
+COPY_OFFSET = maptemplates.SNAP * 4  # a duplicate lies this far east of what it copies
 CLEARED_WITH_FILE = {
     "MineSlotActivation": (),
     "FertilitySetGUIDs": (),
@@ -39,7 +41,7 @@ EDITABLE = {  # the fields of an element a person may change, per kind
         "x", "z", "type", "Rotation90", "MapFilePath", "IslandLabel", "FertilityGuids", "RandomizeFertilities",
         "MineSlotActivation", "FertilitySetGUIDs", "FertilitiesPerAreaIndex",
     }),
-    template.KIND_START: frozenset({"x", "z"}),
+    maptemplates.KIND_START: frozenset({"x", "z"}),
 }  # fmt: skip
 
 
@@ -97,7 +99,7 @@ class CMapDoc:
         """What a slot's size index means here, as shown: the size classes, or a random-map template's edges."""
         if not self.is_template and self.m_record.is_random:
             return [tr("maps.edge_tiles", edge=edge) for edge in self.m_record.edges]
-        return [tr(size_name) for size_name in template.SIZES]
+        return [tr(size_name) for size_name in maptemplates.SIZES]
 
     def size_index(self, element: SElement) -> int:
         """The size class shown for an element: a slot's stored one; a fixed island stores none, so its own (a
@@ -105,19 +107,19 @@ class CMapDoc:
         if element.kind != KIND_FIXED or (not self.is_template and self.m_record.is_random):
             return element.size
         if rules.is_continental(element):
-            return template.SIZE_CONTINENTAL
+            return maptemplates.SIZE_CONTINENTAL
         key = element.MapFilePath.replace("\\", "/").lower()
         pooled = next((island.size_class for island in self.m_maps.m_pool if island.path == key), None)
         if pooled is not None:
             return pooled
         edge = self.extent(element)
         fits = [size_class for size_class, most in sorted(self.m_maps.m_classes.items()) if edge <= most]
-        return fits[0] if fits else max(self.m_maps.m_classes, default=template.SIZE_SMALL)
+        return fits[0] if fits else max(self.m_maps.m_classes, default=maptemplates.SIZE_SMALL)
 
     # the squares, complexes and pictures
     def extent(self, element: SElement) -> int:
         """The edge of an element's grid: a fixed island's file, a slot's size class, 0 for a start position."""
-        if element.kind == template.KIND_START:
+        if element.kind == maptemplates.KIND_START:
             return 0
         own = self.m_record.extent(element) if not self.is_template else 0
         if element.kind == KIND_FIXED:
@@ -131,7 +133,7 @@ class CMapDoc:
     def land(self, element: SElement) -> tuple[int, int, int, int] | None:
         """The part of the map an element takes (a fixed island's active area turned with it, a slot's square), in
         tiles; None for a start position."""
-        if element.kind == template.KIND_START:
+        if element.kind == maptemplates.KIND_START:
             return None
         edge = self.extent(element)
         active = self.info(element.MapFilePath).active if element.kind == KIND_FIXED else None
@@ -269,7 +271,7 @@ class CMapDoc:
         slots, areas); a new island file clears the old one's
         slots."""
         element = self.elements[index]
-        keep = EDITABLE.get(element.kind, EDITABLE[template.KIND_START])
+        keep = EDITABLE.get(element.kind, EDITABLE[maptemplates.KIND_START])
         changed = {k: value for k, value in values.items() if k in keep and getattr(element, k) != value}
         if _same_file(changed.get("MapFilePath"), element.MapFilePath):  # the same island, spelled another way
             del changed["MapFilePath"]
@@ -369,7 +371,7 @@ class CMapDoc:
         """What the checks look at, for the map's elements or others of the same map (a derived difficulty)."""
         counts: Counter = Counter()
         region = self._region()
-        names = {value: k for k, value in template.TYPE_KEYS.items()}
+        names = {value: k for k, value in maptemplates.TYPE_KEYS.items()}
         for island in self.m_maps.m_pool:
             if not region or island.region == region:
                 counts[(names.get(island.type, 0), island.size_class)] += 1
@@ -410,7 +412,7 @@ def open_map(tree, game: str, path: str, maps: pool.CGameMaps) -> CMapDoc:
     """Read a map of ``game`` at the game path ``path``; ``ValueError`` when it is not one this app reads."""
     data = tree.read(path)
     if game in TEMPLATE_GAMES and path.endswith(".a7tinfo"):
-        record = template.read(data)
+        record = maptemplates.read(data)
     elif game in WORLD_GAMES and path.endswith((".www", ".tww")):
         record = worlds.read(data, game)
     else:

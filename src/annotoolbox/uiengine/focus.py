@@ -11,7 +11,8 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
-from . import fields, playinput
+from ..formats import phoenixfields
+from . import playinput
 from .layout import apply
 from .library import template_properties
 from .playstate import SHit, Trail
@@ -90,7 +91,7 @@ def type_names(ctx, hit: SHit) -> dict[str, int]:
 def _type_chain_names(files, root: dict | None) -> dict[str, int]:
     out: dict[str, int] = {}
     seen: set[str] = set()
-    widget_type = fields.get(root, "WidgetType") if root is not None else None
+    widget_type = phoenixfields.get(root, "WidgetType") if root is not None else None
     while widget_type and widget_type not in seen:
         seen.add(widget_type)
         type_root = files.root(widget_type)
@@ -98,7 +99,7 @@ def _type_chain_names(files, root: dict | None) -> dict[str, int]:
             break
         for uid, (name, _kind) in template_properties(type_root).items():
             out.setdefault(name, uid)  # the type's own id first: a derived type repeats a base's name
-        widget_type = fields.get(type_root, "ParentWidgetType")
+        widget_type = phoenixfields.get(type_root, "ParentWidgetType")
     return out
 
 

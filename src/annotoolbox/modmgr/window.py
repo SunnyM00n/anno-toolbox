@@ -1,26 +1,24 @@
 """The mod manager's window (Qt): the installed mods of a game as a tree with a check box each, the profile open
 above it, the details of the selected mod beside it, and the load order, the problems and the last start's log below.
 
-``CModManagerWindow(settings, settings_path)`` is the suite's Mods app; ``run`` starts it alone. All logic is in
+``CModManagerWindow(settings, settings_path)`` is the Toolbox's Mods app; ``run`` starts it alone. All logic is in
 ``manager.CModManager``; this module shows it and asks before anything is written. docs/apps/mod-manager.md is the guide.
 """
 
 from __future__ import annotations
 
-import sys
-from collections.abc import Callable
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QTimer, QUrl
 from PySide6.QtGui import QAction, QDesktopServices, QKeySequence
 from PySide6.QtWidgets import (
-    QApplication,
     QCheckBox,
     QComboBox,
     QFileDialog,
-    QInputDialog,
     QLabel,
+    QLineEdit,
     QMainWindow,
+    QMenu,
     QMessageBox,
     QSplitter,
     QTabWidget,
@@ -30,26 +28,45 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ..infra.i18n import N_, tr
+from ..infra.i18n import tr
+from ..modloader import catalog, details, install, modsummary, profileguard
 from ..modloader.activations import ACTIVATIONS
+from ..modloader.checks import PROBLEM, SIssue, SPlan
 from ..modloader.loadlog import SLoadLog
 from ..modloader.profilefile import CProfileText
-from ..suite import dialogs, features, gamesync, importdialog, links, project, theme, widgets, windowkit
+from ..suite.apps import features, gamesync
 from ..suite.background import CBackground, CJobTalk, CStopped
-from . import catalog, details, gameguard, install
-from .checks import PROBLEM, SIssue, SPlan
+from ..suite.link import links
+from ..suite.look import theme
+from ..suite.project import importdialog, project
+from ..suite.widgets import dialogs, emptystate, widgets
+from . import dropinstall, gameguard, menus, projectinstall
 from .installspage import CInstallsPage
 from .manager import GAMES, CModManager, for_settings
 from .modtree import CModTree
 from .orderview import CIssueView, CLogView, COrderView
-from .profiles import CProfileError
+from .profileactions import TITLE, CProfileActions
+
+COMPARE = "compare"  # the key the Mod diff's page is registered under (``features.MOD_PAGES``)
 
 APP = "mods"  # the key of its remembered state in the settings
-TITLE = N_("mods.mod_manager")
 GUARD_MS = 5000  # how often the game is looked for
 
 
 class CModManagerWindow(QMainWindow):
+    # set by ``menus.build``
+    m_install_actions: list[QAction]
+    m_menu_tips: dict[QAction, str]
+    m_activate_action: QAction
+    m_remove_action: QAction
+    m_import_action: QAction
+    m_rescan_action: QAction
+    m_check_action: QAction
+    m_diff_mod_action: QAction
+    m_diff_profile_action: QAction
+    m_report_action: QAction
+    m_check_menu: QMenu
+
     def __init__(
         self, settings, settings_path: Path | None = None, is_synchronous: bool = False, **manager_args
     ) -> None:
@@ -72,6 +89,9 @@ class CModManagerWindow(QMainWindow):
         self._m_is_building = False
         self._m_is_guarding = False  # a look for the game is on its way (it takes half a second)
         self._m_warned = ""  # what the last look said
+        self.m_profiles = CProfileActions(self)
+        self.m_compare = None  # the Mod diff's page, set when the pages are built
+        self.m_drop_skipped = 0  # the dropped items the install left out (not a folder or a zip), told with its result
         self._build()
         self._menus()
         saved = settings.apps.get(APP, {})
@@ -92,10 +112,10 @@ class CModManagerWindow(QMainWindow):
             self.m_game_box.addItem(name, key)
         self.m_profile_box = QComboBox()
         self.m_profile_box.setMinimumWidth(200)
-        self.m_new_mods = QCheckBox("EnableNewMods")  # i18n: ok (the loader's setting name)
+        self.m_new_mods = QCheckBox(tr("mods.turn_on_new_mods"))
         self.m_new_mods.setToolTip(tr("mods.tip.mods_profile_not_list_start"))
-        game_parts = [bar.addWidget(QLabel(tr("common.game") + " ")), bar.addWidget(self.m_game_box)]
-        self.m_game_choice = windowkit.CCentralChoice(self, game_parts)  # in the Toolbox: File > Open game
+        self.m_game_box.setParent(self)  # holds the game; it is chosen in File > Open game (alone too: `suite.shell`)
+        self.m_game_box.hide()
         bar.addWidget(QLabel(" " + tr("mods.profile") + " "))
         bar.addWidget(self.m_profile_box)
         bar.addWidget(QLabel("  "))
@@ -103,14 +123,56 @@ class CModManagerWindow(QMainWindow):
         self.m_guard = QLabel(objectName="guard", wordWrap=True)
         self.m_guard.setStyleSheet(theme.notice_style())
         self.m_guard.hide()
-        self.m_tree = CModTree()
+        self.m_drop_hint = QLabel(tr("mods.drop_hint"), alignment=Qt.AlignmentFlag.AlignCenter)  # while a drag is over
+        self.m_drop_hint.setStyleSheet(theme.notice_style())
+        self.m_drop_hint.hide()
         self.m_detail = QTextBrowser()
         self.m_detail.setOpenLinks(False)
+        self._build_list()
         top = QSplitter(Qt.Orientation.Horizontal)
-        top.addWidget(self.m_tree)
+        top.addWidget(self.m_gate)
         top.addWidget(self.m_detail)
         top.setStretchFactor(0, 3)
         top.setStretchFactor(1, 2)
+        self._build_tabs()
+        split = QSplitter(Qt.Orientation.Vertical)
+        split.addWidget(top)
+        split.addWidget(self.m_tabs)
+        split.setStretchFactor(0, 3)
+        split.setStretchFactor(1, 2)
+        body = QWidget()
+        box = QVBoxLayout(body)
+        box.addWidget(self.m_guard)
+        box.addWidget(self.m_drop_hint)
+        box.addWidget(split)
+        self.m_toolbar = bar
+        self.m_installs = CInstallsPage(
+            self.m_settings, self.m_background, self.statusBar().showMessage, self.m_is_synchronous
+        )
+        self.m_pages = QTabWidget()
+        self.m_pages.addTab(body, tr("common.mods"))
+        self.m_pages.addTab(self.m_installs, tr("common.installs"))
+        for key, page in features.extensions(features.MOD_PAGES).items():
+            made = page.make(self.m_settings, self.m_background, self.statusBar().showMessage, self.m_is_synchronous)
+            self.m_pages.addTab(made, tr(page.title))
+            if key == COMPARE:  # the Mod diff, registered at the composition root
+                self.m_compare = made
+                made.game_asked.connect(self._compare_game_asked)
+        self.m_pages.currentChanged.connect(self._page_changed)
+        self.setCentralWidget(self.m_pages)
+        self.m_game_box.currentIndexChanged.connect(lambda _n: self._game_chosen())
+        self.m_profile_box.currentIndexChanged.connect(lambda _n: self._profile_chosen())
+        self.m_new_mods.toggled.connect(self._enable_new_toggled)
+        self.m_tree.toggled.connect(self._mod_toggled, Qt.ConnectionType.QueuedConnection)  # the tree is rebuilt in it
+        self.m_tree.selected.connect(self._show_card)
+        self.m_tree.clash_asked.connect(self._show_clash)
+        self.m_filter.textChanged.connect(self._filter_changed)
+        widgets.find_key(self.m_list, self.m_filter)  # Ctrl+F; on the list's own widget, not the window's
+        self.statusBar().showMessage("")
+        self.m_stop_button = widgets.stop_button(self, self.stop_job)
+
+    def _build_tabs(self) -> None:
+        """The tabs under the list: the load order, the problems and the last start's log."""
         self.m_order, self.m_issues, self.m_logview = COrderView(), CIssueView(), CLogView()
         self.m_log_summary = QLabel(wordWrap=True)
         log_page = QWidget()
@@ -122,113 +184,31 @@ class CModManagerWindow(QMainWindow):
         self.m_tabs.addTab(self.m_order, tr("mods.load_order"))
         self.m_tabs.addTab(self.m_issues, tr("mods.problems"))
         self.m_tabs.addTab(log_page, tr("mods.last_start"))
-        split = QSplitter(Qt.Orientation.Vertical)
-        split.addWidget(top)
-        split.addWidget(self.m_tabs)
-        split.setStretchFactor(0, 3)
-        split.setStretchFactor(1, 2)
-        body = QWidget()
-        box = QVBoxLayout(body)
-        box.addWidget(self.m_guard)
-        box.addWidget(split)
-        self.m_toolbar = bar
-        self.m_installs = CInstallsPage(
-            self.m_settings, self.m_background, self.statusBar().showMessage, self.m_is_synchronous
+
+    def _build_list(self) -> None:
+        """The mod list: the tree under its filter, or the card while no mod is installed; a drop installs."""
+        self.m_tree = CModTree()
+        self.m_card = emptystate.CCard(tr("mods.card_title"), tr("mods.card_text_drop"))
+        self.m_card_buttons = (
+            self.m_card.add_button(tr("mods.card_folder"), lambda: self.install_folder()),
+            self.m_card.add_button(tr("mods.card_zip"), lambda: self.install_zip()),
         )
-        self.m_pages = QTabWidget()
-        self.m_pages.addTab(body, tr("common.mods"))
-        self.m_pages.addTab(self.m_installs, tr("common.installs"))
-        for page in features.extensions(features.MOD_PAGES).values():
-            made = page.make(self.m_settings, self.m_background, self.statusBar().showMessage, self.m_is_synchronous)
-            self.m_pages.addTab(made, tr(page.title))
-        self.m_pages.currentChanged.connect(
-            lambda page: self.m_toolbar.setVisible(page == 0)
-        )  # the bar is the mods' own
-        self.setCentralWidget(self.m_pages)
-        self.m_game_box.currentIndexChanged.connect(lambda _n: self._game_chosen())
-        self.m_profile_box.currentIndexChanged.connect(lambda _n: self._profile_chosen())
-        self.m_new_mods.toggled.connect(self._enable_new_toggled)
-        self.m_tree.toggled.connect(self._mod_toggled, Qt.ConnectionType.QueuedConnection)  # the tree is rebuilt in it
-        self.m_tree.selected.connect(self._show_card)
-        self.statusBar().showMessage("")
-        self.m_stop_button = widgets.stop_button(self, self.stop_job)
+        self.m_filter = QLineEdit(placeholderText=tr("mods.filter_placeholder"), clearButtonEnabled=True)
+        self.m_filter.setAccessibleName(tr("mods.filter_placeholder"))
+        self.m_filter_note = QLabel(wordWrap=True)  # says that the filter hides every mod
+        self.m_filter_note.hide()
+        self.m_list = QWidget()
+        listing = QVBoxLayout(self.m_list)
+        listing.setContentsMargins(0, 0, 0, 0)
+        listing.addWidget(self.m_filter)
+        listing.addWidget(self.m_filter_note)
+        listing.addWidget(self.m_tree)
+        self.m_gate = emptystate.CGated(self.m_card, self.m_list)
+        self.m_drop = dropinstall.CDropWatcher(self, self._is_drop_open, self.install_dropped, self.m_drop_hint)
 
     def _menus(self) -> None:
-        def add(menu, text: str, slot, keys: str = "", tip: str = "") -> QAction:
-            action = menu.addAction(text)
-            action.triggered.connect(lambda _c=False: slot())
-            if keys:
-                action.setShortcut(QKeySequence(keys))
-            if tip:
-                action.setStatusTip(tip)
-            return action
-
-        profile = self.menuBar().addMenu(tr("mods.menu.profile"))
-        add(profile, tr("mods.new"), self.new_profile)
-        add(profile, tr("mods.copy"), self.copy_profile)
-        add(profile, tr("mods.rename"), self.rename_profile)
-        add(profile, tr("mods.delete"), self.delete_profile)
-        profile.addSeparator()
-        self.m_activate_action = add(
-            profile, tr("mods.make_active"), self.make_active, tip=tr("mods.tip.profile_game_starts")
-        )
-        add(
-            profile,
-            tr("mods.no_mods_next_start"),
-            self.deactivate,
-            tip=tr("mods.tip.empty_activeprofile_game_starts_clean"),
-        )
-        mods = self.menuBar().addMenu(tr("mods.menu.mods"))
-        self.m_install_actions = [
-            add(mods, tr("mods.install_mod_folder"), self.install_folder),
-            add(mods, tr("mods.install_zip"), self.install_zip),
-            add(
-                mods,
-                tr("mods.install_built_project"),
-                self.install_project,
-                tip=tr("mods.tip.open_projects_build_project_window"),
-            ),
-        ]
-        self.m_remove_action = add(
-            mods, tr("mods.remove_selected_mod"), self.remove_selected, "Del", tip=tr("mods.tip.to_recycle_bin")
-        )
-        self.m_import_action = add(
-            mods,
-            tr("common.import_selected_mod"),
-            self.import_selected,
-            tip=tr("common.import_selected_mod_tip"),
-        )
-        self.m_menu_tips = {
-            action: action.statusTip()
-            for action in (*self.m_install_actions, self.m_remove_action, self.m_import_action)
-        }
-        mods.addSeparator()
-        add(mods, tr("mods.rescan"), self.rescan, "F5")
-        add(mods, tr("mods.open_mods_folder"), self.open_folder)
-        check = self.menuBar().addMenu(tr("common.menu.check"))
-        self.m_check_action = add(
-            check,
-            tr("mods.check_mods"),
-            self.deep_check,
-            "F6",
-            tr("mods.mod_lint_every_operation_games"),
-        )
-        check.addSeparator()
-        self.m_diff_mod_action = add(
-            check, tr("mods.compare_selected_mod_diff"), self.diff_mod, tip=tr("mods.tip.what_changes_game")
-        )
-        self.m_diff_profile_action = add(
-            check, tr("mods.compare_mods_mod_diff"), self.diff_profile, tip=tr("mods.tip.where_they_collide")
-        )
-        check.aboutToShow.connect(self._diff_actions)
-        game = self.menuBar().addMenu(tr("mods.menu.game"))
-        add(
-            game,
-            tr("mods.reload_running_game"),
-            self.reload_game,
-            "Shift+F3",
-            tr("mods.asks_running_game_hot_reload"),
-        )
+        menus.build(self)
+        self.m_check_menu.aboutToShow.connect(self._diff_actions)
 
     def _first_game(self) -> str:
         have = [k for k in GAMES if str(getattr(self.m_settings, k, "") or "").strip()]
@@ -255,6 +235,8 @@ class CModManagerWindow(QMainWindow):
         self.m_manager.scan()
         self._fill_profiles(profile)
         self.refresh()
+        if self.m_compare is not None:
+            self.m_compare.follow_game(key)
 
     def _game_chosen(self) -> None:
         if not self._m_is_building:
@@ -308,6 +290,10 @@ class CModManagerWindow(QMainWindow):
         log = manager.log()
         self.m_plan, self.m_text, self.m_log = plan, text, log
         self.m_tree.set_data(manager.m_catalog, text, plan, log, is_editable=text is not None)
+        if self.m_tree.topLevelItemCount():
+            self.m_gate.show_content()
+        else:
+            self.m_gate.show_card()
         self.m_order.set_plan(plan)
         self.m_issues.set_issues(plan.issues)
         problems = len(plan.problems)
@@ -325,20 +311,7 @@ class CModManagerWindow(QMainWindow):
 
     def _summary(self, plan: SPlan, is_active: bool) -> str:
         """The status line of a refresh: the mods installed and on, the open profile, the problems, the folder."""
-        if not self.m_profile:
-            where = tr("mods.no_profile_open")
-        elif is_active:
-            where = tr("mods.profile_name_active", name=self.m_profile)
-        else:
-            where = tr("mods.profile_name", name=self.m_profile)
-        return tr(
-            "mods.mods_installed_problems_folder",
-            mods=len(self.m_manager.m_catalog.mods),
-            on=len([row for row in plan.rows if row.mod.m_parent is None]),
-            where=where,
-            problems=len(plan.problems),
-            folder=self.m_manager.m_mods_dir,
-        )
+        return modsummary.summary_line(self.m_manager, self.m_profile, plan, is_active)
 
     @property
     def is_checking(self) -> bool:
@@ -357,6 +330,8 @@ class CModManagerWindow(QMainWindow):
         busy = tr("mods.tip.job_running") if self._m_checking else ""
         for action in self.m_install_actions:
             widgets.enable_unless(action, busy, self.m_menu_tips[action])
+        for button, action in zip(self.m_card_buttons, self.m_install_actions, strict=False):
+            button.setEnabled(action.isEnabled())
         picked = self.m_tree.current_card() is not None
         widgets.enable_unless(
             self.m_remove_action,
@@ -368,6 +343,25 @@ class CModManagerWindow(QMainWindow):
             busy or ("" if picked else tr("mods.tip.pick_mod_first")),
             self.m_menu_tips[self.m_import_action],
         )
+
+    def _page_changed(self, index: int) -> None:
+        """The tool bar is the Mods page's own; F5 is the Compare page's Compare there and Rescan elsewhere."""
+        self.m_toolbar.setVisible(index == 0)
+        self.m_rescan_action.setShortcut(
+            QKeySequence()
+            if self.m_compare is not None and self.m_pages.widget(index) is self.m_compare
+            else QKeySequence("F5")
+        )
+
+    def _filter_changed(self, text: str) -> None:
+        shown, words = self.m_tree.set_filter(text), text.strip()
+        self.m_filter_note.setText(tr("mods.filter_none", words=words))
+        self.m_filter_note.setVisible(bool(words) and shown == 0)
+
+    def _show_clash(self, mod_id: str) -> None:
+        """The clash icon of a row was clicked: the Problems tab, on the row about that mod."""
+        self.m_tabs.setCurrentIndex(1)
+        self.m_issues.select_mod(mod_id)
 
     def _show_card(self, card: catalog.SModCard | None) -> None:
         """The details of ``card`` from what the last refresh read (no file is read for a click)."""
@@ -394,7 +388,8 @@ class CModManagerWindow(QMainWindow):
 
     def _guard_found(self, manager: CModManager, text) -> None:
         self._m_is_guarding = False
-        if manager is not self.m_manager or isinstance(text, Exception):  # another game is open now: the next look
+        text = profileguard.guard_text(manager is self.m_manager, text)
+        if text is None:
             return
         self._m_warned = text
         self.m_guard.setText(text)
@@ -425,17 +420,15 @@ class CModManagerWindow(QMainWindow):
 
     def _change_profile(self, change) -> None:
         """Run ``change(profile)`` (a manager call that writes the open profile) after the game-is-running question,
-        show the result and the game link's sentence."""
+        show the result and the live link's sentence."""
         if self._m_is_building or not self.m_profile:
             return
         if not self._allowed():
             self.refresh()
             return
-        notice = ""
         self._drop_deep()
-        try:
-            notice = change(self.m_profile)
-        except (CProfileError, OSError) as error:  # a profile file the game holds open cannot be written
+        notice, error = profileguard.run_change(change, self.m_profile)
+        if error is not None:
             self._failed(error)
         self.refresh()
         if notice:
@@ -446,66 +439,6 @@ class CModManagerWindow(QMainWindow):
 
     def _enable_new_toggled(self, is_on: bool) -> None:
         self._change_profile(lambda profile: self.m_manager.set_enable_new(profile, is_on))
-
-    # the profiles
-
-    def _ask_name(self, title: str, label: str, start: str = "") -> str:
-        name, is_accepted = QInputDialog.getText(self, title, label, text=start)
-        return name.strip() if is_accepted else ""
-
-    def _profile_job(self, job: Callable[[], object], then: str = "") -> bool:
-        """Run a change of the profiles folder, then show the profile ``then`` (default: the open one). False when
-        it failed (said in a box and the status line)."""
-        try:
-            job()
-        except (CProfileError, OSError) as error:
-            self._failed(error)
-            return False
-        self._fill_profiles(then or self.m_profile)
-        self.refresh()
-        return True
-
-    def new_profile(self) -> None:
-        name = self._ask_name(tr("mods.new_profile"), tr("mods.name_new_empty_profile"))
-        if name:
-            self._profile_job(lambda: self.m_manager.create_profile(name), name)
-
-    def copy_profile(self) -> None:
-        if not self.m_profile:
-            return
-        name = self._ask_name(
-            tr("mods.copy_profile"),
-            tr("mods.name_copy_colon", name=self.m_profile),
-            tr("mods.name_copy", name=self.m_profile),
-        )
-        if name:
-            self._profile_job(lambda: self.m_manager.create_profile(name, self.m_profile), name)
-
-    def rename_profile(self) -> None:
-        if not self.m_profile or not self._allowed():
-            return
-        name = self._ask_name(tr("mods.rename_profile"), tr("mods.new_name", name=self.m_profile), self.m_profile)
-        if name and name != self.m_profile:
-            self._profile_job(lambda: self.m_manager.m_store.rename(self.m_profile, name), name)
-
-    def delete_profile(self) -> None:
-        if not self.m_profile:
-            return
-        text, verb = tr("mods.delete_profile_cannot_undone", name=self.m_profile), tr("mods.delete_profile_verb")
-        if dialogs.confirm(self, tr(TITLE), text, verb, is_destructive=True):  # it cannot be taken back
-            self._profile_job(lambda: self.m_manager.m_store.delete(self.m_profile), "")
-
-    def make_active(self) -> None:
-        if self.m_profile and self._allowed():
-            if self._profile_job(lambda: self.m_manager.m_store.set_active(self.m_profile)):
-                self.statusBar().showMessage(tr("mods.active_profile_game_uses_next", name=self.m_profile))
-
-    def deactivate(self) -> None:
-        if not self._allowed():
-            return
-        ask = QMessageBox.question(self, tr(TITLE), tr("mods.leave_activeprofile_empty_game_starts"))
-        if ask == QMessageBox.StandardButton.Yes:
-            self._profile_job(lambda: self.m_manager.m_store.set_active(""))
 
     # the mods
 
@@ -519,10 +452,12 @@ class CModManagerWindow(QMainWindow):
         )
         self.rescan()
         said = " ".join(dict.fromkeys(result.notice for result in results if result.notice))
+        skipped, self.m_drop_skipped = self.m_drop_skipped, 0
         self.statusBar().showMessage(
             tr("mods.installed_names", names=names)
             + (f"; {' '.join(notes)}" if notes else "")
             + (f". {said}" if said else "")
+            + (f" {tr('mods.drop_skipped', n=skipped)}" if skipped else "")
         )
         if notes:
             QMessageBox.information(self, tr(TITLE), "\n".join(notes))
@@ -537,18 +472,37 @@ class CModManagerWindow(QMainWindow):
         if path:
             self._install(Path(path))
 
-    def _install(self, source: Path) -> None:
+    def _install(self, *sources: Path) -> None:
         """Copy off the window's thread: a large mod is many files. The status line says each step, Stop ends it
-        between two of them."""
-        if self.is_checking:
+        between two of them. Several sources (a drop) are installed one after the other."""
+        if self.is_checking or not sources:
             return
         manager, placed = self.m_manager, []
-        talk = self._job_started(tr("mods.installing_name", name=source.name))
-        self.m_background.run(
-            lambda: manager.install(source, talk.say, placed),
-            lambda found: self._install_done(found, placed),
-            self.m_is_synchronous,
-        )
+        name = sources[0].name if len(sources) == 1 else tr("mods.installing_n", n=len(sources))
+        talk = self._job_started(tr("mods.installing_name", name=name))
+
+        def work() -> list[install.SInstalled]:
+            for source in sources:
+                part: list[install.SInstalled] = []  # one list per source: each mod is announced once
+                try:
+                    manager.install(source, talk.say, part)
+                finally:
+                    placed.extend(part)
+            return placed
+
+        self.m_background.run(work, lambda found: self._install_done(found, placed), self.m_is_synchronous)
+
+    def install_dropped(self, paths: list[Path]) -> None:
+        """What was dropped on the window: the folders and zip files go through the install the buttons run."""
+        taken, refused = dropinstall.installable(paths)
+        if not taken:
+            self.statusBar().showMessage(tr("mods.drop_refused"))
+            return
+        self.m_drop_skipped = len(refused)
+        self._install(*taken)
+
+    def _is_drop_open(self) -> bool:
+        return self.m_pages.currentIndex() == 0 and not self.is_checking
 
     def _install_done(self, found, placed: list[install.SInstalled] | None = None) -> None:
         self._job_ended()
@@ -589,16 +543,9 @@ class CModManagerWindow(QMainWindow):
 
     def install_project(self) -> None:
         current_project = project.current(self.m_settings)
-        if current_project.game != self.m_manager.m_game:
-            self._failed(
-                ValueError(
-                    tr(
-                        "mods.open_project_s_mods_folder",
-                        project_game=current_project.game,
-                        game=self.m_manager.m_game,
-                    )
-                )
-            )
+        refusal = projectinstall.check_game(current_project.game, self.m_manager.m_game)
+        if refusal is not None:
+            self._failed(refusal)
             return
         if self.is_checking:
             return
@@ -607,7 +554,7 @@ class CModManagerWindow(QMainWindow):
         self.statusBar().showMessage(tr("mods.installing_projects_build"))
         # hashing and copying the mod, then the game's answer to the announcement, all off the window's thread
         self.m_background.run(
-            lambda: project.install(current_project, mods_dir, lambda _t: None),
+            projectinstall.install_job(current_project, mods_dir),
             self._project_installed,
             self.m_is_synchronous,
         )
@@ -718,28 +665,48 @@ class CModManagerWindow(QMainWindow):
         self.statusBar().showMessage(tr("mods.check_done_problems_notes_deep", bad=bad, notes=len(found) - bad))
 
     def _diff_actions(self) -> None:
-        """The Mod diff entries show only where the suite has a Mod diff to answer them."""
-        there = links.available(links.DIFF_MODS)
+        """The Check menu's Compare entries: what can be asked now (a mod picked, a profile with mods, a report)."""
         card = self.m_tree.current_card()
-        self.m_diff_mod_action.setVisible(there)
-        self.m_diff_profile_action.setVisible(there)
         self.m_diff_mod_action.setEnabled(card is not None and card.mod is not None)
         self.m_diff_profile_action.setEnabled(self.m_manager is not None and bool(self.m_plan and self.m_plan.order))
+        self.m_report_action.setEnabled(self.m_compare is not None and self.m_compare.has_report())
 
     def diff_mod(self) -> None:
-        """The selected mod against the game, in the Mod diff."""
+        """The selected mod against the game, on the Compare page."""
         card = self.m_tree.current_card()
         if card is not None and card.mod is not None:
-            self._ask_diff(links.MODE_MOD, mod_id=card.mod_id)
+            self.show_compare(links.MODE_MOD, card.mod_id)
 
     def diff_profile(self) -> None:
-        """The mods the open profile switches on, run in the loader's order, in the Mod diff (1800: all mods that are on)."""
+        """The mods the open profile switches on, run in the loader's order, on the Compare page (1800: all mods that are on)."""
         profile = self.m_profile if self.m_manager.m_game != "anno1800" else ACTIVATIONS
-        self._ask_diff(links.MODE_PROFILE, profile=profile)
+        self.show_compare(links.MODE_PROFILE, profile=profile)
 
-    def _ask_diff(self, mode: str, mod_id: str = "", profile: str = "") -> None:
-        if not links.diff_mods(mode, self.m_manager.m_game, mod_id, "", profile):
-            self.statusBar().showMessage(tr("mods.mod_diff_not_part_window"))
+    def show_compare(self, mode: str, left: str = "", right: str = "", profile: str = "", game: str = "") -> bool:
+        """Put a question on the Compare page and run it: the Check menu's, another app's link (``game``: the game
+        it is about, opened here first when this app is on another) and the old Mod diff's way in."""
+        if self.m_compare is None:
+            return False
+        if game and game != self.m_manager.m_game and game in GAMES:
+            self.open_game(game)
+        self.m_pages.setCurrentWidget(self.m_compare)
+        self.m_compare.ask(mode, game or self.m_manager.m_game, left, right, profile)
+        return True
+
+    def export_comparison(self) -> None:
+        if self.m_compare is not None:
+            self.m_pages.setCurrentWidget(self.m_compare)
+            self.m_compare.export_report()
+
+    def compare_loose_files(self) -> None:
+        if self.m_compare is not None:
+            self.m_pages.setCurrentWidget(self.m_compare)
+            self.m_compare.choose_loose_files()
+
+    def _compare_game_asked(self, key: str) -> None:
+        """The Compare page's question needs another game (its mode offers only some): this app follows."""
+        if key in GAMES and self.m_manager is not None and key != self.m_manager.m_game and not self._m_is_building:
+            self.open_game(key)
 
     def reload_game(self) -> None:
         active = self.m_manager.active()
@@ -764,11 +731,8 @@ class CModManagerWindow(QMainWindow):
 
 
 def run() -> int:
-    from ..suite.settings import CSettings, settings_file
+    """The Mods app alone: the Toolbox's window in single-app mode (no rail; the game is chosen in File > Open game)."""
+    from ..suite.apps import apps
+    from ..suite.shell import shell
 
-    application = QApplication.instance() or QApplication([sys.argv[0]])
-    path = settings_file()
-    window = CModManagerWindow(CSettings.load(path), path)
-    window.resize(1400, 900)
-    window.show()
-    return application.exec()
+    return shell.run(apps.available(), "mods", is_single=True)

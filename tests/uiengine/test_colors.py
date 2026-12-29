@@ -4,8 +4,9 @@ import struct
 
 import pytest
 
+from annotoolbox.formats import phoenixfields as fields
 from annotoolbox.uicore.textstyle import STextStyle
-from annotoolbox.uiengine import effects, fields, layout, layoutrules, operators, placeholders
+from annotoolbox.uiengine import effects, layout, layoutrules, operators, placeholders
 from annotoolbox.uiengine.labels import BASE_COLOR, _written_colors
 
 

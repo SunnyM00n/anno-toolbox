@@ -43,6 +43,22 @@ static void *hlib_slot_chain_enter(HlibSlotChain *c, int *depth) {
 /* 1 when the entry that ends was the thread's first (the one that observes) */
 static int hlib_slot_chain_leave(int *depth) { return --*depth == 0; }
 
+/* The call between enter and leave: the leave runs when the call ends by an exception too, so a fault or a C++ exception
+   through next never leaves the thread's depth up (which would send every later entry to real). The first form
+   discards leave's answer, the second stores it in first. */
+#define HLIB_SLOT_VIA(depth, ...)               \
+    __try {                                     \
+        __VA_ARGS__;                            \
+    } __finally {                               \
+        hlib_slot_chain_leave(depth);           \
+    }
+#define HLIB_SLOT_VIA_FIRST(depth, first, ...)  \
+    __try {                                     \
+        __VA_ARGS__;                            \
+    } __finally {                               \
+        (first) = hlib_slot_chain_leave(depth); \
+    }
+
 #define HLIB_CHAIN_HOPS 8 /* jumps followed from a function's first byte; a longer run counts as unreadable [I] */
 
 /* Where code that starts with a jump goes on: the shapes a hook writer puts at a function's start (jmp rel32, jmp rel8,

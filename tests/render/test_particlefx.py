@@ -10,9 +10,9 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from annotoolbox.editor import modelparts
 from annotoolbox.formats import rdp117
 from annotoolbox.formats.rdp117 import SBakedParticle, SRdpMaterial
+from annotoolbox.islandkit import modelparts
 from annotoolbox.models import modelread
 from annotoolbox.render import camera, cull, particledraw, particlefx
 from annotoolbox.render.modellibrary import CModelLibrary

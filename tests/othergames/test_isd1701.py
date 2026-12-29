@@ -8,8 +8,8 @@ from tests.formats.formatfakes import cdata
 from tests.othergames.othergamesfakes import HEIGHTS, point, t
 from tests.othergames.othergamesfakes import isd1701_bytes as isd_bytes
 
-from annotoolbox.editor.formats.isc import edit as isc_edit
 from annotoolbox.formats import isd2070, rda
+from annotoolbox.islandkit.formats.isc import edit as isc_edit
 from annotoolbox.othergames import installs, isd1701
 
 W = H = 2  # a 2 x 2 tile island

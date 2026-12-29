@@ -15,6 +15,7 @@ from dataclasses import dataclass, replace
 import numpy as np
 from PySide6.QtGui import QRhiTexture
 
+from ..models.textures import ddsdecode
 from . import gamemaps, gametextures, nativegpu, terraindraw
 from . import gameshader as gs
 from .gamecompute import groups
@@ -67,6 +68,14 @@ class SBakeJob:
     own: dict
 
 
+def _whole_levels(dds) -> list[bytes]:
+    """A map's stored levels, none where the file ends inside one: the module reads whole levels only."""
+    try:
+        return gametextures.stored_levels(dds)
+    except ddsdecode.CUnsupportedDds:
+        return []
+
+
 class CStored:
     """A map as ``gametextures.CTextureTable`` holds it, from the file: the stored levels of a single-face BC map (with the
     chain's missing small levels), else its first level as RGBA8."""
@@ -75,14 +84,15 @@ class CStored:
         dds_info = dds.m_info
         found = BLOCKS.get(dds_info.format) if dds_info.faces == 1 else None
         self.m_width, self.m_height = dds_info.width_px, dds_info.height_px
-        if found is None:
+        levels = _whole_levels(dds) if found is not None else []
+        if found is None or not levels:
             self.m_format, self.m_block = "RGBA8_UNORM", 0
             self.m_levels = [np.ascontiguousarray(dds.level(0), np.uint8).tobytes()]
         else:
             self.m_format, self.m_block = found
             if dds_info.is_srgb and self.m_format.startswith(("BC1", "BC2", "BC3", "BC7")):
                 self.m_format += "_SRGB"
-            self.m_levels = gametextures.stored_levels(dds)
+            self.m_levels = levels
 
     def pitch(self, mip: int) -> int:
         mip_width = max(1, self.m_width >> mip)

@@ -9,8 +9,9 @@ import pytest
 from tests.formats.formatfakes import NEW_BANK as NEW
 from tests.soundedit.soundeditfakes import bank_window
 
+from annotoolbox.exporting import clipcodec
 from annotoolbox.formats import bnk
-from annotoolbox.soundedit import clipcodec, waveform
+from annotoolbox.soundedit import waveform
 
 
 def sine(n: int = 640, amplitude: int = 8000) -> array.array:

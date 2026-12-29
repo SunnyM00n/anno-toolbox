@@ -9,8 +9,8 @@ from pathlib import Path
 import pytest
 from tests.othergames.othergamesfakes import MOVIE, index_for
 
-from annotoolbox.editor.formats.a7m import edit2205 as a7m_edit2205
 from annotoolbox.formats.rda import CRdaArchive
+from annotoolbox.islandkit.formats.a7m import edit2205 as a7m_edit2205
 from annotoolbox.othergames import delivery2205, ui2205
 from annotoolbox.othergames.index2205 import FILE_DB, CArchiveIndex
 

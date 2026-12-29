@@ -14,9 +14,9 @@ import re
 import numpy as np
 
 from ..infra.i18n import tr
-from . import footprints
-from .editsession import CEditSession, label_of
-from .sessionpath import CELLS
+from ..islandkit import footprints
+from ..islandkit.editsession import CEditSession, label_of
+from ..islandkit.sessionpath import CELLS
 
 FLAT_STEP = 0.5  # world units: the most the ground may rise or fall between the corners under a footprint
 ROCK = re.compile(r"rock|cliff|mountain|boulder", re.IGNORECASE)  # models that are terrain features

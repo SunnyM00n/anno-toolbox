@@ -42,7 +42,7 @@ class _SLook:
     caustics: bool = False
     game_light: bool = False
     scheme: str = "light"
-    light2070: SLook2070 | None = None  # None: the copied table (the viewer has no island to pick a set by)
+    light2070: SLook2070 | None = None  # None: the copied table (the viewer has no island to select a set by)
 
 
 class CModelLights:

@@ -149,10 +149,11 @@ def _autosize(node: SNode) -> None:
         return
     rect = list(node.rect)
     end = "PADDINGRIGHT" if axis == 0 else "PADDINGBOTTOM"  # the children already sit past the client offsets
-    size = max(kid[axis] + kid[axis + 2] for kid in kids) - rect[axis] + decimal(node_props.get(end), 0.0)
-    low, high = (_bounds(node_props.get("MINSIZE"))[axis], _bounds(node_props.get("MAXSIZE"))[axis])
-    size = max(size, low) if low else size
-    size = min(size, high) if high else size
+    size = _held(
+        node_props,
+        axis,
+        max(kid[axis] + kid[axis + 2] for kid in kids) - rect[axis] + decimal(node_props.get(end), 0.0),
+    )
     align = "AUTOSIZEALIGN_HORIZONTAL" if axis == 0 else "AUTOSIZEALIGN_VERTICAL"
     if str(node_props.get(align, "0")).strip() == "1":  # the far end stays: the widget and what it holds move
         moved = rect[axis + 2] - size
@@ -186,7 +187,8 @@ def _stack(box: SNode) -> None:
     per = max(1, int(decimal(box.props.get("LINECOLUMNCOUNT"), 1)))
     by_line = str(box.props.get("LINE_ORDER", "1")).strip() == "0"
     line_size, count, x, y = 0.0, 0, client_x, client_y
-    for kid in (k for k in box.children if k.is_visible):
+    kids = [k for k in box.children if k.is_visible]
+    for kid in kids:
         width, height = kid.rect[2], kid.rect[3]
         _shift(kid, x - kid.rect[0], y - kid.rect[1])
         count += 1
@@ -200,3 +202,40 @@ def _stack(box: SNode) -> None:
             line_size = max(line_size, width)
             if count % per == 0:
                 x, y, line_size = x + line_size + spacing_x, client_y, 0.0
+    _mirror(box, kids)
+
+
+def _held(props: dict, axis: int, size: float) -> float:
+    """``size`` held between ``MINSIZE`` and ``MAXSIZE`` on ``axis``."""
+    low, high = _bounds(props.get("MINSIZE"))[axis], _bounds(props.get("MAXSIZE"))[axis]
+    size = max(size, low) if low else size
+    return min(size, high) if high else size
+
+
+def _mirror(box: SNode, kids: list[SNode]) -> None:
+    """A box with ``LEFT_TO_RIGHT`` or ``TOP_TO_BOTTOM`` 0 stacks from its right or bottom edge as ``placing._stack`` does:
+    the children placed from the left and top stand mirrored in the area between the paddings (not inside a padding), and
+    in the size an autosizing box will have, not the one it has before."""
+    mirrored = (not is_on(box.props, "LEFT_TO_RIGHT", True), not is_on(box.props, "TOP_TO_BOTTOM", True))
+    if not any(mirrored) or not kids:
+        return
+    left, top, width, height = client(box)
+    pads = [
+        decimal(box.props.get(name), 0.0) for name in ("PADDINGLEFT", "PADDINGTOP", "PADDINGRIGHT", "PADDINGBOTTOM")
+    ]
+    origin = (left + pads[0], top + pads[1])
+    area = [max(0.0, width - pads[0] - pads[2]), max(0.0, height - pads[1] - pads[3])]
+    fit = {"1": 1, "2": 0}.get(str(box.props.get("AUTOSIZEORIENTATION", "0")).strip())
+    if fit is not None and mirrored[fit] and is_on(box.props, "AUTOSIZE"):
+        offsets = box.look.offsets if box.look is not None else (0, 0, 0, 0)
+        end = max(kid.rect[fit] + kid.rect[fit + 2] for kid in kids)
+        whole = _held(box.props, fit, end - box.rect[fit] + pads[fit + 2])
+        area[fit] = max(0.0, whole - offsets[fit] - offsets[fit + 2] - pads[fit] - pads[fit + 2])
+    for kid in kids:
+        place = [
+            origin[axis] + area[axis] - (kid.rect[axis] - origin[axis]) - kid.rect[axis + 2]
+            if mirrored[axis]
+            else kid.rect[axis]
+            for axis in (0, 1)
+        ]
+        _shift(kid, place[0] - kid.rect[0], place[1] - kid.rect[1])

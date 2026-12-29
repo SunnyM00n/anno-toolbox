@@ -12,6 +12,7 @@ from dataclasses import replace
 import pytest
 
 from annotoolbox.infra import gpuinfo
+from annotoolbox.infra.i18n import tr
 from annotoolbox.render import nativelook as nl
 
 DXC = nl.SFound("DXC 1.8.2405 (the game's)")
@@ -140,10 +141,10 @@ def test_the_texts_a_view_shows_are_in_the_interface_language(monkeypatch):
 
     english = shown()
     assert english == [
-        "Anno 2205's own shaders (FXC, Direct3D 11)", "needs d3d11, which this machine or window cannot draw with",
-        "Our plain look", "the game traces them on rivers and lakes only", "only with the game's own shaders",
-        "The game's own shaders", "this game has no shaders of its own the viewer reads",
-        "the shader compiler was not found", "no shaders of its own are drawn for this game",
+        "Anno 2205's own shaders (FXC, Direct3D 11)", tr("common.needs_backend_cannot_draw", backend="d3d11"),
+        tr("common.our_plain_look"), tr("common.game_traces_rivers_lakes_only"), tr("common.only_with_games_own_shaders"),
+        tr("common.games_own_shaders"), tr("common.game_no_shaders_viewer_reads"),
+        tr("common.shader_compiler_not_found"), tr("common.no_own_shaders_drawn_game"),
         "GPU (hardware, d3d11, 12_1)", "WARP (software, d3d12)", "yes", "a state without a text",
     ]  # fmt: skip
     assert nl.options("anno2070", nl.SFound("FXC"), ALL).note.startswith(
@@ -158,8 +159,8 @@ def test_the_texts_a_view_shows_are_in_the_interface_language(monkeypatch):
     i18n.use("de")
     german = shown()
     assert german[:3] == ["Die Shader von Anno 2205 (FXC, Direct3D 11)",
-                          "braucht d3d11, womit dieser Rechner oder dieses Fenster nicht zeichnen kann",
-                          "Unser schlichter Look"]  # fmt: skip
+                          tr("common.needs_backend_cannot_draw", backend="d3d11"),
+                          tr("common.our_plain_look")]  # fmt: skip
     assert all(a != b for a, b in zip(english[:-2], german[:-2], strict=True)) and german[-2:] == english[-2:]
     assert nl.options("anno2070", nl.SFound("FXC"), ALL).note.startswith("sein Direct3D-11-Pfad") and not i18n.missing()
 
@@ -173,12 +174,12 @@ def test_the_adapters_support_is_probed_once_and_its_ray_tracing_said_unused(mon
     found = SimpleNamespace(ray_tracing="1.1", text=lambda: "feature level 12_2, ray tracing tier 1.1")
     monkeypatch.setattr(gpuinfo, "probe", lambda: probes.append(1) or found)
     monkeypatch.setattr(nl, "_probed", functools.cache(lambda: gpuinfo.probe()))
-    assert nl.gpu_support() == (
-        "feature level 12_2, ray tracing tier 1.1; not used: QRhi has no ray-tracing API "
-        "(the games' non-ray-traced techniques draw)"
-    )
+    support = "feature level 12_2, ray tracing tier 1.1"
+    assert nl.gpu_support() == tr("common.support_ray_tracing_not_used", support=support)
     i18n.use("de")
-    assert "; nicht genutzt: QRhi" in nl.gpu_support() and len(probes) == 1  # asked once, said in the language in use
+    assert (
+        nl.gpu_support() == tr("common.support_ray_tracing_not_used", support=support) and len(probes) == 1
+    )  # asked once, said in the language in use
     found.ray_tracing = ""
     assert nl.gpu_support() == "feature level 12_2, ray tracing tier 1.1"
 
@@ -240,7 +241,7 @@ from annotoolbox.render import nativelook, rhiview
 from annotoolbox.modelkit import modelscene
 from annotoolbox.modelkit.modelfiles import CModelFiles
 from annotoolbox.modelkit.modelrender import SViewState
-from annotoolbox.modelkit.modelview import rhi_picture
+from annotoolbox.modelkit.widgets.modelview import rhi_picture
 nativelook.apply_hardware(sys.argv[1] == "hw")
 app = QApplication([])
 class Probe(rhiview.CRhiView):
@@ -298,7 +299,7 @@ def _menu_117(monkeypatch, has_direct3d: bool):
 
     from PySide6.QtWidgets import QApplication, QMenu
 
-    from annotoolbox.modelkit import renderingmenu
+    from annotoolbox.modelkit.widgets import renderingmenu
     from annotoolbox.render import rhiview
     from annotoolbox.suite.settings import CSettings
 
@@ -326,10 +327,13 @@ def test_the_rendering_menu_lists_the_games_looks_and_keeps_the_choice(monkeypat
     assert changes[-1]["look"] == nl.NATIVE and changes[-1]["switches"]["shadows"] and not devices
     menu.rebuild()
     texts = [a.text() for a in menu.m_menu.actions()]
-    assert texts[0].startswith("Anno 117's own shaders") and "Compiler: DXC 1.8.2405 (the game's)" in texts
-    post = next(a for a in menu.m_menu.actions() if a.text().startswith("Post chain"))
+    assert (
+        texts[0].startswith("Anno 117's own shaders")
+        and tr("viewer.compiler_name", name="DXC 1.8.2405 (the game's)") in texts
+    )
+    post = next(a for a in menu.m_menu.actions() if a.text().startswith(tr("common.post_chain_tone_map_grade")))
     assert not post.isEnabled() and nl.NOT_YET in post.text()  # greyed out with why
-    editor = next(a for a in menu.m_menu.actions() if a.text() == "Our plain look")
+    editor = next(a for a in menu.m_menu.actions() if a.text() == tr("common.our_plain_look"))
     editor.trigger()
     assert window.m_settings.rendering["anno117"]["look"] == "editor" and changes[-1]["look"] == "editor"
     assert devices[-1] == "gl"  # our look on our own default device
@@ -350,20 +354,19 @@ def test_without_direct3d_the_rendering_menu_greys_the_games_look_out_and_draws_
     assert window.m_settings.rendering["anno117"]["look"] == nl.NATIVE  # the choice stays for a system that can
 
 
-def test_the_rendering_quality_menu_keeps_the_preset_per_game_and_hands_it_to_the_view(monkeypatch):
+def test_the_rendering_quality_menu_keeps_the_preset_per_game_and_hands_it_to_the_view(qt, monkeypatch):
     """quality.md "What 1800's path needs": View > Rendering > Rendering quality for 117 and 1800 (default Medium,
     none for the older games); the preset's effect switches take parts out, its scale and shadow size reach 1800's
     forward frame."""
     pytest.importorskip("PySide6")
     from types import SimpleNamespace
 
-    from PySide6.QtWidgets import QApplication, QMenu
+    from PySide6.QtWidgets import QMenu
 
-    from annotoolbox.modelkit import renderingmenu
+    from annotoolbox.modelkit.widgets import renderingmenu
     from annotoolbox.render import forwardpass, quality
     from annotoolbox.suite.settings import CSettings
 
-    QApplication.instance() or QApplication([])
     monkeypatch.setattr(nl, "find_compiler", lambda game, folder: nl.SFound("FXC 10.0"))
     monkeypatch.setattr(nl, "exe_version", lambda folder: "")
     changes = []

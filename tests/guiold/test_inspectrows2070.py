@@ -7,6 +7,7 @@ from types import SimpleNamespace
 
 from annotoolbox.guiold import inspectrows2070
 from annotoolbox.guiold.inspectrows2070 import FILE, OURS, RULE
+from annotoolbox.infra.i18n import tr
 
 
 def _node(kind: str, **props) -> SimpleNamespace:
@@ -35,8 +36,10 @@ def test_a_scroll_boxs_bars_show_their_mode_and_step_and_the_default_where_none_
     box = _node("SCROLLBOX", SCROLLBAR_VERT=2, SCROLLBAR_VERT_STEP_SIZE=40)
     bars = _groups(box)["Scroll bars"]
     assert bars["SCROLLBAR_VERT"] == f"2: when needed {FILE}" and bars["SCROLLBAR_HORZ"] == f"0: never {FILE}"
-    assert bars["SCROLLBAR_VERT_STEP_SIZE"] == f"40 a wheel notch {FILE}, px {OURS}"  # that it counts pixels is ours
-    assert bars["SCROLLBAR_HORZ_STEP_SIZE"].startswith("100 a wheel notch (the widget names none")
+    assert (
+        bars["SCROLLBAR_VERT_STEP_SIZE"] == f"{tr('ui.old_step_px', step=40)} {FILE}, px {OURS}"
+    )  # that it counts pixels is ours
+    assert bars["SCROLLBAR_HORZ_STEP_SIZE"].startswith(tr("ui.old_step_default", step=100).split(" (")[0])
     odd = _groups(_node("BOXLAYOUT", SCROLLBAR_VERT=7))["Scroll bars"]
     assert odd["SCROLLBAR_VERT"] == f"7: 7 {FILE}"  # a mode the files do not explain: shown as it is
 

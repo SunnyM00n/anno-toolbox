@@ -13,11 +13,12 @@ import xml.etree.ElementTree as ET
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 
+from ..gamedata.maptemplates import SMapTemplate
 from ..infra.i18n import tr
+from ..mapdata import levelfile
 from ..mod import modxml
-from . import levelfile, sessionfile
+from . import sessionfile
 from .references import KEPT, MOVED, CReport
-from .template import SMapTemplate
 
 STEP = levelfile.CHUNK  # a side grows by whole chunks of the level header
 LUA_NUMBERS = re.compile(r"(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)(?:\s*,\s*(-?\d+(?:\.\d+)?))?")

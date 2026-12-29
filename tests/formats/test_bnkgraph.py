@@ -129,9 +129,9 @@ def test_the_installed_banks_read_to_exact_graphs(game):
     assert checked > 100
 
 
-def test_the_sound_view_offers_the_switch_of_an_event_and_plays_the_chosen_branch(tmp_path):
+def test_the_sound_view_offers_the_switch_of_an_event_and_plays_the_chosen_branch(qt, tmp_path):
     widgets = pytest.importorskip("PySide6.QtWidgets")
-    app = widgets.QApplication.instance() or widgets.QApplication([])
+    app = qt
     from annotoolbox.viewer.soundview import CSoundView
 
     view = CSoundView(cache=tmp_path)

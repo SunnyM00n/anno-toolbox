@@ -21,7 +21,8 @@ from pathlib import Path
 
 from ..formats import riff
 from ..formats.bink import ALPHA_FLAG, HEAD_BYTES, CBinkError, SAudioTrack, header_of, read_header
-from .tools import NO_WINDOW, candidates
+from .processes import NO_WINDOW
+from .tools import candidates
 
 ENV = "ANNO_BINK_DLLS"  # folders (or DLL files) separated like PATH: searched before the install folders given
 BINK1_DLL, BINK2_DLL = "binkw64.dll", "bink2w64.dll"

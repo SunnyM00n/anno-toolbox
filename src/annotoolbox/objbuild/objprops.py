@@ -51,7 +51,7 @@ class CPropertyEditor(QTreeWidget):
         self.m_game, self.m_part_kind, self.m_source_names, self.m_is_read_only = "", "", False, False
         self.m_files: Callable[[], Iterable[str]] = tuple
         self.setColumnCount(2)
-        self.setHeaderLabels([tr("common.field"), tr("common.value_lower")])
+        self.setHeaderLabels([tr("common.field"), tr("common.value")])
         self.header().setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
         self.header().setStretchLastSection(True)
         self.setEditTriggers(QTreeWidget.EditTrigger.EditKeyPressed)  # a double-click goes through ``_double``

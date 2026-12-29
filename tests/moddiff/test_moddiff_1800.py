@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 from tests.sources.sourcesfakes import ASSET_SCHEMA, asset_list, fake_mod
 
-from annotoolbox.assetedit import modimport
+from annotoolbox.gamedata.assets import modimport
 from annotoolbox.gamedata.assets.assetgame import open_game
 from annotoolbox.moddiff import compare, jobs
 from annotoolbox.modloader import activations
@@ -218,7 +218,7 @@ def test_a_zip_mod_is_found_by_its_path_and_its_id(tmp_path):
     zip_of(tmp_path / "mods" / "z.zip", {"modinfo.json": INFO, ASSETS_1800: price(1001, 40)})
     by_path = jobs.find_mod(str(tmp_path / "mods" / "z.zip"), None, "anno1800")
     assert by_path.m_mod_id == "zipped"
-    manager = jobs.CModManager("anno1800", tmp_path / "mods")
+    manager = CModManager("anno1800", tmp_path / "mods")
     manager.scan()
     assert jobs.find_mod("zipped", manager, "anno1800").m_mod_id == "zipped"
     with pytest.raises(ValueError):

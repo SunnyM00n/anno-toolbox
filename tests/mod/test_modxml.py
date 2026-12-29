@@ -64,3 +64,23 @@ def test_a_mod_folder_holds_its_files_and_the_modinfo_last(tmp_path: Path):
     written = modxml.write_mod_folder(tmp_path, {"data/ui/a.bin": b"\x01"}, info)
     assert written == [tmp_path / "data/ui/a.bin", tmp_path / "modinfo.jsonc"]
     assert written[0].read_bytes() == b"\x01" and written[1].read_text(encoding="utf-8") == info
+
+
+def test_render_text_ops_escapes_the_text_and_keeps_the_order() -> None:
+    document = modxml.render_text_ops([(7, "b & <c>"), ("3", "a")])
+    root = ET.fromstring(document)
+    texts = root.findall("ModOp/Text")
+    assert [t.findtext("LineId") for t in texts] == ["7", "3"]
+    assert texts[0].findtext("Text") == "b & <c>"
+    assert root.find("ModOp").attrib == {"Type": "add", "Path": "/TextExport/Texts"}
+
+
+def test_render_text_ops_without_document_is_the_bare_modop() -> None:
+    bare = modxml.render_text_ops([(1, "x")], is_document=False)
+    assert bare.startswith('<ModOp Type="add"') and "<ModOps>" not in bare
+
+
+def test_save_text_makes_the_folder_and_writes_lf(tmp_path: Path) -> None:
+    target = tmp_path / "a" / "b.xml"
+    modxml.save_text(target, "x\ny\n")
+    assert target.read_bytes() == b"x\ny\n"

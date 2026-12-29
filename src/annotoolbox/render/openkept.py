@@ -1,8 +1,7 @@
 """What a warm open kept from the last one: an effect's text digest and the water's decoded maps (build cache).
 
-Each is behind an environment switch that is off until it has been checked (``ANNO_OPEN_DIGEST_MEMO``,
-``ANNO_OPEN_WATER_MAPS``); ``ANNO_OPEN_VERIFY=1`` makes both build the answer afresh as well and raise on a
-difference. Entry points: ``kept_digest`` and ``kept_float_level`` (docs/rendering/performance.md, 6.15).
+``ANNO_OPEN_VERIFY=1`` makes both build the answer afresh as well and raise on a difference. Entry points:
+``kept_digest`` and ``kept_float_level`` (docs/rendering/performance.md, 6.15).
 """
 
 from __future__ import annotations
@@ -17,8 +16,6 @@ import numpy as np
 from ..formats import fxeffect
 from ..infra import buildcache
 
-DIGEST_ENV = "ANNO_OPEN_DIGEST_MEMO"
-WATER_MAPS_ENV = "ANNO_OPEN_WATER_MAPS"
 VERIFY_ENV = "ANNO_OPEN_VERIFY"
 DIGEST_NAMESPACE = "shader-digests"
 MAPS_NAMESPACE = "float-maps"
@@ -31,13 +28,8 @@ class CKeptMismatch(AssertionError):
     """A kept answer differs from the one built afresh (``ANNO_OPEN_VERIFY``)."""
 
 
-def is_on(name: str) -> bool:
-    """Whether a switch of this module is set (``=1``)."""
-    return os.environ.get(name, "") == "1"
-
-
 def _is_verifying() -> bool:
-    return is_on(VERIFY_ENV)
+    return os.environ.get(VERIFY_ENV, "") == "1"
 
 
 def digest_key(read: fxeffect.Read, path: str, header_digest: str, marker: str) -> str:
@@ -67,9 +59,7 @@ def kept_digest(
     make: Callable[[], tuple[str, bool]],
 ) -> tuple[str, bool]:
     """``make()`` (an effect text's digest and whether it holds ``marker``), or what the build cache kept for the same
-    files; without the switch it is ``make()``."""
-    if not is_on(DIGEST_ENV):
-        return make()
+    files."""
     key = digest_key(read, path, header_digest, marker)
     kept = _read_digest(key)
     if kept is not None and not _is_verifying():
@@ -101,10 +91,7 @@ def maps_key(path: str, data: bytes) -> str:
 
 
 def kept_float_level(path: str, data: bytes, decode: Callable[[], np.ndarray]) -> np.ndarray:
-    """``decode()`` (level 0 of the DDS file ``data`` as float32 RGBA), or what the build cache kept for the same bytes;
-    without the switch it is ``decode()``."""
-    if not is_on(WATER_MAPS_ENV):
-        return decode()
+    """``decode()`` (level 0 of the DDS file ``data`` as float32 RGBA), or what the build cache kept for the same bytes."""
     key = maps_key(path, data)
     kept = _read_map(key)
     if kept is not None and not _is_verifying():

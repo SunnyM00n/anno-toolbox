@@ -1,11 +1,11 @@
 # Anno 117 UI files (Phoenix, `data/ui/studio/generated`)
 
-Hand-written, read from the files themselves (4,824 files of update 3.0 named by GUID, 185 bytes to 46 MB).
+This page is read from the files themselves (4,824 files of update 3.0 named by GUID, 185 bytes to 46 MB).
 Anno 1800 uses the same UI system and container one generation earlier (6,870 files). The Toolbox's codec is
-`formats/phoenix.py` (bytes to an object tree and back; it re-encodes every shipped 117 file byte for byte, all 6,870
-of 1800's and all 732 of the History Editions'), and `phoenixedit.py` is the editing and construction side (find,
-read and set fields, clone, insert, build new objects, widget files and bindings). What the game was seen to accept is
-marked as seen in the game; the bindings have not been run in the game yet.
+`formats/phoenix.py`. It turns bytes into an object tree and back, and it re-encodes every shipped 117 file byte for
+byte, all 6,870 of 1800's and all 732 of the History Editions'. `phoenixedit.py` is the editing and construction side
+(find, read and set fields, clone, insert, build new objects, widget files and bindings). What the game was seen to
+accept is marked as seen in the game. The bindings haven't run in the game yet.
 
 ## Coverage
 
@@ -26,8 +26,7 @@ The columns are three passes over the files, each one further than the last.
 
 A name is accepted only when its CRC32 equals the stored hash. Field names themselves are stored as hashes only. Seven
 of the names are scoped to their widget class (such as the image widget's `DynamicImageSizing`) and are kept out of the
-plain names the schema files carry.
-Under "Open" you find what is still unnamed.
+plain names the schema files carry. "Open" below lists what is still unnamed.
 
 In this document **converter** is the game's own word for a binding operator (`ConverterInstance` and its subclasses,
 "Converters" below).
@@ -57,7 +56,7 @@ Type and field names are `zlib.crc32(name)`, little-endian. The field layout of 
 flags, name hash, serialization order, and the schema GUID of its current layout version (`guid`) - is
 `phoenix-schema.json` (update 3.0) and `phoenix-schema-1800.json` (Anno 1800, 165 types: the same hashes, older
 layout versions), both as the games' own type tables give them. The schema files carry a name only where its CRC32
-equals the hash. Most names are not stored as strings
+equals the hash. Most names aren't stored as strings
 (compile-time hashing), so the unnamed rest stays hashes rather than guesses.
 
 ## Object encoding
@@ -73,7 +72,7 @@ equals the hash. Most names are not stored as strings
   then the object; flags `02` means a GUID precedes the type hash (widget instances, animation instances carry their
   own).
 - **Sizes**: bool (0x100) 1, u8 (0x400) 1, u16 (0x600) 2, i32 (0x700) 4, u32 / enum / float (0x800, 0xb00, 0x1000)
-  4, i64 (0x900) 8, u64 (0xa00) 8, vec2 (0x1100) 8, vec3 (0x1200) 12, vec4 (0x1300) 16, id (0x1900) 16, 0x1a00 8 (the
+  4, i64 (0x900) 8, u64 (0xa00) 8, vec2 (0x1100) 8, vec3 (0x1200) 12, vec4 (0x1300) 16, ID (0x1900) 16, 0x1a00 8 (the
   key types `Int32Key`, `UInt32Key`, `Int64Key`, `UInt64Key` name the integer codes). String (0x1700): varint length, then `01` and the
   UTF-8 bytes when non-empty.
 - **Lists**: the low bit of a code. 0x801 = count + u32s (PropertyIdPath), 0x401 = count + bytes (the font blobs of
@@ -84,7 +83,7 @@ equals the hash. Most names are not stored as strings
 - Enum values are little-endian u32; `NameCrc` is the CRC32 of the sibling name string; `Color` is three bytes R, G,
   B. Empty lists and references cost their count or flags byte only.
 - **Colours** (counted on 117's install): a colour is a `ColorType` object (`33d396c1`: a palette asset, the
-  palette entry's id, the plain `Color`). It is stored embedded (0x4000: `ColorTint`, `BackgroundColor`, a colour key's
+  palette entry's ID, the plain `Color`). It is stored embedded (0x4000: `ColorTint`, `BackgroundColor`, a colour key's
   `Value`) or boxed (0x1f00 with `00 40 c1 96 d3 33` before the object: property values, custom property defaults,
   binding constants). All 1,912 boxed objects of the shipped files are colours. The reader gives both forms as one
   colour value (`uiengine.fields.SColor`); where a palette entry is named, its colour is what is drawn.
@@ -97,19 +96,19 @@ The shipped files were saved over the whole development, and an object's field c
 type that gained fields later still has old objects with a smaller count. **The type table says which layout each
 record has**: the schema GUID of a type-table entry is a per-type layout version. Every (type, GUID) pair in the
 shipped files always lacks the same fields, and the current GUIDs lack none. `OLD_LAYOUTS` in `phoenix.py` lists the
-21 older versions (type, GUID, missing fields), derived from the files; new fields are not always appended at the end
-(WidgetInstance `ConsiderSize` sits after `Scale`). `ALT_LAYOUTS` holds the one version that is not a subset of the
+21 older versions (type, GUID, missing fields), derived from the files; new fields aren't always appended at the end
+(WidgetInstance `ConsiderSize` sits after `Scale`). `ALT_LAYOUTS` holds the one version that isn't a subset of the
 current fields: FallbackFont in the `PHXEC` files has a 1-byte field after `Font` and no `ScalingType`.
 `EXTRA_TYPES` registers `d251ac32` (34 objects), a field-less ConverterInstance subclass the schema files lack. A
 subclass object uses each record of its chain in the version the table names for that record. For a GUID the tables
-do not know, the decoder tries candidate layouts that must read cleanly (bools 0/1, inline objects starting with
+don't know, the decoder tries candidate layouts that must read cleanly (bools 0/1, inline objects starting with
 `02`): the tail of the field list, then any single field.
 
 **Other games' schemas are layout versions.** Anno 1800's type records carry the schema GUID of their own
 layout, which 1800's files name in their type tables; the decoder takes that record's exact field list from
 `phoenix-schema-1800.json` (`phoenix.version_layouts`), also where today's record has no fields at all (1800 keeps
 `LocalizedFont`, `Size`, `BaseColor` in `TextStyleBaseAsset`, 117 moved them into the two text styles). A record
-missing from a file's type table did not exist when the file was saved (1800's `WidgetTypeTemplate` derives from
+missing from a file's type table didn't exist when the file was saved (1800's `WidgetTypeTemplate` derives from
 `Asset` directly, without the custom-properties record `068cd567`): it is left out when reading and writing. 1800's
 schema has six fields 117 dropped (two lists of `ContainerWidgetTemplate`, `LanguageIgnoreItalicAndBold`, three bools)
 and the binding operator `SubstractConverterInstance` (`d251ac32`), which 117's schema lacks while its old files still
@@ -135,7 +134,7 @@ token counts per kind, in descending kind order. The type table is the same pre-
 then walks its chain from Object down, each record added when the serialization reaches its fields, followed by the
 objects in those fields; the count per entry is the number of object tokens of that type (0 for pure base classes).
 Editors up to 17.19 wrote the kind totals in another, fixed order: `08 11 51 07 10 19 42 01 17` (every multi-kind
-total of 1800's 4,370 such files and 117's `omtroopscene` keep it; how the old editor arrived at it is not known). The
+total of 1800's 4,370 such files and 117's `omtroopscene` keep it; how the old editor arrived at it isn't known). The
 decoder keeps a file's order (`Decoder.kind_order`) and `phoenixwrite.save` writes it back; new files take the
 descending order.
 
@@ -157,7 +156,7 @@ object taken from another file and refuses a mismatch. Seen in the game:
 
 ## Bindings
 
-This section was read from the shipped files (all 3,076 widget files), not from the game's own rules. Nothing of it was
+This section comes from the shipped files (all 3,076 widget files), not from the game's own rules. None of it has been
 seen in the game yet. `phoenixedit.CWidgetFile` builds the bindings.
 
 - **Where values come from.** A widget file or scene declares custom properties (`RuntimeCustomProperties`
@@ -189,18 +188,20 @@ seen in the game yet. `phoenixedit.CWidgetFile` builds the bindings.
   PropertyField, UseCount), then the `ConstantPropertyContainers` (`8e4aa971`, each a `ConstantPropertyContainer`
   `fb2cf8c8`: a type and a boxed value). The constants come last, not between the other two (in the 1,970
   shipped files that have both kinds, the other order would make 8,504 binding targets constants and this one none;
-  `uiengine/bindings.py`). `DynamicBindingCount` (`7fefac90`) counts the template's bindings that are not static. A widget's own single-level property is
+  `uiengine/bindings.py`). `DynamicBindingCount` (`7fefac90`) equals the number of bindings with `IsDynamic` set (in all 3,377 shipped files; the
+  non-static count differs in 544 of them). A binding is marked `IsDynamic` when one end goes through a provider of mode 3
+  (a list's item) or 4 (its element); only those are evaluated for each item, and a typed list needs the mark. A widget's own single-level property is
   always reached through a CustomPropertyContainer; a path through a game object or a component starts at a data
   object: `[(1, property), (1, field)]`, `[(1, component instance UniqueId), (1, component property)]`.
 - **PropertyField** (enum `PropertyField`): 0 None, 1 Self (the whole value), 2 / 3 / 4 / 5
   VectorX / Y / Z / W (bindings write single coordinates of positions and scales this way).
 - **Built-in properties** of a widget instance are UniqueIds from `0x80000000`, one table per widget class (the
-  same ids in Anno 1800, which lacks 55-57 and those from 68 on). The earlier guess
+  same IDs in Anno 1800, which lacks 55-57 and those from 68 on). The earlier guess
   `0x80000004` Scale was wrong: `0x80000004` is **Size** (vec2, how the shipped bindings size widgets), Scale is
   `0x80000035`. The other seven guesses hold. `phoenixedit.BUILTIN` (and `BUILTIN_VIDEO`, `BUILTIN_ANIMATION`) holds
-  them all; every id the shipped bindings use is in the table.
+  them all; every ID the shipped bindings use is in the table.
 
-  | class | properties (id - 0x80000000) | events | actions |
+  | class | properties (ID - 0x80000000) | events | actions |
   | --- | --- | --- | --- |
   | Widget (every instance) | Position 01, PivotPoint 02, RotationAngle 03, Size 04, ColorTint 05, AlphaTint 06, Visible 07, Scale 35, BoundingBoxPosition 36, BoundingBoxSize 37, LayoutScale 3f, ZIndex 46, ConsiderSize 80 | AddedToScene 3c, RemovingFromScene 3d, RemovedFromScene 4d | |
   | CompositeWidget (containers) | ReferenceSize 3e | WidgetCollectionModified 66 | |
@@ -210,10 +211,10 @@ seen in the game yet. `phoenixedit.CWidgetFile` builds the bindings.
   | VideoWidget | DynamicVideoId 3b, AutoStart 45, Volume 47, Mute 48, Repeat 49 | Started 18, Stopped 19, Paused 1a, Resumed 1b, Restarted 1c, Completed 1d, Looped 4a, BufferingStarted 84, BufferingStopped 85, SeekingStarted 86, SeekingStopped 87, LoadingStarted 42, LoadingCompleted 43 | Start 13, Stop 14, Pause 15, Resume 16, Restart 17 |
   | Animation | | Started 23, Stopped 24, Paused 25, Resumed 26, Completed 28 | Start 1f, Stop 20, Pause 21, Resume 22 |
 
-  The ids missing from the table (10-12, 1e, 27, 29, 2b-34, 4e, 58-60, 6a-6f, 76, 7a-7f) are in neither game. The
+  The IDs missing from the table (10-12, 1e, 27, 29, 2b-34, 4e, 58-60, 6a-6f, 76, 7a-7f) are in neither game. The
   table has one more: `0x8000004e` is ImageWidgetInstance's `TextureAddressingMode`. Anno 117's files store the field itself
   on 8,255 image widgets in 1,943 widget files and 42 scenes (values 0, 1, 2, and 4 twice). No shipped binding writes
-  the id, so whether 117 takes a binding on it is not known. `phoenixedit.BUILTIN` names it for the preview's drawing,
+  the ID, so whether 117 takes a binding on it isn't known. `phoenixedit.BUILTIN` names it for the preview's drawing,
   and the editor lists it for image widgets. Note: counted in the installed game.
 - **Bindings** (`DataBinderInstances` `a4336119`, each a `DataBinderInstance` `edcf0433`): `SourcePropertyIndices`
   (`28c38074`) to `DestinationPropertyIndices` (`cec4084b`), a converter (below), `IsStatic` 1 (bound widgets carry it
@@ -242,7 +243,8 @@ seen in the game yet. `phoenixedit.CWidgetFile` builds the bindings.
   in, ReturnString (2116040279) out, Precision, IgnorePrecisionIfInteger.
 - **The serializer stores every field** of the objects it writes (no shipped widget instance leaves one out), so
   `phoenixedit.new_object` writes all of them too, with the values most shipped objects carry (`DEFAULTS`).
-- **A click is a property.** The widget `785206a4-4b05-4831-b256-0640e8c58165` (an image instance, the 16 x 16 hit
+- **A click is a property.** The shipped button is the game's `AnnoButton` type (269 placings in 267 files); the
+  checkbox below is another widget, used in 2 files, and is not the button. The widget `785206a4-4b05-4831-b256-0640e8c58165` (an image instance, the 16 x 16 hit
   area `bg_square_16`, a Focus component; its widget type `71ad579c-...` extends `16ea67bd-...`) is the checkbox:
   its bool property `3ee3bb5d` is the checked state, bound in the shipped widgets both ways to a game object field and
   to the widget's look, with no event binding anywhere. An instance of it carries its own `PropertyValue`s
@@ -252,10 +254,10 @@ seen in the game yet. `phoenixedit.CWidgetFile` builds the bindings.
 - **A scene's data object travels down by bindings.** Every object menu scene holds one game object
   property (`Scene_data`, type 19; its `ObjectTemplate` is the data class) and binds it to the same kind of property
   of its container child, which binds a field of it to the next one, and so on down to the labels: a field path
-  `[F, 28b5e4d0, 2b2357a9, 2988ddf5]` (property, then field ids) bound into a label's Text (`0x80000008`) is the
-  building's name, `...2baaf451` into `0x8000000a` its loca id, `[F, 28b5e4d0, 24d41061, ...]` the category and
+  `[F, 28b5e4d0, 2b2357a9, 2988ddf5]` (property, then field IDs) bound into a label's Text (`0x80000008`) is the
+  building's name, `...2baaf451` into `0x8000000a` its loca ID, `[F, 28b5e4d0, 24d41061, ...]` the category and
   `[F, 28b5e4d0, 28738f9a]` into an image's `0x8000002a` the building's picture (`F` is the scene's field for its
-  header, one id per scene). Where a child's game object property is bound from a *constant* the game fills it at run
+  header, one ID per scene). Where a child's game object property is bound from a *constant* the game fills it at run
   time, with the one object of that class the parent holds. A source on a child instance
   (`[child property, field ...]`) reads the value the parent gave it. Following all of it to a fixed point gives each
   end its value. `add_scene_input` makes a new property container and a binding from the host's `Scene_data` to a
@@ -281,6 +283,34 @@ seen in the game yet. `phoenixedit.CWidgetFile` builds the bindings.
   finding the arrays of a scene, are the same walk in the other direction. An editor preview may fill `DataSource`
   elements as values (`[30000001, 90000000 + i, field ...]`).
 
+## Scaling, dragging and sizes the shipped files use
+
+What Anno 117's own files do with a few fields the editor shows. **[F]** read from the files; **[I]** inferred.
+
+- **`AspectRatio`** says how a widget undoes the root's per-axis stretch when the window is not 16:9: 0 off, 1 keeps one
+  scale on both axes (the smaller of the two), 2 follows the width, 3 follows the height.
+  Anno 117's own files use 1 on 341 widgets (116 of 121 at scene level) and 3 on 12 **[F]**; Anno 1800's use 1 on 1,206
+  **[F]**. 2 is rare, and 3 was seen only at 16:9, where it changes nothing.
+  A structure check that follows the shipped files treats 1 as the usual value.
+  A panel that must keep its height when the window narrows (a frame docked to an edge) may take 3: at 4:3 the two values
+  part ways, and a wide panel with 3 runs past both sides **[F]**.
+- **Dragging an object onto something.** A `DragSource` holds `DragType` (an enum), `DragObject`, `DragRefGuid`,
+  `DragRefGuidSecondary`, `DragRefIndex`, `DragRefIndexSecondary`, `DragRefOid`, `IsCurrentlyDragged` and
+  `UpdateGhostObject`. A `DropZone` holds `AllowedDragType`, `IsValidDropTarget`, `IsCurrentDropTarget`,
+  `ExtendedDropCheckInformation` and the event `DropSuccessful`.
+  The game keeps one drag state: while a drag runs it holds the source's `DragType` and `DragRef...` values.
+  `DropSuccessful` carries no value; a handler bound to it reads the drag state and the drop item's own data (a slot
+  index or a GUID). A zone takes a drop when its `AllowedDragType` equals the source's `DragType` **[I]** and the game's
+  check of the dragged reference passes.
+- **A size written by a `PositionConverter`.** A container measures its own size from its children and keeps it in a vec2
+  property (`Size`, `0x80000004` as a built-in property). A binding carries that property into the `Input` of a
+  `PositionConverter` component on a file's root, and a second binding carries its `Output` into the property that
+  needs the size (the tooltip body's `InfoTipData.Size`). A frame or a stroke follows the same declared vec2 property
+  through a binding into its own `Size`.
+- **`ComboBox`** is the game's drop-down: a button with a list overlay and the fields `DefaultEntry`, `Entries`,
+  `SelectedIndex`, `SelectedEntry` and `ListIsVisible`. The schema's `Dropdown` type (`Show`, `Hide`,
+  `HideWhenClickOutside`, `OnShown`, `OnHidden`) has no file in Anno 117, so a drop-down of the game is a `ComboBox`.
+
 ## Limits on damaged files
 
 The reader refuses an object nested more than 100 levels deep (**[M]**: the 4,830 files of 117 nest 10 levels at most,
@@ -292,15 +322,15 @@ bytes, and an object field that is cut off at the end of the file; each raises a
 Anno 1404 and Anno 1701 as re-released ship 732 Phoenix files in `data/ui/studio/gamedata/` (`ahe/a4he0.rda` and
 `ahe/a3he0.rda`, the same files in both) and, in `data/ui/studio/`, the editor's JSON documents of the same objects (807
 files). **All 732 decode and re-encode byte for byte** (the codec run over every file of an install, and the
-test with the games installed), each in a layout the codec knows: no file needs a
-guessed layout. This section was read from the installs. No game loaded anything described here.
+test with the games installed), each in a layout the codec knows. No file needs a guessed layout. This section comes
+from the installs, and nothing it describes has been loaded in a game yet.
 
 - **Container**: `PHX` + kind as above (294 `WI`, 271 `IM`, 41 `TS`, 30 `BE`, 28 `EN`, 18 `SC`, 17 `CP`, 14 `FT`, 7 `EF`,
   6 `LF`, 3 `VI`, 2 `TA`, 1 `PA`), editor version 1.16.0 (two files 1.15.1), serializer version `0x108`, flags `0x18f0`
   (117: `0x109`, `0x1cf0`). The scenes carry a `.scene` suffix; the other files are named by their GUID.
 - **How the layouts were read**: the JSON documents hold every non-default field of every object by name (default
   values are left out; the keys follow the serialization order; editor-only keys such as `WidgetNodePosition`,
-  `LayerColor` and `Comment` are not stored), and an instance's GUID, as 16 bytes, finds its object in the binary file.
+  `LayerColor` and `Comment` aren't stored), and an instance's GUID, as 16 bytes, finds its object in the binary file.
   A layout went into the codec only when every file using it re-encoded byte for byte; the decoded values were then
   compared with the JSON of the same objects, and every enum of the widgets (anchor constraints, alignments, overflows,
   texture addressing, sizing and fill modes) matches the JSON's names one to one. Where neither the JSON nor the bytes
@@ -342,7 +372,7 @@ guessed layout. This section was read from the installs. No game loaded anything
     holds them (no `IsBatchable`, no `BaseGameObject`).
   - `CustomPropertyInstance`: `UniqueId`, `AtomPropertyId` (a `u32` neither schema has), `PropertyType`,
     `DefaultValue`, `ObjectTemplate`, `EnumAsset`, `PropertyAccessibility`, `PropertyNameCrc`, the name string.
-  - `ComponentInstance` and `EffectInstance`: the id and the template, no name; `AnimationInstance` without the name
+  - `ComponentInstance` and `EffectInstance`: the ID and the template, no name; `AnimationInstance` without the name
     string; `PropertyContainer` without `UseCount`.
   - `ImageAtlasAsset`: `ImageId`, `ImageDescriptions` (the list 117 calls `AtlasDescriptions`, of `ImageDescription`).
   - `LocalizedFontAsset`: `DefaultFont`, `FontDescriptor`, `ScalingFactor`, a bool (inferred:
@@ -356,14 +386,14 @@ guessed layout. This section was read from the installs. No game loaded anything
     `GraffitiFontAsset`. Anno 1800's seven text styles of this type decode with it too.
 - **`DynamicProperties`**, the values a container gives the properties of the file it places, is written **after the
   fields the count and the presence mask cover** (always there, without a bit; `phoenixhistory.TRAILING`): a varint
-  count, then per value a `u32` id and the value's `u16` type code; for a plain value a `u32` (33 in every file) and the
+  count, then per value a `u32` ID and the value's `u16` type code; for a plain value a `u32` (33 in every file) and the
   value, for an inline object (code `0x4000`, the colours) the object's type hash, the 33 and the inline object. The
   codec gives the field the type code `0x1f01` (a list of typed values; not a code of the schema). In the shape prefix
   the list's count is a token of kind `00`, whose sum goes into the varint after the kind totals (0 in 117's and
-  1800's files), followed per value by `code>>8 1`, an object by its own `40 01 typeIndex`. The `u32` id of a value
+  1800's files), followed per value by `code>>8 1`, an object by its own `40 01 typeIndex`. The `u32` ID of a value
   is the `AtomPropertyId` of a custom property of the placed file or of its widget type and that type's parents
   (`ParentWidgetType`): counted on 1404's install, 1,916 of 7,103 values the placed file's own, 548 its
-  widget type's, 2,721 the parent types' (up to three above), 2 none of them; the value types are bool (1,795), id
+  widget type's, 2,721 the parent types' (up to three above), 2 none of them; the value types are bool (1,795), ID
   (1,548), float (497), string (368), vec2 (334), u32 (285 and 211 of code `0x700`), colour objects (141) and vec3 (8).
 - **Bindings**: the ends are 117's in other lists. `UniquePropertyContainers` holds the property
   containers (`PropertyPath`, `DataProviderIndex`; no `UseCount`) and `UniqueDataProviderContainers` the data objects
@@ -379,18 +409,17 @@ guessed layout. This section was read from the installs. No game loaded anything
   `UniquePropertyContainers` (`ca35751c`), `ColorPaletteEntryUniqueId` (`46a17a33`), `IsPreciseLineSpacingEnabled`
   (`b72f6622`), `IsPreciseLetterSpacingEnabled` (`fe536d30`), `UseGlyphIndexEnabled` (`18c37931`), `PhoenixInternalId`
   (`1c2c57ba`), `IsPositionSet` (`ee3f38b4`). The History layouts carry them (`phoenixhistory.NAMES`); the generated
-  name list and schema files do not yet.
+  name list and schema files don't yet.
 - **Editing**: an edited file is written through the codec (`uiengine.uidoc`), and new objects take these games'
   layouts (`phoenixedit.new_object` with the file's versions); `set_name` writes only the `NameCrc` of a widget, which
   has no name string here. The editor places these widgets through `uiengine.fields.anchor_fields` (the constraints as
   117's anchor point and modes; `KeepAspectRatio` taken as 117's "fit", inferred) and `fields.alignment_index`.
-- **1800's earliest files** (first search): 406 of 1800's 6,870 files did not decode; they use these same layout
+- **1800's earliest files** (first search): 406 of 1800's 6,870 files didn't decode; they use these same layout
   versions beside 44 of their own (and two types neither schema has). Without JSON documents to check against, the
   layouts were searched: for the object a file fails in, its field count less the records whose layout is known is
-  the length of the unknown one, and field
-  lists of that length near the known lists of the record (117's, 1800's, the History Editions': a field left out, one
-  added or moved) are tried on every file that uses the version; a list is kept when it makes more of those files
-  decode, and only if files re-encode byte for byte with it. Eight versions came out (`phoenixhistory.EARLY_1800`):
+  the length of the unknown one. Field lists of that length near the known lists of the record (117's, 1800's, the
+  History Editions': a field left out, one added or moved) are tried on every file that uses the version. A list is
+  kept when it makes more of those files decode, and only if files re-encode byte for byte with it. Eight versions came out (`phoenixhistory.EARLY_1800`):
   `ContainerWidgetTemplate` `b3961ba1` (149 files: the History Editions' list, its widgets in the record itself, plus
   `c0f5e482`), `5fb03fc0` (12) and `6c4f1d33` (7), `CustomPropertyInstance` `97539330` (100: `AtomPropertyId` first),
   `DataBinderInstance` `cc837766` (68), three `LabelWidgetInstance` versions (`bbca9324` 33, `bfdeb53c` 28, `1f2a9b77`
@@ -398,14 +427,14 @@ guessed layout. This section was read from the installs. No game loaded anything
   not its name where two fields of one type could change places: there the known list's order is kept (the
   `ContainerWidgetTemplate` versions are named so that the element tree finds their 965 widgets). **Left**: 133 files,
   in 36 further versions (`DataProviderContainer` `40d10bcc`, `ContainerWidgetInstance` `b052db6a`, `WidgetInstance`
-  `6ae62230` and more) that no list within two changes of a known one reads (the search is not part of the Toolbox).
-  Counted again after that search: of the 133, 6 name only known versions (a known list is wrong for them,
-  or something else fails), 5 one unknown version, 9 two, the rest three to eleven; the versions most files need are
+  `6ae62230` and more) that no list within two changes of a known one reads. The search isn't part of the Toolbox.
+  Counted again after that search: of the 133, 6 name only known versions (a known list is wrong for them, or something
+  else fails), 5 one unknown version, 9 two, and the rest three to eleven. The versions most files need are
   `DataProviderContainer` `40d10bcc` (107 files), `CustomPropertyInstance` `bac7f775` (100), `WidgetInstance`
   `6ae62230` (75) and `ImageWidgetInstance` `c8baa739` (69).
 - **Read from the bytes** (second search): 17 more versions, **6,828 of 6,870 files re-encode byte for byte** (91 of the
   133). The search (not part of the Toolbox): every file is decoded up to the first record in a version the codec
-  does not know; for the version most files stop at, its field count less the known records' is the number of its
+  doesn't know; for the version most files stop at, its field count less the known records' is the number of its
   slots, and each slot is tried, cheapest first, with the record's fields known anywhere (117's, 1800's, the History
   Editions', in the order of one of those lists; a field out of order or a new one costs more) and with plain type
   codes: a slot one of the files holds must read cleanly there by its type code (a bool 0 or 1, an inline object
@@ -455,10 +484,10 @@ guessed layout. This section was read from the installs. No game loaded anything
   bools `6d51158d`, `b72f6622`, `fe536d30`, `18c37931`). A search of small word pools (37,000 to 162,000
   candidates each, 14.6 million `...ConverterInstance` compounds for the converters) gave nothing more; the two-word compounds (98 million) gave one match, which is chance.
 - **Converters not run with test values**: the enum family (two of them agree with the values the running game showed, `EnumToEvent` not), the 3.0 additions and `OneTimeAssign`. The operator probe runs the 3.0 additions.
-- **1800 files**: all 6,870 decode and re-encode (406 did not before the earliest editors' layout
+- **1800 files**: all 6,870 decode and re-encode (406 didn't before the earliest editors' layout
   versions were read, "The History Editions' files" above). Open there are only names: the fields the codec's lists name by
   their place (`game-object-types`, `effect-objects`, `embedded-1` ...) and the two types of the video's embedded
   objects (`406089a4`, `fa6f25a3`); where fields of one size could change places the order is the known lists'.
-- **In the game**: no widget file written by the Toolbox with bindings has run in the game yet.
+- **In the game**: a widget file with bindings written by the Toolbox hasn't run in the game yet.
 
-See also: [The UI editor: the interface files of every game](../apps/ui-editor.md), [Anno 117's glyph data files (Slug fonts)](slug-font-format.md), [Anno 117 Lua interface](lua-api.md).
+See also: [The UI app: the interface files of every game](../apps/ui-editor.md), [Anno 117's glyph data files (Slug fonts)](slug-font-format.md), [Anno 117 Lua interface](lua-api.md).

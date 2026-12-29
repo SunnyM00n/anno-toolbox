@@ -17,10 +17,13 @@ from ..uicore.interfaces import SDrawing
 from ..uicore.linebreak import SLines
 from ..uicore.picturedecode import SPicture
 from ..uicore.textstyle import STextStyle
-from ..uiengine import effects, glyphcover, textmetrics
+from ..uicore.worldscene import CScene
+from ..uiengine import effects, glyphcover, phoenixsource, textmetrics
 from ..uiengine.measured import textrules
-from . import fonts, worldfx
-from .worldscene import CScene
+from ..uiengine.world import worldfx
+from ..uimodel import sources
+from ..uimodel.sources import SUiSource
+from . import fonts
 
 
 class _CText:
@@ -89,3 +92,8 @@ class _CWorld:
 
 
 DRAWING = SDrawing(effects, _CText(), _CGlyphText(), _CWorld())
+
+
+def registered() -> SUiSource:
+    """The registered Phoenix source, or one without a page where none is registered."""
+    return sources.source(sources.PHOENIX) or phoenixsource.make_source(lambda shell: None, (), DRAWING)

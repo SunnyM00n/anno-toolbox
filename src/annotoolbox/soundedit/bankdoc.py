@@ -82,6 +82,13 @@ class CBankDoc:
         at = self._at(obj_id)
         return self.m_bank.hirc[at].type if at is not None else 0
 
+    def segment_markers(self, obj_id: int) -> list[bnkmusic.SMarker]:
+        """The markers of a music segment; none for a segment whose music is not read."""
+        try:
+            return bnkmusic.parse_segment(self.hirc_object(obj_id)).m_markers
+        except (ValueError, struct.error, CEditError):
+            return []
+
     def objects_of(self, type_id: int) -> list[SHircObject]:
         return self.m_bank.objects_of(type_id)
 

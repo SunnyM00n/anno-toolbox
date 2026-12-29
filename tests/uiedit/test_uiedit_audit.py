@@ -4,12 +4,12 @@ cache cannot answer for a freed object, the effect cache cannot answer for anoth
 from __future__ import annotations
 
 import numpy as np
-from PySide6.QtWidgets import QApplication
 from tests.fakes import FakeFiles
 
+from annotoolbox.formats import phoenixfields as fields
 from annotoolbox.uicore.picturedecode import SPicture
 from annotoolbox.uiedit import canvas, inspector, panels
-from annotoolbox.uiengine import effects, fields, playinput
+from annotoolbox.uiengine import effects, playinput
 from annotoolbox.uiengine.measured import listrules
 
 
@@ -27,15 +27,13 @@ def _edit(panel: inspector.CPropertyPanel, f: fields.SField, text: str) -> list:
     return got
 
 
-def test_string_field_keeps_text_after_a_double_space():
-    QApplication.instance() or QApplication([])
+def test_string_field_keeps_text_after_a_double_space(qt):
     panel = inspector.CPropertyPanel()
     got = _edit(panel, _field("Text", fields.STRING, "x"), "two  spaces  kept")
     assert got == ["two  spaces  kept"]
 
 
-def test_enum_field_still_drops_its_name_suffix():
-    QApplication.instance() or QApplication([])
+def test_enum_field_still_drops_its_name_suffix(qt):
     panel = inspector.CPropertyPanel()
     got = _edit(panel, _field("AnchorPoint", fields.ENUM, 4), "4  Center")
     assert got == [4]
@@ -72,28 +70,27 @@ def test_effect_cache_does_not_mix_up_pictures_of_one_name():
     assert not np.array_equal(first.rgba, second.rgba)
 
 
-def test_a_project_preview_file_with_odd_values_opens_and_stopping_it_keeps_the_values(tmp_path):
+def test_a_project_preview_file_with_odd_values_opens_and_is_never_saved_over_or_deleted(tmp_path):
     from annotoolbox.uiengine import previewdefaults
 
     sidecar = tmp_path / "anno117-preview.json"
     sidecar.write_text('{"format": 1, "values": [1, 2]}', encoding="utf-8")
     store = previewdefaults.CStore({}, "anno117", sidecar)
     assert store.m_defaults.money == previewdefaults.CAMPAIGN_DEFAULTS.money
+    store.m_on_refused = lambda _why: None  # the odd file is never saved over (FA-238): the value stays in memory
     store.set("money", 5)
     store.keep_in_project(False)
-    assert not sidecar.exists()
-    reopened = previewdefaults.CStore(store.m_apps, "anno117", sidecar)
-    assert reopened.m_defaults.money == 5
+    assert sidecar.read_text(encoding="utf-8") == '{"format": 1, "values": [1, 2]}'  # and never deleted
+    assert store.m_defaults.money == 5  # the value stays in memory; the file keeps winning until the person fixes it
 
 
-def test_the_graph_finds_the_binding_of_an_operator_box():
+def test_the_graph_finds_the_binding_of_an_operator_box(qt):
     from types import SimpleNamespace
 
     from PySide6.QtCore import QPointF
 
     from annotoolbox.uiedit import graphview
 
-    QApplication.instance() or QApplication([])
     graph = graphview.CBindingGraph()
     graph.resize(900, 300)
     binding = SimpleNamespace(operator="none", op_name="Op", sources=[], targets=[])
@@ -132,14 +129,13 @@ def test_an_empty_dlc_entry_of_the_catalogue_is_skipped():
     assert cat.dlcs == [5]
 
 
-def test_keeping_all_files_leaves_the_shown_file_shown(monkeypatch):
+def test_keeping_all_files_leaves_the_shown_file_shown(qt, monkeypatch):
     from types import SimpleNamespace
 
     from PySide6.QtWidgets import QMessageBox
 
     from annotoolbox.uiedit.uiwindow import CUiWindow
 
-    QApplication.instance() or QApplication([])
     monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.Save)
     shown = SimpleNamespace(dirty=False)
     other = SimpleNamespace(dirty=True)

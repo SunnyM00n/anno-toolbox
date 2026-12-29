@@ -18,12 +18,12 @@ from collections.abc import Callable, Iterable
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-from ..formats import phoenix, phoenixread
+from ..formats import phoenix, phoenixfields, phoenixread
 from ..infra import keptplace, keptservice, keptstore
 from ..infra.i18n import N_
 from ..sources import gameplace, gametree
-from ..suite import linkscenes
-from . import elements, fields
+from ..suite.link import linkscenes
+from . import elements, fileinfo
 
 KIND_NAMES = {"WI": N_("ui.widget_file"), "SC": N_("ui.scene"), "IM": N_("ui.image"), "EN": N_("ui.enum_lower"),
               "CP": N_("ui.component"), "BE": N_("ui.widget_type"), "EF": N_("ui.effect"), "TA": N_("ui.image_atlas"),
@@ -38,6 +38,7 @@ CACHE_FORMAT = 3  # of the kept index and users: raise it when what ``_scan_inde
 # the users index may be shown from the build before while the new one is scanned (30 s for 117), the files' index not
 INDEX_KIND = keptstore.register(keptstore.SKind("ui-index", CACHE_FORMAT, "install", False, "indexes"))
 USERS_KIND = keptstore.register(keptstore.SKind("ui-users", CACHE_FORMAT, "install", True, "indexes"))
+COMPONENTS_KIND = keptstore.register(keptstore.SKind("ui-components", CACHE_FORMAT, "install", False, "indexes"))
 LINE_ID_DIGITS = 16  # 117's line ids are 16 hex digits; 1800's are decimal numbers (its texts are ``<GUID>``)
 LOADED = 600  # decoded files kept: one scene places a few hundred, and a smaller set re-decodes them all per frame
 
@@ -111,6 +112,7 @@ class CUiFiles:
         self._m_shown_texts: dict[str, dict[int, str]] = {}  # the two together, made on demand
         self._m_documents: dict[str, str] | None = None  # file GUID -> its editor document (the History Editions)
         self._m_names: dict[str, dict[str, str]] = {}
+        self._m_components: frozenset[int] | None = None
         self._index()
 
     def _kept(self, kind: keptstore.SKind, build: Callable[[], dict]) -> dict:
@@ -261,10 +263,28 @@ class CUiFiles:
                 target = element.template if element.kind == "container" else None
                 if target:
                     users.setdefault(target, []).append((entry.key, element.name))
-            widget_type = fields.get(root, "WidgetType")
+            widget_type = phoenixfields.get(root, "WidgetType")
             if widget_type:
                 users.setdefault(widget_type, []).append((entry.key, ""))
         return users
+
+    def game_components(self) -> frozenset[int]:
+        """The UniqueIds that any of the game's files has as a component of its root (the build rule B7's "a component of
+        another file"); read once off every file and kept. Slow the first time: call it off the window's thread."""
+        if self._m_components is None:
+            found = self._kept(COMPONENTS_KIND, lambda: {"ids": sorted(self._scan_components())})
+            ids = found.get("ids")
+            self._m_components = frozenset(ids) if isinstance(ids, list) else frozenset(self._scan_components())
+        return self._m_components
+
+    def _scan_components(self) -> set[int]:
+        found: set[int] = set()
+        for entry in self.of_kind(*EDITABLE):
+            try:
+                found |= fileinfo.component_ids(phoenixread.load(self.m_tree.read(entry.path), self.m_schema).m_root)
+            except (ValueError, EOFError, KeyError, IndexError):
+                continue
+        return found
 
     def scene_states(self, paths: Iterable[str]) -> list[str]:
         """The UI states whose scenes show the widget files at ``paths`` (their GUID names), through the files that

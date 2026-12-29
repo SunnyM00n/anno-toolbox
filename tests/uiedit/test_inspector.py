@@ -11,11 +11,11 @@ pytest.importorskip("PySide6")
 from PySide6.QtWidgets import QComboBox, QDoubleSpinBox, QStyleOptionViewItem
 from tests.uiedit.uieditfakes import INNER, SCENE, open_scene, settle_window, title_element
 
-from annotoolbox.suite import inspectorkit
-from annotoolbox.suite.inspectorkit import CHOICE, NUMBER, TEXT, VECTOR, WHOLE
+from annotoolbox.formats import phoenixfields as fields
+from annotoolbox.suite.document.inspectormodel import CHOICE, NUMBER, TEXT, VECTOR, WHOLE
+from annotoolbox.suite.widgets import inspectorkit
 from annotoolbox.uiedit import inspector, panels
-from annotoolbox.uiedit import inspectorsections as sections
-from annotoolbox.uiengine import fields
+from annotoolbox.uiengine import inspectdata as sections
 
 
 def _field(name: str, code: int, value, is_present: bool = True) -> fields.SField:
@@ -176,7 +176,7 @@ def test_a_value_that_is_not_the_games_is_marked_and_revert_puts_the_games_back(
     settle_window(window)
     row = _row(window.props, "Layout", "Position")
     assert row.font(0).bold() and row.text(inspector.REVERT_COLUMN) == "Revert"
-    assert panels.show(before) in row.toolTip(0)  # the game's value is named
+    assert sections.show(before) in row.toolTip(0)  # the game's value is named
     assert not _row(window.props, "Layout", "PivotPoint").font(0).bold()
     window.props.itemClicked.emit(row, inspector.REVERT_COLUMN)
     settle_window(window)

@@ -11,11 +11,13 @@ import bisect
 import re
 from dataclasses import dataclass, field
 
+from .errors import CFormatError
+
 _VALUE = re.compile(r'"[^"]*"|\S+')
 _BEZIER_STEPS = 24  # the samples a smooth span is solved over for its x
 
 
-class CEfcError(ValueError):
+class CEfcError(CFormatError):
     """Not an effect file this reader knows: the braces do not hold together, or there is no ``Effect`` block."""
 
 

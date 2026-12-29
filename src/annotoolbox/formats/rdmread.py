@@ -10,6 +10,8 @@ from __future__ import annotations
 import struct
 from dataclasses import dataclass, field
 
+from .errors import CFormatError
+
 MAGIC = b"RDM"
 HEADER_WORDS = (0x14, 0, 4)  # the u32s after the magic and the byte-order byte
 LETTERS = "PNGBTCWI"  # element usage 0..7
@@ -28,7 +30,7 @@ Quat = tuple[float, float, float, float]  # x, y, z, w
 Box = tuple[float, float, float, float, float, float]  # min x, y, z, max x, y, z
 
 
-class CRdmReadError(ValueError):
+class CRdmReadError(CFormatError):
     pass
 
 
@@ -347,19 +349,26 @@ def _skeleton(reader: _CReader, record: bytes) -> SSkeleton:
     return SSkeleton(joints, word, reader.data[extra_ref : extra_ref + count * size_bytes] if count else b"")
 
 
+def _keys(reader: _CReader, ref: int) -> list[SKeyframe]:
+    """The keys of a track. Items of exactly the record's size (every shipped file) decode as one run of eight floats
+    each (rotation, position, time); another item size is cut or zero-filled per item as the engine copies it."""
+    count, size_bytes = reader.block(ref)
+    if count and size_bytes == KEYFRAME:
+        run = reader.data[ref : ref + count * size_bytes]
+        rows = struct.iter_unpack(f"{reader.endian}8f", run)  # pattern: ok (block() proved whole items)
+        return [SKeyframe(row[:4], row[4:7], row[7]) for row in rows]  # type: ignore[arg-type]
+    return [
+        SKeyframe(reader.quat(key_record, 0), reader.vec3(key_record, 0x10), reader.floats(key_record, 1, 0x1C)[0])
+        for key_record in reader.records(ref, KEYFRAME)
+    ]
+
+
 def _animation(reader: _CReader, record: bytes) -> SAnimation:
     name_ref, tracks_ref, duration, rate = reader.words(record, 4)
     tracks = []
     for track_record in reader.records(tracks_ref, TRACK):
         joint_ref, keys_ref = reader.words(track_record, 2)
-        keys = []
-        for key_record in reader.records(keys_ref, KEYFRAME):
-            keys.append(
-                SKeyframe(
-                    reader.quat(key_record, 0), reader.vec3(key_record, 0x10), reader.floats(key_record, 1, 0x1C)[0]
-                )
-            )
-        tracks.append(STrack(reader.string(joint_ref), keys))
+        tracks.append(STrack(reader.string(joint_ref), _keys(reader, keys_ref)))
     return SAnimation(reader.string(name_ref), duration, rate, tracks)
 
 
@@ -369,6 +378,18 @@ def _extra_stream(reader: _CReader, record: bytes) -> SExtraStream:
     count, size_bytes = reader.block(data_ref)
     data = reader.little(reader.data[data_ref : data_ref + count * size_bytes], _widths(elements), count, size_bytes)
     return SExtraStream(elements, (w4, wc, w10, w14, word), data)
+
+
+def animation_entries(data: bytes) -> int:
+    """How many animation entries a file lists, from its header alone (no mesh, track or key is read)."""
+    reader = _CReader(bytes(data))
+    try:
+        h1 = reader.records(reader.u32(0x10), HEADER1)
+        if not h1:
+            raise CRdmReadError("header1 missing")
+        return reader.block(reader.words(h1[0], 6)[4])[0]
+    except struct.error as error:
+        raise CRdmReadError(f"truncated RDM file: {error}") from error
 
 
 def read_rdm(data: bytes) -> SRdmFile:

@@ -12,9 +12,21 @@ from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
-from ..formats import rdmwrite
+import numpy as np
+
+from ..formats import rdmread, rdmwrite
 from ..formats.rdmlayout import direction, parse
-from ..formats.rdmread import CRdmReadError, SAnimation, SJoint, SMesh, SRdmFile, SSkeleton, SVertexElement, read_rdm
+from ..formats.rdmread import (
+    LETTERS,
+    CRdmReadError,
+    SAnimation,
+    SJoint,
+    SMesh,
+    SRdmFile,
+    SSkeleton,
+    SVertexElement,
+    read_rdm,
+)
 from ..formats.rdmwrite import pack_direction
 from . import meshxform, tangents
 
@@ -60,14 +72,19 @@ class SRelaid:
     models: frozenset[str] = frozenset()  # its mesh names, which an animation entry may be named for
 
 
-def static_format(source_format: str) -> str:
-    """The 117 layout a static 2070 mesh is written in, from the layout its material declares: the cut-out helpers
-    stay ``P4h`` (a vanilla layout), vertex colours are kept as ``C4b`` (up to two, as vanilla's plants), everything
+def _color_count(format_name: str) -> int:
+    return sum(1 for part in format_name.split("_") if part.startswith("C"))
+
+
+def static_format(source_format: str, own_format: str = "") -> str:
+    """The 117 layout a static 2070 mesh is written in: the cut-out helpers stay ``P4h`` (a vanilla layout), the
+    colours are the file's own (``own_format``, its elements; up to two ``C4b``, as vanilla's plants) and the material
+    (``source_format``) only decides whether they are kept, so two cfgs that name one file get one layout. Everything
     else is the tangent-frame layout. Never ``I``/``W``: a static build has no bones."""
-    parts = source_format.split("_")
-    if parts == ["P4h"]:
+    declared = source_format or own_format
+    if declared.split("_") == ["P4h"]:
         return "P4h"
-    colors = min(sum(1 for part in parts if part.startswith("C")), 2)
+    colors = min(_color_count(own_format or declared), 2) if _color_count(declared) else 0
     return STATIC_FORMAT + "_C4b" * colors
 
 
@@ -97,6 +114,16 @@ def _nth(elements: list[_SElement], usage: int, ordinal: int) -> _SElement | Non
     return found[ordinal] if ordinal < len(found) else None
 
 
+# the (type, count) of the one element a usage is written as: 4 halves, packed 4 bytes, 2 halves for the UV
+_TARGET_FORM = {0: (6, 4), 1: (5, 1), 2: (5, 1), 3: (5, 1), 4: (6, 2), 5: (5, 1), 6: (5, 1), 7: (5, 1)}
+
+
+def _check_form(target: SVertexElement, who: str) -> None:
+    """Refuse a target element of another type than ``_column`` writes (it would give short or garbled rows)."""
+    if target.usage in _TARGET_FORM and (target.type, target.count) != _TARGET_FORM[target.usage]:
+        raise CNativeError(f"{who}: the target layout holds element {target.code}, which the relayout does not write")
+
+
 Column = Callable[[bytes, int], bytes]  # a source row and its vertex number -> the target element's bytes
 
 
@@ -120,6 +147,7 @@ def _column(
         return lambda row, _vertex: value
 
     usage = target.usage
+    _check_form(target, who)
     if usage == 0:
         if source is None or source.usage != 0 or source.count < 3:
             raise CNativeError(f"{who}: no position")
@@ -178,9 +206,8 @@ def _dropped(mesh: SMesh, attributes: tuple[SVertexElement, ...], notes: CNotes,
     have = Counter(element.usage for element in mesh.elements)
     for usage, count in have.items():
         if count > want[usage] and not (has_bones and usage in (6, 7)):
-            notes.m_dropped.append(
-                f"{who}: {count - want[usage]} x element {'PNGBTCWI'[usage]} has no place in the target layout"
-            )
+            letter = LETTERS[usage] if usage < len(LETTERS) else f"usage {usage}"  # a foreign file may say 8 or more
+            notes.m_dropped.append(f"{who}: {count - want[usage]} x element {letter} has no place in the target layout")
 
 
 def _source_normals(mesh: SMesh) -> list[tangents.Vec3] | None:
@@ -201,6 +228,11 @@ def _source_normals(mesh: SMesh) -> list[tangents.Vec3] | None:
     return [(vertex[0], vertex[1], vertex[2]) for vertex in values]
 
 
+def _is_direction(element: _SElement | None) -> bool:
+    """Whether a source element is a normal, tangent or bitangent ``_column`` can copy or pack: 4 bytes or 3 floats."""
+    return element is not None and (element.type == 5 or (element.type == 7 and element.count == 3))
+
+
 def _frame_columns(
     mesh: SMesh, mesh_elements: list[_SElement], attributes: tuple[SVertexElement, ...], notes: CNotes, who: str
 ):
@@ -211,9 +243,8 @@ def _frame_columns(
     missing = {
         usage
         for usage in (1, 2, 3)
-        if any(attribute.usage == usage for attribute in attributes) and (own[usage] is None or own[usage].type != 5)
-    }
-    missing -= {usage for usage in (1,) if own[usage] is not None and own[usage].type == 7 and own[usage].count == 3}
+        if any(attribute.usage == usage for attribute in attributes) and not _is_direction(own[usage])
+    }  # a float direction is packed by ``_column``, no frame is computed for it
     if not missing:
         return {}
     uv_index = next(
@@ -287,7 +318,7 @@ def _mesh_data(rdm: SRdmFile, mesh: SMesh, layout: _SLayout, notes: CNotes) -> r
             if layout.is_rigid and attribute.usage in (6, 7)
             else _nth(mesh_elements, attribute.usage, seen[attribute.usage])
         )  # rigid: whole to ``base``
-        plan.append(_column(attribute, source, base, notes, who, _nth(mesh_elements, 6, 0), frames))
+        plan.append(_column(attribute, source, base, notes, who, _nth(mesh_elements, 6, seen[7]), frames))
         seen[attribute.usage] += 1
     _dropped(
         mesh, attributes, notes, who, layout.bones > 0 or layout.is_static
@@ -298,17 +329,16 @@ def _mesh_data(rdm: SRdmFile, mesh: SMesh, layout: _SLayout, notes: CNotes) -> r
             meshxform.column(attribute.usage, column, matrix)
             for attribute, column in zip(attributes, plan, strict=True)
         ]
-        indices = meshxform.reversed_winding(indices) if meshxform.mirrored(matrix) else indices
+        indices = meshxform.reversed_winding(indices) if meshxform.is_mirroring(matrix) else indices
     stride = mesh.stride
     rows = b"".join(
         b"".join(column(mesh.vertices[vertex * stride : (vertex + 1) * stride], vertex) for column in plan)
         for vertex in range(mesh.vertex_count)
     )
     out_stride = sum(attribute.size for attribute in attributes)
-    box = mesh.computed_bounds() or mesh.bbox
-    if matrix is not None:  # the box of what was written, half-float rounding included
-        lows = [struct.unpack_from("<3e", rows, vertex * out_stride) for vertex in range(mesh.vertex_count)]
-        box = (*(min(low[k] for low in lows) for k in range(3)), *(max(low[k] for low in lows) for k in range(3)))
+    # the box of what was written, half-float rounding included (rdm.md: computed from the half-float positions)
+    lows = np.frombuffer(rows, np.uint8).reshape(mesh.vertex_count, out_stride)[:, :6].copy().view("<f2")
+    box = (*map(float, lows.min(axis=0)), *map(float, lows.max(axis=0)))
     return rdmwrite.SRdmMeshData(
         mesh.name,
         rows,
@@ -344,7 +374,7 @@ def convert_static(
     rdm = _read(data)
     if not rdm.meshes or (only is not None and not 0 <= only < len(rdm.meshes)):
         raise CNativeError("no mesh in the file")
-    format_name = layout or static_format(source_format or rdm.meshes[0].format)
+    format_name = layout or static_format(source_format, rdm.meshes[0].format)
     notes = CNotes()
     out = [
         _mesh_data(
@@ -441,16 +471,16 @@ def convert_skinned(data: bytes | SRdmFile, layout: str = SKINNED_FORMAT, bones:
                 )
             )
             continue
-        out.append(
-            _mesh_data(rdm, mesh, _SLayout(attributes, base=firsts[mesh.skeleton], skeleton=0, bones=bones), notes)
-        )
         limit = len(rdm.skeletons[mesh.skeleton].joints)
         bone_index_element = mesh.element_at(7)
-        if (
+        if (  # before the vertices are relaid: a merged base plus a bad index would overflow a byte there
             bone_index_element is not None
             and max((max(bone_indices) for bone_indices in mesh.element(bone_index_element)), default=0) >= limit
         ):
             raise CNativeError(f"mesh {mesh.name!r}: a bone index points past its skeleton's {limit} joints")
+        out.append(
+            _mesh_data(rdm, mesh, _SLayout(attributes, base=firsts[mesh.skeleton], skeleton=0, bones=bones), notes)
+        )
     joints = frozenset(j.name for j in skeleton.joints)
     data = rdmwrite.write_rdm(*out, skeletons=[skeleton])
     return SRelaid(data, layout, bones, len(out), notes, joints, frozenset(mesh.name for mesh in rdm.meshes))
@@ -500,6 +530,7 @@ def convert_animation(
         keep = [pick]
         if not _moved(pick, joints):
             keep = [SAnimation(pick.name, pick.duration_ms, pick.frame_rate, [])]
+            notes.m_dropped.append(f"entry {pick.name!r} moves none of the mesh's joints: it stands still")
     if joints is not None:
         keep = [_without_jointless(entry, joints, notes) for entry in keep]
     for entry in keep:
@@ -540,6 +571,6 @@ def triangle_count(data: bytes) -> int:
 def animation_count(data: bytes) -> int:
     """How many entries (models moved) an animation file has; 1 when it cannot be read."""
     try:
-        return max(1, len(read_rdm(data).animations))
+        return max(1, rdmread.animation_entries(data))
     except CRdmReadError:
         return 1

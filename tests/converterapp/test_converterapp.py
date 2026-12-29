@@ -16,7 +16,7 @@ from tests.rdmfiles import static_file
 
 from annotoolbox.converterapp import catalogue, commandform, commands, gamefiles, runner
 from annotoolbox.formats import bnk, rdmread
-from annotoolbox.suite.extspecs import SConversion
+from annotoolbox.suite.apps.extspecs import SConversion
 from annotoolbox.suite.settings import CSettings
 
 
@@ -42,7 +42,7 @@ def run_entry(key: str, sources: list[Path], out: Path, **values) -> tuple[runne
 
 def test_every_entry_of_this_edition_finds_its_command_and_names_its_texts():
     entries = catalogue.baseline()
-    assert len({c.key for c in entries}) == len(entries) == 22
+    assert len({c.key for c in entries}) == len(entries) == 20
     for change in entries:
         assert commandform.parser_of(change) is not None, change.key
         assert change.category in catalogue.CATEGORIES
@@ -72,18 +72,6 @@ def test_an_entry_narrows_a_free_option_and_always_gives_it_and_its_fixed_argume
     )
     line = commandform.argv(change, parser, ["t.dds"], "o", {"format": "png", "hdr_form": "exr"})
     assert line == ["export", "t.dds", "--out", "o", "--format", "png", "--kind", "texture"]
-
-
-def test_a_hidden_option_is_given_when_the_window_fills_it_and_a_refused_line_says_why():
-    change = by_key("island_port")
-    parser = commandform.parser_of(change)
-    assert "game" not in {f.dest for f in commandform.fields(change, parser)}
-    values = catalogue.port_values(CSettings(anno117="A", anno1800="B"), {"to": "anno1800:moderate"}, "anno117")
-    assert values == {"game": "anno117", "src": "A", "dst": "B"}
-    line = commandform.argv(change, parser, ["data/x.a7m"], "mods", {"to": "anno1800:moderate", **values})
-    assert line[:4] == ["island", "port", "anno117", "data/x.a7m"] and ["--dst", "B"] == line[-2:]
-    with pytest.raises(commandform.CParseError, match="required"):
-        commandform.parse(change, parser, ["island", "port", "anno117", "x.a7m"])
 
 
 def test_a_command_this_build_lacks_has_no_parser():
@@ -187,7 +175,7 @@ def test_picked_game_files_are_written_below_a_fresh_folder_at_their_game_paths(
     assert gamefiles.paths(tree, (".txt",)) == ["data/loca/english/txt/a.txt"]
     (written,) = gamefiles.extract(tree, ["data/loca/english/txt/a.txt"], folder)
     assert written == folder / "data" / "loca" / "english" / "txt" / "a.txt" and written.read_bytes() == b"1 hi"
-    assert gamefiles.fresh_folder(settings, "anno117") != folder  # the next pick gets a folder of its own
+    assert gamefiles.fresh_folder(settings, "anno117") != folder  # the next select gets a folder of its own
     with pytest.raises(ValueError):
         gamefiles.extract(tree, ["../evil.txt"], folder)
 

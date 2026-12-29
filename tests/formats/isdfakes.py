@@ -8,17 +8,17 @@ import struct
 import numpy as np
 from tests.fakes import FakeFiles, FakeTree
 
-from annotoolbox.editor.formats.a7m import reader as a7m_reader
-from annotoolbox.editor.formats.a7m import session as a7m_session
-from annotoolbox.editor.formats.a7m import sessionground as a7m_sessionground
-from annotoolbox.editor.formats.a7m.reader import archive_members
-from annotoolbox.editor.formats.isd import edit as isd_edit
 from annotoolbox.formats import filedb, isd2070, rda
 from annotoolbox.formats.feuread import STag
 from annotoolbox.formats.filedb import SAttrib
 from annotoolbox.formats.filedb import STag as STag_filedb
 from annotoolbox.formats.isd2070 import FIXED, SNode
 from annotoolbox.formats.rdmwrite import FORMAT_P4H_N4B_G4B_B4B_T2H, SRdmMeshData, SRdmSubmesh, write_rdm
+from annotoolbox.islandkit.formats.a7m import reader as a7m_reader
+from annotoolbox.islandkit.formats.a7m import session as a7m_session
+from annotoolbox.islandkit.formats.a7m import sessionground as a7m_sessionground
+from annotoolbox.islandkit.formats.a7m.reader import archive_members
+from annotoolbox.islandkit.formats.isd import edit as isd_edit
 from annotoolbox.islands import islandedits, objects2070
 from annotoolbox.islands.islandterrain import TMC_VERTEX
 

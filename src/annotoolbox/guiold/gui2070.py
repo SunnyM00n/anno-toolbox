@@ -12,7 +12,9 @@ import functools
 import re
 import struct
 import xml.etree.ElementTree as ET
+from collections.abc import Callable
 from dataclasses import dataclass, field
+from typing import Any
 
 # dlg element -> the GUI editor's class (properties.xml)
 WIDGET_CLASSES = {
@@ -46,6 +48,7 @@ LAYOUT_V = {0: "None", 1: "Fill", 2: "Top", 3: "Center", 4: "Bottom"}
 TILE_STRETCH_X, TILE_STRETCH_Y = 4 | 1, 64 | 2  # tile flags: stretched (4, 64) or repeated (1, 2), drawn stretched
 TILE_REPEAT_X, TILE_REPEAT_Y = 1, 2  # tile flags that repeat the picture at the tile's size instead of stretching it
 TILE_FLIP_Y, TILE_MIRROR_X = 8, 16  # tile flags: upside down, left to right (docs/ui/old-gui-engine.md)
+TILE_HIDDEN = 32  # a placeholder: the tile holds its cell and is never drawn
 REFERENCE_SIZE = (1280, 1024)  # the space EXTENT is given in
 TOOLTIP_TEXT_OFFSET = {"TOOLTIP": 10_000_000, "TOOLTIP_DISABLED": 20_000_000, "TOOLTIP_PRESSED": 30_000_000}
 
@@ -117,6 +120,8 @@ class SWidget:
     children: list[SWidget] = field(default_factory=list)
     events: list[SEvent] = field(default_factory=list)
     model: SModel | None = None
+    # a dialog's root, where values were written into a copy: the dialog as the file gives it (``valuesapply``)
+    design: SWidget | None = field(default=None, compare=False, repr=False)
 
     @property
     def cls(self) -> str | None:
@@ -199,6 +204,8 @@ class CTemplates:
 
     def __init__(self, templates: list[SWidget]) -> None:
         self.m_by_name = {template.path_id: template for template in templates}
+        # the install's text style sheet (``richtext.CStyleSheet``), read on demand; None for a set built by hand
+        self.style_sheet: Callable[[], Any] | None = None
 
     def chain(self, names: list[str]) -> list[SWidget]:
         out, todo, seen = [], list(names), set()

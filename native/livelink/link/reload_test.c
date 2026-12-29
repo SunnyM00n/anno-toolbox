@@ -24,8 +24,8 @@ static void test_paths(void) {
     CHECK(rl_norm_path("data/a..b.rdm", p, sizeof p)); /* dots inside a name are fine */
     CHECK(!rl_norm_path("data/averyveryverylongname.rdm", p, 10));
     CHECK(rl_kind_of("a/b.RDM") == RL_MODEL && rl_kind_of("a.cfg") == RL_CONFIG && rl_kind_of("a.fx") == RL_EFFECT);
-    CHECK(rl_kind_of("a.fxh") == RL_INCLUDE && rl_kind_of("a.fxs") == RL_INCLUDE && rl_kind_of("a.dds") == RL_NONE);
-    CHECK(rl_kind_of("a.cfg.xml") == RL_NONE);
+    CHECK(rl_kind_of("a.fxh") == RL_INCLUDE && rl_kind_of("a.fxs") == RL_INCLUDE && rl_kind_of("a.dds") == RL_TEXTURE);
+    CHECK(rl_kind_of("a.cfg.xml") == RL_NONE && rl_kind_of("a.png") == RL_NONE);
     rl_model_key("data/x/ark_lod2.rdm", p, sizeof p);
     CHECK(!strcmp(p, "data/x/ark_lod0.rdm"));
     rl_model_key("data/x/ark.rdm", p, sizeof p);
@@ -56,7 +56,7 @@ static void test_mods(void) {
 
 static void test_queue(void) {
     static RLQueue q;
-    RLRequest b[4];
+    RLRequest b[5];
     memset(&q, 0, sizeof q);
     CHECK(rl_queue_push(&q, RL_MODEL, 0, "a.rdm", 1) == 1);
     CHECK(rl_queue_push(&q, RL_MODEL, 0, "a.rdm", 2) == 0); /* already queued */
@@ -71,12 +71,15 @@ static void test_queue(void) {
     b[1].kind = RL_CONFIG, snprintf(b[1].path, RL_PATH_MAX, "%s", "c.cfg");
     b[2].kind = RL_MODEL, snprintf(b[2].path, RL_PATH_MAX, "%s", "m.rdm");
     b[3].kind = RL_INCLUDE, snprintf(b[3].path, RL_PATH_MAX, "%s", "i.fxh"); /* never queued itself */
-    CHECK(rl_queue_batch(&q, b, 4, 7) == 3);
+    b[4].kind = RL_TEXTURE, snprintf(b[4].path, RL_PATH_MAX, "%s", "t.dds"); /* last: a texture follows its model */
+    CHECK(rl_queue_batch(&q, b, 5, 7) == 4);
     CHECK(rl_queue_front(&q)->kind == RL_MODEL);
     rl_queue_pop(&q);
     CHECK(rl_queue_front(&q)->kind == RL_CONFIG);
     rl_queue_pop(&q);
     CHECK(rl_queue_front(&q)->kind == RL_EFFECT && rl_queue_front(&q)->batch == 7);
+    rl_queue_pop(&q);
+    CHECK(rl_queue_front(&q)->kind == RL_TEXTURE && !strcmp(rl_kind_name(RL_TEXTURE), "texture"));
     rl_queue_pop(&q);
     int full = 0;
     for (int i = 0; i < RL_QUEUE_MAX + 3; i++) {
@@ -132,7 +135,7 @@ static void test_scan(void) {
     rl_snap_init(&b);
     CHECK(rl_snap_add(&a, 0, "data/m.rdm", 10) == 1);
     CHECK(rl_snap_add(&a, 0, "data/m.cfg", 10) == 1);
-    CHECK(rl_snap_add(&a, 0, "data/t.dds", 10) == 0); /* not reloadable */
+    CHECK(rl_snap_add(&a, 0, "data/t.png", 10) == 0); /* not reloadable */
     CHECK(rl_snap_add(&a, 0, "data/shaders/fx/water.fx", 10) == 1);
     CHECK(rl_snap_add(&a, 0, "data/shaders/fx/land.fx", 10) == 1);
     CHECK(rl_snap_add(&a, 0, "data/shaders/fx/common.fxh", 10) == 1);
@@ -229,7 +232,7 @@ static void test_plan(void) {
     RLRequest items[8];
     RLRefused refused[8];
     int nr = -1, k;
-    const char *paths[] = {"C:/m/one/Data/a.rdm", "data/b.fx", "data/c.fxh", "D:/x/a.rdm", "data/d.dds", "data/../e.rdm"};
+    const char *paths[] = {"C:/m/one/Data/a.rdm", "data/b.fx", "data/c.fxh", "D:/x/a.rdm", "data/d.png", "data/../e.rdm"};
     snprintf(m.mod[0].id, sizeof m.mod[0].id, "one"), snprintf(m.mod[0].folder, sizeof m.mod[0].folder, "C:/m/one");
     snprintf(m.mod[1].id, sizeof m.mod[1].id, "two"), snprintf(m.mod[1].folder, sizeof m.mod[1].folder, "C:/m/two");
     m.n = 2, m.complete = 1;
@@ -239,11 +242,61 @@ static void test_plan(void) {
     CHECK(items[1].kind == RL_EFFECT && items[1].mod == 1 && items[1].batch == 41);
     for (int i = 0; i < nr; i++) CHECK(refused[i].batch == 41 && refused[i].why);
     CHECK(!strcmp(refused[0].path, "data/c.fxh") && strstr(refused[0].why, "include"));
-    CHECK(strstr(refused[1].why, "enabled mod") && strstr(refused[2].why, "not a model"));
+    CHECK(strstr(refused[1].why, "enabled mod") && strstr(refused[2].why, "not a model, config, effect or texture"));
     k = rl_plan_batch(&(RLBatch){&m, "two", paths + 4, 1, 42, has_b, NULL}, items, refused, 8, &nr); /* named mod: no search */
     CHECK(k == 0 && nr == 1 && refused[0].batch == 42);
     k = rl_plan_batch(&(RLBatch){&m, "nope", paths + 1, 1, 43, has_b, NULL}, items, refused, 8, &nr);
     CHECK(k == 0 && nr == 1 && strstr(refused[0].why, "enabled mod"));
+}
+
+static void dds_header(unsigned char *h, uint32_t mips) {
+    memset(h, 0, 128);
+    memcpy(h, "DDS ", 4);
+    h[4] = 124;
+    h[28] = (unsigned char)mips;
+}
+
+/* the texture rules: what is refused by path, by state and by the file against the drop; the request's parsing */
+static void test_texture(void) {
+    unsigned char h[128];
+    RLMods m = {0};
+    RLRequest items[4];
+    RLRefused refused[4];
+    int nr = -1, k;
+    const char *paths[] = {"data/graphics/a.dds", "data/terrain/page1.dds", "data/gfx/rendertarget/rt.DDS", "data/m.bk2", "data/b.png"};
+    CHECK(!rl_texture_refused("data/graphics/a.DDS") && !rl_texture_refused("data/terrainish/a.dds"));
+    CHECK(rl_texture_refused("data/terrain/a.dds") && rl_texture_refused("Data\\Terrain\\a.dds"));
+    CHECK(rl_texture_refused("data/rendertarget/x.dds") && rl_texture_refused("data/a.bk2") && rl_texture_refused(NULL));
+    CHECK(!rl_texture_busy(1, 0, 4) && rl_texture_busy(0, 0, 4) && rl_texture_busy(1, 1, 4) && rl_texture_busy(1, 0, 5) &&
+          rl_texture_busy(1, 0, 6)); /* not loaded, a load in flight, a flag in bits 0 and 1 */
+    dds_header(h, 0);
+    CHECK(rl_dds_mips(h, 128) == 1 && rl_dds_mips(h, 127) == -1 && rl_dds_mips(NULL, 0) == -1);
+    dds_header(h, 9);
+    CHECK(rl_dds_mips(h, 128) == 9);
+    h[28] = 33;
+    CHECK(rl_dds_mips(h, 128) == -1); /* a count no image has */
+    dds_header(h, 9);
+    h[4] = 100;
+    CHECK(rl_texture_file_check(h, 128, 0) == RL_REFUSE_HEADER);
+    h[4] = 124;
+    h[0] = 'X';
+    CHECK(rl_texture_file_check(h, 128, 0) == RL_REFUSE_HEADER);
+    h[0] = 'D';
+    CHECK(rl_texture_file_check(h, 128, 8) == RL_RUN && rl_texture_file_check(h, 128, 9) == RL_REFUSE_MIPS);
+    CHECK(rl_texture_file_check(h, 128, 12) == RL_REFUSE_MIPS && rl_texture_file_check(h, 64, 0) == RL_REFUSE_HEADER);
+    CHECK(strstr(rl_decision_name(RL_REFUSE_MIPS), "mip") && strstr(rl_decision_name(RL_REFUSE_HEADER), "DDS"));
+    snprintf(m.mod[0].id, sizeof m.mod[0].id, "one"), snprintf(m.mod[0].folder, sizeof m.mod[0].folder, "C:/m/one");
+    m.n = 1, m.complete = 1;
+    k = rl_plan_batch(&(RLBatch){&m, "one", paths, 5, 50, has_b, NULL}, items, refused, 4, &nr);
+    CHECK(k == 1 && items[0].kind == RL_TEXTURE && !strcmp(items[0].path, "data/graphics/a.dds") && nr == 4);
+    CHECK(strstr(refused[0].why, "terrain page") && strstr(refused[1].why, "render target"));
+    CHECK(strstr(refused[2].why, "not a model") && strstr(refused[3].why, "not a model") && refused[0].batch == 50);
+    RLSnap s;
+    RLRequest out[4];
+    rl_snap_init(&s);
+    CHECK(rl_snap_add(&s, 0, "data/graphics/a.dds", 10) == 1); /* the scan notes a texture, a change queues it */
+    CHECK(rl_snap_changes(NULL, &s, out, 4, NULL, NULL) == 1 && out[0].kind == RL_TEXTURE);
+    rl_snap_free(&s);
 }
 
 static int log_reads_as(const char *log, size_t len, const char *want, const char *how_part) {
@@ -303,6 +356,11 @@ static void test_files_of_a_folder_with_other_letters(void) {
     RemoveDirectoryW(root);
 }
 
+/* a module whose lock died takes no more requests (they would be queued and never run) */
+static void test_accepting(void) {
+    CHECK(rl_accepting(1, 0) && !rl_accepting(1, 1) && !rl_accepting(0, 0));
+}
+
 static void test_gate(void) {
     CHECK(!rl_gate_fresh(0, 100));                                 /* never asked: nothing runs */
     CHECK(rl_gate_fresh(1000, 1000) && rl_gate_fresh(1000, 1499));
@@ -310,6 +368,7 @@ static void test_gate(void) {
 }
 
 int main(void) {
+    test_accepting();
     test_gate();
     test_log_encoding();
     test_files_of_a_folder_with_other_letters();
@@ -322,5 +381,6 @@ int main(void) {
     test_trigger();
     test_decide();
     test_plan();
+    test_texture();
     HOSTTEST_END("reload_test");
 }

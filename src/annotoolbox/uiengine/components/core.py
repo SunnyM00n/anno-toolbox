@@ -11,8 +11,8 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from ...formats import phoenixedit
-from .. import elements, fields
+from ...formats import phoenixedit, phoenixfields
+from .. import elements
 from ..scopeinfo import component_default
 
 if TYPE_CHECKING:  # ``scope`` reaches the kinds through ``lookup``
@@ -57,7 +57,7 @@ class SComponentView:
         if found is None and elements.kind_of(self.node) == "image":
             found = self.scope.m_writes.get(self.target, {}).get((PICTURE_ID,))
             if found is None:
-                found = fields.get(self.node, "DynamicImageId") or None
+                found = phoenixfields.get(self.node, "DynamicImageId") or None
         if found is None:
             found = self.scope.m_ctx.values(self.node).get((self.uid, property_id))
         return found if isinstance(found, str) else None
@@ -78,6 +78,9 @@ class SComponentKind:
 def components_of(node: dict) -> list[tuple[str, int]]:
     """(template GUID's first part, component id) of every component on a widget, in the file's order."""
     return [
-        ((fields.get(component, "ComponentTemplate") or "")[:8], int(fields.get(component, "UniqueId", 0) or 0))
+        (
+            (phoenixfields.get(component, "ComponentTemplate") or "")[:8],
+            int(phoenixfields.get(component, "UniqueId", 0) or 0),
+        )
         for component in phoenixedit.objects(node, "Components")
     ]

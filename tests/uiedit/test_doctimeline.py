@@ -7,7 +7,6 @@ import pytest
 pytest.importorskip("PySide6")
 
 from PySide6.QtCore import QPointF
-from PySide6.QtWidgets import QApplication
 
 from annotoolbox.uiedit import doctimeline
 from annotoolbox.uiedit import timeline as timeline_module
@@ -15,8 +14,7 @@ from annotoolbox.uimodel.records import SKey, STrack
 
 
 @pytest.fixture
-def timeline():
-    QApplication.instance() or QApplication([])
+def timeline(qt):
     widget = doctimeline.CDocTimeline()
     widget.resize(400, 200)
     return widget

@@ -13,77 +13,18 @@ from tests.mapedit.mapeditfakes import LEVEL_SIZE as SIZE
 from tests.mapedit.mapeditfakes import fixed_object as fixed
 from tests.mapedit.mapeditfakes import mapedit_asset as _asset
 from tests.mapedit.mapeditfakes import mapedit_game as _game
-from tests.mapedit.mapeditfakes import slot_tag as slot
 
 from annotoolbox.formats import filedb
 from annotoolbox.formats.filedb import SAttrib, STag
-from annotoolbox.mapedit import (
-    grow,
-    levelfile,
-    mapdoc,
-    mapmod,
-    pool,
-    projectpart,
-    rules,
-    sessionfile,
-    template,
-    worlds,
-)
+from annotoolbox.gamedata import maptemplates as template
+from annotoolbox.gamedata.maptemplates import KIND_FIXED, KIND_SLOT, KIND_START
+from annotoolbox.infra.i18n import tr
+from annotoolbox.mapdata import levelfile, pool
+from annotoolbox.mapedit import grow, mapdoc, mapmod, projectpart, rules, sessionfile, worlds
 from annotoolbox.mapedit.references import KEPT, MOVED, CReport
-from annotoolbox.mapedit.template import KIND_FIXED, KIND_SLOT, KIND_START
 from annotoolbox.sources import gametree
-from annotoolbox.suite import buildout
-from annotoolbox.suite.project import CProject
-
-
-@pytest.mark.parametrize("version", [1, 2, 3])
-def test_a_template_reads_and_writes_back_byte_for_byte(version):
-    raw = template_bytes(version)
-    t = template.read(raw)
-    assert t.size == (2048, 2048) and t.playable == (20, 20, 2020, 2020)
-    kinds = [(e.kind, e.x, e.z, e.size) for e in t.elements]
-    assert kinds == [
-        (KIND_FIXED, 800, 800, 0),
-        (KIND_SLOT, 200, 200, 1),
-        (KIND_SLOT, 1200, 300, 0),
-        (KIND_START, 600, 1500, 0),
-    ]
-    assert t.elements[0].MapFilePath == ISLAND and t.elements[0].IslandLabel == "isle"
-    assert t.render() == raw
-
-
-@pytest.mark.parametrize("version", [1, 3])
-def test_edits_change_only_what_was_edited(version):
-    t = template.read(template_bytes(version))
-    t.elements[1].x, t.elements[1].size, t.elements[2].type = 264, 0, 4
-    t.elements[0].Rotation90 = 3
-    del t.elements[3]
-    t.elements.append(template.new_element(KIND_START, 999, 1001))
-    t.elements.append(template.new_element(KIND_SLOT, 1000, 1000, size=2, type=1))
-    back = template.read(t.render())
-    assert [(e.kind, e.x, e.z, e.size, e.type) for e in back.elements] == [
-        (KIND_FIXED, 800, 800, 0, 0),
-        (KIND_SLOT, 264, 200, 0, 0),
-        (KIND_SLOT, 1200, 300, 0, 4),
-        (KIND_START, 1000, 1000, 0, 0),
-        (KIND_SLOT, 1000, 1000, 2, 1),
-    ]
-    assert back.elements[0].Rotation90 == 3
-    assert struct.unpack("<I", back.root.find("ElementCount").data)[0] == 5
-    assert back.elements[1].tag.path("Element/Size") is None  # Small is written as no Size, as vanilla does
-
-
-def test_a_new_element_of_a_kind_the_template_lacks_takes_the_vanilla_shape():
-    t = template.read(template_bytes(elements=[slot(100, 100)]))
-    t.elements.append(template.new_element(KIND_FIXED, 400, 400, MapFilePath=ISLAND, Rotation90=1, IslandLabel="new"))
-    t.elements.append(template.new_element(KIND_START, 50, 50))
-    back = template.read(t.render())
-    assert (back.elements[1].MapFilePath, back.elements[1].Rotation90, back.elements[1].IslandLabel) == (
-        ISLAND,
-        1,
-        "new",
-    )
-    assert back.elements[2].kind == KIND_START
+from annotoolbox.suite.project import buildout
+from annotoolbox.suite.project.project import CProject, SOpened
 
 
 def test_the_level_header_keeps_its_own_lines_and_lists_every_chunk():
@@ -180,9 +121,6 @@ def test_the_checks_name_overlaps_places_outside_starts_pools_and_missing_files(
         template.new_element(KIND_FIXED, 1000, 1000, MapFilePath="missing.a7m"),
     ]
     texts = [f.text for f in rules.check(_facts(els, pool_counts={(0, 0): 2}))]
-    assert texts[0] == "the map has no start position: no player's ships can start" or any(
-        "its file" in t for t in texts
-    )
     assert any("overlap" in t for t in texts) and any("outside the playable area" in t for t in texts)
     assert any("no start position" in t for t in texts) and any("missing.a7m" in t for t in texts)
     assert any("the pool holds 2" in t for t in texts)
@@ -280,10 +218,11 @@ def test_the_mod_files_replace_the_vanilla_map_or_add_a_new_one(tmp_path):
 
 def test_the_project_keeps_the_files_and_drops_what_an_undo_took_back(tmp_path):
     project = CProject(tmp_path / "p", mod_id="m", game="anno117")
-    projectpart.save(project, "anno117", {"a/x.a7tinfo": b"1", "a/x.a7t": b"2"}, report="{}")
+    opened = SOpened()
+    projectpart.save(project, "anno117", {"a/x.a7tinfo": b"1", "a/x.a7t": b"2"}, report="{}", opened=opened)
     assert projectpart.PART.has_work(project)
     assert (tmp_path / "p" / "map-edits" / "reports" / "x.grow.json").is_file()
-    projectpart.save(project, "anno117", {"a/x.a7tinfo": b"3"}, earlier={"a/x.a7tinfo", "a/x.a7t"})
+    projectpart.save(project, "anno117", {"a/x.a7tinfo": b"3"}, earlier={"a/x.a7tinfo", "a/x.a7t"}, opened=opened)
     assert buildout.read_all(projectpart.PART.render(project, None, lambda _t: None)) == {"a/x.a7tinfo": b"3"}
 
 
@@ -352,8 +291,12 @@ def test_assets_that_hold_the_grown_maps_positions_are_moved_and_the_others_list
     )  # a left-out X is written
     assert "<X>164</X>" in moved[9001] and 9002 not in moved
     kept = {r.where: r.detail for r in report.kept()}
-    assert kept["Quest 9002"] == "belongs to another map" and kept["Quest 9005"] == "belongs to another map"
-    assert "other maps too" in kept["Quest 9003"] and "no map" in kept["Quest 9004"]
+    another = tr("maps.belongs_to_another_map")
+    assert kept["Quest 9002"] == another and kept["Quest 9005"] == another
+    assert (
+        tr("maps.names_other_maps_too_whose") in kept["Quest 9003"]
+        and tr("maps.names_no_map_not_moved") in kept["Quest 9004"]
+    )
     assert [r.detail for r in report.moved()][0] == "X 100, Z 200 -> X 164, Z 232"
 
 
@@ -401,16 +344,6 @@ def test_a_duplicated_fixed_island_keeps_its_difficulty_and_fields(tmp_path):
     back = template.read(t.render())
     assert back.elements[2].tag.path("Element/RandomIslandConfig/value/Difficulty/id").data == u16_bytes(2)
     assert (back.elements[2].x, back.elements[2].IslandLabel) == (864, "isle")
-
-
-def test_a_template_without_a_playable_area_reads_and_writes_back():
-    mt = STag(
-        "MapTemplate",
-        [SAttrib("Size", ints_bytes(512, 512)), SAttrib("ElementCount", struct.pack("<I", 1)), start(8, 8)],
-    )
-    raw = filedb.write(STag("", [mt]))
-    t = template.read(raw)
-    assert t.playable == (0, 0, 512, 512) and t.render() == raw
 
 
 def test_a_world_island_removed_and_brought_back_by_undo_is_written_again(tmp_path):
@@ -522,11 +455,14 @@ def test_an_area_set_to_what_it_is_makes_no_undo_step(tmp_path):
 
 
 @pytest.mark.parametrize("text", ['{"a": null}', "[1, 2]", "not json", '{"a": "x"}'])
-def test_a_guid_list_that_is_none_reads_as_empty(tmp_path, text):
+def test_a_guid_list_that_is_no_table_of_numbers_is_refused_and_kept_as_it_is(tmp_path, text):
     (tmp_path / mapmod.GUIDS).write_text(text, encoding="utf-8")
-    assert mapmod.read_guids(tmp_path) == {}
-    mapmod.keep_guid(tmp_path, "a", 5)
-    assert mapmod.read_guids(tmp_path) == {"a": 5}
+    with pytest.raises(ValueError):
+        mapmod.read_guids(tmp_path)
+    with pytest.raises(ValueError):
+        mapmod.keep_guid(tmp_path, "a", 5)
+    assert (tmp_path / mapmod.GUIDS).read_text(encoding="utf-8") == text
+    assert mapmod.read_guids(tmp_path / "none") == {}
 
 
 def test_an_island_whose_size_field_is_cut_short_has_no_grid(tmp_path):

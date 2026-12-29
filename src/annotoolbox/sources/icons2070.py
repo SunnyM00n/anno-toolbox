@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import re
 import tempfile
+import weakref
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from pathlib import Path
@@ -98,6 +99,20 @@ def tile_box(atlas: SIconAtlas, width_px: int, height_px: int, index: int) -> tu
     return x, y, atlas.tile_width, atlas.tile_height
 
 
+_ICON_DATA: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()  # tree -> its parsed atlases and icons
+
+
+def _icon_data(tree: CSourceTree) -> tuple[dict[int, SIconAtlas], dict[int, list[SIconRef]]]:
+    """The tree's atlases and icon rows, parsed once (a build opens an icon table in every part; the tables only read
+    them)."""
+    try:
+        if tree not in _ICON_DATA:
+            _ICON_DATA[tree] = load_icon_data(tree.read_bytes, tree.exists)
+        return _ICON_DATA[tree]
+    except TypeError:  # a tree that cannot be weakly referenced is read each time
+        return load_icon_data(tree.read_bytes, tree.exists)
+
+
 class CIconTable:
     """GUID -> icon lookup plus lazy atlas decoding."""
 
@@ -106,7 +121,7 @@ class CIconTable:
         self.m_work_dir = work_dir
         self._m_decoded: dict[int, object] = {}  # file id -> PIL image
         self._m_original_px: dict[int, tuple[int, int]] = {}  # file id -> the size of the game's atlas
-        self.m_atlases, self.m_icons = load_icon_data(tree.read_bytes, tree.exists)
+        self.m_atlases, self.m_icons = _icon_data(tree)
 
     def lookup(self, guid: int) -> SIconRef | None:
         refs = self.m_icons.get(guid)

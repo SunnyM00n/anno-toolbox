@@ -14,6 +14,7 @@ from tests.sources.sourcesfakes import asset_game
 
 from annotoolbox.assetedit import assetform, picker
 from annotoolbox.assetedit.assetform import CAssetForm
+from annotoolbox.gamedata.assets import assetedits
 from annotoolbox.gamedata.assets.assetgame import open_game
 from annotoolbox.gamedata.assets.schema import SValueSpec
 
@@ -92,7 +93,7 @@ def test_a_cell_edit_of_a_list_keeps_what_the_table_does_not_show(qt):
 def test_a_list_of_plain_items_is_edited_as_the_items_text(qt):
     """A list the schema gives no item values: the cell is the item's text, not a child named after the column."""
     block = ET.fromstring("<Tags><Item>a</Item><Item>b</Item></Tags>")
-    spec, cols = SValueSpec("Tags", "Vector"), [assetform.PLAIN]
+    spec, cols = SValueSpec("Tags", "Vector"), [assetedits.PLAIN]
     table = assetform._filled_table(["1", "2"], cols, block.findall("Item"))
     assert [table.item(r, 0).text() for r in range(2)] == ["a", "b"]
     table.item(1, 0).setText("c")

@@ -1,7 +1,7 @@
-"""The UI editor's share of a project's mod (``suite.project.SPart``): the changed and new UI files of the project's
+"""The UI editor's share of a project's mod (``suite.project.project.SPart``): the changed and new UI files of the project's
 game, kept whole under ``ui-edits/<game>/<game path>``, and the check that every file they name exists.
 
-``UI_PART`` is what ``suite.apps.parts`` lists (``PART`` and the Flash editor's ``flashui.projectpart``);
+``ui_part(...)`` builds what ``suite.project.buildparts.ui_part`` lists (``PART``, the Flash editor's ``flashui.projectpart`` and the parts passed in);
 ``save_file`` and ``EDITS.saved_files`` are the window's; ``check`` runs the reference check (``mod.phxrefs``) on
 what the project holds. docs/tool-suite.md section 20, "Writing".
 """
@@ -14,34 +14,32 @@ from pathlib import Path
 from ..formats import phoenix
 from ..infra.i18n import N_
 from ..mod import phxrefs
-from ..suite.buildout import CFileRef
-from ..suite.project import UI_EDITS, CProject, SEditsFolder, SPart
+from ..suite.project.buildout import CFileRef
+from ..suite.project.project import UI_EDITS, CProject, SEditsFolder, SPart
 from . import innerrefs
 
 EDITS = SEditsFolder(UI_EDITS, ("anno117", "anno1800", "anno1404", "anno1701"))
 PART = EDITS.part("ui", N_("common.ui"), "UI")
 
 
-def _has_work(project: CProject) -> bool:
+def ui_part(*others: SPart) -> SPart:
+    """The UI app's one part: the Phoenix files, the Flash movies' (``flashui``) and the ``others`` the caller passes in
+    (the old interface's edit of ``guiold``, which the engine may not import); each holds work for its own games only."""
     from ..flashui import projectpart as flash
-    from ..uiedit import oldedit
 
-    return PART.has_work(project) or flash.PART.has_work(project) or oldedit.PART.has_work(project)
+    parts = (flash.PART, *others, PART)
 
+    def has_work(project: CProject) -> bool:
+        return any(part.has_work(project) for part in parts)
 
-def _render(project: CProject, settings, log: Callable[[str], None]) -> dict[str, bytes | CFileRef]:
-    from ..flashui import projectpart as flash
-    from ..uiedit import oldedit
+    def render(project: CProject, settings, log: Callable[[str], None]) -> dict[str, bytes | CFileRef]:
+        files: dict[str, bytes | CFileRef] = {}
+        for part in parts:
+            if part.has_work(project):
+                files |= part.render(project, settings, log)
+        return files
 
-    files: dict[str, bytes | CFileRef] = {}
-    for part in (flash.PART, oldedit.PART, PART):  # each holds work for its own games only
-        if part.has_work(project):
-            files |= part.render(project, settings, log)
-    return files
-
-
-# the UI app's: the Phoenix files and the Flash movies' (``flashui``)
-UI_PART = SPart("ui", N_("common.ui"), _has_work, _render)
+    return SPart("ui", N_("common.ui"), has_work, render)
 
 
 def sidecar(project: CProject, game: str, name: str) -> Path:

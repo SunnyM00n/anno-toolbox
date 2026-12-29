@@ -70,8 +70,18 @@ struct PipelineJob {
     ComPtr<ID3D12RootSignature> root;
     std::wstring name;                         // its name in the library
     std::atomic<int> state{WAITING};
+    std::mutex done_lock;  // with ``done``: a caller that needs the pipeline sleeps until ``settle``
+    std::condition_variable done;
     ComPtr<ID3D12PipelineState> made;
     std::string error;
+
+    void settle(int result) {
+        {
+            std::lock_guard<std::mutex> hold(done_lock);
+            state.store(result, std::memory_order_release);
+        }
+        done.notify_all();
+    }
 };
 
 // The caller's side of a pipeline being made: NVRHI's description and root signature, wrapped once the job is done
@@ -116,7 +126,7 @@ struct PipelineWorks {
             stop = true;
             for (auto& job : queue) {
                 job->error = "the device went away";
-                job->state.store(FAILED, std::memory_order_release);
+                job->settle(FAILED);
             }
             queue.clear();
         }
@@ -194,7 +204,7 @@ struct PipelineWorks {
                 failed++;
                 job.error = std::string("the ") + (job.compute ? "compute" : "graphics") +
                             " pipeline was not made (the debug layer says why, where it is installed)";
-                job.state.store(FAILED, std::memory_order_release);
+                job.settle(FAILED);
                 return;
             }
             made++;
@@ -205,7 +215,7 @@ struct PipelineWorks {
                 changed = true;
             }
         }
-        job.state.store(DONE, std::memory_order_release);
+        job.settle(DONE);
     }
 
     // the root signature of ``layouts`` (one per set of layouts: NVRHI's own cache is private to it)
@@ -221,7 +231,7 @@ struct PipelineWorks {
 };
 
 PipelineWorks& Device::pipeline_works() {
-    if (!works) works = std::make_shared<PipelineWorks>(*this);
+    std::call_once(works_once, [this] { works = std::make_shared<PipelineWorks>(*this); });  // two first callers
     return *works;
 }
 
@@ -426,8 +436,15 @@ bool Pipeline::ready() {
     return handle != nullptr;
 }
 
+void Pipeline::await(const std::shared_ptr<PipelineMaking>& making) {
+    if (!making) return;
+    auto& job = *making->job;
+    std::unique_lock<std::mutex> hold(job.done_lock);
+    job.done.wait(hold, [&job] { return job.state.load(std::memory_order_acquire) != WAITING; });
+}
+
 void Pipeline::wait() {
-    while (making && making->job->state.load(std::memory_order_acquire) == WAITING) std::this_thread::yield();
+    await(making);
     if (!ready() && !error.empty()) throw Error(error);
 }
 
@@ -471,6 +488,12 @@ std::string pipeline_library_data(Device& device) {
     if (FAILED(works.library->Serialize(out.data() + head, size))) return {};
     works.changed = false;
     return out;
+}
+
+void mark_pipelines_changed(Device& device) {
+    auto& works = device.pipeline_works();
+    std::lock_guard<std::mutex> hold(works.library_lock);
+    works.changed = true;
 }
 
 PipelineStats pipeline_stats(Device& device) {

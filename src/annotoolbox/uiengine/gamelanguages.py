@@ -10,13 +10,13 @@ from __future__ import annotations
 
 import re
 
+from ..gamedata.texts.texttable import TEXT_LANGUAGES
+
 FOLDERS = ("data/config/gui/", "data/base/config/gui/")  # 117's text tables, 1800's
 _TABLE = re.compile(r"texts_([a-z_]+)\.xml$")
 NOT_LANGUAGES = {"metadata"}
 DEFAULT = "english"
-# 117's text tables (docs/engine-texts.md)
-KNOWN = ("english", "german", "french", "italian", "spanish", "polish", "russian", "brazilian", "japanese", "korean",
-         "simplified_chinese", "traditional_chinese")  # fmt: skip
+KNOWN = TEXT_LANGUAGES  # 117's text tables (docs/engine-texts.md)
 # names the font assets use for a language besides its table's name (an older one for the same script)
 ALIASES = {"chinese": "simplifiedchinese", "taiwanese": "traditionalchinese", "brazilian": "brazilian"}
 

@@ -3,6 +3,7 @@
    session is read from a save. A key seen at another slot is the same session moved. */
 #include "core_int.h"
 #include "framework.h"
+#include "movelog_logic.h"
 #include "targets.h"
 #include "util.h"
 #include <string.h>
@@ -26,6 +27,8 @@ static int end_run(void *fn, void *key) {
 static void life_end(void *key, int sid, const char *why) {
     hlib_log_n(&n_life_end, 32, "session: the session of key %p (index %d) is over (%s); its module state is dropped", key, sid,
                 why);
+    hlib_meta_later_drop(key, sid); /* a sum queued for a session that is gone is never paid into a later one with its index */
+    hlib_pause_session_over(sid); /* its objects' pause claims: ids repeat after a reload (a load: sid -1, all of them) */
     hlib_dispatch(HLIB_AT_SESSION_END, end_run, key);
     hlib_persist_session_over(key); /* the blocks kept for a module that is not active go with it */
 }
@@ -38,21 +41,8 @@ static int ctx_slot(void *ctx) {
 }
 
 /* a key moving slot is logged once per pair of slots, not at every flip */
-static struct {
-    void *key;
-    int a, b;
-} s_moves[16];
-static int s_nmoves, n_life_move;
-
-static int move_new(void *key, int a, int b) {
-    for (int i = 0; i < s_nmoves; i++)
-        if (s_moves[i].key == key && ((s_moves[i].a == a && s_moves[i].b == b) || (s_moves[i].a == b && s_moves[i].b == a))) return 0;
-    s_moves[s_nmoves % 16].key = key;
-    s_moves[s_nmoves % 16].a = a;
-    s_moves[s_nmoves % 16].b = b;
-    if (s_nmoves < 16) s_nmoves++;
-    return 1;
-}
+static HlibMoveLog s_moves;
+static int n_life_move;
 
 /* The watch: the slot comes from the context when there is one (else the caller's, from the island placement).
    A key at another slot is the same session moved; only a new key at a slot ends the one that was there. The
@@ -64,7 +54,7 @@ void hlib_session_note(int sid, void *key, void *ctx, long long now) {
     if (sid < 0 || sid > 63 || !key) return;
     AcquireSRWLockExclusive(&s_life_lock);
     hlib_life_note(s_life, sid, key, ctx, now, &ev);
-    int log_move = ev.moved_from >= 0 && move_new(key, ev.moved_from, sid);
+    int log_move = ev.moved_from >= 0 && hlib_movelog_new(&s_moves, key, ev.moved_from, sid);
     ReleaseSRWLockExclusive(&s_life_lock);
     if (ev.ended) life_end(ev.ended, sid, "another session took its index");
     if (log_move)
@@ -96,6 +86,8 @@ void hlib_session_closed(int sid, void *key) {
     ReleaseSRWLockExclusive(&s_life_lock);
     if (key) life_end(key, sid, "the engine closed it");
     if (!hlib_sessions_live()) {
+        hlib_game_step_reset();
+        hlib_pause_reset();
         hlib_rngsalt_game_over();
         hlib_persist_game_over();
         hlib_persist_load_begins(); /* the next load chooses its game-wide blocks afresh */
@@ -109,6 +101,7 @@ void hlib_session_loaded(void *key) {
     hlib_life_close(s_life, -1, key);
     ReleaseSRWLockExclusive(&s_life_lock);
     life_end(key, -1, "it is read from a save");
+    hlib_game_step_reset();
 }
 
 /* The session lifecycle from the engine itself: an observer on its session close (it fires the engine's own
@@ -144,6 +137,7 @@ static void *close_observer(void *gsm) {
 static void meta_unloaded(const void *payload) {
     (void)payload;
     hlib_log("session: the engine says the game is over (MetaGameUnloaded)");
+    hlib_pause_reset();
     hlib_rngsalt_game_over();
     hlib_persist_game_over();
     hlib_persist_load_begins();
@@ -160,6 +154,7 @@ int hlib_lifecycle_install(int final) {
     if (!bus++) {
         hlib_on_engine_event("session", HLIB_EV_META_GAME_UNLOADED, HLIB_SIM, meta_unloaded);
         hlib_on_engine_event("session", HLIB_EV_DESYNC_DETECTED, HLIB_SIM, desync);
+        hlib_on_game_step("pauseclaim", hlib_pause_flush); /* a stopped claimant's bits, on the simulation thread (core's own, no module's) */
     }
     if (done || !hlib_session_listeners()) return done;
     if (!hlib_target_ok(T_SESSION_CLOSE) || !hlib_target_ok(T_DATA_SESSION_TABLE)) {
@@ -177,4 +172,11 @@ int hlib_lifecycle_install(int final) {
         hlib_log("session: observing the engine's session close");
     }
     return 1;
+}
+
+int hlib_sess_get(const struct HlibSessTable *t, void *key, int mode) {
+    int reused = 0, i = hlib_sess_take(t, key, mode, &reused);
+    if (reused && t->log_n)
+        hlib_log_n(t->log_n, 4, "%s: %d sessions kept, the oldest one's %s are dropped", t->tag ? t->tag : "sessions", t->max, t->what ? t->what : "records");
+    return i;
 }

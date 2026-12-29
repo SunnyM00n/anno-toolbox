@@ -25,9 +25,23 @@ int mlc_transition_ok(int from, int to) {
     }
 }
 
+int mlc_branch_allows(const char *module_branch, const char *start_branch) {
+    if (!module_branch || !module_branch[0] || 0 == strcmp(module_branch, "anno2070")) return 1;
+    return start_branch && 0 == strcmp(module_branch, start_branch);
+}
+
 int mlc_gate_open(int enabled, int module, int count, int state) {
     if (!enabled || module < 0 || module >= count) return 1;
     return state == MLC_ACTIVE;
+}
+
+int mlc_owner_follow(int owner, int to, const int *owners, const int *states, int count) {
+    if (!owner) return MLC_OWNER_NONE;
+    if (to == MLC_STOPPED || to == MLC_FAULTED) return MLC_OWNER_RELEASE;
+    if (to != MLC_ACTIVE) return MLC_OWNER_NONE;
+    for (int j = 0; j < count; j++)
+        if ((owners[j] & owner) && (states[j] == MLC_STOPPED || states[j] == MLC_FAULTED)) return MLC_OWNER_NONE;
+    return MLC_OWNER_UP;
 }
 
 int mlc_lock_open(int enabled, int module, int count, int state) {
@@ -136,6 +150,40 @@ int mlc_bring_up_order(int enabled, const MlcNode *nodes, int n, int *out, unsig
         out[at++] = i;
     }
     return count;
+}
+
+/* mark the prerequisites (needs and uses) of the marked nodes that come before them in the order, until none is new */
+static void mark_prerequisites(const MlcNode *nodes, int n, const int *order, int count, unsigned char *marked) {
+    int at[MLC_MAX];
+    for (int i = 0; i < n; i++) at[i] = -1;
+    for (int s = 0; s < count; s++) at[order[s]] = s;
+    for (int again = 1; again;) {
+        again = 0;
+        for (int s = 0; s < count; s++) {
+            int i = order[s];
+            for (int list = 0; marked[i] && list < 2; list++) {
+                const char *const *keys = list ? nodes[i].uses : nodes[i].needs;
+                for (int k = 0; keys && keys[k]; k++) {
+                    int j = index_of(nodes, n, keys[k]);
+                    if (j >= 0 && at[j] >= 0 && at[j] < s && !marked[j]) marked[j] = 1, again = 1;
+                }
+            }
+        }
+    }
+}
+
+int mlc_hoist(const MlcNode *nodes, int n, int *order, int count, const unsigned char *first) {
+    unsigned char marked[MLC_MAX] = {0};
+    int moved = 0, out[MLC_MAX], at = 0;
+    if (!nodes_ok(n) || count < 0 || count > n || !first) return 0;
+    for (int i = 0; i < n; i++) marked[i] = first[i] != 0;
+    mark_prerequisites(nodes, n, order, count, marked);
+    for (int s = 0; s < count; s++)
+        if (marked[order[s]]) out[at++] = order[s], moved += s != at - 1;
+    for (int s = 0; s < count; s++)
+        if (!marked[order[s]]) out[at++] = order[s];
+    for (int s = 0; s < count; s++) order[s] = out[s];
+    return moved;
 }
 
 int mlc_order_cuts(const MlcNode *nodes, int n, const int *order, int count, MlcEdge *out, int cap) {
@@ -350,6 +398,29 @@ int mlc_late_tables(const MlcLateFacts *f, const MlcScriptTable *tables, int n, 
         return MLC_LATE_WAIT;
     }
     return MLC_LATE_ADD;
+}
+
+int mlc_takeover(int have_state, int engine_has_state, int claimed) {
+    return !have_state && engine_has_state && !claimed;
+}
+
+int mlc_takeover_run(const MlcTakeEnv *e, int *tries) {
+    int r = MLC_TAKE_IDLE;
+    if (e->have_state()) return MLC_TAKE_IDLE;
+    if (e->poisoned()) return MLC_TAKE_POISONED;
+    if (!e->locks_ok) return MLC_TAKE_NOLOCK;
+    e->lock();
+    void *L = e->state();
+    if (mlc_takeover(e->have_state(), L != NULL, 0) && e->try_claim()) {
+        if (e->register_state(L)) r = MLC_TAKE_DONE;
+        else if (++*tries >= MLC_TAKE_TRIES) r = MLC_TAKE_GAVE_UP;
+        else {
+            if (!e->have_state()) e->release_claim();
+            r = MLC_TAKE_FAULT;
+        }
+    }
+    e->unlock();
+    return r;
 }
 
 int mlc_creation_takes(int enabled, int core_table, const MlcScriptTable *table) {

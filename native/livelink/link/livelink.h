@@ -46,6 +46,20 @@ int hlib_live_link_edit_selected(void);
    answer: a session loads, a save is written, the session changes, an asset reload holds; needs_assets adds a pending
    scenario action (a request that replaces the asset database would overwrite it). */
 const char *hlib_live_link_busy(int needs_assets);
+/* The engine's scene reload without the link's request flight (the warm switch; livelink_reload.c): begin hands the
+   named states (their names, as a request gives them) to the engine's reload, UI thread; the states handed, 0 none of
+   them known, -1 refused (why says). done is asked each frame with the caller's own two words (start them at 0): 1 when
+   the reload ended (or the record is gone). The link's own request uses the same id list buffer. */
+int hlib_scenes_reload_begin(const char *const *names, int count, char *why, int cap);
+/* The sound banks the same way (names without folder or extension): begin 1 begun, 0 refused (why says); poll each
+   frame with the begin's time: 1 when every bank ended, *bad the banks that did not load again (why: the first). */
+/* The mod loader's log as a caller of the library reads it (the warm switch's check): the size now, and later the errors
+   written since (spdlog's error and critical lines; first gets the first one's text); -1 when the log cannot be read */
+unsigned long long hlib_loader_log_mark(void);
+int hlib_loader_errors_since(unsigned long long mark, char *first, int cap);
+int hlib_banks_reload_begin(const char *const *names, int count, char *why, int cap);
+int hlib_banks_reload_poll(unsigned long long started, unsigned long long now, int *bad, char *why, int cap);
+int hlib_scenes_reload_done(int *seen_busy, unsigned long long *zero_at, unsigned long long now);
 /* The live widget values (mod_livevalues.c, request ui.values; docs/guides/live-link.md section 17): the targets the walk
    needs, whether this build's widget classes are the ones it reads, and the answer's data for the named UI states
    (names of 64 characters at most) and the open file (its GUID, NULL: the scene's own widgets). The scenes answered,

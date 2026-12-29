@@ -7,10 +7,9 @@ from __future__ import annotations
 import pytest
 
 from annotoolbox.uicore.drawlist import SPictureRef
+from annotoolbox.uiedit import phoenixdraw, previewdraw
 from annotoolbox.uiengine.layout import IDENTITY, SDrawItem, SFrame
 
-previewdraw = pytest.importorskip("annotoolbox.uiedit.previewdraw")
-phoenixdraw = pytest.importorskip("annotoolbox.uiedit.phoenixdraw")
 EBackend, SDrawRequest = previewdraw.EBackend, previewdraw.SDrawRequest
 
 

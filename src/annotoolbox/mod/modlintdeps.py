@@ -13,7 +13,7 @@ from pathlib import Path
 from ..modloader.mods import GAME_NUMBER, MODINFO_NAMES, CMod, find_mods, parked, read_mod, switched_on
 from ..modloader.profilefile import CProfileText
 from ..modloader.resolve import SResolution, resolve
-from .modlint import SFinding
+from .modlintfinding import SFinding
 
 ANNO_117 = GAME_NUMBER["anno117"]  # ``Anno`` of 117's ``modinfo``
 

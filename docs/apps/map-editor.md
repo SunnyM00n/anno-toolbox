@@ -1,4 +1,4 @@
-# The map editor: a user's guide and the files behind it
+# The Maps app: a user's guide and the files behind it
 
 The Toolbox's **Maps** app edits a game's sessions as maps.
 It edits which islands lie where, the random slots that the map generator fills, the start positions, the map's size and its playable area.
@@ -53,9 +53,9 @@ The files and how a map is loaded are described in [Map and world files of the g
 
 ## The window
 
-Start it with `python -m annotoolbox --app maps`, or press the **Maps** button of the suite.
+Start it with `python -m annotoolbox --app maps`, or press the **Maps** button of the Toolbox.
 
-- **File > Open game** lists the games of the settings.
+- **File > Open game** lists the games of the settings; the card on the empty page has a button for each game whose folder is set, or **Set the game folders...**.
   The left list holds the game's maps (117 and 1800 templates, the older games' worlds and random-map templates, 2205's sessions), with a filter.
   A map opens off the window's thread, and its islands' grids and pictures are read there too.
   An island you add or swap is read there before it is shown.
@@ -68,7 +68,7 @@ Start it with `python -m annotoolbox --app maps`, or press the **Maps** button o
   - each random slot as a square of its size class, coloured by its type, with its size letter in it
   - start positions as rings
 
-  The wheel zooms, the right button pans, and Home or "Fit the map" fits the map.
+  The wheel zooms, the right button pans, and F, Home or "Fit the map" fits the map (F and E work while the map view has the focus).
   The view fits the map when it opens and on every resize, until you zoom or pan; after that a resize keeps the zoom and the pan.
   North is up: x grows to the right (east) and z upwards (north), in the same way TAMPER shows the 117 maps (the origin is in the south-west corner).
   A quarter turn (`Rotation90` 1) turns an island counter-clockwise seen from above, as the game does ([below](#what-the-vanilla-data-settles)).
@@ -76,7 +76,7 @@ Start it with `python -m annotoolbox --app maps`, or press the **Maps** button o
   Shift adds.
   A click on an island of a [complex](#island-complexes) selects the complex, and Alt selects only the island.
 - **Move** by dragging (snapped to 8 tiles).
-- **Rotate** with R (one fixed island in place, a selection of several as a group about its centre).
+- **Rotate** with E (one fixed island in place, a selection of several as a group about its centre).
 - **Remove** with Delete, **duplicate** with Ctrl+D, and nudge with the arrow keys (8 tiles).
 - Ctrl+Z / Ctrl+Y undo and redo every edit, the growth included.
 - **Map > Open the island in the Islands app** opens the selected fixed island there.
@@ -235,7 +235,7 @@ Note: the checks were run over the vanilla maps.
 
 ## Writing it
 
-**Save to the project** (Ctrl+S) keeps the changed files in the open project, under `map-edits/<game>/<game path>`.
+**Save into the project** (Ctrl+S) keeps the changed files in the open project, under `map-edits/<game>/<game path>`.
 The project's **Build mod** puts them into the one mod (117, 1800) or the archives (the older games), together with
 every other app's work. **File > Write as a mod folder...** writes a stand-alone mod.
 
@@ -243,7 +243,7 @@ every other app's work. **File > Write as a mod folder...** writes a stand-alone
   only when the size changed (they are the game's otherwise).
 - **As a new map**: the three files under `data/mods/<mod id>/maps/<name>/`, and a ModOps file that adds a `MapTemplate` asset after the vanilla asset.
   The asset is a copy of the vanilla one with the new `TemplateFilename` and a GUID from the project's range.
-  The GUID offered is the highest free one of the range (the islands' numbering and the asset editor's new assets take the lowest).
+  The GUID offered is the highest free one of the range (the islands' numbering and the Assets app's new assets take the lowest).
   A GUID outside the range, or one that another new map or new asset of the project holds, is refused.
   A new map made from an enlarged template takes the enlarged map's horizon islands as its own.
 - **The older games**: the world file or random-map template at its own path.
@@ -405,7 +405,7 @@ Each is listed with its value.
 - 1800's `MineSlotMapping` shows in the same column: not listed, random, or a `Slot` asset of the game.
 
 For 117 there is also one row per area (index, set GUID, fertility GUIDs).
-**The area's set...** and **Add a fertility...** pick one of the game's `FertilitySet` or `Fertility` assets by name for the selected area.
+**The area's set...** and **Add a fertility...** select one of the game's `FertilitySet` or `Fertility` assets by name for the selected area.
 The panel's `FertilityGuids` field has the same picker (`...`).
 The dialog rewrites the element's maps, and an element it did not touch keeps its bytes.
 Only the game can show whether 117's generator keeps the values a template sets instead of dealing its own.
@@ -430,11 +430,11 @@ The older games' world files map their rotation, file and name onto the same fie
 
 The data side:
 
-- `mapedit/template.py`: the `.a7tinfo` model, byte for byte, with the mine slot and area maps
-- `mapedit/levelfile.py`: the `.a7te`
+- `gamedata/maptemplates.py`: the `.a7tinfo` model, byte for byte, with the mine slot and area maps
+- `mapdata/levelfile.py`: the `.a7te`
 - `mapedit/sessionfile.py`: the `.a7t` and its growth
 - `mapedit/grow.py`: the growth
-- `mapedit/pool.py`: the pool, size classes, pictures, `Slot` assets and an island's slot objects
+- `mapdata/pool.py`: the pool, size classes, pictures, `Slot` assets and an island's slot objects
 - `mapedit/rules.py`: the checks
 - `mapedit/worlds.py`: the older games' world files and random-map templates
 - `mapedit/placing.py`: turns, complexes, mirrored copies, group turns
@@ -482,4 +482,4 @@ Three things are left open:
 - The Aegyptus map with one complex moved: its islands' land still runs through, no seam.
 - 2070's fixed maps: an island at `Direction` 1 stands as in 2070 (counter-clockwise, as above; the grids move with the step that puts the island into a world entry).
 
-Next: [The asset editor: a user's guide](asset-editor.md). See also: [Map and world files of the games](../formats/map-and-world-files.md), [FileDB, the tree format of the new engine's level files](../formats/filedb.md), [Island editor](island-editor.md).
+Next: [The Assets app: a user's guide](asset-editor.md). See also: [Map and world files of the games](../formats/map-and-world-files.md), [FileDB, the tree format of the new engine's level files](../formats/filedb.md), [Island editor](island-editor.md).

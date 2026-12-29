@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 from tests.formats.formatfakes import write_rda
 
-from annotoolbox.formats import rda
+from annotoolbox.formats import rda, rdawrite
 from annotoolbox.formats.rda import (
     FLAG_COMPRESSED,
     FLAG_CONTIGUOUS,
@@ -61,6 +61,14 @@ def test_the_one_block_per_file_writers_write_every_flag_mix(tmp_path: Path, ver
         assert b"<One/>" not in dest.read_bytes()
 
 
+@pytest.mark.parametrize("path", ["a/" * 130 + "x.xml", "../a.xml", "a/../b.xml", "c:/a.xml", "Upper.xml"])
+@VERSIONS
+def test_the_one_block_writers_refuse_a_path_the_game_cannot_find(version: rda.SRdaVersion, path: str):
+    writer = rda.write_v20 if version is V2_0 else rda.write_v22
+    with pytest.raises(CRdaError, match="cannot be found"):
+        writer({path: b"<One/>"}, 3)
+
+
 def test_the_one_block_writers_refuse_flags_they_do_not_write():
     with pytest.raises(CRdaError, match="block flags"):
         rda.write_v22(FILES, flags=FLAG_CONTIGUOUS)
@@ -92,12 +100,36 @@ def test_resident_members_are_refused_unless_asked_for(tmp_path: Path):
 
 
 def test_a_resident_block_is_cut_at_the_byte_limit(tmp_path: Path, monkeypatch):
-    monkeypatch.setattr(rda, "RESIDENT_BYTES", 1000)
+    monkeypatch.setattr(rdawrite, "RESIDENT_BYTES", 1000)
     files = {f"data/p/{i}.bin": bytes([i + 1]) * 600 for i in range(5)}
     dest = tmp_path / "a.rda"
     with CRdaWriter(dest, allow_resident=True) as w:
         w.add_block(files.items(), FLAG_CONTIGUOUS | FLAG_COMPRESSED)
     assert _read_all(dest) == files and [b.file_count for b in CRdaArchive(dest).blocks()] == [2, 2, 1]
+
+
+def test_the_decoded_resident_blobs_an_archive_object_holds_are_bounded_and_the_newest_stays(
+    tmp_path: Path, monkeypatch
+):
+    monkeypatch.setattr(rdawrite, "RESIDENT_BYTES", 1000)
+    files = {f"data/p/{i}.bin": bytes([i + 1]) * 600 for i in range(5)}  # three blocks, three blobs
+    dest = tmp_path / "a.rda"
+    with CRdaWriter(dest, allow_resident=True) as w:
+        w.add_block(files.items(), FLAG_CONTIGUOUS | FLAG_COMPRESSED)
+    monkeypatch.setattr(rda, "BLOB_KEPT_BYTES", 1300)  # room for one blob of 1,200 bytes and not two
+    archive = CRdaArchive(dest)
+    assert {path: archive.read(path) for path in files} == files
+    assert len(archive._m_blobs) == 1 and sum(map(len, archive._m_blobs.values())) <= 1300
+    assert archive.read("data/p/0.bin") == files["data/p/0.bin"]  # a blob that went is read again
+
+
+def test_the_writers_answer_by_their_old_names_in_rda_too(tmp_path: Path):
+    from annotoolbox.formats.rda import write_v22 as imported
+
+    assert rda.write_v22 is rdawrite.write_v22 is imported and rda.CRdaWriter is rdawrite.CRdaWriter
+    with pytest.raises(AttributeError):
+        rda.write_v99  # noqa: B018
+    assert CRdaArchive.from_bytes(rda.write_v22(FILES)).read("data/b/three.txt") == b"3"
 
 
 @VERSIONS

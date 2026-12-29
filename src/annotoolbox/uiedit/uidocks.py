@@ -4,17 +4,17 @@ Inspector, the Preview data and the Data sources on the right, the Bindings, the
 
 ``build(window, files)`` makes them from the panels ``uiframe.build`` made; ``set_open`` closes them until a game is
 open, ``set_empty`` shows each one's hint until a file is open, ``show`` brings one to the front, ``remember`` and
-``reset`` are the kept layout's (``suite.docklayout``). docs/apps/ui-editor.md, "The window".
+``reset`` are the kept layout's (``suite.widgets.docklayout``). docs/apps/ui-editor.md, "The window".
 """
 
 from __future__ import annotations
 
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QDockWidget, QLabel, QSplitter, QVBoxLayout, QWidget
+from PySide6.QtCore import QEvent, QObject, Qt, QTimer
+from PySide6.QtWidgets import QDockWidget, QLabel, QSplitter, QTabBar, QVBoxLayout, QWidget
 
 from ..infra.i18n import N_, tr
-from ..suite import docklayout, emptystate
-from . import checkdock, previewpanel
+from ..suite.widgets import docklayout, emptystate
+from . import buildcheck, checkdock, contractdock, previewpanel
 from .uihost import APP
 
 LEFT_PX, RIGHT_PX, BOTTOM_PX = 300, 360, 260  # the regions' sizes at the first start [I]
@@ -24,6 +24,30 @@ LEFT, RIGHT, BOTTOM = (Qt.DockWidgetArea.LeftDockWidgetArea, Qt.DockWidgetArea.R
 # what a dock merged from several panels is called from: the panel's old dock -> the dock that holds it now
 MERGED = {"Sample values": "Preview data", "Preview settings": "Preview data", "States and events": "Animation",
           "Sequence": "Animation", "Checks": "Problems", "Layout checks": "Problems"}  # fmt: skip
+
+
+class _CStaleStrips(QObject):
+    """Qt keeps the tab strips of tabbed docks in view after the docks were closed before the window's first layout:
+    they float over the empty page. While the docks are closed, a strip that holds tabs is hidden again after each
+    layout; Qt shows the strips of the docks it lays out when they open."""
+
+    def __init__(self, window) -> None:
+        super().__init__(window)
+        self.m_window = window
+        window.installEventFilter(self)
+
+    def eventFilter(self, watched, event) -> bool:
+        if event.type() in (QEvent.Type.LayoutRequest, QEvent.Type.Show, QEvent.Type.Resize):
+            QTimer.singleShot(0, self.hide_strips)
+        return False
+
+    def hide_strips(self) -> None:
+        window = self.m_window
+        if window.m_docks_shown is None:
+            return  # the docks are open
+        for bar in window.findChildren(QTabBar, options=Qt.FindChildOption.FindDirectChildrenOnly):
+            if bar.count():
+                bar.hide()
 
 
 def _titled(title: str, widget: QWidget) -> QWidget:
@@ -63,16 +87,22 @@ def build(window, files: QWidget) -> None:
     samples = _hinted(window, "Sample values", window.sample_panel, N_("ui.empty_samples"))
     data = _merged(vertical, (previewpanel.TITLE, window.preview_panel), (N_("ui.sample_values"), samples))
     animation = _merged(horizontal, (N_("ui.states_events"), window.states), (N_("common.sequence"), window.sequence))
-    problems = _merged(horizontal, (N_("ui.references"), window.checks), (checkdock.TITLE, window.layout_checks))
+    problems = _merged(
+        horizontal,
+        (N_("ui.references"), window.checks),
+        (checkdock.TITLE, window.layout_checks),
+        (buildcheck.TITLE, window.build_checks),
+    )
     made = (("Files", N_("common.files"), files, LEFT),
             ("Gallery", N_("ui.gallery"), window.gallery, LEFT),
             ("Outline", N_("ui.outline"), _hinted(window, "Outline", window.element_tree, N_("ui.empty_outline")), LEFT),
             ("Inspector", N_("ui.inspector"), _hinted(window, "Inspector", window.props_page, N_("ui.empty_inspector")), RIGHT),
             ("Preview data", N_("ui.preview_data"), data, RIGHT),
-            ("Data sources", N_("ui.data_sources"), _hinted(window, "Data sources", window.vm, N_("ui.empty_data_sources")), RIGHT),
-            ("Bindings", N_("ui.bindings"), _hinted(window, "Bindings", window.graph, N_("ui.empty_bindings")), BOTTOM),
+            ("Data sources", N_("ui.data_sources"), _hinted(window, "Data sources", window.model_tabs, N_("ui.empty_data_sources")), RIGHT),
+            ("Bindings", N_("ui.bindings"), _hinted(window, "Bindings", window.graph_pages, N_("ui.empty_bindings")), BOTTOM),
             ("Animation", N_("ui.dock_animation"), _hinted(window, "Animation", animation, N_("ui.empty_animation")), BOTTOM),
             ("Problems", N_("ui.problems"), _hinted(window, "Problems", problems, N_("ui.empty_problems")), BOTTOM),
+            ("Contract", N_("ui.contract"), _hinted(window, "Contract", window.contract_tabs, N_("ui.empty_contract")), BOTTOM),
             *((("Comparison", window.compare.title, window.compare_panel, BOTTOM),) if window.compare else ()))  # fmt: skip
     window.docks = {}
     for key, name, widget, area in made:
@@ -82,10 +112,11 @@ def build(window, files: QWidget) -> None:
         dock.setWidget(widget)
         window.addDockWidget(area, dock)
         window.docks[key] = dock
+    window.docks["Contract"].visibilityChanged.connect(lambda shown: contractdock.show(window) if shown else None)
     docks = window.docks
     window.splitDockWidget(docks["Files"], docks["Outline"], vertical)
     for group in (("Files", "Gallery"), ("Inspector", "Preview data", "Data sources"),
-                  ("Bindings", "Animation", "Problems", "Comparison")):  # fmt: skip
+                  ("Bindings", "Animation", "Problems", "Contract", "Comparison")):  # fmt: skip
         held = [docks[key] for key in group if key in docks]
         for first, second in zip(held, held[1:], strict=False):
             window.tabifyDockWidget(first, second)
@@ -101,6 +132,7 @@ def build(window, files: QWidget) -> None:
         window, [dock for dock in docks.values() if window.dockWidgetArea(dock) == BOTTOM], BOTTOM_PX
     )
     window.m_docks_shown = None  # the docks to show again when a game opens; None: they are open
+    window.m_stale_strips = _CStaleStrips(window)
     set_empty(window, True)
     set_open(window, False)
     window.m_layout.start(lambda: _arrange(window), lambda: set_open(window, window.game is not None))

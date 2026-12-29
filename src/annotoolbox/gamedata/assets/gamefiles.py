@@ -193,6 +193,12 @@ def open_files(key: str, folder: Path, cache: Path) -> CGameFiles:
     return CGameFiles(lambda: open_game(key, folder, cache), game_stamp(key, folder), cache, place)
 
 
+def line_files(files: CGameFiles, layout: SLayout, language: str) -> list[str]:
+    """The text files of a language for a layout of ``id=text`` lines (2070, 1404), in the order they are read."""
+    code = layout.language_code(language)
+    return [path for pattern in layout.texts.split("|") for path in files.glob(pattern.format(language=code))]
+
+
 def asset_files(layout: SLayout, files: CGameFiles) -> list[str]:
     """The game's asset files in load order (each pattern's matches sorted; the schema files beside them left out).
     A pattern without a wildcard is looked for in the cache first, so a cached game opens no archive."""

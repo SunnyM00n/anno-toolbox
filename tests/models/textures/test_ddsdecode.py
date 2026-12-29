@@ -117,6 +117,15 @@ def test_a_header_that_claims_too_much_is_cut_to_what_a_file_can_hold():
         CDdsFile(header(4, 4, 1) + dx10(28, array=10_000_000) + bytes(64))
 
 
+def test_a_stored_level_is_whole_or_refused_for_a_gpu_that_reads_as_many_bytes_as_the_level_has():
+    whole = header(8, 8, 1, fourcc=b"DXT1") + bytes(32)  # four blocks of eight bytes
+    assert len(CDdsFile(whole).stored(0)) == 32
+    with pytest.raises(CUnsupportedDds):
+        CDdsFile(whole[:-1]).stored(0)
+    with pytest.raises(IndexError):
+        CDdsFile(whole).stored(1)
+
+
 def test_a_volume_reads_its_first_slice_and_knows_its_depth():
     red = struct.pack("<HHI", 0xF800, 0xF800, 0)  # one DXT1 block, both colours pure red
     volume = bytearray(header(4, 4, 1, fourcc=b"DXT1") + red + bytes(8))  # two slices of one block each

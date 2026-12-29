@@ -167,7 +167,7 @@ from annotoolbox.sources.gametree import open_game
 from annotoolbox.modelkit import modelscene
 from annotoolbox.modelkit.modelfiles import CModelFiles
 from annotoolbox.modelkit.modelrender import SViewState
-from annotoolbox.modelkit.modelview import rhi_picture
+from annotoolbox.modelkit.widgets.modelview import rhi_picture
 app = QApplication([])
 tree = open_game("anno117", Path(sys.argv[1]))
 cfg = "data/base/graphics/roman/buildings/residences/residence_tier01_estate06/residence_tier01_estate06.cfg"
@@ -209,7 +209,7 @@ from annotoolbox.sources.gametree import open_game
 from annotoolbox.modelkit import modelscene
 from annotoolbox.modelkit.modelfiles import CModelFiles
 from annotoolbox.modelkit.modelrender import SViewState
-from annotoolbox.modelkit.modelview import CRhiModelView
+from annotoolbox.modelkit.widgets.modelview import CRhiModelView
 app = QApplication([])
 tree = open_game("anno117", Path(sys.argv[1]))
 cfg = "data/base/graphics/roman/buildings/residences/residence_tier01_estate06/residence_tier01_estate06.cfg"
@@ -298,7 +298,7 @@ from annotoolbox.sources.gametree import open_game
 from annotoolbox.modelkit import modelscene
 from annotoolbox.modelkit.modelfiles import CModelFiles
 from annotoolbox.modelkit.modelrender import SViewState
-from annotoolbox.modelkit.modelview import CRhiModelView, rhi_picture
+from annotoolbox.modelkit.widgets.modelview import CRhiModelView, rhi_picture
 app = QApplication([])
 tree = open_game("anno117", Path(sys.argv[1]))
 cfg = "data/base/graphics/portrait/celtic/resident_tier01_celtic/resident_tier01_celtic.cfg"

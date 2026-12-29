@@ -132,7 +132,9 @@ def install(tmp_path: Path) -> Path:
 
 @pytest.fixture
 def parsed(monkeypatch) -> list[str]:
-    """The archives whose index was parsed from the file (not read from a kept list)."""
+    """The archives whose index was parsed from the file (not read from a kept list: the archive's own kept index is
+    off, so that the 117 list under test is the only one)."""
+    monkeypatch.setenv("ANNO_OPEN_RDA_INDEX", "0")
     found: list[str] = []
     original = rda.CRdaArchive._parse_index
 

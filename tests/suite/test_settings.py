@@ -1,4 +1,4 @@
-"""The suite's settings: what is missing for the games, and where the data folder is, on temp folders only."""
+"""The Toolbox's settings: what is missing for the games, and where the data folder is, on temp folders only."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ import pytest
 from annotoolbox.infra import keptplace
 from annotoolbox.paths import local_data_dir
 from annotoolbox.suite import settings as st
+from annotoolbox.suite.carry.steps import toolboxsettings as steps
 
 
 def touch(path: Path) -> None:
@@ -51,7 +52,7 @@ def test_an_empty_workspace_falls_back_to_the_data_folder_and_a_relative_one_sta
     from annotoolbox.converterapp import gamefiles
     from annotoolbox.gamedata.assets import assetgame
     from annotoolbox.modmgr import archivegames
-    from annotoolbox.suite import project
+    from annotoolbox.suite.project import project
 
     monkeypatch.setattr(st, "detect", dict)
     monkeypatch.setattr(st, "appdata", lambda: tmp_path / "app")
@@ -74,6 +75,24 @@ def test_an_empty_workspace_falls_back_to_the_data_folder_and_a_relative_one_sta
     assert st.CSettings.load(tmp_path / "none.json").workspace == str(fallback)
 
 
+def test_a_look_stored_under_its_earlier_name_is_read_as_the_look_that_took_its_place(tmp_path, monkeypatch):
+    import json
+
+    monkeypatch.setattr(st, "detect", dict)
+    path = tmp_path / st.SETTINGS_FILE
+    path.write_text('{"look": "windows11", "backdrop": false}', encoding="utf-8")
+    settings = st.CSettings.load(path)
+    assert settings.look == "winui3" and settings.backdrop is False
+    assert settings.acrylic is False  # the pop-ups' material is a trial: off unless the file says otherwise
+    settings.save(path)
+    assert json.loads(path.read_text(encoding="utf-8"))["look"] == "winui3"  # written back under the new name
+    path.write_text('{"look": "toolbox", "acrylic": true}', encoding="utf-8")
+    kept = st.CSettings.load(path)
+    assert kept.look == "toolbox" and kept.acrylic is True
+    path.write_text('{"look": "one of a later version"}', encoding="utf-8")
+    assert st.CSettings.load(path).look == "one of a later version"  # kept; it draws as the Toolbox's
+
+
 def test_a_cut_short_settings_file_is_set_aside_and_a_bom_reads(tmp_path, monkeypatch):
     monkeypatch.setattr(st, "detect", dict)
     path = tmp_path / st.SETTINGS_FILE
@@ -91,7 +110,7 @@ def test_a_value_of_another_kind_in_the_file_is_left_at_its_default(tmp_path, mo
     path = tmp_path / st.SETTINGS_FILE
     path.write_text('{"apps": null, "layout": [], "hardware": "no", "theme": "dark", "more": 1}', encoding="utf-8")
     s = st.CSettings.load(path)
-    assert (s.apps, s.layout, s.hardware, s.theme) == ({}, {}, True, "dark")
+    assert (s.apps, s.value("layout"), s.hardware, s.theme) == ({}, {}, True, "dark")
 
 
 def test_a_file_saved_before_the_own_window_became_the_default_is_migrated_once(tmp_path, monkeypatch):
@@ -104,13 +123,13 @@ def test_a_file_saved_before_the_own_window_became_the_default_is_migrated_once(
     )
     migrated = st.CSettings.load(path)
     assert migrated.view_switches == {"own_window": True, "vsync_off": True, "still_frame": False}
-    assert migrated.view_switches_version == st.VIEW_SWITCHES_VERSION
+    assert migrated.format == steps.CURRENT
     migrated.view_switches = {**migrated.view_switches, "own_window": False}  # the person turns it off again
     migrated.save(path)
     assert st.CSettings.load(path).view_switches["own_window"] is False
     path.write_text('{"theme": "dark"}', encoding="utf-8")  # no switches stored: the default stands, the mark is set
     fresh = st.CSettings.load(path)
-    assert fresh.view_switches == {} and fresh.view_switches_version == st.VIEW_SWITCHES_VERSION
+    assert fresh.view_switches == {} and fresh.format == steps.CURRENT
 
 
 def test_a_folder_that_cannot_be_listed_is_no_candidate(tmp_path, monkeypatch):
@@ -142,7 +161,7 @@ def test_the_settings_are_saved_whole_or_not_at_all(tmp_path, monkeypatch):
 
 
 def test_the_projects_and_the_ui_editors_files_are_saved_whole_or_not_at_all(tmp_path, monkeypatch):
-    from annotoolbox.suite.project import CProject
+    from annotoolbox.suite.project.project import CProject
     from annotoolbox.uiengine.viewmodels import CFieldNames, CSamples
 
     project, names, samples = (

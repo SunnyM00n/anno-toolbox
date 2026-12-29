@@ -70,6 +70,7 @@ struct Held {
 
 struct Buffer : Held {
     nvrhi::BufferHandle get() const { return static_cast<nvrhi::IBuffer*>(handle.Get()); }
+    nvrhi::IBuffer* live() const;  // ``get``, raising for a released buffer
     uint64_t size = 0;
     uint64_t gpu_address() const;
     uintptr_t native() const;  // its ID3D12Resource*
@@ -77,6 +78,7 @@ struct Buffer : Held {
 
 struct Texture : Held {
     nvrhi::ITexture* get() const { return static_cast<nvrhi::ITexture*>(handle.Get()); }
+    nvrhi::ITexture* live() const;  // ``get``, raising for a released texture (NVRHI reads through a null one)
     uintptr_t native() const;  // its ID3D12Resource*
     nvrhi::TextureDesc desc;
 };
@@ -118,6 +120,9 @@ struct Pipeline : Held {
     nvrhi::IComputePipeline* compute_pipeline() const;
     bool ready();  // made (a done worker's result taken in here, on the caller's thread)
     void wait();   // made, waiting for the worker if need be; raises when the making failed
+    // the blocking part of ``wait`` for a worker's job, on a copy of ``making`` (taken with the GIL), so that
+    // Python's thread can let the GIL go while it sleeps
+    static void await(const std::shared_ptr<PipelineMaking>& making);
     void release() override;
 };
 
@@ -128,6 +133,7 @@ struct Framebuffer : Held {
 
 struct Staging : Held {
     nvrhi::IStagingTexture* get() const { return static_cast<nvrhi::IStagingTexture*>(handle.Get()); }
+    nvrhi::IStagingTexture* live() const;  // ``get``, raising for a released staging texture
     nvrhi::TextureDesc desc;
 };
 
@@ -156,6 +162,12 @@ struct LayoutItem {
     uint32_t count = 1;  // an array of descriptors (push constants: their bytes)
 };
 
+// What the process's debug switches are now (``enable_debug``)
+struct DebugSwitches {
+    bool layer = false, gpu_validation = false;
+};
+DebugSwitches enable_debug(bool gpu_validation);
+
 struct Device {
     ComPtr<ID3D12Device> d3d;
     ComPtr<ID3D12CommandQueue> queue;
@@ -165,12 +177,20 @@ struct Device {
     MessageLog log;
     bool owned = false;   // made here (route B), not taken over from QRhi
     bool debug = false;   // the debug layer is on
+    bool gpu_validation = false;  // and the layer checks on the GPU's timeline too (slow: the audit's switch)
+    int layer_errors = 0;  // the debug layer's errors read so far (``messages`` empties its queue)
     uint64_t frame = 0;   // advanced by end_frame: what the late releases count in
     std::deque<std::pair<uint64_t, nvrhi::ResourceHandle>> late;
+    std::deque<std::pair<uint64_t, ComPtr<ID3D12DescriptorHeap>>> late_heaps;  // shader-visible heaps NVRHI replaced
+    ComPtr<ID3D12DescriptorHeap> view_heap, sampler_heap;  // the current ones, held so a replaced one stays alive
+    uint32_t heap_hold_failures = 0;  // replaced heaps ``sync_heaps`` could not hand to the late releases
+    uint32_t heap_growths = 0;  // how often NVRHI replaced the view or sampler heap (``HeapWatch``)
+    uint32_t view_heap_size = 1u << 18;  // the shader-visible view heap's start size; it grows past it
     std::mutex late_lock;
     uint32_t keep_frames = 3;  // QRhi's frames in flight and one more [ours]
     ComPtr<ID3D12CommandSignature> indexed_signature;  // ExecuteIndirect's: one DrawIndexedInstanced (record_indirect)
-    std::shared_ptr<PipelineWorks> works;  // made with the first pipeline; stopped before the device goes
+    std::shared_ptr<PipelineWorks> works;  // made with the first pipeline (``works_once``); stopped before the device goes
+    std::once_flag works_once;
     std::mutex defer_lock;
     bool defer = false;
     std::thread::id defer_thread;
@@ -178,8 +198,9 @@ struct Device {
 
     static Device* attach(uintptr_t device, uintptr_t queue);
     static constexpr int WARP = -2;  // create's adapter: Windows' software rasteriser
-    static Device* create(bool debug, int adapter);
+    static Device* create(bool debug, int adapter, bool gpu_validation = false, uint32_t view_heap_size = 1u << 18);
     ~Device();
+    int error_count();  // NVRHI's errors and the debug layer's (corruption and error severities), read or not
 
     void end_frame();        // one frame done: what was released three frames ago goes
     void wait_idle();
@@ -193,7 +214,11 @@ struct Device {
     nvrhi::CommandListHandle take_list();   // a list to record into: a spare one that was submitted, or a new one
     void keep_list(nvrhi::CommandListHandle list);
     void release_late(nvrhi::IResource* handle);
-    std::vector<std::string> messages();  // NVRHI's and the debug layer's since the last call
+    void release_late(ID3D12DescriptorHeap* heap);  // a heap NVRHI replaced: a list in flight may still bind it
+    // the heaps NVRHI replaced since the last call go to the late releases, whatever call replaced them
+    void sync_heaps() noexcept;
+    // NVRHI's and the debug layer's since the last call; a layer message reads "d3d12 <severity> #<id>: <text>"
+    std::vector<std::string> messages();
     std::string adapter_name() const;
     std::pair<uint64_t, uint64_t> video_memory() const;  // (this process's use, its budget) in bytes
     int shader_model() const;   // 0x62 for 6.2 ...
@@ -267,6 +292,8 @@ Pipeline* make_compute(Device& device, const nvrhi::ComputePipelineDesc& desc, b
 // or adapter, or there were none; the library starts empty), its bytes to keep, and what it did
 bool open_pipeline_library(Device& device, const std::string& data);
 std::string pipeline_library_data(Device& device);
+// ``pipeline_library_data`` cleared the library's changed flag: a write that failed sets it again
+void mark_pipelines_changed(Device& device);
 struct PipelineStats {
     uint32_t loaded = 0, made = 0, failed = 0, pending = 0, stored = 0;
     double load_ms = 0.0, make_ms = 0.0;  // the workers' and callers' time in loads and in makes
@@ -286,6 +313,15 @@ struct Draw {
     std::string push;  // push constants' bytes
     uint64_t root_offset = 0;  // added to every root constant buffer view's address (a draw's slot of one buffer)
     std::vector<nvrhi::ResourceHandle> held;  // a kept draw's sets and tables: alive while it is (``bindings``)
+    Device* held_by = nullptr;                // the device that hands ``held`` to its late releases with the draw
+
+    Draw() = default;
+    Draw(const Draw&) = default;
+    Draw(Draw&&) = default;
+    Draw& operator=(const Draw&) = default;
+    Draw& operator=(Draw&&) = default;
+    // a list of QRhi's may still read the sets in a frame in flight: they go through ``Device::release_late``
+    ~Draw();
 };
 
 // A compute dispatch made once for ``Recording::dispatch``: its pipeline and sets (alive while it is) and the states

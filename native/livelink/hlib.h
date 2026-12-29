@@ -16,19 +16,32 @@
 #define HLIB_RELEASE_TEXT ""
 #endif
 /* The save format of the mod's saves, carried in the meta part's marker: raised when a release breaks a rule of save
-   compatibility on purpose. The guard refuses a save of a higher format (a newer build) before any module reads it;
-   a lower one is migrated by the modules' chunk versions. */
-#define HLIB_SAVE_FORMAT 1
+   compatibility on purpose. The guard refuses a save of another format, a higher one (a newer build) and a lower one
+   (no older save carries over), before any module reads it. 2: the restructure's renamed chunks and renumbered
+   GUIDs. */
+#define HLIB_SAVE_FORMAT 2
 /* this build of the library, a stamp every peer of a game must share (it joins the settings digest) */
 uint32_t hlib_library_build(void);
 
+/* A printf-style format the analysers check against its arguments (MSVC /analyze reads the SAL, clang the attribute). */
+#ifndef HLIB_FMT
+#ifdef __clang__
+#define HLIB_FMT
+#define HLIB_PRINTF(fmt_at, args_at) __attribute__((format(printf, fmt_at, args_at)))
+#else
+#include <sal.h>
+#define HLIB_FMT _In_z_ _Printf_format_string_
+#define HLIB_PRINTF(fmt_at, args_at)
+#endif
+#endif
+
 /* logging: one line each, formatted with the C library's rules (floats and %lld work), cut at ~1 KB */
 void hlib_log(const char *msg);
-void hlib_logf(const char *fmt, ...);
+void hlib_logf(HLIB_FMT const char *fmt, ...) HLIB_PRINTF(1, 2);
 /* the same, but only the first cap lines counted by *counter (a few lines of a kind, not thousands) */
-void hlib_log_n(int *counter, int cap, const char *fmt, ...);
+void hlib_log_n(int *counter, int cap, HLIB_FMT const char *fmt, ...) HLIB_PRINTF(3, 4);
 /* the first line of a kind only (*done counts the calls) */
-void hlib_log_once(volatile LONG *done, const char *fmt, ...);
+void hlib_log_once(volatile LONG *done, HLIB_FMT const char *fmt, ...) HLIB_PRINTF(2, 3);
 /* from now on every line goes to the disk before the write returns (a process about to end or fault, the quit probe) */
 void hlib_log_write_through(void);
 /* at most one line per ms of wall time; the next line that passes says how many were held back */
@@ -36,7 +49,7 @@ typedef struct {
     volatile LONG64 next_ms;
     volatile LONG held;
 } HlibLogRate;
-void hlib_log_every(HlibLogRate *rate, int ms, const char *fmt, ...);
+void hlib_log_every(HlibLogRate *rate, int ms, HLIB_FMT const char *fmt, ...) HLIB_PRINTF(3, 4);
 /* Every log line, as written (time and line end included), also handed to fn: one listener, the last one set, for a
    module that keeps the last lines in memory. It runs on the logging thread and must only copy. */
 typedef void (*HlibLogTap)(const char *line, int len);
@@ -122,6 +135,7 @@ typedef struct {
     volatile LONG faults;             /* script readouts that faulted in a row (HLIB_SCRIPT_MUTE_AFTER mutes the module) */
     volatile LONG64 calls, inside, wait, max; /* the cost meter (performance counter ticks), the core reports it */
     int module; /* the registry index of the module whose install made it (the gate's), -1 none */
+    int pause_owner; /* the pause arbiter's owner (HLIB_PAUSE_*) whose claims this lock's modules share: its death releases them; 0 none */
 } HlibLock;
 void hlib_lock_init(HlibLock *k, const char *name); /* once, before the module's hooks go in */
 /* 1 ran clean; 0 not run (faulted before, or with the switch `lifecycle` on its module suspended or stopped) or
@@ -134,6 +148,12 @@ int hlib_running(const HlibLock *k);
    off (the modules stay placed and act as outside it); 1 for an edition without a start mode. A module of a branch
    asks it beside hlib_running until the switch stops such a module instead. */
 int hlib_branch_on(void);
+/* The hub's start picked a branch (hub-selector-design 6.3 HB5): from now the start's branch is this id (the modules'
+   branch check and their loads see it), whatever the start mode names. For a pick only. */
+void hlib_start_branch_set(const char *id);
+/* The warm switch: the modules of branch that were off for this start's branch come up now (after hlib_start_branch_set);
+   how many did. */
+int hlib_branch_modules_up(const char *branch);
 /* a module of a branch: running, and the branch in force or the module's force setting */
 int hlib_running_in_branch(const HlibLock *k, int force);
 /* While the branch is in force, what retires key there (its start mode's retired: the drops of its build cover the
@@ -170,9 +190,9 @@ typedef struct {
 /* A module's lifecycle. needs (the design's `requires`, a C++20 word, and the overlay's C++ includes this header):
    started before it, stopped after it, never in a circle; uses: started before it where that forms no circle (its
    calls into them answer "off" while they do not run). Keys are module names, each list ending in 0. A record whose
-   load, start, stop and drop are all 0 keeps today's install, which attaches, reads and starts in one; one with any
-   of them is attached by its install, then loaded and started by the core, and may be stopped and dropped at the
-   title. load must not take its own lock (its gate is closed). */
+   load, start, stop and drop are all 0 keeps today's install (attaches, reads and starts in one); one with any is
+   attached by its install, then loaded and started by the core, stopped and dropped at the title. load takes no
+   lock. */
 #define HLIB_NEEDS_MAX 4
 #define HLIB_USES_MAX 8
 typedef struct {
@@ -182,6 +202,7 @@ typedef struct {
     void (*start)(void);              /* its gate is open: timers of its own, scene states for entry */
     void (*stop)(void);               /* at the title: its own work closed, widget pointers and handles forgotten */
     void (*drop)(void);               /* every table its load filled emptied */
+    int early;                        /* 1: it joins the game's UI states, brought up before the slow installs */
 } HlibLifecycle;
 /* A step with nothing of its own: a record whose stop is this has steps, so the core may stop and start it at the
    title, and the core's withdraw, gate and table answer are the whole of it (.stop = hlib_step_none). */
@@ -212,11 +233,17 @@ typedef struct {
     /* its lifecycle (above); every record names one, set by designator (.lifecycle = &k_lifecycle), which
        check_build_numbers.py checks with its keys and that needs and uses form no circle */
     const HlibLifecycle *lifecycle;
+    /* the branch whose start installs it ("anno1800", "anno2205"; 0 or "anno2070": a module of the base branch, installed as ever).
+       The core leaves a module of another branch off ("off (another branch)") before its resolve and install. */
+    const char *branch;
+    /* the pause arbiter's owner bit (HLIB_PAUSE_*) of a module that claims pauses, 0 none: its stop or fault releases the
+       claims, its start lets it claim again (hlib_pause_release_owner); modules that share one engine name the same owner */
+    int pause_owner;
 } HlibModule;
 
 /* The feature class a module registers with: its default when the ini does not name its key. */
 enum {
-    HLIB_GAME = 1,     /* seen working in game: on; the ini can only turn it off */
+    HLIB_GAME = 1,     /* on; seen working in game, or a safety net the owner decided on; the ini can only turn it off */
     HLIB_DEV,          /* a developer's tool, debug or scaffold: off; the ini turns it on */
     HLIB_EXPERIMENTAL  /* built, not seen in game yet: off until verified; promoting it is the class at its register */
 };
@@ -330,6 +357,12 @@ int hlib_lua_argstring(void *L, int n, char *out, int cap);
    is guarded: a fault mutes that function. Readouts return what the last tick left; actions queue a
    synced command. hlib_script_changed bumps the table's Revision(). */
 int hlib_script_bind(const char *table, const char *name, HlibScriptFn fn);
+/* A module's whole table of functions, one {"Name", fn} row each; returns how many were bound. */
+typedef struct {
+    const char *name;
+    HlibScriptFn fn;
+} HlibScriptRow;
+int hlib_script_bind_rows(const char *table, const HlibScriptRow *rows, size_t n);
 void hlib_script_changed(const char *table);
 int hlib_module_active(const char *name); /* 1 while the module of that feature key runs */
 /* The C side of a declared, bound function (0 when none or muted after a fault) and a table's Revision(), for the
@@ -381,10 +414,17 @@ int hlib_lifecycle_install(int final); /* the observer on the engine's session c
 /* A factory's production cycle starts (finish 0) or ends (finish 1); called before the engine's own work. */
 typedef void (*HlibFactoryFn)(void *factory, int finish);
 void hlib_on_factory(const char *owner, HlibFactoryFn fn);
-/* The engine's upkeep pass over a session's buildings, one Maintenance component per building (its object at
-   +8), inside the session's context, on the simulation step: the place to walk the buildings. */
+/* The engine's upkeep pass over the buildings of one area pool [I: one call per area pool, as the area job runs it;
+   not yet confirmed per island in the game], one Maintenance component per building (its object at +8), inside the
+   session's context, on the simulation step, in the parallel area jobs. A call sees one area's buildings: it writes only
+   that area's slot (areaslots_logic.h) and never game-wide state; game-wide work goes to hlib_on_game_step. */
 typedef void (*HlibBuildingsFn)(void *const *components, int count);
 void hlib_on_buildings(const char *owner, HlibBuildingsFn fn);
+/* Whether the island area has no building in its upkeep pools: 1 when both Maintenance pools were seen empty in one recent
+   step (the engine updates empty pools too), 0 when one holds buildings, -1 not known (not seen yet, a paused game). The
+   first call starts the watch (the answer is -1 for about one window). The answer depends on how far the parallel area jobs
+   have got on each peer: it is NOT for synced decisions, only for what each client may do for itself. */
+int hlib_upkeep_area_empty(int area_id);
 /* A new session's map is loaded (never a save's): the generator has run, every island and its areas exist, the
    simulation has not stepped. On the session loader's thread, inside the session's context; the map seed is the
    generator's (0 without settings), the session its asset. hlib_each_island_area walks the island areas there. */
@@ -416,6 +456,14 @@ static inline long long hlib_oid_of(const int32_t *arg) {
     for (int i = 0; i < 4; i++) oid |= (long long)(arg[i] & 0xfff) << (12 * i);
     return oid;
 }
+/* a 32-bit id in three arguments of 12, 12 and 8 bits, in the argument slots i0, i1, i2 (the unused slots stay as they
+   were: start the array at 0) */
+static inline void hlib_u32_args(uint32_t v, int32_t *arg, int i0, int i1, int i2) {
+    arg[i0] = (int32_t)(v & 0xfff), arg[i1] = (int32_t)(v >> 12 & 0xfff), arg[i2] = (int32_t)(v >> 24 & 0xff);
+}
+static inline uint32_t hlib_u32_from_args(const int32_t *arg, int i0, int i1, int i2) {
+    return (uint32_t)(arg[i0] & 0xfff) | (uint32_t)(arg[i1] & 0xfff) << 12 | (uint32_t)(arg[i2] & 0xff) << 24;
+}
 /* The tree brush itself, for the one module that owns it: called with the engine's original. */
 typedef void *(*HlibBrushOrig)(void *wm, short slot, int count, short area, int *rect);
 typedef void *(*HlibBrushFn)(HlibBrushOrig orig, void *wm, short slot, int count, short area, int *rect);
@@ -427,7 +475,7 @@ uint32_t hlib_obj_guid(const void *obj);
 uint32_t hlib_obj_owner(const void *obj);       /* the owning participant's GUID */
 int hlib_obj_area(const void *obj);              /* the area id (session, island, kind bits) */
 long long hlib_obj_id(const void *obj);          /* the engine's object id (scripts name objects by it) */
-const float *hlib_obj_pos(const void *obj); float hlib_obj_rotation(const void *obj); /* x, y, z; the rotation word as a float (radians [I]) */
+const float *hlib_obj_pos(const void *obj); float hlib_obj_rotation(const void *obj); /* x, y, z; the rotation word as a float (radians) */
 void *hlib_obj_component(void *obj, int which);  /* HLIB_COMP_* of the object, 0 if it has none */
 void *hlib_obj_property(void *obj, unsigned prop); /* the component of a property id (T_PROP_*), 0 if it has none */
 void *hlib_obj_by_id(long long id);              /* the object of an id in the current session, 0 if gone */
@@ -449,6 +497,26 @@ enum { HLIB_COMP_PAUSABLE, HLIB_COMP_BUFFABLE, HLIB_COMP_FACTORY, HLIB_COMP_RESI
 void *hlib_factory_object(void *factory);        /* the game object of a factory component */
 int hlib_paused_bits(void *obj);                 /* the pause reasons set on a building, -1 if it has none */
 int hlib_set_paused(void *obj, int bit, int on); /* one pause reason; 1 if it changed */
+/* The shared pause reason (pauseclaim_logic.h): a module holds its own claim on a building's bit (HLIB_PAUSE_* owner) and the
+   bit is set while any claim holds, cleared only when none does; every call re-asserts the bit. 1 if the owner's claim
+   changed. hlib_pause_claims: every owner's claim now (0 none), for a module that must tell its own pause from another's. */
+enum { HLIB_PAUSE_ENERGY = 1, HLIB_PAUSE_INFLUENCE = 2, HLIB_PAUSE_TREES = 4 };
+int hlib_pause_claim(void *obj, int bit, int owner, int on);
+int hlib_pause_claims(void *obj, int bit);
+/* The pause reason (0..11) the energy shortage uses: the ini key balance_pause_bit, 11 by default, one reading for the
+   balance module and the HUD (the balance module also registers the key as a simulation setting). */
+int hlib_energy_pause_bit(void);
+/* The table is not saved. A load, a game's end and a session's end empty it (the session's slot, -1 all). A claimant
+   module names its owner in its record (HlibModule.pause_owner); when the module stops or faults the core calls
+   hlib_pause_release_owner (any thread: the claims go, new ones are refused, the engine's bits follow in
+   hlib_pause_flush at the game step, in each session's scope) and hlib_pause_owner_up when it runs again. A claimant
+   asserts its claims on each pass and claims nothing while hlib_pause_owner_live is 0. */
+void hlib_pause_reset(void);
+void hlib_pause_session_over(int slot);
+int hlib_pause_release_owner(int owner);
+void hlib_pause_owner_up(int owner);
+int hlib_pause_owner_live(int owner);
+void hlib_pause_flush(void);
 /* Buffs on a building through its own buff component, as the engine's effects put them there. A buff the
    library adds carries a source id of its own, so it never touches an effect's buff. */
 int hlib_buff_has(void *obj, uint32_t buff);
@@ -475,7 +543,10 @@ int hlib_scope_save(HlibScope *s);               /* the thread's current scope, 
 char *hlib_tls_block(void);                       /* the game's thread-local block of this thread, 0 none */
 void *hlib_session_ctx(void);                     /* the session context the thread holds, 0 none */
 void *hlib_session_ctx_of(int sid);               /* the context of a session index, 0 none */
+void *hlib_meta_manager(void);                    /* the meta game manager (the session table's holder - 8), 0 none */
+void *hlib_viewed_ctx(void);                      /* the session context the camera views (the meta manager's active one), 0 none */
 void *hlib_session_key(void);                    /* the session in the thread's context (the save key), 0 none */
+int hlib_game_speed(int *speed);                    /* the pause manager's applied speed (SL_SPEED_*): 1 read, 0 none */
 int hlib_session_index(void);                    /* the slot of the session in the thread's context, -1 none */
 /* the lowest slot that holds a session: game-wide work (a player's money, unlocks) runs in that session's pass
    only, so every peer does it in the same job of the same step */
@@ -489,6 +560,17 @@ void hlib_each_session(const int area_of[HLIB_SESSION_SLOTS], HlibSidFn fn, void
 void *hlib_comp_object(const void *comp);
 /* fn once per session that owns one of the n components' objects, inside that session's scope (hlib_each_session) */
 void hlib_upkeep_sessions(void *const *comps, int n, HlibSidFn fn, void *ctx);
+/* the object's area when it is a real island area of session sid, else 0 (no object, no area, another session): the check an
+   upkeep callback makes on each component's object */
+int hlib_session_area(const void *obj, int sid);
+
+struct HlibSessTable;
+/* a module's per-session record (util.h HlibSessTable: records, stride, count, cap, clock, reset, log counter, tag, what):
+   found, or claimed and reset on first use. mode is an HLIB_SESS_ value of util.h (0 and 1, the old create flag, mean USE and
+   CREATE): CREATE on a full table gives up its least recently used record (logged, 4 times), CREATE_NO_TAKEOVER answers -1,
+   FIND leaves the use order alone. Returns its index (the caller takes &records[i], keeping the type), -1 when there is
+   none. Callers lock as before: this only finds the record. */
+int hlib_sess_get(const struct HlibSessTable *t, void *key, int mode);
 /* Shared engine points (hookpoints.c): one layer each, placed by the first listener; 1 listening. Listeners run
    last-registered first, on the engine's thread, unguarded: a listener keeps its own gate, lock and guard.
    Placement: after the engine's verdict on building `building` at pos (x, z); a listener refuses by setting *result
@@ -623,6 +705,7 @@ int hlib_meta_add(uint32_t participant, uint32_t product, int amount);
 int hlib_asset_unlocked(uint32_t participant, uint32_t guid); /* 1, 0, -1 unknown */
 int hlib_unlock_thread(void); /* 1 on the thread the engine's unlocks run on (elsewhere the engine defers them) */
 int hlib_lead_peer(void); /* 1 when this client plays the first human participant: it sends the game-wide commands */
+void *hlib_participant_manager(void);   /* the game's participant manager (its holder minus the holder's offset), 0 none */
 uint32_t hlib_lead_participant(void); /* the lead peer's participant (the first human), 0 none: a command's check */
 
 /* persistence (persist.c) */
@@ -641,6 +724,17 @@ int hlib_persist_register_legacy(const char *chunk, int version, HlibLoadFn load
    hlib_persist_load_begins starts a new load's choice (the save marker's read and the game's end). */
 int hlib_persist_register_global(const char *chunk, int version, HlibSaveFn save, HlibLoadFn load);
 void hlib_persist_load_begins(void);
+/* A guard for the chunk loads: needed() says a verdict on the save is required (a branch mode that needs the save
+   check is on); the guard gives it by hlib_persist_guard_verdict(1) when it has read the meta part and takes it back
+   with (0) when it stops. A load with none given reads every chunk as absent, once logged. */
+void hlib_persist_guard(int (*needed)(void));
+void hlib_persist_guard_verdict(int given);
+/* The guard says its check runs (1, once its hook is installed) or does not (0, after a fault). A save needs only this:
+   the meta part is written after the chunks. A load needs the verdict of its generation as well. */
+void hlib_persist_guard_running(int running);
+/* 1 from the moment the guard is down (needed and not running: it stays down until a restart) and once a save skipped
+   its chunks or a load read them as absent: the UI shows its notice that saves are unsafe until a restart. */
+int hlib_persist_guard_tripped(void);
 /* Inside a save callback: hlib_saver_put stores the chunk's one byte block; inside a load callback:
    hlib_saver_get returns it (valid until the callback returns), 0 if the save has none.
    hlib_persist_session is the session whose state is being written or read (its regrowth manager),
@@ -660,6 +754,14 @@ int hlib_stream_get_int(void *stream, const char *name, int *out); /* a 4-byte f
 uint32_t hlib_stream_offset(void *stream);   /* write side: where the next field goes in the stream's bytes */
 unsigned char *hlib_stream_bytes(void *stream);
 int hlib_saver_get(HlibSaver *s, const void **data, uint32_t *len);
+/* In a game-wide chunk's load (hlib_persist_register_global): 1 on the first call of this load, whatever its block (0, no
+   block, then means the save has none: reset the state); 0 on a later call, whose absent block is a session passed over for
+   a newer one and must keep what was read. 1 always for a per-session chunk. */
+int hlib_saver_first(const HlibSaver *s);
+/* The load generation of the savegame being read (its meta part began it), 0 when the game's current generation is not a
+   savegame's (a new game, a session loaded at run time after a game's end). */
+long hlib_persist_savegame_gen(void);
+void hlib_persist_savegame_begins(void); /* the save marker's read: a savegame's load begins (a game's end uses hlib_persist_load_begins) */
 void *hlib_persist_session(void);
 void hlib_persist_install(int final);
 

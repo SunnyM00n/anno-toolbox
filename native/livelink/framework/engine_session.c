@@ -41,17 +41,42 @@ void *hlib_session_ctx(void) {
     return block ? *(void **)(block + T_TLS_CTX) : NULL;
 }
 
+/* the meta game manager: the session table's holder minus 8 (T_OFF_META_ACTIVE_CTX and the loads hang on it) */
+void *hlib_meta_manager(void) {
+    void **holder = (void **)hlib_target(T_DATA_SESSION_TABLE);
+    return holder && *holder ? (char *)*holder - 8 : NULL;
+}
+
+/* the context the camera views: the meta manager's active one (not the thread's own, hlib_session_ctx) */
+void *hlib_viewed_ctx(void) {
+    char *meta = (char *)hlib_meta_manager();
+    return meta ? *(void **)(meta + T_OFF_META_ACTIVE_CTX) : NULL;
+}
+
 /* the context of a session index, as the engine's scope guard reads it from the session table */
 void *hlib_session_ctx_of(int sid) {
-    void **holder = (void **)hlib_target(T_DATA_SESSION_TABLE);
-    if (!holder || !*holder || sid < 0 || sid > 63) return NULL;
-    char *ctx = *(char **)((char *)*holder - 8 + T_OFF_SESSTAB_LIST + (size_t)sid * 8);
+    char *meta = (char *)hlib_meta_manager();
+    if (!meta || sid < 0 || sid > 63) return NULL;
+    char *ctx = *(char **)(meta + T_OFF_SESSTAB_LIST + (size_t)sid * 8);
     return ctx && *(int *)(ctx + T_OFF_CTX_STATE) != T_CTX_STATE_NONE ? ctx : NULL;
 }
 
 int hlib_session_index(void) {
     char *ctx = (char *)hlib_session_ctx();
     return ctx && *(int *)(ctx + T_OFF_CTX_STATE) != T_CTX_STATE_NONE ? *(int16_t *)(ctx + T_OFF_CTX_INDEX) : -1;
+}
+
+/* The pause manager's applied game speed (stability_logic.h SL_SPEED_*); 0 when it is not there (no game, not located) */
+int hlib_game_speed(int *speed) {
+    void **h = hlib_target_ok(T_DATA_PAUSE_MANAGER) ? (void **)hlib_target(T_DATA_PAUSE_MANAGER) : NULL;
+    int ok = 0;
+    __try {
+        unsigned char *v = h ? (unsigned char *)*h : NULL;
+        if (v) *speed = *(int *)(v - T_OFF_PAUSE_HOLDER + T_OFF_PAUSE_SPEED), ok = 1;
+    } __except (hlib_fault_filter(GetExceptionCode())) {
+        ok = 0;
+    }
+    return ok;
 }
 
 int hlib_first_session(void) {

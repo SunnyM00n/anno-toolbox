@@ -17,7 +17,8 @@ from tests.uiedit.uieditfakes import (
 )
 
 from annotoolbox.formats import phoenixedit, phoenixread
-from annotoolbox.uiengine import bindings, elements, fields, innerrefs, uidoc, uifiles
+from annotoolbox.formats import phoenixfields as fields
+from annotoolbox.uiengine import bindings, elements, innerrefs, uidoc, uifiles
 
 
 def _animated_instances(root: dict) -> list[str | None]:

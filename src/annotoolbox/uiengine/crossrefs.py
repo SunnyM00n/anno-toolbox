@@ -13,13 +13,13 @@ from __future__ import annotations
 import math
 from collections.abc import Callable
 
-from ..formats import phoenixedit
-from . import bindings, elements, fields, innerrefs, operators
+from ..formats import phoenixedit, phoenixfields
+from . import bindings, elements, innerrefs, operators
 from .innerrefs import ERROR, WARNING, SIssue
 
 CUSTOM_RANGE, BUILTIN_RANGE = 1, 8  # the top nibble of a custom property's and of a built-in's UniqueId
-VALUE_TYPES = {fields.BOOL: "bool", fields.I32: "int", fields.U32: "int", fields.FLOAT: "float",
-               fields.STRING: "string", fields.VEC2: "vec2", fields.VEC3: "vec3"}  # fmt: skip
+VALUE_TYPES = {phoenixfields.BOOL: "bool", phoenixfields.I32: "int", phoenixfields.U32: "int", phoenixfields.FLOAT: "float",
+               phoenixfields.STRING: "string", phoenixfields.VEC2: "vec2", phoenixfields.VEC3: "vec3"}  # fmt: skip
 NUMBERS = ("int", "float")
 GENERIC_KINDS = ("container", "group")  # a container's widget class is the placed file's: any built-in may be its
 RootOf = Callable[[str], dict | None]
@@ -40,7 +40,7 @@ def _placed_root(owner: dict, root: dict, root_of: RootOf) -> dict | None:
     """The root of the file ``owner`` places (None: it places none, or the file is not known)."""
     if owner is root:
         return None
-    key = fields.get(owner, "Template") if elements.kind_of(owner) == "container" else None
+    key = phoenixfields.get(owner, "Template") if elements.kind_of(owner) == "container" else None
     return root_of(str(key)) if key else None
 
 
@@ -58,19 +58,21 @@ def _path_issues(end: bindings.SEnd, root: dict, held: dict[str, dict], root_of:
         elif placed is not None and first not in innerrefs.unique_ids(placed):
             return [_issue(WARNING, "end_placed_component", n=end.index, uid=f"{first:08x}")]
     elif range_ == CUSTOM_RANGE:
-        known = {int(fields.get(prop, "UniqueId", 0) or 0) for prop in bindings.custom_properties(placed or root)}
+        known = {
+            int(phoenixfields.get(prop, "UniqueId", 0) or 0) for prop in bindings.custom_properties(placed or root)
+        }
         if (placed is not None or owner is root) and first not in known:
             return [_issue(WARNING, "end_property", n=end.index, uid=f"{first:08x}")]
     elif range_ == BUILTIN_RANGE and owner is not root:
         kind = elements.kind_of(owner)
-        if kind not in GENERIC_KINDS and first not in {builtin.uid for builtin in fields.builtins_of(kind)}:
+        if kind not in GENERIC_KINDS and first not in {builtin.uid for builtin in phoenixfields.builtins_of(kind)}:
             return [_issue(WARNING, "end_builtin", n=end.index, uid=f"{first:08x}", kind=kind)]
     return []
 
 
 def _declared(prop: dict) -> str | None:
     """The value type a custom property declares (``VALUE_TYPES``' word), None for one no word is known for."""
-    return VALUE_TYPES.get(fields.TYPE_CODES.get(int(fields.get(prop, "PropertyType", 0) or 0), -1))
+    return VALUE_TYPES.get(phoenixfields.TYPE_CODES.get(int(phoenixfields.get(prop, "PropertyType", 0) or 0), -1))
 
 
 def _defaults(root: dict) -> list[SIssue]:
@@ -78,12 +80,12 @@ def _defaults(root: dict) -> list[SIssue]:
     hold."""
     out = []
     for prop in bindings.custom_properties(root):
-        given = fields.get(prop, "DefaultValue")
-        wanted = fields.TYPE_CODES.get(int(fields.get(prop, "PropertyType", 0) or 0))
+        given = phoenixfields.get(prop, "DefaultValue")
+        wanted = phoenixfields.TYPE_CODES.get(int(phoenixfields.get(prop, "PropertyType", 0) or 0))
         if not (isinstance(given, tuple) and len(given) == 2 and isinstance(given[0], int)) or wanted is None:
             continue
         parts = given[1] if isinstance(given[1], (tuple, list)) else (given[1],)
-        is_wrong = given[0] not in (0, wanted) and not (wanted == fields.U32 and given[0] == fields.I32)
+        is_wrong = given[0] not in (0, wanted) and not (wanted == phoenixfields.U32 and given[0] == phoenixfields.I32)
         is_unholdable = any(isinstance(p, float) and not math.isfinite(p) for p in parts)
         if is_wrong or is_unholdable:
             out.append(_issue(WARNING, "default_type", name=phoenixedit.object_name(prop) or "", wanted=wanted,
@@ -99,7 +101,7 @@ def _end_type(end: bindings.SEnd, props: list[dict]) -> str | None:
         return _declared(props[end.value]) if isinstance(end.value, int) and end.value < len(props) else None
     if end.kind == "constant":
         return VALUE_TYPES.get(end.value[0]) if isinstance(end.value, tuple) else None
-    builtin = fields.BUILTIN_BY_ID.get(end.ids[-1]) if end.ids else None
+    builtin = phoenixfields.BUILTIN_BY_ID.get(end.ids[-1]) if end.ids else None
     return builtin.vtype if builtin is not None and builtin.vtype in set(VALUE_TYPES.values()) else None
 
 

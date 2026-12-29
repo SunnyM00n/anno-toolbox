@@ -9,7 +9,7 @@ never changed. docs/ui/source-layers.md, "The three levels"; docs/ui/old-gui-wri
 
 from __future__ import annotations
 
-from ..suite.undo import CUndoStack, SCommand
+from ..suite.document.undo import CUndoStack, SCommand
 from ..uimodel import sources
 from ..uimodel.edit import EEditOp, SEdit
 from ..uimodel.evidence import EEvidence, SEvidence, SProvenance

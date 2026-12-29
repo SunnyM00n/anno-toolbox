@@ -14,10 +14,10 @@ from contextlib import contextmanager
 import numpy as np
 
 from ..infra.i18n import tr
+from ..islandkit.editsession import CARRIED, CEditSession, SEntry, label_of
+from ..islands.editmodel import copy_json, yaw_quat
 from ..models import meshxform
-from ..suite.undo import SCommand
-from .editchange import copy_json, yaw_quat
-from .editsession import CARRIED, CEditSession, SEntry, label_of
+from ..suite.document.undo import SCommand
 
 CLIPBOARD_VERSION = 1
 
@@ -215,7 +215,7 @@ def copy(entries: Iterable[SEntry]) -> dict:
 
 
 def _pick_of(item: dict) -> dict:
-    """The library pick ``CEditSession.place`` takes for a clipboard item: an editor-only asset or a copy of an
+    """The library select ``CEditSession.place`` takes for a clipboard item: an editor-only asset or a copy of an
     object of the island (``guid``), else a model (``cfg``)."""
     if item.get("guid") and (item.get("clone") or not item.get("cfg")):
         pick = {"guid": item["guid"], "template": item.get("template"), "name": item.get("name")}

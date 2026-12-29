@@ -1,16 +1,17 @@
-# References: which files nothing names
+# Find files that nothing references
 
 Every game ships files that no other file names. Examples are a texture of a building the game dropped, a model
 config nothing places, an island that is in no map and a picture left from an old interface.
 
-This page says four things:
+This guide covers the Viewer's **Not referenced** box and the `unreferenced` command
+([`../apps/viewer.md`](../apps/viewer.md)). It explains four things:
 
 - how the files of each game name each other;
 - what the tools take as a name;
 - which files count as found by the program itself;
 - what a "not referenced" list is worth.
 
-It is the guide to the viewer's **Not referenced** box and to the `unreferenced` command (`../apps/viewer.md`). The code is `refgraph/`.
+The code is `refgraph/`.
 
 **"Not referenced" means: no reference found in the data.** The game may still load the file by a name it builds
 (a speech file by the number of its text, an island by the folder it lies in, a picture by its place). Read the list
@@ -24,26 +25,26 @@ one of the source names: `.psd`, `.fbx`, `.tga`, `.png`, `.bmp`, `.jpg`.
 Names are written with either slash, in any case, with spaces in a folder name (`third party/pirates/...`) and with
 letters beyond ASCII.
 
-One set of rules turns a name into the file the game loads (`models/fileresolve.py`, the same that the viewer and the
-island editor use):
+One set of rules turns a name into the file the game loads (`models/fileresolve.py`, the same that the Viewer and the
+Islands app use):
 
 - a source texture name becomes its `_0.dds` (the newer games) or the file as written (the older ones);
 - an `.fbx` becomes its `.rdm`;
 - a mesh becomes the level files that exist.
 
 A name that finds no file is dropped. The files check counts those (`../apps/viewer.md`, "How files are found"). A name that
-is no path from the top is tried from the folder of the file that writes it.
+isn't a path from the top is tried from the folder of the file that writes it.
 
 | Game | What names what |
 |---|---|
-| Anno 117 | The asset files (`data/*/config/export/assets.xml` and the content packs') name configs (`.cfg`), island and map files (`TemplateFilename`: `.a7t`, `.a7m`), pictures; a config names nested configs, meshes (`.fbx`, read as `.rdm` with its `_lod0..4` levels), textures (`.psd`, read as `_0.dds` with its lower quality levels), particle files (`.rdp`), feedback files (`.fc`); a config's `.ifo` and baked `.bfg` belong to it by their name; the engine reads a `data/` config through its `shared/` copy, so the copy belongs to the config. Sound banks (`.bnk`) play media by id: `<id>.wem`, found through the bank and its `.json`; an `Audio` asset names a sound event, a `SoundBank` asset a bank, by Wwise id. Scripts (`.lua`) name their sequence files. An island's baked pages lie below `<island>/_gamedata/`. |
+| Anno 117 | The asset files (`data/*/config/export/assets.xml` and the content packs') name configs (`.cfg`), island and map files (`TemplateFilename`: `.a7t`, `.a7m`), pictures; a config names nested configs, meshes (`.fbx`, read as `.rdm` with its `_lod0..4` levels), textures (`.psd`, read as `_0.dds` with its lower quality levels), particle files (`.rdp`), feedback files (`.fc`); a config's `.ifo` and baked `.bfg` belong to it by their name; the engine reads a `data/` config through its `shared/` copy, so the copy belongs to the config. Sound banks (`.bnk`) play media by ID: `<id>.wem`, found through the bank and its `.json`; an `Audio` asset names a sound event, a `SoundBank` asset a bank, by Wwise id. Scripts (`.lua`) name their sequence files. An island's baked pages lie below `<island>/_gamedata/`. |
 | Anno 1800 | The same engine family and the same names: asset files (`data/config/export/main/asset/assets.xml`, 290 MB, and the content packs'), configs, `.a7t` map templates by `TemplateFilename`, islands in pool folders and by `<NameOfIsland>`, properties (`.prp`, `.brp`), sound banks by media id. |
-| Anno 2205 | Asset files (`data/config/game/asset/*.xml`: `<Filename>`) name configs; a config names meshes, textures and effects; sessions (`.a6m`, with their scripts and the `_a6mdata` pages below the session's folder) are named by `sessions.xml`; sound banks by media id; the Flash interface movies (`.feu`) name other movies, fonts and pictures (below, "Names inside binary interface files") and the Python scripts are read as bytes like any file. |
+| Anno 2205 | Asset files (`data/config/game/asset/*.xml`: `<Filename>`) name configs; a config names meshes, textures and effects; sessions (`.a6m`, with their scripts and the `_a6mdata` pages below the session's folder) are named by `sessions.xml`; sound banks by media ID; the Flash interface movies (`.feu`) name other movies, fonts and pictures (below, "Names inside binary interface files") and the Python scripts are read as bytes like any file. |
 | Anno 2070 | `assets.xml` and the other files of `data/config/game` name configs (`.cfg`: `m_FileName`, textures, effects `.efc`, feedback `.fc`, info `.ifo`); islands (`.isd`) and the level files name their pictures and scripts; the old interface's templates (`.tpl`), backgrounds (`.bkg`, `.abm`) and dialogs (`.dlg`, which carry Lua) name their pictures; sounds (`.snd`) name their clips; the texts write picture names without a folder (`010c.jpg`). |
 | Anno 1404 | The same shapes as 2070, with Granny meshes (`.gr2`, `.bg2`) in place of `.rdm`. |
 | Anno 1701 | Mesh configs (`.mcf`), `.info` and `.ocf` files name Granny meshes (`.gr2`) and source textures (`.tga`; the engine bakes `x_0.dds` to `x_2.dds` from them), `.efc` effects, island files (`.isd`, `.isc`), the world files (`.www`, `.tww`). |
 
-Media and baked data are not read for names (textures, meshes, sounds, videos, fonts, compiled shaders, baked island
+Media and baked data aren't read for names (textures, meshes, sounds, videos, fonts, compiled shaders, baked island
 pages, `.ifo`, `.isc`, `.dat`, `.bin`, `.db`). They hold no path, or none that a player or modder authored. Windows'
 `thumbs.db` lists the pictures of its folder, but it names nothing.
 
@@ -58,9 +59,9 @@ names.
 | The same path in UTF-16 | the credits texts of 2070, 1404 and 1701 (`loca/.../credits.txt`), 2070's compiled interface files (`.cdf`), 1404's `.rdu`, 2205's `.a6cam` | the same regex with a NUL after each character, run only on a file that holds a `.` + NUL |
 | A bare file name | 2070's quest texts (`<Text>010c.jpg</Text>`, the picture lies in `graphics/ui/datalog/`) | when no file is found, the one file of the game that bears that name (two files of that name: none) |
 | An island by its name | `<NameOfIsland>` of 117's and 1800's `Island` assets | every `.a7m` of that name, in any pool folder |
-| A sound event or bank by its Wwise id | `<WwiseID>` of 117's and 1800's `Audio` and `SoundBank` assets (2205's assets carry none) | `refgraph/wwise.py`, below |
+| A sound event or bank by its Wwise ID | `<WwiseID>` of 117's and 1800's `Audio` and `SoundBank` assets (2205's assets carry none) | `refgraph/wwise.py`, below |
 | A name joined by a script | Lua `"folder/x_" .. n .. ".bkg"`, Python `+` | the files that start with the literal head and end with the literal tail, below |
-| A sound bank's media | `.bnk` files | the media ids of the bank, as the viewer finds them (`exporting.banks.media_file`) |
+| A sound bank's media | `.bnk` files | the media IDs of the bank, as the Viewer finds them (`exporting.banks.media_file`) |
 
 ## What counts as found by the program
 
@@ -70,7 +71,7 @@ Each file gets one class (`refgraph/rules.py`, `classify`):
 |---|---|
 | referenced | another file names it |
 | implied | not named itself, but part of something named: the other quality levels of a named texture (`x_0.dds` to `x_4.dds`, `x.dds`, the source name `x.tga`), the other levels of detail of a named mesh (`_lod0..4`), the textures that carry the name of a named Granny mesh (`x.gr2`, `x_0.dds`), the same-stem partners of a named file (a config's `.bfg`, `.ifo`, `.fc`, `.snd`; an island's `.a7minfo`, `.a7me`; a map's `.a7tinfo`, `.a7te`; a bank's `.json`, `.xml`, `.txt`; a picture `x.bkg.png` of `x.bkg`; the `.abm`, `.txt` and `.tfo` of a named texture), a `shared/` file and its `data/` file (117 reads one through the other: whichever is named, both are), everything below the `_gamedata` or `_a6mdata` folder of a named island or session |
-| entry | found by its place, not through the data: the configuration, scripts, AI scripts (`ai`; the scripts call each other by module name), shaders, texts (`loca`), interface and fonts folders of the data root, the scenarios', campaign's and world events' folders, a `pool` folder (the engine picks the islands there by size), the install's own files |
+| entry | found by its place, not through the data: the configuration, scripts, AI scripts (`ai`; the scripts call each other by module name), shaders, texts (`loca`), interface and fonts folders of the data root, the scenarios', campaign's and world events' folders, a `pool` folder (the engine selects the islands there by size), the install's own files |
 | generated | compiled or baked copies the tools make (`.fxo`, `.ctt`, `.tmc`) |
 | only named by unused files | named, but no live file names it (below): the meshes and textures of a config nothing names, the pictures of a screen nothing opens. The partners of such a file (a config's `.bfg` and `.ifo`, a mesh's other levels) are listed with it |
 | unreferenced | none of the above: no reference found in the data |
@@ -86,12 +87,12 @@ chain instead (`rules.reachable`, over the graph):
   every asset of the files it reads, so what they name is named by a live file.
 - **referenced** is a file named by a live file. **implied** is a file that belongs to a live one. **only named by
   unused files** is a file that some file names but no live file does (with the partners and levels of such a file).
-  The rest is **unreferenced**. A cycle of files that name each other, with no entry among them, is not live.
+  The rest is **unreferenced**. A cycle of files that name each other, with no entry among them, isn't live.
 - The search runs in rounds: the files that became live, what they name, what belongs to those, and again. It stops
   when nothing new is live. A game's chain is some tens of rounds deep at most.
 - The unused files are the unreferenced ones and the ones only named by unused files. The **Not referenced** box, the
   status line and the CSV (`class` column) list both. The CSV and `unreferenced --csv` tell them apart.
-- The graph itself (the kept file, `references`, `referenced_by`) does not depend on the verdict. It says every file
+- The graph itself (the kept file, `references`, `referenced_by`) doesn't depend on the verdict. It says every file
   that names a file, live or not.
 
 **Roots.** The chain needs the files that the game opens by a name of its own as entries. Without 1701's object lists
@@ -106,7 +107,7 @@ opens by a name of its own, or the maps and test worlds nobody opens. These were
 - `soundbanksinfo.xml` and `.json` (2205's Wwise bank list);
 - the `guidata` folder beside 2070's data folder (its interface templates and `path.map`, 1,078 names in one file);
 - the shipped game modes' level folders of 1404 and 1701 (`multiplayer`, `tutorial`, `addon01`, `kidmode`,
-  `presets`, `demo_*`; the developers' test worlds in the same folder tree are not entries).
+  `presets`, `demo_*`; the developers' test worlds in the same folder tree aren't entries).
 
 They are entries (`rules.ENTRY_PLACES`). Some files stay unreferenced although they name much:
 
@@ -120,8 +121,6 @@ An orphaned file is only as certain as the file that names it.
 Two limits remain. An entry is live by its place, whatever names it. And nothing checks that the game really reads the
 file that makes another live (an entry folder's script that nothing runs). Only the game says what it loads.
 
-Note: the chain verdict and the roots were added.
-
 ## Names inside binary interface files
 
 This section describes the installed games.
@@ -133,8 +132,8 @@ This section describes the installed games.
     and font names (`x.ttf`: the `FT` files).
   - A UTF-8 name in plain ASCII is found by the ordinary regex, so no Phoenix reader is needed. 661 of the files name
     pictures under `data/ui/`. That is an entry folder, so no verdict changes, and the References dock lists them.
-  - Sound events are not named in a Phoenix file (one string, `Stop_Zero`, in a scene).
-  - Other scenes are not named either. Scenes reference each other by GUID, which is not a file name.
+  - Sound events aren't named in a Phoenix file (one string, `Stop_Zero`, in a scene).
+  - Other scenes aren't named either. Scenes reference each other by GUID, which isn't a file name.
 - **UTF-16** appears in other files:
   - the credits texts (UTF-16 with a byte order mark; they name the logos);
   - 2070's compiled interface (`.cdf`: `SAVE_DIALOG.DLG`);
@@ -142,15 +141,15 @@ This section describes the installed games.
   - 2205's camera files and logs;
   - the baked `.bfg` configs of 117 (seen in the ones of `graphics/ui/3d_objects`).
 
-  The tools do not read the `.bfg` configs, because the config that bakes them names the same files. The other files
+  The tools don't read the `.bfg` configs, because the config that bakes them names the same files. The other files
   are found by the wide regex.
-- **What cannot be followed**: a name in a compiled or compressed container the tools do not read, and a scene named
+- **What can't be followed**: a name in a compiled or compressed container the tools don't read, and a scene named
   by its GUID.
 - **2205's Flash movies (`.feu`)** were checked over its 89 movies (the container: `../formats/anno2205-ui-format.md`).
   A movie writes its names as NUL-terminated strings: other movies (5,099 names, found), fonts
   (`Roboto_Light_Default.ffd`, 372, found), pictures and the atlases' tables. Read as written, only the pictures
   written as `ExtractedFireFiles\UIAssets\x.png` find a file (149 of 4,237 picture names). The rest name a folder
-  that does not exist:
+  that doesn't exist:
   - `ExtractedFireFiles\pngs\UIAssets\x.png` (1,728 names: `pngs` is the exporter's folder, the file lies below
     `data/ui/extractedfirefiles/uiassets/`);
   - the atlas entries `.\PNGs\icons\x.png` (2,320 names in `icon_library.feu` and `icon_library2.feu`: an entry of
@@ -158,8 +157,8 @@ This section describes the installed games.
 
   `.\blobs\x.bfd` (an atlas table) lies below `data/ui/`.
 
-  `Resolver.of` takes these forms in 2205 (`scan.fire_names`). The leading `.\` is dropped, the `pngs` folder is
-  dropped, and `extractedfirefiles/` is put in front of an atlas entry.
+  For 2205, `Resolver.of` takes these forms (`scan.fire_names`). It drops the leading `.\` and the `pngs` folder, and
+  puts `extractedfirefiles/` in front of an atlas entry.
 
   Of the 4,244 picture and table names, 3,108 then find a file (1,727 and 14 of the second form). The other 1,136 are
   of two kinds:
@@ -168,23 +167,23 @@ This section describes the installed games.
     `.\PNGs\icons\icon_wool.png`);
   - 32 are bare names the game ships nowhere (`icon_module_lab_agryculture.png`).
 
-  `flash.xml` and byte noise that looks like a suffix are not counted. `data/ui/` is an entry folder, so no verdict
+  `flash.xml` and byte noise that looks like a suffix aren't counted. `data/ui/` is an entry folder, so no verdict
   changes. The References dock of a picture says which movies use it.
 
 ## Sound events by name
 
 117 and 1800 name a sound event in the data only through its asset. An `Audio` asset has a `Name`
-(`evt_sfx_inc_fire_cl_play`) and a `WwiseID`. The `WwiseID` is the event's id, which is the FNV-1 hash (32 bit) of the
+(`evt_sfx_inc_fire_cl_play`) and a `WwiseID`. The `WwiseID` is the event's ID, which is the FNV-1 hash (32 bit) of the
 lower-cased name (3671371067 for that one).
 
 No Lua script, Phoenix scene or other file of 117 holds an event name. The bank info files hold all of them.
 
-A `SoundBank` asset gives the id of a bank, which is the bank's file name (`<id>.bnk`, one per audio language).
+A `SoundBank` asset gives the ID of a bank, which is the bank's file name (`<id>.bnk`, one per audio language).
 
 `refgraph/wwise.py` follows both:
 
-- A bank id finds the bank files.
-- An event id finds the bank that holds the event (the banks are read once, on the first event). It also finds the
+- A bank ID finds the bank files.
+- An event ID finds the bank that holds the event (the banks are read once, on the first event). It also finds the
   media files the event plays (`exporting.banks.event_sounds`, every branch of its containers).
 
 The edge is `assets.xml#guid -> bank, .wem files`, so the References dock of a `.wem` says which asset plays it.
@@ -196,7 +195,7 @@ No verdict changes, because a bank already names all of its media.
 
 Not followed:
 
-- an event the game picks by a name it builds (the voice lines by the id of their text);
+- an event the game selects by a name it builds (the voice lines by the ID of their text);
 - an event named only by code;
 - the music segments' switches (a music track's sources are followed, the choice between them is the game's).
 
@@ -225,8 +224,8 @@ a name read from a table or from the data. They stay "not referenced" unless ano
 Where a folder says so, these files are entries. Otherwise they show as "not referenced" while the game uses them.
 
 - **Speech and music**: a speech file is `<text id>.mp3` in the language folder, and a music track is chosen by the
-  sound database. The folders are entries. A stray clip elsewhere is not.
-- **Islands and map pictures**: a random-map island is picked from its pool folder (an entry). The 2070 pictures
+  sound database. The folders are entries. A stray clip elsewhere isn't.
+- **Islands and map pictures**: a random-map island is selected from its pool folder (an entry). The 2070 pictures
   `<island>_2070_0.dds` carry the island's name plus a suffix, and show as not referenced.
 - **1800's campaign and hub islands**: the campaign islands (`data/sessions/islands/campaign/`) and a content pack's hub
   islands are named by no file at all. The game loads them by a name its code builds, so they show as not referenced.
@@ -237,13 +236,13 @@ Where a folder says so, these files are entries. Otherwise they show as "not ref
   mesh of the `shared/` copy. They show as not referenced.
 - **Stale copies**: 2205's `data/fcp02/sessions/session_earth_08/` (2,139 files) is an older copy of the session
   `sessions.xml` names under `data/dlc03/`. Nothing names the copy.
-- **Game logic that picks a file by id** other than a sound bank's media ids and Wwise ids.
+- **Game logic that selects a file by ID** other than a sound bank's media IDs and Wwise ids.
 
-Note: the claim about 1800's campaign and hub islands was checked by a text search of every file.
+A text search of every file checked the claim about 1800's campaign and hub islands.
 
 ## Using it
 
-- **The viewer**: File > Find the unreferenced files builds the graph in the background.
+- **The Viewer**: File > Find the unreferenced files builds the graph in the background.
   - The first time, it reads every file that can name another: minutes for 117 and 1800, seconds for the others.
   - The graph is kept beside the game's index and taken at once the next time the same archives are opened.
   - The **Not referenced** box then filters the file list (with the kind and the search).
@@ -254,22 +253,22 @@ Note: the claim about 1800's campaign and hub islands was checked by a text sear
 - **The graph** is `refgraph.graph.CRefGraph`: `forward` (a file, or `file#guid` for an asset inside an asset file, to the
   files it names), `referenced_by`, `references`, `users`, `verdicts`. It is kept as JSON keyed by the archives' stamp
   and the graph's version.
-- **One scan for "who uses this file"**. The viewer's **Used by** dock (File > Who uses the file) reads the same
+- **One scan for "who uses this file"**. The Viewer's **Used by** dock (Go > Who uses the file) reads the same
   graph.
   - For the names inside an asset, the graph keeps the **field** an asset names the file in (`Filename`, `Model`) and
     the asset's **name**. `fields` holds the element tag the name is the value of, parallel to the asset's targets.
     `names` holds the asset's name. Both are found while the graph reads the file, at no extra read.
   - `CRefGraph.users(path)` gives what the dock shows: the files that name the path and the assets that do. Every file
     kind can name files (a Lua script or an effect too). An asset is an `SAssetUse`: GUID, name, field, asset file.
-  - File > Who uses the file builds the graph like File > Find the unreferenced files, and the two docks fill
+  - Go > Who uses the file builds the graph like File > Find the unreferenced files, and the two docks fill
     together. The first time takes minutes for 117 and 1800, because it reads every file that can name another, which
     is what finds the unreferenced ones.
   - A name inside an asset is found as a field when the name is the whole text of a leaf element. A name written with
     spaces (a folder name of several words) or in an attribute has no field, so the column is empty.
 
-Note: formerly the **Used by** dock had its own scan (`models/fileusers.FileUsers`: the leaf values of every
-config and of the asset files, which took seconds), kept in the viewer's cache as `file-users.json`. That file is no
-longer written or read.
+The **Used by** dock used to have its own scan (`models/fileusers.FileUsers`: the leaf values of every config and of the
+asset files, which took seconds), kept in the Viewer's cache as `file-users.json`. That file is no longer written or
+read.
 
 ## Counts per game (the whole chain)
 
@@ -297,7 +296,7 @@ Notes on the table:
   The Flash movies' pictures are found (above), and a named file counts as referenced even where it lies in an entry
   folder.
 - 2070's one-step row differs from the earlier table by 18 files. It reads 9,530 / 6,900 / 15,133 before the roots,
-  against 9,521 / 6,891 / 15,151. The unreferenced count was the same, 1,654. The cause was not found. The new numbers
+  against 9,521 / 6,891 / 15,151. The unreferenced count was the same, 1,654. The cause wasn't found. The new numbers
   are what the code gives.
 - The roots took 23 files out of 2070's unreferenced list, 2 out of 1404's, 107 out of 1701's and 2 out of 2205's.
 - The chain adds 26,618 files to 117's list (rdm 19,955, dds 5,220, baked data and info files of the same configs
@@ -323,7 +322,7 @@ What the unreferenced files mostly are (by suffix, the largest first):
   unnamed), info files 5,688, textures 2,691, meshes 2,599, 416 feedback files, 196 particle files, 75 sounds (media in
   no bank).
 - **1800**: textures 9,730, meshes 2,309, property files (`.prp`, `.brp`) 2,577, info files 1,089, configs 894 and
-  their baked data 872, 828 JSON files (infotips by id), 15 campaign and hub islands with their pages.
+  their baked data 872, 828 JSON files (infotips by ID), 15 campaign and hub islands with their pages.
 - **2205**: textures 4,374 (2,139 files of the stale session copy above), meshes 773, pictures 541, configs 400 and info
   files 390 (a content pack's copy of a building the base game also has, configs nothing places), 71 particle files,
   32 logs, 14 sounds.
@@ -333,15 +332,13 @@ What the unreferenced files mostly are (by suffix, the largest first):
 - **1701**: pictures 875 (island previews), islands (`.isd`, `.isc`) 1,240, textures 404, world files 328, source
   textures 144, videos 50.
 
-Note: counted, with the `refgraph` of that date.
-
 ### The 2070 count against earlier research
 
 Earlier research quotes about 1,400 files for 2070's Complete Edition. The first graph listed
 2,664.
 
 The research's list covered six kinds: meshes, textures, model configs, videos, sounds and islands. Its counting method
-was not kept, so it cannot be repeated.
+wasn't kept, so it can't be repeated.
 
 The same six kinds in the graph are 1,813 in the first version. Of the 2,664, the other 851 were 229 info files, 297
 pictures, 100 AI scripts, 74 interface pictures, 56 effects and 95 others. In the audit's version they are 1,231 (of
@@ -355,11 +352,9 @@ The graph's number is the one to use. Nothing checks it against the game, only a
 ### How the lists were checked
 
 Thirty random files of every game's "not referenced" list were searched for in the text of every file of that game.
-The search used the file's name after a slash, with or without a level suffix, in UTF-8 and UTF-16. 
-
-Note: checked, before and after the audit.
+The search used the file's name after a slash, with or without a level suffix, in UTF-8 and UTF-16. This was checked before and after the audit.
 
 `tests/refgraph/test_references.py` checks that files known to be used are found referenced in every installed game
 (`ANNO*_DIR` set); the synthetic tests cover each rule and each way a name is written.
 
-Next: [The live link: the tool suite and the running game](live-link.md). See also: [The asset viewer: a user's guide](../apps/viewer.md), [Exporting game files](exporting.md).
+Next: [The live link: the Toolbox and the running game](live-link.md). See also: [The asset viewer: a user's guide](../apps/viewer.md), [Exporting game files](exporting.md).

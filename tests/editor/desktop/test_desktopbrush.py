@@ -1,15 +1,17 @@
-"""The brush strokes of the 3D view without OpenGL (``CBrushTools``), and the ribbon's buttons for the further height
+"""The brush strokes of the 3D view without OpenGL (``CBrushTools``), and the tool options for the further height
 brushes and the object brush."""
 
 import pytest
 
 pytest.importorskip("PySide6")
 
-from tests.editor.editorfakes import FakeSignal, edit_island
+from tests.editor.editorfakes import FakeSignal
+from tests.islandkit.islandkitfakes import edit_island
 
-from annotoolbox.editor.desktop import desktopribbon
+from annotoolbox.editor import modes, toolitems
 from annotoolbox.editor.desktop.desktopbrush import CBrushTools
-from annotoolbox.editor.editsession import CEditSession
+from annotoolbox.infra.i18n import tr
+from annotoolbox.islandkit.editsession import CEditSession
 
 
 class FakeBrushView:
@@ -74,7 +76,7 @@ def test_a_stroke_ends_as_the_tool_it_began_with_when_a_key_changes_the_tool_mea
 def test_the_spray_stroke_places_the_picked_model_and_asks_for_a_pick_first():
     s = CEditSession(edit_island())
     view = FakeBrushView(s, tool="spray")
-    assert not stroke(view, (8.0, 0.0, 8.0)) and view.status.sent == ["pick a model in the library to spray"]
+    assert not stroke(view, (8.0, 0.0, 8.0)) and view.status.sent == [tr("islands.pick_model_library_spray")]
     view.m_pick = {"cfg": "data/base/tree_pine.cfg"}
     assert stroke(view, (8.0, 0.0, 8.0), (6.0, 0.0, 8.0))
     assert len(s.m_edits["added_objects"]) > 3 and view.hidden_applied >= 1 and view.status.sent[-1].endswith("sprayed")
@@ -84,38 +86,29 @@ def test_the_spray_stroke_places_the_picked_model_and_asks_for_a_pick_first():
 def test_paint_needs_a_material_and_forest_and_blockers_stroke_as_before():
     s = CEditSession(edit_island())
     view = FakeBrushView(s, tool="paint")
-    assert not stroke(view, (8.0, 0.0, 8.0)) and view.status.sent == ["pick a ground material"]
+    assert not stroke(view, (8.0, 0.0, 8.0)) and view.status.sent == [tr("islands.pick_ground_material")]
     view.m_tool = "forest"
     assert stroke(view, (8.0, 0.0, 8.0))
 
 
-def test_the_ribbon_offers_the_new_brushes_where_the_island_allows_them():
-    ids = {it.id for it in desktopribbon.items()}
-    assert {"tool_noise", "tool_terrace", "tool_ramp", "tool_despike", "tool_spray", "spacing"} <= ids
+def test_the_tools_offer_the_new_brushes_where_the_island_allows_them():
+    ids = {it.id for it in toolitems.ITEMS}
+    assert {"tool_noise", "tool_terrace", "tool_ramp", "tool_despike", "pick_spray", "spacing"} <= ids
     state = {"island": True, "editable": True, "tools": {"select", "height"}}
-    assert desktopribbon.available("height", state) and not desktopribbon.available("spray", state)
-    assert desktopribbon.tool_action("height", {"mode": "ramp", "plant": True}) == "tool_ramp"
-    assert desktopribbon.tool_action("spray", {"mode": "raise", "plant": True}) == "tool_spray"
-    with_spray = {
-        it.id
-        for _t, groups in desktopribbon.tabs_for(("anno1800",), {"select", "height", "spray"})
-        for _g, g in groups
-        for it in g
-    }
-    assert "tool_spray" in with_spray
-    without = {
-        it.id
-        for _t, groups in desktopribbon.tabs_for(("anno1800",), {"select", "height"})
-        for _g, g in groups
-        for it in g
-    }
-    assert "tool_spray" not in without and "spacing" not in without
+    assert modes.available("height", state) and not modes.available("spray", state)
+    assert modes.tool_action("height", {"mode": "ramp", "plant": True}) == "tool_ramp"
+    assert modes.tool_action("spray", {"mode": "raise", "plant": True}) is None  # no variant: the palette's button
+    assert modes.palette_action("spray") == "pick_spray"
+    with_spray = {it.id for it in toolitems.items_for(("anno1800",), {"select", "height", "spray"})}
+    assert "pick_spray" in with_spray and "spacing" in with_spray
+    without = {it.id for it in toolitems.items_for(("anno1800",), {"select", "height"})}
+    assert "pick_spray" not in without and "spacing" not in without
 
 
 def test_the_area_id_tool_paints_the_chosen_id_or_says_the_island_has_none():
     import numpy as np
 
-    from annotoolbox.editor import cellbrush
+    from annotoolbox.islandkit import cellbrush
 
     ids = np.array([[0x4001 if x == 3 else 0x2001 for x in range(16)]] * 16)
     s = CEditSession(edit_island(area_grid=cellbrush.pack_area(ids)))
@@ -123,8 +116,8 @@ def test_the_area_id_tool_paints_the_chosen_id_or_says_the_island_has_none():
     assert stroke(view, (10.5, 0.0, 6.5))
     assert s.m_edits["area"] and set(s.m_edits["area"].values()) == {0x4001}
     view.m_brush["areakind"] = 1  # 0x6001: the island has no such area
-    assert not stroke(view, (4.5, 0.0, 6.5)) and view.status.sent == ["this island has no area 0x6001"]
-    assert desktopribbon.tool_action("active", view.m_brush | {"grid": "areakind"}) == "tool_areakind"
+    assert not stroke(view, (4.5, 0.0, 6.5)) and view.status.sent == [tr("islands.island_no_area", id="0x6001")]
+    assert modes.tool_action("active", view.m_brush | {"grid": "areakind"}) == "tool_areakind"
 
 
 def test_the_tint_tool_strokes_through_the_cell_tool_with_the_boxs_preset_and_the_strength():
@@ -133,4 +126,4 @@ def test_the_tint_tool_strokes_through_the_cell_tool_with_the_boxs_preset_and_th
     assert stroke(view, (10.0, 0.0, 6.0), (7.0, 0.0, 6.0))  # view x = 16 - x: from x = 6 to x = 9
     (st,) = s.m_edits["tint"]
     assert st["strength"] == 0.6 and st["color"] == [1.4, 1.4, 1.4] and len(st["points"]) == 2
-    assert desktopribbon.tool_action("active", view.m_brush) == "tool_tint"
+    assert modes.tool_action("active", view.m_brush) == "tool_tint"

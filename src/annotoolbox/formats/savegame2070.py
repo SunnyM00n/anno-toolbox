@@ -14,7 +14,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from ..infra import buildcache
-from . import bintree, rda
+from . import bintree, rda, rdawrite
+from .errors import CFormatError
 from .inflate import inflate
 
 PACKED = b"ZZZZ"
@@ -27,7 +28,7 @@ RESIDENT_COUNT = "m_ResidentCountPerLevel"  # then the faction and level: eight 
 PLAYER_SLOTS = 8
 
 
-class CSave2070Error(ValueError):
+class CSave2070Error(CFormatError):
     pass
 
 
@@ -37,6 +38,8 @@ def is_packed(raw: bytes) -> bool:
 
 def unpack(raw: bytes, name: str = "part") -> bytes:
     """A ``ZZZZ`` part inflated; the stream ends in a sync flush, so its end is not required."""
+    if len(raw) < 8:
+        raise CSave2070Error(f"{name}: {len(raw)} bytes are too short for the ZZZZ header")
     (size,) = struct.unpack_from("<I", raw, 4)
     doc = inflate(raw[8:], size, CSave2070Error, name)[0]
     if len(doc) != size:
@@ -75,7 +78,7 @@ class SSave2070:
         parts = {part_name: self._part(part_name, raw) for part_name, raw in self.raw.items()}
         if parts == self.raw:
             return self.original
-        out = bytearray(rda.write_v20(parts, 0, flags=0))
+        out = bytearray(rdawrite.write_v20(parts, 0, flags=0))
         out[PREAMBLE_KEEP] = self.original[PREAMBLE_KEEP]
         return bytes(out)
 

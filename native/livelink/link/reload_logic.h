@@ -14,9 +14,22 @@
 #define RL_CXX_EXCEPTION 0xE06D7363u /* the code a C++ throw raises (the engine's file read throws on a bad file) */
 
 /* what a file is to the reload: the order is the order a batch runs in (a model before its config) */
-enum { RL_NONE, RL_MODEL, RL_CONFIG, RL_EFFECT, RL_INCLUDE };
+enum { RL_NONE, RL_MODEL, RL_CONFIG, RL_EFFECT, RL_INCLUDE, RL_TEXTURE };
 const char *rl_kind_name(int kind);
-int rl_kind_of(const char *path); /* by extension: .rdm, .cfg, .fx, .fxh / .fxs; RL_NONE otherwise */
+int rl_kind_of(const char *path); /* by extension: .rdm, .cfg, .fx, .fxh / .fxs, .dds; RL_NONE otherwise */
+
+/* A texture is refilled in place from the file. A path that names what is no plain streamed image (the terrain's
+   pages, a render target: [I] by a folder or file-name part) is refused with the reason; NULL when the path may be
+   tried. */
+const char *rl_texture_refused(const char *rel);
+/* 1 while the engine side must wait: the texture is not loaded yet (+0xac), a load is in flight (+0xab) or its
+   reference count carries a flag in bits 0 and 1 (+0x48) */
+int rl_texture_busy(int loaded, int loading, uint32_t refs);
+/* the mip count of a DDS file's header (a missing count is 1); -1 when it is not a DDS header of 124 bytes */
+int rl_dds_mips(const unsigned char *data, size_t n);
+/* the file against the texture's mip drop: RL_RUN, RL_REFUSE_HEADER, or RL_REFUSE_MIPS when the file's mips do not
+   exceed the drop (the engine's parser does not check it and the width would shift to zero) */
+int rl_texture_file_check(const unsigned char *data, size_t n, int drop);
 
 /* A path a request may name, relative to a mod's folder: lower case, '/' separators, no leading "./" or "/"; only
    [a-z0-9_./-]; no "..", no drive, no empty part. 1 and out set, 0 refused. */
@@ -59,7 +72,7 @@ typedef struct {
 int rl_queue_push(RLQueue *q, int kind, int mod, const char *path, uint32_t batch); /* 1 queued, 0 there, -1 full */
 RLRequest *rl_queue_front(RLQueue *q);                                             /* 0 empty */
 void rl_queue_pop(RLQueue *q);
-/* a batch in run order: every model, then every config, then every effect (includes are expanded before); n queued */
+/* a batch in run order: every model, config, effect, then every texture (includes are expanded before); n queued */
 int rl_queue_batch(RLQueue *q, const RLRequest *items, int n, uint32_t batch);
 
 /* One request's paths as one batch (absolute inside a mod's folder, or relative: in the mod the request names, else
@@ -136,7 +149,10 @@ typedef struct {
     int max_wait; /* frames a request may wait */
     int busy;     /* the link's guards: a save, a session change, an asset reload (waits, before every other test) */
 } RLState;
-enum { RL_RUN, RL_WAIT, RL_SKIP_NOT_LOADED, RL_REFUSE_MULTIPLAYER, RL_REFUSE_FILE, RL_REFUSE_TIMEOUT };
+enum {
+    RL_RUN, RL_WAIT, RL_SKIP_NOT_LOADED, RL_REFUSE_MULTIPLAYER, RL_REFUSE_FILE, RL_REFUSE_TIMEOUT,
+    RL_REFUSE_HEADER, RL_REFUSE_MIPS /* a texture file: not a DDS header, or not more mips than the drop */
+};
 int rl_decide(const RLState *s);
 const char *rl_decision_name(int d);
 

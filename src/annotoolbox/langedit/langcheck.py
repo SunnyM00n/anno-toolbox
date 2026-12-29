@@ -12,10 +12,10 @@ import re
 import string
 from collections import Counter
 
+from ..gamedata.texts import checks
+from ..gamedata.texts.checks import ERROR, HINT, WARNING, SProblem
 from ..infra import i18n
 from ..infra.i18n import tr
-from ..textedit import checks
-from ..textedit.checks import ERROR, HINT, WARNING, SProblem
 
 _ACCESS = re.compile(r"&(?!&)\S")
 _OWN = {"placeholder", "braces"}  # the Texts app's token checks: here the {places} are format places, checked below

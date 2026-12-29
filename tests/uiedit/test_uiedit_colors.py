@@ -8,12 +8,12 @@ from types import SimpleNamespace
 
 import pytest
 from PySide6.QtGui import QColor
-from PySide6.QtWidgets import QApplication
 
 from annotoolbox.formats import phoenix, phoenixedit, phoenixread, phoenixwrite
-from annotoolbox.suite import widgets
+from annotoolbox.formats import phoenixfields as fields
+from annotoolbox.suite.widgets import widgets
 from annotoolbox.uiedit import inspector, panels
-from annotoolbox.uiengine import bindings, fields, uidoc
+from annotoolbox.uiengine import bindings, inspectdata, uidoc
 
 SCHEMA = phoenix.load_schema()
 VERSIONS = {h: str(uuid.uuid5(uuid.NAMESPACE_URL, h)) for h in phoenix.full_schema(SCHEMA)}
@@ -55,8 +55,7 @@ def rows(panel: inspector.CPropertyPanel) -> dict:
     return found
 
 
-def test_a_default_and_a_constant_color_are_rows_the_panel_edits():
-    QApplication.instance() or QApplication([])
+def test_a_default_and_a_constant_color_are_rows_the_panel_edits(qt):
     root = widget_root()
     panel = inspector.CPropertyPanel()
     panel.show_node(root, "template", SimpleNamespace())
@@ -70,8 +69,7 @@ def test_a_default_and_a_constant_color_are_rows_the_panel_edits():
     assert len(asked) == 1
 
 
-def test_the_color_dialog_writes_the_chosen_color(monkeypatch):
-    QApplication.instance() or QApplication([])
+def test_the_color_dialog_writes_the_chosen_color(qt, monkeypatch):
     root = widget_root()
     panel = inspector.CPropertyPanel()
     panel.show_node(root, "template", SimpleNamespace())
@@ -110,4 +108,4 @@ def test_a_property_color_an_instance_does_not_give_yet_is_added():
 @pytest.mark.parametrize("text", ["", "1, 2", "1, 2, 3, 4", "300, 0, 0", "a, b, c"])
 def test_a_text_that_is_no_color_is_refused(text):
     with pytest.raises(ValueError):
-        panels.parse_color(text)
+        inspectdata.parse_color(text)

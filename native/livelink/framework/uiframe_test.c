@@ -26,6 +26,7 @@ int hlib_guarded(const char *site, HlibThunk fn, void *ctx) {
 }
 int hlib_installing_module(void) { return -1; }
 static int s_faulted_modules;
+int hlib_pause_release_owner(int owner) { return (void)owner, 0; }
 void core_lc_fault(int module, const char *site) { (void)module, (void)site, s_faulted_modules++; }
 int core_lc_lock_open(const HlibLock *k) { return k->ready && !k->dead; }
 void hlib_dispatch_budget(int seconds) { (void)seconds; }

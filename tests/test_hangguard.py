@@ -75,3 +75,26 @@ def test_the_limit_comes_from_the_environment(monkeypatch):
     assert hangguard.seconds() == 12.5
     monkeypatch.setenv("ANNO_TEST_TIMEOUT", "soon")
     assert hangguard.seconds() == hangguard.DEFAULT_SECONDS
+
+
+def test_one_watcher_thread_serves_every_test():
+    first = hangguard.arm("one", 900.0)
+    second = hangguard.arm("two", 900.0)
+    watchers = [t for t in threading.enumerate() if t.name == "hang-guard"]
+    first()
+    second()
+    assert len(watchers) == 1
+
+
+def test_the_test_past_its_limit_is_named_not_one_still_in_time(monkeypatch, tmp_path):
+    ended = threading.Event()
+    monkeypatch.setattr(hangguard.os, "_exit", lambda code: ended.set())
+    with open(tmp_path / "stderr.txt", "w", encoding="utf-8") as shown:
+        monkeypatch.setattr(sys, "stderr", shown)
+        calm = hangguard.arm("in time", 900.0)
+        stuck = hangguard.arm("stuck", 0.1)
+        assert ended.wait(30)
+        stuck()
+        calm()
+    report = (tmp_path / "stderr.txt").read_text(encoding="utf-8")
+    assert "HANG: stuck ran over 0.1 s" in report and "in time" not in report

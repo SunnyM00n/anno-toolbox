@@ -9,11 +9,13 @@ from PySide6.QtGui import QBrush, QColor, QFont, QPalette
 from PySide6.QtWidgets import QHeaderView, QTreeWidget, QTreeWidgetItem
 
 from ..infra.i18n import N_, tr
+from ..modloader import catalog
+from ..modloader.catalog import SModCard
+from ..modloader.checks import PROBLEM, SPlan
 from ..modloader.loadlog import SLoadLog
 from ..modloader.profilefile import CProfileText
-from . import catalog
-from .catalog import SModCard
-from .checks import PROBLEM, SPlan
+from ..suite.widgets import icons
+from . import clashes
 
 COLUMNS = (
     N_("mods.mod"),
@@ -26,11 +28,14 @@ COLUMNS = (
 )
 CARD = Qt.ItemDataRole.UserRole
 PROBLEM_COLOR = QColor("#c0392b")
+PROBLEMS_COLUMN = len(COLUMNS) - 1  # the clash icon and the problem count
+FILTERED_COLUMNS = range(5)  # what the filter reads: name, ModID, version, category, where it was found
 
 
 class CModTree(QTreeWidget):
     toggled = Signal(str, bool)  # ModID, on
     selected = Signal(object)  # the SModCard (None when nothing is selected)
+    clash_asked = Signal(str)  # ModID: the clash icon of its row was clicked (the Problems tab shows it)
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
@@ -43,8 +48,11 @@ class CModTree(QTreeWidget):
         self.header().setStretchLastSection(True)
         self.setSelectionBehavior(QTreeWidget.SelectionBehavior.SelectRows)
         self.itemChanged.connect(self._changed)
+        self.itemClicked.connect(self._clicked)
         self.currentItemChanged.connect(lambda item, _old: self.selected.emit(item.data(0, CARD) if item else None))
         self._m_is_filling = False
+        self.m_filter = ""  # the words a row must contain (case ignored); empty: every row
+        self.m_clashes: dict[str, list[str]] = {}  # ModID -> what clashes, of the plan last shown
 
     def set_data(
         self,
@@ -58,6 +66,7 @@ class CModTree(QTreeWidget):
         without letting them change."""
         keep = self.current_card()
         self._m_is_filling = True
+        self.m_clashes = clashes.clashes_of(plan)
         blocker = QSignalBlocker(self)
         try:
             self.clear()
@@ -67,8 +76,32 @@ class CModTree(QTreeWidget):
         finally:
             blocker.unblock()
             self._m_is_filling = False
+        self._apply_filter()
         if keep is not None:
             self.select_folder(keep.folder)
+
+    def set_filter(self, words: str) -> int:
+        """Show the rows that contain ``words`` in a text column (a mod nested in a match shows with it, and a match
+        nested in a mod shows below its mod); returns how many mods are shown at the top."""
+        self.m_filter = words.strip().casefold()
+        return self._apply_filter()
+
+    def _rows(self, parent: QTreeWidgetItem | None = None) -> list[QTreeWidgetItem]:
+        """The rows directly under ``parent`` (the top level for None)."""
+        count = self.topLevelItemCount() if parent is None else parent.childCount()
+        rows = [self.topLevelItem(n) if parent is None else parent.child(n) for n in range(count)]
+        return [row for row in rows if row is not None]
+
+    def _apply_filter(self) -> int:
+        return sum(self._filter_item(top, not self.m_filter) for top in self._rows())
+
+    def _filter_item(self, item: QTreeWidgetItem, is_inherited: bool) -> bool:
+        """Show ``item`` when it, an ancestor or a descendant matches (``is_inherited``: an ancestor did)."""
+        is_match = is_inherited or any(self.m_filter in item.text(column).casefold() for column in FILTERED_COLUMNS)
+        below = [self._filter_item(child, is_match) for child in self._rows(item)]
+        is_shown = is_match or any(below)
+        item.setHidden(not is_shown)
+        return is_shown
 
     def current_card(self) -> SModCard | None:
         item = self.currentItem()
@@ -82,11 +115,11 @@ class CModTree(QTreeWidget):
                 return
 
     def _items(self):
-        stack = [self.topLevelItem(index) for index in range(self.topLevelItemCount())]
+        stack = self._rows()
         while stack:
             item = stack.pop(0)
             yield item
-            stack += [item.child(index) for index in range(item.childCount())]
+            stack += self._rows(item)
 
     def _add(self, parent, card: SModCard, text, plan, log, is_editable: bool) -> None:
         nested = parent is not None
@@ -113,8 +146,9 @@ class CModTree(QTreeWidget):
         item.setFlags(flags)
         if not card.usable or nested:
             self._dim(item, nested and card.usable)
-        if item.text(6):
-            item.setForeground(6, QBrush(PROBLEM_COLOR))
+        if item.text(PROBLEMS_COLUMN):
+            item.setForeground(PROBLEMS_COLUMN, QBrush(PROBLEM_COLOR))
+        self._mark_clash(item, card)
         for child in card.children:
             self._add(item, child, text, plan, log, is_editable)
 
@@ -135,6 +169,23 @@ class CModTree(QTreeWidget):
         said = len(run.problems) if run else 0
         parts = ([tr("mods.n_to_fix", n=count)] if count else []) + ([tr("mods.n_in_the_log", n=said)] if said else [])
         return ", ".join(parts)
+
+    def _mark_clash(self, item: QTreeWidgetItem, card: SModCard) -> None:
+        """A row whose mod clashes with another gets the warning icon in the Problems column, and its tooltip says
+        what clashes."""
+        lines = self.m_clashes.get(card.mod_id, []) if card.mod_id else []
+        if not lines:
+            return
+        item.setIcon(PROBLEMS_COLUMN, icons.icon("conflict"))
+        item.setToolTip(PROBLEMS_COLUMN, "\n".join([*lines, "", tr("mods.clash.tip_open")]))
+        item.setData(
+            PROBLEMS_COLUMN, Qt.ItemDataRole.AccessibleTextRole, " ".join(lines)
+        )  # the icon alone says nothing aloud
+
+    def _clicked(self, item: QTreeWidgetItem, column: int) -> None:
+        card = item.data(0, CARD)
+        if column == PROBLEMS_COLUMN and card is not None and card.mod_id in self.m_clashes:
+            self.clash_asked.emit(card.mod_id)
 
     def _changed(self, item: QTreeWidgetItem, column: int) -> None:
         card = item.data(0, CARD)

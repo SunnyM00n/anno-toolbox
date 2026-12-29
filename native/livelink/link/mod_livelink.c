@@ -41,12 +41,13 @@ typedef struct Out {
     uint8_t data[1];
 } Out;
 
-static volatile LONG s_on, s_client, s_topics, s_epoch, s_mb, s_installed, s_edit_asked;
-static volatile LONG s_scene_reset; /* a new subscription to ui.scene: the client was told nothing yet */
+static volatile LONG s_on, s_client, s_epoch, s_mb, s_installed;
+volatile LONG lnk_topics, lnk_edit_asked;
+volatile LONG lnk_scene_reset; /* a new subscription to ui.scene: the client was told nothing yet */
 static char s_token[40], s_pipe_name[96], s_build[24];
 static wchar_t s_session_path[MAX_PATH];
 static HANDLE s_stop, s_wake, s_pipe;
-static int s_kinds, s_edit_key = 'E', s_sel_ms = 500, s_log_ms = 500, s_scene_ms = 250;
+int lnk_kinds, lnk_edit_key = 'E', lnk_sel_ms = 500, lnk_log_ms = 500, lnk_scene_ms = 250;
 static LLRequest s_req, s_parse; /* the slot the UI frame reads; the pipe thread's own decode target */
 static uint32_t s_req_epoch;
 static SRWLOCK s_olock = SRWLOCK_INIT;
@@ -54,15 +55,14 @@ static Out *s_head, *s_tail;
 static int s_out_n;
 static size_t s_out_bytes;
 
-LLFlight llm_fl;
+LLFlight lnk_fl;
 /* the stall watchdog: written by the UI thread, read by the pipe thread, which calls nothing in the engine */
 static volatile LONG64 s_last_frame_ms;
-volatile LONG64 llm_asset_since_ms;
+volatile LONG64 lnk_asset_since_ms;
 static uint64_t s_reported_for; /* the pipe thread's: the request whose stall it reported */
 static int s_stall_ms = SL_STALL_MS;
-uint64_t llm_log_off;
-static char s_sel_last[96];
-void *llm_ui;
+uint64_t lnk_log_off;
+void *lnk_ui;
 static int s_title_on;
 
 #define LOG_PER_MINUTE 120
@@ -161,15 +161,17 @@ static int write_frame(HANDLE pipe, const uint8_t *buf, size_t n) {
 }
 
 static int send_json(Conn *c, const char *json, int len) {
-    static uint8_t wire[LLM_JSON_MAX + 8];
+    static uint8_t wire[LNK_JSON_MAX + 8];
     size_t n = len < 0 ? 0 : ll_frame_wrap(json, (size_t)len, wire, sizeof wire);
     return n && write_frame(c->pipe, wire, n);
 }
 
 static int reply(Conn *c, const LLRequest *r, const char *status, const char *message, const char *data) {
-    static char json[LLM_JSON_MAX];
+    static char json[LNK_JSON_MAX];
     request_log("live link: %s (request %u): %s%s%s", r->type, r->id, status, *message ? ", " : "", message);
-    return send_json(c, json, ll_answer_json(json, sizeof json, r->id, status, message, data));
+    int n = ll_answer_json(json, sizeof json, r->id, status, message, data);
+    if (n < 0) n = ll_answer_json(json, sizeof json, r->id, "error", "the answer does not fit one frame", NULL);
+    return send_json(c, json, n);
 }
 
 static int random_hex(char *out, int bytes) {
@@ -180,7 +182,7 @@ static int random_hex(char *out, int bytes) {
 }
 
 static int hello(Conn *c, const LLRequest *r) {
-    static char data[LLM_JSON_MAX];
+    static char data[LNK_JSON_MAX];
     static char ids[64][64], folders[64][260];
     char proof[65];
     int n;
@@ -190,10 +192,10 @@ static int hello(Conn *c, const LLRequest *r) {
     }
     ll_proof(s_token, "game", r->nonce, proof);
     n = hlib_live_reload_mods(ids, folders, 64);
-    if (ll_welcome_json(data, sizeof data, &(LLWelcome){GAME_NAME, s_build, HLIB_VERSION, s_kinds | llq_ext_kinds(), ids, folders, n, proof}) < 0)
+    if (ll_welcome_json(data, sizeof data, &(LLWelcome){GAME_NAME, s_build, HLIB_VERSION, lnk_kinds | llq_ext_kinds(), ids, folders, n, proof}) < 0)
         return 0;
     c->shaken = 1;
-    InterlockedExchange(&s_topics, 0);
+    InterlockedExchange(&lnk_topics, 0);
     InterlockedExchange(&s_client, 1);
     return reply(c, r, "ok", "", data);
 }
@@ -201,14 +203,14 @@ static int hello(Conn *c, const LLRequest *r) {
 static int subscribe(Conn *c, const LLRequest *r, int on) {
     LONG bits = 0;
     for (int i = 0; i < r->nnames; i++) bits |= ll_topic_bit(r->names[i]);
-    if (on && (bits & LL_TOPIC_SCENE)) InterlockedExchange(&s_scene_reset, 1); /* its first events: every open scene */
-    if (on) InterlockedOr(&s_topics, bits);
-    else InterlockedAnd(&s_topics, ~bits);
+    if (on && (bits & LL_TOPIC_SCENE)) InterlockedExchange(&lnk_scene_reset, 1); /* its first events: every open scene */
+    if (on) InterlockedOr(&lnk_topics, bits);
+    else InterlockedAnd(&lnk_topics, ~bits);
     return reply(c, r, "ok", "", NULL);
 }
 
 static int files_changed(Conn *c, const LLRequest *r) {
-    static char data[LLM_JSON_MAX], ids[64][64], folders[64][260];
+    static char data[LNK_JSON_MAX], ids[64][64], folders[64][260];
     int known = hlib_live_reload_mods(ids, folders, 64), found = !r->has_mod || !known;
     for (int i = 0; i < known && !found; i++) found = !_stricmp(ids[i], r->mod);
     if (!found) return reply(c, r, "refused", "not the id of an enabled mod", NULL);
@@ -292,8 +294,8 @@ static void check_stall(uint32_t epoch) {
     char data[512], json[768];
     ULONGLONG now = GetTickCount64();
     uint64_t frame = (uint64_t)s_last_frame_ms;
-    if (!sl_stalled(frame, (uint64_t)llm_asset_since_ms, now, (uint64_t)s_stall_ms, &s_reported_for)) return;
-    if (sl_stalled_json(data, sizeof data, now - (frame > (uint64_t)llm_asset_since_ms ? frame : (uint64_t)llm_asset_since_ms)) < 0) return;
+    if (!sl_stalled(frame, (uint64_t)lnk_asset_since_ms, now, (uint64_t)s_stall_ms, &s_reported_for)) return;
+    if (sl_stalled_json(data, sizeof data, now - (frame > (uint64_t)lnk_asset_since_ms ? frame : (uint64_t)lnk_asset_since_ms)) < 0) return;
     hlib_log("live link: no UI frame for a long while after an asset request: the game may hang in the asset load");
     out_push(json, ll_event_json(json, sizeof json, "stalled", data), epoch, 1);
 }
@@ -348,7 +350,7 @@ static void serve_end(Serving *s) {
     if (s->rov.hEvent) CloseHandle(s->rov.hEvent);
     if (s->c.shaken) hlib_log("live link: the client left");
     InterlockedExchange(&s_client, 0);
-    InterlockedExchange(&s_topics, 0);
+    InterlockedExchange(&lnk_topics, 0);
     ll_inbuf_free(&s->c.in);
     out_clear();
 }
@@ -375,6 +377,11 @@ static DWORD WINAPI pipe_main(void *unused) {
         BOOL connected;
         DWORD err;
         ov.hEvent = CreateEventA(NULL, TRUE, FALSE, NULL);
+        if (!ov.hEvent) { /* without it the wait below fails and the link would end without a word */
+            hlib_logf("live link: no event for the pipe (error %lu), trying again", GetLastError());
+            if (WaitForSingleObject(s_stop, 1000) == WAIT_OBJECT_0) return 0;
+            continue;
+        }
         connected = ConnectNamedPipe(s_pipe, &ov);
         err = GetLastError();
         if (!connected && err == ERROR_IO_PENDING) {
@@ -405,25 +412,37 @@ static DWORD WINAPI pipe_main(void *unused) {
 /* the UI frame: the requests, the events, the title */
 
 static void finish(void) {
-    InterlockedExchange64(&llm_asset_since_ms, 0);
-    memset(&llm_fl, 0, sizeof llm_fl);
+    InterlockedExchange64(&lnk_asset_since_ms, 0);
+    memset(&lnk_fl, 0, sizeof lnk_fl);
     InterlockedExchange(&s_mb, MB_EMPTY);
 }
 
-void llm_answer(const char *status, const char *message, const char *data) {
-    static char json[LLM_JSON_MAX], msg[640], dat[1400];
-    if (llm_fl.paused_from) { /* an asset request the link paused the game for: the speed goes back first */
-        llr_pause_release(status, message, data, msg, sizeof msg, dat, sizeof dat);
-        message = msg, data = dat;
+/* the answer pushed and the slot freed, with nothing run in the game */
+static void answer_send(const char *status, const char *message, const char *data) {
+    static char json[LNK_JSON_MAX];
+    request_log("live link: %s (request %u): %s%s%s", lnk_fl.type, lnk_fl.id, status, *message ? ", " : "", message);
+    if (lnk_fl.epoch == (uint32_t)s_epoch) {
+        int n = ll_answer_json(json, sizeof json, lnk_fl.id, status, message, data);
+        if (n < 0) { /* too big for one frame: the client still gets an answer, a short one */
+            hlib_logf("live link: the answer to request %u does not fit one frame, it is replaced by a short error", lnk_fl.id);
+            n = ll_answer_json(json, sizeof json, lnk_fl.id, "error", "the answer does not fit one frame", NULL);
+        }
+        out_push(json, n, lnk_fl.epoch, 0);
     }
-    request_log("live link: %s (request %u): %s%s%s", llm_fl.type, llm_fl.id, status, *message ? ", " : "", message);
-    if (llm_fl.epoch == (uint32_t)s_epoch)
-        out_push(json, ll_answer_json(json, sizeof json, llm_fl.id, status, message, data), llm_fl.epoch, 0);
     finish();
 }
 
-static void post_event(const char *event, const char *data) {
-    static char json[LLM_JSON_MAX];
+void lnk_answer(const char *status, const char *message, const char *data) {
+    static char msg[640], dat[1400];
+    if (lnk_fl.paused_from) { /* an asset request the link paused the game for: the speed goes back first */
+        llr_pause_release(status, message, data, msg, sizeof msg, dat, sizeof dat);
+        message = msg, data = dat;
+    }
+    answer_send(status, message, data);
+}
+
+void lnk_post_event(const char *event, const char *data) {
+    static char json[LNK_JSON_MAX];
     out_push(json, ll_event_json(json, sizeof json, event, data), (uint32_t)s_epoch, 1);
 }
 
@@ -431,8 +450,8 @@ static void post_event(const char *event, const char *data) {
 static int request_gated(const LLRequest *r) {
     const char *why = "";
     int gate, debug, reload, values;
-    if (ll_kind_of_request(r->type) == LL_KIND_DEBUG && !(s_kinds & LL_KIND_DEBUG)) {
-        llm_answer("unavailable", "the debug commands are off: set live_link_commands=1 in the helper library's settings", NULL);
+    if (ll_kind_of_request(r->type) == LL_KIND_DEBUG && !(lnk_kinds & LL_KIND_DEBUG)) {
+        lnk_answer("unavailable", "the debug commands are off: set live_link_commands=1 in the helper library's settings", NULL);
         return 1;
     }
     debug = ll_request_is(r, "debug.run") || ll_request_is(r, "debug.cheat") || ll_request_is(r, "modules.set");
@@ -442,12 +461,12 @@ static int request_gated(const LLRequest *r) {
     /* every reload and every debug change: not while a session loads, a save is written, the session changes or an
        asset reload runs; first, as the human count is not to be trusted while an asset reload holds */
     if ((debug || reload || values) &&(why = hlib_live_link_busy(ll_request_is(r, "reload.assets") || ll_request_is(r, "reload.texts")))) {
-        llm_answer("busy", why, NULL);
+        lnk_answer("busy", why, NULL);
         return 1;
     }
-    gate = ll_gate(r, hlib_human_count() > 1, s_kinds | llq_ext_kinds(), &why);
+    gate = ll_gate(r, hlib_human_count() > 1, lnk_kinds | llq_ext_kinds(), &why);
     if (gate) {
-        llm_answer(gate == 1 ? "refused" : "unavailable", why, NULL);
+        lnk_answer(gate == 1 ? "refused" : "unavailable", why, NULL);
         return 1;
     }
     return 0;
@@ -458,24 +477,24 @@ static void start_select(const LLRequest *r) {
     char cmd[96];
     if (r->has_object && ll_lua_select(cmd, sizeof cmd, r->object)) llq_run_simple(cmd, "");
     else if (r->has_guid) llq_select_guid(r->guid);
-    else llm_answer("refused", "select an object id, or an asset guid", NULL);
+    else lnk_answer("refused", "select an object id, or an asset guid", NULL);
 }
 
 static void start_jump(const LLRequest *r) {
     char cmd[96];
-    if (r->npos && !r->has_session) llm_answer("refused", "a position is inside a session: give the session's guid too", NULL);
+    if (r->npos && !r->has_session) lnk_answer("refused", "a position is inside a session: give the session's guid too", NULL);
     else if (r->has_session ? ll_lua_jump_session(cmd, sizeof cmd, r->session, r->npos ? r->pos : NULL)
                             : r->has_object && ll_lua_jump_object(cmd, sizeof cmd, r->object))
         llq_run_simple(cmd, "");
-    else llm_answer("refused", "jump to an object id, to a session by its guid, or to a position (three numbers) inside one", NULL);
+    else lnk_answer("refused", "jump to an object id, to a session by its guid, or to a position (three numbers) inside one", NULL);
 }
 
 static void start_request(ULONGLONG now) {
     const LLRequest *r = &s_req;
     char cmd[96];
-    memset(&llm_fl, 0, sizeof llm_fl);
-    llm_fl.id = r->id, llm_fl.epoch = s_req_epoch, llm_fl.started = now;
-    snprintf(llm_fl.type, sizeof llm_fl.type, "%s", r->type);
+    memset(&lnk_fl, 0, sizeof lnk_fl);
+    lnk_fl.id = r->id, lnk_fl.epoch = s_req_epoch, lnk_fl.started = now;
+    snprintf(lnk_fl.type, sizeof lnk_fl.type, "%s", r->type);
     if (s_req_epoch != (uint32_t)s_epoch || !s_client) {
         finish(); /* the client that asked is gone */
         return;
@@ -499,93 +518,7 @@ static void start_request(ULONGLONG now) {
     else if (ll_request_is(r, "debug.cheat")) llq_start_debug_cheat(r);
     else if (ll_request_is(r, "modules.list")) llq_start_modules_list();
     else if (ll_request_is(r, "modules.set")) llq_start_modules_set(r);
-    else if (!llq_ext_start(r, now)) llm_answer("unavailable", "not served by this game build", NULL);
-}
-
-/* the selection as the game holds it: "id,guid,session", or "" */
-static int current_selection(char *text, int cap) {
-    char cmd[512];
-    return ll_lua_selection(cmd, sizeof cmd) && hlib_lua_run(cmd, text, cap);
-}
-
-static void poll_selection(ULONGLONG now) {
-    static ULONGLONG next;
-    char text[96], json[256], session[40];
-    int64_t object, guid;
-    if (!(s_topics & LL_TOPIC_SELECTION) || now < next || llm_fl.kind) return;
-    next = now + (ULONGLONG)s_sel_ms;
-    if (!current_selection(text, sizeof text) || !strcmp(text, s_sel_last)) return;
-    snprintf(s_sel_last, sizeof s_sel_last, "%s", text);
-    if (ll_selection_parse(text, &object, &guid, session, sizeof session)) ll_selection_json(json, sizeof json, object, guid, session);
-    else ll_selection_json(json, sizeof json, -1, 0, "");
-    post_event("selection", json);
-}
-
-/* the selected object as an edit request for the suite (Ctrl+Shift+key, or the script table's EditSelected) */
-static void send_edit_request(void) {
-    char text[96], data[200], session[40];
-    int64_t object, guid;
-    if (hlib_human_count() > 1) hlib_log("live link: edit this object: not in a multiplayer game");
-    else if (!current_selection(text, sizeof text) || !ll_selection_parse(text, &object, &guid, session, sizeof session))
-        hlib_log("live link: edit this object: nothing is selected (or the game gave no text)");
-    else {
-        snprintf(data, sizeof data, "{\"game\":\"" GAME_NAME "\",\"object\":%lld,\"guid\":%lld,\"session\":\"%s\"}", (long long)object,
-                 (long long)guid, session);
-        hlib_logf("live link: edit this object: object %lld, guid %lld", (long long)object, (long long)guid);
-        post_event("edit.request", data);
-    }
-}
-
-static void edit_key(void) {
-    static SHORT was;
-    DWORD pid = 0;
-    SHORT down;
-    if (InterlockedExchange(&s_edit_asked, 0)) send_edit_request(); /* the companion mod's key binding asked */
-    if (!s_edit_key) return;
-    GetWindowThreadProcessId(GetForegroundWindow(), &pid);
-    down = pid == GetCurrentProcessId() && (GetAsyncKeyState(VK_CONTROL) & 0x8000) && (GetAsyncKeyState(VK_SHIFT) & 0x8000) &&
-           (GetAsyncKeyState(s_edit_key) & 0x8000);
-    if (down && !was) send_edit_request();
-    was = down;
-}
-
-/* the loader's log: a pass the player started by hand, and the new lines for a client that follows them */
-static void poll_log(ULONGLONG now) {
-    static ULONGLONG next;
-    static char buf[256 * 1024], json[LLM_JSON_MAX];
-    uint64_t size;
-    size_t n;
-    if (!(s_topics & (LL_TOPIC_RELOAD | LL_TOPIC_LOG)) || now < next || llm_fl.kind == FL_PASS || llm_fl.kind == FL_CONFIRM) return;
-    next = now + (ULONGLONG)s_log_ms;
-    n = llr_log_from(llm_log_off, buf, sizeof buf, &size);
-    llm_log_off = (size < llm_log_off ? 0 : llm_log_off) + n;
-    if (!n) return;
-    if (s_topics & LL_TOPIC_RELOAD) {
-        LLPass p;
-        ll_pass_scan(buf, n, &p);
-        if (p.completed && ll_pass_json(json, sizeof json, &p) > 0) post_event("reload", json);
-    }
-    if ((s_topics & LL_TOPIC_LOG) && ll_log_json(json, sizeof json, buf, n, 20) > 0) post_event("log", json);
-}
-
-/* The open scenes for a client that follows them (topic ui.scene, docs/guides/live-link.md section 18): the UI states are
-   looked at every s_scene_ms, and only the changes against what this client was told are sent. */
-static void poll_scenes(ULONGLONG now) {
-    static ULONGLONG next;
-    static LsSeen seen;
-    static LsOpen open[LS_MAX];
-    static LsChange changes[LS_EVENTS];
-    char data[512];
-    int n, got, first, width, height;
-    if (!(s_kinds & LL_KIND_FOLLOW) || !(s_topics & LL_TOPIC_SCENE) || now < next) return;
-    next = now + (ULONGLONG)s_scene_ms;
-    if ((first = InterlockedExchange(&s_scene_reset, 0)) != 0) ls_reset(&seen);
-    if ((n = hlib_live_link_scenes_now(llm_ui, open, LS_MAX)) < 0) return;
-    if (first) hlib_logf("live link: follow: %d scene(s) open", n);
-    if (!(got = ls_diff(&seen, open, n, changes, LS_EVENTS))) return;
-    hlib_game_window(HLIB_WINDOW_TITLED, &width, &height); /* the size the scenes are laid out at; only on a change */
-    for (int i = 0; i < got; i++)
-        if (ls_event_json(data, sizeof data, &changes[i], width, height) > 0) post_event("ui.scene", data);
+    else if (!llq_ext_start(r, now)) lnk_answer("unavailable", "not served by this game build", NULL);
 }
 
 /* the request's step, guarded: a fault answers the request and frees the slot (and gives the speed back) instead of
@@ -594,9 +527,9 @@ static void request_step(void *now) {
     if (s_mb == MB_FILLED) {
         InterlockedExchange(&s_mb, MB_BUSY);
         start_request(*(ULONGLONG *)now);
-    } else if (llm_fl.kind == FL_EXT) {
+    } else if (lnk_fl.kind == FL_EXT) {
         llq_ext_progress(*(ULONGLONG *)now); /* a module's request it holds */
-    } else if (llm_fl.kind) {
+    } else if (lnk_fl.kind) {
         llr_progress(*(ULONGLONG *)now);
     } else {
         llr_engine_watch(*(ULONGLONG *)now); /* an asset reload the link did not ask for */
@@ -605,22 +538,37 @@ static void request_step(void *now) {
 
 static void answer_fault(void *unused) {
     (void)unused;
-    llm_answer("error", "the helper library caught a fault in this request (see its log); nothing more of it runs", NULL);
+    lnk_answer("error", "the helper library caught a fault in this request (see its log); nothing more of it runs", NULL);
+}
+
+/* a request that faulted (the guard caught it): the client is told, the slot freed */
+static void abandon_request(void) {
+    if (s_mb == MB_BUSY && !hlib_guarded("live link fault answer", answer_fault, NULL))
+        finish(); /* the answer faulted too: the slot is freed at least */
+}
+
+/* a C++ exception the guard passes on is unwinding through the frame: only the error answer and the slot, and no call into
+   the command runner that is being unwound (the pause's release would be one; the speed stays as the request left it) */
+static void abandon_unwinding(void) {
+    if (s_mb != MB_BUSY) return;
+    lnk_fl.paused_from = 0;
+    answer_send("error", "an exception went through this request (see the log); nothing more of it runs", NULL);
 }
 
 static void frame_listener(void *ui) {
     ULONGLONG now = GetTickCount64();
     if (!s_on) return; /* placed before the pipe: an install that failed later leaves it idle */
-    llm_ui = ui;
+    lnk_ui = ui;
     InterlockedExchange64(&s_last_frame_ms, (LONG64)now);
-    if (!hlib_guarded("live link request", request_step, &now) && s_mb == MB_BUSY &&
-        !hlib_guarded("live link fault answer", answer_fault, NULL))
-        finish(); /* the answer faulted too: the slot is freed at least */
+    int faulted = 0;
+    __try { /* a C++ exception passes the guard: the slot is freed while it unwinds (it would stay busy for good) */
+        faulted = !hlib_guarded("live link request", request_step, &now);
+    } __finally {
+        if (AbnormalTermination()) abandon_unwinding();
+    }
+    if (faulted) abandon_request();
     if (!s_client) return;
-    edit_key();
-    poll_selection(now);
-    poll_log(now);
-    poll_scenes(now);
+    lnk_poll(now);
 }
 
 /* install: the pipe, its session file, the thread */
@@ -683,7 +631,7 @@ int hlib_live_link_connected(void) { return s_on && s_client != 0; }
 
 int hlib_live_link_edit_selected(void) {
     if (!hlib_live_link_connected()) return 0;
-    InterlockedExchange(&s_edit_asked, 1);
+    InterlockedExchange(&lnk_edit_asked, 1);
     return 1;
 }
 
@@ -698,17 +646,17 @@ static int ll_resolve(void) {
 
 static void engine_kinds(void) {
     llr_glog_sync();
-    if (hlib_config_int("live_link_models", 1) && hlib_live_reload_install()) s_kinds |= LL_KIND_MODELS | LL_KIND_EFFECTS;
+    if (hlib_config_int("live_link_models", 1) && hlib_live_reload_install()) lnk_kinds |= LL_KIND_MODELS | LL_KIND_EFFECTS;
     if (hlib_target_ok(T_UI_STATE_ID) && hlib_target_ok(T_DATA_UI_CONTROLLER) && hlib_target_ok(T_UI_NEW))
-        s_kinds |= LL_KIND_SCENES;
-    if (hlib_config_int("live_link_values", 1) && hlib_live_link_values_ready()) s_kinds |= LL_KIND_VALUES;
-    if (hlib_config_int("live_link_follow", 1) && hlib_live_link_values_ready()) s_kinds |= LL_KIND_FOLLOW;
+        lnk_kinds |= LL_KIND_SCENES;
+    if (hlib_config_int("live_link_values", 1) && hlib_live_link_values_ready()) lnk_kinds |= LL_KIND_VALUES;
+    if (hlib_config_int("live_link_follow", 1) && hlib_live_link_values_ready()) lnk_kinds |= LL_KIND_FOLLOW;
     if (hlib_target_ok(T_AK_LOAD_BANK) && hlib_target_ok(T_AK_UNLOAD_BANK) && hlib_target_ok(T_AK_PREPARE_BANK) &&
         hlib_target_ok(T_DATA_SOUND_ENGINE))
-        s_kinds |= LL_KIND_BANKS;
-    if (hlib_lua_run_ok() && hlib_config_int("live_link_commands", 0)) s_kinds |= LL_KIND_DEBUG;
+        lnk_kinds |= LL_KIND_BANKS;
+    if (hlib_lua_run_ok() && hlib_config_int("live_link_commands", 0)) lnk_kinds |= LL_KIND_DEBUG;
     if (hlib_lua_run_ok())
-        s_kinds |= LL_KIND_ASSETS | LL_KIND_TEXTS | LL_KIND_AMBIENT | LL_KIND_SELECT | LL_KIND_JUMP | LL_KIND_READ |
+        lnk_kinds |= LL_KIND_ASSETS | LL_KIND_TEXTS | LL_KIND_AMBIENT | LL_KIND_SELECT | LL_KIND_JUMP | LL_KIND_READ |
                    LL_KIND_SESSION;
 }
 
@@ -718,13 +666,13 @@ int hlib_live_link_install(void) {
         hlib_log("live link: a target of this game build was not found, no link");
         return 0;
     }
-    s_edit_key = hlib_config_int("live_link_edit_key", 'E');
-    s_sel_ms = hlib_config_int("live_link_selection_ms", 500);
-    s_log_ms = hlib_config_int("live_link_log_ms", 500);
-    if (s_sel_ms < 100) s_sel_ms = 100;
-    if (s_log_ms < 100) s_log_ms = 100;
-    s_scene_ms = hlib_config_int("live_link_scene_ms", 250);
-    if (s_scene_ms < 100) s_scene_ms = 100;
+    lnk_edit_key = hlib_config_int("live_link_edit_key", 'E');
+    lnk_sel_ms = hlib_config_int("live_link_selection_ms", 500);
+    lnk_log_ms = hlib_config_int("live_link_log_ms", 500);
+    if (lnk_sel_ms < 100) lnk_sel_ms = 100;
+    if (lnk_log_ms < 100) lnk_log_ms = 100;
+    lnk_scene_ms = hlib_config_int("live_link_scene_ms", 250);
+    if (lnk_scene_ms < 100) lnk_scene_ms = 100;
     s_stall_ms = ll_stall_ms(hlib_config_int("live_link_stall_s", SL_STALL_MS / 1000), LL_STALL_MIN_MS);
     /* the UI frame first (its listener idles until s_on), then the pipe and its file, undone when they fail; the reload
        only after them, the thread last (a client's welcome lists the kinds) */
@@ -742,7 +690,7 @@ int hlib_live_link_install(void) {
         return 0;
     }
     if (G_HAS_ENGINE) engine_kinds(); /* a game without one answers the handshake and ping, kinds none */
-    if (G_HAS_ENGINE) llm_log_off = llr_log_size();
+    if (G_HAS_ENGINE) lnk_log_off = llr_log_size();
     {
         HANDLE thread = CreateThread(NULL, 0, pipe_main, NULL, 0, NULL);
         if (!thread) {
@@ -757,11 +705,11 @@ int hlib_live_link_install(void) {
         hlib_logf("live link: guards not located on this build: %s%s%s", hlib_target_ok(T_DATA_SES_TRANSITIONS) ? "" : "session switch ",
                    hlib_target_ok(T_DATA_PAUSE_MANAGER) ? "" : "pause ", hlib_target_ok(T_DATA_SESSION_TABLE) ? "" : "session (no pause) ");
     hlib_logf("live link: ready on %s (reloads: %s%s%s%s%s%s%s%s; one client of this user, the token in %%LOCALAPPDATA%%/%s)", s_pipe_name,
-               s_kinds & LL_KIND_ASSETS ? "assets texts ambient " : "", s_kinds & LL_KIND_SCENES ? "scenes " : "",
-               s_kinds & LL_KIND_MODELS ? "models effects " : "",
-               s_kinds & LL_KIND_BANKS ? "banks " : "", s_kinds & LL_KIND_SESSION ? "session " : "",
-               s_kinds & LL_KIND_SELECT ? "select jump read " : "", s_kinds & LL_KIND_VALUES ? "values " : "",
-               s_kinds & LL_KIND_DEBUG ? "debug " : "", SESSION_FILE);
+               lnk_kinds & LL_KIND_ASSETS ? "assets texts ambient " : "", lnk_kinds & LL_KIND_SCENES ? "scenes " : "",
+               lnk_kinds & LL_KIND_MODELS ? "models effects " : "",
+               lnk_kinds & LL_KIND_BANKS ? "banks " : "", lnk_kinds & LL_KIND_SESSION ? "session " : "",
+               lnk_kinds & LL_KIND_SELECT ? "select jump read " : "", lnk_kinds & LL_KIND_VALUES ? "values " : "",
+               lnk_kinds & LL_KIND_DEBUG ? "debug " : "", SESSION_FILE);
     return 1;
 }
 

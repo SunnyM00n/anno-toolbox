@@ -136,13 +136,11 @@ def test_effects_follow_the_shader_rules():
     assert effects.kind_of({"AlphaThreshold", "AlphaGradient", "Enabled"}) == "soft_mask"
 
 
-def test_soft_masks_and_effects_reach_the_drawn_picture(composed):
+def test_soft_masks_and_effects_reach_the_drawn_picture(qt, composed):
     pytest.importorskip("PySide6")
-    from PySide6.QtWidgets import QApplication
 
     from annotoolbox.uiedit import canvas, phoenixdraw
 
-    QApplication.instance() or QApplication([])
     item = layout.SDrawItem("image", layout.IDENTITY, (40.0, 40.0), (255, 255, 255))  # no picture: a flat tile
     mask = layout.SClip(layout.translate(20.0, 0.0), (40.0, 40.0), soft={"AlphaThreshold": 0.0, "AlphaGradient": 0.1})
     item.clips = [mask]
@@ -151,13 +149,11 @@ def test_soft_masks_and_effects_reach_the_drawn_picture(composed):
     assert img.pixelColor(10, 20).red() == 0 and img.pixelColor(30, 20).red() > 0  # only inside the mask
 
 
-def test_labels_take_the_fonts_and_the_overflow_modes(composed):
+def test_labels_take_the_fonts_and_the_overflow_modes(qt, composed):
     pytest.importorskip("PySide6")
-    from PySide6.QtWidgets import QApplication
 
     from annotoolbox.uiedit import fonts
 
-    QApplication.instance() or QApplication([])
     style = STextStyle(size=20.0, is_wrapping=True)
     laid = fonts.lay_out("one two three four five six", style, 80.0)
     # the game: the first line is the font's own height, each further one a step of leading x size
@@ -175,13 +171,12 @@ def test_labels_take_the_fonts_and_the_overflow_modes(composed):
     assert fonts.CGameFonts(composed).family(None).family  # no font asset: a stand-in face
 
 
-def test_the_reference_picker_lists_files_of_a_kind(composed):
+def test_the_reference_picker_lists_files_of_a_kind(qt, composed):
     pytest.importorskip("PySide6")
-    from PySide6.QtWidgets import QApplication
 
-    from annotoolbox.uiedit import palettemime, pickers
+    from annotoolbox.uiedit import palettemime
+    from annotoolbox.uiengine import inspectdata as pickers
 
-    QApplication.instance() or QApplication([])
     assert pickers.kind_of_field("Image") == ("IM",)
     keys = [k for _t, k in pickers.entries(composed, ("WI",))]
     assert set(keys) == {INNER, OUTER, LIST}

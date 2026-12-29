@@ -50,6 +50,8 @@ static int wide_path(wchar_t *out, int cap, const char *folder, const char *tail
     return n > 0 && n < (int)sizeof full && MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, full, -1, out, cap) > 0;
 }
 
+int rl_accepting(long on, long lock_dead) { return on && !lock_dead; }
+
 int rl_file_ok(const char *folder, const char *rel) {
     wchar_t path[RL_PATH_MAX * 2];
     WIN32_FILE_ATTRIBUTE_DATA a;

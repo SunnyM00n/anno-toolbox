@@ -7,8 +7,8 @@ import pytest
 from tests.formats.formatfakes import cdata
 from tests.othergames.othergamesfakes import t
 
-from annotoolbox.editor import footprints
-from annotoolbox.editor.formats.isc import edit as isc_edit
+from annotoolbox.islandkit import footprints
+from annotoolbox.islandkit.formats.isc import edit as isc_edit
 from annotoolbox.othergames import grid1701, isd1701
 from annotoolbox.othergames.grid1701 import SShape
 
@@ -134,7 +134,7 @@ def test_a_new_object_of_an_asset_the_island_lacks_takes_its_footprint_from_the_
 def test_the_shape_table_of_the_shipped_islands_is_kept_atomically_and_dropped_when_the_archives_change(tmp_path):
     from types import SimpleNamespace
 
-    from annotoolbox.editor import gameviewers
+    from annotoolbox.islandkit.othergames import gameviewers
 
     archive = tmp_path / "data0.rda"
     archive.write_bytes(b"one")
@@ -151,7 +151,7 @@ def test_the_shape_table_of_the_shipped_islands_is_kept_atomically_and_dropped_w
 
 
 def test_a_1701_footprint_comes_from_the_models_info_file_and_the_island_scan_is_the_fallback(tmp_path):
-    from annotoolbox.editor import gameviewers
+    from annotoolbox.islandkit.othergames import gameviewers
 
     cells = "".join(f"<GridPos><x>{x}</x><z>{z}</z></GridPos>" for x in (1, 2, 3) for z in (1, 2))
     files = {
@@ -183,7 +183,7 @@ def test_a_1701_footprint_comes_from_the_models_info_file_and_the_island_scan_is
 def test_the_object_configs_of_another_1701_install_are_read_again():
     """The table was kept by the tree's ``id()``, which the next tree is given again once the first is gone (the
     game's folder changed in the settings): its objects then drew the other install's models."""
-    from annotoolbox.editor import gameviewers
+    from annotoolbox.islandkit.othergames import gameviewers
 
     class FakeObjectTree:
         def __init__(self, files):

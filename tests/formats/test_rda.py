@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from tests.formats.formatfakes import write_rda
 
-from annotoolbox.formats import rda
+from annotoolbox.formats import rda, rdawrite
 from annotoolbox.formats.rda import (
     FLAG_COMPRESSED,
     FLAG_CONTIGUOUS,
@@ -174,7 +174,7 @@ def _read_all(path: Path) -> dict[str, bytes]:
 
 @pytest.mark.parametrize("flags", [0, FLAG_COMPRESSED])
 def test_the_streaming_writer_round_trips_many_blocks(tmp_path: Path, monkeypatch, flags: int):
-    monkeypatch.setattr(rda, "BLOCK_MEMBERS", 7)
+    monkeypatch.setattr(rdawrite, "BLOCK_MEMBERS", 7)
     files = {f"data/p/{i:03d}.bin": bytes([i]) * (i + 1) for i in range(30)}
     dest = tmp_path / "out" / "a.rda"
     with rda.CRdaWriter(dest, timestamp=5) as w:
@@ -328,7 +328,8 @@ def test_the_v20_writer_encrypts_and_reads_back(tmp_path: Path):
     assert _read_all(dest) == {"a/x.bin": b"data " * 40}
 
 
-def test_unwritable_or_broken_index_cache_does_not_fail_the_read(tmp_path: Path):
+def test_unwritable_or_broken_index_cache_does_not_fail_the_read(tmp_path: Path, monkeypatch):
+    monkeypatch.setenv("ANNO_OPEN_RDA_INDEX", "0")  # the JSON cache is under test, not the marshalled one
     p = write_rda(tmp_path / "Data0.rda", [(FLAG_COMPRESSED, FILES_A)])
     blocked = tmp_path / "cache"
     blocked.write_text("a file where the cache folder should be")

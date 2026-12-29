@@ -13,10 +13,17 @@ import re
 import struct
 from dataclasses import dataclass, field
 
+from . import fixed2070
+from .errors import CFormatError, reads_records
+
 # 1701: "Config 0000", "m_DynGridPosition.x"; 1404: <Areas/>; 117: <Common [PhysicallyBasedSubstance]>, <Distance;>
 _TAG = re.compile(rb"<(/?)([A-Za-z0-9_ .;\[\]]*)(/?)>")
 _SPACE = re.compile(rb"[ \t\r\n]*")
 CRLF = b"\r\n"
+
+
+class CIsdError(CFormatError):
+    """An island file that is cut short, or whose tree lacks what its reader needs."""
 
 
 @dataclass
@@ -47,6 +54,18 @@ class SNode:
         node = self
         for part in path.split("/"):
             node = node.find(part) if node else None
+        return node
+
+    def only(self, path: str) -> SNode | None:
+        """Like ``path``, but a name that stands twice on the way raises ``ValueError`` instead of hiding the second."""
+        node = self
+        for part in path.split("/"):
+            same = node.findall(part)
+            if len(same) > 1:
+                raise CIsdError(f"{len(same)} nodes named {part!r} in {path!r}: one expected")
+            node = same[0] if same else None
+            if node is None:
+                return None
         return node
 
     def value(self, path: str, default=None):
@@ -109,10 +128,13 @@ def parse(data: bytes) -> SNode:
                 continue
         if data.startswith(b"CDATA[", i):
             if i + 10 > data_length:
-                raise ValueError(f"the binary value at {i} is cut short")
+                raise CIsdError(f"the binary value at {i} is cut short")
             (length,) = struct.unpack_from("<I", data, i + 6)
-            stack[-1].data = data[i + 10 : i + 10 + length]
-            i += 10 + length + 1  # the closing ']'
+            end = i + 10 + length
+            if end >= data_length or data[end] != 0x5D:  # the closing ']'
+                raise CIsdError(f"the binary value at {i} says {length} bytes, the file ends or breaks before them")
+            stack[-1].data = data[i + 10 : end]
+            i = end + 1
             continue
         j = data.find(b"<", i + 1)
         if j < 0:
@@ -163,7 +185,7 @@ def serialize(root: SNode) -> bytes:
     return bytes(out)
 
 
-FIXED = 4096.0  # fixed-point positions (int64 x, z, height): units per tile
+FIXED = float(fixed2070.FIXED)  # fixed-point positions (int64 x, z, height): units per tile
 # PropertyMesh/m_RenderParameters (props, slots, effects, lights): a 30-byte header, then the
 # object as drawn - position, orientation (x, y, z, w, tilt included) and scale - and a tint
 RENDER_AT = 30
@@ -184,6 +206,7 @@ class SIslandObject:
     scale: float | None
     orientation: tuple[float, float, float, float] | None
     id: int = 0  # m_ID, what the island's object groups name
+    has_position: bool = True  # False: the file holds no readable position, x, y and z are 0
 
 
 class CIsland:
@@ -212,6 +235,7 @@ class CIsland:
         island._init(root)
         return island
 
+    @reads_records(CIsdError, also=(AttributeError, TypeError))
     def _init(self, root: SNode) -> None:
         self.m_root = root
         self.m_width = root.int("Width")
@@ -228,6 +252,7 @@ class CIsland:
             return layers
         return sorted(layers, key=lambda layer: self.m_order.get(layer[0], 1 << 30))
 
+    @reads_records(CIsdError, also=(AttributeError, TypeError))
     def heightmap(self, missing: float | None = None) -> list[list[float]]:
         """(width+1) x (height+1) float heights from the terrain chunks, rows = z. Chunks without a
         heightmap (open sea) get ``missing`` (default: the lowest height found). A chunk may hold
@@ -266,6 +291,7 @@ class CIsland:
         fill = missing if missing is not None else (low or 0.0)
         return [[fill if sample is None else sample for sample in row] for row in grid]
 
+    @reads_records(CIsdError, also=(AttributeError, TypeError))
     def texture_layers(self) -> dict[int, list[list[int]]]:
         """Texture index -> (width+1) x (height+1) alpha (0-255), assembled from the chunks. Layers
         are painted in order over a full-coverage base layer; dict order is the paint order.
@@ -319,6 +345,7 @@ class CIsland:
             rest = [i for i in rest if i not in set(ready)]
         return {i: layers[i] for i in done if i in layers}
 
+    @reads_records(CIsdError, also=(AttributeError, TypeError))
     def texture_chunks(self):
         """Per chunk: (chunk x, chunk z, tiles per chunk, [(texture index, alpha grid)]) with the
         chunk's own paint order and its (w x w) alpha grid over the chunk's tiles plus one border
@@ -339,9 +366,10 @@ class CIsland:
             if layers:
                 yield k % chunk_width, k // chunk_width, tiles_per_chunk, self._ordered(layers)
 
+    @reads_records(CIsdError, also=(AttributeError, TypeError))
     def objects(self) -> list[SIslandObject]:
         """Every placed object of ``m_GOPManager/Objects``, by group (Nature, Simple, Handle ...)."""
-        groups = self.m_root.path("m_GOPManager/Objects")
+        groups = self.m_root.only("m_GOPManager/Objects")
         out = []
         for group in groups.children if groups else []:
             objects = group.find("Objects")
@@ -349,6 +377,7 @@ class CIsland:
                 out.append(_island_object(group.name, game_object))
         return out
 
+    @reads_records(CIsdError, also=(AttributeError, TypeError))
     def animal_paths(self) -> list[list[tuple[tuple[float, float], list[int]]]]:
         """``AnimalLayer``: per populated layer the anchor points the animals walk between, ``((x, z) in tiles, indices
         of the anchors it connects to)``. The points are 24-byte records (int64 x, z, height at 4096 per tile), the
@@ -375,10 +404,11 @@ class CIsland:
             out.append(list(zip(positions, near, strict=True)))
         return out
 
+    @reads_records(CIsdError, also=(AttributeError, TypeError))
     def object_groups(self) -> list[list[int]]:
         """``m_GOPManager/ObjectGroups``: lists of ``m_ID`` that 2070 treats as one (a mine slot and its pickup, a dam
         slot and its walls, a rubble slot and its ruins; island-slots)."""
-        groups = self.m_root.path("m_GOPManager/ObjectGroups")
+        groups = self.m_root.only("m_GOPManager/ObjectGroups")
         return [
             list(
                 struct.unpack_from(f"<{len(group.data) // 4}I", group.data)
@@ -387,10 +417,21 @@ class CIsland:
             if group.data and len(group.data) >= 8
         ]
 
+    @reads_records(CIsdError, also=(AttributeError, TypeError))
     def heightmap_v2(self) -> list[int]:
-        """The logic grid heights (``m_HeightMap_v2``, width x height int16: a tile's mean corner height x 1024)."""
-        data = self.m_root.path("m_GOPManager/m_GRIDManager/m_HeightMap_v2").data
+        """The logic grid heights (``m_HeightMap_v2``, width x height int16: a tile's mean corner height x 1024); an empty
+        list for an island with no logic grid (a crop drops it)."""
+        node = self.m_root.path("m_GOPManager/m_GRIDManager/m_HeightMap_v2")
+        data = node.data if node is not None else None
+        if not data:
+            return []
         return list(struct.unpack(f"<{len(data) // 2}h", data))
+
+
+def placed_objects(island) -> list[SIslandObject]:
+    """``island.objects()`` without those whose file holds no readable position (they would stand at the island's
+    corner; ``place_decor`` counts them). ``objects()`` stays whole: a merge zips it with the file's nodes."""
+    return [placed for placed in island.objects() if getattr(placed, "has_position", True)]
 
 
 def position_node(game_object: SNode) -> SNode | None:
@@ -436,6 +477,7 @@ def _island_object(kind: str, game_object: SNode) -> SIslandObject:
         scale=scale,
         orientation=quaternion,
         id=game_object.int("m_ID"),
+        has_position=position is not None,
     )
 
 

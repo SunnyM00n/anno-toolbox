@@ -110,8 +110,8 @@ def test_the_large_waves_passes_compile():
     root = os.environ.get("ANNO1800_DIR")
     if not root:
         pytest.skip("needs an installed Anno 1800 (ANNO1800_DIR)")
-    from annotoolbox.editor.formats.a7m.reader import CGameFiles
     from annotoolbox.infra.fxc import CFxc
+    from annotoolbox.islandkit.formats.a7m.reader import CGameFiles
     from annotoolbox.islands.islandview import CFiles
     from annotoolbox.othergames.installs import GAMES
     from annotoolbox.render import terrain1800

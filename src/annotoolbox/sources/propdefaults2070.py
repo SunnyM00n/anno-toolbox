@@ -3,7 +3,7 @@
 Three small readers over files every install has: ``datasets`` (``data/config/game/datasets.xml``: the items of each
 enumeration, such as ``ItemSocketQuality``), ``default_values`` (the ``DefaultValues`` block of a ``properties.xml``:
 what a field holds when an asset or profile does not set it), ``value_range`` (the ``Min`` / ``Max`` a ``properties.xml``
-declares for a field). Which question each answers: docs/formats/2070-defaults.md.
+declares for a field). Which question each answers: the note ``2070-defaults.md``.
 """
 
 from __future__ import annotations
@@ -11,12 +11,14 @@ from __future__ import annotations
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 
+from . import toolone
+from .assetdb import optional_int
 from .overlay import CSourceTree
 
 DATASETS = "data/config/game/datasets.xml"
 AI_PROPERTIES = "data/config/ai/properties.xml"
 FEATURE_PROPERTIES = "data/config/features/properties.xml"
-GAME_PROPERTIES = "data/config/game/properties.xml"
+GAME_PROPERTIES = toolone.PROPERTY_FILE
 
 
 @dataclass(frozen=True)
@@ -73,10 +75,7 @@ def default(values: dict[str, list[str]], key: str) -> str | None:
 
 
 def _int(text: str | None) -> int | None:
-    try:
-        return int(text) if text is not None else None
-    except ValueError:
-        return None
+    return optional_int(text) if text is not None else None
 
 
 def value_range(tree: CSourceTree, path: str, field: str, prop: str | None = None) -> SRange | None:

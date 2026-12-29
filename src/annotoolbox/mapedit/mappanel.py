@@ -25,9 +25,9 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ..gamedata.maptemplates import KIND_FIXED, KIND_SLOT, KIND_START, SIZES, SNAP, TYPES
 from ..infra.i18n import N_, tr
 from .mapdialogs import guid_list, pick_asset, with_guid
-from .template import KIND_FIXED, KIND_SLOT, KIND_START, SIZES, SNAP, TYPES
 from .worlds import BITS_1701
 
 KIND_NAMES = {

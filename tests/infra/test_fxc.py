@@ -191,6 +191,8 @@ def test_the_variable_may_name_several_folders(tmp_path, monkeypatch):
 
 def test_the_missing_compilers_reason_is_in_the_interface_language_and_english_for_a_log(tmp_path, monkeypatch):
     from annotoolbox.infra import dxc, i18n
+    from annotoolbox.infra.i18n import english as english_of
+    from annotoolbox.infra.i18n import tr
 
     (tmp_path / "System32").mkdir()
     (tmp_path / "System32" / fxc.DLL).write_bytes(b"x")
@@ -201,12 +203,12 @@ def test_the_missing_compilers_reason_is_in_the_interface_language_and_english_f
     with pytest.raises(fxc.CFxcMissing) as caught:
         fxc.CFxc.find()
     shown, english = str(caught.value), caught.value.m_english
-    assert shown.startswith(f"keine {fxc.DLL} gefunden: d3dcompiler_47.dll: Bin/Win64 des Spiels")
-    assert english.startswith(f"no {fxc.DLL} found: d3dcompiler_47.dll: the game's own Bin/Win64")
+    assert shown.startswith(tr("common.no_dll_found", dll=fxc.DLL, where="\0", failed="\0").split("\0")[0])
+    assert english.startswith(english_of("common.no_dll_found", dll=fxc.DLL, where="\0", failed="\0").split("\0")[0])
     assert shown.endswith("not a valid Win32 application") and english.endswith("not a valid Win32 application")
     monkeypatch.setattr(dxc.os, "name", "posix")
     with pytest.raises(dxc.CDxcMissing) as caught:
         dxc.CDxc(tmp_path)
-    assert str(caught.value).startswith("DXC ist hier eine Windows-DLL: dxcompiler.dll und dxil.dll")
-    assert caught.value.m_english.startswith("DXC is a Windows DLL here: dxcompiler.dll and dxil.dll: the Anno 117")
+    assert str(caught.value).startswith(tr("common.dxc_windows_dll_here", where="\0").split("\0")[0])
+    assert caught.value.m_english.startswith(english_of("common.dxc_windows_dll_here", where="\0").split("\0")[0])
     assert dxc.CDxcMissing("no DXC found").m_english == "no DXC found" and not i18n.missing()

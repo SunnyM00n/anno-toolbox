@@ -13,7 +13,7 @@ import math
 import random
 
 from ..infra.i18n import tr
-from .editsession import CEditSession
+from ..islandkit.editsession import CEditSession
 from .selection import one_change
 
 SPACING = 2.0  # tiles between two sprayed objects, at least
@@ -23,7 +23,7 @@ TRIES = 6  # candidate spots per tile of path and unit of strength
 
 
 class CObjectBrush:
-    """One stroke of the object brush for the library pick ``pick`` (a model or an editor-only asset)."""
+    """One stroke of the object brush for the library select ``select`` (a model or an editor-only asset)."""
 
     def __init__(
         self,

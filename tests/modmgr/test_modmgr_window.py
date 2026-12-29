@@ -11,11 +11,12 @@ import pytest
 pytest.importorskip("PySide6")
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QMessageBox
+from PySide6.QtWidgets import QInputDialog, QMessageBox
 from tests.modmgr.modmgrfakes import make_mod, make_mods_folder
 
+from annotoolbox.infra.i18n import tr
 from annotoolbox.modmgr import window as mw
-from annotoolbox.suite import livelink
+from annotoolbox.suite.link import livelink
 from annotoolbox.suite.settings import CSettings
 
 
@@ -46,6 +47,29 @@ def settle(qt):
 
 def rows(w):
     return {w.m_tree.topLevelItem(n).text(1): w.m_tree.topLevelItem(n) for n in range(w.m_tree.topLevelItemCount())}
+
+
+def test_the_menu_bar_has_the_four_menus_and_the_actions_the_window_switches(win):
+    titles = [action.text() for action in win.menuBar().actions()]
+    assert titles == [tr("mods.menu.profile"), tr("mods.menu.mods"), tr("common.menu.check"), tr("mods.menu.game")]
+    assert len(win.m_install_actions) == 3 and set(win.m_menu_tips) >= {win.m_remove_action, win.m_import_action}
+    assert win.m_rescan_action.shortcut().toString() == "F5" and win.m_check_action.shortcut().toString() == "F7"
+    assert win.m_check_menu.title() == tr("common.menu.check")
+
+
+def test_a_card_with_the_install_buttons_stands_in_place_of_the_list_while_no_mod_is_installed(win, tmp_path):
+    assert not win.m_gate.is_card_shown()  # the mods are listed
+    empty = tmp_path / "no-mods"
+    empty.mkdir()
+    s = CSettings(anno117="", mods=str(empty), workspace=str(tmp_path / "ws2"), mods1800=str(tmp_path / "m1800"))
+    bare = mw.CModManagerWindow(s, None, is_synchronous=True, lister=set)
+    assert bare.m_gate.is_card_shown() and bare.m_gate.m_card is bare.m_card
+    assert [button.text() for button in bare.m_card.m_buttons] == [tr("mods.card_folder"), tr("mods.card_zip")]
+    asked = []
+    bare.install_folder = lambda: asked.append("folder")
+    bare.m_card.m_buttons[0].click()
+    assert asked == ["folder"]
+    bare.close()
 
 
 def test_the_tree_lists_the_mods_with_their_state_and_nested_mods(win):
@@ -87,30 +111,30 @@ def test_the_enable_new_mods_box_and_the_profile_buttons(win, monkeypatch):
     win.m_new_mods.setChecked(True)
     assert (win.mods / "profiles" / "default.txt").read_text().startswith("EnableNewMods")
     names = iter(["second", "second copy", "third"])
-    monkeypatch.setattr(mw.QInputDialog, "getText", lambda *a, **k: (next(names), True))
-    win.new_profile()
+    monkeypatch.setattr(QInputDialog, "getText", lambda *a, **k: (next(names), True))
+    win.m_profiles.new_profile()
     assert win.m_profile == "second" and (win.mods / "profiles" / "second.txt").is_file()
-    win.copy_profile()
+    win.m_profiles.copy_profile()
     assert win.m_profile == "second copy"
-    win.rename_profile()
+    win.m_profiles.rename_profile()
     assert win.m_profile == "third" and not (win.mods / "profiles" / "second copy.txt").exists()
-    win.make_active()
+    win.m_profiles.make_active()
     assert win.m_manager.active() == "third" and "(active)" in win.m_profile_box.currentText()
     monkeypatch.setattr(mw.QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.Yes)
     monkeypatch.setattr(mw.dialogs, "confirm", lambda *a, **k: True)
-    win.deactivate()
+    win.m_profiles.deactivate()
     assert win.m_manager.active() == ""
     win.m_profile_box.setCurrentIndex(win.m_profile_box.findData("second"))
-    win.delete_profile()
+    win.m_profiles.delete_profile()
     assert not (win.mods / "profiles" / "second.txt").exists()
 
 
 def test_a_profile_error_is_said_not_raised(win, monkeypatch):
     said = []
     monkeypatch.setattr(mw.QMessageBox, "warning", lambda _w, _t, text: said.append(text))
-    monkeypatch.setattr(mw.QInputDialog, "getText", lambda *a, **k: ("default", True))
-    win.new_profile()
-    assert said and "exists already" in said[0]
+    monkeypatch.setattr(QInputDialog, "getText", lambda *a, **k: ("default", True))
+    win.m_profiles.new_profile()
+    assert said and said[0] == tr("mods.profile_named_exists_already", name="default")
 
 
 def test_while_the_game_runs_the_banner_shows_and_a_change_asks_first(win, monkeypatch, qt):
@@ -148,7 +172,9 @@ def test_the_details_show_the_modinfo_and_the_last_starts_lines(win):
         and "unchanged" in html
         and "listed in the profile" in html
     )
-    assert "1 in the log" in rows(win)["alpha"].text(6) and win.m_logview.topLevelItem(0).childCount() == 1
+    assert (
+        tr("mods.n_in_the_log", n=1) in rows(win)["alpha"].text(6) and win.m_logview.topLevelItem(0).childCount() == 1
+    )
 
 
 def test_install_and_remove_go_through_the_manager(win, tmp_path, monkeypatch, qt):
@@ -314,7 +340,7 @@ def wait_for(win, qt, flag: str, seconds: float = 10) -> None:
 
 
 def built_project(tmp_path: Path, win):
-    from annotoolbox.suite import project
+    from annotoolbox.suite.project import project
 
     proj = project.CProject.open(tmp_path / "built")  # no project.json: the ModID is the folder's name
     make_mod(proj.build_dir.parent, "built", "built")
@@ -339,7 +365,7 @@ def test_the_projects_build_is_installed_off_the_window_thread(win, tmp_path, qt
     assert not said, said
     assert seen and threading.get_ident() not in seen and not win.is_checking
     assert (win.mods / "built" / "modinfo.json").is_file() and "built" in rows(win)
-    assert "installed the project's build" in win.statusBar().currentMessage()
+    assert tr("mods.installed_projects_build", where="\0").split("\0")[0] in win.statusBar().currentMessage()
 
 
 def test_a_failed_project_install_is_said_and_frees_the_window(win, tmp_path, qt, monkeypatch):
@@ -380,14 +406,14 @@ def test_removing_a_mod_moves_it_off_the_window_thread(win, qt, monkeypatch):
 
 
 def test_a_profile_that_cannot_be_made_active_is_not_reported_as_active(win, monkeypatch):
-    from annotoolbox.modmgr.profiles import CProfileError
+    from annotoolbox.modloader.profiles import CProfileError
 
     def refuse(_name):
         raise CProfileError("the file is locked")
 
     monkeypatch.setattr(mw.QMessageBox, "warning", lambda *a, **k: None)
     monkeypatch.setattr(win.m_manager.m_store, "set_active", refuse)
-    win.make_active()
+    win.m_profiles.make_active()
     assert win.statusBar().currentMessage() == "the file is locked"
 
 
@@ -409,7 +435,7 @@ def test_selecting_a_mod_reads_no_file_again(win, monkeypatch):
 
 
 def test_the_selected_mod_is_imported_as_a_project_and_the_mod_stays(win, tmp_path, monkeypatch, qt):
-    from annotoolbox.suite import project
+    from annotoolbox.suite.project import project
 
     shown = []
     monkeypatch.setattr(mw.QMessageBox, "information", lambda *a, **k: shown.append(a[2]))
@@ -446,8 +472,13 @@ def test_removing_a_mod_and_deleting_a_profile_ask_with_their_verb_and_the_game_
     )
     win.m_tree.setCurrentItem(rows(win)["alpha"])
     win.remove_selected()
-    win.delete_profile()
+    win.m_profiles.delete_profile()
     assert [is_destructive for _verb, is_destructive in asked] == [False, True]  # the recycle bin gives a mod back
     assert all(verb and verb not in ("OK", "Yes") for verb, _ in asked) and "alpha" in asked[0][0]
     assert (win.mods / "alpha").is_dir() and (win.mods / "profiles" / "default.txt").is_file()  # refused: nothing done
-    assert win.isWindow() and len(win.m_game_choice.m_parts) == 2  # alone: its own game box is offered (the kit's rule)
+    assert win.m_game_box.isHidden()  # the game is chosen in File > Open game, alone too
+
+
+def test_the_new_mods_box_says_what_it_does_and_the_key_is_in_its_tool_tip(win):
+    assert win.m_new_mods.text() == tr("mods.turn_on_new_mods") == "Turn on new mods automatically"
+    assert "EnableNewMods" in win.m_new_mods.toolTip() and "EnableNewMods" not in win.m_new_mods.text()

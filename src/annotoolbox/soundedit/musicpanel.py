@@ -9,7 +9,6 @@ are ``musicedits``; docs/apps/sound-editor.md "Music".
 from __future__ import annotations
 
 import math
-import struct
 from collections.abc import Callable
 
 from PySide6.QtWidgets import QComboBox, QFormLayout, QLineEdit, QSpinBox, QWidget
@@ -123,10 +122,7 @@ class CMusicPanel(QWidget):
             if label is not None:
                 label.setVisible(show[label_key])
         if show["markers"]:
-            try:
-                self.m_markers.setText(markers_text(bnkmusic.parse_segment(doc.hirc_object(obj_id)).m_markers))
-            except (ValueError, struct.error):  # a bank whose music is not read: the edit says so
-                self.m_markers.setText("")
+            self.m_markers.setText(markers_text(doc.segment_markers(obj_id)))
         self.setVisible(any(show.values()))
 
     def _apply_markers(self) -> None:

@@ -42,11 +42,7 @@ class CNativeInland(nativecompute.CTold):
     """The rivers' compute kernels (module docstring)."""
 
     def __init__(self, device, natives) -> None:
-        self.m_device = device
-        self.m_messages, self.m_foreign = [], []
-        self.m_error = ""
-        self.m_list = device.command_list()
-        self.m_list.open()
+        self._begin(device)
         self.m_bridge = CBridge(device)
         self.m_stand_ins = nativeforeign.CStandIns(device, self.m_list)
         found = shaders(natives)

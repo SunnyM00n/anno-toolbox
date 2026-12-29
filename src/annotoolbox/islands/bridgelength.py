@@ -13,8 +13,11 @@ from dataclasses import dataclass, replace
 
 import numpy as np
 
-BALANCING = 43985  # MeshGraphBalancing: the bridge lengths of every street of a game
-ASSETS = "data/base/config/export/assets.xml"
+from ..mod import vanilla117
+from ..sources import anno117
+
+BALANCING = vanilla117.MESH_GRAPH_BALANCING  # MeshGraphBalancing: the bridge lengths of every street of a game
+ASSETS = anno117.ASSETS_XML_PATH
 PROPERTIES = "data/base/config/export/properties.xml"  # what a field holds when the asset does not set it
 BANK_TILES = 2  # a bridge's length counts the bank tile at each end
 

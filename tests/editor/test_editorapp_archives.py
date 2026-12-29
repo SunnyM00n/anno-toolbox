@@ -4,8 +4,8 @@ from tests.islands.islandfakes import ISLAND117_SOURCE as SOURCE
 from tests.islands.islandfakes import island_files
 
 from annotoolbox.editor import editorapp
-from annotoolbox.editor.formats.a7m import edit117 as a7m_edit117
 from annotoolbox.formats.rda import write_v22
+from annotoolbox.islandkit.formats.a7m import edit117 as a7m_edit117
 from annotoolbox.islands.islandview import CFiles
 from annotoolbox.suite.settings import CSettings
 

@@ -12,14 +12,14 @@
 static HlibAiRulesFn s_rules;
 void hlib_participant_rules(HlibAiRulesFn fn) { s_rules = fn; }
 
-static char *participant_mgr(void) {
+void *hlib_participant_manager(void) {
     void **h = (void **)hlib_target(T_DATA_LOCAL_PLAYER);
     return h && *h ? (char *)*h - T_OFF_PM_HOLDER : NULL;
 }
 
 int hlib_participant_count(void *session) {
     (void)session;
-    char *m = participant_mgr();
+    char *m = (char *)hlib_participant_manager();
     if (!m) return 0;
     char *b = *(char **)(m + T_OFF_PM_LIST), *e = *(char **)(m + T_OFF_PM_LIST + 8);
     long long n = b && e > b ? (e - b) / T_PM_ENTRY_SIZE : 0;
@@ -27,7 +27,7 @@ int hlib_participant_count(void *session) {
 }
 
 uint32_t hlib_local_participant(void) {
-    char *m = participant_mgr();
+    char *m = (char *)hlib_participant_manager();
     return m ? *(uint32_t *)(m + T_OFF_PLAYER_INDEX) : 0;
 }
 
@@ -37,7 +37,7 @@ static uint32_t asset_guid(void *asset) {
 }
 
 int hlib_participant_info(void *session, int index, HlibParticipant *out) {
-    char *m = participant_mgr();
+    char *m = (char *)hlib_participant_manager();
     if (!m || index < 0 || index >= hlib_participant_count(session)) return 0;
     uint32_t guid = *(uint32_t *)(*(char **)(m + T_OFF_PM_LIST) + (size_t)index * T_PM_ENTRY_SIZE);
     char *asset = (char *)hlib_asset(guid);
@@ -61,7 +61,7 @@ int hlib_participant_info(void *session, int index, HlibParticipant *out) {
    multiplayer refusals must not read it as none */
 int hlib_human_count(void) {
     int humans = 0, unreadable = 0, n = hlib_participant_count(NULL);
-    char *m = participant_mgr(), *b = m ? *(char **)(m + T_OFF_PM_LIST) : NULL, *e = m ? *(char **)(m + T_OFF_PM_LIST + 8) : NULL;
+    char *m = (char *)hlib_participant_manager(), *b = m ? *(char **)(m + T_OFF_PM_LIST) : NULL, *e = m ? *(char **)(m + T_OFF_PM_LIST + 8) : NULL;
     int broken = (b || e) && !n && b != e; /* a list there whose bounds make no sense */
     HlibParticipant p;
     for (int i = 0; i < n; i++) {

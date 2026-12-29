@@ -20,7 +20,7 @@ from tests.uiedit.uieditfakes import (
     title_element,
 )
 
-from annotoolbox.suite import linkprotocol, livelink
+from annotoolbox.suite.link import linkprotocol, livelink
 from annotoolbox.uiengine import elements, liverecord, pictures
 
 # the values, with no window

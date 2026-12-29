@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import math
 
-from .editsession import CEditSession, SEntry
+from ..islandkit.editsession import CEditSession, SEntry
 
 
 def _objects(selection: dict) -> list[dict]:

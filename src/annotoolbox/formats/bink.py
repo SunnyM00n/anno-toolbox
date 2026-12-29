@@ -11,6 +11,8 @@ import struct
 from dataclasses import dataclass
 from pathlib import Path
 
+from .errors import CFormatError
+
 CORE_SIZE = 36  # the bytes up to the frame rate: what a header must hold
 HEADER_SIZE = 44  # with the video flags and the sound track count
 HEAD_BYTES = HEADER_SIZE + 12 * 32  # the header with room for 32 sound tracks
@@ -19,7 +21,7 @@ ALPHA_FLAG = 0x00100000  # a video flag of the header (BINKALPHA)
 AUDIO_STEREO = 0x2000  # sound flags of a track (0x1000: DCT; the PCM is 16 bit)
 
 
-class CBinkError(ValueError):
+class CBinkError(CFormatError):
     """The bytes are no Bink file (or, for ``infra.binkdll``, a movie cannot be decoded)."""
 
 

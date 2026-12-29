@@ -29,6 +29,8 @@ int hlib_read_text(const char *path, char *buf, int cap) {
     buf[n > 0 ? n : 0] = 0;
     return n;
 }
+int hlib_fault_filter(unsigned long code) { return code == EXCEPTION_ACCESS_VIOLATION ? EXCEPTION_EXECUTE_HANDLER : EXCEPTION_CONTINUE_SEARCH; }
+void *hlib_target(int id) { return (void)id, NULL; } /* the script lock is not resolved in this test: its section says so */
 void hlib_log(const char *msg) {
     char line[1200];
     int n = hlib_format(line, sizeof(line) - 2, "2026-11-26 21:37:24 %s", msg);
@@ -121,6 +123,21 @@ static void test_buf_and_names(void) {
     CHECK(!strcmp(name, "2026-11-06 09:05:04"));
 }
 
+/* the script lock section: held (owner and depth), free, not readable */
+static void test_script_lock_text(void) {
+    char out[200];
+    CrBuf b;
+    cr_buf_init(&b, out, sizeof(out));
+    cr_script_lock_put(&b, 1, 6464, 2);
+    CHECK(strstr(out, "[script lock]") && strstr(out, "owner thread: 6464") && strstr(out, "depth: 2"));
+    cr_buf_init(&b, out, sizeof(out));
+    cr_script_lock_put(&b, 1, 0xFFFFFFFFu, 0);
+    CHECK(strstr(out, "free") && !strstr(out, "owner thread"));
+    cr_buf_init(&b, out, sizeof(out));
+    cr_script_lock_put(&b, 0, 0, 0);
+    CHECK(strstr(out, "not readable"));
+}
+
 /* the filters ours calls: added, put back, emptied, the newest kept when full */
 static void test_links(void) {
     static const char a, b, c, d;
@@ -139,7 +156,7 @@ static void test_scrub(void) {
     char out[512];
     CrBuf b;
     const char *in = "docs D:\\Profiles\\Test Person\\Documents and d:/profiles/test person/x; user TestPerson, "
-                     "TestPersonal stays; box TESTBOX-1. save accounts\\bb54ecc2-e444-4439\\Marcia\\save.a8s end\r\n"
+                     "TestPersonal stays; box TESTBOX-1. save accounts\\a1b2c3d4-e5f6-4789\\Nora\\save.a8s end\r\n"
                      "folder accounts/abc";
     CHECK(cr_privacy_add(&p, CR_SCRUB_PROFILE, "D:\\Profiles\\Test Person\\"));
     CHECK(cr_privacy_add(&p, CR_SCRUB_USER, "TestPerson"));
@@ -432,7 +449,7 @@ static int child(const char *what) {
     f = fopen(loader, "wb");
     if (f) {
         fputs("2026-11-26 21:37:24 documents folder: D:\\Profiles\\Test Person\\Documents\r\n", f);
-        fputs("2026-11-26 21:37:24 profile: accounts\\bb54ecc2-e444-4439-a354-df24c4646285\\Marcia\\game.a8s on TESTBOX-1 "
+        fputs("2026-11-26 21:37:24 profile: accounts\\a1b2c3d4-e5f6-4789-a012-3456789abcde\\Nora\\game.a8s on TESTBOX-1 "
               "for TestPerson\r\n", f);
         fclose(f);
     }
@@ -496,7 +513,7 @@ static DWORD run_child(const char *self, const char *what) {
 }
 
 static void check_private(void) {
-    CHECK(!has("Test Person") && !has("TestPerson") && !has("TESTBOX-1") && !has("Marcia") && !has("bb54ecc2"));
+    CHECK(!has("Test Person") && !has("TestPerson") && !has("TESTBOX-1") && !has("Nora") && !has("a1b2c3d4"));
     CHECK(has("documents folder: %USERPROFILE%\\Documents") && has("accounts\\<account>\\<profile>\\game.a8s"));
     CHECK(has("on <machine> for <user>"));
 }
@@ -539,6 +556,10 @@ static void test_chain(const char *self) {
 }
 
 static void test_overflow(const char *self) {
+#ifdef __SANITIZE_ADDRESS__
+    (void)self; /* ASan's frames of redzones jump the guard page: the child dies of an access violation, not an overflow */
+    return;
+#endif
     CHECK(run_child(self, "overflow") == CR_EXC_STACK_OVERFLOW);
     CHECK(read_report() == 1);
     CHECK(has("kind: first chance, fatal\r\n") && has("code: 0xC00000FD (stack overflow)\r\n") && has("\r\n[end]\r\n"));
@@ -585,6 +606,7 @@ int main(int argc, char **argv) {
     }
     test_tool();
     test_buf_and_names();
+    test_script_lock_text();
     test_links();
     test_scrub();
     test_modules();

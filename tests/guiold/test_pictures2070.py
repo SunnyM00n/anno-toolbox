@@ -186,16 +186,14 @@ def test_a_round_gauge_draws_nothing_at_no_width_and_the_whole_picture_at_a_full
     assert _round(0)[1].wedge is None  # 0 to 360
 
 
-def test_the_page_draws_the_quads_tinted_mirrored_and_past_the_clip(tmp_path):
+def test_the_page_draws_the_quads_tinted_mirrored_and_past_the_clip(qt, tmp_path):
     pytest.importorskip("PySide6")
     from PySide6.QtGui import QColor, QImage, QPainter
-    from PySide6.QtWidgets import QApplication
 
     from annotoolbox.guiold import placeframe
-    from annotoolbox.guiold.view import CAtlases, CStage
     from annotoolbox.sources import gametree
+    from annotoolbox.uiedit.oldstage import CAtlases, CStage
 
-    QApplication.instance() or QApplication([])
     picture = QImage(8, 8, QImage.Format.Format_ARGB32)
     picture.fill(QColor(200, 100, 50))
     for y in range(8):
@@ -226,15 +224,13 @@ def test_the_page_draws_the_quads_tinted_mirrored_and_past_the_clip(tmp_path):
     stage.close()
 
 
-def test_the_page_draws_a_sector_clockwise_from_the_top(tmp_path):
+def test_the_page_draws_a_sector_clockwise_from_the_top(qt, tmp_path):
     pytest.importorskip("PySide6")
     from PySide6.QtGui import QColor, QImage, QPainter
-    from PySide6.QtWidgets import QApplication
 
-    from annotoolbox.guiold.view import CAtlases, CStage
     from annotoolbox.sources import gametree
+    from annotoolbox.uiedit.oldstage import CAtlases, CStage
 
-    QApplication.instance() or QApplication([])
     picture = QImage(8, 8, QImage.Format.Format_ARGB32)
     picture.fill(QColor(200, 100, 50))
     picture.save(str(tmp_path / "a.png"))

@@ -58,7 +58,7 @@ static int hlib_x64_len(const unsigned char *p, int max, int *riprel, int *rel) 
         modrm = 1, imm = 1;
     } else if (op == 0xF6 || op == 0xF7) {
         if (i >= max) return 0;
-        modrm = 1, imm = ((p[i] >> 3) & 7) < 2 ? (op == 0xF6 ? 1 : 4) : 0;
+        modrm = 1, imm = ((p[i] >> 3) & 7) < 2 ? (op == 0xF6 ? 1 : opsize16 ? 2 : 4) : 0;
     } else if ((op >= 0x50 && op <= 0x5F) || (op >= 0x90 && op <= 0x99) || op == 0xC3 || op == 0xCC) {
         return i;
     } else if (op < 0x40 && (op & 7) == 4) {

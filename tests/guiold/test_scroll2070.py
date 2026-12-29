@@ -17,6 +17,13 @@ def test_the_content_reaches_as_far_as_its_children(tmp_path):
     assert scroll.reach("vert") == 200 and scroll.reach("horz") == 0
 
 
+def test_a_box_starts_scrolled_where_its_properties_say_and_not_past_its_content(tmp_path):
+    _, scroll = box(tmp_path, "<SCROLLY>40</SCROLLY>")
+    assert scroll.m_offset == [0.0, 40.0]
+    _, past = box(tmp_path, "<SCROLLY>9999</SCROLLY>")
+    assert past.m_offset == [0.0, 200.0]
+
+
 def test_a_wheel_notch_moves_a_step_and_stops_at_the_ends(tmp_path):
     _, scroll = box(tmp_path, "<SCROLLBAR_VERT_STEP_SIZE>30</SCROLLBAR_VERT_STEP_SIZE>")
     assert scroll.wheel(-1)  # towards the user: the content moves up

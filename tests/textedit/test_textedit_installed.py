@@ -12,8 +12,9 @@ import pytest
 from tests.fakes import INSTALL_VARS
 
 from annotoolbox.gamedata.assets.gamefiles import LAYOUTS, open_files
-from annotoolbox.textedit import fontchain, render, textfiles, texttable
-from annotoolbox.textedit.editfile import CEditFile, SEdit
+from annotoolbox.gamedata.texts import render, textfiles, texttable
+from annotoolbox.gamedata.texts.editfile import CEditFile, SEdit
+from annotoolbox.textedit import fontchain
 from annotoolbox.textedit.textdoc import CTextDoc
 
 GAMES = ("anno117", "anno1800", "anno2205", "anno2070", "anno1404", "anno1701")

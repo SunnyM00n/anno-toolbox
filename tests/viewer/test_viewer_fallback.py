@@ -32,7 +32,7 @@ from annotoolbox.sources import gametree
 from annotoolbox.modelkit import modelscene
 from annotoolbox.modelkit.modelfiles import CModelFiles
 from annotoolbox.modelkit.modelrender import SViewState
-from annotoolbox.modelkit.modelview import rhi_picture
+from annotoolbox.modelkit.widgets.modelview import rhi_picture
 from annotoolbox.render.ownpass import COwnPass
 app = QApplication([])
 game, root, cfg, backend = sys.argv[1:5]

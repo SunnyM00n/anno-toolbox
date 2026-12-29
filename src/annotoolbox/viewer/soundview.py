@@ -10,7 +10,6 @@ bank or clip supersedes an older one. A clip is written to ``cache`` to play.
 from __future__ import annotations
 
 import random
-from dataclasses import dataclass, field
 from pathlib import Path
 
 from PySide6.QtCore import QTimer
@@ -27,23 +26,24 @@ from PySide6.QtWidgets import (
 )
 
 from ..exporting import banks
+from ..gamedata.banktables import SBankTables, bank_tables, clip_of
 from ..infra.i18n import N_, tr
 from ..suite.background import CBackground, CLatest, keep_long_lived, long_lived
-from ..suite.clipplayer import CClipPlayer
-from ..suite.widgets import read_only_table
+from ..suite.widgets.clipplayer import CClipPlayer
+from ..suite.widgets.widgets import read_only_table
 
 COLUMNS = {
     "Sounds": (
         N_("viewer.sound"),
-        N_("common.name_lower"),
+        N_("common.name"),
         N_("viewer.codec"),
         N_("viewer.media"),
-        N_("common.file_lower"),
+        N_("common.file"),
     ),
     "Events": (
         N_("viewer.event"),
-        N_("common.name_lower"),
-        N_("viewer.sounds_lower"),
+        N_("common.name"),
+        N_("viewer.sounds"),
         N_("viewer.read"),
         N_("viewer.choices"),
     ),
@@ -52,7 +52,7 @@ COLUMNS = {
         N_("viewer.segment"),
         N_("viewer.seconds"),
         N_("viewer.media"),
-        N_("common.file_lower"),
+        N_("common.file"),
     ),
 }
 TABLE_TITLES = {
@@ -66,63 +66,11 @@ CHUNK_ROWS = 400  # table rows filled per turn of the window's event loop
 SIZED_ROWS = 200  # rows a column's width is fitted to: all 67,000 of a big bank took 0.25 s
 
 
-@dataclass
-class SBankTables:
-    """What the window's tables show of one bank, worked out off the window's thread (``bank_tables``)."""
-
-    listing: banks.SBankListing
-    info: banks.SBankInfo
-    sound_rows: list[list[str]] = field(default_factory=list)
-    sound_clips: list[tuple[str, bytes]] = field(default_factory=list)  # per sound row: (name, bytes or b"")
-    events: list[int] = field(default_factory=list)  # the event ids in row order
-    event_rows: list[list[str]] = field(default_factory=list)
-    music_rows: list[list[str]] = field(default_factory=list)
-    music_clips: list[tuple[str, bytes]] = field(default_factory=list)
-
-
-def clip_of(listing, path: str, media: int, stream: str, bank_info, files) -> tuple[str, tuple[str, bytes]]:
-    """(where the media is, (name, bytes or b"" to read the file)) of one media id of a bank."""
-    streamed = banks.media_file(path, media, bank_info, files.exists) if stream != "embedded" else ""
-    if streamed:  # the whole clip; a bank holds only its first part (the prefetch)
-        return streamed, (streamed, b"")
-    if media in listing.media:
-        where = tr("viewer.bank_start_only") if stream != "embedded" else tr("viewer.in_the_bank")
-        return where, (f"{media}.wem", listing.embedded(media))
-    return tr("viewer.not_found"), ("", b"")
-
-
 def kept_tables(path: str, data: bytes, files) -> SBankTables:
     """``bank_tables`` with its objects kept out of the cycle collector: a full pass over the half million objects of
     a big bank's tables held the window for 0.3 to 0.5 s."""
     with long_lived():
         return bank_tables(path, data, files)
-
-
-def bank_tables(path: str, data: bytes, files) -> SBankTables:
-    """Parse a bank and work out the rows of its three tables (``files``: where its media are looked for)."""
-    listing = banks.bank_listing(data)
-    info = banks.read_info(path, files.exists, lambda file_path: files.read(file_path).decode("utf-8", "replace"))
-    found = SBankTables(listing, info)
-    for sound in listing.sounds:
-        where, clip = clip_of(listing, path, sound.media, sound.stream, info, files)
-        name = info.media.get(sound.media, ("", ""))[0]
-        found.sound_rows.append([str(sound.id), name, sound.codec, f"{sound.media} ({sound.stream})", where])
-        found.sound_clips.append(clip)
-    for event in sorted(listing.events, key=lambda event_id: info.events.get(event_id, "~")):
-        found.events.append(event)
-        found.event_rows.append([str(event), info.events.get(event, ""), "", "", ""])
-    for track in banks.music_tracks(listing):
-        for media, stream in track.sources or ((0, ""),):
-            where, clip = (
-                clip_of(listing, path, media, stream, info, files)
-                if media
-                else (tr("viewer.no_source_read"), ("", b""))
-            )
-            seconds = f"{track.seconds:.1f}" if track.seconds else ""
-            source = f"{media} ({stream})" if media else ""
-            found.music_rows.append([str(track.id), str(track.segment or ""), seconds, source, where])
-            found.music_clips.append(clip)
-    return found
 
 
 class CSoundView(QWidget):

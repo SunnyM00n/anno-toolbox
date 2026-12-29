@@ -141,18 +141,20 @@ def append_props(builder, items, centres=None) -> int:
             report.setdefault("props off the grid", []).extend(lines)
     if names is None or instances is None or not items:
         return 0
-    known = [child.data.decode("utf-16-le") for child in names.children]
+    known: dict[str, int] = {}  # path -> its first position in the names list
+    for position, child in enumerate(names.children):
+        known.setdefault(child.data.decode("utf-16-le"), position)
     for cfg, (x, y, z), yaw, scale, *tint in items:
         scale_x, scale_y, scale_z = scale if isinstance(scale, tuple) else (scale, scale, scale)
         path = cfg.replace("/", "\\")
         if path not in known:
-            known.append(path)
+            known[path] = len(names.children)
             names.children.append(filedb.SAttrib("#32768", path.encode("utf-16-le")))
         instances.children.append(
             filedb.STag(
                 "#1",
                 [
-                    filedb.SAttrib("Index", struct.pack("<I", known.index(path))),
+                    filedb.SAttrib("Index", struct.pack("<I", known[path])),
                     filedb.SAttrib("Position", struct.pack("<3f", float(x), float(y), float(z))),
                     # ``yaw`` is the quaternion's own angle (objects2070.prop_turn for a 2070 object), or
                     # a whole quaternion (x, y, z, w) where a prop also leans (a waterfall)

@@ -23,8 +23,52 @@ const char *rl_kind_name(int kind) {
     case RL_CONFIG: return "config";
     case RL_EFFECT: return "effect";
     case RL_INCLUDE: return "include";
+    case RL_TEXTURE: return "texture";
     }
     return "file";
+}
+
+/* a '/'-separated part of the path, case ignored */
+static int has_part(const char *path, const char *part) {
+    size_t k = strlen(part);
+    for (const char *p = path; *p;) {
+        const char *e = p;
+        while (*e && *e != '/' && *e != '\\') e++;
+        if ((size_t)(e - p) == k) {
+            size_t i = 0;
+            while (i < k && lower(p[i]) == part[i]) i++;
+            if (i == k) return 1;
+        }
+        p = *e ? e + 1 : e;
+    }
+    return 0;
+}
+
+const char *rl_texture_refused(const char *rel) {
+    if (!rel || !ends_with(rel, ".dds")) return "not a .dds texture";
+    if (has_part(rel, "terrain") || has_part(rel, "terrainpages"))
+        return "a terrain page: the terrain's page cache owns it, not a streamed texture";
+    if (has_part(rel, "rendertarget") || has_part(rel, "rendertargets"))
+        return "a render target: the engine draws into it, a file does not replace it";
+    return NULL;
+}
+
+int rl_texture_busy(int loaded, int loading, uint32_t refs) { return !loaded || loading || (refs & 3u) != 0; }
+
+#define DDS_HEADER_BYTES 128 /* "DDS " and the 124-byte header */
+int rl_dds_mips(const unsigned char *d, size_t n) {
+    uint32_t size, mips;
+    if (!d || n < DDS_HEADER_BYTES || memcmp(d, "DDS ", 4) != 0) return -1;
+    size = (uint32_t)d[4] | (uint32_t)d[5] << 8 | (uint32_t)d[6] << 16 | (uint32_t)d[7] << 24;
+    if (size != 124) return -1;
+    mips = (uint32_t)d[28] | (uint32_t)d[29] << 8 | (uint32_t)d[30] << 16 | (uint32_t)d[31] << 24;
+    return mips == 0 ? 1 : mips > 32 ? -1 : (int)mips;
+}
+
+int rl_texture_file_check(const unsigned char *data, size_t n, int drop) {
+    int mips = rl_dds_mips(data, n);
+    if (mips < 0) return RL_REFUSE_HEADER;
+    return mips > drop ? RL_RUN : RL_REFUSE_MIPS;
 }
 
 int rl_kind_of(const char *path) {
@@ -33,6 +77,7 @@ int rl_kind_of(const char *path) {
     if (ends_with(path, ".cfg")) return RL_CONFIG;
     if (ends_with(path, ".fx")) return RL_EFFECT;
     if (ends_with(path, ".fxh") || ends_with(path, ".fxs")) return RL_INCLUDE;
+    if (ends_with(path, ".dds")) return RL_TEXTURE;
     return RL_NONE;
 }
 
@@ -170,9 +215,9 @@ void rl_queue_pop(RLQueue *q) {
 }
 
 int rl_queue_batch(RLQueue *q, const RLRequest *items, int n, uint32_t batch) {
-    static const int order[] = {RL_MODEL, RL_CONFIG, RL_EFFECT};
+    static const int order[] = {RL_MODEL, RL_CONFIG, RL_EFFECT, RL_TEXTURE};
     int queued = 0;
-    for (int o = 0; o < 3; o++)
+    for (int o = 0; o < 4; o++)
         for (int i = 0; i < n; i++)
             if (items[i].kind == order[o] && rl_queue_push(q, items[i].kind, items[i].mod, items[i].path, batch) == 1)
                 queued++;
@@ -197,13 +242,15 @@ int rl_plan_batch(const RLBatch *b, RLRequest *items, RLRefused *refused, int ca
                 if (has_file(j, rel, ctx)) mod = j;
         }
         kind = mod >= 0 ? rl_kind_of(rel) : RL_NONE;
-        if (mod < 0 || kind == RL_NONE || kind == RL_INCLUDE) {
+        const char *texture_why = kind == RL_TEXTURE ? rl_texture_refused(rel) : NULL;
+        if (mod < 0 || kind == RL_NONE || kind == RL_INCLUDE || texture_why) {
             RLRefused *r = *nrefused < cap ? &refused[(*nrefused)++] : NULL;
             if (!r) continue;
             snprintf(r->path, sizeof r->path, "%s", paths[i]);
             r->why = mod < 0 ? "not in the folder of an enabled mod"
+                     : texture_why           ? texture_why
                      : kind == RL_INCLUDE ? "an include: name the effect files that include it"
-                                          : "not a model, config or effect file";
+                                          : "not a model, config, effect or texture file";
             r->batch = batch;
             continue;
         }
@@ -448,6 +495,8 @@ const char *rl_decision_name(int d) {
     case RL_REFUSE_MULTIPLAYER: return "refused: a multiplayer game runs";
     case RL_REFUSE_FILE: return "refused: the file is missing or empty";
     case RL_REFUSE_TIMEOUT: return "refused: still loading after the wait";
+    case RL_REFUSE_HEADER: return "refused: the file is not a DDS image the engine reads";
+    case RL_REFUSE_MIPS: return "refused: the file has no more mip levels than the texture's current drop";
     }
     return "?";
 }

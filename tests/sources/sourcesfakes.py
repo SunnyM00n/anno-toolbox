@@ -123,7 +123,7 @@ def _vec(tag: str, **v: float) -> str:
     return f"<{tag}>" + "".join(f"<{k}>{x}</{k}>" for k, x in v.items()) + f"</{tag}>"
 
 
-def ambient_setting(diffuse_power: float = 2.0, wind_z: float = 0.17) -> str:
+def ambient_setting(diffuse_power: float = 2.0, wind_z: float = 0.17, wind_w: float = 0.0) -> str:
     """The tags of one variant of an ambient set: the diffuse colour (0.5, 0.25, 1) times ``diffuse_power``."""
     return (
         _vec("DiffuseColor", r=0.5, g=0.25, b=1, a=0)
@@ -156,7 +156,7 @@ def ambient_setting(diffuse_power: float = 2.0, wind_z: float = 0.17) -> str:
         + _vec("ZenithColor", r=0.3, g=0.5, b=0.6, a=1)
         + _vec("CloudColor", r=0.9, g=0.9, b=0.9, a=1)
         + "</Atmosphere>"
-        + _vec("Wind", x=0.2, y=0.98, z=wind_z, w=0)
+        + _vec("Wind", x=0.2, y=0.98, z=wind_z, w=wind_w)
         + _vec("Current", x=1, y=0, z=0.1, w=0.2)
         + "<BlurStrength>0.3</BlurStrength>"
         + _vec("LightDirection", x=-1, y=-1, z=0)

@@ -187,7 +187,7 @@ def test_every_patchs_edges_are_found_at_once_as_one_by_one():
 
 
 def test_the_look_draws_no_sea_while_it_compiles_and_puts_the_settings_water_into_the_frame():
-    from annotoolbox.editor.desktop import desktopgame1800
+    from annotoolbox.render.island import desktopgame1800
 
     look = object.__new__(desktopgame1800.CGameIsland1800)
     look.m_sea, look.m_has_sea_error, look.m_is_sea_waiting = None, False, False
@@ -210,8 +210,8 @@ def test_the_oceans_surface_compiles_with_its_small_waves_and_the_maps_read():
     root = os.environ.get("ANNO1800_DIR")
     if not root:
         pytest.skip("needs an installed Anno 1800 (ANNO1800_DIR)")
-    from annotoolbox.editor.formats.a7m.reader import CGameFiles
     from annotoolbox.infra.fxc import CFxc
+    from annotoolbox.islandkit.formats.a7m.reader import CGameFiles
     from annotoolbox.islands.islandview import CFiles
     from annotoolbox.othergames.installs import GAMES
     from annotoolbox.render import terrain1800

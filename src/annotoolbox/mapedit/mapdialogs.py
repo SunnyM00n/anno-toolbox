@@ -26,11 +26,11 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
+from ..gamedata.maptemplates import MINE_SLOT_ACTIVATION, MINE_SLOT_MAPPING, SIZES, TYPES
 from ..infra.i18n import english, tr
-from ..suite import widgets
+from ..suite.widgets import widgets
 from .grow import STEP
 from .placing import MIRRORS
-from .template import MINE_SLOT_ACTIVATION, MINE_SLOT_MAPPING, SIZES, TYPES
 from .variants import LEVELS
 
 ROLE = Qt.ItemDataRole.UserRole
@@ -38,7 +38,7 @@ SHOWN = 2000  # island files listed at most (the filter narrows them)
 
 
 class CIslandDialog(QDialog):
-    """Pick an island: the pool's ``RandomIsland`` entries, or with "every island file" any of the game's."""
+    """Select an island: the pool's ``RandomIsland`` entries, or with "every island file" any of the game's."""
 
     def __init__(self, pool_islands: list, files: list[str], parent=None) -> None:
         super().__init__(parent)

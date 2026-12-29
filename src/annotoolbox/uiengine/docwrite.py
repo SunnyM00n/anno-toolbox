@@ -12,9 +12,9 @@ import uuid
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
-from ..formats import phoenix, phoenixedit, phoenixwrite
+from ..formats import phoenix, phoenixedit, phoenixfields, phoenixwrite
 from ..uimodel.records import SNode, SProperty, SUiDoc
-from . import elements, fields
+from . import elements, provenance
 from .uidoc import CUiDoc, empty_widget_file
 
 WRAP = 1  # a label's HorizontalOverflow Wrap (docs/ui/117/layout.md "Labels"; the prototype's 5 draws past its plane)
@@ -53,6 +53,7 @@ class SWritten:
     pictures: list[SPictureNeed] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
     scene: str = ""  # the widget file's GUID
+    links: list[provenance.SLink] = field(default_factory=list)  # each instance and the source node it came from
 
 
 def _guid(seed: str, *parts: str) -> str:
@@ -96,10 +97,10 @@ def _flat(root: SNode):
 
 def _set_look(node: dict, values: _CValues) -> None:
     if values.number("Alpha", 1.0) != 1.0:
-        fields.set_value(node, "AlphaTint", values.number("Alpha", 1.0))
+        phoenixfields.set_value(node, "AlphaTint", values.number("Alpha", 1.0))
     if values.tint() != WHITE:
-        fields.set_color(node, "ColorTint", values.tint())
-    fields.set_value(node, "Visible", values.flag("Visible", True))
+        phoenixfields.set_color(node, "ColorTint", values.tint())
+    phoenixfields.set_value(node, "Visible", values.flag("Visible", True))
 
 
 class CSceneWriter:
@@ -148,13 +149,13 @@ class CSceneWriter:
         instance = self.m_target.new_instance("label", node.name)
         factor = self._px(values.number("FontPx", options.base_font_px)) / options.base_font_px
         width, height = (self._px(part) / factor for part in values.pair("Size"))
-        fields.set_value(instance, "Text", values.text("Text"))
-        fields.set_value(instance, "Scale", (factor, factor, 1.0))
-        fields.set_value(instance, "TextPlane", (width, height))
-        fields.set_value(instance, "AlignmentX", int(values.number("AlignX")))
-        fields.set_value(instance, "AlignmentY", int(values.number("AlignY")))
+        phoenixfields.set_value(instance, "Text", values.text("Text"))
+        phoenixfields.set_value(instance, "Scale", (factor, factor, 1.0))
+        phoenixfields.set_value(instance, "TextPlane", (width, height))
+        phoenixfields.set_value(instance, "AlignmentX", int(values.number("AlignX")))
+        phoenixfields.set_value(instance, "AlignmentY", int(values.number("AlignY")))
         if values.flag("Wrap"):
-            fields.set_value(instance, "HorizontalOverflow", WRAP)
+            phoenixfields.set_value(instance, "HorizontalOverflow", WRAP)
         return instance
 
     def write(self) -> SWritten:
@@ -173,9 +174,12 @@ class CSceneWriter:
             if instance is None:
                 continue
             x, y = (self._px(part) for part in values.pair("Position"))
-            fields.set_value(instance, "Position", (x, y, 0.0))
+            phoenixfields.set_value(instance, "Position", (x, y, 0.0))
             _set_look(instance, values)
             self.m_target.add_instance(top, instance, node.name)
+            link = provenance.link_of(node.name, node.provenance)
+            if link is not None:
+                self.m_written.links.append(link)
         self.m_written.files[phoenix.GENERATED + self.m_seed] = self.m_target.to_bytes()
         return self.m_written
 

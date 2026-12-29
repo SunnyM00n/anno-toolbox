@@ -24,10 +24,10 @@ from PySide6.QtWidgets import (
 
 from ..gamedata.assets.assetdoc import CAssetDocument
 from ..gamedata.assets.origins import MOD_CHANGED, MOD_NEW
-from ..infra.i18n import N_, tr
+from ..gamedata.icons import CIconSource
+from ..infra.i18n import N_, tr, trn
 from ..suite.background import CBackground
 from . import filters
-from .icons import CIconSource
 
 ICON_ROWS = 300  # rows a fill or an opened group gives an icon (each is a file read and decoded once, off-thread)
 SEARCH_DELAY = 250  # ms the search waits after a key before it fills the tree
@@ -185,9 +185,9 @@ class CAssetTree(QWidget):
         for key in sorted(k for k in self._m_groups if len(k) == 1):
             self.m_tree.addTopLevelItem(self._group_item(key))
         self.m_count.setText(
-            tr("assets.n_assets_count_templates", n=len(guids), count=len(self._m_groups))
+            trn("assets.n_assets_count_templates", len(guids), where=trn("common.n_templates", len(self._m_groups)))
             if by_template
-            else tr("assets.n_assets_count_groups", n=len(guids), count=len(self._m_groups))
+            else trn("assets.n_assets_count_groups", len(guids), where=trn("common.n_groups", len(self._m_groups)))
         )
 
     def _bucket(self, guids: list[int], is_by_template: bool) -> dict[tuple, dict]:
@@ -239,7 +239,7 @@ class CAssetTree(QWidget):
             hits = self._entries()
         self.m_tree.addTopLevelItems([self._row(guid) for guid in hits[:SHOWN]])
         more = " " + tr("assets.first_n_shown", n=SHOWN) if len(hits) > SHOWN else ""
-        self.m_count.setText(tr("assets.n_found", n=len(hits)) + more)
+        self.m_count.setText(trn("assets.n_found", len(hits)) + more)
 
     def mark(self, guids: set) -> None:
         """The rows of these assets say again whether the change set edits them (`` *``) and show their icon as it is

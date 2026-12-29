@@ -22,7 +22,7 @@ int wr_classes_ok(void) {
     __try {
         g_classes = ((void **)(base + T_VT_PHX_CONTAINER_INSTANCE))[T_VT_FILE_UPDATE] == g_container_update &&
                     ((void **)(base + T_VT_PHX_GROUP_INSTANCE))[T_VT_FILE_UPDATE] == g_group_update;
-    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    } __except (hlib_fault_filter(GetExceptionCode())) {
         g_classes = 0;
     }
     return g_classes;
@@ -161,7 +161,9 @@ int wr_read_property(WrProps *c, const void *rec, void *props, int (*take)(void 
         c->getters = 0;
         return 0;
     }
-    LONG depth = c->cs->RecursionCount;
+    /* the count means something only to the owner; a caller that does not own the section leaves it as it finds it */
+    int owner = c->cs->OwningThread == (HANDLE)(uintptr_t)GetCurrentThreadId();
+    LONG depth = owner ? c->cs->RecursionCount : 0;
     void (*free_variant)(void *) = (void (*)(void *))hlib_target(T_PHX_VARIANT_FREE);
     void **vt = *(void ***)rec;
     memset(var, 0, sizeof var);

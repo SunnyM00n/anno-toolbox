@@ -1,5 +1,5 @@
 /* The account core (account_logic.h): scope, registry, accounts and transfers, the three supplies, modifiers, the
-   curves and the composer. Pure C; account_test.c covers it, and the energy and eco balance rules of economy/ run on it. */
+   curves and the composer. Pure C; account_test.c covers it, and the energy and eco balance rules of balance/ run on it. */
 #include "account_logic.h"
 #include "util.h"
 #include <math.h>
@@ -12,8 +12,6 @@ AcScope ac_scope(int kind, uint32_t a, uint32_t b) {
     AcScope s = {(uint8_t)kind, a, b};
     return s;
 }
-
-int ac_scope_eq(AcScope x, AcScope y) { return x.kind == y.kind && x.a == y.a && x.b == y.b; }
 
 /* registry */
 
@@ -169,8 +167,6 @@ int ac_range_index(double v, const int (*ranges)[2], int n) {
         if (ranges[s][0] <= v && v <= ranges[s][1]) return s;
     return n / 2;
 }
-
-int ac_range_has(double v, int lo, int hi) { return lo <= v && v <= hi; }
 
 double ac_normalized(double v, double lo, double hi) {
     if (hi == lo) return 0;

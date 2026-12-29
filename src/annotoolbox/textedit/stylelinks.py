@@ -11,10 +11,9 @@ from __future__ import annotations
 
 import json
 
-from ..formats import phoenix, phoenixedit, phoenixread
+from ..formats import phoenix, phoenixedit, phoenixfields, phoenixread
 from ..gamedata.assets.gamefiles import CGameFiles
 from ..infra.buildcache import write_atomic
-from ..uiengine import fields
 from .fontchain import CFontChain
 
 WIDGET_KINDS = (b"WI", b"CP")
@@ -80,7 +79,7 @@ class CStyleLinks:
             for node in phoenixedit.walk(root):
                 if phoenixedit.get_entry(node, FIELD) is None:
                     continue
-                key = text_id(str(fields.get(node, FIELD) or ""))
+                key = text_id(str(phoenixfields.get(node, FIELD) or ""))
                 font = fonts.get(phoenixedit.get_ref(node, "TextStyle") or "")
                 if key and font:
                     found.setdefault(key, set()).add(font)
@@ -91,7 +90,7 @@ class CStyleLinks:
         return {
             guid: font
             for guid, style in self.m_chain._read()[b"TS"].items()
-            if (font := fields.get(style, "LocalizedFont"))
+            if (font := phoenixfields.get(style, "LocalizedFont"))
         }
 
     def fonts_of(self, key: str) -> tuple[str, ...]:

@@ -13,12 +13,12 @@ from dataclasses import dataclass, field
 
 from ..formats import isd2070
 from ..infra.i18n import tr
+from ..islandkit import islandmeta
+from ..islandkit.editsession import CEditSession
+from ..islandkit.formats.isd import props as isd_props
 from ..islands import islandinfo, sessionsettings
+from ..islands.editmodel import SChange, copy_json
 from ..othergames.isd1701 import CIsland1701
-from . import islandmeta
-from .editchange import SChange, copy_json
-from .editsession import CEditSession
-from .formats.isd import props as isd_props
 
 ASSETS_117 = "data/base/config/export/assets.xml"
 
@@ -200,8 +200,8 @@ def _properties_section(editor) -> SSection | None:
 
 def sections_for(editor, session: CEditSession) -> list[SSection]:
     """The sections of the open island, empty when it has none (a built island or one only looked at)."""
-    from .a7mviewer import CA7mViewer
-    from .formats.a7m.edit117 import CVanillaEditor
+    from ..islandkit.formats.a7m.edit117 import CVanillaEditor
+    from ..islandkit.othergames.a7mviewer import CA7mViewer
 
     if session.m_readonly:
         return []

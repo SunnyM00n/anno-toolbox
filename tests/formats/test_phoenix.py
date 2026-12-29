@@ -294,3 +294,12 @@ def test_a_cut_file_is_an_eof_error_not_an_index_error():
         phoenixread.CDecoder(SCHEMA, b"\x80\x80").varint()
     with pytest.raises(EOFError):
         phoenixread.CDecoder(SCHEMA, b"PHX").header()
+
+
+def test_generated_files_are_the_files_of_the_folder_by_name_and_none_without_it(tmp_path):
+    assert phoenix.generated_files(tmp_path) == {}
+    folder = tmp_path / phoenix.GENERATED
+    (folder / "sub").mkdir(parents=True)
+    (folder / "b").write_bytes(b"2")
+    (folder / "a").write_bytes(b"1")
+    assert phoenix.generated_files(tmp_path) == {"a": b"1", "b": b"2"}  # a folder inside is not a file

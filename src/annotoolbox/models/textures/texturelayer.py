@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import contextlib
 import contextvars
+import functools
 import os
 import struct
 import tempfile
@@ -47,6 +48,20 @@ def read_pixels(data: bytes) -> np.ndarray:
             raise ddsdecode.CUnsupportedDds(str(exc)) from exc
 
 
+@functools.lru_cache(maxsize=4)
+def _cached_pixels(path: str, mtime_ns: int, size_bytes: int) -> np.ndarray:
+    pixels = read_pixels(Path(path).read_bytes())
+    pixels.setflags(write=False)
+    return pixels
+
+
+def _decoded_pixels(source: Path) -> np.ndarray:
+    """``read_pixels`` of a file, kept for the last few files read: a texture a cfg's maps are all made from (a
+    gloss, a dye mask, a decal crop of one picture) is decoded once, not once per map. Read-only."""
+    stat = source.stat()
+    return _cached_pixels(str(source), stat.st_mtime_ns, stat.st_size)
+
+
 def dds_to_png(source: Path, out_dir: Path) -> Path:
     """``source`` as a PNG of the stored values: numpy decodes every format it reads (``read_pixels``), texconv the rest
     (``CTextureConversionError`` when texconv is not there either)."""
@@ -55,7 +70,7 @@ def dds_to_png(source: Path, out_dir: Path) -> Path:
     out_dir.mkdir(parents=True, exist_ok=True)
     png = out_dir / (source.stem + ".png")
     try:
-        Image.fromarray(read_pixels(source.read_bytes()), "RGBA").save(png)
+        Image.fromarray(_decoded_pixels(source), "RGBA").save(png)
         return png
     except (ddsdecode.CUnsupportedDds, OSError) as exc:
         reason = exc
@@ -121,9 +136,19 @@ def _cache_file(key: str) -> Path:
 
 
 def _cache_key(kind: str, source: bytes, is_srgb: bool, is_srgb_input: bool, mip_count: int) -> str:
-    """By the source bytes, the format, the mip count, the encoder and the filter version (build-cache.md)."""
+    """By the source bytes, the format, the mip count, the encoder, the decoder that read the source (a fix to it changes
+    the pixels), whether the data is vectors (the CPU encoder only) and the filter version (build-cache.md)."""
     return buildcache.digest(
-        "bc7", kind, encoder_id(), is_srgb, is_srgb_input, mip_count, mipchain.FILTER_VERSION, source
+        "bc7",
+        kind,
+        encoder_id(),
+        buildcache.code_version("models.textures.ddsdecode"),
+        _VECTORS.get(),
+        is_srgb,
+        is_srgb_input,
+        mip_count,
+        mipchain.FILTER_VERSION,
+        source,
     )
 
 
@@ -173,11 +198,15 @@ def rgba_to_bc7(pixels, is_srgb: bool = False, is_srgb_input: bool = False, mip_
     return _encode(pixels, is_srgb, is_srgb_input, mip_count)[0]
 
 
-def _encode(pixels, is_srgb: bool, is_srgb_input: bool, mip_count: int) -> tuple[bytes, bool]:
+def _encode(pixels, is_srgb: bool, is_srgb_input: bool, mip_count: int, is_color: bool = False) -> tuple[bytes, bool]:
     """``rgba_to_bc7``'s bytes, and whether they are what this run's encoder writes (False: the GPU failed on every
-    adapter and the CPU encoder stood in, a file no cache may keep under the run's key)."""
+    adapter and the CPU encoder stood in, a file no cache may keep under the run's key). `is_color`: the pixels are a
+    colour picture whose values are sRGB-stored in a UNORM file: its mips are filtered in linear light too."""
     levels = mipchain.mip_chain(
-        pixels, mip_count, is_gamma=is_srgb and is_srgb_input, is_srgb_target=is_srgb and not is_srgb_input
+        pixels,
+        mip_count,
+        is_gamma=(is_srgb and is_srgb_input) or (is_color and not _VECTORS.get()),  # vectors are never gamma-filtered
+        is_srgb_target=is_srgb and not is_srgb_input,
     )
     height, width = levels[0].shape[:2]
     if not _VECTORS.get() and is_gpu_enabled() and bc7gpu.wanted(width, height):
@@ -233,9 +262,10 @@ def png_to_bc7(
     should_use_cache: bool = True,
     mip_count: int = 0,
     is_srgb_input: bool = False,
+    is_color: bool = False,
 ) -> Path:
     """``source`` (a PNG) as a BC7 DDS at ``destination`` (``rgba_to_bc7`` says how ``is_srgb`` and ``is_srgb_input``
-    read the values)."""
+    read the values). ``is_color``: a colour map, whose mips are filtered in linear light (``convert_dds``)."""
 
     def make() -> tuple[bytes, bool]:
         import numpy as np
@@ -246,10 +276,17 @@ def png_to_bc7(
                 pixels = np.asarray(image.convert("RGBA"), np.uint8)
         except OSError as exc:
             raise CTextureConversionError(f"{source} is not an image: {exc}") from exc
-        return _encode(pixels, is_srgb, is_srgb_input, mip_count)
+        return _encode(pixels, is_srgb, is_srgb_input, mip_count, is_color)
 
     return _cached_bc7(
-        "png", source.read_bytes(), make, destination, is_srgb, is_srgb_input, mip_count, should_use_cache
+        "png-color" if is_color else "png",
+        source.read_bytes(),
+        make,
+        destination,
+        is_srgb,
+        is_srgb_input,
+        mip_count,
+        should_use_cache,
     )
 
 
@@ -286,17 +323,7 @@ def grey_to_bc4(grey, destination: Path, should_use_half_size: bool = True) -> P
 
 def png_to_bc4(source: Path, destination: Path) -> Path:
     """The red channel of a PNG as a BC4_UNORM DDS with its full mip chain (the ground materials' height maps):
-    texconv when it is there, else ``bc4encode`` with our own mips and the same DX10 header."""
-    texconv = texbackend.texconv()
-    if texconv is not None:
-        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True, prefix="a2070_bc4_") as temp_folder:
-            arguments = ["-f", "BC4_UNORM", "-m", "0", "-ft", "dds", "-o", temp_folder, "-y", "-nologo", str(source)]
-            result = run_tool(texconv, arguments, timeout_s=TEXCONV_TIMEOUT_S)
-            produced = Path(temp_folder) / (source.stem + ".dds")
-            if not result.ok or not produced.is_file():
-                raise CTextureConversionError(f"texconv BC4 failed on {source}: {result.stderr or result.stdout}")
-            buildcache.write_atomic(destination, produced.read_bytes())
-        return destination
+    always ``bc4encode`` with our own mips (the DX10 header), so the bytes never depend on texconv being installed."""
     import numpy as np
     from PIL import Image
 
@@ -422,19 +449,24 @@ def format_problem(original: bytes, written: bytes) -> str | None:
     )
 
 
-def convert_dds(source: Path, destination: Path, is_srgb: bool = False) -> Path:
+def convert_dds(source: Path, destination: Path, is_srgb: bool = False, is_color: bool = False) -> Path:
     """DDS to BC7 DDS with a full mip chain, numpy decode to encoder with no PNG in between. The decoded values are the
     stored ones (no gamma step), so an sRGB output keeps them. A DDS seen before is found by its bytes. A format numpy
-    does not read goes through texconv and a PNG."""
+    does not read goes through texconv and a PNG. `is_color`: a colour map stored UNORM with sRGB content (an albedo,
+    a particle's picture): its mips are filtered in linear light, not on the stored values."""
     data = source.read_bytes()
 
     def make() -> tuple[bytes, bool]:
-        return _encode(ddsdecode.read_dds(data), is_srgb, is_srgb, 0)
+        return _encode(read_pixels(data), is_srgb, is_srgb, 0, is_color)  # mends a text copy's line breaks too
 
     try:
-        return _cached_bc7("dds", data, make, destination, is_srgb, is_srgb, 0, True)
+        return _cached_bc7("dds-color" if is_color else "dds", data, make, destination, is_srgb, is_srgb, 0, True)
     except ddsdecode.CUnsupportedDds:
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True, prefix="a2070_tex_") as temp_folder:
             return png_to_bc7(
-                dds_to_png(source, Path(temp_folder)), destination, is_srgb=is_srgb, is_srgb_input=is_srgb
+                dds_to_png(source, Path(temp_folder)),
+                destination,
+                is_srgb=is_srgb,
+                is_srgb_input=is_srgb,
+                is_color=is_color,
             )

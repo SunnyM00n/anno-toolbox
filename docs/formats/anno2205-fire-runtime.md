@@ -1,46 +1,47 @@
 # Fire runtime: how Anno 2205 plays its interface
 
-How the game starts, loads and drives the Flash movies of its interface, read from the ActionScript of the 82 code
-blocks (`feuabcread`, `feuabcops`, `feuabcsim`, `feuscreens`) and, where a mark says so, states the game's rules.
-The format is [`anno2205-fire-movie-format.md`](anno2205-fire-movie-format.md).
+This page describes how the game starts, loads and drives the Flash movies of its interface. It is read from the
+ActionScript of the 82 code blocks (`feuabcread`, `feuabcops`, `feuabcsim`, `feuscreens`). Where a mark says so, it
+states the game's rules. The format is [`anno2205-fire-movie-format.md`](anno2205-fire-movie-format.md).
 
-Marks: **[R]** the game's rule, not yet seen in a run; **[I]** inferred; **[open]** not known yet. Unmarked statements were
-read from the movies. Counts of calls and listeners are **per class of the menu controller's movie** (`ui_release.feu`
-carries every screen class once: 394 classes, 496 `ExternalInterface.call` sites of which 97 are `GetData`); the 82
-movies repeat the library, so a count over all movies is much larger (5,982 `GetData` call sites, 30,869 call sites in
-all).
+Marks: **[R]** the game's rule, not yet seen in a run; **[I]** inferred; **[open]** not known yet. Unmarked statements
+were read from the movies. Counts of calls and listeners are **per class of the menu controller's movie**
+(`ui_release.feu` carries every screen class once: 394 classes, 496 `ExternalInterface.call` sites of which 97 are
+`GetData`). The 82 movies repeat the library, so a count over all movies is much larger (5,982 `GetData` call sites,
+30,869 call sites in all).
 
-Note: nothing here was seen running in the game.
+None of this is seen running in the game yet.
 
 ## The pieces
 
 - **The game** (the program) hosts the movies in Fire, its Flash player. It owns the data (what the interface shows),
-  the text database, the sounds, the pictures and the input; it answers the movies' calls.
-- **`ui_release.feu`** is the one movie that runs the interface: its document class `Main` (over `player.PlayerSkeleton`)
+  the text database, the sounds, the pictures and the input, and it answers the movies' calls.
+- **`ui_release.feu`** is the one movie that runs the interface. Its document class `Main` (over `player.PlayerSkeleton`)
   owns the `MenuController`, which loads every other movie and creates the screens from them.
-- **A screen** is a class (`menu.TitleScreen`) wrapped around the loaded movie's content. It is also a **frame**, a
-  name the game knows it by: the screen class's name without its package, and for a generated one without `Frame`
-  (`TitleScreenFrameBase` is the base of `TitleScreen`; the frame is `TitleScreen`) [R].
+- **A screen** is a class (`menu.TitleScreen`) wrapped around the loaded movie's content. It is also a **frame**, a name
+  the game knows it by: the screen class's name without its package, and for a generated one without `Frame`
+  (`TitleScreenFrameBase` is the base of `TitleScreen`, and the frame is `TitleScreen`) [R].
 - **The component library** (`fire.core`, `fire.ui`, `components`, `utils`): `Component`, `InteractiveComponent`,
   `FocusableComponent`, buttons, sliders, lists, text areas, combo boxes, video player and image loader. Every movie
   carries its own copy.
 
 ## Boot
 
-1. The game starts with `ui_epilepsy_warning.feu`; when it reports `TitleLoaded` the game loads `ui_release.feu` [R].
-2. `Main` waits for `ADDED_TO_STAGE`, then creates the keyboard focus controller, the `MenuController`, the colour
+1. The game starts with `ui_epilepsy_warning.feu`. When that movie reports `TitleLoaded`, the game loads
+   `ui_release.feu` [R].
+2. `Main` waits for `ADDED_TO_STAGE`. It then creates the keyboard focus controller, the `MenuController`, the colour
    manager and the drag-and-drop manager, listens to the engine's events (below) and loads the layout movie
-   (`LAYOUT_MOVIE`) with a `Loader`. The layout and layout configuration are on the ActionScript side [R]. When the layouts
-   are in, `Main` calls `Common.LayoutsLoaded` (after `OnScreenViewLoaded` [I]); the game answers with the engine event
-   `InitLayout {loadAllMenus}` [R].
+   (`LAYOUT_MOVIE`) with a `Loader`. The layout and layout configuration are on the ActionScript side [R]. When the
+   layouts are in, `Main` calls `Common.LayoutsLoaded` (after `OnScreenViewLoaded` [I]). The game answers with the engine
+   event `InitLayout {loadAllMenus}` [R].
 3. `MenuController.Init` gets the layouts and the root movie, builds the list of every screen's name from its own table
    (80 rows, 103 screen classes; the table is below) and calls `PlayerFrameList` with the names. **A movie must call
-   `PlayerFrameList` with its frames' names before the game can bind them** [R]. With `loadAllMenus` all 80 rows are
-   queued; otherwise only rows 0, 1 and 6 (`icon_library.feu`, `icon_library2.feu`, `dark_overlay.feu`) and the rest
-   later, on demand (a `Load` event for a screen that is not loaded queues its row).
-4. `LoadNextMenu` takes a row from the queue and loads the movie named in it with a `Loader` (one at a time; the
-   application domain is the current one, so the library classes are shared). When the movie is loaded
-   (`OnSubMenuLoaded`, `OnMenuLoaded`) the controller constructs every screen class of the row with the loaded content
+   `PlayerFrameList` with its frames' names before the game can bind them** [R]. With `loadAllMenus`, all 80 rows are
+   queued. Otherwise only rows 0, 1 and 6 (`icon_library.feu`, `icon_library2.feu`, `dark_overlay.feu`) are queued, and
+   the rest later, on demand (a `Load` event for a screen that isn't loaded queues its row).
+4. `LoadNextMenu` takes a row from the queue and loads the movie named in it with a `Loader`, one at a time. The
+   application domain is the current one, so the library classes are shared. When the movie is loaded (`OnSubMenuLoaded`,
+   `OnMenuLoaded`), the controller constructs every screen class of the row with the loaded content
    (`new ScreenClass(content)`), keeps it in the row, places it by its layout, and calls the game: `Loaded` with its
    frame name.
 5. `Common.initialized`: the game answers with `SetGlobalVar {varKey "version", varValue}` with a version value [R].
@@ -49,15 +50,16 @@ Note: nothing here was seen running in the game.
 
 | Step | Who | What |
 |---|---|---|
-| `Load` | game | the screen is shown for the first time: `OnLoadMenu` finds the screen of that frame name; if it exists, the controller calls `Loaded`; if not, its row is queued |
+| `Load` | game | the screen is shown for the first time: `OnLoadMenu` finds the screen of that frame name. If it exists, the controller calls `Loaded`. If not, its row is queued |
 | `Create` | game | after `Loaded`: `OnCreateMenu` calls the screen's `Create()` (the generated base sets every field to its default) and then calls `ASInit` |
-| `InvalidateData` | game | data changed: the screen's `Invalidate()` runs: it calls `GetData` and hands the answer to `UpdateGameData` |
+| `InvalidateData` | game | data changed: the screen's `Invalidate()` runs. It calls `GetData` and hands the answer to `UpdateGameData` |
 | `Visibility {visibility}` | game | show or hide (`OnSetMenuVisibility` sets the screen's `Visibility`, which calls `OnShow` / `OnHide` [I]); only the last pending value is kept [R] |
 | `Extent {x, y}`, `Position3D {PositionX, PositionY}` | game | the screen's size and the 3D anchor of a menu that follows an object |
 | clicks, selections | movie | the screen calls its callback (below) |
 
-Every frame accepts `ASInit`, `Loaded`, `Show`, `Hide` and `OnVisiblityComplete` (sic: the game's spelling), plus
-three more that no movie calls, and its own [R]. The events carry `menu`, the frame name; events sent before the movie has loaded are queued [R].
+Every frame accepts `ASInit`, `Loaded`, `Show`, `Hide` and `OnVisiblityComplete` (sic: the game's spelling), plus three
+more that no movie calls, and its own [R]. The events carry `menu`, the frame name. The game queues events sent before
+the movie has loaded [R].
 
 ## The three channels
 
@@ -68,17 +70,17 @@ game.
 
 `ExternalInterface.call(<frame name>, "GetData")` returns an object [R]:
 
-- it carries **only the fields that changed since the last call**; the movie merges them into what it has [R];
-- numbers that are fixed point travel as the stored integer over 4096 [R]; texts arrive already resolved to strings
-  (the game looked up the text id) [R]; lists arrive as arrays of objects, **only the changed elements** with the removed
-  ones reported [R]; objects may nest;
-- some names are 3D portrait render targets, not pictures [I].
+- It carries **only the fields that changed since the last call**, and the movie merges them into what it has [R].
+- Fixed-point numbers travel as the stored integer over 4096 [R]. Texts arrive already resolved to strings (the game
+  looked up the text ID) [R]. Lists arrive as arrays of objects, **only the changed elements**, with the removed ones
+  reported [R]. Objects may nest.
+- Some names are 3D portrait render targets, not pictures [I].
 
 The movie reads it in the screen's `UpdateGameData(data)`. A **generated frame** (`toolone.GeneratedFrames.<Frame>FrameBase`)
-reads each field by its name, converts it and passes it to its own `Set_<Field>`; its `Create` first sets a default for
+reads each field by its name, converts it and passes it to its own `Set_<Field>`. Its `Create` first sets a default for
 each. The screen class then overrides `UpdateGameData` to read further fields straight off the object and lay out.
-The 18 generated frames of the library (16 with a field list) and their fields (name, then the conversion the frame applies; `Object` fields
-are nested objects or arrays):
+The library has 18 generated frames (16 with a field list). The table lists their fields (name, then the conversion the
+frame applies; `Object` fields are nested objects or arrays):
 
 | Frame | Screen class | Fields | `GetData` fields set by the generated frame (name: conversion) |
 |---|---|---|---|
@@ -111,8 +113,8 @@ read all their data this way):
 | `menu.Globalbar` | 20 | `ConstructionWarning`, `CorporationDifficultyLogo`, `CorporationLevel`, `CorporationLogo`, `CreditsAdded`, `CurrentSelected`, `GlobalPopulationCount`, `GoodsWarning`, `IsDifficultyUpgradeSelected`, `IsLoading`, `LoadedTitle`, `LoadingFinished`, `LoadingProgress`, `LoadingTitle`, `MaintenanceWarning`, `Materials`, `MetaButtonToolTipGUID`, `PlayerResources`, `PublicBuildingWarning`, `StrategicViewUnlocked` |
 | `menu.TitleScreen` | 16 | `CanContinue`, `CorporationDifficulty`, `CorporationIcon`, `CorporationLevel`, `CorporationName`, `CorporationTitle`, `DLCGUIDs`, `DLCIcons`, `DLCRequiredGUIDs`, `DLCRequiredIcons`, `DLCUnlocks`, `HasCorporation`, `HasLastCorporation`, `IsOnline`, `LogoVideoPathIntro`, `NewsItems` |
 
-The defaults a generated frame sets in `Create` include text ids (`Set_ProfileSelectionTooltip(7808)`): they are
-ids of the game's text database, resolved by the localisation below.
+The defaults a generated frame sets in `Create` include text IDs (`Set_ProfileSelectionTooltip(7808)`). They are IDs of
+the game's text database, resolved by the localisation below.
 
 ### 2. Callbacks and services: the movie's calls out
 
@@ -122,27 +124,27 @@ ids of the game's text database, resolved by the localisation below.
 name** (a service, or another frame called by its name: `Common` 51, `CursorManager` 6, `TooltipManager` 3, ...).
 Facts from the game [R]:
 
-- A callback is **queued** and runs on the game's side after the Flash call returns; it is not run during it, and it
-  returns nothing to the movie.
+- A callback is **queued** and runs on the game's side after the Flash call returns. It doesn't run during the call, and
+  it returns nothing to the movie.
 - Arguments are plain values, mostly none or one integer (a GUID or an index).
-- 101 frames, 315 registrations, 279 distinct names; 234 of them are frame callbacks (228 of a frame's own, 6 shared by
-  all), matching the movies; 17 registered names no movie calls.
-- `Common`, `CursorManager` (`setCursor`) and `TooltipManager` are **services**, not frames. The fullscreen-movie frame is
-  `FullScreenMovie` (a frame of its own).
+- The game has 101 frames, 315 registrations and 279 distinct names. 234 of them are frame callbacks (228 of a frame's
+  own, 6 shared by all), matching the movies, and 17 registered names are called by no movie.
+- `Common`, `CursorManager` (`setCursor`) and `TooltipManager` are **services**, not frames. The fullscreen-movie frame
+  is `FullScreenMovie` (a frame of its own).
 - `Common.playSound(guid)` takes a sound asset's GUID, which the game maps to a sound event on its interface sound
   object [R]. `Common.initColors()` returns the 45 ARGB integers of the interface colour table, in the order of the
   game's `GUIBalancing/Colors/TextColors` [I: the order].
 
-What the movies call, found by the stack follower (the call sites per class of `ui_release.feu`; `local2`-style
-expressions the follower could not resolve are left out):
+The stack follower found what the movies call (the call sites per class of `ui_release.feu`). It left out `local2`-style
+expressions it couldn't resolve.
 
-**Frame callbacks** (the method name through a frame name). 237 names are called through a
-frame name in the movies' code: `ASInit`, `Loaded`, `OnVisiblityComplete` of the six shared ones, and the screens' own:
+**Frame callbacks** (the method name through a frame name). The movies' code calls 237 names through a frame name:
+`ASInit`, `Loaded`, `OnVisiblityComplete` of the six shared ones, and the screens' own:
 
 `Build`, `Button1`, `Button2`, `CheckCorporationName`, `CloseFrame`, `DeleteProfile`, `Demolish`, `DynamicTextureInit`, `EntryHighlighted`, `EntryOver`, `Eyedrop`, `LoadProfile`, `MouseOverBuilding`, `MouseOverGood`, `Move`, `MovieFinished`, `OnAbortQuest`, `OnAccept`, `OnAcceptClicked`, `OnAcceptQuest`, `OnActPageSelected`, `OnActionButtonClicked`, `OnActionClicked`, `OnActivate`, `OnAlignMap`, `OnAnimationEnded`, `OnApplyButtonClicked`, `OnBackButtonClicked`, `OnBackClicked`, `OnBuildMenuClicked`, `OnBuildingOverviewButtonClicked`, `OnButtonPressed`, `OnCallFleetClicked`, `OnCameraControl0`, `OnCameraControl1`, `OnCameraControl2`, `OnCameraControl3`, `OnCameraControl4`, `OnCameraControl5`, `OnCancel`, `OnCancelButtonClicked`, `OnCancelClicked`, `OnCentralStorageClicked`, `OnChangeAmount`, `OnCheckBoxChanged`, `OnClaimArea`, `OnClose`, `OnCloseAuctionEnder`, `OnCloseButtonClicked`, `OnCloseClicked`, `OnCollectClicked`, `OnCollectResources`, `OnComboBoxChanged`, `OnConfirm`, `OnConfirmButtonClicked`, `OnConfirmation`, `OnConstructionWarningClicked`, `OnContinue`, `OnContinueClicked`, `OnCorporationClicked`, `OnCreateCorporationClicked`, `OnCreditsClicked`, `OnCrowdsChanged`, `OnCustomizeClicked`, `OnDLCOverview`, `OnDecline`, `OnDecreaseAmt`, `OnDefaultsClicked`, `OnDelete`, `OnDeleteRoute`, `OnDeselectSession`, `OnDistanceQualityChanged`, `OnDominanceShareBonus`, `OnEconomicWarfareClicked`, `OnEditRoute`, `OnEnterSession`, `OnEntryButtonClicked`, `OnEspionage`, `OnFactoryToggle`, `OnGammaChanged`, `OnGoodSelected`, `OnGoodsWarningClicked`, `OnGraphicsQualityChanged`, `OnHighBid`, `OnHoverGoodSelected`, `OnHoverOverVehicleSlot`, `OnIncreaseAmt`, `OnIndexChanged`, `OnInputButtonClicked`, `OnInteract`, `OnInteractionButtonClicked`, `OnJumpControl`, `OnLightingChanged`, `OnListUpdate`, `OnLoad`, `OnLoadSession`, `OnLogoSelected`, `OnLogout`, `OnLowBid`, `OnMaintenanceWarningClicked`, `OnMasterVolumeChanged`, `OnMaxAmt`, `OnMinimapButtonClicked`, `OnModeChanged`, `OnMouseLeftSession`, `OnMouseOut`, `OnMouseOver`, `OnMouseOverSession`, `OnMultiSamplingChanged`, `OnMusicVolumeChanged`, `OnNameChanged`, `OnNewRoute`, `OnNewsChanged`, `OnNewsClicked`, `OnNewsTweenFinished`, `OnNextButtonClicked`, `OnNextClicked`, `OnNotificationClicked`, `OnObjectLODChanged`, `OnOvertakeButtonClicked`, `OnPickup`, `OnPopulationLevelButtonClicked`, `OnPopulationUpgrade`, `OnPostEffectsChanged`, `OnPromotionButtonClicked`, `OnPublicWarningClicked`, `OnQuestPageSelected`, `OnQuitClicked`, `OnQuitGameClicked`, `OnRedeemClicked`, `OnRepair`, `OnRerollClicked`, `OnRerollSectorEffectClicked`, `OnResolutionChanged`, `OnResourceCollectSelected`, `OnReturn`, `OnRevive`, `OnRouteEntered`, `OnRouteLeft`, `OnSFXVolumeChanged`, `OnSatisfactionInfluencesTaxes`, `OnScienceClicked`, `OnScoreBarClicked`, `OnScroll`, `OnSelectAllClicked`, `OnSelectAudioLanguage`, `OnSelectConstructionCostRefunds`, `OnSelectConsumption`, `OnSelectCorporationClicked`, `OnSelectDifficulty`, `OnSelectDistributionCenterOutput`, `OnSelectGood`, `OnSelectLossCondition`, `OnSelectMilitaryEnemyStrength`, `OnSelectMilitaryInvasions`, `OnSelectMilitaryProgress`, `OnSelectNpcLevelSpeed`, `OnSelectOptionalQuestFrequency`, `OnSelectOptionalQuestRewards`, `OnSelectOptionalQuestTimeout`, `OnSelectProduct`, `OnSelectRelocateBuildings`, `OnSelectRevenue`, `OnSelectSession`, `OnSelectStartCredits`, `OnSelectTemporarySectorEffects`, `OnSelectTextLanguage`, `OnSelectTraderPrices`, `OnSelectTraderRefillRate`, `OnSelectWorkforce`, `OnSessionSelected`, `OnSetCamera`, `OnSetDestructibleShips`, `OnSetFilter`, `OnSetInactiveCosts`, `OnSetIndustryBoost`, `OnSetPickupQuests`, `OnSetRightClickMenu`, `OnSetState`, `OnSetTutorialMode`, `OnSettingsButtonClicked`, `OnSettingsClicked`, `OnShaderQualityChanged`, `OnShadowChanged`, `OnShipSelect`, `OnStartAuction`, `OnStartStopButtonClicked`, `OnStepButtonClicked`, `OnStrategicButtonClicked`, `OnSwitchMode`, `OnSwitchSelected`, `OnTabClicked`, `OnTerrainQualityChanged`, `OnTextureQualityChanged`, `OnTitleScreenFadedIn`, `OnToggleAutoSave`, `OnToggleCameraSetting`, `OnToggleCameraZoom`, `OnToggleDaytime`, `OnToggleEdgeScrolling`, `OnToggleNeedLock`, `OnToggleNewsTicker`, `OnToggleReflections`, `OnToggleRevegetation`, `OnToggleRightclickmenu`, `OnToggleShowSlotGhosts`, `OnToggleSubtitles`, `OnToggleTutorialMode`, `OnToggleUpgrade`, `OnToggleVSync`, `OnUIVolumeChanged`, `OnUPlayItemClicked`, `OnUnitClicked`, `OnUpdateProfile`, `OnUpgrade`, `OnUplayClicked`, `OnVehicleButtonClicked`, `OnVisibilityChanged`, `OnVoiceVolumeChanged`, `OnVoteClicked`, `OnVotingSelected`, `OnWaterChanged`, `OnWindowModeChanged`, `OnWorldMarketSelected`, `SelectGood`, `SelectProfile`, `SendTransformMatrix`, `Skip`, `SwitchToGame`, `Tab`, `TooltipSize`, `Upgrade`, `UpgradeMode`, `Visibility`
 
-(The movies' code names 237 methods through a frame name against the game's 234. The two lists were not compared name
-by name, so the difference of three is unexplained: **[open]**.)
+The movies' code names 237 methods through a frame name, against the game's 234. The two lists aren't compared name
+by name, so the difference of three is unexplained: **[open]**.
 
 **Services and literal targets** (first argument a literal name):
 
@@ -164,13 +166,14 @@ by name, so the difference of three is unexplained: **[open]**.)
 | `ObjectmenuAstronautCamp` | 1 | `OnStartSpecialDelivery` |
 | `ScienceTree` | 1 | `OnStartResearch` |
 
-`Input`, `DynText`, `Clipboard` and the other literal targets are called by name like a frame; which of them the game
-registers as a frame and which as a service is **[open]** (`Common`, `CursorManager` and `TooltipManager` are services [R]).
+`Input`, `DynText`, `Clipboard` and the other literal targets are called by name like a frame. Which of them the game
+registers as a frame and which as a service is **[open]** (`Common`, `CursorManager` and `TooltipManager` are services
+[R]).
 
 ### 3. Engine events: the game's calls in
 
-The game does not call a movie's functions directly: it **dispatches events** on `Engine.eventDispatcher`, and the
-library listens by a string name [C: the game queues them until the movie is loaded]. 42 names are listened to:
+The game doesn't call a movie's functions directly. It **dispatches events** on `Engine.eventDispatcher`, and the
+library listens by a string name [R: the game queues them until the movie is loaded]. The library listens to 42 names:
 
 | Event name | Listened to by |
 |---|---|
@@ -226,13 +229,13 @@ The shapes of the arguments [R]:
   virtualFixedRatioOffsetY}`, `UpdateLocaTexts`, `DynTextUpdate` and `DynTextRemove {texts}`, `SetGlobalVar {varKey,
   varValue}`, `InitLayout {loadAllMenus}`, `StartDrag`, `EndDrag`, `PlayScreenShotEffect`.
 
-The ordinary Flash display events (mouse, keyboard, focus, timer) are not engine events; the movie gets them from Fire
+The ordinary Flash display events (mouse, keyboard, focus, timer) aren't engine events; the movie gets them from Fire
 like any Flash movie.
 
 ## The table of screens
 
-The menu controller's constructor holds the table: per row the movie file, the screen classes made from it and the layout
-each is placed by. 80 rows, 103 classes. The layouts: `layoutBackground` (1), `layoutBackgroundOverlay` (2), `layoutConstructionMenu` (3), `layoutCredits` (1), `layoutEventDebriefing` (1), `layoutEventObjectMenu` (1), `layoutEventTimer` (1), `layoutGameOver` (1), `layoutGlobalBar` (1), `layoutGlobalBarRight` (1), `layoutInfobar` (1), `layoutInfobarRight` (1), `layoutMainFeedback` (1), `layoutMenuContent` (15), `layoutMeta` (3), `layoutMinimap` (4), `layoutMouseblocker` (1), `layoutMovie` (1), `layoutObjectMenu` (3), `layoutOnScreenText` (1), `layoutOverlay` (2), `layoutPopup` (7), `layoutPortraitVideo` (1), `layoutQuestTracker` (1), `layoutRouteContent` (1), `layoutScreenshot` (2), `layoutSideToastFeedback` (1), `layoutStrategicView` (1), `layoutStrategicViewButtons` (2), `layoutSubMenuContent` (12), `layoutSubtitles` (2), `layoutThirdpartyMenu` (1), `layoutTooltip` (1), `layoutUplayAction` (1), `layoutVehicleBar` (1), `layoutWorldMarketNews` (1).
+The menu controller's constructor holds the table. Each row gives the movie file, the screen classes made from it and
+the layout each is placed by. There are 80 rows and 103 classes. The layouts: `layoutBackground` (1), `layoutBackgroundOverlay` (2), `layoutConstructionMenu` (3), `layoutCredits` (1), `layoutEventDebriefing` (1), `layoutEventObjectMenu` (1), `layoutEventTimer` (1), `layoutGameOver` (1), `layoutGlobalBar` (1), `layoutGlobalBarRight` (1), `layoutInfobar` (1), `layoutInfobarRight` (1), `layoutMainFeedback` (1), `layoutMenuContent` (15), `layoutMeta` (3), `layoutMinimap` (4), `layoutMouseblocker` (1), `layoutMovie` (1), `layoutObjectMenu` (3), `layoutOnScreenText` (1), `layoutOverlay` (2), `layoutPopup` (7), `layoutPortraitVideo` (1), `layoutQuestTracker` (1), `layoutRouteContent` (1), `layoutScreenshot` (2), `layoutSideToastFeedback` (1), `layoutStrategicView` (1), `layoutStrategicViewButtons` (2), `layoutSubMenuContent` (12), `layoutSubtitles` (2), `layoutThirdpartyMenu` (1), `layoutTooltip` (1), `layoutUplayAction` (1), `layoutVehicleBar` (1), `layoutWorldMarketNews` (1).
 
 | Movie | Screen classes | Layout |
 |---|---|---|
@@ -320,15 +323,15 @@ each is placed by. 80 rows, 103 classes. The layouts: `layoutBackground` (1), `l
 ## Layout and the screen frame
 
 - `utils.GUIScreen` keeps the virtual frame (1920 x 1080), the screen frame, the screen offset and the offset that keeps
-  a fixed ratio. The game tells the movies the screen with `screenResize`; `Layout.SCREEN_RESIZE_EVENT` is the same
+  a fixed ratio. The game tells the movies the screen with `screenResize`. `Layout.SCREEN_RESIZE_EVENT` is the same
   string.
 - A **layout** (`fire.ui.Layout`, one per layout name above) anchors a screen: `horizontalAnchor` and `verticalAnchor`
   (`none`, `left`, `right`, `top`, `bottom`, `center`), each with a mode (`ratio` or `pixel`), and the config bits
   keep-aspect (1), clamp (2), horizontal resize (4), vertical resize (8). A component with these as parameters (38
   instances) is placed against its `parentFrame` [I].
 - A screen (`menu.BaseMenu`) has `Extent`, `StageExtent`, `Scale` and `Visibility`, `GetContent()` (its clip) and
-  `GetInfo()`; `OnScreenResize` re-places it.
-- The stage of every movie is 1920 x 1080 pixels or smaller: the movies are drawn at pixel size in the virtual frame,
+  `GetInfo()`. `OnScreenResize` re-places it.
+- The stage of every movie is 1920 x 1080 pixels or smaller. The movies are drawn at pixel size in the virtual frame,
   and the game scales the virtual frame to the screen [I].
 
 ## States
@@ -336,28 +339,28 @@ each is placed by. 80 rows, 103 classes. The layouts: `layoutBackground` (1), `l
 A component's states are **frame labels** of its sprite (the format sheet lists the 34 labels).
 `fire.core.StateHandler` chooses the label that fits the component:
 
-- Five **groups** of states: focus (`focused`, `childfocused`, `unfocused`), up (`up`, `down`), over (`over`, `out`),
-  enable (`enabled`, `disabled`) and check (`checked`, `unchecked`). A label is split into its words, each word
-  naming a state of a group: `checked_focused_over` is check checked, focus focused, over over (`parseLabelState`).
-- **`getBestLabel`** scores each label of the sprite against the component's current states: one point for every group in
-  which the label and the component name the same state; a label that names a different state in a group scores 0 as a
-  whole; the highest score wins.
-- **Ties** go by priority: the groups in the order focus, up, over, enable, check (`priorityList`): the label that
+- There are five **groups** of states: focus (`focused`, `childfocused`, `unfocused`), up (`up`, `down`), over (`over`,
+  `out`), enable (`enabled`, `disabled`) and check (`checked`, `unchecked`). A label is split into its words, and each
+  word names a state of a group: `checked_focused_over` is check checked, focus focused, over over (`parseLabelState`).
+- **`getBestLabel`** scores each label of the sprite against the component's current states. A label scores one point
+  for every group in which the label and the component name the same state. A label that names a different state in a
+  group scores 0 as a whole. The highest score wins.
+- **Ties** go by priority: the groups in the order focus, up, over, enable, check (`priorityList`). The label that
   agrees in the earlier group wins.
-- Sprites with other label words (`start`/`end`, `ongoing`/`finished`, `happy`, ...) are played by code with
-  `gotoAndStop` / `gotoAndPlay`: only three library classes do (`VoteElement`, `CircularProgess` (sic), `GoodsElement`;
-  6 jumps with a literal label); no screen class jumps labels itself. A movie's states are driven by the component
-  library, not by the screens.
+- Code plays sprites with other label words (`start`/`end`, `ongoing`/`finished`, `happy`, ...) with `gotoAndStop` /
+  `gotoAndPlay`. Only three library classes do this (`VoteElement`, `CircularProgess` (sic), `GoodsElement`; 6 jumps
+  with a literal label). No screen class jumps labels itself. The component library drives a movie's states, not the
+  screens.
 
 ## Invalidation
 
-`Component.invalidate(type)` marks a component dirty for a kind of change; the kinds are the constants of
+`Component.invalidate(type)` marks a component dirty for a kind of change. The kinds are the constants of
 `InvalidationType`: `all`, `size`, `state`, `data`, `datarange`, `firstvisible`, `selection`, `focus`, `enable`,
 `target`, `group`, `scroll`, `caret`. The component keeps a hash of what is invalid and what update is pending
-(`m_invalidHash`, `m_pendingUpdateHash`) and validates later: `ActionManager.addNextRenderAction` queues a call for the
-next render and `registerValidateCallBack` lets another object join the validation; `PendingUpdateType` has two values
-(`carettoend`, `carettobegin`), a text caret move deferred until the text is laid out. That these run on the next
-frame, not at once, is read from the names **[I]**.
+(`m_invalidHash`, `m_pendingUpdateHash`) and validates later. `ActionManager.addNextRenderAction` queues a call for the
+next render, and `registerValidateCallBack` lets another object join the validation. `PendingUpdateType` has two values
+(`carettoend`, `carettobegin`): a text caret move deferred until the text is laid out. That these run on the next frame,
+not at once, is read from the names **[I]**.
 
 ## Tweens
 
@@ -373,14 +376,15 @@ frame, not at once, is read from the names **[I]**.
 `STRONG_IN_OUT` 6, `BACK_IN` 7, `BACK_OUT` 8, `BACK_IN_OUT` 9, `BOUNCE_IN` 10, `BOUNCE_OUT` 11, `BOUNCE_IN_OUT` 12, `BEZIER` 13.
 Used: `REGULAR_OUT` 96, `STRONG_IN` 22, `REGULAR_IN` 21, `REGULAR_IN_OUT` 4, `BOUNCE_OUT` 3, `BEZIER` 3, `BACK_IN_OUT` 1,
 `NONE` 1. The screen fades are tweens of `alpha` on the screen's content (0.7 and 0.3 seconds, `REGULAR_OUT`).
-The easing curves themselves are the player's: their formulas are **[open]** (the Flash `fl.motion.easing` family is
-the likely model [I]).
+The easing curves themselves belong to the player, and their formulas are **[open]** (the Flash `fl.motion.easing`
+family is the likely model [I]).
 
 ## Input, pad and focus
 
 - **Mouse and keyboard:** the library listens to `MouseEvent` (`CLICK` is the main one, with `MOUSE_UP`, `MOUSE_OVER`,
   `MOUSE_OUT`, `ROLL_OVER`, `ROLL_OUT`, `MOUSE_DOWN`, `MOUSE_MOVE`, `MOUSE_WHEEL`), `KeyboardEvent` (`KEY_UP`,
-  `KEY_DOWN`), `FocusEvent`. Fire adds `MouseEventEx` and `KeyboardEventEx`. The screens' click handlers act only when the event's `mouseButton` is 0 (the left button [I]).
+  `KEY_DOWN`) and `FocusEvent`. Fire adds `MouseEventEx` and `KeyboardEventEx`. The screens' click handlers act only
+  when the event's `mouseButton` is 0 (the left button [I]).
 - **The pad** has its own events: `PadButtonEvent` (buttons 1 to 4, select, home, start, the two stick presses, accept,
   forward, back, decline, the four directions, the four shoulders; `PRESS` and `RELEASE`), `PadStickEvent` (left and
   right stick, `CHANGE`) and `NavigationEvent` (`UP`, `DOWN`, `LEFT`, `RIGHT`, `NAVIGATE`, `ACCEPT`), `PadNavigationEvent`.
@@ -388,28 +392,29 @@ the likely model [I]).
   instance to focus. `FocusableComponent` handles the navigation (`handleNavigate`, `getNextNeighbor`, `setFocusByName`),
   accepts with `handleAccept`, and takes focus with `focused`; `focusableWhenDisabled` lets a disabled component keep
   focus. A focused component takes the `focused_` states.
-- **Text input** (`InputText`, `FocusableTextArea`) keeps the keyboard focus in `KeyboardFocusController` (it copies and
-  pastes through the engine events `Copy` and `Paste`; `Common.SetKeyboardFocus` hands the focus to the game's side
-  [I]).
-- **Drag and drop** (`DragAndDropManager`): the engine events `StartDrag` and `EndDrag`; the pointer pan is
+- **Text input** (`InputText`, `FocusableTextArea`) keeps the keyboard focus in `KeyboardFocusController`. It copies and
+  pastes through the engine events `Copy` and `Paste`, and `Common.SetKeyboardFocus` hands the focus to the game's side
+  [I].
+- **Drag and drop** (`DragAndDropManager`) uses the engine events `StartDrag` and `EndDrag`. The pointer pan is
   `GestureManager`.
 
 ## Localisation
 
-- Texts are ids of the game's text database. `fire.utils.Localizer.getText(id)` parses the id as an integer text GUID
-  and looks it up in `texts_<language>.xml`, through the text redirect when that is on; a non-numeric id gives the empty
-  text, an unknown number a placeholder text [R]. 227 of 228 numeric `localizationId` values of the movies' parameters
-  resolve in the English table.
+- Texts are IDs of the game's text database. `fire.utils.Localizer.getText(id)` parses the ID as an integer text GUID
+  and looks it up in `texts_<language>.xml`, through the text redirect when that is on. A non-numeric ID gives the empty
+  text, and an unknown number gives a placeholder text [R]. 227 of 228 numeric `localizationId` values of the movies'
+  parameters resolve in the English table.
 - `utils.TextUtils` keeps the registered texts (`RegisterLocalizedText`, `UnregisterLocalizedText`,
-  `UpdateLocalizedText`); the engine events `DynTextUpdate {texts}` and `DynTextRemove {texts}` add and drop dynamic ones, and
-  `UpdateLocaTexts` re-applies every text after a language change. `ConvertToString` and `ConvertTimeToString` are the
-  number and time formatters.
-- `toolone.SpecialGUIDs` holds 8,338 constants: the text ids the code itself needs (storage names, trade slot labels,
+  `UpdateLocalizedText`). The engine events `DynTextUpdate {texts}` and `DynTextRemove {texts}` add and drop dynamic
+  ones, and `UpdateLocaTexts` re-applies every text after a language change. `ConvertToString` and
+  `ConvertTimeToString` are the number and time formatters.
+- `toolone.SpecialGUIDs` holds 8,338 constants: the text IDs the code itself needs (storage names, trade slot labels,
   session overtake texts ...) and other GUIDs.
-- The text files, how a movie names a text id and the tags in square brackets that the game replaces before a text
-  reaches a movie are in [`anno2205-ui-format.md`](anno2205-ui-format.md), "Texts, text tags and a screen's data". The
-  code of the movies replaces no tag (no string constant has the shape of one), and `GetData` hands a movie the
-  finished text ("`GetData`: the game's data in", above). Whether `Localizer.getText` returns a text with its tags replaced is **[open]**.
+- [`anno2205-ui-format.md`](anno2205-ui-format.md), "Texts, text tags and a screen's data", covers the text files, how a
+  movie names a text ID and the tags in square brackets that the game replaces before a text reaches a movie. The code
+  of the movies replaces no tag (no string constant has the shape of one), and `GetData` hands a movie the finished text
+  ("`GetData`: the game's data in", above). Whether `Localizer.getText` returns a text with its tags replaced is
+  **[open]**.
 
 ## The colour manager
 
@@ -431,9 +436,9 @@ how a component names a table colour is **[open]**.
   (`TEXTFIELD_CREATE`, `TEXT_CHANGE`, `FORMAT_CHANGE`) and passes the result to the renderer with
   `CustomRenderOptions.set(field, name, value)`.
 - The game's settings object for a field holds `isDistanceField` (true), `isWorldPos` (false), `thickness` 0.5,
-  `gradient` 0.1 and the inner and outer size, gradient, offset and colour; edges lie at the thickness plus or minus half the
-  gradient; the inner and outer parts apply only when their size is above 0 [R]. The movie's default gradient (0.125) and
-  the game's (0.1) differ; which one the picture is drawn with is **[open]**.
+  `gradient` 0.1 and the inner and outer size, gradient, offset and colour. Edges lie at the thickness plus or minus
+  half the gradient, and the inner and outer parts apply only when their size is above 0 [R]. The movie's default
+  gradient (0.125) and the game's (0.1) differ. Which one draws the picture is **[open]**.
 - A text in world space (`SetWorldPositionRenderOptions`) is drawn by the same path.
 
 ## Video and pictures
@@ -441,13 +446,13 @@ how a component names a table colour is **[open]**.
 - `components.VideoPlayerEx` over `fire.ui.loaders.VideoPlayer` over the native player (`init`, `play`, `pause`, `stop`,
   `resume`, `seek`, `unload`; `videoWidth`, `videoHeight`, `videoFrameRate`, `videoDuration`, `currentPosition`); events
   `VideoPlayerEvent.LOAD`, `LOOP`, `COMPLETE`. Its parameters are `videoId`, `autoStart`, `autoSize`, `enable`.
-- `fire.ui.loaders.ImageLoader` shows a picture by its `imageId` (a string the game resolves to a picture; the movie
-  never holds the pixels); `IconComponent` shows an atlas entry by `iconID` with `resizeMode` fit (0) or none (1).
+- `fire.ui.loaders.ImageLoader` shows a picture by its `imageId`, a string the game resolves to a picture. The movie
+  never holds the pixels. `IconComponent` shows an atlas entry by `iconID` with `resizeMode` fit (0) or none (1).
   Some `GetData` names are render targets of 3D portraits [I].
 
 ## Open questions
 
-- **[open]** The two lists of callback names (the movies' 237, the game's 234) were not compared name by name.
+- **[open]** The two lists of callback names (the movies' 237, the game's 234). They aren't compared name by name.
 - **[open]** Which literal targets other than `Common`, `CursorManager` and `TooltipManager` the game registers as frames.
 - **[open]** The movie's distance-field default (gradient 0.125) against the game's settings object (0.1).
 - **[open]** Which `GetData` names are 3D portrait render targets, and how a screen asks for one.
@@ -456,4 +461,4 @@ how a component names a table colour is **[open]**.
   The data set `GUIColors` of `data/config/game/datasets.xml` lists the same 45 names in the order of the movies'
   constants (`OrangeHighlight` first, `SecurityStateColor4` last).
 
-See also: [Fire movies (`.feu`): the format sheet](anno2205-fire-movie-format.md), [The Flash UI editor for Anno 2205](../apps/flash-ui-editor.md).
+See also: [Fire movies (`.feu`): the format sheet](anno2205-fire-movie-format.md), [The Flash UI app for Anno 2205](../apps/flash-ui-editor.md).

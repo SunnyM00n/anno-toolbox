@@ -2,7 +2,7 @@
 preview in the middle under the open files' tabs, the Inspector, the Preview data and the Data sources on the right,
 the bindings, the animation and the problems below; edits go on the undo stack and are kept in the open project.
 
-``CUiWindow(settings, settings_path)`` is the suite's UI app; ``run`` starts it alone. ``open_game`` and
+``CUiWindow(settings, settings_path)`` is the Toolbox's UI app; ``run`` starts it alone. ``open_game`` and
 ``open_file`` are the entry points other code calls. docs/apps/ui-editor.md is the user's guide.
 """
 
@@ -14,20 +14,23 @@ from pathlib import Path
 
 from PySide6.QtWidgets import QFileDialog, QInputDialog, QMainWindow, QMessageBox
 
+from ..formats import phoenixfields
 from ..infra.i18n import N_, tr, trn
 from ..sources import gametree
-from ..suite import appfolders, gameopen, gamesync, linkannounce, linkscenes, livelink, project, widgets
+from ..suite.apps import appfolders, gamesync
 from ..suite.background import CBackground
+from ..suite.link import linkscenes
+from ..suite.project import project
+from ..suite.widgets import gameopen, widgets
 from ..uiengine import (
     animations,
     baseline,
     bindings,
     elements,
-    fields,
     gameplans,
+    items,
     layout,
     library,
-    operators,
     projectpart,
     tweens,
     uidoc,
@@ -42,12 +45,17 @@ from . import (
     fonts,
     gallery,
     gamedataview,
+    itempath,
+    layoutnote,
     livevalues,
+    modelpage,
     pickers,
     previewattach,
     previewdraw,
     previewmenus,
     problems,
+    projectfiles,
+    recipemaker,
     textinplace,
     uidocks,
     uiframe,
@@ -55,7 +63,7 @@ from . import (
 )
 from .uiframe import APP, GAMES
 
-TITLE = N_("ui.ui_editor")
+TITLE = N_("ui.dialog_title")
 
 
 class _CGame:
@@ -66,6 +74,7 @@ class _CGame:
         self.m_files = uifiles.CUiFiles(tree, cache)
         self.m_library = library.CLibrary.read(tree)
         self.m_models = viewmodels.CViewModels.read(tree)
+        self.m_items = items.CCatalogue()  # our items; `itempath` reads it from the project once there is one
 
 
 class CUiWindow(QMainWindow):
@@ -95,8 +104,8 @@ class CUiWindow(QMainWindow):
         self.m_mirror = None  # the game mirror once opened (View menu; ``mirror``)
         uiframe.build(self)
         uiframe.menus(self)
-        self.setWindowTitle(tr(TITLE))
-        self.statusBar().showMessage(tr("ui.file_gt_open_game_pick"))
+        self.setWindowTitle(tr("ui.ui_editor"))
+        self.statusBar().showMessage(tr("common.no_game_open"))
 
     # games and files
 
@@ -105,7 +114,7 @@ class CUiWindow(QMainWindow):
 
     def open_game(self, key: str, then: str = "", is_waiting: bool = False) -> None:
         """Open an installed game (its folder from the settings) in the background; ``then``: a file to open."""
-        if not gamesync.may_switch(self, key, self.may_leave):  # asks; the suite's other apps follow
+        if not gamesync.may_switch(self, key, self.may_leave):  # asks; the Toolbox's other apps follow
             return
 
         def prepare(tree):
@@ -163,6 +172,7 @@ class CUiWindow(QMainWindow):
         previewattach.attach(self, key)  # what the preview assumes of the player's game (``preview_store``)
         gamedataview.game_opened(self, game)  # its languages; the game's data, built in the background
         self.m_namer = library.CNamer(game.m_library, game.m_files.root, self.m_names.short())
+        itempath.opened(self, game, current_project, key)  # our items of the project, before the Gallery lists them
         gallery.game_opened(self)  # its entries now, its thumbnails as its tiles come into view
         self.settings.apps.setdefault(APP, {})["game"] = key
         self._fill_files()
@@ -284,7 +294,7 @@ class CUiWindow(QMainWindow):
         self._redraw()
         designselect.refresh(self)  # the selection by its path: the Outline, the Inspector, the bindings, the title
         self._show_states()
-        self._show_view_models()
+        modelpage.show_models(self)
 
     def _redraw(self) -> None:
         """Place the open file again (off the window's thread; one layout runs at a time, the newest request wins)."""
@@ -301,7 +311,7 @@ class CUiWindow(QMainWindow):
         self._m_view.clear()
         self._m_is_placing, self._m_should_place_again = True, False
         self.preview.set_busy(True)  # past a second the canvas says so
-        self.statusBar().showMessage(tr("ui.laying_out_preview"))
+        layoutnote.begin(self)
         self.m_background.run(
             uiframe.layout_job(self, doc, ctx),
             lambda result: self._placed(doc, result),
@@ -313,6 +323,7 @@ class CUiWindow(QMainWindow):
         (an action that lays out again makes the ones after it wait for that layout)."""
         self._m_is_placing = False
         self.preview.set_busy(False)
+        layoutnote.end(self)
         queued, self._m_queued = self._m_queued, []
         if doc is self.doc:
             self._show_result(result)
@@ -333,7 +344,6 @@ class CUiWindow(QMainWindow):
             self.statusBar().showMessage(tr("ui.preview_failed_kind_error", kind=type(result).__name__, error=result))
         else:
             self.m_frame, under = result  # what ``uiframe.layout_job`` made: the frame and its backdrop items
-            self.statusBar().clearMessage()
         self._show_frame(under)
 
     def _when_idle(self, action, doc: uidoc.CUiDoc | None = None) -> None:
@@ -384,44 +394,6 @@ class CUiWindow(QMainWindow):
 
     def _show_graph(self) -> None:
         designselect.show_graph(self)
-
-    def _show_view_models(self) -> None:
-        if self.game is None or self.doc is None:
-            return
-        guess = self.game.m_models.class_for_scene(self.doc.m_key) if not uifiles.is_guid(self.doc.m_key) else None
-        reads, seen = [], set()
-        for binding in bindings.read(self.doc.m_root).bindings:
-            for end in binding.sources:
-                if end.kind == "path" and end.mode == bindings.SELF and len(end.ids) > 1 and tuple(end.ids) not in seen:
-                    seen.add(tuple(end.ids))
-                    reads.append((self._describe_end(end), list(end.ids)))
-        self.vm.show_models(self.game.m_models, guess, reads, self.m_names.m_names, self.m_scripts)
-
-    def _name_id(self, uid: int, name: str) -> None:
-        self.m_names.set(uid, name)
-        self.m_names.save()
-        self.m_namer.m_names.clear()
-        self.m_namer.m_names.update(self.m_names.short())
-        self._show_doc()
-
-    def _load_scripts(self) -> None:
-        path, _ = QFileDialog.getOpenFileName(self, tr("ui.script_list"), "", tr("ui.script_lists_json"))
-        if path:
-            try:
-                self.m_scripts = viewmodels.CScriptList.read(Path(path))
-            except (OSError, ValueError) as exc:
-                QMessageBox.warning(self, tr(TITLE), tr("common.path_not_read_error", path=path, error=exc))
-                return
-            self._show_view_models()
-
-    def _add_readout(self, readout: viewmodels.SReadout) -> None:
-        kind = (readout.returns or ("number",))[0]
-        property_type, code = {"boolean": (0, fields.BOOL), "string": (4, fields.STRING)}.get(kind, (3, fields.FLOAT))
-        self._edit_open(
-            lambda doc: doc.add_property(
-                readout.name, property_type, code, {fields.BOOL: False, fields.STRING: ""}.get(code, 0.0)
-            )
-        )
 
     def step_object(self, by: int) -> None:
         """View > Previous / Next object: an object menu shows the previous or next object of its kind."""
@@ -527,7 +499,7 @@ class CUiWindow(QMainWindow):
         if doc is None:
             return
         if self._m_is_placing:
-            self.statusBar().showMessage(tr("ui.laying_out_preview_edit_made"))
+            layoutnote.waiting(self)
         self._when_idle(lambda: self._make(edit, doc), doc)
 
     def _make(self, edit, doc: uidoc.CUiDoc) -> None:
@@ -550,7 +522,9 @@ class CUiWindow(QMainWindow):
         element = designselect.own_element(self, path)
         if element is not None:  # read when it is made: moves that waited add up
             self._edit_open(
-                lambda doc: doc.move(element.node, _moved_by(fields.get(element.node, "Position"), delta_x, delta_y))
+                lambda doc: doc.move(
+                    element.node, _moved_by(phoenixfields.get(element.node, "Position"), delta_x, delta_y)
+                )
             )
 
     def _sized(self, path, factor_x: float, factor_y: float) -> None:
@@ -558,7 +532,7 @@ class CUiWindow(QMainWindow):
         if element is not None:
             self._edit_open(
                 lambda doc: doc.set_field(
-                    element.node, "Scale", _scaled_by(fields.get(element.node, "Scale"), factor_x, factor_y)
+                    element.node, "Scale", _scaled_by(phoenixfields.get(element.node, "Scale"), factor_x, factor_y)
                 )
             )
 
@@ -590,18 +564,6 @@ class CUiWindow(QMainWindow):
             source, op_hash, target = asked
             self._edit_open(lambda doc: doc.add_binding([source], [target], op_hash))
 
-    def _bind_read(self, path: list[int]) -> None:
-        """A field the file reads already, bound to a built-in property of the selected element."""
-        is_own = designselect.edited_doc(self) is self.doc  # the fields read are the open file's
-        if self.m_selected is None or not self.m_selected.guid or not is_own:
-            self.statusBar().showMessage(tr("ui.select_element_preview_list_first"))
-            return
-        target = bindingdialogs.ask_bind_read(self, self.m_selected)
-        if target is not None:
-            source_end = bindings.SEndSpec("path", None, tuple(path))
-            target_end = bindings.SEndSpec.on(self.m_selected, (target.uid,))
-            self._edit_open(lambda doc: doc.add_binding([source_end], [target_end], operators.ASSIGN))
-
     # files of the project
 
     def save(self) -> bool:
@@ -616,66 +578,13 @@ class CUiWindow(QMainWindow):
         return is_kept
 
     def _keep(self, doc: uidoc.CUiDoc) -> bool:
-        """Write one document into the project; False (and the reason shown) when it could not be written."""
-        entry = self.game.m_files.m_entries.get(doc.m_key)
-        path = entry.path if entry else f"{self.game.m_files.m_prefix}{doc.m_key}"
-        if problems.refuse_save(self, doc):  # never written: the game would load it wrongly
-            return False
-        try:
-            data = doc.to_bytes()
-            destination = projectpart.save_file(self.project(), self.game.m_key, path, data)
-        except (OSError, ValueError) as exc:
-            QMessageBox.warning(self, tr(TITLE), tr("islands.could_not_save", error=exc))
-            return False
-        self.game.m_files.m_extra[doc.m_key] = data
-        doc.m_undo.mark_clean()
-        doc.m_origin = "project"
-        self._fill_files()
-        # deployed=False sends nothing, so there is no answer to wait for
-        notice = linkannounce.announce((livelink.SCENES,), self.project().mod_id, [path], is_deployed=False)
-        self.statusBar().showMessage(tr("ui.kept_project_path_notice", path=destination, notice=notice.text))
-        if self.m_mirror is not None:
-            self.m_mirror.kept(doc, path, data)  # with Push edits on: into the installed mod, the game reloads
-        return True
+        return projectfiles.keep(self, doc)
 
     def revert(self) -> None:
         """Drop the open file's edits and the project's copy of it (after a running layout: it reads the file)."""
         if self.doc is not None and self.game is not None:
             doc = self.doc
-            self._when_idle(lambda: self._revert(doc), doc)
-
-    def _revert(self, doc: uidoc.CUiDoc) -> None:
-        entry = self.game.m_files.m_entries.get(doc.m_key)
-        saved = appfolders.edited(self.project(), projectpart.EDITS, self.game.m_key).get(entry.path) if entry else None
-        key = doc.m_key
-        if saved is not None:
-            if (
-                QMessageBox.question(self, tr(TITLE), tr("ui.delete_projects_copy", path=saved))
-                != QMessageBox.StandardButton.Yes
-            ):
-                return
-            try:
-                saved.unlink()
-            except OSError as exc:
-                QMessageBox.warning(self, tr(TITLE), tr("texts.path_not_written_error", path=saved, error=exc))
-                return
-        self.game.m_files.drop_copy(key)
-        if self.m_ctx is not None:
-            self.m_ctx.forget_file(key)  # what the other files placed of the edited tree goes with it
-        self.m_docs.pop(key, None)
-        shown = self.doc is doc
-        if shown:
-            self.doc = None
-        if not self.game.m_tree.exists(entry.path if entry else ""):  # a file of the project only: gone with it
-            self.game.m_files.m_entries.pop(key, None)
-        self._fill_files()
-        if shown and key in self.game.m_files.m_entries:
-            self.open_file(key)
-        elif shown:
-            doctabs.show_none(self)  # a file of the project only: nothing is open now
-        else:
-            self._redraw()
-            doctabs.refresh(self)
+            self._when_idle(lambda: projectfiles.revert(self, doc), doc)
 
     def new_widget_file(self) -> None:
         """An empty widget file of the project (its GUID from the project's id and the name given)."""
@@ -685,17 +594,7 @@ class CUiWindow(QMainWindow):
         if not ok or not name:
             return
         guid = str(uuid.uuid5(uuid.NAMESPACE_URL, f"{self.project().mod_id}/ui/{name}"))
-        data = uidoc.empty_widget_file(self.game.m_files, guid)
-        path = f"{self.game.m_files.m_prefix}{guid}"
-        try:
-            projectpart.save_file(self.project(), self.game.m_key, path, data)
-        except OSError as exc:
-            QMessageBox.warning(self, tr(TITLE), tr("islands.could_not_save", error=exc))
-            return
-        self.game.m_files.lay_over({path: data})
-        self.game.m_files.m_users.setdefault(guid, []).append(("", name))
-        self._fill_files()
-        self.open_file(guid)
+        recipemaker.add_file(self, guid, name, uidoc.empty_widget_file(self.game.m_files, guid))
 
     def check_references(self) -> None:
         problems.show_reference_check(self)
@@ -735,11 +634,6 @@ class CUiWindow(QMainWindow):
             self.m_mirror.close()
         previewdraw.reset()  # the GPU backend's thread and its OpenGL context
         super().closeEvent(event)
-
-
-def run(game: str | None = None, key: str = "") -> int:
-    """The UI editor alone in a window of its own, on the suite's settings."""
-    return widgets.run_alone(CUiWindow, APP, (1700, 1000), game, key)
 
 
 def _moved_by(position, delta_x: float, delta_y: float) -> tuple[float, float, float]:

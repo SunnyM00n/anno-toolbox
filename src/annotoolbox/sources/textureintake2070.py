@@ -8,7 +8,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from ..models.textures.imagehead import kind_of
+from ..formats.imagehead import kind_of
 from . import textureintake
 
 NORMAL_MAP = re.compile(r"_norm(?:_\d+)?\.[a-z]+$")  # 2070 names its normal maps <name>_norm_<level>.dds

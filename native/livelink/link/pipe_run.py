@@ -20,9 +20,10 @@ from pathlib import Path
 ROOT = next(folder for folder in Path(__file__).resolve().parents if (folder / "src" / "annotoolbox").is_dir())
 sys.path.insert(0, str(ROOT / "src"))
 
-from annotoolbox.suite import debugcommands, linkclient, livelink  # noqa: E402
-from annotoolbox.suite import linkprotocol as proto  # noqa: E402
-from annotoolbox.suite.livelink import SSent  # noqa: E402
+from annotoolbox.suite.link import linkclient, livelink  # noqa: E402
+from annotoolbox.suite.link import linkprotocol as proto  # noqa: E402
+from annotoolbox.suite.link.console import debugcommands  # noqa: E402
+from annotoolbox.suite.link.livelink import SSent  # noqa: E402
 
 failures: list[str] = []
 

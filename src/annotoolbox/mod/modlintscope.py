@@ -14,9 +14,9 @@ import xml.etree.ElementTree as ET
 from collections.abc import Callable
 from pathlib import Path
 
-from ..suite import features
-from . import lockscope
-from .modlint import SFinding
+from ..suite.apps import features
+from . import guidrange, lockscope
+from .modlintfinding import SFinding
 
 SHOWN = 3  # the assets a file's finding names
 ADD_TYPES = frozenset({"add", "assets", "addnextsibling", "addafter", "addprevsibling", "addbefore"})
@@ -42,7 +42,7 @@ def _is_adding(operation: ET.Element) -> bool:
     return any(operation.get(name) is not None for name in ADD_SHORTHANDS)
 
 
-def _added(data: bytes) -> list[bytes]:
+def added(data: bytes) -> list[bytes]:
     """The texts of the parts of a ModOps file that add assets: each adding ``ModOp`` and each bare ``Asset`` or
     ``Assets`` child of the root. Text that is not XML gives none."""
     try:
@@ -58,7 +58,7 @@ def _found(data: bytes, is_ours: Callable[[int], bool] | None) -> list[lockscope
     """The account-wide assets of one file: those an adding operation brings and, with ``is_ours``, those of the
     caller's range wherever they stand; one entry per GUID."""
     by_guid: dict[int, lockscope.SAccountAsset] = {}
-    for part in _added(data):
+    for part in added(data):
         for asset in lockscope.scan(part, lambda guid: True):
             by_guid.setdefault(asset.guid, asset)
     if is_ours is not None:
@@ -69,7 +69,8 @@ def _found(data: bytes, is_ours: Callable[[int], bool] | None) -> list[lockscope
 
 def in_ranges(guid: int) -> bool:
     """Whether ``guid`` lies in a range registered at ``features.GUID_RANGES``."""
-    return any(first <= guid <= last for first, last in features.extensions(features.GUID_RANGES).values())
+    spans = (guidrange.span_of(registered) for registered in features.extensions(features.GUID_RANGES).values())
+    return any(first <= guid <= last for first, last in spans)
 
 
 def lint_scope(mod: Path, is_ours: Callable[[int], bool] | None = None) -> list[SFinding]:

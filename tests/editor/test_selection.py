@@ -5,10 +5,10 @@ import math
 
 import numpy as np
 import pytest
-from tests.editor.editorfakes import edit_island
+from tests.islandkit.islandkitfakes import edit_island
 
 from annotoolbox.editor import selection
-from annotoolbox.editor.editsession import CEditSession
+from annotoolbox.islandkit.editsession import CEditSession
 
 
 def rocks(s: CEditSession):

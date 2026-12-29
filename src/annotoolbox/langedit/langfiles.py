@@ -9,9 +9,11 @@ from pathlib import Path
 
 from PySide6.QtWidgets import QFileDialog, QInputDialog, QMessageBox
 
+from ..gamedata.texts import exchange
 from ..infra import i18n
-from ..infra.i18n import N_, tr
-from ..textedit import exchange
+from ..infra.buildcache import write_atomic
+from ..infra.i18n import N_, tr, trn
+from ..suite.widgets import dialogs
 from . import langcheck
 
 TITLE = N_("translate.title")
@@ -41,9 +43,9 @@ def new_language(window) -> str:
 def _write(window, path: Path, data: bytes) -> bool:
     """Write an export; a folder that takes no file is said in a warning, not raised."""
     try:
-        path.write_bytes(data)
+        write_atomic(path, data)
     except OSError as error:
-        QMessageBox.warning(window, tr(TITLE), tr("islands.could_not_save", error=error))
+        dialogs.save_failed(window, tr(TITLE), error)
         return False
     return True
 
@@ -111,7 +113,7 @@ def export_repo(window, code: str) -> None:
     if (
         wrong
         and QMessageBox.question(
-            window, tr(TITLE), tr("translate.export_repo_bad", count=len(wrong), ids=", ".join(wrong[:8]))
+            window, tr(TITLE), trn("translate.export_repo_bad", len(wrong), ids=", ".join(wrong[:8]))
         )
         != QMessageBox.StandardButton.Yes
     ):

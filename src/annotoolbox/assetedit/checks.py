@@ -5,22 +5,24 @@ against the game and other mods. Stdlib only.
 or of a template not allowed, choices and flags outside their data set, numbers outside their range or no numbers,
 values and properties the schema does not know (the game drops them without a word, engine-modloader), a missing
 base asset or template, a removed asset others still name, a new GUID that another mod uses. ``final_check`` adds
-the build's own check before a mod is written. ``docs/tool-suite.md`` A7.
+a GUID the mod defines twice, a new asset based on a game asset and the build's own check before a mod is written. ``docs/tool-suite.md`` A7.
 """
 
 from __future__ import annotations
 
 import re
+import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from pathlib import Path
 
+from ..gamedata.assets import modops
 from ..gamedata.assets.assetdoc import CAssetDocument
+from ..gamedata.assets.changeset import SNewAsset
 from ..gamedata.assets.gamefiles import LAYOUTS
 from ..gamedata.assets.schema import SValueSpec
 from ..gamedata.assets.values import values_of
 from ..gamedata.assets.xmltree import leaves
 from ..infra.i18n import alternatives, tr
-from . import modops
 
 ERROR, WARNING = "error", "warning"
 BOOLS = ("0", "1", "true", "false", "True", "False")
@@ -160,6 +162,48 @@ def _variables(doc: CAssetDocument, guid: int, leaf_texts: dict[tuple[str, ...],
     return out
 
 
+def _character(doc: CAssetDocument, ref: int) -> str:
+    """Why ``ref`` is no character the resident view can play (empty: it is one)."""
+    if not doc.exists(ref):
+        return tr("assets.no_asset_text", text=ref)
+    if "ThirdPersonCharacter" not in doc.layers(ref).property_names():
+        return tr("assets.asset_no_value_needs", ref=ref, needs="ThirdPersonCharacter")
+    return ""
+
+
+def _character_list(doc: CAssetDocument, guid: int, block: ET.Element) -> list[SFinding]:
+    """The resident view's character list (``ThirdPersonConfig/DefaultCharacters`` of the feature asset): not empty,
+    each entry a ``ThirdPersonCharacter`` named once, and its ``FemaleVariation`` another such character. The block
+    that holds it is found by its content: it is ``FirstPersonFeature`` before 3.0 and ``ResidentCamFeature`` since."""
+    listed = block.find("ThirdPersonConfig/DefaultCharacters")
+    if listed is None:
+        return []
+    path = f"{block.tag}/ThirdPersonConfig/DefaultCharacters"
+    entries = [(item.findtext("DefaultCharacter") or "").strip() for item in listed.findall("Item")]
+    out = []
+    if not any(entries):
+        out.append(SFinding(guid, path, WARNING, tr("assets.no_default_character")))
+    seen: set[int] = set()
+    for text in filter(None, entries):
+        if not text.isdigit():
+            out.append(SFinding(guid, path, ERROR, tr("assets.text_no_guid", text=text)))
+            continue
+        ref = int(text)
+        reason = _character(doc, ref)
+        if reason:
+            out.append(SFinding(guid, path, ERROR, reason))
+            continue
+        if ref in seen:
+            out.append(SFinding(guid, path, WARNING, tr("assets.character_listed_twice", ref=ref)))
+        seen.add(ref)
+        female = doc.layers(ref).lookup(("ThirdPersonCharacter", "FemaleVariation")).text
+        if female.isdigit() and (int(female) == ref or _character(doc, int(female))):
+            out.append(
+                SFinding(guid, path, ERROR, tr("assets.female_variation_no_other_character", ref=ref, female=female))
+            )
+    return out
+
+
 def check_asset(doc: CAssetDocument, guid: int, only: list[str] | None = None) -> list[SFinding]:
     """One asset's own values against the schema; ``only``: the paths (and what is below them) to look at, the
     values a change set touched (the game's own values are the game's)."""
@@ -173,6 +217,9 @@ def check_asset(doc: CAssetDocument, guid: int, only: list[str] | None = None) -
             prefixes is None or any(only_path[0] == property_element.tag for only_path in prefixes)
         ):
             out.append(SFinding(guid, property_element.tag, WARNING, tr("assets.property_schema_not_know_game")))
+    for property_element in values:
+        if prefixes is None or any(only_path[0] == property_element.tag for only_path in prefixes):
+            out += _character_list(doc, guid, property_element)
     leaf_texts = dict(leaves(values))
     out += _variables(doc, guid, leaf_texts)
     template = doc.template(guid)
@@ -197,6 +244,27 @@ def check_asset(doc: CAssetDocument, guid: int, only: list[str] | None = None) -
             out += _value(doc, guid, path, text, spec)
         elif not doc.m_schema.known(path):
             out.append(SFinding(guid, "/".join(path), WARNING, tr("assets.value_schema_not_know_game")))
+    return out
+
+
+def _game_base(doc: CAssetDocument, guid: int, record: SNewAsset) -> int | None:
+    """The game's asset that the new asset ``guid`` names as its base (the record's, or an imported asset's own
+    ``BaseAssetGUID``); None when it has none or the base is the mod's own."""
+    base = record.base
+    if base is None and record.xml:
+        text = doc.asset(guid).findtext("BaseAssetGUID", "").strip()
+        base = int(text) if text.isdigit() else None
+    return base if base is not None and base in doc.m_index.m_by_guid and base not in doc.m_changes.m_new else None
+
+
+def game_bases(doc: CAssetDocument) -> list[SFinding]:
+    """New assets that take the game's asset as their base: they inherit every value they do not set, the game's
+    content values (texts, icons, sounds, costs) included."""
+    out = []
+    for guid, record in doc.m_changes.m_new.items():
+        base = _game_base(doc, guid, record) if guid not in doc.m_changes.m_removed else None
+        if base is not None:
+            out.append(SFinding(guid, "BaseAssetGUID", WARNING, tr("assets.based_on_game_asset", base=base)))
     return out
 
 
@@ -271,9 +339,39 @@ def clashes(doc: CAssetDocument, mods: Path) -> list[SFinding]:
     return out
 
 
+def _defined_in(path: Path) -> list[int]:
+    """The GUIDs of the assets an XML file defines (``Values/Standard/GUID``); none for a file that cannot be read."""
+    try:
+        root = ET.parse(path).getroot()
+    except (OSError, ET.ParseError):
+        return []
+    found = (asset.findtext("Values/Standard/GUID", "").strip() for asset in root.iter("Asset"))
+    return [int(text) for text in found if text.isdigit()]
+
+
+def duplicates(doc: CAssetDocument) -> list[SFinding]:
+    """GUIDs that two assets of the mod define: the change set's new assets and the XML files an import carries.
+    The game keeps the first of them and drops the rest without a word (engine-modloader)."""
+    changes = doc.m_changes
+    where: dict[int, list[str]] = {}
+    for guid in changes.m_new:
+        if guid not in changes.m_removed:
+            where.setdefault(guid, []).append(tr("assets.the_change_set"))
+    for relative_path, source in sorted(modops.carried_files(changes).items()):
+        if relative_path.lower().endswith(".xml"):
+            for guid in _defined_in(source):
+                where.setdefault(guid, []).append(relative_path)
+    return [
+        SFinding(guid, "", ERROR, tr("assets.guid_defined_twice", where=", ".join(places[:4])))
+        for guid, places in sorted(where.items())
+        if len(places) > 1
+    ]
+
+
 def final_check(doc: CAssetDocument, mods: Path | None = None) -> list[SFinding]:
-    """Everything ``check`` finds, the clashes with the other mods, and whether the patches render."""
-    out = check(doc) + (clashes(doc, mods) if mods is not None else [])
+    """Everything ``check`` finds, a GUID the mod defines twice, a base asset of the game, the clashes with the other
+    mods, and whether the patches render."""
+    out = check(doc) + duplicates(doc) + game_bases(doc) + (clashes(doc, mods) if mods is not None else [])
     if "modops" in LAYOUTS[doc.m_changes.m_game].outputs:
         try:
             modops.render(doc)

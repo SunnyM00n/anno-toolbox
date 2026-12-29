@@ -10,14 +10,13 @@ from __future__ import annotations
 
 from typing import Protocol
 
-from ..formats import phoenixedit
+from ..formats import phoenixedit, phoenixfields
 from . import (
     animationrun,
     animations,
     arrange,
     bindings,
     enumoperators,
-    fields,
     gamedata,
     operators,
     placeholders,
@@ -483,7 +482,7 @@ class CScope:
         return guess
 
     def _portrait_slot(self, key: str) -> str:
-        """A portrait's slot: its last fields where they say whose it is, so the preview can pick the character."""
+        """A portrait's slot: its last fields where they say whose it is, so the preview can select the character."""
         names = self._field_names(key)[-4:]
         return ".".join(names) if previewdefaults.portrait_role(names) else PORTRAIT_SLOT
 
@@ -593,7 +592,7 @@ class CScope:
         """A property of the ``UIScaling`` component the placed file's own root holds (a scroll bar's factor, which a
         file that places it reads): the root's value, else the component's declared default. Other components read
         from outside stay unknown: reading them moved the production menu's rows."""
-        placed = self.m_ctx.root(fields.get(node, "Template")) if len(path) == 2 else None
+        placed = self.m_ctx.root(phoenixfields.get(node, "Template")) if len(path) == 2 else None
         if placed is None or arrange.components(placed).get(UI_SCALING) != path[0]:
             return None
         value = self.m_ctx.values(placed).get(path)
@@ -656,7 +655,7 @@ class CScope:
         if not (instances and binding.sources and self.m_ctx.m_is_design_view and samples.m_should_fill):
             return None
         key = CSamples.key(self.m_key, binding.sources[0].ids)
-        return samples.placeholder(key, first_entry(self.m_ctx, fields.get(instances[0], "EnumAsset")))
+        return samples.placeholder(key, first_entry(self.m_ctx, phoenixfields.get(instances[0], "EnumAsset")))
 
     def write(self, end: bindings.SEnd, value, is_made_up: bool = False) -> None:
         """Write ``value`` to what ``end`` names; ``is_made_up``: it came from a value the preview made up, which never
@@ -745,17 +744,17 @@ class CScope:
         """A picture's size as stored: its image's size times its ``Scale``, the axis a binding that writes the other
         one keeps (the buttons' "Selected_Gold": 54 wide by its binding, 3 high as stored; layout.md "Scale is the
         size"). None for any other instance."""
-        image = fields.get(node, "Image")
+        image = phoenixfields.get(node, "Image")
         if not image:
             return None
         image_root = self.m_ctx.root(image)
-        width, height = fields.get(image_root, "Size", (64.0, 64.0)) if image_root is not None else (64.0, 64.0)
-        scale = fields.get(node, "Scale") or (1.0, 1.0, 1.0)
+        width, height = phoenixfields.get(image_root, "Size", (64.0, 64.0)) if image_root is not None else (64.0, 64.0)
+        scale = phoenixfields.get(node, "Scale") or (1.0, 1.0, 1.0)
         return (float(width) * float(scale[0]), float(height) * float(scale[1]))
 
     def _placed_info(self, node: dict, uid: int) -> dict:
         """``bindings.property_info`` of a property of the widget file the instance ``node`` places ({} if none)."""
-        placed = self.m_ctx.root(fields.get(node, "Template"))
+        placed = self.m_ctx.root(phoenixfields.get(node, "Template"))
         return next((i for i in root_info(self.m_ctx, placed).props if i["uid"] == uid), {}) if placed else {}
 
     def describe(self, end: bindings.SEnd) -> tuple[str, str]:
@@ -771,7 +770,7 @@ class CScope:
         node = self.m_children.get(self.target_of(end) or "") if end.kind == "path" and len(end.ids) == 1 else None
         if node is not None:  # a property of the widget file the child places, as that file declares it
             property_info = self._placed_info(node, end.ids[0])
-            placed = self.m_ctx.root(fields.get(node, "Template"))
+            placed = self.m_ctx.root(phoenixfields.get(node, "Template"))
             return self._typed(
                 OWN_TYPES.get(property_info.get("type", -1), "value"), placed, end.ids[0]
             ), property_info.get("name", "")

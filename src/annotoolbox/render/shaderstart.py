@@ -2,7 +2,7 @@
 for the native backend (``models.shaders.shadernative``), and the QRhi path's compiles of every phase it still draws, so that
 opening an island compiles nothing. ``SPLASH`` runs while the start-up screen shows, ``MODELS`` in the background.
 
-``on_start`` is the entry (``suite.shell``): it runs the first part and gives the second as a ``CLater``, whose
+``on_start`` is the entry (``suite.shell.shell``): it runs the first part and gives the second as a ``CLater``, whose
 ``start(progress)`` runs it behind any island being opened. ``plan(files, compiler, part)`` lists a part's jobs,
 ``needed`` says whether this build ran it, ``run`` runs them and marks it. docs/tool-suite.md section 21, "The start-up
 stage"; island-117-view.md "Speed", part 15.
@@ -356,7 +356,7 @@ class CLater:
 
 def on_start(install: str, renderer: str, is_hardware: bool, status: Callable[[str], None],
              detail: Callable[[str], None]) -> CLater | None:  # fmt: skip
-    """The stage as the program's start runs it (``suite.shell``): only with a 117 install, hardware acceleration and
+    """The stage as the program's start runs it (``suite.shell.shell``): only with a 117 install, hardware acceleration and
     Direct3D 12 as the views' device (where the game look draws), each part only once a build; ``status`` and
     ``detail`` are the start-up screen's two lines. Runs the first part and gives the second (None: nothing left, or
     the stage cannot run); an error is the stage's, never the program's."""

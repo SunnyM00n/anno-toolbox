@@ -60,7 +60,7 @@ def _changed() -> None:
     for listener in listeners:
         try:
             listener(now)
-        except Exception:  # a display must never fail a compile
+        except Exception:  # pattern: ok (a display must never fail a compile)
             pass
 
 

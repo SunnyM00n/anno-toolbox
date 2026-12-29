@@ -76,7 +76,7 @@ def test_the_lines_split_into_flat_and_steep_meshes():
 
 
 def test_the_islands_lines_take_the_edits_points_and_the_files_widths():
-    from annotoolbox.editor.desktop.desktopsea1701 import coast_lines
+    from annotoolbox.render.island.desktopsea1701 import coast_lines
 
     shipped = SLine1701(1, 0, 1, [(10.0, 0.0, 10.0), (12.0, 0.0, 10.0)], [2.0, 3.0])
     short = SLine1701(2, 0, 0, [(1.0, 0.0, 1.0)], [1.0])  # one point: the session leaves it out

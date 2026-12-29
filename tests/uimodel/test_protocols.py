@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from annotoolbox.guiold.play2070 import CPlaySession
-from annotoolbox.suite.undo import CUndoStack, SCommand
+from annotoolbox.suite.document.undo import CUndoStack, SCommand
 from annotoolbox.uicore.drawlist import SFrame
 from annotoolbox.uimodel.edit import EEditOp, SEdit
 from annotoolbox.uimodel.protocols import IHitArea, IPlaySession, IUiDocument

@@ -5,14 +5,17 @@ import math
 
 import numpy as np
 import pytest
-from tests.editor.editorfakes import EDIT_SIZE as SIZE
-from tests.editor.editorfakes import edit_island as island
-from tests.editor.editorfakes import edit_object as _obj
+from tests.islandkit.islandkitfakes import EDIT_SIZE as SIZE
+from tests.islandkit.islandkitfakes import edit_island as island
+from tests.islandkit.islandkitfakes import edit_object as _obj
 
-from annotoolbox.editor import editlists, editsession, selection
-from annotoolbox.editor.editsession import CEditSession
+from annotoolbox.editor import editlists, selection
+from annotoolbox.infra.i18n import tr
+from annotoolbox.islandkit import editsession
+from annotoolbox.islandkit.editsession import CEditSession
+from annotoolbox.islandkit.hidden import CHidden
 from annotoolbox.islands import islandedits
-from annotoolbox.suite.undo import CUndoStack, SCommand
+from annotoolbox.suite.document.undo import CUndoStack, SCommand
 
 
 class FakeEditor:
@@ -118,7 +121,7 @@ def _placement(record: dict) -> dict:
 @pytest.mark.parametrize(
     "pick",
     [
-        {"cfg": "tree.cfg", "source": "data/t.xml", "asset": 123, "variation": 2},  # a 2070 library pick
+        {"cfg": "tree.cfg", "source": "data/t.xml", "asset": 123, "variation": 2},  # a 2070 library select
         {"guid": 2955, "template": "Fish", "name": "Fish", "cfg": "f.cfg", "clone": True, "plain": True},
         {"guid": 7, "template": "Hut", "name": "Hut", "clone": True, "variation": 1},  # an island clone
         {"guid": 1003227, "template": "Herd", "name": "Herd Sheep"},  # an editor-only marker
@@ -282,7 +285,7 @@ def test_the_edit_file_round_trips_through_a_save(tmp_path):
     s.save(FakeEditor(path, {"source": "data/x/isle.a7m"}))
     assert not s.m_undo.dirty
     saved = islandedits.load(path)
-    assert saved["source"] == "data/x/isle.a7m" and saved["target"] == "new" and saved["version"] == 1
+    assert saved["source"] == "data/x/isle.a7m" and saved["target"] == "new" and saved["format"] == islandedits.VERSION
     assert json.loads(path.read_text(encoding="utf-8")) == json.loads(json.dumps(saved, sort_keys=True))
     again = CEditSession(island(), saved)  # opened again: the edits are where they were left
     assert entry(again, "rock.cfg", 6.0).position == [6.0, 0.7, 6.5]
@@ -321,7 +324,7 @@ def test_a_readonly_island_changes_nothing():
 
 def test_hiding_groups_and_the_libraries_listing():
     s = CEditSession(island())
-    hidden = editlists.CHidden()
+    hidden = CHidden()
     hidden.m_groups.add("rock.cfg")
     changed = hidden.apply(s.m_entries)
     assert {e.cfg for e in changed} == {"rock.cfg"} and all(e.is_hidden for e in changed)
@@ -331,7 +334,8 @@ def test_hiding_groups_and_the_libraries_listing():
     assert sum(len(es) for models in groups.values() for es in models.values()) == len(s.m_entries)
     lib = {"117": [{"name": "crate", "cfg": "data/base/graphics/library/props/crates/crate.cfg", "group": "props"}]}
     out = editlists.library_items(lib, "117", "", ["tree_a.cfg"])
-    assert list(out) == ["forest of this island", "props"] and out["forest of this island"][0]["tree"] == 0
+    forest = tr("islands.forest_island")
+    assert list(out) == [forest, "props"] and out[forest][0]["tree"] == 0
     assert list(editlists.library_items(lib, "117", "crate")) == ["props"]
 
 

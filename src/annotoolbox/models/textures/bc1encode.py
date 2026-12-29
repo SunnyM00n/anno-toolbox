@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import numpy as np
 
+from .blockaxis import principal_axis
 from .ddsdecode import expand565
 
 
@@ -36,21 +37,10 @@ def _quantise(rgb: np.ndarray) -> np.ndarray:
     return (red << 11) | (green << 5) | blue
 
 
-def _axis(texels: np.ndarray) -> np.ndarray:
-    """Each block's main colour axis (``(n, 3)``): power iteration on its covariance."""
-    centred = texels - texels.mean(axis=1, keepdims=True)
-    covariance = np.einsum("nti,ntj->nij", centred, centred)
-    axis = texels.max(axis=1) - texels.min(axis=1) + 1e-3  # the bounding diagonal: a start inside the main lobe
-    for _ in range(4):
-        axis = np.einsum("nij,nj->ni", covariance, axis)
-        axis /= np.linalg.norm(axis, axis=1, keepdims=True) + 1e-9
-    return axis
-
-
 def encode_blocks(blocks: np.ndarray) -> np.ndarray:
     """``(n, 16, 3)`` texels (uint8) to ``(n, 8)`` BC1 bytes."""
     texels = blocks.astype(np.float64)
-    along = np.einsum("nti,ni->nt", texels - texels.mean(axis=1, keepdims=True), _axis(texels))
+    along = np.einsum("nti,ni->nt", texels - texels.mean(axis=1, keepdims=True), principal_axis(texels))
     pick = np.arange(len(texels))
     word_high = _quantise(texels[pick, along.argmax(axis=1)])
     word_low = _quantise(texels[pick, along.argmin(axis=1)])

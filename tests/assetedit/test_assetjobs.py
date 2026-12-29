@@ -20,8 +20,7 @@ from annotoolbox.suite.settings import CSettings
 
 
 @pytest.fixture
-def window(tmp_path):
-    qt = QApplication.instance() or QApplication([])
+def window(qt, tmp_path):
     settings = CSettings(anno117=str(asset_game(tmp_path / "117")), workspace=str(tmp_path / "ws"))
     win = CAssetWindow(settings, tmp_path / "s.json")
     win.open("anno117", is_waiting=True)
@@ -99,9 +98,9 @@ def test_another_document_forgets_the_clipboard_and_fills_the_tab_in_front(windo
     window.clip(is_cut=False)
     window.m_tabs.setCurrentWidget(window.m_balancing)
     old = window.m_doc
-    assert window.m_balancing.m_doc is old and window.m_clipboard == ([2001], False)
+    assert window.m_balancing.m_doc is old and window.m_session.m_clipboard == ([2001], False)
     window._attach(window.m_game.document())  # a change set loaded, a mod imported, another game
-    assert window.m_clipboard is None and window.m_balancing.m_doc is window.m_doc is not old
+    assert window.m_session.m_clipboard is None and window.m_balancing.m_doc is window.m_doc is not old
     window.paste()  # nothing to paste: said, no asset made
     assert not window.m_doc.m_changes.m_new
 
@@ -122,6 +121,44 @@ def test_a_save_as_that_fails_keeps_the_change_sets_own_file(window, monkeypatch
     monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *_a, **_k: (str(ok), ""))
     window.save_as()
     assert ok.is_file() and window.m_doc.m_path == ok and window.state["edits"]["anno117"] == str(ok)
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["{broken", "[1]", '{"assets": {"x": 1}}', '{"format": 99, "assets": {}}'],
+    ids=["json", "list", "rows", "newer"],
+)
+def test_a_change_set_that_does_not_read_is_refused_and_never_replaced_by_an_empty_one(qt, tmp_path, monkeypatch, text):
+    from PySide6.QtWidgets import QMessageBox
+
+    settings = CSettings(anno117=str(asset_game(tmp_path / "117")), workspace=str(tmp_path / "ws"))
+    win = CAssetWindow(settings, tmp_path / "s.json")
+    said = []
+    monkeypatch.setattr(QMessageBox, "warning", lambda _p, _t, message, *_a: said.append(message))
+    own = win.edits_path("anno117")
+    own.parent.mkdir(parents=True, exist_ok=True)
+    own.write_text(text, encoding="utf-8")
+    win.open("anno117", is_waiting=True)
+    assert win.m_doc is None and win.m_game is None
+    assert len(said) == 1 and str(own) in said[0]
+    win.close()
+    qt.processEvents()
+    assert own.read_text(encoding="utf-8") == text  # untouched, also after the window closed
+
+
+def test_a_save_over_a_change_set_changed_on_disk_says_so_and_leaves_it_alone(window, monkeypatch):
+    from PySide6.QtWidgets import QMessageBox
+
+    said = []
+    monkeypatch.setattr(QMessageBox, "warning", lambda _p, _t, text, *_a: said.append(text))
+    path = window.m_doc.m_path
+    window.m_doc.set_value(2001, "Building/Upkeep", "7")
+    assert window.save()
+    path.write_text(path.read_text(encoding="utf-8") + "\n", encoding="utf-8")  # another program touched it
+    window.m_doc.set_value(2001, "Building/Upkeep", "8")
+    before = path.read_bytes()
+    assert window.save() is False and len(said) == 1 and str(path) in said[0]
+    assert path.read_bytes() == before
 
 
 def test_a_save_of_a_change_set_without_a_file_asks_for_one_not_raises(window, monkeypatch, tmp_path):
@@ -146,7 +183,7 @@ def test_a_save_of_a_change_set_without_a_file_asks_for_one_not_raises(window, m
 def test_a_pasted_asset_that_is_gone_is_left_out(window):
     window.go_to(2001)
     made = window.m_doc.new_asset("", "Copy", copy_of=2001)
-    window.m_clipboard = ([made, 2002], False)
+    window.m_session.m_clipboard = ([made, 2002], False)
     window.m_doc.remove_asset(made)
     window.go_to(2001)
     window.paste()

@@ -301,8 +301,9 @@ class CDdsFile:
 
     def stored(self, mip_level: int = 0, face: int = 0, z: int = 0) -> bytes:
         """One mip level of one face (of a volume: its slice ``z``) as it is stored (compressed blocks as they are),
-        for a GPU that reads them."""
-        offset_bytes = self._offset(mip_level, face, z)
+        for a GPU that reads them: always the whole level (``CUnsupportedDds`` for one the file ends inside, as
+        ``level``), since a GPU upload reads as many bytes as the level has."""
+        offset_bytes = self._whole(mip_level, face, z)
         return self.m_data[offset_bytes : offset_bytes + self._size(*self.size_of(mip_level))]
 
     def _offset(self, mip_level: int, face: int, z: int) -> int:

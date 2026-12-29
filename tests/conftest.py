@@ -2,20 +2,35 @@
 
 from __future__ import annotations
 
-import json
+import functools
+import itertools
 import os
 import shutil
 import sys
+import tempfile
+import threading
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
-from tests import childguard, hangguard, installdirs, memorygate, modalguard, qtcleanup, rootguard, stallguard
+from tests import (
+    childguard,
+    hangguard,
+    installdirs,
+    memorygate,
+    modalguard,
+    nowindow,
+    qtapp,
+    qtcleanup,
+    rootguard,
+    stallguard,
+)
 from tests.ddsfiles import make_bc7_dds
 from tests.models.feedbackfakes import BUILDING_CFG, DUMMIES, PLAY, UNIT_CFG, WALK, fc2070, item
-from tests.models.modelfakes import BAKERY_CFG, TREE_CFG
+from tests.sourcefakes import source_root  # noqa: F401  (a fixture every test may ask for)
 
-from annotoolbox.infra import buildcache
-from annotoolbox.sources import gametree
+import annotoolbox
+from annotoolbox.infra import buildcache, ownswitches
 from annotoolbox.sources.overlay import CSourceTree
 from annotoolbox.suite import settings as suite_settings
 
@@ -25,6 +40,15 @@ for _var in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS"):
     os.environ.setdefault(_var, "1")
 # every test runs in its own folder (``_no_files_in_the_repo_root``): a relative path entry would then import nothing
 sys.path[:] = [os.path.abspath(entry) for entry in sys.path]
+# the package is this checkout's (pyproject's ``pythonpath``); the venv's editable install names the main checkout's, so
+# a test's subprocess (``sys.executable -m annotoolbox``) gets this checkout's through PYTHONPATH, and a package
+# imported from anywhere else stops the run instead of testing the wrong tree
+_OWN_SRC = Path(__file__).resolve().parents[1] / "src"
+sys.path.insert(0, str(_OWN_SRC.parent / "scripts"))  # the tests of a script import it by its name
+if Path(annotoolbox.__file__).resolve().parents[1] != _OWN_SRC:
+    raise pytest.UsageError(f"annotoolbox is imported from {annotoolbox.__file__}, not from {_OWN_SRC}")
+if not os.environ.get("PYTHONPATH", "").startswith(str(_OWN_SRC)):
+    os.environ["PYTHONPATH"] = os.pathsep.join(filter(None, [str(_OWN_SRC), os.environ.get("PYTHONPATH", "")]))
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -34,9 +58,37 @@ def _children_die_with_the_run():
     childguard.kill_children_with_me()
 
 
+@pytest.fixture(scope="session", autouse=True)
+def _shipped_catalogs_are_read_once():
+    """``i18n.use`` reads and flattens the shipped English file (370 KB) twice a test, in ``_english_interface``: about
+    9 ms of a 35 ms test. The shipped files do not change in a run, so each is read once a process and every caller
+    gets a copy of its own. A test that points ``LANG_DIR`` elsewhere, replaces a reader, or has an override file of
+    that language reads for real."""
+    from annotoolbox.infra import i18n
+
+    original, shipped = i18n.load_catalog, i18n.LANG_DIR
+    readers = (i18n.read_file, i18n.read_path, i18n.read_override, i18n.flatten)
+    remembered: dict[str, dict] = {}
+
+    def load_catalog(code: str):
+        untouched = (
+            i18n.LANG_DIR == shipped and (i18n.read_file, i18n.read_path, i18n.read_override, i18n.flatten) == readers
+        )
+        if not untouched or (i18n.override_dir() / f"{code}.json").exists():
+            return original(code)
+        if code not in remembered:
+            remembered[code] = original(code)
+        return dict(remembered[code])
+
+    patch = pytest.MonkeyPatch()
+    patch.setattr(i18n, "load_catalog", load_catalog)
+    yield
+    patch.undo()
+
+
 _INSTALL_LINES = pytest.StashKey[list[str]]()
 # the build switches the in-game checklist says to set in the shell: the cache's own list
-_SWITCHES = tuple(buildcache.CONTENT_SWITCHES)
+_SWITCHES = (*buildcache.CONTENT_SWITCHES, ownswitches.CORE_ENV)  # the core's marker is set by a build for its process
 
 
 def pytest_addoption(parser):
@@ -52,12 +104,37 @@ def pytest_report_header(config):
     return config.stash.get(_INSTALL_LINES, [])
 
 
+_ROOT = Path(__file__).resolve().parents[1]
+_RUN: dict[str, object] = {}  # the controller's run folder (scratch registries, data folder) and the registries' hashes
+
+
+def _isolate_the_run() -> None:
+    """What the run must not touch, set once before any import-time read: ``out/`` exists (a build script makes it, and
+    the root guard would blame the test that ran then), the GUID registries are a copy (a read at import or from a
+    session fixture never reaches ``data/guids``) and ``ANNO_LOCAL_DATA_DIR`` is the run's own, not the user's profile."""
+    if _RUN:
+        return
+    (_ROOT / "out").mkdir(exist_ok=True)
+    run = Path(tempfile.mkdtemp(prefix="anno-tests-run-"))
+    _RUN.update(folder=run, guids=rootguard.guid_digest(_ROOT))
+    copy = run / "guids"  # the seed is the checkout's registries, whatever the shell names (the editor has none)
+    copy.mkdir()
+    for source in (_ROOT / "data" / "guids").glob("*.json"):
+        shutil.copyfile(source, copy / source.name)
+    os.environ["ANNO_GUID_REGISTRY_DIR"] = str(copy)
+    os.environ["ANNO_LOCAL_DATA_DIR"] = str(run / "local-data")
+
+
 def pytest_configure(config):
     """Qt runs offscreen for every test (``QT_QPA_PLATFORM``). A parallel run keeps the tests of one ``xdist_group`` on
     one worker: the views that open a whole island and the shader runs on the software rasteriser (``island_view``)
     slowed each other past their limit (docs/maintainers.md "Test children")."""
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")  # no test opens a window on the desktop
+    nowindow.install()  # nor does a program a test starts: no console window, no focus change
     os.environ.pop("ANNO_EXTENSIONS_DIR", None)  # one's own extensions would add to the apps under test
+    os.environ["ANNO_FLASHUI_INI"] = str(
+        Path(tempfile.gettempdir()) / "anno-tests-no-flashui.ini"
+    )  # the user's ini is never read
     for name in _SWITCHES:  # the default build is the one under test; a test of a switch sets it itself
         os.environ.pop(name, None)
     # an xdist worker inherits the variables the controller set
@@ -66,6 +143,9 @@ def pytest_configure(config):
     config.addinivalue_line(
         "markers", "time_limit(seconds): the hang guard's limit for a slow test (tests/hangguard.py)"
     )
+    config.addinivalue_line("markers", "real_process_list: the test reads the real process list (no stub)")
+    if not hasattr(config, "workerinput"):  # the controller: its variables reach the workers it starts
+        _isolate_the_run()
     stallguard.install(config)  # a parallel run that goes silent ends with a diagnosis
     if getattr(config.option, "dist", "no") == "load":
         config.option.dist = "loadgroup"
@@ -92,6 +172,15 @@ def pytest_configure_node(node):
 def pytest_sessionfinish(session, exitstatus):
     """The windows the tests left open are deleted before the interpreter's shutdown, which aborts on them."""
     qtcleanup.release_windows()
+    if hasattr(session.config, "workerinput"):
+        return
+    if not _RUN:
+        return
+    changed = rootguard.guid_changes(_ROOT, _RUN["guids"])  # type: ignore[arg-type]
+    shutil.rmtree(str(_RUN["folder"]), ignore_errors=True)
+    if changed:
+        print(f"\nthe run changed {changed} under {_ROOT}/data/guids: revert them (git checkout)", file=sys.stderr)
+        session.exitstatus = pytest.ExitCode.TESTS_FAILED
 
 
 @pytest.fixture(autouse=True)
@@ -134,7 +223,7 @@ def _views_on_opengl(monkeypatch):
 def _no_real_game_link(monkeypatch):
     """A test never finds the session file of a game that really runs (under Documents) or its pipe: the link looks
     only in a folder the test names."""
-    from annotoolbox.suite import linkprotocol
+    from annotoolbox.suite.link import linkprotocol
 
     read = linkprotocol.read_session
     monkeypatch.setattr(
@@ -146,16 +235,34 @@ def _no_real_game_link(monkeypatch):
     )
 
 
+_FOLDERS = itertools.count()
+_RMTREE = shutil.rmtree  # a test that replaces shutil.rmtree must not change how its own folders are removed
+_TEST_FOLDER = pytest.StashKey[Path]()  # the test's ``tmp_path``, removed with the test when it passed
+_KEEP_FOLDER = pytest.StashKey[bool]()
+
+
 @pytest.fixture
-def _private_folder(tmp_path_factory) -> Path:
+def _private_folder(tmp_path_factory) -> Iterator[Path]:
     """The one folder of a test that holds the folders below (a numbered folder of its own costs a millisecond or
-    two, six times a test)."""
-    return tmp_path_factory.mktemp("isolated")
+    two, six times a test). It is not a numbered one: pytest's numbering lists the whole base folder, so a run's last
+    tests paid five times what its first did (docs/maintainers.md "Tests"); the base folder is this process's own."""
+    folder = tmp_path_factory.getbasetemp() / f"isolated-{next(_FOLDERS)}"
+    folder.mkdir()
+    yield folder
+    _RMTREE(folder, ignore_errors=True)
 
 
 def _subfolder(parent: Path, name: str) -> str:
-    (parent / name).mkdir()
+    """The path of a folder of the test's own. It is not made: the code that writes there makes it (a mkdir a test,
+    eight times, was about 9 ms of a 35 ms test); a test that needs it to exist makes it."""
     return str(parent / name)
+
+
+@functools.cache
+def _trees_registry() -> bytes | None:
+    """The committed trees registry, read once a process (a copy a test is 14 ms of file-system and scanner work)."""
+    committed = _ROOT / "data" / "guids" / "anno2070-trees.json"
+    return committed.read_bytes() if committed.is_file() else None
 
 
 @pytest.fixture(autouse=True)
@@ -180,16 +287,53 @@ def _no_repo_edits(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def _no_files_in_the_repo_root(tmp_path, monkeypatch):
+def _no_files_in_the_repo_root(tmp_path, monkeypatch, request):
     """Every test runs with its own ``tmp_path`` as the current folder, so a path left relative never reaches the
     checkout; the test also fails when it leaves a file or folder in the checkout's top folder (``rootguard``)."""
     from annotoolbox.paths import REPO_ROOT
 
+    request.node.stash[_TEST_FOLDER] = tmp_path
     monkeypatch.chdir(tmp_path)
-    before = rootguard.snapshot(REPO_ROOT)
+    before, data_before = rootguard.snapshot(REPO_ROOT), rootguard.data_snapshot(REPO_ROOT)
     yield
     added = rootguard.left(REPO_ROOT, before)
     assert not added, f"the test left {added} in {REPO_ROOT}: delete them, and give every folder it names a tmp_path"
+    changed = rootguard.data_changed(REPO_ROOT, data_before)
+    assert not changed, f"the test changed {changed} under {REPO_ROOT}/data: a test writes into its tmp_path only"
+
+
+@pytest.fixture(autouse=True)
+def _suite_registries_are_restored():
+    """The apps' link providers (``links``) and the live link's state and connectors (``livelink``) are process-wide:
+    whatever a test provides or connects is gone for the next test."""
+    from annotoolbox.suite.link import links, livelink
+
+    providers = dict(links._g_providers)
+    connectors, state = list(livelink._g_connectors), dict(livelink._g_state)
+    yield
+    links._g_providers.clear()
+    links._g_providers.update(providers)
+    livelink._g_connectors[:] = connectors
+    livelink._g_state.clear()
+    livelink._g_state.update(state)
+
+
+@pytest.fixture(autouse=True)
+def _extension_points_are_whole(monkeypatch):
+    """The extension points (``suite.apps.features``) are loaded once per process by the first ask. A test that swaps
+    ``_g_points`` and makes that first ask leaves the points empty and the flag set for every later test, so the
+    package is loaded here before the test, and what a test registers or swaps is put back after it."""
+    from annotoolbox.suite.apps import features
+
+    features.extensions("")
+    points = {name: dict(found) for name, found in features._g_points.items()}
+    loaded, failure = list(features._g_loaded), list(features._g_failure)
+    yield
+    monkeypatch.undo()  # the test's own swaps first, so the restore below reaches the real objects
+    features._g_points.clear()
+    features._g_points.update(points)
+    features._g_loaded[:] = loaded
+    features._g_failure[:] = failure
 
 
 @pytest.fixture(autouse=True)
@@ -199,12 +343,16 @@ def _no_game_search(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def _no_process_list(monkeypatch):
-    """No test runs ``tasklist`` (half a second each, a Mods window asks every 5 s): the mod manager's process lister
-    sees no game unless the test hands it a lister of its own."""
+def _no_process_list(monkeypatch, request):
+    """No test runs ``tasklist`` (half a second each, a Mods window asks every 5 s) or finds the game that runs on
+    this machine: the mod manager's process lister and ``processes.process_names`` see no process unless the test hands
+    them a lister of its own (``@pytest.mark.real_process_list`` keeps the real ``process_names``)."""
+    from annotoolbox.infra import processes
     from annotoolbox.modmgr import gameguard
 
     monkeypatch.setattr(gameguard, "system_lister", set)
+    if request.node.get_closest_marker("real_process_list") is None:
+        monkeypatch.setattr(processes, "process_names", set)
 
 
 @pytest.fixture(autouse=True)
@@ -214,13 +362,44 @@ def _private_build_cache(_private_folder, monkeypatch):
     monkeypatch.delenv("ANNO2070_NO_CACHE", raising=False)
 
 
+@pytest.fixture
+def shared_shader_cache(request, tmp_path_factory, monkeypatch) -> Path:
+    """A build cache the tests that ask for it share for the whole run (every worker): the game's shaders are compiled
+    by the first of them, the others read the results. Without it each test starts cold and compiles them again."""
+    base = tmp_path_factory.getbasetemp()
+    folder = (base.parent if hasattr(request.config, "workerinput") else base) / "shared-shader-cache"
+    folder.mkdir(exist_ok=True)
+    monkeypatch.setenv("ANNO2070_CACHE", str(folder))
+    return folder
+
+
+@pytest.fixture(autouse=True)
+def _shader_cleanup_search_ends_with_its_test(_private_build_cache):
+    """The shell window's shader-cleanup search runs on a thread: one that ends late would find the entries of a later
+    test's cache and open its question there (suite/shell/shadercleanup.py), so it is joined while this test's cache
+    is still the one it reads."""
+    yield
+    for thread in threading.enumerate():
+        if thread.name == "shader-cleanup":
+            thread.join(30)
+
+
+@pytest.fixture(autouse=True)
+def _private_source_records(_private_folder, monkeypatch):
+    """A test never reads or writes the user's records of the 117 files a build ships whole (mod/sourcedrift.py)."""
+    monkeypatch.setenv("ANNO2070_SOURCE_RECORDS", _subfolder(_private_folder, "source-records"))
+
+
 @pytest.fixture(autouse=True)
 def _private_user_folders(_private_folder, monkeypatch):
     """On Linux the tool's data, settings and cache folders are the XDG ones (paths.py): a test never reads or writes
-    the user's own. (Windows tests that need the folders set ``LOCALAPPDATA`` themselves; the variables are set on
-    Windows too, as a test that makes ``os.name`` posix takes the XDG branch there.)"""
+    the user's own; on Windows ``ANNO_LOCAL_DATA_DIR`` is the data folder (``paths.local_data_dir``), so the user's
+    ``%LOCALAPPDATA%`` is never read or written (Qt's and the driver's own caches under it keep working). A test of
+    the ``LOCALAPPDATA`` rule deletes that variable. The XDG variables are set on Windows too, as a test that makes
+    ``os.name`` posix takes the XDG branch there."""
     for variable in ("XDG_DATA_HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME"):
         monkeypatch.setenv(variable, _subfolder(_private_folder, variable.lower()))
+    monkeypatch.setenv("ANNO_LOCAL_DATA_DIR", str(_private_folder / "local-data"))  # made by the code that writes
 
 
 @pytest.fixture(autouse=True)
@@ -288,6 +467,7 @@ def fake_bc7(monkeypatch):
         should_use_cache: bool = True,
         mip_count: int = 0,
         is_srgb_input: bool = False,
+        is_color: bool = False,
     ) -> Path:
         from PIL import Image
 
@@ -310,191 +490,20 @@ def fake_bc7(monkeypatch):
     monkeypatch.setattr(
         texturelayer,
         "_encode",
-        lambda px, is_srgb, is_srgb_input, mip_count: (encode_pixels(px, is_srgb, is_srgb_input, mip_count), True),
+        lambda px, is_srgb, is_srgb_input, mip_count, is_color=False: (
+            encode_pixels(px, is_srgb, is_srgb_input, mip_count),
+            True,
+        ),
     )
     return calls
-
-
-ASSETS_XML = """<AssetList>
-  <ToolOneVersion>8</ToolOneVersion>
-  <Groups>
-    <Group>
-      <Name>Buildings</Name>
-      <Groups>
-        <Group>
-          <Name>Production</Name>
-          <Assets>
-            <Asset>
-              <Template>FactoryBuilding</Template>
-              <Values>
-                <Object>
-                  <Variations>
-                    <Item>
-                      <Filename>data\\graphics\\buildings\\bakery\\bakery.cfg</Filename>
-                    </Item>
-                  </Variations>
-                </Object>
-                <Standard>
-                  <Name>bakery</Name>
-                  <GUID>10001</GUID>
-                </Standard>
-                <Hitpoints>
-                  <MaxHitpoints>450</MaxHitpoints>
-                </Hitpoints>
-                <WareProduction>
-                  <Product>Bread</Product>
-                </WareProduction>
-              </Values>
-            </Asset>
-            <Asset>
-              <Template>FactoryBuilding</Template>
-              <Values>
-                <Object>
-                  <Variations>
-                    <Item><Filename>data\\graphics\\buildings\\a\\a.cfg</Filename></Item>
-                    <Item><Filename>data\\graphics\\buildings\\b\\b.cfg</Filename></Item>
-                  </Variations>
-                </Object>
-                <Standard>
-                  <Name>two variations</Name>
-                  <GUID>10002</GUID>
-                </Standard>
-              </Values>
-            </Asset>
-            <Asset>
-              <BaseAssetGUID>10001</BaseAssetGUID>
-              <Values>
-                <Object />
-                <Standard>
-                  <Name>bakery_variant</Name>
-                  <GUID>10003</GUID>
-                </Standard>
-                <WareProduction>
-                  <Product>Cake</Product>
-                </WareProduction>
-              </Values>
-            </Asset>
-          </Assets>
-        </Group>
-      </Groups>
-    </Group>
-  </Groups>
-</AssetList>
-"""
-
-ADDON_ASSETS_XML = """<Group>
-  <ToolOneVersion>8</ToolOneVersion>
-  <Groups>
-    <Group>
-      <Name>Addon</Name>
-      <Assets>
-        <Asset>
-          <Template>OrnamentBuilding</Template>
-          <Values>
-            <Standard><Name>ornament</Name><GUID>20001</GUID></Standard>
-          </Values>
-        </Asset>
-      </Assets>
-    </Group>
-  </Groups>
-</Group>
-"""
-
-TEMPLATES_XML = """<Templates>
-  <ToolOneVersion>8</ToolOneVersion>
-  <Group>
-    <Name>Objects</Name>
-    <Template>
-      <Name>FactoryBuilding</Name>
-      <Properties>
-        <Building />
-        <Hitpoints><MaxHitpoints>300</MaxHitpoints><StartFireValue>200</StartFireValue></Hitpoints>
-        <WareProduction />
-      </Properties>
-    </Template>
-    <Group>
-      <Name>Nested</Name>
-      <Template>
-        <Name>OrnamentBuilding</Name>
-        <Properties><Building /></Properties>
-      </Template>
-    </Group>
-  </Group>
-</Templates>
-"""
-
-PROPERTIES_XML = """<Properties>
-  <ToolOneVersion>8</ToolOneVersion>
-  <Groups>
-    <Group>
-      <Name>Building</Name>
-      <Property>
-        <Name>WareProduction</Name>
-        <HasImplementation>1</HasImplementation>
-        <ValueDefinition>
-          <DataType>Choice</DataType>
-          <Name>Product</Name>
-          <DataSet>Product</DataSet>
-        </ValueDefinition>
-      </Property>
-    </Group>
-  </Groups>
-</Properties>
-"""
-
-
-def _write(base: Path, rel: str, content: str | bytes) -> Path:
-    p = base / rel
-    p.parent.mkdir(parents=True, exist_ok=True)
-    if isinstance(content, bytes):
-        p.write_bytes(content)
-    else:
-        p.write_text(content, encoding="utf-8")
-    return p
-
-
-@pytest.fixture
-def source_root(tmp_path: Path) -> Path:
-    root = tmp_path / "extracted"
-    # Base data: old assets.xml that patch1 overrides, plus graphics.
-    _write(root, "Data1/data/config/game/assets.xml", "<AssetList><Groups/></AssetList>")
-    _write(root, "Data1/data/config/game/templates.xml", TEMPLATES_XML)
-    _write(root, "Data1/data/config/game/properties.xml", PROPERTIES_XML)
-    _write(root, "Data2/data/graphics/buildings/bakery/bakery.cfg", BAKERY_CFG)
-    _write(root, "Data2/data/graphics/buildings/bakery/bakery.ifo", "<Info/>")
-    _write(root, "Data2/data/graphics/buildings/bakery/rdm/bakery_lod0.rdm", b"RDM\x01")
-    _write(root, "Data2/data/graphics/buildings/bakery/maps/bakery_diff_0.dds", b"DDS ")
-    _write(root, "Data2/data/graphics/buildings/bakery/maps/bakery_norm_0.dds", b"DDS ")
-    _write(root, "Data2/data/graphics/buildings/bakery/maps/bakery_ground_0.dds", b"DDS ")
-    _write(root, "Data2/data/graphics/effects/particles/fire_01.efc", "<x/>")
-    # Nested prop config (with a cycle back to the bakery) and its mesh.
-    _write(root, "Data2/data/graphics/props/tree/tree.cfg", TREE_CFG)
-    _write(root, "Data2/data/graphics/props/tree/rdm/tree.rdm", b"RDM\x01")
-    _write(root, "Data2/data/graphics/marker.txt", "data2")
-    # Patch overrides assets.xml and the marker.
-    _write(root, "patch1/data/config/game/assets.xml", ASSETS_XML)
-    _write(root, "patch1/data/graphics/marker.txt", "patch1")
-    # Addon assets.
-    _write(root, "addon0/addondata/config/balancing/addon_01_assets.xml", ADDON_ASSETS_XML)
-    # Language packs: eng has texts, ger is another language and must be ignored.
-    eng = "# comment\n\n10001=Bakery\n10002=Two variations\n20001=Ornament\n"
-    _write(root, "eng0/data/loca/eng/txt/guids.txt", b"\xff\xfe" + eng.encode("utf-16-le"))
-    # Same path in a later pack replaces the whole file, so it must carry every entry.
-    _write(
-        root, "eng1/data/loca/eng/txt/guids.txt", b"\xff\xfe" + "10001=Bakery v2\n20001=Ornament\n".encode("utf-16-le")
-    )
-    _write(root, "ger0/data/loca/ger/txt/guids.txt", b"\xff\xfe" + "10001=Baeckerei\n".encode("utf-16-le"))
-    # A folder that is not an archive.
-    _write(root, "notes/readme.txt", "ignored")
-    return root
 
 
 @pytest.fixture
 def plenty_of_memory(monkeypatch):
     """The scheduler's memory gate sees 16 TB free, so what it admits does not depend on the machine running the test."""
-    from annotoolbox.infra import tools
+    from annotoolbox.infra import processes
 
-    monkeypatch.setattr(tools, "free_memory_gb", lambda: 16384.0)
+    monkeypatch.setattr(processes, "free_memory_gb", lambda: 16384.0)
 
 
 OPTIONAL_PACKAGES = (
@@ -526,10 +535,35 @@ def pytest_make_collect_report(collector):
 
 
 @pytest.hookimpl(wrapper=True)
+def pytest_runtest_teardown(item, nextitem):
+    """A passed test's ``tmp_path`` is removed once every fixture is finalized (some undo a ``chdir`` into it as they
+    go): pytest numbers a new folder by listing the base folder, so thousands of kept ones made a test's setup five
+    times slower by the end of a worker's run. A failed test's folder stays for the look at it."""
+    try:
+        return (yield)
+    except BaseException:
+        item.stash[_KEEP_FOLDER] = True
+        raise
+    finally:
+        folder = item.stash.get(_TEST_FOLDER, None)
+        if folder is not None and not item.stash.get(_KEEP_FOLDER, False):
+            _RMTREE(folder, ignore_errors=True)
+
+
+@pytest.hookimpl(wrapper=True)
 def pytest_runtest_makereport(item, call):
     """A test that needs an optional package (imported where the code uses it) that is not installed is skipped with
-    that reason, as a test file that cannot import one is."""
+    that reason, as a test file that cannot import one is. A skip for want of a game's install on a test without the
+    ``installs`` marker fails: the detection missed it, so ``-m 'not installs'`` would run it and ``-m installs``
+    never (tests/installdirs.py)."""
     report = yield
+    if report.skipped and not item.get_closest_marker("installs") and not hasattr(report, "wasxfail"):
+        reason = str(report.longrepr[2]) if isinstance(report.longrepr, tuple) else ""
+        if installdirs.skip_names_an_install(reason):
+            report.outcome = "failed"
+            report.longrepr = f"skipped for want of an install, but the test lacks the installs marker: {reason}"
+    if report.failed:
+        item.stash[_KEEP_FOLDER] = True
     error = call.excinfo.value if call.excinfo is not None else None
     if isinstance(error, ModuleNotFoundError) and (error.name or "").split(".")[0] in OPTIONAL_PACKAGES:
         report.outcome = "skipped"
@@ -540,107 +574,26 @@ def pytest_runtest_makereport(item, call):
 @pytest.fixture(scope="module")
 def qt():
     pytest.importorskip("PySide6")
-    from PySide6.QtWidgets import QApplication
+    return qtapp.application()
 
-    return QApplication.instance() or QApplication([])
+
+@pytest.fixture(autouse=True)
+def _collect_on_the_test_thread():
+    """Where the cycle collector was handed to the GUI thread (a test with ``qt``), the test's own thread takes its
+    steps between tests: no timer runs while a test does not process events."""
+    yield
+    background = sys.modules.get("annotoolbox.suite.background")
+    if background is not None:
+        background.collect_step()
 
 
 @pytest.fixture
 def fake_textures(monkeypatch):
     from annotoolbox.models.textures import texturelayer  # needs numpy
 
-    def write(src, dst, is_srgb=False):
+    def write(src, dst, is_srgb=False, is_color=False):
         assert not is_srgb  # BC7_UNORM, as 117's own particle maps (tests/models/textures/test_texture_formats.py)
         dst.parent.mkdir(parents=True, exist_ok=True)  # a model map's folder is not made by its caller
         dst.write_bytes(b"DDS ")
 
     monkeypatch.setattr(texturelayer, "convert_dds", write)
-
-
-@pytest.fixture
-def sound_window(monkeypatch):
-    """The Sound window offscreen with nothing open (a test sets its ``doc`` or opens a bank); deleted afterwards. The other
-    sound tests import it (with ``bank_window``): one setup for every test of the window."""
-    pytest.importorskip("PySide6")
-    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
-    from PySide6.QtWidgets import QApplication
-
-    from annotoolbox.soundedit.soundwindow import CSoundWindow
-    from annotoolbox.suite.settings import CSettings
-
-    QApplication.instance() or QApplication([])
-    window = CSoundWindow(CSettings())
-    window.m_is_synchronous = True  # the reads on the test's thread; the off-thread test turns it off
-    yield window
-    window.deleteLater()
-
-
-@pytest.fixture
-def ui_tree(tmp_path: Path):
-    # the UI engine needs numpy, which the light install lacks: imported here, so a test that asks for it skips
-    from tests.uiedit.uieditfakes import GEN, IMAGE, WIDGET, image_file, scene_file, widget_file
-
-    from annotoolbox.uiengine import layout as layout_uiedit
-
-    gen = tmp_path / "game" / GEN
-    gen.mkdir(parents=True)
-    (gen / WIDGET).write_bytes(widget_file())
-    (gen / IMAGE).write_bytes(image_file())
-    (gen / "testscene").write_bytes(scene_file())
-    texts = tmp_path / "game" / "data/base/config/gui/texts_english.xml"
-    texts.parent.mkdir(parents=True)
-    line = int("A010D06813984305", 16) - (1 << 64)
-    texts.write_text(
-        f"<TextExport><Texts><Text><LineId>{line}</LineId><Text>Tom &amp; Jerry</Text></Text></Texts></TextExport>"
-    )
-    pwl = tmp_path / "game" / "data/ui/pwl/components/pivot_c7b1e237.json"
-    pwl.parent.mkdir(parents=True)
-    pwl.write_text(json.dumps({"PhoenixAssetData": {"Object": {
-        "ObjectID": "C7B1E237-0000-0000-0000-000000000000", "Name": "ProportionalPivotPoint", "FolderPath": "Layouts",
-        "Description": "The pivot as a <Bold>fraction</Bold>.", "CustomProperties": [{"Object": {
-            "UniqueId": layout_uiedit.PPP_VALUE, "PropertyName": "ProportionalPivotPoint", "PropertyType": "CustomPropertyType_Vector3",
-            "Description": "x and y fractions"}}]}}}))  # fmt: skip
-    return gametree.loose_tree(tmp_path / "game")
-
-
-@pytest.fixture
-def composed(tmp_path):
-    from tests.uiedit import uieditfakes as fakes
-
-    from annotoolbox.uiengine import uifiles
-
-    gen = tmp_path / "game" / fakes.GEN
-    gen.mkdir(parents=True)
-    files = {fakes.INNER: fakes.inner_file(), fakes.OUTER: fakes.outer_file(), fakes.LIST: fakes.list_file()}
-    files |= {fakes.IMAGE: fakes.image_file(), "composed": fakes.composed_scene_file()}
-    for key, data in files.items():
-        (gen / key).write_bytes(data)
-    return uifiles.CUiFiles(gametree.loose_tree(tmp_path / "game"))
-
-
-@pytest.fixture
-def scene_files(request):
-    """A scene composed of widget files (the fixture ``composed`` of ``test_uiedit_compose``)."""
-    return request.getfixturevalue("composed")
-
-
-@pytest.fixture
-def window(scene_files, tmp_path):
-    """The UI editor's window on the composed scene, its first layout done."""
-    pytest.importorskip("PySide6")
-    from PySide6.QtWidgets import QApplication
-    from tests.uiedit.uieditfakes import settle_window
-
-    from annotoolbox.suite.settings import CSettings
-    from annotoolbox.uiedit.uiwindow import CUiWindow, _CGame
-
-    qt = QApplication.instance() or QApplication([])
-    w = CUiWindow(CSettings(workspace=str(tmp_path / "ws"), project=str(tmp_path / "proj")))
-    w._opened("anno117", "", _CGame("anno117", scene_files.m_tree, None))
-    w.qt = qt
-    yield w
-    settle_window(w)
-    for doc in w.m_docs.values():
-        doc.m_undo.mark_clean()  # closing asks about unsaved edits otherwise
-    w.close()
-    qt.processEvents()

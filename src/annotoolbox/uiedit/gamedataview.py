@@ -9,10 +9,10 @@ calls. The resolver is ``gamedata``; docs/apps/ui-editor.md "Game data in the pr
 from __future__ import annotations
 
 from ..infra.i18n import tr
-from ..suite import widgets
 from ..suite.settings import usable_workspace
-from ..uiengine import elements, gamedata, gamelanguages
-from . import livevalues
+from ..suite.widgets import widgets
+from ..uiengine import elements, gamedata, gamelanguages, scalingpresets
+from . import buildnote, livevalues, sizepresets
 
 SETTING = "game_data"  # the View switch, in the app's settings
 
@@ -20,6 +20,7 @@ SETTING = "game_data"  # the View switch, in the app's settings
 def add_view_action(window, view_menu, app: str):
     """View > Fill from the game's data (kept in the app's settings, on by default)."""
     window.game_data = None
+    window.m_scaling = scalingpresets  # handed to the shell from the start: a window built before any game has it too
     return widgets.kept_switch(window, view_menu, tr("ui.fill_from_game_data"), lambda: toggled(window), (app, SETTING))
 
 
@@ -46,9 +47,10 @@ def build(settings, game) -> gamedata.CGameData | None:
     from ..othergames import installs
 
     executable = installs.GAMES[game.m_key].exes[0] if game.m_key in installs.GAMES else ""
-    table = gamedata.CFieldTable.load(settings.old_index_dir(game.m_key) / "ui", game=game.m_key,
-                                     build=gamedata.installed_build(folder, executable) if executable else None)  # fmt: skip
+    build_of_game = gamedata.installed_build(folder, executable) if executable else None
+    table = gamedata.CFieldTable.load(settings.old_index_dir(game.m_key) / "ui", game=game.m_key, build=build_of_game)
     found = gamedata.CGameData(assets, table, gamedata.stub_kinds(game.m_models))
+    found.m_build = build_of_game
     found.m_groups = gamedata.stub_groups(game.m_models)
     found.m_classes = gamedata.class_fields(game.m_models)
     found.m_data_classes = game.m_models.m_classes
@@ -59,6 +61,7 @@ def game_opened(window, game) -> None:
     """A game opened: its languages read now, its resolver built in the background (the preview lays out again
     with it once it is there)."""
     window.game_data, window.game_languages = None, gamelanguages.installed(game.m_tree)
+    window.m_scaling = scalingpresets  # the engine's part of the interface sizes, handed to the shell (``sizepresets``)
     window.game_data_names = window.m_names.short()
 
     def built(found) -> None:
@@ -66,9 +69,12 @@ def game_opened(window, game) -> None:
             return
         found.m_table.m_names.update(window.game_data_names)
         window.game_data = found
+        sizepresets.game_data_arrived(window)
+        buildnote.say(window, found.m_build)
         window._when_idle(lambda: (_attach(window), window._redraw()))
 
-    window.m_background.run(lambda: build(window.settings, game), built)
+    settings = window.settings  # read here: the job's thread touches no widget
+    window.m_background.run(lambda: build(settings, game), built)
 
 
 def before_layout(window) -> None:

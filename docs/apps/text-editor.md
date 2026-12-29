@@ -1,6 +1,6 @@
-# The text editor (the Texts app)
+# The Texts app
 
-The suite's Texts app shows a game's texts in two languages side by side. You make and check a translation there, and the app
+The Toolbox's Texts app shows a game's texts in two languages side by side. You make and check a translation there, and the app
 writes it into a project in the same form that the game reads.
 
 This page starts with the user's guide. It then says what each game's text files are, and how a mod adds or overrides a
@@ -12,9 +12,9 @@ Note: not tried in a game.
 
 ## The user's guide
 
-1. **Open a game** (File > Open game; the folders are the suite's settings). The files are read in the background, and
+1. **Open a game** (a button of the card, or File > Open game; the card lists the games whose folder is set, or offers **Set the game folders...**; the folders are the Toolbox's settings). The files are read in the background, and
    the window stays usable.
-2. **Pick the two languages**: the *source* (the language you read, English by default) and the *target* (the one you
+2. **Select the two languages**: the *source* (the language you read, English by default) and the *target* (the one you
    write). Every text of the source is a row, and the target's text is beside it.
 3. **Find the rows** with the filters:
    - the status filter
@@ -28,7 +28,7 @@ Note: not tried in a game.
 4. **Write the target text** in the lower box and press Ctrl+Enter (or Apply). The row's status changes at once. The
    checks (see below) run on what you wrote and name every problem. An edit is kept in the project, never in the game's
    files. "Revert" takes it back to the game's text. Ctrl+Z undoes the last edit.
-5. **Save to the project** (Ctrl+S). The edits go to `text-edits/<game>.json` of the project. The project's build
+5. **Save into the project** (Ctrl+S). The edits go to `text-edits/<game>.json` of the project. The project's build
    writes them as the game reads them (see below).
 
 ### The status of a row
@@ -68,8 +68,8 @@ lists them.
 
 A placeholder is what the game fills in when it shows a text: `{expression}` in 117's texts, `[TAG]`, `[TAG 123]`,
 `[TAG word]` and `[TAG call(...)]` in 1800's, 2205's and 2070's. Every app of the Toolbox that edits a game text
-uses the same parser and the same check (`suite/texttokens.py`) and the same text box (`suite/tokenbox.py`): this app's
-target box, the UI editor's box over a label and the Flash UI editor's game text
+uses the same parser and the same check (`gamedata/texts/texttokens.py`) and the same text box (`suite/widgets/tokenbox.py`): this app's
+target box, the UI app's box over a label and the Flash UI editor's game text
 ([`flash-ui-editor.md`](flash-ui-editor.md), "Game texts and game data").
 
 - **A placeholder is one token.** It is drawn as a chip. Backspace and Delete take it away whole, a selection that
@@ -134,7 +134,7 @@ The reading and writing run off the window's thread.
 |---|---|---|---|
 | 117 | `data/base/config/gui/texts_<language>.xml`, and `texts_metadata.xml` (per id its editor name, its group `FolderId`, variations) | `<TextExport><Texts><Text><LineId>` (signed 64-bit) `</LineId><Text>...</Text></Text>`; UTF-8 without a signature, CRLF; 43,567 lines in each of the twelve files, 130 ids twice | english, german, spanish, french, italian, japanese, korean, polish, brazilian, russian, simplified_chinese, traditional_chinese |
 | 1800 | `data/config/gui/texts_<language>.xml` | the same with `<GUID>` (small positive numbers), 58,648 lines (English 58,682) | thirteen files: english, german, french, italian, spanish, polish, russian, japanese, korean, chinese, taiwanese, and the partial brazilian (21,185 lines) and portuguese (23,770) |
-| 2205 | `data/config/gui/texts_<language>.xml` (`texts_master.xml` is the English master, `texts_frenglisch.xml` a 1,578-line file of French in English letters); the DLCs' `data/<dlc>/config/game/texts/*.xml` are asset files of the template `Text` (a `LineID` per asset) and belong to the asset editor | the same as 1800, 17,383 lines | english, french, german, polish, russian, spanish |
+| 2205 | `data/config/gui/texts_<language>.xml` (`texts_master.xml` is the English master, `texts_frenglisch.xml` a 1,578-line file of French in English letters); the DLCs' `data/<dlc>/config/game/texts/*.xml` are asset files of the template `Text` (a `LineID` per asset) and belong to the Assets app | the same as 1800, 17,383 lines | english, french, german, polish, russian, spanish |
 | 2070 | `data/loca/<code>/txt/*.txt` and `.../txt/addon/*.txt` (33 files in the English pack: `interface`, `quests`, `tt_normal` ..., the credits) | UTF-16 with a signature, `id=text` per line, `#` comments, one text per line (a break is `<br/>`); later files and later lines win; the developer file `test.txt` only fills gaps; 28,918 ids in English | eng, ger, fra, ita, esp, pol, rus, cze |
 | 1404 | `data/loca/<code>/txt/*.txt` and the add-on's `addondata/loca/<code>/txt/*.txt` (41 files in English) | the same, with symbolic keys too (`ISLAND_EDITOR_2=...`); 29,177 ids in English, 79 twice | eng, ger, fra, ita, esp, pol, rus, cze |
 | 1701 | `data/loca/<code>/txt/<folder>/*.txt` (25 files in English, the Annopedia pages among them) | the same | eng (the install holds one pack), ger, fra, ita, spa, pol, cze, hun in the game |
@@ -152,12 +152,12 @@ Note: this section was checked on the installs (117 update 3.0, the dated builds
 
 | Game | In a mod | What the app writes |
 |---|---|---|
-| 117, 1800 | A ModOps file of the same path as the language file (`data/base/config/gui/texts_german.xml`, or `data/config/gui/...`): a `replace` of `Text[LineId='...']/Text` for a text that exists, an `add` to `/TextExport/Texts` for a new one (an `add` of an existing id changes nothing) | The ModOps of `assetedit/modops.text_ops`, one file per language. **A new id is written into every language file of the game**: the target's text where it has one, and the source's text elsewhere. A language file lacking an id shows `<id> missing.`, and the game never falls back |
+| 117, 1800 | A ModOps file of the same path as the language file (`data/base/config/gui/texts_german.xml`, or `data/config/gui/...`): a `replace` of `Text[LineId='...']/Text` for a text that exists, an `add` to `/TextExport/Texts` for a new one (an `add` of an existing id changes nothing) | The ModOps of `gamedata/assets/modops.text_ops`, one file per language. **A new id is written into every language file of the game**: the target's text where it has one, and the source's text elsewhere. A language file lacking an id shows `<id> missing.`, and the game never falls back |
 | 2205 | A whole `texts_<language>.xml` in the archive that overlays `config` (the game has no ModOps loader) | The game's file with the edited texts replaced in place and the new ones before `</Texts>`; every other byte as the game has it |
 | 2070, 1404, 1701 | A whole text file in the archive that overlays the game's: the file of the same path replaces it | Each file that holds an edited id, whole, with those lines changed (the rest byte for byte, the encoding kept); the new ids in `data/loca/<code>/txt/<mod id>.txt` of each installed language |
 
 117's `texts_metadata.xml` (the group of a line, for the lists that take a group) is **not** written, because a line that
-no group names needs no entry. Texts of a mod's own that a list must reach by group are made in the asset editor.
+no group names needs no entry. Texts of a mod's own that a list must reach by group are made in the Assets app.
 
 All of it goes through the project's build:
 
@@ -165,7 +165,7 @@ All of it goes through the project's build:
 - a ModOps file that two parts write becomes one;
 - for the archive games, the delivery packs the whole files.
 
-A text file that the asset editor writes whole (its text tab) and this part writes whole as well is a clash that the
+A text file that the Assets app writes whole (its text tab) and this part writes whole as well is a clash that the
 build reports. Edit one text in one app.
 
 ## Beyond the text: glyphs, groups and twins, voices
@@ -211,6 +211,7 @@ file-list check had missed the `・` and the half-width letters there.
 For 2205, 2070, 1404 and 1701 the check is a *hint of what to look at*. It is not known there which face a label draws
 with, or which system fonts a game may fall back to. 1800 reads its chain like 117.
 
+Edit > Next untranslated (F8) goes to the next empty cell of the languages shown and starts editing it.
 In the window, the live check of the target lists the characters. Edit > "Glyphs of the target language" counts them
 over the whole language (off the window's thread). The font files of 117 are read in about a tenth of a second.
 
@@ -267,7 +268,7 @@ content and written once (`Voices.clip_file`), never a file of the temp folder.
 
 ## One writer for both apps
 
-A project's texts can be changed in two apps: the Texts app (`text-edits/<game>.json`) and the asset editor's text tab
+A project's texts can be changed in two apps: the Texts app (`text-edits/<game>.json`) and the Assets app's text tab
 (the change set's `texts`, `asset-edits/<game>.json`). Both concern the same files: the whole text files of 2205, 2070,
 1404 and 1701, and the ModOps of the language files of 117 and 1800.
 
@@ -277,18 +278,18 @@ no edit for. The change set's texts carry no source text, so they are never "out
 set with the one writer of `render.py`.
 
 The asset part writes no text (`assetedit/projectpart.py` renders a change set with its texts emptied, and `has_work`
-ignores them). The asset editor's own preview and the "write the mod" of its window are not affected.
+ignores them). The Assets app's own preview and the "write the mod" of its window are not affected.
 
 **A conflict** is a text id that both apps changed to different words in one language. The Texts app's text is written,
-and the build's log names the id and the language ("the Texts app and the asset editor changed it differently"). The
+and the build's log names the id and the language ("the Texts app and the Assets app changed it differently"). The
 same words in both are no conflict.
 
 ## Lines other apps write
 
 Another app of the Toolbox can read the project's lines and write one without importing the Texts app.
-It asks the core (`suite/textlines.py`), and the Texts app answers through two links (`suite/links.py`,
+It asks the core (`suite/textlines.py`), and the Texts app answers through two links (`suite/link/links.py`,
 `text_lines` and `write_text_line`; `textedit/linelink.py`).
-The UI editor writes a label's line this way when its text is edited in place
+The UI app writes a label's line this way when its text is edited in place
 ([`ui-editor.md`](ui-editor.md), "Editing a text in place").
 The Flash UI editor writes the game text an element of a 2205 movie names, from its stage and its properties
 ([`flash-ui-editor.md`](flash-ui-editor.md), "Editing a game text").
@@ -392,8 +393,8 @@ The modules of `textedit/`:
 - `linelink.py`: the project's lines read and one written for another app ("Lines other apps write");
 - `rowsmodel.py`, `detailpanel.py` and `textwindow.py`: the window.
 
-Shared with the other apps: `suite/texttokens.py` (the placeholders: found, compared, checked, filled),
-`suite/tokenbox.py` (the text box and the list of placeholders) and `gamedata/texttags.py` (the tag and colour
+Shared with the other apps: `gamedata/texts/texttokens.py` (the placeholders: found, compared, checked, filled),
+`suite/widgets/tokenbox.py` (the text box and the list of placeholders) and `gamedata/texttags.py` (the tag and colour
 names a game's data lists).
 
 The tests:
@@ -403,10 +404,10 @@ The tests:
   byte for byte, the fonts, the twins, the voices);
 - `tests/textedit/test_textedit_window.py` (the window offscreen).
 
-The asset editor writes its texts through the same writer. `assetedit/native.py` `render_texts` reads a language with
+The Assets app writes its texts through the same writer. `assetedit/native.py` `render_texts` reads a language with
 `texttable.read_language` and writes it with `render.whole_files`. This is one pass. An entry written `<Text/>` is found
 and replaced, because the game keeps the first entry of an id and a second one must not be appended. A real line break
-is kept off the lines of the games that keep one text per line. The project's build writes the asset editor's texts
+is kept off the lines of the games that keep one text per line. The project's build writes the Assets app's texts
 through the Texts part ("One writer for both apps").
 
 ## Not built, open
@@ -423,4 +424,4 @@ through the Texts part ("One writer for both apps").
 - Nothing here has been tried in a game. That covers three things: that a written text file loads, that a new id shows
   in every language, and that the played voice is the one the game plays.
 
-Next: [Translating the Toolbox](translate.md). See also: [The asset editor: a user's guide](asset-editor.md).
+Next: [Translating the Toolbox](translate.md). See also: [The Assets app: a user's guide](asset-editor.md).

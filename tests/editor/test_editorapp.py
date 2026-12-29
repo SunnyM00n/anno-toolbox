@@ -1,13 +1,16 @@
 """The island editor's application layer (``editor.editorapp``): games, settings, jobs and island files."""
 
 import json
+import re
 from pathlib import Path
 
 import pytest
-from tests.editor.editorfakes import FakeOpened
 from tests.fakes import FakeFiles
+from tests.islandkit.islandkitfakes import FakeOpened
 
-from annotoolbox.editor import editorapp, islandeditor
+from annotoolbox.editor import editorapp
+from annotoolbox.infra.i18n import tr
+from annotoolbox.islandkit import islandeditor
 from annotoolbox.othergames import installs
 from annotoolbox.suite.settings import CSettings, is_2070
 
@@ -64,7 +67,7 @@ def test_a_job_keeps_its_log_and_its_failure():
     for job in (ok, bad):
         job._m_thread.join(5)
     assert ok.m_state == "done" and ok.m_result == 7 and ok.status()["lines"] == ["step"]
-    assert bad.m_state == "failed" and bad.m_lines[-1] == "failed: division by zero"
+    assert bad.m_state == "failed" and bad.m_lines[-1] == tr("islands.failed_error", error="division by zero")
     assert any("ZeroDivisionError" in line for line in bad.m_lines)  # the traceback too
     assert bad.status(since=len(bad.m_lines))["lines"] == []
 
@@ -77,7 +80,9 @@ def test_the_app_keeps_its_settings_and_opens_nothing_without_games(tmp_path):
     assert app.m_island is None and app.m_settings.problems()  # no games in tmp_path
     app.set_settings({"mods": "m"})
     assert app.m_settings.mods == "m" and json.loads(path.read_text())["mods"] == "m"
-    with pytest.raises(ValueError, match="cannot open"):
+    with pytest.raises(
+        ValueError, match=re.escape(tr("islands.cannot_open_island_build_first", kind=repr("anno1234")))
+    ):
         app.open("anno1234", "x")
 
 
@@ -187,7 +192,7 @@ def test_a_missing_game_shows_on_its_tab_and_blocks_only_what_needs_it(tmp_path)
         app.build117()
     with pytest.raises(RuntimeError, match="Anno 2070 not found"):
         app.build("n_l03")
-    with pytest.raises(RuntimeError, match="parent does not exist"):
+    with pytest.raises(RuntimeError, match=re.escape(tr("common.mods_folders_parent_not_exist"))):
         app.install()
     assert not missing_docs.parent.exists()  # nothing made a folder there
     only117 = editorapp.CApp(tmp_path / "settings.json", games=("anno117", "anno1800"))
@@ -195,12 +200,12 @@ def test_a_missing_game_shows_on_its_tab_and_blocks_only_what_needs_it(tmp_path)
 
 
 def test_the_window_takes_any_games_for_its_editor():
-    from annotoolbox.suite import toolbox
+    from annotoolbox.suite import cli
 
-    args = toolbox.window_parser().parse_args(["--games", "anno117, anno2205,anno117"])
+    args = cli.window_parser().parse_args(["--games", "anno117, anno2205,anno117"])
     assert args.games == ("anno117", "anno2205")
     with pytest.raises(SystemExit):
-        toolbox.window_parser().parse_args(["--games", "anno9"])
+        cli.window_parser().parse_args(["--games", "anno9"])
 
 
 def test_every_game_has_native_edited_and_converted_lists(tmp_path):
@@ -217,7 +222,12 @@ def test_every_game_has_native_edited_and_converted_lists(tmp_path):
     assert all({"native", "edited", "converted", "buildable"} <= set(e) for e in cat.values())
     assert cat["anno1800"]["edited"] == [{"source": "data/x/moderate_01.a7m", "name": "moderate_01"}]
     assert cat["anno1800"]["buildable"] and cat["anno117"]["buildable"] and cat["anno2205"]["buildable"]
-    with pytest.raises(ValueError, match="no island build"):
+    with pytest.raises(
+        ValueError,
+        match=re.escape(
+            tr("islands.no_island_build_yet", source="anno1800", target="anno117", note="\0").split("\0")[0]
+        ),
+    ):
         app.convert("anno1800", "x", "anno117")
     assert installs.GAMES["anno1404"].edit_prefix == "1404_"
 
@@ -257,7 +267,7 @@ def _wait(job):
 
 
 def test_every_archive_game_builds_installs_and_restores_through_one_record(tmp_path):
-    from tests.editor.editorfakes import ISLE, edits, install_1404
+    from tests.islandkit.islandkitfakes import ISLE, edits, install_1404
 
     game = install_1404(tmp_path / "game")
     ws = tmp_path / "ws"
@@ -297,7 +307,7 @@ def test_a_port_reads_the_games_in_its_job_not_on_the_callers_thread(tmp_path, m
     job = app.convert_region("anno117", "data/base/provinces/roman/islands/pool/x/x.a7m", "anno117:celtic")
     job._m_thread.join(10)
     assert seen and seen[0] is not threading.main_thread() and job.m_state == "failed"
-    assert job.m_lines[0].startswith("opening")
+    assert job.m_lines[0].startswith(tr("islands.opening_game", game="\0").split("\0")[0])
 
 
 def test_a_log_line_written_while_the_status_is_read_is_not_skipped():

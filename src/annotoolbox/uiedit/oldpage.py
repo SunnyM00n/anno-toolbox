@@ -1,7 +1,7 @@
-"""The UI app's page for the old interface (2070, 1404, 1701): a game box over ``guiold.view.COldGuiPage``.
+"""The UI app's page for the old interface (2070, 1404, 1701): a game box over ``uiedit.oldstage.COldGuiPage``.
 
 The files are read only; the page is read in the background and replaced whenever another game is chosen. Its
-``open_game`` is what the app's host and the suite's game choice call (docs/ui/old-gui.md, "Where this is in the code").
+``open_game`` is what the app's host and the Toolbox's game choice call (docs/ui/old-gui.md, "Where this is in the code").
 """
 
 from __future__ import annotations
@@ -19,12 +19,14 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ..guiold.view import COldGuiPage
+from ..guiold import oldedit
 from ..infra.i18n import tr
 from ..sources import gametree
-from ..suite import gameopen, gamesync
+from ..suite.apps import gamesync
 from ..suite.background import CBackground
-from . import oldedit, playswitch, sourcechecks
+from ..suite.widgets import gameopen
+from . import playswitch, sourcechecks
+from .oldstage import COldGuiPage
 
 APP = "ui"  # its remembered state shares the UI app's key in the settings
 OLD_GAMES = ("anno2070", "anno1404", "anno1701")  # the games of the old interface
@@ -71,7 +73,7 @@ class COldWindow(QMainWindow):
 
     @property
     def game(self):
-        """The game open, as the Phoenix page holds it (the suite reads ``.key``); None while none is."""
+        """The game open, as the Phoenix page holds it (the Toolbox reads ``.key``); None while none is."""
         return self if self.m_key else None
 
     def set_play(self, is_on: bool) -> None:
@@ -86,7 +88,7 @@ class COldWindow(QMainWindow):
         return True  # read only: nothing to save
 
     def open_game(self, key: str, is_waiting: bool = False) -> None:
-        """Open a game's old interface in the background; the suite's other apps follow it."""
+        """Open a game's old interface in the background; the Toolbox's other apps follow it."""
         if key not in OLD_GAMES or not gamesync.may_switch(self, key):
             return
         gameopen.open_installed(

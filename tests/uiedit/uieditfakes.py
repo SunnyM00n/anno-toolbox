@@ -11,12 +11,14 @@ from tests.fakegame import FakeGame, connect, disconnect
 from tests.ui.uifakes import SCHEMA
 
 from annotoolbox.formats import phoenix, phoenixedit, phoenixread, phoenixwrite
+from annotoolbox.formats import phoenixfields as fields
+from annotoolbox.infra.i18n import tr
 from annotoolbox.sources import gametree
-from annotoolbox.suite import apps, livelink
+from annotoolbox.suite.apps import apps
+from annotoolbox.suite.link import livelink
 from annotoolbox.uiengine import (
     bindings,
     elements,
-    fields,
     layout,
     listlayout,
     playinput,
@@ -281,7 +283,11 @@ def take_and_use_offline(window, monkeypatch) -> None:
     assert window.live_held.is_recorded and "LIVE 42" in window._live_texts().values()
     assert any(i.kind == "text" and i.text == "LIVE 42" for i in window.m_frame.items)  # filled offline
     note = window.values_label.text()
-    assert "recorded" in note and "3.0" in note and "stale: 1" in note  # the gone widget keeps its sample
+    assert (
+        tr("ui.live_values_from_recorded", n="\0", build="3.0", taken="\0").split("\0")[0] in note
+        and "3.0" in note
+        and "stale: 1" in note
+    )  # the gone widget keeps its sample
     window.values_action.setChecked(False)
     settle_window(window)
     assert window._live_texts() == {}
@@ -416,7 +422,7 @@ def scene_pictures(tmp_path, top: str, widget_files: dict[str, bytes]) -> list[t
 
 
 def page_kinds(makers: dict) -> tuple:
-    """The UI app's page kinds as the suite registers them (``suite.apps._ui_kinds``), only those with a stand-in
+    """The UI app's page kinds as the Toolbox registers them (``suite.apps.apps._ui_kinds``), only those with a stand-in
     page in ``makers`` (kind key -> maker)."""
     return tuple(replace(kind, make=makers[kind.key]) for kind in apps._ui_kinds() if kind.key in makers)
 

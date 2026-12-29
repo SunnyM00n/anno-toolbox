@@ -6,11 +6,12 @@ from __future__ import annotations
 
 import pytest
 
-from annotoolbox.suite import links, textlines
-from annotoolbox.suite.project import CProject
-from annotoolbox.suite.undo import CUndoStack, SCommand
+from annotoolbox.gamedata.texts.editfile import CEditFile, SEdit
+from annotoolbox.suite import textlines
+from annotoolbox.suite.document.undo import CUndoStack, SCommand
+from annotoolbox.suite.link import links
+from annotoolbox.suite.project.project import CProject
 from annotoolbox.textedit import linelink, projectpart
-from annotoolbox.textedit.editfile import CEditFile, SEdit
 
 GAME = "anno117"
 

@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import pytest
+from tests.uiedit.uieditfixtures import composed, scene_files, ui_tree, window  # noqa: F401
 
-from annotoolbox.suite import livelink
+from annotoolbox.suite.link import livelink
 
 
 @pytest.fixture

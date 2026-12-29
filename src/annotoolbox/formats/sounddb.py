@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 from xml.sax.saxutils import escape
 
 from ..infra.i18n import N_
+from .errors import CFormatError
 
 FIELDS = (  # the children of a sound definition, in the shipped order
     "ID", "SoundType", "Filename", "MasterVolume", "MaxCount", "MinDistance", "MaxDistance", "Prio",
@@ -30,7 +31,7 @@ TYPES = {
 NO_EVENT = -1  # the key of a list whose sounds hang directly below it (2070)
 
 
-class CSoundDbError(ValueError):
+class CSoundDbError(CFormatError):
     """An edit that cannot be made (no such sound, an unknown field): the file is left as it was."""
 
 
@@ -96,9 +97,9 @@ def read(data: bytes) -> SSoundDb:
     try:
         root = ET.fromstring(data)
     except ET.ParseError as exc:
-        raise ValueError(f"not a sound database: {exc}") from exc
+        raise CSoundDbError(f"not a sound database: {exc}") from exc
     if root.tag != "SoundDataBase":
-        raise ValueError(f"not a sound database: the root is <{root.tag}>")
+        raise CSoundDbError(f"not a sound database: the root is <{root.tag}>")
     db = SSoundDb()
     for sound_element in root.iterfind("SoundIDs/SoundID"):
         values = {child.tag: (child.text or "") for child in sound_element}

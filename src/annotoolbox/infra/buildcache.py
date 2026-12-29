@@ -8,7 +8,7 @@ cached build is byte-identical to a fresh one. ``--no-cache`` (or ``ANNO2070_NO_
 
 from __future__ import annotations
 
-import ast
+import contextlib
 import functools
 import hashlib
 import json
@@ -16,32 +16,33 @@ import os
 import re
 import shutil
 import struct
-import sys
 import tempfile
 import threading
 import time
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from pathlib import Path
+from typing import BinaryIO
 
-from ..paths import FORMAT_DATA_DIR, FORMAT_DATA_FOLDERS, PACKAGE_DIR, REPO_ROOT, cache_dir
-from . import blobindex
+from ..paths import cache_dir
+from . import blobindex, codeversion
+
+# The code hash lives in codeversion; steps call it from here.
+from .codeversion import CONTENT_SWITCHES as CONTENT_SWITCHES
+from .codeversion import ON_UNLESS_ZERO as ON_UNLESS_ZERO
+from .codeversion import code_closure as code_closure
+from .codeversion import code_version as code_version
+from .codeversion import content_switches as content_switches
+from .codeversion import frozen_version as frozen_version
 
 ENV_DISABLE = "ANNO2070_NO_CACHE"
 CACHE_ENV_VAR = "ANNO2070_CACHE"
-PACKAGE = __name__.partition(".")[0]
 STEPS_DIR = "steps"
 BLOBS_DIR = "blobs"
 IDENTITY_DIR = "identity"  # the markers of "One variant per thing" and the blobs that may go
 ENV_KEEP_OLD = "ANNO2070_KEEP_OLD"  # "1": every variant of a thing stays
 IDENTITY_STATS = "identity"  # the namespace of the removal counters in ``stats``
-ENTRY_GRACE_S = (
-    600.0  # [I] a variant written this recently may be in a parallel build's hands: removed by a later write
-)
-BLOB_GRACE_S = 6 * 3600.0  # [I] a blob stays this long after its entry went (files are moved into a mod meanwhile)
 INDEX_FILE = "blob-refs.sqlite"  # in the identity folder: which entry names which blob (infra/blobindex.py)
-UNNAMED_CLAIM = "unnamed-blobs"  # the claim of the one process that removes them
-UNNAMED_STALE_S = 900.0  # a removal of unnamed blobs older than this belonged to a process that died
 MANIFEST_MAX_BYTES = 64 * 1024**2  # a bigger entry is no tree manifest
 TOOLBOX_DIR = "toolbox"  # infra/keptplace.py: everything the Toolbox keeps per game, install and build
 PENDING_FILE = "pending-delete.txt"  # one path a line, in the toolbox folder: what could not be deleted while in use
@@ -50,28 +51,13 @@ _SHA = re.compile(r"[0-9a-f]{64}")
 # `<root name>-<10 hex>` (overlay.default_cache_dir), where a tree without --cache keeps its files and indexes
 GROUPS = {
     "bc7": ("bc7",),
-    "steps": (STEPS_DIR, BLOBS_DIR, IDENTITY_DIR),
+    "steps": (STEPS_DIR, BLOBS_DIR, IDENTITY_DIR, codeversion.KEPT_DIR),  # the last: each module's kept analysis
     "lists": ("lists",),  # infra/listcache.py: the lists a tree without a game place keeps
     "toolbox": (TOOLBOX_DIR,),
     "pipelines": ("pipelines",),  # render/nativegpu.py: the island view's pipeline library per adapter
     "sources": ("files", "index", "index117"),
 }
 SOURCE_FOLDER = re.compile(r".+-[0-9a-f]{10}")
-# The content switches (docs/content-from-scratch.md) -> the module that reads each; a step whose code closure holds
-# the module carries the switch in ``code_version`` (tests/infra/test_buildcache.py ties each name to its module)
-CONTENT_SWITCHES = {
-    "ANNO_OWN_CONTENT": "mod.owncontent",
-    "ANNO_OWN_MAP_FRAME": "world.maptemplate.framebuild",
-    "ANNO_OWN_NODE_BASES": "sound.ownbases",
-    "ANNO_OWN_VANILLA": "mod.ownvanilla",
-    "ANNO_OWN_WIDGETS": "ui.ownwidgets",
-    "ANNO_FLAT_PAMSY": "sound.charvoice2070",
-    "ANNO_QUAY_POLYGON": "buildings.quay2070",
-    "ANNO_UI_BLEND_COMPENSATION": "ui.blendfit",
-    "ANNO_UI_DISPLAY_BLEND": "ui.displayblend",
-}
-# the value a switch has when it is unset: the key carries a switch only when its value differs from it
-_DEFAULT_VALUES = {"ANNO_UI_BLEND_COMPENSATION": "1"}  # on unless "0"; every other switch is off unless set
 
 
 class CCacheError(ValueError):
@@ -125,147 +111,37 @@ def file_digest(path: Path) -> str:
     return _file_digest(str(path), st.st_size, st.st_mtime_ns)
 
 
-def _imports(source: str, module: str) -> set[str]:
-    """Dotted names (without the package) of the package modules the source of ``module`` imports, relative
-    (``from ..mod import x``) or absolute (``from annotoolbox.mod import x``); a name may also be an object
-    of a module, the caller sorts that out."""
-    package = module.split(".")[:-1]
-    found: set[str] = set()
-    for node in ast.walk(ast.parse(source)):
-        if isinstance(node, ast.Import):
-            found.update(alias.name.partition(".")[2] for alias in node.names if alias.name.startswith(PACKAGE + "."))
-            continue
-        if not isinstance(node, ast.ImportFrom):
-            continue
-        if node.level:  # relative: climb level-1 packages from the module's own, then descend node.module
-            if node.level - 1 > len(package):
-                continue
-            base = package[: len(package) - (node.level - 1)] + (node.module.split(".") if node.module else [])
-        elif node.module and node.module.split(".")[0] == PACKAGE:
-            base = node.module.split(".")[1:]
-        else:
-            continue
-        if base:
-            found.add(".".join(base))
-        found.update(".".join([*base, alias.name]) for alias in node.names)
-    return found
-
-
-def _package_dir() -> Path:
-    return PACKAGE_DIR
-
-
-def _repo_dir() -> Path:
-    return REPO_ROOT
-
-
-def _data_names(source: str) -> list[tuple[str, str]]:
-    """The data files a module's source names for ``code_version``: ``("format", name)`` for each
-    ``format_data("<name>")`` it reads, ``("repo", pattern)`` for each checkout path or pattern of its ``CODE_DATA``."""
-    found = []
-    for node in ast.walk(ast.parse(source)):
-        if isinstance(node, ast.Call) and node.args and isinstance(node.args[0], ast.Constant):
-            called = node.func.attr if isinstance(node.func, ast.Attribute) else getattr(node.func, "id", "")
-            if called == "format_data" and isinstance(node.args[0].value, str):
-                found.append(("format", node.args[0].value))
-        elif isinstance(node, ast.Assign) and any(getattr(t, "id", "") == "CODE_DATA" for t in node.targets):
-            found += [("repo", str(pattern)) for pattern in ast.literal_eval(node.value)]
-    return found
-
-
-def _data_files(kind: str, name: str) -> list[tuple[str, Path]]:
-    """(label, path) of every file a ``code_version`` data name stands for, in label order; ``kind`` "package" is
-    a package's own data folder (every file under it)."""
-    if kind == "format":
-        shipped = _package_dir() / FORMAT_DATA_DIR / name
-        path = shipped if shipped.is_file() else _repo_dir() / FORMAT_DATA_FOLDERS.get(name, "docs/formats") / name
-        return [(f"format:{name}", path)] if path.is_file() else []
-    base = _repo_dir() if kind == "repo" else _package_dir()
-    if kind == "repo":
-        found = [path for path in base.glob(name) if path.is_file()]
-    else:
-        found = [path for path in (base / name).rglob("*") if path.is_file()] if (base / name).is_dir() else []
-    return sorted((f"{kind}:{path.relative_to(base).as_posix()}", path) for path in found)
-
-
-def _source_path(folder: Path, name: str) -> Path | None:
-    path = folder / (name.replace(".", "/") + ".py")
-    if path.is_file():
-        return path
-    path = folder / name.replace(".", "/") / "__init__.py"  # a subpackage, or a name imported from a module
-    return path if path.is_file() else None
-
-
-@functools.cache
-def code_version(*modules: str) -> str:
-    """A hash of the source of ``modules`` and of every module of this package they import, however deep, and of
-    the data files those modules read (build-cache "Rules"): an edit to any of them makes the cached outputs of
-    the step stale. Names are dotted module names without the package (``islands.islandbatch``). A frozen
-    program has no source to hash: ``frozen_version`` stands for it."""
-    if getattr(sys, "frozen", False):
-        return frozen_version(*modules)
-    folder = _package_dir()
-    todo, sources, data = list(modules), {}, set[tuple[str, str]]()
-    while todo:
-        name = todo.pop()
-        if name in sources:
-            continue
-        path = _source_path(folder, name)
-        sources[name] = path
-        if path is None:
-            continue
-        source = path.read_text(encoding="utf-8")
-        todo += _imports(source, name)
-        data.update(_data_names(source))
-        package = name.rpartition(".")[0] if path.name != "__init__.py" else name
-        data.add(("package", (package.replace(".", "/") + "/" if package else "") + "data"))
-    hasher = hashlib.sha256()
-    for name, path in sorted(sources.items()):
-        if path is not None:
-            hasher.update(name.encode() + b"\0" + path.read_bytes().replace(b"\r\n", b"\n"))
-    for kind, data_name in sorted(data):
-        for label, path in _data_files(kind, data_name):
+def stat_tokens(files: Iterable[Path | str], *, by_name: bool = False, is_missing_marked: bool = True) -> list[str]:
+    """One token per file, sorted: its path (``by_name``: its name alone, so an install kept at another path matches),
+    size and time in nanoseconds. A file that cannot be read is marked ``path:-``, or left out when
+    ``is_missing_marked`` is False. The one stat rule of every stamp (``stat_stamp``, the list cache, the kept store)."""
+    tokens: list[str] = []
+    for path in sorted(Path(item) for item in files):
+        label = path.name if by_name else str(path)
+        try:
             st = path.stat()
-            hasher.update(b"\1" + label.encode() + b"\0" + _text_digest(str(path), st.st_size, st.st_mtime_ns).encode())
-    for switch in content_switches(sources):  # a switch changes what the same source writes; none on adds nothing
-        hasher.update(b"\2" + switch.encode())
-    return hasher.hexdigest()[:20]
+        except OSError:
+            if is_missing_marked:
+                tokens.append(f"{label}:-")
+            continue
+        tokens.append(f"{label}:{st.st_size}:{st.st_mtime_ns}")
+    return tokens
 
 
-def content_switches(modules: Iterable[str] | None = None) -> list[str]:
-    """The content switches that differ from their default as ``NAME=value``: only those whose module is among
-    ``modules`` (a step's code closure; all of them without). A "0" of an off-by-default switch is its default."""
-    found = []
-    for name, module in CONTENT_SWITCHES.items():
-        value = os.environ.get(name, "")
-        default = _DEFAULT_VALUES.get(name, "")
-        is_default = value in ("", "0") if default == "" else value in ("", default)
-        if not is_default and (modules is None or module in modules):
-            found.append(f"{name}={value}")
-    return sorted(found)
-
-
-@functools.lru_cache(maxsize=256)
-def _text_digest(path: str, size_bytes: int, mtime_ns: int) -> str:
-    """A data file's hash with its line ends made LF (a checkout may have CRLF), kept while its size and time stay."""
-    return hashlib.sha256(Path(path).read_bytes().replace(b"\r\n", b"\n")).hexdigest()
-
-
-def frozen_version(*modules: str) -> str:
-    """The code version of a frozen program: its package version and the content of its executable, which carries
-    the compiled modules (so every build differs, an upgrade to the same version number included)."""
-    from .. import __version__
-
-    return digest("frozen", __version__, file_digest(Path(sys.executable)), *modules)[:20]
+def stat_stamp(files: Iterable[Path | str], *extra: object, by_name: bool = False) -> str:
+    """What changes when a file of ``files`` does, or one is added or removed (``stat_tokens``), then ``extra`` (a
+    setting, the language), as a ``digest``."""
+    return digest(*extra, *stat_tokens(files, by_name=by_name))  # type: ignore[arg-type]
 
 
 def fingerprint(paths: list[Path]) -> str:
     """Names, sizes and times of the files an input tree is made of (a game's archives): it changes with a patch."""
-    parts: list[str | int] = []
-    for path in sorted(paths):
-        st = Path(path).stat()
-        parts += [Path(path).name, st.st_size, st.st_mtime_ns]
-    return digest(*parts)
+    return stat_stamp(paths, by_name=True)
+
+
+def content_digest(data: bytes) -> str:
+    """The digest a record keeps of a file's bytes: BLAKE2b, 16 bytes, hex."""
+    return hashlib.blake2b(data, digest_size=16).hexdigest()
 
 
 @functools.cache
@@ -365,6 +241,28 @@ def write_atomic(path: Path, data: bytes, is_synchronous: bool = True) -> None:
         raise
 
 
+def write_text_atomic(path: Path, text: str, is_synchronous: bool = True) -> None:
+    """``text`` as UTF-8 written whole or not at all (``write_atomic``); the one text writer of a part's output, so a
+    crash or a second run never leaves a half file. Line ends are the text's own: LF where the caller wrote LF."""
+    write_atomic(Path(path), text.encode("utf-8"), is_synchronous)
+
+
+@contextlib.contextmanager
+def open_atomic(dest: Path) -> Iterator[BinaryIO]:
+    """A binary file to stream into, moved over ``dest`` when the block ends well and removed when it raises; its
+    name is its own, so two runs on one ``dest`` never meet half a file."""
+    dest = Path(dest)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    fd, part = tempfile.mkstemp(dir=dest.parent, suffix=".part")
+    try:
+        with os.fdopen(fd, "wb") as file:
+            yield file
+        _replace(part, dest)
+    except BaseException:  # pattern: ok (cleans the half file up, then re-raises)
+        Path(part).unlink(missing_ok=True)
+        raise
+
+
 def write_new(path: Path, data: bytes) -> bool:
     """``data`` written to ``path`` whole, unless a file lies there already (another process made it meanwhile): that
     one is kept, never replaced under a process reading it (Windows refuses the open then). Returns whether this call
@@ -449,9 +347,10 @@ def unlink_under(folder: Path) -> int:
     return len(mine)
 
 
-def _count(namespace: str, what: str) -> None:
+def count(namespace: str, what: str, amount: int = 1) -> None:
+    """Add to a counter of ``stats`` (the hits and misses of a step; ``cachesweep``'s removals)."""
     with _lock:
-        _g_stats[f"{namespace}/{what}"] += 1
+        _g_stats[f"{namespace}/{what}"] += amount
 
 
 def get(namespace: str, key: str) -> bytes | None:
@@ -460,9 +359,9 @@ def get(namespace: str, key: str) -> bytes | None:
     try:
         data = _entry(namespace, key).read_bytes()
     except OSError:
-        _count(namespace, "miss")
+        count(namespace, "miss")
         return None
-    _count(namespace, "hit")
+    count(namespace, "hit")
     return data
 
 
@@ -474,7 +373,9 @@ def put(namespace: str, key: str, data: bytes, *, identity: str | None = None, k
             write_atomic(_entry(namespace, key), data)
         except OSError:  # a full disk or a folder that cannot be written is no reason to fail a build
             return
-        retire_others(namespace, key, identity, keep)
+        from . import cachesweep  # it imports this module, so not at the top
+
+        cachesweep.retire_others(namespace, key, identity, keep)
 
 
 def exists(namespace: str, key: str) -> bool:
@@ -522,7 +423,7 @@ def get_files(namespace: str, key: str) -> dict[str, bytes] | None:
     try:
         return unpack(blob)
     except CCacheError:  # a damaged entry is a miss, like a lost one
-        _count(namespace, "stale")
+        count(namespace, "stale")
         return None
 
 
@@ -582,7 +483,7 @@ def get_tree(namespace: str, key: str) -> dict[str, tuple[str, Path]] | None:
     except (ValueError, TypeError, AttributeError):  # not a manifest (a damaged entry)
         intact = False
     if not intact:
-        _count(namespace, "stale")
+        count(namespace, "stale")
         return None
     return out
 
@@ -595,7 +496,22 @@ def file_sha(path: Path) -> str:
     return hasher.hexdigest()
 
 
-# One variant per thing (docs/build-cache.md): a write that names its identity replaces the older entries of it
+# One variant per thing (docs/build-cache.md): a write that names its identity replaces the older entries of it; the
+# removal itself is ``cachesweep``'s
+
+
+def finish_run() -> None:
+    """The end of a build removes the blobs no entry names any more (``cachesweep.finish_run``)."""
+    from . import cachesweep
+
+    cachesweep.finish_run()
+
+
+def rebuild_index() -> int:
+    """Make the blob index complete from every entry (``cachesweep.rebuild_index``); returns the entries read."""
+    from . import cachesweep
+
+    return cachesweep.rebuild_index()
 
 
 def keeps_old() -> bool:
@@ -608,11 +524,6 @@ def _touch(path: Path) -> None:
         os.utime(path)
     except OSError:  # gone meanwhile, or not ours to touch
         pass
-
-
-def _add_stat(what: str, amount: int) -> None:
-    with _lock:
-        _g_stats[f"{IDENTITY_STATS}/{what}"] += amount
 
 
 def pending_file() -> Path:
@@ -635,44 +546,6 @@ def add_pending(paths: list[str]) -> None:
         pass
 
 
-def _variants_of(namespace: str, identity: str) -> Path:
-    name = digest(namespace, identity)
-    return cache_base() / IDENTITY_DIR / namespace / name[:2] / name
-
-
-def _marks(folder: Path) -> list[tuple[float, str]]:
-    """(time, key) of the variants a thing has, newest first."""
-    try:
-        names = list(folder.iterdir())
-    except OSError:
-        return []
-    found = []
-    for path in names:
-        try:
-            found.append((path.stat().st_mtime, path.name))
-        except OSError:  # removed while we looked
-            continue
-    return sorted(found, reverse=True)
-
-
-def retire_others(namespace: str, key: str, identity: str | None, keep: int = 1) -> None:
-    """Record that ``key`` is a variant of ``identity`` (the newest), and remove the variants beyond the newest
-    ``keep`` that are older than ``ENTRY_GRACE_S``. Nothing for no identity, or with ``ENV_KEEP_OLD``."""
-    if identity is None or keeps_old() or keep < 1:
-        return
-    folder = _variants_of(namespace, identity)
-    try:
-        folder.mkdir(parents=True, exist_ok=True)
-        (folder / key).touch()
-    except OSError:
-        return
-    now = time.time()
-    others = [(written, name) for written, name in _marks(folder) if name != key]
-    for written, name in others[keep - 1 :]:
-        if now - written >= ENTRY_GRACE_S:
-            _remove_variant(namespace, name, folder)
-
-
 def _manifest_shas(path: Path) -> list[str] | None:
     """The blob hashes a tree entry names; None for an entry that is no manifest (read only when it starts with ``{``)."""
     try:
@@ -686,145 +559,6 @@ def _manifest_shas(path: Path) -> list[str] | None:
     except (OSError, ValueError, TypeError, IndexError, KeyError, AttributeError):
         return None
     return shas if all(isinstance(sha, str) and _SHA.fullmatch(sha) for sha in shas) else None
-
-
-def _drop_mark(mark: Path) -> None:
-    """Remove a variant's marker. Windows denies that while another worker has it open or is deleting it; the marker
-    then stays, and the next retire finds its entry gone and removes it (``_remove_variant``): no build fails for it."""
-    try:
-        mark.unlink(missing_ok=True)
-    except OSError:
-        pass
-
-
-def _remove_variant(namespace: str, key: str, folder: Path) -> None:
-    """Delete one older entry and its marker, noting its blobs; a file in use goes to the pending list."""
-    path, mark = _entry(namespace, key), folder / key
-    try:
-        size = path.stat().st_size
-        shas = _manifest_shas(path) or []
-        path.unlink()
-    except FileNotFoundError:  # cleared, or another process removed it and counted it
-        _drop_mark(mark)
-        return
-    except OSError:  # open in another process (Windows): later, by the next write of the thing or the next start
-        add_pending([str(path)])
-        return
-    _drop_mark(mark)
-    _index().change([], shas)
-    _add_stat("entries", 1)
-    _add_stat("bytes", size)
-    _note_candidates(shas)
-
-
-def _candidates_folder() -> Path:
-    return cache_base() / IDENTITY_DIR / "_blobs"
-
-
-def _note_candidates(shas: list[str]) -> None:
-    if not shas:
-        return
-    text = "".join(f"{sha} {int(time.time())}\n" for sha in shas)
-    try:
-        _candidates_folder().mkdir(parents=True, exist_ok=True)
-        with _lock, open(_candidates_folder() / f"{os.getpid()}.txt", "a", encoding="utf-8", newline="\n") as file:
-            file.write(text)
-    except OSError:  # an orphan blob stays until the next full cleanup
-        pass
-
-
-def _blob_counts() -> tuple[Counter[str], int]:
-    """How many tree entries of any step name each blob, and how many tree entries there are: reads every entry."""
-    counts: Counter[str] = Counter()
-    entries = 0
-    for path in root().rglob("*"):
-        if path.is_file() and path.suffix not in (".claim", ".part") and (shas := _manifest_shas(path)):
-            counts.update(set(shas))
-            entries += 1
-    return counts, entries
-
-
-def rebuild_index() -> int:
-    """Read every entry of the cache once and make the blob index complete (the repair for a cache that was filled
-    before the index, or an index that was lost); returns the number of tree entries read. Only this reads them all."""
-    index = _index()
-    if not index.exists():
-        index.create(is_complete=False)
-    before = index.snapshot()
-    counts, entries = _blob_counts()
-    index.rebuild(counts, before)
-    return entries
-
-
-def _read_candidates(files: list[Path]) -> tuple[dict[str, float], dict[Path, int]]:
-    """sha -> time its entry went (the newest), and the size of each file when it was read."""
-    removed: dict[str, float] = {}
-    sizes: dict[Path, int] = {}
-    for path in files:
-        try:
-            raw = path.read_text(encoding="utf-8")
-            sizes[path] = path.stat().st_size
-        except OSError:
-            continue
-        for line in raw.splitlines():
-            sha, _, when = line.partition(" ")
-            if _SHA.fullmatch(sha) and when.isdigit():
-                removed[sha] = max(removed.get(sha, 0.0), float(when))
-    return removed, sizes
-
-
-def _remove_unnamed(files: list[Path]) -> None:
-    """Remove the candidates of ``files`` that no entry names and whose grace is over; keep the young ones listed."""
-    index = _index()
-    if not index.is_complete():  # entries it does not know may name the candidates: they wait for ``rebuild_index``
-        _add_stat("sweep_waits", 1)
-        return
-    removed, sizes = _read_candidates(files)
-    named = index.named(list(removed))
-    now, kept = time.time(), []
-    for sha, when in removed.items():
-        blob = _blob(sha)
-        if sha in named:
-            continue
-        try:
-            young = now - max(when, blob.stat().st_mtime) < BLOB_GRACE_S
-            size = blob.stat().st_size
-            if not young:
-                blob.unlink()
-        except FileNotFoundError:
-            continue
-        except OSError:
-            add_pending([str(blob)])
-            continue
-        if young:
-            kept.append(f"{sha} {int(when)}\n")
-        else:
-            _add_stat("blobs", 1)
-            _add_stat("blob_bytes", size)
-    for path, size_bytes in sizes.items():
-        try:
-            if path.stat().st_size == size_bytes:  # a process appended meanwhile: the file is read again next time
-                path.unlink()
-        except OSError:
-            pass
-    if kept:
-        write_atomic(_candidates_folder() / f"kept-{os.getpid()}.txt", "".join(kept).encode("utf-8"), False)
-
-
-def finish_run() -> None:
-    """Remove the blobs no entry names any more: call once at the end of a build, before ``summary``. One process
-    does it at a time; the others go on. Nothing with the cache off, or with ``ENV_KEEP_OLD``."""
-    if not enabled() or keeps_old():
-        return
-    files = sorted(_candidates_folder().glob("*.txt")) if _candidates_folder().is_dir() else []
-    if not files or not claim(IDENTITY_DIR, UNNAMED_CLAIM, UNNAMED_STALE_S):
-        return
-    try:
-        _remove_unnamed(files)
-    except OSError:  # a folder that cannot be read: the candidates stay for the next build
-        pass
-    finally:
-        release(IDENTITY_DIR, UNNAMED_CLAIM)
 
 
 # Numbers

@@ -4,18 +4,21 @@ numbers too (ids of scripts and text groups, a reference's allowed properties, v
 
 from __future__ import annotations
 
+import json
 import xml.etree.ElementTree as ET
 
 import pytest
 from tests.sources.sourcesfakes import asset_game
 
-from annotoolbox.assetedit import balancing, checks, compare, modops, native
-from annotoolbox.gamedata.assets import assetindex
+from annotoolbox.assetedit import balancing, checks, compare, native
+from annotoolbox.gamedata.assets import assetindex, modops
 from annotoolbox.gamedata.assets.assetgame import open_game
 from annotoolbox.gamedata.assets.changeset import CChangeSet
+from annotoolbox.gamedata.assets.gamefiles import LAYOUTS
 from annotoolbox.gamedata.assets.schema import SValueSpec
 from annotoolbox.gamedata.assets.values import BASE, DEFAULT, OWN, TEMPLATE
 from annotoolbox.gamedata.assets.xmltree import find_path
+from annotoolbox.infra.i18n import tr
 
 
 @pytest.fixture
@@ -46,7 +49,7 @@ def test_a_game_borrows_descriptions_from_the_donors_schema(tmp_path):
     game = open_game("anno117", asset_game(tmp_path / "117"), tmp_path / "cache", donor=donor)
     upkeep = game.m_schema.spec_at(("Building", "Upkeep"))
     assert upkeep.description == "Running cost a minute" and upkeep.is_borrowed
-    assert any("1 descriptions borrowed" in n for n in game.m_notes)
+    assert any(n == tr("assets.n_descriptions_borrowed_game", n=1, game=LAYOUTS["anno1800"].name) for n in game.m_notes)
 
 
 def test_the_index_finds_every_asset_its_group_and_the_references_and_is_cached(game, tmp_path):
@@ -131,6 +134,45 @@ def test_the_change_set_file_round_trips(doc, tmp_path):
     path = doc.save(tmp_path / "edits.json")
     again = CChangeSet.load(path)
     assert again == doc.m_changes and not doc.dirty
+
+
+def test_an_older_change_set_is_kept_as_a_backup_and_an_unknown_field_survives_a_save(doc, tmp_path):
+    path = tmp_path / "edits.json"
+    path.write_text('{"game": "anno117", "mod_id": "mine", "future": {"a": [1]}}', encoding="utf-8")  # no format
+    loaded = CChangeSet.load(path)
+    assert loaded.m_mod_id == "mine" and loaded.m_unknown == {"future": {"a": [1]}}
+    doc.m_changes = loaded
+    doc.set_value(2001, "Building/Upkeep", "7")
+    doc.save(path)
+    assert (tmp_path / "edits.json.v0.bak").read_text(encoding="utf-8").startswith('{"game"')
+    again = json.loads(path.read_text(encoding="utf-8"))
+    assert (
+        again["future"] == {"a": [1]} and again["format"] == 2 and CChangeSet.load(path).m_unknown == loaded.m_unknown
+    )
+    doc.save(path)  # a current file: no second backup
+    assert len(list(tmp_path.glob("*.bak*"))) == 1
+
+
+def test_a_change_set_that_changed_on_disk_since_it_was_loaded_is_not_overwritten(doc, tmp_path):
+    path = tmp_path / "edits.json"
+    doc.set_value(2001, "Building/Upkeep", "7")
+    doc.save(path)  # a new set: nothing was there
+    doc.m_changes = CChangeSet.load(path)
+    path.write_text(path.read_text(encoding="utf-8").replace('"7"', '"99"'), encoding="utf-8")  # another program
+    doc.set_value(2001, "Building/Upkeep", "8")
+    with pytest.raises(ValueError, match="edits.json"):
+        doc.save(path)
+    assert '"99"' in path.read_text(encoding="utf-8")
+    doc.save(tmp_path / "elsewhere.json")  # a new name is judged by what lies there: nothing
+    assert (tmp_path / "elsewhere.json").is_file()
+
+
+def test_a_save_over_a_file_that_does_not_read_is_refused_for_a_set_made_new(doc, tmp_path):
+    path = tmp_path / "edits.json"
+    path.write_text("{broken", encoding="utf-8")
+    with pytest.raises(ValueError):
+        doc.save(path)
+    assert path.read_text(encoding="utf-8") == "{broken"
 
 
 def test_the_modops_mod_merges_replaces_adds_and_removes(doc, game, tmp_path):
@@ -222,12 +264,14 @@ def test_the_check_finds_what_the_game_would_drop_or_refuse(doc):
     ))  # fmt: skip
     doc.remove_asset(1002)
     found = [str(f) for f in checks.final_check(doc)]
-    assert any("'Medium' is not in the data set Level" in f for f in found)
+    assert any(tr("assets.text_not_in_data_set", text="Medium", data_set="Level") in f for f in found)
     assert any("Ghost not in the data set ObjectType" in f for f in found)
     assert any("below the minimum" in f for f in found) and any("above the maximum 100" in f for f in found)
-    assert any("Colour" in f and "does not know" in f for f in found)
-    assert any("no asset 77" in f for f in found) and any("has no Product" in f for f in found)
-    assert any("1002" in f and "still name it" in f for f in found)
+    assert any("Colour" in f and tr("assets.value_schema_not_know_game") in f for f in found)
+    assert any(tr("assets.no_asset_text", text="77") in f for f in found) and any("has no Product" in f for f in found)
+    assert any(
+        "1002" in f and tr("assets.removed_assets_still_name", n="\0", shown="\0").split("\0")[0] in f for f in found
+    )
 
 
 def test_a_new_guid_another_mod_uses_is_a_clash(doc, tmp_path):
@@ -325,7 +369,8 @@ def test_a_script_id_or_text_group_is_a_whole_number_of_64_bits(doc, kind):
     spec = SValueSpec("AudioText", kind)
     assert checks._value(doc, 1, ("X", "AudioText"), "-6912837866936317073", spec) == []
     assert checks._value(doc, 1, ("X", "AudioText"), "", spec) == []
-    assert "no id" in messages(checks._value(doc, 1, ("X", "AudioText"), "pool_a", spec))[0]
+    wanted = tr("assets.no_id_value_whole_number", text="pool_a", type=kind)
+    assert wanted == messages(checks._value(doc, 1, ("X", "AudioText"), "pool_a", spec))[0]
     assert checks._value(doc, 1, ("X", "AudioText"), "1" + "0" * 30, spec)
 
 
@@ -342,7 +387,7 @@ def test_a_variable_value_names_a_variable(doc):
     assert checks._variables(doc, 1, named) == []
     for value in ("", "42"):
         found = checks._variables(doc, 1, {**named, ("T", "Init", "Value"): value})
-        assert len(found) == 1 and "no variable name" in found[0].message
+        assert [f.message for f in found] == [tr("assets.marked_variable_value_no_name", value=value)]
     assert checks._variables(doc, 1, {("T", "Init", "Value"): "42", ("T", "Init", "IsVariable"): "0"}) == []
 
 

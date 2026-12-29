@@ -31,7 +31,7 @@ from ..models.feedbackplay import CTimeline, SFeedback, SMovement
 from ..models.modelread import CORNERS
 from .modelscene import BANNER_SHADER, CScene, SMaterial, SPart, build
 from .motion import SLinked, turn
-from .panels import sequence_animations
+from .widgets.panels import sequence_animations
 
 PREFIX = "Figures"
 GAMES = {"anno117": ASSETS_117, "anno1800": ASSETS_1800, "anno2205": ASSETS_2205}

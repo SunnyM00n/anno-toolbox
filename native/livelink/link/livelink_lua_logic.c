@@ -47,6 +47,10 @@ int ll_lua_select_guid(char *cmd, int cap, int64_t guid) {
                    (long long)guid);
 }
 
+int ll_guid_names_object(int64_t guid) { return guid > 0 && !(guid >= 1010000 && guid <= 1019999); }
+
+const char *ll_run_failed_status(int poisoned, int has_error) { return has_error && !poisoned ? "error" : "unavailable"; }
+
 int ll_lua_save_session(char *cmd, int cap) { return lua_put(cmd, cap, "Game:Save(\"" LL_SESSION_SAVE "\", true)"); }
 int ll_lua_load_session(char *cmd, int cap) { return lua_put(cmd, cap, "Game:Load(\"" LL_SESSION_SAVE "\", true, true)"); }
 

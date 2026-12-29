@@ -21,15 +21,18 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ...infra.i18n import tr
+from ...infra.i18n import tr, trn
+from ...islandkit import islandopen
+from ...islandkit.islandgroups import OTHER, OTHER_TITLE
+from ...islandkit.othergames import archivedelivery
 from ...islands.ports import regions
 from ...othergames import installs
-from ...suite import features, theme
-from ...suite.extspecs import SIslandStart
-from ...suite.widgets import access_keys, access_letters
-from .. import archivedelivery, editorapp
+from ...suite.apps import features
+from ...suite.apps.extspecs import SIslandStart
+from ...suite.look import theme
+from ...suite.shell.accesskeys import access_keys, access_letters
+from ...suite.widgets import emptystate, gamefolder
 from ..editlists import group_rows
-from ..islandgroups import OTHER, OTHER_TITLE
 
 GROUP_ROLE = Qt.ItemDataRole.UserRole + 1  # on the header rows of a grouped list
 GAME_NAMES = {k: g.name for k, g in installs.GAMES.items()}
@@ -50,6 +53,11 @@ def tab_title(name: str) -> str:
     return name.removeprefix("Anno ").split(" (")[0]
 
 
+def totals_text(total: int, games: int) -> str:
+    """The status line after the catalogue is read: the islands in all and in how many games."""
+    return trn("islands.total_islands_games", total, at=trn("common.n_games", games))
+
+
 def file_stem(path: str) -> str:
     """An island's file name without folders and extension, lower case: the key of 2070's lists."""
     return path.rsplit("/", 1)[-1].rsplit(".", 1)[0].lower()
@@ -58,7 +66,7 @@ def file_stem(path: str) -> str:
 def offers_ports(key: str, rows: list) -> bool:
     """Whether a game's islands have "Port to region / game": another region of its generation, or an island of its
     list (``rows``: paths or (text, path, tooltip)) that an extension takes (``islandconvert.targets``)."""
-    from ..islandconvert import targets
+    from ...islandkit.ports.islandconvert import targets
 
     return key in regions.generation() or any(
         targets(key, entry if isinstance(entry, str) else entry[1]) for entry in rows
@@ -177,14 +185,25 @@ class CIslandList(QWidget):
 
 
 def taken_keys(main) -> str:
-    """The access keys the window's menu bar and ribbon tabs carry: a button beside them takes none of these."""
-    ribbon = getattr(main, "m_ribbon", None)
-    tabs = [ribbon.m_bar.tabText(k) for k in range(ribbon.m_bar.count())] if ribbon is not None else []
-    return access_letters([*(action.text() for action in main.menuBar().actions()), *tabs])
+    """The access keys the window's menu bar carries: a button beside it takes none of these."""
+    return access_letters(action.text() for action in main.menuBar().actions())
+
+
+def set_game_folder(main) -> None:
+    """The Settings window on the page of the game folders: the Toolbox's when the app sits in it, else the app's own."""
+    if gamefolder.toolbox_of(main) is not None:
+        emptystate.set_folders(main)
+    else:
+        main.edit_settings()
 
 
 class CGameTab(QWidget):
     """One game: its Native, Edited and From-other-games islands."""
+
+    def _folder_card(self, main, game: str) -> emptystate.CCard:
+        card = emptystate.CCard(tr("islands.empty_title", game=game), tr("islands.empty_text", game=game))
+        card.add_button(tr("islands.set_game_folder", game=game), lambda: set_game_folder(main))
+        return card
 
     def __init__(self, main, key: str, entry: dict) -> None:
         super().__init__()
@@ -202,7 +221,7 @@ class CGameTab(QWidget):
         groups, order = entry.get("groups", {}), entry.get("group_order", ())
         native_group = (lambda value: groups.get(value) or groups.get(file_stem(value)) or OTHER) if groups else None
         native_actions = [(tr("common.edit"), lambda name: main.open(native_kind, name, is_waiting=False))]
-        if key in editorapp.BLANKABLE:  # a blank island: this one with its objects taken off (``App.open_blank``)
+        if key in islandopen.BLANKABLE:  # a blank island: this one with its objects taken off (``App.open_blank``)
             native_actions.append((tr("islands.new_blank_island"), lambda name: main.open_blank(key, name)))
             native_actions.append(
                 (tr("islands.new_island_shaped"), lambda name: main.open_blank(key, name, is_shaped=True))
@@ -227,12 +246,13 @@ class CGameTab(QWidget):
                     " · " + tr("islands.saved_as_target", target=edited_entry["target"])
                     if edited_entry.get("target")
                     else ""
-                ),
+                )
+                + (" · " + edited_entry["note"] if edited_entry.get("note") else ""),
             )
             for edited_entry in entry["edited"]
         ]
         edit_actions = [(tr("common.edit"), lambda source: main.open(native_kind, source, is_waiting=False))]
-        if key in editorapp.BUILDABLE:
+        if key in islandopen.BUILDABLE:
             install = tr("islands.build_install_2070") if key == "anno2070" else tr("common.build_install")
             edit_actions += [
                 (install, lambda _s: main.build_kind(key, True)),
@@ -267,6 +287,11 @@ class CGameTab(QWidget):
         if entry["converted"] or features.extensions(features.BUILDERS):  # an edition without a build has none to list
             self.m_tabs.addTab(self.m_converted, tr("islands.other_games_n", n=len(entry["converted"])))
         self.m_lists = (self.m_native, self.m_edited, self.m_converted)
+        self.m_card = None
+        if entry.get("is_missing") and not (entry["native"] or entry["edited"] or entry["converted"]):
+            self.m_card = self._folder_card(main, entry["name"])  # nothing to list: say why and offer the fix
+            self.m_tabs.hide()
+            layout.insertWidget(layout.count() - 1, self.m_card, 1)
         if main.m_installed.get(key):
             button = QPushButton(tr(archivedelivery.ISLAND_DELIVERIES[key].restore_label))
             button.clicked.connect(lambda: main.restore(key))

@@ -76,13 +76,29 @@ const char *sl_resume_call(int speed) {
            : speed == SL_SPEED_FASTEST ? "Pause:TripleFastForward()" : NULL;
 }
 
-int sl_resume_wanted(int paused_from, int have_speed, int speed_now, const char *status) {
-    return sl_resume_call(paused_from) && have_speed && speed_now == SL_SPEED_PAUSE_FULL && strcmp(status, "error") != 0;
+int sl_brief_resume(int from, int have_now, int now) {
+    if (!from || !sl_resume_call(from)) return 0;
+    if (!have_now) return from;
+    return now == SL_SPEED_PAUSE_FULL ? from : 0;
 }
 
-const char *sl_pause_note(void) {
-    return "The link pauses a running game for an asset reload and lets it run again after the rebuild; pause it yourself "
-           "where it cannot (the mod pass rebuilds the mod file map while the game streams).";
+int sl_brief_open(SlBrief *b, int have, int speed) {
+    if (b->held) return 0;
+    b->held = 1;
+    b->from = have ? sl_pause_from(1, have, speed) : SL_SPEED_NORMAL;
+    return 1;
+}
+
+int sl_brief_close(SlBrief *b, int have_now, int now, int more) {
+    int to;
+    if (!b->held || more) return 0;
+    to = sl_brief_resume(b->from, have_now, now);
+    b->held = b->from = 0;
+    return to;
+}
+
+int sl_resume_wanted(int paused_from, int have_speed, int speed_now, const char *status) {
+    return sl_resume_call(paused_from) && have_speed && speed_now == SL_SPEED_PAUSE_FULL && strcmp(status, "error") != 0;
 }
 
 int sl_json_add_bool(char *json, size_t cap, const char *key, int value) {

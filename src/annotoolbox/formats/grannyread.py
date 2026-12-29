@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from functools import cached_property, wraps
 
 from . import grannyoodle
+from .errors import CFormatError
 
 # fmt: off
 MAGICS = {  # the first 16 bytes -> pointer size (revision 7, little-endian; the only kinds Anno ships)
@@ -41,7 +42,7 @@ MAX_SECTION_BYTES = 1 << 28  # one decompressed section: the largest is 7.1 MB (
 MAX_INLINE_DEPTH = 64  # inline types in inline types: 2 on a sample of 150 files a game, 32 times under
 
 
-class CGrannyError(ValueError):
+class CGrannyError(CFormatError):
     """Not a Granny file this reader knows, or one whose structure does not hold together."""
 
 

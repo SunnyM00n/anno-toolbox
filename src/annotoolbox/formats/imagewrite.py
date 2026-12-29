@@ -12,12 +12,14 @@ import math
 import struct
 import zlib
 
+from .errors import CFormatError
+
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 TGA_BITS = (8, 15, 16, 24, 32)  # the pixel sizes the TGA reader decodes
 PNG_COLOR = {1: 0, 2: 4, 3: 2, 4: 6}  # channels -> PNG colour type (grey, grey+alpha, RGB, RGBA)
 
 
-class CImageError(ValueError):
+class CImageError(CFormatError):
     """A picture that cannot be written or read as asked."""
 
 

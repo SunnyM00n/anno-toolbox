@@ -33,7 +33,15 @@ def play(tmp_path, cards: str = "<TRANSITIONTYPE>3</TRANSITIONTYPE><TRANSITIONDU
         + window("BUTTON", "GONE", 0, 150, 100, 40, "<EVENT_REACTION_SEQUENCE>nothing.xml</EVENT_REACTION_SEQUENCE>")
         + page_button("TAB1", 120, "ONE")
         + page_button("TAB2", 170, "TWO")
-        + window("CARDLAYOUT", "PAGES", 200, 0, 100, 100, cards + window("PANEL", "ONE") + window("PANEL", "TWO"))
+        + window(
+            "CARDLAYOUT",
+            "PAGES",
+            200,
+            0,
+            100,
+            100,
+            cards + window("PANEL", "ONE") + window("PANEL", "TWO", body="<VISIBLE>0</VISIBLE>"),
+        )
         + window("DRAG", "SOURCE", 320, 0, 30, 30)
         + window("DROPZONE", "ZONE", 320, 100, 50, 50, "<ACCEPTDNDTYPES>Default</ACCEPTDNDTYPES>")
     )

@@ -1,12 +1,11 @@
 # Anno 2205's UI movies (`.feu`) and the files around them
 
-This page is hand-written. It was read from the shipped files of an installed Anno 2205 (all patches): the 89
-movies of `data/ui/`, their pictures, atlases, fonts and tables. Every movie and every table named here is read and
-written back byte for byte by the readers in `src/annotoolbox/formats/` (`feuread.py`, `feuwrite.py`,
-`feuedit.py`, `feushape.py`, `feuabc.py`, `feuassets.py`). The test `tests/formats/test_feu.py` runs over the install when
-`ANNO2205_DIR` names it. **Nothing here was seen in the game yet**: a passing round trip proves the file format, not
-that the game loads a changed file. The guide to the editor built on it is
-[`../apps/flash-ui-editor.md`](../apps/flash-ui-editor.md).
+This page is written from the shipped files of an installed Anno 2205 (all patches): the 89 movies of `data/ui/`, their
+pictures, atlases, fonts and tables. The readers in `src/annotoolbox/formats/` (`feuread.py`, `feuwrite.py`,
+`feuedit.py`, `feushape.py`, `feuabc.py`, `feuassets.py`) read and write back every movie and every table named here byte
+for byte. The test `tests/formats/test_feu.py` runs over the install when `ANNO2205_DIR` names it. **None
+of this is seen in the game yet**: a passing round trip proves the file format, not that the game loads a changed file. The
+guide to the editor built on it is [`../apps/flash-ui-editor.md`](../apps/flash-ui-editor.md).
 
 ## The files of the UI
 
@@ -21,10 +20,10 @@ that the game loads a changed file. The guide to the editor built on it is
 | `data/ui/*.tfo` (2) | texture settings (the engine's texture info format: `<TextureInfo><Format>28</>...`, format 28 being 8-bit RGBA) |
 | `data/ui/chromium/` | HTML pages for the world market's graph (shown by the game's embedded browser, not Flash) |
 
-**Fire movies.** The `.feu` movies are files of the "Fire" interface system. Two things
-show it: the `UEF` signature below, and the `ExtractedFireFiles` folder that the pictures' source paths start with.
-Fire is Flash-based, not Scaleform, and Anno 2205 is the only game that uses it: Anno 1800's interface is Phoenix, one generation before
-Anno 117's. A movie is a package of many screens (a screen is a class plus its library sprite), not one screen.
+**Fire movies.** The `.feu` movies are files of the "Fire" interface system. Two things show it: the `UEF` signature
+below, and the `ExtractedFireFiles` folder that the pictures' source paths start with. Fire is Flash-based, not
+Scaleform, and Anno 2205 is the only game that uses it. Anno 1800's interface is Phoenix, one generation before Anno
+117's. A movie is a package of many screens (a screen is a class plus its library sprite), not one screen.
 
 ## The container
 
@@ -36,7 +35,7 @@ RECT stage (1920 x 1080 in 66 movies; popups and bars smaller)  u16 frame rate (
 tags: u16 (code << 6 | length), length 0x3F -> a u32 length follows; the last tag is End (0)
 ```
 
-It is not compressed (no `CWS` / `ZWS`) and **not Scaleform GFx**: no `GFX` / `CFX` signature and none of GFx's tags
+It isn't compressed (no `CWS` / `ZWS`) and **not Scaleform GFx**: no `GFX` / `CFX` signature and none of GFx's tags
 (1000 and up). The tags are the standard ones plus five of the game's own exporter (next section). These standard
 tags were found, with their count over all movies: `FileAttributes` 89 (`0x08`: ActionScript 3), `SetBackgroundColor` 89,
 `DefineSceneAndFrameLabelData` 87, `DefineShape` 1,386, `DefineShape3` 5, `DefineShape4` 2, `DefineEditText` 733,
@@ -54,15 +53,15 @@ name").
 | Code | Name used here | Layout | Count |
 |---|---|---|---|
 | 249 | exporter version | u32, always 2 (the second tag of every movie) | 89 |
-| 251 | font reference | u16 font id; string font file (`Roboto_Light_Default.ffd`); string family name (`Roboto Light`); u8 flags (128 = bold, on the two bold references; the rest 0); u16 count; count x (string language, string font file) - all English only | 186 |
-| 246 | external image | u16 character id; u16 width; u16 height; string path below `data/ui/` (`ExtractedFireFiles\pngs\UIAssets\x.png`); u8 flag (0, 1 on a few hundred); u16 atlas index (always 0 here; the reader's `flags` is the flag byte and the index's low byte, its `extra` the index's high byte) | 1,878 |
+| 251 | font reference | u16 font ID; string font file (`Roboto_Light_Default.ffd`); string family name (`Roboto Light`); u8 flags (128 = bold, on the two bold references; the rest 0); u16 count; count x (string language, string font file) - all English only | 186 |
+| 246 | external image | u16 character ID; u16 width; u16 height; string path below `data/ui/` (`ExtractedFireFiles\pngs\UIAssets\x.png`); u8 flag (0, 1 on a few hundred); u16 atlas index (always 0 here; the reader's `flags` is the flag byte and the index's low byte, its `extra` the index's high byte) | 1,878 |
 | 243 | atlas image | as 246, then a string: the name of the atlas entry (`.\PNGs\icons\icon_zoom.png`, the same as the path); flags 1 | 1,160 |
 | 244 | image atlas | string table (`.\blobs\others2.bfd`); string picture (`.\blobs\others2.png`) | 7 |
 
 Strings are NUL-terminated. The width and height of an external image are its picture's size in pixels (all 503
-pictures checked). A text field's font id (`DefineEditText`) names a font reference. An external image is used in
+pictures checked). A text field's font ID (`DefineEditText`) names a font reference. An external image is used in
 two ways: as the picture of a shape's bitmap fill (1,377 fills, all of them clipped, 1,373 unsmoothed) or placed
-directly by `PlaceObject3`. Atlas images (243) are only in `icon_library.feu` and `icon_library2.feu`. The code picks
+directly by `PlaceObject3`. Atlas images (243) are only in `icon_library.feu` and `icon_library2.feu`. The code selects
 the icons from there by name.
 
 ## From a movie's name to a game file
@@ -76,9 +75,9 @@ the icons from there by name.
 - **Texture**: beside each picture `<name>_0.dds`, a DDS of 32-bit RGBA pixels (masks R `0xFF`, G `0xFF00`, B
   `0xFF0000`, A `0xFF000000`; header flags `0x2100F`, depth 1, one level, caps `0x1000`). Its pixels are the PNG's: of
   the first 301 pictures, 299 textures are byte for byte what `feuassets.rgba_dds` writes from the PNG (two differ by
-  one step of colour). Which of the two the game draws is not known. A replaced picture gets both.
+  one step of colour). Which of the two the game draws isn't known. A replaced picture gets both.
 - **Size table** `pngsizes.dat`: 908 records of 268 bytes - char[260] path (NUL-padded, the original case,
-  `data/ui/...`), u32 width, u32 height. 878 match their PNG; 30 name pictures the game does not ship.
+  `data/ui/...`), u32 width, u32 height. 878 match their PNG; 30 name pictures the game doesn't ship.
 - **Atlas table** `.bfd`: u8 version (1), u16 count, then per entry: string name, u16 width, u16 height, six float32
   `a, b, c, d, tx, ty` with `a = 20 * W / width`, `d = 20 * H / height` (W x H the atlas picture), `b = c = 0`,
   `tx = -20 * x`, `ty = -20 * y` (x, y the entry's top-left pixel; the packer leaves one pixel between entries). All
@@ -94,7 +93,7 @@ the icons from there by name.
   `.ffd` descriptor is read whole (`formats/ffdread.py`; "Font descriptors" below).
 - **Dependency list** `.dep.xml`: `<Dependencies>` with `<Texture FileId="extractedfirefiles\pngs\...png" />` per
   picture and `<Language Name="English"><FontDescriptor FileId="roboto_default.ffd"><Texture FileId="roboto_default_1.png"
-  /></FontDescriptor></Language>`. Only 13 movies have one (`ui_release.dep.xml` is empty), so the game does not need
+  /></FontDescriptor></Language>`. Only 13 movies have one (`ui_release.dep.xml` is empty), so the game doesn't need
   it to load a movie. It is left as it is.
 
 ## Font descriptors
@@ -119,17 +118,16 @@ In short:
 
 The pictures are 1024 x 1024 (Roboto Thin 1024 x 2048) RGBA files with a signed distance field. `roboto_bold_default`
 is a **placeholder**: its font tag holds three glyphs (`a`, `o`, `r`) and its picture is 64 x 64; no movie uses it.
-Note: the layout was settled from the font tag inside the file; the earlier
-reading of this section (units of the four numbers, advances and kerning "not decoded") is superseded. What a text
-looks like when set from the advances and drawn from the pictures has not been compared with the game; the preview still
-draws from TrueType Roboto (below).
+The layout is settled from the font tag inside the file. This replaces the earlier reading of this section (the units of the
+four numbers, and advances and kerning as "not decoded"). What a text looks like when set from the
+advances and drawn from the pictures isn't compared with the game. The preview still draws from TrueType Roboto (below).
 
 **The TrueType files the install does ship.** `data/ui/chromium/roboto-light.ttf` and `roboto-regular.ttf` (for the
-game's embedded browser) carry the same family name as the descriptors (Roboto), so they are taken as the faces the pictures were made from
-(inferred: the glyphs were not compared). The preview draws a Roboto reference with them: Light at weight 300, Regular
-at 400. Roboto Medium, Thin and Bold have no file, so the preview draws them in the nearest shipped weight (Thin as
-Light, Medium as Regular, Bold as Regular made bold by Qt) and says so. Arial and the Chinese font have no file either,
-so the system's font stands in, and the preview says so.
+game's embedded browser) carry the same family name as the descriptors (Roboto). They are taken as the faces the pictures
+were made from (inferred: the glyphs aren't compared). The preview draws a Roboto reference with them: Light at weight
+300, Regular at 400. Roboto Medium, Thin and Bold have no file, so the preview draws them in the nearest shipped weight
+(Thin as Light, Medium as Regular, Bold as Regular made bold by Qt) and says so. Arial and the Chinese font have no file
+either, so the system's font stands in, and the preview says so.
 
 ## ActionScript and how a movie talks to the game
 
@@ -161,7 +159,7 @@ longer or shorter string moves nothing else). Changing the code itself is a Flas
 
 - `data/config/gui/texts_<language>.xml` holds a language's texts: `english`, `french`, `german`, `polish`, `russian`
   and `spanish`. Each has the same 17,383 entries. `texts_master.xml` (the English master) and `texts_frenglisch.xml`
-  (1,578 entries) are no language of the game.
+  (1,578 entries) aren't a language of the game.
 - The file is UTF-8 without a signature, with CRLF line ends, 2.1 to 2.6 MB:
 
   ```
@@ -189,12 +187,12 @@ longer or shorter string moves nothing else). Changing the code itself is a Flas
 | a field of the data the game sends | a text the game has already looked up | every screen |
 
 - The parameters are set in the `__setProp_<instance>_...` methods of the class a timeline belongs to, and
-  `SymbolClass` binds that class to its sprite (the main timeline is id 0). An instance is the placement of that name
+  `SymbolClass` binds that class to its sprite (the main timeline is ID 0). An instance is the placement of that name
   on that timeline.
-- The 89 movies' own timelines name 245 different text ids this way, in 54 movies; 244 of them have an entry in the
-  English file. They name 23 different tooltip ids, of which 17 have an entry. `corporation_creation.feu` names the
+- The 89 movies' own timelines name 245 different text IDs this way, in 54 movies; 244 of them have an entry in the
+  English file. They name 23 different tooltip IDs, of which 17 have an entry. `corporation_creation.feu` names the
   most, 51.
-- A text field's own text is never a text id, and no text field of the movies names a variable.
+- A text field's own text is never a text ID, and no text field of the movies names a variable.
 - The code holds no placeholder of its own: no string constant of the menu controller's movie has the shape of one
   (`%s`, `{0}`, `[TAG]`).
 
@@ -214,19 +212,19 @@ English entries hold at least one, 3,725 tags in all.
 - **The tags are a data set.** `data/config/game/datasets.xml`, group `TextTags`, data set `Tags` ("Tags used in text
   strings. The tags are substituted by their current value"), lists 482 names, 215 of them with a `Description`
   (`GUIDNAME`: "Name of an object with the given GUID"; `KEYBINDING`: "display the name of the key corresponding to
-  this function"; `GUI_COLOR`: "Replaces the gui color name with the color=\"#<COLOR_CODE>\""). The English texts use
+  this function"; `GUI_COLOR`: "Replaces the gui colour name with the color=\"#<COLOR_CODE>\""). The English texts use
   475 different tag names, 449 of them from the data set. The other 26 are stage directions of spoken lines (`Sigh`,
   `Hums`), test texts (`DUMMYTAG`) and a few names the data set lacks (`PlayerName`, `TRADE_ITEM_PRICE`).
-- **What the files resolve.** `[GUIDNAME <id>]` is the text of that id (1,701 uses; `[GUIDNAME 1000157]` is
+- **What the files resolve.** `[GUIDNAME <id>]` is the text of that ID (1,701 uses; `[GUIDNAME 1000157]` is
   "Warehouse"). `[GUI_COLOR <name>]` names one of the 45 colours of the data set `GUIColors`, in the order of the
   interface's colour table; it stands inside a `font` tag and becomes its `color="#..."` (8 names are used).
 - **What only the running game resolves.** Every tag without an argument (the selected object, the quest, the
   notification, a counter), `[KEYBINDING ...]` (`data/config/game/shortcuts.txt` binds nothing: the keys are the
   game's own defaults and the player's settings), `[MINIMAPDOT_COLOR <guid>]` and `[INLINE_ICON <guid>]` (they need
   the object's asset) and the tags with an index (`[SHIP_REPAIR_TIMER_VALUE 1]`).
-- **Other forms.** One entry holds a date pattern (`%d.%m. %H:%M`, id 108979). No entry holds a `{0}` or a `%s`.
+- **Other forms.** One entry holds a date pattern (`%d.%m. %H:%M`, ID 108979). No entry holds a `{0}` or a `%s`.
 - **The translations keep the tags.** Of the 17,383 entries, 16 German, 15 French and 17 Russian ones hold other tags
-  than the English entry (a shipped English text with a broken tag, id 114801; a key binding that differs, id 103031).
+  than the English entry (a shipped English text with a broken tag, ID 114801; a key binding that differs, ID 103031).
 
 ### A screen's data
 
@@ -234,7 +232,7 @@ English entries hold at least one, 3,725 tags in all.
   screen classes a movie file holds (80 rows).
 - A **generated frame** (`toolone.GeneratedFrames.<Frame>FrameBase`) names each data field, the type it converts the
   field to (`Boolean`, `int`, `Number`, `String`, `Object`) and, in `Create`, a default: `false`, `0`, `''`, an icon's
-  name or a text id. 15 frames set defaults.
+  name or a text ID. 15 frames set defaults.
 - A screen's own `UpdateGameData` reads further fields straight off the data. The files give those a name only.
 - No file of the game holds a field's value: the values are the running game's. The defaults are compiled into the
   movie, so changing one is a change of the code.
@@ -249,91 +247,99 @@ English entries hold at least one, 3,725 tags in all.
 - a font reference's file;
 - a string constant of the code.
 
-The edit file of the Flash UI editor (`flashui/uiproject.py`, JSON) keeps those per movie, plus whole files:
+The edit file of the Flash UI app (`flashui/uiproject.py`, JSON) keeps those per movie, plus whole files:
 
 - a movie saved by a Flash tool;
 - a replaced picture (any size: every movie that names it, and `pngsizes.dat`, get the new size);
 - an atlas icon (the same size: pasted into the atlas picture, the table unchanged).
 
-A build applies the edit file to the game's own files every time. Not possible yet: a new picture or file (the
-archive index has no entry for it; see below), a new font (the `.ffd` is only partly decoded) and a different atlas layout.
+A build applies the edit file to the game's own files every time. Three things aren't possible yet: a new picture or file
+(the archive index has no entry for it; see below), a new font (the `.ffd` is only partly decoded) and a different atlas
+layout.
 
 ## Getting a changed file into the game
 
 2205 has no mod folder. The game finds every file through its archive index `maindata/file.db`
 ([`anno2205-map-format.md`](anno2205-map-format.md), "How the game finds a map", has the index and its rules). So a
-changed UI file reaches the game the way a changed map does. The files go into an archive of our own,
+changed UI file reaches the game the way a changed map does. The files go into an archive of the Toolbox's own,
 `maindata/flash-ui.rda` (stored, flags 0, as the game keeps its UI files). The archive is appended to the index's
 archive list, and the files' entries point into it (`othergames/ui2205.py`).
 
-The island editor's map archive works the same way, and both go through one delivery
-(`othergames/delivery2205.py`). The game's own index is kept once, outside the workspace (and again whenever the one
-in the game is not ours). The index in the game is always that one, pointed at every archive of ours that is
-installed. So the UI and the maps install and uninstall in any order. The launcher's file check would repair
-`file.db`; the next install then keeps the repaired one.
+The Islands app's map archive works the same way, and both go through one delivery (`othergames/delivery2205.py`). The
+Toolbox keeps the game's own index once, outside the workspace, and takes a fresh copy whenever the index in the game
+isn't the Toolbox's. The index in the game is always that copy, pointed at every Toolbox archive that is installed. So
+the UI and the maps install and uninstall in any order. The launcher's file check would repair `file.db`, and the next
+install then keeps the repaired one.
 
-The other way goes by the game's file rules: with `FileSystem.PreferLocalFiles` set in `engine.ini`, a loose file
-wins over the archive's (`flashui build --loose` writes the files as a loose tree). Where the game looks for loose
-files was not checked.
+The other way goes by the game's file rules: with `FileSystem.PreferLocalFiles` set in `engine.ini`, a loose file wins
+over the archive's (`flashui build --loose` writes the files as a loose tree). Where the game looks
+for loose files isn't checked.
 
 ## Tools in public
 
-- **JPEXS Free Flash Decompiler** (FFDec 26.4.0, tried here): it refuses a `.feu` ("wrong signature"). Re-signed
+- **JPEXS Free Flash Decompiler** (FFDec 26.4.0, tried): it refuses a `.feu` ("wrong signature"). Re-signed
   `FWS`, it reads every tag, keeps the game's tags as unknown tags, decompiles the ActionScript (the title screen: 379
-  classes) and lists the texts. It shows no picture or font (they are not in the file), so shapes draw without their
-  pictures. Its XML round trip wrote the title screen back one byte shorter, and what it saves is signed `FWS`. Its
-  GFx support (Scaleform's tags) does not apply: the game's tags are other numbers and layouts.
-- **Scaleform's own tools**: never public, and the files are not GFx.
-- **Anno 2205 community tools**: the RDA Explorer forks extract the archives. No public tool was found for the
-  movies, the game's tags, the atlases, the size table or for loading a changed UI file.
+  classes) and lists the texts. It shows no picture or font, because they aren't in the file, so shapes draw without
+  their pictures. Its XML round trip wrote the title screen back one byte shorter, and what it saves is signed `FWS`. Its
+  GFx support (Scaleform's tags) doesn't apply, because the game's tags have other numbers and layouts.
+- **Scaleform's own tools** are never public, and the files aren't GFx.
+- **Anno 2205 community tools**: the RDA Explorer forks extract the archives. No public tool is known for the movies,
+  the game's tags, the atlases, the size table or for loading a changed UI file.
 
-So the existing tools edit the code of a re-signed movie, nothing more. The rest is built here (the Flash UI
-editor): the game's tags, the pictures, atlases, fonts and size table, re-signing both ways, the edit file and the
-build into the game's archive layout.
+So the existing tools edit the code of a re-signed movie and nothing more. The Flash UI editor covers the rest: the
+game's tags, the pictures, atlases, fonts and size table, re-signing both ways, the edit file and the build into the
+game's archive layout.
 
 ## The preview
 
-The editor draws a movie's first frame (or one sprite's) with Qt: placements by depth with their matrix and alpha,
-shapes as filled outlines (solid, gradients, the game's pictures; a clipped bitmap once, its edge pixels beyond),
-directly placed images, colour transforms (multiplier and offset, composed through nested sprites), masks (clip
-depths), the blend modes Qt composes (multiply, screen, lighten, darken, difference, add, overlay, hard light), and
-text fields in the game's own Roboto files where the install ships them ("Font descriptors"), else the system font of the
-family the reference names. The preview leaves out filters, scale-9 grids and the `.ffd`
-glyph pictures. A later frame is drawn by the shared drawing the other UI pages use, with the `PlaceObject3`
-visibility flag honoured; the frame labels are the movie's states, the depths that move or fade between frames are
-its tracks, and the code's data fields and events are its data slots. The preview's own picture is kept for the first
-frame, and the shared drawing does the later frames and the checks, so the two can differ in small ways (the Flash
-editor's sheet, "Frames, checks and the comparison", lists them). The preview also leaves out everything the code builds at run time (most lists and values, and the colours it
-sets on the `color_*` bases). So a screen looks emptier than in the game;
-[`../apps/flash-ui-editor.md`](../apps/flash-ui-editor.md#what-the-preview-cannot-draw) says what the
-preview shows in place of what it cannot draw.
+The editor draws a movie's first frame (or one sprite's) with Qt. It draws these:
+
+- placements by depth, with their matrix and alpha;
+- shapes as filled outlines (solid, gradients, the game's pictures; a clipped bitmap once, its edge pixels beyond);
+- directly placed images;
+- colour transforms (multiplier and offset, composed through nested sprites);
+- masks (clip depths);
+- the blend modes Qt composes (multiply, screen, lighten, darken, difference, add, overlay, hard light);
+- text fields in the game's own Roboto files where the install ships them ("Font descriptors"), else in the system font
+  of the family the reference names.
+
+The preview leaves out filters, scale-9 grids and the `.ffd` glyph pictures. The shared drawing that the other UI pages
+use draws a later frame, honouring the `PlaceObject3` visibility flag. The frame labels are the movie's states, the
+depths that move or fade between frames are its tracks, and the code's data fields and events are its data slots. The
+preview keeps its own picture for the first frame, and the shared drawing does the later frames and the checks, so the
+two can differ in small ways (the Flash editor's sheet, "Frames, checks and the comparison", lists them).
+
+The preview also leaves out everything the code builds at run time (most lists and values, and the colours it sets on the
+`color_*` bases). So a screen looks emptier than in the game.
+[`../apps/flash-ui-editor.md`](../apps/flash-ui-editor.md#what-the-preview-cannot-draw) says what the preview shows in
+place of what it can't draw.
 
 ## Limits on damaged files
 
 The readers refuse what a damaged file would otherwise make them do, with an error that says what is wrong.
 
-- **Tags.** A tag header or length that is cut off, or a tag that runs past the end of the file, raises `CFeuError`; so
-  does a header whose length differs from the file's, and a signature that is not a movie's. A timeline that moves or
-  removes a depth while it is empty, or places one without a character, raises `CFeuError` for that frame.
-- **Byte code.** A table or method body that does not fit the byte code, a multiname or trait kind the reader does not
+- **Tags.** These raise `CFeuError`: a tag header or length that is cut off, a tag that runs past the end of the file, a
+  header whose length differs from the file's, and a signature that isn't a movie's. A timeline that moves or removes a
+  depth while it is empty, or places one without a character, raises `CFeuError` for that frame.
+- **Byte code.** A table or method body that doesn't fit the byte code, a multiname or trait kind the reader doesn't
   know, and bytes after the last method body raise `CFeuError`. A variable-length number (LEB128) of more than 10 bytes
   raises `ValueError`; bytes that end inside one raise `IndexError`. The byte code's own numbers (`u30`) stop at five
   bytes, and `CReader` raises `CFeuError` for bytes that end inside one. A constant index outside the pool (a name, a
   namespace, a trait name) raises `CFeuError` too, not `IndexError`. A generic type name that contains itself stops at
-  `MAX_TYPE_DEPTH` (8) levels and shows `MAX_TYPE_ARGUMENTS` (4) arguments; both are **[M]**: the 82 byte code blocks of
-  2205's movies (measured read-only on the installed games) nest generic types 2 deep and give them 1 argument, so the limits are 4
-  times that.
+  `MAX_TYPE_DEPTH` (8) levels and shows `MAX_TYPE_ARGUMENTS` (4) arguments. Both are **[M]**: the 82 byte code blocks of
+  2205's movies (measured read-only on the installed games) nest generic types 2 deep and give them 1 argument, so the
+  limits are 4 times that.
 - **Font descriptors.** A descriptor that is cut off, longer than the format allows, of another version, whose picture
-  name has no end, whose font tag runs past the end or whose glyph records do not fill the rest of the file raises
+  name has no end, whose font tag runs past the end or whose glyph records don't fill the rest of the file raises
   `ValueError`.
 
 ## Only the game can confirm
 
-- that it loads a movie, picture, texture or table from our archive through the changed index (not run);
+- that it loads a movie, picture, texture or table from the Toolbox's archive through the changed index (not run);
 - that it takes a picture of another size with the movies' and the size table's new size (the program draws the `_0.dds`
   and lays out by `pngsizes.dat`: [R], see the format sheet);
 - that a re-signed movie saved by a Flash tool (other code, other tags' layout) still runs;
 - what the 246 flag 1 means, and whether the game's text looks like the preview's TrueType Roboto;
 - where loose files are looked for with `PreferLocalFiles`.
 
-See also: [Fire movies (`.feu`): the format sheet](anno2205-fire-movie-format.md), [The Flash UI editor for Anno 2205](../apps/flash-ui-editor.md).
+See also: [Fire movies (`.feu`): the format sheet](anno2205-fire-movie-format.md), [The Flash UI app for Anno 2205](../apps/flash-ui-editor.md).

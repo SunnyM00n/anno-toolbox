@@ -6,17 +6,18 @@ import math
 import struct
 
 import numpy as np
-from tests.editor.editorfakes import BLOCKER, KONTOR, opened_island, placed_game_object, synthetic_file
-from tests.editor.editorfakes import PLACED_ASSETS as ASSETS
-from tests.editor.editorfakes import PLACED_TEMPLATES as TEMPLATES
 from tests.fakes import FakeFiles
+from tests.islandkit.islandkitfakes import BLOCKER, KONTOR, opened_island, placed_game_object, synthetic_file
+from tests.islandkit.islandkitfakes import PLACED_ASSETS as ASSETS
+from tests.islandkit.islandkitfakes import PLACED_TEMPLATES as TEMPLATES
 
-from annotoolbox.editor import footprints, islandrules, objectclones
-from annotoolbox.editor.editsession import CEditSession
-from annotoolbox.editor.formats.a7m import edit117 as a7m_edit117
+from annotoolbox.editor import islandrules
 from annotoolbox.editor.selection import copy, paste
 from annotoolbox.gamedata import assetmodels
 from annotoolbox.gamedata.assetmodels import CReason
+from annotoolbox.islandkit import footprints, objectclones
+from annotoolbox.islandkit.editsession import CEditSession
+from annotoolbox.islandkit.formats.a7m import edit117 as a7m_edit117
 from annotoolbox.islands import islandedits
 
 

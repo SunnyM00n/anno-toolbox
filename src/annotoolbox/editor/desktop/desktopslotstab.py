@@ -22,14 +22,13 @@ from PySide6.QtWidgets import (
 )
 
 from ...infra.i18n import tr
-from .. import slotkinds
+from ...islandkit import slotkinds
+from ...islandkit.sessionopen import SLOT_GAMES
 from . import desktopslotlinks
 from .desktopview import fly_to
 
 if TYPE_CHECKING:
     from .desktopeditor import CIslandDoc
-
-SLOT_GAMES = ("anno117", "anno1800")  # the games whose islands the tab lists (their slot assets: ``slotkinds``)
 
 
 class CSlotsPanel(QWidget):

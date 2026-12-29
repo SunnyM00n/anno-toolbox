@@ -417,7 +417,7 @@ from annotoolbox.sources import gametree
 from annotoolbox.modelkit import modelscene
 from annotoolbox.modelkit.modelfiles import CModelFiles
 from annotoolbox.modelkit.modelrender import SViewState
-from annotoolbox.modelkit.modelview import rhi_picture
+from annotoolbox.modelkit.widgets.modelview import rhi_picture
 app = QApplication([])
 tree = gametree.open_game("anno1701", Path(%r))
 scene = modelscene.build(tree, %r, "anno1701")

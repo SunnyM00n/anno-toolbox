@@ -125,4 +125,4 @@ class SFrame:
     spans: list = field(default_factory=list)  # where each placed file's items and hits are (the engine's records)
     picks: list = field(
         default_factory=list
-    )  # every area a design view can pick, drawn order: the hits and the plain ones
+    )  # every area a design view can select, drawn order: the hits and the plain ones

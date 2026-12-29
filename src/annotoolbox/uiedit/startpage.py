@@ -9,27 +9,41 @@ docs/apps/ui-editor.md, "The window".
 
 from __future__ import annotations
 
-from pathlib import Path
-
 from PySide6.QtWidgets import QLabel
 
-from ..infra.i18n import tr
-from ..suite import emptystate
-from ..suite.thumbgrid import CThumbGrid, STile
+from ..infra.i18n import N_, tr
+from ..suite.widgets import emptystate
+from ..suite.widgets.thumbgrid import CThumbGrid, STile
+from ..uiengine import constructor, recipes
+from . import itempath, recipemaker
 from .uihost import APP, GAMES
 
+TAG_TEXT = {
+    recipes.READ: N_("ui.tag_read"),
+    recipes.CARRIED: N_("ui.tag_carried"),
+    recipes.INFERRED: N_("ui.tag_inferred"),
+}
 RECENT_SHOWN = 6  # how many of the files opened last the page offers [I]
 
 
+class _CStartCard(emptystate.CCard):
+    """The card fills itself anew when it is shown with no game open: only then is it in the Toolbox's window, which
+    has the settings the "Set the game folders..." button opens."""
+
+    def __init__(self, window) -> None:
+        super().__init__()
+        self.m_window = window
+
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        if self.m_window.game is None:
+            show(self.m_window)
+
+
 def install(window) -> None:
-    window.start_page = emptystate.CCard()
+    window.start_page = _CStartCard(window)
     window.m_scene_grid = None  # the scenes' grid while the page shows a game
     window.centre.addWidget(window.start_page)
-
-
-def games_with_folder(settings, games: dict[str, str]) -> list[str]:
-    """The games (keys of ``games``) whose install folder is set in the settings and is there."""
-    return [key for key in games if getattr(settings, key, "") and Path(getattr(settings, key)).is_dir()]
 
 
 def show(window) -> None:
@@ -45,28 +59,24 @@ def show(window) -> None:
 
 
 def _fill_games(window, card) -> None:
-    found = games_with_folder(window.settings, GAMES)
+    found = emptystate.games_with_folder(window.settings, GAMES)
     card.set_text(tr("ui.start_title"), tr("ui.start_text") if found else tr("ui.start_no_folder"))
     for key in found:
         card.add_button(GAMES[key], lambda game=key: window.open_game(game))
-    if not found:
+    if not found and emptystate.can_set_folders(window):
         card.add_button(tr("ui.start_set_folders"), lambda: set_folders(window))
 
 
 def set_folders(window) -> None:
-    """Open the Toolbox's settings (the window this page lives in has them), then offer the games again."""
-    edit = getattr(window.window(), "edit_settings", None)
-    if edit is None:
-        window.statusBar().showMessage(tr("ui.start_no_settings"))
-        return
-    edit()
-    if window.game is None:
-        show(window)
+    """Open the settings' Games and folders page (the window this page lives in has them), then offer the games
+    again."""
+    emptystate.set_folders(window, lambda: show(window) if window.game is None else None)
 
 
 def _fill_files(window, card) -> None:
     files, game = window.game.m_files, window.game.m_key
     card.set_text(files_title(window), tr("ui.start_hint"))
+    _fill_recipes(window, card)
     kept = window.settings.apps.get(APP, {}).get("recent_files", {})
     recent = [key for key in (kept.get(game) or []) if key in files.m_entries][:RECENT_SHOWN]
     if recent:
@@ -86,6 +96,21 @@ def _fill_files(window, card) -> None:
     grid.set_tiles([STile(key, files.title(key), files.m_entries[key].path, key) for key in scenes])
     window.m_scene_grid = grid
     thumbs_ready(window)
+
+
+def _fill_recipes(window, card) -> None:
+    """The starts that make a new widget file: one button per recipe an extension registered, with what it makes and
+    what its steps rest on as the tip."""
+    found = constructor.starts(recipemaker.catalogue(window), False, True)
+    if not found:
+        return
+    card.add_part(QLabel(tr("ui.start_recipes")))
+    for start in found:
+        if start.kind == constructor.ITEM:
+            card.add_button(tr("ui.item_start"), lambda: itempath.start(window), tr("ui.item_start_tip"))
+        else:
+            tip = tr("ui.start_recipe_tip", what=start.what, tag=tr(TAG_TEXT[start.tag]))
+            card.add_button(start.title, lambda key=start.key: recipemaker.make(window, key), tip)
 
 
 def files_title(window) -> str:

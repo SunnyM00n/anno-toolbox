@@ -16,8 +16,8 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from ..infra.buildcache import write_atomic
 from ..infra.i18n import tr
+from ..suite import carry
 
 STUBS = "data/script/types/generated/rdui/gameobjects/"
 _CLASS = re.compile(r"^---@class (\S+)", re.M)
@@ -140,15 +140,24 @@ class CScriptList:
         return [readout for readout in self.m_functions if readout.kind == "readout"]
 
 
-def read_kept(path: Path | None, part: str) -> dict:
-    """A JSON file the editor keeps in the project, as its dictionary ({} without a file); ``ValueError`` (``OSError``)
-    when it is not one whose ``part`` is a dictionary: a file changed by hand, or cut short."""
-    if path is None or not Path(path).is_file():
-        return {}
-    data = json.loads(Path(path).read_text(encoding="utf-8"))
-    if not isinstance(data, dict) or not isinstance(data.get(part, {}), dict):
+def read_kept(path: Path | None, part: str, kind: str) -> tuple[dict, carry.SDoc | None]:
+    """A JSON file the editor keeps in the project (of the migration ``kind``), as its dictionary ({} without a file) and
+    what ``carry.open`` found; ``ValueError`` when it is a newer Toolbox's, not one whose ``part`` is a dictionary, or
+    cut short: it is then never written over."""
+    if path is None:
+        return {}, None
+    doc = carry.open(kind, Path(path))
+    if doc.state in (carry.DAMAGED, carry.NEWER):
+        raise ValueError(doc.reason)
+    if not isinstance(doc.data.get(part, {}), dict):
         raise ValueError(f"no dictionary of {part}")
-    return data
+    return doc.data, doc
+
+
+def save_kept(path: Path, kind: str, data: dict, doc: carry.SDoc | None) -> carry.SDoc:
+    """Write the kept file (``data`` without its format number) over what was read; the file as written, to go over next."""
+    carry.save(path, data, over=doc or carry.open(kind, path), is_ascii=True)
+    return carry.open(kind, path)
 
 
 class CFieldNames:
@@ -157,8 +166,10 @@ class CFieldNames:
 
     def __init__(self, path: Path | None = None) -> None:
         self.m_path, self.m_names, self.m_error = path, {}, ""
+        self.m_doc: carry.SDoc | None = None
         try:
-            self.m_names = {int(k, 16): str(value) for k, value in read_kept(path, "names").get("names", {}).items()}
+            data, self.m_doc = read_kept(path, "names", "fieldnames")
+            self.m_names = {int(k, 16): str(value) for k, value in data.get("names", {}).items()}
         except (OSError, ValueError) as exc:
             self.m_path, self.m_error = None, tr("common.path_not_read_error", path=path, error=exc)
 
@@ -175,8 +186,8 @@ class CFieldNames:
     def save(self) -> None:
         if self.m_path is None:
             return
-        data = {"format": 1, "names": {f"{k:08x}": name for k, name in sorted(self.m_names.items())}}
-        write_atomic(Path(self.m_path), (json.dumps(data, indent=1) + "\n").encode("utf-8"))
+        data = {"names": {f"{k:08x}": name for k, name in sorted(self.m_names.items())}}
+        self.m_doc = save_kept(Path(self.m_path), "fieldnames", data, self.m_doc)
 
 
 class CSamples:
@@ -188,6 +199,7 @@ class CSamples:
 
     def __init__(self, path: Path | None = None) -> None:
         self.m_path, self.m_values, self.m_seen, self.m_error = path, {}, {}, ""
+        self.m_doc: carry.SDoc | None = None
         self.m_generated: set[str] = set()
         self.m_seeded: set[str] = set()
         self.m_should_fill = True  # make up a placeholder where a value is missing
@@ -197,7 +209,7 @@ class CSamples:
         self.m_from_game: dict[str, str] = {}  # keys the game's data filled (not kept): where from (``gamedata``)
         self.m_distinct: Callable[[str], bool] | None = None  # a key the game's data fills apart from any other
         try:
-            data = read_kept(path, "values")
+            data, self.m_doc = read_kept(path, "values", "samples")
             generated, seeded = (set(map(str, data.get(k) or [])) for k in ("generated", "seeded"))
         except (OSError, ValueError, TypeError) as exc:
             self.m_path, self.m_error = None, tr("common.path_not_read_error", path=path, error=exc)
@@ -286,6 +298,6 @@ class CSamples:
     def save(self) -> None:
         if self.m_path is None:
             return
-        data = {"format": 1, "values": dict(sorted(self.m_values.items())), "generated": sorted(self.m_generated),
+        data = {"values": dict(sorted(self.m_values.items())), "generated": sorted(self.m_generated),
                 "seeded": sorted(self.m_seeded)}  # fmt: skip
-        write_atomic(Path(self.m_path), (json.dumps(data, indent=1) + "\n").encode("utf-8"))
+        self.m_doc = save_kept(Path(self.m_path), "samples", data, self.m_doc)

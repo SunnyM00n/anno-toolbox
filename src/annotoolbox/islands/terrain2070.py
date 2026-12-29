@@ -271,7 +271,8 @@ def build_material_set(tree: CSourceTree, anno117_files, out: Path) -> tuple[dic
             entries.append(entry)
             material_of[texture.guid] = material_id
             transfer[material_id] = (sharp, mean_alpha)
-    # 2070 textures that map onto others (MapToGUID) and unknown GUIDs fall back to the sea bed.
+    # 2070 textures that map onto others (MapToGUID); a GUID outside the set has no material, so the layer below
+    # shows (islandground._composite_chunks reports the texels).
     # The set closes after its last material, as vanilla's do; bytes keep its CRLF line ends.
     text = header + "".join(entries) + "</>\r\n"
     (out / SET_PATH).parent.mkdir(parents=True, exist_ok=True)

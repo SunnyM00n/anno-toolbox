@@ -7,12 +7,12 @@ The app shows that command's own options as a form. It runs the command on a lis
 folder of yours or into the project. The command line stays the reference. The app shows the exact line it runs, and a
 line copied from there does the same in a console.
 
-The code is `src/annotoolbox/converterapp/`. The suite opens it as `--app converter`.
+The code is `src/annotoolbox/converterapp/`. The Toolbox opens it as `--app converter`.
 
 ## The entries
 
 22 entries, by category. "Games" are the games whose files the entry takes. "From the game" lists that game's files
-to pick from.
+to select from.
 
 | Category | Entry | Command | Games | Notes |
 |---|---|---|---|---|
@@ -65,7 +65,7 @@ Every menu entry and every named button has an access key, none given twice (`te
 
 ## Sources and targets
 
-*From the game...* opens the game's archives once (the suite's index, off the window's thread). It lists the game's
+*From the game...* opens the game's archives once (the Toolbox's index, off the window's thread). It lists the game's
 files of the entry's kinds.
 
 The chosen file is copied, as stored, into a new folder of the workspace under its game path
@@ -98,7 +98,7 @@ folder) or from the source game.
 source, `convert` and `buildings`): wherever a model or an object goes from one game to another, the form shows this
 check box under that name with a tooltip. On, it keeps models only the source game has and draws them with the
 target's ground textures. Off, they are left out. It is off at first and remembered between runs in the settings. One
-rule stands behind every entry (`editor/portreskin`, the island port's document, "Reskinning").
+rule stands behind every entry (`islandkit/ports/portreskin`, the island port's document, "Reskinning").
 
 ## Running
 
@@ -145,7 +145,7 @@ The app then shows its entries and the pages as tabs.
 
 ## What to check
 
-- On an install: pick a texture, a sound and a model from each game with *From the game...* and run its entry.
+- On an install: select a texture, a sound and a model from each game with *From the game...* and run its entry.
 - The island port from the window, into a scratch folder, then the mod in the Mods app.
 
 Next: [Exporting game files](../guides/exporting.md). See also: [RDM and glTF: the mapping, the rule, the choice of format](../guides/rdm-gltf.md), [RDA archives (the format `rda.py` reads and writes)](../formats/rda-format.md).

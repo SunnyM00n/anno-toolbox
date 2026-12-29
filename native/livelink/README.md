@@ -16,7 +16,7 @@ single player and at your own risk. Keep a copy of your saves.
 
 The helper supports **one game build** of Anno 117: Pax Romana, update 3.0.2 (`Anno117.exe` of 391198200 bytes).
 `build117.h` holds the build check, and `targets.h` the target ids that name the numbers the helper needs for that build.
-The numbers themselves are not in this source: they are the release's **data pack** (`livelink-data-3.0.2.zip`, see
+The numbers themselves are not in this source: they are the release's **data pack** (`livelink-data-3.0.2-2.zip`, see
 "Building it").
 
 The helper comes in a build for each of three games. `game.h` picks the game. `game117.h`, `game1800.h` and
@@ -40,16 +40,16 @@ You need Windows and Microsoft's C compiler: Visual Studio 2022 or later, or its
 development with C++" workload (MSVC for x64, including `ml64`).
 
 The sources name every number and hold none. Before building, lay the release's data pack over this folder: download
-`livelink-data-3.0.2.zip` from the release page, and run
+`livelink-data-3.0.2-2.zip` from the release page, and run
 
 ```
-python apply_data.py livelink-data-3.0.2.zip
+python apply_data.py livelink-data-3.0.2-2.zip
 ```
 
 It checks the zip against the hash in `data.sha256` and writes the three table files (`build117_numbers.h`,
 `build117_rows.h`, `build117_ui.h`; `.gitignore` keeps them out of a commit). Without the pack `build.cmd` stops and says so.
 
-The game's build data comes with the release as an asset of its own: every release carries `livelink-data-<update>.zip`
+The game's build data comes with the release as an asset of its own: every release carries `livelink-data-<update>-<revision>.zip`
 beside `version.dll`, and `data.sha256` names the one this source needs. A build takes the pack the release workflow hands
 over, else the one on the newest published release that has it, lays it over the folder with `apply_data.py` (the hash
 check) and builds, so the `version.dll` of a release comes from this source and that pack alone.

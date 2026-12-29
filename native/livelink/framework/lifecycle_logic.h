@@ -18,13 +18,23 @@ int mlc_gate_open(int enabled, int module, int count, int state);
 /* The lock's gate (hlib_locked): as mlc_gate_open, but a faulted module's other locks stay open, since a layer may
    call its original inside the locked work; the lock that faulted closes itself (dead). */
 int mlc_lock_open(int enabled, int module, int count, int state);
+/* What a module's move to ``to`` does to the pause arbiter's owner it names (HlibModule.pause_owner; 0 none): release its
+   claims when it stops or faults, let it claim again when it is active and no module that names the same owner is stopped
+   or faulted (``owners`` and ``states`` hold every module's owner and state, the move already made). */
+enum { MLC_OWNER_NONE, MLC_OWNER_RELEASE, MLC_OWNER_UP };
+int mlc_owner_follow(int owner, int to, const int *owners, const int *states, int count);
+
+/* The branch check of a module (HlibModule.branch): 1 when the module may be installed in a start of start_branch. A
+   module that names no branch, or "anno2070", is a base-branch module and installs as it always did; any other branch's module
+   installs only in a start of that branch (compared exactly, case-sensitive). */
+int mlc_branch_allows(const char *module_branch, const char *start_branch);
 
 /* What a module registered at its install, by the registrations' owners: one count per kind. */
 enum { MLC_OWN_SUBSCRIPTIONS, MLC_OWN_EVENTS, MLC_OWN_ISLANDS, MLC_OWN_SCENES, MLC_OWN_BRUSH, MLC_OWN_CHUNKS, MLC_OWN_COUNT };
 /* "6 subscriptions, 1 island listener, the brush" ("nothing" when every count is 0) into out; its length. */
 int mlc_owned_text(const int *counts, char *out, int cap);
 
-#define MLC_MAX 128 /* modules a plan or an order handles; the registry holds 128 (MAX_MODULES) */
+#define MLC_MAX 160 /* modules a plan or an order handles; the registry holds 160 (MAX_MODULES) */
 
 /* One module as the order sees it: its key and its dependencies by key, each list ending in 0 (or 0 for none).
    needs (the design's requires): started before it, stopped after it, a circle refused; uses: honoured where it forms
@@ -47,6 +57,11 @@ int mlc_start_order(const MlcNode *nodes, int n, int *out, int *bad);
    refused one). Always n entries in out (0 when n is out of range); the count placed is returned. */
 enum { MLC_REFUSED_NONE = 0, MLC_REFUSED_UNKNOWN, MLC_REFUSED_CIRCLE };
 int mlc_bring_up_order(int enabled, const MlcNode *nodes, int n, int *out, unsigned char *refused);
+
+/* The nodes with first[i] set moved to the front of the first count entries of an order, each with the placed nodes it
+   needs or uses (those come before it already): the relative order inside both parts stays, so every edge that held
+   still holds. How many nodes moved. */
+int mlc_hoist(const MlcNode *nodes, int n, int *order, int count, const unsigned char *first);
 
 /* The soft edges an order cuts: a use whose module comes after its user (a circle of uses, cut at the first of its
    ready nodes in registration order). How many; the first cap go into out. */
@@ -138,5 +153,25 @@ int mlc_late_tables(const MlcLateFacts *f, const MlcScriptTable *tables, int n, 
    switch on only once its module was announced, so a module in its install or start (active, functions not yet
    bound) gets its table late, at the title, instead of a half-bound one. */
 int mlc_creation_takes(int enabled, int core_table, const MlcScriptTable *table);
+/* A script engine that was up before the library: 1 when a UI frame takes its state over now, because no call has handed it
+   over (the four validity checks run only when a script of their classes does) and nothing took it yet. 0 otherwise. */
+int mlc_takeover(int have_state, int engine_has_state, int claimed);
+/* The frame that takes the state over, over its environment (luaapi.c supplies the engine's, the host test fakes): the lock
+   is held while the state is read and registered, a poisoned runner or unresolved lock targets end it without registering, and
+   a registration that faulted gives the claim back so a later frame retries (MLC_TAKE_TRIES times, then the claim stays). */
+#define MLC_TAKE_TRIES 3
+enum { MLC_TAKE_IDLE = 0, MLC_TAKE_DONE, MLC_TAKE_POISONED, MLC_TAKE_NOLOCK, MLC_TAKE_FAULT, MLC_TAKE_GAVE_UP };
+typedef struct {
+    int (*poisoned)(void);          /* the command runner faulted before: nothing more is run in the script engine */
+    int locks_ok;                   /* the engine's script lock and its two calls are resolved */
+    void (*lock)(void);
+    void (*unlock)(void);
+    void *(*state)(void);           /* the engine's state now, read under the lock; NULL when it has none */
+    int (*have_state)(void);        /* the tables are in a state already */
+    int (*try_claim)(void);         /* 1 when this caller got the one claim */
+    void (*release_claim)(void);
+    int (*register_state)(void *L); /* 1 registered, 0 it faulted */
+} MlcTakeEnv;
+int mlc_takeover_run(const MlcTakeEnv *e, int *tries);
 
 #endif

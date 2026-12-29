@@ -6,7 +6,7 @@ from __future__ import annotations
 import pytest
 from tests.fakes import FakeTree
 
-from annotoolbox.sources.balancingfiles import read_text_or_empty
+from annotoolbox.sources.balancingfiles import read_files, read_text_or_empty
 
 PATH = "data/config/game/x.xml"
 
@@ -37,3 +37,10 @@ def test_a_missing_or_unreadable_file_is_empty_and_said_only_when_asked(error):
 def test_without_a_callback_the_message_is_a_python_warning():
     with pytest.warns(UserWarning, match="is not in the install: its rules are left out"):
         read_text_or_empty(FakeTree({}), PATH, left_out="its rules are left out")
+
+
+def test_read_files_gives_each_key_its_text_and_says_each_missing_file():
+    said: list[str] = []
+    texts = read_files(FakeTree({PATH: "<X/>"}), {"a": PATH, "b": "data/none.xml"}, said.append, "it is left out")
+    assert texts == {"a": "<X/>", "b": ""}
+    assert said == ["data/none.xml is not in the install: it is left out"]

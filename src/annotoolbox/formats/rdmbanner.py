@@ -9,6 +9,13 @@ from __future__ import annotations
 
 import struct
 
+from .errors import CFormatError
+
+
+class CBannerError(CFormatError):
+    """A banner model without the vertex block the reader needs."""
+
+
 STRIDE = 24  # P4h (8) + N4b + G4b + B4b (12) + T2h (4)
 BANNER_UNIT = 4.0  # metres per unit of the normal's corner offset
 
@@ -28,7 +35,7 @@ def read_banner(rdm: bytes) -> dict:
                 break
         block_offset += 1
     else:
-        raise ValueError("no banner vertex block")
+        raise CBannerError("no banner vertex block")
     out = {"positions": [], "corners": [], "radial": [], "uvs": []}
     for k in range(count):
         vertex = rdm[block_offset + 8 + k * STRIDE : block_offset + 8 + (k + 1) * STRIDE]

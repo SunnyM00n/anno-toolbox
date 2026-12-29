@@ -21,7 +21,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..infra.i18n import N_, tr
-from ..suite import widgets
+from ..suite.shell import accesskeys
 from ..uiengine import previewdefaults as pd
 from ..uiengine.previewcatalogue import SCatalogue
 from .playmode import CPlayedList
@@ -261,16 +261,18 @@ class CPreviewPanel(QWidget):
         with none of those."""
         top = [tr(title) for title, _cls in TABS] + [tr("ui.preview_keep"), tr("ui.preview_reset_all"),
                                               tr("ui.preview_reset_played")]  # fmt: skip
-        keyed = widgets.access_keys(top)
+        keyed = accesskeys.access_keys(top)
         for i in range(self.m_tabs.count()):
             self.m_tabs.setTabText(i, keyed[i])
         self.m_keep.setText(keyed[-3])
         self.m_reset_all.setText(keyed[-2])
         self.m_reset_played.setText(keyed[-1])
-        taken = widgets.access_letters(keyed)
+        taken = accesskeys.access_letters(keyed)
         for section in self.m_sections:
             items = list(section.m_keyed)
-            for item, text in zip(items, widgets.access_keys([action.text() for action in items], taken), strict=True):
+            for item, text in zip(
+                items, accesskeys.access_keys([action.text() for action in items], taken), strict=True
+            ):
                 item.setText(text)
 
 

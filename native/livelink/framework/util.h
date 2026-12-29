@@ -12,7 +12,17 @@
 /* Bounded formatting with the C library's rules (floats, %lld / %llu, %p): always NUL-terminated, returns the
    length written, cut at cap - 1. Every log line goes through it. */
 int hlib_vformat(char *out, int cap, const char *fmt, va_list ap);
-int hlib_format(char *out, int cap, const char *fmt, ...);
+#ifndef HLIB_FMT /* the analysers check the format against its arguments (also set in hlib.h) */
+#ifdef __clang__
+#define HLIB_FMT
+#define HLIB_PRINTF(fmt_at, args_at) __attribute__((format(printf, fmt_at, args_at)))
+#else
+#include <sal.h>
+#define HLIB_FMT _In_z_ _Printf_format_string_
+#define HLIB_PRINTF(fmt_at, args_at)
+#endif
+#endif
+int hlib_format(char *out, int cap, HLIB_FMT const char *fmt, ...) HLIB_PRINTF(3, 4);
 
 /* A script number as an integer: 0 for NaN, clamped to the type's range (the plain cast of a NaN or a huge double is undefined). */
 int hlib_int_of(double v);
@@ -22,6 +32,41 @@ uint32_t hlib_u32_of(double v);
 /* A table that grows by doubling: room for need records of size bytes at *p (capacity in *cap, 32 at the first
    growth); 0 when memory runs out, the table untouched. */
 int hlib_grow(void **p, int *cap, int need, size_t size);
+/* hlib_grow for a typed array: arr is the pointer itself (d->items), the record size is the one it points to, so a
+   size that does not fit the array cannot be written. */
+#define HLIB_GROW(arr, cap, need) hlib_grow((void **)&(arr), (cap), (need), sizeof(*(arr)))
+
+/* A qsort/bsearch comparator named name for records of type T, ordered by one field read as type ty (uint32_t for a
+   GUID): ascending, equal keys equal. */
+#define HLIB_CMP_FIELD(name, T, field, ty)                                   \
+    static int name(const void *a, const void *b) {                          \
+        ty x = ((const T *)a)->field, y = ((const T *)b)->field;             \
+        return x < y ? -1 : x > y;                                           \
+    }
+
+/* The same ordered by two fields (the first, then the second), and a plain array of ty (a uint32_t array: hlib_cmp_u32). */
+#define HLIB_CMP_FIELDS2(name, T, f1, f2)                                                                         \
+    static int name(const void *a, const void *b) {                                                               \
+        const T *x = (const T *)a, *y = (const T *)b;                                                             \
+        return x->f1 != y->f1 ? (x->f1 < y->f1 ? -1 : 1) : (x->f2 < y->f2 ? -1 : x->f2 > y->f2);                 \
+    }
+#define HLIB_CMP_VALUE(name, ty)                                             \
+    static int name(const void *a, const void *b) {                          \
+        ty x = *(const ty *)a, y = *(const ty *)b;                           \
+        return x < y ? -1 : x > y;                                           \
+    }
+/* lo = the first index of the sorted array arr[0..n) whose field is not below key (n when none): the place of a key, or
+   where it goes in. key is read on every step, so it must be a plain expression. */
+#define HLIB_LOWER_BOUND(lo, arr, n, field, key)                  \
+    do {                                                          \
+        int hi_ = (n);                                            \
+        (lo) = 0;                                                 \
+        while ((lo) < hi_) {                                      \
+            int mid_ = ((lo) + hi_) / 2;                          \
+            if ((arr)[mid_].field < (key)) (lo) = mid_ + 1;       \
+            else hi_ = mid_;                                      \
+        }                                                         \
+    } while (0)
 
 /* A byte writer for the save blocks: a failed growth sets bad and every later put is ignored. hlib_buf_done gives
    the block (malloc'd, its length in *len), or NULL when it is bad. */
@@ -42,6 +87,9 @@ typedef struct {
 void hlib_rd_get(HlibRd *r, void *d, size_t n);
 const uint8_t *hlib_rd_take(HlibRd *r, size_t n);
 uint32_t hlib_rd_u32(HlibRd *r);
+/* The head of a block: its magic, then its version when version is not 0, then its record count when count is not NULL
+   (set only on success). 1 when all were read and the magic and version are the ones asked for. */
+int hlib_rd_head(HlibRd *r, uint32_t magic, uint32_t version, uint32_t *count);
 /* A save block's tagged records, each {u16 tag, u16 length, payload}. next: the record at *at, *at moved past it: 1
    read, 0 the block's end, -1 a record cut short. */
 void hlib_buf_rec(HlibBuf *b, uint16_t tag, const void *payload, uint16_t len);
@@ -68,20 +116,50 @@ typedef struct {
     uint32_t used;
 } HlibSessHead;
 /* a module's record table: its records, their stride, the count in use, the most there are and the use clock */
-typedef struct {
+typedef struct HlibSessTable {
     void *records;
     size_t stride;
     int *n;
     int max;
     uint32_t *clock;
+    void (*reset)(void *rec, int reused); /* a new record: clear it (frees what a reused one held); its head is stamped after */
+    int *log_n;                           /* hlib_sess_get: the counter of the "sessions kept" line, with tag and what */
+    const char *tag, *what;
 } HlibSessTable;
+/* How a lookup treats the table. USE finds and stamps the use clock (a find is a use), CREATE finds or claims a place and,
+   with every place held, takes over the least recently used record. FIND only finds, leaving the use order alone (a read from the UI
+   must not keep a session alive). CREATE_NO_TAKEOVER claims a free place but, with every place held by a live session,
+   answers -1 instead of dropping one. */
+enum { HLIB_SESS_USE = 0, HLIB_SESS_CREATE = 1, HLIB_SESS_FIND = 2, HLIB_SESS_CREATE_NO_TAKEOVER = 3 };
+/* the index of key's record by a mode above: a new one is reset, then stamped with key and the use clock; -1 when absent
+   (USE, FIND), when the table is full of live sessions (CREATE_NO_TAKEOVER) or key is 0; *reused (may be NULL) tells a
+   live record was taken over. The caller indexes its own array with it, so the record keeps its type and bounds (the
+   analyzers lose both through a void *). */
+int hlib_sess_take(const HlibSessTable *t, void *key, int mode, int *reused);
+/* The pass that does a module's game-wide work when the game step is not live: the lowest session that has passes
+   (areas), the same on every peer, since it reads the game second of each session's last pass and not who is open.
+   A session with no buildings never passes, so it never holds the work. */
+#define HLIB_GW_SESSIONS 64
+#define HLIB_GW_WINDOW 2 /* game seconds a session's last pass still counts */
+typedef struct {
+    long long last[HLIB_GW_SESSIONS]; /* the game second of each session's last pass, 0 none */
+} HlibGamePass;
+/* sid passes at game second `sec` (>0); 1 when it is the lowest session that passed within the window */
+int hlib_game_wide_pass(HlibGamePass *g, int sid, long long sec);
 int hlib_sess_slot(const HlibSessTable *t, void *key, int create, int *reused);
+int hlib_sess_slot_mode(const HlibSessTable *t, void *key, int mode, int *reused); /* hlib_sess_slot by an HLIB_SESS_ mode */
 
 /* The sessions of the running game a module has seen (max places, NULL free), for state that belongs to the game
    and not to one session: note a key once; drop one at its session's end and learn how many are left (0: the game
    is over). */
 void hlib_keys_note(void **keys, int max, void *key);
 int hlib_keys_drop(void **keys, int max, void *key);
+
+/* A resend or poll at a wall-time pace: 1 while `last` (the tick of the last one, 0 none yet) is less than `ms` old, so
+   the caller waits; it sets `last = now` itself when it goes on. */
+static inline int hlib_pace_waits(unsigned long long last, unsigned long long now, unsigned long long ms) {
+    return last && now - last < ms;
+}
 
 int hlib_cmp_u32(const void *a, const void *b); /* for qsort and bsearch over uint32_t */
 int hlib_clamp(int v, int lo, int hi);
@@ -123,6 +201,11 @@ typedef struct {
 int hlib_call_due(HlibCallAreas *c, HlibAreaClocks *k, int area, long long now, long long period);
 /* 1 when the area took its turn in this call; *dt (may be 0) its time since the last turn */
 int hlib_call_took(const HlibCallAreas *c, int area, long long *dt);
+/* The two walks of an upkeep call over its components (engine_object.c). First: every object decides its island's turn
+   (hlib_call_due); 1 when any island of session sid took its turn. Second: hlib_call_next gives the next object, from *i
+   on, that stands on an island of sid whose turn this call took (*area its area); NULL when none is left. */
+int hlib_call_turns(HlibCallAreas *due, HlibAreaClocks *clk, void *const *comps, int n, int sid, long long now, long long period);
+void *hlib_call_next(void *const *comps, int n, int *i, int sid, const HlibCallAreas *due, int *area);
 /* ms of a turn for the step: dt as hlib_area_due gives it (0 at an area's first turn), `first` then, and at most max */
 long long hlib_turn_ms(long long dt, long long first, long long max);
 /* A hash of a few counts: a log line of an island is written when it differs from the one written last. */
@@ -146,6 +229,10 @@ const char *hlib_find(const char *p, const char *end, const char *s); /* the fir
 const char *hlib_asset_end(const char *p, const char *end);
 /* the text of <tag>..</tag> in [p, end): its start and end, 0 when absent */
 int hlib_xml_span(const char *p, const char *end, const char *tag, const char **b, const char **e);
+/* a number in <tag>..</tag> (1 and *out set; 0 when the tag is absent, longer than 40 characters or no number) and its
+   text (1 and out set; 0 when the tag is absent or the text does not fit cap with its end, never cut) */
+int hlib_xml_double(const char *p, const char *end, const char *tag, double *out);
+int hlib_xml_text(const char *p, const char *end, const char *tag, char *out, int cap);
 /* AssetPools of an assets text (<Template>AssetPool</Template>, its <AssetList> of <Asset>GUID</Asset> items): an unlock
    list may name a pool where it once named the buildings. scan appends the pools of one text (any ModOp layout); find
    gives a pool by its GUID; expand gives what a GUID stands for: a pool's members (a pool inside a pool is opened one
@@ -163,8 +250,6 @@ int hlib_pools_scan(HlibPools *ps, const char *xml, size_t len); /* pools added 
 const HlibPool *hlib_pool_find(const HlibPools *ps, uint32_t guid);
 int hlib_pool_expand(const HlibPools *ps, uint32_t guid, uint32_t *out, int max, uint32_t *pools_seen, int max_seen, int *nseen);
 void hlib_pools_free(HlibPools *ps);
-/* 1 when the byte at p of an assets text lies inside an <AssetList> (a pool's member list), else 0 */
-int hlib_in_asset_list(const char *xml, const char *p);
 /* The same answer for many bytes of one text: scan collects the <AssetList> spans once (O(text)), in asks by binary search.
    A span runs from an opening tag's end to the next closing tag's end. */
 typedef struct {
@@ -307,6 +392,15 @@ static inline uint32_t hlib_fnv1a_bytes(uint32_t h, const void *data, size_t n) 
     for (size_t i = 0; i < n; i++) h = hlib_fnv1a_word(h, b[i]);
     return h;
 }
+/* The key of a map set or an area: FNV-1a over the name in ASCII lower case with '/' for '\'; 0 for an empty or
+   missing one. The mod's data and the library's lookups meet in it. */
+static inline uint32_t hlib_set_key(const char *name) {
+    uint32_t h = HLIB_FNV_OFFSET;
+    int any = 0;
+    for (const unsigned char *c = (const unsigned char *)name; c && *c; c++, any = 1)
+        h = hlib_fnv1a_word(h, (uint32_t)(*c == '\\' ? '/' : (*c >= 'A' && *c <= 'Z' ? *c + 32 : *c)));
+    return any ? h : 0;
+}
 /* Wwise names a bank and an event by the FNV-1 hash (multiply, then xor) of its name in ASCII lower case. */
 static inline uint32_t hlib_wwise_id(const char *name) {
     uint32_t h = HLIB_FNV_OFFSET;
@@ -361,7 +455,6 @@ int hlib_u16_path_has(const uint16_t *s, size_t n, const char *dir);
 typedef struct {
     uint32_t ours, source;
 } HlibSourcePair;
-uint32_t hlib_name_source(const char *name, const char *prefix); /* the GUID in an asset name, 0 when it has none */
 int hlib_scan_sources(const char *text, size_t len, const char *prefix, HlibSourcePair *out, int max);
 
 /* The game time a session context gives, as the engine's Maintenance tick reads it: the context's own clock, but in
@@ -375,5 +468,13 @@ typedef struct {
     long long calls, inside_us, wait_us, max_us;
 } HlibPerfRow;
 int hlib_perf_line(HlibPerfRow *rows, int n, int top, long long min_us, int seconds, char *out, int cap);
+
+/* A list of steps run one after the other, each under its own guard (hlib_guarded): a fault in one is logged under its name
+   and the next one still runs. Returns how many faulted. The core's shared installs use it (guard.c). */
+typedef struct {
+    const char *name;
+    void (*fn)(int arg);
+} HlibGuardStep;
+int hlib_guard_each(const HlibGuardStep *steps, int n, int arg);
 
 #endif

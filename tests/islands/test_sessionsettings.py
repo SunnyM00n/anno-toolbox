@@ -2,11 +2,12 @@
 
 import struct
 
-from tests.editor.editorfakes import edit_island
+from tests.islandkit.islandkitfakes import edit_island
 
 from annotoolbox.editor import islandrules
-from annotoolbox.editor.editsession import CEditSession
 from annotoolbox.formats.filedb import SAttrib, STag
+from annotoolbox.infra.i18n import tr
+from annotoolbox.islandkit.editsession import CEditSession
 from annotoolbox.islands import sessionsettings
 
 
@@ -48,7 +49,7 @@ def test_a_setting_is_written_in_the_attributes_own_form_and_an_unfit_one_is_lis
         300,
     ]
     assert sessionsettings.apply(gm, {"playable_area": [0, 0, 400, 320]}, 320)["unmatched"] == [
-        "the playable area (0, 0, 400, 320) must lie inside the 320-tile grid, corners in order"
+        tr("islands.playable_area_must_lie_inside", area="(0, 0, 400, 320)", grid=320)
     ]
     assert sessionsettings.apply(gm, {"playable_area": ["a", 1, 2, 3]}, 320)["set"] == []
     assert sessionsettings.apply(STag("GameSessionManager", []), {"ambient": "x"}, 320)["unmatched"] == [
@@ -68,7 +69,7 @@ def test_the_session_changes_a_setting_undoes_it_and_drops_an_edit_equal_to_the_
     assert "session" not in s.m_edits
     s.set_session("playable_area", [0, 0, 99, 16])
     errors = [f.message for f in islandrules.check(s) if f.level == "error"]
-    assert "the playable area (0, 0, 99, 16) must lie inside the 16-tile grid, corners in order" in errors
+    assert tr("islands.playable_area_must_lie_inside", area="(0, 0, 99, 16)", grid=16) in errors
 
 
 def test_a_tuple_equal_to_the_islands_own_area_is_no_edit_a_bad_key_or_a_readonly_island_takes_none():

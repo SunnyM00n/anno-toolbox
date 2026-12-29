@@ -13,9 +13,8 @@ import io
 from types import SimpleNamespace
 
 from PIL import Image
-from PySide6.QtWidgets import QApplication
 
-from annotoolbox.assetedit import icons
+from annotoolbox.gamedata import icons
 from annotoolbox.sources import icons2070
 from annotoolbox.uicore.drawlist import SPictureRef
 from annotoolbox.uiedit import canvas, phoenixdraw
@@ -92,8 +91,7 @@ def test_the_canvas_draws_the_icon_for_a_placeholder_picture():
     assert drawn[-1] == "tile"  # no icon in the game: the tile and its name
 
 
-def test_an_asset_without_an_icon_file_takes_its_atlas_tile_as_the_icon_key():
-    QApplication.instance() or QApplication([])
+def test_an_asset_without_an_icon_file_takes_its_atlas_tile_as_the_icon_key(qt):
     source = icons.CIconSource(lambda path: b"")
     atlas = icons2070.SIconAtlas(3, "data/ui/atlas.png", 32, 32)
     source.use_atlases({3: atlas}, {100: [icons2070.SIconRef(3, 5)]})

@@ -48,7 +48,8 @@ int cr_fatal_code(uint32_t code) {
 
 int cr_vectored_code(uint32_t code) { return code == CR_EXC_STACK_OVERFLOW || code == CR_EXC_HEAP_CORRUPTION; }
 
-int cr_after_call(const unsigned char before[7]) {
+/* no_sanitize_address: the scan's bytes are a guarded probe of the code before a stack value, not an owned buffer */
+__declspec(no_sanitize_address) int cr_after_call(const unsigned char before[7]) {
     const unsigned char *b = before; /* b[6] is the byte right before the return address */
     if (b[2] == 0xE8) return 1;                                         /* call rel32 */
     if (b[1] == 0xFF && (b[2] == 0x15 || (b[2] >= 0x90 && b[2] <= 0x97))) return 1; /* call [rip+d32], [reg+d32] */
@@ -114,6 +115,18 @@ void cr_key(CrBuf *b, const char *key) {
 }
 
 void cr_end_line(CrBuf *b) { cr_str(b, "\r\n"); }
+
+void cr_script_lock_put(CrBuf *b, int readable, uint32_t owner, int depth) {
+    cr_str(b, "\r\n[script lock]\r\n");
+    if (!readable) {
+        cr_str(b, "not readable in this build\r\n");
+    } else if (depth <= 0 || owner == 0xFFFFFFFFu) {
+        cr_str(b, "free (no owner, depth 0)\r\n");
+    } else {
+        cr_key(b, "owner thread"), cr_dec(b, owner), cr_end_line(b);
+        cr_key(b, "depth"), cr_dec(b, depth), cr_end_line(b);
+    }
+}
 
 /* the scrub */
 static char lower(char c) { return c >= 'A' && c <= 'Z' ? (char)(c - 'A' + 'a') : c == '\\' ? '/' : c; }

@@ -507,7 +507,7 @@ class CGameFrame:
         native = {}
         if passes.native_water is not None:
             frame = passes.native_water
-            if getattr(getattr(frame, "water", None), "m_is_keyed", False):  # the water keeps what this fill wrote
+            if getattr(frame, "water", None) is not None:  # the water keeps what this fill wrote
                 names = ("frame_key", "frame_clock", "frame_move")
                 fill.__dict__.update(
                     zip(names, fill_key(lighting, camera, sky, extras, water, ground_fill), strict=True)

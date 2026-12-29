@@ -11,11 +11,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from ..formats import leb128, phoenixedit, slugread
+from ..formats import leb128, phoenixedit, phoenixfields, slugread
 from ..uicore import linebreak
 from ..uicore.linebreak import SLines, SSized
 from ..uicore.textstyle import STextStyle
-from . import fields, gamelanguages, textmarkup
+from . import gamelanguages, textmarkup
 from .measured import textrules
 
 GLYPH_DATA = "dd9db274"  # the font data asset's field with the glyph data (slug-font-format "Where it sits")
@@ -39,13 +39,13 @@ def resolve(files, guid: str | None, language: str) -> SFontRef | None:
     localized = files.root(guid) if guid else None
     if localized is None:
         return None
-    font, data = fields.get(localized, "DefaultFont"), fields.get(localized, "FontDescriptor")
-    scale = float(fields.get(localized, "ScalingFactor", 1.0) or 1.0)
+    font, data = phoenixfields.get(localized, "DefaultFont"), phoenixfields.get(localized, "FontDescriptor")
+    scale = float(phoenixfields.get(localized, "ScalingFactor", 1.0) or 1.0)
     for exception in phoenixedit.objects(localized, "LanguagesExceptions"):
-        if gamelanguages.same(language, str(fields.get(exception, "Language", ""))):  # "Simplified Chinese"
-            font = fields.get(exception, "FontException") or font
-            data = fields.get(exception, "FontDescriptor")  # an exception without data draws from its font file
-            scale = float(fields.get(exception, "ScalingFactor", scale) or scale)
+        if gamelanguages.same(language, str(phoenixfields.get(exception, "Language", ""))):  # "Simplified Chinese"
+            font = phoenixfields.get(exception, "FontException") or font
+            data = phoenixfields.get(exception, "FontDescriptor")  # an exception without data draws from its font file
+            scale = float(phoenixfields.get(exception, "ScalingFactor", scale) or scale)
     return SFontRef(font or None, data or None, scale)
 
 
@@ -53,7 +53,7 @@ def glyph_file(files, key: str | None) -> slugread.SSlugFile | None:
     """The glyph data a font data asset holds, without its textures' values (a drawing reads them later,
     ``slugread.with_textures``); None for none or one that does not read (the ``GFOF`` blob kind)."""
     asset = files.root(key) if key else None
-    raw = fields.get(asset, GLYPH_DATA) if asset is not None else None
+    raw = phoenixfields.get(asset, GLYPH_DATA) if asset is not None else None
     if not isinstance(raw, bytes | bytearray) or not raw:
         return None
     try:

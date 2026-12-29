@@ -13,7 +13,7 @@ import numpy as np
 
 from ..exporting.assembly import SPlaced
 from ..exporting.models import lod_chain
-from ..infra.i18n import N_, tr
+from ..infra.i18n import tr, trn
 from ..modelkit import filecheck, modelscene
 from ..modelkit.motion import moves, rest
 from ..sources.overlay import normalize
@@ -24,11 +24,6 @@ FILE_FORMATS = frozenset({"png", "glb", "json"})  # the converted forms of "with
 def _place_of(part: modelscene.SPart) -> np.ndarray:
     """A part's place at rest: its walk or spin steps at their start, else its own matrix."""
     return rest(part.motion) if part.motion else part.matrix
-
-
-def _counted(notes: list[str], key: str, count: int) -> None:
-    if count:
-        notes.append(tr(key, n=count))
 
 
 def placements(
@@ -50,15 +45,24 @@ def placements(
         )
         matrix = tuple(float(value) for value in _place_of(part).reshape(16))
         placed.append(SPlaced(part.node, part.mesh, matrix, textures))
-    _counted(notes, N_("objects.export_not_cards"), cards)
-    _counted(notes, N_("objects.export_not_moving"), moving)
-    _counted(notes, N_("objects.export_not_states"), states)
-    _counted(notes, N_("objects.export_not_cloth"), cloth)
-    _counted(notes, N_("objects.export_not_animations"), sum(len(part.animations) for part in scene.m_parts))
-    _counted(notes, N_("objects.export_not_sequences"), len(scene.m_sequences))
-    _counted(notes, N_("objects.export_not_effects"), len(scene.m_effects))
-    _counted(notes, N_("objects.export_not_lights"), len(scene.m_lights))
-    _counted(notes, N_("objects.export_not_decals"), len(scene.m_decals))
+    if cards:
+        notes.append(trn("objects.export_not_cards", cards))
+    if moving:
+        notes.append(trn("objects.export_not_moving", moving))
+    if states:
+        notes.append(trn("objects.export_not_states", states))
+    if cloth:
+        notes.append(trn("objects.export_not_cloth", cloth))
+    if count := sum(len(part.animations) for part in scene.m_parts):
+        notes.append(trn("objects.export_not_animations", count))
+    if count := len(scene.m_sequences):
+        notes.append(trn("objects.export_not_sequences", count))
+    if count := len(scene.m_effects):
+        notes.append(trn("objects.export_not_effects", count))
+    if count := len(scene.m_lights):
+        notes.append(trn("objects.export_not_lights", count))
+    if count := len(scene.m_decals):
+        notes.append(trn("objects.export_not_decals", count))
     if has_info:
         notes.append(tr("objects.export_not_info"))
     if has_feedback:

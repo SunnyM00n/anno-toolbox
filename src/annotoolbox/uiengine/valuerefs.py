@@ -10,8 +10,7 @@ from __future__ import annotations
 
 import uuid
 
-from ..formats import phoenixedit
-from . import fields
+from ..formats import phoenixedit, phoenixfields
 
 ID_VALUE = 0x1900  # a typed value that holds a GUID
 NULL = "00000000-0000-0000-0000-000000000000"
@@ -29,7 +28,7 @@ def held(root: dict) -> set[str]:
 
 def named(value_node: dict) -> str | None:
     """The GUID a property value holds (None: it holds another kind of value, or the null GUID)."""
-    value = fields.get(value_node, "Value")
+    value = phoenixfields.get(value_node, "Value")
     if isinstance(value, tuple) and len(value) == 2 and value[0] == ID_VALUE and isinstance(value[1], str):
         return None if value[1] == NULL else value[1]
     return None
@@ -60,7 +59,7 @@ def of_component(node: dict, unique_id: int) -> list[tuple[dict, dict]]:
     return [
         (node, value)
         for value in phoenixedit.objects(node, "PropertyValues")
-        if (fields.get(value, "PropertyIdPath") or [None])[0] == unique_id
+        if (phoenixfields.get(value, "PropertyIdPath") or [None])[0] == unique_id
     ]
 
 

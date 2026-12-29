@@ -65,9 +65,82 @@ static void warp() {
     delete d;
 }
 
+// a heap NVRHI replaces while sets are made is held by the device for the frames that may still bind it
+static void growth() {
+    Device* d = nullptr;
+    try {
+        d = Device::create(false, Device::WARP, false, 64);
+    } catch (const Error& e) {
+        std::printf("skip WARP: %s\n", e.what());
+        return;
+    }
+    std::vector<LayoutItem> slots;
+    for (uint32_t slot = 0; slot < 8; slot++) slots.push_back(LayoutItem{"texture", slot, 1});
+    Layout* l = d->layout("all", 0, slots);
+    std::vector<Set*> sets;
+    for (int i = 0; i < 12; i++) {
+        std::vector<Binding> items;
+        for (uint32_t slot = 0; slot < 8; slot++) items.push_back(Binding{"texture", slot});
+        sets.push_back(d->binding_set(*l, items));
+    }
+    check(d->heap_growths >= 1, "a small view heap grew");
+    check(!d->late_heaps.empty(), "the replaced heap is held for the frames in flight");
+    for (int i = 0; i < 4; i++) d->end_frame();
+    check(d->late_heaps.empty(), "the replaced heaps went after their frames");
+    for (Set* s : sets) delete s;
+    delete l;
+    d->wait_idle();
+    d->messages();
+    check(d->log.errors() == 0, "no errors from NVRHI while the heap grew");
+    delete d;
+}
+
+// a clear of a UAV texture allocates a view too, with no watch around it: a list is in flight when the heap grows
+static void clear_growth() {
+    Device* d = nullptr;
+    try {
+        d = Device::create(false, Device::WARP, false, 64);
+    } catch (const Error& e) {
+        std::printf("skip WARP: %s\n", e.what());
+        return;
+    }
+    auto views = [&] {
+        return d->native->getDescriptorHeap(nvrhi::d3d12::DescriptorHeapType::ShaderResourceView)
+            ->getShaderVisibleHeap();
+    };
+    ID3D12DescriptorHeap* first = views();
+    std::vector<Texture*> textures;
+    CommandList c(*d);
+    c.open();
+    textures.push_back(d->texture(4, 4, "RGBA8_UNORM", 1, 1, "2d", "uav", "first"));
+    c.clear_color(*textures[0], 1.0f, 0.0f, 0.0f, 1.0f);
+    c.execute();  // submitted, not waited for: the list is in flight while the heap below is replaced
+    for (int i = 0; i < 200 && views() == first; i++) {
+        textures.push_back(d->texture(4, 4, "RGBA8_UNORM", 1, 1, "2d", "uav", "more"));
+        c.clear_color(*textures.back(), 0.0f, 1.0f, 0.0f, 1.0f);
+        c.execute();  // a list a clear: a heap that grows inside one list is a list the layer refuses
+    }
+    check(views() != first, "clears of UAV textures replaced the view heap");
+    check(d->late_heaps.empty(), "no watch ran around a clear");
+    d->end_frame();
+    check(d->heap_growths == 1 && d->late_heaps.size() == 1, "the heap a clear replaced is held for its frames");
+    c.execute();
+    c.close();
+    d->wait_idle();
+    for (int i = 0; i < 4; i++) d->end_frame();
+    check(d->late_heaps.empty(), "the replaced heap went after its frames");
+    for (Texture* t : textures) delete t;
+    d->wait_idle();
+    d->messages();
+    check(d->log.errors() == 0, "no errors from NVRHI while a clear grew the heap");
+    delete d;
+}
+
 int main() {
     names();
     warp();
+    growth();
+    clear_growth();
     std::printf(failed ? "%d failed\n" : "all passed\n", failed);
     return failed ? 1 : 0;
 }

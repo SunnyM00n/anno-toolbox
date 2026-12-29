@@ -8,18 +8,20 @@ path's entry, and a hidden path leaves the map. ``sources.anno117.read_archive_m
 from __future__ import annotations
 
 import struct
-from collections.abc import Iterable
-from dataclasses import dataclass
+from collections.abc import Iterable, Iterator
+from dataclasses import dataclass, replace
 
 from . import filedb, rda
+from .errors import CFormatError
 
 KEY_NAME = "#32768"  # the unnamed attribute 0x8000: a path's hash in FileMap, an archive's path in ArchiveFiles
 ENTRY_NAME = "#1"  # the unnamed tag 1: one entry, one archive
 _FNV_OFFSET = 0xCBF29CE484222325
 _FNV_PRIME = 0x100000001B3
+CONTAINER_SUFFIXES = (".a7m", ".a7t")  # resource files: the game opens a member as <path>|<name>`n
 
 
-class CArchiveMapEditError(ValueError):
+class CArchiveMapEditError(CFormatError):
     """A map that is no archive map, or an added archive the map cannot name."""
 
 
@@ -93,6 +95,20 @@ def _entry(path: str, index: int, member: rda.SRdaEntry) -> filedb.STag:
     return filedb.STag(ENTRY_NAME, fields)
 
 
+def _members(path: str, member: rda.SRdaEntry, archive: rda.CRdaArchive) -> Iterator[tuple[str, rda.SRdaEntry]]:
+    """``path`` itself and, for a stored resource file, its members as ``path|name`` at their place in the archive:
+    the game's map lists them so (the engine opens a template as ``x.a7t|gamedata.data``)."""
+    yield path, member
+    if not path.endswith(CONTAINER_SUFFIXES) or member.flags & rda.FLAG_COMPRESSED:
+        return
+    try:
+        inner = rda.CRdaArchive.from_bytes(archive.read(path), path)
+        for name, part in inner.entries.items():
+            yield f"{path}|{name}", replace(part, offset=member.offset + part.offset)
+    except rda.CRdaError:  # not a resource file after all: only the file itself is mapped
+        return
+
+
 class _CPairs:
     """``FileMap``'s pairs by key: an entry replaced in its place, a new one appended, a removed one left out."""
 
@@ -141,8 +157,9 @@ def edit_map(data: bytes, added: Iterable[SAddedArchive], hidden: Iterable[str] 
         path_field = filedb.SAttrib(KEY_NAME, item.path.encode("utf-16-le"))
         archives.children.append(filedb.STag(ENTRY_NAME, [path_field, filedb.SAttrib(KEY_NAME, b"\0")]))
         try:
-            for path, member in item.archive.entries.items():
-                pairs.put(path, _entry(path, index, member))
+            for outer, whole in item.archive.entries.items():
+                for path, member in _members(outer, whole, item.archive):
+                    pairs.put(path, _entry(path, index, member))
             gone += item.archive.deleted
         except rda.CRdaError as error:
             raise CArchiveMapEditError(f"{item.path}: {error}") from error

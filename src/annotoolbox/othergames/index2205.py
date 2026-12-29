@@ -4,7 +4,7 @@
 The game reads the index at start and finds every file through it, so a changed file reaches the game only when
 its entry points at the new bytes (docs/formats/anno2205-map-format.md, "How the game finds a map").
 ``CArchiveIndex`` reads the index, points entries at bytes in an archive of our own (added to its archive list) and
-writes it back; an unchanged index comes out byte for byte as it was. Used by ``editor/formats/a7m/edit2205.py``.
+writes it back; an unchanged index comes out byte for byte as it was. Used by ``islandkit/formats/a7m/edit2205.py``.
 """
 
 from __future__ import annotations

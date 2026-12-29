@@ -27,6 +27,7 @@ static Sub s_sub[HLIB_AT_COUNT][DP_MAX];
 static volatile LONG s_n[HLIB_AT_COUNT];
 static volatile LONG s_live[HLIB_AT_COUNT];   /* the point's source is in place (hlib_point_live) */
 static volatile LONG64 s_runs[HLIB_AT_COUNT]; /* dispatches since the last report: frames and steps */
+static volatile LONG64 s_total[HLIB_AT_COUNT]; /* dispatches since the start, never reset (the target check's H level) */
 /* the heartbeats: each point's last run and its thread, the present's beat; plain stores, a reader takes a torn pair */
 static volatile LONG64 s_last_ms[HLIB_AT_COUNT], s_present_ms;
 static volatile LONG s_last_thread[HLIB_AT_COUNT], s_present_thread;
@@ -53,6 +54,12 @@ static const struct {
 
 static int point_ok(HlibPoint at) { return (int)at >= 0 && at < HLIB_AT_COUNT; }
 const char *hlib_point_name(HlibPoint at) { return point_ok(at) ? s_point[at].name : "?"; }
+
+int hlib_dispatch_totals(uint64_t *out, int cap) {
+    int n = cap < HLIB_AT_COUNT ? cap : HLIB_AT_COUNT;
+    for (int at = 0; at < n; at++) out[at] = (uint64_t)s_total[at];
+    return n;
+}
 int hlib_subscribers(HlibPoint at) { return point_ok(at) ? (int)s_n[at] : 0; }
 int hlib_point_live(HlibPoint at) { return point_ok(at) && s_live[at]; }
 void hlib_point_set_live(HlibPoint at) {
@@ -151,6 +158,7 @@ int hlib_dispatch(HlibPoint at, HlibRunner run, void *ctx) {
     int n = hlib_subscribers(at);
     if (point_ok(at)) {
         InterlockedIncrement64(&s_runs[at]);
+        InterlockedIncrement64(&s_total[at]);
         s_last_ms[at] = (LONG64)GetTickCount64();
         s_last_thread[at] = (LONG)GetCurrentThreadId();
     }

@@ -14,10 +14,10 @@ import os
 from collections.abc import Callable, Iterable
 from pathlib import Path
 
+from ..formats.imagehead import CImageHeadError
 from ..formats.packedmod import CPackedMod, CPackError, packed_folders
 from ..formats.rda import CRdaError
 from ..infra import keptplace, keptservice
-from ..models.textures.imagehead import CImageHeadError
 from ..othergames import installs, linuxfinder
 from ..paths import documents_dir
 from . import textureintake2070
@@ -33,6 +33,15 @@ GAMES = {
 }
 DOCUMENTS = {key: game.documents for key, game in installs.GAMES.items() if game.documents}  # under Documents
 EXES = {key: game.exes[0] for key, game in installs.GAMES.items()}  # relative to the install
+
+
+class CGameFolderError(FileNotFoundError):
+    """A game's folder is not set in the settings, or is not there; ``m_game`` is the game's key, so a window can
+    offer to set the folder (``suite.widgets.gamefolder``)."""
+
+    def __init__(self, game: str, message: str) -> None:
+        super().__init__(message)
+        self.m_game = game
 
 
 class CGameTree:

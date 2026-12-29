@@ -13,9 +13,9 @@ import random
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from ..formats import phoenixfields
 from ..formats.phoenixedit import ASSIGN
 from ..infra.i18n import N_
-from . import fields
 
 BASE = "6fd1ffc4"  # the operator base class every binding's operator derives from
 ONE_TIME = "ca83747e"  # OneTimeAssign: an Assign that writes on its first evaluation only (``scope.CScope`` keeps that)
@@ -32,6 +32,13 @@ class SOperator:
     run: Callable[[list], list | None] | None = None
     is_tested: bool = True  # False: described from the stored fields, not run in the game
     is_confirmed: bool = False  # the running game's values confirm its results; never run with test values
+    is_measured: bool = False  # the input counts of the shipped files span exactly ``inputs`` (``KNOWN_RANGES``)
+
+    @property
+    def is_range_known(self) -> bool:
+        """Whether ``inputs`` is a range the game's data holds (confirmed or counted in the files): only then is a binding outside
+        it a fault; for the others the range is a guess and the finding is a note."""
+        return self.is_confirmed or self.is_measured
 
 
 def _num(value):
@@ -39,7 +46,7 @@ def _num(value):
         return int(value)
     if isinstance(value, (int, float)):
         return value
-    if isinstance(value, fields.SColor):  # its stored RGB (``scope`` hands palette colours over resolved)
+    if isinstance(value, phoenixfields.SColor):  # its stored RGB (``scope`` hands palette colours over resolved)
         value = value.rgb
     if isinstance(value, (tuple, list)):
         return tuple(_num(item) for item in value)
@@ -214,7 +221,7 @@ _TABLE = (
     (ASSIGN, "Assign", "Assign", (1, 1), 1, N_("ui.value"), lambda xs: [xs[0]]),
     ("bba41a31", "TwoWayAssign", "Assign", (1, 1), 1, N_("ui.value_written_back_both_ways"), lambda xs: [xs[0]]),
     (ONE_TIME, "OneTimeAssign", "Assign", (1, 1), 1, N_("ui.value_written_once"), lambda xs: [xs[0]]),
-    ("a3de9f56", "EventAssign", "Assign", (2, 2), 1, N_("ui.in0_when_event_in1_fires"), lambda xs: [xs[0]] if xs[1] else None),
+    ("a3de9f56", "EventAssign", "Assign", (2, 8), 1, N_("ui.in0_when_event_in1_fires"), lambda xs: [xs[0]] if xs[1] else None),
     ("0b2ef3a9", "IfTrueAssign", "Assign", (2, 2), 1, N_("ui.in0_while_in1_true_else"), _if(True)),
     ("e6623aa6", "IfFalseAssign", "Assign", (2, 2), 1, N_("ui.in0_while_in1_false_else"), _if(False)),
     ("fa72bb0a", "IfTrueFalseAssign", "Assign", (3, 3), 1, N_("ui.in2_in0_in1"), lambda xs: [xs[0] if xs[2] else xs[1]]),
@@ -292,10 +299,30 @@ CONFIRMED = (
     "d7ef3d58",
     "6c4a2404",
 )  # EnumToBoolean, EnumToValue: 12,000 results the running game showed each agree (docs/ui/117/layout.md)
+# The operators whose number of sources in the 3,377 files of the installed build (73,931 bindings) spans
+# exactly ``inputs``, lowest to highest: the range is known. The others' ranges are guesses (or the files use a
+# narrower one: Add 2 to 6, Multiply 2 to 3, And 2 to 5, Or 2 to 7, Subtract-old and AddColor 2 only; some are unused).
+KNOWN_RANGES = (
+    "072acb84", "08ac46a1", "09d78724", "0b2ef3a9", "0f8445b8", "111e8241", "130e634e", "14cebcc9", "19296de7",
+    "1bd6542a", "22b69259", "2308d788", "25838498", "3227879c", "38473df0", "4815136f", "4aa26b0b", "4c9ce34d",
+    "55bed03f", "599c5545", "5b0e8ff5", "5e3ef09a", "616bee77", "6c4a2404", "72eb91e5", "76af01ea", "8bd85eca",
+    "98550e35", "9b18e043", "9bd3b2dc", "a150854b", "a3de9f56", "a91becfd", "acef0b0a", "b52f3dd9", "bba41a31",
+    "c32c7054", "c5a2db43", "ca83747e", "cf6f7bda", "d7ef3d58", "dbe093fe", "de094420", "e6623aa6", "ef9a050c",
+    "f8fa428f", "fa72bb0a", "fb38a630", ASSIGN,
+)  # fmt: skip
 RISKY_IN_FILES = ("4c9ce34d",)  # ValueChange: a file that binds it can stall the game's file cache (a warning here)
 OPERATORS: dict[str, SOperator] = {
     row[0]: SOperator(
-        row[0], row[1], row[2], row[3], row[4], row[5], row[6], *(row[7:] or (True,)), row[0] in CONFIRMED
+        row[0],
+        row[1],
+        row[2],
+        row[3],
+        row[4],
+        row[5],
+        row[6],
+        *(row[7:] or (True,)),
+        row[0] in CONFIRMED,
+        row[0] in KNOWN_RANGES,
     )
     for row in _TABLE
 }

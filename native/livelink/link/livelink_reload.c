@@ -31,7 +31,6 @@
 #endif
 #define ENGINE_WATCH_MS 250
 #define SCENES_WAIT_MS 10000
-#define BANKS_WAIT_MS 10000
 #define SAVE_WAIT_MS 30000
 #define SCENE_IDS_MAX 64 /* the id list's room, made once (4 bytes each: below the engine's 0x1000 header limit) */
 
@@ -77,6 +76,25 @@ size_t llr_log_from(uint64_t from, char *buf, size_t cap, uint64_t *size) {
     return hlib_user_path(path, LOADER_LOG) ? text_from(path, from, buf, cap, size) : 0;
 }
 
+unsigned long long hlib_loader_log_mark(void) { return llr_log_size(); }
+
+int hlib_loader_errors_since(unsigned long long mark, char *first, int cap) {
+    static char buf[1 << 16]; /* the pass of a branch is a few lines; a longer tail is read in parts */
+    LLPass sum, part;
+    uint64_t size = 0, at = mark;
+    memset(&sum, 0, sizeof sum);
+    if (cap > 0) first[0] = 0;
+    for (int parts = 0; parts < 64; parts++) {
+        size_t n = llr_log_from(at, buf, sizeof buf, &size);
+        if (!size && !n) return -1;
+        if (!n) break;
+        ll_pass_scan(buf, n, &part);
+        ll_pass_add(&sum, &part);
+        at = (size < at ? 0 : at) + n; /* a log written anew is read from its start */
+    }
+    if (cap > 0 && sum.errors) snprintf(first, (size_t)cap, "%s", sum.first_problem);
+    return sum.errors;
+}
 static uint64_t ft64(FILETIME t) { return ((uint64_t)t.dwHighDateTime << 32) | t.dwLowDateTime; }
 
 /* The game's own log (the newest log of the game's prefix in the user's log folder): the engine writes "--- AssetData
@@ -114,6 +132,8 @@ int llr_glog_sync(void) {
     return 1;
 }
 
+static ULONGLONG s_scenes_begun; /* when the library caller's scene reload began (hlib_scenes_reload_done) */
+
 /* the new complete lines since the last take, and the engine's reload lines in them */
 static void glog_take(SLMarks *marks) {
     static char buf[256 * 1024];
@@ -126,6 +146,7 @@ static void glog_take(SLMarks *marks) {
     }
     n = text_from(s_glog, s_glog_off, buf, sizeof buf, &size);
     s_glog_off = (size < s_glog_off ? 0 : s_glog_off) + n;
+    if (!n && size - s_glog_off >= sizeof buf - 1) s_glog_off += sizeof buf - 1; /* a line longer than a read: skipped */
     sl_scan_marks(buf, n, marks);
 }
 
@@ -138,7 +159,7 @@ static int transition_active(void) {
         unsigned char **list = obj ? *(unsigned char ***)(obj + T_OFF_TRANS_LIST) : NULL;
         for (int i = 0; list && i < 2; i++)
             if (list[i] && *(uint32_t *)(list[i] + T_OFF_TRANS_ACTIVE)) yes = 1;
-    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    } __except (hlib_fault_filter(GetExceptionCode())) {
         yes = 0;
     }
     return yes;
@@ -156,42 +177,29 @@ static int scenario_pending(void) {
     __try {
         unsigned char *m = h ? (unsigned char *)*h : NULL;
         yes = m && *(int *)(m + T_OFF_ASSETDATA_ACTION) != 0;
-    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    } __except (hlib_fault_filter(GetExceptionCode())) {
         yes = 0;
     }
     return yes;
 }
 
-/* The pause manager's applied game speed (stability_logic.h); 0 when it is not there (no game, not located) */
-static int game_speed(int *speed) {
-    void **h = hlib_target_ok(T_DATA_PAUSE_MANAGER) ? (void **)hlib_target(T_DATA_PAUSE_MANAGER) : NULL;
-    int ok = 0;
-    __try {
-        unsigned char *v = h ? (unsigned char *)*h : NULL;
-        if (v) *speed = *(int *)(v - T_OFF_PAUSE_HOLDER + T_OFF_PAUSE_SPEED), ok = 1;
-    } __except (EXCEPTION_EXECUTE_HANDLER) {
-        ok = 0;
-    }
-    return ok;
-}
-
 /* The end of an asset request the link paused the game for: the speed it found is set again through the game's own
    speed buttons (a game command), unless the player chose another one meanwhile or the rebuild did not end. */
 void llr_pause_release(const char *status, const char *message, const char *data, char *msg, size_t mcap, char *dat, size_t dcap) {
-    int speed = -1, have = game_speed(&speed), asked = 0;
+    int speed = -1, have = hlib_game_speed(&speed), asked = 0;
     const char *note;
-    if (sl_resume_wanted(llm_fl.paused_from, have, speed, status)) asked = hlib_lua_run(sl_resume_call(llm_fl.paused_from), NULL, 0);
+    if (sl_resume_wanted(lnk_fl.paused_from, have, speed, status)) asked = hlib_lua_run(sl_resume_call(lnk_fl.paused_from), NULL, 0);
     note = asked ? "The game runs again at its speed."
            : !strcmp(status, "error") ? "The game stays paused: look at it before you let it run."
            : have && speed != SL_SPEED_PAUSE_FULL ? "" /* the player set a speed meanwhile */
                                                   : "The game stays paused: unpause it yourself.";
-    hlib_logf("live link: the pause for the request ends (speed %d before, %d now): %s", llm_fl.paused_from, have ? speed : -1,
+    hlib_logf("live link: the pause for the request ends (speed %d before, %d now): %s", lnk_fl.paused_from, have ? speed : -1,
                asked ? "set again" : "left as it is");
     snprintf(msg, mcap, "%s%s%s", message, *message && *note ? " " : "", note);
     snprintf(dat, dcap, "%s", data && *data ? data : "{}");
     sl_json_add_bool(dat, dcap, "pausedByLink", 1);
     sl_json_add_bool(dat, dcap, "resumeAsked", asked);
-    llm_fl.paused_from = 0;
+    lnk_fl.paused_from = 0;
 }
 
 /* A file's write time and size as the file system has them now. A directory listing's copy lags while the file is
@@ -219,6 +227,8 @@ static int file_closed(const char *path) {
     return 1;
 }
 
+#define SAVE_ASKED 4 /* the saves of a folder asked for their own write time */
+
 /* a save file of any profile written within the last two seconds (or being written: its time moves with each write) */
 static int save_just_written(void) {
     char root[MAX_PATH], pat[MAX_PATH + 64], sub[MAX_PATH + 64], file[MAX_PATH + 64], one[MAX_PATH * 2];
@@ -226,6 +236,10 @@ static int save_just_written(void) {
     HANDLE ha, hb, hf;
     FILETIME now_ft;
     uint64_t now_u, then;
+    struct {
+        uint64_t t;
+        char name[MAX_PATH];
+    } newest[SAVE_ASKED] = {0};
     int yes = 0;
     if (!hlib_user_path(root, "accounts")) return 0;
     GetSystemTimeAsFileTime(&now_ft);
@@ -243,13 +257,24 @@ static int save_just_written(void) {
             snprintf(file, sizeof file, "%s\\%s\\%s\\*.a8s", root, a.cFileName, b.cFileName);
             hf = FindFirstFileA(file, &f);
             if (hf == INVALID_HANDLE_VALUE) continue;
-            do {
-                snprintf(one, sizeof one, "%s\\%s\\%s\\%s", root, a.cFileName, b.cFileName, f.cFileName);
-                then = ft64(f.ftLastWriteTime); /* kept when the file cannot be asked */
+            do { /* the newest few by listing time are asked; a handle for every save of every profile would be a pass of its own */
+                uint64_t t = ft64(f.ftLastWriteTime);
+                int at = 0;
+                while (at < SAVE_ASKED && newest[at].name[0] && newest[at].t >= t) at++;
+                if (at < SAVE_ASKED) {
+                    memmove(newest + at + 1, newest + at, sizeof(newest[0]) * (size_t)(SAVE_ASKED - 1 - at));
+                    newest[at].t = t;
+                    snprintf(newest[at].name, sizeof newest[at].name, "%s", f.cFileName);
+                }
+            } while (FindNextFileA(hf, &f));
+            FindClose(hf);
+            for (int k = 0; k < SAVE_ASKED && !yes && newest[k].name[0]; k++) {
+                snprintf(one, sizeof one, "%s\\%s\\%s\\%s", root, a.cFileName, b.cFileName, newest[k].name);
+                then = newest[k].t; /* kept when the file cannot be asked */
                 file_now(one, &then, NULL);
                 if (now_u >= then && sl_save_recent((now_u - then) / 10000)) yes = 1;
-            } while (!yes && FindNextFileA(hf, &f));
-            FindClose(hf);
+            }
+            memset(newest, 0, sizeof newest);
         } while (!yes && FindNextFileA(hb, &b));
         FindClose(hb);
     } while (!yes && FindNextFileA(ha, &a));
@@ -275,8 +300,8 @@ const char *hlib_live_link_busy(int needs_assets) {
 /* The pass is over (the loader's line is in the log): the answer waits for the engine's own end line, which comes a
    frame or more later and is dropped without a line in several states. */
 static void confirm_begin(void) {
-    sl_confirm_begin(&llm_fl.confirm, GetTickCount64()); /* the frame's own time is old: the Lua call blocked for the pass */
-    llm_fl.kind = FL_CONFIRM;
+    sl_confirm_begin(&lnk_fl.confirm, GetTickCount64()); /* the frame's own time is old: the Lua call blocked for the pass */
+    lnk_fl.kind = FL_CONFIRM;
 }
 
 static void confirm_progress(ULONGLONG now) {
@@ -285,22 +310,22 @@ static void confirm_progress(ULONGLONG now) {
     int r;
     glog_take(&fresh);
     if (fresh.starts) hlib_asset_reload_started(); /* from here only the end line lifts the guard */
-    r = sl_confirm_step(&llm_fl.confirm, &fresh, now, RELOAD_START_WAIT_MS, RELOAD_END_WAIT_MS);
+    r = sl_confirm_step(&lnk_fl.confirm, &fresh, now, RELOAD_START_WAIT_MS, RELOAD_END_WAIT_MS);
     if (r == SL_CONFIRMED) {
         hlib_asset_reload_end(); /* the registry is read again from here, and the modules look their assets up anew */
-        snprintf(msg, sizeof msg, "%s", llm_fl.msg);
+        snprintf(msg, sizeof msg, "%s", lnk_fl.msg);
         sl_append_stale_note(msg, sizeof msg);
-        snprintf(data, sizeof data, "%s", llm_fl.data[0] ? llm_fl.data : "{}");
+        snprintf(data, sizeof data, "%s", lnk_fl.data[0] ? lnk_fl.data : "{}");
         sl_json_add_bool(data, sizeof data, "confirmed", 1);
         sl_json_add_bool(data, sizeof data, "staleObjects", 1);
         hlib_logf("live link: the engine's asset rebuild ended; the registry is read again");
-        llm_answer("done", msg, data);
+        lnk_answer("done", msg, data);
     } else if (r == SL_DROPPED) {
         hlib_asset_reload_end();
-        llm_answer("skipped", "the engine did not start its asset rebuild within 10 s: it drops a reload without a line in a multiplayer game, "
+        lnk_answer("skipped", "the engine did not start its asset rebuild within 10 s: it drops a reload without a line in a multiplayer game, "
                           "while a session loads or saves, or when another job holds the game; the mod pass ran, the asset database is the old one", NULL);
     } else if (r == SL_UNFINISHED) {
-        llm_answer("error", "the engine began its asset rebuild but has not ended it in 60 s: the game may hang in the asset load (a file of the pass is "
+        lnk_answer("error", "the engine began its asset rebuild but has not ended it in 60 s: the game may hang in the asset load (a file of the pass is "
                         "broken or missing); the asset lookups stay off until the engine's end line", NULL);
     }
 }
@@ -310,36 +335,36 @@ static void confirm_progress(ULONGLONG now) {
 static void pass_read(void) {
     static char buf[256 * 1024];
     uint64_t size;
-    size_t n = llr_log_from(llm_fl.off, buf, sizeof buf, &size);
+    size_t n = llr_log_from(lnk_fl.off, buf, sizeof buf, &size);
     LLPass part;
-    if (size < llm_fl.off) llm_fl.off = 0, memset(&llm_fl.pass, 0, sizeof llm_fl.pass); /* written anew */
+    if (size < lnk_fl.off) lnk_fl.off = 0, memset(&lnk_fl.pass, 0, sizeof lnk_fl.pass); /* written anew */
     ll_pass_scan(buf, n, &part);
-    ll_pass_add(&llm_fl.pass, &part);
-    llm_fl.off += n;
-    if (!n && size - llm_fl.off >= sizeof buf - 1) llm_fl.off += sizeof buf - 1; /* a line longer than a read */
+    ll_pass_add(&lnk_fl.pass, &part);
+    lnk_fl.off += n;
+    if (!n && size - lnk_fl.off >= sizeof buf - 1) lnk_fl.off += sizeof buf - 1; /* a line longer than a read */
 }
 
 static void pass_progress(ULONGLONG now) {
     static char data[2048], msg[200];
-    const LLPass *p = &llm_fl.pass;
+    const LLPass *p = &lnk_fl.pass;
     pass_read();
     if (p->completed) {
         ll_pass_json(data, sizeof data, p);
         snprintf(msg, sizeof msg, "patched in %.0f s, %d warning(s), %d error(s)%s%s", p->seconds, p->warnings, p->errors,
                  p->first_problem[0] ? "; first: " : "", p->first_problem);
-        llm_log_off = llm_fl.off;
+        lnk_log_off = lnk_fl.off;
         if (!s_glog[0]) { /* no game log to watch: the pass's end is all there is to go by */
             hlib_asset_reload_end();
-            llm_answer("done", msg, data);
+            lnk_answer("done", msg, data);
             return;
         }
-        snprintf(llm_fl.msg, sizeof llm_fl.msg, "%s", msg);
-        snprintf(llm_fl.data, sizeof llm_fl.data, "%s", data);
+        snprintf(lnk_fl.msg, sizeof lnk_fl.msg, "%s", msg);
+        snprintf(lnk_fl.data, sizeof lnk_fl.data, "%s", data);
         confirm_begin();
         confirm_progress(now);
-    } else if (ll_waited_out(llm_fl.started, now, PASS_WAIT_MS)) {
+    } else if (ll_waited_out(lnk_fl.started, now, PASS_WAIT_MS)) {
         hlib_asset_reload_end();
-        llm_answer("skipped", "the loader's log shows no finished pass: the game did not run it (a loading screen, or no mod loader)", NULL);
+        lnk_answer("skipped", "the loader's log shows no finished pass: the game did not run it (a loading screen, or no mod loader)", NULL);
     }
 }
 
@@ -357,12 +382,12 @@ void llr_engine_watch(ULONGLONG now) {
 static void files_progress(ULONGLONG now) {
     static HlibReloadResult res[RESULTS_MAX];
     static LLFileResult files[RESULTS_MAX];
-    static char json[LLM_JSON_MAX];
+    static char json[LNK_JSON_MAX];
     const char *why = "";
-    int pending = 0, n = hlib_live_reload_results(llm_fl.batch, res, RESULTS_MAX, &pending);
+    int pending = 0, n = hlib_live_reload_results(lnk_fl.batch, res, RESULTS_MAX, &pending);
     if (pending) {
-        if (ll_waited_out(llm_fl.started, now, FILES_WAIT_MS))
-            llm_answer("busy", "still waiting: a session loads or a model's levels still load; the request stays queued", NULL);
+        if (ll_waited_out(lnk_fl.started, now, FILES_WAIT_MS))
+            lnk_answer("busy", "still waiting: a session loads or a model's levels still load; the request stays queued", NULL);
         return;
     }
     for (int i = 0; i < n; i++) {
@@ -373,7 +398,7 @@ static void files_progress(ULONGLONG now) {
         snprintf(files[i].why, sizeof files[i].why, "%s", res[i].why);
     }
     ll_files_json(json, sizeof json, files, n);
-    llm_answer(ll_files_status(files, n, &why), why, json);
+    lnk_answer(ll_files_status(files, n, &why), why, json);
 }
 
 /* The engine's scene reload record (docs/guides/live-link.md "The scene reload"): the controller's, read fresh every time */
@@ -388,135 +413,18 @@ static void scenes_progress(ULONGLONG now) {
     int countdown, busy;
     char msg[600];
     if (!rec) {
-        llm_answer("unavailable", "the UI's scene record is not there", NULL);
+        lnk_answer("unavailable", "the UI's scene record is not there", NULL);
         return;
     }
     countdown = *(int *)(rec + T_OFF_SCENE_RELOAD_COUNT), busy = rec[T_OFF_SCENE_RELOAD_BUSY] != 0;
-    if (countdown <= 0 && !llm_fl.zero_at) llm_fl.zero_at = now;
-    if (ll_scene_done(countdown, busy, &llm_fl.seen_busy, llm_fl.zero_at ? now - llm_fl.zero_at : 0)) {
+    if (countdown <= 0 && !lnk_fl.zero_at) lnk_fl.zero_at = now;
+    if (ll_scene_done(countdown, busy, &lnk_fl.seen_busy, lnk_fl.zero_at ? now - lnk_fl.zero_at : 0)) {
         hlib_scenes_reloaded();
-        ll_scene_message(msg, sizeof msg, llm_fl.names, llm_fl.known, llm_fl.nnames);
-        llm_answer("done", msg, NULL);
-    } else if (ll_waited_out(llm_fl.started, now, SCENES_WAIT_MS)) {
-        llm_answer("skipped", "the UI did not start the reload (no UI frames, or a loading screen holds it)", NULL);
+        ll_scene_message(msg, sizeof msg, lnk_fl.names, lnk_fl.known, lnk_fl.nnames);
+        lnk_answer("done", msg, NULL);
+    } else if (ll_waited_out(lnk_fl.started, now, SCENES_WAIT_MS)) {
+        lnk_answer("skipped", "the UI did not start the reload (no UI frames, or a loading screen holds it)", NULL);
     }
-}
-
-/* Sound banks (reload.banks; docs/guides/live-link.md section 9): the language switch's own pattern for one bank - unload it (or
-   un-prepare it), then load it again - through Wwise's public calls with our callback, so each step's result is known.
-   Whole banks first; a refusal or a failed unload tries the prepared kind. The bank list's record of the id stays. */
-typedef void(__cdecl *AkBankCb)(uint32_t id, const void *ptr, int result, void *cookie);
-typedef int(__cdecl *AkLoadFn)(uint32_t id, AkBankCb cb, void *cookie, uint32_t type);
-typedef int(__cdecl *AkUnloadFn)(uint32_t id, const void *mem, AkBankCb cb, void *cookie, uint32_t type);
-typedef int(__cdecl *AkPrepareFn)(int op, uint32_t id, AkBankCb cb, void *cookie, uint32_t flags, uint32_t type);
-#define AK_SUCCESS 1
-
-enum { BK_START, BK_UNLOAD_WHOLE, BK_UNLOAD_PREPARED, BK_LOAD, BK_END };
-typedef struct {
-    LLBankResult res;
-    int step;
-    volatile LONG seen, code; /* the callback's: set on Wwise's bank thread */
-} Bank;
-static Bank s_bank[LL_NAMES_MAX];
-static int s_nbank;
-static volatile LONG s_bank_gen;
-
-static void __cdecl bank_cb(uint32_t id, const void *ptr, int result, void *cookie) {
-    uintptr_t c = (uintptr_t)cookie;
-    unsigned i = (unsigned)(c & 0xff);
-    (void)id, (void)ptr;
-    if ((LONG)(c >> 8) != s_bank_gen || i >= LL_NAMES_MAX) return; /* the answer to a request that is over */
-    InterlockedExchange(&s_bank[i].code, result);
-    InterlockedExchange(&s_bank[i].seen, 1);
-}
-
-static void *bank_cookie(int i) { return (void *)(((uintptr_t)s_bank_gen << 8) | (uintptr_t)i); }
-
-static void bank_end(Bank *b, int code) { b->res.code = code, b->step = BK_END; }
-
-/* the unload of one kind of bank is asked for; a refusal at once counts as a failed callback */
-static void bank_ask_unload(int i, int prepared) {
-    Bank *b = &s_bank[i];
-    AkUnloadFn unload = (AkUnloadFn)hlib_target(T_AK_UNLOAD_BANK);
-    AkPrepareFn prepare = (AkPrepareFn)hlib_target(T_AK_PREPARE_BANK);
-    int r;
-    InterlockedExchange(&b->seen, 0);
-    b->res.prepared = prepared, b->step = prepared ? BK_UNLOAD_PREPARED : BK_UNLOAD_WHOLE;
-    r = prepared ? prepare(1, b->res.id, bank_cb, bank_cookie(i), 1, 0) : unload(b->res.id, NULL, bank_cb, bank_cookie(i), 0);
-    if (r != AK_SUCCESS) InterlockedExchange(&b->code, r), InterlockedExchange(&b->seen, 1);
-}
-
-static void bank_ask_load(int i) {
-    Bank *b = &s_bank[i];
-    AkLoadFn load = (AkLoadFn)hlib_target(T_AK_LOAD_BANK);
-    AkPrepareFn prepare = (AkPrepareFn)hlib_target(T_AK_PREPARE_BANK);
-    int r;
-    InterlockedExchange(&b->seen, 0);
-    b->step = BK_LOAD;
-    r = b->res.prepared ? prepare(0, b->res.id, bank_cb, bank_cookie(i), 0, 0) : load(b->res.id, bank_cb, bank_cookie(i), 0);
-    if (r != AK_SUCCESS) b->res.ak = r, bank_end(b, LL_BANK_LOAD_FAILED);
-}
-
-/* one step of a bank when its callback has come in (or at the start) */
-static void bank_step(int i) {
-    Bank *b = &s_bank[i];
-    if (b->step == BK_START) {
-        bank_ask_unload(i, 0);
-    } else if (!b->seen) {
-        return; /* still waiting for Wwise's bank thread */
-    } else if (b->step == BK_UNLOAD_WHOLE) {
-        if (b->code == AK_SUCCESS) bank_ask_load(i);
-        else b->res.ak = (int)b->code, bank_ask_unload(i, 1); /* not a whole bank: a prepared one, then */
-    } else if (b->step == BK_UNLOAD_PREPARED) {
-        if (b->code == AK_SUCCESS) bank_ask_load(i);
-        else b->res.ak = (int)b->code, bank_end(b, LL_BANK_UNLOAD_FAILED);
-    } else if (b->step == BK_LOAD) {
-        b->res.ak = (int)b->code;
-        bank_end(b, b->code == AK_SUCCESS ? LL_BANK_DONE : LL_BANK_LOAD_FAILED);
-    }
-}
-
-static void banks_progress(ULONGLONG now) {
-    static char json[LLM_JSON_MAX];
-    LLBankResult res[LL_NAMES_MAX];
-    const char *why = "";
-    int open = 0;
-    for (int i = 0; i < s_nbank; i++) {
-        if (s_bank[i].step != BK_END) bank_step(i);
-        open += s_bank[i].step != BK_END;
-    }
-    if (open && ll_waited_out(llm_fl.started, now, BANKS_WAIT_MS)) {
-        for (int i = 0; i < s_nbank; i++)
-            if (s_bank[i].step != BK_END) bank_end(&s_bank[i], LL_BANK_TIMEOUT); /* no callback: Wwise's bank thread is busy */
-        open = 0;
-    }
-    if (open) return;
-    for (int i = 0; i < s_nbank; i++) res[i] = s_bank[i].res;
-    ll_banks_json(json, sizeof json, res, s_nbank);
-    llm_answer(ll_banks_status(res, s_nbank, &why), why, json);
-}
-
-void llr_start_banks(const LLRequest *r, ULONGLONG now) {
-    void **engine = (void **)hlib_target(T_DATA_SOUND_ENGINE);
-    if (!engine || !*engine || !*((unsigned char *)*engine + T_OFF_SOUND_READY)) {
-        llm_answer("unavailable", "the sound engine is not up (no audio device, or the game is still starting)", NULL);
-        return;
-    }
-    if (r->nnames <= 0) {
-        llm_answer("skipped", "no bank named", NULL);
-        return;
-    }
-    memset(s_bank, 0, sizeof s_bank);
-    InterlockedIncrement(&s_bank_gen);
-    s_nbank = r->nnames;
-    for (int i = 0; i < r->nnames; i++) {
-        snprintf(s_bank[i].res.name, LL_NAME_LEN, "%s", r->names[i]);
-        s_bank[i].res.id = hlib_wwise_id(r->names[i]);
-        if (s_bank[i].res.id == LL_BANK_INIT_ID) bank_end(&s_bank[i], LL_BANK_PROTECTED); /* the Init bank carries every bus */
-    }
-    hlib_logf("live link: banks: %d bank(s) are unloaded and loaded again", s_nbank);
-    llm_fl.kind = FL_BANKS, llm_fl.started = now;
-    banks_progress(now);
 }
 
 /* The session reload (reload.session): the game saves under a fixed name, the file is awaited, and the game loads it
@@ -556,18 +464,18 @@ static void save_progress(ULONGLONG now) {
     char cmd[64], path[MAX_PATH + 128];
     uint64_t at = 0;
     LONGLONG size = 0;
-    int newer = newest_save(llm_fl.asked, &at, &size, path, sizeof path);
+    int newer = newest_save(lnk_fl.asked, &at, &size, path, sizeof path);
     /* stood still and closed: a save still held open for writing is not loaded half written */
-    if (ll_save_watch(&llm_fl.watch, newer, size, now) && file_closed(path)) {
+    if (ll_save_watch(&lnk_fl.watch, newer, size, now) && file_closed(path)) {
         if (!ll_lua_load_session(cmd, sizeof cmd) || !hlib_lua_run(cmd, NULL, 0)) {
-            llm_answer("unavailable", "the game's command runner did not take the load command (see the log)", NULL);
+            lnk_answer_run_failed("the game's command runner did not take the load command (see the log)");
             return;
         }
         hlib_data_replaced();
         hlib_logf("live link: session: saved (%lld bytes), loading it again", (long long)size);
-        llm_answer("done", "saved the session as \"" LL_SESSION_SAVE "\" and asked the game to load it: the island files are read anew while it loads", NULL);
-    } else if (ll_waited_out(llm_fl.started, now, SAVE_WAIT_MS)) {
-        llm_answer("skipped", "the save did not appear in 30 s (the game refused it, or the command names are wrong): nothing was loaded", NULL);
+        lnk_answer("done", "saved the session as \"" LL_SESSION_SAVE "\" and asked the game to load it: the island files are read anew while it loads", NULL);
+    } else if (ll_waited_out(lnk_fl.started, now, SAVE_WAIT_MS)) {
+        lnk_answer("skipped", "the save did not appear in 30 s (the game refused it, or the command names are wrong): nothing was loaded", NULL);
     }
 }
 
@@ -576,25 +484,25 @@ void llr_start_session(ULONGLONG now) {
     SYSTEMTIME st;
     ULARGE_INTEGER u;
     if (hlib_live_reload_loading()) {
-        llm_answer("busy", "a session loads: ask again when it is in", NULL);
+        lnk_answer("busy", "a session loads: ask again when it is in", NULL);
         return;
     }
     if (!ll_lua_save_session(cmd, sizeof cmd)) {
-        llm_answer("error", "the command does not fit", NULL);
+        lnk_answer("error", "the command does not fit", NULL);
         return;
     }
     GetSystemTime(&st);
-    SystemTimeToFileTime(&st, &llm_fl.asked);
-    u.LowPart = llm_fl.asked.dwLowDateTime, u.HighPart = llm_fl.asked.dwHighDateTime;
+    SystemTimeToFileTime(&st, &lnk_fl.asked);
+    u.LowPart = lnk_fl.asked.dwLowDateTime, u.HighPart = lnk_fl.asked.dwHighDateTime;
     u.QuadPart -= 20000000ull; /* two seconds of slack: file times are coarse on some disks */
-    llm_fl.asked.dwLowDateTime = u.LowPart, llm_fl.asked.dwHighDateTime = u.HighPart;
-    llm_fl.watch.size = -1;
+    lnk_fl.asked.dwLowDateTime = u.LowPart, lnk_fl.asked.dwHighDateTime = u.HighPart;
+    lnk_fl.watch.size = -1;
     if (!hlib_lua_run(cmd, NULL, 0)) {
-        llm_answer("unavailable", "the game's command runner did not take the save command (see the log)", NULL);
+        lnk_answer_run_failed("the game's command runner did not take the save command (see the log)");
         return;
     }
     hlib_log("live link: session: the save was asked for, waiting for its file");
-    llm_fl.kind = FL_SAVE, llm_fl.started = now;
+    lnk_fl.kind = FL_SAVE, lnk_fl.started = now;
 }
 
 static void run_pass(ULONGLONG now);
@@ -602,10 +510,10 @@ static void run_pass(ULONGLONG now);
 /* the pause asked before an asset request: the pass runs once the game is paused, or after the wait without it */
 static void pause_progress(ULONGLONG now) {
     int speed = -1;
-    if (game_speed(&speed) && sl_speed_paused(speed)) {
-        hlib_logf("live link: the game is paused (speed %d) for the %s request", speed, llm_fl.what);
-    } else if (ll_waited_out(llm_fl.started, now, SL_PAUSE_WAIT_MS)) {
-        hlib_logf("live link: the game did not pause within %d ms (speed %d): the %s request runs anyway", SL_PAUSE_WAIT_MS, speed, llm_fl.what);
+    if (hlib_game_speed(&speed) && sl_speed_paused(speed)) {
+        hlib_logf("live link: the game is paused (speed %d) for the %s request", speed, lnk_fl.what);
+    } else if (ll_waited_out(lnk_fl.started, now, SL_PAUSE_WAIT_MS)) {
+        hlib_logf("live link: the game did not pause within %d ms (speed %d): the %s request runs anyway", SL_PAUSE_WAIT_MS, speed, lnk_fl.what);
     } else {
         return;
     }
@@ -613,71 +521,71 @@ static void pause_progress(ULONGLONG now) {
 }
 
 void llr_progress(ULONGLONG now) {
-    if (llm_fl.kind == FL_PAUSE) pause_progress(now);
-    else if (llm_fl.kind == FL_PASS) pass_progress(now);
-    else if (llm_fl.kind == FL_CONFIRM) confirm_progress(now);
-    else if (llm_fl.kind == FL_FILES) files_progress(now);
-    else if (llm_fl.kind == FL_SCENES) scenes_progress(now);
-    else if (llm_fl.kind == FL_BANKS) banks_progress(now);
-    else if (llm_fl.kind == FL_SAVE) save_progress(now);
+    if (lnk_fl.kind == FL_PAUSE) pause_progress(now);
+    else if (lnk_fl.kind == FL_PASS) pass_progress(now);
+    else if (lnk_fl.kind == FL_CONFIRM) confirm_progress(now);
+    else if (lnk_fl.kind == FL_FILES) files_progress(now);
+    else if (lnk_fl.kind == FL_SCENES) scenes_progress(now);
+    else if (lnk_fl.kind == FL_BANKS) llr_banks_progress(now);
+    else if (lnk_fl.kind == FL_SAVE) save_progress(now);
 }
 
 /* An asset request: a running single-player session is paused first (the game's own pause, a command that lands on
-   the next tick), then the pass runs; the speed goes back in llm_answer(). */
+   the next tick), then the pass runs; the speed goes back in lnk_answer(). */
 void llr_start_pass(ULONGLONG now, int rebuild_only, const char *what) {
     int speed = -1, have;
     if (hlib_live_reload_loading()) {
-        llm_answer("busy", "a session loads: ask again when it is in", NULL);
+        lnk_answer("busy", "a session loads: ask again when it is in", NULL);
         return;
     }
-    llm_fl.rebuild_only = rebuild_only;
-    snprintf(llm_fl.what, sizeof llm_fl.what, "%s", what);
-    have = game_speed(&speed);
-    llm_fl.paused_from = sl_pause_from(hlib_first_session() >= 0, have, speed);
-    if (llm_fl.paused_from && hlib_lua_run(SL_LUA_PAUSE, NULL, 0)) {
+    lnk_fl.rebuild_only = rebuild_only;
+    snprintf(lnk_fl.what, sizeof lnk_fl.what, "%s", what);
+    have = hlib_game_speed(&speed);
+    lnk_fl.paused_from = sl_pause_from(hlib_first_session() >= 0, have, speed);
+    if (lnk_fl.paused_from && hlib_lua_run(SL_LUA_PAUSE, NULL, 0)) {
         hlib_logf("live link: %s: the game is paused for the request (speed %d)", what, speed);
-        llm_fl.kind = FL_PAUSE, llm_fl.started = now;
+        lnk_fl.kind = FL_PAUSE, lnk_fl.started = now;
         pause_progress(now);
         return;
     }
-    llm_fl.paused_from = 0; /* not in a session, paused already, or the runner did not take the call */
+    lnk_fl.paused_from = 0; /* not in a session, paused already, or the runner did not take the call */
     run_pass(now);
 }
 
 static void run_pass(ULONGLONG now) {
     char cmd[80];
-    int rebuild_only = llm_fl.rebuild_only;
-    const char *what = llm_fl.what, *why = hlib_live_link_busy(1);
+    int rebuild_only = lnk_fl.rebuild_only;
+    const char *what = lnk_fl.what, *why = hlib_live_link_busy(1);
     if (why) { /* the guards again: the wait for the pause took up to 3 s since the request came */
-        llm_answer("busy", why, NULL);
+        lnk_answer("busy", why, NULL);
         return;
     }
     if (!ll_lua_reload_assets(cmd, sizeof cmd, rebuild_only)) {
-        llm_answer("error", "the command does not fit", NULL);
+        lnk_answer("error", "the command does not fit", NULL);
         return;
     }
-    llm_fl.off = llr_log_size();
+    lnk_fl.off = llr_log_size();
     llr_glog_sync();
-    InterlockedExchange64(&llm_asset_since_ms, (LONG64)now); /* the watchdog counts from here */
+    InterlockedExchange64(&lnk_asset_since_ms, (LONG64)now); /* the watchdog counts from here */
     hlib_asset_reload_begin(); /* our lookups skip their work until the engine's end line */
     if (!hlib_lua_run(cmd, NULL, 0)) {
         hlib_asset_reload_end();
-        llm_answer("unavailable", "the game's command runner did not take the command (see the log)", NULL);
+        lnk_answer_run_failed("the game's command runner did not take the command (see the log)");
         return;
     }
     if (rebuild_only) {
         if (!s_glog[0]) {
             hlib_asset_reload_end();
-            llm_answer("done", "asked: the asset database rebuilds from the last patched data; the game's log was not found, so the end of it is not confirmed", NULL);
+            lnk_answer("done", "asked: the asset database rebuilds from the last patched data; the game's log was not found, so the end of it is not confirmed", NULL);
             return;
         }
-        snprintf(llm_fl.msg, sizeof llm_fl.msg, "the asset database was rebuilt from the last patched data");
+        snprintf(lnk_fl.msg, sizeof lnk_fl.msg, "the asset database was rebuilt from the last patched data");
         confirm_begin();
         confirm_progress(now);
         return;
     }
     hlib_logf("live link: %s: the mod pass ran (Mods:LoadMods), waiting for the loader's line", what);
-    llm_fl.kind = FL_PASS, llm_fl.started = now;
+    lnk_fl.kind = FL_PASS, lnk_fl.started = now;
     pass_progress(now);
 }
 
@@ -687,17 +595,17 @@ void llr_start_files(const LLRequest *r, ULONGLONG now, const char *want) {
     int queued;
     for (int i = 0; i < r->npaths; i++) {
         if (strcmp(ll_needs_of(r->paths[i]), want)) {
-            llm_answer("refused", "a file of another kind than the request's", NULL);
+            lnk_answer("refused", "a file of another kind than the request's", NULL);
             return;
         }
         paths[i] = r->paths[i];
     }
     queued = hlib_live_reload_batch(r->has_mod ? r->mod : NULL, paths, r->npaths, "the live link", &batch);
     if (queued < 0) {
-        llm_answer("unavailable", "the reload of models and effects is not running (see the log)", NULL);
+        lnk_answer("unavailable", "the reload of models and effects is not running (see the log)", NULL);
         return;
     }
-    llm_fl.kind = FL_FILES, llm_fl.batch = batch, llm_fl.started = now;
+    lnk_fl.kind = FL_FILES, lnk_fl.batch = batch, lnk_fl.started = now;
     files_progress(now);
 }
 
@@ -707,66 +615,122 @@ void llr_start_files(const LLRequest *r, ULONGLONG now, const char *want) {
    record's destructor frees it with the engine's free): ours is used again only while the same record still points
    at it with our room (a freed address may come back as another's), a record that holds none gets a fresh one (the
    old may be freed with an earlier record), and one that holds another buffer is not written over. */
+static int32_t *s_vec;          /* the buffer a record was last given; valid only while that record points at it */
+static unsigned char *s_vec_of; /* that record */
+
+/* The ids into the record and its countdown set: NULL when handed over, else the answer's code with *why the words */
+static const char *hand_over(const int32_t *unique, int n, const char **why) {
+    unsigned char *rec = scene_record();
+    void *(*alloc)(size_t) = (void *(*)(size_t))hlib_target(T_UI_NEW);
+    int32_t **begin = (int32_t **)(rec + T_OFF_SCENE_RELOAD_IDS), **end = begin + 1, **cap = begin + 2;
+    int empty = !*begin && !*end && !*cap;
+    if (!empty && !(s_vec && rec == s_vec_of && *begin == s_vec && *cap == s_vec + SCENE_IDS_MAX)) {
+        *why = "the record's id list belongs to the engine in this build: not written over";
+        return "unavailable";
+    }
+    if ((*why = hlib_live_link_busy(0)) != NULL) return "busy"; /* the guards again, right before the engine is handed the list */
+    if (empty && !(s_vec = (int32_t *)alloc(SCENE_IDS_MAX * sizeof(int32_t)))) {
+        *why = "the engine gave no memory for the list";
+        return "error";
+    }
+    memcpy(s_vec, unique, (size_t)n * sizeof(int32_t));
+    hlib_scenes_reloaded(); /* the widgets die in the reload: forgotten before it, and again after it */
+    *begin = s_vec, *end = s_vec + n, *cap = s_vec + SCENE_IDS_MAX, s_vec_of = rec;
+    *(int *)(rec + T_OFF_SCENE_RELOAD_COUNT) = 2;
+    return NULL;
+}
+
 void llr_start_scenes(const LLRequest *r, ULONGLONG now) {
-    static int32_t *vec;          /* the buffer a record was last given; valid only while that record points at it */
-    static unsigned char *vec_of; /* that record */
     uint32_t ids[LL_NAMES_MAX];
     int32_t unique[LL_NAMES_MAX];
-    int unknown, n, empty;
-    const char *why;
+    int unknown, n;
+    const char *why = "", *code;
     unsigned char *rec = scene_record();
     void *(*alloc)(size_t) = (void *(*)(size_t))hlib_target(T_UI_NEW);
     uint32_t (*id_of)(const void *) = (uint32_t(*)(const void *))hlib_target(T_UI_STATE_ID);
-    int32_t **begin, **end, **cap;
     if (hlib_live_reload_loading()) {
-        llm_answer("busy", "a session loads: ask again when it is in", NULL);
+        lnk_answer("busy", "a session loads: ask again when it is in", NULL);
         return;
     }
     if (!rec || !alloc || !id_of) {
-        llm_answer("unavailable", "the UI's scene record or its name lookup is not there in this game build", NULL);
+        lnk_answer("unavailable", "the UI's scene record or its name lookup is not there in this game build", NULL);
         return;
     }
     if (r->nnames <= 0) {
-        llm_answer("skipped", "no UI state named: nothing to reload (the suite names the states whose scene files changed)", NULL);
+        lnk_answer("skipped", "no UI state named: nothing to reload (the suite names the states whose scene files changed)", NULL);
         return;
     }
     if (!ll_scene_can_start(*(int *)(rec + T_OFF_SCENE_RELOAD_COUNT), rec[T_OFF_SCENE_RELOAD_BUSY])) {
-        llm_answer("busy", "a scene reload is already running", NULL);
+        lnk_answer("busy", "a scene reload is already running", NULL);
         return;
     }
-    llm_fl.nnames = r->nnames;
+    lnk_fl.nnames = r->nnames;
     for (int i = 0; i < r->nnames; i++) {
         struct {
             const char *text;
             int64_t length;
         } view = {r->names[i], (int64_t)strlen(r->names[i])};
         ids[i] = id_of(&view);
-        llm_fl.known[i] = ids[i] != 0xffffffffu;
-        snprintf(llm_fl.names[i], LL_NAME_LEN, "%s", r->names[i]);
+        lnk_fl.known[i] = ids[i] != 0xffffffffu;
+        snprintf(lnk_fl.names[i], LL_NAME_LEN, "%s", r->names[i]);
     }
     n = ll_scene_ids(ids, r->nnames, unique, SCENE_IDS_MAX, &unknown);
     if (!n) {
-        llm_answer("skipped", "none of the names is a UI state of the game", NULL);
+        lnk_answer("skipped", "none of the names is a UI state of the game", NULL);
         return;
     }
-    begin = (int32_t **)(rec + T_OFF_SCENE_RELOAD_IDS), end = begin + 1, cap = begin + 2;
-    empty = !*begin && !*end && !*cap;
-    if (!empty && !(vec && rec == vec_of && *begin == vec && *cap == vec + SCENE_IDS_MAX)) {
-        llm_answer("unavailable", "the record's id list belongs to the engine in this build: not written over", NULL);
+    if ((code = hand_over(unique, n, &why)) != NULL) {
+        lnk_answer(code, why, NULL);
         return;
     }
-    if ((why = hlib_live_link_busy(0)) != NULL) { /* the guards again, right before the engine is handed the list */
-        llm_answer("busy", why, NULL);
-        return;
-    }
-    if (empty && !(vec = (int32_t *)alloc(SCENE_IDS_MAX * sizeof(int32_t)))) {
-        llm_answer("error", "the engine gave no memory for the list", NULL);
-        return;
-    }
-    memcpy(vec, unique, (size_t)n * sizeof(int32_t));
-    hlib_scenes_reloaded(); /* the widgets die in the reload: forgotten before it, and again after it */
-    *begin = vec, *end = vec + n, *cap = vec + SCENE_IDS_MAX, vec_of = rec;
-    *(int *)(rec + T_OFF_SCENE_RELOAD_COUNT) = 2;
     hlib_logf("live link: scenes: %d state(s) handed to the engine's reload (%d name(s) unknown)", n, unknown);
-    llm_fl.kind = FL_SCENES, llm_fl.started = now;
+    lnk_fl.kind = FL_SCENES, lnk_fl.started = now;
+}
+
+/* The same reload for a caller of the library (the warm switch), without the link's request flight: names are the
+   states' names, the way a request gives them. Returns the states handed to the engine, 0 none (why says), -1 refused
+   (why says). The id list buffer is the one llr_start_scenes keeps, so there is one owner of it. */
+int hlib_scenes_reload_begin(const char *const *names, int count, char *why, int cap) {
+    uint32_t ids[LL_NAMES_MAX];
+    int32_t unique[LL_NAMES_MAX];
+    int unknown, n;
+    const char *code, *reason = "";
+    unsigned char *rec = scene_record();
+    uint32_t (*id_of)(const void *) = (uint32_t(*)(const void *))hlib_target(T_UI_STATE_ID);
+    if (cap > 0) why[0] = 0;
+    if (count > LL_NAMES_MAX) count = LL_NAMES_MAX;
+    if (hlib_live_reload_loading()) return snprintf(why, (size_t)cap, "a session loads"), -1;
+    if (!rec || !id_of || !hlib_target(T_UI_NEW)) return snprintf(why, (size_t)cap, "the UI's scene record or its name lookup is not there"), -1;
+    if (!ll_scene_can_start(*(int *)(rec + T_OFF_SCENE_RELOAD_COUNT), rec[T_OFF_SCENE_RELOAD_BUSY]))
+        return snprintf(why, (size_t)cap, "a scene reload is already running"), -1;
+    for (int i = 0; i < count; i++) {
+        struct {
+            const char *text;
+            int64_t length;
+        } view = {names[i], (int64_t)strlen(names[i])};
+        ids[i] = id_of(&view);
+    }
+    n = ll_scene_ids(ids, count, unique, SCENE_IDS_MAX, &unknown);
+    if (!n) return snprintf(why, (size_t)cap, "none of the %d name(s) is a UI state of the game", count), 0;
+    if ((code = hand_over(unique, n, &reason)) != NULL) return snprintf(why, (size_t)cap, "%s: %s", code, reason), -1;
+    hlib_logf("scene reload: %d state(s) handed to the engine's reload (%d name(s) unknown)", n, unknown);
+    s_scenes_begun = GetTickCount64();
+    return n;
+}
+
+/* 1 done, 0 still running; seen_busy and zero_at are the caller's (start them at 0). A reload the engine never finishes
+   is taken as over three times SCENES_WAIT_MS after its begin, with a line (the factor is a chosen margin [T]). */
+int hlib_scenes_reload_done(int *seen_busy, ULONGLONG *zero_at, ULONGLONG now) {
+    unsigned char *rec = scene_record();
+    int countdown, busy;
+    if (!rec) return 1;
+    if (s_scenes_begun && ll_waited_out(s_scenes_begun, now, 3 * SCENES_WAIT_MS)) {
+        hlib_log("scene reload: the engine did not finish within the wait, it is taken as over");
+        return 1;
+    }
+    countdown = *(int *)(rec + T_OFF_SCENE_RELOAD_COUNT), busy = rec[T_OFF_SCENE_RELOAD_BUSY] != 0;
+    if (countdown <= 0 && !*zero_at) *zero_at = now;
+    if (!ll_scene_done(countdown, busy, seen_busy, *zero_at ? now - *zero_at : 0)) return 0;
+    hlib_scenes_reloaded();
+    return 1;
 }

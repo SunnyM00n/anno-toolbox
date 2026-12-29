@@ -9,7 +9,6 @@ set of boxes, an asset reference with a jump, a list or an array as a table, an 
 
 from __future__ import annotations
 
-import copy
 import xml.etree.ElementTree as ET
 from html import escape
 
@@ -33,13 +32,15 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ..gamedata.assets import visibility
+from ..gamedata.assets import assetedits, visibility
 from ..gamedata.assets.assetdoc import CAssetDocument
 from ..gamedata.assets.schema import SPropertySpec, SValueSpec
 from ..gamedata.assets.values import OWN, CLayers
 from ..gamedata.assets.xmltree import parse, to_text
 from ..infra.i18n import N_, tr
-from ..suite import links
+from ..mod import guidrange
+from ..suite.apps import features
+from ..suite.link import links
 from . import picker
 
 ORIGINS = {
@@ -50,12 +51,21 @@ ORIGINS = {
     "none": "",
 }
 OPEN_FIRST = 3  # blocks open when an asset is shown
-PLAIN = ""  # the one column of a list or an array whose items the schema gives no values: the item's own text
 
 
 def origin_text(origin: str, source: int | None) -> str:
     text = ORIGINS[origin]
     return tr(text, source=source) if text else ""
+
+
+def range_text(guid: int) -> str:
+    """Which registered GUID range ``guid`` falls in (``features.GUID_RANGES``), as a line for the asset's head; empty
+    when it lies in none."""
+    for name, registered in features.extensions(features.GUID_RANGES).items():
+        first, last = guidrange.span_of(registered)
+        if first <= guid <= last:
+            return tr("assets.guid_in_range", name=name, lo=first, hi=last)
+    return ""
 
 
 class _CButtons(QWidget):
@@ -138,10 +148,11 @@ class CAssetForm(QScrollArea):
         self.m_hidden = set(template.hidden) if template is not None else set()
         box = QWidget()
         layout = QVBoxLayout(box)
-        base = doc.base_of(guid)
+        base, in_range = doc.base_of(guid), range_text(guid)
         head = QLabel(  # i18n: ok (markup around names)
             f"<b>{escape(doc.name(guid))}</b> · {guid} · {escape(doc.template(guid))}"
             + (" · " + tr("assets.base_guid", guid=base) if base else "")
+            + (" · " + escape(in_range) if in_range else "")
         )
         layout.addWidget(head)
         self.m_blocks: dict[str, CBlock] = {}
@@ -206,22 +217,18 @@ class CAssetForm(QScrollArea):
     def _left_out(self, path: tuple[str, ...]) -> str:
         """Why a top-level value is not in the form: "secondary" (its template's) or "condition" (1800's visibility
         conditions fail), else empty; the View menu's switches bring both back."""
-        if len(path) != 2:
-            return ""
-        if path[1] in self.m_hidden and not self.m_is_secondary_shown:
-            return "secondary"
-        if not self.m_is_conditional_shown and not visibility.is_shown(self.m_doc.m_schema, self.m_layers, *path):
-            return "condition"
-        return ""
+        return assetedits.left_out_reason(
+            path,
+            self.m_hidden,
+            self.m_doc.m_schema,
+            self.m_layers,
+            self.m_is_secondary_shown,
+            self.m_is_conditional_shown,
+        )
 
     @staticmethod
     def _left_out_text(left_out: dict[str, int]) -> str:
-        parts = []
-        if left_out["secondary"]:
-            parts.append(tr("assets.n_secondary_template_values", n=left_out["secondary"]))
-        if left_out["condition"]:
-            parts.append(tr("assets.values_whose_conditions_not_hold", n=left_out["condition"]))
-        return tr("assets.not_shown_view_menu", parts=", ".join(parts))
+        return assetedits.left_out_text(left_out)
 
     def _raw_rows(self, form: QFormLayout, path: tuple[str, ...]) -> None:
         form.addRow(QLabel(tr("assets.not_schema")), self._xml_field(path))
@@ -263,8 +270,8 @@ class CAssetForm(QScrollArea):
         elif kind == "nested":
             editor = self._xml_field(path)
         elif kind == "bool":
-            editor = QCheckBox(checked=found.text in ("1", "True", "true"))
-            editor.toggled.connect(lambda is_on, path=path: self._set(path, "1" if is_on else "0"))
+            editor = QCheckBox(checked=assetedits.is_on(found.text))
+            editor.toggled.connect(lambda is_on, path=path: self._set(path, assetedits.switch_text(is_on)))
         elif kind == "choice":
             editor = QComboBox(editable=True)
             editor.addItems(self._names(spec))
@@ -304,17 +311,7 @@ class CAssetForm(QScrollArea):
         """What the game's own data has where this asset's value differs from it (View > Original data), else None."""
         if self.m_original_layers is None:
             return None
-        before, now = self.m_original_layers.lookup(path), self.m_layers.lookup(path)
-        if kind in ("list", "array", "nested"):
-            same = (to_text(before.element) if before.element is not None else "") == (
-                to_text(now.element) if now.element is not None else ""
-            )
-            return None if same else tr("assets.game_differs")
-        return (
-            None
-            if before.text == now.text
-            else tr("assets.game_value", value=before.text or tr("common.none_in_brackets"))
-        )
+        return assetedits.was_text(self.m_original_layers, self.m_layers, path, kind)
 
     def _names(self, spec: SValueSpec) -> list[str]:
         data_set = self.m_doc.m_schema.data_sets.get(spec.data_set)
@@ -328,13 +325,15 @@ class CAssetForm(QScrollArea):
         button = QToolButton(text="…", toolTip=tr("assets.tip.pick_flags"))
         button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         menu = QMenu(button)
-        selected = set(filter(None, edit.text().split(";")))
+        selected = assetedits.flag_names(edit.text())
         for name in self._names(spec):
             flag_action = menu.addAction(name)
             flag_action.setCheckable(True)
             flag_action.setChecked(name in selected)
         menu.triggered.connect(
-            lambda _a: self._set(path, ";".join(action.text() for action in menu.actions() if action.isChecked()))
+            lambda _a: self._set(
+                path, assetedits.flags_text([action.text() for action in menu.actions() if action.isChecked()])
+            )
         )
         button.setMenu(menu)
         return button
@@ -430,13 +429,8 @@ class CAssetForm(QScrollArea):
     def _table(self, spec: SValueSpec, path: tuple[str, ...], element: ET.Element | None) -> QWidget:
         """A list (one row per ``Item``) or an array (one row per data set item) as a table; any edit, an added or a
         removed row replaces the whole block (a list cannot be patched shorter)."""
-        column_names = [item.name for item in spec.items] or [PLAIN]
-        if spec.kind == "array":
-            rows = self._names(spec) or [child.tag for child in (element if element is not None else [])]
-            items = [element.find(row) if element is not None else None for row in rows]
-        else:
-            items = list(element.findall("Item")) if element is not None else []
-            rows = [str(k + 1) for k in range(len(items))]
+        column_names = [item.name for item in spec.items] or [assetedits.PLAIN]
+        rows, items = assetedits.table_layout(spec, element, self._names(spec))
         table = _filled_table(rows, column_names, items)
         table.itemChanged.connect(
             lambda _i: self.m_doc.set_block(
@@ -459,35 +453,24 @@ class CAssetForm(QScrollArea):
         return box
 
     def _add_item(self, path: tuple[str, ...], element: ET.Element | None, spec: SValueSpec) -> None:
-        out = copy.deepcopy(element) if element is not None else ET.Element(path[-1])
-        item = ET.SubElement(out, "Item")
-        defaults = self.m_doc.m_schema.container_defaults.get(path[0])
-        sample = defaults.find("/".join(path[1:])) if defaults is not None and len(path) > 1 else None
-        for child in sample if sample is not None else []:  # a new item's defaults (DefaultContainerValues)
-            item.append(copy.deepcopy(child))
+        out = assetedits.with_item_added(self.m_doc.m_schema, path, element)
         self.m_doc.set_block(self.m_guid, "/".join(path), out, label=tr("assets.name_item_added", name=path[-1]))
 
     def _remove_item(self, path: tuple[str, ...], element: ET.Element | None, row: int) -> None:
-        items = element.findall("Item") if element is not None else []
-        if not 0 <= row < len(items):
-            return
-        out = copy.deepcopy(element)
-        out.remove(out.findall("Item")[row])
-        self.m_doc.set_block(self.m_guid, "/".join(path), out, label=tr("assets.name_item_removed", name=path[-1]))
+        out = assetedits.with_item_removed(element, row)
+        if out is not None:
+            self.m_doc.set_block(self.m_guid, "/".join(path), out, label=tr("assets.name_item_removed", name=path[-1]))
 
 
 def _filled_table(rows: list[str], column_names: list[str], items: list[ET.Element | None]) -> QTableWidget:
     """One table row per item, one column per field; a nested block shows as XML and cannot be edited in a cell."""
     table = QTableWidget(len(rows), len(column_names))
-    table.setHorizontalHeaderLabels([column_name or tr("common.value_lower") for column_name in column_names])
+    table.setHorizontalHeaderLabels([column_name or tr("common.value") for column_name in column_names])
     table.setVerticalHeaderLabels(rows)
-    for row_index, item in enumerate(items):
-        for column_index, column_name in enumerate(column_names):
-            cell = item if column_name == PLAIN else item.find(column_name) if item is not None else None
-            nested = cell is not None and len(cell) > 0
-            text = to_text(cell) if nested else (cell.text or "").strip() if cell is not None else ""
-            widget = QTableWidgetItem(text)
-            if nested:
+    for row_index, cells in enumerate(assetedits.cells_of(column_names, items)):
+        for column_index, cell in enumerate(cells):
+            widget = QTableWidgetItem(cell.text)
+            if not cell.is_editable:
                 widget.setFlags(widget.flags() & ~Qt.ItemFlag.ItemIsEditable)
             table.setItem(row_index, column_index, widget)
     table.setFixedHeight(min(260, 34 + 26 * max(1, len(rows))))
@@ -498,36 +481,14 @@ def _rebuilt_block(
     spec: SValueSpec, path: tuple[str, ...], element: ET.Element | None, table: QTableWidget, rows: list[str],
     column_names: list[str],
 ) -> ET.Element:  # fmt: skip
-    """The block the table now says: a copy of ``element`` with the edited cells written into it. What a cell does
-    not show (a nested block, a value the schema does not know) stays as the copy has it."""
-    out = copy.deepcopy(element) if element is not None else ET.Element(path[-1])
-    out.tag = path[-1]
-    is_list = spec.kind == "list"
-    items = out.findall("Item") if is_list else []
+    """The block the table now says (``assetedits.rebuilt_block`` over the table's cells)."""
+    cells = []
     for row_index in range(table.rowCount()):
-        node = (items[row_index] if row_index < len(items) else None) if is_list else out.find(rows[row_index])
-        if node is None:
-            node = ET.SubElement(out, "Item" if is_list else rows[row_index])
-        for column_index, column_name in enumerate(column_names):
-            cell = table.item(row_index, column_index)
-            if cell is not None and not cell.flags() & Qt.ItemFlag.ItemIsEditable:
-                continue  # kept from the copy
-            _write_cell(node, column_name, cell.text() if cell is not None else "", should_drop_empty=is_list)
-    return out
-
-
-def _write_cell(node: ET.Element, column_name: str, text: str, should_drop_empty: bool) -> None:
-    """One cell's text into its row's element: the child ``col`` (made when there is text), or the element's own
-    text for ``PLAIN``; ``should_drop_empty``: an emptied child is taken out (a list item lists only what it sets)."""
-    if column_name == PLAIN:
-        node.text = text
-        return
-    child = node.find(column_name)
-    if child is None and text:
-        child = ET.SubElement(node, column_name)
-    if child is None:
-        return
-    if should_drop_empty and not text:
-        node.remove(child)
-    else:
-        child.text = text
+        row = []
+        for column_index in range(len(column_names)):
+            item = table.item(row_index, column_index)
+            row.append(
+                None if item is None else assetedits.SCell(item.text(), bool(item.flags() & Qt.ItemFlag.ItemIsEditable))
+            )
+        cells.append(row)
+    return assetedits.rebuilt_block(spec.kind, path, element, rows, column_names, cells)

@@ -23,11 +23,11 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ..gamedata.texts import checks, texttokens
 from ..gamedata.texttags import STextTags
 from ..infra.i18n import tr
-from ..suite import texttokens, theme
-from ..suite.tokenbox import CTokenBox, CTokenPicker
-from . import checks
+from ..suite.look import theme
+from ..suite.widgets.tokenbox import CTokenBox, CTokenPicker
 from .glossary import SGlossary
 
 MARKS = {checks.ERROR: "✗", checks.WARNING: "!", checks.HINT: "·"}

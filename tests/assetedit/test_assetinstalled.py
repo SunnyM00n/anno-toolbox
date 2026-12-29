@@ -10,13 +10,15 @@ import pytest
 
 pytest.importorskip("PySide6")
 
-from PySide6.QtWidgets import QApplication
 
-from annotoolbox.assetedit import archiveimport
-from annotoolbox.assetedit.icons import CIconSource
+from annotoolbox.gamedata.assets import archiveimport
 from annotoolbox.gamedata.assets.assetgame import open_game
+from annotoolbox.gamedata.icons import CIconSource
 
 VARIABLES = {"anno2070": "ANNO2070_DIR", "anno1404": "ANNO1404_DIR", "anno1701": "ANNO1701_DIR"}
+
+
+pytestmark = pytest.mark.installs
 
 
 def installed_game(key: str, tmp_path: Path):
@@ -27,8 +29,7 @@ def installed_game(key: str, tmp_path: Path):
 
 
 @pytest.mark.parametrize("key", VARIABLES)
-def test_the_assets_of_the_game_get_their_atlas_tiles(key, tmp_path):
-    QApplication.instance() or QApplication([])
+def test_the_assets_of_the_game_get_their_atlas_tiles(qt, key, tmp_path):
     game = installed_game(key, tmp_path)
     doc, source = game.document(), CIconSource(game.m_files.read)
     source.use_atlases(*game.m_icon_data)

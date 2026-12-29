@@ -7,6 +7,8 @@ import struct
 import warnings
 
 from ..formats import filedb, isd2070
+from ..formats.fixed2070 import FIXED
+from ..infra import plane
 
 HEIGHT_UNITS = 4.0  # 117 heightmap units per world unit (object and spline positions are world units)
 # 2070 heights are kept (world units: sea bed, 0.7 plateau and relief as in 2070; vanilla docks
@@ -18,8 +20,6 @@ BUILD_FLOOR = 0.6
 UNDERWATER_BUILD = (-27.1, -26.9)  # 2070's underwater build level (its "not at a build level" grid), world units
 AREA_ISLAND = 0x2001  # AreaIDs value of the island's buildable area
 AREA_NONE = 1
-
-FIXED = isd2070.FIXED
 
 
 def map_height(height_m):
@@ -286,16 +286,33 @@ def ground_at(heights, points_x, points_z):
     return top * (1 - fz) + (heights[iz + 1, ix] * (1 - fx) + heights[iz + 1, ix + 1] * fx) * fz
 
 
-def point_in_polygon(x: float, z: float, poly: list[tuple[float, float]]) -> bool:
-    inside = False
-    j = len(poly) - 1
-    for i in range(len(poly)):
-        xi, zi = poly[i]
-        xj, zj = poly[j]
-        if (zi > z) != (zj > z) and x < (xj - xi) * (z - zi) / (zj - zi + 1e-12) + xi:
-            inside = not inside
+point_in_polygon = plane.point_in_polygon  # the islands' modules take it from here
+
+
+def polygon_tiles(polygon, size_tiles: int):
+    """The tiles of a ``size_tiles`` square (boolean array, rows z) whose centres ``point_in_polygon`` finds inside
+    ``polygon``: the same test on the same numbers, done over the polygon's bounding box only."""
+    import numpy as np
+
+    mask = np.zeros((size_tiles, size_tiles), bool)
+    if len(polygon) < 3:
+        return mask
+    xs, zs = [point[0] for point in polygon], [point[1] for point in polygon]
+    # one tile of margin: a centre outside the box is outside the polygon, whatever the rounding
+    first_x, last_x = max(0, math.floor(min(xs)) - 1), min(size_tiles, math.ceil(max(xs)) + 2)
+    first_z, last_z = max(0, math.floor(min(zs)) - 1), min(size_tiles, math.ceil(max(zs)) + 2)
+    if first_x >= last_x or first_z >= last_z:
+        return mask
+    x, z = np.meshgrid(np.arange(first_x, last_x) + 0.5, np.arange(first_z, last_z) + 0.5)
+    inside = np.zeros(x.shape, bool)
+    j = len(polygon) - 1
+    for i in range(len(polygon)):
+        (xi, zi), (xj, zj) = polygon[i], polygon[j]
+        crosses = (zi > z) != (zj > z)
+        inside ^= crosses & (x < (xj - xi) * (z - zi) / (zj - zi + 1e-12) + xi)
         j = i
-    return inside
+    mask[first_z:last_z, first_x:last_x] = inside
+    return mask
 
 
 def warn_unmatched(edits: dict, count: int, what: str, things: str = "", stacklevel: int = 3) -> None:

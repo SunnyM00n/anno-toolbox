@@ -30,7 +30,6 @@ DETAILED, SHADOW_DETAILED = "TerrainDefaultDetailed", "TerrainShadowDetailed"  #
 # the normals-and-depth pre-pass 1800's ambient occlusion reads (its face normals: PREZ_NORMAL_RT_ENABLED)
 PREPASS, PREPASS_DETAILED = "TerrainNormalsDepth", "TerrainNormalsDepthDetailed"
 PREZ_NORMALS = ("PREZ_NORMAL_RT_ENABLED", "1")
-TESSELLATED = True  # the near nodes tessellated from their pages where the device and the quality allow
 PATCH_CORNERS = terraindraw.PATCH_CORNERS  # one rule for both games (island-1800-2205-view.md 10)
 # a quarter of the shadow map a cascade: the shader's bias reads the reciprocal of its side (constants_shadow.fxh)
 PARTITION_REC = 2.0

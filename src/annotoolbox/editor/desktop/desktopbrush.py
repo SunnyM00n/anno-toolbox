@@ -7,9 +7,9 @@ from __future__ import annotations
 
 import itertools
 
-from ...infra.i18n import tr
-from ..cellbrush import AREA_KIND_IDS, FULL
-from ..islandgrids import ZONES
+from ...infra.i18n import tr, trn
+from ...islandkit.cellbrush import AREA_KIND_IDS, FULL
+from ...islandkit.islandgrids import ZONES
 from ..objectbrush import CObjectBrush
 
 SPACING = 2.0  # the object brush's default spacing in tiles
@@ -108,7 +108,7 @@ class CBrushTools:
         tool, self.m_tool = self.m_tool, None
         if tool == "spray":
             if self.m_spray is not None:
-                view.status.emit(tr("islands.n_sprayed", n=self.m_spray.end()))
+                view.status.emit(trn("islands.n_sprayed", self.m_spray.end()))
                 self.m_spray = None
         elif tool is not None:
             self._follow()[tool][1]()

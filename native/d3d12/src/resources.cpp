@@ -152,6 +152,7 @@ Layout* Device::layout(const std::string& visibility, uint32_t space, const std:
         nvrhi::BindingLayoutItem item{};
         item.slot = i.slot;
         item.type = kind_named(i.kind);
+        if (i.count > UINT16_MAX) throw Error("a layout item of " + std::to_string(i.count) + " descriptors or bytes");
         item.size = uint16_t(i.count);
         desc.bindings.push_back(item);
     }
@@ -204,6 +205,11 @@ static nvrhi::BindingSetItem item_of(const Binding& b) {
     if ((b.texture && !b.texture->handle) || (b.buffer && !b.buffer->handle) || (b.sampler && !b.sampler->handle))
         throw Error("a released resource in a binding of kind " + b.kind + " at slot " + std::to_string(b.slot));
     nvrhi::ResourceType kind = kind_named(b.kind);
+    bool is_texture = kind == nvrhi::ResourceType::Texture_SRV || kind == nvrhi::ResourceType::Texture_UAV;
+    // a resource of another kind than the binding names (a buffer for a texture) is a null the calls below dereference
+    if ((is_texture && !b.texture) || (kind == nvrhi::ResourceType::Sampler && !b.sampler))
+        throw Error("a binding of kind " + b.kind + " at slot " + std::to_string(b.slot) + " names no " +
+                    (is_texture ? "texture" : "sampler"));
     nvrhi::Format f = format_named(b.format);
     nvrhi::BindingSetItem out = nvrhi::BindingSetItem::None(b.slot);
     switch (kind) {
@@ -225,6 +231,9 @@ static nvrhi::BindingSetItem item_of(const Binding& b) {
     case nvrhi::ResourceType::RawBuffer_UAV: out = nvrhi::BindingSetItem::RawBuffer_UAV(b.slot, b.buffer ? b.buffer->get() : nullptr); break;
     case nvrhi::ResourceType::ConstantBuffer:
     case nvrhi::ResourceType::VolatileConstantBuffer:
+        // a view past the buffer's end reads memory that is not the buffer's; no sum: it wraps
+        if (b.range && b.buffer && (b.offset > b.buffer->size || b.range > b.buffer->size - b.offset))
+            throw Error("a constant buffer's range at slot " + std::to_string(b.slot) + " lies past the buffer's end");
         out = nvrhi::BindingSetItem::ConstantBuffer(
             b.slot, b.buffer ? b.buffer->get() : nullptr,
             b.range ? nvrhi::BufferRange(b.offset, b.range) : nvrhi::EntireBuffer);
@@ -298,10 +307,22 @@ static void patch_set(Device& device, nvrhi::IBindingSet* set, const std::vector
     }
 }
 
+// NVRHI replaces a full shader-visible heap at once and frees the old one, although lists in flight still bind it:
+// the device holds the current heaps, and a call that allocates hands the ones it replaced to the late releases
+// (``end_frame`` does the same for the calls that have no watch)
+struct HeapWatch {
+    Device& device;
+    explicit HeapWatch(Device& d) : device(d) {}
+    HeapWatch(const HeapWatch&) = delete;
+    HeapWatch& operator=(const HeapWatch&) = delete;
+    ~HeapWatch() { device.sync_heaps(); }
+};
+
 // Whether the heaps hold a set of ``layout``: NVRHI writes a set's descriptors through the index its heap hands
 // out, an invalid one once the heap is full (the shader-visible sampler heap holds 2048 at most), so a full heap
 // is refused here; the range taken to ask is given back at once (no other thread takes descriptors)
 static void check_room(Device& device, Layout& layout) {
+    HeapWatch watch(device);
     auto* laid = static_cast<nvrhi::d3d12::BindingLayout*>(layout.get());
     const std::pair<nvrhi::d3d12::DescriptorHeapType, int> wanted[] = {
         {nvrhi::d3d12::DescriptorHeapType::Sampler, laid->descriptorTableSizeSamplers},
@@ -322,19 +343,21 @@ Set* Device::binding_set(Layout& layout, const std::vector<Binding>& items) {
     if (layout.bindless) throw Error("a binding set of a bindless layout (it takes a descriptor table)");
     check_room(*this, layout);
     nvrhi::BindingSetDesc desc;
-    bool patch = false;
+    bool patch = false, left_out = false;
     for (const auto& b : items) {
         bool null = !b.texture && !b.buffer && !b.sampler && b.kind != "push";
         if (null) {  // left out: NVRHI writes a null view of the range's kind, a texture's is patched in
             patch = patch || b.kind == "texture" || b.kind == "rwtexture";
+            left_out = true;
             continue;
         }
         patch = patch || (b.kind == "sampler" && b.sampler && b.sampler->patched);
         desc.bindings.push_back(item_of(b));
     }
     // a static constant buffer as a root view (one slot of it a draw: cbModel's, ``Draw::root_offset``) is a use
-    // NVRHI's validation refuses (it asks a volatile one), so such a set is made on the device beneath it
-    bool root_view = false;
+    // NVRHI's validation refuses (it asks a volatile one), and so is a set that leaves a slot out (it asks every
+    // slot of the layout): such a set is made on the device beneath it
+    bool root_view = left_out;
     for (const auto& b : items)
         root_view = root_view || (b.kind == "volatile" && b.buffer && !b.buffer->get()->getDesc().isVolatile);
     auto* s = new Set();
@@ -350,6 +373,7 @@ Set* Device::binding_set(Layout& layout, const std::vector<Binding>& items) {
 
 Table* Device::descriptor_table(Layout& layout, uint32_t size) {
     if (!layout.handle) throw Error("a descriptor table of a released layout");
+    HeapWatch watch(*this);
     auto* t = new Table();
     t->device = this;
     t->handle = nv->createDescriptorTable(layout.get());

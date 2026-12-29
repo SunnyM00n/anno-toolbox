@@ -31,6 +31,7 @@ static void say(const char *kind, const char *text) {
     fflush(stdout);
 }
 void hlib_log(const char *msg) { say("LOG", msg); }
+int hlib_fault_filter(unsigned long code) { return code == EXCEPTION_ACCESS_VIOLATION ? EXCEPTION_EXECUTE_HANDLER : EXCEPTION_CONTINUE_SEARCH; }
 void hlib_logf(const char *fmt, ...) {
     char text[1100];
     va_list ap;
@@ -123,6 +124,11 @@ void *hlib_target(int id) {
 int hlib_target_ok(int id) {
     return id == T_UI_FRAME || id == T_SCRIPT_RUN_COMMAND || id == T_SCRIPT_RESULT_FREE || id == T_RECRUIT_FREE_STR ||
            id == T_DATA_SCRIPT_MANAGER || id == T_DATA_LOCAL_PLAYER || id == T_DATA_PAUSE_MANAGER || id == T_DATA_ASSETDATA_MGR;
+}
+/* the applied speed as engine_session.c reads it, from the fake pause manager */
+int hlib_game_speed(int *speed) {
+    *speed = *(volatile int *)(g_pause_mgr + T_OFF_PAUSE_SPEED);
+    return 1;
 }
 void hlib_data_replaced(void) { InterlockedIncrement(&g_invalidated); }
 
@@ -284,6 +290,8 @@ static DWORD WINAPI pause_lands(void *unused) {
     set_speed(5);
     return 0;
 }
+int hlib_lua_poisoned(void) { return 0; }
+const char *hlib_lua_error(void) { return NULL; } /* the stand-in game's scripts raise no error */
 int hlib_lua_run(const char *cmd, char *text, int cap) {
     if (text && cap) text[0] = 0;
     if (!strncmp(cmd, "Pause:", 6) || strstr(cmd, "Mods:LoadMods") || strstr(cmd, "ExecuteFilter")) say("LUA", cmd);
@@ -320,7 +328,9 @@ int hlib_lua_run(const char *cmd, char *text, int cap) {
 
 #include "mod_livelink.c"
 #include "livelink_reload.c"
+#include "livelink_banks.c"
 #include "livelink_requests.c"
+#include "livelink_poll.c"
 
 /* a stand-in module's family: demo.answer answers, demo.silent neither answers nor holds (the link answers for it) */
 static const char *const k_demo[] = {"demo.answer", "demo.silent"};

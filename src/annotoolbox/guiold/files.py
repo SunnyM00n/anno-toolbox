@@ -145,7 +145,9 @@ class COldGui:
                         found.append(parse_widget_file(self.read(path)))
                     except CGuiFileError:
                         continue
-                self._m_parsed["templates"] = CTemplates(found)
+                made = CTemplates(found)
+                made.style_sheet = lambda: self.sheet
+                self._m_parsed["templates"] = made
         return self._m_parsed["templates"]  # type: ignore[return-value]
 
     @cached_property

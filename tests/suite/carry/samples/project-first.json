@@ -1,0 +1,13 @@
+{
+ "format": 1,
+ "mod_id": "p",
+ "name": "p",
+ "version": "0.1.0",
+ "game": "anno117",
+ "category": "Modding",
+ "description": "",
+ "guid_range": [
+  2100000000,
+  2100999999
+ ]
+}

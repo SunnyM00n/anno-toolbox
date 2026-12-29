@@ -164,6 +164,31 @@ class SDrawing:
     )
 
 
+class IScalingPreset(Protocol):
+    """One interface size of a game's option: its name, its place in the game's list, the factor now, the factor the game's
+    own file gives and the mods that changed it."""
+
+    name: str
+    index: int
+    factor: float
+    base: float
+    mods: tuple[str, ...]
+
+    @property
+    def is_changed(self) -> bool: ...
+
+
+class IScalingPresets(Protocol):
+    """What the editor shell asks of an engine for the game's interface sizes: the asset that holds them and the two reads.
+    The shell never imports the engine; the caller that opens a game hands this in (``window.m_scaling``)."""
+
+    ASSET: int
+
+    def read(self, asset: Any) -> list[IScalingPreset]: ...
+
+    def with_mods(self, asset: Any, folders: list) -> tuple[list[IScalingPreset], Any]: ...
+
+
 class ICanvas(Protocol):
     """The calls a drawing backend answers; matrices map a widget's own units into the reference space."""
 

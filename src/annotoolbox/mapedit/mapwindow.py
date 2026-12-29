@@ -3,7 +3,7 @@ and the map's fields and the checks on the right; every edit on the map's undo s
 as a mod folder. Reading (a map, an island added or swapped, another map's complex, an island's slots), growing and
 writing run off the window's thread.
 
-``CMapWindow(settings, settings_path)`` is the suite's Maps app; ``open_game`` and ``open_map`` are the entry points.
+``CMapWindow(settings, settings_path)`` is the Toolbox's Maps app; ``open_game`` and ``open_map`` are the entry points.
 docs/apps/map-editor.md is the user's guide.
 """
 
@@ -12,7 +12,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QKeySequence
+from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import (
     QFileDialog,
     QInputDialog,
@@ -25,12 +25,18 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ..infra.i18n import N_, tr
+from ..gamedata.maptemplates import KIND_FIXED, KIND_SLOT, KIND_START, new_element
+from ..infra.i18n import N_, tr, trn
+from ..mapdata import pool
 from ..sources import gametree
-from ..suite import centralmenu, gameopen, gamesync, links, widgets
-from ..suite import project as suite_project
+from ..suite.apps import gamesync
 from ..suite.background import CBackground
-from . import grow, mapdoc, mapmod, placing, pool, projectpart, variants
+from ..suite.carry import CProjectFileError
+from ..suite.link import links
+from ..suite.project import project as suite_project
+from ..suite.shell import centralmenu, gotorows
+from ..suite.widgets import emptystate, gameopen, widgets, windowkit
+from . import grow, mapdoc, mapedits, mapmod, placing, projectpart
 from .mapdialogs import (
     CDetailsDialog,
     CGrowDialog,
@@ -43,13 +49,12 @@ from .mapdialogs import (
 )
 from .mappanel import CMapPanel
 from .mapview import CMapView
-from .template import KIND_FIXED, KIND_SLOT, KIND_START, new_element
 
 APP = "maps"
 TITLE = N_("maps.map_editor")
-GAMES = {key: gametree.GAMES[key] for key in ("anno117", "anno1800", "anno2070", "anno1404", "anno1701", "anno2205")}
+GAMES = dict(gametree.GAMES)  # the Toolbox's one game order
 ROLE = Qt.ItemDataRole.UserRole
-VARIANTS_KEPT = "#levels"  # the project files the three difficulties of a map made, kept apart from the map's own
+DOCUMENT_JOB = "document"  # the ``run_one`` key of a grow, a keep and a write over the open document
 
 
 class CMapWindow(QMainWindow):
@@ -64,15 +69,15 @@ class CMapWindow(QMainWindow):
         self._m_opening = 0  # counts the maps asked for: only the last one's reading is shown
         self._m_reading = ""  # the map being read now: one picked meanwhile says that it takes its place
         self.m_kept: dict[tuple, set[str]] = {}  # per game, project and map: the project files its last save made
+        self.m_opened: dict[tuple[str, str], suite_project.SOpened] = {}  # per project and game: the session's record
         self.m_choice = mapmod.SChoice()
-        self.m_last_variant_findings: list[str] = []  # what the checks found in the last three difficulties
         self.m_filter = QLineEdit(placeholderText=tr("maps.filter_maps"))
         self.m_list = QListWidget()
         self.m_view = CMapView()
         self.m_panel = CMapPanel(self._apply_element, self._apply_map, self._details)
         self._build()
         self.setWindowTitle(tr(TITLE))
-        self.statusBar().showMessage(tr("maps.file_gt_open_game_pick"))
+        self.statusBar().showMessage(tr("common.no_game_open"))
 
     # layout and menus
     def _build(self) -> None:
@@ -85,7 +90,9 @@ class CMapWindow(QMainWindow):
             split.addWidget(widget)
             split.setStretchFactor(split.count() - 1, stretch)
         split.setSizes([300, 900, 340])
-        self.setCentralWidget(split)
+        card = emptystate.game_card(tr("maps.card_title"), tr("maps.card_text"), GAMES, self.m_settings, self.open_game)
+        self.m_gate = emptystate.CGated(card, split)
+        self.setCentralWidget(self.m_gate)
         widgets.find_key(self, self.m_filter)
         self.m_filter.textChanged.connect(self._fill_list)
         self.m_list.itemActivated.connect(lambda item: self.open_map(item.data(ROLE)))
@@ -103,11 +110,16 @@ class CMapWindow(QMainWindow):
         centralmenu.mark(
             file.addAction(tr("sound.save_to_project"), self.save, QKeySequence.StandardKey.Save), centralmenu.SAVE
         )
+        windowkit.go_to_action(self, file, tr("common.go_to").rstrip("…"), self._map_rows, self.open_map)
         file.addAction(tr("maps.write_new_map"), self.save_as_new)
         file.addAction(tr("maps.write_easy_medium_hard"), self.write_variants)
         file.addAction(tr("maps.write_mod_folder"), self.write_mod_folder)
         edit, _undo, _redo = widgets.edit_menu(self, self.undo, self.redo)
-        edit.addAction(tr("maps.rotate_quarter_turn"), self.m_view.rotate_selected, QKeySequence("R"))
+        turn = QAction(tr("maps.rotate_quarter_turn"), self, shortcut=QKeySequence("E"))
+        turn.setShortcutContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)  # a letter: only in the map view
+        turn.triggered.connect(lambda _checked=False: self.m_view.rotate_selected())
+        edit.addAction(turn)
+        self.m_view.addAction(turn)
         edit.addAction(tr("maps.remove_element"), self.m_view.remove_selected, QKeySequence.StandardKey.Delete)
         edit.addAction(tr("maps.duplicate_element"), self._duplicate, QKeySequence("Ctrl+D"))
         edit.addAction(tr("maps.select_complex"), self._select_complex)
@@ -135,7 +147,7 @@ class CMapWindow(QMainWindow):
 
     def open_game(self, key: str, then: str = "", is_waiting: bool = False) -> None:
         """Open an installed game (its folder from the settings) off the window's thread; ``then``: a map to open."""
-        if not gamesync.may_switch(self, key, self._may_leave):  # asks; the suite's other apps follow
+        if not gamesync.may_switch(self, key, self._may_leave):  # asks; the Toolbox's other apps follow
             return
 
         def prepare(tree):
@@ -151,8 +163,9 @@ class CMapWindow(QMainWindow):
             self.m_tree, self.m_maps, self.m_paths = result
             self.m_key = key
             self.m_settings.apps.setdefault(APP, {})["game"] = key
+            self.m_gate.show_content()
             self._fill_list()
-            self.statusBar().showMessage(tr("maps.name_count_maps", name=GAMES.get(key, key), count=len(self.m_paths)))
+            self.statusBar().showMessage(trn("maps.name_count_maps", len(self.m_paths), name=GAMES.get(key, key)))
             if then:
                 self.open_map(then, is_waiting=is_waiting)
 
@@ -171,6 +184,10 @@ class CMapWindow(QMainWindow):
         self.m_panel.show_element(None)
         self.m_panel.m_findings.clear()
         self.setWindowTitle(tr(TITLE))
+
+    def _map_rows(self, query: str) -> list[tuple[str, object]]:
+        """The open game's maps whose path holds every word of ``query``: (the file name, the path)."""
+        return gotorows.by_words(((path.rsplit("/", 1)[-1], path) for path in self.m_paths), query)
 
     def _fill_list(self) -> None:
         self.m_list.clear()
@@ -217,6 +234,7 @@ class CMapWindow(QMainWindow):
             self.statusBar().showMessage(tr("maps.map_not_open", error=result))
             return
         doc, findings, pictures = result
+        self.m_gate.show_content()
         self.m_doc, self.m_saved, self.m_choice = doc, None, mapmod.SChoice()
         self.m_view.m_pictures.clear()
         self.m_view.set_doc(doc)
@@ -297,9 +315,8 @@ class CMapWindow(QMainWindow):
         if index is None:
             return
         element = self.m_doc.elements[index]
-        if element.kind != KIND_SLOT:  # the size box shows a fixed island's own class; only a slot stores one
-            values = {k: value for k, value in values.items() if k != "size"}
-        if element.kind == KIND_FIXED and values.get("MapFilePath", element.MapFilePath) != element.MapFilePath:
+        values = mapedits.element_values(element, values)
+        if mapedits.is_new_island_file(element, values):
             path = values["MapFilePath"]
             self._with_islands([path], lambda: self._set_values(index, values))  # its grid read off the thread
             if is_waiting:
@@ -461,20 +478,11 @@ class CMapWindow(QMainWindow):
         self.m_background.run(work, done)
 
     def _place_complex(self, other: mapdoc.CMapDoc, groups: list[list[int]]) -> None:
-        labels = [
-            tr("maps.count_islands_x_z", count=len(group), x=other.elements[group[0]].x, z=other.elements[group[0]].z)
-            for group in groups
-        ]
+        labels = mapedits.complex_labels(other, groups)
         label, ok = QInputDialog.getItem(self, tr("maps.complex_another_map"), tr("maps.complex"), labels, 0, False)
         if not ok:
             return
-        chosen = [other.elements[i].copy() for i in groups[labels.index(label)]]
-        x0, z0 = min(element.x for element in chosen), min(element.z for element in chosen)
-        cx, cz = self._centre()
-        for element in chosen:
-            element.x, element.z = element.x - x0 + int(cx) // 8 * 8, element.z - z0 + int(cz) // 8 * 8
-            key = element.MapFilePath.replace("\\", "/").lower()  # as ``CMapDoc.info`` looks it up
-            self.m_doc.m_extra_files.setdefault(key, other.info(element.MapFilePath))
+        chosen = mapedits.complex_copy(self.m_doc, other, groups[labels.index(label)], self._centre())
         self.m_view.select(self.m_doc.add_all(chosen))
         self.m_doc.learn_seams(chosen)
         self._load_pictures([element.MapFilePath for element in chosen])
@@ -486,12 +494,11 @@ class CMapWindow(QMainWindow):
     def _details(self, is_waiting: bool = False) -> None:
         """The selected fixed island's mine slots and areas: its slot objects read off the window's thread."""
         index = self._one()
-        if index is None or self.m_doc.elements[index].kind != KIND_FIXED or not self.m_doc.is_template:
+        if not mapedits.has_details(self.m_doc, index):
             self.statusBar().showMessage(tr("maps.select_one_fixed_island_map"))
             return
         doc, element = self.m_doc, self.m_doc.elements[index]
-        tree = doc.m_tree
-        field = doc.m_record.mine_field or {"anno117": "MineSlotActivation", "anno1800": "MineSlotMapping"}[doc.m_game]
+        field = mapedits.details_field(doc)
 
         def done(result) -> None:
             if self.m_doc is not doc:
@@ -504,11 +511,7 @@ class CMapWindow(QMainWindow):
                 doc.set_values(index, dialog.values())
                 self._edited()
 
-        self.m_background.run(
-            lambda: pool.island_slots(tree, element.MapFilePath, doc.m_maps.m_slot_assets),
-            done,
-            is_waiting=is_waiting,
-        )
+        self.m_background.run(lambda: mapedits.island_slots_of(doc, element), done, is_waiting=is_waiting)
 
     def _open_in_islands(self) -> None:
         index = self._one()
@@ -534,15 +537,9 @@ class CMapWindow(QMainWindow):
             self.statusBar().showMessage(str(exc))
             return
         doc = self.m_doc
-        tree = doc.m_tree
 
         def work():
-            scripts = {}
-            if doc.is_template:
-                asset = doc.m_maps.asset_of(doc.m_path)
-                names = [doc.m_path.rsplit("/", 1)[-1].rsplit(".", 1)[0], str(asset.guid) if asset else ""]
-                scripts = grow.scripts_naming(tree, names)
-            return doc.grow(sides, should_widen, scripts)
+            return mapedits.grow_work(doc, sides, should_widen)
 
         def done(result) -> None:
             if self.m_doc is not doc:
@@ -566,7 +563,15 @@ class CMapWindow(QMainWindow):
                 CReportDialog(result.report.lines(), self).exec()
 
         self.statusBar().showMessage(tr("maps.growing_map_session_file_too"))
-        self.m_background.run(work, done, is_waiting=is_waiting)
+        self._run_on_document(work, done, is_waiting)  # a refusal says why instead
+
+    def _run_on_document(self, work, done, is_waiting: bool = False) -> bool:
+        """A job that reads or changes the open document off the window's thread: one at a time (a grow, a keep and a
+        write over the same document would race); False, the reason said, when one runs."""
+        if self.m_background.run_one(DOCUMENT_JOB, work, done, is_waiting):
+            return True
+        self.statusBar().showMessage(tr("maps.job_running"))
+        return False
 
     def _show_report(self) -> None:
         if self.m_doc is None or self.m_doc.m_grown is None:
@@ -581,14 +586,12 @@ class CMapWindow(QMainWindow):
         doc, project = self.m_doc, self.project()
         if doc is None:  # the callers keep an open map only
             return
-        slot = (doc.m_game, str(project), kept_key)  # a path is the same in every game and project
+        slot = mapedits.kept_slot(doc, project, kept_key)
         earlier = self.m_kept.get(slot, set())
+        opened = self.m_opened.setdefault((str(project.folder), doc.m_game), suite_project.SOpened())
 
         def work():
-            files = files_of()
-            report = doc.m_grown.report.to_json() if doc.m_grown else ""
-            projectpart.save(project, doc.m_game, files, earlier, report)
-            return files
+            return mapedits.keep_files(doc, project, files_of, earlier, opened)
 
         def done(result) -> None:
             if isinstance(result, Exception):
@@ -597,11 +600,14 @@ class CMapWindow(QMainWindow):
             self.m_kept[slot] = set(result)
             if kept_key == doc.m_path and self.m_doc is doc:
                 self.m_saved = doc.render()
-            self.statusBar().showMessage(done_text or tr("maps.kept_files_project", count=len(result)))
+            note = opened.take_notes()
+            self.statusBar().showMessage(
+                " ".join(filter(None, (done_text or trn("maps.kept_files_project", len(result)), note)))
+            )
             if after is not None:
                 after()
 
-        self.m_background.run(work, done, is_waiting=is_waiting)
+        self._run_on_document(work, done, is_waiting)
 
     def save(self, is_waiting: bool = False) -> None:
         """Keep the map's files in the project (``map-edits``); what an earlier save made and this one lacks goes."""
@@ -609,43 +615,30 @@ class CMapWindow(QMainWindow):
             self.statusBar().showMessage(tr("common.nothing_changed"))
             return
         doc, choice = self.m_doc, self.m_choice
-        self._keep(
-            lambda: mapmod.map_files(doc, choice) if (doc.changed() or choice.is_as_new) else {}, doc.m_path, is_waiting
-        )
+        self._keep(lambda: mapedits.save_files(doc, choice), doc.m_path, is_waiting)
 
     def _new_guids(self, names: list[str]) -> dict[str, int]:
-        """The GUIDs offered for new maps: each its earlier one, else the highest free ones of the project's range."""
-        project = self.project()
-        kept = mapmod.read_guids(project.folder / projectpart.EDITS.edits)
-        taken, out = mapmod.taken_guids(project), {}
-        for name in names:
-            out[name] = mapmod.suggest_guid(project.guid_range, taken | set(out.values()), name, kept)
-        return out
+        return mapedits.new_guids(self.project(), names)
 
     def _guid_refused(self, picked: dict[str, int]) -> bool:
         """Show why a new map may not take its GUID; True when one is refused (also two maps with one GUID)."""
-        project = self.project()
-        folder = project.folder / projectpart.EDITS.edits
-        kept, taken = mapmod.read_guids(folder), mapmod.taken_guids(project)
-        if len(set(picked.values())) < len(picked):
-            self.statusBar().showMessage(tr("maps.two_new_maps_cannot_share"))
-            return True
-        for name, guid in picked.items():
-            problem = mapmod.guid_problem(guid, project.guid_range, taken, kept, name)
-            if problem:
-                self.statusBar().showMessage(problem)
-                return True
-        for name, guid in picked.items():
-            mapmod.keep_guid(folder, name, guid)
-        return False
+        problem = mapedits.claim_guids(self.project(), picked)
+        if problem:
+            self.statusBar().showMessage(problem)
+        return bool(problem)
 
     def save_as_new(self) -> None:
         if self.m_doc is None or not self.m_doc.is_template:
             self.statusBar().showMessage(tr("maps.new_map_template_117_1800"))
             return
         project = self.project()
-        name = self.m_doc.m_path.rsplit("/", 1)[-1].rsplit(".", 1)[0] + "_edited"
-        dialog = CNewMapDialog(name, self._new_guids([name])[name], self)
+        name = mapedits.new_map_name(self.m_doc.m_path)
+        try:
+            offered = self._new_guids([name])[name]
+        except CProjectFileError as exc:  # the GUID files do not read: no number is offered as free
+            self.statusBar().showMessage(str(exc))
+            return
+        dialog = CNewMapDialog(name, offered, self)
         if not dialog.exec():
             return
         name, guid = dialog.values()
@@ -660,34 +653,33 @@ class CMapWindow(QMainWindow):
             self.statusBar().showMessage(tr("maps.difficulties_map_templates_117_1800"))
             return
         doc, project = self.m_doc, self.project()
-        base = doc.m_path.rsplit("/", 1)[-1].rsplit(".", 1)[0].replace("_medium", "")
         if picked is None:
-            offered = self._new_guids([f"{base}_{level.key}" for level in variants.LEVELS])
-            siblings = all(doc.m_tree.exists(variants.sibling(doc.m_path, k) or "-") for k in ("easy", "hard"))
-            guids = {level.key: offered[f"{base}_{level.key}"] for level in variants.LEVELS}
-            dialog = CVariantsDialog(base, guids, siblings, self)
+            try:
+                offer = mapedits.variants_offer(doc, project)
+            except CProjectFileError as exc:  # the GUID files do not read: no number is offered as free
+                self.statusBar().showMessage(str(exc))
+                return
+            dialog = CVariantsDialog(*offer, self)
             if not dialog.exec():
                 return
             picked = dialog.values()
-        as_new, name, guids = picked
-        if as_new and self._guid_refused({f"{name}_{k}": guid for k, guid in guids.items()}):
+        guids = mapedits.new_variant_guids(picked)
+        if guids and self._guid_refused(guids):
             return
-        choice = mapmod.SChoice(as_new, name, 0, project.mod_id)
-        found: dict = {}
-
-        def files_of():
-            files, findings = mapmod.variant_files(doc, choice, guids)
-            found.update(findings)
-            return files
+        run = mapedits.CVariantRun(doc, project, picked)
 
         def after() -> None:  # what the checks find in each level, shown once the files are kept
-            titles = {level.key: level.title for level in variants.LEVELS}
-            problems = [f"{tr(titles[level])}: {finding.text}" for level, fs in found.items() for finding in fs]
-            self.m_last_variant_findings = problems
+            problems = run.problems()
             if problems and not is_waiting:
                 CReportDialog(problems, self).exec()
 
-        self._keep(files_of, doc.m_path + VARIANTS_KEPT, is_waiting, tr("maps.kept_three_difficulties_project"), after)
+        self._keep(
+            run.files,
+            doc.m_path + mapedits.VARIANTS_KEPT,
+            is_waiting,
+            tr("maps.kept_three_difficulties_project"),
+            after,
+        )
 
     def write_mod_folder(self) -> None:
         if self.m_doc is None:
@@ -696,11 +688,7 @@ class CMapWindow(QMainWindow):
         if not folder:
             return
         doc, choice = self.m_doc, self.m_choice
-        mod_id = (
-            choice.mod_id
-            if choice.is_as_new
-            else "map-" + doc.m_path.rsplit("/", 1)[-1].rsplit(".", 1)[0].replace("_", "-")
-        )
+        mod_id = mapedits.mod_id_of(doc, choice)
 
         def work():
             report = doc.m_grown.report.to_json() if doc.m_grown else ""
@@ -714,15 +702,11 @@ class CMapWindow(QMainWindow):
             )
             self.statusBar().showMessage(text)
 
-        self.m_background.run(work, done)
+        self._run_on_document(work, done)
 
     def _may_leave(self) -> bool:
         """Ask before an unkept edited map is left (another map opened, the window closed)."""
-        if (
-            self.m_doc is None
-            or not self.m_doc.m_undos
-            or (self.m_saved is not None and self.m_doc.render() == self.m_saved)
-        ):
+        if not mapedits.has_unkept_edits(self.m_doc, self.m_saved):
             return True
 
         def keep() -> bool:

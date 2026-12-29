@@ -9,16 +9,10 @@ when a command runs, so the parser needs nothing beyond the standard library. do
 from __future__ import annotations
 
 import argparse
-import os
 from pathlib import Path
 
-from ..infra.i18n import tr
+from ..infra.i18n import tr, trn
 from ..islands.ports import regions
-
-
-def env_var(key: str) -> str:
-    """The environment variable naming a game's install (``ANNO117_DIR``, ``ANNO2070_DIR``)."""
-    return f"ANNO{key.removeprefix('anno').upper()}_DIR"
 
 
 def register(sub: argparse._SubParsersAction) -> None:
@@ -62,13 +56,12 @@ def register(sub: argparse._SubParsersAction) -> None:
 
 def open_game(key: str, folder: Path | None, cache: Path | None):
     """An install as an ``islandconvert.CGameSide`` (the folder, else its environment variable)."""
-    from ..othergames.installs import GAMES
-    from .islandconvert import CGameSide
+    from ..islandkit.ports.islandconvert import CGameSide
+    from ..othergames.installs import GAMES, env_var, install_from
 
-    var = env_var(key)
-    root = folder or (Path(os.environ[var]) if os.environ.get(var) else None)
+    root = install_from(folder, key)
     if root is None or not root.is_dir():
-        raise ValueError(tr("islands.no_install_pass_set", game=key, var=var))
+        raise ValueError(tr("islands.no_install_pass_set", game=key, var=env_var(key)))
     tree = GAMES[key].index(root, cache / "index" if cache else None)
     if key == "anno117":
         from ..islands.islandview import CFiles
@@ -78,8 +71,8 @@ def open_game(key: str, folder: Path | None, cache: Path | None):
 
 
 def cmd_convert(args) -> int:
+    from ..islandkit.ports import islandconvert
     from ..modloader.modswap import check_folder_name, check_holds
-    from . import islandconvert
 
     mod_id = check_folder_name(args.mod_id)  # one folder name: never "..", a path or a device name
     check_holds(args.out.resolve() / mod_id, mod_id)  # before the port's work: never another mod's or a game's folder
@@ -110,7 +103,7 @@ def cmd_convert(args) -> int:
         print(islandconvert.summary(item))
     out = args.out.resolve() / mod_id
     written = islandconvert.write_mod(out, mod_id, mod_id, target.game, done)
-    print(tr("islands.count_islands_written_out", count=len(written), out=out))
+    print(trn("islands.count_islands_written_out", len(written), out=out))
     return 0
 
 

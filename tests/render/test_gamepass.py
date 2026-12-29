@@ -37,6 +37,22 @@ def test_the_view_draws_on_while_the_clouds_and_fog_settle(monkeypatch):
     assert gate.busy() == 0
 
 
+def test_the_view_is_busy_while_the_modules_workers_still_make_pipelines(monkeypatch):
+    """A frame leaves the parts of an unmade pipeline out: it is no quiet frame for a picture."""
+    from annotoolbox.render import ownpass
+
+    monkeypatch.setattr(ownpass.COwnPass, "busy", lambda self: 0)
+    stats = {"pending": 2}
+    gate = object.__new__(CGamePass)
+    gate.m_is_settling = False
+    gate.m_native = SimpleNamespace(m_device=SimpleNamespace(pipeline_stats=stats))
+    assert gate.busy() == 2
+    stats["pending"] = 0
+    assert gate.busy() == 0
+    gate.m_native = SimpleNamespace(m_device=None)  # the device is not made yet
+    assert gate.busy() == 0
+
+
 def test_the_native_path_is_not_made_with_the_switch_off_and_leaves_the_frame_as_it_is():
     gate = object.__new__(CGamePass)
     gate.m_is_native_wanted, gate.m_native = False, None

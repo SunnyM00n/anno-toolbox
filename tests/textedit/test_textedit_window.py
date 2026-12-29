@@ -10,10 +10,12 @@ pytest.importorskip("PySide6")
 from tests.suite.suitefakes import shown_texts, untranslated
 from tests.textedit.texteditfakes import AUDIO, GERMAN_117, META_TWINS, METADATA, PORTRAIT, XML_117, text_export
 
+from annotoolbox.gamedata.texts import exchange
+from annotoolbox.gamedata.texts.editfile import CEditFile
 from annotoolbox.infra import i18n
+from annotoolbox.infra.i18n import tr
 from annotoolbox.suite.settings import CSettings
-from annotoolbox.textedit import exchange, projectpart
-from annotoolbox.textedit.editfile import CEditFile
+from annotoolbox.textedit import projectpart
 from annotoolbox.textedit.textwindow import CTextWindow
 
 
@@ -35,7 +37,9 @@ def _opened(qt, tmp_path):
     settle(qt, win)
     yield win
     win.doc.m_is_dirty = False
+    win.m_background.join()  # no job still answering into a window that is closing
     win.close()
+    qt.processEvents()
 
 
 def settle(qt, win) -> None:
@@ -113,6 +117,26 @@ def test_a_filter_by_status_finds_the_untranslated_and_the_next_one_is_selected(
     assert window.current_key() == "-12"
 
 
+def test_ctrl_p_lists_the_shown_rows_by_words_and_picks_one_and_the_game_gate_is_open(qt, window):
+    assert not window.m_gate.is_card_shown()
+    rows = window._text_rows("wood")
+    assert [key for _text, key in rows] == ["-13"] and rows[0][0].startswith("-13  Wood")
+    window.select_key("-12")
+    assert window.current_key() == "-12"
+    window.select_key("not a row")  # a row the filters hide: nothing moves
+    assert window.current_key() == "-12"
+
+
+def test_a_card_with_a_button_per_game_stands_before_a_game_is_open(qt, tmp_path):
+    from annotoolbox.textedit import textwindow
+
+    folders = {key: str(tmp_path) for key in textwindow.GAMES}
+    win = CTextWindow(CSettings(workspace=str(tmp_path / "ws"), **folders), tmp_path / "settings.json")
+    assert win.m_gate.is_card_shown() and len(win.m_gate.m_card.m_buttons) == len(textwindow.GAMES)
+    assert win._text_rows("x") == []  # no document
+    win.close()
+
+
 def test_a_translation_goes_out_as_csv_and_comes_back(qt, window):
     shown = exchange.rows_of(window.doc, window.m_model.m_ids)
     assert [r.id for r in shown] == window.m_model.m_ids
@@ -148,7 +172,7 @@ def test_an_import_and_an_export_run_off_the_windows_thread_and_come_back(qt, wi
     window.export_path(str(out), is_waiting=True)
     assert exchange.read("po", out.read_bytes())[0].id == window.m_model.m_ids[0]
     window.import_path(str(tmp_path / "missing.csv"), is_waiting=True)
-    assert "did not read" in window.statusBar().currentMessage()
+    assert tr("texts.path_not_read_error", path="\0", error="\0").split("\0")[0] in window.statusBar().currentMessage()
 
 
 def test_an_import_read_for_a_game_that_was_left_meanwhile_is_not_applied_to_the_next(
@@ -242,7 +266,7 @@ def test_the_panel_shows_the_speaker_the_twins_and_fills_them_and_a_voice_that_c
     assert win.m_model.m_ids == ["-20", "-23"]
     win._play("target", is_waiting=True)
     settle(qt, win)
-    assert win.statusBar().currentMessage().startswith("cannot play")
+    assert win.statusBar().currentMessage().startswith(tr("common.cannot_play_error", error="\0").split("\0")[0])
 
 
 def test_the_tool_bar_holds_the_panels_actions_and_the_counter_warns_of_a_longer_translation(window):
@@ -250,7 +274,7 @@ def test_the_tool_bar_holds_the_panels_actions_and_the_counter_warns_of_a_longer
 
     bar, edit = window.m_tool_bar, window.menuBar().actions()[1].menu()
     shown = [action.text().replace("&", "") for action in bar.actions()]
-    assert shown == ["Apply (Ctrl+Enter)", "Revert to the game's text", "Copy the source", "Next untranslated"]
+    assert shown == ["Apply", "Revert to the game's text", "Copy the source", "Next untranslated"]
     assert set(bar.actions()) <= set(edit.actions()) and bar.objectName() == "textsBar"  # each one is in Edit too
     panel, taken = window.m_detail, []
     panel.m_actions.apply = taken.append
@@ -270,7 +294,7 @@ def test_the_tool_bar_holds_the_panels_actions_and_the_counter_warns_of_a_longer
 
 
 def test_the_target_box_keeps_placeholders_whole_offers_them_and_marks_the_wrong_ones(window):
-    from annotoolbox.suite.tokenbox import CTokenBox
+    from annotoolbox.suite.widgets.tokenbox import CTokenBox
 
     window.m_table.selectRow(0)  # "Save & exit {0} <b>now</b>"
     detail = window.m_detail
@@ -286,3 +310,12 @@ def test_another_app_asks_for_a_text_and_the_search_lists_it(qt, window):
     window.find_line("anno117", "-13")
     settle(qt, window)
     assert window.m_search.text() == "-13" and window.m_model.m_ids == ["-13"]
+
+
+def test_apply_is_a_word_and_the_key_is_in_its_tool_tip(window):
+    apply = window.m_tool_bar.actions()[0]
+    assert (
+        apply.text().replace("&", "") == tr("texts.apply")
+        and "Ctrl+Enter" in apply.toolTip()
+        and "Ctrl" not in apply.text()
+    )

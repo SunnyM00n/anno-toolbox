@@ -20,13 +20,12 @@ from PySide6.QtGui import QGuiApplication, QOpenGLContext, QRhi, QRhiGles2InitPa
 from PySide6.QtWidgets import QRhiWidget
 
 from ..infra.i18n import tr
-from . import vulkanprobe
+from . import nativegpu, vulkanprobe
 from .nativelook import direct3d_here
 from .rhidevice import CRhiContext
 from .shaderbake import TARGETS
 
 ENV = "ANNO_RENDERER"
-DEBUG_ENV = "ANNO_D3D12_DEBUG"  # "1": the graphics API's debug layer, where Windows' Graphics Tools are installed
 BACKENDS = ("gl", "d3d12", "d3d11", "vulkan", "opengl")  # gl: moderngl; opengl: QRhi's OpenGL backend
 DEFAULT = "gl"
 LABELS = {"gl": "OpenGL (moderngl)", "d3d12": "Direct3D 12", "d3d11": "Direct3D 11", "vulkan": "Vulkan",
@@ -178,7 +177,7 @@ class CRhiView(QRhiWidget):
         super().__init__(parent)
         self.m_backend = backend
         self.setApi(_API[backend])
-        if os.environ.get(DEBUG_ENV, "") == "1":  # the native backend's checks (native-backend.md 8.2)
+        if nativegpu.qrhi_debug_layer():  # the native backend's checks (native-backend.md 8.2)
             self.setDebugLayerEnabled(True)
         self.m_ctx: CRhiContext | None = None
         self.m_failed = ""
@@ -204,9 +203,7 @@ class CRhiView(QRhiWidget):
             traceback.print_exc()
         finally:
             if getattr(ctx, "m_rhi", None) is not None:  # the native backend's hold on the device (it would keep the
-                from . import nativegpu  # device alive) goes first; imported here: it is Windows only
-
-                nativegpu.detach(ctx.m_rhi)
+                nativegpu.detach(ctx.m_rhi)  # device alive) goes first
             ctx.release()
 
     def released(self, ctx: CRhiContext) -> None:

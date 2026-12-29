@@ -129,13 +129,16 @@ static void rebuild(int keep_texts, const char *why) {
 void hlib_mods_index(void) {
     if (g_generation) return;
     AcquireSRWLockExclusive(&g_build);
-    if (!g_generation) {
-        write_begin();
-        if (!g_place_named) place_default(&g_place);
-        ReleaseSRWLockExclusive(&g_lock);
-        rebuild(1, "this start");
+    __try { /* a table's callback or the walk faulting must not leave the build lock held: the next build would spin */
+        if (!g_generation) {
+            write_begin();
+            if (!g_place_named) place_default(&g_place);
+            ReleaseSRWLockExclusive(&g_lock);
+            rebuild(1, "this start");
+        }
+    } __finally {
+        ReleaseSRWLockExclusive(&g_build);
     }
-    ReleaseSRWLockExclusive(&g_build);
 }
 
 void hlib_mods_release(void) {
@@ -164,8 +167,11 @@ int hlib_mods_paths(const char *file_name, HlibPathFn fn, void *ctx) {
     int n = 0;
     hlib_mods_index();
     read_begin();
-    for (int i = 0; (i = mds_index_next(&g_index, file_name, i)) >= 0; i++, n++) fn(g_index.f[i].path, ctx);
-    read_end();
+    __try { /* the readers' lock is put back when a callback faults (the next writer would spin for ever) */
+        for (int i = 0; (i = mds_index_next(&g_index, file_name, i)) >= 0; i++, n++) fn(g_index.f[i].path, ctx);
+    } __finally {
+        read_end();
+    }
     return n;
 }
 
@@ -177,8 +183,11 @@ static int each_locked(const char *file_name, HlibFileFn fn, void *ctx) {
         char *own = NULL, *text = g_index.f[i].text;
         if (!text) text = own = read_file(&g_index.f[i], &len);
         if (!text) continue;
-        fn(g_index.f[i].path, text, len, ctx);
-        hlib_file_free(own);
+        __try {
+            fn(g_index.f[i].path, text, len, ctx);
+        } __finally {
+            hlib_file_free(own);
+        }
         n++;
     }
     return n;
@@ -186,32 +195,44 @@ static int each_locked(const char *file_name, HlibFileFn fn, void *ctx) {
 
 int hlib_mods_each(const char *file_name, HlibFileFn fn, void *ctx) {
     hlib_mods_index();
+    int n = 0;
     read_begin();
-    int n = each_locked(file_name, fn, ctx);
-    read_end();
+    __try {
+        n = each_locked(file_name, fn, ctx);
+    } __finally {
+        read_end();
+    }
     return n;
 }
 
 int hlib_main_document_each(HlibFileFn fn, void *ctx) {
     char name[MDS_NAME_CAP];
+    int n = 0;
     hlib_mods_index();
     read_begin();
-    lstrcpynA(name, g_place.main_document, sizeof(name));
-    int n = each_locked(name, fn, ctx);
-    if (g_place.addon_document[0]) { /* the add-on's own tables, after the main ones (a row read before is kept) */
-        lstrcpynA(name, g_place.addon_document, sizeof(name));
-        n += each_locked(name, fn, ctx);
+    __try {
+        lstrcpynA(name, g_place.main_document, sizeof(name));
+        n = each_locked(name, fn, ctx);
+        if (g_place.addon_document[0]) { /* the add-on's own tables, after the main ones (a row read before is kept) */
+            lstrcpynA(name, g_place.addon_document, sizeof(name));
+            n += each_locked(name, fn, ctx);
+        }
+    } __finally {
+        read_end();
     }
-    read_end();
     return n;
 }
 
 char *hlib_mods_read(const char *path, size_t *len) {
     hlib_mods_index();
+    char *text = NULL;
     read_begin();
-    int i = mds_index_find(&g_index, path);
-    char *text = i >= 0 ? read_file(&g_index.f[i], len) : hlib_file_read(path, len);
-    read_end();
+    __try { /* the branch's table reader is a callback */
+        int i = mds_index_find(&g_index, path);
+        text = i >= 0 ? read_file(&g_index.f[i], len) : hlib_file_read(path, len);
+    } __finally {
+        read_end();
+    }
     return text;
 }
 
@@ -241,8 +262,11 @@ int hlib_mods_place_set(const MdsPlace *p) {
 
 static void reindex_run(void *p) {
     AcquireSRWLockExclusive(&g_build);
-    rebuild(0, (const char *)p);
-    ReleaseSRWLockExclusive(&g_build);
+    __try {
+        rebuild(0, (const char *)p);
+    } __finally {
+        ReleaseSRWLockExclusive(&g_build);
+    }
     hlib_data_replaced(); /* its table is read again from the new index at its next use */
 }
 
@@ -252,7 +276,11 @@ static DWORD WINAPI reindex_worker(LPVOID p) {
     (void)p;
     do {
         InterlockedExchange(&g_reindex_wanted, 0);
-        hlib_guarded("mods reindex", reindex_run, (void *)s_reindex_why);
+        __try { /* our own thread: the guard passes a C++ exception on, and nothing above would catch it */
+            hlib_guarded("mods reindex", reindex_run, (void *)s_reindex_why);
+        } __except (GetExceptionCode() == 0xE06D7363u ? EXCEPTION_EXECUTE_HANDLER : EXCEPTION_CONTINUE_SEARCH) {
+            hlib_log("mods: the index build ended by an exception, the old index stays");
+        }
         InterlockedExchange(&g_reindex_running, 0);
     } while (g_reindex_wanted && 0 == InterlockedExchange(&g_reindex_running, 1));
     return 0;

@@ -27,12 +27,13 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ...infra.i18n import N_, tr
-from ...suite import links
+from ...infra.i18n import N_, tr, trn
+from ...islandkit.editsession import group_key, is_foliage, label_of
+from ...islands.editmodel import game_of
+from ...suite.link import links
+from .. import propedits
 from ..editlists import library_items, object_groups
-from ..editsession import game_of, group_key, is_foliage, label_of
 from .desktopcolor import CColorButton
-from .desktopgizmo import euler_of, quat_of
 from .desktopslotstab import CSlotsPanel
 from .desktopview import fly_to
 
@@ -222,7 +223,7 @@ class CLibraryPanel(QWidget):
                 top.addChild(child)
                 shown += 1
             top.setExpanded(query or group == tr("islands.forest_island"))
-        self.m_count.setText(tr("islands.total_in_groups", total=total, groups=len(groups)))
+        self.m_count.setText(trn("islands.total_in_groups", total, where=trn("common.n_groups", len(groups))))
 
     def _pick(self, item) -> None:
         entry = item.data(0, Qt.ItemDataRole.UserRole)
@@ -408,7 +409,7 @@ class CObjectsPanel(QWidget):
 
 class CPropertiesPanel(QWidget):
     """The selected object's place, turn and size, or the selected river point's width / lake's level; its asset
-    and its model open in the suite's other apps (``suite.links``)."""
+    and its model open in the Toolbox's other apps (``suite.link.links``)."""
 
     def __init__(self, doc: CIslandDoc) -> None:
         super().__init__()
@@ -508,12 +509,8 @@ class CPropertiesPanel(QWidget):
 
     @staticmethod
     def _values(entry) -> dict[str, float]:
-        """An object's place, turn and size as the fields show them (a scale per axis: three fields)."""
-        yaw, tx, tz = euler_of(entry.rotation)
-        values = dict(zip("xyz", entry.position, strict=True)) | {"yaw": yaw, "tx": tx, "tz": tz}
-        if isinstance(entry.scale, list):
-            return values | dict(zip(("sx", "sy", "sz"), entry.scale, strict=True))
-        return values | {"s": entry.scale}
+        """An object's place, turn and size as the fields show them."""
+        return propedits.entry_values(entry)
 
     def _unchanged(self, key: str, now: float) -> bool:
         """Whether the field ``key`` still shows ``now``, the value it was filled with: a field only left (Tab, a
@@ -522,104 +519,18 @@ class CPropertiesPanel(QWidget):
         return abs(spin_box.value() - float(now)) <= 0.5 * 10 ** -spin_box.decimals()
 
     def show_water(self, water) -> None:
-        session = self.m_doc.m_session
-        if water is None:
-            self.m_title.setText(
-                tr("islands.click_river_coast_point_lake")
-                if session.m_water_net
-                else tr("islands.island_no_river_network_water")
-            )
-            return self._visible(())
-        if "lake" in water:
-            self.m_title.setText(tr("islands.lake_name", name=water["lake"]))
-            self._visible(["level"])
-            self.m_fields["level"].setValue(session.lake_level(water["lake"]))
-            return
-        if "outline" in water:
-            self.m_title.setText(
-                tr(
-                    "islands.lake_outline_point_drag_over",
-                    name=water["outline"],
-                    point=water["point"] + 1,
-                    n=len(session.lake_outline(water["outline"])),
-                )
-            )
-            return self._visible(())
-        if "coast" in water:
-            point_count = len(session.m_path.coast(water["coast"])["points"])
-            self.m_title.setText(
-                tr(
-                    "islands.coast_line_point_drag_over",
-                    name=water["coast"],
-                    point=water["point"] + 1,
-                    n=point_count,
-                )
-            )
-            return self._visible(())
-        if "shape" in water:
-            shape = {
-                "name": water["k"],
-                "point": water["point"] + 1,
-                "n": len(session.m_path.shapes(water["shape"])[water["k"]]["points"]),
-            }
-            self.m_title.setText(
-                tr("islands.camera_blocker_point_drag_over", **shape)
-                if water["shape"] == "camera"
-                else tr("islands.build_blocker_point_drag_over", **shape)
-            )
-            return self._visible(())
-        if water["river"] >= len(session.m_water_net["rivers"]) or water["point"] >= len(
-            session.river(water["river"])["points"]
-        ):
-            return self.show_water(None)  # an undo took the selected point away
-        river = session.river(water["river"])
-        self.m_title.setText(
-            tr(
-                "islands.river_point_water_del_remove",
-                name=water["river"],
-                point=water["point"] + 1,
-                n=len(river["points"]),
-                level=f"{river['points'][water['point']][1]:.2f}",
-            )
-        )
-        self._visible(["width"])
-        self.m_fields["width"].setValue(river["widths"][water["point"]])
+        panel = propedits.water_panel(self.m_doc.m_session, water)
+        self.m_title.setText(panel.title)
+        self._visible(panel.visible)
+        for key, value in panel.values.items():
+            self.m_fields[key].setValue(value)
 
     def _edited(self, key: str) -> None:
-        """A field was edited (or only left): the selected river point, lake or object takes its value as one change;
-        the object's other values stay its own, not the fields' rounded ones."""
+        """A field was edited (or only left): the selected river point, lake or object takes its value as one change."""
         session, value = self.m_doc.m_session, self.m_fields[key].value()
-        water = self.m_doc.m_view.m_water_sel
-        if key in ("width", "level"):
-            if (
-                water is not None
-                and key == "level"
-                and "lake" in water
-                and not self._unchanged(key, session.lake_level(water["lake"]))
-            ):
-                before = session.water_snapshot()
-                session.set_lake_level(water["lake"], value)
-                session.end_water(before, tr("islands.lake_level"))
-            elif water is not None and key == "width" and "river" in water:
-                if not self._unchanged(key, session.river(water["river"])["widths"][water["point"]]):
-                    before = session.water_snapshot()
-                    session.set_river_width(water["river"], water["point"], value)
-                    session.end_water(before, tr("islands.river_width"))
-            return
-        entry = self.m_entry
-        if entry is None or not entry.is_alive or entry.kind == "tree":
-            return
-        values = self._values(entry)
-        if key not in values or self._unchanged(key, values[key]):
-            return
-        values[key] = value
-        if key in ("x", "y", "z"):
-            session.transform(entry, tr("islands.move_lower"), position=[values["x"], values["y"], values["z"]])
-        elif key in ("yaw", "tx", "tz"):
-            session.transform(
-                entry, tr("islands.rotation"), rotation=quat_of(values["yaw"], values["tx"], values["tz"])
+        if key in propedits.WATER_KEYS:
+            propedits.edit_water(
+                session, key, value, self.m_doc.m_view.m_water_sel, lambda now: self._unchanged(key, now)
             )
-        elif key == "s":
-            session.transform(entry, tr("common.scale"), scale=values["s"])
-        else:
-            session.transform(entry, tr("common.scale"), scale=[values["sx"], values["sy"], values["sz"]])
+            return
+        propedits.edit_entry(session, self.m_entry, key, value, lambda now: self._unchanged(key, now))

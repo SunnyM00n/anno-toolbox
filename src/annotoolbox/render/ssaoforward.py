@@ -32,7 +32,6 @@ SPLIT_OFFSETS = ((0.5, 0.5), (0.5, 2.5))  # DeInterleaveDepth's two dispatches: 
 # depths, small and large scale, fore- and background radius
 SETTINGS = {"radius": 2.0, "bias": 0.2, "power": 2.0, "sharpness": 3.0, "near_sharpness": 10.0, "near_depth": 0.0,
             "far_depth": 0.2, "small": 1.0, "large": 1.0, "foreground": 0.05, "background": 0.35}  # fmt: skip
-ADAPTIVE = True  # USE_ADAPTIVE_SAMPLING
 GOLDEN = 0.6180339887498949
 
 
@@ -52,7 +51,7 @@ def global_values(size_px: tuple[int, int], camera: gs.SCamera, settings: dict |
     width, height = (max(1, int(value)) for value in size_px)
     p00, p11 = abs(float(camera.projection[0, 0])), abs(float(camera.projection[1, 1]))
     near, far = float(camera.near), float(camera.far)
-    radius = max(1e-6, settings["radius"] * 0.25) * (1.0 if ADAPTIVE else 0.5)
+    radius = max(1e-6, settings["radius"] * 0.25)  # the factors are those of USE_ADAPTIVE_SAMPLING, which DEFINES sets
     to_screen = radius * 0.5 * height * p11
     bias = _clamp(settings["bias"], 0.0, 0.5)
     far_sharp = max(0.0, settings["sharpness"]) * 4.0
@@ -65,7 +64,7 @@ def global_values(size_px: tuple[int, int], camera: gs.SCamera, settings: dict |
         "cBlurSharpnessNear": max(1.0, settings["near_sharpness"]) * far_sharp,
         "cBlurSharpnessNearDepth": near + (far - near) * settings["near_depth"] * 0.05,
         "cBlurSharpnessFarDepth": near + 1e-6 + (far - near) * settings["far_depth"] * 0.2,
-        "cSmallScaleAOFac": 2.0 * _clamp(settings["small"], 0.0, 4.0) / (1.0 - bias) * (1.0 if ADAPTIVE else 0.6),
+        "cSmallScaleAOFac": 2.0 * _clamp(settings["small"], 0.0, 4.0) / (1.0 - bias),
         "cLargeScaleAOFac": _clamp(settings["large"], 0.0, 4.0) / (1.0 - bias) * 0.6,
         "cForegroundRadiusPixels": to_screen / max(1e-6, near, settings["foreground"] * far * 0.2),
         "cBackgroundRadiusPixels": to_screen / max(1e-6, 2.0 * near, settings["background"] * far * 0.4),

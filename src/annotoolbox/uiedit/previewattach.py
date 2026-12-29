@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from ..uiengine import projectpart
 from ..uiengine.previewdefaults import CStore, SDefaults
-from . import previewpanel
+from . import previewpanel, projectfiles
 
 
 def drop_made(samples) -> None:
@@ -34,15 +34,15 @@ def attach(window, game: str) -> CStore:
         window._redraw()
 
     store.m_listeners.append(changed)
+    store.m_on_refused = lambda reason: projectfiles.tell_refused(window, ValueError(reason))
     if getattr(window, "play", None) is not None:
         window.play.store_opened(store)  # Play mode reads and writes its choices through it
     window.m_ctx.m_defaults = store.m_defaults
     if window.m_pictures is not None:
         window.m_pictures.m_defaults = store.m_defaults
     if game == "anno117":
-        window.m_background.run(
-            lambda: _catalogue(window.settings), lambda catalogue: _learned(window, store, catalogue)
-        )
+        settings = window.settings  # read here: the job's thread touches no widget
+        window.m_background.run(lambda: _catalogue(settings), lambda catalogue: _learned(window, store, catalogue))
     panel = getattr(window, "preview_panel", None)
     if panel is not None:
         previewpanel.open_game(window, store, is_loading=game == "anno117")  # its choices come with the catalogue

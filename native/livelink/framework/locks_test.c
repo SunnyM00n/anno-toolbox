@@ -28,6 +28,8 @@ static int s_open = 1;
 int core_lc_lock_open(const HlibLock *k) { return (void)k, s_open; }
 static int s_faults, s_fault_module;
 void core_lc_fault(int module, const char *site) { (void)site, s_faults++, s_fault_module = module; }
+static int s_released, s_released_owner;
+int hlib_pause_release_owner(int owner) { return s_released++, s_released_owner = owner, 0; }
 int hlib_installing_module(void) { return -1; }
 void hlib_logf(const char *fmt, ...) { (void)fmt; }
 void hlib_log(const char *line) { (void)line; }
@@ -83,8 +85,36 @@ static void lock_fault(void) {
     CHECK(hlib_lock_fault(&bare, "early") && bare.dead && s_fault_module == -1);
 }
 
+/* a lock that several modules share for one pause owner (energy and eco): its death, by whichever route, releases the
+   owner's claims once, though the faulted module is the other one; a lock with no owner releases nothing */
+static void shared_owner(void) {
+    static HlibLock shared, plain, script;
+    hlib_lock_init(&shared, "shared");
+    shared.module = 5, shared.pause_owner = 1;
+    s_released = 0;
+    CHECK(hlib_lock_fault(&shared, "why") && s_released == 1 && s_released_owner == 1 && s_fault_module == 5);
+    CHECK(!hlib_lock_fault(&shared, "again") && s_released == 1);
+    hlib_lock_init(&plain, "plain");
+    CHECK(hlib_lock_fault(&plain, "why") && s_released == 1);
+    hlib_lock_init(&script, "script");
+    script.pause_owner = 4;
+    s_open = 1, s_faulting = 1;
+    for (int i = 0; i < HLIB_SCRIPT_MUTE_AFTER; i++) hlib_locked_script(&script, ro_count, NULL, HLIB_OFF_NUMBER);
+    CHECK(script.dead && s_released == 2 && s_released_owner == 4);
+    s_faulting = 0;
+    {
+        static HlibLock run;
+        hlib_lock_init(&run, "run");
+        run.pause_owner = 2;
+        s_faulting = 1;
+        CHECK(!hlib_locked(&run, "site", (HlibThunk)ro_count, NULL) && run.dead && s_released == 3 && s_released_owner == 2);
+        s_faulting = 0;
+    }
+}
+
 int main(void) {
     lock_fault();
+    shared_owner();
     hlib_lock_init(&g_lock, "test");
     CHECK(lua_ro_count(NULL) == 1 && s_kind == 'n' && s_value == 7);
     CHECK(lua_ro_can(NULL) == 1 && s_kind == 'b' && s_value == 1);

@@ -24,10 +24,9 @@ from ..uicore.drawlist import EBlend, SClip, SDrawItem, SFrame, SPictureRef
 from ..uicore.interfaces import IPictureSource, SDrawing
 from ..uicore.matrices import IDENTITY
 from ..uicore.picturedecode import SPicture
-from . import canvas, gpucanvas, linearcanvas, worldscene
-from .worldscene import CScene
-
-MAX_SIDE_PX = 4096  # [I] the largest side of a preview picture: a closer zoom enlarges it (memory and time)
+from ..uicore.regiondraw import MAX_SIDE_PX
+from ..uicore.worldscene import CScene
+from . import canvas, gpucanvas, linearcanvas, worldimage
 
 
 class EBackend(Enum):
@@ -232,7 +231,7 @@ def _scene(request: SDrawRequest) -> np.ndarray:
     if request.world is None:
         return np.broadcast_to(lightspace.tint(request.background), (height, width, 3))
     image = (
-        worldscene.to_qimage(request.world)
+        worldimage.to_qimage(request.world)
         .scaled(width, height, Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation)
         .convertToFormat(QImage.Format.Format_RGB888)
     )

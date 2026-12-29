@@ -4,6 +4,7 @@ font files; the installs are in test_textedit_installed."""
 
 from __future__ import annotations
 
+import re
 import struct
 import uuid
 from types import SimpleNamespace
@@ -12,6 +13,7 @@ import pytest
 from tests.textedit.texteditfakes import GERMAN_117, XML_117, FakeFontChain, text_doc
 from tests.textedit.texteditfakes import write_files as _write
 
+from annotoolbox.infra.i18n import tr
 from annotoolbox.textedit import fontchain, fontcover, stylelinks
 
 
@@ -39,7 +41,7 @@ def test_the_character_table_of_a_font_and_of_a_collection_is_read():
     one, two = _font((0x41, 0x42), base=20), _font((0x61, 0x62), base=20 + len(_font((0x41, 0x42))))
     head = struct.pack(">4sHHI", b"ttcf", 1, 0, 2) + struct.pack(">II", 20, 20 + len(one))
     assert fontcover.covered(head + one + two) == {0x41, 0x42, 0x61, 0x62}
-    with pytest.raises(ValueError, match="not a font file"):
+    with pytest.raises(ValueError, match=re.escape(tr("texts.not_font_file", error="\0").split("\0")[0])):
         fontcover.covered(b"junk")
 
 

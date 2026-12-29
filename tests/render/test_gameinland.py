@@ -8,8 +8,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-gameinland = pytest.importorskip("annotoolbox.render.gameinland")
-measured = pytest.importorskip("annotoolbox.render.measured")
+from annotoolbox.render import gameinland, measured
 
 
 def _vertices(mesh) -> np.ndarray:

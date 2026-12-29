@@ -22,9 +22,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from ..formats.imagehead import kind_of, read_head
 from ..formats.rda import CRdaArchive
 from ..infra import buildcache, keptplace, keptstore, listcache
-from ..models.textures.imagehead import kind_of, read_head
 
 if TYPE_CHECKING:  # the intake imports ``normalize`` from here
     from .textureintake import CTextureIntake, SReplacement
@@ -44,6 +44,7 @@ _ARCHIVE_RE = re.compile(
 TEXTURE_EXTENSIONS = (".dds", ".png", ".jpg")
 HELD_TRIES = 6  # [I] opens of an extracted file another process holds (wait_readable): 1.5 s of waits in all
 HELD_WAIT_S = 0.1  # [I] the first wait; each further one is longer by as much
+HELD_YOUNG_S = 60.0  # [I] a scanner holds a file it saw written for seconds; an older one is no longer held
 _g_held_said = False  # a held file was said in this process (wait_readable)
 # What ``listcache`` keeps of an overlay. Raise the format number when the code that builds the list changes
 # (docs/build-cache.md, "Format numbers"; tests/sources/test_listformats.py fails until then).
@@ -75,7 +76,7 @@ class SArchive:
 
 def by_folder(source: str, folder: str, names: tuple[str, str]) -> str:
     """The second of ``names`` for an island file whose path (``source``) runs through ``folder`` (a southern or an
-    underwater island's), else the first: an island in the editor has no place on a world map to pick its set by."""
+    underwater island's), else the first: an island in the editor has no place on a world map to select its set by."""
     return names[1] if f"/{folder}/" in source.replace("\\", "/").lower() else names[0]
 
 
@@ -98,6 +99,43 @@ def classify_archive(name: str) -> tuple[int, str | None] | None:
     if match.group("alang"):
         return 600 + int(match.group("alang_n")), match.group("alang").lower()
     return None
+
+
+class CLanguageError(ValueError):
+    """The install has language packs, but not the one asked for, and more than one other: the message names them."""
+
+
+def installed_languages(root: str | Path) -> list[str]:
+    """The language packs (``eng``, ``ger`` ...) the install at ``root`` holds, the add-on's included; sorted."""
+    found: set[str] = set()
+    folder = archive_root(Path(root))
+    if folder.is_dir():
+        for child in folder.iterdir():
+            info = (
+                classify_archive(child.name if child.is_dir() else child.stem)
+                if child.suffix.lower() != ".db"
+                else None
+            )
+            if info is not None and info[1]:
+                found.add(info[1])
+    return sorted(found)
+
+
+def language_for(root: str | Path, asked: str) -> str:
+    """The language a conversion of the install at ``root`` reads: ``asked`` when its pack is installed or the install
+    has no language packs at all; the only pack an install has when ``asked`` is not it; ``CLanguageError`` naming the
+    packs when there are several and none is ``asked``."""
+    have = installed_languages(root)
+    if not have or asked.lower() in have:
+        return asked
+    if len(have) == 1:
+        warnings.warn(
+            f"the install at {root} has only the '{have[0]}' language pack, not '{asked}': the texts are 2070's {have[0]}",
+            RuntimeWarning,
+            stacklevel=2,
+        )
+        return have[0]
+    raise CLanguageError(f"no language pack '{asked}' in {root}; found: {', '.join(have)}. Use --lang with one of them")
 
 
 def is_addon_archive(name: str) -> bool:
@@ -124,6 +162,17 @@ def archive_paths(root: str | Path) -> list[Path]:
         if name and classify_archive(name):
             out.append(child)
     return out
+
+
+def archive_files(root: str | Path) -> list[Path]:
+    """The files a fingerprint of an install is taken over: every archive of ``archive_paths``, and for an archive
+    extracted into a folder the files in it (a folder's own time does not change with them)."""
+    files: list[Path] = []
+    for path in archive_paths(root):
+        files += (
+            [file_path for file_path in sorted(path.rglob("*")) if file_path.is_file()] if path.is_dir() else [path]
+        )
+    return files
 
 
 def normalize(rel: str | Path, *, should_lower: bool = True, should_cut_studio_path: bool = False) -> str:
@@ -180,11 +229,18 @@ def files_directly_in(tree, folder: str, suffix: str) -> dict[str, str]:
     return dict(sorted(out.items()))
 
 
-def wait_readable(path: Path) -> Path:
+def wait_readable(path: Path, *, is_young_only: bool = False) -> Path:
     """``path`` once it opens for reading. A scanner or a search indexer holds a file it saw written for a moment, and
     Windows refuses every other process meanwhile (run-state "A held folder"): retried ``HELD_TRIES`` times with a
-    growing wait, and said once per process (``reset_held``)."""
+    growing wait, and said once per process (``reset_held``). ``is_young_only``: a file kept from an earlier run (not
+    written within ``HELD_YOUNG_S``) is returned as it is, without the open that costs 17 ms of scanning on Windows."""
     global _g_held_said
+    if is_young_only:
+        try:
+            if time.time() - path.stat().st_mtime > HELD_YOUNG_S:
+                return path
+        except OSError:
+            pass
     for attempt in range(HELD_TRIES):
         try:
             with path.open("rb"):
@@ -197,6 +253,27 @@ def wait_readable(path: Path) -> Path:
                 warnings.warn(f"{path} is held by another process; waiting for it", RuntimeWarning, stacklevel=2)
             time.sleep(HELD_WAIT_S * (attempt + 1))
     return path
+
+
+_g_archives: dict[tuple[str, str, int, int], CRdaArchive] = {}  # (path, index folder, size, time) -> the archive
+_g_archives_lock = threading.Lock()
+ARCHIVES_KEPT = 128  # archive objects (each holds its parsed index) a process keeps; the oldest goes first
+
+
+def shared_archive(path: Path, cache_dir: Path) -> CRdaArchive:
+    """The archive at ``path`` as one object per process: the language packs open seven trees over the same archives,
+    and each used to load the same index again (87 loads in one build). An archive replaced on disk (its size or time)
+    is another object."""
+    st = path.stat()
+    key = (str(path), str(cache_dir), st.st_size, st.st_mtime_ns)
+    with _g_archives_lock:
+        found = _g_archives.pop(key, None)  # popped and put back last: the order is the use
+        if found is None:
+            found = CRdaArchive(path, cache_dir=cache_dir)
+        _g_archives[key] = found
+        while len(_g_archives) > ARCHIVES_KEPT:
+            _g_archives.pop(next(iter(_g_archives)))
+        return found
 
 
 def reset_held() -> None:
@@ -227,14 +304,16 @@ class CSourceTree:
         skip: tuple[str, ...] = (),
         intake: CTextureIntake | None = None,
         place: keptplace.SPlace | None = None,
+        only: tuple[str, ...] | None = None,
     ) -> None:
         """Index the 2070 install at ``root``; with ``archives`` given, index just those (``from_archives``);
         ``skip``: archive names (``patch9``) to leave out, such as the one the island editor wrote; ``intake``: a set
         of higher-resolution textures read in place of the game's (docs/texture-intake.md; None, the default: off).
         ``place`` (``installs.SGame.place``) says where the kept list lies; without it, it lies in the folder of
-        lists."""
+        lists. ``only``: the archive names to index of those found (a worker opens its run's tree, same layers)."""
         self.m_root = Path(root)
         self.m_place = place
+        self.m_only = None if only is None else {name.lower() for name in only}
         self.m_intake = intake
         self.m_language = language.lower()
         self.m_skip = {name.lower() for name in skip}
@@ -299,7 +378,7 @@ class CSourceTree:
                 name = child.stem
             else:
                 continue
-            if name.lower() in self.m_skip:
+            if name.lower() in self.m_skip or (self.m_only is not None and name.lower() not in self.m_only):
                 continue
             archive_info = classify_archive(name)
             if archive_info is None:
@@ -308,7 +387,7 @@ class CSourceTree:
             rank, language = archive_info
             if language is not None and language != self.m_language:
                 continue
-            rda = CRdaArchive(child, cache_dir=self.m_cache_dir / "index") if child.is_file() else None
+            rda = shared_archive(child, self.m_cache_dir / "index") if child.is_file() else None
             archives.append(SArchive(name, child, rank, language, rda))
         return sorted(archives, key=lambda archive: archive.rank)
 
@@ -480,7 +559,7 @@ class CSourceTree:
         except OSError:
             is_kept = is_stale = False
         if is_kept:
-            return wait_readable(dest)
+            return wait_readable(dest, is_young_only=True)
         dest.parent.mkdir(parents=True, exist_ok=True)
         data = archive.rda.read(stored)
         if is_stale:

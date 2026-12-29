@@ -45,6 +45,7 @@ SHADER_FILES = {
     32: "model_tech_artist_04",  # the glow overlays (glow2070.fx_text)
 }
 GLOBAL_SET_SHADERS = 8  # shaders read for the graphics sets of the shipped cache
+CODE = "models.shaders.shadercache"  # the reader of the switches: a fix to it drops what the old one kept
 SWITCHES_CACHE, SWITCHES_VERSION = "game-shader-switches", 1  # a shipped file's switches kept (``switches``)
 # the cache file's tokens: a list starts with its number, an entry with 1, its name and value fields carry a tag
 LIST_GLOBAL, LIST_MATERIAL, LIST_END, ENTRY, NAME_TAG, VALUE_TAG = 3, 4, 5, 1, 0x8001, 0x8002
@@ -369,7 +370,7 @@ class CGameShaders:
         found = self._m_switches.get(path)
         if found is not None:
             return found
-        key = buildcache.digest(SWITCHES_VERSION, path)
+        key = buildcache.digest(SWITCHES_VERSION, buildcache.code_version(CODE), path)
         kept = buildcache.get(SWITCHES_CACHE, key)
         if kept is not None:
             pair = json.loads(kept)
@@ -411,6 +412,7 @@ class CGameShaders:
             # kept as one entry under the files' names: one read at a later start, not one per file
             key = buildcache.digest(
                 SWITCHES_VERSION,
+                buildcache.code_version(CODE),
                 "global sets",
                 *(path for _file_count, file_hash in smallest for path in self.m_by_file[file_hash]),
             )

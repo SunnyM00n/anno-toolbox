@@ -4,6 +4,7 @@ fitted to a track's clip of another length. Synthetic banks of Anno 117's layout
 from __future__ import annotations
 
 import array
+import re
 import struct
 
 import pytest
@@ -11,6 +12,7 @@ from tests.soundedit.soundeditfakes import BANK_VERSIONS as VERSIONS
 from tests.soundedit.soundeditfakes import bank_bytes
 
 from annotoolbox.formats import bnk, bnkmusic
+from annotoolbox.infra.i18n import tr
 from annotoolbox.soundedit import musicedits
 from annotoolbox.soundedit.bankdoc import CBankDoc
 from annotoolbox.soundedit.registry import CEditError
@@ -67,6 +69,12 @@ def test_the_cue_ids_are_the_hashes_of_their_names():
     assert (ENTRY, EXIT) == (bnk.fnv1_32("Entry Cue"), bnk.fnv1_32("Exit Cue"))
 
 
+def test_the_document_reads_a_segments_markers_and_none_for_an_object_that_is_not_one():
+    doc = music()
+    assert [(m.id, m.position) for m in doc.segment_markers(30)] == [(ENTRY, 0.0), (CUSTOM, 4000.0), (EXIT, 10000.0)]
+    assert doc.segment_markers(31) == [] and doc.segment_markers(999) == []  # a track, an id the bank lacks
+
+
 def test_a_marker_is_moved_renamed_added_and_removed():
     doc = music()
     doc.do("set_marker", segment=30, marker=CUSTOM, position=5500.0, label="Chorus")
@@ -113,7 +121,7 @@ def test_a_clip_of_another_length_scales_the_trims_the_segment_and_its_markers()
     )
     assert bnkmusic.parse_segment(doc.hirc_object(30)).m_duration == pytest.approx(5000.0)
     assert markers_of(doc) == [(ENTRY, 0.0), (CUSTOM, 2000.0), (EXIT, 5000.0)]
-    assert "5000 ms" in note and "3 markers" in note
+    assert note == tr("common.segment_now_ms_long_markers", segment=30, length=5000, count=3)
     doc.undo()
     assert markers_of(doc) == [(ENTRY, 0.0), (CUSTOM, 4000.0), (EXIT, 10000.0)]
 
@@ -253,7 +261,7 @@ def test_the_window_edits_markers_and_rules_through_the_music_panel(sound_window
     window._select(30)
     window.m_music.m_markers.setText("x")
     window.m_music._apply_markers()  # no number: said, not raised
-    assert "write the markers" in window.statusBar().currentMessage()
+    assert tr("common.write_markers_id_ms_name") in window.statusBar().currentMessage()
     window._select(31)
     window.m_music.m_fit.setCurrentText(musicedits.KEEP)
     assert window.m_music.m_fit.currentText() == "keep"
@@ -261,16 +269,16 @@ def test_the_window_edits_markers_and_rules_through_the_music_panel(sound_window
 
 def test_a_rule_index_that_does_not_exist_says_how_many_rules_there_are():
     doc = music([rule()])
-    with pytest.raises(CEditError, match="there are 1 rules, none at 3"):
+    with pytest.raises(CEditError, match=re.escape(tr("common.count_what_none_index", what="rules", index=3, count=1))):
         doc.do("set_transition", container=50, index=3, fields={})
-    with pytest.raises(CEditError, match="there are 1 rules, none at 2"):
+    with pytest.raises(CEditError, match=re.escape(tr("common.count_what_none_index", what="rules", index=2, count=1))):
         doc.do("add_transition", container=50, copy=2)
-    with pytest.raises(CEditError, match="there are 1 rules, none at 1"):
+    with pytest.raises(CEditError, match=re.escape(tr("common.count_what_none_index", what="rules", index=1, count=1))):
         doc.do("remove_transition", container=50, index=1)
 
 
-def test_comma_lists_and_button_columns_are_made_in_one_place():
-    from PySide6.QtWidgets import QApplication, QFormLayout, QVBoxLayout, QWidget
+def test_comma_lists_and_button_columns_are_made_in_one_place(qt):
+    from PySide6.QtWidgets import QFormLayout, QVBoxLayout, QWidget
 
     from annotoolbox.soundedit import formrows
     from annotoolbox.soundedit.curvepanel import parse_points
@@ -284,7 +292,6 @@ def test_comma_lists_and_button_columns_are_made_in_one_place():
         "sync_type": 7,
         "source_ids": [3, 4],
     }
-    QApplication.instance() or QApplication([])
     seen = []
     hosts = [QWidget(), QWidget()]
     for layout in (QFormLayout(hosts[0]), QVBoxLayout(hosts[1])):

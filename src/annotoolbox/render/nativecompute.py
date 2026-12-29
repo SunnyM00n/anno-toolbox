@@ -61,11 +61,6 @@ KEPT_RECORDS = 256  # the record buffers ``records`` keeps (the oldest goes firs
 _g_records: dict[tuple[int, int], tuple] = {}
 
 
-def reset_records() -> None:
-    """``records``' kept buffers let go (a test's, or a closed island's reflections)."""
-    _g_records.clear()
-
-
 def pointer(wrapper) -> int:
     """The address of the C++ object behind a Qt wrapper."""
     return int(shiboken6.getCppPointer(wrapper)[0])
@@ -228,6 +223,16 @@ class CTold:
     m_device: Any  # the native module's device (the module has no type stubs)
     m_messages: list
     m_foreign: list
+    m_error: str
+    m_list: Any
+
+    def _begin(self, device) -> None:
+        """A part's start: its device, no messages and no error yet, and its own command list, open (before the
+        stand-ins write into it)."""
+        self.m_device = device
+        self.m_messages, self.m_foreign, self.m_error = [], [], ""
+        self.m_list = device.command_list()
+        self.m_list.open()
 
     def _told_before(self) -> None:
         if self.m_device.debug:

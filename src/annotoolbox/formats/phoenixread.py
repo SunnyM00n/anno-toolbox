@@ -17,11 +17,14 @@ from collections import OrderedDict
 from collections.abc import Iterator
 
 from . import leb128
+from .errors import reads_records
 from .phoenix import (
     ALT_LAYOUTS,
     SIZES,
     TYPED_OBJECTS,
     TYPED_VALUES,
+    CPhoenixCutError,
+    CPhoenixError,
     alt_layout,
     counted,
     file_layout,
@@ -53,7 +56,7 @@ class CDecoder:
         shift = 0
         while True:
             if self.m_position >= len(self.m_data):
-                raise EOFError(
+                raise CPhoenixCutError(
                     f"a varint at {self.m_position:#x} runs past the end of the file ({len(self.m_data)} bytes)"
                 )
             byte = self.m_data[self.m_position]
@@ -63,12 +66,12 @@ class CDecoder:
             if byte < 0x80:
                 return value
             if shift >= 7 * leb128.MAX_BYTES:
-                raise ValueError(f"a varint at {self.m_position:#x} is longer than {leb128.MAX_BYTES} bytes")
+                raise CPhoenixError(f"a varint at {self.m_position:#x} is longer than {leb128.MAX_BYTES} bytes")
 
     def take(self, count: int) -> bytes:
         out = self.m_data[self.m_position : self.m_position + count]
         if len(out) < count:
-            raise EOFError(f"need {count} bytes at {self.m_position:#x}, file has {len(self.m_data)}")
+            raise CPhoenixCutError(f"need {count} bytes at {self.m_position:#x}, file has {len(self.m_data)}")
         self.m_position += count
         return out
 
@@ -77,11 +80,12 @@ class CDecoder:
 
     # Header and type table
 
+    @reads_records(CPhoenixError)
     def header(self) -> dict:
         """The fixed header, the type table and the shape prefix; leaves ``i`` at the root object."""
         raw = self.m_data
         if len(raw) < 16:
-            raise EOFError(f"a Phoenix file of {len(raw)} bytes has no header")
+            raise CPhoenixCutError(f"a Phoenix file of {len(raw)} bytes has no header")
         kind = raw[:5].decode("latin1")
         version, const, flags = struct.unpack_from("<HIH", raw, 8)
         self.m_position = 16
@@ -105,7 +109,7 @@ class CDecoder:
             token_value = self.varint()
             tokens.append((k, token_value, self.varint()) if k == 0x40 else (k, token_value))
         if self.take(1) != b"\x02":
-            raise ValueError(f"shape prefix does not end with 02 at {self.m_position - 1:#x}")
+            raise CPhoenixError(f"shape prefix does not end with 02 at {self.m_position - 1:#x}")
         return {
             "kind": kind,
             "version": version,
@@ -252,7 +256,7 @@ class CDecoder:
         start = self.m_position
         marker, flags = self.take(1)[0], self.take(1)[0]
         if marker != 2:
-            raise ValueError(f"inline object marker {marker:#x} at {self.m_position - 2:#x}")
+            raise CPhoenixError(f"inline object marker {marker:#x} at {self.m_position - 2:#x}")
         guid_bytes = self.take(16) if flags & 2 else None
         guid = uuid.UUID(bytes_le=guid_bytes) if guid_bytes else None
         type_hash = struct.unpack("<I", self.take(4))[0]
@@ -263,7 +267,7 @@ class CDecoder:
             + (f" guid {guid}" if guid else "")
         )
         if self.m_depth >= MAX_DEPTH:
-            raise ValueError(f"objects nested more than {MAX_DEPTH} deep at {self.m_position:#x}")
+            raise CPhoenixError(f"objects nested more than {MAX_DEPTH} deep at {self.m_position:#x}")
         self.m_depth += 1
         self.object_body(type_hash, table, declared, node)
         self.m_depth -= 1
@@ -328,7 +332,9 @@ class CDecoder:
             return f"{name} = [{count}] " + ", ".join(items)
         if code == 0x4200:  # single inline object (same frame as 0x4000); a zero byte would mean none
             if self.m_position >= len(self.m_data):
-                raise ValueError(f"the object field {name} at {self.m_position:#x} is cut off at the end of the file")
+                raise CPhoenixError(
+                    f"the object field {name} at {self.m_position:#x} is cut off at the end of the file"
+                )
             if self.m_data[self.m_position] == 0:
                 self.m_position += 1
                 return f"{name} = none"
@@ -343,7 +349,7 @@ class CDecoder:
         if code == 0x4000:  # embedded object
             self.inline_object(table, name, field.get("elem"))
             return ""
-        raise ValueError(f"no rule for code {code:#x} ({name}) at {self.m_position:#x}")
+        raise CPhoenixError(f"no rule for code {code:#x} ({name}) at {self.m_position:#x}")
 
     def typed(self, name: str, table: list) -> str:
         """A typed value list (``phoenix.typed_values``): a varint count, then per value its id, code and value."""
@@ -369,11 +375,12 @@ class CDecoder:
         if code == 0xB00:
             return f"{name} = enum {raw.hex(' ')}"
         if code == 0x100 and raw[0] > 1:
-            raise ValueError(f"implausible bool {raw[0]} for {name}")
+            raise CPhoenixError(f"implausible bool {raw[0]} for {name}")
         if code == 0x1900:
             return f"{name} = id {uuid.UUID(bytes_le=raw)}"
         return f"{name} = {raw.hex(' ')}"
 
+    @reads_records(CPhoenixError)
     def decode(self) -> dict:
         """Decode the whole file: the header dict with ``consumed`` and ``size`` added; the tree is ``root``."""
         header = self.header()
@@ -440,7 +447,7 @@ def _decode(data: bytes, schema: dict) -> CDecoder:
     decoder = CDecoder(schema, data)
     root = decoder.decode()
     if root["consumed"] != root["size"]:
-        raise ValueError(f"decoded {root['consumed']} of {root['size']} bytes")
+        raise CPhoenixError(f"decoded {root['consumed']} of {root['size']} bytes")
     return decoder
 
 

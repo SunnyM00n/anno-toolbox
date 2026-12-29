@@ -12,6 +12,16 @@ from annotoolbox.guiold import color2070  # noqa: E402
 from annotoolbox.guiold.color2070 import EShader, SPaint  # noqa: E402
 
 
+def test_the_alpha_is_one_byte_that_wraps_and_is_never_clamped():
+    assert color2070.alpha_byte("6") == 250 / 255  # int(6 x 255) is 1530: the low byte
+    assert (
+        color2070.alpha_byte(1.0) == 1.0 and color2070.alpha_byte("0.5") == 127 / 255 and color2070.alpha_byte(0) == 0.0
+    )
+    assert all(color2070.alpha_byte(k / 255) == k / 255 for k in range(256))  # a byte survives the round trip
+    assert color2070.alpha_byte(None) == 1.0  # nothing stored
+    assert color2070.alpha_byte("-1") == 1 / 255  # the low byte of -255: no clamp to 0
+
+
 def _color(value):
     number = int(value)
     return ((number >> 16) & 255, (number >> 8) & 255, number & 255) if number else None

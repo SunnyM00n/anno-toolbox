@@ -9,7 +9,8 @@ from pathlib import Path
 
 import pytest
 
-from annotoolbox.infra import buildcache, keptclean, keptmigrate, keptplace, keptstore
+from annotoolbox.infra import buildcache, keptclean, keptplace, keptstore
+from annotoolbox.suite.carry import keptmove
 
 KIND = keptstore.SKind("t-clean", 1, "install", False, "indexes")
 PICTURE = keptstore.register(keptstore.SKind("t-clean-picture", 1, "install", False, "pictures"))
@@ -182,12 +183,12 @@ def test_the_workspaces_index_sets_and_thumbnails_move_once_and_the_users_own_fi
         (old / name).mkdir(parents=True)
         (old / name / "a.json").write_text("{}")
     (old / "ui" / "field-names.json").write_text("{}")
-    assert keptmigrate.migrate_game(old, new) == ["index117", "ui/thumbs"]
+    assert keptmove.migrate_game(old, new) == ["index117", "ui/thumbs"]
     assert (new / "index117" / "a.json").is_file() and (new / "ui" / "thumbs" / "a.json").is_file()
     assert (old / "ui" / "field-names.json").is_file() and not (old / "index117").exists()
-    assert keptmigrate.is_migrated(new)
+    assert keptmove.is_migrated(new)
     (old / "index117").mkdir()
-    assert keptmigrate.migrate_game(old, new) == []  # once per install
+    assert keptmove.migrate_game(old, new) == []  # once per install
 
 
 def test_a_folder_the_new_place_has_already_is_not_overwritten(tmp_path: Path):
@@ -196,14 +197,14 @@ def test_a_folder_the_new_place_has_already_is_not_overwritten(tmp_path: Path):
     (old / "index" / "a.json").write_text("old")
     (new / "index").mkdir(parents=True)
     (new / "index" / "a.json").write_text("new")
-    assert keptmigrate.migrate_game(old, new) == []
+    assert keptmove.migrate_game(old, new) == []
     assert (new / "index" / "a.json").read_text() == "new" and (old / "index" / "a.json").read_text() == "old"
 
 
 def test_nothing_to_move_still_marks_the_install(tmp_path: Path):
-    assert keptmigrate.migrate_game(tmp_path / "none", tmp_path / "new") == []
-    assert keptmigrate.is_migrated(tmp_path / "new")
-    assert buildcache.read_kept(tmp_path / "new" / keptmigrate.MARKER, {}) == {}
+    assert keptmove.migrate_game(tmp_path / "none", tmp_path / "new") == []
+    assert keptmove.is_migrated(tmp_path / "new")
+    assert buildcache.read_kept(tmp_path / "new" / keptmove.MARKER, {}) == {"format": 1}
 
 
 # What the audit of 2026-12-14 found
@@ -308,21 +309,21 @@ def test_a_failed_copy_leaves_no_half_folder_and_no_marker_and_the_next_start_tr
     old, new = tmp_path / "old", tmp_path / "new"
     (old / "index117").mkdir(parents=True)
     (old / "index117" / "a.json").write_text("{}")
-    real_copy = keptmigrate.shutil.copytree
+    real_copy = keptmove.shutil.copytree
 
     def torn(source, target, *args, **kwargs):
         Path(target).mkdir(parents=True)
         (Path(target) / "half.json").write_text("{")
         raise OSError("disk full")
 
-    monkeypatch.setattr(keptmigrate.os, "rename", lambda *args: (_ for _ in ()).throw(OSError("another volume")))
-    monkeypatch.setattr(keptmigrate.shutil, "copytree", torn)
-    assert keptmigrate.migrate_game(old, new) == []
+    monkeypatch.setattr(keptmove.os, "rename", lambda *args: (_ for _ in ()).throw(OSError("another volume")))
+    monkeypatch.setattr(keptmove.shutil, "copytree", torn)
+    assert keptmove.migrate_game(old, new) == []
     assert (old / "index117" / "a.json").is_file() and not (new / "index117").exists()
-    assert not (new / "index117.tmp").exists() and not keptmigrate.is_migrated(new)
-    monkeypatch.setattr(keptmigrate.shutil, "copytree", real_copy)
-    assert keptmigrate.migrate_game(old, new) == [
+    assert not (new / "index117.tmp").exists() and not keptmove.is_migrated(new)
+    monkeypatch.setattr(keptmove.shutil, "copytree", real_copy)
+    assert keptmove.migrate_game(old, new) == [
         "index117"
     ]  # across volumes: a copy, then the rename, then the source goes
     assert (new / "index117" / "a.json").is_file() and not (old / "index117").exists()
-    assert not (new / "index117.tmp").exists() and keptmigrate.is_migrated(new)
+    assert not (new / "index117.tmp").exists() and keptmove.is_migrated(new)

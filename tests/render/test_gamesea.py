@@ -4,7 +4,7 @@ coast's distance, its place around the eye and the ambient's constants; syntheti
 import numpy as np
 import pytest
 
-gamesea = pytest.importorskip("annotoolbox.render.gamesea")
+from annotoolbox.render import gamesea
 
 
 def test_the_grid_is_denser_at_the_middle_and_covers_minus_one_to_one():

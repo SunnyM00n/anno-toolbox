@@ -1,8 +1,8 @@
-# RDM and glTF: the mapping, the rule, the choice of format
+# Convert models to glTF and back
 
-This page describes how the RDM toolchain moves an `.rdm` into glTF 2.0 and back (`rdmgltf.py`, `gltfrdm.py` with
-`gltfmesh.py` and `gltfskin.py`), the rule it keeps, how that is tested, and why glTF was chosen. The format itself
-is described in [`../formats/rdm.md`](../formats/rdm.md).
+The Toolbox turns an `.rdm` into glTF 2.0 and back (`rdmgltf.py`, `gltfrdm.py` with `gltfmesh.py` and `gltfskin.py`), so
+you can edit a game model in Blender or any other glTF tool. This page shows the mapping, the rule the conversion keeps,
+how it is tested, and why glTF was chosen. For the format itself, read [`../formats/rdm.md`](../formats/rdm.md).
 
 ## Install and run
 
@@ -16,17 +16,17 @@ pip install -e ".[textures]"      # numpy: a PNG copy of a DDS texture in an exp
 pip install -e ".[gui]"           # the full Toolbox: the windows (the viewer exports and imports models)
 ```
 
-The object builder's **File > Export > As a 3D model** writes all the meshes of a config in one glTF at their places
+The Objects app's **File > Export > As a 3D model** writes all the meshes of a config in one glTF at their places
 ([`exporting.md`](exporting.md), "A config's parts in one glTF").
 
-In the viewer:
+In the Viewer:
 
 - **File > Export...** writes a model as glTF (`.glb`).
 - **File > Import a model (glTF to .rdm)...** shows the import's report: what was dropped, rebuilt or refused.
 - The **Inspect** panel shows every element of the open `.rdm`, and **Compare with...** compares it with another
   file.
 
-The island editor's and the asset editor's **Export** buttons open the same dialog for a selected object's model or
+The Islands app's and the Assets app's **Export** buttons open the same dialog for a selected object's model or
 a model field. An imported model can be kept in the project. It then goes into the mod at the game path it replaces
 (`model-edits/` in the project folder).
 
@@ -47,7 +47,7 @@ anno-toolbox rdm layouts                                        # the vertex lay
 ```
 
 Every command takes files and folders (searched recursively). No command overwrites a file without `--force`. Notes
-say what a command dropped, computed or could not keep. `anno-toolbox rdm <command> --help` lists the options.
+say what a command dropped, computed or couldn't keep. `anno-toolbox rdm <command> --help` lists the options.
 
 **Blender:** use File > Import > glTF 2.0 and File > Export > glTF 2.0. Export with *Include > Custom Properties*
 on. The extras this tool wrote then come back where Blender keeps them, and the import restores those stored values
@@ -55,20 +55,20 @@ exactly. Without them, the import still writes every field the game reads from t
 what it rebuilt or left at zero (`--like original.rdm` gives back the joint boxes, layouts and material order).
 
 Tangents need not be exported, because a missing tangent frame is computed. Animations need no *Always Sample*. This
-is not yet tried with Blender itself. The tests stand in for it by stripping the extras and adding what Blender adds.
+isn't yet tried with Blender itself. The tests stand in for it by stripping the extras and adding what Blender adds.
 
 ## The rule: exactly what the source holds
 
 Nothing added, nothing lost, in both directions.
 
 - **Export** writes the source's meshes, submeshes, materials, joints and animations and nothing else. glTF needs two
-  things RDM does not have:
+  things RDM doesn't have:
   - the **scene** (glTF shows only nodes in a scene);
   - when several files go into one document (a LOD chain), one **file node** per file.
 
   Both are marked as the export's own (`extras.rdm.helper`) and removed again on import. There is no armature, root or
-  dummy node, no extra joint, no placeholder material and no default value the source does not hold. Where glTF wants
-  data the source does not have, the export writes the least glTF accepts and marks it (`extras.rdm.implied`). These
+  dummy node, no extra joint, no placeholder material and no default value the source doesn't hold. Where glTF wants
+  data the source doesn't have, the export writes the least glTF accepts and marks it (`extras.rdm.implied`). These
   are the weights of a mesh with one bone per vertex (255, 0, 0, 0) and the bone indices of a rigid part of a skeleton
   (all on its first joint). The import drops them again.
 - **Import** takes what the RDM file can hold. It drops, with a note, what a modelling tool added on its own:
@@ -77,11 +77,11 @@ Nothing added, nothing lost, in both directions.
   - extra UV maps and colour layers the layout has no place for;
   - a bone the tool added that no vertex weighs.
 
-  It **refuses**, with a message, what it cannot drop without changing the model:
+  It **refuses**, with a message, what it can't drop without changing the model:
   - a primitive without a material (a submesh names one);
   - a joint that scales;
   - morph targets;
-  - a bone that carries weights but is not the source's;
+  - a bone that carries weights but isn't the source's;
   - repeated joint names.
 
   It never writes a placeholder: an empty name stays empty, and an unknown joint box stays zero and is reported.
@@ -93,7 +93,7 @@ How it is proven, on synthetic files (`tests/rdmfiles.py`):
 
 - `rdm -> glTF -> rdm` is **byte-identical** for static, skinned and animation files in all four forms and both axes
   conventions, for a LOD chain and for a big-endian source (`test_rdmgltf.py`).
-- The export's node, material, skin and primitive counts equal the source's, and `inspect` finds no item that is not
+- The export's node, material, skin and primitive counts equal the source's, and `inspect` finds no item that isn't
   the source's or a marked helper.
 - With the extras stripped (what most tools do), every field the game reads comes back except the stored box, the
   joint boxes and the 4th components, and those are reported
@@ -102,7 +102,7 @@ How it is proven, on synthetic files (`tests/rdmfiles.py`):
 
 On the games' own files (every `.rdm` of the 2070 Complete Edition, 3,836, and every 10th of Anno 117's, 1,945),
 every file came back identical in every field through `export` and `import`, and through the writer alone. Byte order
-and the size of 2070's early mesh record are aside, because they are not content. The run found two things the
+and the size of 2070's early mesh record are aside, because they aren't content. The run found two things the
 synthetic files had not:
 
 - a `-0.0` coordinate lost its sign in the un-mirroring;
@@ -112,8 +112,6 @@ Both are fixed and in the tests.
 
 `rdm diff a.rdm b.glb --values` shows the same for any file: it compares the source with what the import of the
 glTF would write, element by element and value by value.
-
-Note: the run over the games' own files was made.
 
 ## Mapping
 
@@ -180,7 +178,7 @@ A file can hold several models: a building of rigid parts (1404's cranes, 1701's
 mesh per part, and its clips have a track group per part. A clip from another file plays each group on the skeleton
 of its own name, else on the one naming the most of its tracks; a group for a model the file lacks is left out.
 
-The export (the suite's, or the viewer's dialog with **Animations from the folder**) adds the animations of the
+The export (the Toolbox's, or the Viewer's dialog with **Animations from the folder**) adds the animations of the
 folder's `.gr2` files of which a track group mostly (75 %) names the mesh's bones. 1701's lengths are divided by 32
 (one unit a tile, as 1404's). Skin weights become bytes summing to 255, as for any import. The way back is a command:
 
@@ -217,7 +215,7 @@ anno-toolbox rdm from-granny <file.gr2 | folder> -o out/ --to anno2070|anno2205|
 
 The `.gr2` becomes the RDM records the glTF export already makes (`rdm/grannygltf.py`) and goes straight to the RDM
 writer in the target game's layouts (`rdm/grannyrdm.py`), with no glTF between, so nothing is quantised twice. The
-Toolbox's Export (and the viewer's File > Export) has it as **.gr2 to .rdm** with a game choice. The container is the
+Toolbox's Export (and the Viewer's File > Export) has it as **.gr2 to .rdm** with a game choice. The container is the
 same in all four games. What differs is the layouts each game ships (`rdm layouts`; read off the installs):
 
 | Game | Static | Vertex colours | Cloth | Skin |
@@ -231,7 +229,7 @@ What is carried:
 
 - meshes with their material groups (the file's material names, in the order of first use);
 - the normals and the first UV set;
-- the tangent frame (Granny's own is not read: it is made from the triangles and UVs around Granny's normals, stored
+- the tangent frame (Granny's own isn't read: it is made from the triangles and UVs around Granny's normals, stored
   negated as the games store it);
 - vertex colours (bytes B, G, R, A as 2070 stores them; not carried when every vertex is white);
 - skin weights and bone numbers through the mesh's bindings (a rigid mesh on one bone);
@@ -250,11 +248,12 @@ model already).
 
 The rules applied:
 
-- **Units.** 1701 counts 32 units a tile and 1404 one. Both RDM games count one a tile (2070 and 117; 1800 and 2205 taken as the same, **[I]** not checked). Every length (vertices, joints' moves,
+- **Units.** 1701 counts 32 units a tile and 1404 one. Both RDM games count one a tile (2070 and 117; 1800 and 2205
+  taken as the same, **[I]** not checked). Every length (vertices, joints' moves,
   keys' moves) is divided by the source's tile. The source is read off the file's art tool info (39.37 units a metre:
   1701). `--scale` overrides the factor.
-- **Axes.** All of them are y up and back = -z, and a Granny mesh keeps its winding. Over 148 converted 1404 and 139
-  1701 meshes, the median share of triangles that run counter-clockwise against their normals is 1.00, as in 117's own
+- **Axes.** All of them are y up and back = -z, and a Granny mesh keeps its winding. Over 148 1404 and 139
+  1701 meshes written to glTF, the median share of triangles that run counter-clockwise against their normals is 1.00, as in 117's own
   files. `--axes turn` turns the model half a turn about y. This is a rotation, so skins and keys stay exact: a vertex
   in bone space is where it was.
 - **Boxes and names.** The stored box is the box of the half-float positions as written, so it holds every vertex
@@ -263,7 +262,7 @@ The rules applied:
 What was checked:
 
 - The synthetic writer (`tests/formats/test_granny_rdm.py`) covers a mesh, a skin with weights and an animation, the units,
-  the half turn, the 16-bone layout, colours and cloth, the command and the export. They are read back with our
+  the half turn, the 16-bone layout, colours and cloth, the command and the export. They are read back with the Toolbox's
   reader: vertices, weights and joints are equal within the half-float and byte quantisation.
 - On the installs, 213 files of 1404 and 203 of 1701 (every 25th and 18th) were converted for all four games and read
   back.
@@ -280,16 +279,16 @@ No converted file was placed in a game. Not done:
   `.rdm` holds names only);
 - cloth's simulation settings.
 
-Note: the layouts were read off the installs, and the checks above were made,. Every track group of a
-clip, the meshes bound by their own model and the shared bone names date (a public bug report: only
-one track group of a clip came through, and a file with a shared bone name was refused).
+The layouts were read off the installations and the checks above made. Every track group of a clip, the meshes bound by
+their own model and the shared bone names come from a public bug report: only one track group of a clip came through,
+and a file with a shared bone name was refused.
 
 ## Limits on damaged files
 
 The glTF reader (`formats/gltf.py`) raises `CGltfError` for a buffer view or accessor that runs past its buffer, a stride
-below the element's size, a sparse accessor that names an element it does not have (a negative index too), and an
+below the element's size, a sparse accessor that names an element it doesn't have (a negative index too), and an
 accessor of more than `MAX_COUNT` (16.7 million, 1 << 24) elements. That cap is **[I]**: it lets one accessor of
-indices carry about 5.6 million triangles (a third of the cap); no real maximum was measured for it. It is not raised
+indices carry about 5.6 million triangles (a third of the cap); no real maximum was measured for it. It isn't raised
 to 64 million: the reader unpacks every element into a Python tuple, about 136 bytes for a three-component element
 (estimated: a 64-byte tuple and three 24-byte floats), so the cap already means about 2.3 GB for one position accessor
 and 64 million would mean about 8.7 GB.
@@ -309,16 +308,16 @@ its README and issue tracker describe, and where the toolchain stands:
 | `--overide-mesh-idx` (material order of a cfg) | `--material-order a,b,...`, `--like original.rdm`; an export keeps the order itself | `--like` test |
 | `-u` joint names `UnstableIndex` / `UniqueName` | `--joint-names name\|index`; repeated names are refused with a message (rdm4 issue 50) | test |
 | skin and skeleton (`-s`) | always; **every** skeleton of a file as its own skin (rdm4 reads one: issue 190) | skinned round trip with two skeletons and a rigid part |
-| animation, `-m` external animation file (`-a`) | `--anim FILE` (repeatable), `--anims DIR` picks the files that move the mesh; files of several entries (rdm4 fails: issue 169) | animation round trip with two entries, an empty and an unbound track |
+| animation, `-m` external animation file (`-a`) | `--anim FILE` (repeatable), `--anims DIR` selects the files that move the mesh; files of several entries (rdm4 fails: issue 169) | animation round trip with two entries, an empty and an unbound track |
 | glTF animation to `.rdm` | `import` writes each animation file back, named and grouped as before | byte-identical |
 | diffuse texture (`-t`) | `--texture [MATERIAL=]FILE`: PNG, JPEG or DDS (with a PNG copy viewers can show), per material | - |
 | `-o`, `-n`, `--force` | `-o` file or folder, names from the input, `--force`; nothing is overwritten without it (rdm4 issue 53) | test |
-| `-v` verbosity | every note is printed: what was dropped, computed or could not be kept | - |
+| `-v` verbosity | every note is printed: what was dropped, computed or couldn't be kept | - |
 | games 2070, 2205, 1800 | the same and Anno 117; both byte orders (rdm4 issue 144) | read over every shipped file (above) |
 | Explorer context menu (`.reg`) | **not provided**: a Python command; a context-menu entry is a later convenience | - |
 | a prebuilt `.exe` | the Toolbox's installer ([`../start/installer.md`](../start/installer.md)) carries the commands as `AnnoToolbox rdm ...` | - |
 
-The next table lists what rdm4's files were measured to carry that the source did not (tainting), and what the
+The next table lists what rdm4's files were measured to carry that the source didn't (tainting), and what the
 toolchain does instead:
 
 | rdm4 | Here |
@@ -354,10 +353,10 @@ and reader that need no proprietary SDK, and how well Blender (then 3ds Max, May
 | Data | Choice | Why | Not chosen |
 |---|---|---|---|
 | static meshes, submeshes | glTF 2.0 (`.glb` default; `.gltf`) | open Khronos spec, a stdlib reader and writer; Blender's own importer and exporter; primitives are submeshes with materials, any number of UV sets and colour layers, named custom attributes for the rest; buffers hold the exact float and byte values | FBX: proprietary, the SDK's license keeps it out of open tools and the binary form is undocumented; Collada: dropped from current Blender; OBJ: one UV set, no colours, tangents, skins or animations; USD: open and good, but reading what Blender writes (`.usdc`) needs the USD library |
-| skinned meshes, skeletons | glTF 2.0 | a skin's inverse bind matrices are RDM's inverse bind poses; four joints and weights a set as RDM's `I4b`/`W4b`, in bytes | FBX: Blender's exporter adds leaf bones and turns bone axes by default, a model that comes back is not the one that went |
+| skinned meshes, skeletons | glTF 2.0 | a skin's inverse bind matrices are RDM's inverse bind poses; four joints and weights a set as RDM's `I4b`/`W4b`, in bytes | FBX: Blender's exporter adds leaf bones and turns bone axes by default, a model that comes back isn't the one that went |
 | animations | glTF 2.0 | a key is a time, a rotation and a translation, as RDM's; LINEAR samplers keep them as they are | FBX resamples curves; USD would do, at the cost above |
-| materials and texture maps | glTF materials; textures PNG beside the DDS | an `.rdm` holds a material's name and a path only; DDS (BCn) is the game's form, PNG the lossless 8-bit form every tool and glTF read; TGA adds nothing, EXR only matters for float data, which Anno's textures are not | - |
-| LODs | one glTF with a node per file | each LOD is a file of its own in the game; `MSFT_lod` is not read by Blender | - |
+| materials and texture maps | glTF materials; textures PNG beside the DDS | an `.rdm` holds a material's name and a path only; DDS (BCn) is the game's form, PNG the lossless 8-bit form every tool and glTF read; TGA adds nothing, EXR only matters for float data, which Anno's textures aren't | - |
+| LODs | one glTF with a node per file | each LOD is a file of its own in the game; `MSFT_lod` isn't read by Blender | - |
 | attributes glTF has no slot for | glTF custom attributes (`_BITANGENT`, `_RDM_<n>`) and extras | the bitangent, a position's 4th value and a packed direction's 4th byte survive; a tool that drops them loses only those, and the import says what it rebuilt | - |
 
 glTF is the best fit for every kind. USD would be the second choice for an export-only path later.

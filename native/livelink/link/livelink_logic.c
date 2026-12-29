@@ -512,11 +512,6 @@ int ll_topic_bit(const char *name) {
     return 0;
 }
 
-const char *ll_topic_name(int bit) {
-    return bit == LL_TOPIC_SELECTION ? "selection" : bit == LL_TOPIC_RELOAD ? "reload"
-           : bit == LL_TOPIC_SESSION ? "session" : bit == LL_TOPIC_LOG ? "log" : bit == LL_TOPIC_SCENE ? "ui.scene" : "?";
-}
-
 void ll_rate_init(LLRate *r, uint64_t now_ms) { r->tokens = LL_RATE_BURST, r->last_ms = now_ms; }
 
 int ll_rate_take(LLRate *r, uint64_t now_ms) {
@@ -638,13 +633,15 @@ int ll_names_json(char *out, size_t cap, const char *key, char (*names)[160], in
 
 int ll_waited_out(uint64_t started_ms, uint64_t now_ms, uint64_t limit_ms) { return now_ms > started_ms && now_ms - started_ms >= limit_ms; }
 
+int ll_hold_active(int held, uint64_t since_ms, uint64_t now_ms, uint64_t stale_ms) { return held && !ll_waited_out(since_ms, now_ms, stale_ms); }
+
 static const char *bank_word(int code) {
     switch (code) {
     case LL_BANK_DONE: return "reloaded";
     case LL_BANK_UNLOAD_FAILED: return "not unloaded";
     case LL_BANK_LOAD_FAILED: return "not loaded again";
     case LL_BANK_PROTECTED: return "refused";
-    case LL_BANK_TIMEOUT: return "no answer";
+    case LL_BANK_TIMEOUT: return "no answer (the bank may be unloaded now and load again late)";
     default: return "?";
     }
 }
@@ -671,7 +668,7 @@ const char *ll_banks_status(const LLBankResult *r, int n, const char **message) 
         ran += r[i].code == LL_BANK_DONE;
         timeout += r[i].code == LL_BANK_TIMEOUT;
         if (!**message && r[i].code != LL_BANK_DONE) {
-            static char first[LL_NAME_LEN + 96];
+            static char first[LL_NAME_LEN + 160];
             if (r[i].code == LL_BANK_PROTECTED) snprintf(first, sizeof first, "%s: the Init bank carries every bus and is never reloaded", r[i].name);
             else snprintf(first, sizeof first, "%s: %s (the sound engine's result %d)", r[i].name, bank_word(r[i].code), r[i].ak);
             *message = first;

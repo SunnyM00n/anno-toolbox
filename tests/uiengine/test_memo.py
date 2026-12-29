@@ -15,8 +15,9 @@ from tests.uiedit.uieditfakes import IMAGE, INNER, OUTER
 from tests.uiedit.uieditfakes import UIEDIT_VERSIONS as VERSIONS
 
 from annotoolbox.formats import phoenix, phoenixedit
+from annotoolbox.formats import phoenixfields as fields
 from annotoolbox.sources import gametree
-from annotoolbox.uiengine import elements, fields, layout, listlayout, memo, scope, uifiles, viewmodels
+from annotoolbox.uiengine import elements, layout, listlayout, memo, scope, uifiles, viewmodels
 
 
 @pytest.fixture

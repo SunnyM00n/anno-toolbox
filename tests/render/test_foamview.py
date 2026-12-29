@@ -3,8 +3,9 @@
 
 import pytest
 
-from annotoolbox.editor import modelparts, modelviewer
 from annotoolbox.formats import rdmread
+from annotoolbox.islandkit import modelparts
+from annotoolbox.islandkit.othergames import modelviewer
 from annotoolbox.models import modelread
 from annotoolbox.render import shaders
 from annotoolbox.render.modellibrary import FOAM_SHADER

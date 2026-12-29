@@ -14,9 +14,11 @@ from PySide6.QtWidgets import QApplication, QDialog
 from tests.uiedit.uieditfakes import INNER, OUTER, SCENE, open_scene, settle_window, title_element
 from tests.uiengine.docfakes import add_group
 
-from annotoolbox.suite import widgets
+from annotoolbox.formats import phoenixfields as fields
+from annotoolbox.suite.shell import accesskeys
+from annotoolbox.suite.widgets import widgets
 from annotoolbox.uiedit import editkeys, previewpick
-from annotoolbox.uiengine import elements, fields
+from annotoolbox.uiengine import elements
 
 
 def _key(view, key, modifiers=Qt.KeyboardModifier.NoModifier, kind=QEvent.Type.KeyPress) -> None:
@@ -136,7 +138,9 @@ def test_a_pasted_group_brings_a_template_of_its_own_into_the_other_file(window)
 
 
 def test_the_element_keys_act_only_in_the_canvas_and_the_outline(window):
-    edit = {action.shortcut().toString(): action for group in widgets.menu_groups(window.menuBar()) for action in group}
+    edit = {
+        action.shortcut().toString(): action for group in accesskeys.menu_groups(window.menuBar()) for action in group
+    }
     for keys in ("Ctrl+C", "Ctrl+X", "Ctrl+V", "Ctrl+D", "Del"):
         action = edit[keys]
         assert action.shortcutContext() == Qt.ShortcutContext.WidgetWithChildrenShortcut

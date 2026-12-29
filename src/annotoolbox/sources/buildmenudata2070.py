@@ -14,7 +14,11 @@ from dataclasses import dataclass, field
 from . import balancingfiles
 from .assetdb import number
 
-FACTIONS = {"Eco": "Ecos", "Tycoon": "Tycoons", "Tech": "Techs"}  # BuildingFaction keys -> our faction names
+FACTION_OF_TAG = {
+    "Eco": "Ecos",
+    "Tycoon": "Tycoons",
+    "Tech": "Techs",
+}  # BuildingFaction keys (singular) -> our faction names
 BLOCK = re.compile(r"<BuildmenuFrame>.*?</BuildmenuFrame>", re.S)
 
 
@@ -106,7 +110,7 @@ def _faction(node: ET.Element, names: dict[str, int]) -> SMenuFaction:
                 groups,
             )
         )
-    return SMenuFaction(FACTIONS[node.tag], node.findtext("FactionTabVisibleFromIntermediate") or "", categories)
+    return SMenuFaction(FACTION_OF_TAG[node.tag], node.findtext("FactionTabVisibleFromIntermediate") or "", categories)
 
 
 def parse(text: str, source: str = "") -> SMenu2070 | None:
@@ -115,7 +119,9 @@ def parse(text: str, source: str = "") -> SMenu2070 | None:
     menu = None
     for match in BLOCK.finditer(text):
         node = ET.fromstring(match.group(0))
-        factions = [faction_node for faction_node in _children(node, "BuildingFaction") if faction_node.tag in FACTIONS]
+        factions = [
+            faction_node for faction_node in _children(node, "BuildingFaction") if faction_node.tag in FACTION_OF_TAG
+        ]
         if factions:
             names = {
                 group_node.tag: number(group_node.findtext("Name"))

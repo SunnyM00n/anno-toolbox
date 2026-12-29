@@ -10,10 +10,11 @@ from tests.objbuild.objbuildfakes import SHARED_HOUSE_CFG as SHARED
 from tests.objbuild.objbuildfakes import objbuild_game as game  # noqa: F401
 from tests.rdmfiles import static_file
 
+from annotoolbox.infra.i18n import trn
 from annotoolbox.modelkit.modelscene import CScene, SOptions, SPart
-from annotoolbox.modelkit.objdoc import CObjectDoc
 from annotoolbox.models.cfg import cfgdoc
 from annotoolbox.objbuild import objexport
+from annotoolbox.objbuild.objdoc import CObjectDoc
 
 MESH = "shared/base/house/rdm/house_lod0.rdm"
 
@@ -30,7 +31,7 @@ def test_the_scenes_meshes_are_placed_where_the_edits_put_them(game):  # noqa: F
     (house,) = placed
     assert house.mesh == MESH and house.matrix[7] == pytest.approx(2.5) and len(house.matrix) == 16
     assert house.textures == ((0, "data/base/house/wall.psd"),)  # the config's material, resolved or not
-    assert any("1 sequences" in note for note in notes)  # the config's sequence is not in a glTF
+    assert trn("objects.export_not_sequences", 1) in notes  # the config's sequence is not in a glTF
     assert any("info file" in note for note in notes) and any("feedback file" in note for note in notes)
     quiet = objexport.placements(obj.scene(SOptions()))[1]
     assert not any("info file" in note or "feedback file" in note for note in quiet)
@@ -45,8 +46,11 @@ def test_parts_a_glTF_cannot_hold_are_counted_not_dropped_silently():
     ]
     placed, notes = objexport.placements(scene)
     assert [item.name for item in placed] == ["Models/1", "Models/2"]  # a card has no mesh
-    text = "\n".join(notes)
-    assert "1 billboard cards" in text and "1 cloth parts" in text and "1 parts that show only in some states" in text
+    assert notes == [
+        trn("objects.export_not_cards", 1),
+        trn("objects.export_not_states", 1),
+        trn("objects.export_not_cloth", 1),
+    ]
 
 
 def test_an_empty_scene_places_nothing_and_says_nothing():

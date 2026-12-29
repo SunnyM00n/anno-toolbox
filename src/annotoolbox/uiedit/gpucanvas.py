@@ -23,8 +23,8 @@ from ..uicore.gpubatch import SBatch
 from ..uicore.interfaces import IPictureSource, SDrawing
 from ..uicore.matrices import IDENTITY, bounds
 from ..uicore.picturedecode import SPicture
+from ..uicore.worldscene import CScene
 from . import canvas, linearcanvas
-from .worldscene import CScene
 
 MAX_SOFT = gpubatch.MAX_CLIPS  # soft masks a batch samples: as many as the game's draw call holds masks
 # [I] The GPU's tolerance against the reference backend: the share of a picture's pixels within WITHIN of 255 in every

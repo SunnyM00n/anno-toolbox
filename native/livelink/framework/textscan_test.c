@@ -36,5 +36,19 @@ int main(void) {
     int walked = 0;
     while (walked < 50 && (p = hlib_json_elem(p, stray + sizeof(stray) - 1, &v)) != NULL) walked++;
     CHECK(walked == 2 && p == NULL);
+    static const char flags[] = "{\"on\": true, \"off\": false, \"n\": 7, \"s\": \"x\"}";
+    const char *fe = flags + sizeof(flags) - 1;
+    CHECK(hlib_json_num(flags, fe, "on", 9) == 1 && hlib_json_num(flags, fe, "off", 9) == 0); /* a boolean is read, not defaulted */
+    CHECK(hlib_json_num(flags, fe, "n", 9) == 7 && hlib_json_num(flags, fe, "s", 9) == 9 && hlib_json_num(flags, fe, "none", 9) == 9);
+    static const char xml[] = "<A><N>12.5</N><W>word</W><L>0123456789012345678901234567890123456789012</L><X>abc</X></A>";
+    const char *xe = xml + sizeof(xml) - 1;
+    double d = -1;
+    char t[6];
+    CHECK(hlib_xml_double(xml, xe, "N", &d) && d == 12.5);
+    CHECK(!hlib_xml_double(xml, xe, "None", &d) && d == 12.5); /* absent: the value stays */
+    CHECK(!hlib_xml_double(xml, xe, "L", &d) && !hlib_xml_double(xml, xe, "X", &d) && d == 12.5); /* too long, no number */
+    CHECK(hlib_xml_text(xml, xe, "W", t, sizeof t) && !strcmp(t, "word"));
+    CHECK(!hlib_xml_text(xml, xe, "L", t, sizeof t) && !hlib_xml_text(xml, xe, "None", t, sizeof t)); /* a cut text is refused */
+    CHECK(!hlib_xml_text(xml, xe, "W", t, 4) && hlib_xml_text(xml, xe, "W", t, 5)); /* the end fits cap or it is a cut */
     HOSTTEST_END("textscan_test");
 }

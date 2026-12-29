@@ -12,8 +12,9 @@ import pytest
 from tests.soundedit.soundeditfakes import BANK_VERSIONS as VERSIONS
 from tests.soundedit.soundeditfakes import doc_of, installed_banks
 
+from annotoolbox.exporting import clipcodec
 from annotoolbox.formats import bnk, bnkgraph, riff, wwvorbis
-from annotoolbox.soundedit import audioedits, clipcodec
+from annotoolbox.soundedit import audioedits
 from annotoolbox.soundedit.bankdoc import CBankDoc
 
 needs_tools = pytest.mark.skipif(

@@ -17,8 +17,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ..infra.i18n import tr
-from ..suite import widgets
+from ..infra.i18n import tr, trn
+from ..suite.widgets import widgets
 from . import shipdelete117, ships117
 from .container import SSaveFile
 
@@ -85,7 +85,7 @@ class CShipsPanel(QWidget):
             self.m_note.setText(tr("saves.ships_not_read", error=str(result)))
             return
         self.m_ships, self.m_routes = result
-        self.m_note.setText(tr("saves.ships_found", n=len(self.m_ships)))
+        self.m_note.setText(trn("saves.ships_found", len(self.m_ships)))
         self.show_names()
 
     def show_names(self) -> None:

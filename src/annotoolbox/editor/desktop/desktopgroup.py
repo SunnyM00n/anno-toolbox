@@ -13,11 +13,11 @@ import numpy as np
 from PySide6.QtGui import QAction, QActionGroup, QKeySequence
 from PySide6.QtWidgets import QCheckBox, QDialog, QDialogButtonBox, QGridLayout, QInputDialog, QLabel
 
-from ...infra.i18n import N_, tr
-from ...suite.widgets import access_keys
-from .. import brushes, footprints, snapping
+from ...infra.i18n import N_, tr, trn
+from ...islandkit import brushes, footprints, snapping
+from ...islandkit.editsession import CEditSession, SEntry
+from ...suite.shell.accesskeys import access_keys
 from ..editlayers import CEditLayers
-from ..editsession import CEditSession, SEntry
 from ..selection import CSelection, copy, paste
 
 SNAP_LABELS = {
@@ -51,17 +51,22 @@ def curve_labels() -> dict[str, str]:
 
 def start_falloff(settings) -> str:
     """The brush falloff of a new island: the user's setting, the default for a name that is not a curve."""
-    curve = getattr(settings, "brush_falloff", brushes.DEFAULT)
+    curve = _start_value(settings, "brush_falloff", brushes.DEFAULT)
     return curve if curve in brushes.CURVES else brushes.DEFAULT
+
+
+def _start_value(settings, key: str, default):
+    """The island editor's start value ``key`` (``CSettings.value``), ``default`` without settings."""
+    return default if settings is None else settings.value(key)
 
 
 def start_snap(settings) -> snapping.SSnap:
     """The snap of a new island from the user's settings (a value that is not a mode or a turn reads as off)."""
-    mode, turn = getattr(settings, "snap_places", "off"), getattr(settings, "snap_turns", "off")
+    mode, turn = _start_value(settings, "snap_places", "off"), _start_value(settings, "snap_turns", "off")
     return snapping.SSnap(
         mode=mode if mode in snapping.MODES else "off",
         turn=turn if turn in snapping.TURNS else "off",
-        is_ground=bool(getattr(settings, "snap_onto_ground", False)),
+        is_ground=bool(_start_value(settings, "snap_onto_ground", False)),
     )
 
 
@@ -110,6 +115,35 @@ class CGroupTools:
         else:
             self.m_selection.set([entry])
             self.m_view.select(entry)
+
+    def select_in_rect(self, rect, should_add: bool) -> int:
+        """A box drawn in Select: every shown, unlocked object and prop whose place is inside ``rect`` (view pixels),
+        or (``should_add``) added to the selection. Forest trees stay out: a box over a forest would take thousands.
+        Returns how many are selected."""
+        view = self.m_view
+        if self.m_selection is None or view.m_session is None:
+            return 0
+        entries = [
+            entry
+            for entry in view.m_session.m_entries
+            if entry.kind != "tree" and entry.shown and not (self.m_layers and self.m_layers.locked(entry))
+        ]
+        found: list[SEntry] = []
+        if entries:
+            width, height = max(1, view.width()), max(1, view.height())
+            points = np.array([view.to_view(entry.position) for entry in entries], float)
+            clip = np.c_[points, np.ones(len(points))] @ np.asarray(view.m_camera.matrix(width / height), float).T
+            ahead = clip[:, 3] > 1e-6
+            w = np.where(ahead, clip[:, 3], 1.0)
+            x_px, y_px = (clip[:, 0] / w + 1) / 2 * width, (1 - clip[:, 1] / w) / 2 * height
+            inside = (
+                ahead & (x_px >= rect.left()) & (x_px <= rect.right()) & (y_px >= rect.top()) & (y_px <= rect.bottom())
+            )
+            found = [entry for entry, is_in in zip(entries, inside, strict=True) if is_in]
+        base = self.m_selection.entries if should_add else []
+        self.m_selection.set([*base, *found])
+        view.select(self.m_selection.primary)
+        return len(self.m_selection)
 
     def sync(self, entry: SEntry | None) -> None:
         """The view selected ``e``: the selection follows unless ``e`` is already in it."""
@@ -234,13 +268,13 @@ def edit_menu(main, menu) -> None:
 
     menu.addSeparator()
     for label, keys, job, saying in (
-        (tr("islands.copy"), QKeySequence.StandardKey.Copy, CGroupTools.copy, lambda n: tr("islands.n_copied", n=n)),
-        (tr("islands.paste"), QKeySequence.StandardKey.Paste, CGroupTools.paste, lambda n: tr("islands.n_pasted", n=n)),
+        (tr("islands.copy"), QKeySequence.StandardKey.Copy, CGroupTools.copy, lambda n: trn("islands.n_copied", n)),
+        (tr("islands.paste"), QKeySequence.StandardKey.Paste, CGroupTools.paste, lambda n: trn("islands.n_pasted", n)),
         (
             tr("islands.select_same_model"),
             QKeySequence("Ctrl+Shift+A"),
             CGroupTools.same_model,
-            lambda n: tr("islands.n_selected", n=n),
+            lambda n: trn("islands.n_selected", n),
         ),
     ):
         act = menu.addAction(label, lambda job=job, saying=saying: run(job, saying))

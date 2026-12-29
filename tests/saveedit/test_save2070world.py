@@ -137,7 +137,7 @@ def test_the_summary_lists_licences_goods_items_and_unlocks(tmp_path: Path):
     save = container.open_file(fake_save2070(tmp_path / "w.sww", world=True), "anno2070")
     s = summary.summarize(save)
     players = section(s, "Players").table
-    assert [row[-1] for row in players.rows] == ["2,619"] and tr(players.headers[-1]) == "Licences"
+    assert [row[-1] for row in players.rows] == ["2,619"] and tr(players.headers[-1]) == "Licenses"
     house = section(s, "Warehouses").table.rows[0]
     assert house[:3] == ["N_L13 (1)", "0", "200"] and house[3] == "BuildingModules: 40,000, Tools: 40,999"
     assert isinstance(house[3], records.CRef) and house[4].m_keys == (60002,)

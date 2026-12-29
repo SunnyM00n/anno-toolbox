@@ -1,0 +1,12 @@
+{"system": "build-permits", "area": "permits", "summary": "Build permits: the extra buildings a buff lets the player place", "game_build": "zz_patchfiles_302.rda", "kinds": [], "facts": ["A permit is an entry of the AdditionalBuildPermits list of a meta buff (one asset) that raises how many of a building the player may place; the item text that names it is BuffAdditionalPermit. The sheet finds no asset template of a permit building."]
+, "features": [
+  {"template": "MetaBuff", "names": "", "assets": 8, "examples": [{"guid": 42239, "name": "FactionEffect Merchants Buff"}, {"guid": 82844, "name": "ReputationReward Settling Cost Increase Small Buff"}, {"guid": 82890, "name": "ReputationReward Settling Cost Increase Big Buff "}], "components": [{"name": "Buff", "count": 8, "examples": [42239, 82844, 82890]}, {"name": "MetaEconomyBuff", "count": 8, "examples": [42239, 82844, 82890]}, {"name": "MetaUnitBuff", "count": 8, "examples": [42239, 82844, 82890]}, {"name": "Standard", "count": 8, "examples": [42239, 82844, 82890]}, {"name": "Text", "count": 8, "examples": [42239, 82844, 82890]}], "links": [{"path": "Standard/IconFilename", "ref": "path", "count": 8, "targets": {"file:.png": 8}, "examples": [42239, 82844, 82890]}, {"path": "Text/OasisId", "ref": "text line", "count": 8, "targets": {"text": 8}, "examples": [42239, 82844, 82890]}, {"path": "MetaEconomyBuff/AdditionalBuildPermits/*/Permit", "ref": "guid", "count": 1, "targets": {"asset:Product": 1}, "examples": [153824]}], "enums": {"Buff/SourceCategory": {"Diplomacy": 5, "Religion": 2, "Assembly": 1}}}
+ ]
+, "ui_features": []
+, "participants": [
+  {"tag": "Permit", "assets": 1, "templates": {"MetaBuff": 1}, "paths": {"MetaEconomyBuff/AdditionalBuildPermits/*/Permit": 1}, "examples": [153824], "values": {}, "links": {}},
+  {"tag": "AdditionalBuildPermits", "assets": 1, "templates": {"MetaBuff": 1}, "paths": {"MetaEconomyBuff/AdditionalBuildPermits": 1}, "examples": [153824], "values": {}, "links": {"Item/Permit": {"asset:Product": 1}}},
+  {"tag": "BuffAdditionalPermit", "assets": 1, "templates": {"ItemInfotipTextFeature": 1}, "paths": {"ItemInfotipTextFeature/BuffUpgradeTextAndIcons/BuffAdditionalPermit": 1}, "examples": [142928], "values": {}, "links": {"Icon": {"asset:Product": 1}, "Text": {"text": 1}}}
+ ]
+, "lua": []
+}

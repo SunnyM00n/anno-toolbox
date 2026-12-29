@@ -1,4 +1,4 @@
-"""An RDA archive's parsed index kept between starts, in the build cache (``ANNO_OPEN_RDA_INDEX=1``, off by default).
+"""An RDA archive's parsed index kept between starts, in the build cache (on; ``ANNO_OPEN_RDA_INDEX=0`` turns it off).
 
 The island editor opens about twenty of the game's archives at each open and parsed every index again (the JSON kept
 by ``CRdaArchive(cache_dir=...)`` loads no faster than the parse). Here the index is a ``marshal`` of plain tuples:
@@ -23,8 +23,8 @@ HASHED_BYTES = 64 * 1024
 
 
 def is_on() -> bool:
-    """Whether the switch is set."""
-    return os.environ.get(ENV, "") == "1"
+    """Whether the index is kept: unless the switch is ``0``."""
+    return os.environ.get(ENV, "") != "0"
 
 
 def is_verifying() -> bool:
@@ -49,7 +49,10 @@ def key_of(path: Path, index_version: int) -> str | None:
 def load(path: Path, index_version: int) -> tuple[list[tuple], list[str]] | None:
     """(the entries' rows, the deleted paths) kept for the archive, or None: not kept, or the entry is damaged."""
     key = key_of(path, index_version)
-    blob = None if key is None else buildcache.get(NAMESPACE, key)
+    try:
+        blob = None if key is None else buildcache.get(NAMESPACE, key)
+    except RuntimeError:  # no home folder to keep a cache in (pathlib): the index is parsed
+        return None
     if blob is None:
         return None
     try:
@@ -65,7 +68,10 @@ def save(path: Path, index_version: int, rows: list[tuple], deleted: list[str]) 
     """Keep the archive's index (nothing for an archive that cannot be read)."""
     key = key_of(path, index_version)
     if key is not None:
-        buildcache.put(NAMESPACE, key, marshal.dumps((rows, deleted)))
+        try:
+            buildcache.put(NAMESPACE, key, marshal.dumps((rows, deleted)))
+        except RuntimeError:  # no home folder to keep a cache in: nothing is kept
+            pass
 
 
 def read(path: Path, index_version: int, make, is_file: bool, parse):

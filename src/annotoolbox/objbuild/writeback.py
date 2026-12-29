@@ -11,13 +11,13 @@ from __future__ import annotations
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 
-from ..infra.i18n import N_, tr
-from ..modelkit.objdoc import CObjectDoc
-from ..modelkit.waysdialog import CWaysDialog
+from ..infra.i18n import N_, tr, trn
+from ..modelkit.widgets.waysdialog import CWaysDialog
 from ..models.cfg import cfgbfg, cfgpatch
 from ..models.cfg.cfgdoc import SDoc
 from ..models.cfg.cfgpatch import NEW, PATCH, REPLACE
 from ..sources.overlay import normalize
+from .objdoc import CObjectDoc
 
 TITLES = {NEW: N_("objects.new_file"), REPLACE: N_("objects.replace_games_file"), PATCH: N_("objects.patch_modops")}
 
@@ -97,7 +97,7 @@ def _plan_changed(object_doc: CObjectDoc, way: str, out: SPlan) -> bool:
         out.problems += found.problems
         if found.text:
             out.files[opened.read + ".xml"] = found.text.encode("utf-8")
-            out.notes.append(tr("objects.path_count_operations", path=opened.read + ".xml", count=found.count))
+            out.notes.append(trn("objects.path_count_operations", found.count, path=opened.read + ".xml"))
     if not out.problems:
         _follow_bfg(object_doc, out)
     if not out.files and not out.problems:

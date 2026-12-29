@@ -16,13 +16,16 @@ from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 
 from . import filedb, rda
+from .errors import CFormatError
+
+GAMEDATA = "gamedata.data"  # the member of a map archive that holds its session, objects and areas
 
 HEIGHT_STEPS = 64  # the stored height map's steps per render unit
 HEIGHT_UNITS = 4.0  # render units per world unit (the same number as ``islands.islandgrid.HEIGHT_UNITS``)
 OBJECT_GROUPS = ("GameObject", "EditorObject", "NaturePreset", "Prop")
 
 
-class CIslandError(ValueError):
+class CIslandError(CFormatError):
     """The archive lacks a member or a block the reader needs."""
 
 
@@ -110,7 +113,8 @@ def _floats(tag, count: int) -> tuple[float, ...] | None:
     return struct.unpack(f"<{count}f", tag.data)
 
 
-def _u32(tag) -> int:
+def tag_u32(tag) -> int:
+    """The little-endian whole number a tag holds (0 for a missing tag or one shorter than four bytes)."""
     return struct.unpack_from("<I", tag.data)[0] if tag is not None and len(tag.data) >= 4 else 0
 
 
@@ -128,8 +132,8 @@ def placed(object_tag: filedb.STag, group: str) -> SPlacedObject | None:
     config = object_tag.path("DynamicVariation/ConfigFilename")
     return SPlacedObject(
         group,
-        _u32(object_tag.find("guid")),
-        _u32(object_tag.find("Variation")),
+        tag_u32(object_tag.find("guid")),
+        tag_u32(object_tag.find("Variation")),
         position,
         turn,
         per_axis or (uniform[0] if uniform else 1.0),

@@ -9,10 +9,11 @@ from pathlib import Path
 
 from PySide6.QtWidgets import QFileDialog, QMessageBox
 
-from ..infra.i18n import N_, tr
+from ..gamedata.assets import archiveimport, modimport
+from ..infra.i18n import N_, tr, trn
 from ..modloader import mods as modlist
-from ..suite import project
-from . import archiveimport, balancing, checks, modimport, printing, report
+from ..suite.project import project
+from . import balancing, checks, printing, report
 
 TITLE = N_("assets.asset_editor")
 
@@ -139,7 +140,7 @@ class CExchangeActions:
             texts = self.m_game.texts(lang)
             out = balancing.export_texts(texts, self.m_doc.m_changes.m_texts.get(lang))
             if self._write_table(path, out):
-                self.say(tr("assets.n_texts_words", n=len(texts), words=balancing.words(texts)))
+                self.say(trn("assets.n_texts_words", len(texts), words=balancing.words(texts)))
 
     def import_texts(self, path: Path | None = None) -> None:
         path = path or self._file(False, tr("assets.texts"))
@@ -147,7 +148,7 @@ class CExchangeActions:
         if text is not None:
             lang = self.m_texts.m_language.currentText()
             count = balancing.import_texts(self.m_doc, lang, text, self.m_game.texts(lang))
-            self.say(tr("assets.n_texts_changed", n=count))
+            self.say(trn("assets.n_texts_changed", count))
 
     # printing
     def print_asset(self, should_write_pdf: bool = False, pdf: Path | None = None) -> bool:

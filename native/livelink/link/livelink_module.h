@@ -8,8 +8,8 @@
 #include "livelink_logic.h"
 #include "stability_logic.h"
 
-#define LLM_JSON_MAX (128 * 1024)
-#define LLM_TEXT_MAX (16 * 1024)
+#define LNK_JSON_MAX (128 * 1024)
+#define LNK_TEXT_MAX (16 * 1024)
 
 enum { FL_NONE, FL_PASS, FL_FILES, FL_SCENES, FL_BANKS, FL_SAVE, FL_EXT, FL_CONFIRM, FL_PAUSE };
 
@@ -36,18 +36,25 @@ typedef struct {
 } LLFlight;
 
 /* mod_livelink.c */
-extern LLFlight llm_fl;
-extern volatile LONG64 llm_asset_since_ms; /* when the asset request in flight began, 0 none: the watchdog reads it */
-extern uint64_t llm_log_off;               /* how far the loader's log was read for the log topic */
-extern void *llm_ui;                       /* the UI controller the frame listener was called with */
+extern LLFlight lnk_fl;
+extern volatile LONG64 lnk_asset_since_ms; /* when the asset request in flight began, 0 none: the watchdog reads it */
+extern uint64_t lnk_log_off;               /* how far the loader's log was read for the log topic */
+extern void *lnk_ui;                       /* the UI controller the frame listener was called with */
+/* what the pollers (livelink_poll.c) share with the module's pipe and install: topics a client subscribed to, the
+   intervals, the edit key (0 none) and the companion's request for it */
+extern volatile LONG lnk_topics, lnk_edit_asked, lnk_scene_reset;
+extern int lnk_kinds, lnk_edit_key, lnk_sel_ms, lnk_log_ms, lnk_scene_ms;
+void lnk_post_event(const char *event, const char *data);
+void lnk_poll(ULONGLONG now); /* livelink_poll.c: once a UI frame */
 /* the request in flight is answered and over (a paused game gets its speed back first) */
-void llm_answer(const char *status, const char *message, const char *data);
+void lnk_answer(const char *status, const char *message, const char *data);
 
 /* livelink_reload.c: the requests that take several frames (each starts, llr_progress carries it on) */
 void llr_start_pass(ULONGLONG now, int rebuild_only, const char *what);
 void llr_start_files(const LLRequest *r, ULONGLONG now, const char *want);
 void llr_start_scenes(const LLRequest *r, ULONGLONG now);
 void llr_start_banks(const LLRequest *r, ULONGLONG now);
+void llr_banks_progress(ULONGLONG now); /* livelink_banks.c: one step of the open bank reload */
 void llr_start_session(ULONGLONG now);
 void llr_progress(ULONGLONG now);
 void llr_pause_release(const char *status, const char *message, const char *data, char *msg, size_t mcap, char *dat, size_t dcap);
@@ -58,6 +65,8 @@ int llr_glog_sync(void);               /* the game's own log found and read to i
 
 /* livelink_requests.c: the requests answered in their frame */
 void llq_run_simple(const char *cmd, const char *ok_message);
+/* answers a run that gave no value: "error" with the script's message when the script raised one, else "unavailable" */
+void lnk_answer_run_failed(const char *unavailable);
 void llq_start_values(const LLRequest *r);
 void llq_select_guid(int64_t guid);
 void llq_start_read(const LLRequest *r);

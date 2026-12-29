@@ -102,6 +102,30 @@ def test_animation_tracks_and_keys():
     assert k[1].time == pytest.approx(3.333) and not f.meshes
 
 
+def test_the_animation_entries_come_from_the_header_without_reading_a_track(monkeypatch):
+    def refuse(*_args):
+        raise AssertionError("a track was read")
+
+    monkeypatch.setattr(rdmread, "_keys", refuse)
+    assert rdmread.animation_entries(_animation_file()) == 1
+    assert rdmread.animation_entries(write_rdm(_mesh())) == 0
+    with pytest.raises(rdmread.CRdmReadError):
+        rdmread.animation_entries(b"junk" * 10)
+
+
+def test_keys_of_a_wider_item_are_cut_to_the_record_as_the_engine_copies_them():
+    b = _Builder()
+    b.block("header1", ["export", bytes(12), "anims", bytes(28)])
+    b.block("export", [b"\0" * 72])
+    b.block("anims", ["anim_name", "tracks", struct.pack("<II", 1000, 30), bytes(32)])
+    b.block("anim_name", [b"x"], count=1)
+    b.block("tracks", ["joint_name", "keys", bytes(16)])
+    b.block("joint_name", [b"j"], count=1)
+    b.block("keys", [struct.pack("<8f", 0, 0, 0, 1, 2, 3, 4, 0.5) + bytes(8)] * 2, count=2)  # 40-byte items
+    keys = rdmread.read_rdm(b.finish()).animations[0].tracks[0].keys
+    assert [(k.rotation, k.position, k.time) for k in keys] == [((0.0, 0.0, 0.0, 1.0), (2.0, 3.0, 4.0), 0.5)] * 2
+
+
 def test_bad_files_are_refused():
     with pytest.raises(rdmread.CRdmReadError):
         rdmread.read_rdm(b"RDX" + bytes(40))

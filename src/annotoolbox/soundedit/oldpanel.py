@@ -29,41 +29,23 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ..exporting import sounds as export
 from ..formats import sounddb
-from ..infra.i18n import N_, tr
+from ..infra.i18n import N_, tr, trn
 from ..suite.background import CBackground
-from ..suite.clipplayer import CClipPlayer
-from ..suite.widgets import ROLE, add_row, read_only_table
-from . import olddoc
+from ..suite.widgets.clipplayer import CClipPlayer
+from ..suite.widgets.widgets import ROLE, add_row, read_only_table
+from . import olddoc, soundedits
+from .soundedits import NUMBERS
 from .timelinepanel import CTimelinePanel
 
 COLUMNS = (
     N_("ui.id"),
-    N_("common.file_lower"),
+    N_("common.file"),
     N_("sound.type"),
     N_("common.volume"),
     N_("sound.distance"),
-    N_("common.group_lower"),
+    N_("common.group"),
 )
-NUMBERS = (  # (field, label, lowest, highest): the boxes of the form
-    ("MasterVolume", N_("sound.volume_0_100"), 0, 100), ("MaxCount", N_("sound.most_once"), 0, 1000),
-    ("MinDistance", N_("sound.full_volume_up_zoom"), 0, 100), ("MaxDistance", N_("sound.silent_zoom"), 0, 100),
-    ("Prio", N_("sound.priority"), 0, 100), ("RandomPitch", N_("sound.random_pitch_percent"), -100, 100),
-    ("SoundFlags", N_("ui.flags"), 0, 255), ("XZDistanceFactor", N_("sound.horizontal_reach_percent"), 0, 10000),
-    ("SoundGroupID", N_("sound.sound_group_1_none"), -1, 100000),
-)  # fmt: skip
-
-
-def new_sound_path(beside: str, suffix: str, taken: set[str]) -> str:
-    """A free ``new_sound`` path next to the file ``beside`` (the folder of the sound that was picked)."""
-    folder = beside.rsplit("/", 1)[0] + "/" if "/" in beside else ""
-    stem = f"{folder}new_sound"
-    return next(
-        candidate
-        for candidate in (f"{stem}{suffix}", *(f"{stem}{k}{suffix}" for k in range(2, 10_000)))
-        if candidate not in taken
-    )
 
 
 class COldSoundPanel(QWidget):
@@ -223,7 +205,7 @@ class COldSoundPanel(QWidget):
                            + ("" if self.m_doc.has_clip(sid) else " · " + tr("sound.no_such_file")))  # fmt: skip
         rows = [(lid, event, entry_weight) for lid, entry in self.m_doc.db.lists.items() for event, ms in entry.events.items()
                 for sound_id, entry_weight in ms if sound_id == sid]  # fmt: skip
-        self.m_lists.setText(tr("sound.lists_draw_sound", n=len(rows)))
+        self.m_lists.setText(trn("sound.lists_draw_sound", len(rows)))
         self.m_members.setRowCount(len(rows))
         for row_index, (lid, event, weight) in enumerate(rows):
             for column, text in enumerate((str(lid), "" if event == sounddb.NO_EVENT else str(event), str(weight))):
@@ -252,17 +234,8 @@ class COldSoundPanel(QWidget):
         sid = self.selected
         if self.m_doc is None or sid is None:
             return
-        sound = self.m_doc.db.sounds[sid]
-        shown = {
-            field: max(lo, min(hi, sound.number(field))) for field, _label, lo, hi in NUMBERS
-        }  # what the box could hold
-        values: dict[str, object] = {
-            field: box.value() for field, box in self.m_boxes.items() if box.value() != shown[field]
-        }
-        if self.m_type.currentData() != sound.number("SoundType"):
-            values["SoundType"] = self.m_type.currentData()
-        if self.m_file.text().strip().replace("\\", "/") != sound.filename:
-            values["Filename"] = self.m_file.text().strip()
+        boxes = {field: box.value() for field, box in self.m_boxes.items()}
+        values = soundedits.changed_fields(self.m_doc, sid, boxes, self.m_type.currentData(), self.m_file.text())
         if not values:
             self.m_say(tr("sound.no_value_changed"))
             return
@@ -278,25 +251,11 @@ class COldSoundPanel(QWidget):
                 [self.m_members.item(row_index, column).text() for column in range(3)]
                 for row_index in range(self.m_members.rowCount())
             ]
-            rows = [(int(lid), int(event) if event else sounddb.NO_EVENT, int(weight)) for lid, event, weight in cells]
+            rows = soundedits.weight_rows(cells)
         except ValueError:
             self.m_say(tr("sound.weight_whole_number"))
             return
-
-        def make() -> None:
-            for lid, event, new in rows:
-                old = next(
-                    (
-                        entry_weight
-                        for sound_id, entry_weight in self.m_doc.db.lists[lid].events[event]
-                        if sound_id == sid
-                    ),
-                    None,
-                )
-                if old is not None and new != old:
-                    self.m_doc.set_weight(lid, sid, new, event)
-
-        self._do(make, tr("sound.changed_weights_sound", id=sid))
+        self._do(lambda: soundedits.apply_weights(self.m_doc, sid, rows), tr("sound.changed_weights_sound", id=sid))
 
     def add_to_list(self) -> None:
         """The picked sound joins a list the game draws from (an added sound plays only once a list draws it)."""
@@ -355,10 +314,8 @@ class COldSoundPanel(QWidget):
 
         def finish(result: object) -> None:
             self.m_is_busy = False
-            if isinstance(result, olddoc.COldEditError):
-                self.m_say(tr("sound.cannot_error", error=result))
-            elif isinstance(result, Exception):
-                self.m_say(str(result))
+            if (problem := soundedits.job_error(result)) is not None:
+                self.m_say(problem)
             else:
                 done(result)
 
@@ -373,19 +330,21 @@ class COldSoundPanel(QWidget):
         clip, suffix = picked
         doc = self.m_doc
         try:
-            target = doc.target_of(sid, suffix)  # the one read of the document, here: the thread only converts bytes
+            job = soundedits.replace_clip_job(
+                doc, sid, clip, suffix
+            )  # reads the document here: the thread only converts
         except olddoc.COldEditError as exc:
             return self.m_say(tr("sound.cannot_error", error=exc))
 
         def done(data) -> None:
             if doc is self.m_doc:
-                self._do(lambda: doc.put_clip(sid, target, data), tr("sound.sound_plays_new_clip", id=sid))
+                self._do(lambda: job.apply(data), tr("sound.sound_plays_new_clip", id=sid))
                 self.show_sound(sid)
 
-        self._convert(lambda: olddoc.convert_clip(target, clip, suffix), done)
+        self._convert(job.work, done)
 
     def replace_speech(self) -> None:
-        """Pick a spoken line of the game, then the clip that says it now."""
+        """Select a spoken line of the game, then the clip that says it now."""
         if self.m_doc is None:
             return
         known = set(self.m_tree.m_paths)
@@ -397,12 +356,13 @@ class COldSoundPanel(QWidget):
             return
         clip, suffix = picked
         doc = self.m_doc
+        job = soundedits.replace_speech_job(doc, line, clip, suffix)
 
         def done(files) -> None:
             if doc is self.m_doc:
-                self._do(lambda: doc.put_files("replace_speech", files), tr("sound.says_new_clip", path=line))
+                self._do(lambda: job.apply(files), tr("sound.says_new_clip", path=line))
 
-        self._convert(lambda: olddoc.convert_speech(line, clip, suffix), done)  # values only: the window edits ``doc``
+        self._convert(job.work, done)  # values only: the window edits ``doc``
 
     def add_sound(self) -> None:
         picked = self._pick() if self.m_doc is not None else None
@@ -411,23 +371,13 @@ class COldSoundPanel(QWidget):
             return
         clip, suffix = picked
         doc = self.m_doc
-        beside = doc.db.sounds[sid].filename if sid is not None else self.m_file.text()
-        taken = {sound.filename for sound in doc.db.sounds.values()} | set(doc.clips)
-        name = new_sound_path(beside, ".mp3" if suffix == ".mp3" else ".wav", taken)
-
-        def convert() -> bytes:
-            if suffix in (".wav", ".mp3"):
-                return clip
-            try:
-                return export.to_wav(clip, suffix)
-            except (export.CToolMissing, ValueError) as exc:
-                raise olddoc.COldEditError(str(exc)) from exc
+        job = soundedits.add_sound_job(doc, sid, self.m_file.text(), clip, suffix)
 
         def done(data) -> None:
             if doc is self.m_doc:
-                self._do(lambda: doc.add_sound(name, data, sid), tr("sound.added_sound_plays", path=name))
+                self._do(lambda: job.apply(data), tr("sound.added_sound_plays", path=job.name))
 
-        self._convert(convert, done)
+        self._convert(job.work, done)
 
     def stop(self) -> None:
         self.m_player.stop()

@@ -1,7 +1,7 @@
-# The object builder: a user's guide
+# The Objects app: a user's guide
 
-The suite's **Objects** app edits a model config as a tree of its parts. It shows these
-things:
+The **Objects** mode of the Toolbox's [Models app](models.md) edits a model config as a tree of its parts. It shows
+these things:
 
 - the config's parts as a tree;
 - the selected part's fields;
@@ -10,15 +10,15 @@ things:
 - the object's boxes, footprint and feedback dummies, drawn over the model.
 
 It only reads your own installs of Anno 117, 1800, 2205, 2070, 1404 and 1701, and never writes into a game. It saves
-into your project, from which the suite builds the mod. 
+into your project, from which the Toolbox builds the mod. 
 
 ## Start it
 
 ```bash
-anno-toolbox --app objects      # the suite's window on the object builder, beside the other apps
+anno-toolbox --app objects      # the Toolbox's window on the Objects app, beside the other apps
 ```
 
-The game folders are the suite's (File > Settings, the Games and folders page). **File > Open game** picks a game.
+The game folders are the Toolbox's (File > Settings, the Games and folders page). **File > Open game** picks a game, as the card in the centre does: With nothing open the page shows a card: a button for each game whose folder is set, or, when no folder is set, **Set the game folders...** (the settings window, Games and folders page). With a game open and no object, the card says to double-click a model config in Files.
 
 A double-click on a model config in **Files** (or File > Open a file by its path, Ctrl+O) opens its object. The object
 is the `.cfg` (1701: `.mcf`, 1800 and 2205 props: `.prp`) with the `.ifo` and `.fc` of the same name beside it. Opening
@@ -40,7 +40,7 @@ Note: the code draws the 1701 info, but the drawing was not yet looked at in the
 | **Files** (left) | the game's folders, searched as in the viewer |
 | **Object** (left) | the config's lists and parts with these titles (Files, Models, Materials, Cloths, Effects, Lights, Terrain Decals, Billboard Instancing, Sequences, Transformers), then the info file's boxes and areas, then the feedback file's dummies and feedback; a list a part may hold but has not yet shows greyed, "(empty)" |
 | **3D view** (middle) | the viewer's view (left drag turns, right drag moves, wheel zooms, F frames, a click selects the part under the mouse); a moment after each edit it is drawn again, the camera stays |
-| **Properties** (right) | the selected part's fields in file order, grouped by a 117 material's headings (Common, Normal, DyeMask ...); double-click a value to change it, tick a switch, pick from a drop-down (117's `ShaderID`, a track element's `Type`), tick the bits of a `Conditions` number, pick a colour for a `.r .g .b .a` group, pick a file among the game's; a blue file name opens the file in the viewer on a double-click of its name |
+| **Properties** (right) | the selected part's fields in file order, grouped by a 117 material's headings (Common, Normal, DyeMask ...); double-click a value to change it, tick a switch, select from a drop-down (117's `ShaderID`, a track element's `Type`), tick the bits of a `Conditions` number, select a colour for a `.r .g .b .a` group, select a file among the game's; a blue file name opens the file in the viewer on a double-click of its name |
 | **Sequences** (bottom) | the config's sequences: Play, speed, the clock; each track a row of bars (blue: an animation, orange: an effect, grey: a state) |
 | **Feedback loops** (bottom, a tab beside Sequences) | the feedback file's people and vehicles: an actor (an item of the file), a state (Not working, Working) and a loop (Enter, Repeat, Leave); the loop's elements as bars as long as one play gives them (blue: a walk, orange: a play, grey: a wait, purple: a show or hide, red: a barrier; pale: not reached by the play) |
 
@@ -104,7 +104,7 @@ so on. A file field lists the kind of file it names (a mesh field the `.gr2` fil
   - Where the file has none, the new part is a small part of the file's own form (a file, an orientation, a light, a
     sequence, a track and its element).
   - On a greyed "(empty)" list, the list is made too.
-- **Edit > Add a part from another file**: type a game path, then pick the part of the kind the list takes (a material
+- **Edit > Add a part from another file**: type a game path, then select the part of the kind the list takes (a material
   of another building, say).
 - **Duplicate** (Ctrl+D), **Remove** (Del) and **Move up / down** (Alt+Up / Alt+Down) act on the selected part.
 - **Sequences**: drag a bar to move it in time, and drag its ends to change its start or end. A double-click selects
@@ -129,7 +129,7 @@ feedback file.
 writes:
 
 1. **A new file** at a path you name (`data/my-mod/.../name.cfg`): the whole object, with its `.ifo` and `.fc` renamed
-   with it. Nothing of the game changes. An asset (the asset editor) or another config must name the new file before
+   with it. Nothing of the game changes. An asset (the Assets app) or another config must name the new file before
    the game draws it.
 2. **Replace the game's file**: the changed files whole, at their own paths.
 3. **A patch** (Anno 117, and 1800 by the same rule, unchecked): a `<name>.cfg.xml` (and `.fc.xml`) of ModOps that
@@ -138,7 +138,7 @@ writes:
    so, and a whole file is then the way to save.
 
 The files go into the open project, under `object-edits/<game>/`, and the project's build puts them into the mod at
-their game paths. When a game is linked to the suite, the suite tells it which files changed. The status line says what to do
+their game paths. When a game is linked to the Toolbox, the Toolbox tells it which files changed. The status line says what to do
 to see them (for a model config: restart the game).
 
 The app writes a file whole or not at all. A half-written `.part` file never becomes part of the mod. A path that leaves the
@@ -205,7 +205,7 @@ dialog with Cancel (the files). The window stays usable, but only one export run
 1. Anno 117: open `residence_tier01_estate06.cfg` (its `shared/` copy opens). Select a FILE (a tree) and change its
    `Position.y`: it moves in the view. Undo. Look at the red footprint and the cyan boxes, and switch them off in View.
 2. Select a material and change `cModelDiffTex` to another texture. Double-click the name to see the texture in the
-   viewer (in the suite's window).
+   viewer (in the Toolbox's window).
 3. On a unit (`priest_cernunnos_lean_m_01.cfg`): play a sequence, drag its bar's end, and play again.
 4. Add a light on the house's "(empty)" Lights and save as a patch. Read the `.cfg.xml` in the dialog. Build the
    project and start the game with it (the in-game check this guide cannot make).
@@ -224,8 +224,8 @@ dialog with Cancel (the files). The window stays usable, but only one export run
 
 ## Language
 
-The object builder's windows are in English or German. Choose the language in the settings (General page,
+The Objects app's windows are in English or German. Choose the language in the settings (General page,
 "Language"); it applies the next time the app starts. Game data (asset and file names, the games' own texts) is shown
-as the game has it. See [the suite's guide](../start/suite.md#language).
+as the game has it. See [the Toolbox's guide](../start/suite.md#language).
 
-Next: [The particle editor (the suite's Particles app)](particle-editor.md). See also: [The asset viewer: a user's guide](viewer.md), [Granny 2 (`.gr2`): the meshes of Anno 1404 and Anno 1701](../formats/granny.md), [RDM: the mesh and animation container of Anno 2070 and Anno 117](../formats/rdm.md).
+Next: [The Particles app](particle-editor.md). See also: [The asset viewer: a user's guide](viewer.md), [Granny 2 (`.gr2`): the meshes of Anno 1404 and Anno 1701](../formats/granny.md), [RDM: the mesh and animation container of Anno 2070 and Anno 117](../formats/rdm.md).

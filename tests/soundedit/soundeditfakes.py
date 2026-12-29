@@ -71,7 +71,7 @@ BANK_PATH = "data/sound/generatedsoundbanks/windows/9.bnk"
 def bank_window(window, monkeypatch, version: int = 172, project_folder=None):
     """The fixture's sound window with the test bank of ``version`` open (and a project in ``project_folder``)."""
     if project_folder is not None:
-        from annotoolbox.suite import project as suite_project
+        from annotoolbox.suite.project import project as suite_project
 
         project = suite_project.CProject(project_folder, mod_id="m")
         monkeypatch.setattr(window, "project", lambda: project)

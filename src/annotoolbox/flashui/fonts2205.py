@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from ..formats import feuread, ffdread
 from ..infra.i18n import tr
 from ..othergames import ui2205
-from ..suite.gamefonts import CFontRegistry
+from ..suite.widgets.gamefonts import CFontRegistry
 
 CHROMIUM = ui2205.UI + "chromium/"
 FILES = {

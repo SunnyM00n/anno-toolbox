@@ -14,12 +14,12 @@ from ..gamedata.assets.assetgame import CGame
 from ..infra.i18n import tr
 from ..modloader import activations
 from ..modloader.activations import ACTIVATIONS  # in 1800 it stands for the profile
+from ..modloader.modlist import GAMES as MOD_GAMES
+from ..modloader.modlist import CModList, for_settings
 from ..modloader.mods import GAME_NUMBER, CMod, find_mods, read_mod
 from ..modloader.resolve import resolve
 from ..modloader.zipmods import ZIP, CZipMod, read_zip_mods
-from ..modmgr.manager import GAMES as MOD_GAMES
-from ..modmgr.manager import CModManager, for_settings
-from ..suite import links
+from ..suite.link import links
 from . import compare
 from .model import SReport
 
@@ -56,7 +56,7 @@ def warm(game: CGame) -> None:
     game.m_files.exists("data")
 
 
-def find_mod(ref: str, manager: CModManager | None, game: str) -> CMod:
+def find_mod(ref: str, manager: CModList | None, game: str) -> CMod:
     """The mod ``ref`` names: a folder, or a ModID the manager has found."""
     if not ref.strip():
         raise ValueError(tr("moddiff.no_mod_chosen"))
@@ -75,7 +75,7 @@ def find_mod(ref: str, manager: CModManager | None, game: str) -> CMod:
     raise ValueError(tr("moddiff.no_installed_mod", id=ref))
 
 
-def _zip_mod(ref: str, manager: CModManager | None, game: str) -> CMod:
+def _zip_mod(ref: str, manager: CModList | None, game: str) -> CMod:
     """A mod of a ``.zip`` (1800 reads them): the archive's path, or a ModID of a zip in the mods folders."""
     if Path(ref).is_file() and Path(ref).suffix.lower() == ZIP:
         found, notes = read_zip_mods(Path(ref), GAME_NUMBER.get(game))
@@ -89,8 +89,8 @@ def _zip_mod(ref: str, manager: CModManager | None, game: str) -> CMod:
     raise ValueError(tr("moddiff.no_installed_mod", id=ref))
 
 
-def run_job(job: SJob, game: CGame, manager: CModManager | None = None, progress: Progress = None) -> SReport:
-    """The answer to ``job`` on the opened ``game``; ``manager`` (the game's ``CModManager``, scanned) finds the mods."""
+def run_job(job: SJob, game: CGame, manager: CModList | None = None, progress: Progress = None) -> SReport:
+    """The answer to ``job`` on the opened ``game``; ``manager`` (the game's ``CModList``, scanned) finds the mods."""
     if job.mode == ARCHIVE:
         return compare.archive_against_game(game, Path(job.first), progress)
     if job.mode == ARCHIVES:
@@ -110,7 +110,7 @@ def run_job(job: SJob, game: CGame, manager: CModManager | None = None, progress
     return compare.two_mods(game, first, second, search, progress)
 
 
-def profile_names(manager: CModManager | None) -> list[str]:
+def profile_names(manager: CModList | None) -> list[str]:
     """What the profile list offers: 117's profiles; for 1800, which has none, the one entry that stands for its
     ``activations.json``."""
     if manager is None:
@@ -118,7 +118,7 @@ def profile_names(manager: CModManager | None) -> list[str]:
     return [ACTIVATIONS] if manager.m_game == "anno1800" else manager.profile_names()
 
 
-def profile_order(manager: CModManager, profile: str) -> tuple[list[CMod], list[str]]:
+def profile_order(manager: CModList, profile: str) -> tuple[list[CMod], list[str]]:
     """The mods that are on in a profile, in the loader's order, and what to tell about how the set was made. 1800
     has no profile: every mod is on unless its folder's ``activations.json`` lists it (``modloader.activations``)."""
     if manager.m_game != "anno1800":
@@ -133,7 +133,7 @@ def profile_order(manager: CModManager, profile: str) -> tuple[list[CMod], list[
     return resolve(switched_on, [mod for mod in found if mod not in switched_on]).order, notes
 
 
-def manager_for(settings, key: str) -> CModManager | None:
+def manager_for(settings, key: str) -> CModList | None:
     """The scanned mod manager of a game with a mod loader (117, 1800), None for the others."""
     if key not in MOD_GAMES:
         return None

@@ -17,7 +17,7 @@ from html import escape
 from ..gamedata.assets.assetdoc import CAssetDocument
 from ..gamedata.assets.values import CLayers
 from ..gamedata.assets.xmltree import leaves
-from ..infra.i18n import tr
+from ..infra.i18n import tr, trn
 from .balancing import SCell
 
 
@@ -196,6 +196,6 @@ def table_html(title: str, columns: list[str], rows: list[tuple[int, str, list[S
         f"<html><head><style>{STYLE}</style></head><body><h1>{escape(title)}</h1>"
         + _table([tr("common.asset"), *columns], cells)
         + "<p>"
-        + tr("assets.n_assets", n=len(rows))
+        + trn("assets.n_assets", len(rows))
         + "</p></body></html>"
     )

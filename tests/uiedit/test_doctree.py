@@ -6,7 +6,7 @@ import pytest
 
 pytest.importorskip("PySide6")
 
-from PySide6.QtWidgets import QApplication, QFormLayout, QLabel, QTreeWidget
+from PySide6.QtWidgets import QFormLayout, QLabel, QTreeWidget
 
 from annotoolbox.uiedit import doctree
 from annotoolbox.uimodel.records import SNode, SProperty
@@ -21,8 +21,7 @@ def _tree() -> SNode:
 
 
 @pytest.fixture
-def widget():
-    QApplication.instance() or QApplication([])
+def widget(qt):
     return QTreeWidget()
 
 
@@ -53,8 +52,7 @@ def test_the_selected_row_is_found_again_after_a_refill_and_as_far_as_the_tree_g
     assert doctree.node_of(widget.currentItem()).name == "Second"
 
 
-def test_the_property_rows_read_out_label_and_value():
-    QApplication.instance() or QApplication([])
+def test_the_property_rows_read_out_label_and_value(qt):
     form = QFormLayout()
     found = (SProperty("x", EValueKind.NUMBER, 10.0), SProperty("name", EValueKind.TEXT, "Hi"))
     doctree.add_rows(form, found, lambda key: key.upper())

@@ -26,7 +26,7 @@ from PySide6.QtWidgets import (
 
 from ..infra.i18n import N_, tr
 from ..sources.gametree import GAMES as GAME_NAMES
-from ..suite import widgets
+from ..suite.widgets import widgets
 from . import archivegames as ag
 
 KEY = Qt.ItemDataRole.UserRole  # a row's game key

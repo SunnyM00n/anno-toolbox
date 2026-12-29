@@ -66,12 +66,7 @@ def stamp_of(files: Iterable[Path], extra: str = "") -> str:
     """What changes when any of ``files`` does (their names, sizes and times): the build a game's entries are kept
     under. A file that cannot be read is left out."""
     parts = [extra] if extra else []
-    for file in sorted(files):
-        try:
-            stat_result = file.stat()
-        except OSError:
-            continue
-        parts.append(f"{file.name}:{stat_result.st_size}:{stat_result.st_mtime_ns}")
+    parts += buildcache.stat_tokens(files, by_name=True, is_missing_marked=False)
     return hashlib.sha1("|".join(parts).encode()).hexdigest()[:16]
 
 

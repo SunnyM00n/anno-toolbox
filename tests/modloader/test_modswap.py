@@ -12,8 +12,7 @@ from pathlib import Path
 import pytest
 from tests.modmgr.modmgrfakes import FakeRecycleBin, make_mod
 
-from annotoolbox.modloader import modswap
-from annotoolbox.modmgr import install
+from annotoolbox.modloader import install, modswap
 
 pytestmark = pytest.mark.skipif(os.name != "nt", reason="junctions and the shell's bin are Windows")
 

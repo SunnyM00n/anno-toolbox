@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import contextlib
 import os
+import platform
 import re
 import struct
 import tempfile
@@ -29,6 +30,8 @@ MIN_TEXELS = 1024 * 1024  # smaller levels encode faster on the CPU than texconv
 SETTINGS_VERSION = 1  # bumped when the arguments or the header handling change what comes out
 WARP = "Microsoft Basic Render Driver"
 MAX_ADAPTERS = 8
+PROBE_FILE = "gpu-probe.json"  # in the cache's bc7 folder: the probe's answer for this texconv and machine
+PROBE_KEPT_S = 12 * 3600.0  # [I] a kept answer older than this is probed again (a driver or card may have changed)
 SLOT_WAIT = 0.05
 _USING = re.compile(r'Using DirectCompute [\d.]+ on "([^"]*)"')
 
@@ -101,11 +104,38 @@ def probe(texconv: Path | None = None) -> str:
     return ",".join(str(i) for i in (hardware, warp) if i is not None)
 
 
+def _probe_file() -> Path:
+    return buildcache.cache_base() / "bc7" / PROBE_FILE
+
+
+def _probe_identity(texconv: Path) -> dict:
+    return {"texconv": buildcache.file_digest(texconv), "machine": platform.node()}
+
+
+def probed() -> str:
+    """``probe``'s answer, from the file an earlier process kept (a part of the same build, the run before) or made
+    by running it: texconv runs about five times for it, so each process of a build asking again cost seconds."""
+    texconv = _texconv()
+    if texconv is None or not buildcache.enabled():
+        return probe()
+    identity = _probe_identity(texconv)
+    saved = buildcache.read_kept(_probe_file(), identity)
+    if saved and isinstance(saved.get("value"), str) and time.time() - saved.get("written", 0) <= PROBE_KEPT_S:
+        return saved["value"]
+    value = probe()
+    try:
+        buildcache.write_kept(_probe_file(), {**identity, "written": time.time(), "value": value})
+    except OSError:  # the next process probes again
+        pass
+    return value
+
+
 def adapters() -> list[int]:
-    """The adapters this run encodes on (empty: no GPU), probed once and kept in the environment for the workers."""
+    """The adapters this run encodes on (empty: no GPU), probed once (``probed``) and kept in the environment for the
+    workers."""
     value = os.environ.get(ADAPTERS_ENV)
     if value is None:
-        value = probe()
+        value = probed()
         os.environ[ADAPTERS_ENV] = value
     if value.strip().lower() in ("", "none", "off"):
         return []

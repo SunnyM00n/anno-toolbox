@@ -3,8 +3,9 @@
 import numpy as np
 import pytest
 
-from annotoolbox.editor import blankisland, editorapp
-from annotoolbox.editor.formats.a7m import edit117 as a7m_edit117
+from annotoolbox.editor import editorapp
+from annotoolbox.islandkit import blankisland
+from annotoolbox.islandkit.formats.a7m import edit117 as a7m_edit117
 from annotoolbox.islands import islandedits
 from annotoolbox.islands.donor117 import GRID_SIZES
 from annotoolbox.islands.islandgrid import HEIGHT_UNITS

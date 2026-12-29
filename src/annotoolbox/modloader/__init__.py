@@ -10,4 +10,7 @@ orders them, nested mods included; ``resolve`` turns a set of mods into the load
 ``activations`` is Anno 1800's way of switching mods on (``activations.json``, no profile).
 ``profilefile`` reads and writes a profile file without losing a line, ``loadlog`` reads ``mod-loader.log`` per mod.
 ``modswap`` puts a mod folder into a mods folder through a staging folder and takes one out (``place_folder``).
+``modlist.CModList`` is one game's mods behind one object (no window), joining ``profiles``, ``catalog``, ``checks`` and
+``loadlog``; ``install``, ``details``, ``modsummary`` and ``profileguard`` are what the Mods app's window decides (its
+manager is ``modmgr.manager``).
 """

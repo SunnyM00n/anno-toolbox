@@ -103,6 +103,7 @@ def test_the_playlist_tree_check_accepts_a_tree_and_refuses_a_broken_one():
 INSTALLS = {"anno1800": "ANNO1800_DIR", "anno2205": "ANNO2205_DIR"}
 
 
+@pytest.mark.installs
 @pytest.mark.parametrize("key", INSTALLS)
 def test_every_music_object_of_the_installed_banks_reads_and_names_objects_of_its_bank(key, tmp_path):
     folder = os.environ.get(INSTALLS[key])

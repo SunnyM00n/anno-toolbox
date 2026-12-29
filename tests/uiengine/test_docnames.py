@@ -11,7 +11,9 @@ from tests.uiedit.uieditfakes import INNER, TAB_ELEMENT, WIDGET, scene_file, tem
 from tests.uiengine.docfakes import add_group, history_doc
 
 from annotoolbox.formats import phoenixedit, phoenixread
-from annotoolbox.uiengine import bindings, docnames, elements, fields, groupcopy, operators, uidoc, uifiles
+from annotoolbox.formats import phoenixfields as fields
+from annotoolbox.infra.i18n import tr
+from annotoolbox.uiengine import bindings, docnames, elements, groupcopy, operators, uidoc, uifiles
 
 SCENE = "testscene"  # the ``ui_tree`` fixture's scene
 
@@ -47,10 +49,10 @@ def test_a_copy_made_after_a_reopen_has_a_guid_the_file_does_not_hold(ui_tree):
 def test_a_new_object_after_a_reopen_takes_a_guid_nobody_has(ui_tree):
     doc = _doc(ui_tree)
     first = doc.new_instance("image", "Extra")
-    doc.add_instance(_named(doc, "(template)"), first, "Extra")
+    doc.add_instance(_named(doc, tr("ui.template")), first, "Extra")
     again = _reopened(doc)
     second = again.new_instance("image", "Extra")
-    again.add_instance(_named(again, "(template)"), second, "Extra")
+    again.add_instance(_named(again, tr("ui.template")), second, "Extra")
     guids = _guids(again)
     assert len(guids) == len(set(guids)) and first["guid"] != second["guid"]
 
@@ -82,7 +84,7 @@ def test_a_free_id_is_the_stable_one_and_a_taken_one_is_salted_until_free():
 
 def test_names_stay_unique_over_paste_duplicate_add_and_rename(ui_tree):
     doc = _doc(ui_tree)
-    top = _named(doc, "(template)")
+    top = _named(doc, tr("ui.template"))
     picture = _named(doc, "Picture")
     first, second = doc.duplicate(picture), doc.duplicate(picture)
     doc.add_instance(top, doc.new_instance("image", "Picture"), "Picture")  # an added one named like a present one
@@ -133,7 +135,7 @@ def test_a_pasted_group_carries_its_template_into_another_file(ui_tree):
     phoenixedit.adopt(target.m_decoder, source.m_decoder, node)
     for template in templates:
         phoenixedit.adopt(target.m_decoder, source.m_decoder, template)
-    target.add_instance(_named(target, "(template)"), node, "Box", templates)
+    target.add_instance(_named(target, tr("ui.template")), node, "Box", templates)
     inside = _named(target, "Box")
     assert [child.name for child in inside.children] == ["InGroup"]
     assert len(elements.groups_of(target.m_root)) == 1 and fields.get(node, "GroupTemplate") in elements.groups_of(
@@ -190,7 +192,7 @@ def test_a_dropped_or_pasted_container_that_would_cycle_is_refused_before_it_is_
     fields.set_value(node, "Template", WIDGET)
     before = doc.to_bytes()
     with pytest.raises(ValueError):
-        doc.add_instance(_named(doc, "(template)"), node, "Placed")
+        doc.add_instance(_named(doc, tr("ui.template")), node, "Placed")
     with pytest.raises(ValueError):
         doc.refuse_cycles(node)
     assert doc.to_bytes() == before and "Placed" not in [e.name for e in elements.tree(doc.m_root).walk()]

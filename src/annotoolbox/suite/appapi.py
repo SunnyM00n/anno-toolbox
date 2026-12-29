@@ -1,7 +1,7 @@
 """The contract of an app someone else adds to the Toolbox: the shapes it declares and what the Toolbox gives it.
 
 A Python app returns an ``SExternalApp`` (from an entry point of the group ``ENTRY_POINT_GROUP`` or from an apps
-folder's manifest, ``suite.appplugins``); its page maker gets an ``CAppContext``. ``API_VERSION`` is the version of
+folder's manifest, ``suite.apps.appplugins``); its page maker gets an ``CAppContext``. ``API_VERSION`` is the version of
 this contract: an app declares the one it was written for and is refused outside ``OLDEST_API`` to ``API_VERSION``
 (``refusal``). Stability promise, the kinds of external app and an example: ``docs/reference/app-api.md``. Qt is imported only
 when an app asks for the background runner or the status bar, so a part's ``render`` runs without a window.
@@ -18,7 +18,7 @@ from typing import Any
 
 from ..infra.i18n import tr
 from ..sources import gametree
-from . import project as projects
+from .project import project as projects
 from .settings import CSettings
 
 log = logging.getLogger(__name__)
@@ -26,7 +26,7 @@ API_VERSION = 1  # the contract below; raised for a change an older app cannot i
 OLDEST_API = 1  # the oldest app contract this Toolbox still takes
 ENTRY_POINT_GROUP = "anno_toolbox.apps"
 KEY_PATTERN = re.compile(r"[a-z][a-z0-9_-]{1,31}")  # an app's key: its settings entry, its project part, its folder
-DEFAULT_ICON = "app_external"  # a key of ``suite.icons.ICONS``; an app may name another key or a picture file
+DEFAULT_ICON = "app_external"  # a key of ``suite.widgets.icons.ICONS``; an app may name another key or a picture file
 
 
 def refusal(declared: object) -> str:
@@ -42,7 +42,7 @@ def refusal(declared: object) -> str:
 
 @dataclass(frozen=True)
 class SAppPart:
-    """An app's share of a project's mod (``suite.project.SPart``): ``has_work(project)`` says whether it holds
+    """An app's share of a project's mod (``suite.project.project.SPart``): ``has_work(project)`` says whether it holds
     anything for the project's game; ``render(project, context, log)`` returns the mod's files, game path -> bytes
     (a ``FileRef`` for a large file taken from where it is). A part that raises stops the build with its app's name."""
 
@@ -54,8 +54,8 @@ class SAppPart:
 class SExternalApp:
     """What a Python app declares. ``make(context)`` returns the page (a ``QWidget``), made when the app is first
     shown. ``games``: the games it can show; the page may answer them with ``open_game(key)`` and ``game_key()``
-    (the suite's one game selection, docs/start/suite.md). ``links``: per ``suite.links`` name, ``handler(page, *args)``
-    for what the app answers the others. ``icon``: a key of the suite's icons or the absolute path of a picture.
+    (the Toolbox's one game selection, docs/start/suite.md). ``links``: per ``suite.link.links`` name, ``handler(page, *args)``
+    for what the app answers the others. ``icon``: a key of the Toolbox's icons or the absolute path of a picture.
     ``is_default_on``: False for an optional app, which starts switched off; a person's choice in Manage apps, either way, wins over it."""
 
     key: str
@@ -91,7 +91,7 @@ class CAppContext:
 
     @property
     def selected_game(self) -> str:
-        """The game every app of the suite is on ("" for none picked)."""
+        """The game every app of the Toolbox is on ("" for none picked)."""
         return self.settings.game
 
     @property
@@ -150,3 +150,10 @@ class CAppContext:
     def tr(self, ident: str, **fields: object) -> str:
         """A text of the Toolbox's own language files, in the interface language; an app brings its own texts."""
         return tr(ident, **fields)
+
+    def may_close(self, page: Any) -> bool:
+        """A page's ``closeEvent`` asks this first: True when the Toolbox already got the page's yes to ``can_close``
+        (used once), else the page's ``can_close`` asks its questions now. Needs the Toolbox's Qt, like the page."""
+        from .widgets import widgets
+
+        return widgets.may_close(page)

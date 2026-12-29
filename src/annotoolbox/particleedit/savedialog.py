@@ -6,7 +6,7 @@ what the chosen way writes; ``result_plan`` is the ``saving.SPlan`` chosen. The 
 from __future__ import annotations
 
 from ..infra.i18n import tr
-from ..modelkit.waysdialog import CWaysDialog
+from ..modelkit.widgets.waysdialog import CWaysDialog
 from .effectdoc import CEffectDoc
 from .saving import TITLES, SPlan, plan, ways
 

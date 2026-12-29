@@ -6,30 +6,26 @@ import pytest
 
 pytest.importorskip("PySide6")
 
-from tests.editor.editorfakes import FakeEditor, desktop_window, open_fake_island
+from tests.editor.editorfakes import desktop_window, open_fake_island, wait_for_open
+from tests.islandkit.islandkitfakes import FakeEditor
 
 from annotoolbox.editor import editorapp
 from annotoolbox.editor.desktop import desktopislands, workbench
 from annotoolbox.infra.i18n import tr
-from annotoolbox.suite import settingsdialog
 from annotoolbox.suite.settings import CSettings
+from annotoolbox.suite.shell import settingsdialog
 
-RIBBON_TABS = [
-    "islands.home",
-    "common.object",
-    "islands.terrain",
-    "islands.grid",
-    "islands.path",
-    "islands.performance",
-]  # the tabs' ids
+PALETTE = [
+    f"pick_{tool}"
+    for tool in ("select", "place", "height", "paint", "forest", "spray", "water", "blocker", "active", "surf")
+]
 
 
-def test_the_window_lists_every_game_and_setup_only_without_a_workspace(tmp_path):
+def test_the_window_lists_every_game_and_setup_only_without_a_workspace(qt, tmp_path):
     import shiboken6
     from PySide6.QtCore import QEvent
     from PySide6.QtWidgets import QApplication
 
-    QApplication.instance() or QApplication([])
     settings = CSettings(anno117=str(tmp_path), anno2070=str(tmp_path), mods=str(tmp_path / "mods"), workspace="ws")
     path = tmp_path / "settings.json"
     settings.save(path)
@@ -44,21 +40,20 @@ def test_the_window_lists_every_game_and_setup_only_without_a_workspace(tmp_path
     assert "Setup" not in names and len(names) > 1  # no games in tmp_path: each tab says what it lacks
     dialog = settingsdialog.CSettingsDialog(window.m_app.m_settings, window)
     assert set(dialog.values()) == {key for key, _ in settingsdialog.FOLDERS} | {
-        "look", "backdrop", "theme", "language", "interface_size", "check_updates", "renderer", "hardware",
-        "native_shaders",
+        "look", "backdrop", "acrylic", "theme", "language", "interface_size", "check_updates", "renderer", "hardware",
+        "native_shaders", "d3d12_debug",
     }  # fmt: skip
     assert dialog.values()["anno117"] == str(tmp_path) and dialog.values()["theme"] == "system"
     window.close()
 
 
-def test_reload_islands_reads_the_games_lists_off_the_window_thread(tmp_path, monkeypatch):
+def test_reload_islands_reads_the_games_lists_off_the_window_thread(qt, tmp_path, monkeypatch):
     import threading
 
     from PySide6.QtWidgets import QApplication
 
     from annotoolbox.infra.i18n import tr
 
-    QApplication.instance() or QApplication([])
     settings = CSettings(anno117=str(tmp_path), mods=str(tmp_path / "mods"), workspace=str(tmp_path / "ws"))
     path = tmp_path / "settings.json"
     settings.save(path)
@@ -97,10 +92,8 @@ def test_reload_islands_reads_the_games_lists_off_the_window_thread(tmp_path, mo
     window.close()
 
 
-def test_an_island_list_filters_and_acts_on_the_full_path():
-    from PySide6.QtWidgets import QApplication
+def test_an_island_list_filters_and_acts_on_the_full_path(qt):
 
-    QApplication.instance() or QApplication([])
     picked = []
     lst = desktopislands.CIslandList(["data/a/n_l01.isd", "data/b/s_m02.isd"], [("Open", picked.append)])
     lst.m_search.setText("s_m")
@@ -113,7 +106,7 @@ def test_an_island_list_filters_and_acts_on_the_full_path():
 def test_the_terrain_is_mirrored_in_x_and_lit_from_above():
     import numpy as np
 
-    from annotoolbox.editor.desktop import desktopgeometry
+    from annotoolbox.render.island import desktopgeometry
 
     h = np.zeros((3, 3), "f4")
     h[:, 2] = 1.0  # rising towards the grid's last column, which the view puts at x = 0
@@ -153,21 +146,20 @@ def test_the_orbit_camera_turns_pans_zooms_and_casts_rays():
     assert hit is not None and abs(hit[1]) < 1e-3 and np.linalg.norm(hit[[0, 2]] - [10, 10]) < 0.05
 
 
-def test_a_view_whose_frame_raised_says_so_after_a_single_frame():
+def test_a_view_whose_frame_raised_says_so_after_a_single_frame(qt):
     from types import SimpleNamespace
 
-    from PySide6.QtWidgets import QApplication, QLabel
+    from PySide6.QtWidgets import QLabel
 
     from annotoolbox.editor.desktop.desktopview import CIslandControls
 
-    QApplication.instance() or QApplication([])
     view = SimpleNamespace(m_fps_label=QLabel(), m_failed="RuntimeError: no baker", _painted=True, _frame_times=[])
     CIslandControls._hud(view)  # one frame, no frame time yet: a static view that failed paints no second frame
     assert "no baker" in view.m_fps_label.text()
 
 
 def test_lakes_are_triangulated_and_rivers_made_ribbons():
-    from annotoolbox.editor.desktop import desktopgeometry
+    from annotoolbox.render.island import desktopgeometry
 
     l_shape = [(0, 0), (2, 0), (2, 1), (1, 1), (1, 2), (0, 2)]
     tris = desktopgeometry.triangulate(l_shape)
@@ -177,7 +169,7 @@ def test_lakes_are_triangulated_and_rivers_made_ribbons():
 
 
 def test_the_rivers_stamp_is_cheap_and_follows_the_lines():
-    from annotoolbox.editor.desktop.desktopgeometry import river_lines
+    from annotoolbox.render.island.desktopgeometry import river_lines
 
     river = {"kind": "River", "points": [object(), object()]}  # not serialisable: a stamp never walks the points
     island = {"splines": [river, {"kind": "Coast", "points": []}]}
@@ -191,10 +183,10 @@ def test_the_game_terrain_look_carries_the_height_edits():
     """The Game terrain look draws the game's rebuilt surface of the saved island; a brush stroke must show on it as
     the build will put it there (the deltas are added before the height pages are generated)."""
     import numpy as np
-    from tests.editor.editorfakes import edit_island as island
+    from tests.islandkit.islandkitfakes import edit_island as island
 
-    from annotoolbox.editor.desktop.desktopframe import heights_with_edits
-    from annotoolbox.editor.editsession import CEditSession
+    from annotoolbox.islandkit.editsession import CEditSession
+    from annotoolbox.islandkit.view.desktopframe import heights_with_edits
 
     s = CEditSession(island())
     game = s.m_base_heights + 0.05  # the game's near terrain differs from the heightmap by the pages' detail
@@ -214,10 +206,10 @@ def test_the_renderer_draws_and_picks_offscreen():
     except Exception as exc:  # no OpenGL 3.3 driver here (a CI runner)
         pytest.skip(f"no OpenGL context: {exc}")
     import numpy as np
-    from tests.editor.editorfakes import edit_island as island
+    from tests.islandkit.islandkitfakes import edit_island as island
 
-    from annotoolbox.editor.desktop import desktoprender
-    from annotoolbox.editor.editsession import CEditSession
+    from annotoolbox.islandkit.editsession import CEditSession
+    from annotoolbox.islandkit.view import desktoprender
     from annotoolbox.render import camera
 
     s = CEditSession(island())
@@ -249,7 +241,7 @@ def test_a_pin_grows_with_the_island_to_a_cap_and_keeps_its_normals():
 
     import numpy as np
 
-    from annotoolbox.editor.desktop import desktopgeometry as geometry
+    from annotoolbox.render.island import desktopgeometry as geometry
 
     assert geometry.pin_scale(16) == 1.0 and geometry.pin_scale(208) == 1.0  # small islands: the base size
     assert geometry.pin_scale(416) == pytest.approx(2.0)
@@ -271,10 +263,10 @@ def test_a_pin_is_drawn_at_its_own_size_whatever_its_objects_scale():
     except Exception as exc:  # no OpenGL 3.3 driver here (a CI runner)
         pytest.skip(f"no OpenGL context: {exc}")
     import numpy as np
-    from tests.editor.editorfakes import edit_island as island
+    from tests.islandkit.islandkitfakes import edit_island as island
 
-    from annotoolbox.editor.desktop import desktoprender
-    from annotoolbox.editor.editsession import CEditSession
+    from annotoolbox.islandkit.editsession import CEditSession
+    from annotoolbox.islandkit.view import desktoprender
     from annotoolbox.render import camera
 
     s = CEditSession(island())
@@ -291,16 +283,14 @@ def test_a_pin_is_drawn_at_its_own_size_whatever_its_objects_scale():
     r.release()
 
 
-def test_a_117_island_opens_in_the_games_look_on_direct3d_12():
+def test_a_117_island_opens_in_the_games_look_on_direct3d_12(qt):
     """The decision (2026-11-13): a 117 island opens in the game's own shaders where the view draws on
     Direct3D 12 (another device: the editor's look, without the look's message); other games' islands keep theirs."""
-    from PySide6.QtWidgets import QApplication
-    from tests.editor.editorfakes import edit_island as island
+    from tests.islandkit.islandkitfakes import edit_island as island
 
     from annotoolbox.editor.desktop.desktopview import CIslandView3D
-    from annotoolbox.editor.editsession import CEditSession
+    from annotoolbox.islandkit.editsession import CEditSession
 
-    QApplication.instance() or QApplication([])
     view = CIslandView3D()
     sessions = {}
     for name, extra in (("117", {}), ("2070", {"mode": "2070"}), ("1800", {"game": "anno1800"})):
@@ -326,7 +316,7 @@ def test_the_editor_ground_of_a_117_island_is_each_materials_flat_color():
 
     from PIL import Image
 
-    from annotoolbox.editor.desktop import desktopground
+    from annotoolbox.islandkit.view import desktopground
 
     def png(is_normal_map=False, **kw):
         img = Image.new("RGB", (8, 8), (200, 100, 0))
@@ -581,10 +571,10 @@ def test_a_model_the_games_look_draws_is_picked_by_its_boxes_without_its_map():
         ctx = moderngl.create_standalone_context(require=330)
     except Exception as exc:  # no OpenGL 3.3 driver here (a CI runner)
         pytest.skip(f"no OpenGL context: {exc}")
-    from tests.editor.editorfakes import edit_island as island
+    from tests.islandkit.islandkitfakes import edit_island as island
 
-    from annotoolbox.editor.desktop import desktoprender
-    from annotoolbox.editor.editsession import CEditSession
+    from annotoolbox.islandkit.editsession import CEditSession
+    from annotoolbox.islandkit.view import desktoprender
     from annotoolbox.render import camera
     from annotoolbox.render.modellibrary import CModelLibrary
 
@@ -624,8 +614,8 @@ def test_objects_are_placed_and_mirrored():
     assert np.allclose(m[0], modellibrary.mirror(100) @ modellibrary.trs([10, 1, 20], [0, 0, 0, 1], 2))
 
 
-def test_ribbon_items_are_enabled_by_the_islands_state_and_tool():
-    from annotoolbox.editor.desktop import desktopribbon as r
+def test_commands_are_enabled_by_the_islands_state_and_tool():
+    from annotoolbox.editor import modes as r
 
     state = {"island": True, "editable": True, "tools": {"select", "height"}, "undo": False, "redo": True}
     assert r.available("", {}) and not r.available("island", {}) and not r.available("height", {})
@@ -633,7 +623,10 @@ def test_ribbon_items_are_enabled_by_the_islands_state_and_tool():
     assert not r.available("water", state) and not r.available("undo", state) and not r.available("selection", state)
     assert r.tool_action("height", {"mode": "smooth", "plant": True}) == "tool_smooth"
     assert r.tool_action("forest", {"mode": "raise", "plant": False}) == "tool_clear"
-    assert r.tool_action("select", {"mode": "raise", "plant": True}) == "tool_select"
+    assert (
+        r.tool_action("select", {"mode": "raise", "plant": True}) is None
+        and r.palette_action("select") == "pick_select"
+    )
     assert [r.mode_of(t) for t in (None, "select", "place", "height", "paint", "water")] == [
         "none", "object", "object", "terrain", "terrain", "path",
     ]  # fmt: skip
@@ -646,25 +639,36 @@ def test_ribbon_items_are_enabled_by_the_islands_state_and_tool():
     }
 
 
-def test_the_theme_has_a_dark_and_a_light_scheme_with_an_orange_accent_and_a_status_color_per_mode():
+def test_the_theme_has_a_dark_and_a_light_scheme_with_an_orange_accent_and_a_status_color_per_mode(qt):
     from PySide6.QtGui import QPalette
-    from PySide6.QtWidgets import QApplication, QWidget
+    from PySide6.QtWidgets import QWidget
 
-    from annotoolbox.editor.desktop import desktopribbon
-    from annotoolbox.suite import theme
+    from annotoolbox.editor import modes
+    from annotoolbox.suite.look import theme
 
-    QApplication.instance() or QApplication([])
     window = QWidget()
     lightness = {}
     for setting in ("dark", "light"):
         assert theme.apply(window, setting) == setting == theme.scheme()
         sheet = theme.stylesheet()
         assert theme.colors()["accent"] in sheet and "$" not in sheet
-        assert all(f'QStatusBar[mode="{m}"]' in sheet for m in desktopribbon.MODES)
+        assert all(f'QStatusBar[mode="{m}"]' in sheet for m in modes.MODES)
         lightness[setting] = theme.palette().color(QPalette.ColorRole.Window).lightness()
     assert lightness["dark"] < 80 < 180 < lightness["light"]
     assert theme.resolve("dark") == "dark" and theme.resolve("system") in ("dark", "light")
     theme.apply(window, "dark")
+
+
+def settle_minimap(qt, minimap, hang_s: float = 120.0) -> None:
+    """Run the event loop until the minimap's paint has ended (`settled`) and its result is in; a paint that never ends
+    fails after `hang_s`, which is no tolerance: the wait is over when the work is."""
+    import time
+
+    end = time.monotonic() + hang_s
+    while not minimap.settled():
+        assert time.monotonic() < end, "the minimap's paint did not end"
+        qt.processEvents()
+        minimap.m_background.join(0.05)  # the paint's thread, so the loop does not spin while it runs
 
 
 def test_opening_an_island_loads_it_into_the_one_window(tmp_path, monkeypatch):
@@ -674,6 +678,10 @@ def test_opening_an_island_loads_it_into_the_one_window(tmp_path, monkeypatch):
     import subprocess
     import time
 
+    import numpy as np
+
+    from annotoolbox.editor.desktop import minimappanel
+
     qt, main = desktop_window(tmp_path)
     main.show()  # first: on Linux the OpenGL view's library lookup runs ldconfig, which is not the opening's process
     qt.processEvents()
@@ -681,6 +689,9 @@ def test_opening_an_island_loads_it_into_the_one_window(tmp_path, monkeypatch):
     def refuse(*a, **k):
         raise AssertionError("opening an island started a process")
 
+    # the minimap's first paint imports scipy and numpy's helpers on its own thread, and under load that may ask the
+    # system for a process; done here, the guard below sees the opening's own processes only
+    minimappanel._picture(np.zeros((8, 8), np.float32), 16)
     monkeypatch.setattr(subprocess, "Popen", refuse)
     monkeypatch.setattr(multiprocessing.Process, "start", refuse)
 
@@ -691,6 +702,7 @@ def test_opening_an_island_loads_it_into_the_one_window(tmp_path, monkeypatch):
     monkeypatch.setattr(main.m_app, "open", open_island)
     before, view = int(main.winId()), main.m_view
     main.open("built", "isle")
+    wait_for_open(main)
     doc = main.m_doc
     main.open("built", "isle")  # the open island is only shown again
     qt.processEvents()
@@ -708,46 +720,43 @@ def test_opening_an_island_loads_it_into_the_one_window(tmp_path, monkeypatch):
         and main.m_holders["History"].m_panel is doc.m_history
     )
 
-    # tools: the ribbon button, the view's tool and the status bar's mode agree
-    assert main.m_actions["tool_select"].isChecked() and main.statusBar().property("mode") == "object"
+    # tools: the palette button, the options' variant, the view's tool and the status bar's mode agree
+    assert main.m_actions["pick_select"].isChecked() and main.statusBar().property("mode") == "object"
     main.m_actions["tool_smooth"].trigger()
     assert view.m_tool == "height" and view.m_brush["mode"] == "smooth" and main.m_actions["tool_smooth"].isChecked()
-    assert not main.m_actions["tool_select"].isChecked() and main.statusBar().property("mode") == "terrain"
-    main.m_actions["tool_water"].trigger()
-    assert view.m_tool == "water" and main.m_mode_label.text() == "Path Mode"
+    assert main.m_actions["pick_height"].isChecked() and not main.m_actions["pick_select"].isChecked()
+    assert main.statusBar().property("mode") == "terrain"
+    main.m_actions["pick_water"].trigger()
+    assert view.m_tool == "water" and main.m_mode_label.text() == tr("islands.path_mode")
     main.m_actions["gizmo_scale"].trigger()
     assert view.m_gizmo.m_mode == "scale"
-    layers = [main.m_actions[f"layer_{key}"] for key in view.m_opts.layers]  # the Home tab's Layers group
+    layers = [main.m_actions[f"layer_{key}"] for key in view.m_opts.layers]  # View > Layers
     assert len(layers) == 7 and all(a.isChecked() for a in layers)
     assert all(a.isEnabled() for a in layers if a is not main.m_actions["layer_foam"])  # the foam: the game look's
     main.m_actions["layer_grass"].trigger()
     assert view.m_opts.layers["grass"] is False and not main.m_actions["layer_grass"].isChecked()
     main.m_actions["layer_grass"].trigger()
     assert view.m_opts.layers["grass"] is True
-    main.m_ribbon.m_fields["radius"][0].setValue(
-        9
-    )  # the brush on the Object tab follows the Terrain, Grid and Path tabs
-    assert view.m_brush["radius"] == 9 and [w.value() for w in main.m_ribbon.m_fields["radius"]] == [9, 9, 9, 9]
-    main.m_fov.setValue(60)
+    main.m_options.m_fields["radius"][0].setValue(9)  # the brush of one tool's row follows in the rows of the others
+    assert view.m_brush["radius"] == 9 and [w.value() for w in main.m_options.m_fields["radius"]] == [9] * 7
+    main.m_viewbar.m_fov.setValue(60)
     assert view.m_camera.m_fov_rad == pytest.approx(1.0472, abs=1e-3)
 
     # the minimap dock follows the island's heights (after a short pause)
-    t = time.monotonic()
-    while doc.m_minimap.m_picture is None and time.monotonic() - t < 5:  # the first paint imports scipy off the thread
-        qt.processEvents()
-        time.sleep(0.02)
-    assert main.m_dock_holders["Minimap"].m_panel is doc.m_minimap and doc.m_minimap.m_picture is not None
+    settle_minimap(
+        qt, doc.m_minimap
+    )  # the first paint imports scipy off the thread: how long it takes is the machine's
+    assert main.m_dock_holders["Minimap"].m_panel is doc.m_minimap and doc.m_minimap.m_picture is not None, (
+        main.m_log.toPlainText()[-1500:] + main.statusBar().currentMessage()
+    )
     before = doc.m_minimap.m_picture.copy()
-    from annotoolbox.editor.editchange import SChange
+    from annotoolbox.islands.editmodel import SChange
 
     s = doc.m_session
     s.m_corner_deltas[:, :] += 50.0
     s._redraw(0, 0, s.m_size_tiles, s.m_size_tiles)
     s._notify(SChange(heights=(0, 0, s.m_size_tiles, s.m_size_tiles)))
-    t = time.monotonic()
-    while (doc.m_minimap.m_picture == before).all() and time.monotonic() - t < 5:
-        qt.processEvents()
-        time.sleep(0.02)
+    settle_minimap(qt, doc.m_minimap)
     assert not (doc.m_minimap.m_picture == before).all()
     s.m_corner_deltas[:, :] -= 50.0
     s._redraw(0, 0, s.m_size_tiles, s.m_size_tiles)
@@ -794,6 +803,7 @@ def test_opening_an_island_loads_it_into_the_one_window(tmp_path, monkeypatch):
 
     # another island replaces it, in the same window and view
     main.open("built", "other")
+    wait_for_open(main)
     assert main.m_doc is not doc and not doc.m_is_alive and main.m_view is view and main.m_doc.m_title == "other"
     assert (
         view.m_session is main.m_doc.m_session and view.m_tool == "select" and view.m_fov_deg == 60
@@ -807,7 +817,8 @@ def test_opening_an_island_loads_it_into_the_one_window(tmp_path, monkeypatch):
 def test_the_window_follows_the_systems_scheme_live_unless_the_setting_pins_it(tmp_path, monkeypatch):
     from PySide6.QtCore import Qt
 
-    from annotoolbox.suite import icons, theme
+    from annotoolbox.suite.look import theme
+    from annotoolbox.suite.widgets import icons
 
     qt, window = desktop_window(tmp_path)
     system = {"scheme": "dark"}  # the offscreen platform has no system scheme to switch: stand-in for Qt's answer
@@ -826,12 +837,10 @@ def test_the_window_follows_the_systems_scheme_live_unless_the_setting_pins_it(t
     window.close()
 
 
-def test_the_1800_preview_is_the_editor_restricted_to_1800(tmp_path):
-    from PySide6.QtWidgets import QApplication
+def test_the_1800_preview_is_the_editor_restricted_to_1800(qt, tmp_path):
 
-    from annotoolbox.editor.desktop import desktopeditor
+    from annotoolbox.editor import modes
 
-    QApplication.instance() or QApplication([])
     exe = tmp_path / "Bin" / "Win64" / "Anno1800.exe"
     exe.parent.mkdir(parents=True)
     exe.write_bytes(b"")
@@ -839,19 +848,19 @@ def test_the_1800_preview_is_the_editor_restricted_to_1800(tmp_path):
     settings.save(tmp_path / "settings.json")
     window = workbench.CMainWindow(editorapp.CApp(tmp_path / "settings.json", games=("anno1800",)))
     assert "1800" in window.windowTitle() and "preview" in window.windowTitle()
-    assert window.m_ribbon.tab_names() == RIBBON_TABS  # the rules check, no forest
+    assert window.m_palette.m_ids == [p for p in PALETTE if p not in ("pick_forest", "pick_blocker")]  # no forest
     assert not {"road_pieces", "check_slots", "check_falls", "tool_plant"} & set(window.m_actions)
     assert "check_rules" in window.m_actions
-    assert {"tool_place", "tool_select", "duplicate", "build", "tool_paint", "tool_water", "point_insert"} <= set(
+    assert {"pick_place", "pick_select", "duplicate", "build", "pick_paint", "pick_water", "point_insert"} <= set(
         window.m_actions
     )
-    menus = ["&File", "&Edit", "&Rendering", "&Tools", "&Layout", "&Help"]
+    menus = ["&File", "&Edit", "&View", "&Tools", "&Layout", "&Help"]
     assert [a.text() for a in window.menuBar().actions()] == menus
     assert list(window.m_look_actions) == ["shadows", "particles", "particles_frozen"]
     assert window.m_docks["Material Gallery"].isVisibleTo(window)
     folders = [key for key, _ in settingsdialog.folders_for(window.m_app.m_games)]
     assert folders == ["anno1800", "mods1800", "workspace"]
-    assert desktopeditor.game_tools(window.m_app.m_games) == {
+    assert modes.game_tools(window.m_app.m_games) == {
         "select",
         "place",
         "height",
@@ -864,11 +873,9 @@ def test_the_1800_preview_is_the_editor_restricted_to_1800(tmp_path):
     window.close()
 
 
-def test_a_grouped_island_list_folds_and_searches_across_its_groups():
+def test_a_grouped_island_list_folds_and_searches_across_its_groups(qt):
     from PySide6.QtCore import Qt
-    from PySide6.QtWidgets import QApplication
 
-    QApplication.instance() or QApplication([])
     groups = {"a/one": "Old World", "a/two": "Old World", "b/three": "New World", "b/four": "Other"}
     picked = []
     lst = desktopislands.CIslandList(
@@ -893,7 +900,7 @@ def test_a_grouped_island_list_folds_and_searches_across_its_groups():
 CONTINENTAL = "data/dlc01/sessions/islands/pool/moderate_c_01/moderate_c_01.a7m"
 
 
-def test_a_continental_island_opens_without_blocking_the_window(tmp_path):
+def test_a_continental_island_opens_without_blocking_the_window(qt, tmp_path):
     """Installed: 1800's continental island read off the window's thread; the window's timer keeps ticking."""
     import time
 
@@ -901,9 +908,7 @@ def test_a_continental_island_opens_without_blocking_the_window(tmp_path):
     if not root:
         pytest.skip("needs an installed Anno 1800 (ANNO1800_DIR)")
     from PySide6.QtCore import QTimer
-    from PySide6.QtWidgets import QApplication
 
-    qt = QApplication.instance() or QApplication([])
     settings = CSettings(anno1800=root, workspace=str(tmp_path / "ws"), mods=str(tmp_path / "mods"))
     settings.save(tmp_path / "settings.json")
     main = workbench.CMainWindow(editorapp.CApp(tmp_path / "settings.json"))
@@ -925,14 +930,11 @@ def test_a_continental_island_opens_without_blocking_the_window(tmp_path):
     main.close_island()
 
 
-def test_the_gallery_offers_only_the_islands_own_games_vanilla_ground():
+def test_the_gallery_offers_only_the_islands_own_games_vanilla_ground(qt):
     from types import SimpleNamespace
-
-    from PySide6.QtWidgets import QApplication
 
     from annotoolbox.editor.desktop.desktoppanels import CMaterialGallery
 
-    QApplication.instance() or QApplication([])
     vanilla = [
         {"id": 1, "name": "sand", "set": "s", "game": "anno117", "diffuse": "a"},
         {"id": 2, "name": "grass", "set": "s", "game": "anno1800", "diffuse": "b"},
@@ -1030,6 +1032,30 @@ def test_a_minimap_paint_that_fails_is_said_and_the_last_picture_stays(tmp_path,
     assert (doc.m_minimap.m_picture == before).all() and not doc.m_minimap._m_is_painting
     panel = minimappanel.CMinimapPanel(doc.m_session, None, said.append)  # painted on the window's thread: the same
     assert len(said) == 2 and panel.m_picture is None
+    main.close()
+
+
+def test_a_minimap_is_settled_only_when_no_pause_paint_or_repaint_is_due(tmp_path):
+    from annotoolbox.editor.desktop import minimappanel
+
+    qt, main = desktop_window(tmp_path)
+    doc = open_fake_island(main)
+    main.m_background.join()
+    qt.processEvents()
+    panel = doc.m_minimap
+    panel._m_timer.stop()
+    panel._m_is_painting = panel._m_should_repaint = False
+    assert panel.settled()
+    panel._m_timer.start(minimappanel.DELAY_MS * 100)  # the pause after a change
+    assert not panel.settled()
+    panel._m_timer.stop()
+    assert panel.settled()
+    panel._m_is_painting = True  # a paint off the thread
+    assert not panel.settled()
+    panel._m_is_painting, panel._m_should_repaint = False, True  # one queued behind it
+    assert not panel.settled()
+    panel._m_should_repaint = False
+    assert panel.settled()
     main.close()
 
 
@@ -1131,10 +1157,11 @@ def test_a_closed_islands_gpu_objects_are_freed_on_opengl():
         ctx = moderngl.create_standalone_context(require=330)
     except Exception as exc:  # no OpenGL 3.3 driver here (a CI runner)
         pytest.skip(f"no OpenGL context: {exc}")
-    from tests.editor.editorfakes import edit_island as island
+    from tests.islandkit.islandkitfakes import edit_island as island
 
-    from annotoolbox.editor.desktop import desktoprender, desktopview
-    from annotoolbox.editor.editsession import CEditSession
+    from annotoolbox.editor.desktop import desktopview
+    from annotoolbox.islandkit.editsession import CEditSession
+    from annotoolbox.islandkit.view import desktoprender
     from annotoolbox.render import camera
 
     desktopview.collect_dropped(ctx)  # as the view sets its context up
@@ -1161,9 +1188,9 @@ def test_a_look_made_again_for_another_quality_takes_the_compiled_shaders_source
     pytest.importorskip("PySide6")
     from types import SimpleNamespace
 
-    from annotoolbox.editor.desktop import desktopgame
     from annotoolbox.infra import dxc
     from annotoolbox.render import shaderview
+    from annotoolbox.render.island import desktopgame
 
     class FakeSource:
         def __init__(self, *a, **k) -> None:
@@ -1266,7 +1293,7 @@ def test_a_blank_island_that_fails_to_open_is_marked_on_its_row(tmp_path, monkey
 
 def test_a_river_line_with_the_lava_flag_is_drawn_as_lava_and_a_normal_one_as_water():
     """The island's river lines carry the River block's ``RenderFlags``; bit 4 is lava (rendering/water.md 1.9a)."""
-    from annotoolbox.editor.desktop.desktopground import is_lava
+    from annotoolbox.islandkit.view.desktopground import is_lava
 
     assert is_lava({"kind": "River", "flags": 15}) and is_lava({"kind": "River", "flags": 6})
     assert not is_lava({"kind": "River", "flags": 3}) and not is_lava({"kind": "River"})  # a normal river

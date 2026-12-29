@@ -7,6 +7,7 @@
    two step slots on the live manager's vtable, placed at the first area step that sees the manager. */
 #include "framework.h"
 #include "compwalk_logic.h"
+#include "tick_logic.h"
 #include "vslot_logic.h"
 #include "targets.h"
 
@@ -95,8 +96,25 @@ static long long post_slot(void *gsm) {
     }
     hlib_meta_later_flush(sid);
     hlib_dispatch(HLIB_AT_POST_SESSION, run_session, gsm);
-    if (sid == hlib_first_session()) hlib_dispatch(HLIB_AT_GAME_STEP, run_game, NULL);
+    if (sid == hlib_first_session() && hlib_game_step_claim()) hlib_dispatch(HLIB_AT_GAME_STEP, run_game, NULL);
     return r;
+}
+
+/* the game step's claim for this simulation step: whichever carrier asks first runs it (tick_logic.h) */
+static HlibStepMark s_step_mark;
+static SRWLOCK s_step_lock = SRWLOCK_INIT;
+
+int hlib_game_step_claim(void) {
+    AcquireSRWLockExclusive(&s_step_lock);
+    int due = hlib_step_claim(&s_step_mark, hlib_step_time_ms());
+    ReleaseSRWLockExclusive(&s_step_lock);
+    return due;
+}
+
+void hlib_game_step_reset(void) {
+    AcquireSRWLockExclusive(&s_step_lock);
+    hlib_step_reset(&s_step_mark);
+    ReleaseSRWLockExclusive(&s_step_lock);
 }
 
 void hlib_on_game_step(const char *owner, HlibMetaFn fn) {

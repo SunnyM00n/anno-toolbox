@@ -17,7 +17,6 @@ from .previewdefaults import SCharacter, SDefaults
 
 ROLE_OF_TEMPLATE = (("Emperor", "emperor"), ("Pirate", "pirate"), ("2ndParty", "rival"), ("Human", "player"),
                     ("3rdParty", "trader"))  # fmt: skip
-REGION_OF_GROUP = {"Roman": "Roman", "Celtic": "Celtic", "Egyptian": "Egyptian"}
 CUSTOMIZATION = 500769  # ProfileCustomizationScene: what the profile customization offers
 DLC_CONTROLLER = 410027
 SETUP_TEMPLATE = "DifficultySetup"

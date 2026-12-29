@@ -10,13 +10,13 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 
+from ..formats.bkgtiling import named, rest_state, share_out
 from ..uicore.matrices import Rect
 from .color2070 import SPaint
 from .files import SLook, STile
 
 REPEAT_X, REPEAT_Y, STRETCH_X, STRETCH_Y, FLIP_Y, MIRROR_X, HIDDEN = 1, 2, 4, 64, 8, 16, 32
 SCALES_TILES = 4  # a state's flag: every tile scales by the widget's size over the state's design size
-REST = ("Normal", "EmptyLayout", "FR_Background", "PB_Background", "DZ_Background")  # shown before any state change
 BLEND_MS = 300.0
 BLENDING = ({"normal", "normal+mouseover"}, {"checked", "checked+mouseover"})
 MAX_REPEATS = 1024  # a damaged tile of a few pixels must not make millions of quads
@@ -59,36 +59,22 @@ def state_name(state: str, kind: str, is_toggle: bool = False, is_disabled: bool
     return f"{base}+{extra}" if extra else base
 
 
-def _named(looks: Mapping[str, SLook], name: str) -> SLook | None:
-    wanted = name.lower()
-    return next((look for key, look in looks.items() if key.lower() == wanted), None)
-
-
-def rest_state(looks: Mapping[str, SLook]) -> SLook | None:
-    """The state a background shows before any state change."""
-    for name in REST:
-        found = _named(looks, name)
-        if found is not None:
-            return found
-    return next(iter(looks.values()), None)
-
-
 def shown_look(looks: Mapping[str, SLook], wanted: str, last: SLook | None = None) -> SLook | None:
     """The state drawn for ``wanted``: a state the background lacks changes nothing, so the picture shown last stays.
     Without ``last``, [I] the widget is taken to have come from its rest: ``Checked`` for a checked state."""
-    found = _named(looks, wanted)
+    found = named(looks, wanted)
     if found is not None:
         return found
-    if wanted.lower() == "checked" and _named(looks, "Checked") is None and last is None:
+    if wanted.lower() == "checked" and named(looks, "Checked") is None and last is None:
         # [R] a state the background lacks keeps the picture shown last; [I] a checked button was last hovered, as it
         # was clicked
-        over = _named(looks, "Normal+MouseOver")
+        over = named(looks, "Normal+MouseOver")
         if over is not None:
             return over
     if last is not None:
         return last
     if wanted.lower().startswith("checked+"):
-        checked = _named(looks, "Checked")
+        checked = named(looks, "Checked")
         if checked is not None:
             return checked
     return rest_state(looks)
@@ -97,16 +83,9 @@ def shown_look(looks: Mapping[str, SLook], wanted: str, last: SLook | None = Non
 def _sizes(tiles: list[STile | None], total: float, flags: int, axis: int) -> list[float]:
     """One row's widths (``axis`` 0) or one column's heights: fixed tiles keep their size, the stretched and repeated
     ones share what is left."""
-    fixed = [0.0 if tile is None else float((tile.w, tile.h)[axis]) for tile in tiles]
-    flexible = [
-        index for index, tile in enumerate(tiles) if tile is not None and _is_flexible(tile, flags, axis)
-    ]  # fmt: skip
-    if not flexible:
-        return fixed
-    left = max(0.0, total - sum(size for index, size in enumerate(fixed) if index not in flexible))
-    for index in flexible:
-        fixed[index] = left / len(flexible)
-    return fixed
+    sizes = [0.0 if tile is None else float((tile.w, tile.h)[axis]) for tile in tiles]
+    flexible = [tile is not None and _is_flexible(tile, flags, axis) for tile in tiles]
+    return share_out(sizes, flexible, total)
 
 
 def _is_flexible(tile: STile, flags: int, axis: int) -> bool:

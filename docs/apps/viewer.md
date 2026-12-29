@@ -1,6 +1,6 @@
 # The asset viewer: a user's guide
 
-The suite's **Viewer** shows the files of any locally installed Anno game (Anno 117, 1800, 2205, 2070, 1404 and 1701)
+The **View** mode of the Toolbox's [Models app](models.md) shows the files of any locally installed Anno game (Anno 117, 1800, 2205, 2070, 1404 and 1701)
 the way the game reads them. It reads the game's archives in the game's own order, with a mod folder
 over them, and shows each file in the view that its kind needs. A model opens in 3D with the parts of its config
 beside it.
@@ -15,12 +15,12 @@ sound clips are kept in the workspace's `viewer-cache` folder.
 
 ```bash
 pip install -e ".[gui]"                        # the windows (the light install has the commands only)
-python -m annotoolbox --app viewer        # the suite's window, on the Viewer (Ctrl+4)
+python -m annotoolbox --app viewer        # the Toolbox's window, on the Viewer (Ctrl+4)
 ```
 
-The game folders belong to the suite. You set them once in the settings window, under File > Settings (Ctrl+,).
+The game folders belong to the Toolbox. You set them once in the settings window, under File > Settings (Ctrl+,).
 
-- **File > Open game** picks a game. The first opening of Anno 117 indexes its archives (a few seconds). The others
+- **File > Open game** picks a game, as the card on the empty page does. With nothing open the page shows a card: a button for each game whose folder is set, or, when no folder is set, **Set the game folders...** (the settings window, Games and folders page). The first opening of Anno 117 indexes its archives (a few seconds). The others
   open at once.
 - The viewer remembers the game and the file that was last open.
 - **File > Lay a mod folder over the game** reads a mod's files first, as the mod loader does for a file the mod
@@ -32,9 +32,9 @@ The game folders belong to the suite. You set them once in the settings window, 
 | Part | What it does |
 |---|---|
 | **Files** (left) | the game's folders, filled when opened; a search over every path (all words, any order, as you type) and a filter by kind (models, textures, effects, sounds, data; for Anno 117 also **Deleted by the game**: the paths the game's archive map takes away, with the archives that still carry them). Under the list: the file's path, the archive it is read from and the ones it overrides. Double-click a file to open it. |
-| **Parts** (left) | the opened config's parts as the object builder lists them: nested files, models with their materials and animations, cloths, particles, decals, lights, collisions, sequences. A tick shows or hides a part (a nested file's whole model with it). Selecting a part frames it with a box in the view and shows its fields. |
-| **Properties** (right) | the file's facts (size, the archive it is read from and those it overrides, format, a texture's levels and faces, a sound's format and length; a newer game's config names the baked copy the game reads instead), or the selected part's fields in file order. A blue value names a file: **double-click** opens it - a material's texture in the texture view, a nested config, a mesh, an effect. **File > Back** (Alt+Left) returns. |
-| **Used by** (right) | the files and the assets that name the open file, and the field an asset names it in. **File > Who uses the file** (Ctrl+U) builds the reference graph. It is the same read as **Find the unreferenced files**: every file that can name another, once, kept beside the game. From then on the list follows each file you open. Double-click a config to open it, an asset to show it in the asset editor (in the suite's window). Notes on how a name is resolved are below the table. |
+| **Parts** (left) | the opened config's parts as the Objects app lists them: nested files, models with their materials and animations, cloths, particles, decals, lights, collisions, sequences. A tick shows or hides a part (a nested file's whole model with it). Selecting a part frames it with a box in the view and shows its fields. |
+| **Properties** (right) | the file's facts (size, the archive it is read from and those it overrides, format, a texture's levels and faces, a sound's format and length; a newer game's config names the baked copy the game reads instead), or the selected part's fields in file order. A blue value names a file: **double-click** opens it - a material's texture in the texture view, a nested config, a mesh, an effect. **Go > Back** (Alt+Left) returns. |
+| **Used by** (right) | the files and the assets that name the open file, and the field an asset names it in. **Go > Who uses the file** (Ctrl+U) builds the reference graph. It is the same read as **Find the unreferenced files**: every file that can name another, once, kept beside the game. From then on the list follows each file you open. Double-click a config to open it, an asset to show it in the Assets app (in the Toolbox's window). Notes on how a name is resolved are below the table. |
 | **References** (right, beside Used by) | what names the open file and what it names, for every kind of file (configs, asset files, scripts, effects, sound banks by media id). Notes on how the graph is built and used are below the table. |
 | **Checks** (right, beside Used by) | every file the open model names that the view cannot draw: under **Not in the game's files** the name, why the game has no file for it (below, "How files are found") and the config that names it; under **Do not load** a file that is there but does not read or decode, with the reader's message. Double-click a row to open the config that names it. A missing colour map is drawn as a magenta and black checker, never as plain white. |
 | **Sequences** (bottom) | the model's sequences (the packed id spelled out: action, info, variant) and each model's animations; **Play**, the speed, and a timeline of the sequence's tracks (blue: an animation, orange: an effect, grey: a state); a click on the timeline jumps there. An effect the sequence starts shows only inside its orange windows, played from their start. |
@@ -59,7 +59,10 @@ A model config (`.cfg`; 1701's `.mcf`) or a mesh alone (`.rdm`, `.gr2`) opens in
 - Left drag turns the model.
 - Right or middle drag moves it.
 - The wheel zooms.
-- **F** frames the model.
+- **F** (View > Frame the model) fits the model to the view and keeps the angle you look from.
+- A **double-click** on a part turns the model about that part from then on. A double-click on nothing frames the model.
+- **View > View from** turns to the front, back, left, right or top. **View > Reset view** fits the model at the usual
+  angle. Reset view is also on the command bar.
 - A **click** on the model selects the part under the mouse (its row in Parts, its fields on the right).
 
 What the viewer shows, by game and by topic:
@@ -111,24 +114,24 @@ What the viewer shows, by game and by topic:
   sequence's condition tracks set one of their bits. **View > Condition bits** holds bits by hand, as the game holds
   Selected or a state no sequence sets. It lists the bits the model reads and the ones the engine sets itself (117's
   names; the other games' by number). **Release all** lets them go.
-- **Place on the open island** (File): in the suite's window, hands the open model config to the island editor's Place
+- **Place on the open island** (File): in the Toolbox's window, hands the open model config to the Islands app's Place
   tool (an island of the same game must be open there). A model an asset of the island's game names is placed as that
   asset, on its build grid (island-editor-tools "Placing buildings").
-- **Edit in the object builder** (File): in the suite's window, opens the open model config (with its info and
+- **Edit in the Objects app** (File): in the Toolbox's window, opens the open model config (with its info and
   feedback files) in the Objects app. Alone, the entry is hidden.
 
 What the view does not draw the way the game does, in short:
 
-- Decals that our look lays lie on a flat ground.
+- Decals that the Toolbox's look lays lie on a flat ground.
 - A height map's parallax and vertex colours are not drawn.
 - A state the engine sets itself (damaged, under construction) shows only when its bit is held by hand.
 - A tree's or prop's distance fading is not reproduced.
-- The game's own levels-of-detail switch by screen size is not reproduced. The level is the one you pick.
+- The game's own levels-of-detail switch by screen size is not reproduced. The level is the one you select.
 
 ## How files are found
 
 A config names its files in forms the game does not use: source names (`.psd`, `.fbx`), backslashes, mixed case,
-and now and then a path on a source drive. The viewer, the island editor and the files check below turn a name
+and now and then a path on a source drive. The viewer, the Islands app and the files check below turn a name
 into the file the game loads by one set of rules (`models/fileresolve.py`), tried in this order:
 
 | What | Rules |
@@ -165,7 +168,7 @@ A file that does not decode is listed under **Do not load** and drawn as the che
 
 - every model config it ships, as the viewer reads it,
 - every texture found, decoded, and
-- with `--islands`, a sample of its islands opened in the island editor and drawn its way.
+- with `--islands`, a sample of its islands opened in the Islands app and drawn its way.
 
 ```bash
 anno-toolbox viewer-files anno117 [--sample N] [--islands N] [--no-decode]   # anno1800, anno2205, anno2070, anno1404, anno1701
@@ -177,7 +180,7 @@ moved file lies), and the textures that do not decode by reason. What it found i
 ### What the files check found
 
 The table covers every model config of the six installs. It gives the numbers before and after the rules above were
-introduced (before: the rules the viewer and the island editor had until then). "Unresolved" counts the references
+introduced (before: the rules the viewer and the Islands app had until then). "Unresolved" counts the references
 that find no file (placeholders and switched-off slots aside):
 
 | Game | Configs | References | Unresolved, viewer | Unresolved, island editor | Textures decoded (failures) | All `.dds` of the game: refused |
@@ -193,7 +196,7 @@ that find no file (placeholders and switched-off slots aside):
   - 117's three configs whose name fields hold a stray `&` are read (683 references more).
   - 117's source-drive paths, and its meshes that are only baked into `shared/`, are found.
   - 1800's doubled slashes and its plain `.rdm` names that are shipped only as `_lod0` (32 meshes) are found too.
-  - Before, the island editor looked a `.dds` name up as `<name>_0.dds` (2205: 1,957 references missed).
+  - Before, the Islands app looked a `.dds` name up as `<name>_0.dds` (2205: 1,957 references missed).
   - Before, BC7 was decoded only through texconv (117: 12,558 of its 14,780 maps).
   - 2070's count rose because every slot is looked up (4,678 -> 8,907 references).
   - The decoders read 117's `R16G16_UINT` and `R8G8_SNORM` maps, the volume textures of all the newer games and 2070's
@@ -208,7 +211,7 @@ that find no file (placeholders and switched-off slots aside):
   - The one texture that did not decode (2070's `effects/default/default_norm_0.dds`, 145 bytes) is a 4x4 file that
     a text-mode copy gave one extra byte; the reader takes it out again.
   - The refused files are the games' empty files (2070: 20, 2205: 1, 1404: 1) and 2070's two such stubs.
-- **Three islands of each game** were opened in the island editor and drawn its way (117: 585 configs, 824 maps; 1800:
+- **Three islands of each game** were opened in the Islands app and drawn its way (117: 585 configs, 824 maps; 1800:
   294, 262; 2205: 356, 585; 2070: 96, 114; 1404: 124, 201; 1701: 81, 175).
   - 117, 2205 and 1701 each name 1 to 3 files the game lacks (a quest prop's mesh, an axe's height map; test-data and
     network paths; an Aztec house's map). The others name none.
@@ -218,20 +221,20 @@ that find no file (placeholders and switched-off slots aside):
 
 ## The renderer
 
-**View > Rendering** (`modelkit/renderingmenu`, its logic `render/nativelook`, tested in `tests/render/test_nativelook.py`)
+**View > Rendering** (`modelkit/widgets/renderingmenu`, its logic `render/nativelook`, tested in `tests/render/test_nativelook.py`)
 shows, for the game that is open:
 
 | Entry | What it does |
 |---|---|
 | the game's own shaders (`Anno 117's own shaders (DXC, Direct3D 12)`, ...) | the default where that game's compiler, the backend it needs and our reading of its frame are there; greyed out with the reason otherwise (no compiler found, the backend missing, or "not yet" for a game whose path is not built) |
 | Our plain look | our own shaders, on every game and device: the fallback of every game (below, "Looks") |
-| Backend | "Automatic" picks what the look needs (Direct3D 12 for DXC's DXIL: 117; Direct3D 11 for FXC's DXBC: 2070, 2205, 1800, 1404, 1701; our looks: the `renderer` setting); an override is kept per game, but the game's own shaders always run on their own API |
+| Backend | "Automatic" picks what the look needs (Direct3D 12 for DXC's DXIL: 117; Direct3D 11 for FXC's DXBC: 2070, 2205, 1800, 1404, 1701; the Toolbox's looks: the `renderer` setting); an override is kept per game, but the game's own shaders always run on their own API |
 | Sun shadows, The sky's light, The visible sky and haze, Clouds, Local lights, Transparent pass, Water, Ocean waves, Post chain, Eye adaptation, Ambient occlusion, Screen-space reflections | the frame's parts of the game's own shaders as switches (117 has all); greyed out with "not yet" where the path does not draw them. What each switch turns off, per game, is listed below the table |
 | Compiler, Game build, Adapter | which compiler is in use and where it came from (the game's own, Windows', `tools/`), the game's executable version, the adapter (name, hardware or software, API) with its Direct3D 12 feature level and ray-tracing tier |
 | Hardware acceleration | on by default; off asks Qt for a software adapter (WARP on Direct3D 12 and 11) from the next start, for machines without a usable GPU or for comparing; the moderngl device keeps the driver's OpenGL |
 
 On Direct3D 12 the 3D view can be drawn in a window of its own, so the next frame is prepared while the graphics card
-draws the last (`modelkit/modelview.CWindowModelView`). It is the island editor's switch **View in its own window** (Settings, the island editor's page, Performance),
+draws the last (`modelkit/widgets/modelview.CWindowModelView`). It is the Islands app's switch **View in its own window** (Settings, the Islands app's page, Performance),
 on by default: it is one setting for the island view and the viewer's 3D
 view, not two, so turning it off turns both off. It takes effect when the viewer opens next. The widget draws
 on Direct3D 11, on OpenGL and when the switch is off.
@@ -253,14 +256,14 @@ What each frame switch turns off, per game (a test reads the passes for it):
   switched off until turned on, as a model viewer shows a ground. When on, they show a sea of at least 128 units each
   way round the model at the water level 0, and only with View > Ground on.
 
-The switches are checkable entries that report their new state. The choice is kept per game in the suite's settings
+The switches are checkable entries that report their new state. The choice is kept per game in the Toolbox's settings
 (`rendering`, `hardware`).
 
 A window keeps the graphics API it opened with. A game whose own shaders need the other Direct3D draws them from the
 next start of the viewer, and the view says so. `ANNO_RENDERER` (`gl`, `d3d12`, `d3d11`, `vulkan`, `opengl`) overrides
-the device of our looks.
+the device of the Toolbox's looks.
 
-**In the suite's window** the island editor's 3D view decides the API. Direct3D and Vulkan become QRhi's OpenGL
+**In the Toolbox's window** the Islands app's 3D view decides the API. Direct3D and Vulkan become QRhi's OpenGL
 backend there unless the island view draws on Direct3D too (`island-editor.md`, "The renderer"). The first start on a
 QRhi backend bakes each of our shaders once (a few seconds), then reads it from the build cache.
 
@@ -284,7 +287,7 @@ All of it is compiled from the install's sources by the install's compiler (`Bin
 release of the same version (`tools/dxc/` or `ANNO_DXC_DIR`). The shipped graphics set has no ray tracing (QRhi has no
 ray-tracing API). The first time a material is shown, its shaders compile (a residence: about half a minute). They
 then come from the build cache. The water's small waves come from the game's ocean simulation. Not drawn yet: clouds,
-fog, screen-space reflections, cut-outs by their own pass and the decals (those keep our look). 
+fog, screen-space reflections, cut-outs by their own pass and the decals (those keep the Toolbox's look). 
 
 **Anno 2070's own shaders** (Direct3D 11, FXC) draw its G-buffer pass, its sun shadow, its own deferred shading, its
 sky, the config's point and spot lights, its model water and cloth and its default post sequence (bloom, filmic curve,
@@ -305,7 +308,7 @@ Both passes and 2205's share one base (`render/ownpass.py`, `COwnPass`). The bas
 one for the sky's compile). The old engines' passes share the caster that may fail (`fxcpass.optional_pass`) and the
 compiler build of the game's record (`fxcpass.old_compiler`).
 
-When 2070's deferred shading does not compile, the message line says so once and every group goes to our look
+When 2070's deferred shading does not compile, the message line says so once and every group goes to the Toolbox's look
 (`CFxcPass.m_shading_broken`; `COwnPass.m_broken` is a failed frame's reason).
 `render/nativelook.GAMES` holds each game's title, backend and compiler (its `pass_class` names the pass
 `gamepass.make_pass` builds).
@@ -338,7 +341,7 @@ chain off, its models and its sky are therefore multiplied back by four before t
 
 **Anno 1701's own shaders** (Direct3D 11, FXC, its Direct3D 9 effects compiled as shader model 4) draw each material's
 `mesh/` effect lit and fogged, its sun shadow and the dye effects' player colour. Where a pass has no pixel shader, an
-entry of ours stands in for Direct3D 9's fixed-function stage by the pass's state block (`render/fxcpass1701.py`,
+entry of the Toolbox's own stands in for Direct3D 9's fixed-function stage by the pass's state block (`render/fxcpass1701.py`,
 section 13).
 
 ### Looks
@@ -347,7 +350,7 @@ Every game draws its models by its own shaders, so our own look is a **plain fal
 The table says what the game's look covers, per game. The rest of the frame is the view's own in every game: the
 ground plane where the game does not draw it, the background behind the sky, the selection box and the wireframe.
 
-| Game | Drawn by the game's own shaders | Left to our look |
+| Game | Drawn by the game's own shaders | Left to the Toolbox's look |
 |---|---|---|
 | 117 | every material's G-buffer or transparent pass, its shadows, deferred shading, lights, sky light, visible sky, haze, clouds, water with its ocean waves, the ground plane, colour grade, tone map, eye adaptation | the config's decals, cut-outs by their own pass, our particle drawer's effects |
 | 1800 | `model_pbr`'s materials, its shadow cascades, sky cubes, visible sky with its cloud box, haze, lights, blended pass, post chain, eye adaptation, model water, its ocean with the small and large waves (Ocean waves, an open sea under the model) | its effects as our drawer plays them |
@@ -364,18 +367,18 @@ ground plane where the game does not draw it, the background behind the sky, the
   Direct3D), and
 - when **Our plain look** is picked in View > Rendering.
 
-Inside the game's look, a group that our look draws stands in the frame's own light (the light the game's pass hands
+Inside the game's look, a group that the Toolbox's look draws stands in the frame's own light (the light the game's pass hands
 the view's ground and sky). Picked as a look, the plain look has the editor's light and finish.
 
-**What the plain look draws** (`modelkit/plainshading.py`, the island editor's `render/shaders.py`): the colour map, the
+**What the plain look draws** (`modelkit/plainshading.py`, the Islands app's `render/shaders.py`): the colour map, the
 normal map, the sun with its shadow, the sky's ambient and its plain reflection, the config's point lights by a plain
 falloff, and the haze. Textures, condition bits, time slices, animations, effects, picking and the editor's overlays
 work as before.
 
-**Not part of our look.** These only made our look imitate a game, and every game draws by its own shaders:
+**Not part of the Toolbox's look.** These only made the Toolbox's look imitate a game, and every game draws by its own shaders:
 
 - the "Our 117 game look" and "Our Anno 2070 look" entries, and each game's own fallback look,
-- the prefiltered sky reflection (`render/envmap.py`: 1800's sky cube and its BRDF table, 117's sky cube read back from
+- the prefiltered sky reflection (1800's sky cube and its BRDF table, 117's sky cube read back from
   the game's sky passes or prefiltered from our own sky),
 - the dye mix (the newer games' "albedo times colour" and 2070's "colour over brightness"),
 - the metal map,
@@ -392,7 +395,7 @@ follows (`render/nativepass`, `render/rhipass`, `render/ownpass`):
 - **A model that cannot be made ready** (its constants, its resources, its pipeline) is left out of that pass
   (`nativepass.prepared`, every pass of models: the G-buffer, the forward and transparent passes, both shadow maps) and
   named in the device's list.
-  - From the next frame, its group is drawn by our look.
+  - From the next frame, its group is drawn by the Toolbox's look.
   - The message line says once which part failed and why (`COwnPass._take_failures`).
   - A 117 group's shadow caster goes with it, and the ground plane falls back to the view's own ground.
 - **A pass that fails as a whole** (the deferred shading, a compute stage, the post chain) is ended by the kind of pass
@@ -412,12 +415,12 @@ Note: the failure was seen with 1800's shadow caster.
 ### The look through the native module (117, in development)
 
 View > Rendering has a switch for 117's look through the same native Direct3D 12 module the island view uses (the
-game's shipped shaders as they are, no rewrite and no compile). It is **off by default** and read when a model's
+game's shipped shaders as they are, no rewrite and no compile). It is **off by default** (it stays off until the skinned, cloth and transparent paths draw and the look has been checked) and read when a model's
 renderer is made, so it takes effect from the next model. `ANNO_NATIVE_VIEWER=0|1` overrides it for benches. It applies
 only to 117's look on Direct3D 12 with the module loaded, and not when the settings' "the game's shipped shaders" is
 off. The device side is `render/nativeholder.py`, held by `CGamePass` and made on the first frame where the switch is
 on and the install's shaders are read. A device the module refuses turns off the native path of that viewer only, said
-once; it never switches off the island editor's (`nativegpu.failed` is not called). The shipped shaders of an install
+once; it never switches off the Islands app's (`nativegpu.failed` is not called). The shipped shaders of an install
 are found once per session (`render/nativeparts.shared`) and shared with the island view.
 
 With the switch on, the rigid opaque groups of a model are drawn by the module (`render/nativemodel.py`). Each group is
@@ -448,8 +451,8 @@ them at level 1 the pictures of three models are within 0.1 % of the pixels over
 
 ### Rendering quality
 
-**View > Rendering > Rendering quality** (117 and 1800 only; `modelkit/renderingmenu`) offers the entries of
-`suite/qualitydialog.py`: the player's own settings of the game, the game's presets of `render/quality.py` and the
+**View > Rendering > Rendering quality** (117 and 1800 only; `modelkit/widgets/renderingmenu`) offers the entries of
+`suite/widgets/qualitydialog.py`: the player's own settings of the game, the game's presets of `render/quality.py` and the
 Custom window ([`../background/rendering-quality.md`](../background/rendering-quality.md)). They are kept per game in `Settings.quality` as the
 island editor keeps them. Without a kept one and without 117's settings the view draws at Medium.
 
@@ -484,7 +487,7 @@ A texture is a DDS (BC1 to BC5, BC7, BC6H, the uncompressed and float layouts, c
 
 - **Channel** shows the colour over a checkerboard by its alpha, the colour alone, or one channel as grey (a normal
   map's alpha is its gloss, a mask's channels are separate maps).
-- **Level** and **face** pick the mip level and the cube face.
+- **Level** and **face** select the mip level and the cube face.
 - **Cross** shows a cube's six faces at once.
 - An HDR texture (float layouts, BC6H) shows at an **exposure** in stops.
 - **Zoom** fits the picture or scales it.
@@ -556,21 +559,21 @@ The **Inspect** panel (beside Used by) lists every element of the open `.rdm` (m
 animations). **Values** adds a checksum per vertex element, index list and track. **Compare with...** diffs it against
 another `.rdm` or a glTF (as the `.rdm` its import would write).
 
-## Between the apps (the suite's window)
+## Between the apps (the Toolbox's window)
 
 - **Assets**: a field that names a file (a model, an icon) has **View** beside its "..." button. The file opens here.
-- **Islands**: the selected object's **Show the asset** opens its asset in the asset editor, and **View the model**
+- **Islands**: the selected object's **Show the asset** opens its asset in the Assets app, and **View the model**
   opens its config here.
 - **Islands, Assets**: the selected object's **Export the model** and an asset field's **Export** open the export
   dialog on that file.
-- **Viewer**: an asset in **Used by** opens in the asset editor. **File > Place on the open island** picks the open
-  config for the island editor's Place tool.
+- **Viewer**: an asset in **Used by** opens in the Assets app. **File > Place on the open island** picks the open
+  config for the Islands app's Place tool.
 
 ## What a person should try
 
 1. Open Anno 117, search `residence tier01 estate06 cfg`, open the config: the house with its trees, the cloth line and
-   the smoke. Untick Particles, pick LOD 3 and switch off the shared/ copy.
-2. Open a unit (search `priest lean cfg`, or `celtic guards cfg` for shields in hand). Press Play on its sequence, pick
+   the smoke. Untick Particles, select LOD 3 and switch off the shared/ copy.
+2. Open a unit (search `priest lean cfg`, or `celtic guards cfg` for shields in hand). Press Play on its sequence, select
    other animations in the list, and click a part of it.
 3. Double-click a material's `cModelDiffTex`: the texture opens. Look at its alpha, step through its levels, and go
    Back.
@@ -582,6 +585,6 @@ another `.rdm` or a glTF (as the `.rdm` its import would write).
 
 The viewer's windows are in English or German. Choose the language in the settings (General page, "Language").
 It applies the next time the app starts. Game data (asset and file names, the games' own texts) is shown as the game
-has it. See [the suite's guide](../start/suite.md#language).
+has it. See [the Toolbox's guide](../start/suite.md#language).
 
-Next: [The object builder: a user's guide](object-builder.md). See also: [Exporting game files](../guides/exporting.md), [References: which files nothing names](../guides/references.md), [RDM and glTF: the mapping, the rule, the choice of format](../guides/rdm-gltf.md), [RDM: the mesh and animation container of Anno 2070 and Anno 117](../formats/rdm.md).
+Next: [The Objects app: a user's guide](object-builder.md). See also: [Exporting game files](../guides/exporting.md), [References: which files nothing names](../guides/references.md), [RDM and glTF: the mapping, the rule, the choice of format](../guides/rdm-gltf.md), [RDM: the mesh and animation container of Anno 2070 and Anno 117](../formats/rdm.md).

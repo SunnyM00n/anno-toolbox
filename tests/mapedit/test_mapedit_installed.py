@@ -13,7 +13,9 @@ from pathlib import Path
 import pytest
 
 from annotoolbox.formats import a7mread, filedb
-from annotoolbox.mapedit import grow, levelfile, mapdoc, pool, sessionfile, template, variants, worlds
+from annotoolbox.gamedata import maptemplates as template
+from annotoolbox.mapdata import levelfile, pool
+from annotoolbox.mapedit import grow, mapdoc, sessionfile, variants, worlds
 from annotoolbox.sources import gametree
 
 VARS = {"anno117": "ANNO117_DIR", "anno1800": "ANNO1800_DIR"}
@@ -26,6 +28,9 @@ GROWN = {  # a template with objects, camera flights and (117) horizon islands
 KEEPABLE = re.compile(
     r"^(|the island files|the camera's start.*|CameraSequenceManager action keyframes|MapTemplate/(EnlargementOffset|IslandShift)|lines .*)$"
 )
+
+
+pytestmark = pytest.mark.installs
 
 
 @pytest.fixture(scope="module", params=list(VARS))

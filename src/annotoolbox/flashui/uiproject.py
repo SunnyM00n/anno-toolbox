@@ -9,16 +9,15 @@ always be redone from the game's originals (docs/formats/anno2205-ui-format.md, 
 from __future__ import annotations
 
 import io
-import json
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from ..formats import feuassets, feuedit, feuread, feuwrite
-from ..infra.buildcache import write_atomic
 from ..infra.i18n import tr
 from ..othergames import ui2205
+from ..suite import carry
 
-FORMAT = 1
+FORMAT = carry.current_of("flashedits")
 
 
 @dataclass
@@ -29,6 +28,7 @@ class CProject:
     m_edits: dict[str, list[feuedit.SEdit]] = field(default_factory=dict)  # movie path -> its edits, in order
     m_files: dict[str, str] = field(default_factory=dict)  # game path -> a file that replaces it (movie or picture)
     m_icons: dict[str, str] = field(default_factory=dict)  # atlas image name -> a picture of the same size
+    m_doc: carry.SDoc | None = field(default=None, compare=False, repr=False)  # the file as read: ``save`` goes over it
     m_saved: dict = field(default_factory=dict, compare=False, repr=False)  # ``to_json`` as last read or written
 
     def __post_init__(self) -> None:
@@ -42,14 +42,17 @@ class CProject:
     @classmethod
     def load(cls, path: Path) -> CProject:
         """The edit file at ``path``; a ``ValueError`` when it is not one (or not JSON)."""
-        data = json.loads(path.read_text(encoding="utf-8-sig"))
-        if not isinstance(data, dict) or data.get("format") != FORMAT:
-            raise ValueError(tr("ui.not_flash_ui_edit_file", path=path, format=FORMAT))
+        doc = carry.open("flashedits", path)
+        if doc.state == carry.MISSING:
+            raise FileNotFoundError(path)
+        if doc.state in (carry.DAMAGED, carry.NEWER):
+            raise ValueError(doc.reason)
+        data = doc.data
         edits = {
             movie: [feuedit.SEdit.from_json(edit) for edit in movie_edits]
             for movie, movie_edits in data.get("movies", {}).items()
         }
-        return cls(path, edits, dict(data.get("files", {})), dict(data.get("icons", {})))
+        return cls(path, edits, dict(data.get("files", {})), dict(data.get("icons", {})), doc)
 
     def to_json(self) -> dict:
         return {
@@ -69,7 +72,11 @@ class CProject:
         if self.m_path is None:
             raise ValueError(tr("ui.edit_file_no_path_yet"))
         data = self.to_json()
-        write_atomic(self.m_path, (json.dumps(data, indent=1, ensure_ascii=False) + "\n").encode("utf-8"))
+        over = self.m_doc if self.m_doc is not None and self.m_doc.path == self.m_path else None
+        over = over or carry.open("flashedits", self.m_path)
+        body = {key: value for key, value in data.items() if key != "format"}
+        carry.save(self.m_path, body, over=over, indent=1, is_ascii=False)  # never over a newer or damaged file
+        self.m_doc = carry.open("flashedits", self.m_path)
         self.m_saved = data
         return self.m_path
 

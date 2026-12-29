@@ -27,7 +27,6 @@ int hlib_patch_jump(int target, void *to, void **back);
    and calls *next once. fits: its opening can be moved; both answer 0 otherwise and nothing changes. */
 int hlib_system_layer_fits(const void *site);
 int hlib_system_layer(void *site, void *mine, void **next, const char *what);
-int hlib_redirect_slot(int slot_target, void *replacement, void **previous);
 int hlib_redirect_slot_at(void **slot, void *replacement, void **previous); /* a slot read at run time */
 /* A class table's slot that other hooks may wrap too (slotchain_logic.h): mine goes in once; the owner's own function
    is the slot's value when it lies in the code of the module that holds the slot, else the value the module's file
@@ -55,6 +54,7 @@ typedef int (*HlibRunner)(void *fn, void *ctx);
 int hlib_dispatch(HlibPoint at, HlibRunner run, void *ctx);
 int hlib_subscribers(HlibPoint at);
 const char *hlib_point_name(HlibPoint at);
+int hlib_dispatch_totals(uint64_t *out, int cap); /* dispatch.c: runs of each point since the start (target_check=live) */
 void hlib_point_set_live(HlibPoint at); /* a source whose layer is in place says so (hlib_point_live) */
 /* the measured cost against the cost budget, one line per report and a line per module over its line (no cut) */
 void hlib_dispatch_budget(int seconds);
@@ -81,6 +81,7 @@ void hlib_persist_owned(int module, int *chunks, int *islands); /* save chunks a
 void hlib_persist_session_over(void *key);
 void hlib_persist_game_over(void);
 int hlib_layer_on(int target);            /* layer.c: 1 when a layer of anyone's sits on the target */
+void hlib_layers_counting(int on);        /* layer.c: counting stubs for the layers placed from now on (layercount_logic.h) */
 /* core.c: fn runs after every resolution pass, once the shared hooks went in, so a unit above the core places a layer
    of its own among them (it does its own once-only check). The same fn is kept once. */
 void hlib_on_shared_install(void (*fn)(void));
@@ -133,6 +134,9 @@ int hlib_config_overlay_set(const HlibIniPair *pairs, int n, const char *branch)
    one session's changes (tick.c, after that session's areas). */
 int hlib_meta_later_users(void);
 void hlib_meta_later_flush(int sid);
+void hlib_game_step_reset(void); /* no session is live, or a save is read: the next step is a first one (tick.c) */
+int hlib_game_step_claim(void); /* 1 when the game step is due for this simulation step: once per step, whichever carrier asks first (tick.c) */
+void hlib_meta_later_drop(void *key, int sid); /* a session's unpaid sums (by its key) are discarded at its end; sid -1: every session's, at a load */
 void hlib_bus_install(int final); /* bus.c: the engine events' listener adds, once their targets resolve */
 
 /* The core's own start, which proxy.c's DllMain calls (core.c). */

@@ -66,12 +66,24 @@ int sl_speed_paused(int speed);
 int sl_pause_from(int in_session, int have_speed, int speed);
 /* the Lua call that sets a running speed again (Played, FastForward, TripleFastForward), NULL for any other */
 const char *sl_resume_call(int speed);
+/* The speed a closing briefing's pause sets again (the speed seen before it, from sl_pause_from; 0: it was paused already,
+   leave it). The player's own speed choice during the pause is kept; an unreadable speed (have_now 0) resumes from. */
+int sl_brief_resume(int from, int have_now, int now);
+/* The briefing pause as a state: held while a briefing's pause is on, with the speed before the first one. A briefing that
+   follows another one (closed and opened in one frame, or while the pause is held) keeps the first's speed and asks no
+   second pause; only the last one's close gives the speed back. */
+typedef struct {
+    int held, from;
+} SlBrief;
+/* 1 when the pause must be requested now (not held yet) */
+int sl_brief_open(SlBrief *b, int have, int speed);
+/* the speed to set again (0 none); more: another briefing opens right after this close, the pause stays held */
+int sl_brief_close(SlBrief *b, int have_now, int now, int more);
 /* 1 when the link sets paused_from again: it paused, the game is still in its full pause, the answer is not an error */
 int sl_resume_wanted(int paused_from, int have_speed, int speed_now, const char *status);
 
 /* The sentences that go with an asset reload's answer. */
 const char *sl_stale_note(void);
-const char *sl_pause_note(void);
 /* msg + " " + the stale note, cut to fit; the new length */
 int sl_append_stale_note(char *msg, size_t cap);
 /* Adds "key":true|false to the end of a JSON object text ("{}" included); the new length, or -1 when it does not fit

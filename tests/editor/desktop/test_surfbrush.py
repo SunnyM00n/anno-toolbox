@@ -1,17 +1,17 @@
 """The surf brush: the coast-wave byte of the sea map in the editing session, the edit file's ``surf`` key and its build."""
 
 import numpy as np
-from tests.editor.editorfakes import edit_island
+from tests.islandkit.islandkitfakes import edit_island
 from tests.islands.islandfakes import ISLAND117_SOURCE as SOURCE
 from tests.islands.islandfakes import island_files
 
-from annotoolbox.editor import cellbrush
 from annotoolbox.editor.desktop import desktopgrids
 from annotoolbox.editor.desktop.desktopbrush import CBrushTools
-from annotoolbox.editor.editsession import CEditSession
-from annotoolbox.editor.formats.a7m import edit117 as a7m_edit117
-from annotoolbox.editor.islandeditor import CIslandEditor
 from annotoolbox.formats.filedb import SAttrib, STag
+from annotoolbox.islandkit import cellbrush
+from annotoolbox.islandkit.editsession import CEditSession
+from annotoolbox.islandkit.formats.a7m import edit117 as a7m_edit117
+from annotoolbox.islandkit.islandeditor import CIslandEditor
 from annotoolbox.islands import islandedits, surfmap
 
 BASE = np.full((8, 8), 255, np.uint8)  # the 16-tile island's sea map: a cell is 2 x 2 tiles

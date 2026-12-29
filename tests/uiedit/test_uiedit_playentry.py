@@ -34,10 +34,9 @@ class _Window(QtCore.QObject):
 
 
 @pytest.fixture
-def controller(tmp_path):
+def controller(qt, tmp_path):
     from annotoolbox.uiedit import playmode
 
-    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     ctx, frame, _files = placed(tmp_path)
     window = _Window(ctx, frame)
     play = playmode.CPlayController(window)
@@ -156,7 +155,7 @@ def test_up_and_down_in_a_one_line_field_are_left_to_the_focus_rules_and_a_multi
     play, trails = controller
     play._focus_to(trails["Name"])
     play.m_pulse = {}
-    assert play._vertical(play.m_edit, False, False) is False  # no pick, no line move
+    assert play._vertical(play.m_edit, False, False) is False  # no select, no line move
     play.m_rules = textentry.SRules(is_multiline=True)
     play.m_edit = textentry.SEdit("ab\ncd", 4)
     assert play.key(_press(Qt.Key.Key_Up)) and play.m_edit.caret == 1

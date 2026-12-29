@@ -12,7 +12,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from ..infra import buildcache
-from . import filedb, rda
+from . import filedb, rda, rdawrite
+from .errors import CFormatError
 from .inflate import MAX_INFLATED_BYTES, inflate
 
 PARTS = ("meta.a7s", "header.a7s", "gamesetup.a7s", "data.a7s")
@@ -22,7 +23,7 @@ EMPTY_ZLIB = zlib.compress(b"", 9)  # 78 da 03 00 00 00 00 01
 CUSTOM_TAGS = ("CustomCompanyName", "CustomCompanyColorGuids", "CustomCompanyLogo", "CustomAvatarPortrait")
 
 
-class CSaveError(ValueError):
+class CSaveError(CFormatError):
     pass
 
 
@@ -68,7 +69,7 @@ class SSave:
         if self.original and all(part in self.stored for part in PARTS):
             return self.original
         parts = {part: self.stored.get(part) or pack_part(self.docs[part]) for part in PARTS}
-        return rda.write_v22_stored(parts)
+        return rdawrite.write_v22_stored(parts)
 
 
 def read(path: str | Path) -> SSave:

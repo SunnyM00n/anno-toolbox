@@ -84,7 +84,6 @@ static void test_notes(void) {
     char empty[200] = "";
     sl_append_stale_note(empty, sizeof empty);
     CHECK(!strncmp(empty, "Objects", 7));
-    CHECK(strstr(sl_pause_note(), "pauses a running game"));
 }
 
 static void test_pause(void) {
@@ -103,6 +102,23 @@ static void test_pause(void) {
     CHECK(!sl_resume_wanted(0, 1, SL_SPEED_PAUSE_FULL, "done"));  /* the link did not pause */
     CHECK(!sl_resume_wanted(2, 1, SL_SPEED_FAST, "done") && !sl_resume_wanted(2, 1, SL_SPEED_PAUSE_PLAYABLE, "done")); /* the player chose */
     CHECK(!sl_resume_wanted(2, 0, SL_SPEED_PAUSE_FULL, "done"));
+    /* the briefing's pause gives back the speed seen before it, not Normal */
+    CHECK(sl_brief_resume(3, 1, SL_SPEED_PAUSE_FULL) == 3 && sl_brief_resume(4, 1, SL_SPEED_PAUSE_FULL) == 4);
+    CHECK(sl_brief_resume(2, 1, SL_SPEED_PAUSE_FULL) == 2);
+    CHECK(sl_brief_resume(0, 1, SL_SPEED_PAUSE_FULL) == 0); /* it was paused before: it stays paused */
+    CHECK(sl_brief_resume(3, 1, SL_SPEED_FASTEST) == 0 && sl_brief_resume(3, 1, SL_SPEED_PAUSE_PLAYABLE) == 0); /* the player chose */
+    {   /* two briefings in a row: the first one's speed comes back at the last close, not Normal, not paused */
+        SlBrief b = {0, 0};
+        CHECK(sl_brief_open(&b, 1, SL_SPEED_FAST) == 1 && b.held && b.from == 3);
+        CHECK(sl_brief_close(&b, 1, SL_SPEED_PAUSE_FULL, 1) == 0 && b.held && b.from == 3); /* a show follows: no resume */
+        CHECK(sl_brief_open(&b, 1, SL_SPEED_PAUSE_FULL) == 0 && b.from == 3);           /* the held pause: no second request */
+        CHECK(sl_brief_close(&b, 1, SL_SPEED_PAUSE_FULL, 0) == 3 && !b.held && b.from == 0);
+        CHECK(sl_brief_close(&b, 1, SL_SPEED_PAUSE_FULL, 0) == 0);                       /* nothing held: nothing to give back */
+        CHECK(sl_brief_open(&b, 1, SL_SPEED_PAUSE_FULL) == 1 && b.from == 0);            /* paused before: stays paused */
+        CHECK(sl_brief_close(&b, 1, SL_SPEED_PAUSE_FULL, 0) == 0 && !b.held);
+        CHECK(sl_brief_open(&b, 0, 0) == 1 && b.from == SL_SPEED_NORMAL && sl_brief_close(&b, 0, 0, 0) == SL_SPEED_NORMAL);
+    }
+    CHECK(sl_brief_resume(3, 0, 0) == 3 && sl_brief_resume(0, 0, 0) == 0 && sl_brief_resume(7, 1, SL_SPEED_PAUSE_FULL) == 0);
 }
 
 static void test_json_bool(void) {

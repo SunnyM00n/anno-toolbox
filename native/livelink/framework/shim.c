@@ -34,30 +34,12 @@ int hlib_faction_by_key(const char *s, size_t n) {
     return -1;
 }
 
-int hlib_faction_by_tag_exact(const char *s, size_t n) {
-    for (int f = 0; f < g_nfaction; f++)
-        if (word_is(s, n, g_faction[f].tag)) return f;
-    return -1;
-}
-
 int hlib_faction_by_tag(const char *s, size_t n) {
     for (int f = 0; s && f < g_nfaction; f++) {
         size_t k = strlen(g_faction[f].tag);
         if (n >= k && !memcmp(s, g_faction[f].tag, k)) return f;
     }
     return -1;
-}
-
-uint8_t hlib_faction_mask(const char *s, const char *end) {
-    uint8_t m = 0;
-    while (s < end) {
-        while (s < end && *s == ' ') s++;
-        const char *w = s;
-        while (s < end && *s != ' ') s++;
-        int f = hlib_faction_by_key(w, (size_t)(s - w));
-        if (f >= 0) m |= (uint8_t)(1 << f);
-    }
-    return m;
 }
 
 const char *hlib_faction_of_level(const char *level) {
@@ -71,19 +53,9 @@ const char *hlib_faction_of_level(const char *level) {
     return NULL;
 }
 
-const char *hlib_session_kind_key(int kind) { return kind >= 0 && kind < HLIB_SESSION_KINDS ? g_session_key[kind] : NULL; }
-
 uint32_t hlib_session_region_asset(int kind, int use_game_region, uint32_t own_region) {
     if (kind < 0 || kind >= HLIB_SESSION_KINDS || !g_session_key[kind]) return 0;
     return use_game_region ? g_session_region[kind] : own_region;
-}
-
-int hlib_session_is_region(uint32_t asset, uint32_t own_region) {
-    if (!asset) return 0;
-    if (asset == own_region) return 1;
-    for (int k = 0; k < HLIB_SESSION_KINDS; k++)
-        if (g_session_key[k] && asset == g_session_region[k]) return 1;
-    return 0;
 }
 
 int hlib_shim_check(const char *json, size_t len) {

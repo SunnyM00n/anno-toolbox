@@ -1,15 +1,15 @@
 """The island forms' model: sections of settings for the open island, written into the edit document as one change."""
 
 import pytest
-from tests.editor.editorfakes import edit_island
 from tests.formats.isdfakes import island_node as isd_root
+from tests.islandkit.islandkitfakes import edit_island
 from tests.islands.islandfakes import ISLAND117_SOURCE as SOURCE
 from tests.islands.islandfakes import island_files, vanilla_editor
 
 from annotoolbox.editor import islandprops
-from annotoolbox.editor.editsession import CEditSession
-from annotoolbox.editor.formats.isd.edit import CIsland2070Editor
 from annotoolbox.formats import isd2070
+from annotoolbox.islandkit.editsession import CEditSession
+from annotoolbox.islandkit.formats.isd.edit import CIsland2070Editor
 from annotoolbox.islands import islandedits
 
 
@@ -63,7 +63,7 @@ def test_what_the_game_would_not_take_is_returned_and_the_values_are_kept_all_th
 
 
 def test_the_edit_file_keys_reach_the_island_build(tmp_path):
-    from annotoolbox.editor.formats.a7m import edit117 as a7m_edit117
+    from annotoolbox.islandkit.formats.a7m import edit117 as a7m_edit117
 
     s = session({"target": "new"})
     info, _ = islandprops.sections_for(vanilla_editor(), s)

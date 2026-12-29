@@ -10,17 +10,20 @@ step, ``to_bytes`` is the effect's file, ``preview_path`` the name the edited by
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+
+import numpy as np
 
 from ..formats.efc1701 import CEfcError, is_efc1701
 from ..formats.efc1701edit import CBraceDoc
 from ..infra.i18n import tr
-from ..modelkit.objdoc import CEditedFiles
+from ..modelkit.modelscene import CScene, SPlacedEffect
 from ..models.cfg import cfgpatch
 from ..models.cfg.cfgdoc import SDoc, SEdit
 from ..models.cfg.configtree import shared_config
+from ..models.cfg.editedfiles import CEditedFiles
 from ..sources.overlay import normalize
-from ..suite.undo import CUndoStack, SCommand
+from ..suite.document.undo import CUndoStack, SCommand
 from .curves import finite
 
 EFFECT_ENDINGS = (".rdp", ".efc")
@@ -242,3 +245,48 @@ def _model(files, game: str, effect: str, cfg: str, held: Callable[[str], bytes 
         if parent is not None and all(parent is not block for block in blocks):
             blocks.append(parent)
     return SModel(normalize(cfg), read, doc, base, blocks)
+
+
+def effects_of_model(files, game: str, cfg: str) -> list[str]:
+    """The effect files a model config names (as the game reads it) that the game has, in file order."""
+    read = config_read_path(files, game, cfg)
+    if not files.exists(read):
+        return []
+    doc = SDoc.read(files.read(read), read)
+    found = []
+    for node in doc.root.iter():
+        name = normalize(node.text) if not node.children and node.text else ""
+        if name.endswith(EFFECT_ENDINGS) and name not in found and files.exists(name):
+            found.append(name)
+    return found
+
+
+def model_bytes(effect: CEffectDoc) -> bytes | None:
+    """The bytes of the model config the preview draws (None without a model): what a change of it is told by."""
+    return effect.m_model.doc.to_bytes() if effect.m_model is not None else None
+
+
+def opening_text(effect: CEffectDoc) -> str:
+    """The line that says an effect is open: its notes, that it is read only, or how to edit it."""
+    said = list(effect.m_notes)
+    if not effect.m_exact:
+        said.append(tr("particles.read_only_file_not_back"))
+    return "; ".join(said) or tr("particles.edit_field_curve", path=effect.m_path)
+
+
+def can_undo_redo(effect: CEffectDoc) -> tuple[bool, bool]:
+    """Whether the effect's history has a step to undo and one to redo."""
+    history = effect.m_undo
+    return history.m_index > 0, history.m_index < len(history.m_commands)
+
+
+def preview_scene(effect: CEffectDoc, model_scene: CScene | None, is_with_model: bool) -> CScene:
+    """The scene the view draws: the effect alone, or its model with the effect's file under its preview name."""
+    shown = effect.preview_path()
+    if model_scene is not None and is_with_model:
+        effects = [
+            replace(scene_effect, file=shown) if normalize(scene_effect.file) == effect.m_path else scene_effect
+            for scene_effect in model_scene.m_effects
+        ]
+        return replace(model_scene, m_effects=effects)
+    return CScene(shown, effect.m_game, shown, m_effects=[SPlacedEffect("", shown, np.identity(4))])

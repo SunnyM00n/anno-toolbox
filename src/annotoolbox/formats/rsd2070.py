@@ -11,10 +11,11 @@ from __future__ import annotations
 import struct
 from dataclasses import dataclass, field
 
+from . import fixed2070
 from .isd2070 import FIXED, SNode, parse
 
 OBJECT, STREET, MULTI = 0, 1, 2  # an object's Type
-ANGLE = 4096.0  # Direction: degrees x 4096
+ANGLE = float(fixed2070.FIXED)  # Direction: degrees x 4096
 
 
 @dataclass(frozen=True)

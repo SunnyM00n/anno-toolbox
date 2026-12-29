@@ -11,8 +11,8 @@ import struct
 from dataclasses import dataclass
 
 from ..formats import filedb
+from ..formats.fixed2070 import FIXED
 from .islandgrid import (
-    FIXED,
     HEIGHT_UNITS,
     dist_to_polygon,
     edited_points,
@@ -296,9 +296,10 @@ class CWaterMixin:
         return out + self.coast_splines()
 
     def add_splines(self) -> None:
-        """Clone the vanilla editor objects for every spline: rivers and lakes into the island's area, coast lines
-        into area 0. Every river gets a ``RenderOrder`` of its own, the longest first: with one order for all, water
-        surfaces that overlap at a junction fought over the same pixels (island-rivers "Rivers")."""
+        """Clone the vanilla editor objects for every spline: rivers and lakes into the second area (the sea's, 0x0001),
+        coast lines into the first (the construction area, 0x2001; the schema's order on every grid). Every river gets
+        a ``RenderOrder`` of its own, the longest first: with one order for all, water surfaces that overlap at a
+        junction fought over the same pixels (island-rivers "Rivers")."""
         areas = self._areas_data()
         counts: dict[str, int] = {}
         splines = self.splines()

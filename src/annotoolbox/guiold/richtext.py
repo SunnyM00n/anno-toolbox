@@ -198,6 +198,17 @@ class CStyleSheet:
                 self._m_declared[key] = {}
         return self._m_declared[key]
 
+    def own_alignment(self, selector: str) -> tuple[str, str]:
+        """The ``text-align`` and ``vertical-align`` the classes of a label's ``STYLESELECTOR`` set (the last class
+        that sets one wins), lower case; "" for one no class sets. A label with ``ALIGNMENT_HORIZONTAL`` 4 or
+        ``ALIGNMENT_VERTICAL`` 3 takes these (docs/ui/translation.md 2.8)."""
+        found = {"text-align": "", "vertical-align": ""}
+        for name in selector.replace(",", " ").lower().split():
+            decl = self.declarations(("", (name,)))
+            for key in found:
+                found[key] = decl.get(key, found[key]).strip().lower()
+        return found["text-align"], found["vertical-align"]
+
     def match(self, element: Step, ancestors: tuple[Step, ...] = ()) -> SStyle | None:
         """The style of ``element`` inside ``ancestors``; None for none (a sheet built from ``styles`` alone looks its
         classes, then its name, up)."""

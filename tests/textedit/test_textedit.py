@@ -5,6 +5,7 @@ texts become as files, alone and with the asset editor's."""
 from __future__ import annotations
 
 import json
+import re
 from types import SimpleNamespace
 
 import pytest
@@ -12,13 +13,16 @@ from tests.textedit.texteditfakes import GERMAN_117, META_TWINS, METADATA, XML_1
 from tests.textedit.texteditfakes import write_files as _write
 
 from annotoolbox.assetedit import projectpart as assetpart
-from annotoolbox.gamedata.assets.changeset import CChangeSet
+from annotoolbox.gamedata.assets.changeset import CChangeSet, change_set_path
 from annotoolbox.gamedata.assets.gamefiles import LAYOUTS
-from annotoolbox.suite.project import CProject
-from annotoolbox.textedit import checks, exchange, merged, projectpart, render, textfiles, texttable
-from annotoolbox.textedit.editfile import CEditFile, SEdit
+from annotoolbox.gamedata.texts import checks, exchange, render, textfiles, texttable
+from annotoolbox.gamedata.texts.editfile import CEditFile, SEdit
+from annotoolbox.gamedata.texts.textstatus import CHANGED, NEW, OUTDATED, TRANSLATED, UNTRANSLATED
+from annotoolbox.infra.i18n import tr
+from annotoolbox.suite.project.project import CProject
+from annotoolbox.textedit import merged, projectpart
 from annotoolbox.textedit.glossary import SGlossary, game_terms
-from annotoolbox.textedit.textdoc import CHANGED, NEW, OUTDATED, TRANSLATED, UNTRANSLATED, SFilter
+from annotoolbox.textedit.textdoc import SFilter
 
 LINES = (
     '# header\r\n100=Old name\r\n\r\n101 = Other  \r\nISLAND_EDITOR=Editor\r\n102=\r\n<div class="x">credits</div>\r\n'
@@ -261,7 +265,7 @@ def test_the_glossary_finds_the_games_terms_and_says_which_a_target_lacks(game11
     assert glossary.hints("Need Wood", "Brauche Stein") and not glossary.hints("Need Wood", "Brauche Holz")
     doc.m_edits.m_glossary["german"] = {"Wood": "Brennholz"}
     assert doc.glossary().translation("Wood") == "Brennholz" and doc.hints("-13") == [
-        "Wood is Brennholz in the glossary"
+        tr("texts.term_wanted_glossary", term="Wood", wanted="Brennholz")
     ]
 
 
@@ -295,6 +299,31 @@ def test_an_import_applies_rows_as_one_undo_step_and_an_old_source_makes_them_ou
     assert added.added == 1 and doc.status("-555") == NEW and doc.text("english", "-555") == "Ghost"
     assert "unknown IDs" in added.line()
     assert exchange.format_of("x.XLF") == "xliff" and pytest.raises(ValueError, exchange.format_of, "x.txt")
+
+
+def test_a_translation_file_is_written_from_the_ids_and_read_with_the_unknown_ones_counted(game117, tmp_path):
+    doc = text_doc(game117)
+    doc.edit("-11", "Zwei Zeilen")
+    path = str(tmp_path / "out.csv")
+    assert exchange.write_translation(doc, ["-11", "-13"], path, "anno117") == 2
+    rows, unknown = exchange.read_translation(doc, path)
+    assert [r.id for r in rows] == ["-11", "-13"] and unknown == 0 and rows[0].target == "Zwei Zeilen"
+    other = tmp_path / "other.csv"
+    other.write_bytes(exchange.write_csv([exchange.SRow("-555", "Ghost", "Geist"), exchange.SRow("-13", "", "Holz")]))
+    assert exchange.read_translation(doc, str(other))[1] == 1
+
+
+def test_a_translation_file_of_no_format_or_not_readable_raises_for_the_window_to_say(game117, tmp_path):
+    doc = text_doc(game117)
+    with pytest.raises(ValueError):
+        exchange.write_translation(doc, ["-11"], str(tmp_path / "out.txt"), "anno117")
+    assert not (tmp_path / "out.txt").exists()
+    broken = tmp_path / "broken.csv"
+    broken.write_bytes(b"name,value\r\na,b\r\n")
+    with pytest.raises(ValueError):
+        exchange.read_translation(doc, str(broken))
+    with pytest.raises(OSError):
+        exchange.read_translation(doc, str(tmp_path / "missing.csv"))
 
 
 def test_the_edit_file_round_trips_and_a_file_of_another_format_is_refused(tmp_path):
@@ -389,7 +418,9 @@ def test_an_edit_file_with_odd_types_is_read_as_text_not_kept_as_it_is(tmp_path)
     edits = CEditFile.load(path)
     assert edits.get("german", "7") == SEdit("5", "6") and edits.m_glossary == {"german": {"a": "1"}}
     path.write_text('{"format": 1, "glossary": {"german": ["a"]}}')
-    with pytest.raises(ValueError, match="not a text edit file"):
+    with pytest.raises(
+        ValueError, match=re.escape(tr("texts.not_text_edit_file", path="\0", error="\0").split("\0")[1].split(":")[0])
+    ):
         CEditFile.load(path)
 
 
@@ -477,7 +508,7 @@ def _project_with_both(tmp_path):
     )
     changes = CChangeSet("anno117")
     changes.m_texts = {"german": {"-13": "Balken", "-10": "Eins"}}
-    changes.save(assetpart.change_set_path(project))
+    changes.save(change_set_path(project))
     install = tmp_path / "game"
     (install / "data/base/config/gui").mkdir(parents=True)
     (install / "data/base/config/gui/texts_english.xml").write_text(XML_117, encoding="utf-8")
@@ -502,12 +533,12 @@ def test_the_placeholder_check_is_the_cores_and_flags_what_the_game_does_not_kno
     said = lambda found: [(p.severity, p.message) for p in found if p.kind == "placeholder"]  # noqa: E731
     assert checks.check("Win [AMOUNT]", "Gewinne [AMOUNT]", tags_known=tags) == []
     assert said(checks.check("Win [AMOUNT]", "Gewinne [AMOUNT] [AMUONT]", tags_known=tags)) == [
-        ("error", "[AMUONT] is not in the source"),
-        ("warning", "the game knows no placeholder [AMUONT]"),
+        ("error", tr("texts.token_not_source", token="[AMUONT]")),
+        ("warning", tr("texts.unknown_placeholder", token="[AMUONT]")),
     ]
     assert said(checks.check("Win [AMOUNT]", "Gewinne [AMOUNT", tags_known=tags)) == [
         ("error", "missing [AMOUNT]"),
-        ("warning", "[AMOUNT is not a whole placeholder"),
+        ("warning", tr("texts.broken_placeholder", token="[AMOUNT")),
     ]
     wrong_color = checks.check("[GUI_COLOR Red]x", "[GUI_COLOR Rde]x", tags_known=tags)
     assert [p.severity for p in wrong_color if p.kind == "placeholder"] == ["error", "error", "warning"]

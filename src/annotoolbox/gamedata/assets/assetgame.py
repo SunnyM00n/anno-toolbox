@@ -15,13 +15,13 @@ from pathlib import Path
 
 from ...infra import i18n, keptplace, keptservice
 from ...infra.i18n import tr
-from ...sources import icons2070, loca2070
+from ...sources import gametree, icons2070, loca2070
 from ...suite.settings import usable_workspace
 from . import descriptions, game1701
 from .assetdoc import CAssetDocument
 from .assetindex import CAssetIndex, build_index
 from .changeset import CChangeSet
-from .gamefiles import LAYOUTS, CGameFiles, SLayout, asset_files, open_files
+from .gamefiles import LAYOUTS, CGameFiles, SLayout, asset_files, line_files, open_files
 from .origins import SLayer
 from .schema import SSchema, borrow, read_schema
 from .xmltree import parse, text
@@ -123,12 +123,6 @@ def read_schema_of(layout: SLayout, files: CGameFiles) -> SSchema:
     return read_schema(layout.key, properties, maybe(layout.templates), maybe(layout.data_sets))
 
 
-def line_files(files: CGameFiles, layout: SLayout, language: str) -> list[str]:
-    """The text files of a language for a layout of ``id=text`` lines (2070, 1404), in the order they are read."""
-    code = layout.language_code(language)
-    return [path for pattern in layout.texts.split("|") for path in files.glob(pattern.format(language=code))]
-
-
 def read_line_texts(files: CGameFiles, layout: SLayout, language: str) -> dict[str, str]:
     out = {}
     for path in line_files(files, layout, language):
@@ -211,7 +205,7 @@ def cache_dir(workspace: str | Path) -> Path:
 
 
 def installed_folder(settings, key: str) -> Path | None:
-    """The install folder of game ``key`` in the suite's settings, None when it is not set or missing (an empty
+    """The install folder of game ``key`` in the Toolbox's settings, None when it is not set or missing (an empty
     setting is no folder: ``Path("")`` is the current one)."""
     named = str(getattr(settings, key, "") or "").strip()
     return Path(named) if named and Path(named).is_dir() else None
@@ -220,11 +214,13 @@ def installed_folder(settings, key: str) -> Path | None:
 def open_installed(
     settings, key: str, progress: Callable[[str], None] | None = None, *, should_borrow: bool = False
 ) -> CGame:
-    """The installed game ``key`` of the suite's settings, indexed into the shared cache; ``should_borrow``: with the donor's
+    """The installed game ``key`` of the Toolbox's settings, indexed into the shared cache; ``should_borrow``: with the donor's
     descriptions (the forms need them, a comparison or a build does not). FileNotFoundError when a folder is unset."""
     folder = installed_folder(settings, key)
     if folder is None:
-        raise FileNotFoundError(tr("moddiff.folder_not_set_missing_settings", game=key))
+        raise gametree.CGameFolderError(
+            key, tr("moddiff.folder_not_set_missing_settings", game=gametree.GAMES.get(key, key))
+        )
     workspace = str(getattr(settings, "workspace", "") or "").strip()
     if not workspace:
         raise FileNotFoundError(tr("moddiff.workspace_not_set_settings"))
@@ -256,5 +252,5 @@ def installed_index(settings, key: str, workspace: str | Path) -> CAssetIndex | 
 
 
 def interface_language() -> str:
-    """The games' language of the suite's interface language (English for one the games' text tables lack)."""
+    """The games' language of the Toolbox's interface language (English for one the games' text tables lack)."""
     return GAME_LANGUAGES.get(i18n.current(), "english")

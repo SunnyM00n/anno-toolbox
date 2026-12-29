@@ -6,20 +6,19 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field
 
-from ..formats import phoenixedit
+from ..formats import phoenixedit, phoenixfields
+from ..formats.phoenixfields import property_values
 from ..uicore.interfaces import Family, Measure
 from ..uicore.textstyle import STextStyle
 from . import (
     arrange,
     baseline,
     elements,
-    fields,
     gamedata,
     loaders,
     measured,
     previewdefaults,
 )
-from .fields import property_values
 from .memo import CMemo
 from .positions import CPositions
 from .scopeinfo import SRootInfo, component_default, root_info
@@ -156,7 +155,7 @@ class CContext:
         if hit is not None and hit[0] is node:
             return hit[1]
         out = property_values(node)
-        current = fields.get(node, "CurrentEnumValue")  # an enum loader's placing: set as the file is applied
+        current = phoenixfields.get(node, "CurrentEnumValue")  # an enum loader's placing: set as the file is applied
         if current:
             out.setdefault((loaders.CURRENT_ENUM_VALUE,), current)
         comps = arrange.components(node)  # what the game fills from the player's state (previewdefaults)
@@ -165,8 +164,8 @@ class CContext:
             previewdefaults.resolve_portrait(out, comps, previewdefaults.current(self))
             if UI_SCALING in comps:
                 self._ui_scaling(node, comps[UI_SCALING], out)
-        dynamic = fields.dynamic_properties(node)
-        placed = self.root(fields.get(node, "Template")) if dynamic else None
+        dynamic = phoenixfields.dynamic_properties(node)
+        placed = self.root(phoenixfields.get(node, "Template")) if dynamic else None
         atoms = (root_info(self, placed).atoms or {}) if placed is not None else {}
         for atom, value in dynamic:
             if atom in atoms and value is not None:
@@ -211,13 +210,13 @@ class CContext:
                 color_list = phoenixedit.objects(entry, "Color")
                 rgb = (
                     tuple(
-                        int(fields.get(color_list[0], field_name, 255))
+                        int(phoenixfields.get(color_list[0], field_name, 255))
                         for field_name in ("5767df55", "3aba3bbe", "4ad0cf31")
                     )
                     if color_list
                     else (255,) * 3
                 )
-                out[int(fields.get(entry, "46a17a33", 0) or 0)] = rgb
+                out[int(phoenixfields.get(entry, "46a17a33", 0) or 0)] = rgb
             self.m_palettes[guid] = (root, out)
         root, colors = self.m_palettes[guid]
         if root is not None:
@@ -226,12 +225,12 @@ class CContext:
         return colors
 
     def tint(self, node: dict, name: str = "ColorTint") -> tuple[int, int, int]:
-        found = fields.get(node, name)
-        return self.rgb(found) if isinstance(found, fields.SColor) else (255, 255, 255)
+        found = phoenixfields.get(node, name)
+        return self.rgb(found) if isinstance(found, phoenixfields.SColor) else (255, 255, 255)
 
     def resolved(self, value):
         """``value`` as the bindings compute with it: a decoded colour as its drawn RGB, anything else as it is."""
-        return self.rgb(value) if isinstance(value, fields.SColor) else value
+        return self.rgb(value) if isinstance(value, phoenixfields.SColor) else value
 
     def written_rgb(self, value) -> tuple[int, int, int] | None:
         """The colour a written value is (a decoded colour, or what operators made of one), None for anything else."""
@@ -241,6 +240,6 @@ class CContext:
             return red, green, blue
         return None
 
-    def rgb(self, color: fields.SColor) -> tuple[int, int, int]:
+    def rgb(self, color: phoenixfields.SColor) -> tuple[int, int, int]:
         """A decoded colour as drawn: its palette entry's, else its stored RGB."""
         return self.palette(color.palette).get(color.entry, color.rgb) if color.palette else color.rgb

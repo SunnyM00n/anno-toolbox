@@ -7,25 +7,28 @@ import struct
 
 import numpy as np
 import pytest
-from tests.editor.editorfakes import opened_island, opened_tags, placed_game_object, synthetic_file
 from tests.fakes import FakeFiles, FakeIslandFiles, FakeTree
 from tests.formats.isdfakes import ISLAND2070_ASSETS as ASSETS_2070
 from tests.formats.isdfakes import isd2070_bytes, opened_session2205
 from tests.formats.isdfakes import island_objects as _objects
 from tests.formats.isdfakes import session2205_edits as edits2205
+from tests.islandkit.islandkitfakes import opened_island, opened_tags, placed_game_object, synthetic_file
 from tests.othergames.othergamesfakes import isd1701_bytes
 
-from annotoolbox.editor import footprints, objectclones, placeables, placedrules, templatedonors
-from annotoolbox.editor.editchange import yaw_quat
-from annotoolbox.editor.editsession import CEditSession
-from annotoolbox.editor.formats.a7m import edit117 as a7m_edit117
-from annotoolbox.editor.formats.a7m import edit2205 as a7m_edit2205
-from annotoolbox.editor.formats.isc import edit as isc_edit
-from annotoolbox.editor.formats.isd import edit as isd_edit
+from annotoolbox.editor import placedrules
 from annotoolbox.formats import filedb, isd2070
 from annotoolbox.formats.isd2070 import SNode
 from annotoolbox.gamedata import assetmodels
+from annotoolbox.infra.i18n import tr
+from annotoolbox.islandkit import footprints, objectclones, placeables
+from annotoolbox.islandkit.editsession import CEditSession
+from annotoolbox.islandkit.formats.a7m import edit117 as a7m_edit117
+from annotoolbox.islandkit.formats.a7m import edit2205 as a7m_edit2205
+from annotoolbox.islandkit.formats.isc import edit as isc_edit
+from annotoolbox.islandkit.formats.isd import edit as isd_edit
+from annotoolbox.islandkit.ports import templatedonors
 from annotoolbox.islands import islandedits, objects2070
+from annotoolbox.islands.editmodel import yaw_quat
 from annotoolbox.othergames import isd1701
 
 ASSETS_117 = b"""<AssetList><Groups><Group><Assets>
@@ -314,7 +317,7 @@ def test_the_list_cache_changes_with_the_templates_and_with_an_edit_in_the_middl
     import threading
     from types import SimpleNamespace
 
-    from annotoolbox.editor import islandeditor
+    from annotoolbox.islandkit import islandeditor
 
     def run(asset: bytes, templates: str) -> None:
         stub = SimpleNamespace(
@@ -417,8 +420,8 @@ def test_2205_a_placed_asset_the_session_does_not_carry_is_a_copy_of_a_game_obje
 
 
 def test_1404_a_placed_building_is_built_into_the_islands_archive(tmp_path, types2070):
-    from tests.editor.editorfakes import ISLE, edits, entries, save_bytes
-    from tests.editor.editorfakes import built_old_engine as built
+    from tests.islandkit.islandkitfakes import ISLE, edits, entries, save_bytes
+    from tests.islandkit.islandkitfakes import built_old_engine as built
 
     from annotoolbox.formats import rda
 
@@ -446,7 +449,7 @@ class _PlacingEditor:
                                True, ("land",))  # fmt: skip
 
     def __init__(self) -> None:
-        from tests.editor.editorfakes import FakeEditor
+        from tests.islandkit.islandkitfakes import FakeEditor
 
         self.base = FakeEditor()
 
@@ -472,12 +475,13 @@ class _PlacingEditor:
 def test_the_buildings_dock_picks_snaps_checks_and_places(tmp_path, monkeypatch):
     import time
 
-    from tests.editor.editorfakes import desktop_window
+    from tests.editor.editorfakes import desktop_window, wait_for_open
 
     qt, main = desktop_window(tmp_path)
     monkeypatch.setattr(main.m_app, "open", lambda kind, name: (setattr(main.m_app, "m_editor", _PlacingEditor()),
                                                              {"kind": "built", "name": name, "editable": True})[1])  # fmt: skip
     main.open("built", "isle")
+    wait_for_open(main)
     doc, view = main.m_doc, main.m_view
     t = time.monotonic()
     while not doc.m_buildings.m_rows and time.monotonic() - t < 10:
@@ -528,7 +532,7 @@ def test_once_the_list_is_read_decoration_is_not_held_to_the_turn_steps():
 def test_the_asset_editor_hands_an_asset_to_the_islands_place_tool():
     from types import SimpleNamespace
 
-    from annotoolbox.suite import apps
+    from annotoolbox.suite.apps import apps
 
     chosen = []
     buildings = SimpleNamespace(
@@ -537,7 +541,7 @@ def test_the_asset_editor_hands_an_asset_to_the_islands_place_tool():
     page = SimpleNamespace(m_doc=SimpleNamespace(m_info={"kind": "anno2070"}, m_buildings=buildings))
     assert apps._islands_place_asset(page, "anno2070", 10112) == "" and chosen == [10112]
     assert "anno2070" in apps._islands_place_asset(page, "anno117", 1)
-    assert apps._islands_place_asset(SimpleNamespace(m_doc=None), "anno2070", 1) == "open an island first"
+    assert apps._islands_place_asset(SimpleNamespace(m_doc=None), "anno2070", 1) == tr("common.open_island_first")
     assert apps._islands_place(page, "anno2070", "a.cfg") == "" and chosen[-1] == 7  # the viewer's model, as its asset
 
 

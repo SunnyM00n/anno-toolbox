@@ -1,4 +1,4 @@
-"""The OpenGL format of the suite's 3D views: 3.3 core with a depth buffer (the renderers multisample themselves).
+"""The OpenGL format of the Toolbox's 3D views: 3.3 core with a depth buffer (the renderers multisample themselves).
 
 ``prepare()`` sets it as the default before the program's first window; ``surface_format()`` is the format itself.
 """

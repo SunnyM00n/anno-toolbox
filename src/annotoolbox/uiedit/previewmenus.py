@@ -10,17 +10,16 @@ from __future__ import annotations
 from PySide6.QtGui import QActionGroup
 
 from ..infra.i18n import N_, tr
-from ..suite import widgets
+from ..suite.widgets import widgets
 from ..uicore import windows
 from ..uicore.windows import SWindowShape
-from . import previewdraw
+from . import previewdraw, sizepresets
 from .previewdraw import EBackend
 
 APP = "ui"
 SAMPLES = "sample_variables"  # View > Sample values for variables, off by default
-INTERFACE_SIZE = "interface_size"  # View > Window shape > Interface size, 1 by default
-# the factors the game's interface-size option offers (0.88, 1, 1.125, 1.375; others [I])
-INTERFACE_SIZES = (0.88, 1.0, 1.125, 1.375)
+INTERFACE_SIZE = "interface_size"  # View > Window shape > Interface size: the factor, 1 by default
+INTERFACE_PRESET = "interface_preset"  # and the preset it was chosen as, so a mod that moves its factor is followed
 BACKENDS = (
     (EBackend.AUTOMATIC, N_("ui.drawing_automatic")),
     (EBackend.GPU, N_("ui.drawing_gpu")),
@@ -53,9 +52,15 @@ def kept_variables(window) -> str:
 
 
 def kept_interface_size(window) -> float:
-    """The interface size the preview places in (``CContext.m_ui_scaling``): one of ``INTERFACE_SIZES``, 1 if unknown."""
+    """The interface size the preview places in (``CContext.m_ui_scaling``): the kept preset's factor now, else the kept
+    factor when it is one of the game's, else 1. The presets are the game's asset (``sizepresets``)."""
+    found = sizepresets.presets(window)
+    name = kept(window).get(INTERFACE_PRESET)
+    by_name = next((each.factor for each in found if each.name == name), None)
+    if by_name is not None:
+        return by_name
     value = kept(window).get(INTERFACE_SIZE)
-    return float(value) if value in INTERFACE_SIZES else 1.0
+    return float(value) if isinstance(value, int | float) and value in [each.factor for each in found] else 1.0
 
 
 def apply_kept(window) -> None:
@@ -97,14 +102,10 @@ def install(window, view_menu) -> None:
         shapes.addAction(action)
 
     shape_menu.addSeparator()
-    size_menu = shape_menu.addMenu(tr("ui.interface_size"))  # the options page's factors (layout.md "The space")
-    sizes = QActionGroup(size_menu)
-    for i, factor in enumerate(INTERFACE_SIZES):
-        action = size_menu.addAction(f"&{i + 1} " + tr("ui.interface_size_option", percent=f"{factor * 100:g}"),
-                                     lambda f=factor: set_interface_size(window, f))  # fmt: skip
-        action.setCheckable(True)
-        action.setChecked(factor == kept_interface_size(window))
-        sizes.addAction(action)
+    window.size_menu = shape_menu.addMenu(
+        tr("ui.interface_size")
+    )  # the presets of the game's asset (layout.md "The space")
+    sizepresets.refill(window)
 
     def set_variables() -> None:
         if window.m_ctx is not None:
@@ -135,8 +136,14 @@ def set_shape(window, shape: SWindowShape) -> None:
 
 
 def set_interface_size(window, factor: float) -> None:
-    """Place the open file at the interface size ``factor`` (one of ``INTERFACE_SIZES``) from now on (kept)."""
+    """Place the open file at the interface size ``factor`` (one of the game's presets) from now on (kept, with the
+    preset's name)."""
     kept(window)[INTERFACE_SIZE] = factor
+    named = next((each.name for each in sizepresets.presets(window) if each.factor == factor), None)
+    if named is None:
+        kept(window).pop(INTERFACE_PRESET, None)
+    else:
+        kept(window)[INTERFACE_PRESET] = named
     if window.m_ctx is not None:
         window._set_view(ui_scaling=factor)
 

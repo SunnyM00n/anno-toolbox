@@ -1,33 +1,39 @@
 # Asset patterns
 
-Every game the Toolbox reads has a reference sheet of its own assets: which property blocks the assets of one kind carry,
-what they link to, and which assets, blocks and scenes take part in one system of the game. The sheet of a game is read
-from that game's files alone; the games are never held against one another, and each section below stands for itself.
-The asset editor ([the asset editor](../apps/asset-editor.md)) is where a sheet helps: a new asset of a kind starts with the
-blocks the game's own assets of that kind have.
+Every game the Anno Toolbox reads has a reference sheet for its assets. A sheet says which property blocks the assets of
+one kind carry, what they link to, and which assets, blocks and scenes take part in one system of the game. Each
+sheet is read from that game's files alone and never holds the games against one another, so each section below stands for itself.
+The sheets help in [the Assets app](../apps/asset-editor.md): a new asset of a kind starts with the blocks the game's own
+assets of that kind have.
 
 ## What a pattern is
 
-A **kind** is a group of one game's assets chosen by template and, where a template covers several things, by name
-(a building's warehouse, a ship's buff, a notification). The **pattern** of a kind is one file that says, from the
-installed game:
+A **kind** is a group of one game's assets. The Toolbox groups them by template and, where a template covers several
+things, by name (a building's warehouse, a ship's buff, a notification). The **pattern** of a kind is one file. It says
+the following, read from the installed game:
 
-- **components**: the property blocks of the kind's assets with how many assets carry each one and three example GUIDs;
-- **links**: per field path, what the field points to (an asset by template, a file by its type, a text line, a sound)
-  with the targets counted by kind and a few examples;
-- **template defaults**: the blocks the template gives every asset anyway, listed apart so that an asset which does not
-  list one is not missing it.
+- **components**: the property blocks of the kind's assets, with how many assets carry each block and three example GUIDs;
+- **links**: for each field path, what the field points to (an asset by template, a file by its type, a text line, a
+  sound), with the targets counted by kind and a few examples;
+- **template defaults**: the blocks the template gives every asset anyway. They are listed apart, so an asset that doesn't
+  list one isn't missing it.
 
-A block is **core** to a kind when at least nine in ten of its assets carry it, and an **addition** when fewer than two in
-a hundred do. Links come from the game's schema where it has one (the type of every field) and otherwise from the shape of
-the value.
+A block is **core** to a kind when at least nine in ten of its assets carry it. It is an **addition** when fewer than two
+in a hundred do. Links come from the game's schema where it has one (the type of every field), and otherwise from the
+shape of the value.
 
-A **system** is one mechanic as a whole (incidents, faith, the heat of a region, a space port). Its file lists the
-feature assets the system is made of, the scenes that show it, the tags of other assets that take part in it, the Lua
-classes its panels read where the game has them, and a few facts that say how it works.
+A **system** is one mechanic as a whole (incidents, faith, the heat of a region, a space port). Its file lists:
 
-The stored files are plain JSON under `mod/data/patterns/<game>/kinds/<kind>.json` and
-`mod/data/patterns/<game>/systems/<system>.json`, each with the build of the install it was read from.
+- the feature assets the system is made of,
+- the scenes that show it,
+- the tags of other assets that take part in it,
+- the Lua classes its panels read, where the game has them, and
+- a few facts that say how it works.
+
+[System patterns](system-patterns.md) describes each of Anno 117's systems in prose.
+
+The stored files are plain JSON under `gamedata/data/patterns/<game>/kinds/<kind>.json` and
+`gamedata/data/patterns/<game>/systems/<system>.json`. Each carries the build of the install it was read from.
 
 ## The command
 
@@ -37,14 +43,20 @@ anno-toolbox patterns <game> update --src <install> [--kind NAME] [--system NAME
 anno-toolbox patterns <game> check  --src <install> [--kind NAME] [--system NAME]
 ```
 
-`<game>` is `117`, `2070`, `1800` or `2205`. `show` lists the stored kinds and systems and needs no install. `update`
-rewrites the stored files from an install; `check` prints what drifted (blocks, links and tags that are new or gone, the
-counts) and exits 1 on a drift, which is how a game update shows. `--kind` and `--system` take a name or an area and limit
-the command to those; one alone leaves the other out. `--src` is the install folder, or the environment variable
-`ANNO_117`, `ANNO2070_DIR`, `ANNO1800_DIR` or `ANNO2205_DIR`. The systems' Lua class lists are read from
-[the Lua API list](../formats/lua-api.md) when the checkout has it.
+`<game>` is `117`, `2070`, `1800` or `2205`.
 
-A kind or a system is a module of the package, found by being in its folder; adding one needs no other file to change.
+- `show` lists the stored kinds and systems and needs no install.
+- `update` rewrites the stored files from an install.
+- `check` prints what drifted (blocks, links and tags that are new or gone, and the counts). It exits with 1 on a drift,
+  which is how a game update shows.
+
+`--kind` and `--system` take a name or an area and limit the command to those. If you give one of them alone, the command
+leaves the other out. `--src` is the install folder, or the environment variable `ANNO117_DIR`, `ANNO2070_DIR`,
+`ANNO1800_DIR` or `ANNO2205_DIR`. The command reads the systems' Lua class lists from [the Lua API list](../formats/lua-api.md)
+when the checkout has it.
+
+A kind or a system is a module of the package. The package finds it by its folder, so adding one needs no other file to
+change.
 
 ## Anno 117: Pax Romana
 
@@ -81,10 +93,10 @@ A kind or a system is a module of the package, found by being in its folder; add
 | `military` | military | The military, land and naval: troops and ships, their attack types and elements, the ship modules and configurations, recruitment, camps, towers and walls, the buffs and the AI's asset groups |
 | `military-ai` | ai | Military AI: the strength levels, attack targets and fleets of the participants that fight (the rival, the traders, the pirate, the emperors, the human's own land troops) |
 | `notifications` | quests | Notifications: the messages the game shows (character, main, side, major banners, on-screen text), their types, tones, topics and archive, and who raises them |
-| `participants` | ai | Participants: the profile assets of everyone who plays or owns something (the human, the rival, the traders, the pirate, the emperors, the narrative characters), their blocks and their colors |
+| `participants` | ai | Participants: the profile assets of everyone who plays or owns something (the human, the rival, the traders, the pirate, the emperors, the narrative characters), their blocks and their colours |
 | `population-needs` | population | Population and needs: the levels and groups of inhabitants, the residences, the needs a level asks for and the attributes they give, the buffs and conditions that touch them |
 | `production` | production | Production: the factory buildings of every template, the chains that group them, the goods, the fertility and free areas they work on and the buffs that change their cycle |
-| `quest-objectives` | quests | Quest objectives: the components a quest asks the player to complete (deliver, go to, destroy, pick up, select, hold a status, set a religion), their conditions, rewards, starters and interaction windows |
+| `quest-objectives` | quests | Quest objectives: the components a quest asks the player to complete (deliver, go to, destroy, select up, select, hold a status, set a religion), their conditions, rewards, starters and interaction windows |
 | `quest-sequences` | quests | Quest sequences: the timed steps (a cue, a camera, a speech, a character notification, an action) of a story line, and the narrative sequence scene that plays them |
 | `research-and-techs` | research | Research and techs: the tech tree and its categories, the feature unlocks that gate buildings, needs and options, and the conditions and actions that quests, triggers and buffs use to ask for or give an unlock |
 | `romanization` | romanization | Romanization: the Roman against the native way of a region, what buildings and patrons add to it and the choice scene |
@@ -126,7 +138,7 @@ A kind or a system is a module of the package, found by being in its folder; add
 | `eco-balance` | eco-balance | Eco balance: the island's environment account, the borders of its states, the buildings, items and disasters that change it, the fertility and pollution it drives and the setup's island mix |
 | `energy` | energy | Energy: the island's energy account, the shortage curve of the balancing, the plants and transmitters that make it, the buildings that draw it and the items that change both |
 | `factions-licenses` | factions | Factions and licenses: the three factions as levels and leaders, what a faction needs and unlocks, the faction joins, the license currency in every price and reward, and the Kontor warehouse chain |
-| `meta-game` | metagame | Meta game: the achievements and their counters, the profile's portraits, titles and colors, the surveys, the shop, the daily missions, the world events with their worldwide progress and the conquest chapters |
+| `meta-game` | metagame | Meta game: the achievements and their counters, the profile's portraits, titles and colours, the surveys, the shop, the daily missions, the world events with their worldwide progress and the conquest chapters |
 | `military` | military | Military: the war ships, submarines and flying units, the military buildings and turrets, the airfields and their fuel, the projectiles, the fleet cap and the items that fight, shield, hide, board or mine |
 | `population-needs` | population | Population and needs: the homes and their resident counts, the demand per ware and need category, the city sizes and quotas, the morale caps, the taxes and the channels, public buildings and items that change them |
 | `quests` | quests | Quests: the quest frame and its twenty families, the characters' quest groups, the schedule and the rewards of the balancing, the reward assets and pools, the missions, the chapters and the mails |
@@ -164,14 +176,14 @@ A kind or a system is a module of the package, found by being in its folder; add
 | `airships` | airships | Airships: the airships and war airships with their bombarder and item replacer, the airship platform with its post, item transfer and workforce transfer modules, the points and the military feature |
 | `attractiveness` | tourism | Attractiveness: the island's score from its buildings, nature and events, the named levels, the buffs that raise it and everything that reads it |
 | `build-permits` | permits | Build permits: the buildings that stay locked until a permit is earned, their groups, sources and the places that hand them out |
-| `diving-bell` | diving | The diving bell: the ship that dives, the treasure objects it picks up, the sonar that finds them and the quest lines that use them |
+| `diving-bell` | diving | The diving bell: the ship that dives, the treasure objects it selects up, the sonar that finds them and the quest lines that use them |
 | `eco-balance` | eco | Eco balance: the balancing of the three qualities, the providers on buildings and ruins, the monoculture of the farms, the buffs and items that change it, the counters, the incident and the look, and the panel |
 | `electricity` | electricity | Electricity: the power plants and their range, the buildings that are electrified, the wires and poles, the upgrades and the warnings |
 | `expeditions` | expeditions | Expeditions: the feature, the expeditions and their slots, events and event pools, decisions, options and map options, threats, bribes and trades, the attributes of ships and items that decide them and the overview |
 | `fertilities-and-lodes` | lodes | Fertilities and lodes: the goods an island's ground supports, the sets that assign fertilities and mine slots to an island, the regions' allowed lists and the buildings' needs |
 | `harbors` | harbors | Harbors: the warehouses, landing stages and depots with their loading piers, the docklands and their modules, the shipyard, the visitor piers, the harbor office and the scenes |
 | `heat` | heat | Heat: the heater and its range, the buildings and homes that need warmth, the heat pipes, the upgrades and the warnings |
-| `hostile-takeover` | influence | The hostile takeover: buying shares of an island with influence, the price terms, the AI's behavior, the military takeover beside it |
+| `hostile-takeover` | influence | The hostile takeover: buying shares of an island with influence, the price terms, the AI's behaviour, the military takeover beside it |
 | `influence` | influence | Influence: the capacity a player earns from buildings, the costs ships, modules and offices spend, and the category buffs the spent influence gives |
 | `irrigation` | water | Irrigation: the feature, the sources and the fertilizer base, the pipes, the farms and fields that need water, the buffs, the quests that count it and the water a city building needs |
 | `items-by-building` | items | Items by building: the items of the guild house, town hall, culture buildings, harbor office and ships, the active items, the item sets and tables, and the upgrade blocks each carries |
@@ -223,7 +235,7 @@ A kind or a system is a module of the package, found by being in its folder; add
 | `achievements-store` | interface | Achievements and the store: the achievements with their points and triggers, the reward tiers, the Ubisoft account's actions, products and rewards |
 | `building-modules` | modules | Building modules and their limits: the modules a factory grows by, the pools they are offered from, the slots and the levels that open them |
 | `central-tech-unit` | orbit | The Moon's central tech unit: four stages of one structure and six reactors that are restored by quests |
-| `difficulty` | corporations | Difficulty: the settings with a level each, the presets that pick the levels, the points a level costs and the permission to raise a setting during a game |
+| `difficulty` | corporations | Difficulty: the settings with a level each, the presets that select the levels, the points a level costs and the permission to raise a setting during a game |
 | `distribution-centers` | ports | Distribution centers: the free base supply of a session (Credits, Energy, Workforce by supply level), its logistic base and its shield |
 | `dominance` | dominance | Dominance: the industry a corporation holds, the effects that dominance gives, the difficulty switches and the quests that win or lose it |
 | `economic-warfare` | dominance | Economic warfare: the share market, the corporation's levels, the influence it earns and the scaling of the AI corporations |
@@ -255,13 +267,13 @@ A kind or a system is a module of the package, found by being in its folder; add
 
 ## Limits
 
-- A pattern says what the game's own assets look like. It does not say the engine accepts an asset that follows it; only
-  the game can tell that.
-- A sheet is read from one install at one build. A game without a DLC has fewer assets in the same kinds; `check` after
-  an update shows what moved.
-- Systems list what takes part in a mechanic, not every value of it. Facts are short notes in plain words and are
-  not a complete rule set.
-- The kinds of a game are a grouping of its templates; `show` lists the groups, and a template that is in no kind is left
-  out of the sheet.
+- A pattern says what the game's own assets look like. It doesn't say that the engine accepts an asset that follows it.
+  Only the game can tell you that.
+- A sheet is read from one install at one build. A game without a DLC has fewer assets in the same kinds. Run `check`
+  after an update to see what moved.
+- A system lists what takes part in a mechanic, not every value of it. Its facts are short notes in plain words, not a
+  complete rule set.
+- The kinds of a game are a grouping of its templates. `show` lists the groups, and the sheet leaves out a template that
+  is in no kind.
 
-Next: [File formats](../formats/README.md). See also: [The asset editor](../apps/asset-editor.md), [The Toolbox: a user's guide](../start/suite.md).
+Next: [File formats](../formats/README.md). See also: [The Assets app](../apps/asset-editor.md), [The Toolbox: a user's guide](../start/suite.md).

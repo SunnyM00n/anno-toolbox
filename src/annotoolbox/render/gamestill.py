@@ -31,6 +31,7 @@ class CStill:
 
     def __init__(self) -> None:
         self.m_key: tuple | None = None
+        self.m_held: tuple = ()  # the objects the key's ids stand for (``decide``)
         self.m_is_ready = False  # the depth and the lit colour held are those of ``m_key``'s frame
         self.m_taken_at = 0.0
         self.m_lit: list = []
@@ -38,11 +39,12 @@ class CStill:
         self.m_size_px: tuple[int, int] | None = None
         self.m_reused = self.m_drawn = 0  # frames reused and frames drawn in full since the start (the bench's)
 
-    def decide(self, key: tuple | None, now: float) -> bool | None:
+    def decide(self, key: tuple | None, now: float, held: tuple = ()) -> bool | None:
         """None: this frame is not kept or reused (``key`` None, or the first frame of its key); False: draw in full
-        and keep it; True: restore the kept frame instead of drawing the opaque part."""
+        and keep it; True: restore the kept frame instead of drawing the opaque part. ``held``: the objects whose
+        ``id`` the key holds, kept alive with it so that a new object never takes an old one's address."""
         if key is None or key != self.m_key:
-            self.m_key, self.m_is_ready = key, False
+            self.m_key, self.m_held, self.m_is_ready = key, held, False
             return None
         if self.m_is_ready and now - self.m_taken_at < KEEP_SECONDS:
             self.m_reused += 1
@@ -52,7 +54,7 @@ class CStill:
 
     def forget(self) -> None:
         """What was kept is no longer the frame (the next frame is drawn in full)."""
-        self.m_key, self.m_is_ready = None, False
+        self.m_key, self.m_held, self.m_is_ready = None, (), False
 
     def _textures(self, frame) -> None:
         """The kept textures, made for ``frame``'s size (again when it changed)."""

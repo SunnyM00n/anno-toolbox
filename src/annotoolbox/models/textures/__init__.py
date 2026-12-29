@@ -2,6 +2,5 @@
 
 ``texturelayer`` is the layer that converts maps between the games' formats; ``texbackend`` picks the tools. The codecs:
 ``ddsdecode`` (with ``bc6hdecode``, ``bc7decode``), ``bc1encode``, ``bc4encode``, ``bc7encode``, ``bc7gpu`` and
-``bc7simple``; ``mipchain`` builds the mips; ``imagehead`` reads a picture file's head (size,
-format, alpha) without its pixels.
+``bc7simple``; ``mipchain`` builds the mips (``formats/imagehead`` reads a picture file's head without its pixels).
 """

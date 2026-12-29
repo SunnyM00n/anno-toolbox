@@ -249,7 +249,7 @@ def test_sibling_files_fill_one_object_together(tmp_path):
 
 def test_what_an_instance_only_stores_below_an_object_is_not_passed_on(monkeypatch):
     node = template_container("Text", READS)
-    monkeypatch.setattr(scope.fields, "property_values", lambda _n: {(0x1C8107E7, FIELD): ""})
+    monkeypatch.setattr(scope.phoenixfields, "property_values", lambda _n: {(0x1C8107E7, FIELD): ""})
     ref = scopevalues.SGameObjectRef("file/1c8107e7")
     given = scopevalues.inputs_of({(0x1C8107E7,): ref, (0x1C8107E7, FIELD): "", (0x1C8107E7, F1): 3}, node)[0x1C8107E7]
     assert given.local == (((FIELD,), ""),) and given.fields == (((F1,), 3),)  # an author's preview text stays
@@ -263,7 +263,7 @@ def _passing_file(guid: str, template: str | None) -> bytes:
     wf.add_instance(reads)
     wf.add_property("Props", "gameobject")
     if template:
-        scope.fields.set_value(wf.m_properties[-1], "ObjectTemplate", template)
+        scope.phoenixfields.set_value(wf.m_properties[-1], "ObjectTemplate", template)
     wf.bind(wf.own("Props"), wf.end(reads, [_uid("In")]))
     wf.finish(guid)
     return _write("WI", root)

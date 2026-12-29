@@ -32,12 +32,13 @@ from tests.uiedit.uieditfakes import (
 from tests.uiedit.uieditfakes import UIEDIT_VERSIONS as VERSIONS
 
 from annotoolbox.formats import phoenix, phoenixedit
+from annotoolbox.formats import phoenixfields as fields
 from annotoolbox.sources import gametree
-from annotoolbox.suite.thumbgrid import MARK
+from annotoolbox.suite.widgets.thumbgrid import MARK
 from annotoolbox.uicore.drawlist import SDrawItem
 from annotoolbox.uicore.framepick import SSelection
 from annotoolbox.uiedit import designselect, gallery, gallerythumbs
-from annotoolbox.uiengine import elements, fields, layout
+from annotoolbox.uiengine import elements, gallerydata, layout
 from annotoolbox.uiengine import galleryentries as entries_of
 from annotoolbox.uiengine.layout import SFrame
 
@@ -200,7 +201,7 @@ def test_the_gallery_lists_the_games_files_by_group_and_search_and_draws_the_til
     assert "(3)" in panel.m_group.itemText(0)  # the three widget files
     assert {entry.which for entry in panel.shown()} == {INNER, BUTTON, BAR}
     button = next(entry for entry in panel.shown() if entry.which == BUTTON)
-    assert button.scenes == (SCENE,) and SCENE in gallery.tip_of(button) and BUTTON in gallery.tip_of(button)
+    assert button.scenes == (SCENE,) and SCENE in gallerydata.tip_of(button) and BUTTON in gallerydata.tip_of(button)
     panel.m_search.setText("taba")
     assert [entry.which for entry in panel.shown()] == [BUTTON]  # the name its instances give it
     panel.m_search.setText(SCENE)
@@ -218,7 +219,7 @@ def test_the_gallery_lists_the_games_files_by_group_and_search_and_draws_the_til
     files = window.game.m_files
     assert panel.m_sources == {"image": INNER, "container": BAR}  # no file here has a label or a video
     assert files.title(INNER) in grid.m_tiles["instance|image"].tip  # the tile names the file its copy comes from
-    assert grid.m_tiles["instance|video"].tip == gallery.tip_of(panel.shown()[3])  # none ships one: only the rule
+    assert grid.m_tiles["instance|video"].tip == gallerydata.tip_of(panel.shown()[3])  # none ships one: only the rule
 
 
 def test_a_file_dropped_on_the_scene_is_placed_at_the_pointer_without_a_question(window):

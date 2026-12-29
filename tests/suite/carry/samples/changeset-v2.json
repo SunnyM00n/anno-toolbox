@@ -1,0 +1,20 @@
+{
+ "game": "anno117",
+ "mod_id": "my-asset-mod",
+ "mod_name": "My asset mod",
+ "version": "0.1.0",
+ "guid_range": [
+  2100000000,
+  2100999999
+ ],
+ "guid_choice": "custom",
+ "guid_source": "",
+ "assets": {},
+ "new": {},
+ "removed": [],
+ "texts": {},
+ "carry": [],
+ "icons": {},
+ "requires": [],
+ "format": 2
+}

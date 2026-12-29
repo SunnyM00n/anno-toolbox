@@ -9,6 +9,7 @@
 
 #define REDIRECT_WIDTH HLIB_REDIRECT_WIDTH
 #define MAX_WRITES 16
+#define STOLEN_MAX 32 /* the longest opening run a site's redirect replaces */
 #define MAX_THREADS 2048
 #define RELAY_PAGE 0x1000
 #define OP_NOP 0x90
@@ -132,45 +133,95 @@ static void flush(const Write *w, int n) {
     for (int k = 0; k < n; k++) FlushInstructionCache(GetCurrentProcess(), w[k].at, (SIZE_T)w[k].n);
 }
 
+/* The sites' old bytes, kept before anything is written: a fault in a write puts them back (no site is left spinning on
+   its loop or half written). Each site is at most STOLEN_MAX long (write_all refuses a longer one). */
+typedef unsigned char OldBytes[MAX_WRITES][STOLEN_MAX];
+
+/* the old bytes back, whatever state the site is in. 0 when a fault stopped it (the page is gone): it logs nothing, because
+   a caller may hold every other thread, and says so itself once they run. */
+static int put_old(const Write *w, int n, const OldBytes old, int heads_loop) {
+    static const unsigned char loop[2] = {0xEB, 0xFE};
+    __try {
+        if (heads_loop) { /* every head spins first, so no thread runs through a tail while it is put back */
+            for (int k = 0; k < n; k++) atomic_put(w[k].at, loop, 2);
+            flush(w, n);
+        }
+        for (int k = 0; k < n; k++)
+            if (w[k].n > 2) memcpy(w[k].at + 2, old[k] + 2, (size_t)(w[k].n - 2));
+        flush(w, n);
+        for (int k = 0; k < n; k++) atomic_put(w[k].at, old[k], 2 < w[k].n ? 2 : w[k].n);
+        flush(w, n);
+    } __except (hlib_fault_filter(GetExceptionCode())) {
+        return 0;
+    }
+    return 1;
+}
+
 /* code: each head becomes jmp $ (EB FE) atomically, so a thread that arrives waits on it; once no thread stands
    behind a head, the rest goes in, then the new heads. 0 = nothing changed (the old heads are back). */
-static int hot_patch(Write *w, int n) {
+static int hot_patch(Write *w, int n, const OldBytes old) {
     static const unsigned char loop[2] = {0xEB, 0xFE};
     int ok = 0;
+    DWORD code = 0;
     for (int k = 0; k < n; k++) {
         memcpy(w[k].head, w[k].at, 2);
         atomic_put(w[k].at, loop, 2);
     }
     flush(w, n);
-    int unchecked = 0;
+    int unchecked = 0, tries = 0;
+    /* Nothing logs while a head is a loop: the log opens its file through a function this very write may be placing a layer
+       on, and the patching thread would spin in its own loop. What is to be said is counted and said after the heads. */
     for (int attempt = 0; attempt < 200 && !ok; attempt++) {
         ok = check_threads(w, n, 1, 0, &unchecked); /* a thread on the loop itself (offset 0) is fine */
+        tries = attempt + 1;
         if (!ok) Sleep(1);
     }
-    /* a thread that cannot be read does not stop a hot patch (one such thread would keep every hook out), it is said:
-       it may have stood inside a site when its loop went in */
-    if (ok && unchecked) hlib_logf("hook: %d thread(s) could not be checked before a code write, which went in", unchecked);
     if (!ok) {
         for (int k = 0; k < n; k++) atomic_put(w[k].at, w[k].head, 2);
         flush(w, n);
+        if (tries > 100) hlib_log("hook: a thread still stood in a site after 100 tries");
         return 0;
     }
-    for (int k = 0; k < n; k++) memcpy(w[k].at + 2, w[k].bytes + 2, (size_t)(w[k].n - 2));
-    flush(w, n);
-    for (int k = 0; k < n; k++) atomic_put(w[k].at, w[k].bytes, 2);
-    flush(w, n);
+    __try {
+        for (int k = 0; k < n; k++) memcpy(w[k].at + 2, w[k].bytes + 2, (size_t)(w[k].n - 2));
+        flush(w, n);
+        for (int k = 0; k < n; k++) atomic_put(w[k].at, w[k].bytes, 2);
+        flush(w, n);
+    } __except (code = GetExceptionCode(), hlib_fault_filter(code)) {
+        int back = put_old(w, n, old, 1);
+        hlib_logf("hook: a fault (code %08lx) while a code write went in, %s", code,
+                  back ? "the sites are back as they were" : "the old bytes could not be put back");
+        return 0;
+    }
+    /* heads are real again: a thread that cannot be read does not stop a hot patch (one such thread would keep every hook
+       out), it is said: it may have stood inside a site when its loop went in */
+    if (tries > 100) hlib_log("hook: a thread still stood in a site after 100 tries, the write went on");
+    if (unchecked) hlib_logf("hook: %d thread(s) could not be checked before a code write, which went in", unchecked);
     return 1;
 }
 
 /* the fallback: every other thread held for the write, retried while one stands inside a range or one could not be
    checked (a thread that runs on while the bytes are written could execute half of them) */
-static int held_patch(Write *w, int n) {
+static int held_patch(Write *w, int n, const OldBytes old) {
     int ok = 0, unchecked = 0;
     for (int attempt = 0; attempt < 100 && !ok; attempt++) {
         if (check_threads(w, n, 0, 1, &unchecked) && !unchecked) {
-            for (int k = 0; k < n; k++) memcpy(w[k].at, w[k].bytes, (size_t)w[k].n);
-            flush(w, n);
-            ok = 1;
+            DWORD code = 0;
+            int faulted = 0, back = 0;
+            __try { /* a fault must not leave the threads held */
+                for (int k = 0; k < n; k++) memcpy(w[k].at, w[k].bytes, (size_t)w[k].n);
+                flush(w, n);
+                ok = 1;
+            } __except (code = GetExceptionCode(), hlib_fault_filter(code)) {
+                faulted = 1;
+            }
+            if (faulted) {
+                back = put_old(w, n, old, 0); /* the threads are still held: nothing runs through a half-written site */
+                release_threads();
+                hlib_logf("hook: a fault (code %08lx) while a held code write went in, %s", code, /* logged once the threads run */
+                          back ? "the sites are back as they were" : "the old bytes could not be put back");
+                return 0;
+            }
         }
         release_threads();
         if (!ok) Sleep(1);
@@ -183,31 +234,46 @@ static int held_patch(Write *w, int n) {
    bounds) go in as one atomic store each, code as a hot patch. Nothing is written unless every range opened. */
 static int write_all(Write *w, int n, int kind) {
     int opened = 0, ok = 0, hot = 1, values = kind == WRITE_VALUES;
+    OldBytes old;
     if (n < 1 || n > MAX_WRITES) return 0;
     for (int k = 0; k < n; k++) {
+        if (w[k].n > STOLEN_MAX) {
+            hlib_logf("hook: a site of %d bytes is longer than a write holds (%d), nothing changed", w[k].n, STOLEN_MAX);
+            return 0;
+        }
         if (!atomic_ok(w[k].at, w[k].n)) values = 0;
         if (w[k].n < 2 || !atomic_ok(w[k].at, 2)) hot = 0;
     }
+    if (kind == WRITE_VALUES) hot = 0; /* a value inside an instruction is no head: a loop over its first bytes would stop mid-instruction */
+    /* said before the write: a start that hangs inside one (round i3-0i, start 2: the log ended after a placed hook) names it */
+    hlib_logf("hook: writing %d site(s) at %p (%s)", n, (void *)w[0].at, values ? "values" : hot ? "hot patch" : "held threads");
+    AcquireSRWLockExclusive(&s_write_lock); /* the protections are opened, the bytes written and the protections put back as one */
     for (; opened < n; opened++)
         if (!VirtualProtect(w[opened].at, (SIZE_T)w[opened].n, PAGE_EXECUTE_READWRITE, &w[opened].old)) break;
     if (opened == n) {
-        AcquireSRWLockExclusive(&s_write_lock);
+        for (int k = 0; k < n; k++) memcpy(old[k], w[k].at, (size_t)w[k].n);
         if (values) {
-            for (int k = 0; k < n; k++) atomic_put(w[k].at, w[k].bytes, w[k].n);
-            flush(w, n);
-            ok = 1;
+            DWORD code = 0;
+            __try {
+                for (int k = 0; k < n; k++) atomic_put(w[k].at, w[k].bytes, w[k].n);
+                flush(w, n);
+                ok = 1;
+            } __except (code = GetExceptionCode(), hlib_fault_filter(code)) {
+                for (int k = 0; k < n; k++) atomic_put(w[k].at, old[k], w[k].n); /* a batch is all or nothing, no torn value */
+                hlib_logf("hook: a fault (code %08lx) while a value write went in, the old values are back", code);
+            }
         } else if (hot) {
-            ok = hot_patch(w, n);
+            ok = hot_patch(w, n, old);
         } else {
             hlib_log("hook: a site's head cannot be stored atomically, the other threads are held for the write");
-            ok = held_patch(w, n);
+            ok = held_patch(w, n, old);
         }
-        ReleaseSRWLockExclusive(&s_write_lock);
     }
     /* reverse order: of two sites in one page the later one saw the page already writable, so the first one's record
        (the page's true protection) must be put back last */
     int stuck = 0;
     for (int k = opened - 1; k >= 0; k--) stuck += !protect_back(w[k].at, (SIZE_T)w[k].n, w[k].old, 0);
+    ReleaseSRWLockExclusive(&s_write_lock);
     if (stuck) hlib_logf("hook: %d site(s) kept a writable page (the protection could not be put back)", stuck);
     if (opened < n) hlib_log("hook: a site could not be opened, nothing changed");
     else if (!ok) hlib_log("hook: a thread stayed inside a site, nothing changed");
@@ -257,8 +323,6 @@ static int site_unchanged(int id) {
     const unsigned char *site = (const unsigned char *)hlib_target(id);
     return site && t->verify_len <= (int)sizeof(t->verify) && 0 == memcmp(site, t->verify, (size_t)t->verify_len);
 }
-
-#define STOLEN_MAX 32 /* the longest opening run a site's redirect replaces */
 
 /* one batch's relays: a page of its own (a page already in use is never made writable again) and the unwind table of
    those that end in a call */
@@ -382,10 +446,6 @@ int hlib_system_layer(void *site, void *mine, void **next, const char *what) {
     return 0;
 }
 
-int hlib_redirect_slot(int slot_target, void *replacement, void **previous) {
-    return hlib_redirect_slot_at((void **)hlib_target(slot_target), replacement, previous);
-}
-
 /* The same for a slot found at run time (an entry of a live object's vtable). The slot goes in only if it still holds
    what was read, as hlib_slot_chain_wrap does: another hook may write it at the same time. *previous is set before
    the store (the replacement may run at once) and put back when the store fails. */
@@ -477,7 +537,7 @@ static int patched_by(HMODULE owner, const void *fn, char *by, int cap) {
     const unsigned char *land = NULL;
     __try {
         land = hlib_slot_chain_landing((const unsigned char *)fn);
-    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    } __except (hlib_fault_filter(GetExceptionCode())) {
         land = NULL;
     }
     if (land && module_of(land) == owner) return 0;
@@ -492,7 +552,8 @@ void hlib_slot_chain_knows(void *(*original_of)(void *const *slot)) { s_layer_or
 
 int hlib_slot_chain_wrap(HlibSlotChain *c, void **slot, void *mine, const char *what) {
     char held_by[64], owner_name[64], into[64];
-    void *current = slot ? *slot : NULL, *real = NULL;
+    if (!slot) return 0;
+    void *current = *slot, *real = NULL;
     HMODULE owner = module_of(slot);
     DWORD old;
     void *layered = owner && s_layer_original ? s_layer_original(slot) : NULL;

@@ -412,11 +412,14 @@ def page_ground_sampler(coarse, weight=None):
     return sample
 
 
-def set_i16(attribute: filedb.SAttrib, values: list[float], scale: float) -> None:
-    raw = struct.pack(f"<{len(values)}h", *[max(-32768, min(32767, round(value * scale))) for value in values])
+def set_i16(attribute: filedb.SAttrib, values: list[float], scale: float) -> int:
+    """Write ``values`` x ``scale`` as int16 into the attribute; returns how many samples the int16 range cut."""
+    scaled = [round(value * scale) for value in values]
+    raw = struct.pack(f"<{len(scaled)}h", *[max(-32768, min(32767, value)) for value in scaled])
     if len(raw) != len(attribute.data):
         raise ValueError(f"{attribute.name}: {len(attribute.data)} bytes in the donor, {len(raw)} generated")
     attribute.data = raw
+    return sum(1 for value in scaled if not -32768 <= value <= 32767)
 
 
 def bilinear(grid, x_coordinates, z_coordinates):
@@ -545,6 +548,13 @@ class CTerrainMixin:
         heights = self.heights
         return (heights[z][x] + heights[z][x + 1] + heights[z + 1][x] + heights[z + 1][x + 1]) / 4
 
+    def tile_height_grid(self):
+        """``tile_height`` of every tile at once (numpy, rows z, heightmap units)."""
+        import numpy as np
+
+        corners = np.asarray(self.heights, np.float64)
+        return (corners[:-1, :-1] + corners[:-1, 1:] + corners[1:, :-1] + corners[1:, 1:]) / 4
+
     def build_ground(self):
         """The island area's tiles at 2070's build height (``BUILD_FLOOR``, under water ``UNDERWATER_BUILD``), where
         roads and land buildings stand: the ground the height pages hold to the coarse map (numpy, rows z)."""
@@ -569,7 +579,9 @@ class CTerrainMixin:
         grid = smooth_sample(corners, sample_positions, sample_positions)
         values = grid.ravel().tolist()
         set_i16(height_map_node.find("HeightMap"), values, 32)
-        set_i16(self.rd3d.path("Terrain/CoarseHeightMap").find("map"), values, 64)
+        clamped = set_i16(self.rd3d.path("Terrain/CoarseHeightMap").find("map"), values, 64)  # the narrower range
+        if clamped:  # beyond about +-128 world units the map cannot hold the ground
+            self.report["heights clamped"] = clamped
         # the detail displacement layers on top of both heightmaps: neutral (the donor's detail
         # made buildings float or sink against the drawn terrain)
         displacement = self.game_session_manager.path("TerrainManager/DisplacementHeightMap").find("HeightMap")
@@ -648,12 +660,12 @@ class CTerrainMixin:
             node_count = len(has)
             tiles_per_node = node_tiles(self.size, node_count)  # tiles per node
             docs = {
-                k: (filedb.read(donor_bytes), filedb.name_ids(donor_bytes))
+                k: (filedb.read(donor_bytes), filedb.name_ids(donor_bytes), filedb.version(donor_bytes))
                 for k, donor_bytes in gamedata_files.items()
                 if k.startswith(f"meshes/{level}/") and k.endswith(".tmc")
             }
             made = 0
-            for key, (doc, _) in docs.items():
+            for key, (doc, _, _) in docs.items():
                 tile_x, tile_z = [int(number) for number in key.rsplit("/", 1)[1][:-4].split("x")]
                 ents = [child for child in doc.path("Meshes/map").children if isinstance(child, filedb.STag)]
                 for k, mesh_entry in enumerate(ents):
@@ -666,8 +678,8 @@ class CTerrainMixin:
                             made += 1
                     mesh_entry.find("Vertices").data = vertices
                     mesh_entry.find("Indices").data = indices
-            for key, (doc, ids) in docs.items():
-                out[key] = filedb.write(doc, *ids)
+            for key, (doc, ids, layout) in docs.items():
+                out[key] = filedb.write(doc, *ids, version=layout)
             counts[level] = made
         self.report["lod_meshes"] = counts
         return out
@@ -745,7 +757,7 @@ class CTerrainMixin:
             for node_z, node_x in zip(*np.nonzero(nodes), strict=False):
                 doc = filedb.read(template_raw)
                 encode_page(doc, sample, node_x * tiles_per_node, node_z * tiles_per_node, tiles_per_node)
-                raw = filedb.write(doc, *template_ids)
+                raw = filedb.write(doc, *template_ids, version=filedb.version(template_raw))
                 out[f"normalmaps/{level}/{node_x}x{node_z}.ctt"] = (
                     template[:4] + struct.pack("<I", len(raw)) + zlib.compress(raw, 1)
                 )

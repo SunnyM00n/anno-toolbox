@@ -78,3 +78,10 @@ int hlib_rec_next(const uint8_t *b, size_t len, size_t *at, uint16_t *tag, uint1
     *at += *n;
     return 1;
 }
+
+int hlib_rd_head(HlibRd *r, uint32_t magic, uint32_t version, uint32_t *count) {
+    uint32_t m = hlib_rd_u32(r), v = version ? hlib_rd_u32(r) : 0, n = count ? hlib_rd_u32(r) : 0;
+    if (r->bad || m != magic || v != version) return 0;
+    if (count) *count = n;
+    return 1;
+}

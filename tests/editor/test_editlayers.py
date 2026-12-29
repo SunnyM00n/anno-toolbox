@@ -1,10 +1,10 @@
 """Edit layers: named groups of objects, hidden or locked, kept in the edit file."""
 
 import pytest
-from tests.editor.editorfakes import edit_island
+from tests.islandkit.islandkitfakes import edit_island
 
 from annotoolbox.editor.editlayers import CEditLayers
-from annotoolbox.editor.editsession import CEditSession
+from annotoolbox.islandkit.editsession import CEditSession
 
 
 def test_objects_of_the_island_and_placed_ones_join_a_layer_and_survive_a_reload():

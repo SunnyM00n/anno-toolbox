@@ -1,5 +1,5 @@
 """The island editor's Performance switches (island-editor-view "Performance switches"): each reaches the options the
-renderer reads and makes the view skip its part, the ribbon group sits beside Layers and the choice is kept."""
+renderer reads and makes the view skip its part, the switches sit in View > Rendering and the choice is kept."""
 
 from __future__ import annotations
 
@@ -11,10 +11,14 @@ pytest.importorskip("PySide6")
 
 from tests.editor.editorfakes import desktop_window, open_fake_island
 
-from annotoolbox.editor.desktop import desktopeditor, desktoprender, desktopribbon, desktopsea, desktopview
-from annotoolbox.editor.desktop.desktopgame1800 import CGameIsland1800
-from annotoolbox.editor.desktop.desktoprender import CRenderer, SViewOptions
+from annotoolbox.editor import toolitems
+from annotoolbox.editor.desktop import desktopeditor, desktopview
+from annotoolbox.islandkit.view import desktoprender
+from annotoolbox.islandkit.view.desktoprender import CRenderer, SViewOptions
+from annotoolbox.islandkit.widgets import islandview
 from annotoolbox.render.gameextras import SSkyParts
+from annotoolbox.render.island import desktopsea
+from annotoolbox.render.island.desktopgame1800 import CGameIsland1800
 from annotoolbox.suite.settings import CSettings
 
 SWITCHES = desktopeditor.PERFORMANCE
@@ -103,7 +107,7 @@ def test_the_slow_redraw_rate_widens_the_clocks_step_so_the_water_does_not_slow_
     )
     renderer = SimpleNamespace(m_working=False, m_clock_step_s=0.0)
     desktopview.CIslandControls._due(view, renderer, 100.0)  # no input for long: the idle rate
-    assert renderer.m_clock_step_s == desktopview.IDLE_CLOCK_STEP_S > desktoprender.CLOCK_STEP_S
+    assert renderer.m_clock_step_s == islandview.IDLE_CLOCK_STEP_S > desktoprender.CLOCK_STEP_S
     view._m_input_at = 99.9
     desktopview.CIslandControls._due(view, renderer, 100.0)
     assert renderer.m_clock_step_s == desktoprender.CLOCK_STEP_S
@@ -145,17 +149,17 @@ def test_the_ambient_occlusion_switch_leaves_the_pass_out_and_lets_go_of_the_pre
     assert CGameIsland1800._ambient(island, SViewOptions(ambient_occlusion=False)) is None and dropped
 
 
-def test_the_ribbon_has_a_performance_tab_and_leaves_out_what_a_game_does_not_have():
-    tabs = dict(desktopribbon.TABS)  # a tab of their own: on Home they left half its buttons without a key
-    group = [
-        item.id for item in dict(tabs[desktopribbon.N_("islands.performance")])[desktopribbon.N_("islands.performance")]
-    ]
+def test_the_view_menu_has_the_performance_switches_and_leaves_out_what_a_game_does_not_have():
+    group = [item.id for item in toolitems.ITEMS if item.id.startswith("perf_")]
     assert group == [f"perf_{key}" for key in SWITCHES]
-    only_2070 = {item.id for item in desktopribbon.items(desktopribbon.tabs_for(("anno2070",), set()))}
+    assert {item.at for item in toolitems.ITEMS if item.id.startswith("perf_") and item.id != "perf_shadows"} == {
+        ("view", "rendering", "performance")
+    }
+    only_2070 = {item.id for item in toolitems.items_for(("anno2070",), set())}
     assert {"perf_shadows", "perf_waves", "perf_reflections"} <= only_2070
     assert not {"perf_sky_haze", "perf_clouds", "perf_temporal_scattering", "perf_cloud_cache",
                 "perf_ambient_occlusion"} & only_2070  # fmt: skip
-    only_1800 = {item.id for item in desktopribbon.items(desktopribbon.tabs_for(("anno1800",), set()))}
+    only_1800 = {item.id for item in toolitems.items_for(("anno1800",), set())}
     assert "perf_ambient_occlusion" in only_1800 and "perf_reflections" not in only_1800
 
 
@@ -227,8 +231,8 @@ def test_the_wave_foam_layer_reaches_the_view_the_settings_and_the_next_island(t
 
 
 def test_the_wave_foam_toggle_is_117s_game_looks_alone():
-    assert desktopribbon.ITEM_GAMES["layer_foam"] == ("anno117",) == desktopeditor.GAME_FOAM_GAMES
-    only_2070 = {item.id for item in desktopribbon.items(desktopribbon.tabs_for(("anno2070",), set()))}
+    assert toolitems.ITEM_GAMES["layer_foam"] == ("anno117",) == desktopeditor.GAME_FOAM_GAMES
+    only_2070 = {item.id for item in toolitems.items_for(("anno2070",), set())}
     assert "layer_foam" not in only_2070 and "layer_water" in only_2070
 
 

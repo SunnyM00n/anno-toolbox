@@ -9,48 +9,36 @@ from __future__ import annotations
 from pathlib import Path
 
 from ..infra.i18n import N_, tr
+from ..islandkit import islandfiles, islandgroups
+from ..islandkit.formats.a7m import edit117 as a7m_edit117
+from ..islandkit.formats.isd import islandlist as isd_islandlist
+from ..islandkit.islandopen import BUILDABLE, NATIVE, POOLS, CIslandOpener, builder_for
 from ..islands import islandedits
 from ..othergames import installs
-from ..suite import extspecs, features
-from . import islandfiles, islandgroups
-from .formats.a7m import edit117 as a7m_edit117
-from .formats.isd import islandlist as isd_islandlist
+from ..suite import carry
+from ..suite.apps import features
 
-BUILDABLE = (
-    "anno117",
-    "anno2070",
-    "anno1800",
-    "anno2205",
-    "anno1404",
-    "anno1701",
-)  # the games whose edits a build reads
-NATIVE = ("anno117", "anno2070")  # the editor's own games (the rest are "other games": ``gameviewers``)
 BUILD_NOTES = {
     "anno1404": N_("islands.edits_built_last_data_archive"),
     "anno1701": N_("islands.edits_built_new_data_archive"),
     "anno2205": N_("islands.edits_built_archive_games_file"),
 }
 BUILD_NOTE_DEFAULT = N_("islands.edits_built_mod_replaces_island")
-ISLANDS_2070 = "data/levels/islands/normal/"  # the islands the list names by their stem (the others by path)
 RELEASE_ORDER = ("anno117", "anno1800", "anno2205", "anno2070", "anno1404", "anno1701")  # newest first: the tabs
-POOLS = ("data/anno2070/islands/pool", "data/anno2070/addon/islands/pool")  # where a built island lies in the mod
 
 
-def builder_for(source_game: str, target_game: str) -> extspecs.SBuilder | None:
-    """The island build registered for that route (``features.BUILDERS``), or None: this edition has none."""
-    found = (
-        builder
-        for builder in features.extensions(features.BUILDERS).values()
-        if (source_game, target_game) in builder.routes
-    )
-    return next(found, None)
+def _read_edits(path: Path) -> tuple[dict | None, str]:
+    """An edit file's content and a note ("" none; a newer Toolbox's file is read-only); (None, why) for one that does
+    not read, so one file never fails the whole list."""
+    try:
+        return islandedits.load(path), islandedits.note(path)
+    except carry.CProjectFileError as exc:
+        return None, str(exc)
 
 
-class CIslandCatalogue:
+class CIslandCatalogue(CIslandOpener):
     """The lists, over what ``App`` holds: ``settings``, ``games``, ``wants``, ``problems``, the folders
     (``edits_dir``, ``mod_dir``) and the games' files (``tree2070``, ``game117``, ``game_tree``, ``files``)."""
-
-    _m_list2070: tuple[str, dict, dict] | None = None  # (install folder, name -> path, name -> group)
 
     def native_groups(self, key: str, names: list[str]) -> dict[str, str]:
         """The group of each native island of a game (``islandgroups``), by the name its list shows; empty when the
@@ -64,18 +52,6 @@ class CIslandCatalogue:
             return islandgroups.island_groups(key, names, self.game_tree(key) if key == "anno1800" else None)
         except (OSError, KeyError, ValueError):
             return {}
-
-    def islands2070(self) -> tuple[dict[str, str], dict[str, str]]:
-        """Every 2070 island, read once per install: ``{list name: path}`` and ``{list name: group}``. The list names
-        an island under ``ISLANDS_2070`` (the normal pool and its variants) by its stem, any other by its path."""
-        folder = self.m_settings.anno2070
-        if self._m_list2070 is None or self._m_list2070[0] != folder:
-            tree = self.tree2070()
-            paths = isd_islandlist.island_paths(tree)
-            names = {(Path(path).stem if path.startswith(ISLANDS_2070) else path): path for path in paths}
-            by_path = isd_islandlist.island_groups(tree, paths)
-            self._m_list2070 = (folder, names, {name: by_path[path] for name, path in names.items()})
-        return self._m_list2070[1], self._m_list2070[2]
 
     def find_island(self, game: str, island: str) -> tuple[str, str] | None:
         """The ``(kind, name)`` that ``open`` takes for the island a game's edit request names (its game path, or its file
@@ -94,10 +70,6 @@ class CIslandCatalogue:
         if found is None:
             return None
         return game, next((name for name, path in names.items() if path == found), found)
-
-    def island_tree(self, game: str):
-        """The files a game's island list is read from: 117's behind ``Files`` (a mod's islands count), else its tree."""
-        return self.files() if game == "anno117" else self.game_tree(game)
 
     def other_games(self) -> dict:
         """Per other game: its name, whether an editor reads its islands yet, and those islands."""
@@ -130,11 +102,13 @@ class CIslandCatalogue:
         if self.wants("anno117"):
             out["built"] = self._built()
             for path in sorted(self.edits_dir.glob(f"{a7m_edit117.EDIT_PREFIX}*.json")):
-                edits = islandedits.load(path)
-                if edits.get("source"):
+                edits, problem = _read_edits(path)
+                if edits is None:  # one file that does not read is listed with why, not the whole list lost
+                    out["edited117"].append({"source": problem, "name": path.stem, "open": "", "problem": problem})
+                elif edits.get("source"):
                     row = {"source": edits["source"], "target": edits.get("target", "replace")}
                     named = {**row, "name": edits["name"], "open": edits["name"]} if edits.get("name") else row
-                    out["edited117"].append(named)
+                    out["edited117"].append({**named, "note": problem} if problem else named)
             if not self.m_settings.missing("anno117"):  # each game's list needs only its own install
                 game = self.game117()
                 out["anno117"] = sorted(
@@ -143,7 +117,7 @@ class CIslandCatalogue:
                     if island_path.endswith(".a7m") and "/islands/" in island_path
                 )
         if self.wants("anno2070"):
-            from .formats.isd import edit as isd_edit
+            from ..islandkit.formats.isd import edit as isd_edit
 
             out["edited2070"] = self._edited(isd_edit.EDIT_PREFIX)
             if not self.m_settings.missing("anno2070"):
@@ -171,9 +145,12 @@ class CIslandCatalogue:
         """The islands with an edit file of ``prefix`` in the edits folder: its ``source`` and the name it shows."""
         out = []
         for path in sorted(self.edits_dir.glob(f"{prefix}*.json")):
-            source = islandedits.load(path).get("source")
-            if source:
-                out.append({"source": source, "name": Path(source).stem})
+            edits, problem = _read_edits(path)
+            if edits is None:
+                out.append({"source": problem, "name": path.stem, "open": "", "problem": problem})
+            elif edits.get("source"):
+                row = {"source": edits["source"], "name": Path(edits["source"]).stem}
+                out.append({**row, "note": problem} if problem else row)
         return out
 
     def catalogue(self) -> dict:
@@ -195,6 +172,7 @@ class CIslandCatalogue:
                 "edited": edited,
                 "converted": [],
                 "buildable": buildable,
+                "is_missing": bool(game_entry.get("problem") or not game_entry["folder"]),
                 "note": note
                 + (
                     tr(BUILD_NOTES.get(key, BUILD_NOTE_DEFAULT))
@@ -218,7 +196,7 @@ class CIslandCatalogue:
         ):  # what the build tab takes, and why not
             names = self.islands2070()[0]
             why = isd_islandlist.convertible(
-                [names[name] for name in catalogue["anno2070"]["native"]], build.island_dirs
+                [names[name] for name in catalogue["anno2070"]["native"]], build.island_dirs()
             )
             catalogue["anno2070"]["unconvertible"] = {name: why[names[name]] for name in names if why.get(names[name])}
             catalogue["anno2070"]["group_order"] = isd_islandlist.group_order(catalogue["anno2070"]["groups"].values())
@@ -245,6 +223,7 @@ class CIslandCatalogue:
                 "converted": built,
                 "buildable": True,
                 "note": self.m_settings.missing("anno117"),
+                "is_missing": bool(self.m_settings.missing("anno117")),
             }
         if self.wants("anno2070"):
             missing = self.m_settings.missing("anno2070")
@@ -255,6 +234,7 @@ class CIslandCatalogue:
                 "converted": [],
                 "buildable": True,
                 "note": tr("islands.edits_built_anno_2070s_patch9") + (f" · {missing}" if missing else ""),
+                "is_missing": bool(missing),
             }
         return out
 

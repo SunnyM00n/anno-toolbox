@@ -12,7 +12,8 @@ enum { HLIB_SCRIPT_READOUT = 0, HLIB_SCRIPT_ACTION = 1 };
 
 typedef struct {
     const char *table;  /* the global table: its set's prefix, then the module's name */
-    const char *module; /* feature key whose module must be running, 0 = always there (the core's own) */
+    const char *module; /* feature key whose module must be running, 0 = always there (the core's own); the default
+                           of the table's functions: a merged table's other functions name their own (below) */
     const char *doc;
 } HlibScriptTableDecl;
 
@@ -23,6 +24,9 @@ typedef struct {
     const char *args;    /* comma-separated names, "" for none; engine ids and GUIDs as numbers */
     const char *returns; /* comma-separated types: number or boolean */
     const char *doc;
+    const char *module; /* the function's own module gate; 0 (left out) = its table's. A table that several modules
+                           share (one table per 117 system) is present while any of them runs, and a function answers
+                           only while its own module runs */
 } HlibScriptFnDecl;
 
 /* the declarations of one file: its tables (none for a file that only adds functions to another's) and functions */
@@ -55,7 +59,7 @@ typedef struct {
    (every array in script_api.c and luaapi.c is sized by it and bounds-checked), not a quality ceiling: raise it when the
    declarations grow (64 to 80 on 2026-12-18) */
 #define HLIB_SCRIPT_TABLES_MAX 80
-#define HLIB_SCRIPT_FNS_MAX 1024
+#define HLIB_SCRIPT_FNS_MAX 1152
 
 /* everything declared: the core's own first, then the sets in link order */
 int hlib_script_table_count(void);
@@ -73,6 +77,17 @@ const HlibScriptFnDecl *hlib_script_fn(int i); /* 0 outside the count */
 void hlib_script_prefix(const char *declared, const char *branch);
 /* the global name table t gets in the script state: out, or the declared name itself */
 const char *hlib_script_global(int t, char *out, int cap);
+
+/* The module gates, as pure rules over a predicate "does the module of that feature key run" (the binding passes
+   hlib_module_active, a host test its own). */
+typedef int (*HlibModuleIs)(const char *module);
+#define HLIB_SCRIPT_GATES_MAX 16 /* the most modules one table may gate its functions by (the check refuses more) */
+const char *hlib_script_fn_module(int i);                     /* the function's gate: its own module, else its table's; 0 none */
+int hlib_script_fn_exposed(int i, HlibModuleIs is_active);    /* 1 when the function's gate is open */
+/* the distinct modules that gate table t's functions (the table's own when it has none): how many, the first cap in
+   out; *has_core is 1 when a function has no gate at all, which makes the table always present */
+int hlib_script_table_modules(int t, const char **out, int cap, int *has_core);
+int hlib_script_table_exposed(int t, HlibModuleIs is_active); /* 1 when the table is present: no gate, or any of its modules runs */
 
 int hlib_script_table_index(const char *table);                 /* -1 if not declared */
 int hlib_script_fn_index(const char *table, const char *name); /* -1 if not declared */

@@ -4,7 +4,7 @@
 gone, and the leftovers of the older layouts (``leftovers``, known names only). ``remove`` deletes it, whole folders
 inside the cache root or the workspace's cache folders, never anything else; a folder in use is named and deleted at
 the next start (``retry_pending``). ``prune_pictures`` holds the pictures under a size cap, least recently used first.
-Nothing here runs by itself: the window asks, shows the sizes and the user confirms (``suite/cachestatus``).
+Nothing here runs by itself: the window asks, shows the sizes and the user confirms (``suite/shell/cachestatus``).
 """
 
 from __future__ import annotations

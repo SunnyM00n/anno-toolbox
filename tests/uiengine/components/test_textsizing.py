@@ -7,7 +7,8 @@ import pytest
 from tests.uiedit.uieditfakes import scene_instance
 from tests.uiengine.components.componentfakes import view_of
 
-from annotoolbox.uiengine import fields, labels, layout
+from annotoolbox.formats import phoenixfields as fields
+from annotoolbox.uiengine import labels, layout
 from annotoolbox.uiengine.components import lookup
 from annotoolbox.uiengine.components import textsizing as t
 
@@ -30,7 +31,7 @@ def style_size(monkeypatch):
     def get(node, name, default=None):
         return {"Size": 20.0}.get(name, default) if node is STYLE else real(node, name, default)
 
-    monkeypatch.setattr(labels.fields, "get", get)
+    monkeypatch.setattr(labels.phoenixfields, "get", get)
 
 
 def test_the_factor_is_1_unless_the_scene_says_otherwise():

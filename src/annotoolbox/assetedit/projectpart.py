@@ -1,7 +1,7 @@
-"""The asset editor's share of a project's mod (``suite.project.SPart``): the change set of the project's game
+"""The asset editor's share of a project's mod (``suite.project.project.SPart``): the change set of the project's game
 (``asset-edits/<game>.json``) as ModOps, with the files an imported mod carries.
 
-``PART`` is what ``suite.apps.parts`` lists; ``render`` opens the game (``assetgame.open_installed``, the index in
+``PART`` is what ``suite.apps.apps.parts`` lists; ``render`` opens the game (``assetgame.open_installed``, the index in
 the shared cache) and writes the patches of ``modops.render``; for the older games the asset files whole
 (``native.render``). docs/tool-suite.md, C4.
 """
@@ -10,18 +10,14 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import replace
-from pathlib import Path
 
+from ..gamedata.assets import modops
 from ..gamedata.assets.assetgame import open_installed
-from ..gamedata.assets.changeset import CChangeSet
+from ..gamedata.assets.changeset import CChangeSet, change_set_path
 from ..infra.i18n import N_
-from ..suite import appfolders
-from ..suite.project import ARCHIVE_GAMES, CProject, SPart
-from . import modops, native
-
-
-def change_set_path(project: CProject) -> Path:
-    return project.asset_edits / f"{project.game}.json"
+from ..suite.apps import appfolders
+from ..suite.project.project import ARCHIVE_GAMES, CProject, SPart
+from . import native
 
 
 def has_work(project: CProject) -> bool:

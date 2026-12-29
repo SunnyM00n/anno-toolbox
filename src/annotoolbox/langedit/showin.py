@@ -1,5 +1,5 @@
 """The translation window's link to the running Toolbox: "Show in the Toolbox" finds the widget or menu entry that shows
-a string id, brings its app and window to the front, opens its menu and flashes an outline; "Pick" does the reverse,
+a string id, brings its app and window to the front, opens its menu and flashes an outline; "Select" does the reverse,
 a Ctrl+click on any text selects the id in the editor.
 
 ``Finder(index)`` does both searches over the live widgets (``find(ident)`` returns ``Target``s, ``ids_at(widget, pos)``

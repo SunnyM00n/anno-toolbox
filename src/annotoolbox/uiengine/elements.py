@@ -12,9 +12,8 @@ import zlib
 from dataclasses import dataclass, field
 from functools import cached_property
 
-from ..formats import phoenixedit
+from ..formats import phoenixedit, phoenixfields
 from ..infra.i18n import tr
-from . import fields
 
 KINDS = {
     "0f561333": "container",
@@ -57,9 +56,9 @@ class SElement:
     def template(self) -> str | None:
         """The widget file a container places, the group template a group instance shows."""
         if self.kind == "container":
-            return fields.get(self.node, "Template")
+            return phoenixfields.get(self.node, "Template")
         if self.kind == "group":
-            return fields.get(self.node, "GroupTemplate")
+            return phoenixfields.get(self.node, "GroupTemplate")
         return None
 
     def path(self) -> list[SElement]:
@@ -123,7 +122,7 @@ def tree(root: dict, names: dict[str, str] | None = None) -> SElement:
 
 def _given(node: dict, name: str | None) -> str | None:
     """A document's name for an instance, unless the instance was renamed since (its ``NameCrc`` no longer matches)."""
-    crc = fields.get(node, "NameCrc") if name else None
+    crc = phoenixfields.get(node, "NameCrc") if name else None
     return name if crc is None or int(crc) & 0xFFFFFFFF == zlib.crc32(name.encode("utf-8")) else None
 
 
@@ -139,7 +138,7 @@ def find(top: SElement, node: dict) -> SElement | None:
 def crc_key(element: SElement) -> str | None:
     """The key of an instance by its name CRC: a running game's ``guid`` is a run-time handle, the file's ``NameCrc``
     is what both share (names are unique within a file)."""
-    crc = fields.get(element.node, "NameCrc")
+    crc = phoenixfields.get(element.node, "NameCrc")
     return crc_name(int(crc)) if crc else None
 
 

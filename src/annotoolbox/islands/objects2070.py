@@ -13,10 +13,12 @@ import re
 import warnings
 from dataclasses import dataclass, field
 
+from ..formats import fixed2070
+
 ASSETS_2070 = "data/config/game/assets.xml"
 ASSETS_ADDON = "addondata/config/balancing/addon_01_assets.xml"  # the add-on's own: its third-party buildings
 TEMPLATES_2070 = "data/config/game/templates.xml"
-WANDER_UNITS = 4096.0  # 2070 stores a herd's WanderRadius x4096 a tile
+WANDER_UNITS = float(fixed2070.FIXED)  # 2070 stores a herd's WanderRadius x4096 a tile
 HERD_TEMPLATES = {"AnimalHerd", "HerdMember", "SimpleAIUnit"}  # 2070's deer, elk and bear
 TREE_TEMPLATE = "Tree"  # 2070's and 117's template for a tree
 # ``MinePathObject`` is the access a 2070 mine builds from: its mines are two parts, the shaft on the slot in the
@@ -156,18 +158,11 @@ def pick_variation(count: int, variation: int | None, should_clamp: bool = False
     return variation if 0 <= variation < count else 0
 
 
-EFFECT_ONLY = re.compile(r"<ConfigType>(?:PARTICLE|LIGHT|DECAL)</ConfigType>")
-
-
-_g_complete: set[tuple[str, str]] = set()  # (mod folder, cfg) of the models found complete
-_g_mesh: dict[tuple[str, str], Path] = {}
-
-
 # Placement maths
 def placed_quat(placed_object) -> tuple[float, float, float, float]:
     """The orientation (x, y, z, w) an island object is placed with: 2070's own quaternion, which may tilt it,
     else a turn by -direction about +Y."""
-    yaw = math.radians(placed_object.direction / 4096)
+    yaw = fixed2070.yaw_rad(placed_object.direction)
     return placed_object.orientation or (0.0, -math.sin(yaw / 2), 0.0, math.cos(yaw / 2))
 
 
@@ -183,7 +178,7 @@ def rotate(points, quat):
 def prop_turn(direction: int, offset_deg: float = 0.0) -> float:
     """The prop quaternion angle (``propgrid.append_props``) of an object 2070 turned by ``direction``
     (degrees x 4096): 2070's own quaternion turns by minus its direction."""
-    return math.radians(offset_deg - direction / 4096)
+    return math.radians(offset_deg - fixed2070.degrees(direction))
 
 
 def object_turn(placed_object, offset_deg: float = 0.0) -> float:

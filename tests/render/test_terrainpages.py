@@ -177,8 +177,8 @@ import json, sys, time
 from pathlib import Path
 from PySide6.QtWidgets import QApplication
 from annotoolbox.editor import editorapp
-from annotoolbox.editor.desktop.desktoprender import CRenderer, SViewOptions
-from annotoolbox.editor.editsession import CEditSession
+from annotoolbox.islandkit.view.desktoprender import CRenderer, SViewOptions
+from annotoolbox.islandkit.editsession import CEditSession
 from annotoolbox.render.camera import COrbitCamera
 from annotoolbox.render.rhiview import CRhiView
 app = QApplication([])
@@ -248,7 +248,7 @@ def test_the_island_view_draws_its_near_nodes_tessellated_from_the_pages():
 def test_the_height_pages_are_kept_as_stored_and_decoded_when_a_node_asks():
     """A continental island's decoded pages took 1.3 GB: they stay compressed, a page is decoded when asked and only
     the latest few are kept decoded."""
-    from annotoolbox.editor.desktop.desktopgame import CPageFiles
+    from annotoolbox.render.island.desktopgame import CPageFiles
 
     decoded = []
     pages = CPageFiles({(0, k, 0): bytes([k]) for k in range(4)}, lambda raw: decoded.append(raw) or raw[0], keep=2)

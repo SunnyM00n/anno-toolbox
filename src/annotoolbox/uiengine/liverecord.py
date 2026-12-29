@@ -8,7 +8,6 @@ the values fill the preview without the game. docs/apps/ui-editor.md, "Live valu
 
 from __future__ import annotations
 
-import json
 import math
 import re
 import uuid
@@ -17,10 +16,10 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 from ..formats import phoenixedit
-from ..infra.buildcache import write_atomic
+from ..suite import carry
 from . import elements
 
-FORMAT = 1
+FORMAT = carry.current_of("liverecord")
 FOLDER = "ui-values"  # below the workspace (or the Toolbox's data folder)
 KEPT = ("guid", "crc", "name", "visible", "text", "image", "values")  # what a widget may hold: never more
 # the built-in properties the preview takes (``layout``)
@@ -182,20 +181,23 @@ class CRecordings:
         return self.m_folder / _SAFE.sub("_", game) / f"{stem}.json"
 
     def save(self, held: SHeld) -> Path:
-        record = {"format": FORMAT, **asdict(held)}
+        """Keep the recording; never over a file that does not read or is a newer Toolbox's (``OSError`` saying
+        why, which the callers already tell as "not recorded")."""
+        record = asdict(held)
         record.pop("is_recorded")
         path = self.path(held.game, held.file_key)
         path.parent.mkdir(parents=True, exist_ok=True)
-        write_atomic(path, json.dumps(record, ensure_ascii=False, indent=1).encode("utf-8"))
+        try:
+            carry.save(path, record, over=carry.open("liverecord", path), is_ascii=False)
+        except carry.CProjectFileError as exc:
+            raise OSError(str(exc)) from exc
         return path
 
     def load(self, game: str, file_key: str) -> SHeld | None:
         """The recording of the file, None when there is none or it is not one this format reads."""
-        try:
-            record = json.loads(self.path(game, file_key).read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            return None
-        if not isinstance(record, dict) or record.get("format") != FORMAT or record.get("file_key") != file_key:
+        doc = carry.open("liverecord", self.path(game, file_key))
+        record = doc.data
+        if not doc.is_trusted or record.get("file_key") != file_key:
             return None
         widgets = [
             {k: widget[k] for k in KEPT if k in widget}

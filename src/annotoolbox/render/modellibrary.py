@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import io
 import json
-import os
 import struct
 import threading
 from concurrent.futures import ThreadPoolExecutor
@@ -22,7 +21,6 @@ from .particledraw import SPlaced
 
 BANNER_SHADER, WATER_SHADER, FOAM_SHADER = 28, 7, 31  # drawn by shaders of their own (shaders); 31: the foam sheet's
 BANNER_ALBEDO = 1.0  # as the game's shader (shader117.BANNER_ALBEDO, plain 1.0; archived 0.55)
-BOX_TABLE_ENV = "ANNO_OPEN_BOX_TABLE"  # =1: the parts' boxes come from the editor's table (``CModelLibrary._kept_box``)
 MAX_DEPTH = 4  # nested configs followed this deep (a config that nests itself would never end)
 _COMPONENTS = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
 _TYPES = {5120: "i1", 5121: "u1", 5122: "<i2", 5123: "<u2", 5125: "<u4", 5126: "<f4"}
@@ -581,11 +579,7 @@ class CModelLibrary:
             if key in self._m_boxes or key in self._m_meshes:
                 return
             self._m_boxes[key] = None
-        self._m_boxes[key] = (
-            self._kept_box(key, path)
-            if os.environ.get(BOX_TABLE_ENV, "") == "1"
-            else box_mesh(self._read_mesh(key, path))
-        )
+        self._m_boxes[key] = self._kept_box(key, path)
 
     def _kept_box(self, key: str, path: str) -> list:
         """A part's box from the editor's table of boxes, else made from the mesh and put in the table: the table

@@ -11,7 +11,8 @@ from .. import measured
 from ..values import FILES, GAME_RULE, INFERRED, ESource, SFill, measured_fill, placeholder, shown
 from .planinput import SPlanInput
 
-FACTIONS = (("Ecos", "ECO"), ("Tycoons", "TYCOON"), ("Techs", "TECH"))
+# each faction with the name of its tab's window in 2070's build menu dialog, not the faction list
+FACTION_WINDOWS = (("Ecos", "ECO"), ("Tycoons", "TYCOON"), ("Techs", "TECH"))
 TABS = ("Others", "Level1", "Level2", "Level3", "Level4", "Ornamental")  # BUILDMENU_TAB_0 .. 5 (the menu's Lua)
 # the game's order of the group kinds; the boxes show the first three with entries
 KINDS = (
@@ -147,7 +148,7 @@ def _factions(plan: SPlanInput, reach: _CReach, menu: menudata.SMenu2070) -> lis
     if len(joined) < 2:
         return [shown("PANEL_OFFSET", False, reach.m_source, GAME_RULE, "one faction: no faction row")]
     fills = []
-    for faction, window in FACTIONS:
+    for faction, window in FACTION_WINDOWS:
         panel = f"{window}_PANEL"
         fills.append(shown(panel, faction in joined, reach.m_source, GAME_RULE, "a faction not joined yet"))
         fills.append(SFill(panel, "TEMPLATE", HALF if len(joined) == 2 else DEFAULT, reach.m_source, GAME_RULE))

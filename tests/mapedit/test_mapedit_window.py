@@ -13,10 +13,13 @@ from PySide6.QtWidgets import QApplication, QMessageBox
 from tests.mapedit.mapeditfakes import ISLAND, STEM
 from tests.mapedit.mapeditfakes import mapedit_game as _game
 
-from annotoolbox.mapedit import mapdialogs, mapdoc, pool, projectpart, template
+from annotoolbox.gamedata import maptemplates as template
+from annotoolbox.gamedata.maptemplates import KIND_FIXED
+from annotoolbox.infra.i18n import tr
+from annotoolbox.mapdata import pool
+from annotoolbox.mapedit import mapdialogs, mapdoc, projectpart
 from annotoolbox.mapedit.mapdialogs import CDetailsDialog
-from annotoolbox.mapedit.mapwindow import CMapWindow
-from annotoolbox.mapedit.template import KIND_FIXED
+from annotoolbox.mapedit.mapwindow import GAMES, CMapWindow
 from annotoolbox.suite.settings import CSettings
 
 MAP = STEM + ".a7tinfo"
@@ -44,6 +47,21 @@ def window(qt, tmp_path):
 
 def kept_files(window: CMapWindow, game: str = "anno117") -> set[str]:
     return set(projectpart.EDITS.saved_files(window.project(), game))
+
+
+def test_a_card_stands_before_a_game_is_open_and_ctrl_p_lists_the_maps(qt, tmp_path, window):
+    fresh = CMapWindow(CSettings(workspace=str(tmp_path / "fresh")))
+    assert fresh.m_gate.is_card_shown() and fresh.m_gate.m_card.m_buttons == []  # no folder set: no game to offer
+    fresh.close()
+    folders = {key: str(tmp_path) for key in GAMES}
+    fresh = CMapWindow(CSettings(workspace=str(tmp_path / "fresh"), **folders))
+    assert len(fresh.m_gate.m_card.m_buttons) == len(GAMES)
+    assert fresh._map_rows("x") == []
+    fresh.close()
+    assert not window.m_gate.is_card_shown()  # a map is open
+    name = MAP.rsplit("/", 1)[-1]
+    assert window._map_rows(name.upper()) == [(name, MAP)]
+    assert window._map_rows("no such map") == []
 
 
 def test_the_window_opens_a_map_and_edits_it(window):
@@ -76,7 +94,10 @@ def test_the_window_writes_the_three_difficulties_and_mirrors(window):
     mod = window.project().mod_id
     assert {f"data/mods/{mod}/maps/isles_{k}/isles_{k}.a7tinfo" for k in ("easy", "hard")} <= kept_files(window)
     window.write_variants((True, "bad", {"easy": lo - 1, "medium": hi - 3, "hard": hi - 4}), is_waiting=True)
-    assert "outside" in window.statusBar().currentMessage()
+    assert (
+        tr("maps.guid_lies_outside_projects_range", guid="\0", lo="\0", hi="\0").split("\0")[1]
+        in window.statusBar().currentMessage()
+    )
     window.m_view.select([1])
     window.m_doc.mirror(window.m_view.m_selected, "x")
     assert len(window.m_doc.elements) == 5
@@ -198,6 +219,30 @@ def test_a_growth_that_fails_is_said_and_leaves_the_map(window, tmp_path):
     assert "not an RDA archive" in window.statusBar().currentMessage()
     assert (window.m_doc.size, [(e.x, e.z) for e in window.m_doc.elements]) == (size, places)
     assert not window.m_doc.m_undos and not window.m_doc.changed()
+
+
+def test_a_second_job_over_the_open_document_is_refused_while_one_runs(window):
+    import threading
+
+    gate, started, ran = threading.Event(), threading.Event(), []
+
+    def slow():
+        started.set()
+        gate.wait(5)
+        return "first"
+
+    assert window._run_on_document(slow, lambda result: ran.append(result))
+    assert started.wait(5)
+    size = window.m_doc.size
+    window._run_grow((64, 0, 0, 0), True)  # a grow while the first still runs
+    window.save()  # and a save
+    assert window.statusBar().currentMessage() == tr("maps.job_running")
+    assert window.m_doc.size == size and not kept_files(window)
+    gate.set()
+    settle(window)
+    assert ran == ["first"]
+    assert window._run_on_document(lambda: "again", lambda result: ran.append(result), is_waiting=True)  # free again
+    assert ran == ["first", "again"]
 
 
 def test_a_complex_of_another_map_is_found_whatever_the_case_of_its_paths(window, monkeypatch):

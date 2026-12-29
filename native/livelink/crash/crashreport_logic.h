@@ -180,7 +180,10 @@ typedef struct {
     int title_reached;
     const char *active; /* the states active at the last frame, "Game (44), EpilepsyWarning (12)" */
 } CrHangFacts;
-void cr_hang_head(CrBuf *b, const CrHangFacts *f); /* the header, what the file holds, [hang] */
+void cr_hang_head(CrBuf *b, const CrHangFacts *f);
+/* [script lock]: the script engine's recursive lock as read (owner thread id and depth), before the thread list: a thread
+   that left script code with a level held is named by it. readable 0: the lock could not be read. */
+void cr_script_lock_put(CrBuf *b, int readable, uint32_t owner, int depth); /* the header, what the file holds, [hang] */
 
 /* One thread of a hang report. */
 enum { CR_THREAD_WALKED, CR_THREAD_EXITED, CR_THREAD_UNREAD, CR_THREAD_WRITER };

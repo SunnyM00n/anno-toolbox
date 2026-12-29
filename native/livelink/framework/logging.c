@@ -186,7 +186,7 @@ void hlib_log(const char *msg) {
     if (!held_back(line, len)) write_log(line, len);
 }
 
-void hlib_logf(const char *fmt, ...) {
+void hlib_logf(HLIB_FMT const char *fmt, ...) {
     char msg[1100];
     va_list ap;
     va_start(ap, fmt);
@@ -195,7 +195,7 @@ void hlib_logf(const char *fmt, ...) {
     hlib_log(msg);
 }
 
-void hlib_log_n(int *counter, int cap, const char *fmt, ...) {
+void hlib_log_n(int *counter, int cap, HLIB_FMT const char *fmt, ...) {
     char msg[1100];
     va_list ap;
     if (*(volatile int *)counter >= cap || InterlockedIncrement((volatile LONG *)counter) > cap) return;
@@ -205,7 +205,7 @@ void hlib_log_n(int *counter, int cap, const char *fmt, ...) {
     hlib_log(msg);
 }
 
-void hlib_log_once(volatile LONG *done, const char *fmt, ...) {
+void hlib_log_once(volatile LONG *done, HLIB_FMT const char *fmt, ...) {
     char msg[1100];
     va_list ap;
     if (*done || InterlockedIncrement(done) != 1) return;
@@ -215,7 +215,7 @@ void hlib_log_once(volatile LONG *done, const char *fmt, ...) {
     hlib_log(msg);
 }
 
-void hlib_log_every(HlibLogRate *rate, int ms, const char *fmt, ...) {
+void hlib_log_every(HlibLogRate *rate, int ms, HLIB_FMT const char *fmt, ...) {
     char msg[1100];
     va_list ap;
     LONG64 now = (LONG64)GetTickCount64(), next = rate->next_ms;

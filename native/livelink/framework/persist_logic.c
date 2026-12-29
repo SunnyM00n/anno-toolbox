@@ -16,6 +16,27 @@ int psl_route(int enabled, int registered, int any_owner_open) {
     return any_owner_open ? PSL_ROUTE_NONE : PSL_ROUTE_KEEP;
 }
 
+int psl_guard_notice(int guard_needed, int check_running, int tripped) { return (guard_needed && !check_running) || tripped; }
+
+long psl_savegame_gen(long load_gen, long save_gen) { return save_gen && save_gen == load_gen ? load_gen : 0; }
+
+int psl_global_take(PslGlobal *g, long gen, long long stamp, int *first) {
+    *first = g->gen != gen;
+    if (*first) {
+        g->gen = gen, g->best = stamp;
+        return 1;
+    }
+    if (stamp <= g->best) return 0;
+    g->best = stamp;
+    return 1;
+}
+
+int psl_save_unguarded(int guard_needed, int check_running) { return guard_needed && !check_running; }
+
+int psl_load_unguarded(int guard_needed, int verdict_gen, int load_gen) {
+    return guard_needed && (verdict_gen == 0 || verdict_gen != load_gen);
+}
+
 static int same_name(const char *a, const char *b) { return strncmp(a, b, PSL_NAME_CAP - 1) == 0; }
 
 static int row_of(const PslStore *s, const char *chunk, const void *session) {

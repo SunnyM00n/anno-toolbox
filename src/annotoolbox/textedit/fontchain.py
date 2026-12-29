@@ -13,9 +13,8 @@ import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from ..formats import phoenix, phoenixedit, phoenixread
+from ..formats import phoenix, phoenixedit, phoenixfields, phoenixread
 from ..gamedata.assets.gamefiles import CGameFiles
-from ..uiengine import fields
 
 FALLBACKS = "5962aa9a"  # the unnamed list of a localized font and of each exception (its entries name a font family)
 NAME = "8c00a6d0"  # the localized font's name, an unnamed field
@@ -109,7 +108,7 @@ class CFontChain:
                 out.append(self._family(guid))
             elif guid in assets[b"EC"]:
                 out += [
-                    self._font_path(fields.get(entry, "Font"))
+                    self._font_path(phoenixfields.get(entry, "Font"))
                     for entry in phoenixedit.objects(assets[b"EC"][guid], "FallbackFonts")
                 ]
         return [path for path in out if path]
@@ -126,15 +125,15 @@ class CFontChain:
 
     def _font_path(self, guid: str | None) -> str:
         font = self._read()[b"FT"].get(guid or "")
-        path = fields.get(font, "FontId") if font is not None else None
+        path = phoenixfields.get(font, "FontId") if font is not None else None
         return str(path).replace("\\", "/").lower() if path else ""
 
     def _fallbacks(self, node: dict) -> list[str]:
         """The files a localized font, or one of its exceptions, falls back to: its list, then its group's."""
-        out = [self._family(fields.get(entry, "FallbackFont")) for entry in phoenixedit.objects(node, FALLBACKS)]
-        group = self._read()[b"EC"].get(fields.get(node, "FallbackFontGroup") or "")
+        out = [self._family(phoenixfields.get(entry, "FallbackFont")) for entry in phoenixedit.objects(node, FALLBACKS)]
+        group = self._read()[b"EC"].get(phoenixfields.get(node, "FallbackFontGroup") or "")
         out += (
-            [self._font_path(fields.get(entry, "Font")) for entry in phoenixedit.objects(group, "FallbackFonts")]
+            [self._font_path(phoenixfields.get(entry, "Font")) for entry in phoenixedit.objects(group, "FallbackFonts")]
             if group
             else []
         )
@@ -142,16 +141,16 @@ class CFontChain:
 
     def _family(self, guid: str | None) -> str:
         family = self._read()[b"FF"].get(guid or "")
-        return self._font_path(fields.get(family, "Font")) if family is not None else ""
+        return self._font_path(phoenixfields.get(family, "Font")) if family is not None else ""
 
     def faces(self, localized: dict, language: str) -> tuple[str, ...]:
         """The files a localized font draws ``language`` with: the exception's face and fallbacks where the font has an
         exception for the language, else its default face and fallbacks."""
         wanted = language.replace("_", " ").lower()
-        node, face = localized, fields.get(localized, "DefaultFont")
+        node, face = localized, phoenixfields.get(localized, "DefaultFont")
         for exception in phoenixedit.objects(localized, "LanguagesExceptions"):
-            if str(fields.get(exception, "Language", "")).lower() == wanted:
-                node, face = exception, fields.get(exception, "FontException") or face
+            if str(phoenixfields.get(exception, "Language", "")).lower() == wanted:
+                node, face = exception, phoenixfields.get(exception, "FontException") or face
         chain = [self._font_path(face), *self._fallbacks(node)]
         return tuple(dict.fromkeys(path for path in chain if path))
 
@@ -159,10 +158,10 @@ class CFontChain:
         """The faces that the ``Hieroglyphs`` exception of a localized font names: the font of a style that draws
         hieroglyph text, which no translation is written in."""
         return {
-            fields.get(exception, "FontException")
+            phoenixfields.get(exception, "FontException")
             for localized_font in self._read()[b"LF"].values()
             for exception in phoenixedit.objects(localized_font, "LanguagesExceptions")
-            if fields.get(exception, "Language") == "Hieroglyphs"
+            if phoenixfields.get(exception, "Language") == "Hieroglyphs"
         }
 
     def styles(self, language: str) -> list[SStyleFaces]:
@@ -171,14 +170,14 @@ class CFontChain:
         assets, used, skip = self._read(), {}, self._hieroglyph_faces()
         raw_used: dict[str, int] = {}
         for style in assets[b"TS"].values():
-            guid = fields.get(style, "LocalizedFont")
+            guid = phoenixfields.get(style, "LocalizedFont")
             if guid in self._m_raw:
                 raw_used[guid] = raw_used.get(guid, 0) + 1
-            elif guid in assets[b"LF"] and fields.get(assets[b"LF"][guid], "DefaultFont") not in skip:
+            elif guid in assets[b"LF"] and phoenixfields.get(assets[b"LF"][guid], "DefaultFont") not in skip:
                 used[guid] = used.get(guid, 0) + 1
         out = [
             SStyleFaces(
-                str(fields.get(assets[b"LF"][guid], NAME) or guid),
+                str(phoenixfields.get(assets[b"LF"][guid], NAME) or guid),
                 self.faces(assets[b"LF"][guid], language),
                 count,
                 guid,

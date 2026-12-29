@@ -1,6 +1,6 @@
 # The Saves app: a savegame viewer and editor
 
-The suite's **Saves** app finds the savegames of every Anno game on the computer. It shows what a save holds: the
+The Toolbox's **Saves** app finds the savegames of every Anno game on the computer. It shows what a save holds: the
 game's version, the mods it was saved with, the players, the sessions and their islands, money, population and quests.
 It shows this as a summary, as a tree of every part, and as forms.
 
@@ -214,7 +214,7 @@ in its node only. A change to a good is therefore one node. The app:
   question below), a good no store of the save holds (it would need a tag the save never wrote), and a store without a
   goods list.
 
-The Edit tab offers a row for every good a store holds, and for the human's stores every good any store of the save holds
+The Values tab offers a row for every good a store holds, and for the human's stores every good any store of the save holds
 (so a good can be added there). The names of the goods come from the installed game: the goods table's icon GUID of
 the product, which also keys the good's name text.
 
@@ -254,8 +254,8 @@ Where the save has a number (a GUID, a `Setup...` option's value, a city's text 
 `records.CRef` cell. The cell reads as the number, and `names.apply` gives it a label once the installed game's data is
 open.
 
-The labels come from what the asset editor already reads (`gamedata.assets.assetgame`: the asset index, the schema and the
-texts). The index is the asset editor's own, kept in the game build's folder of the cache root (`assetgame.open_installed`), so a game
+The labels come from what the Assets app already reads (`gamedata.assets.assetgame`: the asset index, the schema and the
+texts). The index is the Assets app's own, kept in the game build's folder of the cache root (`assetgame.open_installed`), so a game
 that was indexed there opens at once here. The first time it takes about 15 s for 117, off the window's thread.
 
 The table shows the reading with the author's 117 install:
@@ -272,7 +272,7 @@ The numbers named are the DLCs, the difficulty preset, the start province, the p
 profile, the participants, the quests' participants, the sessions and their map template type, the islands' owner, city
 name and goods, and 2070's players' profiles.
 
-Without an install folder in the settings, or for a game the asset editor does not open, the numbers stay as they are.
+Without an install folder in the settings, or for a game the Assets app does not open, the numbers stay as they are.
 
 The window shows the summary first, then opens the names (a job off its thread) and fills in the labels. It fills
 them in again when the sessions' islands arrive.
@@ -471,7 +471,7 @@ Note: researched and built, from the author's autosaves of that day (117 update 
     the file's extension (1404 and 1701 write `.sww` as 2070 does), else as the game the extension belongs to.
   - Opening reads the file once into memory off the window's thread, and the summary is then made, also off it.
   - A save whose editable values do not read (a damaged `data.a7s`, a layout the reader does not know) still opens.
-    Its summary says why, the tree shows it, and the Edit tab is read-only.
+    Its summary says why, the tree shows it, and the Values tab is read-only.
 - **Summary** tab: version and file version, the save's name and profile, times, the mods and DLCs, the players with
   their money (2070: and licences), the sessions with their islands (owner, goods tracked), the game setup, population
   and quests, and what the reader could not read. A 2070 save adds the warehouses (island, player, capacity, goods and
@@ -479,7 +479,7 @@ Note: researched and built, from the author's autosaves of that day (117 update 
 - **Tree** tab: every part of the archive and, inside, its document as a tree. The tree is made a level at a time as
   you open it (a 117 session is read when its `BinaryData` is opened). A value shows its size, its bytes and its
   readings. A filter finds nodes by name in what is read.
-- **Edit** tab: the editable values of the game in a form, with the original next to each field. **Write a new save**
+- **Values** tab (until a save is open, the right side shows a card with **Open a file...** instead of the tabs): the editable values of the game in a form, with the original next to each field. **Write a new save**
   writes the file next to the original (see above) and says where.
 - **Ships** tab (117): every ship of the save in a table ("Ships (117)" above). The ships are read the first time the
   tab is shown for a save, which takes a few seconds per session. **Delete this ship...** asks first and lists every
@@ -547,6 +547,6 @@ Every read and write runs off the window's thread (`suite.background`). The wind
 - Not built: editing a stock (the trend rings must agree, and they are not decoded), and anything read from a real
   1800, 2205, 1404 or 1701 save.
 
-Note: built; the run on the author's machine was.
+Note: built, and run on one machine only.
 
 Next: [The Converter app](converter-app.md). See also: [Anno 117 savegames (`.a8s`), and how to edit the player without loading one](../formats/save-format.md), [Anno 117 saves: the emperor and the reputation with him](../formats/save-emperor.md).

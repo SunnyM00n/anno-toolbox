@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QListWidget,
     QListWidgetItem,
+    QMessageBox,
     QPushButton,
     QSpinBox,
     QTableWidget,
@@ -25,11 +26,11 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ..gamedata import icons
 from ..gamedata.assets.assetdoc import CAssetDocument
 from ..gamedata.assets.values import OWN
-from ..gamedata.assets.xmltree import leaves
 from ..infra.i18n import tr
-from . import balancing, compare, icons, report
+from . import assetsession, report
 from .views import CViewStore
 
 LANGUAGES = ("english", "german", "french", "italian", "polish", "russian", "spanish", "chinese", "japanese", "korean")
@@ -64,7 +65,11 @@ class CBalancingPanel(QWidget):
     def set_store(self, store: CViewStore | None) -> None:
         """The saved views to offer (None: the game's views are not available, saving is off)."""
         self.m_store = store
-        self.m_save_button.setEnabled(store is not None)
+        read_only = store is not None and store.is_read_only  # a newer Toolbox's views file: shown, never saved
+        self.m_save_button.setEnabled(store is not None and not read_only)
+        self.m_saved.setToolTip(
+            store.note if store is not None and read_only else tr("assets.tip.saved_views_pick_one_take")
+        )
         self._list_views()
 
     def _list_views(self) -> None:
@@ -74,7 +79,8 @@ class CBalancingPanel(QWidget):
         for name in self.m_store.names if self.m_store is not None else ():
             self.m_saved.addItem(self.m_store.m_views[name].label(), name)
         self.m_saved.blockSignals(False)
-        self.m_delete_button.setEnabled(self.m_saved.count() > 1)
+        read_only = self.m_store is not None and self.m_store.is_read_only
+        self.m_delete_button.setEnabled(self.m_saved.count() > 1 and not read_only)
 
     def _pick(self, _index: int) -> None:
         name = self.m_saved.currentData()
@@ -93,28 +99,37 @@ class CBalancingPanel(QWidget):
                 return None
         template = self.m_doc.template(self.m_guids[0]) if self.m_doc is not None and self.m_guids else ""
         self.m_store.put(name, self.paths(), template)
-        self.m_store.save()
+        if not self._save_store(self.m_store):
+            return None
         self._list_views()
         self.m_saved.setCurrentIndex(self.m_saved.findData(name.strip()))
         return name.strip()
 
     def delete_view(self) -> None:
         name = self.m_saved.currentData()
-        if name and self.m_store is not None and self.m_store.remove(name):
-            self.m_store.save()
+        if name and self.m_store is not None and self.m_store.remove(name) and self._save_store(self.m_store):
             self._list_views()
+
+    def _save_store(self, store: CViewStore) -> bool:
+        """Write the views; a views file that does not read is said and left as it is."""
+        try:
+            store.save()
+        except (OSError, ValueError) as exc:
+            QMessageBox.warning(self, tr("assets.save_view"), str(exc))
+            return False
+        return True
 
     def present(self, doc: CAssetDocument, guids: list[int]) -> None:
         self.m_doc, self.m_guids = doc, guids[:500]
         self.fill()
 
     def paths(self) -> list[str]:
-        return [column.strip() for column in self.m_columns.text().split(",") if column.strip()]
+        return assetsession.column_paths(self.m_columns.text())
 
     def fill(self) -> None:
         self.m_table.blockSignals(True)
         column_names = self.m_shown = self.paths()
-        rows = balancing.grid(self.m_doc, self.m_guids, column_names) if self.m_doc and column_names else []
+        rows = assetsession.balancing_rows(self.m_doc, self.m_guids, column_names)
         self.m_table.clear()
         self.m_table.setColumnCount(len(column_names) + 1)
         self.m_table.setRowCount(len(rows))
@@ -126,14 +141,7 @@ class CBalancingPanel(QWidget):
             self.m_table.setItem(row_index, 0, head)
             for column_index, cell in enumerate(cells, 1):
                 item = QTableWidgetItem(cell.text)
-                item.setToolTip(
-                    cell.origin
-                    + (
-                        " · " + tr("assets.the_games_value", value=cell.was or tr("common.none_in_brackets"))
-                        if cell.was is not None
-                        else ""
-                    )
-                )
+                item.setToolTip(assetsession.cell_tip(cell))
                 font = item.font()
                 font.setBold(cell.origin == OWN)
                 item.setFont(font)
@@ -205,15 +213,7 @@ class CTextPanel(QWidget):
 
     def _count(self, rows, game: dict[str, str], edited: dict[str, str]) -> str:
         """The words of this asset's texts, and of the picked group's assets when it is more than this one."""
-        text = tr("assets.words_assets_texts", n=report.words_of(rows))
-        group = self.m_group()
-        if len(group) > 1:
-            text += " · " + tr(
-                "assets.words_assets_group",
-                n=report.group_words(self.m_doc, group, game, edited),
-                count=len(group),
-            )
-        return text
+        return assetsession.words_line(self.m_doc, rows, self.m_group(), game, edited)
 
     def _edited(self, item: QTableWidgetItem) -> None:
         if item.column() == 2:
@@ -293,15 +293,15 @@ class CTemplatePanel(QTreeWidget):
 
     def present(self, doc: CAssetDocument, guid: int | None) -> None:
         self.clear()
-        template_spec = doc.m_schema.templates.get(doc.template(guid)) if guid is not None else None
-        if template_spec is None:
+        lines = assetsession.template_lines(doc, guid)
+        if lines is None:
             self.addTopLevelItem(QTreeWidgetItem([tr("assets.no_template"), ""]))
             return
-        top = QTreeWidgetItem([f"{template_spec.name}  ({' / '.join(template_spec.group)})", ""])
+        top = QTreeWidgetItem([lines.title, ""])
         self.addTopLevelItem(top)
-        for property_spec in template_spec.properties:
-            node = QTreeWidgetItem([property_spec.tag, ""])
-            node.addChildren([QTreeWidgetItem(["/".join(path), text]) for path, text in leaves(property_spec)])
+        for tag, values in lines.properties:
+            node = QTreeWidgetItem([tag, ""])
+            node.addChildren([QTreeWidgetItem([path, text]) for path, text in values])
             top.addChild(node)
         top.setExpanded(True)
 
@@ -326,31 +326,29 @@ class CUsagePanel(QWidget):
     def present(self, doc: CAssetDocument, guid: int | None) -> None:
         self.m_users.clear()
         self.m_diff.setRowCount(0)
-        if guid is None or not doc.exists(guid):
+        lines = assetsession.usage_lines(doc, guid)
+        if lines is None:
             self.m_users_label.clear()
             self.m_diff_label.clear()
             return
-        users = compare.usage(doc, guid)
-        self.m_users_label.setText(tr("assets.n_assets_name_guid", n=len(users), guid=guid))
-        for user in users[:2000]:
-            item = QListWidgetItem(f"{doc.name(user)} ({user}) · {doc.template(user)}")
+        self.m_users_label.setText(lines.users_title)
+        for user, label in lines.users:
+            item = QListWidgetItem(label)
             item.setData(Qt.ItemDataRole.UserRole, user)
             self.m_users.addItem(item)
-        rows = compare.diff_asset(doc, guid)
-        self.m_diff_label.setText(
-            tr("assets.values_differ_games", n=len(rows)) if guid in doc.m_index.m_by_guid else tr("assets.new")
-        )
-        for difference in rows:
+        self.m_diff_label.setText(lines.diff_title)
+        for cells in lines.diff:
             row = self.m_diff.rowCount()
             self.m_diff.insertRow(row)
-            for column_index, text in enumerate((difference.path, difference.before, difference.after)):
-                self.m_diff.setItem(row, column_index, QTableWidgetItem("" if text is None else text))
+            for column_index, text in enumerate(cells):
+                self.m_diff.setItem(row, column_index, QTableWidgetItem(text))
 
 
 class CFindingsList(QListWidget):
-    """The check's findings; a double click shows the asset."""
+    """The check's findings; a double click shows the asset; ``counted`` says how many findings are listed."""
 
     jump = Signal(object)  # a GUID (may exceed a Qt int)
+    counted = Signal(int)
 
     def __init__(self) -> None:
         super().__init__()
@@ -365,6 +363,7 @@ class CFindingsList(QListWidget):
             self.addItem(item)
         if not findings:
             self.addItem(tr("assets.no_findings"))
+        self.counted.emit(len(findings))
 
 
 class CHistoryList(QListWidget):
@@ -377,16 +376,9 @@ class CHistoryList(QListWidget):
 
     def present(self, doc: CAssetDocument) -> None:
         self.m_doc = doc
-        stack = doc.m_undo
         self.clear()
-        self.addItem(tr("common.as_opened"))
-        self.addItems(
-            [
-                lab + ("  · " + tr("common.saved") if k + 1 == stack.m_clean else "")
-                for k, lab in enumerate(stack.labels())
-            ]
-        )
-        self.setCurrentRow(stack.m_index)
+        self.addItems(assetsession.history_labels(doc))
+        self.setCurrentRow(doc.m_undo.m_index)
 
     def _jump(self, item) -> None:
         stack, want = self.m_doc.m_undo, self.row(item)

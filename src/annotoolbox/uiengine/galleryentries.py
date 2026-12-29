@@ -8,10 +8,13 @@ four basic kinds, every widget file, and the Widget Library's items - grouped by
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 
-from ..infra.i18n import N_
+from ..infra.i18n import N_, tr
+from . import layers
 from . import library as widget_library
+from .items import SManifest
 
 INSTANCE, FILE = "instance", "file"  # an entry's ``what``; a library item's is its kind ("Component", "Effect" ...)
 BASIC_KINDS = (  # the four basic kinds an instance can be, and what each is
@@ -22,10 +25,12 @@ BASIC_KINDS = (  # the four basic kinds an instance can be, and what each is
 )
 ATTACHED = ("Component", "Effect")  # the library kinds a double click attaches to the selected element
 FILES, BY_USE, PROJECT, RECENT, BASIC = "files", "use", "project", "recent", "basic"  # the groups' keys
+OURS = "ours"  # the group of the project's own items (layer L3)
 GROUP_TITLES = {
     FILES: N_("ui.gallery_group_files"),
     BY_USE: N_("ui.gallery_group_use"),
     PROJECT: N_("ui.gallery_group_project"),
+    OURS: N_("ui.gallery_group_ours"),
     RECENT: N_("ui.gallery_group_recent"),
     BASIC: N_("ui.gallery_group_basic"),
     "Component": N_("ui.components_n"),
@@ -48,6 +53,7 @@ class SEntry:
     scenes: tuple[str, ...] = ()
     is_project: bool = False
     words: str = ""
+    layer: str = ""  # ``layers``: "" for a basic kind, which is no file or item of a layer
 
     @property
     def is_file(self) -> bool:
@@ -121,8 +127,11 @@ def widget_types(files) -> dict[str, str]:
     return out
 
 
-def file_entries(files, library: widget_library.CLibrary | None) -> list[SEntry]:
-    """Every widget file of the game and the project, by title."""
+def file_entries(
+    files, library: widget_library.CLibrary | None, ours: Mapping[str, SManifest] | None = None
+) -> list[SEntry]:
+    """Every widget file of the game and the project, by title; the files of ``ours`` (the catalogue's manifests by
+    GUID) are layer L3 and carry what they add."""
     scenes, types = scenes_using(files), widget_types(files)
     out = []
     for entry in files.of_kind("WI"):
@@ -131,8 +140,16 @@ def file_entries(files, library: widget_library.CLibrary | None) -> list[SEntry]
         item = library.m_items.get(kind) if library is not None and kind else None
         type_name = item.name if item is not None else kind
         words = " ".join((title, entry.key, type_name, *shown)).lower()
-        out.append(SEntry(FILE, entry.key, title, type_name, shown, entry.key in files.m_extra, words))
+        layer = layers.GAME if library is None else layers.layer_of(entry.key, library, files.m_entries.__contains__)
+        item = (ours or {}).get(entry.key)
+        if item is not None:
+            layer, type_name = layers.OURS, "\n".join(part for part in (type_name, item.adds, _seed_note(item)) if part)
+        out.append(SEntry(FILE, entry.key, title, type_name, shown, entry.key in files.m_extra, words, layer))
     return sorted(out, key=lambda found: (found.title.lower(), found.which))
+
+
+def _seed_note(item: SManifest) -> str:
+    return tr("ui.item_seed_note") if item.is_seed else ""
 
 
 def basic_entries() -> list[SEntry]:
@@ -147,14 +164,19 @@ def library_entries(library: widget_library.CLibrary | None) -> list[SEntry]:
         for item in library.of_kind(kind) if library is not None else ():
             lines = [f"  {entry.name}: {entry.description.splitlines()[0] if entry.description else ''}"
                      for entry in item.properties]  # fmt: skip
-            note = "\n".join(part for part in (item.folder, item.description, *lines) if part)
-            out.append(SEntry(kind, item.guid, item.name, note, words=f"{item.name} {item.guid} {item.folder}".lower()))
+            parents = [tr("ui.layer_chain_row", name=parent.name, layer=tr(layers.LAYER_NAMES[layers.LIBRARY]))
+                       for parent in (library.chain(item.guid)[1:] if library is not None else ())]  # fmt: skip
+            note = "\n".join(part for part in (item.folder, item.description, " > ".join(parents), *lines) if part)
+            words = f"{item.name} {item.guid} {item.folder}".lower()
+            out.append(SEntry(kind, item.guid, item.name, note, words=words, layer=layers.LIBRARY))
     return out
 
 
-def entries(files, library: widget_library.CLibrary | None) -> list[SEntry]:
+def entries(
+    files, library: widget_library.CLibrary | None, ours: Mapping[str, SManifest] | None = None
+) -> list[SEntry]:
     """Everything the Gallery offers for a game: the basic kinds, the widget files, the library's items."""
-    return [*basic_entries(), *file_entries(files, library), *library_entries(library)]
+    return [*basic_entries(), *file_entries(files, library, ours), *library_entries(library)]
 
 
 def groups(found: list[SEntry], recent: list[str]) -> list[SGroup]:
@@ -167,6 +189,7 @@ def groups(found: list[SEntry], recent: list[str]) -> list[SGroup]:
         SGroup(FILES, tuple(widget_files)),
         SGroup(BY_USE, tuple(sorted(widget_files, key=lambda entry: (-len(entry.scenes), entry.title.lower())))),
         SGroup(PROJECT, tuple(entry for entry in widget_files if entry.is_project)),
+        SGroup(OURS, tuple(entry for entry in widget_files if entry.layer == layers.OURS)),
         SGroup(RECENT, tuple(by_key[key] for key in recent if key in by_key)),
         SGroup(BASIC, tuple(entry for entry in found if entry.what == INSTANCE)),
     ]

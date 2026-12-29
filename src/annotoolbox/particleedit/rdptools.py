@@ -12,7 +12,7 @@ import math
 
 import numpy as np
 
-from ..infra.i18n import tr
+from ..infra.i18n import tr, trn
 from ..models.cfg.cfgdoc import SDoc, SEdit
 from .curves import finite
 
@@ -67,8 +67,10 @@ def facts(doc: SDoc) -> str:
     """Particles, ticks and the blobs' sizes."""
     count = doc.root.find("ParticleCount")
     ticks = doc.root.find("TotalTickCount")
-    return tr(
+    particles = count.text if count is not None and count.text else "?"
+    return trn(
         "particles.particles_ticks",
-        particles=count.text if count is not None else "?",
+        int(particles) if particles.isdigit() else 2,
+        shown=particles,
         ticks=ticks.text if ticks is not None else "?",
     )

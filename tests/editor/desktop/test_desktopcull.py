@@ -1,4 +1,6 @@
-"""The view's culling and cell tables (``render.cull``, ``editor.desktop.desktopbatches``)."""
+"""The view's culling and cell tables (``render.cull``, ``islandkit.view.desktopbatches``)."""
+
+import time
 
 import numpy as np
 import pytest
@@ -123,7 +125,7 @@ def test_the_frames_cell_table_follows_new_cells_even_where_their_id_comes_back(
     pytest.importorskip("PySide6")
     from types import SimpleNamespace
 
-    from annotoolbox.editor.desktop import desktoprender
+    from annotoolbox.islandkit.view import desktoprender
 
     monkeypatch.setattr(desktoprender, "id", lambda _obj: 1, raising=False)  # every object the same id
     batch = SimpleNamespace(m_cells=cull.CInstanceCells(_row(3, 1.0)), m_reach=1.0, m_levels=1, m_sets={"model": None})
@@ -141,7 +143,7 @@ def test_the_frames_cell_table_follows_new_cells_even_where_their_id_comes_back(
 def test_a_batch_made_again_lets_its_old_vaos_go():
     """The VAOs of a batch whose model, levels or count changed are released with its instance buffers (they
     stayed on the device for good: each move of an object that changed a count left a set behind)."""
-    from annotoolbox.editor.desktop.desktopbatches import CBatch
+    from annotoolbox.islandkit.view.desktopbatches import CBatch
 
     released = []
 
@@ -157,7 +159,7 @@ def test_a_batch_made_again_lets_its_old_vaos_go():
 
 
 def test_instance_sets_write_each_level_once_its_codes_change():
-    from annotoolbox.editor.desktop.desktopbatches import CInstanceSets, level_meshes
+    from annotoolbox.islandkit.view.desktopbatches import CInstanceSets, level_meshes
 
     written = []
 
@@ -241,10 +243,10 @@ def test_culling_changes_what_is_drawn_but_not_the_picture():
         ctx = moderngl.create_standalone_context(require=330)
     except Exception as exc:  # no OpenGL 3.3 driver here (a CI runner)
         pytest.skip(f"no OpenGL context: {exc}")
-    from tests.editor.editorfakes import edit_island as island
+    from tests.islandkit.islandkitfakes import edit_island as island
 
-    from annotoolbox.editor.desktop import desktoprender
-    from annotoolbox.editor.editsession import CEditSession
+    from annotoolbox.islandkit.editsession import CEditSession
+    from annotoolbox.islandkit.view import desktoprender
 
     s = CEditSession(island())
     s.finish_loading()
@@ -254,7 +256,12 @@ def test_culling_changes_what_is_drawn_but_not_the_picture():
     cam = camera.COrbitCamera((s.m_size_tiles / 2, 0.0, s.m_size_tiles / 2), 14)
     shots = {}
     for culled in (True, False):
-        r.render(fbo, (w, h), cam, desktoprender.SViewOptions(cull=culled))
+        for _ in range(400):  # the loader works on threads: a frame is comparable only once nothing is still loading
+            r.render(fbo, (w, h), cam, desktoprender.SViewOptions(cull=culled))
+            if not r.busy():
+                break
+            time.sleep(0.05)
+        assert not r.busy(), f"the renderer is still loading after 20 s (cull={culled})"
         shots[culled] = (np.frombuffer(fbo.read(components=3), np.uint8).copy(), dict(r.m_stats))
     assert (shots[True][0] == shots[False][0]).all()
     assert shots[False][1]["terrain"] == shots[False][1]["terrain_of"]
@@ -291,7 +298,7 @@ def test_the_dots_of_a_batch_that_stayed_are_kept_when_another_changes():
     item 2). A batch whose matrices stayed keeps its dots, and the hidden ones are left out."""
     from types import SimpleNamespace
 
-    from annotoolbox.editor.desktop.desktopbatches import dot_positions
+    from annotoolbox.islandkit.view.desktopbatches import dot_positions
 
     first, second = SimpleNamespace(m_mats=_row(2, 1.0)), SimpleNamespace(m_mats=_row(3, 2.0))
     second.m_mats[1, :3, :3] = 0  # hidden: scale 0

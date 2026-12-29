@@ -7,7 +7,7 @@
 #include "hosttest.h"
 
 static int s_layers, s_layers_ok = 1, s_target_ok = 1;
-static void *s_observer[2];
+static void *s_observer[8]; /* the failure test places more layers than the first two tests read */
 
 int hlib_target_ok(int id) { return (void)id, s_target_ok; }
 void hlib_logf(const char *fmt, ...) { (void)fmt; }

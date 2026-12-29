@@ -255,7 +255,7 @@ const char *crm_walk(CONTEXT *c, CrmLookupFn lookup, uint64_t *frames, int *coun
     return why;
 }
 
-int crm_scan(ULONG_PTR rsp, ULONG_PTR stack_high, uint64_t *found, uint64_t *found_at) {
+__declspec(no_sanitize_address) int crm_scan(ULONG_PTR rsp, ULONG_PTR stack_high, uint64_t *found, uint64_t *found_at) {
     int n = 0;
     ULONG_PTR end = rsp + CR_SCAN_BYTES;
     if (stack_high > rsp && stack_high < end) end = stack_high;

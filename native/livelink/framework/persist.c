@@ -22,12 +22,12 @@ static struct {
     int version, global;
     HlibSaveFn save;
     HlibLoadFn load;
-    long long best;  /* a game-wide chunk: the newest stamp delivered in this load */
-    LONG seen_gen;   /* the load that stamp belongs to */
+    PslGlobal gl;    /* a game-wide chunk: the newest stamp delivered in this load, and which load (persist_logic.h) */
     int module;      /* the installing module, -1 the framework's: its gate decides the chunk's route */
 } s_chunks[MAX_CHUNKS];
 static volatile LONG s_chunk_count;
 static volatile LONG s_load_gen = 1; /* a new load starts a new choice of the game-wide blocks */
+static volatile LONG s_save_gen;     /* the generation a savegame's meta read began; a game's end moves s_load_gen past it */
 static SRWLOCK s_global_lock = SRWLOCK_INIT;
 
 /* the blocks kept as read, per chunk and session, while their module is not active (switch `lifecycle`) */
@@ -91,9 +91,20 @@ int hlib_persist_register_global(const char *chunk, int version, HlibSaveFn save
     return chunk_add(chunk, version, save, load, 1);
 }
 void hlib_persist_load_begins(void) { InterlockedIncrement(&s_load_gen); }
+void hlib_persist_savegame_begins(void) { s_save_gen = InterlockedIncrement(&s_load_gen); }
+long hlib_persist_savegame_gen(void) { return psl_savegame_gen((long)s_load_gen, (long)s_save_gen); }
+
+static int (*volatile s_guard_needed)(void);
+static volatile LONG s_guard_verdict; /* the load generation a verdict was given for, 0 none */
+static volatile LONG s_guard_logged, s_guard_tripped, s_guard_running; /* running: the check's hook is installed and alive */
+void hlib_persist_guard(int (*needed)(void)) { s_guard_needed = needed; }
+void hlib_persist_guard_running(int running) { s_guard_running = running != 0; }
+void hlib_persist_guard_verdict(int given) { s_guard_verdict = given ? s_load_gen : 0; }
 
 /* not at the meta part's read: whether the load menu reads a save's meta part during a game is not known */
 void hlib_persist_game_over(void) {
+    InterlockedIncrement(&s_load_gen); /* a verdict of an earlier load does not cover the next one */
+    s_guard_logged = s_guard_tripped = 0; /* the notice and the log line are once a game */
     AcquireSRWLockExclusive(&s_kept_lock); /* no kept block of this game may reach the next one's saves */
     psl_clear(&s_kept);
     ReleaseSRWLockExclusive(&s_kept_lock);
@@ -147,7 +158,10 @@ struct HlibSaver {
     uint32_t wrote;
     const unsigned char *payload;
     uint32_t payload_len;
+    int first; /* a load: the first call of this load for the chunk (always 1 for a per-session chunk) */
 };
+
+int hlib_saver_first(const HlibSaver *s) { return s && s->first; }
 
 typedef unsigned long long (*NameFn)(void *table, NameKey *key);
 typedef long long (*WriteFn)(void *stream, short id, int size, const void *data);
@@ -186,7 +200,7 @@ static void attribute_write(void *stream, short id, uint32_t size, const void *b
 
 int hlib_block_put(void *stream, const char *chunk, int version, const void *data, uint32_t len) {
     short id;
-    if (!block_id(stream, chunk, &id)) return 0;
+    if (!block_id(stream, chunk, &id) || len > UINT32_MAX - 12) return 0; /* the header must not wrap the size */
     uint32_t total = 12 + len;
     unsigned char *buf = (unsigned char *)HeapAlloc(GetProcessHeap(), 0, total);
     if (!buf) return 0;
@@ -240,17 +254,11 @@ static int global_take(int i, HlibSaver *sv, int found) {
             sv->payload_len -= GLOBAL_HEAD;
         }
     }
-    int take;
+    int take, first;
     AcquireSRWLockExclusive(&s_global_lock);
-    if (s_chunks[i].seen_gen != s_load_gen) {
-        s_chunks[i].seen_gen = s_load_gen;
-        s_chunks[i].best = stamp;
-        take = 1;
-    } else {
-        take = stamp > s_chunks[i].best;
-        if (take) s_chunks[i].best = stamp;
-    }
+    take = psl_global_take(&s_chunks[i].gl, (long)s_load_gen, stamp, &first);
     ReleaseSRWLockExclusive(&s_global_lock);
+    sv->first = first;
     return take;
 }
 
@@ -323,6 +331,26 @@ typedef struct {
     void *ctx;
 } SerCall;
 
+/* 1 while the mode's save check is down: a load reads every chunk as absent and a save writes none (the engine's own
+   save still runs). A load is guarded by its generation's verdict (the meta part is read just before its chunks), a save
+   only by the check running at all (the meta part is written after the chunks, so no per-save verdict exists yet).
+   Logged loudly once a game; hlib_persist_guard_tripped tells the UI (the script readout) to show its notice. */
+static int guard_down(int reading) {
+    int (*needed)(void) = s_guard_needed;
+    int on = needed && needed();
+    if (!(reading ? psl_load_unguarded(on, (int)s_guard_verdict, (int)s_load_gen) : psl_save_unguarded(on, (int)s_guard_running)))
+        return 0;
+    s_guard_tripped = 1;
+    if (!InterlockedExchange(&s_guard_logged, 1))
+        hlib_log("persist: ERROR the mode's save check is not running: saves carry none of the library's data and its "
+                 "chunks load as absent until the game is restarted");
+    return 1;
+}
+int hlib_persist_guard_tripped(void) {
+    int (*needed)(void) = s_guard_needed;
+    return psl_guard_notice(needed && needed(), (int)s_guard_running, (int)s_guard_tripped);
+}
+
 /* one chunk's save or load; a fault in a module's callback is its own, the other chunks go on */
 typedef struct {
     void *rm, *stream;
@@ -338,12 +366,18 @@ static void chunk_work(void *p) {
     sv.chunk = s_chunks[i].chunk;
     sv.version = s_chunks[i].version;
     sv.global = s_chunks[i].global;
+    sv.first = 1;
     if (!c->reading) {
         if (s_chunks[i].save) s_chunks[i].save(&sv, s_chunks[i].version);
         return;
     }
     int found = hlib_block_find(c->stream, s_chunks[i].chunk, &sv.version, &sv.payload, &sv.payload_len);
     if (!s_chunks[i].load) return;
+    if (guard_down(1)) { /* the mode's save check is not running: no save is read as valid */
+        int m = s_chunks[i].module; /* as a normal load, only an open module is reached */
+        if (!hlib_lifecycle_enabled() || (m != PSL_NO_MODULE && hlib_module_open(m))) s_chunks[i].load(&sv, 0);
+        return;
+    }
     if (sv.global && !global_take(i, &sv, found)) { /* passed over for a newer block: handed on as absent */
         found = 0;
         sv.payload = NULL;
@@ -436,7 +470,9 @@ static void run_owned(SerCall *c, int reading) {
 }
 
 static void run_chunks(SerCall *c, int reading) {
-    if (hlib_lifecycle_enabled()) {
+    int down = guard_down(reading);
+    if (down && !reading) return; /* a save without the library's data, never an empty state over a good one */
+    if (hlib_lifecycle_enabled() && !down) {
         run_owned(c, reading);
         return;
     }
@@ -477,7 +513,7 @@ static void serialize_observer(void *rm, void *stream, void *ctx) {
    registered later rides it as well */
 void hlib_persist_install(int final) {
     static int done, config;
-    if (done || (!s_chunk_count && !s_island_fns)) return;
+    if (done) return;
     if (!hlib_target_ok(T_REGROW_SERIALIZE) || !hlib_target_ok(T_SER_NAME_ADD) || !hlib_target_ok(T_SER_NAME_FIND) ||
         !hlib_target_ok(T_SER_FIND_ATTRIB) || !hlib_target_ok(T_SER_WRITE_ATTRIB)) {
         if (final) {
@@ -488,7 +524,7 @@ void hlib_persist_install(int final) {
         return;
     }
     done = 1;
-    if (s_chunk_count && !config++) {
+    if (!config++) { /* the settings and the random salt ride every game the serializer can save, whatever else registered */
         hlib_config_persist();
         hlib_rngsalt_register();
     }

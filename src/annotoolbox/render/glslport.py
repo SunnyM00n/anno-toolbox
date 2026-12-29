@@ -1,6 +1,6 @@
 """Our GLSL 330 shaders in the form Qt's shader baker takes (Vulkan-style GLSL 440): one source for both devices.
 
-The suite's shaders are written once, in GLSL 330 with loose uniforms (what the OpenGL device compiles as it is);
+The Toolbox's shaders are written once, in GLSL 330 with loose uniforms (what the OpenGL device compiles as it is);
 ``port(vertex, fragment)`` rewrites a pair for the QRhi device: the loose uniforms of both stages become one std140
 block at binding 0, each sampler a binding of its own, every stage input and output a location, the built-ins their
 Vulkan names, and the vertex shader ends by correcting its clip position for the backend (``rhiClip``: y and depth

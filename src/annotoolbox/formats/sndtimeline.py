@@ -13,6 +13,7 @@ import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
 from xml.sax.saxutils import escape
 
+from .errors import CFormatError
 from .sounddb import number
 
 EOL = "\r\n"
@@ -73,7 +74,7 @@ def render(timeline: STimeline) -> str:
     )
 
 
-class CTimelineError(ValueError):
+class CTimelineError(CFormatError):
     """An edit that cannot be made (no such sequence or placement, a negative length)."""
 
 

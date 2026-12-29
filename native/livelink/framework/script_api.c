@@ -4,18 +4,18 @@
 #include <windows.h>
 
 static const HlibScriptTableDecl core_tables[] = {
-    {"HelperLibrary", 0, "the library itself: present whenever it runs, whatever is switched on"},
-    {"HelperLink", 0, "the live link to the tool suite (the companion mod's key binding and label): whether it is connected, sending the selected object to it"},
+    {"HelperLibrary", 0, "the library itself: present whenever it runs, whatever is turned on"},
+    {"HelperLink", 0, "the live link to the Toolbox (the companion mod's key binding and label): whether it is connected, and sending the selected object to it"},
 };
 
 static const HlibScriptFnDecl core_fns[] = {
-    {"HelperLink", "Connected", HLIB_SCRIPT_READOUT, "", "boolean", "true: the tool suite is connected to the live link"},
+    {"HelperLink", "Connected", HLIB_SCRIPT_READOUT, "", "boolean", "true: the Toolbox is connected to the live link"},
     {"HelperLink", "EditSelected", HLIB_SCRIPT_ACTION, "", "boolean",
-     "sends the selected object to the suite as an edit request (as Ctrl+Shift+E does); true when it was queued"},
+     "Sends the selected object to the Toolbox as an edit request, as Ctrl+Shift+E does. True when it was queued."},
     {"HelperLibrary", "Version", HLIB_SCRIPT_READOUT, "", "number", "the version of this script surface"},
     {"HelperLibrary", "Available", HLIB_SCRIPT_READOUT, "", "boolean", "true: the library runs"},
     {"HelperLibrary", "Enabled", HLIB_SCRIPT_READOUT, "module", "boolean",
-     "whether the feature module of that config key runs; a panel's root visibility binds to it"},
+     "whether the feature module of that setting is on. A panel's root visibility binds to it."},
     {"HelperLibrary", "LocalOwner", HLIB_SCRIPT_READOUT, "", "number",
      "GUID of the participant this client plays, 0 outside a game"},
     {"HelperLibrary", "ParticipantCount", HLIB_SCRIPT_READOUT, "", "number", "how many participants the game has"},
@@ -129,6 +129,54 @@ int hlib_script_fn_index(const char *table, const char *name) {
     return -1;
 }
 
+const char *hlib_script_fn_module(int i) {
+    const HlibScriptFnDecl *f = hlib_script_fn(i);
+    int t = f ? hlib_script_table_index(f->table) : -1;
+    return !f ? 0 : f->module ? f->module : t >= 0 ? s_tables[t]->module : 0;
+}
+
+int hlib_script_fn_exposed(int i, HlibModuleIs is_active) {
+    const char *m = hlib_script_fn_module(i);
+    return !m || (is_active && is_active(m));
+}
+
+/* adds m to the n modules kept in out (room for cap); the new count */
+static int add_module(const char **out, int n, int cap, const char *m) {
+    for (int k = 0; k < n && k < cap; k++)
+        if (str_eq(out[k], m)) return n;
+    if (n < cap) out[n] = m;
+    return n + 1; /* past cap it only counts: the check refuses a table with more than the gates allow */
+}
+
+int hlib_script_table_modules(int t, const char **out, int cap, int *has_core) {
+    const HlibScriptTableDecl *d = hlib_script_table(t);
+    int n = 0, nfn = 0;
+    *has_core = 0;
+    if (!d) return 0;
+    for (int i = 0; i < hlib_script_fn_count(); i++) {
+        if (!str_eq(s_fns[i]->table, d->table)) continue;
+        const char *m = hlib_script_fn_module(i);
+        nfn++;
+        if (m)
+            n = add_module(out, n, cap, m);
+        else
+            *has_core = 1;
+    }
+    if (!nfn) { /* a table with no function of its own: its own gate */
+        if (d->module) n = add_module(out, n, cap, d->module);
+        *has_core = d->module == 0;
+    }
+    return n;
+}
+
+int hlib_script_table_exposed(int t, HlibModuleIs is_active) {
+    const char *mods[HLIB_SCRIPT_GATES_MAX];
+    int core = 0, n = hlib_script_table_modules(t, mods, HLIB_SCRIPT_GATES_MAX, &core);
+    if (n > HLIB_SCRIPT_GATES_MAX) n = HLIB_SCRIPT_GATES_MAX;
+    for (int k = 0; !core && k < n; k++) core = is_active && is_active(mods[k]);
+    return core;
+}
+
 typedef struct {
     char *p;
     int n, cap, over;
@@ -179,15 +227,20 @@ static void put_list(Out *o, const char *s) {
     put(o, "]");
 }
 
-static void put_fn(Out *o, const char *name, int kind, const char *args, const char *rets, const char *doc, int last) {
+/* module: the function's own gate when it differs from its table's (a merged table), else 0 */
+static void put_fn(Out *o, const HlibScriptFnDecl *f, int last) {
     put(o, "        {\"name\": ");
-    put_str(o, name);
-    put(o, kind == HLIB_SCRIPT_ACTION ? ", \"kind\": \"action\", \"args\": " : ", \"kind\": \"readout\", \"args\": ");
-    put_list(o, args);
+    put_str(o, f->name);
+    put(o, f->kind == HLIB_SCRIPT_ACTION ? ", \"kind\": \"action\", \"args\": " : ", \"kind\": \"readout\", \"args\": ");
+    put_list(o, f->args);
     put(o, ", \"returns\": ");
-    put_list(o, rets);
+    put_list(o, f->returns);
     put(o, ", \"doc\": ");
-    put_str(o, doc);
+    put_str(o, f->doc);
+    if (f->module) {
+        put(o, ", \"module\": ");
+        put_str(o, f->module);
+    }
     put(o, last ? "}\n" : "},\n");
 }
 
@@ -224,12 +277,11 @@ int hlib_script_manifest(char *out, int cap) {
         int last = -1;
         for (int i = 0; i < s_nfns; i++)
             if (str_eq(s_fns[i]->table, d->table)) last = i;
-        put_fn(&o, HLIB_SCRIPT_REVISION, HLIB_SCRIPT_READOUT, "", "number",
-               "bumped whenever anything this table shows changed; a binding refreshes on a change", last < 0);
-        for (int i = 0; i < s_nfns; i++) {
-            const HlibScriptFnDecl *f = s_fns[i];
-            if (str_eq(f->table, d->table)) put_fn(&o, f->name, f->kind, f->args, f->returns, f->doc, i == last);
-        }
+        const HlibScriptFnDecl revision = {d->table, HLIB_SCRIPT_REVISION, HLIB_SCRIPT_READOUT, "", "number",
+               "bumped whenever anything this table shows changed; a binding refreshes on a change", 0};
+        put_fn(&o, &revision, last < 0);
+        for (int i = 0; i < s_nfns; i++)
+            if (str_eq(s_fns[i]->table, d->table)) put_fn(&o, s_fns[i], i == last);
         put(&o, t + 1 < s_ntables ? "      ]},\n" : "      ]}\n");
     }
     put(&o, "  ]\n}\n");
@@ -255,11 +307,17 @@ static int is_type(const char *s, int n) {
 int hlib_script_check(char *why, int cap) {
     collect();
     if (s_over) return fail(why, cap, "more declarations than the binding keeps: ", "raise HLIB_SCRIPT_TABLES_MAX or HLIB_SCRIPT_FNS_MAX");
+    if (s_nfns * 100 > HLIB_SCRIPT_FNS_MAX * 95) /* the build stops while there is room left to raise it by hand */
+        return fail(why, cap, "the function declarations use over 95 % of HLIB_SCRIPT_FNS_MAX (script_api.h): raise it: ", "HLIB_SCRIPT_FNS_MAX");
     for (int t = 0; t < s_ntables; t++) {
         const char *name = s_tables[t]->table, *pre = s_prefix[t];
         for (int k = 0; pre[k]; k++)
             if (name[k] != pre[k]) return fail(why, cap, "table name without its set's prefix: ", name);
         if (hlib_script_table_index(name) != t) return fail(why, cap, "table declared twice: ", name);
+        const char *gates[HLIB_SCRIPT_GATES_MAX + 1];
+        int core = 0;
+        if (hlib_script_table_modules(t, gates, HLIB_SCRIPT_GATES_MAX + 1, &core) > HLIB_SCRIPT_GATES_MAX)
+            return fail(why, cap, "table gated by more modules than HLIB_SCRIPT_GATES_MAX: ", name);
     }
     for (int i = 0; i < s_nfns; i++) {
         const HlibScriptFnDecl *f = s_fns[i];

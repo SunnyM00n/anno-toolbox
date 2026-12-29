@@ -188,6 +188,9 @@ def test_each_preset_drops_the_levels_of_the_games_texture_rule_from_a_materials
         def __init__(self, data) -> None:
             self.m_info = SDdsInfo(*sizes[data.decode()], 1, "DXT1")
 
+        def cut_short(self) -> str:
+            return ""
+
     fxm = b"\nTexture2D cModelDiffTex {}\n"
     files = SimpleNamespace(exists=lambda path: True, read=lambda path: fxm if path.endswith(".fxm") else path.encode())
     source = object.__new__(shaderview.CShaderSource)
@@ -204,6 +207,31 @@ def test_each_preset_drops_the_levels_of_the_games_texture_rule_from_a_materials
         got = material.maps["cModelDiffTex"].m_info
         assert (got.width_px, got.mips) == (width >> skip, mips - skip)
     assert source.material([("Ref", ())], {"cModelDiffTex": "big.dds"}).maps["cModelDiffTex"].m_info.width_px == 2048
+
+
+def test_a_map_the_file_ends_inside_is_left_out_of_a_material_as_a_bad_one(monkeypatch):
+    """A GPU upload reads every level whole: a cut-short map of a mod is no map of the material."""
+    pytest.importorskip("PySide6")
+    from annotoolbox.models.textures.ddsdecode import SDdsInfo
+    from annotoolbox.render import shaderview
+
+    class Dds:
+        def __init__(self, data) -> None:
+            self.m_info = SDdsInfo(8, 8, 1, 1, "DXT1")
+            self.m_short = data == b"cut.dds"
+
+        def cut_short(self) -> str:
+            return "level 0 of face 0 is cut short" if self.m_short else ""
+
+    fxm = b"\nTexture2D cModelDiffTex {}\nTexture2D cModelNormTex {}\n"
+    files = SimpleNamespace(exists=lambda path: True, read=lambda path: fxm if path.endswith(".fxm") else path.encode())
+    source = object.__new__(shaderview.CShaderSource)
+    source.m_files = files
+    monkeypatch.setattr(shaderview.ddsdecode, "CDdsFile", Dds)
+    monkeypatch.setattr(shaderview.fileresolve, "texture_file", lambda written, exists: written)
+    monkeypatch.setattr(shaderview, "material_defaults", lambda text: {})
+    material = source.material([("Ref", ())], {"cModelDiffTex": "cut.dds", "cModelNormTex": "whole.dds"})
+    assert list(material.maps) == ["cModelNormTex"]
 
 
 def test_the_levels_dropped_keep_both_sides_a_multiple_of_four_and_one_level():
@@ -223,8 +251,8 @@ def test_the_texture_level_drops_two_one_or_no_levels():
 
 def test_the_island_views_maps_lose_the_same_levels():
     pytest.importorskip("PySide6")
-    from annotoolbox.editor.desktop.desktoprender import shadow_side
-    from annotoolbox.editor.desktop.desktopuploads import shrink
+    from annotoolbox.islandkit.view.desktoprender import shadow_side
+    from annotoolbox.islandkit.view.desktopuploads import shrink
 
     raw = np.arange(16 * 8 * 4, dtype=np.uint8).reshape(8, 16, 4)
     size, out = shrink(raw.tobytes(), (16, 8), 4, 1)

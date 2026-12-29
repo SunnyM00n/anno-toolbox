@@ -1,41 +1,41 @@
 # Anno 117 savegames (`.a8s`), and how to edit the player without loading one
 
-This page is hand-written. It was read from the author's own saves (seven profiles of four kinds: manual, autosave,
-session backup and campaign backup; game update 3.0). Every sample reads, and an unchanged save repacks
-byte for byte. The **game accepts an edited save** when every part keeps its 12-byte tail ("Container").
-`src/annotoolbox/formats/savegame117.py` reads and edits saves ("The tool").
+This page is written from a set of real saves (seven profiles of four kinds: manual, autosave, session backup and campaign backup;
+game update 3.0). Every sample reads, and an unchanged save repacks byte for byte. The **game accepts an edited save**
+when every part keeps its 12-byte tail ("Container"). `src/annotoolbox/formats/savegame117.py` reads and edits saves
+("The tool").
 
 ## Where saves are
 
 `<Documents>/Anno 117 - Pax Romana/accounts/<account id>/`
 
-- `<profile>/` one folder per player profile (the name chosen when a game is started, e.g. `Marcia`). In it:
+- `<profile>/` is one folder per player profile (the name chosen when a game is started, e.g. `Marcia`). In it:
   `<name>.a8s` (manual saves), `Autosave <n>.a8s`, `Session Backup.a8s`, `Campaign Backup.a8s`. All have the same
   format.
-- `accountdata.a8s` beside the profile folders is **not** a savegame. It is a plain FileDB v3 document (no archive,
-  no compression) of account-wide state, with the root `GameManager`: `FirstPartyUnlockManager` (unlock states),
+- `accountdata.a8s` beside the profile folders is **not** a savegame. It is a plain FileDB v3 document (no archive, no
+  compression) of account-wide state, with the root `GameManager`: `FirstPartyUnlockManager` (unlock states),
   `AccountManager` (settings, `AssetWatcher`, scenario data, counters), language, key bindings, `HallOfFameManager`,
-  `PlaytimeManager` (play times, login count) and `Achievements`. It holds **no list of saves**: no file names,
-  sizes, times or hashes. The game rewrites it on every start and exit, which is why its time stamp moves.
-- In every sample the folder name, the profile name inside the save and the company name of the human player are the
-  same string. Only `Session Backup.a8s` and `accountdata.a8s` sync to the cloud by default (a manual save can be
-  switched to the cloud in the load list, below).
+  `PlaytimeManager` (play times, login count) and `Achievements`. It holds **no list of saves**: no file names, sizes,
+  times or hashes. The game rewrites it on every start and exit, which is why its time stamp moves.
+- In every sample, the folder name, the profile name inside the save and the company name of the human player are the
+  same string. By default, only `Session Backup.a8s` and `accountdata.a8s` sync to the cloud. In the load list (below),
+  you can switch a manual save to the cloud.
 
 ## The load list
 
-There is no index: the list is built from the folders each time it is refreshed.
+There is no index. The game builds the list from the folders each time it refreshes.
 
-- Every `*.a8s` (and `*.a7s`) under the account folder is found. The folder it lies in is its profile group. The
-  file's size and modification time come from the file system (the time sorts the list).
-- The game then reads the save's `meta.a7s` and `header.a7s` (inflated as below). A save whose parts do not read is
-  **dropped from the list without a message**. So is a save whose `meta.a7s` version is 1 or less, or whose version
-  name is wrong.
-- The entry's name is taken from the file name. The `CorporationSaveGameName` in `meta.a7s` is not shown: an
-  autosave stores `Autosave ` there, without its number. The group's profile name is the
-  `SavegameProfileDisplayName` of its newest readable save.
-- Nothing in the list is compared with stored values: no size, time or checksum. A save copied into a profile folder
-  under a new file name appears as a new entry once the list is refreshed (the game started, or the load screen
-  opened again).
+- The game finds every `*.a8s` (and `*.a7s`) under the account folder. The folder a file is in is its profile group. The
+  file's size and modification time come from the file system, and the time sorts the list.
+- The game then reads the save's `meta.a7s` and `header.a7s` (inflated as below). It **drops a save from the list
+  without a message** when its parts don't read, when its `meta.a7s` version is 1 or less, or when its version name is
+  wrong.
+- The entry's name is the file name. The list doesn't show the `CorporationSaveGameName` in `meta.a7s`: an autosave
+  stores `Autosave ` there, without its number. The group's profile name is the `SavegameProfileDisplayName` of its
+  newest readable save.
+- The game compares nothing in the list with stored values: no size, time or checksum. A save copied into a profile
+  folder under a new file name appears as a new entry once the list refreshes (when the game starts, or when the load
+  screen opens again).
 
 ## Container
 
@@ -50,9 +50,9 @@ timestamps 0). Each file is a **zlib stream** (header `78 DA`, level 9) of a **F
 | 8 | an empty zlib stream: `78 DA 03 00 00 00 00 01` |
 | 4 | u32, little-endian: the size of the inflated document |
 
-The game takes the **last four bytes as the inflated size** and inflates only the bytes before them. A part that
-ends with the zlib stream (as `zlib.compress` writes it) loses its Adler-32 to the size field. The inflate then never
-finishes, and the save is dropped from the load list. `zlib.decompress` ignores the tail, so a Python reader does not
+The game takes the **last four bytes as the inflated size** and inflates only the bytes before them. If a part ends with
+the zlib stream (as `zlib.compress` writes it), the size field takes over the stream's Adler-32. The inflate then never
+finishes, and the game drops the save from the load list. `zlib.decompress` ignores the tail, so a Python reader doesn't
 notice it, but a writer must append it. All seven samples have it on all four parts.
 
 | Part | Holds |
@@ -81,8 +81,8 @@ keeps the original value. The multiplayer checksums of a save are computed for a
   offset, size, size, 0, 0 as u64), then the 32-byte block header. The first block's offset comes after the 792-byte
   preamble, `next` points at the next block, and the last `next` points at the end of the file. A repack of the
   unchanged parts (stream and tail) reproduces the file exactly. Fresh streams only differ in their bytes.
-- The order of the parts, the file names and the preamble are all the reader needs. There is no index to update,
-  neither in the save nor in `accountdata.a8s`.
+- The game needs only the order of the parts, the file names and the preamble. There is no index to update, neither in
+  the save nor in `accountdata.a8s`.
 
 ## The human player
 
@@ -118,30 +118,30 @@ words: "Storages" below). `MetaEconomy/Money` and `MetaMoneyManager` are income 
 autosaves of one game, only that last word changed for every participant. With the balance of participant 41 raised
 by 15,000,000 through a same-size patch, the save loaded with the new balance.
 
-Note: the money edit was loaded in the game (update 3.0).
+The game loaded the money edit (update 3.0).
 
 ## Storages (`StrgSmll`, `StrgLrg`)
 
 Every store of goods in a save (a participant's meta storage and each island area's) is one attribute, `StrgLrg`
-(amounts as u32) or `StrgSmll` (amounts as bytes). It holds a **sorted map from a good's GUID to its amount**. The
-layout was decoded from the author's saves (read only: 31 saves, 117 update 3.0) by comparing the storages of
-one game over time. `formats/storage117.py` reads it, and [`../apps/save-editor.md`](../apps/save-editor.md) shows it.
+(amounts as u32) or `StrgSmll` (amounts as bytes). It holds a **sorted map from a good's GUID to its amount**. The layout
+is decoded from a set of real saves (read only: 31 saves, 117 update 3.0) by comparing the storages of one game over time.
+`formats/storage117.py` reads it, and [`../apps/save-editor.md`](../apps/save-editor.md) shows it.
 
-| Attribute | Size | Layout (little endian), N entries |
+| Attribute | Size | Layout (little-endian), N entries |
 |---|---|---|
 | `StrgLrg` | 8 N | N u32 **keys**, then N u32 **amounts** |
 | `StrgSmll` | 2 N + 3 | the u32 first key, N-1 bytes of **gaps**, N bytes of amounts |
 
-The keys are strictly ascending GUIDs. In `StrgLrg`, the first key is stored as it is, and each later one as the
-previous key plus the stored word plus 1 (a stored 0 is the next GUID). `StrgSmll` does the same with one byte per
-gap. The bytes never hold more than 255, so a gap that large would use `StrgLrg` (inferred, no sample has one). N
-follows from the size. Examples (the money good is 1010017):
+The keys are strictly ascending GUIDs. In `StrgLrg`, the first key is stored as it is, and each later one as the previous
+key plus the stored word plus 1 (a stored 0 is the next GUID). `StrgSmll` does the same with one byte per gap. The bytes
+never hold more than 255, so a larger gap would use `StrgLrg` (inferred, no sample has one). N follows from the size.
+Examples (the money good is 1010017):
 
 - The participant's meta storage of an early save, `[1010017, 20000]`: N 1, key 1010017, amount 20,000.
 - Later: keys `[93770, 916246]`, amounts `[1, 66177]`: 93770, then 93770 + 916246 + 1 = 1,010,017. So the money is
-  the amount of the **highest key**, which is why "the last i32 is the money" held. It stays the last as long as no
-  key above 1010017 exists: a mod's goods in a higher GUID range would be behind it. The editor therefore reads the
-  money by its key.
+  the amount of the **highest key**, which is why "the last i32 is the money" held. It stays the last as long as no key
+  above 1010017 exists. A mod's goods in a higher GUID range would be behind it, so the editor reads the money by its
+  key.
 - An island's `AreaEconomy/StrgSmll` `7d 08 00 00 00 14 19`: first key 0x087D = 2173, one gap byte 0, amounts 20 and
   25 for goods 2173 and 2174.
 
@@ -155,13 +155,13 @@ Evidence, from 3,938 entries decoded over five saves:
   2132, 2068 and 2137 of one island were 147, 186 and 249, and the stock decoded 147, 186 and 249.
 
 Where they sit: `AreaEconomy/StrgLrg` or `StrgSmll` is the **island's stock** (confirmed by the trends above).
-`AreaEconomy/TradeStorage/StrgLrg|StrgSmll`, present in some areas, holds a second small map of goods with amounts
-(32 bytes: four goods in a player's area; ten goods all at 250 in a rival's). That it is the goods held for trade is
-**inferred from its name**, not shown. Amounts are whole units. Whether a unit is a tonne, in the game's terms, is
-not checked. The meta storage also holds permits (goods such as 91372, "Guesthouse Permit") besides the money.
+`AreaEconomy/TradeStorage/StrgLrg|StrgSmll`, present in some areas, holds a second small map of goods with amounts (32
+bytes: four goods in a player's area; ten goods all at 250 in a rival's). That it holds the goods kept for trade is
+**inferred from its name**, not shown. Amounts are whole units. Whether a unit is a tonne in the
+game's terms isn't checked. The meta storage also holds permits (goods such as 91372, "Guesthouse Permit") besides the money.
 
-Not decoded: whether the game needs the two halves of `StrgLrg` to agree with anything else (the trend rings, the
-areas' capacities). An edit of a stock is therefore not offered.
+Not decoded: whether the game needs the two halves of `StrgLrg` to agree with anything else (the trend rings, the areas'
+capacities). The Toolbox therefore doesn't offer an edit of a stock.
 
 ## Ships
 
@@ -169,14 +169,13 @@ A ship is a game object in its session's own document (`SessionData/BinaryData`,
 object in `data.a7s`, which stays the same while the ship sails from one session to another.
 `saveedit/ships117.py` reads them, and `saveedit/shipdelete117.py` removes one ship
 ([`../apps/save-editor.md`](../apps/save-editor.md), "Ships").
-The layout was read from the author's saves (four autosaves of one game, 117 update 3.0, 242 ships in
-three sessions).
+The layout is read from a set of real saves (four autosaves of one game, 117 update 3.0, 242 ships in three sessions).
 
 ### The ship's object
 
 Every session keeps its objects per area in `GameSessionManager/AreaManagers/AreaManager_<area id>`.
 The ships sit in the session's first area manager, the sea area.
-Its id is the smallest of the session (1, 3 and 4 in the sample); the island areas are that id plus multiples of 64.
+Its ID is the smallest of the session (1, 3 and 4 in the sample); the island areas are that ID plus multiples of 64.
 The objects are the `#1` entries of `AreaObjectManager/GameObject/objects`.
 A ship is an object with a `ShipModuleOwner` tag.
 All 242 such objects were `NavalUnit` assets, and the other objects with a `Unit` tag in the sea area were land units
@@ -185,10 +184,10 @@ All 242 such objects were `NavalUnit` assets, and the other objects with a `Unit
 | Field | Holds |
 |---|---|
 | `guid` | u32: the ship's asset (template `NavalUnit`: "Trireme", "Egyptian RiverShip Dahabiya Civil", ...) |
-| `ID` | the **ObjectID**: u32 object index (the area's `GameObjectIDCounter` counts them), then u32 area id |
+| `ID` | the **ObjectID**: u32 object index (the area's `GameObjectIDCounter` counts them), then u32 area ID |
 | `OwnerProfile` | u32: the owner participant's GUID; it is absent for the human (participant 41). The meta object's `ParticipantGUID` agreed for all 242 ships |
 | `Position`, `Direction` | three f32 (x, height 0, z) and one f32 (radians) |
-| `Nameable/VehicleTextGuid` | an i64 text id of the game's ship names ("Lavinia") |
+| `Nameable/VehicleTextGuid` | an i64 text ID of the game's ship names ("Lavinia") |
 | `Nameable/VehicleTextIterator` | u32, 1 for the first ship of that name and 2 for the second ("Eloper" twice: 1 and 2) |
 | `ShipModuleOwner/InstalledShipModules/#1` | per installed module its `ShipModuleGuid` (u32) and `EffectId/value` (u64, the module's effect in `data.a7s`; absent for a module without one) |
 | `ItemContainer/SlotContainer/SlotList/#1` | one per cargo slot: `Stack/index` (u64) says what `Stack/value` holds |
@@ -221,16 +220,16 @@ position.
 
 ### What refers to a ship
 
-The references were found by searching every session's document and `data.a7s` for the bytes of each ship's ObjectID
-(242 ships), and by a survey of the fields whose values are MetaIDs.
-A MetaID is a small number, so its bytes also match counters and times; only fields whose values were all live
-MetaIDs count.
+The references are found by searching every session's document and `data.a7s` for the bytes of each ship's ObjectID (242
+ships), and by a survey of the fields whose values are MetaIDs.
+A MetaID is a small number, so its bytes also match counters and times. Only fields whose values were all live MetaIDs
+count.
 No reference carries flag bits in the ObjectID's top bytes (a search for the first six bytes found none).
 No ship's ObjectID is in another session's document.
 
 | Place | Refers by | Held for |
 |---|---|---|
-| the session's `SessionUnitManager/UnitSystem/Units/#1` with that `ID` | ObjectID | every ship (the unit: position, movement, `Behaviors`, the id of its group behaviour) |
+| the session's `SessionUnitManager/UnitSystem/Units/#1` with that `ID` | ObjectID | every ship (the unit: position, movement, `Behaviors`, the ID of its group behaviour) |
 | `UnitSystem/GroupBehaviorHandler/Behaviors/#1`: `ActiveMemberIDs` | ObjectID | every ship; the behaviour's `m_ID` is the unit's `Behaviors`. 189 ships sail alone, 53 in groups of two to four |
 | `UnitSystem/AttackLocationHandler/UnitData` (map key) | ObjectID | ships that fought |
 | other units' `TargetObjectID`, `Actor/Elements/#1/Target`, `Command/EscortObjectID`, projectiles, `BattleTracker` | ObjectID | ships in a fight or escorted |
@@ -266,11 +265,11 @@ ship that disappeared sailed to another session.
     objects that no longer exist.
   - No `Health/LastAttackerID`, unit, behaviour, squad, effect, route or harbor entry points at a missing object.
 
-Note: read from four autosaves of one game (5.2 MB each, 117 update 3.0).
+Read from four autosaves of one game (5.2 MB each, 117 update 3.0).
 
 ### A ship that is lost or sold (the whole autosave series)
 
-I read the whole autosave series of that game: the 19 `Autosave <n>.a8s` files (0 to 274, in the
+The whole autosave series of that game is read: the 19 `Autosave <n>.a8s` files (0 to 274, in the
 order of their numbers) and `Session Backup.a8s`, copied first and only read.
 Every pair of neighbouring autosaves was compared for the ships that disappear from a session document without
 travelling, meaning their meta object is gone as well.
@@ -287,16 +286,16 @@ A search of the ship's ObjectID in both saves says which references the game rem
     - All of these ships have an `AttackLocationHandler/UnitData` key left behind, and 55 and 249 a message in
       `NotificationSystem/ArchiveArray` as well.
   - Not lost to an attack: 420, 690, 697, 256 and 315, and the campaign's start ships 14 and 25.
-    - `ObjectLost` did not rise, and no attack key, no message and no `LostShips` entry was written.
+    - `ObjectLost` didn't rise, and no attack key, no message and no `LostShips` entry was written.
     - The counter `ShipsSoldToParticipant` (39) rose by 4 in the one interval of 215 to 239, with the context 27124,
-      which I could not resolve to a participant. It did not rise in the intervals of 239 to 251 and 255 to 259, where
+      which couldn't be resolved to a participant. It didn't rise in the intervals of 239 to 251 and 255 to 259, where
       256 and 315 left.
-    - So the sample cannot tell a sale from another removal: nobody sold a ship on purpose while it was recorded.
+    - So the sample can't tell a sale from another removal: nobody sold a ship on purpose while it was recorded.
     - What those ships left behind is the same as for a lost one, minus the attack key and the message.
-- **No `LostShips` entry for a human ship.** Every entry I read in the series belongs to a route of an AI (owner other
-  than 41). A route is not removed when its last ship goes: 26 to 107 routes of each later autosave hold no ship.
+- **No `LostShips` entry for a human ship.** Every entry in the series belongs to a route of an AI (owner other
+  than 41). A route isn't removed when its last ship goes: 26 to 107 routes of each later autosave hold no ship.
   Two routes of the human (58 and 167) did disappear between 215 and 239, each with its only ship gone, and the
-  game gave their ids to AI routes later. Whether the player deleted them is not shown.
+  game gave their IDs to AI routes later. Whether the player deleted them isn't shown.
 - **The game's own cleanup of a ship that is gone** (the 301 ships; "still there" counts ships whose ObjectID is left):
 
   | Reference | Ships that had it | Still there | What the game does |
@@ -304,8 +303,8 @@ A search of the ship's ObjectID in both saves says which references the game rem
   | the unit, the object, its place in a group behaviour (`ActiveMemberIDs`, `PendingMemberIDs`) | 301 | 0 | removes them |
   | `LocalEffects` entry of the ship | 122 | 0 | removes the entry |
   | `UnitsToSquadIDs`, `SquadsByID/.../SquadUnits`, `EscortIDs`, `Target`, `CallerInNeed`, `NearbyEnemyShips` | 230 | 0 | removes the squad entries |
-  | `Health/ParentObject/ObjectID` of other objects | 113 | 0 | the value is not the ObjectID any more |
-  | `TradeDescription/TargetShipID` of other ships | 92 | 0 | the value is not the ObjectID any more |
+  | `Health/ParentObject/ObjectID` of other objects | 113 | 0 | the value isn't the ObjectID any more |
+  | `TradeDescription/TargetShipID` of other ships | 92 | 0 | the value isn't the ObjectID any more |
   | `LoadingPier/CurrentTradePartnerArray` of a harbor | 11 | 0 | sets the slot to 0 (11 fixed slots, the others 0) |
   | `LoadingPierManager/Harbors/.../WaitingQueueMap` entry | 1 | 0 | removes the entry |
   | `Command/EscortObjectID`, `Command/TargetObjectID` of group behaviours | 20, 2 | 0 | clears them |
@@ -322,13 +321,13 @@ A search of the ship's ObjectID in both saves says which references the game rem
   | `NotificationSystem/ArchiveArray/Archive/#1/ObjectID` | 2 | 1 | keeps the message of a lost ship |
   | `Actor/Elements/#1/Target`, `DelayedProjectileLaunches` of other units | 0 | 3 new | a unit that was shooting at the ship keeps the target |
   | `QueuedTransfers` entry (ships 256 and 690 had one) | 2 | 0 | removes it, with the ship |
-  | its items in `ItemMap` (ship 172: five items) | 5 | 1 | removes four; one item is still in the map (its new holder is not checked) |
+  | its items in `ItemMap` (ship 172: five items) | 5 | 1 | removes four; one item is still in the map (its new holder isn't checked) |
 
 - **A group.**
   - 76 ships were in a group of two to four when they went, and 32 of those groups had members that were still there.
   - In none of the 32 cases is the old group behaviour still in the save. The members that are left sit in a new
     behaviour with a new `m_ID`.
-  - The autosaves are 4 to 24 minutes apart, so a rebuild of the group is not excluded: no sample shows a group that
+  - The autosaves are 4 to 24 minutes apart, so a rebuild of the group isn't excluded: no sample shows a group that
     shrinks in place.
 - **A quest ship.**
   - Ship 275 had a non-empty `QuestObject`, and 14, 25 and 49 are referred to by the campaign's start quest
@@ -336,35 +335,34 @@ A search of the ship's ObjectID in both saves says which references the game rem
   - After they are gone the quest holds no `ResultObjects` or tag entry of them. Of the 18 `StorylineLinkedObjects`
     entries of ships that are gone, 4 are still there.
 
-Note: read from 19 autosaves and the session backup of one game (117 update 3.0),
-with `ships117.read` and an ObjectID search over both documents. Whether the game accepts a save that was cut the same
-way by hand is not tested.
+Read from 19 autosaves and the session backup of one game (117 update 3.0), with `ships117.read` and an ObjectID
+search over both documents. Not tested whether the game accepts a save cut the same way by hand.
 
 ## Editing a save without loading it
 
 1. Inflate the four parts, change the attributes in all three places, deflate **with the 12-byte tail** and repack
-   (above). The edit is a splice: replace the attribute's bytes (a FileDB v3 attribute is `i32 size, u32 id, content
+   (above). The edit is a splice. Replace the attribute's bytes (a FileDB v3 attribute is `i32 size, u32 ID, content
    padded to 8`), write the new size, and add the length change (a multiple of 8) to the two name-table offsets in the
-   FileDB's 16-byte tail. Nothing else moves, and no checksum follows. Same-size values (GUIDs) need no more than
-   the bytes. Unchanged parts can keep their original bytes.
+   FileDB's 16-byte tail. Nothing else moves, and no checksum follows. Same-size values (GUIDs) need only the bytes.
+   Unchanged parts can keep their original bytes.
 2. **Edit in place:** write the result over the save under the same file name. Nothing else is updated: not
-   `accountdata.a8s`, not a time stamp, not the save's own name. The file's new modification time moves it to the top
-   of the list (setting it back keeps the order).
-3. **Add a save:** write it into the profile's folder under a new file name ending in `.a8s`. The file name is the
-   name in the list. Keep its `SavegameProfileDisplayName` the same as the folder's (the newest readable save names
-   the group).
-4. A rename of the **player profile** is more than the strings: the folder carries the name too, and the cloud slot of
-   `Session Backup.a8s` is keyed by the CRC32 of it.
-5. The game must not be running (it would overwrite the file with its own state on the next save). Cloud: the launcher
-   may replace `Session Backup.a8s`, and any save switched to the cloud in the load list, with the cloud copy. Edit
-   autosaves and manual saves that are not in the cloud, or switch the save's cloud option off first.
+   `accountdata.a8s`, not a time stamp, not the save's own name. The file's new modification time moves it to the top of
+   the list. Setting the time back keeps the order.
+3. **Add a save:** write it into the profile's folder under a new file name ending in `.a8s`. The file name is the name
+   in the list. Keep its `SavegameProfileDisplayName` the same as the folder's, because the newest readable save names
+   the group.
+4. Renaming the **player profile** takes more than the strings. The folder carries the name too, and the CRC32 of the
+   name keys the cloud slot of `Session Backup.a8s`.
+5. The game must not be running, or it would overwrite the file with its own state on the next save. On the cloud: the
+   launcher may replace `Session Backup.a8s`, and any save switched to the cloud in the load list, with the cloud copy.
+   Edit autosaves and manual saves that aren't in the cloud, or switch the save's cloud option off first.
 
-What the game was seen to check when it reads a save (code reading):
+The game checks these when it reads a save:
 
 - the archive opens;
 - each part inflates by the size in its tail;
 - each part parses as FileDB;
-- `CorporationFileVersion` is not above 75;
+- `CorporationFileVersion` isn't above 75;
 - the version name is `Anno 117 - Pax Romana`;
 - the mods recorded in `ModActivationInfo` match the active ones (the "Conflicting Mods" question).
 
@@ -376,28 +374,28 @@ None of it involves the player fields.
   FileDB documents.
 - Write side: every sample repacks byte for byte, and the three edited saves the game accepted are reproduced byte
   for byte.
-- In the game: a part without its tail drops the save from the load list. With the
-  tails, the name, colour, logo and portrait edited in all three places show in the list and in the loaded session.
-  A profile name that differs from the folder is shown per save, and a new file in a profile folder is listed.
-  Loaded, the session's player takes the profile side's values (header / game setup) where `data.a7s` differs. The
-  editor writes all three places, so nothing depends on which one wins.
+- In the game: a part without its tail drops the save from the load list. With the tails, the name, colour, logo and
+  portrait edited in all three places show in the list and in the loaded session. The list shows a profile name that
+  differs from the folder per save, and it lists a new file in a profile folder. In a loaded session, the player takes
+  the profile side's values (header / game setup) where `data.a7s` differs. The editor writes all three places, so
+  nothing depends on which one wins.
 
-Note: the write side was verified.
+I verified the write side.
 
 ## The tool
 
 `src/annotoolbox/formats/savegame117.py` does the following:
 
-- It reads a save with every part checked the way the game does (the tail, the inflated size). A part without its
-  tail is an error, not a quiet repack.
-- It edits the player in all three places, the save's name and a participant's money ("Money" above; a same-size
-  patch, for which the scan of `data.a7s` ends behind the economy manager).
-- It writes with the tails. A part that did not change keeps its stored bytes.
+- It reads a save and checks every part the way the game does (the tail, the inflated size). A part without its tail is
+  an error, not a quiet repack.
+- It edits the player in all three places, the save's name and a participant's money ("Money" above; a same-size patch,
+  for which the scan of `data.a7s` ends behind the economy manager).
+- It writes with the tails. A part that didn't change keeps its stored bytes.
 
-It patches the FileDB in place (`filedb.scan` / `filedb.patch`: new sizes, the two name-table offsets of the tail
-moved by the change; tags carry no size). So a longer name works, and the rest of the document is untouched. A
-changed value in `data.a7s` also sets the custom flag of its field. The scan of `data.a7s` ends at participant 41, so
-even a 70 MB save is read in a moment.
+It patches the FileDB in place (`filedb.scan` / `filedb.patch`: new sizes, the two name-table offsets of the tail moved
+by the change; tags carry no size). So a longer name works, and the rest of the document is untouched. A changed value
+in `data.a7s` also sets the custom flag of its field. The scan of `data.a7s` ends at participant 41, so even a 70 MB save
+reads in a moment.
 
 ```bash
 anno-toolbox save show <file.a8s>
@@ -410,7 +408,7 @@ anno-toolbox save new --template <save> --out <.a8s file or profile folder> --sa
 `--name` is the company name and, unless `--profile-name` says otherwise, the profile name of header and game setup.
 Never run it on a save the game has open, and never on `accountdata.a8s` (not a save).
 
-The suite's Saves app ([`../apps/save-editor.md`](../apps/save-editor.md)) makes the same edits from a window. It reads the
-save once from its bytes (`savegame117.read_bytes`) and writes the result as a new file beside the original.
+The Toolbox's Saves app ([`../apps/save-editor.md`](../apps/save-editor.md)) makes the same edits from a window. It reads
+the save once from its bytes (`savegame117.read_bytes`) and writes the result as a new file beside the original.
 
 See also: [File formats](README.md), [Anno 117 saves: the emperor and the reputation with him](save-emperor.md), [The Saves app: a savegame viewer and editor](../apps/save-editor.md).

@@ -4,6 +4,7 @@ import pytest
 
 from annotoolbox.editor import editorapp
 from annotoolbox.formats import rda
+from annotoolbox.islandkit import islandopen
 from annotoolbox.othergames import installs
 from annotoolbox.sources.overlay import CSourceTree
 from annotoolbox.suite.settings import CSettings
@@ -43,14 +44,14 @@ def test_the_app_lists_the_other_games(tmp_path: Path):
     app = editorapp.CApp(path)
     listed = app.other_games()
     assert (
-        set(listed) == set(installs.GAMES) - set(editorapp.NATIVE)
+        set(listed) == set(installs.GAMES) - set(islandopen.NATIVE)
         and listed["anno1404"]["problem"]
         and listed["anno1404"]["engine"] == 4
     )
 
 
 def test_every_readable_game_has_its_viewer():
-    assert {g.editor for g in installs.GAMES.values() if g.editor} - {"117", "2070"} <= set(editorapp.VIEWER_CLASSES)
+    assert {g.editor for g in installs.GAMES.values() if g.editor} - {"117", "2070"} <= set(islandopen.VIEWER_CLASSES)
     assert installs.GAMES["anno1800"].editor == "a7m" and installs.GAMES["anno1404"].editor == "isd"
     assert all(g.editor for g in installs.GAMES.values())  # every game opens, read-only
 
@@ -101,3 +102,14 @@ def test_the_capability_flags_pick_the_games_in_table_order():
     assert installs.keys(lambda g: not g.is_mod_loader) == ("anno2205", "anno2070", "anno1404", "anno1701")
     assert installs.keys(lambda g: g.granny) == ("anno1404", "anno1701")
     assert installs.keys(lambda g: g.family == installs.NEW) == ("anno117", "anno1800", "anno2205")
+
+
+def test_a_games_install_variable_has_one_name_and_a_flag_wins_over_it(tmp_path: Path, monkeypatch):
+    assert installs.env_var("anno117") == "ANNO117_DIR" and installs.env_var("anno2205") == "ANNO2205_DIR"
+    monkeypatch.delenv("ANNO117_DIR", raising=False)
+    assert installs.install_from(None, "anno117") is None
+    monkeypatch.setenv("ANNO117_DIR", str(tmp_path / "env"))
+    assert installs.install_from(None, "anno117") == tmp_path / "env"
+    assert installs.install_from(tmp_path / "flag", "anno117") == tmp_path / "flag"
+    monkeypatch.setenv("ANNO117_DIR", "")
+    assert installs.install_from("", "anno117") is None

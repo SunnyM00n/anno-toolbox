@@ -19,13 +19,15 @@ from PySide6.QtGui import QColor, QImage, QPainter, QPen
 from PySide6.QtWidgets import QWidget
 
 from ..infra.i18n import tr
-from ..suite import canvasview, theme
 from ..suite.background import CBackground
+from ..suite.look import theme
+from ..suite.widgets import canvasview
+from ..uicore import regiondraw, worldscene
 from ..uicore.drawlist import SFrame
 from ..uicore.framepick import SSelection
 from ..uicore.matrices import apply, invert
 from ..uimodel.sources import SUiSource
-from . import canvas, clickview, linearcanvas, palettemime, previewdraw, previewpick, regiondraw, worldscene
+from . import badgeview, canvas, clickview, linearcanvas, palettemime, previewdraw, previewpick, worldimage
 from .previewdraw import EBackend
 
 if TYPE_CHECKING:
@@ -82,6 +84,7 @@ class CPreview(QWidget):
         self.m_zoom, self.m_offset, self.m_is_fit = 0.5, QPointF(20, 20), True
         self.m_pick = previewpick.CPicker(self)  # the design view's selection, hover and drags
         self.m_ctx = None  # the layout context of the shown frame (the click overlay's hit test asks it)
+        self.m_badges = badgeview.CBadgeView(self)  # the components the preview does not simulate
         self.m_clicks = clickview.CClickView(self)  # what takes a click; the hidden widgets' outlines
         self.m_text_overlay: QWidget | None = None  # the editor or note last laid over a label (``textinplace``)
         self.m_should_show_outlines = True  # View > Outlines: the selection, the hover, the empty places
@@ -140,7 +143,7 @@ class CPreview(QWidget):
     def set_world(self, scene: worldscene.CScene | None) -> None:
         """Show ``scene`` behind the UI (the effects that read the 3D scene then draw from it), or none."""
         self.m_world = scene
-        self._m_world_image = worldscene.to_qimage(scene) if scene is not None else None
+        self._m_world_image = worldimage.to_qimage(scene) if scene is not None else None
         self._m_serials[1] += 1
         self.update()
 
@@ -203,7 +206,7 @@ class CPreview(QWidget):
         return True
 
     def _take(self, view: canvasview.SView, is_fit: bool = False) -> None:
-        """Show the frame as ``view`` says (the core's rules for every canvas, ``suite.canvasview``)."""
+        """Show the frame as ``view`` says (the core's rules for every canvas, ``suite.widgets.canvasview``)."""
         self.m_zoom, self.m_offset, self.m_is_fit = view.zoom, QPointF(view.x, view.y), is_fit
         self.update()
         self.view_changed.emit()
@@ -254,6 +257,7 @@ class CPreview(QWidget):
         if self.m_should_show_outlines:
             self.m_pick.paint(painter)
         self.m_clicks.paint(painter)
+        self.m_badges.paint(painter)
         painter.setPen(QPen(QColor(90, 90, 100), 0))
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.drawRect(QRectF(0, 0, frame_width, frame_height))

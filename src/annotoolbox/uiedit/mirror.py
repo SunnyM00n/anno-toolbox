@@ -30,11 +30,11 @@ from PySide6.QtWidgets import (
 )
 
 from ..infra.i18n import tr
-from ..modloader.mods import GAME_NUMBER, read_mod
-from ..suite import livelink, project
-from ..suite.background import CBackground
+from ..suite.background import CBackground, emitter
+from ..suite.link import livelink
+from ..suite.project import project
 from ..uicore.windows import SWindowShape
-from ..uiengine import elements, follow, layout, liverecord, viewmodels, windowshapes
+from ..uiengine import follow, layout, liverecord, mirrordata, viewmodels, windowshapes
 from ..uiengine.pictures import CPictures
 from . import fonts, linearcanvas, livevalues, phoenixdraw, previewdraw
 
@@ -79,15 +79,8 @@ class CMirrorView(QWidget):
         """The topmost scene whose picture is not transparent at the widget's point (x, y); "" for none."""
         scale = self._scale()
         for state, image in reversed(self.m_layers):
-            pixel_x, pixel_y = (
-                int(x / scale * image.width() / self.m_window[0]),
-                int(y / scale * image.height() / self.m_window[1]),
-            )
-            if (
-                0 <= pixel_x < image.width()
-                and 0 <= pixel_y < image.height()
-                and image.pixelColor(pixel_x, pixel_y).alpha() > 0
-            ):
+            pixel = mirrordata.pixel_at(x, y, scale, (image.width(), image.height()), self.m_window)
+            if pixel is not None and image.pixelColor(*pixel).alpha() > 0:
                 return state
         return ""
 
@@ -133,8 +126,8 @@ class CMirrorWindow(QMainWindow):
         self._m_events.scene.connect(self._on_scene)
         self._m_events.status.connect(lambda _status: self.start())
         self._m_unhook = [
-            livelink.on(livelink.SCENE, self._m_events.scene.emit),
-            livelink.on("status", self._m_events.status.emit),
+            livelink.on(livelink.SCENE, emitter(self._m_events, "scene")),
+            livelink.on("status", emitter(self._m_events, "status")),
         ]
         self._build()
         self.m_timer = QTimer(self, interval=TICK_MS)
@@ -351,7 +344,7 @@ class CMirrorWindow(QMainWindow):
             image, _used = previewdraw.layer(
                 previewdraw.SDrawRequest(frame, pictures, window, phoenixdraw.DRAWING, kept=kept), backend
             )
-            return image, follow.parts_of(state, root, _templates)
+            return image, follow.parts_of(state, root, mirrordata.templates)
 
         self._m_is_laying = True
         self.m_background.run(work, lambda result: self._laid(state, result), self.m_is_synchronous)
@@ -423,10 +416,7 @@ class CMirrorWindow(QMainWindow):
         game = self.m_editor.game
         if game is None:
             return []
-        entry = game.m_files.m_entries.get(key)
-        placed = set(game.m_files.scene_states([entry.path])) if entry is not None and not entry.is_scene else set()
-        return [scene.state for scene in self.m_scenes.stack() if scene.scene == key or scene.state in placed or
-                any(part.file == key for part in self.m_parts.get(scene.state, []))]  # fmt: skip
+        return mirrordata.showing(game.m_files, self.m_scenes.stack(), self.m_parts, key)
 
     def edited(self, doc) -> None:
         """An edit of ``doc`` in the editor: the scenes that show it are laid out again (its tree is the editor's), and
@@ -473,7 +463,7 @@ class CMirrorWindow(QMainWindow):
         def push():
             mods = project.mods_folder_of(current_project.game, settings)
             folder = follow.installed_mod(
-                mods, current_project.mod_id, lambda candidate: _mod_id(candidate, current_project.game)
+                mods, current_project.mod_id, lambda candidate: mirrordata.mod_id(candidate, current_project.game)
             )
             if folder is None:
                 return None
@@ -484,16 +474,11 @@ class CMirrorWindow(QMainWindow):
         self.m_background.run(push, lambda reply: self._pushed(states, reply), self.m_is_synchronous)
 
     def _pushed(self, states: list[str], reply) -> None:
-        if reply is None:
-            self._say(tr("ui.mirror_push_install_first"))
-        elif isinstance(reply, Exception):
-            self._say(tr("ui.mirror_push_failed", why=reply))
-        elif not reply.is_ok:
-            self._say(tr("ui.mirror_push_refused", why=reply.message or reply.status))
-        else:
+        text, is_taken = mirrordata.push_message(reply, states)
+        if is_taken:
             for state in states:
                 self.m_poller.refresh(state)  # the reloaded scene's values are taken again
-            self._say(tr("ui.mirror_pushed", states=", ".join(states)))
+        self._say(text)
 
     def closeEvent(self, event) -> None:
         self.stop()
@@ -503,18 +488,6 @@ class CMirrorWindow(QMainWindow):
         if getattr(self.m_editor, "m_mirror", None) is self:
             self.m_editor.m_mirror = None
         super().closeEvent(event)
-
-
-def _templates(root: dict) -> list[str]:
-    """The widget files a scene's own elements place, in the file's order."""
-    return [
-        element.template for element in elements.tree(root).walk() if element.kind == "container" and element.template
-    ]
-
-
-def _mod_id(folder, game: str) -> str:
-    found, _ = read_mod(folder, GAME_NUMBER.get(game))
-    return found.m_mod_id if found is not None else ""
 
 
 def open_mirror(editor) -> CMirrorWindow:

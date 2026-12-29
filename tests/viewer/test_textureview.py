@@ -9,6 +9,7 @@ from tests.ddsfiles import make_bc7_dds
 from tests.viewer.viewerfakes import settle_texture_view, wait_for_pixels
 
 from annotoolbox.models.textures.ddsdecode import CDdsFile
+from annotoolbox.models.textures.textureinfo import preview_level
 from annotoolbox.viewer import textureview
 
 
@@ -60,7 +61,7 @@ def test_a_large_texture_shows_a_small_level_first_and_the_full_one_after(qt, mo
     calls: list[tuple[int, int]] = []
     _gated(monkeypatch, {102400: full}, calls)  # level 0 of the 1024-pixel file waits
     data = make_bc7_dds(1024, 1024, mip_count=11)
-    assert textureview.preview_level(CDdsFile(data), 0) == 1  # 512 pixels
+    assert preview_level(CDdsFile(data), 0) == 1  # 512 pixels
     view = textureview.CTextureView()
     view.show_texture("big.dds", data)
     wait_for_pixels(view)
@@ -68,19 +69,3 @@ def test_a_large_texture_shows_a_small_level_first_and_the_full_one_after(qt, mo
     full.set()
     settle_texture_view(view)
     assert view.m_pixels.shape[:2] == (1024, 1024) and calls == [(1024, 1), (1024, 0)]
-
-
-def test_a_level_that_is_small_already_has_no_preview():
-    dds = CDdsFile(make_bc7_dds(1024, 1024, mip_count=11))
-    assert textureview.preview_level(dds, 1) is None and textureview.preview_level(dds, 10) is None
-    assert textureview.preview_level(CDdsFile(make_bc7_dds(1024, 1024)), 0) is None  # no smaller level in the file
-
-
-def test_the_checkerboard_is_the_same_everywhere_and_an_opaque_picture_skips_it():
-    pixels = np.zeros((40, 50, 4), np.uint8)
-    pixels[..., 3] = 0
-    board = textureview.channel_image(pixels, "RGBA")[..., 0]
-    y, x = np.mgrid[0:40, 0:50]
-    assert (board == np.where(((x // 8) + (y // 8)) % 2 == 0, 200, 150)).all()
-    pixels[..., :3], pixels[..., 3] = 77, 255
-    assert (textureview.channel_image(pixels, "RGBA") == 77).all()

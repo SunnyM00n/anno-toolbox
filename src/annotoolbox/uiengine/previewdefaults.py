@@ -11,10 +11,11 @@ from __future__ import annotations
 
 import copy
 import json
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 
-from ..infra.buildcache import write_atomic
+from ..suite import carry
 
 ROLES = ("player", "emperor", "rival", "pirate")
 
@@ -35,7 +36,7 @@ class SCharacter:
     region: str = "Roman"  # the population group's region (Roman, Celtic, Egyptian)
     relation: str = ""  # the diplomacy state shown with the player
     reputation: int | None = None  # the emperor's reputation of the player
-    title: str = ""  # no campaign character carries one; the player may pick a prefix and suffix
+    title: str = ""  # no campaign character carries one; the player may select a prefix and suffix
 
 
 # Read from the 117 assets of the 2026-11 build (participants, their Portrait, PlayerLogo and ParticipantColor) and
@@ -455,7 +456,9 @@ class CStore:
     def __init__(self, apps: dict, game: str, project_file: Path | None = None, base: SDefaults | None = None) -> None:
         self.m_apps, self.m_game, self.m_project_file = apps, game, project_file
         self.m_per_project = bool(project_file and project_file.is_file())
+        self.m_doc: carry.SDoc | None = None  # what the project's file held when it was read (``save`` checks it)
         self.m_listeners: list = []
+        self.m_on_refused: Callable[[str], None] | None = None  # told why a save of the project's file was refused
         self.m_played: set[str] = set()  # the names a scene's play mode set (``reset(played=True)`` undoes those)
         self.m_last: frozenset[str] = frozenset()  # the names the last change set (empty: any may have changed)
         self.m_defaults = self.load(base)
@@ -473,12 +476,13 @@ class CStore:
 
     def load(self, base: SDefaults | None = None) -> SDefaults:
         data = dict(self.m_apps.get("ui", {}).get("preview", {}).get(self.m_game, {}))
-        if self.m_per_project:
-            try:
-                text = self.m_project_file.read_text(encoding="utf-8") if self.m_project_file is not None else "{}"
-                data = json.loads(text).get("values", {})
-            except (OSError, ValueError, AttributeError):  # AttributeError: a JSON that is no object
-                data = {}
+        if self.m_per_project and self.m_project_file is not None:
+            self.m_doc = carry.open("previewdefaults", self.m_project_file)
+            data = self.m_doc.data.get("values", {})
+            if not isinstance(data, dict):  # JSON of another shape: never taken for empty
+                self.m_doc = carry.misshapen(self.m_doc, TypeError("values"))
+        elif self.m_per_project:
+            data = {}
         return with_changes(data if isinstance(data, dict) else {}, base)
 
     def learn(self, base: SDefaults) -> None:
@@ -533,8 +537,19 @@ class CStore:
         """Keep the changes where they are kept now (the project's file, else the settings), then tell."""
         defaults = self.m_defaults
         if self.m_per_project and self.m_project_file is not None:
-            text = json.dumps({"format": 1, "values": changes(defaults)}, indent=1, sort_keys=True) + "\n"
-            write_atomic(self.m_project_file, text.encode("utf-8"))
+            path = self.m_project_file
+            over = (
+                self.m_doc
+                if self.m_doc is not None and self.m_doc.path == path
+                else carry.open("previewdefaults", path)
+            )
+            try:
+                carry.save(path, {"values": changes(defaults)}, over=over, is_sorted=True)
+                self.m_doc = carry.open("previewdefaults", path)
+            except carry.CProjectFileError as exc:  # the values stay in memory, the file as it was
+                if self.m_on_refused is None:
+                    raise
+                self.m_on_refused(str(exc))
         else:
             self._settings().clear()
             self._settings().update(changes(defaults))
@@ -554,5 +569,8 @@ class CStore:
         else:
             self._settings().clear()  # the values go back to the Toolbox settings: the project's file held them
             self._settings().update(changes(self.m_defaults))
-            if self.m_project_file.is_file():
+            same = self.m_doc is not None and self.m_doc.path == self.m_project_file
+            doc = self.m_doc if same and self.m_doc is not None else carry.open("previewdefaults", self.m_project_file)
+            if doc.is_trusted:  # a file that could not be read or used, or is a newer Toolbox's, is left where it is
                 self.m_project_file.unlink()
+            self.m_doc = None
