@@ -169,7 +169,7 @@ def test_the_setup_page_no_longer_asks_for_the_game_folders_and_links_the_guide(
     dialog = setuppage.CSetupDialog(None, s)
     assert dialog.choices().folders == {} and not hasattr(dialog, "m_edits")
     texts = [label.text() for label in dialog.findChildren(QLabel)]
-    link = next(text for text in texts if "href" in text)
+    link = next(text for text in texts if tr("settings.live_link_guide_link") in text)
     assert setuppage.guide_url() in link and tr("settings.live_link_guide_link") in link
     assert not any(setuppage.GUIDE in text.replace(setuppage.guide_url(), "") for text in texts)  # no bare repo path
 

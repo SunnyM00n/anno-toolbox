@@ -55,6 +55,7 @@ jobs:
     uses: ./.github/workflows/build.yml
     with:
       os: windows
+      release: true
       delta: ${{ github.event_name != 'workflow_dispatch' }}
       ref: ${{ inputs.tag }}
   linux:

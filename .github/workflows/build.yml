@@ -15,6 +15,10 @@ on:
         description: pack against the previous release, which writes the delta (a release build)
         default: false
         type: boolean
+      release:
+        description: a tagged release run (release.yml), which must have the link helper's data pack
+        default: false
+        type: boolean
       ref:
         description: the tag to build (a release run again); empty builds the ref that started the run
         default: ""
@@ -61,6 +65,7 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE: ${{ inputs.release }}
         # the pack's name and hash are pinned by data.sha256; a release carries the pack of its own update, so the newest
         # published release that holds an asset of that name has it (reading needs no more than contents: read).
         # apply_data.py checks the hash either way and writes nothing on a mismatch
@@ -72,11 +77,15 @@ jobs:
               if gh release download "$tag" --pattern "$name" --dir out/pack --clobber 2>/dev/null; then echo "pack $name from $tag"; break; fi
             done
           fi
-          test -f "out/pack/$name" || { echo "no data pack $name: not handed over, on no published release"; exit 1; }
+          if [ ! -f "out/pack/$name" ]; then
+            if [ "$RELEASE" = true ]; then echo "no data pack $name: not handed over, on no published release"; exit 1; fi
+            echo "::notice::the data pack is new: it is applied in the tagged release run (no $name on a published release)"
+            exit 0
+          fi
           python native/livelink/apply_data.py "out/pack/$name"
           echo "PACK=$name" >> "$GITHUB_ENV"
       - name: Build the link helper (native/livelink/README.md) with the runner's MSVC
-        if: runner.os == 'Windows'
+        if: runner.os == 'Windows' && env.PACK != ''
         shell: cmd
         run: native\livelink\build.cmd "%GITHUB_WORKSPACE%\out\live-link"
       - name: Collect the files of the release
@@ -84,7 +93,8 @@ jobs:
         run: |
           mkdir -p out/release
           while IFS= read -r name; do cp "out/installer/public/$name" out/release/; done < out/installer/public/upload-list.txt
-          if [ "$RUNNER_OS" = Windows ]; then cp out/live-link/version.dll "out/pack/$PACK" out/release/; fi # each release carries its own pack
+          # each release carries its own pack; a run without it (a new pack, no tag) builds no link helper
+          if [ "$RUNNER_OS" = Windows ] && [ -n "$PACK" ]; then cp out/live-link/version.dll "out/pack/$PACK" out/release/; fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ inputs.os == 'windows' && 'installer' || 'installer-linux' }}
